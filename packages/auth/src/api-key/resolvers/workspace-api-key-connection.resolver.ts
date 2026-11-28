@@ -21,11 +21,15 @@ import { WorkspaceApiKeyService } from "../services/workspace-api-key.service.js
 /** Optional selected-workspace credential aggregation. */
 @Resolver(() => Workspace)
 export class WorkspaceApiKeyConnectionResolver {
+  readonly apiKeyService: WorkspaceApiKeyService;
+
   /**
    * Creates this resolver.
-   * @param apiKeyService - Workspace credential operations.
+   * @param workspaceApiKeyService - Workspace credential operations.
    */
-  constructor(readonly apiKeyService: WorkspaceApiKeyService) {}
+  constructor(workspaceApiKeyService: WorkspaceApiKeyService) {
+    this.apiKeyService = workspaceApiKeyService;
+  }
 
   /**
    * Returns an accessible API key owned by the parent workspace.

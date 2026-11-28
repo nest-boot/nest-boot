@@ -16,7 +16,8 @@ export class DatabaseEntityRegistry {
   >();
 
   constructor(
-    @Inject(DiscoveryService) private readonly discovery: DiscoveryService,
+    @Inject(DiscoveryService)
+    private readonly discoveryService: DiscoveryService,
   ) {}
 
   /**
@@ -39,7 +40,7 @@ export class DatabaseEntityRegistry {
     contextName: string,
   ): Promise<NonNullable<Options["entities"]>> {
     const entities: NonNullable<Options["entities"]> = [];
-    for (const provider of this.discovery.getProviders()) {
+    for (const provider of this.discoveryService.getProviders()) {
       if (provider.token !== DATABASE_FEATURE_ENTITIES) {
         continue;
       }

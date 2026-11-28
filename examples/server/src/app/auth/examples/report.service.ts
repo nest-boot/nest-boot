@@ -7,7 +7,7 @@ import { ReportRepository } from './report.repository.js';
 /** Example only: register with an application-owned ReportRepository when adopting the recipe. */
 @Injectable()
 export class ReportService {
-  constructor(private readonly repository: ReportRepository) {}
+  constructor(private readonly reportRepository: ReportRepository) {}
 
   async getReport(id: string): Promise<Report> {
     const report = await this.loadReport(id);
@@ -18,11 +18,11 @@ export class ReportService {
   async archiveReport(id: string): Promise<Report> {
     const report = await this.loadReport(id);
     authorize('archive', report);
-    return await this.repository.archive(report);
+    return await this.reportRepository.archive(report);
   }
 
   private async loadReport(id: string): Promise<Report> {
-    const report = await this.repository.findOne(id);
+    const report = await this.reportRepository.findOne(id);
     if (!report) {
       throw new NotFoundException('Report not found');
     }

@@ -54,7 +54,7 @@ export class JwtService {
     private readonly em: EntityManager,
     @Optional()
     @Inject(CryptService)
-    crypt?: CryptService,
+    cryptService?: CryptService,
     @Optional()
     @Inject(MODULE_OPTIONS_TOKEN)
     options: JwtModuleOptions = {},
@@ -68,14 +68,14 @@ export class JwtService {
       );
     }
 
-    if (!crypt) {
+    if (!cryptService) {
       throw new Error(
         "CryptService is required. Import CryptModule in your application.",
       );
     }
 
     this.issuer = issuer;
-    this.crypt = crypt;
+    this.crypt = cryptService;
   }
 
   get jwksPath(): string {

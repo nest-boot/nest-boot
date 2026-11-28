@@ -41,13 +41,13 @@ export class ScheduleRegistry implements OnApplicationBootstrap {
 
   /**
    * Creates a new ScheduleRegistry instance.
-   * @param queue - BullMQ queue for managing scheduled jobs
+   * @param scheduleQueue - BullMQ queue for managing scheduled jobs
    * @param reflector - NestJS reflector for reading decorator metadata
    * @param discoveryService - NestJS discovery service for scanning providers
    * @param metadataScanner - Scanner for extracting method metadata
    */
   constructor(
-    private readonly queue: ScheduleQueue,
+    private readonly scheduleQueue: ScheduleQueue,
     private readonly reflector: Reflector,
     private readonly discoveryService: DiscoveryService,
     private readonly metadataScanner: MetadataScanner,
@@ -107,11 +107,11 @@ export class ScheduleRegistry implements OnApplicationBootstrap {
    * @internal
    */
   private async cleanUnregisteredSchedules(): Promise<void> {
-    const jobSchedulers = await this.queue.getJobSchedulers();
+    const jobSchedulers = await this.scheduleQueue.getJobSchedulers();
 
     for (const jobScheduler of jobSchedulers) {
       if (!this.schedules.has(jobScheduler.key)) {
-        await this.queue.removeJobScheduler(jobScheduler.key);
+        await this.scheduleQueue.removeJobScheduler(jobScheduler.key);
 
         this.logger.log(
           `Removed {${jobScheduler.key}, ${jobScheduler.pattern ? "cron" : "interval"}, ${String(jobScheduler.pattern ?? jobScheduler.every)}}`,
@@ -131,7 +131,7 @@ export class ScheduleRegistry implements OnApplicationBootstrap {
         options: { type, value, timezone, ...jobOptions },
       },
     ] of this.schedules.entries()) {
-      await this.queue.upsertJobScheduler(
+      await this.scheduleQueue.upsertJobScheduler(
         name,
         {
           tz: timezone ?? "UTC",

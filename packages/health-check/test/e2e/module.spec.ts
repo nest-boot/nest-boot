@@ -44,11 +44,12 @@ class FeatureChecks implements OnModuleInit {
   healthy = true;
 
   constructor(
-    @Inject(HealthCheckRegistry) readonly registry: HealthCheckRegistry,
+    @Inject(HealthCheckRegistry)
+    readonly healthCheckRegistry: HealthCheckRegistry,
   ) {}
 
   onModuleInit() {
-    this.registry.register(() => ({
+    this.healthCheckRegistry.register(() => ({
       feature: { status: this.healthy ? "up" : "down" },
     }));
   }
@@ -138,7 +139,9 @@ describe("HealthCheckModule HTTP integration", () => {
 
   it("exposes the built-in endpoint using indicators from sibling modules", async () => {
     const app = await createApp();
-    expect(app.get(FeatureChecks).registry).toBe(app.get(HealthCheckRegistry));
+    expect(app.get(FeatureChecks).healthCheckRegistry).toBe(
+      app.get(HealthCheckRegistry),
+    );
 
     const response = await request(app.getHttpServer())
       .get("/health")

@@ -14,7 +14,8 @@ import type { CommandOptions } from "./command-options.interface.js";
 @Injectable()
 export class CommandRegistry {
   constructor(
-    @Inject(DiscoveryService) private readonly discovery: DiscoveryService,
+    @Inject(DiscoveryService)
+    private readonly discoveryService: DiscoveryService,
     @Inject(Reflector) private readonly reflector: Reflector,
   ) {}
 
@@ -27,7 +28,7 @@ export class CommandRegistry {
     const paths = new Map<string, string[]>();
     const instances = new Set<BaseCommand>();
     const adapters = new Map<CommandClass, CommandClass>();
-    for (const wrapper of this.discovery.getProviders()) {
+    for (const wrapper of this.discoveryService.getProviders()) {
       if (!wrapper.metatype) {
         continue;
       }

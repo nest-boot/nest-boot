@@ -20,11 +20,11 @@ export class UserApiKeyRelationResolver {
     return filterPermissionValues(key.permissions, UserApiKeyPermission);
   }
 
-  constructor(private readonly identities: UserService) {}
+  constructor(private readonly userService: UserService) {}
   @ResolveField(() => User, { nullable: true })
   async user(@Parent() key: UserApiKey): Promise<User | null> {
     return await resolveApiKeyRelation(key, key.user, User, (id) =>
-      this.identities.getUser(id),
+      this.userService.getUser(id),
     );
   }
 }

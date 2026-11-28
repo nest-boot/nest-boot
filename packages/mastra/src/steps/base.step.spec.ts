@@ -65,7 +65,7 @@ describe("BaseStep", () => {
     }
 
     const step = new EchoStep();
-    // eslint-disable-next-line @typescript-eslint/unbound-method -- Verify BaseStep's callback remains bound when detached.
+    // Verify BaseStep's callback remains bound when detached.
     const { execute } = step;
     await expect(execute({ inputData: { value: "article" } })).resolves.toEqual(
       { value: "echo:article" },

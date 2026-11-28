@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
 
 import { createRule } from "../utils/createRule.js";
+import { findEnclosingPackage } from "../utils/imports.js";
 
 export default createRule({
   name: "graphql-no-direct-nestjs-import",
@@ -24,7 +25,9 @@ export default createRule({
     function checkSource(source: TSESTree.Node | null): void {
       if (
         source?.type === AST_NODE_TYPES.Literal &&
-        source.value === "@nestjs/graphql"
+        source.value === "@nestjs/graphql" &&
+        findEnclosingPackage(context.physicalFilename)?.name !==
+          "@nest-boot/graphql"
       ) {
         context.report({ node: source, messageId: "useNestBootGraphql" });
       }

@@ -166,9 +166,9 @@ export class MastraController {
     moduleOptions: MastraModuleOptions,
     @Inject(MASTRA_OPTIONS)
     private readonly options: MastraCoreModuleOptions,
-    private readonly routeHandler: RouteHandlerService,
-    private readonly requestContext: RequestContextService,
-    private readonly throttleGuard: MastraThrottleGuard,
+    private readonly routeHandlerService: RouteHandlerService,
+    private readonly requestContextService: RequestContextService,
+    private readonly mastraThrottleGuard: MastraThrottleGuard,
     @Optional() private readonly applicationConfig?: ApplicationConfig,
   ) {
     this.serverEnabled = normalizeMastraServerOptions(
@@ -200,7 +200,7 @@ export class MastraController {
     );
     const matchResult =
       routePath && !routePath.includes("//")
-        ? this.routeHandler.matchRoute(method, routePath)
+        ? this.routeHandlerService.matchRoute(method, routePath)
         : null;
 
     if (!matchResult) {
@@ -210,23 +210,28 @@ export class MastraController {
     const { route, pathParams } = matchResult;
 
     if (this.options.rateLimitOptions?.enabled !== false && routePath) {
-      const { limit, windowMs } = this.throttleGuard.getRateLimitSettings(
+      const { limit, windowMs } = this.mastraThrottleGuard.getRateLimitSettings(
         req,
         undefined,
         routePath,
       );
-      await this.throttleGuard.checkLimit(req, limit, windowMs, routePath);
+      await this.mastraThrottleGuard.checkLimit(
+        req,
+        limit,
+        windowMs,
+        routePath,
+      );
     }
 
     const queryParams = parseQueryParams(req.query, pathParams);
     const body = await this.parseBody(req, route.maxBodySize);
 
-    return await this.routeHandler.executeHandler(route, {
+    return await this.routeHandlerService.executeHandler(route, {
       pathParams,
       queryParams,
       body,
-      requestContext: this.requestContext.requestContext,
-      abortSignal: this.requestContext.abortSignal,
+      requestContext: this.requestContextService.requestContext,
+      abortSignal: this.requestContextService.abortSignal,
       request: toWebRequest(req),
     });
   }

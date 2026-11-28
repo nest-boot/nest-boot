@@ -20,21 +20,23 @@ export class QueueHealthIndicator implements OnApplicationBootstrap {
 
   /**
    * Creates a queue health indicator without creating queues or Redis connections.
-   * @param manager - Manager of validated queue instances
-   * @param registry - Optional application health check registry
+   * @param queueManager - Manager of validated queue instances
+   * @param healthCheckRegistry - Optional application health check registry
    */
   constructor(
-    private readonly manager: QueueManager,
-    @Optional() private readonly registry?: HealthCheckRegistry,
+    private readonly queueManager: QueueManager,
+    @Optional() private readonly healthCheckRegistry?: HealthCheckRegistry,
   ) {}
 
   /** Registers one check per queue instance after application modules initialize. */
   onApplicationBootstrap(): void {
-    if (!this.registry) {
+    if (!this.healthCheckRegistry) {
       return;
     }
-    for (const queue of this.manager.getQueues()) {
-      this.registry.register(() => this.check(`queue.${queue.name}`, queue));
+    for (const queue of this.queueManager.getQueues()) {
+      this.healthCheckRegistry.register(() =>
+        this.check(`queue.${queue.name}`, queue),
+      );
     }
   }
 

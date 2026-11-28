@@ -4,6 +4,7 @@ import type { PluginDocs } from "../utils/createRule.js";
 import databaseEntityPropertyConfigFromTypes from "./database-entity-property-config-from-types.js";
 import databaseEntityPropertyDefiniteAssignment from "./database-entity-property-definite-assignment.js";
 import databaseEntityPropertyNoSpread from "./database-entity-property-no-spread.js";
+import dependencyInjectionParameterName from "./dependency-injection-parameter-name.js";
 import graphqlFieldConfigFromTypes from "./graphql-field-config-from-types.js";
 import graphqlFieldDefiniteAssignment from "./graphql-field-definite-assignment.js";
 import graphqlNoDirectNestjsImport from "./graphql-no-direct-nestjs-import.js";
@@ -19,6 +20,7 @@ export const rules: Record<
   "database-entity-property-definite-assignment":
     databaseEntityPropertyDefiniteAssignment,
   "database-entity-property-no-spread": databaseEntityPropertyNoSpread,
+  "dependency-injection-parameter-name": dependencyInjectionParameterName,
   "graphql-field-config-from-types": graphqlFieldConfigFromTypes,
   "graphql-field-definite-assignment": graphqlFieldDefiniteAssignment,
   "graphql-no-direct-nestjs-import": graphqlNoDirectNestjsImport,

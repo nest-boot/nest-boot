@@ -50,7 +50,7 @@ export class QueueManager
   private initialized = false;
 
   constructor(
-    private readonly discovery: DiscoveryService,
+    private readonly discoveryService: DiscoveryService,
     private readonly moduleRef: ModuleRef,
   ) {
     this.lifetime = new Promise<void>((resolve, reject) => {
@@ -92,7 +92,7 @@ export class QueueManager
     }
     const bindings: QueueBinding[] = [];
     const seen = new Set<object>();
-    for (const provider of this.discovery.getProviders()) {
+    for (const provider of this.discoveryService.getProviders()) {
       if (provider.isAlias) {
         continue;
       }

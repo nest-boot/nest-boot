@@ -1066,6 +1066,9 @@ importers:
       eslint-config-prettier:
         specifier: ^10.1.8
         version: 10.1.8
+      eslint-plugin-eslint-plugin:
+        specifier: ^7.6.2
+        version: 7.6.2
       eslint-plugin-jsdoc:
         specifier: ^63.3.3
         version: 63.3.3
@@ -1109,9 +1112,6 @@ importers:
       eslint-doc-generator:
         specifier: ^3.7.1
         version: 3.7.1
-      eslint-plugin-eslint-plugin:
-        specifier: ^7.6.2
-        version: 7.6.2
       graphql-type-json:
         specifier: 0.3.2
         version: 0.3.2

@@ -30,7 +30,9 @@ const enclosingPackageCache = new Map<string, EnclosingPackage | null>();
  * @param filename - Absolute file path being inspected.
  * @returns Enclosing package metadata, or null when unavailable.
  */
-function findEnclosingPackage(filename?: string): EnclosingPackage | null {
+export function findEnclosingPackage(
+  filename?: string,
+): EnclosingPackage | null {
   if (!filename || !path.isAbsolute(filename)) {
     return null;
   }

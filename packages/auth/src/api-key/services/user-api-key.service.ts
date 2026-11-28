@@ -51,14 +51,14 @@ export class UserApiKeyService {
    * Creates an API-key domain service.
    * @param em - Entity manager used for persistence.
    * @param authOptions - Authentication module configuration.
-   * @param apiKeys - Shared credential persistence service.
+   * @param apiKeyService - Shared credential persistence service.
    */
   constructor(
     /** MikroORM entity manager used for API-key persistence. */
     protected readonly em: EntityManager,
     @Inject(MODULE_OPTIONS_TOKEN)
     private readonly authOptions: AuthModuleOptions,
-    private readonly apiKeys: ApiKeyService,
+    private readonly apiKeyService: ApiKeyService,
   ) {}
 
   /**
@@ -196,7 +196,9 @@ export class UserApiKeyService {
         );
       this.assertUserPermissionCeiling(user, finalPermissions);
     }
-    return toApiKeyView(await this.apiKeys.update(apiKey, input, permissions));
+    return toApiKeyView(
+      await this.apiKeyService.update(apiKey, input, permissions),
+    );
   }
 
   /**
@@ -209,7 +211,7 @@ export class UserApiKeyService {
     authorize("write", UserApiKey);
     const key = await this.findWritableApiKey(id);
     authorize("write", key);
-    return toApiKeyView(await this.apiKeys.revoke(key));
+    return toApiKeyView(await this.apiKeyService.revoke(key));
   }
 
   /**
@@ -222,7 +224,7 @@ export class UserApiKeyService {
     authorize("write", UserApiKey);
     const apiKey = await this.findWritableApiKey(id);
     authorize("write", apiKey);
-    return toApiKeyView(await this.apiKeys.delete(apiKey));
+    return toApiKeyView(await this.apiKeyService.delete(apiKey));
   }
 
   private async createKey(
@@ -230,7 +232,7 @@ export class UserApiKeyService {
     options: CreateApiKeyOptions,
     permissions: string[],
   ): Promise<CreatedApiKey<UserApiKey>> {
-    const { apiKey, data } = this.apiKeys.prepareCreation(
+    const { apiKey, data } = this.apiKeyService.prepareCreation(
       options,
       permissions,
       this.authOptions.apiKey?.user?.defaultPrefix ??
@@ -245,7 +247,7 @@ export class UserApiKeyService {
           createdBy: user.id,
         });
         assertApiKeyOwner(entity, "user");
-        this.apiKeys.authorizeCreation(entity, options);
+        this.apiKeyService.authorizeCreation(entity, options);
         await em.persist(entity).flush();
         return entity;
       },

@@ -151,7 +151,7 @@ export class AuthMiddleware implements NestMiddleware {
    * Creates the authentication-context middleware.
    * @param options - Authentication module configuration.
    * @param sessionService - Service for session queries and revocation.
-   * @param apiKeyService - Service for validating or managing API keys.
+   * @param apiKeyAuthenticationService - Service for validating or managing API keys.
    * @param em - Entity manager used for persistence.
    * @param authContext - Current request authentication context.
    */
@@ -159,7 +159,7 @@ export class AuthMiddleware implements NestMiddleware {
     @Inject(MODULE_OPTIONS_TOKEN)
     private readonly options: AuthModuleOptions,
     private readonly sessionService: SessionService,
-    private readonly apiKeyService: ApiKeyAuthenticationService,
+    private readonly apiKeyAuthenticationService: ApiKeyAuthenticationService,
     private readonly em: EntityManager,
     private readonly authContext: AuthContext,
   ) {}
@@ -206,10 +206,11 @@ export class AuthMiddleware implements NestMiddleware {
         workspace,
       };
     }
-    if (!this.apiKeyService) {
+    if (!this.apiKeyAuthenticationService) {
       throw new UnauthorizedException("API keys are disabled");
     }
-    const validation = await this.apiKeyService.validate(plaintext);
+    const validation =
+      await this.apiKeyAuthenticationService.validate(plaintext);
     if (validation.ownerType === "system_account") {
       return {
         apiKey: validation.apiKey,

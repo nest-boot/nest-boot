@@ -44,7 +44,7 @@ class GreetingCommand extends BaseCommand {
   #identity = this;
   constructor(
     @Inject(GreetingService)
-    private readonly service: GreetingService,
+    private readonly greetingService: GreetingService,
   ) {
     super();
   }
@@ -55,7 +55,9 @@ class GreetingCommand extends BaseCommand {
       identity: this.#identity === this,
       tokens: this.tokens,
     });
-    this.context.stdout.write(this.service.format(this.name, this.loud));
+    this.context.stdout.write(
+      this.greetingService.format(this.name, this.loud),
+    );
     await Promise.resolve();
   }
 }
@@ -359,12 +361,12 @@ it("provides the command context to services and executes context middleware", a
   class ContextCommand extends BaseCommand {
     constructor(
       @Inject(ContextService)
-      private readonly service: ContextService,
+      private readonly contextService: ContextService,
     ) {
       super();
     }
     async execute() {
-      const context = await this.service.read();
+      const context = await this.contextService.read();
       expect(context.type).toBe("command");
       contexts.push(context);
     }
@@ -439,13 +441,13 @@ it("resolves singleton providers in command middleware and execution while leavi
   class ProviderCommand extends BaseCommand {
     constructor(
       @Inject(GreetingService)
-      private readonly service: GreetingService,
+      private readonly greetingService: GreetingService,
     ) {
       super();
     }
     async execute() {
-      expect(RequestContext.get(GreetingService)).toBe(this.service);
-      expect(RequestContext.get(serviceAlias)).toBe(this.service);
+      expect(RequestContext.get(GreetingService)).toBe(this.greetingService);
+      expect(RequestContext.get(serviceAlias)).toBe(this.greetingService);
       expect(RequestContext.get("command-local-value")).toBe("stored");
       await Promise.resolve();
     }
@@ -581,9 +583,9 @@ it.each(["execute", "schema"])(
       loud = Option.Boolean("--loud", false);
       constructor(
         @Inject(GreetingService)
-        private readonly greeting: GreetingService,
+        private readonly greetingService: GreetingService,
         @Inject(SiblingCommand)
-        private readonly sibling: SiblingCommand,
+        private readonly siblingCommand: SiblingCommand,
       ) {
         super();
       }
@@ -604,17 +606,19 @@ it.each(["execute", "schema"])(
         expect(this.cli.definition(Builtins.HelpCommand)).toBeNull();
         expect(this.cli.usage(Builtins.HelpCommand)).toContain("nb -h");
         expect(this.cli.usage(SiblingCommand)).toContain("nb sibling");
-        expect(this.cli.usage(this.sibling)).toContain("nb sibling");
+        expect(this.cli.usage(this.siblingCommand)).toContain("nb sibling");
         expect(this.cli.definition(SiblingCommand)?.description?.trim()).toBe(
           "Sibling command.",
         );
         expect(
           this.cli.error(new UsageError("Sibling failure"), {
-            command: this.sibling,
+            command: this.siblingCommand,
           }),
         ).toContain("nb sibling");
         expect(this.cli.definitions()).toHaveLength(2);
-        this.context.stdout.write(this.greeting.format("helpers", this.loud));
+        this.context.stdout.write(
+          this.greetingService.format("helpers", this.loud),
+        );
       }
       async execute() {
         this.renderHelp();

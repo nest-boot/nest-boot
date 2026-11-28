@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import nestBoot from "@nest-boot/eslint";
 import app from "@nest-boot/eslint/app";
+import eslintPlugin from "@nest-boot/eslint/eslint-plugin";
 import library from "@nest-boot/eslint/library";
 import tsParser from "@typescript-eslint/parser";
 import { ESLint } from "eslint";
@@ -36,9 +37,35 @@ describe("eslint config consumer integration", () => {
     await rm(fixtureDirectory, { force: true, recursive: true });
   });
 
+  it("enables ESLint rule authoring checks in the plugin preset", async () => {
+    const config = new ESLint({
+      cwd: fixtureDirectory,
+      overrideConfig: eslintPlugin,
+      overrideConfigFile: true,
+    });
+    const implementation = await config.calculateConfigForFile(
+      "src/rules/my-rule.ts",
+    );
+    const test = await config.calculateConfigForFile(
+      "src/rules/my-rule.spec.ts",
+    );
+    expect(implementation?.rules).toMatchObject({
+      "eslint-plugin/require-meta-docs-description": expect.arrayContaining([
+        2,
+      ]),
+      "eslint-plugin/require-meta-docs-recommended": expect.arrayContaining([
+        2,
+      ]),
+    });
+    expect(test?.rules).not.toHaveProperty(
+      "eslint-plugin/require-meta-docs-description",
+    );
+  });
+
   describe.each([
     ["@nest-boot/eslint/app", app],
     ["@nest-boot/eslint/library", library],
+    ["@nest-boot/eslint/eslint-plugin", eslintPlugin],
   ])("%s", (_presetName, preset) => {
     it("lints TypeScript from a consuming project", async () => {
       const validFile = join(fixtureDirectory, "valid.ts");

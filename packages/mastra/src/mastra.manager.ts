@@ -38,7 +38,7 @@ export class MastraManager implements OnModuleInit, OnApplicationShutdown {
   private shutDown = false;
 
   constructor(
-    private readonly discovery: DiscoveryService,
+    private readonly discoveryService: DiscoveryService,
     private readonly mastra: Mastra,
   ) {}
 
@@ -72,7 +72,7 @@ export class MastraManager implements OnModuleInit, OnApplicationShutdown {
         target: abstract new (...args: never[]) => unknown;
       }[] = [];
 
-      for (const provider of this.discovery.getProviders()) {
+      for (const provider of this.discoveryService.getProviders()) {
         if (provider.isAlias) {
           continue;
         }

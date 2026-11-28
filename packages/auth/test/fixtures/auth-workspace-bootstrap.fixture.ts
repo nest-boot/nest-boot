@@ -3,11 +3,10 @@ import { createHash } from "node:crypto";
 import { MikroORM } from "@mikro-orm/core";
 import { type MikroORM as PgliteORM, PgliteDriver } from "@mikro-orm/pglite";
 import { DatabaseModule } from "@nest-boot/database";
+import { GraphQLModule, GraphQLSchemaHost } from "@nest-boot/graphql";
 import { HashService } from "@nest-boot/hash";
 import { Mailer } from "@nest-boot/mailer";
-import { ApolloDriver } from "@nestjs/apollo";
 import { Global, Module } from "@nestjs/common";
-import { GraphQLModule, GraphQLSchemaHost } from "@nestjs/graphql";
 import { Test } from "@nestjs/testing";
 import type { betterAuth } from "better-auth";
 import type { GraphQLEnumType, GraphQLObjectType } from "graphql";
@@ -80,10 +79,7 @@ export async function verifyAuthBootstrap(
         dbName: "memory://",
         entities: [],
       }),
-      GraphQLModule.forRoot({
-        driver: ApolloDriver,
-        autoSchemaFile: true,
-      }),
+      GraphQLModule.forRoot({ autoSchemaFile: true }),
       asyncOptions
         ? AuthModule.forRootAsync({
             imports: [OptionsModule],

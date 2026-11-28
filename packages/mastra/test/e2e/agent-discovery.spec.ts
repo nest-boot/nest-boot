@@ -209,7 +209,7 @@ describe("Agent @Can discovery filtering (e2e)", () => {
       inputSchema: z.object({ text: z.string() }),
       outputSchema: z.object({ echoed: z.string() }),
     }) {
-      constructor(readonly directory: TenantDirectoryService) {
+      constructor(readonly tenantDirectoryService: TenantDirectoryService) {
         super();
       }
 
@@ -241,7 +241,7 @@ describe("Agent @Can discovery filtering (e2e)", () => {
           options?.requestContext?.get("tenant") ?? "other",
         );
         dynamicCallbackSpy(tenant);
-        return self.directory.resolveArticle(tenant);
+        return self.tenantDirectoryService.resolveArticle(tenant);
       },
     )
     @Injectable()
@@ -249,7 +249,7 @@ describe("Agent @Can discovery filtering (e2e)", () => {
       description: "Reads tenant-scoped articles",
       outputSchema: z.object({ ok: z.boolean() }),
     }) {
-      constructor(readonly directory: TenantDirectoryService) {
+      constructor(readonly tenantDirectoryService: TenantDirectoryService) {
         super();
       }
 
@@ -273,16 +273,16 @@ describe("Agent @Can discovery filtering (e2e)", () => {
     @Injectable()
     class BillingSpecialistAgent extends BaseAgent {
       constructor(
-        publicEcho: PublicEchoTool,
-        publishArticle: PublishArticleTool,
+        publicEchoTool: PublicEchoTool,
+        publishArticleTool: PublishArticleTool,
       ) {
         super({
           name: "Billing Specialist",
           instructions: "Handles billing tasks.",
           model: createRecordingMockModel(recordedSubAgentTools),
           tools: {
-            publicEcho,
-            publishArticle,
+            publicEcho: publicEchoTool,
+            publishArticle: publishArticleTool,
           },
         });
       }
@@ -303,9 +303,9 @@ describe("Agent @Can discovery filtering (e2e)", () => {
       inputSchema: z.object({ amount: z.number() }),
       outputSchema: z.object({ refunded: z.number() }),
     }) {
-      constructor(step: FormatStep) {
+      constructor(formatStep: FormatStep) {
         super();
-        this.then(step).commit();
+        this.then(formatStep).commit();
       }
     }
 
@@ -315,9 +315,9 @@ describe("Agent @Can discovery filtering (e2e)", () => {
       inputSchema: z.object({ amount: z.number() }),
       outputSchema: z.object({ refunded: z.number() }),
     }) {
-      constructor(step: FormatStep) {
+      constructor(formatStep: FormatStep) {
         super();
-        this.then(step).commit();
+        this.then(formatStep).commit();
       }
     }
 
@@ -330,11 +330,11 @@ describe("Agent @Can discovery filtering (e2e)", () => {
     @Injectable()
     class SupervisorAgent extends BaseAgent {
       constructor(
-        publicEcho: PublicEchoTool,
-        publishArticle: PublishArticleTool,
-        tenantArticle: TenantScopedArticleTool,
-        generalHelper: GeneralHelperAgent,
-        billingSpecialist: BillingSpecialistAgent,
+        publicEchoTool: PublicEchoTool,
+        publishArticleTool: PublishArticleTool,
+        tenantScopedArticleTool: TenantScopedArticleTool,
+        generalHelperAgent: GeneralHelperAgent,
+        billingSpecialistAgent: BillingSpecialistAgent,
         summaryWorkflow: SummaryWorkflow,
         refundWorkflow: RefundWorkflow,
       ) {
@@ -343,14 +343,14 @@ describe("Agent @Can discovery filtering (e2e)", () => {
           instructions: "Coordinate tools, sub-agents, and workflows.",
           model: createRecordingMockModel(recordedSupervisorTools),
           tools: {
-            publicEcho,
-            publishArticle,
-            tenantArticle,
+            publicEcho: publicEchoTool,
+            publishArticle: publishArticleTool,
+            tenantArticle: tenantScopedArticleTool,
             plainCalc: plainFunctionalTool,
           },
           agents: {
-            generalHelper,
-            billingSpecialist,
+            generalHelper: generalHelperAgent,
+            billingSpecialist: billingSpecialistAgent,
           },
           workflows: {
             summaryWorkflow,

@@ -14,9 +14,11 @@ import { getCurrentApiKey } from "../utils/get-current-api-key.util.js";
 export class ApiKeyUsageInterceptor implements NestInterceptor {
   /**
    * Creates the API-key usage interceptor.
-   * @param apiKeyService - Service for validating or managing API keys.
+   * @param apiKeyAuthenticationService - Service for validating or managing API keys.
    */
-  constructor(private readonly apiKeyService: ApiKeyAuthenticationService) {}
+  constructor(
+    private readonly apiKeyAuthenticationService: ApiKeyAuthenticationService,
+  ) {}
 
   /**
    * Updates the usage timestamp after a successful handler result.
@@ -29,7 +31,9 @@ export class ApiKeyUsageInterceptor implements NestInterceptor {
     next: CallHandler,
   ): Observable<unknown> {
     const apiKey = getCurrentApiKey();
-    const recordUsage = apiKey ? this.apiKeyService.captureUsage(apiKey) : null;
+    const recordUsage = apiKey
+      ? this.apiKeyAuthenticationService.captureUsage(apiKey)
+      : null;
     return next.handle().pipe(
       mergeMap(async (value: unknown) => {
         if (recordUsage) {

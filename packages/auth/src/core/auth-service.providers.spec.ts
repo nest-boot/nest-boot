@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/unbound-method */
 import { EntityManager } from "@mikro-orm/core";
 import { HashService } from "@nest-boot/hash";
 import { RequestContext } from "@nest-boot/request-context";

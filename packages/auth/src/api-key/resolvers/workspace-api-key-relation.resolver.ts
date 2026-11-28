@@ -20,13 +20,15 @@ export class WorkspaceApiKeyRelationResolver {
     return filterPermissionValues(key.permissions, WorkspaceApiKeyPermission);
   }
 
-  constructor(private readonly identities: WorkspaceMemberService) {}
+  constructor(
+    private readonly workspaceMemberService: WorkspaceMemberService,
+  ) {}
   @ResolveField(() => WorkspaceMember, { nullable: true })
   async member(
     @Parent() key: WorkspaceApiKey,
   ): Promise<WorkspaceMember | null> {
     return await resolveApiKeyRelation(key, key.member, WorkspaceMember, (id) =>
-      this.identities.getWorkspaceMember(id),
+      this.workspaceMemberService.getWorkspaceMember(id),
     );
   }
 }

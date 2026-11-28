@@ -1,19 +1,41 @@
+import { ESLint } from "eslint";
+
 import base from "./base.js";
 
 describe("internal base preset", () => {
+  it("ignores build output and coverage reports at the project root", async () => {
+    const eslint = new ESLint({
+      overrideConfigFile: true,
+      overrideConfig: base,
+    });
+
+    expect(await eslint.isPathIgnored("dist/nested/index.js")).toBe(true);
+    expect(await eslint.isPathIgnored("coverage/lcov-report/index.js")).toBe(
+      true,
+    );
+    expect(await eslint.isPathIgnored("src/coverage/index.ts")).toBe(false);
+  });
+
   it("enables type-aware parsing and external base rules without Nest Boot rules", () => {
     const baseEntry = base.find(
       (entry) => entry.name === "@nest-boot/eslint/base",
     );
 
     expect(baseEntry).toBeDefined();
-    expect(baseEntry?.languageOptions?.parserOptions).toMatchObject({
+    const typescriptEntry = base.find(
+      (entry) => entry.name === "@nest-boot/eslint/base/typescript",
+    );
+
+    expect(typescriptEntry?.files).toEqual(["**/*.{ts,tsx,mts,cts}"]);
+    expect(typescriptEntry?.languageOptions?.parserOptions).toMatchObject({
       projectService: true,
     });
     expect(baseEntry?.rules).toMatchObject({
       curly: ["error", "all"],
       "simple-import-sort/exports": "error",
       "simple-import-sort/imports": "error",
+    });
+    expect(typescriptEntry?.rules).toMatchObject({
       "@typescript-eslint/no-empty-function": [
         "error",
         { allow: ["constructors"] },
@@ -24,7 +46,31 @@ describe("internal base preset", () => {
         { argsIgnorePattern: "^_" },
       ],
       "@typescript-eslint/restrict-plus-operands": "error",
+      "@typescript-eslint/restrict-template-expressions": [
+        "error",
+        {
+          allowAny: false,
+          allowArray: false,
+          allowBoolean: false,
+          allowNever: false,
+          allowNullish: false,
+          allowNumber: true,
+          allowRegExp: false,
+        },
+      ],
       "@typescript-eslint/return-await": ["error", "always"],
+    });
+
+    const testEntry = base.find(
+      ({ name }) => name === "@nest-boot/eslint/base/typescript-tests",
+    );
+    expect(testEntry?.files).toEqual([
+      "**/test/**/*.{ts,tsx,mts,cts}",
+      "**/*.{spec,spec-d}.{ts,tsx,mts,cts}",
+    ]);
+    expect(testEntry?.rules).toEqual({
+      "@typescript-eslint/require-await": "off",
+      "@typescript-eslint/unbound-method": "off",
     });
 
     const nestBootEntries = base.flatMap((entry) => [

@@ -27,9 +27,9 @@ import { SystemApiKeyService } from "../services/system-api-key.service.js";
 export class SystemApiKeyResolver {
   /**
    * Creates this resolver.
-   * @param keys - System credential administration.
+   * @param systemApiKeyService - System credential administration.
    */
-  constructor(private readonly keys: SystemApiKeyService) {}
+  constructor(private readonly systemApiKeyService: SystemApiKeyService) {}
 
   /**
    * Lists key grant defaults and ceilings for the parent account.
@@ -38,7 +38,7 @@ export class SystemApiKeyResolver {
    */
   @ResolveField(() => [SystemApiKeyPermissionOption])
   apiKeyPermissions(@Parent() account: SystemAccount) {
-    return this.keys.getSystemApiKeyPermissions(account.id);
+    return this.systemApiKeyService.getSystemApiKeyPermissions(account.id);
   }
 
   /**
@@ -54,7 +54,7 @@ export class SystemApiKeyResolver {
     @Args("apiKeyId", { type: () => ID, nullable: true })
     apiKeyId?: string,
   ) {
-    return this.keys.getSystemApiKeyPermissions(
+    return this.systemApiKeyService.getSystemApiKeyPermissions(
       systemAccountId ?? undefined,
       apiKeyId ?? undefined,
     );
@@ -70,7 +70,7 @@ export class SystemApiKeyResolver {
     @Args({ type: () => SystemApiKeyConnectionArgs })
     args: ConnectionArgsInterface<ApiKey>,
   ) {
-    return this.keys.getSystemApiKeyConnection(undefined, args);
+    return this.systemApiKeyService.getSystemApiKeyConnection(undefined, args);
   }
 
   /**
@@ -85,7 +85,7 @@ export class SystemApiKeyResolver {
     @Args({ type: () => SystemApiKeyConnectionArgs })
     args: ConnectionArgsInterface<ApiKey>,
   ) {
-    return this.keys.getSystemApiKeyConnection(account.id, args);
+    return this.systemApiKeyService.getSystemApiKeyConnection(account.id, args);
   }
 
   /**
@@ -95,7 +95,7 @@ export class SystemApiKeyResolver {
    */
   @Query(() => SystemApiKey, { nullable: true })
   systemApiKey(@Args("id", { type: () => ID }) id: string) {
-    return this.keys.getSystemApiKey(id);
+    return this.systemApiKeyService.getSystemApiKey(id);
   }
 
   /**
@@ -105,7 +105,7 @@ export class SystemApiKeyResolver {
    */
   @Mutation(() => CreateSystemApiKeyResult)
   createSystemApiKey(@Args("input") input: CreateSystemApiKeyInput) {
-    return this.keys.createSystemApiKey(input);
+    return this.systemApiKeyService.createSystemApiKey(input);
   }
 
   /**
@@ -119,7 +119,7 @@ export class SystemApiKeyResolver {
     @Args("id", { type: () => ID }) id: string,
     @Args("input") input: UpdateSystemApiKeyInput,
   ) {
-    return this.keys.updateSystemApiKey(id, input);
+    return this.systemApiKeyService.updateSystemApiKey(id, input);
   }
 
   /**
@@ -129,7 +129,7 @@ export class SystemApiKeyResolver {
    */
   @Mutation(() => SystemApiKey)
   revokeSystemApiKey(@Args("id", { type: () => ID }) id: string) {
-    return this.keys.revokeSystemApiKey(id);
+    return this.systemApiKeyService.revokeSystemApiKey(id);
   }
 
   /**
@@ -139,6 +139,6 @@ export class SystemApiKeyResolver {
    */
   @Mutation(() => SystemApiKey)
   deleteSystemApiKey(@Args("id", { type: () => ID }) id: string) {
-    return this.keys.deleteSystemApiKey(id);
+    return this.systemApiKeyService.deleteSystemApiKey(id);
   }
 }

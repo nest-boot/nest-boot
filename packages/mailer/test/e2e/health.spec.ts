@@ -21,14 +21,17 @@ import { createSmtpServer } from "../helpers/smtp-server.js";
 @Injectable()
 class MailerHealthRegistration implements OnModuleInit {
   constructor(
-    @Inject(HealthCheckRegistry) private readonly registry: HealthCheckRegistry,
+    @Inject(HealthCheckRegistry)
+    private readonly healthCheckRegistry: HealthCheckRegistry,
     @Inject(MailerHealthIndicator)
-    private readonly indicator: MailerHealthIndicator,
+    private readonly mailerHealthIndicator: MailerHealthIndicator,
   ) {}
 
   onModuleInit(): void {
-    if (this.indicator.isSupported()) {
-      this.registry.register(() => this.indicator.check("mailer", 200));
+    if (this.mailerHealthIndicator.isSupported()) {
+      this.healthCheckRegistry.register(() =>
+        this.mailerHealthIndicator.check("mailer", 200),
+      );
     }
   }
 }

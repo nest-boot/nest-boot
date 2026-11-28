@@ -36,9 +36,9 @@ export class SystemAccountResolver {
 
   /**
    * Creates this resolver.
-   * @param accounts - System identity administration.
+   * @param systemAccountService - System identity administration.
    */
-  constructor(private readonly accounts: SystemAccountService) {}
+  constructor(private readonly systemAccountService: SystemAccountService) {}
 
   /**
    * Lists platform grants available to the administrator creating an account.
@@ -46,7 +46,7 @@ export class SystemAccountResolver {
    */
   @Query(() => [SystemAccountPermissionOption])
   systemAccountPermissions() {
-    return this.accounts.getSystemAccountPermissions();
+    return this.systemAccountService.getSystemAccountPermissions();
   }
 
   /**
@@ -56,7 +56,7 @@ export class SystemAccountResolver {
    */
   @Query(() => SystemAccount, { nullable: true })
   systemAccount(@Args("id", { type: () => ID }) id: string) {
-    return this.accounts.getSystemAccount(id);
+    return this.systemAccountService.getSystemAccount(id);
   }
 
   /**
@@ -69,7 +69,7 @@ export class SystemAccountResolver {
     @Args({ type: () => SystemAccountConnectionArgs })
     args: ConnectionArgsInterface<SystemAccount>,
   ) {
-    return this.accounts.getSystemAccountConnection(args);
+    return this.systemAccountService.getSystemAccountConnection(args);
   }
 
   /**
@@ -79,7 +79,7 @@ export class SystemAccountResolver {
    */
   @Mutation(() => SystemAccount)
   createSystemAccount(@Args("input") input: CreateSystemAccountInput) {
-    return this.accounts.createSystemAccount(input);
+    return this.systemAccountService.createSystemAccount(input);
   }
 
   /**
@@ -93,7 +93,7 @@ export class SystemAccountResolver {
     @Args("id", { type: () => ID }) id: string,
     @Args("input") input: UpdateSystemAccountInput,
   ) {
-    return this.accounts.updateSystemAccount(id, input);
+    return this.systemAccountService.updateSystemAccount(id, input);
   }
 
   /**
@@ -103,6 +103,6 @@ export class SystemAccountResolver {
    */
   @Mutation(() => SystemAccount)
   deleteSystemAccount(@Args("id", { type: () => ID }) id: string) {
-    return this.accounts.deleteSystemAccount(id);
+    return this.systemAccountService.deleteSystemAccount(id);
   }
 }
