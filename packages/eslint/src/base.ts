@@ -1,6 +1,6 @@
+import { defineConfig, globalIgnores } from "@eslint/config-helpers";
 import js from "@eslint/js";
 import type { Linter } from "eslint";
-import { defineConfig, globalIgnores } from "eslint/config";
 import prettierConfig from "eslint-config-prettier";
 import jsdoc from "eslint-plugin-jsdoc";
 import simpleImportSort from "eslint-plugin-simple-import-sort";
