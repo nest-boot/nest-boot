@@ -25,7 +25,8 @@ const providerDecorators = new Set([
   "Processor",
   "Command",
 ]);
-const injectionModules = ["@nestjs/common", "@mikro-orm/nestjs"];
+const ormInjectionModules = ["@mikro-orm/nestjs", "@nest-boot/database"];
+const injectionModules = ["@nestjs/common", ...ormInjectionModules];
 const injectionDecorators = new Set([
   "Inject",
   "InjectEntityManager",
@@ -120,6 +121,24 @@ export default createRule<
           !provider &&
           !hasDecorator(decorators, injectionModules, injectionDecorators)
         ) {
+          continue;
+        }
+        const hasContextualOrmToken = decorators.some(({ expression }) => {
+          if (expression.type !== AST_NODE_TYPES.CallExpression) {
+            return false;
+          }
+          const name = getImportedName(
+            context.sourceCode,
+            ormInjectionModules,
+            expression.callee,
+          );
+          return (
+            name === "InjectRepository" ||
+            ((name === "InjectEntityManager" || name === "InjectMikroORM") &&
+              expression.arguments.length > 0)
+          );
+        });
+        if (hasContextualOrmToken) {
           continue;
         }
         const inject = decorators.find(

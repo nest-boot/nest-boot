@@ -83,6 +83,25 @@ tester.run("dependency-injection-parameter-name", rule, {
         constructor(@Inject("PRIMARY") primary: Client, @Inject(SECONDARY) secondary: Client) {}
       }
     `,
+    `
+      import { Injectable } from "@nestjs/common";
+      import { InjectRepository as Repository, InjectEntityManager } from "@mikro-orm/nestjs";
+      import { InjectMikroORM } from "@nest-boot/database";
+      class Issue {}
+      class Project {}
+      class EntityRepository<T> {}
+      class MikroORM {}
+      class EntityManager {}
+      @Injectable()
+      class Worker {
+        constructor(
+          @Repository(Issue) issues: EntityRepository<Issue>,
+          @Repository(Project) projects: EntityRepository<Project>,
+          @InjectEntityManager("reporting") reportingEm: EntityManager,
+          @InjectMikroORM("audit") auditOrm: MikroORM
+        ) {}
+      }
+    `,
   ],
   invalid: [
     {
