@@ -185,10 +185,14 @@ export function createFilter<Entity extends object>(
     fieldOptionsMap,
     filterQuerySchema,
   });
+  const description = `A filter for ${entityName} that accepts MongoDB query syntax.`;
   const Filter = new GraphQLScalarType<FilterQuery<Entity>>({
     name: `${entityName}Filter`,
     extensions: { [COUNT_COMPLEXITY_EXTENSION]: countComplexity },
-    description: `A filter for ${entityName} that accepts MongoDB query syntax.\nSupported fields: ${filterableFields.join(", ")}`,
+    description:
+      filterableFields.length > 0
+        ? `${description}\nSupported fields: ${filterableFields.join(", ")}`
+        : description,
     serialize: (value) => value as FilterQuery<Entity>,
     parseValue: (value) => {
       const parsed = parseJson(value);
