@@ -1,5 +1,7 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { promisify } from "node:util";
 
 import nestBoot from "@nest-boot/eslint";
 import app from "@nest-boot/eslint/app";
@@ -36,6 +38,420 @@ describe("eslint config consumer integration", () => {
   afterEach(async () => {
     await rm(fixtureDirectory, { force: true, recursive: true });
   });
+
+  it("checks a consuming project when ESLint runs from its parent directory", async () => {
+    const catalog = "src/app/catalog";
+    const orders = "src/app/orders";
+    const scope = "node_modules/@nest-boot";
+    await Promise.all(
+      [
+        catalog,
+        `${catalog}/services`,
+        orders,
+        `${orders}/dtos`,
+        `${orders}/schedulers`,
+        "scripts",
+        scope,
+      ].map(async (directory) => {
+        await mkdir(join(fixtureDirectory, directory), { recursive: true });
+      }),
+    );
+    await symlink(
+      process.cwd(),
+      join(fixtureDirectory, scope, "eslint"),
+      "junction",
+    );
+    await Promise.all(
+      Object.entries({
+        "tsconfig.json": JSON.stringify({
+          compilerOptions: {
+            module: "NodeNext",
+            paths: { "@/*": ["./src/*"] },
+          },
+          include: ["src"],
+        }),
+        [`${catalog}/price.ts`]: "export const price = 42;\n",
+        [`${catalog}/valid.ts`]:
+          'export { price as catalogPrice } from "./price.js";\n',
+        [`${catalog}/wrong-alias.ts`]:
+          'export { price as catalogPrice } from "@/app/catalog/price.js";\n',
+        [`${catalog}/index.ts`]: "export {};\n",
+        [`${orders}/valid.ts`]:
+          'export { price as orderPrice } from "@/app/catalog/price.js";\n',
+        [`${orders}/wrong-relative.ts`]:
+          'export { price as orderPrice } from "../catalog/price.js";\n',
+        [`${catalog}/cycle.ts`]:
+          'import "@/app/orders/cycle.js";\n\nexport const catalogCycle = true;\n',
+        [`${orders}/cycle.ts`]:
+          'export { catalogCycle as orderCycle } from "@/app/catalog/cycle.js";\n',
+        [`${catalog}/type-only.ts`]:
+          'export { orderRecord } from "@/app/orders/type-only.js";\n\nexport interface CatalogRecord { id: string }\n',
+        [`${catalog}/runtime-reexport.ts`]:
+          'export * from "@/app/orders/other.js";\n',
+        [`${orders}/other.ts`]: 'export const orderStatus = "new";\n',
+        [`${orders}/type-only.ts`]:
+          'import type { CatalogRecord } from "@/app/catalog/type-only.js";\n\nexport const orderRecord: CatalogRecord = { id: "order" };\n',
+        [`${catalog}/type-reexport.ts`]:
+          'export type * from "@/app/orders/type-reexport.js";\nexport type { OrderId as TypeId } from "@/app/orders/type-reexport.js";\nexport { type OrderId as InlineId } from "@/app/orders/type-reexport.js";\n\nexport const catalogId = "catalog";\n',
+        [`${orders}/type-reexport.ts`]:
+          'import { catalogId } from "@/app/catalog/type-reexport.js";\n\nexport type OrderId = typeof catalogId;\n',
+        [`${catalog}/services/catalog.service.ts`]:
+          "export class CatalogService {}\n",
+        [`${orders}/reader.ts`]:
+          'export { CatalogService as CatalogReader } from "@/app/catalog/services/catalog.service.js";\n',
+        [`${orders}/dtos/order.dto.ts`]:
+          'import type { CatalogReader } from "../reader.js";\n\nexport class OrderDto { readonly catalog?: CatalogReader; }\n',
+        [`${orders}/dtos/external.dto.ts`]:
+          'import type { Missing } from "unresolved-fixture";\n\nexport class ExternalDto { readonly catalog?: Missing; }\n',
+        [`${orders}/schedulers/order.scheduler.ts`]:
+          'export class OrderScheduler { async run() { return await import("@mikro-orm/core"); } }\n',
+        "scripts/sync.mjs": "export const sync = true;\n",
+      }).map(async ([filename, content]) => {
+        await writeFile(join(fixtureDirectory, filename), content);
+      }),
+    );
+
+    const { stdout } = await promisify(execFile)(
+      process.execPath,
+      [
+        "--input-type=module",
+        "--eval",
+        `
+        import app from '@nest-boot/eslint/app';
+        import library from '@nest-boot/eslint/library';
+        import { ESLint } from 'eslint';
+        import { relative } from 'node:path';
+        const cwd = process.cwd();
+        process.chdir('..');
+        for (const preset of [app, library]) {
+          const eslint = new ESLint({ cwd, overrideConfig: preset, overrideConfigFile: true });
+          const results = await eslint.lintFiles(['src/**/*.ts', 'scripts/*.mjs']);
+          console.log(JSON.stringify(Object.fromEntries(
+            results.map(({ filePath, messages }) =>
+              [relative(cwd, filePath), messages.map(({ ruleId }) => ruleId)],
+            ),
+          )));
+        }
+      `,
+      ],
+      { cwd: fixtureDirectory },
+    );
+    const [appResults, libraryResults] = stdout
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line) as Record<string, string[]>);
+
+    expect(appResults).toEqual({
+      [`${catalog}/price.ts`]: [],
+      [`${catalog}/valid.ts`]: [],
+      [`${catalog}/wrong-alias.ts`]: ["app-structure/dependencies"],
+      [`${catalog}/index.ts`]: ["check-file/no-index"],
+      [`${orders}/valid.ts`]: [],
+      [`${orders}/wrong-relative.ts`]: ["app-structure/dependencies"],
+      [`${catalog}/cycle.ts`]: ["app-structure/no-runtime-cycle"],
+      [`${orders}/cycle.ts`]: ["app-structure/no-runtime-cycle"],
+      [`${catalog}/type-only.ts`]: [],
+      [`${catalog}/runtime-reexport.ts`]: [],
+      [`${orders}/other.ts`]: [],
+      [`${orders}/type-only.ts`]: [],
+      [`${catalog}/type-reexport.ts`]: [],
+      [`${orders}/type-reexport.ts`]: [],
+      [`${catalog}/services/catalog.service.ts`]: [],
+      [`${orders}/reader.ts`]: [],
+      [`${orders}/dtos/order.dto.ts`]: [
+        "app-structure/reexported-dependencies",
+      ],
+      [`${orders}/dtos/external.dto.ts`]: [],
+      [`${orders}/schedulers/order.scheduler.ts`]: ["no-restricted-syntax"],
+      "scripts/sync.mjs": [],
+    });
+    expect(libraryResults).toEqual(
+      Object.fromEntries(
+        Object.keys(appResults ?? {}).map((file) => [file, []]),
+      ),
+    );
+  });
+
+  it("requires Ref types and ref options on application to-one associations", async () => {
+    const directory = join(fixtureDirectory, "src/app/catalog/entities");
+    await mkdir(directory, { recursive: true });
+    await writeFile(
+      join(fixtureDirectory, "tsconfig.json"),
+      JSON.stringify({ include: ["src/**/*.ts"] }),
+    );
+    const file = join(directory, "book.entity.ts");
+    await writeFile(
+      file,
+      `import type { Opt, Ref } from "@mikro-orm/core";
+import { ManyToOne, OneToOne } from "@mikro-orm/decorators/legacy";
+import * as orm from "@mikro-orm/decorators/legacy";
+
+type Author = { id: string };
+
+export class Book {
+  @ManyToOne({ ref: true })
+  author!: Ref<Author>;
+
+  @orm.OneToOne({ "ref": true, nullable: true })
+  translator: Opt<Ref<Author> | null> = null;
+
+  @ManyToOne()
+  missing!: Ref<Author>;
+
+  @OneToOne({ ref: true, mapToPk: true })
+  mapped!: Ref<Author>;
+
+  @ManyToOne({ ref: true })
+  unwrapped!: Author;
+}
+`,
+    );
+    const eslint = new ESLint({
+      cwd: fixtureDirectory,
+      overrideConfig: app,
+      overrideConfigFile: true,
+    });
+
+    const [result] = await eslint.lintFiles([file]);
+    expect(
+      result?.messages
+        .filter(({ ruleId }) => ruleId === "no-restricted-syntax")
+        .map(({ line, message }) => ({ line, message })),
+    ).toEqual([
+      { line: 14, message: "Declare to-one entity relations with ref: true." },
+      { line: 17, message: "Declare to-one entity relations with ref: true." },
+      { line: 20, message: "Type a to-one entity relation as Ref<T>." },
+    ]);
+  });
+
+  it("distinguishes Nest module classes from dynamic registrations", async () => {
+    const eslint = new ESLint({
+      cwd: fixtureDirectory,
+      overrideConfigFile: true,
+      overrideConfig: [
+        { files: ["**/*.ts"], languageOptions: { parser: tsParser } },
+        ...app.filter(
+          ({ rules }) => rules?.["app-structure/module-definition"],
+        ),
+      ],
+    });
+    const cases = [
+      [
+        "src/app/issue/issue.module.ts",
+        'import { Module as NestModule } from "@nestjs/common";\n@NestModule({}) export class IssueModule {}',
+        [],
+      ],
+      [
+        "src/app/issue/issue.module.ts",
+        'import * as nest from "@nestjs/common";\n@nest.Module({}) export class OtherModule {}',
+        ["name"],
+      ],
+      [
+        "src/app/issue/issue.module.ts",
+        "export class IssueModule {}",
+        ["missing"],
+      ],
+      [
+        "src/app/issue/issue.ts",
+        'import { Module } from "@nestjs/common";\n@Module({}) export class IssueModule {}',
+        ["location"],
+      ],
+      [
+        "src/app/common/modules/auth.module.ts",
+        "export const AuthModule = { module: class {} };",
+        [],
+      ],
+      [
+        "src/app/common/modules/auth.module.ts",
+        'import { Module } from "@nestjs/common";\n@Module({}) export class AuthModule {}',
+        ["location"],
+      ],
+    ] as const;
+
+    for (const [filePath, source, expected] of cases) {
+      const [result] = await eslint.lintText(source, { filePath });
+      expect(
+        result.messages
+          .filter(({ ruleId }) => ruleId === "app-structure/module-definition")
+          .map(({ messageId }) => messageId),
+        filePath,
+      ).toEqual(expected);
+    }
+  });
+
+  it("checks implementation names and class roles for application files", async () => {
+    const eslint = new ESLint({
+      cwd: fixtureDirectory,
+      overrideConfigFile: true,
+      overrideConfig: [
+        { files: ["**/*.ts"], languageOptions: { parser: tsParser } },
+        ...app.filter(
+          ({ rules }) =>
+            rules?.["app-structure/module-definition"] ??
+            rules?.["app-structure/class-definition"],
+        ),
+      ],
+    });
+    const cases = [
+      [
+        "issue.ts",
+        'import { Entity } from "@mikro-orm/decorators/legacy";\n@Entity() export class Issue {}',
+        ["file"],
+      ],
+      [
+        "issue.ts",
+        'import { InputType } from "@nest-boot/graphql";\n@InputType() export class CreateIssueInput {}',
+        ["file"],
+      ],
+      [
+        "issue.ts",
+        'import { Resolver } from "@nest-boot/graphql";\n@Resolver() export class IssueResolver {}',
+        ["file"],
+      ],
+      [
+        "issue.ts",
+        'import { Controller } from "@nestjs/common";\n@Controller() export class IssueController {}',
+        ["file"],
+      ],
+      [
+        "issue.ts",
+        'import { Command } from "@nest-boot/command";\n@Command() export class IssueCommand {}',
+        ["file"],
+      ],
+      [
+        "issue.ts",
+        'import { Processor } from "@nestjs/bullmq";\n@Processor() export class IssueProcessor {}',
+        ["file"],
+      ],
+      [
+        "issue.ts",
+        'import { Cron } from "@nest-boot/schedule";\nexport class IssueScheduler { @Cron("daily") run() {} }',
+        ["file"],
+      ],
+      [
+        "dtos/issue.args.ts",
+        'import { ArgsType, ConnectionArgs } from "@nest-boot/graphql";\n@ArgsType() export class IssueArgs extends ConnectionArgs {}',
+        ["name"],
+      ],
+      [
+        "dtos/issue.connection.ts",
+        'import { ObjectType } from "@nest-boot/graphql";\n@ObjectType() export class IssueConnection extends ParentConnection {}',
+        [],
+      ],
+      [
+        "tools/issue.tool.ts",
+        'import { ParentTool } from "./parent.tool.js";\nexport class IssueTool extends ParentTool {}',
+        [],
+      ],
+      ["dtos/issue.input.ts", "export const issue = true;", ["missing"]],
+      ["detached.ts", "export class Issue {}", ["classFile"]],
+      ["issue.ts", "export class issue {}", ["name"]],
+      ["utils/issue.util.ts", "export const issue = true;", ["utilMissing"]],
+      [
+        "utils/format-issue.util.ts",
+        "export const formatIssue = (() => 1) satisfies () => number;",
+        [],
+      ],
+      [
+        "utils/format-issue.util.ts",
+        "export default function () {}",
+        ["utilName"],
+      ],
+      [
+        "utils/format-issue.util.ts",
+        "export function formatIssue() {}\nexport function otherIssue() {}",
+        ["single", "utilFile"],
+      ],
+      [
+        "utils/format-issue.util.ts",
+        "export function formatIssue() {}\nexport class Issue {}",
+        ["single", "classFile"],
+      ],
+    ] as const;
+
+    for (const [path, source, expected] of cases) {
+      const [result] = await eslint.lintText(source, {
+        filePath: `src/app/issue/${path}`,
+      });
+      expect(
+        result.messages
+          .filter(({ ruleId }) => ruleId === "app-structure/class-definition")
+          .map(({ messageId }) => messageId),
+        path,
+      ).toEqual(expected);
+    }
+  });
+
+  it.each([
+    [
+      "workflows/publish-issue.workflow.ts",
+      'import { BaseWorkflow as WorkflowBase } from "@nest-boot/mastra";',
+      "PublishIssueWorkflow extends WorkflowBase({})",
+    ],
+    [
+      "steps/load-issue.step.ts",
+      'import * as mastra from "@nest-boot/mastra";',
+      "LoadIssueStep extends mastra.BaseStep({})",
+    ],
+    [
+      "agents/issue.agent.ts",
+      'import { BaseAgent } from "@nest-boot/mastra";',
+      "IssueAgent extends BaseAgent",
+    ],
+    [
+      "tools/create-issue.tool.ts",
+      'import { BaseTool } from "@nest-boot/mastra";',
+      "CreateIssueTool extends BaseTool({})",
+    ],
+  ])(
+    "places a Mastra implementation in %s",
+    async (path, statement, declaration) => {
+      const eslint = new ESLint({
+        cwd: fixtureDirectory,
+        overrideConfigFile: true,
+        overrideConfig: [
+          { files: ["**/*.ts"], languageOptions: { parser: tsParser } },
+          ...app.filter(
+            ({ rules }) =>
+              rules?.["app-structure/class-definition"] ??
+              rules?.["check-file/filename-naming-convention"],
+          ),
+        ],
+      });
+      const lint = async (name: string, definition: string) =>
+        await eslint.lintText(`${statement}\nexport class ${definition} {}\n`, {
+          filePath: `src/app/issue/${name}`,
+        });
+      const [valid] = await lint(path, declaration);
+      expect(valid?.messages).toEqual([]);
+
+      const [misplaced] = await lint(path.split("/")[1] ?? "", declaration);
+      expect(misplaced?.messages).toContainEqual(
+        expect.objectContaining({
+          ruleId: "check-file/folder-match-with-fex",
+        }),
+      );
+
+      const [misnamed] = await lint("implementation.ts", declaration);
+      expect(misnamed?.messages).toContainEqual(
+        expect.objectContaining({
+          ruleId: "app-structure/class-definition",
+          message: expect.stringContaining(path),
+        }),
+      );
+
+      const [wrongClass] = await lint(
+        path,
+        declaration.replace(/^\w+/, "Wrong"),
+      );
+      expect(wrongClass?.messages).toContainEqual(
+        expect.objectContaining({
+          ruleId: "app-structure/class-definition",
+          messageId: "name",
+        }),
+      );
+    },
+  );
 
   it("enables ESLint rule authoring checks in the plugin preset", async () => {
     const config = new ESLint({

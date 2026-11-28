@@ -1,4 +1,4 @@
-import app from '@nest-boot/eslint/app';
+import library from '@nest-boot/eslint/library';
 import { defineConfig } from 'eslint/config';
 
 export default defineConfig([
@@ -10,7 +10,7 @@ export default defineConfig([
       'src/database/migrations/**',
     ],
   },
-  ...app,
+  ...library,
   {
     rules: {
       '@typescript-eslint/no-unnecessary-boolean-literal-compare': 'off',
