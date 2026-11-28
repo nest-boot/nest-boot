@@ -392,6 +392,27 @@ export class Book {
     }
   });
 
+  it("allows multiple fixtures in colocated type tests", async () => {
+    const eslint = new ESLint({
+      cwd: fixtureDirectory,
+      overrideConfigFile: true,
+      overrideConfig: [
+        { files: ["**/*.ts"], languageOptions: { parser: tsParser } },
+        ...app.filter(
+          ({ rules }) =>
+            rules?.["app-structure/module-definition"] ??
+            rules?.["app-structure/class-definition"] ??
+            rules?.["check-file/filename-naming-convention"],
+        ),
+      ],
+    });
+    const [result] = await eslint.lintText(
+      'import { Module } from "@nestjs/common";\n@Module({}) class FixtureModule {}\nclass Fixture {}',
+      { filePath: "src/app/issue/services/issue.service.spec-d.ts" },
+    );
+    expect(result.messages).toEqual([]);
+  });
+
   it.each([
     [
       "workflows/publish-issue.workflow.ts",

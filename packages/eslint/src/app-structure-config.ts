@@ -9,6 +9,7 @@ import {
 } from "./app-structure/role-directories.js";
 
 const appFiles = ["src/app/**/*.ts"];
+const testFiles = ["**/*.spec.ts", "**/*.spec-d.ts"];
 const models = "{entities,dtos}/**";
 const serviceFiles = "**/*.service.ts";
 
@@ -46,7 +47,7 @@ const structure: Linter.Config[] = [
   {
     name: "@nest-boot/eslint/app/module-definition",
     files: ["src/**/*.ts"],
-    ignores: ["**/*.spec.ts", "**/*.spec-d.ts"],
+    ignores: testFiles,
     plugins: { "app-structure": appStructure },
     rules: { "app-structure/module-definition": "error" },
   },
@@ -76,7 +77,7 @@ const structure: Linter.Config[] = [
         "error",
         Object.fromEntries(
           roleEntries.map(([directory, suffix]) => [
-            `*.${suffix}{,.spec}.ts`,
+            `*.${suffix}{,.spec,.spec-d}.ts`,
             `**/src/app/*/${directory}/`,
           ]),
         ),
@@ -85,8 +86,9 @@ const structure: Linter.Config[] = [
         "error",
         Object.fromEntries(
           roleEntries.flatMap(([directory, suffix]) => [
-            [`**/src/app/*/${directory}/!(*.spec).ts`, `*.${suffix}`],
+            [`**/src/app/*/${directory}/!(*.spec|*.spec-d).ts`, `*.${suffix}`],
             [`**/src/app/*/${directory}/*.spec.ts`, `*.${suffix}.spec`],
+            [`**/src/app/*/${directory}/*.spec-d.ts`, `*.${suffix}.spec-d`],
           ]),
         ),
       ],
@@ -164,7 +166,7 @@ const structure: Linter.Config[] = [
   {
     name: "@nest-boot/eslint/app/runtime-imports",
     files: appFiles,
-    ignores: ["**/*.spec.ts"],
+    ignores: testFiles,
     settings: {
       "import-x/extensions": [".ts", ".js", ".mjs", ".cjs"],
     },
@@ -174,7 +176,7 @@ const structure: Linter.Config[] = [
   {
     name: "@nest-boot/eslint/app/enums",
     files: appFiles,
-    ignores: ["**/*.enum.ts", "**/*.spec.ts"],
+    ignores: ["**/*.enum.ts", ...testFiles],
     rules: {
       "no-restricted-syntax": ["error", obsoleteCommonImport, misplacedEnum],
     },
@@ -254,7 +256,7 @@ const structure: Linter.Config[] = [
   {
     name: "@nest-boot/eslint/app/implementation-declarations",
     files: appFiles,
-    ignores: ["**/*.spec.ts"],
+    ignores: testFiles,
     rules: {
       "max-classes-per-file": ["error", 1],
       "app-structure/class-definition": "error",
