@@ -14,7 +14,19 @@ import { GraphQLJSONObject } from 'graphql-type-json';
 import { Audited } from '@/app/common/entities/audited.entity.js';
 
 @ObjectType()
-@Entity({ policies: [workspaceScopePolicy()] })
+@Entity({
+  policies: [workspaceScopePolicy()],
+  triggers: [
+    {
+      name: 'enqueue_file_deletion',
+      timing: 'after',
+      events: ['delete'],
+      body: `insert into public.file_deletion (storage_key, workspace_id)
+      values (old.storage_key, old.workspace_id);
+      return old;`,
+    },
+  ],
+})
 @Index({ properties: ['workspace', 'createdAt'] })
 @Unique({ properties: ['storageKey'] })
 export class File extends Audited {
@@ -66,8 +78,4 @@ export class File extends Audited {
   @Field(() => Date)
   @Property({ type: t.datetime, onUpdate: () => new Date() })
   updatedAt: Opt<Date> = new Date();
-
-  @HideField()
-  @Property({ type: t.datetime, nullable: true })
-  deletedAt: Opt<Date> | null = null;
 }

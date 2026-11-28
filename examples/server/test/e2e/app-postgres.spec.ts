@@ -4125,18 +4125,26 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       blockedFileDeletes.delete(notesStoragePath);
     }
     expect(imageFixtures.has(notesStoragePath)).toBe(true);
-    const tombstone = await gql(fileQuery, {
+    const deletedFile = await gql(fileQuery, {
       ...scope,
       variables: { id: standaloneId },
     });
-    expectNoGraphQLErrors(tombstone);
-    expect(tombstone.body.data.file).toBeNull();
+    expectNoGraphQLErrors(deletedFile);
+    expect(deletedFile.body.data.file).toBeNull();
+    const notesKey = notesStoragePath.replace('/example-uploads/', '');
+    expect(
+      await migrationOrm.em.execute(
+        'select 1 from file_deletion where storage_key = ?',
+        [notesKey],
+      ),
+    ).toHaveLength(1);
     await runRetentionSchedules(['FileRetentionScheduler.purgeDeletedFiles']);
     expect(imageFixtures.has(notesStoragePath)).toBe(false);
     expect(
-      await migrationOrm.em.execute('select 1 from file where id = ?', [
-        standaloneId,
-      ]),
+      await migrationOrm.em.execute(
+        'select 1 from file_deletion where storage_key = ?',
+        [notesKey],
+      ),
     ).toEqual([]);
     const comment = await gql(
       'mutation ($input: CreateCommentInput!) { createComment(input: $input) { id } }',
@@ -4486,6 +4494,45 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       .query({ token: sessionToken })
       .expect(302);
     expect((await fetch(redirect.headers.location)).status).toBe(404);
+
+    const workspaceFile = await gql(
+      'mutation ($source: String!) { createFile(input: { originalSource: $source }) { id url } }',
+      { ...scope, variables: { source: textUpload.resourceUrl } },
+    );
+    expectNoGraphQLErrors(workspaceFile);
+    const workspaceFilePath = new URL(
+      workspaceFile.body.data.createFile.url as string,
+      baseUrl,
+    ).pathname.replace('/api/downloads/', '/example-uploads/');
+    const workspaceFileKey = workspaceFilePath.replace('/example-uploads/', '');
+    const scopedEm = migrationOrm.em.fork({
+      session: {
+        role: 'authenticated',
+        variables: { 'app.auth.workspace.id': workspace.id },
+      },
+    });
+    await expect(
+      scopedEm.execute(
+        'insert into file_deletion (storage_key, workspace_id) values (?, ?)',
+        [workspaceFileKey, workspace.id],
+      ),
+    ).rejects.toThrow(/row.level security/i);
+    expectNoGraphQLErrors(
+      await gql('mutation ($id: ID!) { deleteWorkspace(id: $id) { id } }', {
+        ...scope,
+        variables: { id: workspace.id },
+      }),
+    );
+    expect(imageFixtures.has(workspaceFilePath)).toBe(true);
+    await runRetentionSchedules(['FileRetentionScheduler.purgeDeletedFiles']);
+    expect(imageFixtures.has(workspaceFilePath)).toBe(false);
+    expect(
+      await migrationOrm.em.execute(
+        'select 1 from file_deletion where storage_key = ?',
+        [workspaceFileKey],
+      ),
+    ).toEqual([]);
+
     imageFixtures.delete(fixturePath);
     temporaryImageTokens.delete(fixturePath);
     imageFixtures.delete(notesPath);

@@ -1233,23 +1233,6 @@
           "enumItems": [],
           "mappedType": "bigint"
         },
-        "deleted_at": {
-          "name": "deleted_at",
-          "type": "timestamptz(6)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "unique": false,
-          "length": 6,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "datetime"
-        },
         "filename": {
           "name": "filename",
           "type": "text",
@@ -1431,7 +1414,15 @@
         }
       ],
       "checks": [],
-      "triggers": [],
+      "triggers": [
+        {
+          "name": "enqueue_file_deletion",
+          "timing": "after",
+          "events": ["delete"],
+          "forEach": "row",
+          "body": "insert into public.file_deletion (storage_key, workspace_id)\n      values (old.storage_key, old.workspace_id);\n      return old;"
+        }
+      ],
       "foreignKeys": {
         "file_created_by_id_foreign": {
           "columnNames": ["created_by_id"],
@@ -1467,6 +1458,84 @@
           "roles": ["authenticated"],
           "using": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::bigint",
           "check": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::bigint"
+        }
+      ],
+      "rlsEnabled": true
+    },
+    {
+      "name": "file_deletion",
+      "schema": "public",
+      "columns": {
+        "storage_key": {
+          "name": "storage_key",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": true,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "bigint",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "bigint"
+        }
+      },
+      "indexes": [
+        {
+          "columnNames": ["storage_key"],
+          "composite": false,
+          "constraint": true,
+          "keyName": "file_deletion_pkey",
+          "primary": true,
+          "unique": true
+        }
+      ],
+      "checks": [],
+      "triggers": [],
+      "foreignKeys": {},
+      "comment": null,
+      "policies": [
+        {
+          "name": "file_deletion_delete_policy",
+          "command": "delete",
+          "type": "permissive",
+          "roles": ["authenticated"],
+          "using": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::bigint"
+        },
+        {
+          "name": "file_deletion_insert_policy",
+          "command": "insert",
+          "type": "permissive",
+          "roles": ["authenticated"],
+          "check": "pg_trigger_depth() > 0"
+        },
+        {
+          "name": "file_deletion_select_policy",
+          "command": "select",
+          "type": "permissive",
+          "roles": ["authenticated"],
+          "using": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::bigint"
         }
       ],
       "rlsEnabled": true
@@ -1630,7 +1699,7 @@
           "type": "restrictive",
           "roles": ["authenticated"],
           "using": "true",
-          "check": "exists (\n  select 1 from public.file\n  where file.id = file_reference.file_id\n    and file.workspace_id = file_reference.workspace_id\n    and file.deleted_at is null\n) and (\n  (owner_type = 'issue' and exists (\n    select 1 from public.issue\n    where issue.id = file_reference.owner_id and issue.workspace_id = file_reference.workspace_id\n  )) or\n  (owner_type = 'comment' and exists (\n    select 1 from public.comment\n    where comment.id = file_reference.owner_id and comment.workspace_id = file_reference.workspace_id\n  ))\n)"
+          "check": "exists (\n  select 1 from public.file\n  where file.id = file_reference.file_id\n    and file.workspace_id = file_reference.workspace_id\n) and (\n  (owner_type = 'issue' and exists (\n    select 1 from public.issue\n    where issue.id = file_reference.owner_id and issue.workspace_id = file_reference.workspace_id\n  )) or\n  (owner_type = 'comment' and exists (\n    select 1 from public.comment\n    where comment.id = file_reference.owner_id and comment.workspace_id = file_reference.workspace_id\n  ))\n)"
         }
       ],
       "rlsEnabled": true

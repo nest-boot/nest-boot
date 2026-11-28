@@ -19,7 +19,6 @@ const fileMatchesWorkspace = `exists (
   select 1 from public.file
   where file.id = file_reference.file_id
     and file.workspace_id = file_reference.workspace_id
-    and file.deleted_at is null
 )`;
 const ownerMatchesWorkspace = `(
   (owner_type = 'issue' and exists (

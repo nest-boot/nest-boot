@@ -7,6 +7,7 @@ import { Jwk } from '@nest-boot/jwt';
 import { AgentSkill } from '../../src/app/agent-skill/entities/agent-skill.entity.js';
 import { Comment } from '../../src/app/comment/entities/comment.entity.js';
 import { File } from '../../src/app/file/entities/file.entity.js';
+import { FileDeletion } from '../../src/app/file/entities/file-deletion.entity.js';
 import { FileReference } from '../../src/app/file/entities/file-reference.entity.js';
 import { Issue } from '../../src/app/issue/entities/issue.entity.js';
 import { IssueSequence } from '../../src/app/issue/entities/issue-sequence.entity.js';
@@ -29,6 +30,7 @@ it('builds the current example schema from ordered migrations and can roll back 
       AgentSkill,
       Comment,
       File,
+      FileDeletion,
       FileReference,
       Issue,
       IssueLabelAssignment,
@@ -184,6 +186,7 @@ it('builds the current example schema from ordered migrations and can roll back 
       'api_key',
       'comment',
       'file',
+      'file_deletion',
       'file_reference',
       'issue',
       'issue_label',
