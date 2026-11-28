@@ -35,20 +35,6 @@ const misplacedEnum = {
   selector: "TSEnumDeclaration",
   message: "Declare the enum in enums/<name>.enum.ts.",
 };
-const toOneDecoratorName = "/^(?:ManyToOne|OneToOne)$/";
-const toOneDecorator = `Decorator > CallExpression:matches([callee.name=${toOneDecoratorName}], [callee.property.name=${toOneDecoratorName}])`;
-const refOption =
-  'ObjectExpression > Property:matches([key.name="ref"], [key.value="ref"])[value.value=true]';
-const mapToPkOption =
-  'ObjectExpression > Property:matches([key.name="mapToPk"], [key.value="mapToPk"]):not([value.value=false])';
-const toOneRelationOptions = {
-  selector: `${toOneDecorator}:matches(:not(:has(CallExpression > ${refOption})), :has(CallExpression > ${mapToPkOption}))`,
-  message: "Declare to-one entity relations with ref: true.",
-};
-const toOneRelationType = {
-  selector: `PropertyDefinition:has(${toOneDecorator}):not(:has(TSTypeAnnotation TSTypeReference:matches([typeName.name="Ref"], [typeName.right.name="Ref"])))`,
-  message: "Type a to-one entity relation as Ref<T>.",
-};
 // Dynamic imports expose the whole module rather than individual import names.
 const databaseSource = String.raw`/^(?:@mikro-orm\u002F.+|@nest-boot\u002F(?:database|graphql-connection))$/`;
 const dynamicDatabaseImport = {
@@ -60,6 +46,7 @@ const structure: Linter.Config[] = [
   {
     name: "@nest-boot/eslint/app/module-definition",
     files: ["src/**/*.ts"],
+    ignores: ["**/*.spec.ts", "**/*.spec-d.ts"],
     plugins: { "app-structure": appStructure },
     rules: { "app-structure/module-definition": "error" },
   },
@@ -196,13 +183,8 @@ const structure: Linter.Config[] = [
     name: "@nest-boot/eslint/app/entity-references",
     files: ["src/app/**/*.entity.ts"],
     rules: {
-      "no-restricted-syntax": [
-        "error",
-        obsoleteCommonImport,
-        misplacedEnum,
-        toOneRelationOptions,
-        toOneRelationType,
-      ],
+      "no-restricted-syntax": ["error", obsoleteCommonImport, misplacedEnum],
+      "app-structure/to-one-relation-reference": "error",
     },
   },
   {

@@ -182,27 +182,34 @@ describe("eslint config consumer integration", () => {
     const file = join(directory, "book.entity.ts");
     await writeFile(
       file,
-      `import type { Opt, Ref } from "@mikro-orm/core";
-import { ManyToOne, OneToOne } from "@mikro-orm/decorators/legacy";
+      `import type { Opt, Ref as EntityRef } from "@mikro-orm/core";
+import type * as ormTypes from "@mikro-orm/core";
+import { ManyToOne, OneToOne, OneToOne as RelatedTo } from "@mikro-orm/decorators/legacy";
 import * as orm from "@mikro-orm/decorators/legacy";
 
 type Author = { id: string };
+type Ref<T> = T;
+declare const observe: PropertyDecorator;
 
 export class Book {
+  @observe
   @ManyToOne({ ref: true })
-  author!: Ref<Author>;
+  author!: EntityRef<Author>;
 
   @orm.OneToOne({ "ref": true, nullable: true })
-  translator: Opt<Ref<Author> | null> = null;
+  translator: Opt<ormTypes.Ref<Author> | null> = null;
+
+  @RelatedTo(() => null, { ref: true, mapToPk: false })
+  editor!: EntityRef<Author>;
 
   @ManyToOne()
-  missing!: Ref<Author>;
+  missing!: EntityRef<Author>;
 
   @OneToOne({ ref: true, mapToPk: true })
-  mapped!: Ref<Author>;
+  mapped!: EntityRef<Author>;
 
   @ManyToOne({ ref: true })
-  unwrapped!: Author;
+  unrelatedRef!: Ref<Author>;
 }
 `,
     );
@@ -215,13 +222,11 @@ export class Book {
     const [result] = await eslint.lintFiles([file]);
     expect(
       result?.messages
-        .filter(({ ruleId }) => ruleId === "no-restricted-syntax")
-        .map(({ line, message }) => ({ line, message })),
-    ).toEqual([
-      { line: 14, message: "Declare to-one entity relations with ref: true." },
-      { line: 17, message: "Declare to-one entity relations with ref: true." },
-      { line: 20, message: "Type a to-one entity relation as Ref<T>." },
-    ]);
+        .filter(
+          ({ ruleId }) => ruleId === "app-structure/to-one-relation-reference",
+        )
+        .map(({ messageId }) => messageId),
+    ).toEqual(["options", "options", "type"]);
   });
 
   it("distinguishes Nest module classes from dynamic registrations", async () => {
@@ -255,6 +260,11 @@ export class Book {
         "src/app/issue/issue.ts",
         'import { Module } from "@nestjs/common";\n@Module({}) export class IssueModule {}',
         ["location"],
+      ],
+      [
+        "src/app/issue/issue.spec.ts",
+        'import { Module } from "@nestjs/common";\n@Module({}) class FixtureModule {}',
+        [],
       ],
       [
         "src/app/common/modules/auth.module.ts",
