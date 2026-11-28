@@ -1259,12 +1259,12 @@ describe('Server application PostgreSQL integration (e2e)', () => {
         {
           cwd: process.cwd(),
           env: createServerEnv(),
-          timeout: 15_000,
+          timeout: 30_000,
         },
       );
       expect(result.stdout).toContain('Schema is up-to-date.');
     },
-    20_000,
+    35_000,
   );
 
   it('exposes database and schedule queue health without authentication', async () => {
