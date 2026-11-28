@@ -14,6 +14,14 @@ interface Book {
 }
 
 describe("createFilter", () => {
+  it("omits the supported fields list when no fields can be filtered", () => {
+    const { Filter } = createFilter<Book>("Book", new Map());
+
+    expect(Filter.description).toBe(
+      "A filter for Book that accepts MongoDB query syntax.",
+    );
+  });
+
   it("maps $fulltext to a configured fulltext field path", () => {
     const titleField = {
       field: "title",
@@ -24,7 +32,9 @@ describe("createFilter", () => {
       ["title", titleField],
     ]);
 
-    const { filterQuerySchema } = createFilter("Book", fieldOptionsMap);
+    const { Filter, filterQuerySchema } = createFilter("Book", fieldOptionsMap);
+
+    expect(Filter.description).toContain("\nSupported fields: title");
 
     expect(
       filterQuerySchema.parse({ title: { $fulltext: "search term" } }),
