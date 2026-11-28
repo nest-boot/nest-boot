@@ -200,13 +200,27 @@ export class FileService {
       return file;
     });
 
-    await this.storageService.deleteFile(file.storageKey);
-    await this.em.nativeDelete(File, {
-      id: file.id,
-      workspace: current.id,
-      deletedAt: { $ne: null },
-    });
+    await this.purgeFile(file);
     return file.id;
+  }
+
+  async purgeDeletedFiles(): Promise<void> {
+    const files = await this.em.find(
+      File,
+      { deletedAt: { $ne: null } },
+      { fields: ['id', 'workspace', 'storageKey'] },
+    );
+    const failures: unknown[] = [];
+    for (const file of files) {
+      try {
+        await this.purgeFile(file);
+      } catch (error) {
+        failures.push(error);
+      }
+    }
+    if (failures.length > 0) {
+      throw new AggregateError(failures, 'Could not clean up deleted files');
+    }
   }
 
   async withUploads<T>(
@@ -284,5 +298,16 @@ export class FileService {
       throw new NotFoundException('File not found');
     }
     return file;
+  }
+
+  private async purgeFile(
+    file: Pick<File, 'id' | 'workspace' | 'storageKey'>,
+  ): Promise<void> {
+    await this.storageService.deleteFile(file.storageKey);
+    await this.em.nativeDelete(File, {
+      id: file.id,
+      workspace: file.workspace.id,
+      deletedAt: { $ne: null },
+    });
   }
 }

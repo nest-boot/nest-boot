@@ -43,6 +43,7 @@ Use `files(first: ...)` and `file(id: ...)` to browse the workspace file library
 Select `File.isUsed` to check for references, or pass `used: false` to list unused files.
 `updateFile` changes the filename, alternative text or metadata. `deleteFile`
 removes a file after it has been removed from all issue and comment Markdown.
+The schedule worker retries storage cleanup for deleted files after an interrupted or failed request.
 Include `![Screenshot](resourceUrl)` in the `description` passed to
 `createIssue` or `updateIssue` to promote a temporary upload automatically.
 Use the `File.url` returned by GraphQL or `![Screenshot](file:<id>)` to reuse an

@@ -59,6 +59,14 @@ const envKeys = [
   'SCHEDULE_QUEUE_PREFIX',
   'STORAGE_BUCKET',
   'STORAGE_REGION',
+  'STORAGE_ACCESS_KEY_ID',
+  'STORAGE_SECRET_ACCESS_KEY',
+  'STORAGE_ENDPOINT_URL',
+  'STORAGE_INTERNAL_ENDPOINT_URL',
+  'STORAGE_ROOT_PATH',
+  'STORAGE_FORCE_PATH_STYLE',
+  'STORAGE_BUCKET_ENDPOINT',
+  'STORAGE_INTERNAL_BUCKET_ENDPOINT',
   'APP_URL',
   'AUTH_URL',
   'APP_SECRET',
@@ -111,9 +119,15 @@ describe('Server application PostgreSQL integration (e2e)', () => {
   let graphqlAgent: Agent;
   const imageFixtures = new Map<string, Buffer>();
   const temporaryImageTokens = new Map<string, string>();
+  const blockedFileDeletes = new Set<string>();
   const fileStorage = createHttpServer((request, response) => {
     const url = new URL(request.url ?? '/', storageBaseUrl);
     if (request.method === 'DELETE') {
+      if (blockedFileDeletes.has(url.pathname)) {
+        response.writeHead(403, { 'content-type': 'application/xml' });
+        response.end('<Error><Code>AccessDenied</Code></Error>');
+        return;
+      }
       imageFixtures.delete(url.pathname);
       response.writeHead(204).end();
       return;
@@ -195,6 +209,16 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       throw new Error('The test storage server is not listening on a TCP port');
     }
     storageBaseUrl = `http://127.0.0.1:${address.port}`;
+    Object.assign(process.env, {
+      STORAGE_ACCESS_KEY_ID: 'example-test-key',
+      STORAGE_SECRET_ACCESS_KEY: 'example-test-secret',
+      STORAGE_ENDPOINT_URL: storageBaseUrl,
+      STORAGE_INTERNAL_ENDPOINT_URL: storageBaseUrl,
+      STORAGE_ROOT_PATH: '',
+      STORAGE_FORCE_PATH_STYLE: 'true',
+      STORAGE_BUCKET_ENDPOINT: 'false',
+      STORAGE_INTERNAL_BUCKET_ENDPOINT: 'false',
+    });
     serverProcess = spawn(
       process.execPath,
       ['--trace-uncaught', 'dist/main.js'],
@@ -205,14 +229,6 @@ describe('Server application PostgreSQL integration (e2e)', () => {
           AGENT_MODEL: 'anthropic/claude-sonnet-4-6',
           ANTHROPIC_BASE_URL: workspaceAgentModel.url,
           ANTHROPIC_API_KEY: 'local-test',
-          STORAGE_ACCESS_KEY_ID: 'example-test-key',
-          STORAGE_SECRET_ACCESS_KEY: 'example-test-secret',
-          STORAGE_ENDPOINT_URL: storageBaseUrl,
-          STORAGE_INTERNAL_ENDPOINT_URL: storageBaseUrl,
-          STORAGE_ROOT_PATH: '',
-          STORAGE_FORCE_PATH_STYLE: 'true',
-          STORAGE_BUCKET_ENDPOINT: 'false',
-          STORAGE_INTERNAL_BUCKET_ENDPOINT: 'false',
         },
       },
     );
@@ -4093,9 +4109,35 @@ describe('Server application PostgreSQL integration (e2e)', () => {
         'response-content-disposition',
       ),
     ).toBe('attachment');
-    expectNoGraphQLErrors(
-      await gql(deleteMutation, { ...scope, variables: { id: standaloneId } }),
+    const notesStoragePath = notesUrl.pathname.replace(
+      '/api/downloads/',
+      '/example-uploads/',
     );
+    blockedFileDeletes.add(notesStoragePath);
+    try {
+      expectGraphQLError(
+        await gql(deleteMutation, {
+          ...scope,
+          variables: { id: standaloneId },
+        }),
+      );
+    } finally {
+      blockedFileDeletes.delete(notesStoragePath);
+    }
+    expect(imageFixtures.has(notesStoragePath)).toBe(true);
+    const tombstone = await gql(fileQuery, {
+      ...scope,
+      variables: { id: standaloneId },
+    });
+    expectNoGraphQLErrors(tombstone);
+    expect(tombstone.body.data.file).toBeNull();
+    await runRetentionSchedules(['FileRetentionScheduler.purgeDeletedFiles']);
+    expect(imageFixtures.has(notesStoragePath)).toBe(false);
+    expect(
+      await migrationOrm.em.execute('select 1 from file where id = ?', [
+        standaloneId,
+      ]),
+    ).toEqual([]);
     const comment = await gql(
       'mutation ($input: CreateCommentInput!) { createComment(input: $input) { id } }',
       { ...scope, variables: { input: { issueId, body: managedDescription } } },
