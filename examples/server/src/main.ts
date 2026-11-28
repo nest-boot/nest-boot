@@ -1,5 +1,7 @@
+import { JwtService } from '@nest-boot/jwt';
 import { Logger } from '@nest-boot/logger';
 import { ZodValidationPipe } from '@nest-boot/validator';
+import { RequestMethod } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 
 import { AppModule } from '@/app/app.module.js';
@@ -13,7 +15,10 @@ async function bootstrap() {
     cors: true,
   });
 
-  app.setGlobalPrefix('api');
+  const { jwksPath } = app.get(JwtService);
+  app.setGlobalPrefix('api', {
+    exclude: [{ path: jwksPath, method: RequestMethod.GET }],
+  });
 
   const logger = await app.resolve(Logger);
 

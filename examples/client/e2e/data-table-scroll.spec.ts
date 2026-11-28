@@ -80,7 +80,7 @@ test("wide tables scroll inside their cards and keep pagination visible", async 
   ).toBeVisible();
   await scrollTable();
 
-  await page.goto(`/workspaces/${workspace.id}/members`);
+  await page.goto(`/workspaces/${workspace.slug}/members`);
   await expect(
     page.getByRole("button", { name: "Open row actions", exact: true }),
   ).toHaveCount(0);
@@ -89,6 +89,6 @@ test("wide tables scroll inside their cards and keep pagination visible", async 
     .getByRole("cell", { name: "Table scroll owner", exact: false })
     .click();
   await expect(page).toHaveURL(
-    new RegExp(`/workspaces/${workspace.id}/members/[^/]+$`),
+    new RegExp(`/workspaces/${workspace.slug}/members/[^/]+$`),
   );
 });

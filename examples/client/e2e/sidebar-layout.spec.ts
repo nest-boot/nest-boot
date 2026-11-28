@@ -20,7 +20,7 @@ test("user, admin and workspace layouts keep account actions in a collapsible fu
   for (const path of [
     "/user/profile",
     "/admin",
-    `/workspaces/${workspace.id}/settings`,
+    `/workspaces/${workspace.slug}/settings`,
   ]) {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(path);

@@ -22,14 +22,18 @@ test.describe("API keys", () => {
       email: `${seed}-owner@example.com`,
       name: "Workspace Owner",
     });
-    const workspaceId = await createFirstWorkspace(page, seed);
+    const { slug: workspaceSlug } = await createFirstWorkspace(page, seed);
     const context = await browser.newContext();
     try {
       const issuer = await context.newPage();
       const email = `${seed}-issuer@example.com`;
       await registerUserByApi(issuer.request, { email, name: "Key Issuer" });
-      const memberId = await addWorkspaceMemberByApi(page, workspaceId, email);
-      const headers = { "x-workspace": workspaceId };
+      const memberId = await addWorkspaceMemberByApi(
+        page,
+        workspaceSlug,
+        email,
+      );
+      const headers = { "x-workspace": workspaceSlug };
       await graphqlRequest(
         page.request,
         `mutation ($id: ID!, $input: SetWorkspaceMemberPermissionsInput!) {
@@ -46,7 +50,7 @@ test.describe("API keys", () => {
         },
         headers,
       );
-      await issuer.goto(`/workspaces/${workspaceId}/api-keys/create`);
+      await issuer.goto(`/workspaces/${workspaceSlug}/api-keys/create`);
       await expect(
         issuer.getByRole("tab", { name: "You", exact: true }),
       ).toHaveAttribute("aria-selected", "true");
@@ -111,7 +115,7 @@ test.describe("API keys", () => {
       email: `${seed}-owner@example.com`,
       name: "Key Owner",
     });
-    const workspaceId = await createFirstWorkspace(
+    const { slug: workspaceSlug } = await createFirstWorkspace(
       page,
       `Limited keys ${seed}`,
     );
@@ -123,7 +127,7 @@ test.describe("API keys", () => {
         email,
         name: "Limited Key Issuer",
       });
-      const id = await addWorkspaceMemberByApi(page, workspaceId, email);
+      const id = await addWorkspaceMemberByApi(page, workspaceSlug, email);
       await graphqlRequest(
         page.request,
         `mutation ($id: ID!, $input: SetWorkspaceMemberPermissionsInput!) {
@@ -141,9 +145,9 @@ test.describe("API keys", () => {
             ],
           },
         },
-        { "x-workspace": workspaceId },
+        { "x-workspace": workspaceSlug },
       );
-      await issuerPage.goto(`/workspaces/${workspaceId}/api-keys`);
+      await issuerPage.goto(`/workspaces/${workspaceSlug}/api-keys`);
       await issuerPage
         .getByRole("button", { name: "Create", exact: true })
         .click();
@@ -193,8 +197,8 @@ test.describe("API keys", () => {
       email: `${seed}@example.com`,
       name: "Key Owner",
     });
-    const workspaceId = await createFirstWorkspace(page, seed);
-    const headers = { "x-workspace": workspaceId };
+    const { slug: workspaceSlug } = await createFirstWorkspace(page, seed);
+    const headers = { "x-workspace": workspaceSlug };
     const { addWorkspaceMember } = await graphqlRequest<{
       addWorkspaceMember: { id: string };
     }>(
@@ -236,7 +240,7 @@ test.describe("API keys", () => {
         { id },
         headers,
       );
-    await page.goto(`/workspaces/${workspaceId}/api-keys/create`);
+    await page.goto(`/workspaces/${workspaceSlug}/api-keys/create`);
     await page
       .getByRole("tab", { name: "Service account", exact: true })
       .click();
@@ -264,7 +268,7 @@ test.describe("API keys", () => {
       member: { __typename: "WorkspaceMember", id: addWorkspaceMember.id },
     });
 
-    await page.goto(`/workspaces/${workspaceId}/api-keys/create`);
+    await page.goto(`/workspaces/${workspaceSlug}/api-keys/create`);
     await page
       .getByRole("tab", { name: "Service account", exact: true })
       .click();
@@ -321,7 +325,7 @@ test.describe("API keys", () => {
       roles: ["MEMBER"],
       permissions: [],
     });
-    await page.goto(`/workspaces/${workspaceId}/api-keys/create`);
+    await page.goto(`/workspaces/${workspaceSlug}/api-keys/create`);
     await page
       .getByRole("tab", { name: "Service account", exact: true })
       .click();
@@ -366,7 +370,7 @@ test.describe("API keys", () => {
       name: "Workspace API Key Owner",
     });
 
-    const workspaceId = await createFirstWorkspace(
+    const { slug: workspaceSlug } = await createFirstWorkspace(
       page,
       `API Key 工作空间 ${seed}`,
     );
@@ -376,7 +380,7 @@ test.describe("API keys", () => {
       .getByRole("link", { name: "API Keys", exact: true })
       .click();
     await expect(page).toHaveURL(
-      new RegExp(`/workspaces/${workspaceId}/api-keys(\\?.*)?$`),
+      new RegExp(`/workspaces/${workspaceSlug}/api-keys(\\?.*)?$`),
     );
 
     await exerciseApiKeyLifecycle(page, {
@@ -425,7 +429,7 @@ test.describe("API keys", () => {
       email: `${seed}@example.com`,
       name: "Scoped key owner",
     });
-    const workspaceId = await createFirstWorkspace(page, seed);
+    const { slug: workspaceSlug } = await createFirstWorkspace(page, seed);
     const otherWorkspace = await createWorkspaceByApi(page, `${seed}-other`);
     const { createWorkspaceApiKey: memberKey } = await graphqlRequest<{
       createWorkspaceApiKey: { entity: { id: string } };
@@ -435,7 +439,7 @@ test.describe("API keys", () => {
       createWorkspaceApiKey(input: { name: "Workspace scoped key", permissions: [] }) { entity { id } }
     }`,
       {},
-      { "x-workspace": workspaceId },
+      { "x-workspace": workspaceSlug },
     );
     const { createUserApiKey: userKey } = await graphqlRequest<{
       createUserApiKey: { entity: { id: string } };
@@ -446,23 +450,25 @@ test.describe("API keys", () => {
     }`,
     );
     await page.goto(
-      `/workspaces/${workspaceId}/api-keys/${memberKey.entity.id}`,
+      `/workspaces/${workspaceSlug}/api-keys/${memberKey.entity.id}`,
     );
     await expect(page.getByLabel("Name", { exact: true })).toHaveValue(
       "Workspace scoped key",
     );
     await page.goto(
-      `/workspaces/${otherWorkspace.id}/api-keys/${memberKey.entity.id}`,
+      `/workspaces/${otherWorkspace.slug}/api-keys/${memberKey.entity.id}`,
     );
     await expect(page).toHaveURL(
-      new RegExp(`/workspaces/${otherWorkspace.id}/api-keys(?:\\?.*)?$`),
+      new RegExp(`/workspaces/${otherWorkspace.slug}/api-keys(?:\\?.*)?$`),
     );
     await expect(page.getByLabel("Name", { exact: true })).toHaveCount(0);
     await page.goto(`/user/api-keys/${memberKey.entity.id}`);
     await expect(page).toHaveURL(/\/user\/api-keys(\?.*)?$/);
-    await page.goto(`/workspaces/${workspaceId}/api-keys/${userKey.entity.id}`);
+    await page.goto(
+      `/workspaces/${workspaceSlug}/api-keys/${userKey.entity.id}`,
+    );
     await expect(page).toHaveURL(
-      new RegExp(`/workspaces/${workspaceId}/api-keys(?:\\?.*)?$`),
+      new RegExp(`/workspaces/${workspaceSlug}/api-keys(?:\\?.*)?$`),
     );
 
     const otherContext = await browser.newContext();

@@ -4,6 +4,14 @@
     "description": "Select or deselect all permissions at once",
     "name": "All Permissions"
   },
+  "project_management_read": {
+    "name": "View Projects and Issues",
+    "description": "View workflow states, projects, and issues in the current workspace"
+  },
+  "project_management_write": {
+    "name": "Create Projects and Issues",
+    "description": "Create projects, and issues. Edit and archive issues. Move projects and issues to the trash or restore them."
+  },
   "user_create": {
     "name": "Create Users",
     "description": "Create user accounts"

@@ -1,11 +1,19 @@
+import assert from 'node:assert/strict';
 import {
   type ChildProcessWithoutNullStreams,
   execFile,
   spawn,
 } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import {
+  createPublicKey,
+  type JsonWebKey,
+  randomUUID,
+  verify,
+} from 'node:crypto';
 import { readdir } from 'node:fs/promises';
+import { Agent, createServer as createHttpServer } from 'node:http';
 import { createServer } from 'node:net';
+import { basename } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 
@@ -14,10 +22,11 @@ import {
   MikroORM,
   PostgreSqlDriver,
 } from '@mikro-orm/postgresql';
-import { Queue as BullmqQueue } from 'bullmq';
+import { QueueManager } from '@nest-boot/queue';
+import { NestFactory } from '@nestjs/core';
 import request from 'supertest';
 
-import { ReportQueue } from '../../src/app/reports/report.queue.js';
+import { startWorkspaceAgentModel } from '../workspace-agent-model.fixture.js';
 
 interface DbProbe {
   id: number;
@@ -47,6 +56,17 @@ const envKeys = [
   'DB_URL',
   'DATABASE_URL',
   'REDIS_URL',
+  'SCHEDULE_QUEUE_PREFIX',
+  'STORAGE_BUCKET',
+  'STORAGE_REGION',
+  'STORAGE_ACCESS_KEY_ID',
+  'STORAGE_SECRET_ACCESS_KEY',
+  'STORAGE_ENDPOINT_URL',
+  'STORAGE_INTERNAL_ENDPOINT_URL',
+  'STORAGE_ROOT_PATH',
+  'STORAGE_FORCE_PATH_STYLE',
+  'STORAGE_BUCKET_ENDPOINT',
+  'STORAGE_INTERNAL_BUCKET_ENDPOINT',
   'APP_URL',
   'AUTH_URL',
   'APP_SECRET',
@@ -92,10 +112,78 @@ type MigrationConstructor = new () => MigrationInstance;
 describe('Server application PostgreSQL integration (e2e)', () => {
   let migrationOrm: AdminOrm;
   let serverProcess: ChildProcessWithoutNullStreams;
-  let workerProcess: ChildProcessWithoutNullStreams;
-  let workerOutput = '';
   let serverOutput = '';
   let baseUrl: string;
+  let storageBaseUrl: string;
+  let clientIndex = 0;
+  let graphqlAgent: Agent;
+  const imageFixtures = new Map<string, Buffer>();
+  const temporaryImageTokens = new Map<string, string>();
+  const blockedFileDeletes = new Set<string>();
+  const fileStorage = createHttpServer((request, response) => {
+    const url = new URL(request.url ?? '/', storageBaseUrl);
+    if (request.method === 'DELETE') {
+      if (blockedFileDeletes.has(url.pathname)) {
+        response.writeHead(403, { 'content-type': 'application/xml' });
+        response.end('<Error><Code>AccessDenied</Code></Error>');
+        return;
+      }
+      imageFixtures.delete(url.pathname);
+      response.writeHead(204).end();
+      return;
+    }
+    const source = request.headers['x-amz-copy-source'];
+    if (request.method === 'PUT' && typeof source === 'string') {
+      const image = imageFixtures.get(
+        `/${decodeURIComponent(source).replace(/^\//, '')}`,
+      );
+      if (image) {
+        imageFixtures.set(url.pathname, image);
+        response.writeHead(200, { 'content-type': 'application/xml' });
+        response.end(
+          '<CopyObjectResult><ETag>"example"</ETag></CopyObjectResult>',
+        );
+        return;
+      }
+    }
+    const image = imageFixtures.get(url.pathname);
+    if (!image) {
+      response.writeHead(404, { 'content-type': 'application/xml' });
+      response.end('<Error><Code>NoSuchKey</Code></Error>');
+      return;
+    }
+    if (request.method === 'HEAD') {
+      response.writeHead(200, {
+        'content-length': image.length,
+        'content-type': url.pathname.endsWith('.txt')
+          ? 'text/plain'
+          : 'image/png',
+        'x-amz-meta-storage-upload-token':
+          temporaryImageTokens.get(url.pathname) ?? '',
+      });
+      response.end();
+      return;
+    }
+    response.writeHead(200, {
+      'cache-control': url.searchParams.get('response-cache-control') ?? '',
+      'content-type':
+        url.searchParams.get('response-content-type') ?? 'image/png',
+    });
+    response.end(image);
+  });
+  let workspaceAgentModel: Awaited<ReturnType<typeof startWorkspaceAgentModel>>;
+
+  beforeEach(() => {
+    // Independent cases get their own per-IP rate limit budget.
+    const subnet = Math.floor(clientIndex / 254);
+    const host = (clientIndex % 254) + 1;
+    graphqlAgent = new Agent({ localAddress: `127.0.${subnet}.${host}` });
+    clientIndex++;
+  });
+
+  afterEach(() => {
+    graphqlAgent.destroy();
+  });
 
   beforeAll(async () => {
     setTestEnv();
@@ -112,50 +200,55 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     process.env.PORT = String(port);
     baseUrl = `http://127.0.0.1:${port}`;
     process.env.AUTH_URL = baseUrl;
+    workspaceAgentModel = await startWorkspaceAgentModel();
+    await new Promise<void>((resolve) =>
+      fileStorage.listen(0, '127.0.0.1', resolve),
+    );
+    const address = fileStorage.address();
+    if (!address || typeof address === 'string') {
+      throw new Error('The test storage server is not listening on a TCP port');
+    }
+    storageBaseUrl = `http://127.0.0.1:${address.port}`;
+    Object.assign(process.env, {
+      STORAGE_ACCESS_KEY_ID: 'example-test-key',
+      STORAGE_SECRET_ACCESS_KEY: 'example-test-secret',
+      STORAGE_ENDPOINT_URL: storageBaseUrl,
+      STORAGE_INTERNAL_ENDPOINT_URL: storageBaseUrl,
+      STORAGE_ROOT_PATH: '',
+      STORAGE_FORCE_PATH_STYLE: 'true',
+      STORAGE_BUCKET_ENDPOINT: 'false',
+      STORAGE_INTERNAL_BUCKET_ENDPOINT: 'false',
+    });
     serverProcess = spawn(
       process.execPath,
       ['--trace-uncaught', 'dist/main.js'],
       {
         cwd: process.cwd(),
-        env: createServerEnv(),
+        env: {
+          ...createServerEnv(),
+          AGENT_MODEL: 'anthropic/claude-sonnet-4-6',
+          ANTHROPIC_BASE_URL: workspaceAgentModel.url,
+          ANTHROPIC_API_KEY: 'local-test',
+        },
       },
     );
-    serverProcess.stdout.on('data', (chunk) => {
+    serverProcess.stdout.on('data', (chunk: Buffer) => {
       serverOutput += chunk.toString();
     });
-    serverProcess.stderr.on('data', (chunk) => {
+    serverProcess.stderr.on('data', (chunk: Buffer) => {
       serverOutput += chunk.toString();
     });
 
     await waitForServer(baseUrl, serverProcess, () => serverOutput);
-    workerProcess = spawn(process.execPath, ['dist/cli.js', 'queue', 'start'], {
-      cwd: process.cwd(),
-      env: createServerEnv(),
-    });
-    workerProcess.stdout.on('data', (chunk) => {
-      workerOutput += chunk.toString();
-    });
-    workerProcess.stderr.on('data', (chunk) => {
-      workerOutput += chunk.toString();
-    });
-    await vi.waitFor(
-      () => {
-        if (workerProcess.exitCode !== null) {
-          throw new Error(workerOutput);
-        }
-        expect(workerOutput).toContain('Queue workers running:');
-      },
-      { timeout: 15_000 },
-    );
   }, 60_000);
 
   afterAll(async () => {
-    if (workerProcess) {
-      await stopServer(workerProcess);
-    }
     if (serverProcess) {
       await stopServer(serverProcess);
     }
+
+    workspaceAgentModel?.server.close();
+    fileStorage.close();
 
     if (migrationOrm) {
       await migrationOrm.close(true);
@@ -165,139 +258,1194 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     restoreEnv();
   }, 30_000);
 
+  /**
+   * Loads the workspace states using the example GraphQL endpoint.
+   * @param scope - Workspace and authentication for the request.
+   * @returns The ordered workflow states.
+   */
+  async function workspaceStates(scope: Parameters<typeof gql>[1]) {
+    const response = await gql(
+      'query { selectedWorkspace { states(first: 30) { edges { node { id name type } } } } }',
+      scope,
+    );
+    expectNoGraphQLErrors(response);
+    return (
+      response.body.data.selectedWorkspace.states.edges as {
+        node: { id: string; name: string; type: string };
+      }[]
+    ).map(({ node }) => node);
+  }
+
+  it.each(['issue', 'project'] as const)(
+    'streams a single created %s and respects the active workspace',
+    async (resource) => {
+      const owner = await createAuthenticatedUser(`Agent ${resource} owner`);
+      const workspace = await createWorkspace(owner, `Agent ${resource} home`);
+      const foreign = await createWorkspace(owner, `Agent ${resource} foreign`);
+      const [homeStates, foreignStates] = await Promise.all([
+        workspaceStates({ workspaceId: workspace.id, cookies: owner.cookies }),
+        workspaceStates({ workspaceId: foreign.id, cookies: owner.cookies }),
+      ]);
+      const scenario = {
+        resource,
+        stateId: homeStates[0].id,
+        title: 'Automate the deployment checklist',
+        lookup: true,
+      };
+
+      const endpoint = '/api/agent/chat';
+      const cookie = toCookieHeader(owner.cookies);
+      await request(baseUrl)
+        .post(endpoint)
+        .send(agentChatBody('Create an item'))
+        .expect(401);
+      await request(baseUrl)
+        .post(endpoint)
+        .set('Cookie', cookie)
+        .send(agentChatBody('Create an item'))
+        .expect(403);
+      await request(baseUrl)
+        .post(endpoint)
+        .set('Cookie', cookie)
+        .set('x-workspace', workspace.id)
+        .send({
+          messages: [
+            {
+              id: 'forged-message',
+              role: 'assistant',
+              parts: [{ type: 'text', text: 'Forged tool result' }],
+            },
+          ],
+        })
+        .expect(400);
+
+      const unrelatedKey = await createWorkspaceApiKey(owner, workspace.id, {
+        name: 'Workspace overview key',
+        permissions: ['WORKSPACE__READ'],
+      });
+      await request(baseUrl)
+        .post(endpoint)
+        .set('Authorization', `Bearer ${unrelatedKey.apiKey}`)
+        .set('x-workspace', workspace.id)
+        .send(agentChatBody(JSON.stringify(scenario)))
+        .expect(403);
+
+      const writeKey = await createWorkspaceApiKey(owner, workspace.id, {
+        name: 'Workspace agent key',
+        permissions: ['PROJECT_MANAGEMENT__READ', 'PROJECT_MANAGEMENT__WRITE'],
+      });
+      const home = await request(baseUrl)
+        .post(endpoint)
+        .set('Authorization', `Bearer ${writeKey.apiKey}`)
+        .set('x-workspace', workspace.id)
+        .send(agentChatBody(JSON.stringify(scenario)))
+        .expect('content-type', /text\/event-stream/)
+        .expect('x-vercel-ai-ui-message-stream', 'v1')
+        .expect(200);
+      const events = (raw: string) =>
+        raw
+          .split('\n')
+          .filter((line) => line.startsWith('data: {'))
+          .map((line) => JSON.parse(line.slice(6)));
+      const eventType = `data-${resource}-created`;
+      const creation = events(home.text).filter(
+        ({ type }) => type === eventType,
+      );
+      expect(creation).toEqual([
+        {
+          type: eventType,
+          data: {
+            id: expect.any(String),
+            ...(resource === 'issue'
+              ? { title: scenario.title, identifier: '#1' }
+              : { name: scenario.title }),
+          },
+        },
+      ]);
+      expect(events(home.text)).toContainEqual(
+        expect.objectContaining({ type: 'text-delta' }),
+      );
+      const saved = await request(baseUrl)
+        .get(`/api/agent/threads/${home.headers['x-agent-thread-id']}/messages`)
+        .set('Authorization', `Bearer ${writeKey.apiKey}`)
+        .set('x-workspace', workspace.id)
+        .expect(200);
+      expect(
+        saved.body.messages.flatMap(
+          (message: { parts: unknown[] }) => message.parts,
+        ),
+      ).toContainEqual(creation[0]);
+      const lookups = JSON.stringify(
+        workspaceAgentModel.lookupResults.filter(
+          (result) => result.resource === resource,
+        ),
+      );
+      expect(lookups).toContain(scenario.stateId);
+      expect(lookups).not.toContain(foreignStates[0].id);
+
+      if (resource === 'issue') {
+        const blocked = await request(baseUrl)
+          .post(endpoint)
+          .set('Cookie', cookie)
+          .set('x-workspace', workspace.id)
+          .send(
+            agentChatBody(
+              JSON.stringify({
+                ...scenario,
+                stateId: foreignStates[0].id,
+                title: 'Cross-workspace attempt',
+                lookup: false,
+              }),
+            ),
+          )
+          .expect(200);
+        expect(events(blocked.text)).not.toContainEqual(
+          expect.objectContaining({ type: eventType }),
+        );
+      }
+
+      const list = `query {
+      resources: ${resource === 'issue' ? 'issues' : 'projects'}(first: 10) {
+        edges { node { id label: ${resource === 'issue' ? 'title' : 'name'} } }
+      }
+    }`;
+      const homeResources = await gql(list, {
+        workspaceId: workspace.id,
+        cookies: owner.cookies,
+      });
+      const foreignResources = await gql(list, {
+        workspaceId: foreign.id,
+        cookies: owner.cookies,
+      });
+      expectNoGraphQLErrors(homeResources);
+      expectNoGraphQLErrors(foreignResources);
+      expect(homeResources.body.data.resources.edges).toEqual([
+        { node: { id: creation[0].data.id, label: scenario.title } },
+      ]);
+      expect(foreignResources.body.data.resources.edges).toEqual([]);
+    },
+  );
+
+  it('uses GraphQL-equivalent workspace queries and mutations through agent tools', async () => {
+    const owner = await createAuthenticatedUser('Agent tools owner');
+    const workspace = await createWorkspace(owner, 'Agent tools home');
+    const foreign = await createWorkspace(owner, 'Agent tools foreign');
+    /**
+     * Creates a project and issue through the GraphQL entry points.
+     * @param workspaceId - Workspace to seed.
+     * @param title - Name for the project and issue.
+     * @returns The seeded resource IDs.
+     */
+    async function seed(workspaceId: string, title: string) {
+      const options = { workspaceId, cookies: owner.cookies };
+      const [{ id: stateId }] = await workspaceStates(options);
+      const project = await gql(
+        'mutation($input: CreateProjectInput!) { createProject(input: $input) { id } }',
+        {
+          ...options,
+          variables: { input: { name: title } },
+        },
+      );
+      expectNoGraphQLErrors(project);
+      const projectId = project.body.data.createProject.id as string;
+      const issue = await gql(
+        'mutation($input: CreateIssueInput!) { createIssue(input: $input) { id } }',
+        {
+          ...options,
+          variables: {
+            input: { title, stateId, projectId, priority: 0 },
+          },
+        },
+      );
+      expectNoGraphQLErrors(issue);
+      return {
+        projectId,
+        issueId: issue.body.data.createIssue.id as string,
+      };
+    }
+    const home = await seed(workspace.id, 'Workspace release');
+    const other = await seed(foreign.id, 'Foreign release');
+    const reader = await createWorkspaceApiKey(owner, workspace.id, {
+      name: 'Agent query key',
+      permissions: ['PROJECT_MANAGEMENT__READ'],
+    });
+    const writer = await createWorkspaceApiKey(owner, workspace.id, {
+      name: 'Agent mutation key',
+      permissions: ['PROJECT_MANAGEMENT__READ', 'PROJECT_MANAGEMENT__WRITE'],
+    });
+    interface ScriptCall {
+      name: string;
+      arguments: Record<string, unknown>;
+    }
+    /**
+     * Drives the agent through a prescribed sequence of tool calls.
+     * @param calls - Tool names and arguments the model should return.
+     * @param apiKey - Workspace key, or omit it to use the owner session.
+     * @returns The tools offered to the model and their results.
+     */
+    async function runTools(calls: ScriptCall[], apiKey?: string) {
+      const scriptId = randomUUID();
+      await request(baseUrl)
+        .post('/api/agent/chat')
+        .set(
+          apiKey
+            ? { Authorization: `Bearer ${apiKey}` }
+            : { Cookie: toCookieHeader(owner.cookies) },
+        )
+        .set('x-workspace', workspace.id)
+        .send(agentChatBody(JSON.stringify({ scriptId, calls })))
+        .expect(200);
+      const run = workspaceAgentModel.runs.get(scriptId);
+      expect(run?.outputs).toHaveLength(calls.length);
+      return {
+        available: run?.available,
+        outputs: run?.outputs.map((output) =>
+          typeof output === 'string' ? JSON.parse(output) : output,
+        ),
+      };
+    }
+    const read = await runTools(
+      [
+        {
+          name: 'listIssues',
+          arguments: { number: 1, first: 1 },
+        },
+        { name: 'countIssues', arguments: { number: 1 } },
+        {
+          name: 'listProjects',
+          arguments: { name: 'Workspace release' },
+        },
+        { name: 'countProjects', arguments: { name: 'Workspace release' } },
+      ],
+      reader.apiKey,
+    );
+    expect(read.available).toEqual(
+      expect.arrayContaining(['getIssue', 'getProject', 'listWorkflowStates']),
+    );
+    expect(read.available).not.toContain('updateIssue');
+    expect(read.available).not.toContain('moveIssue');
+    expect(read.available).not.toContain('deleteIssue');
+    expect(read.available).not.toContain('archiveProject');
+    expect(read.available).not.toContain('updateProject');
+    expect(read.available).not.toContain('createWorkflowState');
+    expect(read.outputs).toEqual([
+      {
+        issues: [
+          expect.objectContaining({
+            id: home.issueId,
+            projectId: home.projectId,
+          }),
+        ],
+        nextCursor: null,
+      },
+      { count: 1, precision: 'EXACT' },
+      {
+        projects: [
+          {
+            id: home.projectId,
+            name: 'Workspace release',
+            archivedAt: null,
+            deletedAt: null,
+          },
+        ],
+        nextCursor: null,
+      },
+      { count: 1, precision: 'EXACT' },
+    ]);
+    const isolated = await runTools(
+      [
+        { name: 'listIssues', arguments: { number: 500 } },
+        { name: 'getProject', arguments: { id: other.projectId } },
+        { name: 'listIssues', arguments: { projectId: home.projectId } },
+      ],
+      reader.apiKey,
+    );
+    expect(isolated.outputs).toEqual([
+      { issues: [], nextCursor: null },
+      null,
+      {
+        issues: [expect.objectContaining({ id: home.issueId })],
+        nextCursor: null,
+      },
+    ]);
+    const discussion = 'Verify the deployment checklist';
+    const createDiscussion = await runTools([
+      {
+        name: 'createComment',
+        arguments: { issueId: home.issueId, body: discussion },
+      },
+      { name: 'listComments', arguments: { issueId: home.issueId } },
+      {
+        name: 'createLabel',
+        arguments: { name: 'Deployment', color: '#245988' },
+      },
+      { name: 'listFiles', arguments: {} },
+    ]);
+    expect(createDiscussion.outputs).toEqual([
+      { id: expect.any(String), body: discussion },
+      {
+        comments: [{ id: expect.any(String), body: discussion }],
+        nextCursor: null,
+      },
+      expect.objectContaining({ id: expect.any(String), name: 'Deployment' }),
+      { files: [], nextCursor: null },
+    ]);
+    const labelId = createDiscussion.outputs?.[2].id as string;
+    const labelAssignment = await runTools([
+      {
+        name: 'setIssueLabels',
+        arguments: { issueId: home.issueId, labelIds: [labelId] },
+      },
+      { name: 'listLabels', arguments: { issueId: home.issueId } },
+    ]);
+    expect(labelAssignment.outputs).toEqual([
+      [expect.objectContaining({ id: labelId })],
+      { labels: [expect.objectContaining({ id: labelId })], nextCursor: null },
+    ]);
+    const readContent = await runTools(
+      [
+        { name: 'listComments', arguments: { issueId: home.issueId } },
+        { name: 'getLabel', arguments: { id: labelId } },
+        { name: 'listFiles', arguments: {} },
+      ],
+      reader.apiKey,
+    );
+    expect(readContent.available).toEqual(
+      expect.arrayContaining(['listComments', 'getLabel', 'listFiles']),
+    );
+    for (const name of [
+      'createComment',
+      'createLabel',
+      'setIssueLabels',
+      'createFile',
+      'deleteFile',
+    ]) {
+      expect(readContent.available).not.toContain(name);
+    }
+    expect(readContent.outputs).toEqual([
+      {
+        comments: [expect.objectContaining({ body: discussion })],
+        nextCursor: null,
+      },
+      expect.objectContaining({ id: labelId }),
+      { files: [], nextCursor: null },
+    ]);
+    const update = await runTools(
+      [
+        {
+          name: 'updateIssue',
+          arguments: {
+            id: home.issueId,
+            input: { title: 'Release notes', projectId: null },
+          },
+        },
+        { name: 'getIssue', arguments: { id: home.issueId } },
+      ],
+      writer.apiKey,
+    );
+    expect(update.available).toContain('updateIssue');
+    expect(update.outputs).toEqual(
+      Array.from({ length: 2 }, () =>
+        expect.objectContaining({
+          id: home.issueId,
+          title: 'Release notes',
+          projectId: null,
+        }),
+      ),
+    );
+    const workspaceScope = {
+      workspaceId: workspace.id,
+      cookies: owner.cookies,
+    };
+    const [{ id: stateId }] = await workspaceStates(workspaceScope);
+    const anchor = await gql(
+      'mutation($input: CreateIssueInput!) { createIssue(input: $input) { id } }',
+      {
+        ...workspaceScope,
+        variables: { input: { title: 'Reorder anchor', stateId, priority: 0 } },
+      },
+    );
+    expectNoGraphQLErrors(anchor);
+    const neighborId = anchor.body.data.createIssue.id as string;
+    const manualOrder = await runTools(
+      [
+        {
+          name: 'moveIssue',
+          arguments: {
+            id: home.issueId,
+            input: { beforeId: neighborId },
+          },
+        },
+        { name: 'listIssues', arguments: { orderBy: 'POSITION' } },
+      ],
+      writer.apiKey,
+    );
+    expect(manualOrder.available).toContain('moveIssue');
+    expect(manualOrder.outputs).toEqual([
+      expect.objectContaining({ id: home.issueId }),
+      {
+        issues: [
+          expect.objectContaining({ id: home.issueId }),
+          expect.objectContaining({ id: neighborId }),
+        ],
+        nextCursor: null,
+      },
+    ]);
+    const lifecycle = await runTools(
+      [
+        { name: 'archiveIssue', arguments: { id: home.issueId } },
+        { name: 'deleteIssue', arguments: { id: home.issueId } },
+        { name: 'unarchiveIssue', arguments: { id: home.issueId } },
+      ],
+      writer.apiKey,
+    );
+    expect(lifecycle.outputs).toEqual([
+      expect.objectContaining({ archivedAt: expect.any(String) }),
+      { id: home.issueId },
+      expect.objectContaining({
+        id: home.issueId,
+        archivedAt: null,
+        deletedAt: null,
+      }),
+    ]);
+    const projectLifecycle = await runTools(
+      [
+        { name: 'deleteProject', arguments: { id: home.projectId } },
+        { name: 'getProject', arguments: { id: home.projectId } },
+        { name: 'unarchiveProject', arguments: { id: home.projectId } },
+        { name: 'getProject', arguments: { id: home.projectId } },
+      ],
+      writer.apiKey,
+    );
+    expect(projectLifecycle.outputs).toEqual([
+      { id: home.projectId },
+      expect.objectContaining({
+        id: home.projectId,
+        deletedAt: expect.any(String),
+      }),
+      { id: home.projectId },
+      expect.objectContaining({ id: home.projectId, deletedAt: null }),
+    ]);
+    const projectChanges = await runTools(
+      [
+        {
+          name: 'updateProject',
+          arguments: {
+            id: home.projectId,
+            input: { name: 'Release planning' },
+          },
+        },
+        { name: 'archiveProject', arguments: { id: home.projectId } },
+        { name: 'listProjects', arguments: { includeArchived: true } },
+      ],
+      writer.apiKey,
+    );
+    expect(projectChanges.outputs).toEqual([
+      { id: home.projectId, name: 'Release planning', archivedAt: null },
+      {
+        id: home.projectId,
+        name: 'Release planning',
+        archivedAt: expect.any(String),
+      },
+      {
+        projects: [
+          {
+            id: home.projectId,
+            name: 'Release planning',
+            archivedAt: expect.any(String),
+            deletedAt: null,
+          },
+        ],
+        nextCursor: null,
+      },
+    ]);
+    const assignees = await runTools([
+      { name: 'listIssueAssignees', arguments: {} },
+    ]);
+    expect(assignees.outputs).toEqual([
+      {
+        members: [{ id: expect.any(String), name: 'Agent tools owner' }],
+        nextCursor: null,
+      },
+    ]);
+    const states = await runTools([
+      { name: 'listWorkflowStates', arguments: {} },
+    ]);
+    expect(states.outputs).toEqual([
+      {
+        states: expect.arrayContaining([
+          expect.objectContaining({ name: 'Backlog' }),
+        ]),
+      },
+    ]);
+  });
+
+  it('scopes shared and personal skills to the workspace and refreshes chat skills per request', async () => {
+    const owner = await createAuthenticatedUser('Skill owner');
+    const contributor = await createAuthenticatedUser('Skill contributor');
+    const workspace = await createWorkspace(owner, 'Skill workspace');
+    const foreign = await createWorkspace(owner, 'Other skill workspace');
+    const member = await addWorkspaceMember(
+      owner,
+      workspace.id,
+      contributor.email,
+    );
+    const ownerScope = { cookies: owner.cookies, workspaceId: workspace.id };
+    const memberScope = {
+      cookies: contributor.cookies,
+      workspaceId: workspace.id,
+    };
+    const foreignScope = { ...ownerScope, workspaceId: foreign.id };
+    const fields =
+      'id instructions member { id } createdBy { id } updatedBy { id }';
+    const create = `mutation ($input: CreateAgentSkillInput!) { createAgentSkill(input: $input) { ${fields} } }`;
+    const update = `mutation ($id: ID!, $input: UpdateAgentSkillInput!) { updateAgentSkill(id: $id, input: $input) { ${fields} } }`;
+    const remove = 'mutation ($id: ID!) { deleteAgentSkill(id: $id) }';
+    const input = {
+      name: 'issue-writing',
+      title: 'Issue writing',
+      description: 'Guidance for drafting issues.',
+      instructions: '# Shared checklist',
+    };
+    const shared = await gql(create, {
+      ...ownerScope,
+      variables: { input: { ...input, shared: true } },
+    });
+    expectNoGraphQLErrors(shared);
+    expect(shared.body.data.createAgentSkill.member).toBeNull();
+    const sharedId = shared.body.data.createAgentSkill.id as string;
+    const personalInput = { ...input, instructions: '# Personal checklist' };
+    const personal = await gql(create, {
+      ...memberScope,
+      variables: { input: personalInput },
+    });
+    expectNoGraphQLErrors(personal);
+    const personalId = personal.body.data.createAgentSkill.id as string;
+    expect(personal.body.data.createAgentSkill).toEqual({
+      id: personalId,
+      member: { id: member.id },
+      createdBy: { id: member.id },
+      updatedBy: { id: member.id },
+      instructions: personalInput.instructions,
+    });
+
+    for (const [scope, ids] of [
+      [ownerScope, [sharedId]],
+      [memberScope, [sharedId, personalId]],
+      [foreignScope, []],
+    ] as const) {
+      const response = await gql(
+        'query { agentSkills(first: 10) { edges { node { id } } } }',
+        scope,
+      );
+      expectNoGraphQLErrors(response);
+      expect(response.body.data.agentSkills.edges).toHaveLength(ids.length);
+      expect(response.body.data.agentSkills.edges).toEqual(
+        expect.arrayContaining(ids.map((id) => ({ node: { id } }))),
+      );
+    }
+    const nested = await gql(
+      'query { selectedWorkspace { agentSkills(first: 1) { edges { node { id } } } } currentWorkspaceMember { agentSkills(first: 1) { edges { node { id } } } } }',
+      memberScope,
+    );
+    expectNoGraphQLErrors(nested);
+    expect(nested.body.data).toEqual({
+      selectedWorkspace: {
+        agentSkills: { edges: [{ node: { id: sharedId } }] },
+      },
+      currentWorkspaceMember: {
+        agentSkills: { edges: [{ node: { id: personalId } }] },
+      },
+    });
+
+    for (const [scope, id, expected] of [
+      [memberScope, sharedId, 'FORBIDDEN'],
+      [ownerScope, personalId, 'NOT_FOUND'],
+      [foreignScope, sharedId, 'NOT_FOUND'],
+    ] as const) {
+      const attempted = await gql(update, {
+        ...scope,
+        variables: { id, input: { instructions: '# Unauthorized update' } },
+      });
+      expect(attempted.body.errors?.[0].extensions.code).toBe(expected);
+      const deleted = await gql(remove, { ...scope, variables: { id } });
+      expect(deleted.body.errors?.[0].extensions.code).toBe(expected);
+    }
+    const duplicate = await gql(create, {
+      ...memberScope,
+      variables: { input },
+    });
+    expect(duplicate.body.errors?.[0].extensions.code).toBe('CONFLICT');
+    const sharedDuplicate = await gql(create, {
+      ...ownerScope,
+      variables: { input: { ...input, shared: true } },
+    });
+    expect(sharedDuplicate.body.errors?.[0].extensions.code).toBe('CONFLICT');
+    const promote = await gql(update, {
+      ...memberScope,
+      variables: { id: personalId, input: { shared: true } },
+    });
+    expect(promote.body.errors?.[0].extensions.code).toBe('FORBIDDEN');
+
+    const activate = async (
+      scope: typeof ownerScope,
+      content: string,
+      threadId?: string,
+    ) => {
+      const script = {
+        scriptId: randomUUID(),
+        calls: [{ name: 'skill', arguments: { name: input.name } }],
+      };
+      const chat = await request(baseUrl)
+        .post('/api/agent/chat')
+        .set({
+          Cookie: toCookieHeader(scope.cookies),
+          'x-workspace': scope.workspaceId,
+        })
+        .send(agentChatBody(JSON.stringify(script), threadId))
+        .expect(200);
+      const run = workspaceAgentModel.runs.get(script.scriptId);
+      expect(run?.available).toContain('skill');
+      expect(JSON.stringify(run?.outputs)).toContain(content);
+      return chat.headers['x-agent-thread-id'];
+    };
+    await activate(ownerScope, input.instructions);
+    const threadId = await activate(memberScope, personalInput.instructions);
+    const instructions = '# Updated personal checklist';
+    const changed = await gql(update, {
+      ...memberScope,
+      variables: { id: personalId, input: { instructions } },
+    });
+    expectNoGraphQLErrors(changed);
+    expect(changed.body.data.updateAgentSkill).toMatchObject({
+      instructions,
+      member: { id: member.id },
+    });
+    await activate(memberScope, instructions, threadId);
+    expectNoGraphQLErrors(
+      await gql(remove, { ...memberScope, variables: { id: personalId } }),
+    );
+    await activate(memberScope, input.instructions, threadId);
+
+    const added = await gql(create, { ...memberScope, variables: { input } });
+    expectNoGraphQLErrors(added);
+    expectNoGraphQLErrors(
+      await gql(
+        'mutation ($id: ID!) { removeWorkspaceMember(id: $id) { id } }',
+        { ...ownerScope, variables: { id: member.id } },
+      ),
+    );
+    const remaining = await migrationOrm.em.execute<{ id: string }[]>(
+      'select id from agent_skill where workspace_id = ?',
+      [workspace.id],
+    );
+    expect(remaining).toEqual([{ id: sharedId }]);
+  });
+
+  it('records nullable workspace member audit fields for issues and projects', async () => {
+    const owner = await createAuthenticatedUser('Audit owner');
+    const contributor = await createAuthenticatedUser('Audit contributor');
+    const workspace = await createWorkspace(owner, 'Audit workspace');
+    const member = await addWorkspaceMember(
+      owner,
+      workspace.id,
+      contributor.email,
+    );
+    const ownerScope = { cookies: owner.cookies, workspaceId: workspace.id };
+    const contributorScope = {
+      cookies: contributor.cookies,
+      workspaceId: workspace.id,
+    };
+    const audit = 'createdBy { id } updatedBy { id }';
+    const [{ id: stateId }] = await workspaceStates(contributorScope);
+    const currentMember = await gql(
+      'query { currentWorkspaceMember { id } }',
+      ownerScope,
+    );
+    expectNoGraphQLErrors(currentMember);
+    const ownerId = currentMember.body.data.currentWorkspaceMember.id as string;
+    const initialAudit = {
+      createdBy: { id: member.id },
+      updatedBy: { id: member.id },
+    };
+    const changedAudit = {
+      createdBy: { id: member.id },
+      updatedBy: { id: ownerId },
+    };
+
+    const project = await gql(
+      `mutation ($input: CreateProjectInput!) { createProject(input: $input) { id ${audit} } }`,
+      {
+        ...contributorScope,
+        variables: { input: { name: 'Audited project' } },
+      },
+    );
+    expectNoGraphQLErrors(project);
+    expect(project.body.data.createProject).toMatchObject(initialAudit);
+    const projectId = project.body.data.createProject.id as string;
+
+    const issue = await gql(
+      `mutation ($input: CreateIssueInput!) { createIssue(input: $input) { id ${audit} } }`,
+      {
+        ...contributorScope,
+        variables: {
+          input: {
+            projectId,
+            stateId,
+            title: 'Audited issue',
+            priority: 0,
+          },
+        },
+      },
+    );
+    expectNoGraphQLErrors(issue);
+    expect(issue.body.data.createIssue).toMatchObject(initialAudit);
+    const issueId = issue.body.data.createIssue.id as string;
+    const edited = await gql(
+      `mutation { updateIssue(id: "${issueId}", input: { title: "Edited issue" }) { ${audit} } }`,
+      ownerScope,
+    );
+    expectNoGraphQLErrors(edited);
+    expect(edited.body.data.updateIssue).toEqual(changedAudit);
+
+    const lifecycle = 'archivedAt archivedBy { id } deletedAt deletedBy { id }';
+    const archive = `mutation { archiveIssue(id: "${issueId}") { ${lifecycle} } }`;
+    const archived = await gql(archive, contributorScope);
+    expectNoGraphQLErrors(archived);
+    expect(archived.body.data.archiveIssue).toEqual({
+      archivedAt: expect.any(String),
+      archivedBy: { id: member.id },
+      deletedAt: null,
+      deletedBy: null,
+    });
+    const repeatedArchive = await gql(archive, ownerScope);
+    expectNoGraphQLErrors(repeatedArchive);
+    expect(repeatedArchive.body.data.archiveIssue).toEqual(
+      archived.body.data.archiveIssue,
+    );
+
+    const deleteIssue = `mutation { deleteIssue(id: "${issueId}") }`;
+    expectNoGraphQLErrors(await gql(deleteIssue, ownerScope));
+    expectNoGraphQLErrors(await gql(deleteIssue, contributorScope));
+    const readIssue = `query { issue(id: "${issueId}") { ${audit} ${lifecycle} } }`;
+    const trashed = await gql(readIssue, ownerScope);
+    expectNoGraphQLErrors(trashed);
+    expect(trashed.body.data.issue).toEqual({
+      ...changedAudit,
+      ...archived.body.data.archiveIssue,
+      deletedAt: expect.any(String),
+      deletedBy: { id: ownerId },
+    });
+    const restoredIssue = await gql(
+      `mutation { unarchiveIssue(id: "${issueId}") { ${lifecycle} } }`,
+      ownerScope,
+    );
+    expectNoGraphQLErrors(restoredIssue);
+    expect(restoredIssue.body.data.unarchiveIssue).toEqual({
+      archivedAt: null,
+      archivedBy: null,
+      deletedAt: null,
+      deletedBy: null,
+    });
+
+    const deletion = 'deletedAt deletedBy { id }';
+    expectNoGraphQLErrors(
+      await gql(`mutation { deleteProject(id: "${projectId}") }`, ownerScope),
+    );
+    const deleted = await gql(
+      `query { project(id: "${projectId}") { ${deletion} } }`,
+      ownerScope,
+    );
+    expectNoGraphQLErrors(deleted);
+    expect(deleted.body.data.project).toEqual({
+      deletedAt: expect.any(String),
+      deletedBy: { id: ownerId },
+    });
+    const restored = await gql(
+      `mutation { unarchiveProject(id: "${projectId}") { ${audit} ${deletion} } }`,
+      ownerScope,
+    );
+    expectNoGraphQLErrors(restored);
+    expect(restored.body.data.unarchiveProject).toEqual({
+      ...changedAudit,
+      deletedAt: null,
+      deletedBy: null,
+    });
+
+    expectNoGraphQLErrors(await gql(archive, contributorScope));
+    expectNoGraphQLErrors(await gql(deleteIssue, contributorScope));
+    const removed = await gql(
+      `mutation { removeWorkspaceMember(id: "${member.id}") { id } }`,
+      ownerScope,
+    );
+    expectNoGraphQLErrors(removed);
+    const result = await gql(readIssue, ownerScope);
+    expectNoGraphQLErrors(result);
+    expect(result.body.data.issue).toEqual({
+      createdBy: null,
+      updatedBy: null,
+      archivedAt: expect.any(String),
+      archivedBy: null,
+      deletedAt: expect.any(String),
+      deletedBy: null,
+    });
+  });
+
+  it('persists private agent threads and recalls only the selected conversation and its owner preferences', async () => {
+    const owner = await createAuthenticatedUser('Agent thread owner');
+    const member = await createAuthenticatedUser('Agent thread member');
+    const workspace = await createWorkspace(owner, 'Agent thread workspace');
+    const foreign = await createWorkspace(
+      owner,
+      'Agent thread other workspace',
+    );
+    await addWorkspaceMember(owner, workspace.id, member.email);
+    const ownerHeaders = {
+      Cookie: toCookieHeader(owner.cookies),
+      'x-workspace': workspace.id,
+    };
+    const first = await request(baseUrl)
+      .post('/api/agent/threads')
+      .set(ownerHeaders)
+      .expect(201);
+    const second = await request(baseUrl)
+      .post('/api/agent/threads')
+      .set(ownerHeaders)
+      .expect(201);
+    const firstId = first.body.id as string;
+    const secondId = second.body.id as string;
+    expect(firstId).not.toBe(secondId);
+
+    const preference = 'Prefer numbered acceptance criteria';
+    const firstScript = {
+      scriptId: randomUUID(),
+      calls: [
+        {
+          name: 'updateWorkingMemory',
+          arguments: { memory: { issueWritingStyle: preference } },
+        },
+      ],
+    };
+    await request(baseUrl)
+      .post('/api/agent/chat')
+      .set(ownerHeaders)
+      .send(agentChatBody(JSON.stringify(firstScript), firstId))
+      .expect('x-agent-thread-id', firstId)
+      .expect(200);
+    expect(
+      workspaceAgentModel.runs.get(firstScript.scriptId)?.available,
+    ).toContain('updateWorkingMemory');
+
+    const secondScript = { scriptId: randomUUID(), calls: [] };
+    await request(baseUrl)
+      .post('/api/agent/chat')
+      .set(ownerHeaders)
+      .send(agentChatBody(JSON.stringify(secondScript), secondId))
+      .expect('x-agent-thread-id', secondId)
+      .expect(200);
+    const secondContext =
+      workspaceAgentModel.runs.get(secondScript.scriptId)?.messages ?? [];
+    expect(
+      JSON.stringify(secondContext.filter(({ role }) => role === 'system')),
+    ).toContain(preference);
+    expect(
+      JSON.stringify(secondContext.filter(({ role }) => role === 'user')),
+    ).not.toContain(firstScript.scriptId);
+
+    const followUp = { scriptId: randomUUID(), calls: [] };
+    await request(baseUrl)
+      .post('/api/agent/chat')
+      .set(ownerHeaders)
+      .send(agentChatBody(JSON.stringify(followUp), firstId))
+      .expect(200);
+    const firstContext =
+      workspaceAgentModel.runs.get(followUp.scriptId)?.messages ?? [];
+    expect(
+      JSON.stringify(firstContext.filter(({ role }) => role === 'user')),
+    ).toContain(firstScript.scriptId);
+    expect(
+      JSON.stringify(firstContext.filter(({ role }) => role === 'user')),
+    ).not.toContain(secondScript.scriptId);
+
+    const list = await request(baseUrl)
+      .get('/api/agent/threads')
+      .set(ownerHeaders)
+      .expect(200);
+    expect(list.body.threads).toEqual(
+      expect.arrayContaining([
+        { id: firstId, title: expect.stringContaining(firstScript.scriptId) },
+        { id: secondId, title: expect.stringContaining(secondScript.scriptId) },
+      ]),
+    );
+    const historyPath = `/api/agent/threads/${firstId}/messages`;
+    const history = await request(baseUrl)
+      .get(historyPath)
+      .set(ownerHeaders)
+      .expect(200);
+    expect(
+      history.body.messages.map((message: { role: string }) => message.role),
+    ).toEqual(['user', 'assistant', 'user', 'assistant']);
+    expect(JSON.stringify(history.body)).not.toContain(secondScript.scriptId);
+    expect(JSON.stringify(history.body)).not.toContain('working_memory_data');
+
+    const isolatedHeaders = [
+      { Cookie: toCookieHeader(member.cookies), 'x-workspace': workspace.id },
+      { ...ownerHeaders, 'x-workspace': foreign.id },
+    ];
+    for (const headers of isolatedHeaders) {
+      const isolated = await request(baseUrl)
+        .get('/api/agent/threads')
+        .set(headers)
+        .expect(200);
+      expect(isolated.body.threads).toEqual([]);
+      await request(baseUrl).get(historyPath).set(headers).expect(404);
+      await request(baseUrl)
+        .post('/api/agent/chat')
+        .set(headers)
+        .send(agentChatBody(JSON.stringify(secondScript), firstId))
+        .expect(404);
+    }
+    await request(baseUrl)
+      .post('/api/agent/chat')
+      .set(ownerHeaders)
+      .send({
+        ...agentChatBody(JSON.stringify(secondScript), firstId),
+        memory: { thread: firstId, resource: `workspace:${foreign.id}` },
+      })
+      .expect(400);
+    const apiKey = await createWorkspaceApiKey(owner, workspace.id, {
+      name: 'Private agent key',
+      permissions: ['PROJECT_MANAGEMENT__READ'],
+    });
+    await request(baseUrl)
+      .get(historyPath)
+      .set('Authorization', `Bearer ${apiKey.apiKey}`)
+      .set('x-workspace', workspace.id)
+      .expect(404);
+
+    const port = await getFreePort();
+    const peerUrl = `http://127.0.0.1:${port}`;
+    const peer = spawn(process.execPath, ['dist/main.js'], {
+      cwd: process.cwd(),
+      env: { ...createServerEnv(), PORT: String(port) },
+    });
+    let peerOutput = '';
+    peer.stdout.on('data', (chunk: Buffer) => {
+      peerOutput += chunk.toString();
+    });
+    peer.stderr.on('data', (chunk: Buffer) => {
+      peerOutput += chunk.toString();
+    });
+    try {
+      await waitForServer(peerUrl, peer, () => peerOutput);
+      const persisted = await request(peerUrl)
+        .get(historyPath)
+        .set(ownerHeaders)
+        .expect(200);
+      expect(persisted.body).toEqual(history.body);
+    } finally {
+      await stopServer(peer);
+    }
+  }, 30_000);
+
   it.each(['source', 'compiled'])(
     'executes the %s CLI entry with the shared AppModule and closes its resources',
     async (entry) => {
       const executable = entry === 'source' ? 'pnpm' : process.execPath;
-      const args =
-        entry === 'source'
-          ? ['exec', 'nb', 'greet', 'Alice', '--loud']
-          : ['dist/cli.js', 'greet', 'Alice', '--loud'];
-      const result = await execFileAsync(executable, args, {
-        cwd: process.cwd(),
-        env: createServerEnv(),
-        timeout: 15_000,
-      });
-      expect(result.stdout).toContain('Hello ALICE!');
+      const entryArgs = entry === 'source' ? ['exec', 'nb'] : ['dist/cli.js'];
+      const result = await execFileAsync(
+        executable,
+        [...entryArgs, 'database', 'migration', 'check'],
+        {
+          cwd: process.cwd(),
+          env: createServerEnv(),
+          timeout: 30_000,
+        },
+      );
+      expect(result.stdout).toContain('Schema is up-to-date.');
     },
-    20_000,
+    35_000,
   );
 
-  it('exposes database and queue health without authentication', async () => {
+  it('exposes database and schedule queue health without authentication', async () => {
     const response = await request(baseUrl).get('/api/health').expect(200);
     expect(response.body).toMatchObject({
       status: 'ok',
       details: {
         database: { status: 'up' },
         'queue.schedule': { status: 'up' },
-        'queue.report-queue': { status: 'up' },
       },
     });
   });
 
-  it('processes example reports and exposes job status only to their owner', async () => {
-    const owner = await createAuthenticatedUser('Report owner');
-    const other = await createAuthenticatedUser('Other report viewer');
-    const reports = new ReportQueue();
-    try {
-      const task = await reports.add('summarize', {
-        userId: owner.user.id,
-        values: [10, 20, 30],
-      });
-      await vi.waitFor(
-        async () => {
-          const completed = await reports.getJob(task.id);
-          expect(await completed.getState()).toBe('completed');
-          expect(completed.progress).toBe(100);
-          expect(completed.returnvalue).toEqual({
-            count: 3,
-            total: 60,
-            average: 20,
-          });
-        },
-        { timeout: 10_000 },
-      );
+  it('serves Prometheus metrics to authenticated callers', async () => {
+    await request(baseUrl).get('/api/metrics').expect(401);
+    const user = await createAuthenticatedUser('Metrics reader');
+    const metrics = await request(baseUrl)
+      .get('/api/metrics')
+      .set('Cookie', toCookieHeader(user.cookies))
+      .expect(200)
+      .expect('Content-Type', /^text\/plain;.*\bversion=0\.0\.4/);
+    expect(metrics.text).toContain(
+      '# TYPE process_cpu_user_seconds_total counter',
+    );
+  });
 
-      let historyId: string;
-      await vi.waitFor(
-        async () => {
-          const rows = await migrationOrm.em.execute<
-            { id: string; status: string }[]
-          >('select id, status from job where queue = ? and job_id = ?', [
-            'report-queue',
-            task.id,
-          ]);
-          expect(rows[0]?.status).toBe('completed');
-          historyId = rows[0].id;
-        },
-        { timeout: 10000 },
-      );
-      const source = `query {
-        userJob(id: "${historyId}") { id status progress }
-      }`;
-      const result = await gql(source, { cookies: owner.cookies });
-      expectNoGraphQLErrors(result);
-      expect(result.body.data.userJob).toEqual({
-        id: historyId,
-        status: 'COMPLETED',
-        progress: 100,
+  it('logs GraphQL operation metadata and reports query cost', async () => {
+    const result = await gql(
+      'query ExampleGraphQLObservability { passwordPolicy { minLength } }',
+    );
+    expectNoGraphQLErrors(result);
+    expect(result.body.extensions.cost).toMatchObject({
+      requestedQueryCost: 1,
+      actualQueryCost: 1,
+      throttleStatus: {
+        blocked: false,
+        maximumAvailable: 2_000,
+        restoreRate: 100,
+      },
+    });
+    await vi.waitFor(() => {
+      const entry = serverOutput
+        .split('\n')
+        .find((line) => line.includes('"name":"ExampleGraphQLObservability"'));
+      assert.ok(entry, 'Expected the GraphQL operation log');
+      expect(JSON.parse(entry).operation).toEqual({
+        id: expect.stringMatching(/^[a-f0-9]{64}$/),
+        name: 'ExampleGraphQLObservability',
+        type: 'query',
       });
-      const hidden = await gql(source, { cookies: other.cookies });
-      expectNoGraphQLErrors(hidden);
-      expect(hidden.body.data.userJob).toBeNull();
-    } finally {
-      await reports.close();
+    });
+  });
+
+  it('rejects GraphQL operations above the complexity limit', async () => {
+    const pages = Array.from(
+      { length: 10 },
+      (_, index) =>
+        `page${index}: projects(first: 100) { pageInfo { hasNextPage } }`,
+    ).join(' ');
+    const rejected = await gql(`query { ${pages} }`);
+    expect(rejected.body.errors?.[0]?.message).toMatch(
+      /^Query is too complex:/,
+    );
+    expect(rejected.status).toBe(429);
+    expect(rejected.body.errors[0].extensions.code).toBe('TOO_MANY_REQUESTS');
+  });
+
+  it('rejects missing, out-of-range, or mismatched pagination arguments', async () => {
+    const user = await createAuthenticatedUser('Pagination reader');
+    const workspace = await createWorkspace(user, 'Pagination validation');
+    const options = { cookies: user.cookies, workspaceId: workspace.id };
+    for (const args of [
+      '',
+      '(first: 101)',
+      '(first: null, last: null)',
+      '(first: 1, last: 1)',
+      '(first: 1, before: "cursor")',
+      '(last: 1, after: "cursor")',
+    ]) {
+      const response = await gql(
+        `query { projects${args} { pageInfo { hasNextPage } } }`,
+        options,
+      );
+      expect(response.status).toBe(200);
+      expect(response.body.errors[0].extensions.code).toBe('BAD_USER_INPUT');
     }
   });
 
-  it('registers cron and interval schedules and dispatches work through the injected report queue', async () => {
-    const reports = new ReportQueue();
-    const schedules = new BullmqQueue('schedule', {
-      connection: reports.opts.connection,
-      prefix: reports.opts.prefix,
-    });
-    try {
-      expect(await schedules.getJobSchedulers()).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            key: 'ReportSchedule.daily',
-            name: 'run',
-            pattern: '0 0 * * *',
-            tz: 'UTC',
-          }),
-          expect.objectContaining({
-            key: 'ReportSchedule.sample',
-            name: 'run',
-            every: 300_000,
-          }),
-        ]),
-      );
-      // Exercise the same dispatch path without waiting until midnight.
-      const scheduled = await schedules.add('run', {
-        name: 'ReportSchedule.daily',
+  it('adds search and filter complexity to the estimated and actual page cost', async () => {
+    const user = await createAuthenticatedUser('Connection reader');
+    const workspace = await createWorkspace(user, 'Connection costs');
+    const options = { cookies: user.cookies, workspaceId: workspace.id };
+    const explicit = await gql(
+      'query { projects(first: 30) { edges { node { id } } } }',
+      options,
+    );
+    expectNoGraphQLErrors(explicit);
+    const requestedQueryCost: unknown =
+      explicit.body.extensions.cost.requestedQueryCost;
+    assert.strictEqual(requestedQueryCost, 32);
+    const actualQueryCost: unknown =
+      explicit.body.extensions.cost.actualQueryCost;
+    assert.ok(
+      typeof actualQueryCost === 'number',
+      'Expected a numeric actual query cost',
+    );
+
+    const filteredQuery = `
+      query ProjectListCost($query: String, $filter: ProjectFilter) {
+        projects(first: 30, query: $query, filter: $filter) {
+          edges { node { id } }
+        }
+      }
+    `;
+    for (const [variables, filterCost] of [
+      [{ query: '   ', filter: {} }, 0],
+      [{ query: 'name:demo' }, 1],
+      [{ filter: { name: { $eq: 'demo' } } }, 1],
+      [{ filter: { $or: [{ name: 'demo' }, { name: 'example' }] } }, 3],
+      [{ filter: { name: { $in: ['a', 'b', 'c'] } } }, 3],
+      [{ query: 'name:demo', filter: { name: { $ne: 'other' } } }, 3],
+    ] as const) {
+      const filtered = await gql(filteredQuery, { ...options, variables });
+      expectNoGraphQLErrors(filtered);
+      expect(filtered.body.extensions.cost).toMatchObject({
+        requestedQueryCost: requestedQueryCost + filterCost,
+        actualQueryCost: actualQueryCost + filterCost,
       });
-      await vi.waitFor(
-        async () => {
-          expect(await scheduled.getState()).toBe('completed');
-          const completed = await reports.getJobs(['completed']);
-          expect(completed).toEqual(
-            expect.arrayContaining([
-              expect.objectContaining({
-                data: { values: [10, 20, 30] },
-                returnvalue: { count: 3, total: 60, average: 20 },
-                opts: expect.objectContaining({
-                  attempts: 3,
-                  backoff: { type: 'exponential', delay: 1000 },
-                  removeOnComplete: { age: 86_400, count: 100 },
-                }),
-              }),
-            ]),
-          );
+    }
+
+    const pageInfoOnly = await gql(
+      'query ($filter: ProjectFilter) { projects(first: 1, filter: $filter) { pageInfo { hasNextPage } } }',
+      { ...options, variables: { filter: { name: { $in: ['a', 'b', 'c'] } } } },
+    );
+    expectNoGraphQLErrors(pageInfoOnly);
+    expect(pageInfoOnly.body.extensions.cost).toMatchObject({
+      requestedQueryCost: 6,
+      actualQueryCost: 5,
+    });
+
+    const invalid = await gql(filteredQuery, {
+      ...options,
+      variables: {
+        filter: {
+          $or: Array.from({ length: 6 }, (_, index) => ({
+            name: `p-${index}`,
+          })),
         },
-        { timeout: 10_000 },
-      );
-    } finally {
-      await Promise.all([schedules.close(), reports.close()]);
+      },
+    });
+    expect(invalid.body.errors?.[0]?.message).toContain(
+      '$or cannot have more than 5 branches',
+    );
+  });
+
+  it('charges a 10-point base plus the filters on standalone project counts', async () => {
+    const user = await createAuthenticatedUser('Count reader');
+    const workspace = await createWorkspace(user, 'Project count costs');
+    const options = { cookies: user.cookies, workspaceId: workspace.id };
+    for (const [query, expectedCost] of [
+      ['{ projectsCount { count } }', 10],
+      ['{ projectsCount { precision } }', 10],
+      ['{ projectsCount(query: "name:demo") { count } }', 11],
+      [
+        'query ($filter: ProjectFilter) { projectsCount(filter: $filter) { precision } }',
+        11,
+      ],
+      [
+        'query ($filter: ProjectFilter) { projectsCount(query: "name:demo", filter: $filter) { count precision } }',
+        13,
+      ],
+    ] as const) {
+      const response = await gql(query, {
+        ...options,
+        variables: { filter: { name: { $ne: 'other' } } },
+      });
+      expectNoGraphQLErrors(response);
+      expect(response.body.extensions.cost).toMatchObject({
+        requestedQueryCost: expectedCost,
+        actualQueryCost: expectedCost,
+      });
     }
   });
 
@@ -310,85 +1458,6 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       minLength: 8,
       maxLength: 128,
     });
-  });
-
-  it('queries scoped Job history through authenticated sessions and member API keys', async () => {
-    const user = await createAuthenticatedUser('Job viewer');
-    const other = await createAuthenticatedUser('Other job viewer');
-    const workspace = await createWorkspace(user, 'Job workspace');
-    const otherWorkspace = await createWorkspace(other, 'Other job workspace');
-    const payloads = {
-      own: { userId: user.user.id, workspaceId: otherWorkspace.id },
-      shared: { userId: other.user.id, workspaceId: workspace.id },
-      foreign: { userId: other.user.id, workspaceId: otherWorkspace.id },
-      background: {},
-    };
-    const ids = Object.fromEntries(
-      Object.keys(payloads).map((name) => [name, randomUUID()]),
-    );
-    for (const [name, data] of Object.entries(payloads)) {
-      await migrationOrm.em.execute(
-        "insert into job (id, queue, job_id, name, data, progress, status, created_at) values (?, 'report-queue', ?, 'generate-report', ?::jsonb, '0'::jsonb, 'completed', now())",
-        [ids[name], name, JSON.stringify(data)],
-      );
-    }
-    const source = `query {
-      own: userJob(id: "${ids.own}") {id status progress}
-      shared: userJob(id: "${ids.shared}") {id}
-      foreign: userJob(id: "${ids.foreign}") {id}
-      workspaceJob(id: "${ids.shared}") {id}
-      userJobs(first:10, filter:{queue:"report-queue",name:"generate-report"}) {edges{node{id}}}
-      workspaceJobs(first:10, filter:{queue:"report-queue",name:"generate-report"}) {edges{node{id}}}
-    }`;
-    const response = await gql(source, {
-      cookies: user.cookies,
-      workspaceId: workspace.id,
-    });
-    expectNoGraphQLErrors(response);
-    expect(response.body.data.own).toEqual({
-      id: ids.own,
-      status: 'COMPLETED',
-      progress: 0,
-    });
-    expect(response.body.data.shared).toBeNull();
-    expect(response.body.data.foreign).toBeNull();
-    expect(response.body.data.workspaceJob).toEqual({ id: ids.shared });
-    expect(response.body.data.userJobs.edges).toHaveLength(1);
-    expect(response.body.data.workspaceJobs.edges).toHaveLength(1);
-    const key = await createWorkspaceApiKey(user, workspace.id, {
-      memberId: null,
-      name: 'Job history key',
-    });
-    const keyed = await gql(
-      `{workspaceJobs(first:10,filter:{queue:"report-queue",name:"generate-report"}){edges{node{id}}}}`,
-      { bearerToken: key.apiKey, workspaceId: workspace.id },
-    );
-    expectNoGraphQLErrors(keyed);
-    expect(keyed.body.data.workspaceJobs.edges).toHaveLength(1);
-    expect(
-      keyed.body.data.workspaceJobs.edges.map(({ node }) => node.id),
-    ).toEqual([ids.shared]);
-    expectGraphQLError(
-      await gql('{userJobs(first:10){ edges { node { id } } }}', {
-        bearerToken: key.apiKey,
-        workspaceId: workspace.id,
-      }),
-    );
-    const system = `{systemJob(id:"${ids.background}"){id} systemJobs(first:10,filter:{queue:"report-queue",name:"generate-report"}){ edges { node { id } } }}`;
-    expectGraphQLError(await gql(system, { cookies: user.cookies }));
-    await migrationOrm.em.execute(
-      'update "user" set roles = array[\'admin\'] where id = ?',
-      [user.user.id],
-    );
-    const administrator = await gql(system, { cookies: user.cookies });
-    expectNoGraphQLErrors(administrator);
-    expect(administrator.body.data.systemJob).toEqual({ id: ids.background });
-    expect(administrator.body.data.systemJobs.edges).toHaveLength(1);
-    const anonymous = await gql(
-      '{userJobs(first:10){ edges { node { id } } }}',
-    );
-    expectGraphQLError(anonymous);
-    expect(anonymous.body.errors[0].extensions.code).toBe('UNAUTHORIZED');
   });
 
   it('exposes only social providers enabled by the server', async () => {
@@ -975,9 +2044,13 @@ describe('Server application PostgreSQL integration (e2e)', () => {
         (option: { grantable: boolean }) => option.grantable,
       ),
     ).toEqual(
-      ['WORKSPACE__READ', 'WORKSPACE__UPDATE', 'WORKSPACE_MEMBER__READ'].map(
-        (permission) => ({ permission, grantable: true }),
-      ),
+      [
+        'WORKSPACE__READ',
+        'WORKSPACE__UPDATE',
+        'WORKSPACE_MEMBER__READ',
+        'PROJECT_MANAGEMENT__READ',
+        'PROJECT_MANAGEMENT__WRITE',
+      ].map((permission) => ({ permission, grantable: true })),
     );
     expect(result.body.data.workspaceApiKeyPermissions).toContainEqual({
       permission: 'WORKSPACE_MEMBER__INVITE',
@@ -2569,6 +3642,10 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     const before = await gql(query, options);
     expectNoGraphQLErrors(before);
     expect(before.body.data.workspaceExists).toBe(false);
+    expect(before.body.extensions.cost).toMatchObject({
+      requestedQueryCost: 1,
+      actualQueryCost: 1,
+    });
     await createWorkspace(owner, 'Availability example', 'example-slug');
     const after = await gql(query, options);
     expectNoGraphQLErrors(after);
@@ -2730,6 +3807,1742 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expectGraphQLError(denied);
     expect(denied.body.errors[0].extensions.code).toBe('FORBIDDEN');
     expect(other.id).not.toBe(id);
+  });
+
+  it('scopes labels and issue links to a workspace and replaces metadata', async () => {
+    const owner = await createAuthenticatedUser('Label owner');
+    const alpha = await createWorkspace(owner, 'Label workspace');
+    const beta = await createWorkspace(owner, 'Foreign label workspace');
+    const alphaScope = { cookies: owner.cookies, workspaceId: alpha.id };
+    const betaScope = { cookies: owner.cookies, workspaceId: beta.id };
+    const [state] = await workspaceStates(alphaScope);
+    const issue = await gql(
+      'mutation ($input: CreateIssueInput!) { createIssue(input: $input) { id metadata } }',
+      {
+        ...alphaScope,
+        variables: {
+          input: { title: 'Labelled issue', stateId: state.id, priority: 0 },
+        },
+      },
+    );
+    expectNoGraphQLErrors(issue);
+    expect(issue.body.data.createIssue.metadata).toEqual({});
+    const issueId = issue.body.data.createIssue.id as string;
+
+    const createLabel = (scope: typeof alphaScope) =>
+      gql(
+        'mutation ($input: CreateLabelInput!) { createLabel(input: $input) { __typename id metadata } }',
+        {
+          ...scope,
+          variables: {
+            input: { name: 'Bug', color: '#de350b', metadata: { old: true } },
+          },
+        },
+      );
+    const local = await createLabel(alphaScope);
+    const foreign = await createLabel(betaScope);
+    expectNoGraphQLErrors(local);
+    expectNoGraphQLErrors(foreign);
+    const localId = local.body.data.createLabel.id as string;
+    const foreignId = foreign.body.data.createLabel.id as string;
+    expect(local.body.data.createLabel).toMatchObject({
+      __typename: 'IssueLabel',
+      metadata: { old: true },
+    });
+    expect((await createLabel(alphaScope)).body.errors[0].extensions.code).toBe(
+      'CONFLICT',
+    );
+
+    const setLabels = (labelIds: string[]) =>
+      gql(
+        'mutation ($input: SetIssueLabelsInput!) { setIssueLabels(input: $input) { id } }',
+        { ...alphaScope, variables: { input: { issueId, labelIds } } },
+      );
+    expectNoGraphQLErrors(await setLabels([localId, localId]));
+    expect((await setLabels([foreignId])).body.errors[0].extensions.code).toBe(
+      'BAD_REQUEST',
+    );
+
+    const scoped = migrationOrm.em.fork({
+      session: {
+        role: 'authenticated',
+        variables: { 'app.auth.workspace.id': alpha.id },
+      },
+    });
+    await expect(
+      scoped.execute(
+        'insert into issue_label (issue_id, label_id, workspace_id) values (?, ?, ?)',
+        [issueId, foreignId, alpha.id],
+      ),
+    ).rejects.toThrow(/row.level security/i);
+
+    const update = await gql(
+      'mutation ($id: ID!, $input: UpdateLabelInput!) { updateLabel(id: $id, input: $input) { metadata } }',
+      {
+        ...alphaScope,
+        variables: { id: localId, input: { metadata: { issue: [1, 'two'] } } },
+      },
+    );
+    expectNoGraphQLErrors(update);
+    expect(update.body.data.updateLabel.metadata).toEqual({
+      issue: [1, 'two'],
+    });
+
+    const readLabels = () =>
+      gql(
+        'query ($id: ID!) { issue(id: $id) { labels(first: 1) { __typename edges { node { id metadata } } } } }',
+        { ...alphaScope, variables: { id: issueId } },
+      );
+    const linked = await readLabels();
+    expectNoGraphQLErrors(linked);
+    expect(linked.body.data.issue.labels.__typename).toBe(
+      'IssueLabelConnection',
+    );
+    expect(linked.body.data.issue.labels.edges).toEqual([
+      { node: { id: localId, metadata: { issue: [1, 'two'] } } },
+    ]);
+    const foreignLookup = await gql(
+      'query ($id: ID!) { label(id: $id) { id } }',
+      { ...betaScope, variables: { id: localId } },
+    );
+    expectNoGraphQLErrors(foreignLookup);
+    expect(foreignLookup.body.data.label).toBeNull();
+
+    expectNoGraphQLErrors(await setLabels([]));
+    const cleared = await readLabels();
+    expectNoGraphQLErrors(cleared);
+    expect(cleared.body.data.issue.labels.edges).toEqual([]);
+    expectNoGraphQLErrors(await setLabels([localId]));
+
+    expectNoGraphQLErrors(
+      await gql('mutation ($id: ID!) { deleteLabel(id: $id) }', {
+        ...alphaScope,
+        variables: { id: localId },
+      }),
+    );
+    const unlinked = await readLabels();
+    expectNoGraphQLErrors(unlinked);
+    expect(unlinked.body.data.issue.labels.edges).toEqual([]);
+  });
+
+  it('signs issue and comment Markdown on GraphQL reads and stores stable addresses after edits', async () => {
+    const owner = await createAuthenticatedUser('Issue image reader');
+    const workspace = await createWorkspace(owner, 'Private issue images');
+    const scope = { cookies: owner.cookies, workspaceId: workspace.id };
+    const [state] = await workspaceStates(scope);
+    const image = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aP9sAAAAASUVORK5CYII=',
+      'base64',
+    );
+    const uploadMutation =
+      'mutation ($input: [TemporaryFileUploadInput!]!) { createTemporaryFileUploadUrls(input: $input) { resourceUrl fields { name value } } }';
+    const uploadVariables = {
+      input: [
+        {
+          name: 'screenshot.PNG',
+          mimeType: 'image/png',
+          fileSize: image.length,
+        },
+        { name: 'notes.txt', mimeType: 'text/plain', fileSize: 12 },
+      ],
+    };
+    const uploadResult = await gql(uploadMutation, {
+      cookies: owner.cookies,
+      variables: uploadVariables,
+    });
+    const apiKey = await createWorkspaceApiKey(owner, workspace.id, {
+      name: 'Private image reader',
+      permissions: ['PROJECT_MANAGEMENT__READ'],
+    });
+    expectNoGraphQLErrors(uploadResult);
+    const [upload, textUpload] = uploadResult.body.data
+      .createTemporaryFileUploadUrls as {
+      resourceUrl: string;
+      fields: { name: string; value: string }[];
+    }[];
+    expect(new URL(textUpload.resourceUrl).pathname).toMatch(/\/tmp\/.*\.txt$/);
+    const temporaryUrl = new URL(upload.resourceUrl);
+    expect(temporaryUrl.hash).toBe('');
+    expect(temporaryUrl.searchParams.get('X-Amz-Expires')).toBe('86400');
+    const fixturePath = temporaryUrl.pathname;
+    const storageProof = upload.fields.find(
+      ({ name }) => name === 'x-amz-meta-storage-upload-token',
+    );
+    expect(fixturePath).toMatch(/^\/example-uploads\/tmp\//);
+    expect(storageProof?.value).toBeTruthy();
+    temporaryImageTokens.set(fixturePath, storageProof?.value ?? '');
+    imageFixtures.set(fixturePath, image);
+
+    const body = `![Screenshot](${upload.resourceUrl})\n`;
+    const createIssueMutation =
+      'mutation ($input: CreateIssueInput!) { createIssue(input: $input) { id description } }';
+    const creation = await gql(createIssueMutation, {
+      ...scope,
+      variables: {
+        input: {
+          title: 'Private screenshot',
+          stateId: state.id,
+          priority: 0,
+          description: body,
+        },
+      },
+    });
+    expectNoGraphQLErrors(creation);
+    const issueId = creation.body.data.createIssue.id as string;
+    const managedDescription = creation.body.data.createIssue
+      .description as string;
+    const link =
+      /\]\((\/api\/downloads\/[^\s)]+)\)/.exec(managedDescription)?.[1] ?? '';
+    const downloadPath = new URL(link, baseUrl).pathname;
+    expect(downloadPath).toMatch(
+      /^\/api\/downloads\/files\/\d{4}\/\d{2}\/\d{2}\/.+\.png$/,
+    );
+    const storagePath = downloadPath.replace(
+      '/api/downloads/',
+      '/example-uploads/',
+    );
+    const [{ description }] = await migrationOrm.em.execute<
+      { description: string }[]
+    >('select description from issue where id = ?', [issueId]);
+    const fileId = new URL(link, baseUrl).hash.slice('#file='.length);
+    expect(fileId).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
+    expect(basename(storagePath)).toBe(`${fileId}.png`);
+    expect(description).toContain(`![Screenshot](file:${fileId})`);
+    const fileQuery =
+      'query ($id: ID!) { file(id: $id) { id filename mimeType size url isUsed } }';
+    const invalidFile = await gql(fileQuery, {
+      ...scope,
+      variables: { id: '123' },
+    });
+    expect(invalidFile.body.errors[0].extensions.code).toBe('BAD_REQUEST');
+    const file = await gql(fileQuery, { ...scope, variables: { id: fileId } });
+    expectNoGraphQLErrors(file);
+    expect(file.body.data.file).toMatchObject({
+      id: fileId,
+      mimeType: 'image/png',
+      size: image.length,
+      isUsed: true,
+    });
+    expect(file.body.data.file.url).toContain(`#file=${fileId}`);
+    const list = await gql(
+      'query { files(first: 10) { edges { node { id } } } }',
+      scope,
+    );
+    expectNoGraphQLErrors(list);
+    expect(list.body.data.files.edges).toEqual([{ node: { id: fileId } }]);
+    const renamed = await gql(
+      'mutation ($id: ID!, $input: UpdateFileInput!) { updateFile(id: $id, input: $input) { id filename alt } }',
+      {
+        ...scope,
+        variables: {
+          id: fileId,
+          input: { filename: 'screenshot.png', alt: 'Screenshot' },
+        },
+      },
+    );
+    expectNoGraphQLErrors(renamed);
+    expect(renamed.body.data.updateFile).toEqual({
+      id: fileId,
+      filename: 'screenshot.png',
+      alt: 'Screenshot',
+    });
+    const deleteMutation = 'mutation ($id: ID!) { deleteFile(id: $id) }';
+    const inUse = await gql(deleteMutation, {
+      ...scope,
+      variables: { id: fileId.toUpperCase() },
+    });
+    expect(inUse.body.errors[0].extensions.code).toBe('CONFLICT');
+    await expect(
+      migrationOrm.em.execute('delete from file where id = ?', [fileId]),
+    ).rejects.toMatchObject({ code: '23503' });
+    const notes = Buffer.from('project note');
+    const notesPath = new URL(textUpload.resourceUrl).pathname;
+    const notesProof = textUpload.fields.find(
+      ({ name }) => name === 'x-amz-meta-storage-upload-token',
+    );
+    imageFixtures.set(notesPath, notes);
+    temporaryImageTokens.set(notesPath, notesProof?.value ?? '');
+    const createdFile = await gql(
+      'mutation ($input: CreateFileInput!) { createFile(input: $input) { id filename mimeType size url } }',
+      {
+        ...scope,
+        variables: {
+          input: {
+            originalSource: textUpload.resourceUrl,
+            filename: 'notes.txt',
+          },
+        },
+      },
+    );
+    expectNoGraphQLErrors(createdFile);
+    expect(createdFile.body.data.createFile).toMatchObject({
+      filename: 'notes.txt',
+      mimeType: 'text/plain',
+      size: notes.length,
+    });
+    const standaloneId = createdFile.body.data.createFile.id as string;
+    expect(standaloneId).not.toBe(fileId);
+    const usageLists = await gql(
+      `query {
+        used: files(first: 10, used: true) { edges { node { id isUsed } } }
+        unused: files(first: 10, used: false) { edges { node { id isUsed } } }
+      }`,
+      scope,
+    );
+    expectNoGraphQLErrors(usageLists);
+    expect(usageLists.body.data).toEqual({
+      used: { edges: [{ node: { id: fileId, isUsed: true } }] },
+      unused: { edges: [{ node: { id: standaloneId, isUsed: false } }] },
+    });
+    const notesUrl = new URL(
+      createdFile.body.data.createFile.url as string,
+      baseUrl,
+    );
+    expect(basename(notesUrl.pathname)).toBe(`${standaloneId}.txt`);
+    const notesRedirect = await request(baseUrl)
+      .get(`${notesUrl.pathname}${notesUrl.search}`)
+      .expect(302);
+    expect(
+      new URL(notesRedirect.headers.location).searchParams.get(
+        'response-content-disposition',
+      ),
+    ).toBe('attachment');
+    const notesStoragePath = notesUrl.pathname.replace(
+      '/api/downloads/',
+      '/example-uploads/',
+    );
+    blockedFileDeletes.add(notesStoragePath);
+    try {
+      expectGraphQLError(
+        await gql(deleteMutation, {
+          ...scope,
+          variables: { id: standaloneId },
+        }),
+      );
+    } finally {
+      blockedFileDeletes.delete(notesStoragePath);
+    }
+    expect(imageFixtures.has(notesStoragePath)).toBe(true);
+    const deletedFile = await gql(fileQuery, {
+      ...scope,
+      variables: { id: standaloneId },
+    });
+    expectNoGraphQLErrors(deletedFile);
+    expect(deletedFile.body.data.file).toBeNull();
+    const notesKey = notesStoragePath.replace('/example-uploads/', '');
+    expect(
+      await migrationOrm.em.execute(
+        'select 1 from file_deletion where storage_key = ?',
+        [notesKey],
+      ),
+    ).toHaveLength(1);
+    await runRetentionSchedules(['FileRetentionScheduler.purgeDeletedFiles']);
+    expect(imageFixtures.has(notesStoragePath)).toBe(false);
+    expect(
+      await migrationOrm.em.execute(
+        'select 1 from file_deletion where storage_key = ?',
+        [notesKey],
+      ),
+    ).toEqual([]);
+    const comment = await gql(
+      'mutation ($input: CreateCommentInput!) { createComment(input: $input) { id } }',
+      { ...scope, variables: { input: { issueId, body: managedDescription } } },
+    );
+    expectNoGraphQLErrors(comment);
+    const commentId = comment.body.data.createComment.id as string;
+    expect(
+      await migrationOrm.em.execute(
+        'select owner_type, owner_id::text as owner_id from file_reference where file_id = ? order by owner_type',
+        [fileId],
+      ),
+    ).toEqual([
+      { owner_type: 'comment', owner_id: commentId },
+      { owner_type: 'issue', owner_id: issueId },
+    ]);
+
+    const updateDescription =
+      'mutation ($id: ID!, $description: String!) { updateIssue(id: $id, input: { description: $description }) { id } }';
+    expectNoGraphQLErrors(
+      await gql(updateDescription, {
+        ...scope,
+        variables: {
+          id: issueId,
+          description: `${managedDescription}\n![Second](${upload.resourceUrl})`,
+        },
+      }),
+    );
+    const ownerFilesQuery = `
+      query ($issueId: ID!, $commentId: ID!, $after: String) {
+        issue(id: $issueId) {
+          files(first: 1, after: $after) {
+            edges { node { id } }
+            pageInfo { hasNextPage endCursor }
+          }
+        }
+        comment(id: $commentId) {
+          files(first: 1) { edges { node { id } } }
+        }
+      }
+    `;
+    const ownerIds = { issueId, commentId };
+    const firstPage = await gql(ownerFilesQuery, {
+      ...scope,
+      variables: ownerIds,
+    });
+    expectNoGraphQLErrors(firstPage);
+    const issueFiles = firstPage.body.data.issue.files;
+    expect(issueFiles.edges).toHaveLength(1);
+    expect(issueFiles.pageInfo.hasNextPage).toBe(true);
+    expect(firstPage.body.data.comment.files.edges).toEqual([
+      { node: { id: fileId } },
+    ]);
+
+    const nextPage = await gql(ownerFilesQuery, {
+      ...scope,
+      variables: { ...ownerIds, after: issueFiles.pageInfo.endCursor },
+    });
+    expectNoGraphQLErrors(nextPage);
+    const nextFiles = nextPage.body.data.issue.files;
+    expect(nextFiles.edges).toHaveLength(1);
+    expect(nextFiles.pageInfo.hasNextPage).toBe(false);
+    const pagedIds = [
+      issueFiles.edges[0].node.id as string,
+      nextFiles.edges[0].node.id as string,
+    ];
+    expect(pagedIds).toContain(fileId);
+    expect(new Set(pagedIds).size).toBe(2);
+    expectNoGraphQLErrors(
+      await gql(updateDescription, {
+        ...scope,
+        variables: { id: issueId, description: managedDescription },
+      }),
+    );
+    expectNoGraphQLErrors(
+      await gql(deleteMutation, {
+        ...scope,
+        variables: { id: pagedIds.find((id) => id !== fileId) },
+      }),
+    );
+
+    const read = await gql(
+      'query ($issueId: ID!, $commentId: ID!) { issue(id: $issueId) { description } comment(id: $commentId) { body } }',
+      { ...scope, variables: { issueId, commentId } },
+    );
+    expectNoGraphQLErrors(read);
+    const signedDescription = read.body.data.issue.description as string;
+    const signedBody = read.body.data.comment.body as string;
+    for (const content of [signedDescription, signedBody]) {
+      expect(content).toContain(`(${downloadPath}?token=`);
+    }
+
+    const jwks = await request(baseUrl)
+      .get('/.well-known/jwks.json')
+      .expect(200);
+    await request(baseUrl).get('/api/.well-known/jwks.json').expect(404);
+    const [jwk] = jwks.body.keys as (JsonWebKey & { kid: string })[];
+    expect(jwks.body.keys).toHaveLength(1);
+    expect(jwk).toMatchObject({
+      alg: 'Ed25519',
+      crv: 'Ed25519',
+      use: 'sig',
+      kty: 'OKP',
+    });
+    expect(jwk).not.toHaveProperty('d');
+
+    const apiKeyRead = await gql(
+      'query ($issueId: ID!) { issue(id: $issueId) { description } }',
+      {
+        bearerToken: apiKey.apiKey,
+        workspaceId: workspace.id,
+        variables: { issueId },
+      },
+    );
+    expectNoGraphQLErrors(apiKeyRead);
+
+    let sessionToken = '';
+    for (const [markdown, subject] of [
+      [signedBody, `user:${owner.user.id}`],
+      [
+        apiKeyRead.body.data.issue.description as string,
+        `api-key:${apiKey.entity.id}`,
+      ],
+    ]) {
+      const token = /\?token=([.\w-]+)/.exec(markdown)?.[1] ?? '';
+      sessionToken ||= token;
+      const [header, claims, signature] = token.split('.');
+      expect(JSON.parse(Buffer.from(header, 'base64url').toString())).toEqual({
+        alg: 'Ed25519',
+        kid: jwk.kid,
+        typ: 'storage-download+jwt',
+      });
+      const payload = JSON.parse(Buffer.from(claims, 'base64url').toString());
+      expect(payload).toMatchObject({
+        iss: baseUrl,
+        aud: 'storage-download',
+        sub: subject,
+        key: storagePath.slice('/example-uploads/'.length),
+      });
+      expect(payload.exp - payload.iat).toBe(86_400);
+      expect(
+        verify(
+          null,
+          Buffer.from(`${header}.${claims}`),
+          createPublicKey({ key: jwk, format: 'jwk' }),
+          Buffer.from(signature, 'base64url'),
+        ),
+      ).toBe(true);
+      const redirect = await request(baseUrl)
+        .get(downloadPath)
+        .query({ token })
+        .expect('Cache-Control', 'no-store')
+        .expect(302);
+      const location = new URL(redirect.headers.location);
+      expect(location.origin).toBe(storageBaseUrl);
+      expect(location.pathname).toBe(storagePath);
+      expect(location.searchParams.get('X-Amz-Signature')).toMatch(
+        /^[a-f0-9]{64}$/,
+      );
+      const signedDate = location.searchParams.get('X-Amz-Date') ?? '';
+      expect(signedDate).toMatch(/^\d{8}T\d{6}Z$/);
+      const signedAt =
+        Date.parse(
+          `${signedDate.slice(0, 4)}-${signedDate.slice(4, 6)}-${signedDate.slice(6, 8)}T${signedDate.slice(9, 11)}:${signedDate.slice(11, 13)}:${signedDate.slice(13, 15)}Z`,
+        ) / 1000;
+      const expiresIn = Number(location.searchParams.get('X-Amz-Expires'));
+      expect(expiresIn).toBeGreaterThan(0);
+      expect(signedAt + expiresIn).toBe(payload.exp);
+      expect(location.searchParams.get('response-cache-control')).toBe(
+        'no-store',
+      );
+
+      const file = await request(location.origin)
+        .get(`${location.pathname}${location.search}`)
+        .expect('Cache-Control', 'no-store')
+        .expect('Content-Type', 'image/png')
+        .expect(200);
+      expect(file.body).toEqual(image);
+      expect(serverOutput).not.toContain(token);
+    }
+
+    const otherWorkspace = await createWorkspace(
+      owner,
+      'Other image workspace',
+    );
+    await request(baseUrl)
+      .get(downloadPath.replace(/\.png$/, '.jpg'))
+      .query({ token: sessionToken })
+      .expect(401);
+    await request(baseUrl)
+      .get(downloadPath)
+      .query({ token: 'invalid' })
+      .expect(401);
+    await request(baseUrl).get(downloadPath).expect(401);
+    const otherScope = { ...scope, workspaceId: otherWorkspace.id };
+    const foreignOwnerFiles = await gql(ownerFilesQuery, {
+      ...otherScope,
+      variables: ownerIds,
+    });
+    expect(foreignOwnerFiles.body.errors[0]).toMatchObject({
+      path: ['issue'],
+      extensions: { code: 'NOT_FOUND' },
+    });
+    expect(foreignOwnerFiles.body.data).toBeNull();
+    const foreignCommentFiles = await gql(
+      'query ($id: ID!) { comment(id: $id) { files(first: 1) { edges { node { id } } } } }',
+      { ...otherScope, variables: { id: commentId } },
+    );
+    expectNoGraphQLErrors(foreignCommentFiles);
+    expect(foreignCommentFiles.body.data.comment).toBeNull();
+    const foreignFile = await gql(fileQuery, {
+      ...otherScope,
+      variables: { id: fileId },
+    });
+    expectNoGraphQLErrors(foreignFile);
+    expect(foreignFile.body.data.file).toBeNull();
+    const [otherState] = await workspaceStates(otherScope);
+    const otherAttachment = await gql(createIssueMutation, {
+      ...otherScope,
+      variables: {
+        input: {
+          title: 'Second attachment',
+          stateId: otherState.id,
+          priority: 0,
+          description: body,
+        },
+      },
+    });
+    expectNoGraphQLErrors(otherAttachment);
+    const otherDownload = otherAttachment.body.data.createIssue
+      .description as string;
+    expect(otherDownload).toContain('/api/downloads/files/');
+    expect(otherDownload).not.toContain(downloadPath);
+    const otherIssueId = otherAttachment.body.data.createIssue.id as string;
+    const otherFileId = /#file=([0-9a-f-]+)/.exec(otherDownload)?.[1] ?? '';
+    for (const [ownerId, targetFileId] of [
+      [otherIssueId, fileId],
+      [issueId, otherFileId],
+    ]) {
+      await expect(
+        migrationOrm.em.transactional(async (em) => {
+          await em.execute('set local role authenticated');
+          await em.execute(
+            "select set_config('app.auth.workspace.id', ?, true)",
+            [workspace.id],
+          );
+          await em.execute(
+            `insert into file_reference (id, owner_type, owner_id, file_id, workspace_id)
+             values (1, 'issue', ?, ?, ?)`,
+            [ownerId, targetFileId, workspace.id],
+          );
+        }),
+      ).rejects.toMatchObject({ code: '42501' });
+    }
+    expectNoGraphQLErrors(
+      await gql(
+        'mutation ($input: CreateCommentInput!) { createComment(input: $input) { id } }',
+        {
+          ...otherScope,
+          variables: { input: { issueId: otherIssueId, body: otherDownload } },
+        },
+      ),
+    );
+    const removeIssue =
+      'mutation ($id: ID!, $permanent: Boolean!) { deleteIssue(id: $id, permanentlyDelete: $permanent) }';
+    for (const permanent of [false, true]) {
+      expectNoGraphQLErrors(
+        await gql(removeIssue, {
+          ...otherScope,
+          variables: { id: otherIssueId, permanent },
+        }),
+      );
+      const usage = await gql(fileQuery, {
+        ...otherScope,
+        variables: { id: otherFileId },
+      });
+      expectNoGraphQLErrors(usage);
+      expect(usage.body.data.file.isUsed).toBe(!permanent);
+    }
+    expectNoGraphQLErrors(
+      await gql(deleteMutation, {
+        ...otherScope,
+        variables: { id: otherFileId },
+      }),
+    );
+    for (const invalidImage of [signedBody, description]) {
+      const invalid = await gql(createIssueMutation, {
+        ...otherScope,
+        variables: {
+          input: {
+            title: 'Foreign image',
+            stateId: otherState.id,
+            priority: 0,
+            description: invalidImage,
+          },
+        },
+      });
+      expect(invalid.body.errors[0].extensions.code).toBe('BAD_REQUEST');
+    }
+    const saved = await gql(
+      `mutation ($issueId: ID!, $commentId: ID!, $issue: UpdateIssueInput!, $comment: UpdateCommentInput!) {
+        updateIssue(id: $issueId, input: $issue) { id }
+        updateComment(id: $commentId, input: $comment) { id }
+      }`,
+      {
+        ...scope,
+        variables: {
+          issueId,
+          commentId,
+          issue: { description: signedDescription },
+          comment: { body: signedBody },
+        },
+      },
+    );
+    expectNoGraphQLErrors(saved);
+    expect(
+      await migrationOrm.em.execute(
+        'select description from issue where id = ?',
+        [issueId],
+      ),
+    ).toEqual([{ description }]);
+    expect(
+      await migrationOrm.em.execute('select body from comment where id = ?', [
+        commentId,
+      ]),
+    ).toEqual([{ body: description }]);
+    expectNoGraphQLErrors(
+      await gql(
+        `mutation ($issueId: ID!, $commentId: ID!) {
+        updateIssue(id: $issueId, input: { description: null }) { id }
+        deleteComment(id: $commentId)
+      }`,
+        { ...scope, variables: { issueId, commentId } },
+      ),
+    );
+    expectNoGraphQLErrors(
+      await gql(deleteMutation, { ...scope, variables: { id: fileId } }),
+    );
+    const missingFile = await gql(fileQuery, {
+      ...scope,
+      variables: { id: fileId },
+    });
+    expectNoGraphQLErrors(missingFile);
+    expect(missingFile.body.data.file).toBeNull();
+    const redirect = await request(baseUrl)
+      .get(downloadPath)
+      .query({ token: sessionToken })
+      .expect(302);
+    expect((await fetch(redirect.headers.location)).status).toBe(404);
+
+    const workspaceFile = await gql(
+      'mutation ($source: String!) { createFile(input: { originalSource: $source }) { id url } }',
+      { ...scope, variables: { source: textUpload.resourceUrl } },
+    );
+    expectNoGraphQLErrors(workspaceFile);
+    const workspaceFilePath = new URL(
+      workspaceFile.body.data.createFile.url as string,
+      baseUrl,
+    ).pathname.replace('/api/downloads/', '/example-uploads/');
+    const workspaceFileKey = workspaceFilePath.replace('/example-uploads/', '');
+    const scopedEm = migrationOrm.em.fork({
+      session: {
+        role: 'authenticated',
+        variables: { 'app.auth.workspace.id': workspace.id },
+      },
+    });
+    await expect(
+      scopedEm.execute(
+        'insert into file_deletion (storage_key, workspace_id) values (?, ?)',
+        [workspaceFileKey, workspace.id],
+      ),
+    ).rejects.toThrow(/row.level security/i);
+    expectNoGraphQLErrors(
+      await gql('mutation ($id: ID!) { deleteWorkspace(id: $id) { id } }', {
+        ...scope,
+        variables: { id: workspace.id },
+      }),
+    );
+    expect(imageFixtures.has(workspaceFilePath)).toBe(true);
+    await runRetentionSchedules(['FileRetentionScheduler.purgeDeletedFiles']);
+    expect(imageFixtures.has(workspaceFilePath)).toBe(false);
+    expect(
+      await migrationOrm.em.execute(
+        'select 1 from file_deletion where storage_key = ?',
+        [workspaceFileKey],
+      ),
+    ).toEqual([]);
+
+    imageFixtures.delete(fixturePath);
+    temporaryImageTokens.delete(fixturePath);
+    imageFixtures.delete(notesPath);
+    temporaryImageTokens.delete(notesPath);
+  });
+
+  it('scopes issue comments and protects author edits', async () => {
+    const owner = await createAuthenticatedUser('Comment workspace owner');
+    const author = await createAuthenticatedUser('Comment author');
+    const peer = await createAuthenticatedUser('Other commenter');
+    const workspace = await createWorkspace(owner, 'Comment workspace');
+    const foreign = await createWorkspace(author, 'Foreign comment workspace');
+    const member = await addWorkspaceMember(owner, workspace.id, author.email);
+    await addWorkspaceMember(owner, workspace.id, peer.email);
+    const ownerScope = { cookies: owner.cookies, workspaceId: workspace.id };
+    const authorScope = { cookies: author.cookies, workspaceId: workspace.id };
+    const peerScope = { cookies: peer.cookies, workspaceId: workspace.id };
+    const foreignScope = { cookies: author.cookies, workspaceId: foreign.id };
+    const [state] = await workspaceStates(ownerScope);
+    const issue = await gql(
+      'mutation ($input: CreateIssueInput!) { createIssue(input: $input) { id } }',
+      {
+        ...ownerScope,
+        variables: {
+          input: {
+            title: 'Issue with comments',
+            stateId: state.id,
+            priority: 0,
+          },
+        },
+      },
+    );
+    expectNoGraphQLErrors(issue);
+    const issueId = issue.body.data.createIssue.id as string;
+    const create = (scope: typeof ownerScope) =>
+      gql(
+        'mutation ($input: CreateCommentInput!) { createComment(input: $input) { id body metadata createdBy { id } issue { id state { id } } } }',
+        {
+          ...scope,
+          variables: { input: { issueId, body: '**Initial comment**' } },
+        },
+      );
+    expect((await create(foreignScope)).body.errors[0].extensions.code).toBe(
+      'NOT_FOUND',
+    );
+    const created = await create(authorScope);
+    expectNoGraphQLErrors(created);
+    expect(created.body.data.createComment).toMatchObject({
+      body: '**Initial comment**',
+      metadata: {},
+      createdBy: { id: member.id },
+      issue: { id: issueId, state: { id: state.id } },
+    });
+    const id = created.body.data.createComment.id as string;
+    const edit = (scope: typeof ownerScope) =>
+      gql(
+        'mutation ($id: ID!, $input: UpdateCommentInput!) { updateComment(id: $id, input: $input) { body metadata } }',
+        {
+          ...scope,
+          variables: {
+            id,
+            input: {
+              body: 'Edited comment',
+              metadata: { integration: 'test' },
+            },
+          },
+        },
+      );
+    expect((await edit(peerScope)).body.errors[0].extensions.code).toBe(
+      'FORBIDDEN',
+    );
+    expect((await edit(foreignScope)).body.errors[0].extensions.code).toBe(
+      'NOT_FOUND',
+    );
+    const edited = await edit(authorScope);
+    expectNoGraphQLErrors(edited);
+    expect(edited.body.data.updateComment).toEqual({
+      body: 'Edited comment',
+      metadata: { integration: 'test' },
+    });
+    const comments = await gql(
+      'query ($id: ID!) { issue(id: $id) { comments(first: 1) { edges { node { id body } } } } }',
+      { ...peerScope, variables: { id: issueId } },
+    );
+    expectNoGraphQLErrors(comments);
+    expect(comments.body.data.issue.comments.edges).toEqual([
+      { node: { id, body: 'Edited comment' } },
+    ]);
+    const remove = (scope: typeof ownerScope) =>
+      gql('mutation ($id: ID!) { deleteComment(id: $id) }', {
+        ...scope,
+        variables: { id },
+      });
+    expect((await remove(peerScope)).body.errors[0].extensions.code).toBe(
+      'FORBIDDEN',
+    );
+    expectNoGraphQLErrors(await remove(ownerScope));
+    const gone = await gql('query ($id: ID!) { comment(id: $id) { id } }', {
+      ...authorScope,
+      variables: { id },
+    });
+    expectNoGraphQLErrors(gone);
+    expect(gone.body.data.comment).toBeNull();
+  });
+
+  it('isolates project archives, issue assignments and filters, and workflow changes by workspace', async () => {
+    const owner = await createAuthenticatedUser('Workflow owner');
+    const peer = await createAuthenticatedUser('Workflow member');
+    const home = await createWorkspace(owner, 'Workflow home');
+    const foreign = await createWorkspace(owner, 'Workflow outside');
+    const assignee = await addWorkspaceMember(owner, home.id, peer.email);
+    const scope = { workspaceId: home.id, cookies: owner.cookies };
+    const outside = { workspaceId: foreign.id, cookies: owner.cookies };
+    const foreignMembership = await gql(
+      'query { currentWorkspaceMember { id } }',
+      outside,
+    );
+    const foreignId = foreignMembership.body.data.currentWorkspaceMember
+      .id as string;
+    const states = await workspaceStates(scope);
+    const todo = states.find((state) => state.type === 'UNSTARTED');
+    assert.ok(todo, 'Expected the default Todo workflow state');
+    const createState =
+      'mutation ($input: CreateWorkflowStateInput!) { createWorkflowState(input: $input) { id name type color description createdAt updatedAt archivedAt } }';
+    const input = {
+      type: 'UNSTARTED',
+      name: 'Ready for review',
+      color: '#2563eb',
+      description: 'Ready for a first review.',
+    };
+    const refused = await gql(createState, {
+      workspaceId: home.id,
+      cookies: peer.cookies,
+      variables: { input },
+    });
+    expect(refused.body.errors?.[0].extensions.code).toBe('FORBIDDEN');
+    const created = await gql(createState, { ...scope, variables: { input } });
+    expectNoGraphQLErrors(created);
+    const stateId = created.body.data.createWorkflowState.id as string;
+    expect(created.body.data.createWorkflowState).toMatchObject({
+      color: input.color,
+      description: input.description,
+      createdAt: expect.any(String),
+      updatedAt: expect.any(String),
+      archivedAt: null,
+    });
+    const updateState =
+      'mutation ($id: ID!, $input: UpdateWorkflowStateInput!) { updateWorkflowState(id: $id, input: $input) { id name color description createdAt updatedAt } }';
+    const rename = { id: stateId, input: { name: 'Ready', description: null } };
+    expect(
+      (await gql(updateState, { ...outside, variables: rename })).body
+        .errors?.[0].extensions.code,
+    ).toBe('NOT_FOUND');
+    const renamed = await gql(updateState, { ...scope, variables: rename });
+    expectNoGraphQLErrors(renamed);
+    expect(renamed.body.data.updateWorkflowState).toMatchObject({
+      color: input.color,
+      description: null,
+      createdAt: created.body.data.createWorkflowState.createdAt,
+    });
+    expect(
+      Date.parse(renamed.body.data.updateWorkflowState.updatedAt),
+    ).toBeGreaterThan(
+      Date.parse(created.body.data.createWorkflowState.updatedAt),
+    );
+    const move =
+      'mutation ($id: ID!, $input: MoveWorkflowStateInput!) { moveWorkflowState(id: $id, input: $input) { id position } }';
+    const moved = await gql(move, {
+      ...scope,
+      variables: { id: stateId, input: { beforeId: todo.id } },
+    });
+    expectNoGraphQLErrors(moved);
+    expect(moved.body.data.moveWorkflowState).toEqual({
+      id: stateId,
+      position: expect.any(String),
+    });
+    const otherType = states.find(({ type }) => type === 'BACKLOG');
+    const invalidMove = await gql(move, {
+      ...scope,
+      variables: { id: stateId, input: { beforeId: otherType?.id } },
+    });
+    expect(invalidMove.body.errors?.[0].extensions.code).toBe('BAD_REQUEST');
+    expect(
+      (await workspaceStates(scope))
+        .filter(({ type }) => type === 'UNSTARTED')
+        .map(({ name }) => name),
+    ).toEqual(['Ready', 'Todo']);
+    const repeatedMove = await gql(move, {
+      ...scope,
+      variables: { id: stateId, input: { beforeId: todo.id } },
+    });
+    expectNoGraphQLErrors(repeatedMove);
+    expect(repeatedMove.body.data.moveWorkflowState).toEqual(
+      moved.body.data.moveWorkflowState,
+    );
+    const movedAfter = await gql(move, {
+      ...scope,
+      variables: { id: stateId, input: { afterId: todo.id } },
+    });
+    expectNoGraphQLErrors(movedAfter);
+    expect(
+      (await workspaceStates(scope))
+        .filter(({ type }) => type === 'UNSTARTED')
+        .map(({ name }) => name),
+    ).toEqual(['Todo', 'Ready']);
+
+    // Adjacent Base 94 digits require an extra character between them.
+    await migrationOrm.em.execute(
+      'update workflow_state set position = ? where workspace_id = ? and id = ?',
+      ['!"', home.id, otherType?.id],
+    );
+    await migrationOrm.em.execute(
+      'update workflow_state set position = ? where workspace_id = ? and id = ?',
+      ['!#', home.id, stateId],
+    );
+    const positionsQuery =
+      'select id::text, position from workflow_state where workspace_id = ? order by id';
+    const beforeMove = await migrationOrm.em.execute<
+      { id: string; position: string }[]
+    >(positionsQuery, [home.id]);
+    const movedBetween = await gql(move, {
+      ...scope,
+      variables: { id: todo.id, input: { beforeId: stateId } },
+    });
+    expectNoGraphQLErrors(movedBetween);
+    expect(movedBetween.body.data.moveWorkflowState).toEqual({
+      id: todo.id,
+      position: '!"P',
+    });
+    expect(await migrationOrm.em.execute(positionsQuery, [home.id])).toEqual(
+      beforeMove.map((item) =>
+        item.id === todo.id ? { ...item, position: '!"P' } : item,
+      ),
+    );
+    expect((await workspaceStates(scope)).map(({ name }) => name)).toEqual([
+      'Backlog',
+      'Todo',
+      'Ready',
+      'In progress',
+      'Done',
+      'Canceled',
+    ]);
+    const firstPage = await gql(
+      'query { selectedWorkspace { states(first: 2, orderBy: { field: POSITION, direction: ASC }) { edges { node { name position } } pageInfo { endCursor } } } }',
+      scope,
+    );
+    expectNoGraphQLErrors(firstPage);
+    const page = firstPage.body.data.selectedWorkspace.states;
+    expect(page.edges).toEqual([
+      { node: { name: 'Backlog', position: '!"' } },
+      { node: { name: 'Todo', position: '!"P' } },
+    ]);
+    const nextPage = await gql(
+      'query ($after: String!) { selectedWorkspace { states(first: 2, after: $after, orderBy: { field: POSITION, direction: ASC }) { edges { node { name } } } } }',
+      { ...scope, variables: { after: page.pageInfo.endCursor } },
+    );
+    expectNoGraphQLErrors(nextPage);
+    expect(
+      nextPage.body.data.selectedWorkspace.states.edges.map(
+        ({ node }: { node: { name: string } }) => node.name,
+      ),
+    ).toEqual(['Ready', 'In progress']);
+
+    for (const [type, name] of [
+      ['TRIAGE', 'Triage'],
+      ['DUPLICATE', 'Duplicate'],
+    ] as const) {
+      const response = await gql(createState, {
+        ...scope,
+        variables: { input: { type, name } },
+      });
+      expectNoGraphQLErrors(response);
+      expect(response.body.data.createWorkflowState).toMatchObject({
+        type,
+        name,
+      });
+    }
+    const orderedTypes = (await workspaceStates(scope)).map(({ type }) => type);
+    expect(orderedTypes.at(0)).toBe('TRIAGE');
+    expect(orderedTypes.at(-1)).toBe('DUPLICATE');
+
+    const project = await gql(
+      'mutation { createProject(input: { name: "Launch" }) { id } }',
+      scope,
+    );
+    expectNoGraphQLErrors(project);
+    const projectId = project.body.data.createProject.id as string;
+    const issueCreate =
+      'mutation($input: CreateIssueInput!) { createIssue(input: $input) { id dueDate assignee { id } } }';
+    const fields = {
+      title: 'Review 100% rollout',
+      priority: 0,
+      dueDate: '2027-02-28',
+      stateId,
+      projectId,
+    };
+    const wrongAssignee = await gql(issueCreate, {
+      ...scope,
+      variables: { input: { ...fields, assigneeId: foreignId } },
+    });
+    expect(wrongAssignee.body.errors?.[0].extensions.code).toBe('BAD_REQUEST');
+    const issue = await gql(issueCreate, {
+      ...scope,
+      variables: { input: { ...fields, assigneeId: assignee.id } },
+    });
+    expectNoGraphQLErrors(issue);
+    const issueId = issue.body.data.createIssue.id as string;
+    expect(issue.body.data.createIssue).toEqual({
+      id: issueId,
+      dueDate: fields.dueDate,
+      assignee: { id: assignee.id },
+    });
+    expectNoGraphQLErrors(
+      await gql(issueCreate, {
+        ...scope,
+        variables: {
+          input: { ...fields, title: 'Review 100x rollout', projectId: null },
+        },
+      }),
+    );
+    const label = await gql(
+      'mutation { createLabel(input: { name: "Release", color: "#2563eb" }) { id } }',
+      scope,
+    );
+    expectNoGraphQLErrors(label);
+    const labelId = label.body.data.createLabel.id as string;
+    expectNoGraphQLErrors(
+      await gql(
+        'mutation ($input: SetIssueLabelsInput!) { setIssueLabels(input: $input) { id } }',
+        {
+          ...scope,
+          variables: { input: { issueId, labelIds: [labelId] } },
+        },
+      ),
+    );
+    const stateIssues = await gql(
+      'query ($label: ID!) { selectedWorkspace { states(first: 10) { edges { node { id issues(first: 1, labelId: $label, search: "100%") { edges { node { id } } } } } } } }',
+      { ...scope, variables: { label: labelId } },
+    );
+    expectNoGraphQLErrors(stateIssues);
+    const statePages = stateIssues.body.data.selectedWorkspace.states.edges as {
+      node: { id: string; issues: { edges: { node: { id: string } }[] } };
+    }[];
+    expect(
+      statePages.flatMap(({ node }) =>
+        node.issues.edges.map((edge) => ({
+          stateId: node.id,
+          issueId: edge.node.id,
+        })),
+      ),
+    ).toEqual([{ stateId, issueId }]);
+    const filter =
+      'query ($label: ID, $search: String!) { issues(first: 10, labelId: $label, search: $search) { edges { node { id } } } issuesCount(labelId: $label, search: $search) { count } }';
+    for (const [search, filterLabel, ids] of [
+      ['100%', null, [issueId]],
+      ['rollout', labelId, [issueId]],
+      ['#1', labelId, [issueId]],
+      ['#1', '9999999999', []],
+      ['% missing', labelId, []],
+    ] as const) {
+      const matches = await gql(filter, {
+        ...scope,
+        variables: { label: filterLabel, search },
+      });
+      expectNoGraphQLErrors(matches);
+      expect(matches.body.data.issues.edges).toEqual(
+        ids.map((id) => ({ node: { id } })),
+      );
+      expect(matches.body.data.issuesCount.count).toBe(ids.length);
+    }
+    const cleared = await gql(
+      'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { assignee { id } dueDate } }',
+      {
+        ...scope,
+        variables: { id: issueId, input: { assigneeId: null, dueDate: null } },
+      },
+    );
+    expectNoGraphQLErrors(cleared);
+    expect(cleared.body.data.updateIssue).toEqual({
+      assignee: null,
+      dueDate: null,
+    });
+
+    const edit =
+      'mutation ($id: ID!, $input: UpdateProjectInput!) { updateProject(id: $id, input: $input) { name } }';
+    const change = { id: projectId, input: { name: 'Updated launch' } };
+    expectNoGraphQLErrors(await gql(edit, { ...scope, variables: change }));
+    const archive =
+      'mutation ($id: ID!) { archiveProject(id: $id) { archivedAt archivedBy { id } deletedAt } }';
+    expect(
+      (await gql(archive, { ...outside, variables: { id: projectId } })).body
+        .errors?.[0].extensions.code,
+    ).toBe('NOT_FOUND');
+    const archived = await gql(archive, {
+      ...scope,
+      variables: { id: projectId },
+    });
+    expectNoGraphQLErrors(archived);
+    expect(archived.body.data.archiveProject).toEqual({
+      archivedAt: expect.any(String),
+      archivedBy: { id: expect.any(String) },
+      deletedAt: null,
+    });
+    expect(
+      (await gql(edit, { ...scope, variables: change })).body.errors?.[0]
+        .extensions.code,
+    ).toBe('CONFLICT');
+    const visibility = await gql(
+      'query { active: projectsCount { count } all: projectsCount(includeArchived: true) { count } }',
+      scope,
+    );
+    expectNoGraphQLErrors(visibility);
+    expect(visibility.body.data).toEqual({
+      active: { count: 0 },
+      all: { count: 1 },
+    });
+    const restored = await gql(
+      'mutation ($id: ID!) { unarchiveProject(id: $id) { archivedAt deletedAt issues(first: 10) { edges { node { id } } } } }',
+      {
+        ...scope,
+        variables: { id: projectId },
+      },
+    );
+    expectNoGraphQLErrors(restored);
+    expect(restored.body.data.unarchiveProject).toEqual({
+      archivedAt: null,
+      deletedAt: null,
+      issues: { edges: [{ node: { id: issueId } }] },
+    });
+  });
+
+  it('initializes states and assigns concurrent issue numbers within the selected workspace', async () => {
+    const owner = await createAuthenticatedUser('Workspace issue owner');
+    const alphaSlug = 'issue-sequence-alpha';
+    const betaSlug = 'issue-sequence-beta';
+    const alpha = await createWorkspace(
+      owner,
+      'Issue sequence alpha',
+      alphaSlug,
+    );
+    await createWorkspace(owner, 'Issue sequence beta', betaSlug);
+    const alphaScope = { workspaceId: alpha.id, cookies: owner.cookies };
+    const betaScope = { workspaceId: betaSlug, cookies: owner.cookies };
+    const [alphaStates, betaStates] = await Promise.all([
+      workspaceStates(alphaScope),
+      workspaceStates(betaScope),
+    ]);
+    const expectedNames = [
+      'Backlog',
+      'Todo',
+      'In progress',
+      'Done',
+      'Canceled',
+    ];
+    expect(alphaStates.map(({ name }) => name)).toEqual(expectedNames);
+    expect(betaStates.map(({ name }) => name)).toEqual(expectedNames);
+    expect(
+      new Set([...alphaStates, ...betaStates].map(({ id }) => id)).size,
+    ).toBe(10);
+
+    const page = `query ($after: String) {
+      selectedWorkspace { states(first: 2, after: $after) {
+        edges { node { id } } pageInfo { endCursor hasNextPage }
+      } }
+    }`;
+    const first = await gql(page, betaScope);
+    expectNoGraphQLErrors(first);
+    const states = first.body.data.selectedWorkspace.states;
+    expect(states.edges).toEqual(
+      betaStates.slice(0, 2).map(({ id }) => ({ node: { id } })),
+    );
+    expect(states.pageInfo.hasNextPage).toBe(true);
+    const next = await gql(page, {
+      ...betaScope,
+      variables: { after: states.pageInfo.endCursor },
+    });
+    expectNoGraphQLErrors(next);
+    expect(next.body.data.selectedWorkspace.states.edges).toEqual(
+      betaStates.slice(2, 4).map(({ id }) => ({ node: { id } })),
+    );
+
+    const createIssue = (
+      scope: typeof alphaScope,
+      stateId: string,
+      title: string,
+    ) =>
+      gql(
+        'mutation ($input: CreateIssueInput!) { createIssue(input: $input) { id number title state { id } } }',
+        { ...scope, variables: { input: { stateId, title, priority: 0 } } },
+      );
+    const invalid = await createIssue(
+      alphaScope,
+      betaStates[0].id,
+      'Foreign state',
+    );
+    expect(invalid.body.errors[0].extensions.code).toBe('BAD_REQUEST');
+    const created = await Promise.all(
+      Array.from({ length: 6 }, (_, n) =>
+        createIssue(
+          { ...alphaScope, workspaceId: n % 2 ? alpha.id : alphaSlug },
+          alphaStates[0].id,
+          `Alpha issue ${n}`,
+        ),
+      ),
+    );
+    created.forEach(expectNoGraphQLErrors);
+    expect(
+      created
+        .map((result) => result.body.data.createIssue.number as number)
+        .sort(),
+    ).toEqual([1, 2, 3, 4, 5, 6]);
+    const foreign = await createIssue(
+      betaScope,
+      betaStates[0].id,
+      'Beta issue',
+    );
+    expectNoGraphQLErrors(foreign);
+    expect(foreign.body.data.createIssue.number).toBe(1);
+    const id = foreign.body.data.createIssue.id as string;
+    await expect(
+      migrationOrm.em.execute('update issue set state_id = ? where id = ?', [
+        alphaStates[0].id,
+        id,
+      ]),
+    ).rejects.toThrow('issue_workspace_state_foreign');
+    const list =
+      'query { issues(first: 30) { edges { node { title } } } issuesCount { count } }';
+    const betaList = await gql(list, betaScope);
+    expectNoGraphQLErrors(betaList);
+    expect(betaList.body.data).toEqual({
+      issues: { edges: [{ node: { title: 'Beta issue' } }] },
+      issuesCount: { count: 1 },
+    });
+    const read = 'query ($id: ID!) { issue(id: $id) { title } }';
+    const edit =
+      'mutation ($id: ID!) { updateIssue(id: $id, input: { title: "Updated" }) { title } }';
+    for (const workspaceId of [alpha.id, alphaSlug]) {
+      for (const operation of [read, edit]) {
+        const denied = await gql(operation, {
+          ...alphaScope,
+          workspaceId,
+          variables: { id },
+        });
+        expect(denied.body.errors[0].extensions.code).toBe('NOT_FOUND');
+      }
+    }
+    const updated = await gql(edit, { ...betaScope, variables: { id } });
+    expectNoGraphQLErrors(updated);
+    expect(updated.body.data.updateIssue.title).toBe('Updated');
+    expectNoGraphQLErrors(
+      await gql(
+        'mutation ($id: ID!) { deleteIssue(id: $id, permanentlyDelete: true) }',
+        { ...betaScope, variables: { id } },
+      ),
+    );
+    const nextNumber = await createIssue(
+      betaScope,
+      betaStates[0].id,
+      'New beta issue',
+    );
+    expectNoGraphQLErrors(nextNumber);
+    expect(nextNumber.body.data.createIssue.number).toBe(2);
+  });
+
+  it('moves issues by workspace position without changing issue numbers', async () => {
+    const owner = await createAuthenticatedUser('Issue order owner');
+    const workspace = await createWorkspace(owner, 'Issue order');
+    const foreign = await createWorkspace(owner, 'Independent issue order');
+    const scope = { workspaceId: workspace.id, cookies: owner.cookies };
+    const otherScope = { ...scope, workspaceId: foreign.id };
+
+    const create = async (workspaceScope: typeof scope, title: string) => {
+      const [state] = await workspaceStates(workspaceScope);
+      const result = await gql(
+        'mutation ($input: CreateIssueInput!) { createIssue(input: $input) { id number position } }',
+        {
+          ...workspaceScope,
+          variables: { input: { title, stateId: state.id, priority: 0 } },
+        },
+      );
+      expectNoGraphQLErrors(result);
+      return result.body.data.createIssue as {
+        id: string;
+        number: number;
+        position: string;
+      };
+    };
+    const first = await create(scope, 'First');
+    const second = await create(scope, 'Second');
+    const third = await create(scope, 'Third');
+    const external = await create(otherScope, 'Elsewhere');
+    expect(first.position).toBe(external.position);
+
+    const read = async (after?: string, first = 20) => {
+      const result = await gql(
+        `query ($first: Int!, $after: String) {
+          issues(first: $first, after: $after, orderBy: { field: POSITION, direction: ASC }) {
+            edges { node { id number position } }
+            pageInfo { hasNextPage endCursor }
+          }
+        }`,
+        { ...scope, variables: { first, after } },
+      );
+      expectNoGraphQLErrors(result);
+      const { edges, pageInfo } = result.body.data.issues;
+      return {
+        nodes: edges.map(({ node }: { node: typeof second }) => node),
+        pageInfo,
+      };
+    };
+    expect((await read()).nodes).toEqual([third, second, first]);
+    const move = (id: string, input: { beforeId?: string; afterId?: string }) =>
+      gql(
+        'mutation ($id: ID!, $input: MoveIssueInput!) { moveIssue(id: $id, input: $input) { id number position } }',
+        { ...scope, variables: { id, input } },
+      );
+    const response = await move(first.id, { beforeId: third.id });
+    expectNoGraphQLErrors(response);
+    const moved = response.body.data.moveIssue;
+    expect(moved.number).toBe(first.number);
+    expect(moved.position).not.toBe(first.position);
+    const repeated = await move(first.id, { beforeId: third.id });
+    expectNoGraphQLErrors(repeated);
+    expect(repeated.body.data.moveIssue).toEqual(moved);
+
+    const firstPage = await read(undefined, 2);
+    expect(firstPage.nodes).toEqual([moved, third]);
+    expect(firstPage.pageInfo.hasNextPage).toBe(true);
+    expect((await read(firstPage.pageInfo.endCursor, 2)).nodes).toEqual([
+      second,
+    ]);
+
+    for (const input of [
+      {},
+      { beforeId: first.id },
+      { afterId: external.id },
+      { beforeId: third.id, afterId: second.id },
+    ]) {
+      const rejected = await move(first.id, input);
+      expect(rejected.body.errors[0].extensions.code).toBe('BAD_REQUEST');
+    }
+    const crossWorkspace = await move(external.id, { afterId: second.id });
+    expect(crossWorkspace.body.errors[0].extensions.code).toBe('NOT_FOUND');
+
+    const [fourth, movedAfter] = await Promise.all([
+      create(scope, 'Fourth'),
+      move(third.id, { afterId: second.id }),
+    ]);
+    expectNoGraphQLErrors(movedAfter);
+    const final = await read();
+    expect(final.nodes.map(({ id }: { id: string }) => id)).toEqual([
+      fourth.id,
+      first.id,
+      second.id,
+      third.id,
+    ]);
+    expect(
+      new Set(final.nodes.map(({ position }: { position: string }) => position))
+        .size,
+    ).toBe(4);
+
+    const archived = await gql(
+      'mutation ($id: ID!) { archiveIssue(id: $id) { id } }',
+      { ...scope, variables: { id: second.id } },
+    );
+    expectNoGraphQLErrors(archived);
+    const invalidAnchor = await move(third.id, { beforeId: second.id });
+    expect(invalidAnchor.body.errors[0].extensions.code).toBe('BAD_REQUEST');
+    const archivedIssue = await move(second.id, { beforeId: first.id });
+    expect(archivedIssue.body.errors[0].extensions.code).toBe('CONFLICT');
+  });
+
+  it('archives, restores, and clears expired issues within each workspace', async () => {
+    const owner = await createAuthenticatedUser('Issue lifecycle owner');
+    const member = await createAuthenticatedUser('Issue lifecycle member');
+    const workspace = await createWorkspace(owner, 'Issue lifecycle');
+    const foreign = await createWorkspace(owner, 'Other issue lifecycle');
+    await addWorkspaceMember(owner, workspace.id, member.email);
+    const options = { workspaceId: workspace.id, cookies: owner.cookies };
+    const [{ id: stateId }] = await workspaceStates(options);
+    const project = await gql(
+      'mutation { createProject(input: { name: "Lifecycle" }) { id } }',
+      options,
+    );
+    expectNoGraphQLErrors(project);
+    const projectId = project.body.data.createProject.id as string;
+
+    const createIssue = async (title: string) => {
+      const result = await gql(
+        'mutation ($input: CreateIssueInput!) { createIssue(input: $input) { id } }',
+        {
+          ...options,
+          variables: {
+            input: { stateId, projectId, title, priority: 0 },
+          },
+        },
+      );
+      expectNoGraphQLErrors(result);
+      return result.body.data.createIssue.id as string;
+    };
+
+    const id = await createIssue('Archive and restore');
+    const archive =
+      'mutation ($id: ID!) { archiveIssue(id: $id) { archivedAt } }';
+    const restore =
+      'mutation ($id: ID!) { unarchiveIssue(id: $id) { id archivedAt deletedAt state { id } project { id } } }';
+    const trash = 'mutation ($id: ID!) { deleteIssue(id: $id) }';
+    const purge =
+      'mutation ($id: ID!) { deleteIssue(id: $id, permanentlyDelete: true) }';
+    const forIssue = { ...options, variables: { id } };
+
+    for (const mutation of [archive, restore, trash]) {
+      const denied = await gql(mutation, {
+        ...forIssue,
+        workspaceId: foreign.id,
+      });
+      expectGraphQLError(denied);
+      expect(denied.body.errors[0].extensions.code).toBe('NOT_FOUND');
+    }
+    const archived = await gql(archive, forIssue);
+    expectNoGraphQLErrors(archived);
+    expect(archived.body.data.archiveIssue.archivedAt).toEqual(
+      expect.any(String),
+    );
+    expect((await gql(archive, forIssue)).body.data.archiveIssue).toEqual(
+      archived.body.data.archiveIssue,
+    );
+
+    const list = (
+      variables: {
+        includeArchived?: boolean;
+        includeDeleted?: boolean;
+        filter?: object;
+        first?: number;
+      } = {},
+      scope = options,
+    ) =>
+      gql(
+        'query ($includeArchived: Boolean! = false, $includeDeleted: Boolean! = false, $filter: IssueFilter, $first: Int = 30) { issues(includeArchived: $includeArchived, includeDeleted: $includeDeleted, filter: $filter, first: $first) { edges { node { id } } } issuesCount(includeArchived: $includeArchived, includeDeleted: $includeDeleted, filter: $filter) { count precision } }',
+        { ...scope, variables },
+      );
+    const includeArchived = { includeArchived: true };
+    const includeDeleted = { includeDeleted: true };
+    const deletedFilter = { filter: { deletedAt: { $ne: null } } };
+    const trashView = { ...includeDeleted, ...deletedFilter };
+    const node = { node: { id } };
+    expect((await list()).body.data.issues.edges).toEqual([]);
+    expect((await list(includeArchived)).body.data.issues.edges).toEqual([
+      node,
+    ]);
+    const outsideWorkspace = await list(includeArchived, {
+      ...options,
+      workspaceId: foreign.id,
+    });
+    expectNoGraphQLErrors(outsideWorkspace);
+    expect(outsideWorkspace.body.data.issues.edges).toEqual([]);
+    expect(outsideWorkspace.body.data.issuesCount).toEqual({
+      count: 0,
+      precision: 'EXACT',
+    });
+    const countOnly = await gql(
+      'query ($filter: IssueFilter) { issuesCount(includeArchived: true, filter: $filter) { count precision } }',
+      {
+        ...options,
+        variables: { filter: { archivedAt: { $ne: null } } },
+      },
+    );
+    expectNoGraphQLErrors(countOnly);
+    expect(countOnly.body.data.issuesCount).toEqual({
+      count: 1,
+      precision: 'EXACT',
+    });
+    expect(countOnly.body.extensions.cost).toMatchObject({
+      requestedQueryCost: 11,
+      actualQueryCost: 11,
+    });
+    const projectIssues = await gql(
+      'query ($id: ID!) { project(id: $id) { issues(first: 30) { edges { node { id } } } } }',
+      { ...options, variables: { id: projectId } },
+    );
+    expectNoGraphQLErrors(projectIssues);
+    expect(projectIssues.body.data.project.issues.edges).toEqual([]);
+    const archivedEdit = await gql(
+      'mutation ($id: ID!) { updateIssue(id: $id, input: { title: "Changed" }) { id } }',
+      forIssue,
+    );
+    expectGraphQLError(archivedEdit);
+    expect(archivedEdit.body.errors[0].extensions.code).toBe('CONFLICT');
+    const restored = await gql(restore, forIssue);
+    expectNoGraphQLErrors(restored);
+    expect(restored.body.data.unarchiveIssue).toEqual({
+      id,
+      archivedAt: null,
+      deletedAt: null,
+      state: { id: stateId },
+      project: { id: projectId },
+    });
+    expect((await list()).body.data.issues.edges).toEqual([node]);
+
+    const memberOptions = { ...forIssue, cookies: member.cookies };
+    const denied = await gql(purge, memberOptions);
+    expectGraphQLError(denied);
+    expect(denied.body.errors[0].extensions.code).toBe('FORBIDDEN');
+    expect((await gql(trash, memberOptions)).body.data.deleteIssue).toBe(id);
+    expect((await list()).body.data.issues.edges).toEqual([]);
+    expect((await list(includeArchived)).body.data.issues.edges).toEqual([]);
+    expect((await list(trashView)).body.data.issues.edges).toEqual([node]);
+    expectNoGraphQLErrors(await gql(restore, memberOptions));
+    expectNoGraphQLErrors(await gql(archive, forIssue));
+    expectNoGraphQLErrors(await gql(trash, forIssue));
+
+    const activeId = await createIssue('Active only');
+    const archivedId = await createIssue('Archived only');
+    expectNoGraphQLErrors(
+      await gql(archive, { ...options, variables: { id: archivedId } }),
+    );
+    for (const [visibility, ids] of [
+      [{}, [activeId]],
+      [includeArchived, [activeId, archivedId]],
+      [includeDeleted, [activeId, id]],
+      [{ ...includeArchived, ...includeDeleted }, [activeId, archivedId, id]],
+      [deletedFilter, []],
+      [trashView, [id]],
+    ] as const) {
+      const result = await list(visibility);
+      expectNoGraphQLErrors(result);
+      expect(result.body.data.issuesCount).toEqual({
+        count: ids.length,
+        precision: 'EXACT',
+      });
+      expect(
+        result.body.data.issues.edges
+          .map((edge: typeof node) => edge.node.id)
+          .sort(),
+      ).toEqual([...ids].sort());
+    }
+    const projectTrash = await gql(
+      'query ($id: ID!, $filter: IssueFilter!) { project(id: $id) { issues(first: 1, includeDeleted: true, filter: $filter) { edges { node { id } } } } }',
+      { ...options, variables: { id: projectId, ...deletedFilter } },
+    );
+    expectNoGraphQLErrors(projectTrash);
+    expect(projectTrash.body.data.project.issues).toEqual({
+      edges: [node],
+    });
+
+    const expiredId = await createIssue('Expired trash');
+    await migrationOrm.em
+      .getConnection()
+      .execute(
+        "update issue set deleted_at = now() - interval '31 days' where id = ?",
+        [expiredId],
+      );
+    const expired = await gql(restore, {
+      ...options,
+      variables: { id: expiredId },
+    });
+    expectGraphQLError(expired);
+    expect(expired.body.errors[0].extensions.code).toBe('CONFLICT');
+    expect((await list(trashView)).body.data.issues.edges).toEqual([node]);
+
+    await runRetentionSchedules(['IssueRetentionScheduler.purgeDeletedIssues']);
+    const read = 'query ($id: ID!) { issue(id: $id) { id } }';
+    expectGraphQLError(
+      await gql(read, { ...options, variables: { id: expiredId } }),
+    );
+    expect((await list(trashView)).body.data.issues.edges).toEqual([node]);
+    expect((await gql(purge, forIssue)).body.data.deleteIssue).toBe(id);
+    expectGraphQLError(await gql(read, forIssue));
+  }, 30_000);
+
+  it('restores a deleted project or purges it after 30 days while preserving issues', async () => {
+    const owner = await createAuthenticatedUser('Project trash owner');
+    const workspace = await createWorkspace(owner, 'Project trash workspace');
+    const foreign = await createWorkspace(owner, 'Other trash workspace');
+    const scope = { workspaceId: workspace.id, cookies: owner.cookies };
+    const [{ id: stateId }] = await workspaceStates(scope);
+    const project = await gql(
+      'mutation { createProject(input: { name: "Trash project" }) { id } }',
+      scope,
+    );
+    expectNoGraphQLErrors(project);
+    const id = project.body.data.createProject.id as string;
+    const issue = await gql(
+      'mutation ($input: CreateIssueInput!) { createIssue(input: $input) { id } }',
+      {
+        ...scope,
+        variables: {
+          input: { stateId, projectId: id, title: 'Keep issue', priority: 0 },
+        },
+      },
+    );
+    expectNoGraphQLErrors(issue);
+    const issueId = issue.body.data.createIssue.id as string;
+    const options = { ...scope, variables: { id } };
+    const trash = 'mutation ($id: ID!) { deleteProject(id: $id) }';
+    const restore =
+      'mutation ($id: ID!) { unarchiveProject(id: $id) { deletedAt issues(first: 1) { edges { node { id } } } } }';
+    for (const operation of [trash, restore]) {
+      const denied = await gql(operation, {
+        ...options,
+        workspaceId: foreign.id,
+      });
+      expect(denied.body.errors[0].extensions.code).toBe('NOT_FOUND');
+    }
+    expectNoGraphQLErrors(await gql(trash, options));
+    const visibility =
+      'query ($includeDeleted: Boolean!) { projects(first: 30, includeDeleted: $includeDeleted) { edges { node { id } } } projectsCount(includeDeleted: $includeDeleted) { count } }';
+    for (const [includeDeleted, ids] of [
+      [false, []],
+      [true, [id]],
+    ] as const) {
+      const result = await gql(visibility, {
+        ...scope,
+        variables: { includeDeleted },
+      });
+      expectNoGraphQLErrors(result);
+      expect(result.body.data).toEqual({
+        projects: { edges: ids.map((item) => ({ node: { id: item } })) },
+        projectsCount: { count: ids.length },
+      });
+    }
+    const restored = await gql(restore, options);
+    expectNoGraphQLErrors(restored);
+    expect(restored.body.data.unarchiveProject).toEqual({
+      deletedAt: null,
+      issues: { edges: [{ node: { id: issueId } }] },
+    });
+    expectNoGraphQLErrors(await gql(trash, options));
+    await migrationOrm.em.execute(
+      "update project set deleted_at = now() - interval '31 days' where id = ?",
+      [id],
+    );
+    const expired = await gql(restore, options);
+    expect(expired.body.errors[0].extensions.code).toBe('CONFLICT');
+    await runRetentionSchedules([
+      'ProjectRetentionScheduler.purgeDeletedProjects',
+    ]);
+    const result = await gql(
+      'query ($projectId: ID!, $issueId: ID!) { project(id: $projectId) { id } issue(id: $issueId) { title project { id } } }',
+      { ...scope, variables: { projectId: id, issueId } },
+    );
+    expectNoGraphQLErrors(result);
+    expect(result.body.data).toEqual({
+      project: null,
+      issue: { title: 'Keep issue', project: null },
+    });
+  });
+
+  it('associates issues with projects in the current workspace', async () => {
+    const owner = await createAuthenticatedUser('Project association owner');
+    const workspace = await createWorkspace(owner, 'Project association');
+    const foreign = await createWorkspace(owner, 'Other project association');
+    const scope = { workspaceId: workspace.id, cookies: owner.cookies };
+    const otherScope = { ...scope, workspaceId: foreign.id };
+    const [{ id: stateId }] = await workspaceStates(scope);
+    const createProject =
+      'mutation { createProject(input: { name: "Release" }) { id } }';
+    const project = await gql(createProject, scope);
+    const otherProject = await gql(createProject, otherScope);
+    expectNoGraphQLErrors(project);
+    expectNoGraphQLErrors(otherProject);
+    const projectId = project.body.data.createProject.id as string;
+    const otherId = otherProject.body.data.createProject.id as string;
+    const issueInput = { stateId, priority: 0, title: 'Release issue' };
+    const createIssue = (id: string) =>
+      gql(
+        'mutation ($input: CreateIssueInput!) { createIssue(input: $input) { id project { id } } }',
+        { ...scope, variables: { input: { ...issueInput, projectId: id } } },
+      );
+    expect((await createIssue(otherId)).body.errors[0].extensions.code).toBe(
+      'BAD_REQUEST',
+    );
+    const created = await createIssue(projectId);
+    expectNoGraphQLErrors(created);
+    expect(created.body.data.createIssue.project).toEqual({ id: projectId });
+    const issueId = created.body.data.createIssue.id as string;
+    await expect(
+      migrationOrm.em.execute('update issue set project_id = ? where id = ?', [
+        otherId,
+        issueId,
+      ]),
+    ).rejects.toThrow('issue_workspace_project_foreign');
+    const setProject = (id: string | null) =>
+      gql(
+        'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { project { id } } }',
+        { ...scope, variables: { id: issueId, input: { projectId: id } } },
+      );
+    expect((await setProject(otherId)).body.errors[0].extensions.code).toBe(
+      'BAD_REQUEST',
+    );
+    const detail =
+      'query ($id: ID!) { project(id: $id) { issues(first: 10) { edges { node { id } } } } }';
+    const read = await gql(detail, { ...scope, variables: { id: projectId } });
+    expectNoGraphQLErrors(read);
+    expect(read.body.data.project.issues.edges).toEqual([
+      { node: { id: issueId } },
+    ]);
+    const hidden = await gql(detail, {
+      ...otherScope,
+      variables: { id: projectId },
+    });
+    expectNoGraphQLErrors(hidden);
+    expect(hidden.body.data.project).toBeNull();
+    const removed = await setProject(null);
+    expectNoGraphQLErrors(removed);
+    expect(removed.body.data.updateIssue.project).toBeNull();
+    expect(
+      (await gql(detail, { ...scope, variables: { id: projectId } })).body.data
+        .project.issues.edges,
+    ).toEqual([]);
   });
 
   it.each([false, true])(
@@ -2909,6 +5722,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       [owner.user.id, secondOwner.user.id].sort(),
     );
     const original = owners.find(({ user_id }) => user_id === owner.user.id);
+    assert.ok(original, 'Expected the original workspace owner');
     await setWorkspaceMemberRoles(secondOwner, workspace.id, original.id, [
       'ADMIN',
     ]);
@@ -3119,6 +5933,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
         );
       });
       const response = await pending;
+      assert.ok(response, 'Expected the invitation response');
       expect(response.body.errors).toEqual([
         expect.objectContaining({ message: 'User is already a member' }),
       ]);
@@ -5576,7 +8391,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
           id: member.id,
           input: {
             name: 'Shared member profile',
-            email: 'team-contact@example.test',
+            email: 'workspace-contact@example.test',
           },
         },
       },
@@ -5605,7 +8420,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
             node: {
               id: member.id,
               name: 'Shared member profile',
-              email: 'team-contact@example.test',
+              email: 'workspace-contact@example.test',
             },
           },
         ],
@@ -6160,6 +8975,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
   function gql(query: string, options: GraphQLRequestOptions = {}) {
     const req = request(baseUrl)
       .post('/api/graphql')
+      .agent(graphqlAgent)
       .send({
         query,
         variables: { workspaceId: options.workspaceId, ...options.variables },
@@ -6334,6 +9150,38 @@ function expectNoGraphQLErrors(response: request.Response) {
 }
 
 /**
+ * Runs the registered trash jobs through the real schedule worker.
+ * @param names - Registered schedule handler names.
+ */
+async function runRetentionSchedules(names: string[]) {
+  const { AppModule } = await import('../../src/app/app.module.js');
+  const worker = await NestFactory.createApplicationContext(AppModule, {
+    logger: false,
+  });
+  try {
+    const manager = worker.get(QueueManager);
+    const queue = manager.getQueues().find(({ name }) => name === 'schedule');
+    if (!queue) {
+      throw new Error('Expected the schedule queue');
+    }
+    expect(await queue.getJobSchedulers()).toEqual(
+      expect.arrayContaining(
+        names.map((key) =>
+          expect.objectContaining({ key, pattern: '0 * * * *' }),
+        ),
+      ),
+    );
+    await manager.start(['schedule']);
+    for (const name of names) {
+      const job = await queue.add('run', { name });
+      await job.waitUntilFinished(queue.queueEvents, 5_000);
+    }
+  } finally {
+    await worker.close();
+  }
+}
+
+/**
  * Asserts that the GraphQL response contains an error.
  * @param response - HTTP response to inspect or update.
  */
@@ -6466,6 +9314,9 @@ function setTestEnv() {
     process.env.SERVER_E2E_REDIS_URL ??
     process.env.REDIS_URL ??
     'redis://127.0.0.1:36379/0';
+  process.env.SCHEDULE_QUEUE_PREFIX = databaseName;
+  process.env.STORAGE_BUCKET = 'example-uploads';
+  process.env.STORAGE_REGION = 'us-east-1';
   process.env.APP_URL = 'http://127.0.0.1';
   process.env.AUTH_URL = 'http://127.0.0.1';
   process.env.APP_SECRET = '1oAdy3zpD3S0t1AdAqPTlj4Hhkyx83pT2UlNGfS4P2c';
@@ -6484,7 +9335,7 @@ function setTestEnv() {
 function restoreEnv() {
   for (const [key, value] of oldEnv.entries()) {
     if (value === undefined) {
-      delete process.env[key];
+      Reflect.deleteProperty(process.env, key);
     } else {
       process.env[key] = value;
     }
@@ -6620,4 +9471,20 @@ async function stopServer(serverProcess: ChildProcessWithoutNullStreams) {
       }
     }, 5_000).unref();
   });
+}
+
+/**
+ * Builds a submit-message request using the AI SDK chat route format.
+ * @param text - The latest user message.
+ * @param threadId - Existing thread, if continuing a conversation.
+ * @returns A chat request carrying the new message only.
+ */
+function agentChatBody(text: string, threadId?: string) {
+  return {
+    trigger: 'submit-message',
+    ...(threadId && { id: threadId, memory: { thread: threadId } }),
+    messages: [
+      { id: randomUUID(), role: 'user', parts: [{ type: 'text', text }] },
+    ],
+  };
 }

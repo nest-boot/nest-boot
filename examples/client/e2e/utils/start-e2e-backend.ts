@@ -41,7 +41,6 @@ let creatorSession: { backendStart: string; pid: number } | undefined;
 let databaseMayExist = false;
 let migrationProcess: ChildProcess | undefined;
 let serverProcess: ChildProcess | undefined;
-let workerProcess: ChildProcess | undefined;
 let shuttingDown = false;
 
 process.on("SIGINT", () => {
@@ -60,6 +59,10 @@ function createServerEnv(): NodeJS.ProcessEnv {
   delete env.VITEST_WORKER_ID;
 
   env.NODE_ENV = "testing";
+  env.EXAMPLE_BROWSER_E2E = "true";
+  env.SCHEDULE_QUEUE_PREFIX = databaseName;
+  env.STORAGE_BUCKET ??= "default";
+  env.STORAGE_REGION ??= "us-east-1";
   env.DATABASE_URL = databaseUrl;
   env.MIKRO_ORM_MIGRATIONS_SNAPSHOT_ON_MIGRATE = "false";
   env.REDIS_URL =
@@ -464,7 +467,7 @@ async function cleanup(exitCode: number): Promise<void> {
   }
   shuttingDown = true;
 
-  for (const child of [migrationProcess, workerProcess, serverProcess]) {
+  for (const child of [migrationProcess, serverProcess]) {
     await stopChildProcess(child);
   }
 
@@ -518,79 +521,7 @@ async function start(): Promise<void> {
   });
   serverReadyForExit.catch(() => undefined);
 
-  const READY_MARKER = "Queue workers running:";
-  const workerReady = new Promise<void>((resolveWorker, rejectWorker) => {
-    let settled = false;
-    let startupTail = "";
-    const child = spawn(process.execPath, ["dist/cli.js", "queue", "start"], {
-      cwd: serverRoot,
-      env: serverEnv,
-      stdio: ["ignore", "pipe", "inherit"],
-    });
-    workerProcess = child;
-
-    const timer = setTimeout(() => {
-      if (!settled) {
-        settled = true;
-        startupTail = "";
-        rejectWorker(
-          new Error("Timed out waiting for E2E queue worker startup"),
-        );
-      }
-    }, 30_000);
-    timer.unref();
-
-    child.stdout.on("data", (chunk: Buffer) => {
-      process.stdout.write(chunk);
-      if (settled) {
-        return;
-      }
-      startupTail += chunk.toString("utf8");
-      if (startupTail.includes(READY_MARKER)) {
-        settled = true;
-        startupTail = "";
-        clearTimeout(timer);
-        resolveWorker();
-        return;
-      }
-      if (startupTail.length > 1_024) {
-        startupTail = startupTail.slice(-READY_MARKER.length);
-      }
-    });
-
-    child.once("error", (error) => {
-      clearTimeout(timer);
-      if (!settled) {
-        settled = true;
-        startupTail = "";
-        rejectWorker(error);
-      }
-      if (!shuttingDown) {
-        console.error("E2E worker process error:", error);
-        void cleanup(1);
-      }
-    });
-
-    child.once("exit", (code, signal) => {
-      clearTimeout(timer);
-      if (!settled) {
-        settled = true;
-        startupTail = "";
-        rejectWorker(
-          new Error(`E2E worker exited unexpectedly: ${signal ?? code}`),
-        );
-      }
-      if (!shuttingDown) {
-        console.error(`E2E worker exited unexpectedly: ${signal ?? code}`);
-        void cleanup(1);
-      }
-    });
-  });
-
-  await Promise.race([
-    Promise.all([waitForServer(), workerReady]),
-    serverReadyForExit,
-  ]);
+  await Promise.race([waitForServer(), serverReadyForExit]);
   if (shuttingDown) {
     return;
   }

@@ -1,0 +1,23 @@
+{
+  "title": "Files",
+  "attachments": "Attachments",
+  "read_denied": "You do not have access to files in this workspace.",
+  "loading": "Loading files…",
+  "load_failed": "Could not load files.",
+  "empty": "No files match this view.",
+  "usage": "File usage",
+  "all_files": "All files",
+  "in_use": "In use",
+  "unused": "Unused",
+  "new_file": "Upload file",
+  "select_file": "Select file",
+  "filename": "Filename",
+  "alt_text": "Alternative text",
+  "save_failed": "Could not save the file. Check the file and try again.",
+  "delete_title": "Delete {{filename}}?",
+  "delete_failed": "Could not delete the file. Check whether it is still in use.",
+  "insert_image": "Insert image",
+  "markdown_preview": "Markdown preview",
+  "uploading": "Uploading image…",
+  "upload_failed": "Could not insert the image. Check the file and the length of the text."
+}

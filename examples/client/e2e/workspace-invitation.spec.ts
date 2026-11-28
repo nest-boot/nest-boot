@@ -39,7 +39,10 @@ test.describe("workspace invitations", () => {
         email: ownerEmail,
         name: "Expired Invite Owner",
       });
-      const workspaceId = await createFirstWorkspace(page, workspaceName);
+      const { slug: workspaceSlug } = await createFirstWorkspace(
+        page,
+        workspaceName,
+      );
       const { createWorkspaceInvitation } = await graphqlRequest<{
         createWorkspaceInvitation: { id: string };
       }>(
@@ -60,7 +63,7 @@ test.describe("workspace invitations", () => {
             roles: ["MEMBER"],
           },
         },
-        { "x-workspace": workspaceId },
+        { "x-workspace": workspaceSlug },
       );
 
       const { workspaceInvitation: invitation } = await graphqlRequest<{
@@ -69,7 +72,7 @@ test.describe("workspace invitations", () => {
         page.request,
         "query ($id: ID!) { workspaceInvitation(id: $id) { expiresAt } }",
         { id: createWorkspaceInvitation.id },
-        { "x-workspace": workspaceId },
+        { "x-workspace": workspaceSlug },
       );
       await inviteePage.evaluate((invitationId) => {
         localStorage.setItem("invitation_id", invitationId);
@@ -132,9 +135,12 @@ test.describe("workspace invitations", () => {
         email: ownerEmail,
         name: "Invite Owner",
       });
-      const workspaceId = await createFirstWorkspace(page, workspaceName);
+      const { slug: workspaceSlug } = await createFirstWorkspace(
+        page,
+        workspaceName,
+      );
 
-      await page.goto(`/workspaces/${workspaceId}/members`);
+      await page.goto(`/workspaces/${workspaceSlug}/members`);
       await expect(
         page.getByRole("heading", { name: "Members", exact: true }),
       ).toBeVisible();
@@ -216,16 +222,19 @@ test.describe("workspace invitations", () => {
       email: ownerEmail,
       name: "Invite Owner",
     });
-    const workspaceId = await createFirstWorkspace(page, workspaceName);
+    const { slug: workspaceSlug } = await createFirstWorkspace(
+      page,
+      workspaceName,
+    );
 
-    await page.goto(`/workspaces/${workspaceId}/members`);
+    await page.goto(`/workspaces/${workspaceSlug}/members`);
     await expect(
       page.getByRole("heading", { name: "Members", exact: true }),
     ).toBeVisible();
 
     await page.getByRole("link", { name: "Invite", exact: true }).click();
     await expect(page).toHaveURL(
-      new RegExp(`/workspaces/${workspaceId}/members/invite$`),
+      new RegExp(`/workspaces/${workspaceSlug}/members/invite$`),
     );
     await page.reload();
     await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -301,13 +310,13 @@ test.describe("workspace invitations", () => {
         })
         .click();
       await expect(inviteePage).toHaveURL(
-        new RegExp(`/workspaces/${workspaceId}$`),
+        new RegExp(`/workspaces/${workspaceSlug}$`),
       );
     } finally {
       await inviteeContext.close();
     }
 
-    await page.goto(`/workspaces/${workspaceId}/members`);
+    await page.goto(`/workspaces/${workspaceSlug}/members`);
     await expect(
       page.getByRole("cell").getByText("Accepted Member", { exact: true }),
     ).toBeVisible();
@@ -329,7 +338,7 @@ test.describe("workspace invitations", () => {
       .getByRole("link", { name: "Members", exact: true })
       .click();
     await expect(page).toHaveURL(
-      new RegExp(`/workspaces/${workspaceId}/members(?:\\?.*)?$`),
+      new RegExp(`/workspaces/${workspaceSlug}/members(?:\\?.*)?$`),
     );
   });
 
@@ -349,16 +358,19 @@ test.describe("workspace invitations", () => {
       email: ownerEmail,
       name: "Invite Owner",
     });
-    const workspaceId = await createFirstWorkspace(page, workspaceName);
+    const { slug: workspaceSlug } = await createFirstWorkspace(
+      page,
+      workspaceName,
+    );
 
-    await page.goto(`/workspaces/${workspaceId}/members`);
+    await page.goto(`/workspaces/${workspaceSlug}/members`);
     await expect(
       page.getByRole("heading", { name: "Members", exact: true }),
     ).toBeVisible();
 
     await page.getByRole("link", { name: "Invite", exact: true }).click();
     await expect(page).toHaveURL(
-      new RegExp(`/workspaces/${workspaceId}/members/invite$`),
+      new RegExp(`/workspaces/${workspaceSlug}/members/invite$`),
     );
     await page.reload();
     await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -424,10 +436,10 @@ test.describe("workspace invitations", () => {
         })
         .click();
       await expect(inviteePage).toHaveURL(
-        new RegExp(`/workspaces/${workspaceId}$`),
+        new RegExp(`/workspaces/${workspaceSlug}$`),
       );
 
-      await page.goto(`/workspaces/${workspaceId}/members`);
+      await page.goto(`/workspaces/${workspaceSlug}/members`);
       const memberRow = page.getByRole("row").filter({
         has: page
           .getByRole("cell")
@@ -480,10 +492,13 @@ test.describe("workspace invitations", () => {
         email: `${seed}-owner@example.com`,
         name: "Permission Owner",
       });
-      const workspaceId = await createFirstWorkspace(page, `能力授权 ${seed}`);
+      const { slug: workspaceSlug } = await createFirstWorkspace(
+        page,
+        `能力授权 ${seed}`,
+      );
       const memberId = await addWorkspaceMemberByApi(
         page,
-        workspaceId,
+        workspaceSlug,
         memberEmail,
       );
       const { currentWorkspaceMember } = await graphqlRequest<{
@@ -492,11 +507,11 @@ test.describe("workspace invitations", () => {
         page.request,
         "query { currentWorkspaceMember { id } }",
         {},
-        { "x-workspace": workspaceId },
+        { "x-workspace": workspaceSlug },
       );
 
       await memberPage.goto(
-        `/workspaces/${workspaceId}/members/${currentWorkspaceMember.id}`,
+        `/workspaces/${workspaceSlug}/members/${currentWorkspaceMember.id}`,
       );
       const permission = memberPage.getByRole("checkbox", {
         name: "Update Workspace",
@@ -504,9 +519,9 @@ test.describe("workspace invitations", () => {
       });
       await expect(memberPage.locator("#member-name")).toBeDisabled();
       await expect(permission).toBeDisabled();
-      await memberPage.goto(`/workspaces/${workspaceId}/members/invite`);
+      await memberPage.goto(`/workspaces/${workspaceSlug}/members/invite`);
       await expect(memberPage).toHaveURL(
-        new RegExp(`/workspaces/${workspaceId}/members(?:\\?.*)?$`),
+        new RegExp(`/workspaces/${workspaceSlug}/members(?:\\?.*)?$`),
       );
       await expect(
         memberPage.getByRole("heading", {
@@ -515,7 +530,7 @@ test.describe("workspace invitations", () => {
         }),
       ).toHaveCount(0);
       await memberPage.goto(
-        `/workspaces/${workspaceId}/members/${currentWorkspaceMember.id}`,
+        `/workspaces/${workspaceSlug}/members/${currentWorkspaceMember.id}`,
       );
 
       // Direct-permission editors do not need profile-write or role-setting ability.
@@ -531,7 +546,7 @@ test.describe("workspace invitations", () => {
             ],
           },
         },
-        { "x-workspace": workspaceId },
+        { "x-workspace": workspaceSlug },
       );
       await memberPage.reload();
       await expect(memberPage.locator("#member-name")).toBeDisabled();
@@ -570,13 +585,13 @@ test.describe("workspace invitations", () => {
         page.request,
         "mutation ($id: ID!, $input: SetWorkspaceMemberRolesInput!) { setWorkspaceMemberRoles(id: $id, input: $input) { id } }",
         { id: memberId, input: { roles: ["ADMIN"] } },
-        { "x-workspace": workspaceId },
+        { "x-workspace": workspaceSlug },
       );
-      await memberPage.goto(`/workspaces/${workspaceId}/members/${memberId}`);
+      await memberPage.goto(`/workspaces/${workspaceSlug}/members/${memberId}`);
       await expect(
         memberPage.getByRole("checkbox", { name: "Owner", exact: true }),
       ).toBeDisabled();
-      await memberPage.goto(`/workspaces/${workspaceId}/members`);
+      await memberPage.goto(`/workspaces/${workspaceSlug}/members`);
       await memberPage
         .getByRole("link", { name: "Invite", exact: true })
         .click();
@@ -597,7 +612,7 @@ test.describe("workspace invitations", () => {
         .click();
       await expect(memberPage.getByRole("code")).toBeVisible();
       await memberPage.goto(
-        `/workspaces/${workspaceId}/members/${currentWorkspaceMember.id}`,
+        `/workspaces/${workspaceSlug}/members/${currentWorkspaceMember.id}`,
       );
       // An existing owner role stays selected and may be removed, not silently discarded.
       await expect(
@@ -645,7 +660,7 @@ test.describe("workspace invitations", () => {
         page.request,
         "query ($id: ID!) { workspaceMember(id: $id) { permissions roles name email } }",
         { id: currentWorkspaceMember.id },
-        { "x-workspace": workspaceId },
+        { "x-workspace": workspaceSlug },
       );
       expect(member.permissions).toEqual(["WORKSPACE__UPDATE"]);
       expect(member.roles).toEqual(["OWNER"]);
@@ -680,14 +695,17 @@ test.describe("workspace invitations", () => {
         email: ownerEmail,
         name: "Authorization Owner",
       });
-      const workspaceId = await createFirstWorkspace(page, workspaceName);
+      const { slug: workspaceSlug } = await createFirstWorkspace(
+        page,
+        workspaceName,
+      );
       const memberId = await addWorkspaceMemberByApi(
         page,
-        workspaceId,
+        workspaceSlug,
         memberEmail,
       );
 
-      await memberPage.goto(`/workspaces/${workspaceId}/settings`);
+      await memberPage.goto(`/workspaces/${workspaceSlug}/settings`);
       await memberPage
         .getByLabel("Name", { exact: true })
         .fill(renamedWorkspace);
@@ -695,7 +713,7 @@ test.describe("workspace invitations", () => {
         memberPage.getByRole("button", { name: "Save", exact: true }),
       ).toBeDisabled();
 
-      await page.goto(`/workspaces/${workspaceId}/members/${memberId}`);
+      await page.goto(`/workspaces/${workspaceSlug}/members/${memberId}`);
       await expect(
         page.locator('[data-slot="page"]').filter({
           has: page.getByRole("group", { name: "Profile", exact: true }),
@@ -794,7 +812,7 @@ test.describe("workspace invitations", () => {
         page.request,
         "query ($id: ID!) { workspaceMember(id: $id) { name roles permissions } }",
         { id: memberId },
-        { "x-workspace": workspaceId },
+        { "x-workspace": workspaceSlug },
       );
       expect(unchanged.workspaceMember).toEqual({
         name: "Workspace Member",
@@ -906,10 +924,10 @@ test.describe("workspace invitations", () => {
         page.request,
         "query { currentWorkspaceMember { id } }",
         {},
-        { "x-workspace": workspaceId },
+        { "x-workspace": workspaceSlug },
       );
       await page.goto(
-        `/workspaces/${workspaceId}/members/${currentWorkspaceMember.id}`,
+        `/workspaces/${workspaceSlug}/members/${currentWorkspaceMember.id}`,
       );
       await page.getByRole("checkbox", { name: "Member", exact: true }).click();
       await page.getByRole("checkbox", { name: "Owner", exact: true }).click();

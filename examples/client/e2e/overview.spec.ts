@@ -100,7 +100,7 @@ test("workspace overviews switch workspaces and respect read permissions", async
     );
     await page.goto("/user/workspaces");
     await page.getByRole("link", { name: first.name, exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`/workspaces/${first.id}$`));
+    await expect(page).toHaveURL(new RegExp(`/workspaces/${first.slug}$`));
     await expect(sidebarOverview(page)).toHaveAttribute("aria-current", "page");
     await page.getByRole("link", { name: "Settings", exact: true }).click();
     await expect(sidebarOverview(page)).not.toHaveAttribute(
@@ -116,8 +116,8 @@ test("workspace overviews switch workspaces and respect read permissions", async
     await page
       .getByRole("menuitemradio", { name: second.name, exact: true })
       .click();
-    await expect(page).toHaveURL(new RegExp(`/workspaces/${second.id}$`));
-    await memberPage.goto(`/workspaces/${first.id}`);
+    await expect(page).toHaveURL(new RegExp(`/workspaces/${second.slug}$`));
+    await memberPage.goto(`/workspaces/${first.slug}`);
     await expect(
       memberPage.getByRole("heading", { name: "Overview", exact: true }),
     ).toBeVisible();

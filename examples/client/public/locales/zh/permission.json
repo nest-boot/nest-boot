@@ -4,6 +4,14 @@
     "description": "一键选择或取消所有权限",
     "name": "所有权限"
   },
+  "project_management_read": {
+    "name": "查看项目和议题",
+    "description": "查看当前工作区中的工作流状态、项目和议题"
+  },
+  "project_management_write": {
+    "name": "创建项目和议题",
+    "description": "创建项目和议题，编辑和归档议题，以及将项目或议题移入回收站或恢复。"
+  },
   "user_create": {
     "name": "创建用户",
     "description": "创建用户账号"

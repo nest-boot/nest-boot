@@ -164,6 +164,9 @@ importers:
 
   examples/client:
     dependencies:
+      '@ai-sdk/react':
+        specifier: 4.0.181
+        version: 4.0.181
       '@apollo/client':
         specifier: ^4.0.9
         version: 4.2.12
@@ -191,6 +194,9 @@ importers:
       '@radix-ui/react-slot':
         specifier: ^1.2.4
         version: 1.2.4
+      '@shadcn/react':
+        specifier: ^0.3.1
+        version: 0.3.1
       '@tailwindcss/vite':
         specifier: ^4.3.5
         version: 4.3.5
@@ -215,6 +221,9 @@ importers:
       '@tanstack/zod-adapter':
         specifier: ^1.167.0
         version: 1.167.0
+      ai:
+        specifier: 7.0.177
+        version: 7.0.177
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -281,6 +290,9 @@ importers:
       react-i18next:
         specifier: ^17.0.15
         version: 17.0.15
+      react-markdown:
+        specifier: ^10.1.0
+        version: 10.1.0
       react-number-format:
         specifier: ^5.4.5
         version: 5.4.5
@@ -293,6 +305,9 @@ importers:
       recharts:
         specifier: 3.8.0
         version: 3.8.0
+      remark-gfm:
+        specifier: ^4.0.1
+        version: 4.0.1
       shadcn:
         specifier: ^4.21.4
         version: 4.21.4
@@ -423,6 +438,15 @@ importers:
       '@casl/ability':
         specifier: ^7.0.1
         version: 7.0.1
+      '@mastra/ai-sdk':
+        specifier: 1.12.0
+        version: 1.12.0
+      '@mastra/core':
+        specifier: ^1.84.0
+        version: 1.85.0
+      '@mastra/memory':
+        specifier: 1.41.0
+        version: 1.41.0
       '@mikro-orm/core':
         specifier: 7.2.0
         version: 7.2.0
@@ -453,6 +477,9 @@ importers:
       '@nest-boot/command':
         specifier: workspace:^
         version: link:../../packages/command
+      '@nest-boot/crypt':
+        specifier: workspace:^
+        version: link:../../packages/crypt
       '@nest-boot/database':
         specifier: workspace:^
         version: link:../../packages/database
@@ -462,30 +489,48 @@ importers:
       '@nest-boot/graphql-connection':
         specifier: workspace:^
         version: link:../../packages/graphql-connection
+      '@nest-boot/graphql-logger':
+        specifier: workspace:^
+        version: link:../../packages/graphql-logger
+      '@nest-boot/graphql-rate-limit':
+        specifier: workspace:^
+        version: link:../../packages/graphql-rate-limit
       '@nest-boot/hash':
         specifier: workspace:^
         version: link:../../packages/hash
       '@nest-boot/health-check':
         specifier: workspace:^
         version: link:../../packages/health-check
+      '@nest-boot/jwt':
+        specifier: workspace:^
+        version: link:../../packages/jwt
       '@nest-boot/logger':
         specifier: workspace:^
         version: link:../../packages/logger
       '@nest-boot/mailer':
         specifier: workspace:^
         version: link:../../packages/mailer
+      '@nest-boot/mastra':
+        specifier: workspace:^
+        version: link:../../packages/mastra
+      '@nest-boot/metrics':
+        specifier: workspace:^
+        version: link:../../packages/metrics
       '@nest-boot/queue':
         specifier: workspace:^
         version: link:../../packages/queue
-      '@nest-boot/queue-api':
-        specifier: workspace:^
-        version: link:../../packages/queue-api
       '@nest-boot/request-context':
         specifier: workspace:^
         version: link:../../packages/request-context
       '@nest-boot/schedule':
         specifier: workspace:^
         version: link:../../packages/schedule
+      '@nest-boot/storage':
+        specifier: workspace:^
+        version: link:../../packages/storage
+      '@nest-boot/storage-graphql':
+        specifier: workspace:^
+        version: link:../../packages/storage-graphql
       '@nest-boot/validator':
         specifier: workspace:^
         version: link:../../packages/validator
@@ -507,9 +552,9 @@ importers:
       '@nestjs/platform-express':
         specifier: ^12.6.2
         version: 12.6.2
-      bullmq:
-        specifier: ^6.3.12
-        version: 6.3.12
+      ai:
+        specifier: 7.0.177
+        version: 7.0.177
       dayjs:
         specifier: ^1.11.18
         version: 1.11.19
@@ -537,15 +582,27 @@ importers:
       pg:
         specifier: ^8.16.3
         version: 8.23.0
+      prom-client:
+        specifier: ^15.1.3
+        version: 15.1.3
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2
+      remark:
+        specifier: ^15.0.1
+        version: 15.0.1
+      remark-gfm:
+        specifier: ^4.0.1
+        version: 4.0.1
       rxjs:
         specifier: ^7.8.2
         version: 7.8.2
       sonyflake-js:
         specifier: ^1.0.1
         version: 1.0.1
+      unist-util-visit:
+        specifier: ^5.1.0
+        version: 5.1.0
       zod:
         specifier: ^4.3.6
         version: 4.6.5
@@ -580,6 +637,9 @@ importers:
       '@types/node':
         specifier: ^24.0.0
         version: 24.13.3
+      '@types/pg':
+        specifier: ^8.15.6
+        version: 8.23.1
       '@types/supertest':
         specifier: ^7.0.0
         version: 7.2.1
@@ -2736,12 +2796,24 @@ packages:
   '@acemir/cssom@0.9.31':
     resolution: {integrity: sha512-ZnR3GSaH+/vJ0YlHau21FjfLYjMpYVIzTD8M8vIEQvIGxeOXyXdzCI140rrCY862p/C/BbzWsjc1dgnM9mkoTA==}
 
+  '@ai-sdk/gateway@4.0.150':
+    resolution: {integrity: sha512-39jDj4UIN2M5kI/wW0IVMsD1PpjmZHSMFUU/yZSQerE4mg0Oo9AKPOSwn6Vu0MJ31aK+Mi9rUiUgl88Q2lkorg==}
+    engines: {node: '>=22'}
+
+  '@ai-sdk/mcp@2.0.101':
+    resolution: {integrity: sha512-lat/6Y6IT5zBRoy1klgfGs9KWhYPjxLkbws4iLd4j3svw2IKcc8nP3huNn8vSqn4VlzGo8nYH20mJITt+eSFrA==}
+    engines: {node: '>=22'}
+
   '@ai-sdk/provider-utils@4.0.66':
     resolution: {integrity: sha512-tITCIYBJlxD4PmDIAI2VXb67yEbWRepvJBJrv2pIY5vMRUta51AFRxLlxm0IexRGdIBGuQ10+ClClZMXtawkbA==}
     engines: {node: '>=18.17'}
 
   '@ai-sdk/provider-utils@5.0.81':
     resolution: {integrity: sha512-pfvvdQ3d1WxdBuug/mnGEP6E48cPokwD8dMBnsFeeAUp0/rb/H2aj0f3mwOiY62gu/Cu5GO44e+SE5nDHyBWMA==}
+    engines: {node: '>=22'}
+
+  '@ai-sdk/provider-utils@5.0.82':
+    resolution: {integrity: sha512-9s3Le9LsTR0exy14H8SERw4uMgFhiP0yJVoLefzfQCnnptj71noYh1AoVEsjfJjmMH1y16+1OqBVTDpTpU6M3Q==}
     engines: {node: '>=22'}
 
   '@ai-sdk/provider@2.0.5':
@@ -2754,6 +2826,14 @@ packages:
 
   '@ai-sdk/provider@4.0.38':
     resolution: {integrity: sha512-GElz70UUCuDFFyD6m6aQJFgRY0HEABQzB5otzgkrisYaF5mnss7o0upAmbBTSD6KWiM9h7lZm1ls2c7xzHR8CA==}
+    engines: {node: '>=22'}
+
+  '@ai-sdk/provider@4.0.39':
+    resolution: {integrity: sha512-jRvAhvW23+TeMGVCME2WGejP/TjzyDg7TplUep3t8HcEYnC2/8zqhCy9RRrjjVs1ljcygABZ8pQ21MbCRdF01w==}
+    engines: {node: '>=22'}
+
+  '@ai-sdk/react@4.0.181':
+    resolution: {integrity: sha512-RApGEr3dTkujWPxMbanOMtKZ5IcKrvbdAuDopcnoaOKj3wHBcEHhKYoNkU27JPoZP4t4PrN3RcIdWK48JFprVQ==}
     engines: {node: '>=22'}
 
   '@alloc/quick-lru@5.2.0':
@@ -4443,6 +4523,10 @@ packages:
     resolution: {integrity: sha512-6QEf6yqFbETdwGITKq57aYoPfX/3K8XFNwsAlx0C1M7o8cb79sv1M3w+tWuWvIcSbNqrLF7OD7YpZMVVz335hQ==}
     engines: {node: '>=20.0.0'}
 
+  '@mastra/ai-sdk@1.12.0':
+    resolution: {integrity: sha512-Hy+Jf3sdgHrxQevpkZ8mzEAbKZ/ukXj27/2KHJHwh6R0wuQ9az3XuMYbfqQVCfDbG2nZW+t8og/0kMfCTsij7w==}
+    engines: {node: '>=22.13.0'}
+
   '@mastra/clickhouse@1.30.1':
     resolution: {integrity: sha512-GGJihQEy/3yvL/dCP5WbG4yyJNgR2UU40JW1XRWZjFJS8ro/7MS136eycFvc6/8zjOuKQTcYn4XI6QqqYEVyww==}
     engines: {node: '>=22.13.0'}
@@ -4459,6 +4543,10 @@ packages:
     resolution: {integrity: sha512-DyV9P6NZNl/jcZTY7RgFCc6kW1aj6gM/fsQqPfWtJZwC+5ADbBFXPDvJWAZCovfsVu5WuF6I1yjHFpJiuH2X+Q==}
     engines: {node: '>=22.13.0'}
 
+  '@mastra/memory@1.41.0':
+    resolution: {integrity: sha512-g8SdfS88TdjdM9Yl3kzE+NB6iXnCavoZ7zrv8uFEBNcsVWJBQ6yBU6fknxRsnr7q9D9VnSU9D5oFAIGqfq3VvQ==}
+    engines: {node: '>=22.13.0'}
+
   '@mastra/nestjs@0.3.2':
     resolution: {integrity: sha512-97AXuKojU2FGxISVP0MqTlLcy4JKV/Rd6BBG2gYCNgDyeIuS7u8jj9zRc6uOd8L4Vdi3JMTodYa/SKUcuX3A+Q==}
     engines: {node: '>=22.13.0'}
@@ -4469,6 +4557,10 @@ packages:
 
   '@mastra/pg@1.37.0':
     resolution: {integrity: sha512-aGiqhdN25dtTkLsVUlpJJJKbXr9J8otj/NoLdJ9OXJMkq5SGxL/r/59yr2EHSBWv8Rt0xGXL7nWqMvdiKu2QrQ==}
+    engines: {node: '>=22.13.0'}
+
+  '@mastra/schema-compat@1.3.17':
+    resolution: {integrity: sha512-8tuRZkVL7JE5A7pH2/GV3khYM+R8xHa+WPSjykq4OjKT2O4s9mNpPl8174dEN8TZUYetUAtxZM0HVM24ON0UQg==}
     engines: {node: '>=22.13.0'}
 
   '@mastra/schema-compat@1.4.0':
@@ -5824,6 +5916,9 @@ packages:
     resolution: {integrity: sha512-DTYr427BR8cDc0J0Y++u1Uh12NAYGmdPiqgy4wKSogi7RNEhFanIcfBMPRPUvkunt9QiJUfI7B28TW39MrPCFA==}
     engines: {node: '>=20.19'}
 
+  '@shadcn/react@0.3.1':
+    resolution: {integrity: sha512-2gOR0HDMtWeRsCZfNDaU0YDFdgH3zsDQ6lz67Fv/y/qjY9y+R8kJqAn6q56phqv7/zHi0wqURjntrNO9zL7vnQ==}
+
   '@shadcn/registry@0.1.3':
     resolution: {integrity: sha512-82/OmKAVM9pChDHFVAsDP9PcimPGSKZGdbcdwdGGGcSI69ImpN4ZnqsfZ4hkOFEMal92t3y9djYJHMjO4PcVZA==}
     engines: {node: '>=20.18.1'}
@@ -6853,6 +6948,10 @@ packages:
     cpu: [x64]
     os: [win32]
 
+  '@vercel/oidc@3.2.0':
+    resolution: {integrity: sha512-UycprH3T6n3jH0k44NHMa7pnFHGu/N05MjojYr+Mc6I7obkoLIJujSWwin1pCvdy/eOxrI/l3uDLQsmcrOb4ug==}
+    engines: {node: '>= 20'}
+
   '@vitejs/plugin-react@6.3.0':
     resolution: {integrity: sha512-H9E955aVvD2F4zNHCw4eIZbIfF6xKldlh7MNu+hSU7xwQzh65lI/N+CJWqmfhi0PEjDXIt/H7T7J/4wU63KJiw==}
     engines: {node: ^20.19.0 || >=22.12.0}
@@ -6971,6 +7070,10 @@ packages:
   agent-base@7.1.4:
     resolution: {integrity: sha512-MnA+YT8fwfJPgBx3m60MNqakm30XOkyIoH1y6huTQvC0PwZG7ki8NacLBcrPbNoo8vEZy7Jpuk7+jMO+CUovTQ==}
     engines: {node: '>= 14'}
+
+  ai@7.0.177:
+    resolution: {integrity: sha512-DQNKH2lL4h+5Rxe34AxTdxXtNu3EnsDHpxIE6p4ETsi+r7sM187nP6JKrbASoSNEbR355H3FCGlSP7mj+m6Pzw==}
+    engines: {node: '>=22'}
 
   ajv-formats@2.1.1:
     resolution: {integrity: sha512-Wx0Kx52hxE7C18hkMEggYlEifqWZtYaRgouJor+WMdPnQyEK13vgEWyVNup7SoeeoLMsr4kf5h6dOW11I15MUA==}
@@ -8847,6 +8950,9 @@ packages:
   html-parse-stringify@4.0.1:
     resolution: {integrity: sha512-0zHsZJrK7S3K2aucXWL6ycoYJ/iNtIcFHC/nYQgFklPtrv5LpJctIiSCroWZWeuoXvuyFdzp6KzjJQ+OT5MfFw==}
 
+  html-url-attributes@3.0.1:
+    resolution: {integrity: sha512-ol6UPyBWqsrO6EJySPz2O7ZSr856WDrEzM5zMqp+FJJLGMW35cLYmmZnl0vztAZxRUoNZJFTCohfjuIJ8I4QBQ==}
+
   html-void-elements@3.0.0:
     resolution: {integrity: sha512-bEqo66MRXsUGxWHV5IP0PUiAWwoEjba4VCzg0LjFJBpchPaTfyfCKTG6bc5F8ucKec3q5y6qOdGyYTSBEvhCrg==}
 
@@ -10158,6 +10264,11 @@ packages:
     resolution: {integrity: sha512-+Mc8UaAebFzgV+KpI5n7DasuuQCHA89dmwm7JXw3TV43ukfNQ9DnBH3Mdb2g/I4Fdxc26pwimBWvjIw0UAILSQ==}
     hasBin: true
 
+  needle@2.9.1:
+    resolution: {integrity: sha512-6R9fqJ5Zcmf+uYaFgdIHmLwNldn5HbK8L5ybn7Uz+ylX/rnOsSp1AHcvQSrCaFN+qNM1wpymHqD7mVasEOlHGQ==}
+    engines: {node: '>= 4.4.x'}
+    hasBin: true
+
   negotiator@1.1.0:
     resolution: {integrity: sha512-NMPBRMJgiQHjbd8phG3Vebdx4kZ1H121rbl5IkMqeOsahptB9BKo/d7oJ3zTXqTgagn2bWlNSXkh0QUGM31RYg==}
     engines: {node: '>=18'}
@@ -10694,6 +10805,9 @@ packages:
     resolution: {integrity: sha512-HzMy3Geq23nVALD/M2LliU+F+M+gVNsvkQWWqeBZ8HDiCgzo6YPJ/Omrmtq24EFrIsk0a3EkQGEd7bDOo+IhGA==}
     engines: {node: '>=18'}
 
+  probe-image-size@7.5.0:
+    resolution: {integrity: sha512-ietdx4XPgmnzHRZOq1/KtcnsBkL4bRsBe+Szj5Tuq1/KPqDG42OspG1IhJb7vz6Z9pSzhp0J6UPnw6hujJTWoQ==}
+
   process-nextick-args@2.0.1:
     resolution: {integrity: sha512-3ouUOpQhtgrbOa17J7+uxOTpITYWaGP7/AhoR3+A+/1e9skrzelGi/dXzEYyvbxubEF6Wn2ypscTKiKJFFn1ag==}
 
@@ -10797,6 +10911,9 @@ packages:
 
   react-is@19.3.1:
     resolution: {integrity: sha512-RRieF6IyxQBkcK6pP8xOHprLTPW6QjRkbGdImtqNme+/hYVwCZkLQLdlZGOhUqXwkS9IEynaGvPJtv6XB/cz0Q==}
+
+  react-markdown@10.1.0:
+    resolution: {integrity: sha512-qKxVopLT/TyA6BX3Ue5NwabOsAzm0Q7kAPwq6L+wWDwisYs7R8vZ0nRXqq6rkueboxpkjvLGU9fWifiX/ZZFxQ==}
 
   react-number-format@5.4.5:
     resolution: {integrity: sha512-y8O2yHHj3w0aE9XO8d2BCcUOOdQTRSVq+WIuMlLVucAm5XNjJAy+BoOJiuQMldVYVOKTMyvVNfnbl2Oqp+YxGw==}
@@ -11085,6 +11202,10 @@ packages:
 
   safer-buffer@2.1.2:
     resolution: {integrity: sha512-YZo3K82SD7Riyi0E1EQPojLz7kpepnSQI9IyPbHHg1XXXevb5dJI7tpyN2ADxGcQbHG7vcyRHk0cbwqcQriUtg==}
+
+  sax@1.6.1:
+    resolution: {integrity: sha512-42tBVwLWnaQvW5zc4HbZrTuWccECCZfBi92FDuwtqxasH+JbPB3/FOKb1m222K42R4WxuxzzMsTswfzgtSu64Q==}
+    engines: {node: '>=11.0.0'}
 
   saxes@6.0.0:
     resolution: {integrity: sha512-xAg7SOnEhrm5zI3puOOKyy1OMcMlIJZYNJY7xLBwSze0UjhPLnWfj2GF2EpT0jmzaJKIWKHLsaSSajf35bcYnA==}
@@ -11533,6 +11654,9 @@ packages:
   swap-case@2.0.2:
     resolution: {integrity: sha512-kc6S2YS/2yXbtkSMunBtKdah4VFETZ8Oh6ONSmSd9bRxhqTrtARUCBUiWXH3xVPpvR7tz2CSnkuXVE42EcGnMw==}
 
+  swr@2.5.1:
+    resolution: {integrity: sha512-BRw55e8r0B7SpDN20CAzoQAHl7y1yP7/Zt7oqUjMv0vSt2u2Xnkm88Ws+VypbV9BXHQVuSuyVq7zMjO16wSExw==}
+
   symbol-tree@3.2.4:
     resolution: {integrity: sha512-9QNk5KwDF+Bvz+PyObkmSYjI5ksVUYtjW7AU22r2NKcfLJcXp96hkDWU3+XndOsUb+AQ9QhfzfCT2O+CNWT5Tw==}
 
@@ -11601,6 +11725,10 @@ packages:
   throttle-debounce@3.0.1:
     resolution: {integrity: sha512-dTEWWNu6JmeVXY0ZYoPuH5cRIwc0MeGbJwah9KUNYSJwommQpCzTySTpEe8Gs1J23aeWEuAobe4Ag7EHVt/LOg==}
     engines: {node: '>=10'}
+
+  throttleit@2.1.0:
+    resolution: {integrity: sha512-nt6AMGKW1p/70DF/hGBdJB57B8Tspmbp5gfJ8ilhLnt7kkr2ye7hzD6NVG8GGErk2HWF34igrL2CXmNIkzKqKw==}
+    engines: {node: '>=18'}
 
   through@2.3.8:
     resolution: {integrity: sha512-w89qg7PI8wAdvX60bMDP+bFoD5Dvhm9oLheFp5O4a2QF0cSBGsBX4qZmadPMvVqlLJBBci+WqGGOAPvcDeNSVg==}
@@ -12190,6 +12318,9 @@ packages:
   zod@4.6.5:
     resolution: {integrity: sha512-v5l/aFXZQeai4awLbOpSoHecE9UiMrnfx75tEXLjNonXVARxQ5mOeipTjROUchszUNCqnE+hqAMujRsRHsut2Q==}
 
+  zod@4.6.7:
+    resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
+
   zwitch@2.0.4:
     resolution: {integrity: sha512-bXE4cR/kVZhKZX/RjPEflHaKVhUVl85noU3v6b8apfQEc1x4A+zBxjZ4lN8LqGd6WZ3dl98pY4o717VFmoPp+A==}
 
@@ -12206,6 +12337,19 @@ snapshots:
 
   '@acemir/cssom@0.9.31': {}
 
+  '@ai-sdk/gateway@4.0.150':
+    dependencies:
+      '@ai-sdk/provider': 4.0.39
+      '@ai-sdk/provider-utils': 5.0.82
+      '@vercel/oidc': 3.2.0
+
+  '@ai-sdk/mcp@2.0.101':
+    dependencies:
+      '@ai-sdk/provider': 4.0.39
+      '@ai-sdk/provider-utils': 5.0.82
+      cross-spawn: 7.0.6
+      pkce-challenge: 5.0.1
+
   '@ai-sdk/provider-utils@4.0.66':
     dependencies:
       '@ai-sdk/provider': 3.0.19
@@ -12216,6 +12360,13 @@ snapshots:
   '@ai-sdk/provider-utils@5.0.81':
     dependencies:
       '@ai-sdk/provider': 4.0.38
+      '@standard-schema/spec': 1.1.0
+      '@workflow/serde': 4.1.0
+      eventsource-parser: 3.1.1
+
+  '@ai-sdk/provider-utils@5.0.82':
+    dependencies:
+      '@ai-sdk/provider': 4.0.39
       '@standard-schema/spec': 1.1.0
       '@workflow/serde': 4.1.0
       eventsource-parser: 3.1.1
@@ -12231,6 +12382,19 @@ snapshots:
   '@ai-sdk/provider@4.0.38':
     dependencies:
       json-schema: 0.4.0
+
+  '@ai-sdk/provider@4.0.39':
+    dependencies:
+      json-schema: 0.4.0
+
+  '@ai-sdk/react@4.0.181':
+    dependencies:
+      '@ai-sdk/mcp': 2.0.101
+      '@ai-sdk/provider': 4.0.39
+      '@ai-sdk/provider-utils': 5.0.82
+      ai: 7.0.177
+      swr: 2.5.1
+      throttleit: 2.1.0
 
   '@alloc/quick-lru@5.2.0': {}
 
@@ -14455,6 +14619,8 @@ snapshots:
       tinyglobby: 0.2.17
       yaml: 2.9.1
 
+  '@mastra/ai-sdk@1.12.0': {}
+
   '@mastra/clickhouse@1.30.1':
     dependencies:
       '@clickhouse/client': 1.25.0
@@ -14529,6 +14695,17 @@ snapshots:
       pino: 10.4.0
       pino-pretty: 13.2.0
 
+  '@mastra/memory@1.41.0':
+    dependencies:
+      '@mastra/schema-compat': 1.3.17
+      async-mutex: 0.5.0
+      diff: 9.0.0
+      json-schema: 0.4.0
+      lru-cache: 11.5.3
+      probe-image-size: 7.5.0
+      xxhash-wasm: 1.1.0
+      zod: 4.6.7
+
   '@mastra/nestjs@0.3.2':
     dependencies:
       '@fastify/busboy': 3.2.6
@@ -14543,6 +14720,11 @@ snapshots:
       pg: 8.23.1
       pg-connection-string: 2.14.1
       xxhash-wasm: 1.1.0
+
+  '@mastra/schema-compat@1.3.17':
+    dependencies:
+      json-schema-to-zod: 2.8.1
+      zod-from-json-schema: 0.5.2
 
   '@mastra/schema-compat@1.4.0':
     dependencies:
@@ -16098,6 +16280,8 @@ snapshots:
     optionalDependencies:
       oxc-parser: 0.148.0
 
+  '@shadcn/react@0.3.1': {}
+
   '@shadcn/registry@0.1.3':
     dependencies:
       '@babel/core': 7.29.7
@@ -17145,6 +17329,8 @@ snapshots:
   '@unrs/resolver-binding-win32-x64-msvc@1.12.2':
     optional: true
 
+  '@vercel/oidc@3.2.0': {}
+
   '@vitejs/plugin-react@6.3.0':
     dependencies:
       '@rolldown/pluginutils': 1.0.1
@@ -17299,6 +17485,12 @@ snapshots:
   acorn@8.19.0: {}
 
   agent-base@7.1.4: {}
+
+  ai@7.0.177:
+    dependencies:
+      '@ai-sdk/gateway': 4.0.150
+      '@ai-sdk/provider': 4.0.39
+      '@ai-sdk/provider-utils': 5.0.82
 
   ajv-formats@2.1.1:
     dependencies:
@@ -19646,6 +19838,8 @@ snapshots:
 
   html-parse-stringify@4.0.1: {}
 
+  html-url-attributes@3.0.1: {}
+
   html-void-elements@3.0.0: {}
 
   http-errors@2.0.1:
@@ -21133,6 +21327,12 @@ snapshots:
       railroad-diagrams: 1.0.0
       randexp: 0.4.6
 
+  needle@2.9.1:
+    dependencies:
+      debug: 3.2.7
+      iconv-lite: 0.4.24
+      sax: 1.6.1
+
   negotiator@1.1.0:
     dependencies:
       content-type: 2.1.0
@@ -21790,6 +21990,11 @@ snapshots:
     dependencies:
       parse-ms: 4.0.0
 
+  probe-image-size@7.5.0:
+    dependencies:
+      lodash.merge: 4.6.2
+      needle: 2.9.1
+
   process-nextick-args@2.0.1: {}
 
   process-warning@5.0.0: {}
@@ -21946,6 +22151,20 @@ snapshots:
   react-is@18.3.1: {}
 
   react-is@19.3.1: {}
+
+  react-markdown@10.1.0:
+    dependencies:
+      '@types/hast': 3.0.5
+      '@types/mdast': 4.0.4
+      devlop: 1.1.0
+      hast-util-to-jsx-runtime: 2.3.6
+      html-url-attributes: 3.0.1
+      mdast-util-to-hast: 13.2.1
+      remark-parse: 11.0.0
+      remark-rehype: 11.1.2
+      unified: 11.0.5
+      unist-util-visit: 5.1.0
+      vfile: 6.0.3
 
   react-number-format@5.4.5: {}
 
@@ -22353,6 +22572,8 @@ snapshots:
   safe-stable-stringify@2.5.0: {}
 
   safer-buffer@2.1.2: {}
+
+  sax@1.6.1: {}
 
   saxes@6.0.0:
     dependencies:
@@ -22925,6 +23146,11 @@ snapshots:
     dependencies:
       tslib: 2.8.1
 
+  swr@2.5.1:
+    dependencies:
+      dequal: 2.0.3
+      use-sync-external-store: 1.7.0
+
   symbol-tree@3.2.4: {}
 
   sync-fetch@0.6.0:
@@ -22990,6 +23216,8 @@ snapshots:
       real-require: 1.0.0
 
   throttle-debounce@3.0.1: {}
+
+  throttleit@2.1.0: {}
 
   through@2.3.8: {}
 
@@ -23655,5 +23883,7 @@ snapshots:
   zod@3.25.76: {}
 
   zod@4.6.5: {}
+
+  zod@4.6.7: {}
 
   zwitch@2.0.4: {}

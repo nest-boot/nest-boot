@@ -16,10 +16,21 @@ import {
   WorkspaceMember,
 } from '@nest-boot/auth';
 import { getDatabaseConfig } from '@nest-boot/database';
-import { entities as queueEntities } from '@nest-boot/queue-api';
+import { Jwk } from '@nest-boot/jwt';
 
+import { AgentSkill } from '../../src/app/agent-skill/entities/agent-skill.entity.js';
+import { Comment } from '../../src/app/comment/entities/comment.entity.js';
+import { File } from '../../src/app/file/entities/file.entity.js';
+import { FileDeletion } from '../../src/app/file/entities/file-deletion.entity.js';
+import { FileReference } from '../../src/app/file/entities/file-reference.entity.js';
+import { Issue } from '../../src/app/issue/entities/issue.entity.js';
+import { IssueSequence } from '../../src/app/issue/entities/issue-sequence.entity.js';
+import { IssueLabel } from '../../src/app/issue-label/entities/issue-label.entity.js';
+import { IssueLabelAssignment } from '../../src/app/issue-label/entities/issue-label-assignment.entity.js';
+import { Project } from '../../src/app/project/entities/project.entity.js';
+import { WorkflowState } from '../../src/app/workflow-state/entities/workflow-state.entity.js';
 import { Migration00000000000000_Initial } from '../../src/database/migrations/Migration00000000000000_Initial.js';
-import { Migration20261123162523_Schema } from '../../src/database/migrations/Migration20261123162523_Schema.js';
+import { Migration20261124033228_ProjectManagementSchema } from '../../src/database/migrations/Migration20261124033228_ProjectManagementSchema.js';
 
 describe('example native RLS migrations with PGlite', () => {
   let orm: MikroORM;
@@ -32,6 +43,17 @@ describe('example native RLS migrations with PGlite', () => {
       instance.getMetadata(Workspace),
       instance.getMetadata(WorkspaceMember),
       instance.getMetadata(WorkspaceInvitation),
+      instance.getMetadata(IssueSequence),
+      instance.getMetadata(Issue),
+      instance.getMetadata(WorkflowState),
+      instance.getMetadata(Project),
+      instance.getMetadata(AgentSkill),
+      instance.getMetadata(Comment),
+      instance.getMetadata(File),
+      instance.getMetadata(FileDeletion),
+      instance.getMetadata(FileReference),
+      instance.getMetadata(IssueLabelAssignment),
+      instance.getMetadata(IssueLabel),
     ].map((metadata) => metadata.policies);
 
   let originalPolicies: ReturnType<typeof readPolicies>;
@@ -45,12 +67,27 @@ describe('example native RLS migrations with PGlite', () => {
         driverOptions: { extensions: { pgcrypto, uuid_ossp } },
         metadataProvider: TsMorphMetadataProvider,
         metadataCache,
-        entities: [...authEntities, ...workspaceEntities, ...queueEntities],
+        entities: [
+          ...authEntities,
+          Jwk,
+          ...workspaceEntities,
+          IssueSequence,
+          Issue,
+          WorkflowState,
+          Project,
+          AgentSkill,
+          Comment,
+          File,
+          FileDeletion,
+          FileReference,
+          IssueLabelAssignment,
+          IssueLabel,
+        ],
         extensions: [Migrator],
         migrations: {
           migrationsList: [
             Migration00000000000000_Initial,
-            Migration20261123162523_Schema,
+            Migration20261124033228_ProjectManagementSchema,
           ],
           path: './src/database/migrations',
           pathTs: './src/database/migrations',
@@ -91,6 +128,23 @@ describe('example native RLS migrations with PGlite', () => {
       { rolname: 'anonymous', rolcanlogin: false, rolinherit: false },
       { rolname: 'authenticated', rolcanlogin: false, rolinherit: false },
     ]);
+  });
+
+  it('uses the default table privileges for JWK without RLS', async () => {
+    expect(
+      await orm.em.execute(
+        "select relrowsecurity from pg_class where oid = 'public.jwk'::regclass",
+      ),
+    ).toEqual([{ relrowsecurity: false }]);
+
+    for (const role of ['anonymous', 'authenticated']) {
+      expect(
+        await orm.em.execute(
+          "select has_table_privilege(?, 'public.jwk', 'SELECT') as can_read, has_table_privilege(?, 'public.jwk', 'UPDATE') as can_update",
+          [role, role],
+        ),
+      ).toEqual([{ can_read: true, can_update: true }]);
+    }
   });
 
   it('installs extensions in their namespace and permits request-role calls', async () => {
@@ -219,7 +273,19 @@ describe('example native RLS migrations with PGlite', () => {
       "select policyname, qual, with_check from pg_policies where qual like '%app.auth.workspace.id%'",
     );
     expect(policies.map(({ policyname }) => policyname).sort()).toEqual([
+      'agent_skill_all_policy',
       'api_key_all_policy',
+      'comment_all_policy',
+      'file_all_policy',
+      'file_deletion_delete_policy',
+      'file_deletion_select_policy',
+      'file_reference_all_policy',
+      'issue_all_policy',
+      'issue_label_all_policy',
+      'issue_sequence_all_policy',
+      'label_all_policy',
+      'project_all_policy',
+      'workflow_state_all_policy',
       'workspace_delete_policy',
       'workspace_invitation_all_policy',
       'workspace_member_all_policy',

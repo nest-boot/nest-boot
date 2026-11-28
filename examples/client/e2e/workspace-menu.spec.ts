@@ -16,7 +16,7 @@ test("refreshes the workspace menu after changes outside its Apollo cache", asyn
     page,
     `Current workspace ${seed}`,
   );
-  await page.goto(`/workspaces/${selectedWorkspace.id}`);
+  await page.goto(`/workspaces/${selectedWorkspace.slug}`);
   const menuResponse = page.waitForResponse(
     (response) =>
       response
@@ -83,7 +83,7 @@ test("retries menu requests and keeps pagination within the current opening", as
     name: "Workspace menu retries",
   });
   const selectedWorkspace = await createWorkspaceByApi(page, "Workspace 1");
-  await page.goto(`/workspaces/${selectedWorkspace.id}`);
+  await page.goto(`/workspaces/${selectedWorkspace.slug}`);
   const workspaces = Array.from({ length: 11 }, (_, index) => ({
     id: index === 0 ? selectedWorkspace.id : String(index + 1),
     name: `Workspace ${index + 1}`,
@@ -160,7 +160,7 @@ test("ignores a late page from a closed workspace menu", async ({ page }) => {
     page,
     "Selected workspace",
   );
-  await page.goto(`/workspaces/${selectedWorkspace.id}`);
+  await page.goto(`/workspaces/${selectedWorkspace.slug}`);
   let opening = 0;
   let releasePage!: () => void;
   let pageRequested!: () => void;
@@ -258,7 +258,11 @@ function menuData(
           __typename: "WorkspaceConnection",
           edges: workspaces.map((node) => ({
             __typename: "WorkspaceEdge",
-            node: { __typename: "Workspace", ...node },
+            node: {
+              __typename: "Workspace",
+              slug: `workspace-${node.id}`,
+              ...node,
+            },
           })),
           pageInfo: {
             __typename: "PageInfo",

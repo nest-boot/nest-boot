@@ -1,44 +1,26 @@
-import { PostgreSqlDriver } from '@mikro-orm/postgresql';
 import { CommandModule } from '@nest-boot/command';
-import { DatabaseModule } from '@nest-boot/database';
+import { CryptModule } from '@nest-boot/crypt';
 import { GraphQLModule } from '@nest-boot/graphql';
 import { GraphQLConnectionModule } from '@nest-boot/graphql-connection';
+import { GraphQLLoggerModule } from '@nest-boot/graphql-logger';
 import { HashModule } from '@nest-boot/hash';
 import { HealthCheckModule } from '@nest-boot/health-check';
-import { LoggerModule } from '@nest-boot/logger';
+import { JwtModule } from '@nest-boot/jwt';
 import { MailerModule } from '@nest-boot/mailer';
+import { MetricsModule } from '@nest-boot/metrics';
 import { QueueModule } from '@nest-boot/queue';
-import { QueueApiModule } from '@nest-boot/queue-api';
 import { RequestContextModule } from '@nest-boot/request-context';
-import { ScheduleModule } from '@nest-boot/schedule';
+import { StorageGraphQLModule } from '@nest-boot/storage-graphql';
 import { Global, Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
-import type { Request, Response } from 'express';
 
-import { GreetCommand } from '@/app/common/commands/greet.command.js';
-import { createSessionContext } from '@/app/common/session-context.js';
-
-/** 全局配置动态模块。 */
-const ConfigDynamicModule = ConfigModule.forRoot({
-  isGlobal: true,
-  envFilePath: process.env.NODE_ENV === 'testing' ? '.testing.env' : '.env',
-  expandVariables: true,
-});
-
-const GraphQLDynamicModule = GraphQLModule.forRoot({
-  context: ({ req, res }: { req: Request; res: Response }) => ({ req, res }),
-});
-
-const DatabaseDynamicModule = DatabaseModule.forRootAsync({
-  driverHint: PostgreSqlDriver,
-  useFactory: () => ({
-    session: createSessionContext,
-  }),
-});
-
-const QueueDynamicModule = QueueModule;
-
-const ScheduleDynamicModule = ScheduleModule.forRoot({ concurrency: 2 });
+import { AuthDynamicModule } from './modules/auth.module.js';
+import { ConfigDynamicModule } from './modules/config.module.js';
+import { DatabaseDynamicModule } from './modules/database.module.js';
+import { GraphQLRateLimitDynamicModule } from './modules/graphql-rate-limit.module.js';
+import { LoggerDynamicModule } from './modules/logger.module.js';
+import { MastraDynamicModule } from './modules/mastra.module.js';
+import { ScheduleDynamicModule } from './modules/schedule.module.js';
+import { StorageDynamicModule } from './modules/storage.module.js';
 
 /** 服务端公共基础设施模块。 */
 @Global()
@@ -47,17 +29,24 @@ const ScheduleDynamicModule = ScheduleModule.forRoot({ concurrency: 2 });
     CommandModule,
     RequestContextModule,
     ConfigDynamicModule,
+    CryptModule,
     HashModule,
     MailerModule,
     DatabaseDynamicModule,
     HealthCheckModule,
-    GraphQLDynamicModule,
+    GraphQLModule,
     GraphQLConnectionModule,
-    LoggerModule,
-    QueueDynamicModule,
-    QueueApiModule,
+    GraphQLLoggerModule,
+    GraphQLRateLimitDynamicModule,
+    LoggerDynamicModule,
+    MetricsModule,
+    QueueModule,
     ScheduleDynamicModule,
+    AuthDynamicModule,
+    JwtModule,
+    MastraDynamicModule,
+    StorageDynamicModule,
+    StorageGraphQLModule,
   ],
-  providers: [GreetCommand],
 })
 export class CommonModule {}

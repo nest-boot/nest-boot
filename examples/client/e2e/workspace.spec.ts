@@ -19,8 +19,8 @@ test.describe("workspace management", () => {
       email: `${seed}@example.com`,
       name: "Workspace owner",
     });
-    const id = await createFirstWorkspace(page, seed);
-    await page.goto(`/workspaces/${id}/settings`);
+    const { id, slug: generatedSlug } = await createFirstWorkspace(page, seed);
+    await page.goto(`/workspaces/${generatedSlug}/settings`);
     const slug = page.getByLabel("Workspace slug", { exact: true });
     await expect(slug).toHaveValue(/^[a-z][a-z0-9]{29}$/);
     const nextSlug = `workspace-${Date.now()}`;
@@ -29,6 +29,9 @@ test.describe("workspace management", () => {
     await expect(
       page.getByText("Workspace updated", { exact: true }),
     ).toBeVisible();
+    await expect(page).toHaveURL(
+      new RegExp(`/workspaces/${nextSlug}/settings$`),
+    );
     await page.reload();
     await expect(slug).toHaveValue(nextSlug);
     const result = await graphqlRequest<{
@@ -61,7 +64,7 @@ test.describe("workspace management", () => {
       currentWorkspaceMember: { id: string };
     }>(page.request, "query { currentWorkspaceMember { id } }", {}, headers);
     await page.goto(
-      `/workspaces/${workspace.id}/members/${currentWorkspaceMember.id}`,
+      `/workspaces/${workspace.slug}/members/${currentWorkspaceMember.id}`,
     );
     await expect(
       page.getByRole("heading", { name: "Workspace owner", exact: true }),
@@ -133,23 +136,34 @@ test.describe("workspace management", () => {
         email: ownerEmail,
         name: `Previous Owner ${seed}`,
       });
-      const workspaceId = await createFirstWorkspace(page, workspaceName);
+      const { slug: workspaceSlug } = await createFirstWorkspace(
+        page,
+        workspaceName,
+      );
       const memberId = await addWorkspaceMemberByApi(
         page,
-        workspaceId,
+        workspaceSlug,
         memberEmail,
       );
-      await page.goto(`/workspaces/${workspaceId}/members/${memberId}`);
+      await page.goto(`/workspaces/${workspaceSlug}/members/${memberId}`);
       await page.getByRole("checkbox", { name: "Owner", exact: true }).click();
       await page.getByRole("checkbox", { name: "Member", exact: true }).click();
-      await page
+      const saveRoles = page
         .locator('[data-slot="card"]')
         .filter({
           has: page.getByRole("group", { name: "Roles", exact: true }),
         })
-        .getByRole("button", { name: "Save", exact: true })
-        .click();
-      await expect(page.getByText("Member updated successfully")).toBeVisible();
+        .getByRole("button", { name: "Save", exact: true });
+      const [updatedRoles] = await Promise.all([
+        page.waitForResponse(
+          (response) =>
+            response.url().endsWith("/api/graphql") &&
+            response.request().postDataJSON()?.operationName ===
+              "setWorkspaceMemberRolesFromWorkspaceMemberRoute",
+        ),
+        saveRoles.click(),
+      ]);
+      expect((await updatedRoles.json()).errors).toBeUndefined();
 
       const { selectedWorkspace } = await graphqlRequest<{
         selectedWorkspace: {
@@ -159,7 +173,7 @@ test.describe("workspace management", () => {
         page.request,
         "query { selectedWorkspace { members(first: 10) { edges { node { roles } } } } }",
         {},
-        { "x-workspace": workspaceId },
+        { "x-workspace": workspaceSlug },
       );
       expect(
         selectedWorkspace.members.edges.filter(({ node }) =>
@@ -167,7 +181,7 @@ test.describe("workspace management", () => {
         ),
       ).toHaveLength(2);
 
-      await memberPage.goto(`/workspaces/${workspaceId}/settings`);
+      await memberPage.goto(`/workspaces/${workspaceSlug}/settings`);
       await expect(
         memberPage.getByRole("button", {
           name: "Transfer ownership",
@@ -181,7 +195,7 @@ test.describe("workspace management", () => {
         }),
       ).toBeVisible();
 
-      await page.goto(`/workspaces/${workspaceId}/settings`);
+      await page.goto(`/workspaces/${workspaceSlug}/settings`);
       await expect(
         page.getByRole("button", { name: "Transfer ownership", exact: true }),
       ).toHaveCount(0);
@@ -296,11 +310,11 @@ test.describe("workspace management", () => {
       email: `${seed}@example.com`,
       name: "Workspace Switcher Owner",
     });
-    const firstWorkspaceId = await createFirstWorkspace(
+    const { slug: firstWorkspaceSlug } = await createFirstWorkspace(
       page,
       `Switcher Workspace 0 ${seed}`,
     );
-    const workspaces: Array<{ id: string; name: string }> = [];
+    const workspaces: Array<{ id: string; name: string; slug: string }> = [];
     for (let index = 1; index <= 10; index += 1) {
       workspaces.push(
         await createWorkspaceByApi(
@@ -319,7 +333,7 @@ test.describe("workspace management", () => {
     });
     expect(secondPage.edges).toHaveLength(1);
 
-    await page.goto(`/workspaces/${firstWorkspaceId}/settings`);
+    await page.goto(`/workspaces/${firstWorkspaceSlug}/settings`);
     await page
       .getByRole("button", {
         name: /^(Account:|Workspace and account:|账号：|工作空间与账号：)/,
@@ -335,7 +349,7 @@ test.describe("workspace management", () => {
     await page
       .getByRole("menuitemradio", { name: target.name, exact: true })
       .click();
-    await expect(page).toHaveURL(new RegExp(`/workspaces/${target.id}$`));
+    await expect(page).toHaveURL(new RegExp(`/workspaces/${target.slug}$`));
 
     await page
       .getByRole("button", {

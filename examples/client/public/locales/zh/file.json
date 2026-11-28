@@ -1,0 +1,23 @@
+{
+  "title": "文件",
+  "attachments": "附件",
+  "read_denied": "你没有权限查看此工作区的文件。",
+  "loading": "正在加载文件…",
+  "load_failed": "无法加载文件。",
+  "empty": "此视图中没有文件。",
+  "usage": "使用状态",
+  "all_files": "全部文件",
+  "in_use": "引用中",
+  "unused": "未引用",
+  "new_file": "上传文件",
+  "select_file": "选择文件",
+  "filename": "文件名",
+  "alt_text": "替代文本",
+  "save_failed": "无法保存文件，请检查文件后重试。",
+  "delete_title": "删除 {{filename}}？",
+  "delete_failed": "无法删除文件，请检查它是否仍被引用。",
+  "insert_image": "插入图片",
+  "markdown_preview": "Markdown 预览",
+  "uploading": "正在上传图片…",
+  "upload_failed": "无法插入图片，请检查文件和文本长度。"
+}

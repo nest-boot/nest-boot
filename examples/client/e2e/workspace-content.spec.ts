@@ -1,0 +1,140 @@
+import { expect, test } from "@playwright/test";
+
+import { signInAsE2eAdministrator } from "./utils/auth";
+import { createWorkspaceByApi } from "./utils/workspace";
+
+test("manages labels, comments, and skills in the selected workspace", async ({
+  page,
+}) => {
+  await signInAsE2eAdministrator(page);
+  const workspace = await createWorkspaceByApi(page, "Project content");
+  const other = await createWorkspaceByApi(page, "Other project content");
+
+  await page.goto(`/workspaces/${workspace.slug}/labels`);
+  await page.getByRole("button", { name: "New label" }).click();
+  await page.getByLabel("Label name").fill("Release");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Release", { exact: true })).toBeVisible();
+
+  await page.goto(`/workspaces/${workspace.slug}/issues`);
+  await page.getByRole("button", { name: "New issue", exact: true }).click();
+  await page.getByLabel("Title", { exact: true }).fill("Prepare the launch");
+  await page
+    .getByLabel("Description", { exact: true })
+    .fill("**Launch checklist**");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("link", { name: "Prepare the launch" }).click();
+  await expect(
+    page.locator("strong", { hasText: "Launch checklist" }),
+  ).toBeVisible();
+  const issuePath = new URL(page.url()).pathname;
+  await page.getByRole("button", { name: "Edit labels" }).click();
+  await page.getByRole("checkbox", { name: "Release" }).check();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Release", { exact: true })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Release" })).toHaveCount(0);
+
+  await page.getByLabel("Comment", { exact: true }).fill("Ship it Thursday.");
+  await page.getByRole("button", { name: "Post comment" }).click();
+  const comment = page
+    .getByRole("listitem")
+    .filter({ hasText: "Ship it Thursday." });
+  await comment.getByRole("button", { name: "Edit", exact: true }).click();
+  await comment.getByLabel("Comment", { exact: true }).fill("Ship it Friday.");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const revised = page
+    .getByRole("listitem")
+    .filter({ hasText: "Ship it Friday." });
+  await expect(revised).toBeVisible();
+  await revised.getByRole("button", { name: "Delete", exact: true }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Delete", exact: true })
+    .click();
+  await expect(page.getByText("No comments yet.")).toBeVisible();
+
+  await page.goto(`/workspaces/${workspace.slug}/agent-skills`);
+  await page.getByRole("button", { name: "New skill" }).click();
+  await page.getByLabel("Skill title").fill("Release checklist");
+  await page.getByLabel("Skill name").fill("release-checklist");
+  await page
+    .getByLabel("Description", { exact: true })
+    .fill("Guidance for a release.");
+  await page
+    .getByLabel("Instructions")
+    .fill("Start by checking open incidents.");
+  await page
+    .getByRole("checkbox", { name: "Share with the workspace" })
+    .check();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page
+    .getByText("Release checklist", { exact: false })
+    .filter({ hasText: "Workspace" })
+    .click();
+  await expect(
+    page.getByText("Start by checking open incidents."),
+  ).toBeVisible();
+
+  await page.goto(`/workspaces/${other.slug}/agent-skills`);
+  await expect(page.getByText("No skills yet.")).toBeVisible();
+  await page.goto(issuePath.replace(workspace.slug, other.slug));
+  await expect(page.getByRole("alert")).toHaveText(
+    "Could not load this issue.",
+  );
+  await expect(page.getByText("Launch checklist", { exact: true })).toHaveCount(
+    0,
+  );
+});
+
+test("uploads images and manages unused workspace files", async ({ page }) => {
+  test.skip(
+    !process.env.STORAGE_ENDPOINT_URL,
+    "Requires an S3-compatible endpoint and its test bucket.",
+  );
+  const image = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/aZkAAAAASUVORK5CYII=",
+    "base64",
+  );
+  const png = { name: "checklist.png", mimeType: "image/png", buffer: image };
+
+  await signInAsE2eAdministrator(page);
+  const workspace = await createWorkspaceByApi(page, "File attachments");
+  await page.goto(`/workspaces/${workspace.slug}/issues`);
+  await page.getByRole("button", { name: "New issue", exact: true }).click();
+  await page.getByLabel("Title", { exact: true }).fill("Image checklist");
+  await page.getByLabel("Insert image").setInputFiles(png);
+  await expect(page.getByLabel("Description", { exact: true })).toHaveValue(
+    /!\[checklist\.png\]/,
+  );
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("link", { name: "Image checklist" }).click();
+  const embedded = page.getByRole("img", { name: png.name });
+  await expect(embedded).toHaveAttribute(
+    "src",
+    /^\/api\/downloads\/.*\?token=.*#file=/,
+  );
+  await expect
+    .poll(() => embedded.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBe(1);
+  await expect(
+    page.getByRole("heading", { name: "Attachments" }),
+  ).toBeVisible();
+
+  await page.goto(`/workspaces/${workspace.slug}/files`);
+  await expect(page.getByText(/image\/png.*In use/)).toBeVisible();
+  await page.getByRole("button", { name: "Upload file" }).click();
+  await page
+    .getByLabel("Select file")
+    .setInputFiles({ ...png, name: "unused.png" });
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const unused = page
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("link", { name: "unused.png" }) });
+  await expect(unused.getByText(/image\/png.*Unused/)).toBeVisible();
+  await unused.getByRole("button", { name: "Delete", exact: true }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Delete", exact: true })
+    .click();
+  await expect(unused).toHaveCount(0);
+});

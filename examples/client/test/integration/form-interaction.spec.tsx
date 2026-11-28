@@ -250,7 +250,7 @@ describe("LoginForm, WorkspaceServiceAccountForm, ApiKeyFormPage, and SystemAcco
       () => (
         <MockedProvider mocks={mocks}>
           <WorkspaceServiceAccountForm
-            workspaceId="ws-9"
+            workspaceSlug="ws-9"
             roleOptions={[
               {
                 role: WorkspaceRole.MEMBER,

@@ -1,0 +1,305 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { ESLint } from 'eslint';
+
+import exampleConfig from '../../eslint.config.mjs';
+
+const cwd = fileURLToPath(new URL('../../', import.meta.url));
+const config = await new ESLint({ cwd }).calculateConfigForFile(
+  'src/app/app.module.ts',
+);
+const lint = new ESLint({
+  cwd,
+  overrideConfigFile: true,
+  overrideConfig: [
+    {
+      files: ['**/*.ts'],
+      languageOptions: { parser: config.languageOptions.parser },
+    },
+    ...exampleConfig.filter(
+      ({ rules }) =>
+        rules?.['app-structure/dependencies'] !== undefined ||
+        rules?.['no-restricted-imports'] !== undefined,
+    ),
+  ],
+});
+
+const authConfig = 'src/app/common/modules/auth.module.ts';
+const rootModule = 'src/app/app.module.ts';
+const projectFile = 'src/app/project/services/project.service.ts';
+
+describe('direct app imports', () => {
+  it.each([
+    [rootModule, "import '@/app/issue/issue.module.js';"],
+    [rootModule, "import '@/app/common/common.module.js';"],
+    [authConfig, "import('@/app/project/entities/project.entity.js');"],
+    [projectFile, "import '@/app/common/utils/require-workspace.util.js';"],
+    [
+      'src/app/project/project.module.ts',
+      "import './entities/project.entity.js';",
+    ],
+    [projectFile, "export * from '../entities/project.entity.js';"],
+    [projectFile, "import '@nestjs/common';"],
+  ])('allows %s to use %s', async (filePath, code) => {
+    const [result] = await lint.lintText(code, { filePath });
+    expect(result.messages).toEqual([]);
+  });
+
+  it('rejects the obsolete common alias', async () => {
+    const [result] = await lint.lintText("import '@/common';", {
+      filePath: projectFile,
+    });
+    expect(result.messages).toContainEqual(
+      expect.objectContaining({ ruleId: 'no-restricted-syntax' }),
+    );
+  });
+
+  it.each([
+    [rootModule, './issue/issue.module.js'],
+    [authConfig, '../../project/entities/project.entity.js'],
+    [projectFile, '../../common/utils/require-workspace.util.js'],
+    [projectFile, '@/app/project/entities/project.entity.js'],
+    [projectFile, join(cwd, 'src/app/project/entities/project.entity.ts')],
+  ])(
+    'enforces domain aliases and local relative imports in %s: %s',
+    async (filePath, source) => {
+      const [result] = await lint.lintText(`import '${source}';`, { filePath });
+      expect(result.messages).toContainEqual(
+        expect.objectContaining({ ruleId: 'app-structure/dependencies' }),
+      );
+    },
+  );
+
+  it.each(['src/app/issue/index.ts', 'src/app/project/entities/index.ts'])(
+    'rejects a new barrel at %s',
+    async (filePath) => {
+      const [result] = await lint.lintText('export {};', { filePath });
+      expect(result.messages).toContainEqual(
+        expect.objectContaining({
+          ruleId: 'check-file/no-index',
+          messageId: 'noIndex',
+        }),
+      );
+    },
+  );
+});
+
+describe('domain file locations', () => {
+  it.each([
+    ['controller', 'controllers'],
+    ['resolver', 'resolvers'],
+    ['processor', 'processors'],
+    ['command', 'commands'],
+    ['scheduler', 'schedulers'],
+    ['service', 'services'],
+    ['entity', 'entities'],
+    ['enum', 'enums'],
+    ['enum.spec', 'enums'],
+    ['util', 'utils'],
+    ['util.spec', 'utils'],
+    ['dto', 'dtos'],
+    ['dto.spec', 'dtos'],
+    ['args', 'dtos'],
+    ['input', 'dtos'],
+    ['input.spec', 'dtos'],
+    ['object', 'dtos'],
+    ['object.spec', 'dtos'],
+    ['connection', 'dtos'],
+    ['connection.spec', 'dtos'],
+    ['args.spec', 'dtos'],
+    ['connection-definition', 'connections'],
+  ])('requires *.%s.ts in %s/', async (suffix, directory) => {
+    const name = `sample.${suffix}.ts`;
+    const [allowed] = await lint.lintText('export {};', {
+      filePath: `src/app/issue/${directory}/${name}`,
+    });
+    expect(allowed.messages).toEqual([]);
+    for (const folder of ['issue', 'issue/other', directory]) {
+      const [rejected] = await lint.lintText('export {};', {
+        filePath: `src/app/${folder}/${name}`,
+      });
+      expect(rejected.messages).toMatchObject([
+        { ruleId: 'check-file/folder-match-with-fex' },
+      ]);
+    }
+  });
+  it.each([
+    [
+      'connections/workflow-state.connection.ts',
+      'check-file/folder-match-with-fex',
+    ],
+    [
+      'connections/workflow-state-connection.args.ts',
+      'check-file/folder-match-with-fex',
+    ],
+    [
+      'dtos/workflow-state.connection-definition.ts',
+      'check-file/folder-match-with-fex',
+    ],
+  ])('rejects %s', async (path, ruleId) => {
+    const [result] = await lint.lintText('export {};', {
+      filePath: `src/app/workflow-state/${path}`,
+    });
+    expect(result.messages).toContainEqual(expect.objectContaining({ ruleId }));
+  });
+
+  it.each([
+    'controllers',
+    'resolvers',
+    'processors',
+    'commands',
+    'schedulers',
+    'services',
+    'entities',
+    'enums',
+    'utils',
+    'dtos',
+    'connections',
+  ])('checks filenames inside %s/', async (directory) => {
+    for (const name of ['sample.ts', 'sample.spec.ts']) {
+      const [result] = await lint.lintText('export {};', {
+        filePath: `src/app/project/${directory}/${name}`,
+      });
+      expect(result.messages).toMatchObject([
+        { ruleId: 'check-file/filename-naming-convention' },
+      ]);
+    }
+  });
+
+  it('allows a GraphQL object backed by an entity in entities/', async () => {
+    const [result] = await new ESLint({ cwd }).lintFiles([
+      'src/app/issue/entities/issue.entity.ts',
+    ]);
+    expect(result.messages).toEqual([]);
+  });
+
+  it('rejects enum declarations in an entity file', async () => {
+    const [result] = await new ESLint({ cwd }).lintText(
+      'export enum Example { FIRST }',
+      {
+        filePath: 'src/app/workflow-state/entities/workflow-state.entity.ts',
+      },
+    );
+    expect(result.messages).toContainEqual(
+      expect.objectContaining({ ruleId: 'no-restricted-syntax' }),
+    );
+  });
+});
+
+describe('application layers', () => {
+  it.each([
+    [
+      'src/app/issue/entities/issue.entity.ts',
+      "import { IssueService } from '../services/issue.service.js';",
+    ],
+    [
+      'src/app/project/dtos/project.connection.ts',
+      "import type { IssueResolver } from '@/app/issue/resolvers/issue.resolver.js';",
+    ],
+  ])(
+    'rejects dependencies on higher layers in %s',
+    async (filePath, source) => {
+      const [result] = await lint.lintText(source, { filePath });
+      expect(result.messages).toContainEqual(
+        expect.objectContaining({
+          ruleId: 'app-structure/dependencies',
+          message: expect.stringContaining('An entity or DTO cannot import'),
+        }),
+      );
+    },
+  );
+
+  it('allows an entity to reference a model from another domain', async () => {
+    const [result] = await lint.lintText(
+      "import { Project } from '@/app/project/entities/project.entity.js';",
+      { filePath: 'src/app/issue/entities/issue.entity.ts' },
+    );
+    expect(result.messages).toEqual([]);
+  });
+
+  it.each([
+    ["import { EntityManager as Manager } from '@mikro-orm/core';", true],
+    ["import type { SqlEntityRepository } from '@mikro-orm/sql';", true],
+    ["import { InjectRepository } from '@nest-boot/database';", true],
+    [
+      "import { ConnectionManager } from '@nest-boot/graphql-connection';",
+      true,
+    ],
+    ["import type { FilterQuery } from '@mikro-orm/core';", false],
+  ])('checks ORM imports in entry files: %s', async (source, restricted) => {
+    const [result] = await lint.lintText(source, {
+      filePath: 'src/app/project/resolvers/project.resolver.ts',
+    });
+    expect(result.fatalErrorCount).toBe(0);
+    expect(
+      result.messages.some(({ ruleId }) => ruleId === 'no-restricted-imports'),
+    ).toBe(restricted);
+  });
+
+  it.each([
+    "void import('@mikro-orm/core');",
+    'void import(`@nest-boot/database`);',
+    "void import('@nest-boot/graphql-connection');",
+  ])('rejects dynamically loading database APIs: %s', async (source) => {
+    const [result] = await lint.lintText(source, {
+      filePath: 'src/app/project/schedulers/project-retention.scheduler.ts',
+    });
+    expect(result.messages).toMatchObject([{ ruleId: 'no-restricted-syntax' }]);
+  });
+
+  it('allows schedulers to use a service and rejects direct ORM access', async () => {
+    const [result] = await lint.lintText(
+      "import { ProjectService } from '../services/project.service.js';\nimport { EntityManager } from '@mikro-orm/core';",
+      { filePath: 'src/app/project/schedulers/project-retention.scheduler.ts' },
+    );
+    expect(result.messages).toMatchObject([
+      { line: 2, ruleId: 'no-restricted-imports' },
+    ]);
+  });
+});
+
+describe('service imports', () => {
+  const typedLint = new ESLint({ cwd });
+
+  it('checks direct imports and symbols behind a re-export', async () => {
+    const folder = await mkdtemp(join(tmpdir(), 'example-service-imports-'));
+    try {
+      const reexports = join(folder, 'reexports.js');
+      await writeFile(
+        join(folder, 'reexports.ts'),
+        [
+          "export { ProjectResolver as Finder } from '@/app/project/resolvers/project.resolver.js';",
+          "export { Project } from '@/app/project/entities/project.entity.js';",
+        ]
+          .join('\n')
+          .replaceAll('@/app', join(cwd, 'src/app')),
+      );
+      const [result] = await typedLint.lintText(
+        [
+          "import { ProjectResolver } from '../resolvers/project.resolver.js';",
+          "import type { ProjectRetentionScheduler } from '../schedulers/project-retention.scheduler.js';",
+          `import { Finder as Alias } from '${reexports}';`,
+          `import * as project from '${reexports}';`,
+          `void import('${reexports}');`,
+          `import { Project } from '${reexports}';`,
+          "import { IssueService } from '@/app/issue/services/issue.service.js';",
+        ].join('\n'),
+        { filePath: projectFile },
+      );
+      expect(result.fatalErrorCount).toBe(0);
+      const direct = result.messages.filter(
+        ({ ruleId }) => ruleId === 'app-structure/dependencies',
+      );
+      expect(direct.map(({ line }) => line)).toEqual([1, 2]);
+      const violations = result.messages.filter(
+        ({ ruleId }) => ruleId === 'app-structure/reexported-dependencies',
+      );
+      expect(violations.map(({ line }) => line)).toEqual([3, 4, 5]);
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
+  });
+});

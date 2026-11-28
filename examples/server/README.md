@@ -1,9 +1,8 @@
 # Example server
 
-NestJS API used by the full-stack Nest Boot example. It demonstrates
-authentication, permission checks, GraphQL connections, MikroORM,
-PostgreSQL row-level security, Redis-backed BullMQ jobs, middleware, request context,
-logging, and application commands.
+NestJS API for the project management example. It provides workspaces,
+workflow states, issues, and projects through GraphQL. It uses Auth permissions,
+MikroORM, and PostgreSQL row-level security to limit access to each workspace.
 
 ## Run locally
 
@@ -11,7 +10,7 @@ Start the repository development services, create the local environment file,
 and run the server:
 
 ```bash
-docker compose up -d
+docker compose up -d postgresql mailpit valkey rustfs-init
 cp examples/server/.env.example examples/server/.env
 pnpm --filter @nest-boot/example-server command database migration up
 pnpm --filter @nest-boot/example-server dev
@@ -31,18 +30,147 @@ abilities and delivery callbacks; it does not redeclare authentication entities.
 Workspace invitations are delivered through `workspace.sendWorkspaceInvitationEmail`;
 the example sends acceptance links with the globally configured Mailer.
 
+## Workspace files and Markdown images
+
+Call `createTemporaryFileUploadUrls(input: [{ name, mimeType, fileSize }])`
+with an authenticated session or API key. For each result, POST a multipart form to `url`
+with all the returned `fields`, followed by the file in the `file` field.
+The mutation applies Storage's default MIME type and size limits.
+The upload form and `resourceUrl` expire one day after signing.
+Call `createFile(input: { originalSource: resourceUrl, filename })` to create a
+workspace file, or supply a supported external HTTP(S) file URL as `originalSource`.
+Use `files(first: ...)` and `file(id: ...)` to browse the workspace file library.
+Select `File.isUsed` to check for references, or pass `used: false` to list unused files.
+`updateFile` changes the filename, alternative text or metadata. `deleteFile`
+removes a file after it has been removed from all issue and comment Markdown.
+The schedule worker retries storage cleanup after an interrupted or failed deletion and removes files from deleted workspaces.
+Include `![Screenshot](resourceUrl)` in the `description` passed to
+`createIssue` or `updateIssue` to promote a temporary upload automatically.
+Use the `File.url` returned by GraphQL or `![Screenshot](file:<id>)` to reuse an
+existing workspace image. Comment bodies support the same references.
+Use `Issue.files(first: ...)` or `Comment.files(first: ...)` to page through
+the files referenced by that resource's Markdown.
+
+The file ID is the UUIDv4 in the permanent Storage key
+`files/YYYY/MM/DD/<id>.<ext>`. The database stores this ID in Markdown. GraphQL resolves
+`File.url`, `Issue.description` and `Comment.body` with 24-hour JWT download URLs at
+`/api/downloads/*?token=…` for authorized images in the selected workspace.
+The links are relative to the frontend origin. Vite proxies `/api` to NestJS
+for development and preview. The production frontend needs the same forwarding
+rule at its public entry point.
+`StorageModule` verifies the JWT and redirects to a presigned S3 URL that expires with
+the JWT. Both responses use `Cache-Control: no-store`. The S3 endpoint must
+be reachable by the client. The public keys are available at `/.well-known/jwks.json` on the `AUTH_URL` origin.
+Saving either field restores the permanent references in Markdown. Keep the URL
+fragment when editing Markdown so the server can resolve the file in the workspace.
+The server saves the Markdown and its `file_reference` records in the same
+transaction. Each reference has an `owner_type` and an `owner_id`. Hard-deleting
+an issue or comment removes its references, including comments deleted with their
+issue. Archived issues and issues in the trash retain their references.
+`rustfs-init` configures the local bucket with a one-day expiration rule for
+`tmp/`. In other deployments, configure the same rule for the temporary
+storage prefix, including any configured storage root.
+
+## Labels and comments
+
+Use `labels(first: ...)` and the label mutations to manage workspace labels.
+`setIssueLabels(input: { issueId, labelIds })` replaces an issue's label set.
+Use `issue.labels` and `issue.comments` to page through each relation.
+
+`createComment`, `updateComment`, and `deleteComment` manage issue comments.
+Authors can edit their own comments. Members with permission to update the
+workspace can also delete comments. Comments can reference staged images in
+their Markdown body using the same upload flow as issue descriptions.
+
+Issue, Project, AgentSkill, IssueLabel, and Comment have a non-null JSON
+`metadata` object. It defaults to `{}`. A supplied update replaces the object.
+
+## Workspace assistant
+
+Open **Workspace assistant** from the workspace sidebar. `src/app/agent` runs the
+Mastra agent and streams responses with AI SDK v7. Its tools use the same
+workspace and permissions as the GraphQL operations.
+
+- Issues can be listed in the workspace or by project, counted, fetched, created,
+  edited, archived, moved to the trash, and restored.
+- Projects can be listed, counted, fetched, created, moved to the trash, and
+  restored.
+- Workflow states can be listed for the current workspace.
+
+The assistant defaults to `google/gemini-4-hydrogen`. To use another model,
+set `AGENT_MODEL` to a Mastra model ID such as `openai/gpt-4.1-mini` or
+`anthropic/claude-sonnet-4-6`. Set the selected provider's API key.
+For a custom endpoint, also set `OPENAI_BASE_URL`,
+`ANTHROPIC_BASE_URL`, or `GOOGLE_BASE_URL` as appropriate. OpenAI models use
+the Responses API, Anthropic models use Messages, and Google models use the
+Gemini API.
+Mastra uses `MASTRA_DATABASE_URL` when set and falls back to `DATABASE_URL`.
+It manages its own PostgreSQL schema, `mastra`.
+The connection role needs permission to create the schema and its tables.
+
+```bash
+curl -Ni http://localhost:4000/api/agent/chat \
+  -H "Authorization: Bearer $WORKSPACE_API_KEY" \
+  -H "X-Workspace: $WORKSPACE_SLUG" \
+  -H 'Content-Type: application/json' \
+  --data '{"messages":[{"id":"message-1","role":"user","parts":[{"type":"text","text":"Create a project named Release readiness."}]}]}'
+```
+
+Use an authenticated session cookie or a workspace API key. A key with
+`PROJECT_MANAGEMENT__READ` can use query tools. Add
+`PROJECT_MANAGEMENT__WRITE` for mutations. The response is an AI SDK UI message stream
+with text and `data-issue-created` or `data-project-created` events for saved
+resources. Read the `X-Agent-Thread-Id` response header and send it as
+`memory.thread` with the next user text message to continue the conversation.
+The Nest controller uses Mastra's `handleChatStream()` and accepts the
+single-message request format used by `chatRoute()` with memory enabled.
+
+- `GET /api/agent/threads?page=0` lists the caller's conversations in the current
+  workspace. `POST /api/agent/threads` creates an empty conversation.
+- `GET /api/agent/threads/{threadId}/messages?page=0` loads the latest page of
+  saved messages. Both endpoints use zero-based page numbers.
+- Mastra recalls recent context from the selected thread with an 8,000-token
+  prompt budget for trimming old messages. The workspace and authenticated user
+  or API key determine the memory resource.
+  Working memory can retain preferences such as issue-writing
+  style across that owner's conversations.
+
+The model receives the prompt, recalled context, and workspace data returned by
+the tools. The example uses Mastra's
+[message history](https://mastra.ai/docs/memory/message-history) and
+[working memory](https://mastra.ai/docs/memory/working-memory).
+
+### Agent skills
+
+Use the `agentSkills` connection or `agentSkill(id: ...)` to read skills, and
+`createAgentSkill`, `updateAgentSkill`, or `deleteAgentSkill` to manage them.
+The `x-workspace` value scopes these operations. Each skill has a slug-style
+`name`, a display `title`, a discovery `description`, and Markdown `instructions`.
+
+`Workspace.agentSkills` lists shared skills and `WorkspaceMember.agentSkills`
+lists a member's personal skills. A personal skill is visible to that member.
+The nullable `member` field identifies the member for personal skills.
+Deleting a member cascades to their skills.
+
+Skills are personal by default. Pass `shared: true` on creation to share the
+skill with the workspace. Pass `shared` on update to change the skill's scope.
+Managing shared skills requires project management write access and permission
+to update the workspace. The assistant loads visible skills for each chat
+request and prefers a personal skill when names overlap.
+
+`AgentSkill`, `Issue`, and `Project` expose nullable `createdBy` and `updatedBy`
+fields. They resolve to the workspace membership that performed the operation
+when that membership is available to the caller.
+
 ## Commands
 
 `src/cli.ts` calls `CommandFactory.run(AppModule)`, sharing the same application
-module as `main.ts` and `repl.ts`. `CommonModule` imports `CommandModule` and
-registers `GreetCommand`, which demonstrates inferred positional and boolean options.
-
-After installing dependencies, configuring the services above, and applying database
-migrations, run from the repository root:
+module as `main.ts` and `repl.ts`. Use the CLI to apply and check database migrations:
 
 ```bash
 pnpm --filter @nest-boot/example-server command --help
-pnpm --filter @nest-boot/example-server command greet Alice --loud
+pnpm --filter @nest-boot/example-server command database migration up
+pnpm --filter @nest-boot/example-server command database migration check
 ```
 
 For a compiled deployment:
@@ -50,13 +178,75 @@ For a compiled deployment:
 ```bash
 pnpm --filter @nest-boot/example-server build
 cd examples/server
-node dist/cli.js greet Alice --loud
+node dist/cli.js database migration up
+node dist/cli.js database migration check
 ```
 
-The greeting prints `Hello ALICE!`. Commands run in a RequestContext of type
-`command`, and the factory handles exit codes and closes application resources.
-Application initialization hooks still run, so the example requires PostgreSQL,
-Redis and its database migrations just like the HTTP application.
+Commands run in a RequestContext of type `command`. The factory handles exit
+codes and closes application resources. The CLI uses the same PostgreSQL
+configuration as the HTTP application.
+
+## Archive and trash
+
+`archiveIssue(id)` records `archivedAt`. `deleteIssue(id)` records `deletedAt`
+and allows recovery for 30 days. `unarchiveIssue(id)` restores archived issues
+and issues still within the recovery period. Pass `permanentlyDelete: true`
+with workspace update permission to delete an issue immediately.
+
+`deleteProject(id)` allows recovery for 30 days. `unarchiveProject(id)`
+restores the project and its associations. Cleanup removes project links from
+issues and preserves the issues.
+
+`Issue.archivedBy` and `Issue.deletedBy` identify the workspace members
+who archived or trashed the issue. Projects also expose `deletedBy`.
+Restoring a resource clears its lifecycle timestamps and actor references.
+Removing an acting member clears their references and retains the timestamps.
+
+Run the schedule worker alongside the API to purge expired records hourly.
+It uses the Redis connection configured in `REDIS_URL`.
+
+```bash
+pnpm --filter @nest-boot/example-server command queue start --queue schedule
+```
+
+For a compiled deployment, run `node dist/cli.js queue start --queue schedule`.
+Set `SCHEDULE_QUEUE_PREFIX` to a distinct value for each example deployment
+that shares the same Redis database.
+
+### Linear reference for archive and trash
+
+On 2026-11-24 we tested the Linear public GraphQL API with disposable issues,
+a project, and a team. All three could be deleted directly from the active
+state. Deleting an issue or project set `archivedAt` and `trashed: true`.
+Deleting a team set `archivedAt` and started its 30-day recovery period.
+
+During the recovery period, the ordinary lists omitted all three deleted
+resources. The same lists with `includeArchived: true` returned them without
+an ID filter, and their single-resource queries also returned them. This
+observed behavior differed from the published schema description, which says
+that `includeArchived` excludes deleted resources. Linear's `IssueFilter` and
+`ProjectFilter` rejected filtering on `trashed`; third-party clients can select
+that field and filter the returned records locally.
+[Public schema](https://github.com/linear/linear/blob/2ca00918e3ae699a0aa1a6b07330b433397cd201/packages/sdk/src/schema.graphql#L34313-L34336)
+
+Linear's web client uses `POST /sync/archived_models` with
+`trashOption: "trashOnly"` for the Issue and Project trash views. Team settings
+uses the internal `ArchivedTeamsQuery` and selects `archivedTeams`.
+[Archive loader](https://static.linear.app/client/assets/useArchivedModelsLoader.BFn4Lhjn.js)
+[Request implementation](https://static.linear.app/client/assets/startup-entry.Cj814Tfh.js)
+[Team settings](https://static.linear.app/client/assets/WorkspaceTeamsSettingsPages.ptAIyQyZ.js)
+
+### Example list contract
+
+Lists return active records by default. Both the workspace `issues` query
+and `Project.issues` accept `includeArchived` and `includeDeleted`, each
+defaulting to `false`. `projects` accepts `includeDeleted`.
+An issue with both timestamps set is treated as deleted.
+
+The trash view supplies `includeDeleted: true` and passes
+`{ "deletedAt": { "$ne": null } }` as the `filter` variable. Filters narrow
+the visible scope and apply before pagination. Records beyond the 30-day
+recovery period are omitted from lists while they await cleanup.
 
 ## Health checks
 
@@ -66,17 +256,26 @@ the existing ORM connection as `database` using `DatabaseHealthIndicator`.
 The indicator initializes MikroORM's lazy
 connection during startup. Runtime probes report a closed connection as unhealthy
 until the application restores it; the example needs no custom indicator code.
-Registered queues also appear as `queue.<name>`, including `queue.schedule`.
-The report example adds `queue.report-queue`.
 Healthy checks return HTTP 200; a failed or timed-out check returns HTTP 503.
 The middleware responds before the global auth guard, so the health endpoint
 does not require a login.
 
-## Jobs
+## GraphQL logging, rate limiting, and metrics
 
-`CommonModule` configures the global DatabaseModule and Redis-backed QueueModule through REDIS_URL, and imports QueueApiModule for authenticated Job queries and persistence. QueueModule itself requires no database, GraphQL or auth modules; queue-api reuses the application’s configured global modules. `ScheduleModule` uses the same Redis connection. Queue storage and processing require no database migrations. Automatic QueueEvents readers run in every application entry; business workers are started with `queue start`.
+GraphQL request logs include the operation hash, name, and type when available.
+Responses with data expose estimated and actual query costs in
+`extensions.cost`. The example uses the module defaults, giving each client IP
+a per-process, in-memory bucket with a capacity of 2,000 points and a refill
+rate of 100 points per second. Scalar and enum fields cost zero points, and each
+root mutation field costs 10 points plus its selection. See [Shopify Admin API rate limits](https://shopify.dev/docs/apps/build/apis/graphql-admin/rate-limits).
 
-The Job history table is managed by the application's ordinary database migrations. A database-generated UUID identifies history records; the original BullMQ ID is stored as `jobId`. The built-in `job` worker consumes deduplicated snapshots and cleanup tasks and runs with `queue start` when no queue filter is provided. Run it alone with `nb queue start --queue job`. Reads are asynchronous; removing a Redis job leaves its history intact. A daily scheduler at 00:00 UTC removes records whose last event is more than 30 days old in batches of 1000, regardless of status. Records with `lastEventMs = 0` use `createdAt` instead. Redis jobs remain intact; a later event recreates a deleted record with a new UUID.
+Requests with a cost above 1,000 points or beyond the available budget receive
+HTTP 429 with GraphQL error code `TOO_MANY_REQUESTS`. Connection lists require
+exactly one of `first` or `last`. The example client explicitly requests pages
+of 30 for issues, projects, and workflow states.
+
+`GET /api/metrics` exposes the default process metrics in Prometheus format. It
+requires authentication through the same guard as other protected routes.
 
 ## WorkspaceMember profiles and User privacy
 
@@ -108,12 +307,19 @@ before deployment so removed migration files are not discovered from `dist`.
 
 ## Migration ownership
 
+Issues, comments and other project management records use PostgreSQL `bigint`
+IDs generated with Sonyflake. GraphQL and agent tools carry them as decimal
+strings. The `file` table uses the UUIDv4 of its permanent Storage object.
+
+Each created workspace receives its default workflow states in the workspace
+creation transaction. Issue creation increments the workspace's `IssueSequence`
+row in the same transaction as the insert. The displayed number starts at
+`#1`, is unique per workspace, and remains allocated after deletion.
+
 The example has two migrations:
 
 1. `Migration00000000000000_Initial`: installs `uuid-ossp` and `pgcrypto` in `extensions`, creates request roles and schema grants, and sets default privileges for future public tables, functions and sequences.
-2. `Migration20261123162523_Schema`: generated by MikroORM from the current Auth and Job entities. It creates tables, indexes, foreign-key cascades, check constraints and RLS policies.
-
-Job history has database-generated UUIDs, bigint event versions and scoped cursor indexes. Its table has no RLS; JobService enforces ownership and administrator access. ReportQueue uses `@QueueVisible()` to enable API reads. Unmarked queues still persist but remain hidden. Queue-api owns the focused query and authorization tests; the example integration suite verifies the configured application with real sessions and member API keys.
+2. `Migration20261124033228_ProjectManagementSchema`: generated by MikroORM from the current Auth, WorkflowState, Issue, IssueSequence, Project, AgentSkill, IssueLabel, IssueLabelAssignment, Comment, File, FileDeletion and FileReference entities. It creates tables, indexes, foreign-key cascades, check constraints, RLS policies, and file cleanup triggers.
 
 `database migration create` generates subsequent schema changes from metadata and the
 committed snapshot. Handwritten SQL should remain in dedicated migrations.
@@ -125,7 +331,7 @@ protect against TRUNCATE; request roles must not be exposed through unrestricted
 SQL execution. Both roles can execute functions and use, read and update sequences.
 Review SECURITY DEFINER functions separately: function execution grants are not
 restricted by table RLS, and such functions run with their owner's privileges.
-New application tables declare RLS policies; Job history is an explicit exception protected by its scoped service queries. Verification tokens have an
+Application tables declare RLS policies. Verification tokens have an
 explicit deny policy for request roles. Credential fields remain excluded from
 Service results and GraphQL, but are no longer blocked by database column grants.
 A full rollback drops generated tables. Initial has a no-op `down()`, so extensions,
@@ -143,6 +349,22 @@ pnpm --filter @nest-boot/example-server command database migration create
 ```
 
 ## Verification
+
+Application source files declare at most one class or top-level utility function.
+Name the file after that declaration, for example `utils/trash-cutoff.util.ts`
+for `trashCutoff`. Run lint after adding or moving an implementation. Each domain
+uses paths such as `services/issue.service.ts` for `IssueService` and
+`resolvers/project-issues.resolver.ts` for `ProjectIssuesResolver`. Standalone
+GraphQL input and output classes go in `dtos/`. Entities exposed through
+GraphQL stay in `entities/`. Connection classes use `dtos/<resource>.connection.ts`
+and their pagination arguments use `dtos/<resource>-connection.args.ts`. Both import the same builder
+result from `connections/*.connection-definition.ts`. Use relative imports within a domain and
+`@/app/<domain>/.../<file>.js` across domains. Import the defining file directly.
+ESLint prohibits `index.ts` files under `src/app`.
+Declare entity to-one associations with `ref: true` and type them as `Ref<T>`.
+Resolve fields that read the loaded parent in its resolver, such as `Issue.state`.
+When a field uses another domain's query service, put its resolver in that
+domain, as in `workflow-state/resolvers/workspace-states.resolver.ts`.
 
 ```bash
 pnpm --filter @nest-boot/example-server build
