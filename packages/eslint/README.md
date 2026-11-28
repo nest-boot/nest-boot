@@ -15,6 +15,17 @@ import { defineConfig } from "eslint/config";
 export default defineConfig([...app]);
 ```
 
+应用的 TypeScript 配置将 `@/*` 映射到 `src/*`。通过 ESLint Node API 从仓库根目录运行时，将 ESLint 的 `cwd` 指向目标应用。
+app 预设把 `src/app` 下的一级目录视为业务域，并检查以下约定。类型感知规则仅应用于 TypeScript 文件，JavaScript 工具脚本使用通用规则。
+
+- 跨域导入使用 `@/app/<domain>/.../<file>.js`，同域导入使用相对路径。根 `src/app/app.module.ts` 也使用别名导入各业务域。
+- `src/app` 下禁止 `index.ts`。每个实现文件至多声明一个类或顶层工具函数，名称与文件名对应。
+- 模块类放在 `src/app/<domain>/<domain>.module.ts`，根模块放在 `src/app/app.module.ts`，动态模块注册放在 `src/app/common/modules/`。
+- 实现按角色放进对应目录，例如 `entities/`、`services/`、`resolvers/` 和 `dtos/`。入口装饰器也参与文件位置检查，包括方法上的调度装饰器。
+- Mastra 的应用实现分别放在 `workflows/*.workflow.ts`、`steps/*.step.ts`、`agents/*.agent.ts` 和 `tools/*.tool.ts`。类名使用对应后缀，例如 `PublishWorkflow` 放在 `workflows/publish.workflow.ts`。
+- `src/app` 的实现文件禁止运行时循环导入。纯类型导入和重导出不计入循环。
+- Controller、resolver、processor、command 和 scheduler 通过 Service 访问数据库。调度入口放在 `schedulers/*.scheduler.ts`，由 Scheduler 注入 Service。Service 禁止反向依赖这些入口。实体和 DTO 可以引用模型，禁止依赖 Service 或入口。
+
 可复用库使用 `@nest-boot/eslint/library`（与 `@nest-boot/tsconfig/library.json` 对齐）：
 
 ```js
@@ -80,7 +91,7 @@ export default [
 
 | 入口                                                 | 说明                                                                                                    |
 | :--------------------------------------------------- | :------------------------------------------------------------------------------------------------------ |
-| `@nest-boot/eslint/app`                              | 业务应用完整预设（通用 JS/TS/JSDoc/Import/Prettier 规则 + `nestBoot.configs.recommended`）              |
+| `@nest-boot/eslint/app`                              | 业务应用完整预设（通用规则 + `nestBoot.configs.recommended` + 应用目录结构和导入边界规则）              |
 | `@nest-boot/eslint/library`                          | 可复用库完整预设（通用 JS/TS/JSDoc/Import/Prettier 规则 + `nestBoot.configs.recommended`）              |
 | `@nest-boot/eslint/eslint-plugin`                    | ESLint 插件完整预设（通用规则 + `nestBoot.configs.recommended` + 规则编写与元数据检查）                 |
 | `@nest-boot/eslint` (`nestBoot.configs.recommended`) | 标准 ESLint 插件推荐预设（仅注册 `nest-boot` 插件并启用全部领域规则，不覆盖外部规则与 `parserOptions`） |
