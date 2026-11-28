@@ -143,7 +143,10 @@ export default createRule<
             0
             ? getClassName(tokenNode)
             : undefined;
-        const type = tokenClassName && tokenNode ? tokenNode : parameter.type;
+        if (tokenNode && !tokenClassName) {
+          continue;
+        }
+        const type = tokenNode ?? parameter.type;
         const className = tokenClassName ?? getClassName(parameter.type);
         if (!className) {
           continue;

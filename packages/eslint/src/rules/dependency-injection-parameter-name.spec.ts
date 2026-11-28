@@ -74,6 +74,15 @@ tester.run("dependency-injection-parameter-name", rule, {
         run(service: IssueService) {}
       }
     `,
+    `
+      import { Inject, Injectable } from "@nestjs/common";
+      const SECONDARY = Symbol();
+      class Client {}
+      @Injectable()
+      class Worker {
+        constructor(@Inject("PRIMARY") primary: Client, @Inject(SECONDARY) secondary: Client) {}
+      }
+    `,
   ],
   invalid: [
     {
