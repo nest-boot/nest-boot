@@ -3,13 +3,18 @@ import assert from "node:assert/strict";
 import { MikroORM } from "@mikro-orm/core";
 import { type MikroORM as PgliteORM, PgliteDriver } from "@mikro-orm/pglite";
 import { DatabaseModule } from "@nest-boot/database";
-import { Args, ID, Query, Resolver } from "@nest-boot/graphql";
+import {
+  Args,
+  GraphQLModule,
+  GraphQLSchemaHost,
+  ID,
+  Query,
+  Resolver,
+} from "@nest-boot/graphql";
 import { HashService } from "@nest-boot/hash";
 import { Mailer } from "@nest-boot/mailer";
-import { ApolloDriver } from "@nestjs/apollo";
 import { Injectable } from "@nestjs/common";
 import { Global, Module } from "@nestjs/common";
-import { GraphQLModule, GraphQLSchemaHost } from "@nestjs/graphql";
 import { Test } from "@nestjs/testing";
 import type { GraphQLInputObjectType, GraphQLObjectType } from "graphql";
 
@@ -40,13 +45,13 @@ class ApplicationUserApiKeyService extends UserApiKeyService {}
 /** An application-owned endpoint whose authorization does not require the admin GraphQL API. */
 @Resolver()
 class FeatureUserResolver {
-  constructor(private readonly users: UserService) {}
+  constructor(private readonly userService: UserService) {}
 
   @Query(() => User, { nullable: true })
   async featureUser(
     @Args("id", { type: () => ID }) id: string,
   ): Promise<User | null> {
-    return await this.users.getUser(id);
+    return await this.userService.getUser(id);
   }
 }
 
@@ -96,7 +101,7 @@ export async function verifyAuthFeatures(
         dbName: "memory://",
         entities: [],
       }),
-      GraphQLModule.forRoot({ driver: ApolloDriver, autoSchemaFile: true }),
+      GraphQLModule.forRoot({ autoSchemaFile: true }),
       AuthModule.forRoot<string, string, string, string>({
         secret:
           "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_",

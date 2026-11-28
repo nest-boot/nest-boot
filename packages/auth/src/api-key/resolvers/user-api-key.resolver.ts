@@ -26,14 +26,16 @@ import { UserApiKeyService } from "../services/user-api-key.service.js";
 /** Optional personal credential API. */
 @Resolver(() => User)
 export class UserApiKeyResolver {
+  /** User API-key domain service. */
+  readonly apiKeyService: UserApiKeyService;
+
   /**
    * Creates the user API-key resolver.
-   * @param apiKeyService - Service for validating or managing API keys.
+   * @param userApiKeyService - Service for validating or managing API keys.
    */
-  constructor(
-    /** User API-key domain service. */
-    readonly apiKeyService: UserApiKeyService,
-  ) {}
+  constructor(userApiKeyService: UserApiKeyService) {
+    this.apiKeyService = userApiKeyService;
+  }
 
   /**
    * Lists permission choices for keys owned by the current user.

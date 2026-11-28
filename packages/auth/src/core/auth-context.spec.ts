@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/unbound-method */
 import { createMongoAbility, subject } from "@casl/ability";
 import { type EntityManager, ref, type SessionContext } from "@mikro-orm/core";
 import { RequestContext } from "@nest-boot/request-context";

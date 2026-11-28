@@ -46,7 +46,19 @@ Object.assign(configs, {
       plugins: {
         "nest-boot": plugin,
       },
-      rules: recommendedRules,
+      rules: {
+        ...recommendedRules,
+        "nest-boot/dependency-injection-parameter-name": [
+          "error",
+          {
+            aliases: {
+              EntityManager: "em",
+              MikroORM: "orm",
+              ConnectionManager: "cm",
+            },
+          },
+        ],
+      },
     },
   ],
 } satisfies NestBootConfigs);

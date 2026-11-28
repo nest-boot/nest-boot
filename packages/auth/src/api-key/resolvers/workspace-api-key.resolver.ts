@@ -28,14 +28,16 @@ import { WorkspaceApiKeyService } from "../services/workspace-api-key.service.js
 /** Optional workspace member credential API. */
 @Resolver(() => WorkspaceMember)
 export class WorkspaceApiKeyResolver {
+  /** WorkspaceMember API-key domain service. */
+  readonly apiKeyService: WorkspaceApiKeyService;
+
   /**
    * Creates the member API-key resolver.
-   * @param apiKeyService - Service for validating or managing API keys.
+   * @param workspaceApiKeyService - Service for validating or managing API keys.
    */
-  constructor(
-    /** WorkspaceMember API-key domain service. */
-    readonly apiKeyService: WorkspaceApiKeyService,
-  ) {}
+  constructor(workspaceApiKeyService: WorkspaceApiKeyService) {
+    this.apiKeyService = workspaceApiKeyService;
+  }
 
   /**
    * Lists permission choices for keys owned by the selected workspace.

@@ -46,8 +46,8 @@ export class SystemApiKeyService {
   constructor(
     private readonly em: EntityManager,
     @Inject(MODULE_OPTIONS_TOKEN) private readonly options: AuthModuleOptions,
-    private readonly apiKeys: ApiKeyService,
-    private readonly accounts: SystemAccountService,
+    private readonly apiKeyService: ApiKeyService,
+    private readonly systemAccountService: SystemAccountService,
   ) {}
 
   /**
@@ -180,7 +180,7 @@ export class SystemApiKeyService {
       input.permissions,
     );
     assertCanGrantPermissions(this.options, "user", permissions);
-    const { apiKey, data } = this.apiKeys.prepareCreation(
+    const { apiKey, data } = this.apiKeyService.prepareCreation(
       input,
       permissions,
       this.options.apiKey?.system?.defaultPrefix ??
@@ -197,7 +197,7 @@ export class SystemApiKeyService {
                   { id: input.systemAccountId, enabled: true },
                   { lockMode: LockMode.PESSIMISTIC_WRITE },
                 )
-              : await this.accounts.createSystemAccount({
+              : await this.systemAccountService.createSystemAccount({
                   name: input.name,
                   permissions,
                 });
@@ -215,7 +215,7 @@ export class SystemApiKeyService {
             createdBy: user.id,
           });
           assertApiKeyOwner(entity, "system_account");
-          this.apiKeys.authorizeCreation(entity, input);
+          this.apiKeyService.authorizeCreation(entity, input);
           await tx.persist(entity).flush();
           return { apiKey, entity: toApiKeyView(entity) };
         },
@@ -296,7 +296,11 @@ export class SystemApiKeyService {
           }
           assertApiKeyOwner(key, "system_account");
           authorize("write", key);
-          const updated = await this.apiKeys.update(key, input, permissions);
+          const updated = await this.apiKeyService.update(
+            key,
+            input,
+            permissions,
+          );
           return toApiKeyView(updated);
         },
         { clear: true },
@@ -322,7 +326,7 @@ export class SystemApiKeyService {
       }
       assertApiKeyOwner(key, "system_account");
       authorize("write", key);
-      return toApiKeyView(await this.apiKeys.revoke(key));
+      return toApiKeyView(await this.apiKeyService.revoke(key));
     });
   }
 
@@ -343,7 +347,7 @@ export class SystemApiKeyService {
       }
       assertApiKeyOwner(key, "system_account");
       authorize("write", key);
-      await this.apiKeys.delete(key);
+      await this.apiKeyService.delete(key);
       return toApiKeyView(key);
     });
   }

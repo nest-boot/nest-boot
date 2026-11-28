@@ -4,9 +4,9 @@ import { MikroORM, PgliteDriver } from "@mikro-orm/pglite";
 import type { SqlEntityManager } from "@mikro-orm/sql";
 import { Public } from "@nest-boot/common";
 import { DatabaseModule } from "@nest-boot/database";
+import { GraphQLModule } from "@nest-boot/graphql";
 import { HashService } from "@nest-boot/hash";
 import { Mailer } from "@nest-boot/mailer";
-import { ApolloDriver } from "@nestjs/apollo";
 import {
   BadRequestException,
   Controller,
@@ -18,7 +18,6 @@ import {
   Module,
   Post,
 } from "@nestjs/common";
-import { GraphQLModule } from "@nestjs/graphql";
 import { Test } from "@nestjs/testing";
 
 import { AuthApiKey } from "../../src/api-key/decorators/auth-api-key.decorator.js";
@@ -67,16 +66,16 @@ class WorkspaceResource {
 class WorkspaceResourceController {
   constructor(
     @Inject(EntityManager) private readonly em: SqlEntityManager,
-    private readonly context: AuthContext,
+    private readonly authContext: AuthContext,
   ) {}
 
   @Get("context")
   @Public()
   async identity() {
     return {
-      workspace: this.context.selectedWorkspace?.id ?? null,
-      user: this.context.user?.id ?? null,
-      member: this.context.member?.id ?? null,
+      workspace: this.authContext.selectedWorkspace?.id ?? null,
+      user: this.authContext.user?.id ?? null,
+      member: this.authContext.member?.id ?? null,
       sql: await this.em.execute(
         "select current_setting('app.auth.workspace.id', true) as workspace, current_setting('app.auth.user.id', true) as user, current_setting('app.auth.workspace_member.id', true) as member, current_user as role, current_setting('app.selected.workspace.id', true) as selected",
       ),
@@ -110,7 +109,7 @@ class WorkspaceResourceController {
   @Post()
   async create(@AuthWorkspace() workspace: Workspace | null) {
     if (!workspace) {
-      if (!this.context.selectedWorkspace) {
+      if (!this.authContext.selectedWorkspace) {
         throw new BadRequestException("Select a workspace");
       }
       throw new ForbiddenException("A workspace identity is required");
@@ -125,7 +124,7 @@ class WorkspaceResourceController {
 
   @Post("clear-authentication")
   async clearAuthentication() {
-    this.context.clear();
+    this.authContext.clear();
     return {
       identity: await this.identity(),
       resources: await this.publicResources(),
@@ -135,7 +134,7 @@ class WorkspaceResourceController {
   @Get("public")
   @Public()
   async publicResources() {
-    const workspace = this.context.selectedWorkspace;
+    const workspace = this.authContext.selectedWorkspace;
     if (!workspace) {
       throw new BadRequestException("Select a workspace");
     }
@@ -218,7 +217,7 @@ describe("workspace selection independently of authentication", () => {
           dbName: "memory://",
           entities: [WorkspaceResource],
         }),
-        GraphQLModule.forRoot({ driver: ApolloDriver, autoSchemaFile: true }),
+        GraphQLModule.forRoot({ autoSchemaFile: true }),
         AuthModule.forRoot(
           withAuthTestFeatures({
             secret:

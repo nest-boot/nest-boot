@@ -1,6 +1,7 @@
 import { toZodSchema, ZodField, ZodPartialType } from "@nest-boot/validator";
-import { Field, InputType, PartialType } from "@nestjs/graphql";
 import { z } from "zod";
+
+import { Field, InputType, PartialType } from "../../src/index.js";
 
 describe("GraphQL Zod mapped types", () => {
   it("preserves validation metadata through GraphQL PartialType", () => {

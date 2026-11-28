@@ -20,9 +20,9 @@ import { DEFAULT_STORAGE_DOWNLOAD_PATH } from "../utils/resolve-storage-route-pa
 export class StorageDownloadController {
   /**
    * Creates a StorageDownloadController instance.
-   * @param storage - Storage service that verifies tokens and signs S3 redirects.
+   * @param storageService - Storage service that verifies tokens and signs S3 redirects.
    */
-  constructor(private readonly storage: StorageService) {}
+  constructor(private readonly storageService: StorageService) {}
 
   /**
    * Verifies the query download token and redirects the client to S3.
@@ -40,7 +40,10 @@ export class StorageDownloadController {
     @Query("token") token: unknown,
   ): Promise<{ url: string }> {
     return {
-      url: await this.storage[RESOLVE_FILE_DOWNLOAD_URL](key.join("/"), token),
+      url: await this.storageService[RESOLVE_FILE_DOWNLOAD_URL](
+        key.join("/"),
+        token,
+      ),
     };
   }
 }

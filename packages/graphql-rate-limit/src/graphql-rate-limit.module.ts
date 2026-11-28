@@ -107,14 +107,14 @@ export class GraphQLRateLimitModule
 
   /**
    * Creates a new GraphQLRateLimitModule instance.
-   * @param driver - Selected rate limit storage driver
+   * @param graphQLRateLimitDriver - Selected rate limit storage driver
    */
-  constructor(private readonly driver: GraphQLRateLimitDriver) {
+  constructor(private readonly graphQLRateLimitDriver: GraphQLRateLimitDriver) {
     super();
   }
 
   /** Gracefully closes the selected driver when the application shuts down. */
   async onApplicationShutdown(): Promise<void> {
-    await this.driver.close();
+    await this.graphQLRateLimitDriver.close();
   }
 }

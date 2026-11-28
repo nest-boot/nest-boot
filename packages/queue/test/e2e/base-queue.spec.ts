@@ -62,7 +62,7 @@ it("uses a static declaration and constructor settings, and reuses the injected 
   }
   @Injectable()
   class Sender {
-    constructor(readonly queue: EmailQueue) {}
+    constructor(readonly emailQueue: EmailQueue) {}
   }
   const app = await createQueueTestingModule({
     imports: [QueueModule],
@@ -76,7 +76,7 @@ it("uses a static declaration and constructor settings, and reuses the injected 
   try {
     await app.init();
     const queue = app.get(EmailQueue);
-    expect(app.get(Sender).queue).toBe(queue);
+    expect(app.get(Sender).emailQueue).toBe(queue);
     expect(queue.name).toBe("email");
     expect(queue.opts).toMatchObject({
       connection: { host: "redis" },

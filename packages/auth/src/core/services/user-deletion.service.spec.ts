@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/unbound-method */
 import { EntityManager, LockMode } from "@mikro-orm/core";
 import { NotFoundException } from "@nestjs/common";
 import type { Mocked } from "vitest";

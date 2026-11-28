@@ -14,7 +14,9 @@ export class QueueStartCommand extends BaseCommand {
     description: "Registered queue name; omit to run all queues.",
   });
 
-  constructor(@Inject(QueueManager) private readonly manager: QueueManager) {
+  constructor(
+    @Inject(QueueManager) private readonly queueManager: QueueManager,
+  ) {
     super();
   }
 
@@ -30,7 +32,7 @@ export class QueueStartCommand extends BaseCommand {
     process.on("SIGTERM", finish);
     try {
       const names = await Promise.race([
-        this.manager.start(this.queues),
+        this.queueManager.start(this.queues),
         interrupted,
       ]);
       if (!names) {
@@ -44,7 +46,7 @@ export class QueueStartCommand extends BaseCommand {
       this.context.stdout.write(
         `Queue workers running: ${names.join(", ")}.\n`,
       );
-      await Promise.race([interrupted, this.manager.waitForStop()]);
+      await Promise.race([interrupted, this.queueManager.waitForStop()]);
     } finally {
       process.off("SIGINT", finish);
       process.off("SIGTERM", finish);

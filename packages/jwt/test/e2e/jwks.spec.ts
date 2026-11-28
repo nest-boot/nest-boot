@@ -41,14 +41,14 @@ class CustomJwksException extends Error {}
 
 @Injectable()
 class InjectableJwksGuard implements CanActivate {
-  constructor(private readonly jwt: JwtService) {}
+  constructor(private readonly jwtService: JwtService) {}
 
   canActivate(context: ExecutionContext): boolean {
     const req = context
       .switchToHttp()
       .getRequest<{ headers: Record<string, string | undefined> }>();
     if (req.headers["x-trigger-filter"] === "1") {
-      throw new CustomJwksException(this.jwt.jwksPath);
+      throw new CustomJwksException(this.jwtService.jwksPath);
     }
     return req.headers["x-deny-jwks"] !== "1";
   }
@@ -57,7 +57,7 @@ class InjectableJwksGuard implements CanActivate {
 @Injectable()
 class InjectableJwksInterceptor implements NestInterceptor {
   constructor(
-    private readonly jwt: JwtService,
+    private readonly jwtService: JwtService,
     private readonly httpAdapterHost: HttpAdapterHost,
   ) {}
 
@@ -65,7 +65,7 @@ class InjectableJwksInterceptor implements NestInterceptor {
     this.httpAdapterHost.httpAdapter.setHeader(
       context.switchToHttp().getResponse(),
       "x-jwks-path",
-      this.jwt.jwksPath,
+      this.jwtService.jwksPath,
     );
     return next.handle();
   }
@@ -75,8 +75,8 @@ let instantiatedPipePath: string | undefined;
 
 @Injectable()
 class InjectableJwksPipe implements PipeTransform {
-  constructor(jwt: JwtService) {
-    instantiatedPipePath = jwt.jwksPath;
+  constructor(jwtService: JwtService) {
+    instantiatedPipePath = jwtService.jwksPath;
   }
 
   transform(value: unknown): unknown {

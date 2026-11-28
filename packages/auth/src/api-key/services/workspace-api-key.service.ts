@@ -65,16 +65,16 @@ export class WorkspaceApiKeyService {
    * Creates an API-key domain service.
    * @param em - Entity manager used for persistence.
    * @param authOptions - Authentication module configuration.
-   * @param apiKeys - Shared credential persistence service.
-   * @param members - Workspace service-account creation service.
+   * @param apiKeyService - Shared credential persistence service.
+   * @param workspaceMemberService - Workspace service-account creation service.
    */
   constructor(
     /** MikroORM entity manager used for API-key persistence. */
     protected readonly em: EntityManager,
     @Inject(MODULE_OPTIONS_TOKEN)
     private readonly authOptions: AuthModuleOptions,
-    private readonly apiKeys: ApiKeyService,
-    private readonly members: WorkspaceMemberService,
+    private readonly apiKeyService: ApiKeyService,
+    private readonly workspaceMemberService: WorkspaceMemberService,
   ) {}
 
   /**
@@ -229,7 +229,9 @@ export class WorkspaceApiKeyService {
         finalPermissions,
       );
     }
-    return toApiKeyView(await this.apiKeys.update(apiKey, input, permissions));
+    return toApiKeyView(
+      await this.apiKeyService.update(apiKey, input, permissions),
+    );
   }
 
   /**
@@ -242,7 +244,7 @@ export class WorkspaceApiKeyService {
     authorize("write", WorkspaceApiKey);
     const key = await this.findWritableApiKey(id);
     authorize("write", key);
-    return toApiKeyView(await this.apiKeys.revoke(key));
+    return toApiKeyView(await this.apiKeyService.revoke(key));
   }
 
   /**
@@ -255,7 +257,7 @@ export class WorkspaceApiKeyService {
     authorize("write", WorkspaceApiKey);
     const apiKey = await this.findWritableApiKey(id);
     authorize("write", apiKey);
-    return toApiKeyView(await this.apiKeys.delete(apiKey));
+    return toApiKeyView(await this.apiKeyService.delete(apiKey));
   }
 
   private async getCreationWorkspaceMember(
@@ -299,7 +301,7 @@ export class WorkspaceApiKeyService {
     options: CreateWorkspaceApiKeyOptions,
     permissions: string[],
   ): Promise<CreatedApiKey<WorkspaceApiKey>> {
-    const { apiKey, data } = this.apiKeys.prepareCreation(
+    const { apiKey, data } = this.apiKeyService.prepareCreation(
       options,
       permissions,
       this.authOptions.apiKey?.workspace?.defaultPrefix ??
@@ -311,7 +313,7 @@ export class WorkspaceApiKeyService {
         const member =
           options.member !== undefined
             ? await this.getCreationWorkspaceMember(workspace, options.member)
-            : await this.members.addWorkspaceServiceAccount(
+            : await this.workspaceMemberService.addWorkspaceServiceAccount(
                 workspace,
                 options.name,
                 permissions.length ? { roles: [], permissions } : {},
@@ -323,7 +325,7 @@ export class WorkspaceApiKeyService {
           createdBy: RequestContext.get(User)?.id ?? null,
         });
         assertApiKeyOwner(entity, "workspace_member");
-        this.apiKeys.authorizeCreation(entity, options);
+        this.apiKeyService.authorizeCreation(entity, options);
         await em.persist(entity).flush();
         return entity;
       },

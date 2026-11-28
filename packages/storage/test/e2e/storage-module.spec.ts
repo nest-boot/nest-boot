@@ -7,7 +7,7 @@ import { StorageService } from "../../src/storage.service.js";
 
 @Injectable()
 class StorageConsumer {
-  constructor(readonly storage: StorageService) {}
+  constructor(readonly storageService: StorageService) {}
 }
 
 @Module({ providers: [StorageConsumer] })
@@ -98,7 +98,7 @@ describe("StorageModule", () => {
     const consumer = module.get(StorageConsumer);
     const { client, internalClient } = storageClients(storage);
 
-    expect(consumer.storage).toBe(storage);
+    expect(consumer.storageService).toBe(storage);
     expect(client).not.toBe(internalClient);
     expect(client.config.bucketEndpoint).toBe(true);
     expect(internalClient.config.bucketEndpoint).toBe(true);

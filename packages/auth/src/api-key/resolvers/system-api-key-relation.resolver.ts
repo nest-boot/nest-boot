@@ -20,7 +20,7 @@ export class SystemApiKeyRelationResolver {
     return filterPermissionValues(key.permissions, SystemApiKeyPermission);
   }
 
-  constructor(private readonly identities: SystemAccountService) {}
+  constructor(private readonly systemAccountService: SystemAccountService) {}
   @ResolveField(() => SystemAccount, { nullable: true })
   async systemAccount(
     @Parent() key: SystemApiKey,
@@ -29,7 +29,7 @@ export class SystemApiKeyRelationResolver {
       key,
       key.systemAccount,
       SystemAccount,
-      (id) => this.identities.getSystemAccount(id),
+      (id) => this.systemAccountService.getSystemAccount(id),
       false,
     );
   }

@@ -30,7 +30,6 @@ import { UserApiKey } from "../objects/user-api-key.object.js";
 import { WorkspaceApiKey } from "../objects/workspace-api-key.object.js";
 import { toApiKeyView } from "../utils/api-key-view.util.js";
 
-/* eslint-disable @typescript-eslint/unbound-method */
 describe("API-key management", () => {
   describe("API-key management services", () => {
     for (const scope of (["user", "member"] as const).filter(

@@ -6,7 +6,7 @@
 
 <!-- end auto-generated rule header -->
 
-要求统一通过 `@nest-boot/graphql` 公共入口导入 GraphQL 装饰器、标量与类型，禁止业务包直接从 `@nestjs/graphql` 导入。
+业务代码和测试统一通过 `@nest-boot/graphql` 公共入口导入 GraphQL 装饰器、标量与类型。GraphQL 适配包可直接访问上游模块。需要与 Nest 原版做对照的兼容性测试，可以在对应的导入行禁用这条规则并说明原因。
 
 ## Examples
 

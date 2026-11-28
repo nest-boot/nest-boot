@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/unbound-method */
 import { EntityManager, LockMode } from "@mikro-orm/core";
 import { ConnectionManager } from "@nest-boot/graphql-connection";
 import { REQUEST, RequestContext, RESPONSE } from "@nest-boot/request-context";

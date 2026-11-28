@@ -41,13 +41,13 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
 
   constructor(
     private readonly em: EntityManager,
-    private readonly queue: JobQueue,
-    private readonly manager: QueueManager,
-    private readonly users: UserService,
+    private readonly jobQueue: JobQueue,
+    private readonly queueManager: QueueManager,
+    private readonly userService: UserService,
     @Inject(WorkspaceService)
-    private readonly workspaces: WorkspaceService | null,
+    private readonly workspaceService: WorkspaceService | null,
   ) {
-    this.queue.on("error", (error) => {
+    this.jobQueue.on("error", (error) => {
       this.logger.error(error);
     });
   }
@@ -129,7 +129,7 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
   }
 
   private workspaceFilter(): FilterQuery<JobEntity> {
-    const workspace = this.workspaces?.getCurrentWorkspace();
+    const workspace = this.workspaceService?.getCurrentWorkspace();
     if (!workspace?.id) {
       throw new ForbiddenException(
         "An authorized current workspace is required.",
@@ -143,7 +143,7 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
   private systemFilter(): FilterQuery<JobEntity> {
     const user = this.currentUser();
     // API credentials must not inherit their owner's administrator role.
-    if (RequestContext.get(ApiKey) || !this.users.isAdmin(user)) {
+    if (RequestContext.get(ApiKey) || !this.userService.isAdmin(user)) {
       throw new ForbiddenException("An administrator session is required.");
     }
     return {
@@ -194,7 +194,7 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
   }
 
   private visibleFilter(where: FilterQuery<JobEntity>): FilterQuery<JobEntity> {
-    const names = this.manager
+    const names = this.queueManager
       .getQueues()
       .filter(isQueueVisible)
       .map((queue) => queue.name);
@@ -203,12 +203,12 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
 
   /** Attaches history forwarding before QueueManager starts its event readers. */
   async onModuleInit(): Promise<void> {
-    await this.queue.upsertJobScheduler(
+    await this.jobQueue.upsertJobScheduler(
       "cleanup",
       { pattern: "0 0 * * *", tz: "UTC" },
       { name: "cleanup", data: {} },
     );
-    for (const source of this.manager.getQueues()) {
+    for (const source of this.queueManager.getQueues()) {
       if (source instanceof JobQueue) {
         continue;
       }
@@ -293,7 +293,7 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
     if (state === "progress") {
       data.progress = args.data;
     }
-    await this.queue.add(
+    await this.jobQueue.add(
       "sync",
       { eventId, data },
       {
@@ -329,9 +329,9 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
   private async close(): Promise<void> {
     const failures: unknown[] = [];
     for (const close of [
-      () => this.manager.stop(this.sources.map((source) => source.name)),
+      () => this.queueManager.stop(this.sources.map((source) => source.name)),
       () => this.closeReaders(),
-      () => this.manager.stop([this.queue.name]),
+      () => this.queueManager.stop([this.jobQueue.name]),
     ]) {
       try {
         await close();

@@ -10,6 +10,7 @@ import {
 import { type OnModuleInit } from "@nestjs/common";
 import { MODULE_METADATA } from "@nestjs/common/constants";
 import { ApplicationConfig } from "@nestjs/core";
+// eslint-disable-next-line nest-boot/graphql-no-direct-nestjs-import -- Compare the public decorators with Nest's originals.
 import { Args as NestArgs, Resolver as NestResolver } from "@nestjs/graphql";
 import { Test } from "@nestjs/testing";
 

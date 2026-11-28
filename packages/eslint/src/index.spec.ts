@@ -17,6 +17,7 @@ describe("@nest-boot/eslint public plugin API", () => {
       "database-entity-property-config-from-types",
       "database-entity-property-definite-assignment",
       "database-entity-property-no-spread",
+      "dependency-injection-parameter-name",
       "graphql-field-config-from-types",
       "graphql-field-definite-assignment",
       "graphql-no-direct-nestjs-import",
@@ -39,6 +40,16 @@ describe("@nest-boot/eslint public plugin API", () => {
       "nest-boot/database-entity-property-config-from-types": "error",
       "nest-boot/database-entity-property-definite-assignment": "error",
       "nest-boot/database-entity-property-no-spread": "error",
+      "nest-boot/dependency-injection-parameter-name": [
+        "error",
+        {
+          aliases: {
+            EntityManager: "em",
+            MikroORM: "orm",
+            ConnectionManager: "cm",
+          },
+        },
+      ],
       "nest-boot/graphql-field-config-from-types": "error",
       "nest-boot/graphql-field-definite-assignment": "error",
       "nest-boot/graphql-no-direct-nestjs-import": "error",

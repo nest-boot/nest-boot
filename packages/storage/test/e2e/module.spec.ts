@@ -36,7 +36,7 @@ function getS3Bucket(): string {
 
 @Injectable()
 class StorageConsumer {
-  constructor(readonly storage: StorageService) {}
+  constructor(readonly storageService: StorageService) {}
 }
 
 @Module({ providers: [StorageConsumer] })
@@ -88,7 +88,7 @@ describeIfS3Configured("StorageModule - e2e", () => {
   it("provides the same global StorageService to feature modules", () => {
     const consumer = app.get(StorageConsumer);
 
-    expect(consumer.storage).toBe(storage);
+    expect(consumer.storageService).toBe(storage);
     expect(() => app.get(S3Client)).toThrow();
   });
 

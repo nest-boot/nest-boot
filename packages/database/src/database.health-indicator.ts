@@ -15,16 +15,16 @@ export class DatabaseHealthIndicator implements OnModuleInit {
   /**
    * Creates the automatically registered database indicator.
    * @param orm - Existing ORM instance
-   * @param registry - Optional application health check registry
+   * @param healthCheckRegistry - Optional application health check registry
    */
   constructor(
     private readonly orm: MikroORM,
-    @Optional() private readonly registry?: HealthCheckRegistry,
+    @Optional() private readonly healthCheckRegistry?: HealthCheckRegistry,
   ) {}
 
   /** Initializes the existing lazy connection and registers its deferred health check. */
   async onModuleInit(): Promise<void> {
-    if (!this.registry) {
+    if (!this.healthCheckRegistry) {
       return;
     }
 
@@ -33,7 +33,7 @@ export class DatabaseHealthIndicator implements OnModuleInit {
     // probes only report readiness and never initialize or reconnect the ORM.
     await connection.ensureConnection();
 
-    this.registry.register(() => this.pingCheck());
+    this.healthCheckRegistry.register(() => this.pingCheck());
   }
 
   /**

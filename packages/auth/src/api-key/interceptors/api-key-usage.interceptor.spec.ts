@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/unbound-method */
 import { RequestContext } from "@nest-boot/request-context";
 import type { CallHandler, ExecutionContext } from "@nestjs/common";
 import { defer, lastValueFrom, of, throwError } from "rxjs";

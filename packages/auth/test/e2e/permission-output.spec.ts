@@ -1,12 +1,10 @@
 import { MikroORM } from "@mikro-orm/core";
 import { type MikroORM as PgliteORM, PgliteDriver } from "@mikro-orm/pglite";
 import { DatabaseModule } from "@nest-boot/database";
-import { Query, Resolver } from "@nest-boot/graphql";
+import { GraphQLModule, Query, Resolver } from "@nest-boot/graphql";
 import { HashService } from "@nest-boot/hash";
 import { Mailer } from "@nest-boot/mailer";
-import { ApolloDriver } from "@nestjs/apollo";
 import { Global, type INestApplication, Module } from "@nestjs/common";
-import { GraphQLModule } from "@nestjs/graphql";
 import { Test } from "@nestjs/testing";
 
 import {
@@ -113,7 +111,7 @@ describe("permission output after catalog removal", () => {
           dbName: "memory://",
           entities: [],
         }),
-        GraphQLModule.forRoot({ driver: ApolloDriver, autoSchemaFile: true }),
+        GraphQLModule.forRoot({ autoSchemaFile: true }),
         AuthModule.forRoot({
           secret: "permission-output-test-secret-long-enough",
           baseURL: "http://localhost:3000",

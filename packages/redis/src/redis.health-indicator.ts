@@ -15,16 +15,16 @@ export class RedisHealthIndicator implements OnModuleInit {
   /**
    * Creates a Redis health indicator without opening another connection.
    * @param redis - The client provided by RedisModule
-   * @param registry - Optional application health check registry
+   * @param healthCheckRegistry - Optional application health check registry
    */
   constructor(
     private readonly redis: Redis,
-    @Optional() private readonly registry?: HealthCheckRegistry,
+    @Optional() private readonly healthCheckRegistry?: HealthCheckRegistry,
   ) {}
 
   /** Registers a Redis check when HealthCheckModule is present. */
   onModuleInit(): void {
-    this.registry?.register(() => this.pingCheck());
+    this.healthCheckRegistry?.register(() => this.pingCheck());
   }
 
   /**

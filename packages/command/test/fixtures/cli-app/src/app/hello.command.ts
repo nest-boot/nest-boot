@@ -11,7 +11,7 @@ export class HelloCommand extends BaseCommand {
   loud = Option.Boolean("--loud", false);
   prefix = Option.String("--prefix");
 
-  constructor(private readonly greeting: GreetingService) {
+  constructor(private readonly greetingService: GreetingService) {
     super();
   }
 
@@ -22,7 +22,7 @@ export class HelloCommand extends BaseCommand {
     const loud: boolean = this.loud;
     const prefix: string | undefined = this.prefix;
     this.context.stdout.write(
-      `${prefix ?? this.greeting.prefix}:${this.greeting.format(name, loud)}${punctuation}\n`,
+      `${prefix ?? this.greetingService.prefix}:${this.greetingService.format(name, loud)}${punctuation}\n`,
     );
   }
 }

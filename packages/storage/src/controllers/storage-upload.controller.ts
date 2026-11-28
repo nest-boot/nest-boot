@@ -22,9 +22,9 @@ import { DEFAULT_STORAGE_UPLOAD_PATH } from "../utils/resolve-storage-route-path
 export class StorageUploadController {
   /**
    * Creates a StorageUploadController instance.
-   * @param storage - Storage service that validates limits and signs temporary uploads.
+   * @param storageService - Storage service that validates limits and signs temporary uploads.
    */
-  constructor(private readonly storage: StorageService) {}
+  constructor(private readonly storageService: StorageService) {}
 
   /**
    * Issues presigned POST targets in `tmp/` for a batch of requested files.
@@ -52,7 +52,7 @@ export class StorageUploadController {
 
     const uploads = await Promise.all(
       files.map((file) =>
-        this.storage.createTemporaryFileUploadUrl(
+        this.storageService.createTemporaryFileUploadUrl(
           file as StorageTemporaryFileUploadRequest,
         ),
       ),

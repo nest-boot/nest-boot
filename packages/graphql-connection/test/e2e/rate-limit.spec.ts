@@ -59,7 +59,7 @@ class BookOwner {
 
 @Resolver(() => BookOwner)
 class BookResolver {
-  constructor(private readonly manager: ConnectionManager) {}
+  constructor(private readonly cm: ConnectionManager) {}
 
   @Query(() => String)
   status(): string {
@@ -78,7 +78,7 @@ class BookResolver {
     @Args({ type: () => ConnectionArgs })
     args: ConnectionArgsInterface<CostBook>,
   ): Promise<ConnectionResult<CostBook>> {
-    return this.manager.find(Connection, args);
+    return this.cm.find(Connection, args);
   }
 
   @Query(() => Connection, { complexity: 0 })
@@ -86,33 +86,33 @@ class BookResolver {
     @Args({ type: () => ConnectionArgs })
     args: ConnectionArgsInterface<CostBook>,
   ): Promise<ConnectionResult<CostBook>> {
-    return this.manager.find(Connection, args);
+    return this.cm.find(Connection, args);
   }
 
   @Query(() => Count)
   catalogCount(
     @Args({ type: () => CountArgs }) args: CountArgsInterface<CostBook>,
   ): Promise<Count> {
-    return this.manager.count(Connection, args);
+    return this.cm.count(Connection, args);
   }
 
   @Query(() => Count)
   unfilteredCount(): Promise<Count> {
-    return this.manager.count(Connection, {});
+    return this.cm.count(Connection, {});
   }
 
   @Query(() => Count, { complexity: 0 })
   freeCount(
     @Args({ type: () => CountArgs }) args: CountArgsInterface<CostBook>,
   ): Promise<Count> {
-    return this.manager.count(Connection, args);
+    return this.cm.count(Connection, args);
   }
 
   @ResolveField(() => Count)
   booksCount(
     @Args({ type: () => CountArgs }) args: CountArgsInterface<CostBook>,
   ): Promise<Count> {
-    return this.manager.count(Connection, args);
+    return this.cm.count(Connection, args);
   }
 
   @ResolveField(() => BookPage, { nullable: true })
@@ -120,7 +120,7 @@ class BookResolver {
     @Args({ type: () => ConnectionArgs })
     args: ConnectionArgsInterface<CostBook>,
   ): Promise<ConnectionResult<CostBook>> {
-    return this.manager.find(Connection, args);
+    return this.cm.find(Connection, args);
   }
 }
 

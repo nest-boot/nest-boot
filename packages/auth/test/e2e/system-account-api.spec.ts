@@ -3,11 +3,10 @@ import assert from "node:assert/strict";
 import { MikroORM } from "@mikro-orm/core";
 import { type MikroORM as PgliteORM, PgliteDriver } from "@mikro-orm/pglite";
 import { DatabaseModule } from "@nest-boot/database";
+import { GraphQLModule } from "@nest-boot/graphql";
 import { HashService } from "@nest-boot/hash";
 import { Mailer } from "@nest-boot/mailer";
-import { ApolloDriver } from "@nestjs/apollo";
 import { Global, type INestApplication, Module } from "@nestjs/common";
-import { GraphQLModule } from "@nestjs/graphql";
 import { Test } from "@nestjs/testing";
 
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
@@ -96,7 +95,7 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
           dbName: "memory://",
           entities: [],
         }),
-        GraphQLModule.forRoot({ driver: ApolloDriver, autoSchemaFile: true }),
+        GraphQLModule.forRoot({ autoSchemaFile: true }),
         AuthModule.forRoot(
           withAuthTestFeatures({
             secret:
@@ -272,7 +271,7 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
     const mutation =
       'mutation { createSystemAccount(input: {name: "Denied"}) { id } }';
     expect((await graphql(mutation, {}, "")).errors?.[0]?.extensions.code).toBe(
-      "UNAUTHENTICATED",
+      "UNAUTHORIZED",
     );
     expect(
       (await graphql(mutation, {}, ordinaryCookies)).errors?.[0]?.extensions

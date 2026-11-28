@@ -11,7 +11,7 @@ import type {
 @Injectable()
 export class GraphQLRateLimitStorage {
   constructor(
-    private readonly driver: GraphQLRateLimitDriver,
+    private readonly graphQLRateLimitDriver: GraphQLRateLimitDriver,
     @Inject(OPTIONS_TOKEN)
     private readonly options: GraphQLRateLimitOptions,
   ) {}
@@ -20,12 +20,13 @@ export class GraphQLRateLimitStorage {
     args: GraphQLRequestContext<BaseContext>,
     point: number,
   ): Promise<CostThrottleStatus> {
-    const { blocked, currentlyAvailable } = await this.driver.update({
-      key: `${this.options.keyPrefix}:${this.options.getId(args)}`,
-      maximumAvailable: this.options.maximumAvailable,
-      restoreRate: this.options.restoreRate,
-      points: -point,
-    });
+    const { blocked, currentlyAvailable } =
+      await this.graphQLRateLimitDriver.update({
+        key: `${this.options.keyPrefix}:${this.options.getId(args)}`,
+        maximumAvailable: this.options.maximumAvailable,
+        restoreRate: this.options.restoreRate,
+        points: -point,
+      });
 
     return {
       blocked,
@@ -39,12 +40,13 @@ export class GraphQLRateLimitStorage {
     args: GraphQLRequestContext<BaseContext>,
     point: number,
   ): Promise<CostThrottleStatus> {
-    const { blocked, currentlyAvailable } = await this.driver.update({
-      key: `${this.options.keyPrefix}:${this.options.getId(args)}`,
-      maximumAvailable: this.options.maximumAvailable,
-      restoreRate: this.options.restoreRate,
-      points: point,
-    });
+    const { blocked, currentlyAvailable } =
+      await this.graphQLRateLimitDriver.update({
+        key: `${this.options.keyPrefix}:${this.options.getId(args)}`,
+        maximumAvailable: this.options.maximumAvailable,
+        restoreRate: this.options.restoreRate,
+        points: point,
+      });
 
     return {
       blocked,

@@ -24,6 +24,10 @@ import { defineConfig } from "eslint/config";
 export default defineConfig([...library]);
 ```
 
+应用和库共用 TypeScript 测试约定。ESLint 插件包使用 `@nest-boot/eslint/eslint-plugin`。
+
+应用和库预设都要求依赖注入的构造器参数使用类名对应的小驼峰名称。常见缩写和项目别名可通过 [依赖注入参数命名规则](docs/rules/dependency-injection-parameter-name.md) 配置。
+
 ### 2. 仅作为 ESLint 插件接入已有配置
 
 如果项目已有自有 TypeScript ESLint 配置，可通过主入口导入标准 ESLint 插件并叠加 `nestBoot.configs.recommended`（需启用 `@typescript-eslint/parser` 与类型服务 `projectService: true`）：
@@ -78,6 +82,7 @@ export default [
 | :--------------------------------------------------- | :------------------------------------------------------------------------------------------------------ |
 | `@nest-boot/eslint/app`                              | 业务应用完整预设（通用 JS/TS/JSDoc/Import/Prettier 规则 + `nestBoot.configs.recommended`）              |
 | `@nest-boot/eslint/library`                          | 可复用库完整预设（通用 JS/TS/JSDoc/Import/Prettier 规则 + `nestBoot.configs.recommended`）              |
+| `@nest-boot/eslint/eslint-plugin`                    | ESLint 插件完整预设（通用规则 + `nestBoot.configs.recommended` + 规则编写与元数据检查）                 |
 | `@nest-boot/eslint` (`nestBoot.configs.recommended`) | 标准 ESLint 插件推荐预设（仅注册 `nest-boot` 插件并启用全部领域规则，不覆盖外部规则与 `parserOptions`） |
 
 ## Rules
@@ -94,6 +99,7 @@ export default [
 | [database-entity-property-config-from-types](docs/rules/database-entity-property-config-from-types.md)     | enforce @Property and @Enum decorator configuration from TypeScript types and require Opt<T> on initialized properties | ✅  | 🔧  | 💭  |
 | [database-entity-property-definite-assignment](docs/rules/database-entity-property-definite-assignment.md) | require definite assignment assertions on uninitialized entity properties                                              | ✅  | 🔧  |     |
 | [database-entity-property-no-spread](docs/rules/database-entity-property-no-spread.md)                     | require explicit options in entity field decorators                                                                    | ✅  |     |     |
+| [dependency-injection-parameter-name](docs/rules/dependency-injection-parameter-name.md)                   | require injected constructor parameter names to match their classes                                                    | ✅  |     | 💭  |
 | [graphql-field-config-from-types](docs/rules/graphql-field-config-from-types.md)                           | enforce @Field decorator type and nullable configuration from TypeScript types                                         | ✅  | 🔧  | 💭  |
 | [graphql-field-definite-assignment](docs/rules/graphql-field-definite-assignment.md)                       | require definite assignment assertions on uninitialized GraphQL @Field properties                                      | ✅  | 🔧  |     |
 | [graphql-no-direct-nestjs-import](docs/rules/graphql-no-direct-nestjs-import.md)                           | require importing GraphQL symbols through the Nest Boot public entry point                                             | ✅  |     |     |
