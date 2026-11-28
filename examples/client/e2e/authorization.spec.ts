@@ -205,14 +205,14 @@ test("authorizes workspace API-key controls and deletion without an owner role",
       { input: { name: "Read-only workspace key", permissions: [] } },
       headers,
     );
-    await page.goto(`/workspaces/${workspace.id}/api-keys`);
+    await page.goto(`/workspaces/${workspace.slug}/api-keys`);
     await expect(page).not.toHaveURL(/\/api-keys(?:\?.*)?$/);
     await expect(
       page
         .locator('[data-slot="sidebar"]')
         .getByRole("link", { name: "API Keys", exact: true }),
     ).toHaveCount(0);
-    await page.goto(`/workspaces/${workspace.id}/settings`);
+    await page.goto(`/workspaces/${workspace.slug}/settings`);
     await expect(
       page.getByRole("button", { name: "Delete Workspace", exact: true }),
     ).toHaveCount(0);
@@ -236,7 +236,7 @@ test("authorizes workspace API-key controls and deletion without an owner role",
       },
       headers,
     );
-    await page.goto(`/workspaces/${workspace.id}/api-keys`);
+    await page.goto(`/workspaces/${workspace.slug}/api-keys`);
     await expect(
       page.getByRole("heading", { name: "API Keys", exact: true }),
     ).toBeVisible();
@@ -248,7 +248,7 @@ test("authorizes workspace API-key controls and deletion without an owner role",
       .filter({ hasText: "Read-only workspace key" });
     await row.getByRole("link", { name: "Read-only workspace key" }).click();
     await expect(page).toHaveURL(
-      new RegExp(`/workspaces/${workspace.id}/api-keys/\\d+$`),
+      new RegExp(`/workspaces/${workspace.slug}/api-keys/\\d+$`),
     );
     await expect(page.getByLabel("Name", { exact: true })).toBeDisabled();
     await expect(
@@ -257,11 +257,11 @@ test("authorizes workspace API-key controls and deletion without an owner role",
     await expect(
       page.getByRole("button", { name: "Save", exact: true }),
     ).toHaveCount(0);
-    await page.goto(`/workspaces/${workspace.id}/api-keys/create`);
+    await page.goto(`/workspaces/${workspace.slug}/api-keys/create`);
     await expect(page).toHaveURL(
-      new RegExp(`/workspaces/${workspace.id}/api-keys(?:\\?.*)?$`),
+      new RegExp(`/workspaces/${workspace.slug}/api-keys(?:\\?.*)?$`),
     );
-    await page.goto(`/workspaces/${workspace.id}/settings`);
+    await page.goto(`/workspaces/${workspace.slug}/settings`);
     await expect(
       page.getByRole("button", { name: "Delete Workspace", exact: true }),
     ).toBeEnabled();

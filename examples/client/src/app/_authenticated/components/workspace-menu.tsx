@@ -29,6 +29,7 @@ const GET_WORKSPACES_FROM_WORKSPACE_SWITCHER = graphql(`
         edges {
           node {
             id
+            slug
             name
           }
         }
@@ -64,8 +65,8 @@ export function WorkspaceMenu({
         ...workspace,
         render: (
           <Link
-            to="/workspaces/$workspaceId"
-            params={{ workspaceId: workspace.id }}
+            to="/workspaces/$workspaceSlug"
+            params={{ workspaceSlug: workspace.slug }}
             onClick={() => setOpenMobile(false)}
           />
         ),

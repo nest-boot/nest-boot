@@ -140,8 +140,8 @@ Use `DataFilterField` for toolbar filter configurations. `DataFilterItem` is a
 standalone controlled condition; `DataFilterItemProps` describes its component
 props, including `value` and `onChange`.
 Creation and details use separate pages at `/user/api-keys/create`,
-`/user/api-keys/$apiKeyId`, `/workspaces/$workspaceId/api-keys/create`, and
-`/workspaces/$workspaceId/api-keys/$apiKeyId`. Creation and details both use
+`/user/api-keys/$apiKeyId`, `/workspaces/$workspaceSlug/api-keys/create`, and
+`/workspaces/$workspaceSlug/api-keys/$apiKeyId`. Creation and details both use
 compact pages. Details include `PagePagination` and its previous/next
 actions, following the registry's narrow-container visibility rule.
 The create page reveals the full
@@ -150,13 +150,13 @@ URLs and persistent storage; the creation mutation does not cache it. Details
 query through the current user/workspace and allow read-only viewing when the
 principal lacks write permission. Enable/disable and delete remain list actions.
 
-The Overview pages are `/user`, `/admin`, and `/workspaces/$workspaceId`.
+The Overview pages are `/user`, `/admin`, and `/workspaces/$workspaceSlug`.
 They show live resource counts and authorized management links, using default
 Card sections inside PageLayout. Multi-card summaries use a plain grid wrapper
 for equal-height cards and aligned footer actions, without restyling Card.
 Counts preserve the server's lower-bound indicator, and failed queries expose
-a retry action. Workspace overview queries
-send both the workspace ID variable and header to isolate results when switching.
+a retry action. Workspace routes resolve the URL slug and send it in the `x-workspace` header.
+Overview queries use the resolved workspace ID for resource lookups.
 Overview sidebar links use `activeOptions={{ exact: true }}`; resource links
 remain active on their detail routes. Workspace list rows, workspace switching,
 and successful workspace creation open the workspace Overview. The identity
@@ -276,7 +276,7 @@ Workspace settings has no previous/next actions or neighbor requests. Profile
 and security remain independent compact forms without record navigation.
 
 Create users at `/admin/users/create` and invite members at
-`/workspaces/$workspaceId/members/invite`. Both routes check the relevant creation
+`/workspaces/$workspaceSlug/members/invite`. Both routes check the relevant creation
 ability, validate with TanStack Form, and keep submit actions in `CardFooter`.
 User creation returns to the refreshed user list. WorkspaceInvitations show the link in a
 success Card on the same page; automatic clipboard failures leave the link

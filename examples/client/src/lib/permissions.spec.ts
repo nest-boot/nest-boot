@@ -14,7 +14,7 @@ import {
 } from "./permissions";
 
 describe("permission options", () => {
-  it("keeps both locale catalogs aligned with all built-in permissions", () => {
+  it("keeps both locale catalogs aligned with the available permissions", () => {
     const keys = authPermissionValues
       .map((value) => value.toLowerCase().replaceAll("__", "_"))
       .sort();
@@ -43,6 +43,8 @@ describe("permission options", () => {
   it("exposes the workspace permission catalog", () => {
     expect(workspacePermissionValues).toEqual(
       [
+        "PROJECT_MANAGEMENT__READ",
+        "PROJECT_MANAGEMENT__WRITE",
         "WORKSPACE__READ",
         "WORKSPACE__UPDATE",
         "WORKSPACE__DELETE",

@@ -1,0 +1,18 @@
+{
+  "title": "标签",
+  "read_denied": "你没有权限查看此工作区的标签。",
+  "loading": "正在加载标签…",
+  "load_failed": "无法加载标签。",
+  "empty": "暂无标签。",
+  "new_label": "新建标签",
+  "name": "标签名称",
+  "color": "颜色",
+  "description": "描述",
+  "save_failed": "无法保存标签，请检查修改后重试。",
+  "delete_title": "删除 {{name}}？",
+  "delete_description": "使用此标签的 Issue 也会移除该标签。",
+  "delete_failed": "无法删除标签。",
+  "none_assigned": "尚未分配标签。",
+  "edit_assignment": "编辑标签",
+  "selection_count_other": "已选择 {{count}} 个标签，上限 100 个"
+}

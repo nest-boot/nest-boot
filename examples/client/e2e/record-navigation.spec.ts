@@ -140,8 +140,8 @@ test("member navigation and invitation return searches stay isolated by workspac
       await addWorkspaceMemberByApi(page, firstWorkspace.id, user.email),
     );
   await addWorkspaceMemberByApi(page, secondWorkspace.id, users[0].email);
-  const firstList = `/workspaces/${firstWorkspace.id}/members`;
-  const secondList = `/workspaces/${secondWorkspace.id}/members`;
+  const firstList = `/workspaces/${firstWorkspace.slug}/members`;
+  const secondList = `/workspaces/${secondWorkspace.slug}/members`;
   await page.goto(filteredPath(firstList, `${seed}*`, "CREATED_AT", "DESC"));
   await expect(page.getByRole("row").nth(1)).toContainText(users[2].name);
   await page
@@ -303,7 +303,7 @@ test("workspace overview and settings use browser history to restore list search
   await expect(page.getByRole("row").nth(1)).toContainText(b.name);
   expect(readSearch(page)).toEqual(original);
   await page.getByRole("row").nth(1).getByRole("cell").nth(1).click();
-  await expect(page).toHaveURL(new RegExp(`/workspaces/${b.id}$`));
+  await expect(page).toHaveURL(new RegExp(`/workspaces/${b.slug}$`));
   await expect(
     page.getByRole("heading", { name: "Overview", exact: true }),
   ).toBeVisible();
@@ -321,7 +321,7 @@ test("workspace overview and settings use browser history to restore list search
     page.getByRole("navigation", { name: "Breadcrumbs" }),
   ).toHaveCount(0);
   await page.goBack();
-  await expect(page).toHaveURL(new RegExp(`/workspaces/${b.id}$`));
+  await expect(page).toHaveURL(new RegExp(`/workspaces/${b.slug}$`));
   await page.goBack();
   await expect(page.getByRole("row").nth(1)).toContainText(b.name);
   expect(readSearch(page)).toEqual(original);

@@ -39,9 +39,6 @@ const config = defineConfig(({ mode }) => {
     server: {
       proxy,
     },
-    preview: {
-      proxy,
-    },
   };
 });
 

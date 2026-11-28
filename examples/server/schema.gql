@@ -70,6 +70,61 @@ type AddWorkspaceMemberPayload {
   id: ID!
 }
 
+type AgentSkill {
+  createdAt: DateTime!
+  createdBy: WorkspaceMember
+  description: String!
+  id: ID!
+  instructions: String!
+  member: WorkspaceMember
+  metadata: JSONObject!
+  name: String!
+  title: String!
+  updatedAt: DateTime!
+  updatedBy: WorkspaceMember
+}
+
+type AgentSkillConnection {
+  """A list of edges."""
+  edges: [AgentSkillEdge!]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+}
+
+"""
+An auto-generated type which holds one AgentSkill and a cursor during pagination.
+"""
+type AgentSkillEdge {
+  """A cursor for use in pagination."""
+  cursor: String!
+
+  """The item at the end of AgentSkillEdge."""
+  node: AgentSkill!
+}
+
+"""
+A filter for AgentSkill that accepts MongoDB query syntax.
+Supported fields: name, title
+"""
+scalar AgentSkillFilter
+
+"""Ordering options for agentskill connections"""
+input AgentSkillOrder {
+  """The ordering direction."""
+  direction: OrderDirection!
+
+  """The field to order agentskills by."""
+  field: AgentSkillOrderField!
+}
+
+"""Properties by which agentskill connections can be ordered."""
+enum AgentSkillOrderField {
+  ID
+  NAME
+  TITLE
+}
+
 type AuthAbilityRuleType {
   actions: [String!]!
   conditions: JSONObject
@@ -201,6 +256,87 @@ type CancelWorkspaceInvitationPayload {
   id: ID!
 }
 
+type Comment {
+  body: String!
+  createdAt: DateTime!
+  createdBy: WorkspaceMember
+  files(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter files using MongoDB query syntax."""
+    filter: FileFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned files."""
+    orderBy: FileOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `filename`, `mimeType`, `createdAt`
+    """
+    query: String
+  ): FileConnection!
+  id: ID!
+  issue: Issue!
+  metadata: JSONObject!
+  updatedAt: DateTime!
+  updatedBy: WorkspaceMember
+}
+
+type CommentConnection {
+  """A list of edges."""
+  edges: [CommentEdge!]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+}
+
+"""
+An auto-generated type which holds one Comment and a cursor during pagination.
+"""
+type CommentEdge {
+  """A cursor for use in pagination."""
+  cursor: String!
+
+  """The item at the end of CommentEdge."""
+  node: Comment!
+}
+
+"""
+A filter for Comment that accepts MongoDB query syntax.
+Supported fields: createdAt
+"""
+scalar CommentFilter
+
+"""Ordering options for comment connections"""
+input CommentOrder {
+  """The ordering direction."""
+  direction: OrderDirection!
+
+  """The field to order comments by."""
+  field: CommentOrderField!
+}
+
+"""Properties by which comment connections can be ordered."""
+enum CommentOrderField {
+  CREATED_AT
+  ID
+}
+
 type Count {
   count: Int!
   precision: CountPrecision!
@@ -209,6 +345,54 @@ type Count {
 enum CountPrecision {
   AT_LEAST
   EXACT
+}
+
+input CreateAgentSkillInput {
+  description: String!
+  instructions: String!
+  metadata: JSONObject
+  name: String!
+  shared: Boolean! = false
+  title: String!
+}
+
+input CreateCommentInput {
+  body: String!
+  issueId: ID!
+  metadata: JSONObject
+}
+
+input CreateFileInput {
+  alt: String
+  filename: String
+  metadata: JSONObject
+  originalSource: String!
+}
+
+input CreateIssueInput {
+  assigneeId: ID
+  description: String
+
+  """Calendar date in YYYY-MM-DD format."""
+  dueDate: String
+  metadata: JSONObject
+  priority: Int!
+  projectId: ID
+  stateId: ID!
+  title: String!
+}
+
+input CreateLabelInput {
+  color: String!
+  description: String
+  metadata: JSONObject
+  name: String!
+}
+
+input CreateProjectInput {
+  description: String
+  metadata: JSONObject
+  name: String!
 }
 
 input CreateSystemAccountInput {
@@ -251,6 +435,13 @@ input CreateUserInput {
 
 type CreateUserPayload {
   id: ID!
+}
+
+input CreateWorkflowStateInput {
+  color: String
+  description: String
+  name: String!
+  type: WorkflowStateType!
 }
 
 input CreateWorkspaceApiKeyInput {
@@ -298,92 +489,318 @@ type DeleteWorkspacePayload {
   id: ID!
 }
 
-"""
-The `JSONObject` scalar type represents JSON objects as specified by [ECMA-404](http://www.ecma-international.org/publications/files/ECMA-ST/ECMA-404.pdf).
-"""
-scalar JSONObject
-
-type Job {
+type File {
+  alt: String
   createdAt: DateTime!
-  finishedAt: DateTime
+  createdBy: WorkspaceMember
+  filename: String!
   id: ID!
-  name: String!
-  progress: Float
-  queue: String!
-  startedAt: DateTime
-  status: JobStatus!
+  isUsed: Boolean!
+  metadata: JSONObject!
+  mimeType: String!
+  size: Int!
+  updatedAt: DateTime!
+  updatedBy: WorkspaceMember
+  url: String!
 }
 
-type JobConnection {
+type FileConnection {
   """A list of edges."""
-  edges: [JobEdge!]!
+  edges: [FileEdge!]!
 
   """Information to aid in pagination."""
   pageInfo: PageInfo!
 }
 
 """
-An auto-generated type which holds one Job and a cursor during pagination.
+An auto-generated type which holds one File and a cursor during pagination.
 """
-type JobEdge {
+type FileEdge {
   """A cursor for use in pagination."""
   cursor: String!
 
-  """The item at the end of JobEdge."""
-  node: Job!
+  """The item at the end of FileEdge."""
+  node: File!
 }
 
 """
-A filter for Job that accepts MongoDB query syntax.
-Supported fields: id, queue, name, status, created_at
+A filter for File that accepts MongoDB query syntax.
+Supported fields: filename, mimeType, createdAt
 """
-scalar JobFilter
+scalar FileFilter
 
-"""Ordering options for job connections"""
-input JobOrder {
+"""Ordering options for file connections"""
+input FileOrder {
   """The ordering direction."""
   direction: OrderDirection!
 
-  """The field to order jobs by."""
-  field: JobOrderField!
+  """The field to order files by."""
+  field: FileOrderField!
 }
 
-"""Properties by which job connections can be ordered."""
-enum JobOrderField {
+"""Properties by which file connections can be ordered."""
+enum FileOrderField {
   CREATED_AT
+  FILENAME
+  ID
 }
 
-enum JobStatus {
-  ACTIVE
-  COMPLETED
-  DELAYED
-  FAILED
-  PRIORITIZED
-  UNKNOWN
-  WAITING
-  WAITING_CHILDREN
+type Issue {
+  archivedAt: DateTime
+  archivedBy: WorkspaceMember
+  assignee: WorkspaceMember
+  comments(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter comments using MongoDB query syntax."""
+    filter: CommentFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned comments."""
+    orderBy: CommentOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `createdAt`
+    """
+    query: String
+  ): CommentConnection!
+  createdAt: DateTime!
+  createdBy: WorkspaceMember
+  deletedAt: DateTime
+  deletedBy: WorkspaceMember
+  description: String
+  dueDate: String
+  files(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter files using MongoDB query syntax."""
+    filter: FileFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned files."""
+    orderBy: FileOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `filename`, `mimeType`, `createdAt`
+    """
+    query: String
+  ): FileConnection!
+  id: ID!
+  labels(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter issuelabels using MongoDB query syntax."""
+    filter: IssueLabelFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned issuelabels."""
+    orderBy: IssueLabelOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `name`
+    """
+    query: String
+  ): IssueLabelConnection!
+  metadata: JSONObject!
+  number: Int!
+  position: String!
+  priority: Int!
+  project: Project
+  state: WorkflowState!
+  title: String!
+  updatedAt: DateTime!
+  updatedBy: WorkspaceMember
 }
+
+type IssueConnection {
+  """A list of edges."""
+  edges: [IssueEdge!]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+}
+
+"""
+An auto-generated type which holds one Issue and a cursor during pagination.
+"""
+type IssueEdge {
+  """A cursor for use in pagination."""
+  cursor: String!
+
+  """The item at the end of IssueEdge."""
+  node: Issue!
+}
+
+"""
+A filter for Issue that accepts MongoDB query syntax.
+Supported fields: number, archivedAt, deletedAt
+"""
+scalar IssueFilter
+
+type IssueLabel {
+  color: String!
+  createdAt: DateTime!
+  createdBy: WorkspaceMember
+  description: String
+  id: ID!
+  metadata: JSONObject!
+  name: String!
+  updatedAt: DateTime!
+  updatedBy: WorkspaceMember
+}
+
+type IssueLabelConnection {
+  """A list of edges."""
+  edges: [IssueLabelEdge!]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+}
+
+"""
+An auto-generated type which holds one IssueLabel and a cursor during pagination.
+"""
+type IssueLabelEdge {
+  """A cursor for use in pagination."""
+  cursor: String!
+
+  """The item at the end of IssueLabelEdge."""
+  node: IssueLabel!
+}
+
+"""
+A filter for IssueLabel that accepts MongoDB query syntax.
+Supported fields: name
+"""
+scalar IssueLabelFilter
+
+"""Ordering options for issuelabel connections"""
+input IssueLabelOrder {
+  """The ordering direction."""
+  direction: OrderDirection!
+
+  """The field to order issuelabels by."""
+  field: IssueLabelOrderField!
+}
+
+"""Properties by which issuelabel connections can be ordered."""
+enum IssueLabelOrderField {
+  ID
+  NAME
+}
+
+"""Ordering options for issue connections"""
+input IssueOrder {
+  """The ordering direction."""
+  direction: OrderDirection!
+
+  """The field to order issues by."""
+  field: IssueOrderField!
+}
+
+"""Properties by which issue connections can be ordered."""
+enum IssueOrderField {
+  ID
+  NUMBER
+  POSITION
+}
+
+"""
+The `JSONObject` scalar type represents JSON objects as specified by [ECMA-404](http://www.ecma-international.org/publications/files/ECMA-ST/ECMA-404.pdf).
+"""
+scalar JSONObject
 
 type LeaveWorkspacePayload {
   memberId: ID!
 }
 
+input MoveIssueInput {
+  afterId: ID
+  beforeId: ID
+}
+
+input MoveWorkflowStateInput {
+  afterId: ID
+  beforeId: ID
+}
+
 type Mutation {
   acceptWorkspaceInvitation(id: ID!): AcceptWorkspaceInvitationPayload!
   addWorkspaceMember(input: AddWorkspaceMemberInput!): AddWorkspaceMemberPayload!
+  archiveIssue(id: ID!): Issue!
+  archiveProject(id: ID!): Project!
   banUser(id: ID!, input: BanUserInput = {}): BanUserPayload!
   cancelWorkspaceInvitation(id: ID!): CancelWorkspaceInvitationPayload!
   changeCurrentUserEmail(input: AuthChangeEmailInput!): Boolean!
   changeCurrentUserPassword(input: AuthChangePasswordInput!): AuthChangePasswordResultType!
+  createAgentSkill(input: CreateAgentSkillInput!): AgentSkill!
+  createComment(input: CreateCommentInput!): Comment!
+  createFile(input: CreateFileInput!): File!
+  createIssue(input: CreateIssueInput!): Issue!
+  createLabel(input: CreateLabelInput!): IssueLabel!
+  createProject(input: CreateProjectInput!): Project!
   createSystemAccount(input: CreateSystemAccountInput!): SystemAccount!
   createSystemApiKey(input: CreateSystemApiKeyInput!): CreateSystemApiKeyResult!
+  createTemporaryFileUploadUrls(input: [TemporaryFileUploadInput!]!): [TemporaryFileUploadUrl!]!
   createUser(input: CreateUserInput!): CreateUserPayload!
   createUserApiKey(input: CreateUserApiKeyInput!): CreateUserApiKeyResult!
+  createWorkflowState(input: CreateWorkflowStateInput!): WorkflowState!
   createWorkspace(input: CreateWorkspaceInput!): CreateWorkspacePayload!
   createWorkspaceApiKey(input: CreateWorkspaceApiKeyInput!): CreateWorkspaceApiKeyResult!
   createWorkspaceInvitation(input: CreateWorkspaceInvitationInput!): CreateWorkspaceInvitationPayload!
+  deleteAgentSkill(id: ID!): ID!
+  deleteComment(id: ID!): ID!
   deleteCurrentUser(input: AuthDeleteUserInput = {}): AuthDeleteUserResultType!
+  deleteFile(id: ID!): ID!
+  deleteIssue(id: ID!, permanentlyDelete: Boolean! = false): ID!
+  deleteLabel(id: ID!): ID!
   deletePlatformWorkspace(id: ID!): Workspace!
+  deleteProject(id: ID!): ID!
   deleteSystemAccount(id: ID!): SystemAccount!
   deleteSystemApiKey(id: ID!): SystemApiKey!
   deleteUser(id: ID!): DeleteUserPayload!
@@ -393,6 +810,8 @@ type Mutation {
   impersonateUser(id: ID!): User!
   leaveWorkspace: LeaveWorkspacePayload!
   linkCurrentUserAccount(input: AuthLinkSocialAccountInput!): AuthLinkSocialAccountResultType!
+  moveIssue(id: ID!, input: MoveIssueInput!): Issue!
+  moveWorkflowState(id: ID!, input: MoveWorkflowStateInput!): WorkflowState!
   rejectWorkspaceInvitation(id: ID!): RejectWorkspaceInvitationPayload!
   removeWorkspaceMember(id: ID!): RemoveWorkspaceMemberPayload!
   requestPasswordReset(input: AuthRequestPasswordResetInput!): AuthRequestPasswordResetResultType!
@@ -407,6 +826,7 @@ type Mutation {
   revokeWorkspaceApiKey(id: ID!): WorkspaceApiKey!
   sendVerificationEmail(input: AuthSendVerificationEmailInput!): Boolean!
   setCurrentUserPassword(newPassword: String!): Boolean!
+  setIssueLabels(input: SetIssueLabelsInput!): [IssueLabel!]!
   setUserPassword(id: ID!, input: SetUserPasswordInput!): Boolean!
   setUserPermissions(id: ID!, input: SetUserPermissionsInput!): SetUserPermissionsPayload!
   setUserRoles(id: ID!, input: SetUserRolesInput!): SetUserRolesPayload!
@@ -417,14 +837,23 @@ type Mutation {
   signOut: Boolean!
   signUp(input: AuthSignUpInput!): SignUpPayload!
   stopImpersonating: User
+  unarchiveIssue(id: ID!): Issue!
+  unarchiveProject(id: ID!): Project!
   unbanUser(id: ID!): UnbanUserPayload!
   unlinkCurrentUserAccount(id: ID!): Boolean!
+  updateAgentSkill(id: ID!, input: UpdateAgentSkillInput!): AgentSkill!
+  updateComment(id: ID!, input: UpdateCommentInput!): Comment!
   updateCurrentUser(input: AuthUpdateUserInput!): Boolean!
+  updateFile(id: ID!, input: UpdateFileInput!): File!
+  updateIssue(id: ID!, input: UpdateIssueInput!): Issue!
+  updateLabel(id: ID!, input: UpdateLabelInput!): IssueLabel!
   updatePlatformWorkspace(id: ID!, input: UpdateWorkspaceInput!): Workspace!
+  updateProject(id: ID!, input: UpdateProjectInput!): Project!
   updateSystemAccount(id: ID!, input: UpdateSystemAccountInput!): SystemAccount!
   updateSystemApiKey(id: ID!, input: UpdateSystemApiKeyInput!): SystemApiKey!
   updateUser(id: ID!, input: UpdateUserInput!): UpdateUserPayload!
   updateUserApiKey(id: ID!, input: UpdateUserApiKeyInput!): UserApiKey!
+  updateWorkflowState(id: ID!, input: UpdateWorkflowStateInput!): WorkflowState!
   updateWorkspace(id: ID!, input: UpdateWorkspaceInput!): UpdateWorkspacePayload!
   updateWorkspaceApiKey(id: ID!, input: UpdateWorkspaceApiKeyInput!): WorkspaceApiKey!
   updateWorkspaceMember(id: ID!, input: UpdateWorkspaceMemberInput!): UpdateWorkspaceMemberPayload
@@ -454,14 +883,298 @@ type PasswordPolicy {
   minLength: Int!
 }
 
+type Project {
+  archivedAt: DateTime
+  archivedBy: WorkspaceMember
+  createdBy: WorkspaceMember
+  deletedAt: DateTime
+  deletedBy: WorkspaceMember
+  description: String
+  id: ID!
+  issues(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter issues using MongoDB query syntax."""
+    filter: IssueFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+    includeArchived: Boolean! = false
+    includeDeleted: Boolean! = false
+    labelId: ID
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned issues."""
+    orderBy: IssueOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `number`, `archivedAt`, `deletedAt`
+    """
+    query: String
+
+    """Match title, description, or issue number."""
+    search: String
+  ): IssueConnection!
+  metadata: JSONObject!
+  name: String!
+  updatedBy: WorkspaceMember
+}
+
+type ProjectConnection {
+  """A list of edges."""
+  edges: [ProjectEdge!]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+}
+
+"""
+An auto-generated type which holds one Project and a cursor during pagination.
+"""
+type ProjectEdge {
+  """A cursor for use in pagination."""
+  cursor: String!
+
+  """The item at the end of ProjectEdge."""
+  node: Project!
+}
+
+"""
+A filter for Project that accepts MongoDB query syntax.
+Supported fields: name, archivedAt, deletedAt
+"""
+scalar ProjectFilter
+
+"""Ordering options for project connections"""
+input ProjectOrder {
+  """The ordering direction."""
+  direction: OrderDirection!
+
+  """The field to order projects by."""
+  field: ProjectOrderField!
+}
+
+"""Properties by which project connections can be ordered."""
+enum ProjectOrderField {
+  ID
+  NAME
+}
+
 type Query {
+  agentSkill(id: ID!): AgentSkill
+  agentSkills(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter agentskills using MongoDB query syntax."""
+    filter: AgentSkillFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned agentskills."""
+    orderBy: AgentSkillOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `name`, `title`
+    """
+    query: String
+  ): AgentSkillConnection!
+  comment(id: ID!): Comment
   currentAbilityRules: [AuthAbilityRuleType!]!
   currentSession: Session
   currentUser: User
   currentWorkspace: Workspace
   currentWorkspaceMember: WorkspaceMember
+  file(id: ID!): File
+  files(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter files using MongoDB query syntax."""
+    filter: FileFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned files."""
+    orderBy: FileOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `filename`, `mimeType`, `createdAt`
+    """
+    query: String
+    used: Boolean
+  ): FileConnection!
+  issue(id: ID!): Issue!
+  issues(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter issues using MongoDB query syntax."""
+    filter: IssueFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+    includeArchived: Boolean! = false
+    includeDeleted: Boolean! = false
+    labelId: ID
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned issues."""
+    orderBy: IssueOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `number`, `archivedAt`, `deletedAt`
+    """
+    query: String
+
+    """Match title, description, or issue number."""
+    search: String
+  ): IssueConnection!
+  issuesCount(
+    """Filter issues using MongoDB query syntax."""
+    filter: IssueFilter
+    includeArchived: Boolean! = false
+    includeDeleted: Boolean! = false
+    labelId: ID
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `number`, `archivedAt`, `deletedAt`
+    """
+    query: String
+
+    """Match title, description, or issue number."""
+    search: String
+  ): Count!
+  label(id: ID!): IssueLabel
+  labels(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter issuelabels using MongoDB query syntax."""
+    filter: IssueLabelFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned issuelabels."""
+    orderBy: IssueLabelOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `name`
+    """
+    query: String
+  ): IssueLabelConnection!
   passwordPolicy: PasswordPolicy!
   platformWorkspace(id: ID!): Workspace
+  project(id: ID!): Project
+  projects(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter projects using MongoDB query syntax."""
+    filter: ProjectFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+    includeArchived: Boolean! = false
+    includeDeleted: Boolean! = false
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned projects."""
+    orderBy: ProjectOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `name`, `archivedAt`, `deletedAt`
+    """
+    query: String
+  ): ProjectConnection!
+  projectsCount(
+    """Filter projects using MongoDB query syntax."""
+    filter: ProjectFilter
+    includeArchived: Boolean! = false
+    includeDeleted: Boolean! = false
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `name`, `archivedAt`, `deletedAt`
+    """
+    query: String
+  ): Count!
   selectedWorkspace: Workspace
   socialProviders: [AuthSocialProviderType!]!
   systemAccount(id: ID!): SystemAccount
@@ -528,70 +1241,8 @@ type Query {
     """
     query: String
   ): SystemApiKeyConnection!
-  systemJob(id: ID!): Job
-  systemJobs(
-    """Returns the elements that come after the specified cursor."""
-    after: String
-
-    """Returns the elements that come before the specified cursor."""
-    before: String
-
-    """Filter jobs using MongoDB query syntax."""
-    filter: JobFilter
-
-    """
-    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
-    """
-    first: Int
-
-    """
-    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
-    """
-    last: Int
-
-    """Ordering options for the returned jobs."""
-    orderBy: JobOrder
-
-    """
-    Apply one or multiple filters to the query.
-    Supported filter parameters:
-    `queue`, `name`, `status`, `created_at`
-    """
-    query: String
-  ): JobConnection!
   user(id: ID!): User
   userApiKeyPermissions: [UserApiKeyPermissionOption!]!
-  userJob(id: ID!): Job
-  userJobs(
-    """Returns the elements that come after the specified cursor."""
-    after: String
-
-    """Returns the elements that come before the specified cursor."""
-    before: String
-
-    """Filter jobs using MongoDB query syntax."""
-    filter: JobFilter
-
-    """
-    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
-    """
-    first: Int
-
-    """
-    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
-    """
-    last: Int
-
-    """Ordering options for the returned jobs."""
-    orderBy: JobOrder
-
-    """
-    Apply one or multiple filters to the query.
-    Supported filter parameters:
-    `queue`, `name`, `status`, `created_at`
-    """
-    query: String
-  ): JobConnection!
   userPermissions: [UserPermissionOption!]!
   userRoles: [UserRoleOption!]!
   users(
@@ -669,37 +1320,6 @@ type Query {
   ): WorkspaceApiKeyConnection!
   workspaceExists(slug: String!): Boolean!
   workspaceInvitation(id: ID!): WorkspaceInvitation
-  workspaceJob(id: ID!): Job
-  workspaceJobs(
-    """Returns the elements that come after the specified cursor."""
-    after: String
-
-    """Returns the elements that come before the specified cursor."""
-    before: String
-
-    """Filter jobs using MongoDB query syntax."""
-    filter: JobFilter
-
-    """
-    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
-    """
-    first: Int
-
-    """
-    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
-    """
-    last: Int
-
-    """Ordering options for the returned jobs."""
-    orderBy: JobOrder
-
-    """
-    Apply one or multiple filters to the query.
-    Supported filter parameters:
-    `queue`, `name`, `status`, `created_at`
-    """
-    query: String
-  ): JobConnection!
   workspaceMember(id: ID!): WorkspaceMember
   workspacePermissions: [WorkspacePermissionOption!]!
   workspaceRoles: [WorkspaceRoleOption!]!
@@ -804,6 +1424,11 @@ input SessionOrder {
 enum SessionOrderField {
   CREATED_AT
   ID
+}
+
+input SetIssueLabelsInput {
+  issueId: ID!
+  labelIds: [String!]!
 }
 
 input SetUserPasswordInput {
@@ -1009,8 +1634,71 @@ type SystemApiKeyPermissionOption {
   permission: SystemApiKeyPermission!
 }
 
+type TemporaryFileUploadField {
+  name: String!
+  value: String!
+}
+
+input TemporaryFileUploadInput {
+  fileSize: Int!
+  mimeType: String!
+  name: String!
+}
+
+type TemporaryFileUploadUrl {
+  fields: [TemporaryFileUploadField!]!
+  resourceUrl: String!
+  url: String!
+}
+
 type UnbanUserPayload {
   id: ID!
+}
+
+input UpdateAgentSkillInput {
+  description: String
+  instructions: String
+  metadata: JSONObject
+  name: String
+  shared: Boolean
+  title: String
+}
+
+input UpdateCommentInput {
+  body: String
+  metadata: JSONObject
+}
+
+input UpdateFileInput {
+  alt: String
+  filename: String
+  metadata: JSONObject
+}
+
+input UpdateIssueInput {
+  assigneeId: ID
+  description: String
+
+  """Calendar date in YYYY-MM-DD format."""
+  dueDate: String
+  metadata: JSONObject
+  priority: Int
+  projectId: ID
+  stateId: ID
+  title: String
+}
+
+input UpdateLabelInput {
+  color: String
+  description: String
+  metadata: JSONObject
+  name: String
+}
+
+input UpdateProjectInput {
+  description: String
+  metadata: JSONObject
+  name: String
 }
 
 input UpdateSystemAccountInput {
@@ -1040,6 +1728,12 @@ input UpdateUserInput {
 
 type UpdateUserPayload {
   id: ID!
+}
+
+input UpdateWorkflowStateInput {
+  color: String
+  description: String
+  name: String
 }
 
 input UpdateWorkspaceApiKeyInput {
@@ -1282,6 +1976,8 @@ enum UserApiKeyOrderField {
 }
 
 enum UserApiKeyPermission {
+  PROJECT_MANAGEMENT__READ
+  PROJECT_MANAGEMENT__WRITE
   SESSION__READ
   SESSION__REVOKE
   SYSTEM_ACCOUNT_API_KEY__READ
@@ -1406,7 +2102,132 @@ type UserRoleOption {
   role: UserRole!
 }
 
+type WorkflowState {
+  archivedAt: DateTime
+  color: String!
+  createdAt: DateTime!
+  description: String
+  id: ID!
+  issues(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter issues using MongoDB query syntax."""
+    filter: IssueFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+    includeArchived: Boolean! = false
+    includeDeleted: Boolean! = false
+    labelId: ID
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned issues."""
+    orderBy: IssueOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `number`, `archivedAt`, `deletedAt`
+    """
+    query: String
+
+    """Match title, description, or issue number."""
+    search: String
+  ): IssueConnection!
+  name: String!
+  position: String!
+  type: WorkflowStateType!
+  updatedAt: DateTime!
+}
+
+type WorkflowStateConnection {
+  """A list of edges."""
+  edges: [WorkflowStateEdge!]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+}
+
+"""
+An auto-generated type which holds one WorkflowState and a cursor during pagination.
+"""
+type WorkflowStateEdge {
+  """A cursor for use in pagination."""
+  cursor: String!
+
+  """The item at the end of WorkflowStateEdge."""
+  node: WorkflowState!
+}
+
+"""A filter for WorkflowState that accepts MongoDB query syntax."""
+scalar WorkflowStateFilter
+
+"""Ordering options for workflowstate connections"""
+input WorkflowStateOrder {
+  """The ordering direction."""
+  direction: OrderDirection!
+
+  """The field to order workflowstates by."""
+  field: WorkflowStateOrderField!
+}
+
+"""Properties by which workflowstate connections can be ordered."""
+enum WorkflowStateOrderField {
+  ID
+  POSITION
+}
+
+enum WorkflowStateType {
+  BACKLOG
+  CANCELED
+  COMPLETED
+  DUPLICATE
+  STARTED
+  TRIAGE
+  UNSTARTED
+}
+
 type Workspace {
+  agentSkills(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter agentskills using MongoDB query syntax."""
+    filter: AgentSkillFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned agentskills."""
+    orderBy: AgentSkillOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `name`, `title`
+    """
+    query: String
+  ): AgentSkillConnection!
   apiKey(id: ID!): WorkspaceApiKey
   createdAt: DateTime!
   id: ID!
@@ -1483,6 +2304,30 @@ type Workspace {
   ): Count!
   name: String!
   slug: String!
+  states(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter workflowstates using MongoDB query syntax."""
+    filter: WorkflowStateFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned workflowstates."""
+    orderBy: WorkflowStateOrder
+    query: String
+  ): WorkflowStateConnection!
   updatedAt: DateTime!
 }
 
@@ -1541,6 +2386,8 @@ enum WorkspaceApiKeyOrderField {
 }
 
 enum WorkspaceApiKeyPermission {
+  PROJECT_MANAGEMENT__READ
+  PROJECT_MANAGEMENT__WRITE
   WORKSPACE_API_KEY__READ
   WORKSPACE_API_KEY__WRITE
   WORKSPACE_MEMBER__INVITE
@@ -1646,6 +2493,36 @@ enum WorkspaceInvitationStatus {
 }
 
 type WorkspaceMember {
+  agentSkills(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter agentskills using MongoDB query syntax."""
+    filter: AgentSkillFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned agentskills."""
+    orderBy: AgentSkillOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `name`, `title`
+    """
+    query: String
+  ): AgentSkillConnection!
   apiKeys(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -1755,6 +2632,8 @@ enum WorkspaceOrderField {
 }
 
 enum WorkspacePermission {
+  PROJECT_MANAGEMENT__READ
+  PROJECT_MANAGEMENT__WRITE
   WORKSPACE_API_KEY__READ
   WORKSPACE_API_KEY__WRITE
   WORKSPACE_MEMBER__INVITE

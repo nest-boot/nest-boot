@@ -8,6 +8,7 @@ const GET_FIRST_WORKSPACE_FROM_WORKSPACES_ROUTE = graphql(`
         edges {
           node {
             id
+            slug
           }
         }
       }
@@ -28,8 +29,8 @@ export const Route = createFileRoute("/_authenticated/workspaces/")({
     }
 
     throw redirect({
-      to: "/workspaces/$workspaceId",
-      params: { workspaceId: workspace.id },
+      to: "/workspaces/$workspaceSlug",
+      params: { workspaceSlug: workspace.slug },
     });
   },
 });

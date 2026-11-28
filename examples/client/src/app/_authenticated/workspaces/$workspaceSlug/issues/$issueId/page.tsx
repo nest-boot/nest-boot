@@ -1,0 +1,133 @@
+import { useQuery } from "@apollo/client/react";
+import { createFileRoute } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
+
+import { Link } from "@/components/link";
+import { Page } from "@/components/thread-ui/page";
+import {
+  PageLayout,
+  PageLayoutSection,
+} from "@/components/thread-ui/page-layout";
+import { useAbility } from "@/contexts/ability-context";
+import { graphql } from "@/gql";
+import { Markdown } from "../../components/markdown";
+import { workspaceRequest } from "../../components/workspace-form";
+import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context";
+import { useIssueStateName } from "../components/use-issue-state-name";
+import { IssueComments } from "./components/issue-comments";
+import { IssueFiles } from "./components/issue-files";
+import { IssueLabels } from "./components/issue-labels";
+
+const issueQuery = graphql(`
+  query IssueDetails($id: ID!) {
+    issue(id: $id) {
+      id
+      title
+      number
+      description
+      archivedAt
+      deletedAt
+      dueDate
+      assignee {
+        id
+        name
+      }
+      state {
+        id
+        name
+        type
+      }
+    }
+  }
+`);
+
+export const Route = createFileRoute(
+  "/_authenticated/workspaces/$workspaceSlug/issues/$issueId/",
+)({
+  component: IssuePage,
+});
+
+function IssuePage() {
+  const { issueId } = Route.useParams();
+  const workspace = useSelectedWorkspaceContext();
+  return <IssueDetails key={`${workspace.id}:${issueId}`} issueId={issueId} />;
+}
+
+function IssueDetails({ issueId }: { issueId: string }) {
+  const { t, i18n } = useTranslation("issue");
+  const stateName = useIssueStateName();
+  const workspace = useSelectedWorkspaceContext();
+  const ability = useAbility();
+  const canRead = ability.can("read", "Issue");
+  const { data, loading, error } = useQuery(issueQuery, {
+    variables: { id: issueId },
+    context: workspaceRequest(workspace.slug),
+    fetchPolicy: "no-cache",
+    skip: !canRead,
+  });
+  const issue = data?.issue;
+  const writable = !!issue && !issue.archivedAt && !issue.deletedAt;
+  return (
+    <Page title={issue ? `#${issue.number} · ${issue.title}` : t("details")}>
+      <PageLayout>
+        <PageLayoutSection>
+          <Link
+            className="text-sm underline"
+            to="/workspaces/$workspaceSlug/issues"
+            params={{ workspaceSlug: workspace.slug }}
+          >
+            {t("title")}
+          </Link>
+          {!canRead && <p>{t("read_denied")}</p>}
+          {loading && <p role="status">{t("loading")}</p>}
+          {error && <p role="alert">{t("detail_load_failed")}</p>}
+          {issue && (
+            <dl className="flex flex-wrap gap-4 text-sm">
+              <div>
+                <dt className="text-muted-foreground">{t("status")}</dt>
+                <dd>{stateName(issue.state)}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">{t("assignee")}</dt>
+                <dd>{issue.assignee?.name ?? t("unassigned")}</dd>
+              </div>
+              {issue.dueDate && (
+                <div>
+                  <dt className="text-muted-foreground">{t("due_date")}</dt>
+                  <dd>
+                    <time dateTime={issue.dueDate}>
+                      {new Intl.DateTimeFormat(i18n.resolvedLanguage, {
+                        dateStyle: "medium",
+                        timeZone: "UTC",
+                      }).format(new Date(issue.dueDate))}
+                    </time>
+                  </dd>
+                </div>
+              )}
+            </dl>
+          )}
+          {issue?.description && <Markdown>{issue.description}</Markdown>}
+        </PageLayoutSection>
+        {issue && (
+          <>
+            {(ability.can("read", "Comment") ||
+              (writable && ability.can("create", "Comment"))) && (
+              <PageLayoutSection span="2/3">
+                <IssueComments issueId={issueId} writable={writable} />
+              </PageLayoutSection>
+            )}
+            <PageLayoutSection span="1/3">
+              {ability.can("read", "IssueLabel") && (
+                <IssueLabels
+                  issueId={issueId}
+                  editable={writable && ability.can("update", "Issue")}
+                />
+              )}
+              {ability.can("read", "File") && <IssueFiles issueId={issueId} />}
+            </PageLayoutSection>
+          </>
+        )}
+      </PageLayout>
+    </Page>
+  );
+}

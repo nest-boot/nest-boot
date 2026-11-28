@@ -69,6 +69,7 @@ const GET_WORKSPACES_FROM_USER_WORKSPACES_ROUTE = graphql(`
         edges {
           node {
             id
+            slug
             name
             createdAt
             updatedAt
@@ -400,8 +401,8 @@ function UserWorkspacesComponent() {
                       render: (props, { row }) => (
                         <Link
                           {...props}
-                          to="/workspaces/$workspaceId"
-                          params={{ workspaceId: row.original.id }}
+                          to="/workspaces/$workspaceSlug"
+                          params={{ workspaceSlug: row.original.slug }}
                           onClick={(event) => event.stopPropagation()}
                           className="font-medium"
                         >
@@ -437,8 +438,8 @@ function UserWorkspacesComponent() {
                   }}
                   onRowClick={(row) => {
                     navigate({
-                      to: "/workspaces/$workspaceId",
-                      params: { workspaceId: row.original.id },
+                      to: "/workspaces/$workspaceSlug",
+                      params: { workspaceSlug: row.original.slug },
                     });
                   }}
                 />

@@ -42,6 +42,7 @@ const GET_WORKSPACE_INVITATION_FROM_INVITE_ROUTE = graphql(`
       expiresAt
       workspace {
         id
+        slug
         name
       }
     }
@@ -156,13 +157,16 @@ function InviteComponent() {
       const result = await acceptWorkspaceInvitation({
         variables: { id: invitationId },
       });
-      const workspaceId = result.data?.acceptWorkspaceInvitation?.workspaceId;
-      if (workspaceId) {
+      if (
+        invitation?.workspace.slug &&
+        result.data?.acceptWorkspaceInvitation.workspaceId ===
+          invitation.workspace.id
+      ) {
         localStorage.removeItem(WORKSPACE_INVITATION_ID_KEY);
         toast.add({ type: "success", title: t("workspace:invite.success") });
         navigate({
-          to: "/workspaces/$workspaceId",
-          params: { workspaceId },
+          to: "/workspaces/$workspaceSlug",
+          params: { workspaceSlug: invitation.workspace.slug },
         });
       } else {
         throw new Error(t("workspace:invite.error.accept_failed"));

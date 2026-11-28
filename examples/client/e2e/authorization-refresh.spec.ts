@@ -62,7 +62,7 @@ for (const scope of ["user", "workspace"] as const) {
     await page.goto(
       scope === "user"
         ? "/user/profile"
-        : `/workspaces/${workspace.id}/settings`,
+        : `/workspaces/${workspace.slug}/settings`,
     );
     if (scope === "user") {
       await page

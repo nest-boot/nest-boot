@@ -1,0 +1,20 @@
+import { DatabaseModule } from '@nest-boot/database';
+import { Module } from '@nestjs/common';
+
+import { AgentSkill } from './entities/agent-skill.entity.js';
+import { AgentSkillResolver } from './resolvers/agent-skill.resolver.js';
+import { WorkspaceAgentSkillsResolver } from './resolvers/workspace-agent-skills.resolver.js';
+import { WorkspaceMemberAgentSkillsResolver } from './resolvers/workspace-member-agent-skills.resolver.js';
+import { AgentSkillService } from './services/agent-skill.service.js';
+
+@Module({
+  imports: [DatabaseModule.forFeature([AgentSkill])],
+  providers: [
+    AgentSkillService,
+    AgentSkillResolver,
+    WorkspaceAgentSkillsResolver,
+    WorkspaceMemberAgentSkillsResolver,
+  ],
+  exports: [AgentSkillService],
+})
+export class AgentSkillModule {}

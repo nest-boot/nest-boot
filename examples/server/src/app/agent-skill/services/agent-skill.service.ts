@@ -1,0 +1,200 @@
+import {
+  EntityManager,
+  LockMode,
+  type ObjectQuery,
+  ref,
+  UniqueConstraintViolationException,
+} from '@mikro-orm/core';
+import { AuthContext, authorize, can, type Workspace } from '@nest-boot/auth';
+import {
+  ConnectionManager,
+  OrderDirection,
+} from '@nest-boot/graphql-connection';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+
+import { getAuditActor } from '@/app/common/utils/get-audit-actor.util.js';
+import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
+
+import { AgentSkillConnection } from '../dtos/agent-skill.connection.js';
+import type { AgentSkillConnectionArgs } from '../dtos/agent-skill-connection.args.js';
+import type { CreateAgentSkillInput } from '../dtos/create-agent-skill.input.js';
+import type { UpdateAgentSkillInput } from '../dtos/update-agent-skill.input.js';
+import { AgentSkill } from '../entities/agent-skill.entity.js';
+
+@Injectable()
+export class AgentSkillService {
+  constructor(
+    private readonly em: EntityManager,
+    private readonly cm: ConnectionManager,
+    private readonly authContext: AuthContext,
+  ) {}
+
+  async list(
+    workspace: Workspace | null,
+    args: AgentSkillConnectionArgs,
+    scope: ObjectQuery<AgentSkill> = {},
+  ) {
+    const { id: workspaceId } = requireWorkspace(workspace);
+    authorize('read', AgentSkill);
+    return await this.cm.find<AgentSkill>(
+      AgentSkillConnection,
+      {
+        ...args,
+        orderBy: args.orderBy ?? {
+          field: 'name',
+          direction: OrderDirection.ASC,
+        },
+      },
+      { where: { $and: [this.visibleIn(workspaceId), scope] } },
+    );
+  }
+
+  async get(workspace: Workspace | null, id: string) {
+    const { id: workspaceId } = requireWorkspace(workspace);
+    authorize('read', AgentSkill);
+    return await this.em.findOne(AgentSkill, {
+      ...this.visibleIn(workspaceId),
+      id,
+    });
+  }
+
+  async listForAgent() {
+    const workspace = this.authContext.authWorkspace;
+    if (!workspace || !can('read', AgentSkill)) {
+      return [];
+    }
+
+    const visible = await this.em.find(
+      AgentSkill,
+      this.visibleIn(workspace.id),
+      {
+        orderBy: { name: 'ASC' },
+      },
+    );
+
+    // Personal skills take precedence over shared skills with the same name.
+    const byName = new Map<string, AgentSkill>();
+    for (const skill of visible) {
+      if (!byName.has(skill.name) || skill.member) {
+        byName.set(skill.name, skill);
+      }
+    }
+    return [...byName.values()];
+  }
+
+  async create(workspace: Workspace | null, input: CreateAgentSkillInput) {
+    const currentWorkspace = requireWorkspace(workspace);
+    authorize('create', AgentSkill);
+    const { shared, ...fields } = input;
+
+    return await this.save((em) => {
+      const member = this.resolveMember(currentWorkspace, shared);
+      const actor = getAuditActor(this.authContext);
+      const skill = em.create(AgentSkill, {
+        ...fields,
+        member,
+        workspace: currentWorkspace,
+        createdBy: actor,
+        updatedBy: actor,
+      });
+      em.persist(skill);
+      return skill;
+    });
+  }
+
+  async update(
+    workspace: Workspace | null,
+    id: string,
+    input: UpdateAgentSkillInput,
+  ) {
+    const currentWorkspace = requireWorkspace(workspace);
+    authorize('update', AgentSkill);
+    const { shared, ...fields } = input;
+
+    return await this.save(async (em) => {
+      const skill = await this.findForWrite(em, currentWorkspace.id, id);
+      if (!skill.member) {
+        authorize('update', currentWorkspace);
+      }
+      return em.assign(skill, {
+        ...fields,
+        member:
+          shared === undefined
+            ? skill.member
+            : this.resolveMember(currentWorkspace, shared),
+        updatedBy: getAuditActor(this.authContext),
+      });
+    });
+  }
+
+  async delete(workspace: Workspace | null, id: string) {
+    const currentWorkspace = requireWorkspace(workspace);
+    authorize('delete', AgentSkill);
+    return await this.em.transactional(async (em) => {
+      const skill = await this.findForWrite(em, currentWorkspace.id, id);
+      if (!skill.member) {
+        authorize('update', currentWorkspace);
+      }
+      em.remove(skill);
+      return skill.id;
+    });
+  }
+
+  private resolveMember(workspace: Workspace, shared: boolean) {
+    if (shared) {
+      authorize('update', workspace);
+      return null;
+    }
+    const member = this.authContext.member;
+    if (member?.workspaceId !== workspace.id) {
+      throw new ForbiddenException(
+        'Personal skills require a workspace membership',
+      );
+    }
+    return ref(member);
+  }
+
+  private visibleIn(workspaceId: string): ObjectQuery<AgentSkill> {
+    const memberId = this.authContext.member?.id;
+    return {
+      workspace: workspaceId,
+      $or: [{ member: null }, ...(memberId ? [{ member: memberId }] : [])],
+    };
+  }
+
+  private async findForWrite(
+    em: EntityManager,
+    workspaceId: string,
+    id: string,
+  ) {
+    const skill = await em.findOne(
+      AgentSkill,
+      { ...this.visibleIn(workspaceId), id },
+      { lockMode: LockMode.PESSIMISTIC_WRITE },
+    );
+    if (!skill) {
+      throw new NotFoundException('Agent skill not found');
+    }
+    return skill;
+  }
+
+  private async save(
+    work: (em: EntityManager) => AgentSkill | Promise<AgentSkill>,
+  ) {
+    try {
+      return await this.em.transactional(work);
+    } catch (error) {
+      if (error instanceof UniqueConstraintViolationException) {
+        throw new ConflictException(
+          'A skill with this name already exists in this scope',
+        );
+      }
+      throw error;
+    }
+  }
+}

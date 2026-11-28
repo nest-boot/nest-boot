@@ -31,7 +31,7 @@ type Documents = {
   "\n  mutation createUserFromCreateUserRoute($input: CreateUserInput!) {\n    createUser(input: $input) {\n      id\n    }\n  }\n": typeof types.CreateUserFromCreateUserRouteDocument;
   "\n  query getUsersFromUsersRoute(\n    $first: Int\n    $last: Int\n    $after: String\n    $before: String\n    $filter: UserFilter\n    $query: String\n    $orderBy: UserOrder\n  ) {\n    users(\n      first: $first\n      last: $last\n      after: $after\n      before: $before\n      filter: $filter\n      query: $query\n      orderBy: $orderBy\n    ) {\n      edges {\n        node {\n          id\n          name\n          email\n          emailVerified\n          banned\n          createdAt\n        }\n      }\n      pageInfo {\n        hasNextPage\n        hasPreviousPage\n        startCursor\n        endCursor\n      }\n    }\n  }\n": typeof types.GetUsersFromUsersRouteDocument;
   "\n  mutation signOutFromSidebarUser {\n    signOut\n  }\n": typeof types.SignOutFromSidebarUserDocument;
-  "\n  query getWorkspacesFromWorkspaceSwitcher(\n    $first: Int\n    $after: String\n    $before: String\n    $query: String\n    $orderBy: WorkspaceOrder\n  ) {\n    currentUser {\n      workspaces(\n        first: $first\n        after: $after\n        before: $before\n        query: $query\n        orderBy: $orderBy\n      ) {\n        edges {\n          node {\n            id\n            name\n          }\n        }\n        pageInfo {\n          hasNextPage\n          hasPreviousPage\n          startCursor\n          endCursor\n        }\n      }\n    }\n  }\n": typeof types.GetWorkspacesFromWorkspaceSwitcherDocument;
+  "\n  query getWorkspacesFromWorkspaceSwitcher(\n    $first: Int\n    $after: String\n    $before: String\n    $query: String\n    $orderBy: WorkspaceOrder\n  ) {\n    currentUser {\n      workspaces(\n        first: $first\n        after: $after\n        before: $before\n        query: $query\n        orderBy: $orderBy\n      ) {\n        edges {\n          node {\n            id\n            slug\n            name\n          }\n        }\n        pageInfo {\n          hasNextPage\n          hasPreviousPage\n          startCursor\n          endCursor\n        }\n      }\n    }\n  }\n": typeof types.GetWorkspacesFromWorkspaceSwitcherDocument;
   "\n  query getCurrentUserFromAuthenticatedRoute {\n    currentUser {\n      id\n      name\n      email\n      updatedAt\n      permissions\n    }\n    currentSession {\n      impersonatedById\n    }\n    currentAbilityRules {\n      actions\n      subjects\n      fields\n      conditions\n      inverted\n      reason\n    }\n  }\n": typeof types.GetCurrentUserFromAuthenticatedRouteDocument;
   "\n  mutation stopImpersonatingFromAuthenticatedRoute {\n    stopImpersonating {\n      id\n    }\n  }\n": typeof types.StopImpersonatingFromAuthenticatedRouteDocument;
   "\n  mutation deleteUserApiKey($id: ID!) {\n    deleteUserApiKey(id: $id) {\n      id\n      name\n      start\n      prefix\n      revokedAt\n      permissions\n      createdAt\n      lastUsedAt\n      expiresAt\n    }\n  }\n": typeof types.DeleteUserApiKeyDocument;
@@ -52,16 +52,50 @@ type Documents = {
   "\n  mutation linkAccountFromUserSecurity($input: AuthLinkSocialAccountInput!) {\n    linkCurrentUserAccount(input: $input) {\n      url\n      redirect\n    }\n  }\n": typeof types.LinkAccountFromUserSecurityDocument;
   "\n  mutation deleteUserFromUserSecurity($input: AuthDeleteUserInput) {\n    deleteCurrentUser(input: $input) {\n      success\n      message\n    }\n  }\n": typeof types.DeleteUserFromUserSecurityDocument;
   "\n  mutation createWorkspaceFromCreateWorkspaceRoute(\n    $input: CreateWorkspaceInput!\n  ) {\n    createWorkspace(input: $input) {\n      id\n    }\n  }\n": typeof types.CreateWorkspaceFromCreateWorkspaceRouteDocument;
-  "\n  query getWorkspacesFromUserWorkspacesRoute(\n    $after: String\n    $before: String\n    $first: Int\n    $last: Int\n    $orderBy: WorkspaceOrder\n    $query: String\n    $filter: WorkspaceFilter\n    $invitationFirst: Int\n    $invitationLast: Int\n    $invitationAfter: String\n    $invitationBefore: String\n  ) {\n    currentUser {\n      workspaces(\n        after: $after\n        before: $before\n        first: $first\n        last: $last\n        orderBy: $orderBy\n        query: $query\n        filter: $filter\n      ) {\n        edges {\n          node {\n            id\n            name\n            createdAt\n            updatedAt\n          }\n        }\n        pageInfo {\n          endCursor\n          hasNextPage\n          hasPreviousPage\n          startCursor\n        }\n      }\n    }\n    currentUser {\n      invitations(\n        first: $invitationFirst\n        last: $invitationLast\n        after: $invitationAfter\n        before: $invitationBefore\n        orderBy: { field: CREATED_AT, direction: DESC }\n      ) {\n        edges {\n          node {\n            workspaceId\n            id\n            roles\n            expiresAt\n            workspace {\n              id\n              name\n            }\n          }\n        }\n        pageInfo {\n          endCursor\n          startCursor\n          hasNextPage\n          hasPreviousPage\n        }\n      }\n    }\n  }\n": typeof types.GetWorkspacesFromUserWorkspacesRouteDocument;
+  "\n  query CreatedWorkspaceSlug($id: ID!) {\n    workspace(id: $id) {\n      id\n      slug\n    }\n  }\n": typeof types.CreatedWorkspaceSlugDocument;
+  "\n  query getWorkspacesFromUserWorkspacesRoute(\n    $after: String\n    $before: String\n    $first: Int\n    $last: Int\n    $orderBy: WorkspaceOrder\n    $query: String\n    $filter: WorkspaceFilter\n    $invitationFirst: Int\n    $invitationLast: Int\n    $invitationAfter: String\n    $invitationBefore: String\n  ) {\n    currentUser {\n      workspaces(\n        after: $after\n        before: $before\n        first: $first\n        last: $last\n        orderBy: $orderBy\n        query: $query\n        filter: $filter\n      ) {\n        edges {\n          node {\n            id\n            slug\n            name\n            createdAt\n            updatedAt\n          }\n        }\n        pageInfo {\n          endCursor\n          hasNextPage\n          hasPreviousPage\n          startCursor\n        }\n      }\n    }\n    currentUser {\n      invitations(\n        first: $invitationFirst\n        last: $invitationLast\n        after: $invitationAfter\n        before: $invitationBefore\n        orderBy: { field: CREATED_AT, direction: DESC }\n      ) {\n        edges {\n          node {\n            workspaceId\n            id\n            roles\n            expiresAt\n            workspace {\n              id\n              name\n            }\n          }\n        }\n        pageInfo {\n          endCursor\n          startCursor\n          hasNextPage\n          hasPreviousPage\n        }\n      }\n    }\n  }\n": typeof types.GetWorkspacesFromUserWorkspacesRouteDocument;
   "\n  mutation acceptWorkspaceInvitationFromUserWorkspacesRoute($id: ID!) {\n    acceptWorkspaceInvitation(id: $id) {\n      id\n    }\n  }\n": typeof types.AcceptWorkspaceInvitationFromUserWorkspacesRouteDocument;
   "\n  mutation rejectWorkspaceInvitationFromUserWorkspacesRoute($id: ID!) {\n    rejectWorkspaceInvitation(id: $id) {\n      id\n    }\n  }\n": typeof types.RejectWorkspaceInvitationFromUserWorkspacesRouteDocument;
+  "\n  query WorkspaceAgentSkillsList($after: String) {\n    agentSkills(first: 20, after: $after) {\n      edges {\n        node {\n          id\n          name\n          title\n          description\n          instructions\n          member {\n            id\n          }\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": typeof types.WorkspaceAgentSkillsListDocument;
+  "\n  mutation CreateWorkspaceAgentSkill($input: CreateAgentSkillInput!) {\n    createAgentSkill(input: $input) {\n      id\n    }\n  }\n": typeof types.CreateWorkspaceAgentSkillDocument;
+  "\n  mutation UpdateWorkspaceAgentSkill($id: ID!, $input: UpdateAgentSkillInput!) {\n    updateAgentSkill(id: $id, input: $input) {\n      id\n    }\n  }\n": typeof types.UpdateWorkspaceAgentSkillDocument;
+  "\n  mutation DeleteWorkspaceAgentSkill($id: ID!) {\n    deleteAgentSkill(id: $id)\n  }\n": typeof types.DeleteWorkspaceAgentSkillDocument;
   "\n  mutation deleteWorkspaceApiKey($id: ID!) {\n    deleteWorkspaceApiKey(id: $id) {\n      id\n      name\n      start\n      prefix\n      revokedAt\n      permissions\n      createdAt\n      lastUsedAt\n      expiresAt\n    }\n  }\n": typeof types.DeleteWorkspaceApiKeyDocument;
   "\n  query getWorkspaceApiKeyDetails($id: ID!) {\n    workspaceApiKeyPermissions {\n      permission\n      grantable\n      default\n    }\n    selectedWorkspace {\n      apiKey(id: $id) {\n        member {\n          __typename\n\n          id\n          name\n        }\n        id\n        name\n        start\n        prefix\n        revokedAt\n        permissions\n        createdAt\n        updatedAt\n        lastUsedAt\n        expiresAt\n      }\n    }\n  }\n": typeof types.GetWorkspaceApiKeyDetailsDocument;
   "\n  query getWorkspaceApiKeyNeighbors(\n    $cursor: String!\n    $filter: WorkspaceApiKeyFilter\n    $orderBy: WorkspaceApiKeyOrder\n    $query: String\n  ) {\n    selectedWorkspace {\n      id\n    }\n    previous: workspaceApiKeys(\n      last: 1\n      before: $cursor\n      filter: $filter\n      orderBy: $orderBy\n      query: $query\n    ) {\n      edges {\n        cursor\n        node {\n          id\n        }\n      }\n    }\n    next: workspaceApiKeys(\n      first: 1\n      after: $cursor\n      filter: $filter\n      orderBy: $orderBy\n      query: $query\n    ) {\n      edges {\n        cursor\n        node {\n          id\n        }\n      }\n    }\n  }\n": typeof types.GetWorkspaceApiKeyNeighborsDocument;
   "\n  mutation createWorkspaceApiKey($input: CreateWorkspaceApiKeyInput!) {\n    createWorkspaceApiKey(input: $input) {\n      apiKey\n      entity {\n        id\n        name\n        start\n        prefix\n        revokedAt\n        permissions\n        createdAt\n        lastUsedAt\n        expiresAt\n      }\n    }\n  }\n": typeof types.CreateWorkspaceApiKeyDocument;
   "\n  query getWorkspaceApiKeyOptions(\n    $includeWorkspaceMembers: Boolean! = false\n    $after: String\n    $memberFilter: WorkspaceMemberFilter\n  ) {\n    selectedWorkspace @include(if: $includeWorkspaceMembers) {\n      members(first: 100, after: $after, filter: $memberFilter) {\n        edges {\n          node {\n            id\n            name\n          }\n        }\n        pageInfo {\n          endCursor\n          hasNextPage\n        }\n      }\n    }\n    workspaceApiKeyPermissions {\n      permission\n      grantable\n      default\n    }\n  }\n": typeof types.GetWorkspaceApiKeyOptionsDocument;
   "\n  query getWorkspaceApiKeys(\n    $after: String\n    $before: String\n    $first: Int\n    $last: Int\n    $filter: WorkspaceApiKeyFilter\n    $orderBy: WorkspaceApiKeyOrder\n    $query: String\n  ) {\n    workspaceApiKeys(\n      after: $after\n      before: $before\n      first: $first\n      last: $last\n      orderBy: $orderBy\n      filter: $filter\n      query: $query\n    ) {\n      edges {\n        node {\n          id\n          member {\n            __typename\n\n            id\n            name\n            type\n            workspaceId\n          }\n          name\n          start\n          prefix\n          revokedAt\n          permissions\n          createdAt\n          lastUsedAt\n          expiresAt\n        }\n      }\n      pageInfo {\n        endCursor\n        hasNextPage\n        hasPreviousPage\n        startCursor\n      }\n    }\n  }\n": typeof types.GetWorkspaceApiKeysDocument;
-  "\n  query getCurrentWorkspaceFromWorkspaceLayout($workspaceId: ID!) {\n    workspace(id: $workspaceId) {\n      id\n      name\n      slug\n      createdAt\n      updatedAt\n    }\n    currentWorkspaceMember {\n      workspaceId\n      id\n      roles\n      permissions\n      type\n      status\n      name\n      email\n    }\n    currentAbilityRules {\n      actions\n      subjects\n      fields\n      conditions\n      inverted\n      reason\n    }\n  }\n": typeof types.GetCurrentWorkspaceFromWorkspaceLayoutDocument;
+  "\n  query WorkspaceFiles($after: String, $used: Boolean) {\n    files(first: 20, after: $after, used: $used) {\n      edges {\n        node {\n          id\n          filename\n          url\n          mimeType\n          size\n          alt\n          isUsed\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": typeof types.WorkspaceFilesDocument;
+  "\n  mutation SaveWorkspaceFile($input: CreateFileInput!) {\n    createFile(input: $input) {\n      id\n    }\n  }\n": typeof types.SaveWorkspaceFileDocument;
+  "\n  mutation UpdateWorkspaceFile($id: ID!, $input: UpdateFileInput!) {\n    updateFile(id: $id, input: $input) {\n      id\n    }\n  }\n": typeof types.UpdateWorkspaceFileDocument;
+  "\n  mutation DeleteWorkspaceFile($id: ID!) {\n    deleteFile(id: $id)\n  }\n": typeof types.DeleteWorkspaceFileDocument;
+  "\n  query IssueComments($issueId: ID!, $after: String, $showFiles: Boolean!) {\n    issue(id: $issueId) {\n      id\n      comments(first: 15, after: $after) {\n        edges {\n          node {\n            id\n            body\n            createdAt\n            createdBy {\n              id\n              name\n            }\n            files(first: 20) @include(if: $showFiles) {\n              edges {\n                node {\n                  id\n                  filename\n                  url\n                }\n              }\n            }\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n": typeof types.IssueCommentsDocument;
+  "\n  mutation PostIssueComment($input: CreateCommentInput!) {\n    createComment(input: $input) {\n      id\n    }\n  }\n": typeof types.PostIssueCommentDocument;
+  "\n  mutation EditIssueComment($id: ID!, $input: UpdateCommentInput!) {\n    updateComment(id: $id, input: $input) {\n      id\n    }\n  }\n": typeof types.EditIssueCommentDocument;
+  "\n  mutation RemoveIssueComment($id: ID!) {\n    deleteComment(id: $id)\n  }\n": typeof types.RemoveIssueCommentDocument;
+  "\n  query IssueAttachments($issueId: ID!, $after: String) {\n    issue(id: $issueId) {\n      id\n      files(first: 20, after: $after) {\n        edges {\n          node {\n            id\n            filename\n            url\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n": typeof types.IssueAttachmentsDocument;
+  "\n  query AssignedIssueLabels($issueId: ID!) {\n    issue(id: $issueId) {\n      id\n      labels(first: 100) {\n        edges {\n          node {\n            id\n            name\n            color\n          }\n        }\n      }\n    }\n  }\n": typeof types.AssignedIssueLabelsDocument;
+  "\n  query IssueLabelChoices($after: String) {\n    labels(first: 20, after: $after) {\n      edges {\n        node {\n          id\n          name\n          color\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": typeof types.IssueLabelChoicesDocument;
+  "\n  mutation AssignIssueLabels($input: SetIssueLabelsInput!) {\n    setIssueLabels(input: $input) {\n      id\n      name\n      color\n    }\n  }\n": typeof types.AssignIssueLabelsDocument;
+  "\n  query IssueDetails($id: ID!) {\n    issue(id: $id) {\n      id\n      title\n      number\n      description\n      archivedAt\n      deletedAt\n      dueDate\n      assignee {\n        id\n        name\n      }\n      state {\n        id\n        name\n        type\n      }\n    }\n  }\n": typeof types.IssueDetailsDocument;
+  "\n  query IssueAssigneeChoices($after: String, $filter: WorkspaceMemberFilter) {\n    selectedWorkspace {\n      id\n      members(first: 30, after: $after, filter: $filter) {\n        edges {\n          node {\n            id\n            name\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n": typeof types.IssueAssigneeChoicesDocument;
+  "\n  query IssueFilterLabels($after: String) {\n    labels(first: 30, after: $after) {\n      edges {\n        node {\n          id\n          name\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": typeof types.IssueFilterLabelsDocument;
+  "\n  query IssueWorkspaceStates {\n    selectedWorkspace {\n      id\n      states(first: 100) {\n        edges {\n          node {\n            id\n            type\n            name\n          }\n        }\n      }\n    }\n  }\n": typeof types.IssueWorkspaceStatesDocument;
+  "\n  query WorkspaceIssueList(\n    $after: String\n    $orderBy: IssueOrder!\n    $includeArchived: Boolean!\n    $includeDeleted: Boolean!\n    $filter: IssueFilter\n    $search: String\n    $labelId: ID\n  ) {\n    issues(\n      includeArchived: $includeArchived\n      includeDeleted: $includeDeleted\n      filter: $filter\n      search: $search\n      labelId: $labelId\n      first: 30\n      after: $after\n      orderBy: $orderBy\n    ) {\n      edges {\n        node {\n          id\n          number\n          title\n          description\n          dueDate\n          assignee {\n            id\n            name\n          }\n          state {\n            id\n            type\n            name\n          }\n          priority\n          project {\n            id\n            name\n          }\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": typeof types.WorkspaceIssueListDocument;
+  "\n  query WorkspaceIssueCount(\n    $includeArchived: Boolean!\n    $includeDeleted: Boolean!\n    $filter: IssueFilter\n    $search: String\n    $labelId: ID\n  ) {\n    issuesCount(\n      includeArchived: $includeArchived\n      includeDeleted: $includeDeleted\n      filter: $filter\n      search: $search\n      labelId: $labelId\n    ) {\n      count\n      precision\n    }\n  }\n": typeof types.WorkspaceIssueCountDocument;
+  "\n  mutation CreateIssue($input: CreateIssueInput!) {\n    createIssue(input: $input) {\n      id\n    }\n  }\n": typeof types.CreateIssueDocument;
+  "\n  mutation UpdateIssue($id: ID!, $input: UpdateIssueInput!) {\n    updateIssue(id: $id, input: $input) {\n      id\n    }\n  }\n": typeof types.UpdateIssueDocument;
+  "\n  mutation ArchiveIssue($id: ID!) {\n    archiveIssue(id: $id) {\n      id\n    }\n  }\n": typeof types.ArchiveIssueDocument;
+  "\n  mutation MoveIssue($id: ID!, $input: MoveIssueInput!) {\n    moveIssue(id: $id, input: $input) {\n      id\n    }\n  }\n": typeof types.MoveIssueDocument;
+  "\n  mutation UnarchiveIssue($id: ID!) {\n    unarchiveIssue(id: $id) {\n      id\n    }\n  }\n": typeof types.UnarchiveIssueDocument;
+  "\n  mutation DeleteIssue($id: ID!) {\n    deleteIssue(id: $id)\n  }\n": typeof types.DeleteIssueDocument;
+  "\n  query IssueProjectChoices($after: String) {\n    projects(first: 30, after: $after) {\n      edges {\n        node {\n          id\n          name\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": typeof types.IssueProjectChoicesDocument;
+  "\n  query WorkspaceLabels($after: String) {\n    labels(first: 20, after: $after) {\n      edges {\n        node {\n          id\n          name\n          color\n          description\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": typeof types.WorkspaceLabelsDocument;
+  "\n  mutation CreateWorkspaceLabel($input: CreateLabelInput!) {\n    createLabel(input: $input) {\n      id\n    }\n  }\n": typeof types.CreateWorkspaceLabelDocument;
+  "\n  mutation UpdateWorkspaceLabel($id: ID!, $input: UpdateLabelInput!) {\n    updateLabel(id: $id, input: $input) {\n      id\n    }\n  }\n": typeof types.UpdateWorkspaceLabelDocument;
+  "\n  mutation DeleteWorkspaceLabel($id: ID!) {\n    deleteLabel(id: $id)\n  }\n": typeof types.DeleteWorkspaceLabelDocument;
+  "\n  query getCurrentWorkspaceFromWorkspaceLayout($workspaceSlug: String!) {\n    workspace(slug: $workspaceSlug) {\n      id\n      name\n      slug\n      createdAt\n      updatedAt\n    }\n    currentWorkspaceMember {\n      workspaceId\n      id\n      roles\n      permissions\n      type\n      status\n      name\n      email\n    }\n    currentAbilityRules {\n      actions\n      subjects\n      fields\n      conditions\n      inverted\n      reason\n    }\n  }\n": typeof types.GetCurrentWorkspaceFromWorkspaceLayoutDocument;
   "\n  mutation setWorkspaceMemberPermissionsFromWorkspaceMemberRoute(\n    $id: ID!\n    $input: SetWorkspaceMemberPermissionsInput!\n  ) {\n    setWorkspaceMemberPermissions(id: $id, input: $input) {\n      id\n    }\n  }\n": typeof types.SetWorkspaceMemberPermissionsFromWorkspaceMemberRouteDocument;
   "\n  mutation updateWorkspaceMemberFromWorkspaceMemberRoute(\n    $id: ID!\n    $input: UpdateWorkspaceMemberInput!\n  ) {\n    updateWorkspaceMember(id: $id, input: $input) {\n      id\n    }\n  }\n": typeof types.UpdateWorkspaceMemberFromWorkspaceMemberRouteDocument;
   "\n  mutation setWorkspaceMemberRolesFromWorkspaceMemberRoute(\n    $id: ID!\n    $input: SetWorkspaceMemberRolesInput!\n  ) {\n    setWorkspaceMemberRoles(id: $id, input: $input) {\n      id\n    }\n  }\n": typeof types.SetWorkspaceMemberRolesFromWorkspaceMemberRouteDocument;
@@ -74,10 +108,22 @@ type Documents = {
   "\n  mutation createWorkspaceInvitationFromInviteWorkspaceMemberRoute(\n    $input: CreateWorkspaceInvitationInput!\n  ) {\n    createWorkspaceInvitation(input: $input) {\n      id\n    }\n  }\n": typeof types.CreateWorkspaceInvitationFromInviteWorkspaceMemberRouteDocument;
   "\n  query getWorkspaceMembersFromWorkspaceMembersRoute(\n    $after: String\n    $before: String\n    $first: Int\n    $last: Int\n    $filter: WorkspaceMemberFilter\n    $orderBy: WorkspaceMemberOrder\n    $query: String\n    $invitationFirst: Int\n    $invitationLast: Int\n    $invitationAfter: String\n    $invitationBefore: String\n    $invitationFilter: WorkspaceInvitationFilter\n    $includeWorkspaceInvitations: Boolean! = false\n  ) {\n    selectedWorkspace {\n      members(\n        after: $after\n        before: $before\n        first: $first\n        last: $last\n        orderBy: $orderBy\n        filter: $filter\n        query: $query\n      ) {\n        edges {\n          node {\n            workspaceId\n            id\n            roles\n            status\n            type\n            createdAt\n            name\n            email\n          }\n        }\n        pageInfo {\n          endCursor\n          hasNextPage\n          hasPreviousPage\n          startCursor\n        }\n      }\n    }\n    selectedWorkspace {\n      invitations(\n        first: $invitationFirst\n        last: $invitationLast\n        after: $invitationAfter\n        before: $invitationBefore\n        filter: $invitationFilter\n        orderBy: { field: CREATED_AT, direction: DESC }\n      ) @include(if: $includeWorkspaceInvitations) {\n        edges {\n          node {\n            workspaceId\n            id\n            email\n            roles\n            status\n            expiresAt\n          }\n        }\n        pageInfo {\n          endCursor\n          startCursor\n          hasNextPage\n          hasPreviousPage\n        }\n      }\n    }\n  }\n": typeof types.GetWorkspaceMembersFromWorkspaceMembersRouteDocument;
   "\n  mutation cancelWorkspaceInvitationFromWorkspaceMembersRoute($id: ID!) {\n    cancelWorkspaceInvitation(id: $id) {\n      id\n    }\n  }\n": typeof types.CancelWorkspaceInvitationFromWorkspaceMembersRouteDocument;
+  "\n  query WorkspaceProject($projectId: ID!, $after: String) {\n    project(id: $projectId) {\n      id\n      name\n      description\n      archivedAt\n      deletedAt\n      issues(first: 30, after: $after) {\n        edges {\n          node {\n            id\n            number\n            title\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n": typeof types.WorkspaceProjectDocument;
+  "\n  mutation CreateProject($input: CreateProjectInput!) {\n    createProject(input: $input) {\n      id\n    }\n  }\n": typeof types.CreateProjectDocument;
+  "\n  mutation UpdateProject($id: ID!, $input: UpdateProjectInput!) {\n    updateProject(id: $id, input: $input) {\n      id\n    }\n  }\n": typeof types.UpdateProjectDocument;
+  "\n  query WorkspaceProjects(\n    $after: String\n    $includeDeleted: Boolean!\n    $includeArchived: Boolean!\n    $filter: ProjectFilter\n  ) {\n    projects(\n      first: 30\n      after: $after\n      includeDeleted: $includeDeleted\n      includeArchived: $includeArchived\n      filter: $filter\n    ) {\n      edges {\n        node {\n          id\n          name\n          description\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": typeof types.WorkspaceProjectsDocument;
+  "\n  query WorkspaceProjectCount(\n    $includeDeleted: Boolean!\n    $includeArchived: Boolean!\n    $filter: ProjectFilter\n  ) {\n    projectsCount(\n      includeDeleted: $includeDeleted\n      includeArchived: $includeArchived\n      filter: $filter\n    ) {\n      count\n      precision\n    }\n  }\n": typeof types.WorkspaceProjectCountDocument;
+  "\n  mutation ArchiveProject($id: ID!) {\n    archiveProject(id: $id) {\n      id\n    }\n  }\n": typeof types.ArchiveProjectDocument;
+  "\n  mutation DeleteProject($id: ID!) {\n    deleteProject(id: $id)\n  }\n": typeof types.DeleteProjectDocument;
+  "\n  mutation UnarchiveProject($id: ID!) {\n    unarchiveProject(id: $id) {\n      id\n    }\n  }\n": typeof types.UnarchiveProjectDocument;
   "\n  mutation updateWorkspaceFromSettingsRoute(\n    $id: ID!\n    $input: UpdateWorkspaceInput!\n  ) {\n    updateWorkspace(id: $id, input: $input) {\n      id\n    }\n  }\n": typeof types.UpdateWorkspaceFromSettingsRouteDocument;
   "\n  mutation deleteWorkspaceFromSettingsRoute($id: ID!) {\n    deleteWorkspace(id: $id) {\n      id\n    }\n  }\n": typeof types.DeleteWorkspaceFromSettingsRouteDocument;
   "\n  mutation leaveWorkspaceFromSettingsRoute {\n    leaveWorkspace {\n      memberId\n    }\n  }\n": typeof types.LeaveWorkspaceFromSettingsRouteDocument;
-  "\n  query getFirstWorkspaceFromWorkspacesRoute {\n    currentUser {\n      workspaces(first: 1) {\n        edges {\n          node {\n            id\n          }\n        }\n      }\n    }\n  }\n": typeof types.GetFirstWorkspaceFromWorkspacesRouteDocument;
+  "\n  query WorkspaceWorkflow {\n    selectedWorkspace {\n      id\n      states(first: 50) {\n        edges {\n          node {\n            id\n            name\n            color\n            description\n            type\n          }\n        }\n      }\n    }\n  }\n": typeof types.WorkspaceWorkflowDocument;
+  "\n  mutation CreateWorkflowState($input: CreateWorkflowStateInput!) {\n    createWorkflowState(input: $input) {\n      id\n    }\n  }\n": typeof types.CreateWorkflowStateDocument;
+  "\n  mutation UpdateWorkflowState($id: ID!, $input: UpdateWorkflowStateInput!) {\n    updateWorkflowState(id: $id, input: $input) {\n      id\n    }\n  }\n": typeof types.UpdateWorkflowStateDocument;
+  "\n  mutation MoveWorkflowState($id: ID!, $input: MoveWorkflowStateInput!) {\n    moveWorkflowState(id: $id, input: $input) {\n      id\n    }\n  }\n": typeof types.MoveWorkflowStateDocument;
+  "\n  query getFirstWorkspaceFromWorkspacesRoute {\n    currentUser {\n      workspaces(first: 1) {\n        edges {\n          node {\n            id\n            slug\n          }\n        }\n      }\n    }\n  }\n": typeof types.GetFirstWorkspaceFromWorkspacesRouteDocument;
   "\n  mutation signInFromLoginForm($input: AuthSignInInput!) {\n    signIn(input: $input) {\n      user {\n        id\n      }\n    }\n  }\n": typeof types.SignInFromLoginFormDocument;
   "\n  mutation signUpFromLoginForm($input: AuthSignUpInput!) {\n    signUp(input: $input) {\n      id\n    }\n  }\n": typeof types.SignUpFromLoginFormDocument;
   "\n  query getSocialProvidersFromLoginForm {\n    socialProviders {\n      id\n      name\n    }\n  }\n": typeof types.GetSocialProvidersFromLoginFormDocument;
@@ -87,7 +133,7 @@ type Documents = {
   "\n  mutation resetPasswordFromResetPassword($input: AuthResetPasswordInput!) {\n    resetPassword(input: $input)\n  }\n": typeof types.ResetPasswordFromResetPasswordDocument;
   "\n  mutation sendVerificationEmailFromVerifyEmail(\n    $input: AuthSendVerificationEmailInput!\n  ) {\n    sendVerificationEmail(input: $input)\n  }\n": typeof types.SendVerificationEmailFromVerifyEmailDocument;
   "\n  query getCurrentUserFromInviteRoute {\n    currentUser {\n      id\n      name\n      email\n    }\n  }\n": typeof types.GetCurrentUserFromInviteRouteDocument;
-  "\n  query getWorkspaceInvitationFromInviteRoute($id: ID!) {\n    workspaceInvitation(id: $id) {\n      workspaceId\n      id\n      email\n      roles\n      status\n      expiresAt\n      workspace {\n        id\n        name\n      }\n    }\n  }\n": typeof types.GetWorkspaceInvitationFromInviteRouteDocument;
+  "\n  query getWorkspaceInvitationFromInviteRoute($id: ID!) {\n    workspaceInvitation(id: $id) {\n      workspaceId\n      id\n      email\n      roles\n      status\n      expiresAt\n      workspace {\n        id\n        slug\n        name\n      }\n    }\n  }\n": typeof types.GetWorkspaceInvitationFromInviteRouteDocument;
   "\n  mutation acceptWorkspaceInvitationFromInviteRoute($id: ID!) {\n    acceptWorkspaceInvitation(id: $id) {\n      id\n      memberId\n      workspaceId\n    }\n  }\n": typeof types.AcceptWorkspaceInvitationFromInviteRouteDocument;
   "\n  mutation addWorkspaceServiceAccountFromWorkspaceMembersRoute(\n    $input: AddWorkspaceMemberInput!\n  ) {\n    addWorkspaceMember(input: $input) {\n      id\n    }\n  }\n": typeof types.AddWorkspaceServiceAccountFromWorkspaceMembersRouteDocument;
   "\n  mutation revokeUserApiKey($id: ID!) {\n    revokeUserApiKey(id: $id) {\n      id\n      revokedAt\n    }\n  }\n": typeof types.RevokeUserApiKeyDocument;
@@ -107,6 +153,7 @@ type Documents = {
   "\n  query systemKeyAccountChoices($after: String) {\n    systemAccounts(first: 100, after: $after, filter: { enabled: true }) {\n      edges {\n        node {\n          id\n          name\n          apiKeyPermissions {\n            permission\n            grantable\n            default\n          }\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": typeof types.SystemKeyAccountChoicesDocument;
   "\n  mutation revokeSystemApiKey($id: ID!) {\n    revokeSystemApiKey(id: $id) {\n      id\n      revokedAt\n    }\n  }\n": typeof types.RevokeSystemApiKeyDocument;
   "\n  query getPasswordPolicy {\n    passwordPolicy {\n      minLength\n      maxLength\n    }\n  }\n": typeof types.GetPasswordPolicyDocument;
+  "\n  mutation RequestTemporaryUpload($input: [TemporaryFileUploadInput!]!) {\n    createTemporaryFileUploadUrls(input: $input) {\n      url\n      resourceUrl\n      fields {\n        name\n        value\n      }\n    }\n  }\n": typeof types.RequestTemporaryUploadDocument;
 };
 const documents: Documents = {
   "\n  query systemApiKeys(\n    $first: Int\n    $last: Int\n    $after: String\n    $before: String\n    $query: String\n    $filter: SystemApiKeyFilter\n    $orderBy: SystemApiKeyOrder\n  ) {\n    systemApiKeys(\n      first: $first\n      last: $last\n      after: $after\n      before: $before\n      query: $query\n      filter: $filter\n      orderBy: $orderBy\n    ) {\n      edges {\n        node {\n          id\n          name\n          systemAccount {\n            __typename\n\n            id\n            name\n          }\n          revokedAt\n          permissions\n          prefix\n          start\n          createdAt\n          lastUsedAt\n          expiresAt\n        }\n      }\n      pageInfo {\n        hasNextPage\n        hasPreviousPage\n        startCursor\n        endCursor\n      }\n    }\n  }\n":
@@ -143,7 +190,7 @@ const documents: Documents = {
     types.GetUsersFromUsersRouteDocument,
   "\n  mutation signOutFromSidebarUser {\n    signOut\n  }\n":
     types.SignOutFromSidebarUserDocument,
-  "\n  query getWorkspacesFromWorkspaceSwitcher(\n    $first: Int\n    $after: String\n    $before: String\n    $query: String\n    $orderBy: WorkspaceOrder\n  ) {\n    currentUser {\n      workspaces(\n        first: $first\n        after: $after\n        before: $before\n        query: $query\n        orderBy: $orderBy\n      ) {\n        edges {\n          node {\n            id\n            name\n          }\n        }\n        pageInfo {\n          hasNextPage\n          hasPreviousPage\n          startCursor\n          endCursor\n        }\n      }\n    }\n  }\n":
+  "\n  query getWorkspacesFromWorkspaceSwitcher(\n    $first: Int\n    $after: String\n    $before: String\n    $query: String\n    $orderBy: WorkspaceOrder\n  ) {\n    currentUser {\n      workspaces(\n        first: $first\n        after: $after\n        before: $before\n        query: $query\n        orderBy: $orderBy\n      ) {\n        edges {\n          node {\n            id\n            slug\n            name\n          }\n        }\n        pageInfo {\n          hasNextPage\n          hasPreviousPage\n          startCursor\n          endCursor\n        }\n      }\n    }\n  }\n":
     types.GetWorkspacesFromWorkspaceSwitcherDocument,
   "\n  query getCurrentUserFromAuthenticatedRoute {\n    currentUser {\n      id\n      name\n      email\n      updatedAt\n      permissions\n    }\n    currentSession {\n      impersonatedById\n    }\n    currentAbilityRules {\n      actions\n      subjects\n      fields\n      conditions\n      inverted\n      reason\n    }\n  }\n":
     types.GetCurrentUserFromAuthenticatedRouteDocument,
@@ -185,12 +232,22 @@ const documents: Documents = {
     types.DeleteUserFromUserSecurityDocument,
   "\n  mutation createWorkspaceFromCreateWorkspaceRoute(\n    $input: CreateWorkspaceInput!\n  ) {\n    createWorkspace(input: $input) {\n      id\n    }\n  }\n":
     types.CreateWorkspaceFromCreateWorkspaceRouteDocument,
-  "\n  query getWorkspacesFromUserWorkspacesRoute(\n    $after: String\n    $before: String\n    $first: Int\n    $last: Int\n    $orderBy: WorkspaceOrder\n    $query: String\n    $filter: WorkspaceFilter\n    $invitationFirst: Int\n    $invitationLast: Int\n    $invitationAfter: String\n    $invitationBefore: String\n  ) {\n    currentUser {\n      workspaces(\n        after: $after\n        before: $before\n        first: $first\n        last: $last\n        orderBy: $orderBy\n        query: $query\n        filter: $filter\n      ) {\n        edges {\n          node {\n            id\n            name\n            createdAt\n            updatedAt\n          }\n        }\n        pageInfo {\n          endCursor\n          hasNextPage\n          hasPreviousPage\n          startCursor\n        }\n      }\n    }\n    currentUser {\n      invitations(\n        first: $invitationFirst\n        last: $invitationLast\n        after: $invitationAfter\n        before: $invitationBefore\n        orderBy: { field: CREATED_AT, direction: DESC }\n      ) {\n        edges {\n          node {\n            workspaceId\n            id\n            roles\n            expiresAt\n            workspace {\n              id\n              name\n            }\n          }\n        }\n        pageInfo {\n          endCursor\n          startCursor\n          hasNextPage\n          hasPreviousPage\n        }\n      }\n    }\n  }\n":
+  "\n  query CreatedWorkspaceSlug($id: ID!) {\n    workspace(id: $id) {\n      id\n      slug\n    }\n  }\n":
+    types.CreatedWorkspaceSlugDocument,
+  "\n  query getWorkspacesFromUserWorkspacesRoute(\n    $after: String\n    $before: String\n    $first: Int\n    $last: Int\n    $orderBy: WorkspaceOrder\n    $query: String\n    $filter: WorkspaceFilter\n    $invitationFirst: Int\n    $invitationLast: Int\n    $invitationAfter: String\n    $invitationBefore: String\n  ) {\n    currentUser {\n      workspaces(\n        after: $after\n        before: $before\n        first: $first\n        last: $last\n        orderBy: $orderBy\n        query: $query\n        filter: $filter\n      ) {\n        edges {\n          node {\n            id\n            slug\n            name\n            createdAt\n            updatedAt\n          }\n        }\n        pageInfo {\n          endCursor\n          hasNextPage\n          hasPreviousPage\n          startCursor\n        }\n      }\n    }\n    currentUser {\n      invitations(\n        first: $invitationFirst\n        last: $invitationLast\n        after: $invitationAfter\n        before: $invitationBefore\n        orderBy: { field: CREATED_AT, direction: DESC }\n      ) {\n        edges {\n          node {\n            workspaceId\n            id\n            roles\n            expiresAt\n            workspace {\n              id\n              name\n            }\n          }\n        }\n        pageInfo {\n          endCursor\n          startCursor\n          hasNextPage\n          hasPreviousPage\n        }\n      }\n    }\n  }\n":
     types.GetWorkspacesFromUserWorkspacesRouteDocument,
   "\n  mutation acceptWorkspaceInvitationFromUserWorkspacesRoute($id: ID!) {\n    acceptWorkspaceInvitation(id: $id) {\n      id\n    }\n  }\n":
     types.AcceptWorkspaceInvitationFromUserWorkspacesRouteDocument,
   "\n  mutation rejectWorkspaceInvitationFromUserWorkspacesRoute($id: ID!) {\n    rejectWorkspaceInvitation(id: $id) {\n      id\n    }\n  }\n":
     types.RejectWorkspaceInvitationFromUserWorkspacesRouteDocument,
+  "\n  query WorkspaceAgentSkillsList($after: String) {\n    agentSkills(first: 20, after: $after) {\n      edges {\n        node {\n          id\n          name\n          title\n          description\n          instructions\n          member {\n            id\n          }\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n":
+    types.WorkspaceAgentSkillsListDocument,
+  "\n  mutation CreateWorkspaceAgentSkill($input: CreateAgentSkillInput!) {\n    createAgentSkill(input: $input) {\n      id\n    }\n  }\n":
+    types.CreateWorkspaceAgentSkillDocument,
+  "\n  mutation UpdateWorkspaceAgentSkill($id: ID!, $input: UpdateAgentSkillInput!) {\n    updateAgentSkill(id: $id, input: $input) {\n      id\n    }\n  }\n":
+    types.UpdateWorkspaceAgentSkillDocument,
+  "\n  mutation DeleteWorkspaceAgentSkill($id: ID!) {\n    deleteAgentSkill(id: $id)\n  }\n":
+    types.DeleteWorkspaceAgentSkillDocument,
   "\n  mutation deleteWorkspaceApiKey($id: ID!) {\n    deleteWorkspaceApiKey(id: $id) {\n      id\n      name\n      start\n      prefix\n      revokedAt\n      permissions\n      createdAt\n      lastUsedAt\n      expiresAt\n    }\n  }\n":
     types.DeleteWorkspaceApiKeyDocument,
   "\n  query getWorkspaceApiKeyDetails($id: ID!) {\n    workspaceApiKeyPermissions {\n      permission\n      grantable\n      default\n    }\n    selectedWorkspace {\n      apiKey(id: $id) {\n        member {\n          __typename\n\n          id\n          name\n        }\n        id\n        name\n        start\n        prefix\n        revokedAt\n        permissions\n        createdAt\n        updatedAt\n        lastUsedAt\n        expiresAt\n      }\n    }\n  }\n":
@@ -203,7 +260,65 @@ const documents: Documents = {
     types.GetWorkspaceApiKeyOptionsDocument,
   "\n  query getWorkspaceApiKeys(\n    $after: String\n    $before: String\n    $first: Int\n    $last: Int\n    $filter: WorkspaceApiKeyFilter\n    $orderBy: WorkspaceApiKeyOrder\n    $query: String\n  ) {\n    workspaceApiKeys(\n      after: $after\n      before: $before\n      first: $first\n      last: $last\n      orderBy: $orderBy\n      filter: $filter\n      query: $query\n    ) {\n      edges {\n        node {\n          id\n          member {\n            __typename\n\n            id\n            name\n            type\n            workspaceId\n          }\n          name\n          start\n          prefix\n          revokedAt\n          permissions\n          createdAt\n          lastUsedAt\n          expiresAt\n        }\n      }\n      pageInfo {\n        endCursor\n        hasNextPage\n        hasPreviousPage\n        startCursor\n      }\n    }\n  }\n":
     types.GetWorkspaceApiKeysDocument,
-  "\n  query getCurrentWorkspaceFromWorkspaceLayout($workspaceId: ID!) {\n    workspace(id: $workspaceId) {\n      id\n      name\n      slug\n      createdAt\n      updatedAt\n    }\n    currentWorkspaceMember {\n      workspaceId\n      id\n      roles\n      permissions\n      type\n      status\n      name\n      email\n    }\n    currentAbilityRules {\n      actions\n      subjects\n      fields\n      conditions\n      inverted\n      reason\n    }\n  }\n":
+  "\n  query WorkspaceFiles($after: String, $used: Boolean) {\n    files(first: 20, after: $after, used: $used) {\n      edges {\n        node {\n          id\n          filename\n          url\n          mimeType\n          size\n          alt\n          isUsed\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n":
+    types.WorkspaceFilesDocument,
+  "\n  mutation SaveWorkspaceFile($input: CreateFileInput!) {\n    createFile(input: $input) {\n      id\n    }\n  }\n":
+    types.SaveWorkspaceFileDocument,
+  "\n  mutation UpdateWorkspaceFile($id: ID!, $input: UpdateFileInput!) {\n    updateFile(id: $id, input: $input) {\n      id\n    }\n  }\n":
+    types.UpdateWorkspaceFileDocument,
+  "\n  mutation DeleteWorkspaceFile($id: ID!) {\n    deleteFile(id: $id)\n  }\n":
+    types.DeleteWorkspaceFileDocument,
+  "\n  query IssueComments($issueId: ID!, $after: String, $showFiles: Boolean!) {\n    issue(id: $issueId) {\n      id\n      comments(first: 15, after: $after) {\n        edges {\n          node {\n            id\n            body\n            createdAt\n            createdBy {\n              id\n              name\n            }\n            files(first: 20) @include(if: $showFiles) {\n              edges {\n                node {\n                  id\n                  filename\n                  url\n                }\n              }\n            }\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n":
+    types.IssueCommentsDocument,
+  "\n  mutation PostIssueComment($input: CreateCommentInput!) {\n    createComment(input: $input) {\n      id\n    }\n  }\n":
+    types.PostIssueCommentDocument,
+  "\n  mutation EditIssueComment($id: ID!, $input: UpdateCommentInput!) {\n    updateComment(id: $id, input: $input) {\n      id\n    }\n  }\n":
+    types.EditIssueCommentDocument,
+  "\n  mutation RemoveIssueComment($id: ID!) {\n    deleteComment(id: $id)\n  }\n":
+    types.RemoveIssueCommentDocument,
+  "\n  query IssueAttachments($issueId: ID!, $after: String) {\n    issue(id: $issueId) {\n      id\n      files(first: 20, after: $after) {\n        edges {\n          node {\n            id\n            filename\n            url\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n":
+    types.IssueAttachmentsDocument,
+  "\n  query AssignedIssueLabels($issueId: ID!) {\n    issue(id: $issueId) {\n      id\n      labels(first: 100) {\n        edges {\n          node {\n            id\n            name\n            color\n          }\n        }\n      }\n    }\n  }\n":
+    types.AssignedIssueLabelsDocument,
+  "\n  query IssueLabelChoices($after: String) {\n    labels(first: 20, after: $after) {\n      edges {\n        node {\n          id\n          name\n          color\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n":
+    types.IssueLabelChoicesDocument,
+  "\n  mutation AssignIssueLabels($input: SetIssueLabelsInput!) {\n    setIssueLabels(input: $input) {\n      id\n      name\n      color\n    }\n  }\n":
+    types.AssignIssueLabelsDocument,
+  "\n  query IssueDetails($id: ID!) {\n    issue(id: $id) {\n      id\n      title\n      number\n      description\n      archivedAt\n      deletedAt\n      dueDate\n      assignee {\n        id\n        name\n      }\n      state {\n        id\n        name\n        type\n      }\n    }\n  }\n":
+    types.IssueDetailsDocument,
+  "\n  query IssueAssigneeChoices($after: String, $filter: WorkspaceMemberFilter) {\n    selectedWorkspace {\n      id\n      members(first: 30, after: $after, filter: $filter) {\n        edges {\n          node {\n            id\n            name\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n":
+    types.IssueAssigneeChoicesDocument,
+  "\n  query IssueFilterLabels($after: String) {\n    labels(first: 30, after: $after) {\n      edges {\n        node {\n          id\n          name\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n":
+    types.IssueFilterLabelsDocument,
+  "\n  query IssueWorkspaceStates {\n    selectedWorkspace {\n      id\n      states(first: 100) {\n        edges {\n          node {\n            id\n            type\n            name\n          }\n        }\n      }\n    }\n  }\n":
+    types.IssueWorkspaceStatesDocument,
+  "\n  query WorkspaceIssueList(\n    $after: String\n    $orderBy: IssueOrder!\n    $includeArchived: Boolean!\n    $includeDeleted: Boolean!\n    $filter: IssueFilter\n    $search: String\n    $labelId: ID\n  ) {\n    issues(\n      includeArchived: $includeArchived\n      includeDeleted: $includeDeleted\n      filter: $filter\n      search: $search\n      labelId: $labelId\n      first: 30\n      after: $after\n      orderBy: $orderBy\n    ) {\n      edges {\n        node {\n          id\n          number\n          title\n          description\n          dueDate\n          assignee {\n            id\n            name\n          }\n          state {\n            id\n            type\n            name\n          }\n          priority\n          project {\n            id\n            name\n          }\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n":
+    types.WorkspaceIssueListDocument,
+  "\n  query WorkspaceIssueCount(\n    $includeArchived: Boolean!\n    $includeDeleted: Boolean!\n    $filter: IssueFilter\n    $search: String\n    $labelId: ID\n  ) {\n    issuesCount(\n      includeArchived: $includeArchived\n      includeDeleted: $includeDeleted\n      filter: $filter\n      search: $search\n      labelId: $labelId\n    ) {\n      count\n      precision\n    }\n  }\n":
+    types.WorkspaceIssueCountDocument,
+  "\n  mutation CreateIssue($input: CreateIssueInput!) {\n    createIssue(input: $input) {\n      id\n    }\n  }\n":
+    types.CreateIssueDocument,
+  "\n  mutation UpdateIssue($id: ID!, $input: UpdateIssueInput!) {\n    updateIssue(id: $id, input: $input) {\n      id\n    }\n  }\n":
+    types.UpdateIssueDocument,
+  "\n  mutation ArchiveIssue($id: ID!) {\n    archiveIssue(id: $id) {\n      id\n    }\n  }\n":
+    types.ArchiveIssueDocument,
+  "\n  mutation MoveIssue($id: ID!, $input: MoveIssueInput!) {\n    moveIssue(id: $id, input: $input) {\n      id\n    }\n  }\n":
+    types.MoveIssueDocument,
+  "\n  mutation UnarchiveIssue($id: ID!) {\n    unarchiveIssue(id: $id) {\n      id\n    }\n  }\n":
+    types.UnarchiveIssueDocument,
+  "\n  mutation DeleteIssue($id: ID!) {\n    deleteIssue(id: $id)\n  }\n":
+    types.DeleteIssueDocument,
+  "\n  query IssueProjectChoices($after: String) {\n    projects(first: 30, after: $after) {\n      edges {\n        node {\n          id\n          name\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n":
+    types.IssueProjectChoicesDocument,
+  "\n  query WorkspaceLabels($after: String) {\n    labels(first: 20, after: $after) {\n      edges {\n        node {\n          id\n          name\n          color\n          description\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n":
+    types.WorkspaceLabelsDocument,
+  "\n  mutation CreateWorkspaceLabel($input: CreateLabelInput!) {\n    createLabel(input: $input) {\n      id\n    }\n  }\n":
+    types.CreateWorkspaceLabelDocument,
+  "\n  mutation UpdateWorkspaceLabel($id: ID!, $input: UpdateLabelInput!) {\n    updateLabel(id: $id, input: $input) {\n      id\n    }\n  }\n":
+    types.UpdateWorkspaceLabelDocument,
+  "\n  mutation DeleteWorkspaceLabel($id: ID!) {\n    deleteLabel(id: $id)\n  }\n":
+    types.DeleteWorkspaceLabelDocument,
+  "\n  query getCurrentWorkspaceFromWorkspaceLayout($workspaceSlug: String!) {\n    workspace(slug: $workspaceSlug) {\n      id\n      name\n      slug\n      createdAt\n      updatedAt\n    }\n    currentWorkspaceMember {\n      workspaceId\n      id\n      roles\n      permissions\n      type\n      status\n      name\n      email\n    }\n    currentAbilityRules {\n      actions\n      subjects\n      fields\n      conditions\n      inverted\n      reason\n    }\n  }\n":
     types.GetCurrentWorkspaceFromWorkspaceLayoutDocument,
   "\n  mutation setWorkspaceMemberPermissionsFromWorkspaceMemberRoute(\n    $id: ID!\n    $input: SetWorkspaceMemberPermissionsInput!\n  ) {\n    setWorkspaceMemberPermissions(id: $id, input: $input) {\n      id\n    }\n  }\n":
     types.SetWorkspaceMemberPermissionsFromWorkspaceMemberRouteDocument,
@@ -229,13 +344,37 @@ const documents: Documents = {
     types.GetWorkspaceMembersFromWorkspaceMembersRouteDocument,
   "\n  mutation cancelWorkspaceInvitationFromWorkspaceMembersRoute($id: ID!) {\n    cancelWorkspaceInvitation(id: $id) {\n      id\n    }\n  }\n":
     types.CancelWorkspaceInvitationFromWorkspaceMembersRouteDocument,
+  "\n  query WorkspaceProject($projectId: ID!, $after: String) {\n    project(id: $projectId) {\n      id\n      name\n      description\n      archivedAt\n      deletedAt\n      issues(first: 30, after: $after) {\n        edges {\n          node {\n            id\n            number\n            title\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n":
+    types.WorkspaceProjectDocument,
+  "\n  mutation CreateProject($input: CreateProjectInput!) {\n    createProject(input: $input) {\n      id\n    }\n  }\n":
+    types.CreateProjectDocument,
+  "\n  mutation UpdateProject($id: ID!, $input: UpdateProjectInput!) {\n    updateProject(id: $id, input: $input) {\n      id\n    }\n  }\n":
+    types.UpdateProjectDocument,
+  "\n  query WorkspaceProjects(\n    $after: String\n    $includeDeleted: Boolean!\n    $includeArchived: Boolean!\n    $filter: ProjectFilter\n  ) {\n    projects(\n      first: 30\n      after: $after\n      includeDeleted: $includeDeleted\n      includeArchived: $includeArchived\n      filter: $filter\n    ) {\n      edges {\n        node {\n          id\n          name\n          description\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n":
+    types.WorkspaceProjectsDocument,
+  "\n  query WorkspaceProjectCount(\n    $includeDeleted: Boolean!\n    $includeArchived: Boolean!\n    $filter: ProjectFilter\n  ) {\n    projectsCount(\n      includeDeleted: $includeDeleted\n      includeArchived: $includeArchived\n      filter: $filter\n    ) {\n      count\n      precision\n    }\n  }\n":
+    types.WorkspaceProjectCountDocument,
+  "\n  mutation ArchiveProject($id: ID!) {\n    archiveProject(id: $id) {\n      id\n    }\n  }\n":
+    types.ArchiveProjectDocument,
+  "\n  mutation DeleteProject($id: ID!) {\n    deleteProject(id: $id)\n  }\n":
+    types.DeleteProjectDocument,
+  "\n  mutation UnarchiveProject($id: ID!) {\n    unarchiveProject(id: $id) {\n      id\n    }\n  }\n":
+    types.UnarchiveProjectDocument,
   "\n  mutation updateWorkspaceFromSettingsRoute(\n    $id: ID!\n    $input: UpdateWorkspaceInput!\n  ) {\n    updateWorkspace(id: $id, input: $input) {\n      id\n    }\n  }\n":
     types.UpdateWorkspaceFromSettingsRouteDocument,
   "\n  mutation deleteWorkspaceFromSettingsRoute($id: ID!) {\n    deleteWorkspace(id: $id) {\n      id\n    }\n  }\n":
     types.DeleteWorkspaceFromSettingsRouteDocument,
   "\n  mutation leaveWorkspaceFromSettingsRoute {\n    leaveWorkspace {\n      memberId\n    }\n  }\n":
     types.LeaveWorkspaceFromSettingsRouteDocument,
-  "\n  query getFirstWorkspaceFromWorkspacesRoute {\n    currentUser {\n      workspaces(first: 1) {\n        edges {\n          node {\n            id\n          }\n        }\n      }\n    }\n  }\n":
+  "\n  query WorkspaceWorkflow {\n    selectedWorkspace {\n      id\n      states(first: 50) {\n        edges {\n          node {\n            id\n            name\n            color\n            description\n            type\n          }\n        }\n      }\n    }\n  }\n":
+    types.WorkspaceWorkflowDocument,
+  "\n  mutation CreateWorkflowState($input: CreateWorkflowStateInput!) {\n    createWorkflowState(input: $input) {\n      id\n    }\n  }\n":
+    types.CreateWorkflowStateDocument,
+  "\n  mutation UpdateWorkflowState($id: ID!, $input: UpdateWorkflowStateInput!) {\n    updateWorkflowState(id: $id, input: $input) {\n      id\n    }\n  }\n":
+    types.UpdateWorkflowStateDocument,
+  "\n  mutation MoveWorkflowState($id: ID!, $input: MoveWorkflowStateInput!) {\n    moveWorkflowState(id: $id, input: $input) {\n      id\n    }\n  }\n":
+    types.MoveWorkflowStateDocument,
+  "\n  query getFirstWorkspaceFromWorkspacesRoute {\n    currentUser {\n      workspaces(first: 1) {\n        edges {\n          node {\n            id\n            slug\n          }\n        }\n      }\n    }\n  }\n":
     types.GetFirstWorkspaceFromWorkspacesRouteDocument,
   "\n  mutation signInFromLoginForm($input: AuthSignInInput!) {\n    signIn(input: $input) {\n      user {\n        id\n      }\n    }\n  }\n":
     types.SignInFromLoginFormDocument,
@@ -255,7 +394,7 @@ const documents: Documents = {
     types.SendVerificationEmailFromVerifyEmailDocument,
   "\n  query getCurrentUserFromInviteRoute {\n    currentUser {\n      id\n      name\n      email\n    }\n  }\n":
     types.GetCurrentUserFromInviteRouteDocument,
-  "\n  query getWorkspaceInvitationFromInviteRoute($id: ID!) {\n    workspaceInvitation(id: $id) {\n      workspaceId\n      id\n      email\n      roles\n      status\n      expiresAt\n      workspace {\n        id\n        name\n      }\n    }\n  }\n":
+  "\n  query getWorkspaceInvitationFromInviteRoute($id: ID!) {\n    workspaceInvitation(id: $id) {\n      workspaceId\n      id\n      email\n      roles\n      status\n      expiresAt\n      workspace {\n        id\n        slug\n        name\n      }\n    }\n  }\n":
     types.GetWorkspaceInvitationFromInviteRouteDocument,
   "\n  mutation acceptWorkspaceInvitationFromInviteRoute($id: ID!) {\n    acceptWorkspaceInvitation(id: $id) {\n      id\n      memberId\n      workspaceId\n    }\n  }\n":
     types.AcceptWorkspaceInvitationFromInviteRouteDocument,
@@ -295,6 +434,8 @@ const documents: Documents = {
     types.RevokeSystemApiKeyDocument,
   "\n  query getPasswordPolicy {\n    passwordPolicy {\n      minLength\n      maxLength\n    }\n  }\n":
     types.GetPasswordPolicyDocument,
+  "\n  mutation RequestTemporaryUpload($input: [TemporaryFileUploadInput!]!) {\n    createTemporaryFileUploadUrls(input: $input) {\n      url\n      resourceUrl\n      fields {\n        name\n        value\n      }\n    }\n  }\n":
+    types.RequestTemporaryUploadDocument,
 };
 
 /**
@@ -417,8 +558,8 @@ export function graphql(
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(
-  source: "\n  query getWorkspacesFromWorkspaceSwitcher(\n    $first: Int\n    $after: String\n    $before: String\n    $query: String\n    $orderBy: WorkspaceOrder\n  ) {\n    currentUser {\n      workspaces(\n        first: $first\n        after: $after\n        before: $before\n        query: $query\n        orderBy: $orderBy\n      ) {\n        edges {\n          node {\n            id\n            name\n          }\n        }\n        pageInfo {\n          hasNextPage\n          hasPreviousPage\n          startCursor\n          endCursor\n        }\n      }\n    }\n  }\n",
-): (typeof documents)["\n  query getWorkspacesFromWorkspaceSwitcher(\n    $first: Int\n    $after: String\n    $before: String\n    $query: String\n    $orderBy: WorkspaceOrder\n  ) {\n    currentUser {\n      workspaces(\n        first: $first\n        after: $after\n        before: $before\n        query: $query\n        orderBy: $orderBy\n      ) {\n        edges {\n          node {\n            id\n            name\n          }\n        }\n        pageInfo {\n          hasNextPage\n          hasPreviousPage\n          startCursor\n          endCursor\n        }\n      }\n    }\n  }\n"];
+  source: "\n  query getWorkspacesFromWorkspaceSwitcher(\n    $first: Int\n    $after: String\n    $before: String\n    $query: String\n    $orderBy: WorkspaceOrder\n  ) {\n    currentUser {\n      workspaces(\n        first: $first\n        after: $after\n        before: $before\n        query: $query\n        orderBy: $orderBy\n      ) {\n        edges {\n          node {\n            id\n            slug\n            name\n          }\n        }\n        pageInfo {\n          hasNextPage\n          hasPreviousPage\n          startCursor\n          endCursor\n        }\n      }\n    }\n  }\n",
+): (typeof documents)["\n  query getWorkspacesFromWorkspaceSwitcher(\n    $first: Int\n    $after: String\n    $before: String\n    $query: String\n    $orderBy: WorkspaceOrder\n  ) {\n    currentUser {\n      workspaces(\n        first: $first\n        after: $after\n        before: $before\n        query: $query\n        orderBy: $orderBy\n      ) {\n        edges {\n          node {\n            id\n            slug\n            name\n          }\n        }\n        pageInfo {\n          hasNextPage\n          hasPreviousPage\n          startCursor\n          endCursor\n        }\n      }\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
@@ -543,8 +684,14 @@ export function graphql(
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(
-  source: "\n  query getWorkspacesFromUserWorkspacesRoute(\n    $after: String\n    $before: String\n    $first: Int\n    $last: Int\n    $orderBy: WorkspaceOrder\n    $query: String\n    $filter: WorkspaceFilter\n    $invitationFirst: Int\n    $invitationLast: Int\n    $invitationAfter: String\n    $invitationBefore: String\n  ) {\n    currentUser {\n      workspaces(\n        after: $after\n        before: $before\n        first: $first\n        last: $last\n        orderBy: $orderBy\n        query: $query\n        filter: $filter\n      ) {\n        edges {\n          node {\n            id\n            name\n            createdAt\n            updatedAt\n          }\n        }\n        pageInfo {\n          endCursor\n          hasNextPage\n          hasPreviousPage\n          startCursor\n        }\n      }\n    }\n    currentUser {\n      invitations(\n        first: $invitationFirst\n        last: $invitationLast\n        after: $invitationAfter\n        before: $invitationBefore\n        orderBy: { field: CREATED_AT, direction: DESC }\n      ) {\n        edges {\n          node {\n            workspaceId\n            id\n            roles\n            expiresAt\n            workspace {\n              id\n              name\n            }\n          }\n        }\n        pageInfo {\n          endCursor\n          startCursor\n          hasNextPage\n          hasPreviousPage\n        }\n      }\n    }\n  }\n",
-): (typeof documents)["\n  query getWorkspacesFromUserWorkspacesRoute(\n    $after: String\n    $before: String\n    $first: Int\n    $last: Int\n    $orderBy: WorkspaceOrder\n    $query: String\n    $filter: WorkspaceFilter\n    $invitationFirst: Int\n    $invitationLast: Int\n    $invitationAfter: String\n    $invitationBefore: String\n  ) {\n    currentUser {\n      workspaces(\n        after: $after\n        before: $before\n        first: $first\n        last: $last\n        orderBy: $orderBy\n        query: $query\n        filter: $filter\n      ) {\n        edges {\n          node {\n            id\n            name\n            createdAt\n            updatedAt\n          }\n        }\n        pageInfo {\n          endCursor\n          hasNextPage\n          hasPreviousPage\n          startCursor\n        }\n      }\n    }\n    currentUser {\n      invitations(\n        first: $invitationFirst\n        last: $invitationLast\n        after: $invitationAfter\n        before: $invitationBefore\n        orderBy: { field: CREATED_AT, direction: DESC }\n      ) {\n        edges {\n          node {\n            workspaceId\n            id\n            roles\n            expiresAt\n            workspace {\n              id\n              name\n            }\n          }\n        }\n        pageInfo {\n          endCursor\n          startCursor\n          hasNextPage\n          hasPreviousPage\n        }\n      }\n    }\n  }\n"];
+  source: "\n  query CreatedWorkspaceSlug($id: ID!) {\n    workspace(id: $id) {\n      id\n      slug\n    }\n  }\n",
+): (typeof documents)["\n  query CreatedWorkspaceSlug($id: ID!) {\n    workspace(id: $id) {\n      id\n      slug\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  query getWorkspacesFromUserWorkspacesRoute(\n    $after: String\n    $before: String\n    $first: Int\n    $last: Int\n    $orderBy: WorkspaceOrder\n    $query: String\n    $filter: WorkspaceFilter\n    $invitationFirst: Int\n    $invitationLast: Int\n    $invitationAfter: String\n    $invitationBefore: String\n  ) {\n    currentUser {\n      workspaces(\n        after: $after\n        before: $before\n        first: $first\n        last: $last\n        orderBy: $orderBy\n        query: $query\n        filter: $filter\n      ) {\n        edges {\n          node {\n            id\n            slug\n            name\n            createdAt\n            updatedAt\n          }\n        }\n        pageInfo {\n          endCursor\n          hasNextPage\n          hasPreviousPage\n          startCursor\n        }\n      }\n    }\n    currentUser {\n      invitations(\n        first: $invitationFirst\n        last: $invitationLast\n        after: $invitationAfter\n        before: $invitationBefore\n        orderBy: { field: CREATED_AT, direction: DESC }\n      ) {\n        edges {\n          node {\n            workspaceId\n            id\n            roles\n            expiresAt\n            workspace {\n              id\n              name\n            }\n          }\n        }\n        pageInfo {\n          endCursor\n          startCursor\n          hasNextPage\n          hasPreviousPage\n        }\n      }\n    }\n  }\n",
+): (typeof documents)["\n  query getWorkspacesFromUserWorkspacesRoute(\n    $after: String\n    $before: String\n    $first: Int\n    $last: Int\n    $orderBy: WorkspaceOrder\n    $query: String\n    $filter: WorkspaceFilter\n    $invitationFirst: Int\n    $invitationLast: Int\n    $invitationAfter: String\n    $invitationBefore: String\n  ) {\n    currentUser {\n      workspaces(\n        after: $after\n        before: $before\n        first: $first\n        last: $last\n        orderBy: $orderBy\n        query: $query\n        filter: $filter\n      ) {\n        edges {\n          node {\n            id\n            slug\n            name\n            createdAt\n            updatedAt\n          }\n        }\n        pageInfo {\n          endCursor\n          hasNextPage\n          hasPreviousPage\n          startCursor\n        }\n      }\n    }\n    currentUser {\n      invitations(\n        first: $invitationFirst\n        last: $invitationLast\n        after: $invitationAfter\n        before: $invitationBefore\n        orderBy: { field: CREATED_AT, direction: DESC }\n      ) {\n        edges {\n          node {\n            workspaceId\n            id\n            roles\n            expiresAt\n            workspace {\n              id\n              name\n            }\n          }\n        }\n        pageInfo {\n          endCursor\n          startCursor\n          hasNextPage\n          hasPreviousPage\n        }\n      }\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
@@ -557,6 +704,30 @@ export function graphql(
 export function graphql(
   source: "\n  mutation rejectWorkspaceInvitationFromUserWorkspacesRoute($id: ID!) {\n    rejectWorkspaceInvitation(id: $id) {\n      id\n    }\n  }\n",
 ): (typeof documents)["\n  mutation rejectWorkspaceInvitationFromUserWorkspacesRoute($id: ID!) {\n    rejectWorkspaceInvitation(id: $id) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  query WorkspaceAgentSkillsList($after: String) {\n    agentSkills(first: 20, after: $after) {\n      edges {\n        node {\n          id\n          name\n          title\n          description\n          instructions\n          member {\n            id\n          }\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n",
+): (typeof documents)["\n  query WorkspaceAgentSkillsList($after: String) {\n    agentSkills(first: 20, after: $after) {\n      edges {\n        node {\n          id\n          name\n          title\n          description\n          instructions\n          member {\n            id\n          }\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  mutation CreateWorkspaceAgentSkill($input: CreateAgentSkillInput!) {\n    createAgentSkill(input: $input) {\n      id\n    }\n  }\n",
+): (typeof documents)["\n  mutation CreateWorkspaceAgentSkill($input: CreateAgentSkillInput!) {\n    createAgentSkill(input: $input) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  mutation UpdateWorkspaceAgentSkill($id: ID!, $input: UpdateAgentSkillInput!) {\n    updateAgentSkill(id: $id, input: $input) {\n      id\n    }\n  }\n",
+): (typeof documents)["\n  mutation UpdateWorkspaceAgentSkill($id: ID!, $input: UpdateAgentSkillInput!) {\n    updateAgentSkill(id: $id, input: $input) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  mutation DeleteWorkspaceAgentSkill($id: ID!) {\n    deleteAgentSkill(id: $id)\n  }\n",
+): (typeof documents)["\n  mutation DeleteWorkspaceAgentSkill($id: ID!) {\n    deleteAgentSkill(id: $id)\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
@@ -597,8 +768,182 @@ export function graphql(
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(
-  source: "\n  query getCurrentWorkspaceFromWorkspaceLayout($workspaceId: ID!) {\n    workspace(id: $workspaceId) {\n      id\n      name\n      slug\n      createdAt\n      updatedAt\n    }\n    currentWorkspaceMember {\n      workspaceId\n      id\n      roles\n      permissions\n      type\n      status\n      name\n      email\n    }\n    currentAbilityRules {\n      actions\n      subjects\n      fields\n      conditions\n      inverted\n      reason\n    }\n  }\n",
-): (typeof documents)["\n  query getCurrentWorkspaceFromWorkspaceLayout($workspaceId: ID!) {\n    workspace(id: $workspaceId) {\n      id\n      name\n      slug\n      createdAt\n      updatedAt\n    }\n    currentWorkspaceMember {\n      workspaceId\n      id\n      roles\n      permissions\n      type\n      status\n      name\n      email\n    }\n    currentAbilityRules {\n      actions\n      subjects\n      fields\n      conditions\n      inverted\n      reason\n    }\n  }\n"];
+  source: "\n  query WorkspaceFiles($after: String, $used: Boolean) {\n    files(first: 20, after: $after, used: $used) {\n      edges {\n        node {\n          id\n          filename\n          url\n          mimeType\n          size\n          alt\n          isUsed\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n",
+): (typeof documents)["\n  query WorkspaceFiles($after: String, $used: Boolean) {\n    files(first: 20, after: $after, used: $used) {\n      edges {\n        node {\n          id\n          filename\n          url\n          mimeType\n          size\n          alt\n          isUsed\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  mutation SaveWorkspaceFile($input: CreateFileInput!) {\n    createFile(input: $input) {\n      id\n    }\n  }\n",
+): (typeof documents)["\n  mutation SaveWorkspaceFile($input: CreateFileInput!) {\n    createFile(input: $input) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  mutation UpdateWorkspaceFile($id: ID!, $input: UpdateFileInput!) {\n    updateFile(id: $id, input: $input) {\n      id\n    }\n  }\n",
+): (typeof documents)["\n  mutation UpdateWorkspaceFile($id: ID!, $input: UpdateFileInput!) {\n    updateFile(id: $id, input: $input) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  mutation DeleteWorkspaceFile($id: ID!) {\n    deleteFile(id: $id)\n  }\n",
+): (typeof documents)["\n  mutation DeleteWorkspaceFile($id: ID!) {\n    deleteFile(id: $id)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  query IssueComments($issueId: ID!, $after: String, $showFiles: Boolean!) {\n    issue(id: $issueId) {\n      id\n      comments(first: 15, after: $after) {\n        edges {\n          node {\n            id\n            body\n            createdAt\n            createdBy {\n              id\n              name\n            }\n            files(first: 20) @include(if: $showFiles) {\n              edges {\n                node {\n                  id\n                  filename\n                  url\n                }\n              }\n            }\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n",
+): (typeof documents)["\n  query IssueComments($issueId: ID!, $after: String, $showFiles: Boolean!) {\n    issue(id: $issueId) {\n      id\n      comments(first: 15, after: $after) {\n        edges {\n          node {\n            id\n            body\n            createdAt\n            createdBy {\n              id\n              name\n            }\n            files(first: 20) @include(if: $showFiles) {\n              edges {\n                node {\n                  id\n                  filename\n                  url\n                }\n              }\n            }\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  mutation PostIssueComment($input: CreateCommentInput!) {\n    createComment(input: $input) {\n      id\n    }\n  }\n",
+): (typeof documents)["\n  mutation PostIssueComment($input: CreateCommentInput!) {\n    createComment(input: $input) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  mutation EditIssueComment($id: ID!, $input: UpdateCommentInput!) {\n    updateComment(id: $id, input: $input) {\n      id\n    }\n  }\n",
+): (typeof documents)["\n  mutation EditIssueComment($id: ID!, $input: UpdateCommentInput!) {\n    updateComment(id: $id, input: $input) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  mutation RemoveIssueComment($id: ID!) {\n    deleteComment(id: $id)\n  }\n",
+): (typeof documents)["\n  mutation RemoveIssueComment($id: ID!) {\n    deleteComment(id: $id)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  query IssueAttachments($issueId: ID!, $after: String) {\n    issue(id: $issueId) {\n      id\n      files(first: 20, after: $after) {\n        edges {\n          node {\n            id\n            filename\n            url\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n",
+): (typeof documents)["\n  query IssueAttachments($issueId: ID!, $after: String) {\n    issue(id: $issueId) {\n      id\n      files(first: 20, after: $after) {\n        edges {\n          node {\n            id\n            filename\n            url\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  query AssignedIssueLabels($issueId: ID!) {\n    issue(id: $issueId) {\n      id\n      labels(first: 100) {\n        edges {\n          node {\n            id\n            name\n            color\n          }\n        }\n      }\n    }\n  }\n",
+): (typeof documents)["\n  query AssignedIssueLabels($issueId: ID!) {\n    issue(id: $issueId) {\n      id\n      labels(first: 100) {\n        edges {\n          node {\n            id\n            name\n            color\n          }\n        }\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  query IssueLabelChoices($after: String) {\n    labels(first: 20, after: $after) {\n      edges {\n        node {\n          id\n          name\n          color\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n",
+): (typeof documents)["\n  query IssueLabelChoices($after: String) {\n    labels(first: 20, after: $after) {\n      edges {\n        node {\n          id\n          name\n          color\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  mutation AssignIssueLabels($input: SetIssueLabelsInput!) {\n    setIssueLabels(input: $input) {\n      id\n      name\n      color\n    }\n  }\n",
+): (typeof documents)["\n  mutation AssignIssueLabels($input: SetIssueLabelsInput!) {\n    setIssueLabels(input: $input) {\n      id\n      name\n      color\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  query IssueDetails($id: ID!) {\n    issue(id: $id) {\n      id\n      title\n      number\n      description\n      archivedAt\n      deletedAt\n      dueDate\n      assignee {\n        id\n        name\n      }\n      state {\n        id\n        name\n        type\n      }\n    }\n  }\n",
+): (typeof documents)["\n  query IssueDetails($id: ID!) {\n    issue(id: $id) {\n      id\n      title\n      number\n      description\n      archivedAt\n      deletedAt\n      dueDate\n      assignee {\n        id\n        name\n      }\n      state {\n        id\n        name\n        type\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  query IssueAssigneeChoices($after: String, $filter: WorkspaceMemberFilter) {\n    selectedWorkspace {\n      id\n      members(first: 30, after: $after, filter: $filter) {\n        edges {\n          node {\n            id\n            name\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n",
+): (typeof documents)["\n  query IssueAssigneeChoices($after: String, $filter: WorkspaceMemberFilter) {\n    selectedWorkspace {\n      id\n      members(first: 30, after: $after, filter: $filter) {\n        edges {\n          node {\n            id\n            name\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  query IssueFilterLabels($after: String) {\n    labels(first: 30, after: $after) {\n      edges {\n        node {\n          id\n          name\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n",
+): (typeof documents)["\n  query IssueFilterLabels($after: String) {\n    labels(first: 30, after: $after) {\n      edges {\n        node {\n          id\n          name\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  query IssueWorkspaceStates {\n    selectedWorkspace {\n      id\n      states(first: 100) {\n        edges {\n          node {\n            id\n            type\n            name\n          }\n        }\n      }\n    }\n  }\n",
+): (typeof documents)["\n  query IssueWorkspaceStates {\n    selectedWorkspace {\n      id\n      states(first: 100) {\n        edges {\n          node {\n            id\n            type\n            name\n          }\n        }\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  query WorkspaceIssueList(\n    $after: String\n    $orderBy: IssueOrder!\n    $includeArchived: Boolean!\n    $includeDeleted: Boolean!\n    $filter: IssueFilter\n    $search: String\n    $labelId: ID\n  ) {\n    issues(\n      includeArchived: $includeArchived\n      includeDeleted: $includeDeleted\n      filter: $filter\n      search: $search\n      labelId: $labelId\n      first: 30\n      after: $after\n      orderBy: $orderBy\n    ) {\n      edges {\n        node {\n          id\n          number\n          title\n          description\n          dueDate\n          assignee {\n            id\n            name\n          }\n          state {\n            id\n            type\n            name\n          }\n          priority\n          project {\n            id\n            name\n          }\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n",
+): (typeof documents)["\n  query WorkspaceIssueList(\n    $after: String\n    $orderBy: IssueOrder!\n    $includeArchived: Boolean!\n    $includeDeleted: Boolean!\n    $filter: IssueFilter\n    $search: String\n    $labelId: ID\n  ) {\n    issues(\n      includeArchived: $includeArchived\n      includeDeleted: $includeDeleted\n      filter: $filter\n      search: $search\n      labelId: $labelId\n      first: 30\n      after: $after\n      orderBy: $orderBy\n    ) {\n      edges {\n        node {\n          id\n          number\n          title\n          description\n          dueDate\n          assignee {\n            id\n            name\n          }\n          state {\n            id\n            type\n            name\n          }\n          priority\n          project {\n            id\n            name\n          }\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  query WorkspaceIssueCount(\n    $includeArchived: Boolean!\n    $includeDeleted: Boolean!\n    $filter: IssueFilter\n    $search: String\n    $labelId: ID\n  ) {\n    issuesCount(\n      includeArchived: $includeArchived\n      includeDeleted: $includeDeleted\n      filter: $filter\n      search: $search\n      labelId: $labelId\n    ) {\n      count\n      precision\n    }\n  }\n",
+): (typeof documents)["\n  query WorkspaceIssueCount(\n    $includeArchived: Boolean!\n    $includeDeleted: Boolean!\n    $filter: IssueFilter\n    $search: String\n    $labelId: ID\n  ) {\n    issuesCount(\n      includeArchived: $includeArchived\n      includeDeleted: $includeDeleted\n      filter: $filter\n      search: $search\n      labelId: $labelId\n    ) {\n      count\n      precision\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  mutation CreateIssue($input: CreateIssueInput!) {\n    createIssue(input: $input) {\n      id\n    }\n  }\n",
+): (typeof documents)["\n  mutation CreateIssue($input: CreateIssueInput!) {\n    createIssue(input: $input) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  mutation UpdateIssue($id: ID!, $input: UpdateIssueInput!) {\n    updateIssue(id: $id, input: $input) {\n      id\n    }\n  }\n",
+): (typeof documents)["\n  mutation UpdateIssue($id: ID!, $input: UpdateIssueInput!) {\n    updateIssue(id: $id, input: $input) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  mutation ArchiveIssue($id: ID!) {\n    archiveIssue(id: $id) {\n      id\n    }\n  }\n",
+): (typeof documents)["\n  mutation ArchiveIssue($id: ID!) {\n    archiveIssue(id: $id) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  mutation MoveIssue($id: ID!, $input: MoveIssueInput!) {\n    moveIssue(id: $id, input: $input) {\n      id\n    }\n  }\n",
+): (typeof documents)["\n  mutation MoveIssue($id: ID!, $input: MoveIssueInput!) {\n    moveIssue(id: $id, input: $input) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  mutation UnarchiveIssue($id: ID!) {\n    unarchiveIssue(id: $id) {\n      id\n    }\n  }\n",
+): (typeof documents)["\n  mutation UnarchiveIssue($id: ID!) {\n    unarchiveIssue(id: $id) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  mutation DeleteIssue($id: ID!) {\n    deleteIssue(id: $id)\n  }\n",
+): (typeof documents)["\n  mutation DeleteIssue($id: ID!) {\n    deleteIssue(id: $id)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  query IssueProjectChoices($after: String) {\n    projects(first: 30, after: $after) {\n      edges {\n        node {\n          id\n          name\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n",
+): (typeof documents)["\n  query IssueProjectChoices($after: String) {\n    projects(first: 30, after: $after) {\n      edges {\n        node {\n          id\n          name\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  query WorkspaceLabels($after: String) {\n    labels(first: 20, after: $after) {\n      edges {\n        node {\n          id\n          name\n          color\n          description\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n",
+): (typeof documents)["\n  query WorkspaceLabels($after: String) {\n    labels(first: 20, after: $after) {\n      edges {\n        node {\n          id\n          name\n          color\n          description\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  mutation CreateWorkspaceLabel($input: CreateLabelInput!) {\n    createLabel(input: $input) {\n      id\n    }\n  }\n",
+): (typeof documents)["\n  mutation CreateWorkspaceLabel($input: CreateLabelInput!) {\n    createLabel(input: $input) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  mutation UpdateWorkspaceLabel($id: ID!, $input: UpdateLabelInput!) {\n    updateLabel(id: $id, input: $input) {\n      id\n    }\n  }\n",
+): (typeof documents)["\n  mutation UpdateWorkspaceLabel($id: ID!, $input: UpdateLabelInput!) {\n    updateLabel(id: $id, input: $input) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  mutation DeleteWorkspaceLabel($id: ID!) {\n    deleteLabel(id: $id)\n  }\n",
+): (typeof documents)["\n  mutation DeleteWorkspaceLabel($id: ID!) {\n    deleteLabel(id: $id)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  query getCurrentWorkspaceFromWorkspaceLayout($workspaceSlug: String!) {\n    workspace(slug: $workspaceSlug) {\n      id\n      name\n      slug\n      createdAt\n      updatedAt\n    }\n    currentWorkspaceMember {\n      workspaceId\n      id\n      roles\n      permissions\n      type\n      status\n      name\n      email\n    }\n    currentAbilityRules {\n      actions\n      subjects\n      fields\n      conditions\n      inverted\n      reason\n    }\n  }\n",
+): (typeof documents)["\n  query getCurrentWorkspaceFromWorkspaceLayout($workspaceSlug: String!) {\n    workspace(slug: $workspaceSlug) {\n      id\n      name\n      slug\n      createdAt\n      updatedAt\n    }\n    currentWorkspaceMember {\n      workspaceId\n      id\n      roles\n      permissions\n      type\n      status\n      name\n      email\n    }\n    currentAbilityRules {\n      actions\n      subjects\n      fields\n      conditions\n      inverted\n      reason\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
@@ -675,6 +1020,54 @@ export function graphql(
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(
+  source: "\n  query WorkspaceProject($projectId: ID!, $after: String) {\n    project(id: $projectId) {\n      id\n      name\n      description\n      archivedAt\n      deletedAt\n      issues(first: 30, after: $after) {\n        edges {\n          node {\n            id\n            number\n            title\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n",
+): (typeof documents)["\n  query WorkspaceProject($projectId: ID!, $after: String) {\n    project(id: $projectId) {\n      id\n      name\n      description\n      archivedAt\n      deletedAt\n      issues(first: 30, after: $after) {\n        edges {\n          node {\n            id\n            number\n            title\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  mutation CreateProject($input: CreateProjectInput!) {\n    createProject(input: $input) {\n      id\n    }\n  }\n",
+): (typeof documents)["\n  mutation CreateProject($input: CreateProjectInput!) {\n    createProject(input: $input) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  mutation UpdateProject($id: ID!, $input: UpdateProjectInput!) {\n    updateProject(id: $id, input: $input) {\n      id\n    }\n  }\n",
+): (typeof documents)["\n  mutation UpdateProject($id: ID!, $input: UpdateProjectInput!) {\n    updateProject(id: $id, input: $input) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  query WorkspaceProjects(\n    $after: String\n    $includeDeleted: Boolean!\n    $includeArchived: Boolean!\n    $filter: ProjectFilter\n  ) {\n    projects(\n      first: 30\n      after: $after\n      includeDeleted: $includeDeleted\n      includeArchived: $includeArchived\n      filter: $filter\n    ) {\n      edges {\n        node {\n          id\n          name\n          description\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n",
+): (typeof documents)["\n  query WorkspaceProjects(\n    $after: String\n    $includeDeleted: Boolean!\n    $includeArchived: Boolean!\n    $filter: ProjectFilter\n  ) {\n    projects(\n      first: 30\n      after: $after\n      includeDeleted: $includeDeleted\n      includeArchived: $includeArchived\n      filter: $filter\n    ) {\n      edges {\n        node {\n          id\n          name\n          description\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  query WorkspaceProjectCount(\n    $includeDeleted: Boolean!\n    $includeArchived: Boolean!\n    $filter: ProjectFilter\n  ) {\n    projectsCount(\n      includeDeleted: $includeDeleted\n      includeArchived: $includeArchived\n      filter: $filter\n    ) {\n      count\n      precision\n    }\n  }\n",
+): (typeof documents)["\n  query WorkspaceProjectCount(\n    $includeDeleted: Boolean!\n    $includeArchived: Boolean!\n    $filter: ProjectFilter\n  ) {\n    projectsCount(\n      includeDeleted: $includeDeleted\n      includeArchived: $includeArchived\n      filter: $filter\n    ) {\n      count\n      precision\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  mutation ArchiveProject($id: ID!) {\n    archiveProject(id: $id) {\n      id\n    }\n  }\n",
+): (typeof documents)["\n  mutation ArchiveProject($id: ID!) {\n    archiveProject(id: $id) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  mutation DeleteProject($id: ID!) {\n    deleteProject(id: $id)\n  }\n",
+): (typeof documents)["\n  mutation DeleteProject($id: ID!) {\n    deleteProject(id: $id)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  mutation UnarchiveProject($id: ID!) {\n    unarchiveProject(id: $id) {\n      id\n    }\n  }\n",
+): (typeof documents)["\n  mutation UnarchiveProject($id: ID!) {\n    unarchiveProject(id: $id) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
   source: "\n  mutation updateWorkspaceFromSettingsRoute(\n    $id: ID!\n    $input: UpdateWorkspaceInput!\n  ) {\n    updateWorkspace(id: $id, input: $input) {\n      id\n    }\n  }\n",
 ): (typeof documents)["\n  mutation updateWorkspaceFromSettingsRoute(\n    $id: ID!\n    $input: UpdateWorkspaceInput!\n  ) {\n    updateWorkspace(id: $id, input: $input) {\n      id\n    }\n  }\n"];
 /**
@@ -693,8 +1086,32 @@ export function graphql(
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(
-  source: "\n  query getFirstWorkspaceFromWorkspacesRoute {\n    currentUser {\n      workspaces(first: 1) {\n        edges {\n          node {\n            id\n          }\n        }\n      }\n    }\n  }\n",
-): (typeof documents)["\n  query getFirstWorkspaceFromWorkspacesRoute {\n    currentUser {\n      workspaces(first: 1) {\n        edges {\n          node {\n            id\n          }\n        }\n      }\n    }\n  }\n"];
+  source: "\n  query WorkspaceWorkflow {\n    selectedWorkspace {\n      id\n      states(first: 50) {\n        edges {\n          node {\n            id\n            name\n            color\n            description\n            type\n          }\n        }\n      }\n    }\n  }\n",
+): (typeof documents)["\n  query WorkspaceWorkflow {\n    selectedWorkspace {\n      id\n      states(first: 50) {\n        edges {\n          node {\n            id\n            name\n            color\n            description\n            type\n          }\n        }\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  mutation CreateWorkflowState($input: CreateWorkflowStateInput!) {\n    createWorkflowState(input: $input) {\n      id\n    }\n  }\n",
+): (typeof documents)["\n  mutation CreateWorkflowState($input: CreateWorkflowStateInput!) {\n    createWorkflowState(input: $input) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  mutation UpdateWorkflowState($id: ID!, $input: UpdateWorkflowStateInput!) {\n    updateWorkflowState(id: $id, input: $input) {\n      id\n    }\n  }\n",
+): (typeof documents)["\n  mutation UpdateWorkflowState($id: ID!, $input: UpdateWorkflowStateInput!) {\n    updateWorkflowState(id: $id, input: $input) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  mutation MoveWorkflowState($id: ID!, $input: MoveWorkflowStateInput!) {\n    moveWorkflowState(id: $id, input: $input) {\n      id\n    }\n  }\n",
+): (typeof documents)["\n  mutation MoveWorkflowState($id: ID!, $input: MoveWorkflowStateInput!) {\n    moveWorkflowState(id: $id, input: $input) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  query getFirstWorkspaceFromWorkspacesRoute {\n    currentUser {\n      workspaces(first: 1) {\n        edges {\n          node {\n            id\n            slug\n          }\n        }\n      }\n    }\n  }\n",
+): (typeof documents)["\n  query getFirstWorkspaceFromWorkspacesRoute {\n    currentUser {\n      workspaces(first: 1) {\n        edges {\n          node {\n            id\n            slug\n          }\n        }\n      }\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
@@ -753,8 +1170,8 @@ export function graphql(
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(
-  source: "\n  query getWorkspaceInvitationFromInviteRoute($id: ID!) {\n    workspaceInvitation(id: $id) {\n      workspaceId\n      id\n      email\n      roles\n      status\n      expiresAt\n      workspace {\n        id\n        name\n      }\n    }\n  }\n",
-): (typeof documents)["\n  query getWorkspaceInvitationFromInviteRoute($id: ID!) {\n    workspaceInvitation(id: $id) {\n      workspaceId\n      id\n      email\n      roles\n      status\n      expiresAt\n      workspace {\n        id\n        name\n      }\n    }\n  }\n"];
+  source: "\n  query getWorkspaceInvitationFromInviteRoute($id: ID!) {\n    workspaceInvitation(id: $id) {\n      workspaceId\n      id\n      email\n      roles\n      status\n      expiresAt\n      workspace {\n        id\n        slug\n        name\n      }\n    }\n  }\n",
+): (typeof documents)["\n  query getWorkspaceInvitationFromInviteRoute($id: ID!) {\n    workspaceInvitation(id: $id) {\n      workspaceId\n      id\n      email\n      roles\n      status\n      expiresAt\n      workspace {\n        id\n        slug\n        name\n      }\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
@@ -869,6 +1286,12 @@ export function graphql(
 export function graphql(
   source: "\n  query getPasswordPolicy {\n    passwordPolicy {\n      minLength\n      maxLength\n    }\n  }\n",
 ): (typeof documents)["\n  query getPasswordPolicy {\n    passwordPolicy {\n      minLength\n      maxLength\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  mutation RequestTemporaryUpload($input: [TemporaryFileUploadInput!]!) {\n    createTemporaryFileUploadUrls(input: $input) {\n      url\n      resourceUrl\n      fields {\n        name\n        value\n      }\n    }\n  }\n",
+): (typeof documents)["\n  mutation RequestTemporaryUpload($input: [TemporaryFileUploadInput!]!) {\n    createTemporaryFileUploadUrls(input: $input) {\n      url\n      resourceUrl\n      fields {\n        name\n        value\n      }\n    }\n  }\n"];
 
 export function graphql(source: string) {
   return (documents as any)[source] ?? {};

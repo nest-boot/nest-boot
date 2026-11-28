@@ -31,7 +31,7 @@ async function prepareWorkspace(
     );
     keys.push(data.createWorkspaceApiKey.entity);
   }
-  const path = `/workspaces/${workspace.id}/api-keys`;
+  const path = `/workspaces/${workspace.slug}/api-keys`;
   const searchQuery = keys.map(({ name }) => JSON.stringify(name)).join(" OR ");
   const params = new URLSearchParams({
     query: searchQuery,

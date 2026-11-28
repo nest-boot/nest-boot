@@ -37,7 +37,7 @@ for (const kind of ["profile", "workspace"] as const) {
         ? await createWorkspaceByApi(page, "Original workspace")
         : undefined;
     await page.goto(
-      workspace ? `/workspaces/${workspace.id}/settings` : "/user/profile",
+      workspace ? `/workspaces/${workspace.slug}/settings` : "/user/profile",
     );
     const operation = workspace
       ? "updateWorkspaceFromSettingsRoute"
@@ -98,7 +98,7 @@ test("changing a workspace slug preserves its externally updated name", async ({
     name: "Workspace owner",
   });
   const workspace = await createWorkspaceByApi(page, "Original workspace");
-  await page.goto(`/workspaces/${workspace.id}/settings`);
+  await page.goto(`/workspaces/${workspace.slug}/settings`);
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue(
     "Original workspace",
   );
@@ -194,7 +194,7 @@ test("member name edits preserve a concurrent contact email change", async ({
     currentWorkspaceMember: { id: string };
   }>(page.request, "query { currentWorkspaceMember { id } }", {}, headers);
   const id = currentWorkspaceMember.id;
-  await page.goto(`/workspaces/${workspace.id}/members/${id}`);
+  await page.goto(`/workspaces/${workspace.slug}/members/${id}`);
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue(
     "Original member",
   );

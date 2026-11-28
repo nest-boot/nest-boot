@@ -5,6 +5,7 @@ import { useMutation } from "@apollo/client/react";
 import { useTranslation } from "react-i18next";
 import { defaultFormOptions, handleFieldBlur, submitForm } from "@/lib/form";
 import { getFormErrorMessage } from "@/lib/form-errors";
+import { refreshAfterMutation } from "@/lib/refresh-after-mutation";
 import { useAuthUserContext } from "@/app/_authenticated/contexts/auth-user-context";
 import { workspaceSearchSchema } from "@/schemas/workspace-search-schema";
 import { workspacesResourceKey } from "@/lib/resource-keys";
@@ -33,6 +34,15 @@ const CREATE_WORKSPACE_FROM_CREATE_WORKSPACE_ROUTE = graphql(`
   }
 `);
 
+const CREATED_WORKSPACE_SLUG = graphql(`
+  query CreatedWorkspaceSlug($id: ID!) {
+    workspace(id: $id) {
+      id
+      slug
+    }
+  }
+`);
+
 export const Route = createFileRoute("/_authenticated/user/workspaces/create/")(
   {
     component: CreateWorkspaceComponent,
@@ -48,7 +58,7 @@ function CreateWorkspaceComponent() {
   });
   const navigate = Route.useNavigate();
 
-  const [createWorkspace] = useMutation(
+  const [createWorkspace, { client }] = useMutation(
     CREATE_WORKSPACE_FROM_CREATE_WORKSPACE_ROUTE,
   );
 
@@ -76,12 +86,23 @@ function CreateWorkspaceComponent() {
             },
           },
         });
-        if (!data?.createWorkspace.id)
-          throw new Error(t("workspace:create.failed"));
-        await navigate({
-          to: `/workspaces/$workspaceId`,
-          params: { workspaceId: data.createWorkspace.id },
-          reloadDocument: true,
+        const id = data?.createWorkspace.id;
+        if (!id) throw new Error(t("workspace:create.failed"));
+        formApi.reset();
+        await refreshAfterMutation(async () => {
+          const { data: created } = await client.query({
+            query: CREATED_WORKSPACE_SLUG,
+            variables: { id },
+            context: { headers: { "x-workspace": id } },
+            fetchPolicy: "network-only",
+          });
+          if (!created?.workspace)
+            throw new Error(t("workspace:create.failed"));
+          await navigate({
+            to: "/workspaces/$workspaceSlug",
+            params: { workspaceSlug: created.workspace.slug },
+            reloadDocument: true,
+          });
         });
       } catch {
         formApi.setErrorMap({

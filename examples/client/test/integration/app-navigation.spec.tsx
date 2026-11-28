@@ -9,43 +9,11 @@ import { UserSidebar } from "@/app/_authenticated/user/components/user-sidebar";
 import { Layout, LayoutContent } from "@/components/thread-ui/layout";
 import { AbilityProvider } from "@/contexts/ability-context";
 import { graphql } from "@/gql";
+import { GetWorkspacesFromWorkspaceSwitcherDocument } from "@/gql/graphql";
 import { createAbility } from "@/lib/ability";
 import { ensureTestI18n, renderWithRouter } from "./test-providers";
 import type { MockedResponse } from "@apollo/client/testing";
 import type { Workspace } from "@/components/thread-ui/sidebar-account-menu";
-
-const GET_WORKSPACES_FROM_WORKSPACE_SWITCHER = graphql(`
-  query getWorkspacesFromWorkspaceSwitcher(
-    $first: Int
-    $after: String
-    $before: String
-    $query: String
-    $orderBy: WorkspaceOrder
-  ) {
-    currentUser {
-      workspaces(
-        first: $first
-        after: $after
-        before: $before
-        query: $query
-        orderBy: $orderBy
-      ) {
-        edges {
-          node {
-            id
-            name
-          }
-        }
-        pageInfo {
-          hasNextPage
-          hasPreviousPage
-          startCursor
-          endCursor
-        }
-      }
-    }
-  }
-`);
 
 const SIGN_OUT_MUTATION = graphql(`
   mutation signOutFromSidebarUser {
@@ -171,7 +139,7 @@ describe("UserSidebar, AdminSidebar, AppAccountMenu, and WorkspaceMenu integrati
           mocks={[
             {
               request: {
-                query: GET_WORKSPACES_FROM_WORKSPACE_SWITCHER,
+                query: GetWorkspacesFromWorkspaceSwitcherDocument,
                 variables: { first: 10 },
               },
               result: () => {
@@ -201,7 +169,7 @@ describe("UserSidebar, AdminSidebar, AppAccountMenu, and WorkspaceMenu integrati
     const workspaceMocks: Array<MockedResponse> = [
       {
         request: {
-          query: GET_WORKSPACES_FROM_WORKSPACE_SWITCHER,
+          query: GetWorkspacesFromWorkspaceSwitcherDocument,
           variables: { first: 10 },
         },
         result: {
@@ -210,7 +178,7 @@ describe("UserSidebar, AdminSidebar, AppAccountMenu, and WorkspaceMenu integrati
       },
       {
         request: {
-          query: GET_WORKSPACES_FROM_WORKSPACE_SWITCHER,
+          query: GetWorkspacesFromWorkspaceSwitcherDocument,
           variables: { first: 10 },
         },
         result: {
@@ -225,6 +193,7 @@ describe("UserSidebar, AdminSidebar, AppAccountMenu, and WorkspaceMenu integrati
                     node: {
                       __typename: "Workspace",
                       id: "ws-1",
+                      slug: "alpha-workspace",
                       name: "Alpha Workspace",
                     },
                   },
@@ -243,7 +212,7 @@ describe("UserSidebar, AdminSidebar, AppAccountMenu, and WorkspaceMenu integrati
       },
       {
         request: {
-          query: GET_WORKSPACES_FROM_WORKSPACE_SWITCHER,
+          query: GetWorkspacesFromWorkspaceSwitcherDocument,
           variables: { first: 10, after: "c1" },
         },
         result: {
@@ -258,6 +227,7 @@ describe("UserSidebar, AdminSidebar, AppAccountMenu, and WorkspaceMenu integrati
                     node: {
                       __typename: "Workspace",
                       id: "ws-2",
+                      slug: "beta-workspace",
                       name: "Beta Workspace",
                     },
                   },

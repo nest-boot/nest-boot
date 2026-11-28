@@ -1,0 +1,175 @@
+import { useQuery } from "@apollo/client/react";
+import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { Button } from "@/components/thread-ui/button";
+import { Link } from "@/components/link";
+import { Page } from "@/components/thread-ui/page";
+import {
+  PageLayout,
+  PageLayoutSection,
+} from "@/components/thread-ui/page-layout";
+import { useAbility } from "@/contexts/ability-context";
+import { graphql } from "@/gql";
+import { ProjectForm } from "../components/project-form";
+import { ConnectionNavigation } from "../../components/connection-navigation";
+import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context";
+
+const projectQuery = graphql(`
+  query WorkspaceProject($projectId: ID!, $after: String) {
+    project(id: $projectId) {
+      id
+      name
+      description
+      archivedAt
+      deletedAt
+      issues(first: 30, after: $after) {
+        edges {
+          node {
+            id
+            number
+            title
+          }
+        }
+        pageInfo {
+          hasNextPage
+          endCursor
+        }
+      }
+    }
+  }
+`);
+
+export const Route = createFileRoute(
+  "/_authenticated/workspaces/$workspaceSlug/projects/$projectId/",
+)({
+  component: ProjectPage,
+});
+
+function ProjectPage() {
+  const { t } = useTranslation("project");
+  const { projectId } = Route.useParams();
+  const workspace = useSelectedWorkspaceContext();
+  const ability = useAbility();
+  if (!ability.can("read", "Project")) {
+    return (
+      <Page title={t("title")}>
+        <p>{t("read_denied")}</p>
+      </Page>
+    );
+  }
+  return (
+    <ProjectDetails
+      key={projectId}
+      projectId={projectId}
+      workspaceSelector={workspace.slug}
+    />
+  );
+}
+
+function ProjectDetails({
+  projectId,
+  workspaceSelector,
+}: {
+  projectId: string;
+  workspaceSelector: string;
+}) {
+  const { t } = useTranslation("project");
+  const workspace = useSelectedWorkspaceContext();
+  const ability = useAbility();
+  const [editing, setEditing] = useState(false);
+  const [cursors, setCursors] = useState<Array<string | null>>([null]);
+  const { data, loading, error, refetch } = useQuery(projectQuery, {
+    variables: { projectId, after: cursors.at(-1) },
+    context: { headers: { "x-workspace": workspaceSelector } },
+    fetchPolicy: "no-cache",
+  });
+  const project = data?.project;
+
+  return (
+    <Page
+      title={project?.name ?? t("title")}
+      description={project?.description ?? undefined}
+    >
+      <PageLayout>
+        <PageLayoutSection>
+          <Link
+            className="text-sm underline"
+            to="/workspaces/$workspaceSlug/projects"
+            params={{ workspaceSlug: workspace.slug }}
+          >
+            {t("title")}
+          </Link>
+          {loading && <p role="status">{t("loading")}</p>}
+          {error && <p role="alert">{t("load_failed")}</p>}
+          {!loading && !error && !project && <p>{t("not_found")}</p>}
+          {project && (
+            <>
+              {project.deletedAt && (
+                <p role="status">{t("project_in_trash")}</p>
+              )}
+              {!project.deletedAt && project.archivedAt && (
+                <p role="status">{t("project_archived")}</p>
+              )}
+              {!project.archivedAt &&
+                !project.deletedAt &&
+                ability.can("update", "Project") &&
+                (editing ? (
+                  <ProjectForm
+                    project={project}
+                    onCancel={() => setEditing(false)}
+                    onSaved={async () => {
+                      setEditing(false);
+                      await refetch();
+                    }}
+                  />
+                ) : (
+                  <div>
+                    <Button variant="outline" onClick={() => setEditing(true)}>
+                      {t("edit_project")}
+                    </Button>
+                  </div>
+                ))}
+              <h2 className="font-medium">{t("issues")}</h2>
+              {project.issues.edges.length === 0 ? (
+                <p>{t("no_issues")}</p>
+              ) : (
+                <ul
+                  aria-label={t("issues")}
+                  className="divide-y rounded-md border"
+                >
+                  {project.issues.edges.map(({ node }) => (
+                    <li
+                      className="flex flex-wrap gap-3 px-4 py-2 text-sm"
+                      key={node.id}
+                    >
+                      <span className="text-muted-foreground">
+                        #{node.number}
+                      </span>
+                      <Link
+                        className="flex-1 hover:underline"
+                        to="/workspaces/$workspaceSlug/issues/$issueId"
+                        params={{
+                          workspaceSlug: workspace.slug,
+                          issueId: node.id,
+                        }}
+                      >
+                        {node.title}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <ConnectionNavigation
+                cursors={cursors}
+                setCursors={setCursors}
+                pageInfo={project.issues.pageInfo}
+              />
+            </>
+          )}
+        </PageLayoutSection>
+      </PageLayout>
+    </Page>
+  );
+}

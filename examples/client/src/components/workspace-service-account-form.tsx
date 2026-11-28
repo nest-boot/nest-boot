@@ -39,11 +39,11 @@ const ADD_SERVICE_ACCOUNT = graphql(`
 
 /** Creates an automation identity, then opens its existing member editor. */
 export function WorkspaceServiceAccountForm({
-  workspaceId,
+  workspaceSlug,
   roleOptions,
   permissionOptions,
 }: {
-  workspaceId: string;
+  workspaceSlug: string;
   roleOptions: GetWorkspaceServiceAccountGrantsFromCreateWorkspaceMemberRouteQuery["workspaceRoles"];
   permissionOptions: GetWorkspaceServiceAccountGrantsFromCreateWorkspaceMemberRouteQuery["workspacePermissions"];
 }) {
@@ -88,8 +88,8 @@ export function WorkspaceServiceAccountForm({
         if (!memberId)
           throw new Error(t("workspace-member:service_account.failed"));
         await navigate({
-          to: "/workspaces/$workspaceId/members/$memberId",
-          params: { workspaceId, memberId },
+          to: "/workspaces/$workspaceSlug/members/$memberId",
+          params: { workspaceSlug, memberId },
         });
       } catch (cause) {
         formApi.setErrorMap({

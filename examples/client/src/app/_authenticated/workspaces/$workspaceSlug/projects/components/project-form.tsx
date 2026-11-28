@@ -1,0 +1,109 @@
+import { useMutation } from "@apollo/client/react";
+import { useTranslation } from "react-i18next";
+
+import { Button } from "@/components/thread-ui/button";
+import { FormLayout, FormLayoutItem } from "@/components/thread-ui/form-layout";
+import { Input } from "@/components/thread-ui/input";
+import { Textarea } from "@/components/thread-ui/textarea";
+import { FieldLegend, FieldSet } from "@/components/ui/field";
+import { graphql } from "@/gql";
+import {
+  formValue,
+  useFormRequest,
+  workspaceRequest,
+} from "../../components/workspace-form";
+import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context";
+
+const createProject = graphql(`
+  mutation CreateProject($input: CreateProjectInput!) {
+    createProject(input: $input) {
+      id
+    }
+  }
+`);
+
+const updateProject = graphql(`
+  mutation UpdateProject($id: ID!, $input: UpdateProjectInput!) {
+    updateProject(id: $id, input: $input) {
+      id
+    }
+  }
+`);
+
+export function ProjectForm({
+  project,
+  onCancel,
+  onSaved,
+}: {
+  project?: { id: string; name: string; description?: string | null };
+  onCancel: () => void;
+  onSaved: (projectId: string) => Promise<unknown>;
+}) {
+  const { t } = useTranslation(["project", "common"]);
+  const workspace = useSelectedWorkspaceContext();
+  const context = workspaceRequest(workspace.slug);
+  const [create] = useMutation(createProject, { context });
+  const [update] = useMutation(updateProject, { context });
+  const { pending, failed, submit } = useFormRequest();
+
+  return (
+    <form
+      className="max-w-xl rounded-md border p-4"
+      onSubmit={(event) =>
+        void submit(event, async (data) => {
+          const input = {
+            name: formValue(data, "name"),
+            description: formValue(data, "description") || null,
+          };
+          if (project) {
+            await update({ variables: { id: project.id, input } });
+            await onSaved(project.id);
+          } else {
+            const { data: created } = await create({ variables: { input } });
+            if (created) await onSaved(created.createProject.id);
+          }
+        })
+      }
+    >
+      <FieldSet disabled={pending}>
+        <FieldLegend>
+          {project ? t("edit_project") : t("new_project")}
+        </FieldLegend>
+        <FormLayout>
+          <FormLayoutItem>
+            <Input
+              label={t("name")}
+              name="name"
+              required
+              maxLength={120}
+              defaultValue={project?.name}
+            />
+          </FormLayoutItem>
+          <FormLayoutItem>
+            <Textarea
+              label={t("description")}
+              name="description"
+              maxLength={5000}
+              defaultValue={project?.description ?? ""}
+            />
+          </FormLayoutItem>
+          <FormLayoutItem>
+            {failed && (
+              <p role="alert">
+                {project ? t("update_failed") : t("create_failed")}
+              </p>
+            )}
+            <div className="flex gap-2">
+              <Button type="submit">
+                {project ? t("common:action.save") : t("create_project")}
+              </Button>
+              <Button type="button" variant="outline" onClick={onCancel}>
+                {t("cancel")}
+              </Button>
+            </div>
+          </FormLayoutItem>
+        </FormLayout>
+      </FieldSet>
+    </form>
+  );
+}

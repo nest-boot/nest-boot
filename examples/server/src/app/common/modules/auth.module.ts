@@ -1,0 +1,115 @@
+import { AuthModule } from '@nest-boot/auth';
+import { Mailer } from '@nest-boot/mailer';
+import { RequestContext } from '@nest-boot/request-context';
+
+import { AgentSkill } from '@/app/agent-skill/entities/agent-skill.entity.js';
+import { Comment } from '@/app/comment/entities/comment.entity.js';
+import { File } from '@/app/file/entities/file.entity.js';
+import { Issue } from '@/app/issue/entities/issue.entity.js';
+import { IssueLabel } from '@/app/issue-label/entities/issue-label.entity.js';
+import { Project } from '@/app/project/entities/project.entity.js';
+import { WorkflowState } from '@/app/workflow-state/entities/workflow-state.entity.js';
+
+const projectManagementPermissions = [
+  'project-management:read',
+  'project-management:write',
+] as const;
+
+export const AuthDynamicModule = AuthModule.forRootAsync({
+  useFactory: () => ({
+    buildAbility: ({ builder, workspace, permissions }) => {
+      if (!workspace) {
+        return;
+      }
+      if (permissions.includes('project-management:read')) {
+        builder.can('read', [
+          Issue,
+          Project,
+          AgentSkill,
+          WorkflowState,
+          IssueLabel,
+          Comment,
+          File,
+        ]);
+      }
+      if (permissions.includes('project-management:write')) {
+        builder.can('create', [
+          Issue,
+          Project,
+          AgentSkill,
+          IssueLabel,
+          Comment,
+          File,
+        ]);
+        builder.can('update', [
+          Issue,
+          Project,
+          AgentSkill,
+          IssueLabel,
+          Comment,
+          File,
+        ]);
+        builder.can('delete', [
+          Issue,
+          Project,
+          AgentSkill,
+          IssueLabel,
+          Comment,
+          File,
+        ]);
+      }
+    },
+
+    admin: { enabled: true },
+    apiKey: {
+      enabled: true,
+      system: { enabled: true },
+      user: { enabled: true },
+      workspace: { enabled: true },
+    },
+    trustedOrigins: [process.env.APP_URL ?? 'http://localhost:3000'],
+    user: {
+      roles: {
+        user: ['user-api-key:read', 'user-api-key:write'] as const,
+      },
+      changeEmail: {
+        enabled: true,
+      },
+      deleteUser: {
+        enabled: true,
+      },
+    },
+    workspace: {
+      enabled: true,
+      permissions: projectManagementPermissions,
+      roles: {
+        owner: projectManagementPermissions,
+        admin: projectManagementPermissions,
+        member: projectManagementPermissions,
+      },
+      sendWorkspaceInvitationEmail: async ({
+        email,
+        id,
+        inviter,
+        workspace,
+      }) => {
+        const url = new URL(
+          '/invite',
+          process.env.APP_URL ?? 'http://localhost:3000',
+        );
+        url.searchParams.set('invitationId', id);
+
+        const mailer = RequestContext.get(Mailer);
+        if (!mailer) {
+          throw new Error('Mailer is unavailable');
+        }
+
+        await mailer.sendMail({
+          to: email,
+          subject: `Invitation to join ${workspace.name}`,
+          text: `${inviter.name} invited you to join ${workspace.name}: ${url.toString()}`,
+        });
+      },
+    },
+  }),
+});

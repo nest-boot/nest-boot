@@ -32,18 +32,43 @@ export type Scalars = {
    * Supported fields: created_at, provider_id
    */
   AccountFilter: { input: any; output: any };
+  /**
+   * A filter for AgentSkill that accepts MongoDB query syntax.
+   * Supported fields: name, title
+   */
+  AgentSkillFilter: { input: any; output: any };
+  /**
+   * A filter for Comment that accepts MongoDB query syntax.
+   * Supported fields: createdAt
+   */
+  CommentFilter: { input: any; output: any };
   /** A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format. */
   DateTime: { input: any; output: any };
+  /**
+   * A filter for File that accepts MongoDB query syntax.
+   * Supported fields: filename, mimeType, createdAt
+   */
+  FileFilter: { input: any; output: any };
+  /**
+   * A filter for Issue that accepts MongoDB query syntax.
+   * Supported fields: number, archivedAt, deletedAt
+   */
+  IssueFilter: { input: any; output: any };
+  /**
+   * A filter for IssueLabel that accepts MongoDB query syntax.
+   * Supported fields: name
+   */
+  IssueLabelFilter: { input: any; output: any };
   /** The `JSONObject` scalar type represents JSON objects as specified by [ECMA-404](http://www.ecma-international.org/publications/files/ECMA-ST/ECMA-404.pdf). */
   JSONObject: {
     input: Record<string, unknown>;
     output: Record<string, unknown>;
   };
   /**
-   * A filter for Job that accepts MongoDB query syntax.
-   * Supported fields: id, queue, name, status, created_at
+   * A filter for Project that accepts MongoDB query syntax.
+   * Supported fields: name, archivedAt, deletedAt
    */
-  JobFilter: { input: any; output: any };
+  ProjectFilter: { input: any; output: any };
   /**
    * A filter for Session that accepts MongoDB query syntax.
    * Supported fields: created_at
@@ -69,6 +94,8 @@ export type Scalars = {
    * Supported fields: name, email, created_at
    */
   UserFilter: { input: any; output: any };
+  /** A filter for WorkflowState that accepts MongoDB query syntax. */
+  WorkflowStateFilter: { input: any; output: any };
   /**
    * A filter for WorkspaceApiKey that accepts MongoDB query syntax.
    * Supported fields: name, prefix, revoked_at, last_used_at, created_at
@@ -155,6 +182,55 @@ export type AddWorkspaceMemberPayload = {
   id: Scalars["ID"]["output"];
 };
 
+export type AgentSkill = {
+  __typename?: "AgentSkill";
+  createdAt: Scalars["DateTime"]["output"];
+  createdBy?: Maybe<WorkspaceMember>;
+  description: Scalars["String"]["output"];
+  id: Scalars["ID"]["output"];
+  instructions: Scalars["String"]["output"];
+  member?: Maybe<WorkspaceMember>;
+  metadata: Scalars["JSONObject"]["output"];
+  name: Scalars["String"]["output"];
+  title: Scalars["String"]["output"];
+  updatedAt: Scalars["DateTime"]["output"];
+  updatedBy?: Maybe<WorkspaceMember>;
+};
+
+export type AgentSkillConnection = {
+  __typename?: "AgentSkillConnection";
+  /** A list of edges. */
+  edges: Array<AgentSkillEdge>;
+  /** Information to aid in pagination. */
+  pageInfo: PageInfo;
+};
+
+/** An auto-generated type which holds one AgentSkill and a cursor during pagination. */
+export type AgentSkillEdge = {
+  __typename?: "AgentSkillEdge";
+  /** A cursor for use in pagination. */
+  cursor: Scalars["String"]["output"];
+  /** The item at the end of AgentSkillEdge. */
+  node: AgentSkill;
+};
+
+/** Ordering options for agentskill connections */
+export type AgentSkillOrder = {
+  /** The ordering direction. */
+  direction: OrderDirection;
+  /** The field to order agentskills by. */
+  field: AgentSkillOrderField;
+};
+
+/** Properties by which agentskill connections can be ordered. */
+export const AgentSkillOrderField = {
+  ID: "ID",
+  NAME: "NAME",
+  TITLE: "TITLE",
+} as const;
+
+export type AgentSkillOrderField =
+  (typeof AgentSkillOrderField)[keyof typeof AgentSkillOrderField];
 export type AuthAbilityRuleType = {
   __typename?: "AuthAbilityRuleType";
   actions: Array<Scalars["String"]["output"]>;
@@ -296,6 +372,62 @@ export type CancelWorkspaceInvitationPayload = {
   id: Scalars["ID"]["output"];
 };
 
+export type Comment = {
+  __typename?: "Comment";
+  body: Scalars["String"]["output"];
+  createdAt: Scalars["DateTime"]["output"];
+  createdBy?: Maybe<WorkspaceMember>;
+  files: FileConnection;
+  id: Scalars["ID"]["output"];
+  issue: Issue;
+  metadata: Scalars["JSONObject"]["output"];
+  updatedAt: Scalars["DateTime"]["output"];
+  updatedBy?: Maybe<WorkspaceMember>;
+};
+
+export type CommentFilesArgs = {
+  after?: InputMaybe<Scalars["String"]["input"]>;
+  before?: InputMaybe<Scalars["String"]["input"]>;
+  filter?: InputMaybe<Scalars["FileFilter"]["input"]>;
+  first?: InputMaybe<Scalars["Int"]["input"]>;
+  last?: InputMaybe<Scalars["Int"]["input"]>;
+  orderBy?: InputMaybe<FileOrder>;
+  query?: InputMaybe<Scalars["String"]["input"]>;
+};
+
+export type CommentConnection = {
+  __typename?: "CommentConnection";
+  /** A list of edges. */
+  edges: Array<CommentEdge>;
+  /** Information to aid in pagination. */
+  pageInfo: PageInfo;
+};
+
+/** An auto-generated type which holds one Comment and a cursor during pagination. */
+export type CommentEdge = {
+  __typename?: "CommentEdge";
+  /** A cursor for use in pagination. */
+  cursor: Scalars["String"]["output"];
+  /** The item at the end of CommentEdge. */
+  node: Comment;
+};
+
+/** Ordering options for comment connections */
+export type CommentOrder = {
+  /** The ordering direction. */
+  direction: OrderDirection;
+  /** The field to order comments by. */
+  field: CommentOrderField;
+};
+
+/** Properties by which comment connections can be ordered. */
+export const CommentOrderField = {
+  CREATED_AT: "CREATED_AT",
+  ID: "ID",
+} as const;
+
+export type CommentOrderField =
+  (typeof CommentOrderField)[keyof typeof CommentOrderField];
 export type Count = {
   __typename?: "Count";
   count: Scalars["Int"]["output"];
@@ -309,6 +441,53 @@ export const CountPrecision = {
 
 export type CountPrecision =
   (typeof CountPrecision)[keyof typeof CountPrecision];
+export type CreateAgentSkillInput = {
+  description: Scalars["String"]["input"];
+  instructions: Scalars["String"]["input"];
+  metadata?: InputMaybe<Scalars["JSONObject"]["input"]>;
+  name: Scalars["String"]["input"];
+  shared?: Scalars["Boolean"]["input"];
+  title: Scalars["String"]["input"];
+};
+
+export type CreateCommentInput = {
+  body: Scalars["String"]["input"];
+  issueId: Scalars["ID"]["input"];
+  metadata?: InputMaybe<Scalars["JSONObject"]["input"]>;
+};
+
+export type CreateFileInput = {
+  alt?: InputMaybe<Scalars["String"]["input"]>;
+  filename?: InputMaybe<Scalars["String"]["input"]>;
+  metadata?: InputMaybe<Scalars["JSONObject"]["input"]>;
+  originalSource: Scalars["String"]["input"];
+};
+
+export type CreateIssueInput = {
+  assigneeId?: InputMaybe<Scalars["ID"]["input"]>;
+  description?: InputMaybe<Scalars["String"]["input"]>;
+  /** Calendar date in YYYY-MM-DD format. */
+  dueDate?: InputMaybe<Scalars["String"]["input"]>;
+  metadata?: InputMaybe<Scalars["JSONObject"]["input"]>;
+  priority: Scalars["Int"]["input"];
+  projectId?: InputMaybe<Scalars["ID"]["input"]>;
+  stateId: Scalars["ID"]["input"];
+  title: Scalars["String"]["input"];
+};
+
+export type CreateLabelInput = {
+  color: Scalars["String"]["input"];
+  description?: InputMaybe<Scalars["String"]["input"]>;
+  metadata?: InputMaybe<Scalars["JSONObject"]["input"]>;
+  name: Scalars["String"]["input"];
+};
+
+export type CreateProjectInput = {
+  description?: InputMaybe<Scalars["String"]["input"]>;
+  metadata?: InputMaybe<Scalars["JSONObject"]["input"]>;
+  name: Scalars["String"]["input"];
+};
+
 export type CreateSystemAccountInput = {
   name: Scalars["String"]["input"];
   permissions?: InputMaybe<Array<SystemAccountPermission>>;
@@ -352,6 +531,13 @@ export type CreateUserInput = {
 export type CreateUserPayload = {
   __typename?: "CreateUserPayload";
   id: Scalars["ID"]["output"];
+};
+
+export type CreateWorkflowStateInput = {
+  color?: InputMaybe<Scalars["String"]["input"]>;
+  description?: InputMaybe<Scalars["String"]["input"]>;
+  name: Scalars["String"]["input"];
+  type: WorkflowStateType;
 };
 
 export type CreateWorkspaceApiKeyInput = {
@@ -399,83 +585,240 @@ export type DeleteWorkspacePayload = {
   id: Scalars["ID"]["output"];
 };
 
-export type Job = {
-  __typename?: "Job";
+export type File = {
+  __typename?: "File";
+  alt?: Maybe<Scalars["String"]["output"]>;
   createdAt: Scalars["DateTime"]["output"];
-  finishedAt?: Maybe<Scalars["DateTime"]["output"]>;
+  createdBy?: Maybe<WorkspaceMember>;
+  filename: Scalars["String"]["output"];
   id: Scalars["ID"]["output"];
-  name: Scalars["String"]["output"];
-  progress?: Maybe<Scalars["Float"]["output"]>;
-  queue: Scalars["String"]["output"];
-  startedAt?: Maybe<Scalars["DateTime"]["output"]>;
-  status: JobStatus;
+  isUsed: Scalars["Boolean"]["output"];
+  metadata: Scalars["JSONObject"]["output"];
+  mimeType: Scalars["String"]["output"];
+  size: Scalars["Int"]["output"];
+  updatedAt: Scalars["DateTime"]["output"];
+  updatedBy?: Maybe<WorkspaceMember>;
+  url: Scalars["String"]["output"];
 };
 
-export type JobConnection = {
-  __typename?: "JobConnection";
+export type FileConnection = {
+  __typename?: "FileConnection";
   /** A list of edges. */
-  edges: Array<JobEdge>;
+  edges: Array<FileEdge>;
   /** Information to aid in pagination. */
   pageInfo: PageInfo;
 };
 
-/** An auto-generated type which holds one Job and a cursor during pagination. */
-export type JobEdge = {
-  __typename?: "JobEdge";
+/** An auto-generated type which holds one File and a cursor during pagination. */
+export type FileEdge = {
+  __typename?: "FileEdge";
   /** A cursor for use in pagination. */
   cursor: Scalars["String"]["output"];
-  /** The item at the end of JobEdge. */
-  node: Job;
+  /** The item at the end of FileEdge. */
+  node: File;
 };
 
-/** Ordering options for job connections */
-export type JobOrder = {
+/** Ordering options for file connections */
+export type FileOrder = {
   /** The ordering direction. */
   direction: OrderDirection;
-  /** The field to order jobs by. */
-  field: JobOrderField;
+  /** The field to order files by. */
+  field: FileOrderField;
 };
 
-/** Properties by which job connections can be ordered. */
-export const JobOrderField = {
+/** Properties by which file connections can be ordered. */
+export const FileOrderField = {
   CREATED_AT: "CREATED_AT",
+  FILENAME: "FILENAME",
+  ID: "ID",
 } as const;
 
-export type JobOrderField = (typeof JobOrderField)[keyof typeof JobOrderField];
-export const JobStatus = {
-  ACTIVE: "ACTIVE",
-  COMPLETED: "COMPLETED",
-  DELAYED: "DELAYED",
-  FAILED: "FAILED",
-  PRIORITIZED: "PRIORITIZED",
-  UNKNOWN: "UNKNOWN",
-  WAITING: "WAITING",
-  WAITING_CHILDREN: "WAITING_CHILDREN",
+export type FileOrderField =
+  (typeof FileOrderField)[keyof typeof FileOrderField];
+export type Issue = {
+  __typename?: "Issue";
+  archivedAt?: Maybe<Scalars["DateTime"]["output"]>;
+  archivedBy?: Maybe<WorkspaceMember>;
+  assignee?: Maybe<WorkspaceMember>;
+  comments: CommentConnection;
+  createdAt: Scalars["DateTime"]["output"];
+  createdBy?: Maybe<WorkspaceMember>;
+  deletedAt?: Maybe<Scalars["DateTime"]["output"]>;
+  deletedBy?: Maybe<WorkspaceMember>;
+  description?: Maybe<Scalars["String"]["output"]>;
+  dueDate?: Maybe<Scalars["String"]["output"]>;
+  files: FileConnection;
+  id: Scalars["ID"]["output"];
+  labels: IssueLabelConnection;
+  metadata: Scalars["JSONObject"]["output"];
+  number: Scalars["Int"]["output"];
+  position: Scalars["String"]["output"];
+  priority: Scalars["Int"]["output"];
+  project?: Maybe<Project>;
+  state: WorkflowState;
+  title: Scalars["String"]["output"];
+  updatedAt: Scalars["DateTime"]["output"];
+  updatedBy?: Maybe<WorkspaceMember>;
+};
+
+export type IssueCommentsArgs = {
+  after?: InputMaybe<Scalars["String"]["input"]>;
+  before?: InputMaybe<Scalars["String"]["input"]>;
+  filter?: InputMaybe<Scalars["CommentFilter"]["input"]>;
+  first?: InputMaybe<Scalars["Int"]["input"]>;
+  last?: InputMaybe<Scalars["Int"]["input"]>;
+  orderBy?: InputMaybe<CommentOrder>;
+  query?: InputMaybe<Scalars["String"]["input"]>;
+};
+
+export type IssueFilesArgs = {
+  after?: InputMaybe<Scalars["String"]["input"]>;
+  before?: InputMaybe<Scalars["String"]["input"]>;
+  filter?: InputMaybe<Scalars["FileFilter"]["input"]>;
+  first?: InputMaybe<Scalars["Int"]["input"]>;
+  last?: InputMaybe<Scalars["Int"]["input"]>;
+  orderBy?: InputMaybe<FileOrder>;
+  query?: InputMaybe<Scalars["String"]["input"]>;
+};
+
+export type IssueLabelsArgs = {
+  after?: InputMaybe<Scalars["String"]["input"]>;
+  before?: InputMaybe<Scalars["String"]["input"]>;
+  filter?: InputMaybe<Scalars["IssueLabelFilter"]["input"]>;
+  first?: InputMaybe<Scalars["Int"]["input"]>;
+  last?: InputMaybe<Scalars["Int"]["input"]>;
+  orderBy?: InputMaybe<IssueLabelOrder>;
+  query?: InputMaybe<Scalars["String"]["input"]>;
+};
+
+export type IssueConnection = {
+  __typename?: "IssueConnection";
+  /** A list of edges. */
+  edges: Array<IssueEdge>;
+  /** Information to aid in pagination. */
+  pageInfo: PageInfo;
+};
+
+/** An auto-generated type which holds one Issue and a cursor during pagination. */
+export type IssueEdge = {
+  __typename?: "IssueEdge";
+  /** A cursor for use in pagination. */
+  cursor: Scalars["String"]["output"];
+  /** The item at the end of IssueEdge. */
+  node: Issue;
+};
+
+export type IssueLabel = {
+  __typename?: "IssueLabel";
+  color: Scalars["String"]["output"];
+  createdAt: Scalars["DateTime"]["output"];
+  createdBy?: Maybe<WorkspaceMember>;
+  description?: Maybe<Scalars["String"]["output"]>;
+  id: Scalars["ID"]["output"];
+  metadata: Scalars["JSONObject"]["output"];
+  name: Scalars["String"]["output"];
+  updatedAt: Scalars["DateTime"]["output"];
+  updatedBy?: Maybe<WorkspaceMember>;
+};
+
+export type IssueLabelConnection = {
+  __typename?: "IssueLabelConnection";
+  /** A list of edges. */
+  edges: Array<IssueLabelEdge>;
+  /** Information to aid in pagination. */
+  pageInfo: PageInfo;
+};
+
+/** An auto-generated type which holds one IssueLabel and a cursor during pagination. */
+export type IssueLabelEdge = {
+  __typename?: "IssueLabelEdge";
+  /** A cursor for use in pagination. */
+  cursor: Scalars["String"]["output"];
+  /** The item at the end of IssueLabelEdge. */
+  node: IssueLabel;
+};
+
+/** Ordering options for issuelabel connections */
+export type IssueLabelOrder = {
+  /** The ordering direction. */
+  direction: OrderDirection;
+  /** The field to order issuelabels by. */
+  field: IssueLabelOrderField;
+};
+
+/** Properties by which issuelabel connections can be ordered. */
+export const IssueLabelOrderField = {
+  ID: "ID",
+  NAME: "NAME",
 } as const;
 
-export type JobStatus = (typeof JobStatus)[keyof typeof JobStatus];
+export type IssueLabelOrderField =
+  (typeof IssueLabelOrderField)[keyof typeof IssueLabelOrderField];
+/** Ordering options for issue connections */
+export type IssueOrder = {
+  /** The ordering direction. */
+  direction: OrderDirection;
+  /** The field to order issues by. */
+  field: IssueOrderField;
+};
+
+/** Properties by which issue connections can be ordered. */
+export const IssueOrderField = {
+  ID: "ID",
+  NUMBER: "NUMBER",
+  POSITION: "POSITION",
+} as const;
+
+export type IssueOrderField =
+  (typeof IssueOrderField)[keyof typeof IssueOrderField];
 export type LeaveWorkspacePayload = {
   __typename?: "LeaveWorkspacePayload";
   memberId: Scalars["ID"]["output"];
+};
+
+export type MoveIssueInput = {
+  afterId?: InputMaybe<Scalars["ID"]["input"]>;
+  beforeId?: InputMaybe<Scalars["ID"]["input"]>;
+};
+
+export type MoveWorkflowStateInput = {
+  afterId?: InputMaybe<Scalars["ID"]["input"]>;
+  beforeId?: InputMaybe<Scalars["ID"]["input"]>;
 };
 
 export type Mutation = {
   __typename?: "Mutation";
   acceptWorkspaceInvitation: AcceptWorkspaceInvitationPayload;
   addWorkspaceMember: AddWorkspaceMemberPayload;
+  archiveIssue: Issue;
+  archiveProject: Project;
   banUser: BanUserPayload;
   cancelWorkspaceInvitation: CancelWorkspaceInvitationPayload;
   changeCurrentUserEmail: Scalars["Boolean"]["output"];
   changeCurrentUserPassword: AuthChangePasswordResultType;
+  createAgentSkill: AgentSkill;
+  createComment: Comment;
+  createFile: File;
+  createIssue: Issue;
+  createLabel: IssueLabel;
+  createProject: Project;
   createSystemAccount: SystemAccount;
   createSystemApiKey: CreateSystemApiKeyResult;
+  createTemporaryFileUploadUrls: Array<TemporaryFileUploadUrl>;
   createUser: CreateUserPayload;
   createUserApiKey: CreateUserApiKeyResult;
+  createWorkflowState: WorkflowState;
   createWorkspace: CreateWorkspacePayload;
   createWorkspaceApiKey: CreateWorkspaceApiKeyResult;
   createWorkspaceInvitation: CreateWorkspaceInvitationPayload;
+  deleteAgentSkill: Scalars["ID"]["output"];
+  deleteComment: Scalars["ID"]["output"];
   deleteCurrentUser: AuthDeleteUserResultType;
+  deleteFile: Scalars["ID"]["output"];
+  deleteIssue: Scalars["ID"]["output"];
+  deleteLabel: Scalars["ID"]["output"];
   deletePlatformWorkspace: Workspace;
+  deleteProject: Scalars["ID"]["output"];
   deleteSystemAccount: SystemAccount;
   deleteSystemApiKey: SystemApiKey;
   deleteUser: DeleteUserPayload;
@@ -485,6 +828,8 @@ export type Mutation = {
   impersonateUser: User;
   leaveWorkspace: LeaveWorkspacePayload;
   linkCurrentUserAccount: AuthLinkSocialAccountResultType;
+  moveIssue: Issue;
+  moveWorkflowState: WorkflowState;
   rejectWorkspaceInvitation: RejectWorkspaceInvitationPayload;
   removeWorkspaceMember: RemoveWorkspaceMemberPayload;
   requestPasswordReset: AuthRequestPasswordResetResultType;
@@ -499,6 +844,7 @@ export type Mutation = {
   revokeWorkspaceApiKey: WorkspaceApiKey;
   sendVerificationEmail: Scalars["Boolean"]["output"];
   setCurrentUserPassword: Scalars["Boolean"]["output"];
+  setIssueLabels: Array<IssueLabel>;
   setUserPassword: Scalars["Boolean"]["output"];
   setUserPermissions: SetUserPermissionsPayload;
   setUserRoles: SetUserRolesPayload;
@@ -509,14 +855,23 @@ export type Mutation = {
   signOut: Scalars["Boolean"]["output"];
   signUp: SignUpPayload;
   stopImpersonating?: Maybe<User>;
+  unarchiveIssue: Issue;
+  unarchiveProject: Project;
   unbanUser: UnbanUserPayload;
   unlinkCurrentUserAccount: Scalars["Boolean"]["output"];
+  updateAgentSkill: AgentSkill;
+  updateComment: Comment;
   updateCurrentUser: Scalars["Boolean"]["output"];
+  updateFile: File;
+  updateIssue: Issue;
+  updateLabel: IssueLabel;
   updatePlatformWorkspace: Workspace;
+  updateProject: Project;
   updateSystemAccount: SystemAccount;
   updateSystemApiKey: SystemApiKey;
   updateUser: UpdateUserPayload;
   updateUserApiKey: UserApiKey;
+  updateWorkflowState: WorkflowState;
   updateWorkspace: UpdateWorkspacePayload;
   updateWorkspaceApiKey: WorkspaceApiKey;
   updateWorkspaceMember?: Maybe<UpdateWorkspaceMemberPayload>;
@@ -528,6 +883,14 @@ export type MutationAcceptWorkspaceInvitationArgs = {
 
 export type MutationAddWorkspaceMemberArgs = {
   input: AddWorkspaceMemberInput;
+};
+
+export type MutationArchiveIssueArgs = {
+  id: Scalars["ID"]["input"];
+};
+
+export type MutationArchiveProjectArgs = {
+  id: Scalars["ID"]["input"];
 };
 
 export type MutationBanUserArgs = {
@@ -547,6 +910,30 @@ export type MutationChangeCurrentUserPasswordArgs = {
   input: AuthChangePasswordInput;
 };
 
+export type MutationCreateAgentSkillArgs = {
+  input: CreateAgentSkillInput;
+};
+
+export type MutationCreateCommentArgs = {
+  input: CreateCommentInput;
+};
+
+export type MutationCreateFileArgs = {
+  input: CreateFileInput;
+};
+
+export type MutationCreateIssueArgs = {
+  input: CreateIssueInput;
+};
+
+export type MutationCreateLabelArgs = {
+  input: CreateLabelInput;
+};
+
+export type MutationCreateProjectArgs = {
+  input: CreateProjectInput;
+};
+
 export type MutationCreateSystemAccountArgs = {
   input: CreateSystemAccountInput;
 };
@@ -555,12 +942,20 @@ export type MutationCreateSystemApiKeyArgs = {
   input: CreateSystemApiKeyInput;
 };
 
+export type MutationCreateTemporaryFileUploadUrlsArgs = {
+  input: Array<TemporaryFileUploadInput>;
+};
+
 export type MutationCreateUserArgs = {
   input: CreateUserInput;
 };
 
 export type MutationCreateUserApiKeyArgs = {
   input: CreateUserApiKeyInput;
+};
+
+export type MutationCreateWorkflowStateArgs = {
+  input: CreateWorkflowStateInput;
 };
 
 export type MutationCreateWorkspaceArgs = {
@@ -575,11 +970,36 @@ export type MutationCreateWorkspaceInvitationArgs = {
   input: CreateWorkspaceInvitationInput;
 };
 
+export type MutationDeleteAgentSkillArgs = {
+  id: Scalars["ID"]["input"];
+};
+
+export type MutationDeleteCommentArgs = {
+  id: Scalars["ID"]["input"];
+};
+
 export type MutationDeleteCurrentUserArgs = {
   input?: InputMaybe<AuthDeleteUserInput>;
 };
 
+export type MutationDeleteFileArgs = {
+  id: Scalars["ID"]["input"];
+};
+
+export type MutationDeleteIssueArgs = {
+  id: Scalars["ID"]["input"];
+  permanentlyDelete?: Scalars["Boolean"]["input"];
+};
+
+export type MutationDeleteLabelArgs = {
+  id: Scalars["ID"]["input"];
+};
+
 export type MutationDeletePlatformWorkspaceArgs = {
+  id: Scalars["ID"]["input"];
+};
+
+export type MutationDeleteProjectArgs = {
   id: Scalars["ID"]["input"];
 };
 
@@ -613,6 +1033,16 @@ export type MutationImpersonateUserArgs = {
 
 export type MutationLinkCurrentUserAccountArgs = {
   input: AuthLinkSocialAccountInput;
+};
+
+export type MutationMoveIssueArgs = {
+  id: Scalars["ID"]["input"];
+  input: MoveIssueInput;
+};
+
+export type MutationMoveWorkflowStateArgs = {
+  id: Scalars["ID"]["input"];
+  input: MoveWorkflowStateInput;
 };
 
 export type MutationRejectWorkspaceInvitationArgs = {
@@ -664,6 +1094,10 @@ export type MutationSetCurrentUserPasswordArgs = {
   newPassword: Scalars["String"]["input"];
 };
 
+export type MutationSetIssueLabelsArgs = {
+  input: SetIssueLabelsInput;
+};
+
 export type MutationSetUserPasswordArgs = {
   id: Scalars["ID"]["input"];
   input: SetUserPasswordInput;
@@ -701,6 +1135,14 @@ export type MutationSignUpArgs = {
   input: AuthSignUpInput;
 };
 
+export type MutationUnarchiveIssueArgs = {
+  id: Scalars["ID"]["input"];
+};
+
+export type MutationUnarchiveProjectArgs = {
+  id: Scalars["ID"]["input"];
+};
+
 export type MutationUnbanUserArgs = {
   id: Scalars["ID"]["input"];
 };
@@ -709,13 +1151,43 @@ export type MutationUnlinkCurrentUserAccountArgs = {
   id: Scalars["ID"]["input"];
 };
 
+export type MutationUpdateAgentSkillArgs = {
+  id: Scalars["ID"]["input"];
+  input: UpdateAgentSkillInput;
+};
+
+export type MutationUpdateCommentArgs = {
+  id: Scalars["ID"]["input"];
+  input: UpdateCommentInput;
+};
+
 export type MutationUpdateCurrentUserArgs = {
   input: AuthUpdateUserInput;
+};
+
+export type MutationUpdateFileArgs = {
+  id: Scalars["ID"]["input"];
+  input: UpdateFileInput;
+};
+
+export type MutationUpdateIssueArgs = {
+  id: Scalars["ID"]["input"];
+  input: UpdateIssueInput;
+};
+
+export type MutationUpdateLabelArgs = {
+  id: Scalars["ID"]["input"];
+  input: UpdateLabelInput;
 };
 
 export type MutationUpdatePlatformWorkspaceArgs = {
   id: Scalars["ID"]["input"];
   input: UpdateWorkspaceInput;
+};
+
+export type MutationUpdateProjectArgs = {
+  id: Scalars["ID"]["input"];
+  input: UpdateProjectInput;
 };
 
 export type MutationUpdateSystemAccountArgs = {
@@ -736,6 +1208,11 @@ export type MutationUpdateUserArgs = {
 export type MutationUpdateUserApiKeyArgs = {
   id: Scalars["ID"]["input"];
   input: UpdateUserApiKeyInput;
+};
+
+export type MutationUpdateWorkflowStateArgs = {
+  id: Scalars["ID"]["input"];
+  input: UpdateWorkflowStateInput;
 };
 
 export type MutationUpdateWorkspaceArgs = {
@@ -777,15 +1254,90 @@ export type PasswordPolicy = {
   minLength: Scalars["Int"]["output"];
 };
 
+export type Project = {
+  __typename?: "Project";
+  archivedAt?: Maybe<Scalars["DateTime"]["output"]>;
+  archivedBy?: Maybe<WorkspaceMember>;
+  createdBy?: Maybe<WorkspaceMember>;
+  deletedAt?: Maybe<Scalars["DateTime"]["output"]>;
+  deletedBy?: Maybe<WorkspaceMember>;
+  description?: Maybe<Scalars["String"]["output"]>;
+  id: Scalars["ID"]["output"];
+  issues: IssueConnection;
+  metadata: Scalars["JSONObject"]["output"];
+  name: Scalars["String"]["output"];
+  updatedBy?: Maybe<WorkspaceMember>;
+};
+
+export type ProjectIssuesArgs = {
+  after?: InputMaybe<Scalars["String"]["input"]>;
+  before?: InputMaybe<Scalars["String"]["input"]>;
+  filter?: InputMaybe<Scalars["IssueFilter"]["input"]>;
+  first?: InputMaybe<Scalars["Int"]["input"]>;
+  includeArchived?: Scalars["Boolean"]["input"];
+  includeDeleted?: Scalars["Boolean"]["input"];
+  labelId?: InputMaybe<Scalars["ID"]["input"]>;
+  last?: InputMaybe<Scalars["Int"]["input"]>;
+  orderBy?: InputMaybe<IssueOrder>;
+  query?: InputMaybe<Scalars["String"]["input"]>;
+  search?: InputMaybe<Scalars["String"]["input"]>;
+};
+
+export type ProjectConnection = {
+  __typename?: "ProjectConnection";
+  /** A list of edges. */
+  edges: Array<ProjectEdge>;
+  /** Information to aid in pagination. */
+  pageInfo: PageInfo;
+};
+
+/** An auto-generated type which holds one Project and a cursor during pagination. */
+export type ProjectEdge = {
+  __typename?: "ProjectEdge";
+  /** A cursor for use in pagination. */
+  cursor: Scalars["String"]["output"];
+  /** The item at the end of ProjectEdge. */
+  node: Project;
+};
+
+/** Ordering options for project connections */
+export type ProjectOrder = {
+  /** The ordering direction. */
+  direction: OrderDirection;
+  /** The field to order projects by. */
+  field: ProjectOrderField;
+};
+
+/** Properties by which project connections can be ordered. */
+export const ProjectOrderField = {
+  ID: "ID",
+  NAME: "NAME",
+} as const;
+
+export type ProjectOrderField =
+  (typeof ProjectOrderField)[keyof typeof ProjectOrderField];
 export type Query = {
   __typename?: "Query";
+  agentSkill?: Maybe<AgentSkill>;
+  agentSkills: AgentSkillConnection;
+  comment?: Maybe<Comment>;
   currentAbilityRules: Array<AuthAbilityRuleType>;
   currentSession?: Maybe<Session>;
   currentUser?: Maybe<User>;
   currentWorkspace?: Maybe<Workspace>;
   currentWorkspaceMember?: Maybe<WorkspaceMember>;
+  file?: Maybe<File>;
+  files: FileConnection;
+  issue: Issue;
+  issues: IssueConnection;
+  issuesCount: Count;
+  label?: Maybe<IssueLabel>;
+  labels: IssueLabelConnection;
   passwordPolicy: PasswordPolicy;
   platformWorkspace?: Maybe<Workspace>;
+  project?: Maybe<Project>;
+  projects: ProjectConnection;
+  projectsCount: Count;
   selectedWorkspace?: Maybe<Workspace>;
   socialProviders: Array<AuthSocialProviderType>;
   systemAccount?: Maybe<SystemAccount>;
@@ -794,12 +1346,8 @@ export type Query = {
   systemApiKey?: Maybe<SystemApiKey>;
   systemApiKeyPermissions: Array<SystemApiKeyPermissionOption>;
   systemApiKeys: SystemApiKeyConnection;
-  systemJob?: Maybe<Job>;
-  systemJobs: JobConnection;
   user?: Maybe<User>;
   userApiKeyPermissions: Array<UserApiKeyPermissionOption>;
-  userJob?: Maybe<Job>;
-  userJobs: JobConnection;
   userPermissions: Array<UserPermissionOption>;
   userRoles: Array<UserRoleOption>;
   users: UserConnection;
@@ -809,8 +1357,6 @@ export type Query = {
   workspaceApiKeys: WorkspaceApiKeyConnection;
   workspaceExists: Scalars["Boolean"]["output"];
   workspaceInvitation?: Maybe<WorkspaceInvitation>;
-  workspaceJob?: Maybe<Job>;
-  workspaceJobs: JobConnection;
   workspaceMember?: Maybe<WorkspaceMember>;
   workspacePermissions: Array<WorkspacePermissionOption>;
   workspaceRoles: Array<WorkspaceRoleOption>;
@@ -818,8 +1364,105 @@ export type Query = {
   workspacesCount: Count;
 };
 
+export type QueryAgentSkillArgs = {
+  id: Scalars["ID"]["input"];
+};
+
+export type QueryAgentSkillsArgs = {
+  after?: InputMaybe<Scalars["String"]["input"]>;
+  before?: InputMaybe<Scalars["String"]["input"]>;
+  filter?: InputMaybe<Scalars["AgentSkillFilter"]["input"]>;
+  first?: InputMaybe<Scalars["Int"]["input"]>;
+  last?: InputMaybe<Scalars["Int"]["input"]>;
+  orderBy?: InputMaybe<AgentSkillOrder>;
+  query?: InputMaybe<Scalars["String"]["input"]>;
+};
+
+export type QueryCommentArgs = {
+  id: Scalars["ID"]["input"];
+};
+
+export type QueryFileArgs = {
+  id: Scalars["ID"]["input"];
+};
+
+export type QueryFilesArgs = {
+  after?: InputMaybe<Scalars["String"]["input"]>;
+  before?: InputMaybe<Scalars["String"]["input"]>;
+  filter?: InputMaybe<Scalars["FileFilter"]["input"]>;
+  first?: InputMaybe<Scalars["Int"]["input"]>;
+  last?: InputMaybe<Scalars["Int"]["input"]>;
+  orderBy?: InputMaybe<FileOrder>;
+  query?: InputMaybe<Scalars["String"]["input"]>;
+  used?: InputMaybe<Scalars["Boolean"]["input"]>;
+};
+
+export type QueryIssueArgs = {
+  id: Scalars["ID"]["input"];
+};
+
+export type QueryIssuesArgs = {
+  after?: InputMaybe<Scalars["String"]["input"]>;
+  before?: InputMaybe<Scalars["String"]["input"]>;
+  filter?: InputMaybe<Scalars["IssueFilter"]["input"]>;
+  first?: InputMaybe<Scalars["Int"]["input"]>;
+  includeArchived?: Scalars["Boolean"]["input"];
+  includeDeleted?: Scalars["Boolean"]["input"];
+  labelId?: InputMaybe<Scalars["ID"]["input"]>;
+  last?: InputMaybe<Scalars["Int"]["input"]>;
+  orderBy?: InputMaybe<IssueOrder>;
+  query?: InputMaybe<Scalars["String"]["input"]>;
+  search?: InputMaybe<Scalars["String"]["input"]>;
+};
+
+export type QueryIssuesCountArgs = {
+  filter?: InputMaybe<Scalars["IssueFilter"]["input"]>;
+  includeArchived?: Scalars["Boolean"]["input"];
+  includeDeleted?: Scalars["Boolean"]["input"];
+  labelId?: InputMaybe<Scalars["ID"]["input"]>;
+  query?: InputMaybe<Scalars["String"]["input"]>;
+  search?: InputMaybe<Scalars["String"]["input"]>;
+};
+
+export type QueryLabelArgs = {
+  id: Scalars["ID"]["input"];
+};
+
+export type QueryLabelsArgs = {
+  after?: InputMaybe<Scalars["String"]["input"]>;
+  before?: InputMaybe<Scalars["String"]["input"]>;
+  filter?: InputMaybe<Scalars["IssueLabelFilter"]["input"]>;
+  first?: InputMaybe<Scalars["Int"]["input"]>;
+  last?: InputMaybe<Scalars["Int"]["input"]>;
+  orderBy?: InputMaybe<IssueLabelOrder>;
+  query?: InputMaybe<Scalars["String"]["input"]>;
+};
+
 export type QueryPlatformWorkspaceArgs = {
   id: Scalars["ID"]["input"];
+};
+
+export type QueryProjectArgs = {
+  id: Scalars["ID"]["input"];
+};
+
+export type QueryProjectsArgs = {
+  after?: InputMaybe<Scalars["String"]["input"]>;
+  before?: InputMaybe<Scalars["String"]["input"]>;
+  filter?: InputMaybe<Scalars["ProjectFilter"]["input"]>;
+  first?: InputMaybe<Scalars["Int"]["input"]>;
+  includeArchived?: Scalars["Boolean"]["input"];
+  includeDeleted?: Scalars["Boolean"]["input"];
+  last?: InputMaybe<Scalars["Int"]["input"]>;
+  orderBy?: InputMaybe<ProjectOrder>;
+  query?: InputMaybe<Scalars["String"]["input"]>;
+};
+
+export type QueryProjectsCountArgs = {
+  filter?: InputMaybe<Scalars["ProjectFilter"]["input"]>;
+  includeArchived?: Scalars["Boolean"]["input"];
+  includeDeleted?: Scalars["Boolean"]["input"];
+  query?: InputMaybe<Scalars["String"]["input"]>;
 };
 
 export type QuerySystemAccountArgs = {
@@ -855,36 +1498,8 @@ export type QuerySystemApiKeysArgs = {
   query?: InputMaybe<Scalars["String"]["input"]>;
 };
 
-export type QuerySystemJobArgs = {
-  id: Scalars["ID"]["input"];
-};
-
-export type QuerySystemJobsArgs = {
-  after?: InputMaybe<Scalars["String"]["input"]>;
-  before?: InputMaybe<Scalars["String"]["input"]>;
-  filter?: InputMaybe<Scalars["JobFilter"]["input"]>;
-  first?: InputMaybe<Scalars["Int"]["input"]>;
-  last?: InputMaybe<Scalars["Int"]["input"]>;
-  orderBy?: InputMaybe<JobOrder>;
-  query?: InputMaybe<Scalars["String"]["input"]>;
-};
-
 export type QueryUserArgs = {
   id: Scalars["ID"]["input"];
-};
-
-export type QueryUserJobArgs = {
-  id: Scalars["ID"]["input"];
-};
-
-export type QueryUserJobsArgs = {
-  after?: InputMaybe<Scalars["String"]["input"]>;
-  before?: InputMaybe<Scalars["String"]["input"]>;
-  filter?: InputMaybe<Scalars["JobFilter"]["input"]>;
-  first?: InputMaybe<Scalars["Int"]["input"]>;
-  last?: InputMaybe<Scalars["Int"]["input"]>;
-  orderBy?: InputMaybe<JobOrder>;
-  query?: InputMaybe<Scalars["String"]["input"]>;
 };
 
 export type QueryUsersArgs = {
@@ -923,20 +1538,6 @@ export type QueryWorkspaceExistsArgs = {
 
 export type QueryWorkspaceInvitationArgs = {
   id: Scalars["ID"]["input"];
-};
-
-export type QueryWorkspaceJobArgs = {
-  id: Scalars["ID"]["input"];
-};
-
-export type QueryWorkspaceJobsArgs = {
-  after?: InputMaybe<Scalars["String"]["input"]>;
-  before?: InputMaybe<Scalars["String"]["input"]>;
-  filter?: InputMaybe<Scalars["JobFilter"]["input"]>;
-  first?: InputMaybe<Scalars["Int"]["input"]>;
-  last?: InputMaybe<Scalars["Int"]["input"]>;
-  orderBy?: InputMaybe<JobOrder>;
-  query?: InputMaybe<Scalars["String"]["input"]>;
 };
 
 export type QueryWorkspaceMemberArgs = {
@@ -1014,6 +1615,11 @@ export const SessionOrderField = {
 
 export type SessionOrderField =
   (typeof SessionOrderField)[keyof typeof SessionOrderField];
+export type SetIssueLabelsInput = {
+  issueId: Scalars["ID"]["input"];
+  labelIds: Array<Scalars["String"]["input"]>;
+};
+
 export type SetUserPasswordInput = {
   password: Scalars["String"]["input"];
 };
@@ -1201,9 +1807,73 @@ export type SystemApiKeyPermissionOption = {
   permission: SystemApiKeyPermission;
 };
 
+export type TemporaryFileUploadField = {
+  __typename?: "TemporaryFileUploadField";
+  name: Scalars["String"]["output"];
+  value: Scalars["String"]["output"];
+};
+
+export type TemporaryFileUploadInput = {
+  fileSize: Scalars["Int"]["input"];
+  mimeType: Scalars["String"]["input"];
+  name: Scalars["String"]["input"];
+};
+
+export type TemporaryFileUploadUrl = {
+  __typename?: "TemporaryFileUploadUrl";
+  fields: Array<TemporaryFileUploadField>;
+  resourceUrl: Scalars["String"]["output"];
+  url: Scalars["String"]["output"];
+};
+
 export type UnbanUserPayload = {
   __typename?: "UnbanUserPayload";
   id: Scalars["ID"]["output"];
+};
+
+export type UpdateAgentSkillInput = {
+  description?: InputMaybe<Scalars["String"]["input"]>;
+  instructions?: InputMaybe<Scalars["String"]["input"]>;
+  metadata?: InputMaybe<Scalars["JSONObject"]["input"]>;
+  name?: InputMaybe<Scalars["String"]["input"]>;
+  shared?: InputMaybe<Scalars["Boolean"]["input"]>;
+  title?: InputMaybe<Scalars["String"]["input"]>;
+};
+
+export type UpdateCommentInput = {
+  body?: InputMaybe<Scalars["String"]["input"]>;
+  metadata?: InputMaybe<Scalars["JSONObject"]["input"]>;
+};
+
+export type UpdateFileInput = {
+  alt?: InputMaybe<Scalars["String"]["input"]>;
+  filename?: InputMaybe<Scalars["String"]["input"]>;
+  metadata?: InputMaybe<Scalars["JSONObject"]["input"]>;
+};
+
+export type UpdateIssueInput = {
+  assigneeId?: InputMaybe<Scalars["ID"]["input"]>;
+  description?: InputMaybe<Scalars["String"]["input"]>;
+  /** Calendar date in YYYY-MM-DD format. */
+  dueDate?: InputMaybe<Scalars["String"]["input"]>;
+  metadata?: InputMaybe<Scalars["JSONObject"]["input"]>;
+  priority?: InputMaybe<Scalars["Int"]["input"]>;
+  projectId?: InputMaybe<Scalars["ID"]["input"]>;
+  stateId?: InputMaybe<Scalars["ID"]["input"]>;
+  title?: InputMaybe<Scalars["String"]["input"]>;
+};
+
+export type UpdateLabelInput = {
+  color?: InputMaybe<Scalars["String"]["input"]>;
+  description?: InputMaybe<Scalars["String"]["input"]>;
+  metadata?: InputMaybe<Scalars["JSONObject"]["input"]>;
+  name?: InputMaybe<Scalars["String"]["input"]>;
+};
+
+export type UpdateProjectInput = {
+  description?: InputMaybe<Scalars["String"]["input"]>;
+  metadata?: InputMaybe<Scalars["JSONObject"]["input"]>;
+  name?: InputMaybe<Scalars["String"]["input"]>;
 };
 
 export type UpdateSystemAccountInput = {
@@ -1234,6 +1904,12 @@ export type UpdateUserInput = {
 export type UpdateUserPayload = {
   __typename?: "UpdateUserPayload";
   id: Scalars["ID"]["output"];
+};
+
+export type UpdateWorkflowStateInput = {
+  color?: InputMaybe<Scalars["String"]["input"]>;
+  description?: InputMaybe<Scalars["String"]["input"]>;
+  name?: InputMaybe<Scalars["String"]["input"]>;
 };
 
 export type UpdateWorkspaceApiKeyInput = {
@@ -1390,6 +2066,8 @@ export const UserApiKeyOrderField = {
 export type UserApiKeyOrderField =
   (typeof UserApiKeyOrderField)[keyof typeof UserApiKeyOrderField];
 export const UserApiKeyPermission = {
+  PROJECT_MANAGEMENT__READ: "PROJECT_MANAGEMENT__READ",
+  PROJECT_MANAGEMENT__WRITE: "PROJECT_MANAGEMENT__WRITE",
   SESSION__READ: "SESSION__READ",
   SESSION__REVOKE: "SESSION__REVOKE",
   SYSTEM_ACCOUNT_API_KEY__READ: "SYSTEM_ACCOUNT_API_KEY__READ",
@@ -1515,8 +2193,82 @@ export type UserRoleOption = {
   role: UserRole;
 };
 
+export type WorkflowState = {
+  __typename?: "WorkflowState";
+  archivedAt?: Maybe<Scalars["DateTime"]["output"]>;
+  color: Scalars["String"]["output"];
+  createdAt: Scalars["DateTime"]["output"];
+  description?: Maybe<Scalars["String"]["output"]>;
+  id: Scalars["ID"]["output"];
+  issues: IssueConnection;
+  name: Scalars["String"]["output"];
+  position: Scalars["String"]["output"];
+  type: WorkflowStateType;
+  updatedAt: Scalars["DateTime"]["output"];
+};
+
+export type WorkflowStateIssuesArgs = {
+  after?: InputMaybe<Scalars["String"]["input"]>;
+  before?: InputMaybe<Scalars["String"]["input"]>;
+  filter?: InputMaybe<Scalars["IssueFilter"]["input"]>;
+  first?: InputMaybe<Scalars["Int"]["input"]>;
+  includeArchived?: Scalars["Boolean"]["input"];
+  includeDeleted?: Scalars["Boolean"]["input"];
+  labelId?: InputMaybe<Scalars["ID"]["input"]>;
+  last?: InputMaybe<Scalars["Int"]["input"]>;
+  orderBy?: InputMaybe<IssueOrder>;
+  query?: InputMaybe<Scalars["String"]["input"]>;
+  search?: InputMaybe<Scalars["String"]["input"]>;
+};
+
+export type WorkflowStateConnection = {
+  __typename?: "WorkflowStateConnection";
+  /** A list of edges. */
+  edges: Array<WorkflowStateEdge>;
+  /** Information to aid in pagination. */
+  pageInfo: PageInfo;
+};
+
+/** An auto-generated type which holds one WorkflowState and a cursor during pagination. */
+export type WorkflowStateEdge = {
+  __typename?: "WorkflowStateEdge";
+  /** A cursor for use in pagination. */
+  cursor: Scalars["String"]["output"];
+  /** The item at the end of WorkflowStateEdge. */
+  node: WorkflowState;
+};
+
+/** Ordering options for workflowstate connections */
+export type WorkflowStateOrder = {
+  /** The ordering direction. */
+  direction: OrderDirection;
+  /** The field to order workflowstates by. */
+  field: WorkflowStateOrderField;
+};
+
+/** Properties by which workflowstate connections can be ordered. */
+export const WorkflowStateOrderField = {
+  ID: "ID",
+  POSITION: "POSITION",
+} as const;
+
+export type WorkflowStateOrderField =
+  (typeof WorkflowStateOrderField)[keyof typeof WorkflowStateOrderField];
+export const WorkflowStateType = {
+  BACKLOG: "BACKLOG",
+  CANCELED: "CANCELED",
+  COMPLETED: "COMPLETED",
+  DUPLICATE: "DUPLICATE",
+  STARTED: "STARTED",
+  TRIAGE: "TRIAGE",
+  UNSTARTED: "UNSTARTED",
+} as const;
+
+export type WorkflowStateType =
+  (typeof WorkflowStateType)[keyof typeof WorkflowStateType];
 export type Workspace = {
   __typename?: "Workspace";
+  agentSkills: AgentSkillConnection;
   apiKey?: Maybe<WorkspaceApiKey>;
   createdAt: Scalars["DateTime"]["output"];
   id: Scalars["ID"]["output"];
@@ -1525,7 +2277,18 @@ export type Workspace = {
   membersCount: Count;
   name: Scalars["String"]["output"];
   slug: Scalars["String"]["output"];
+  states: WorkflowStateConnection;
   updatedAt: Scalars["DateTime"]["output"];
+};
+
+export type WorkspaceAgentSkillsArgs = {
+  after?: InputMaybe<Scalars["String"]["input"]>;
+  before?: InputMaybe<Scalars["String"]["input"]>;
+  filter?: InputMaybe<Scalars["AgentSkillFilter"]["input"]>;
+  first?: InputMaybe<Scalars["Int"]["input"]>;
+  last?: InputMaybe<Scalars["Int"]["input"]>;
+  orderBy?: InputMaybe<AgentSkillOrder>;
+  query?: InputMaybe<Scalars["String"]["input"]>;
 };
 
 export type WorkspaceApiKeyArgs = {
@@ -1554,6 +2317,16 @@ export type WorkspaceMembersArgs = {
 
 export type WorkspaceMembersCountArgs = {
   filter?: InputMaybe<Scalars["WorkspaceMemberFilter"]["input"]>;
+  query?: InputMaybe<Scalars["String"]["input"]>;
+};
+
+export type WorkspaceStatesArgs = {
+  after?: InputMaybe<Scalars["String"]["input"]>;
+  before?: InputMaybe<Scalars["String"]["input"]>;
+  filter?: InputMaybe<Scalars["WorkflowStateFilter"]["input"]>;
+  first?: InputMaybe<Scalars["Int"]["input"]>;
+  last?: InputMaybe<Scalars["Int"]["input"]>;
+  orderBy?: InputMaybe<WorkflowStateOrder>;
   query?: InputMaybe<Scalars["String"]["input"]>;
 };
 
@@ -1608,6 +2381,8 @@ export const WorkspaceApiKeyOrderField = {
 export type WorkspaceApiKeyOrderField =
   (typeof WorkspaceApiKeyOrderField)[keyof typeof WorkspaceApiKeyOrderField];
 export const WorkspaceApiKeyPermission = {
+  PROJECT_MANAGEMENT__READ: "PROJECT_MANAGEMENT__READ",
+  PROJECT_MANAGEMENT__WRITE: "PROJECT_MANAGEMENT__WRITE",
   WORKSPACE_API_KEY__READ: "WORKSPACE_API_KEY__READ",
   WORKSPACE_API_KEY__WRITE: "WORKSPACE_API_KEY__WRITE",
   WORKSPACE_MEMBER__INVITE: "WORKSPACE_MEMBER__INVITE",
@@ -1705,6 +2480,7 @@ export type WorkspaceInvitationStatus =
   (typeof WorkspaceInvitationStatus)[keyof typeof WorkspaceInvitationStatus];
 export type WorkspaceMember = {
   __typename?: "WorkspaceMember";
+  agentSkills: AgentSkillConnection;
   apiKeys: WorkspaceApiKeyConnection;
   createdAt: Scalars["DateTime"]["output"];
   email?: Maybe<Scalars["String"]["output"]>;
@@ -1717,6 +2493,16 @@ export type WorkspaceMember = {
   updatedAt: Scalars["DateTime"]["output"];
   user?: Maybe<User>;
   workspaceId: Scalars["ID"]["output"];
+};
+
+export type WorkspaceMemberAgentSkillsArgs = {
+  after?: InputMaybe<Scalars["String"]["input"]>;
+  before?: InputMaybe<Scalars["String"]["input"]>;
+  filter?: InputMaybe<Scalars["AgentSkillFilter"]["input"]>;
+  first?: InputMaybe<Scalars["Int"]["input"]>;
+  last?: InputMaybe<Scalars["Int"]["input"]>;
+  orderBy?: InputMaybe<AgentSkillOrder>;
+  query?: InputMaybe<Scalars["String"]["input"]>;
 };
 
 export type WorkspaceMemberApiKeysArgs = {
@@ -1793,6 +2579,8 @@ export const WorkspaceOrderField = {
 export type WorkspaceOrderField =
   (typeof WorkspaceOrderField)[keyof typeof WorkspaceOrderField];
 export const WorkspacePermission = {
+  PROJECT_MANAGEMENT__READ: "PROJECT_MANAGEMENT__READ",
+  PROJECT_MANAGEMENT__WRITE: "PROJECT_MANAGEMENT__WRITE",
   WORKSPACE_API_KEY__READ: "WORKSPACE_API_KEY__READ",
   WORKSPACE_API_KEY__WRITE: "WORKSPACE_API_KEY__WRITE",
   WORKSPACE_MEMBER__INVITE: "WORKSPACE_MEMBER__INVITE",
@@ -2156,7 +2944,12 @@ export type GetWorkspacesFromWorkspaceSwitcherQuery = {
       __typename?: "WorkspaceConnection";
       edges: Array<{
         __typename?: "WorkspaceEdge";
-        node: { __typename?: "Workspace"; id: string; name: string };
+        node: {
+          __typename?: "Workspace";
+          id: string;
+          slug: string;
+          name: string;
+        };
       }>;
       pageInfo: {
         __typename?: "PageInfo";
@@ -2537,6 +3330,15 @@ export type CreateWorkspaceFromCreateWorkspaceRouteMutation = {
   createWorkspace: { __typename?: "CreateWorkspacePayload"; id: string };
 };
 
+export type CreatedWorkspaceSlugQueryVariables = Exact<{
+  id: Scalars["ID"]["input"];
+}>;
+
+export type CreatedWorkspaceSlugQuery = {
+  __typename?: "Query";
+  workspace?: { __typename?: "Workspace"; id: string; slug: string } | null;
+};
+
 export type GetWorkspacesFromUserWorkspacesRouteQueryVariables = Exact<{
   after?: InputMaybe<Scalars["String"]["input"]>;
   before?: InputMaybe<Scalars["String"]["input"]>;
@@ -2562,6 +3364,7 @@ export type GetWorkspacesFromUserWorkspacesRouteQuery = {
         node: {
           __typename?: "Workspace";
           id: string;
+          slug: string;
           name: string;
           createdAt: any;
           updatedAt: any;
@@ -2623,6 +3426,62 @@ export type RejectWorkspaceInvitationFromUserWorkspacesRouteMutation = {
     __typename?: "RejectWorkspaceInvitationPayload";
     id: string;
   };
+};
+
+export type WorkspaceAgentSkillsListQueryVariables = Exact<{
+  after?: InputMaybe<Scalars["String"]["input"]>;
+}>;
+
+export type WorkspaceAgentSkillsListQuery = {
+  __typename?: "Query";
+  agentSkills: {
+    __typename?: "AgentSkillConnection";
+    edges: Array<{
+      __typename?: "AgentSkillEdge";
+      node: {
+        __typename?: "AgentSkill";
+        id: string;
+        name: string;
+        title: string;
+        description: string;
+        instructions: string;
+        member?: { __typename?: "WorkspaceMember"; id: string } | null;
+      };
+    }>;
+    pageInfo: {
+      __typename?: "PageInfo";
+      hasNextPage: boolean;
+      endCursor?: string | null;
+    };
+  };
+};
+
+export type CreateWorkspaceAgentSkillMutationVariables = Exact<{
+  input: CreateAgentSkillInput;
+}>;
+
+export type CreateWorkspaceAgentSkillMutation = {
+  __typename?: "Mutation";
+  createAgentSkill: { __typename?: "AgentSkill"; id: string };
+};
+
+export type UpdateWorkspaceAgentSkillMutationVariables = Exact<{
+  id: Scalars["ID"]["input"];
+  input: UpdateAgentSkillInput;
+}>;
+
+export type UpdateWorkspaceAgentSkillMutation = {
+  __typename?: "Mutation";
+  updateAgentSkill: { __typename?: "AgentSkill"; id: string };
+};
+
+export type DeleteWorkspaceAgentSkillMutationVariables = Exact<{
+  id: Scalars["ID"]["input"];
+}>;
+
+export type DeleteWorkspaceAgentSkillMutation = {
+  __typename?: "Mutation";
+  deleteAgentSkill: string;
 };
 
 export type DeleteWorkspaceApiKeyMutationVariables = Exact<{
@@ -2809,8 +3668,526 @@ export type GetWorkspaceApiKeysQuery = {
   };
 };
 
+export type WorkspaceFilesQueryVariables = Exact<{
+  after?: InputMaybe<Scalars["String"]["input"]>;
+  used?: InputMaybe<Scalars["Boolean"]["input"]>;
+}>;
+
+export type WorkspaceFilesQuery = {
+  __typename?: "Query";
+  files: {
+    __typename?: "FileConnection";
+    edges: Array<{
+      __typename?: "FileEdge";
+      node: {
+        __typename?: "File";
+        id: string;
+        filename: string;
+        url: string;
+        mimeType: string;
+        size: number;
+        alt?: string | null;
+        isUsed: boolean;
+      };
+    }>;
+    pageInfo: {
+      __typename?: "PageInfo";
+      hasNextPage: boolean;
+      endCursor?: string | null;
+    };
+  };
+};
+
+export type SaveWorkspaceFileMutationVariables = Exact<{
+  input: CreateFileInput;
+}>;
+
+export type SaveWorkspaceFileMutation = {
+  __typename?: "Mutation";
+  createFile: { __typename?: "File"; id: string };
+};
+
+export type UpdateWorkspaceFileMutationVariables = Exact<{
+  id: Scalars["ID"]["input"];
+  input: UpdateFileInput;
+}>;
+
+export type UpdateWorkspaceFileMutation = {
+  __typename?: "Mutation";
+  updateFile: { __typename?: "File"; id: string };
+};
+
+export type DeleteWorkspaceFileMutationVariables = Exact<{
+  id: Scalars["ID"]["input"];
+}>;
+
+export type DeleteWorkspaceFileMutation = {
+  __typename?: "Mutation";
+  deleteFile: string;
+};
+
+export type IssueCommentsQueryVariables = Exact<{
+  issueId: Scalars["ID"]["input"];
+  after?: InputMaybe<Scalars["String"]["input"]>;
+  showFiles: Scalars["Boolean"]["input"];
+}>;
+
+export type IssueCommentsQuery = {
+  __typename?: "Query";
+  issue: {
+    __typename?: "Issue";
+    id: string;
+    comments: {
+      __typename?: "CommentConnection";
+      edges: Array<{
+        __typename?: "CommentEdge";
+        node: {
+          __typename?: "Comment";
+          id: string;
+          body: string;
+          createdAt: any;
+          createdBy?: {
+            __typename?: "WorkspaceMember";
+            id: string;
+            name: string;
+          } | null;
+          files?: {
+            __typename?: "FileConnection";
+            edges: Array<{
+              __typename?: "FileEdge";
+              node: {
+                __typename?: "File";
+                id: string;
+                filename: string;
+                url: string;
+              };
+            }>;
+          };
+        };
+      }>;
+      pageInfo: {
+        __typename?: "PageInfo";
+        hasNextPage: boolean;
+        endCursor?: string | null;
+      };
+    };
+  };
+};
+
+export type PostIssueCommentMutationVariables = Exact<{
+  input: CreateCommentInput;
+}>;
+
+export type PostIssueCommentMutation = {
+  __typename?: "Mutation";
+  createComment: { __typename?: "Comment"; id: string };
+};
+
+export type EditIssueCommentMutationVariables = Exact<{
+  id: Scalars["ID"]["input"];
+  input: UpdateCommentInput;
+}>;
+
+export type EditIssueCommentMutation = {
+  __typename?: "Mutation";
+  updateComment: { __typename?: "Comment"; id: string };
+};
+
+export type RemoveIssueCommentMutationVariables = Exact<{
+  id: Scalars["ID"]["input"];
+}>;
+
+export type RemoveIssueCommentMutation = {
+  __typename?: "Mutation";
+  deleteComment: string;
+};
+
+export type IssueAttachmentsQueryVariables = Exact<{
+  issueId: Scalars["ID"]["input"];
+  after?: InputMaybe<Scalars["String"]["input"]>;
+}>;
+
+export type IssueAttachmentsQuery = {
+  __typename?: "Query";
+  issue: {
+    __typename?: "Issue";
+    id: string;
+    files: {
+      __typename?: "FileConnection";
+      edges: Array<{
+        __typename?: "FileEdge";
+        node: {
+          __typename?: "File";
+          id: string;
+          filename: string;
+          url: string;
+        };
+      }>;
+      pageInfo: {
+        __typename?: "PageInfo";
+        hasNextPage: boolean;
+        endCursor?: string | null;
+      };
+    };
+  };
+};
+
+export type AssignedIssueLabelsQueryVariables = Exact<{
+  issueId: Scalars["ID"]["input"];
+}>;
+
+export type AssignedIssueLabelsQuery = {
+  __typename?: "Query";
+  issue: {
+    __typename?: "Issue";
+    id: string;
+    labels: {
+      __typename?: "IssueLabelConnection";
+      edges: Array<{
+        __typename?: "IssueLabelEdge";
+        node: {
+          __typename?: "IssueLabel";
+          id: string;
+          name: string;
+          color: string;
+        };
+      }>;
+    };
+  };
+};
+
+export type IssueLabelChoicesQueryVariables = Exact<{
+  after?: InputMaybe<Scalars["String"]["input"]>;
+}>;
+
+export type IssueLabelChoicesQuery = {
+  __typename?: "Query";
+  labels: {
+    __typename?: "IssueLabelConnection";
+    edges: Array<{
+      __typename?: "IssueLabelEdge";
+      node: {
+        __typename?: "IssueLabel";
+        id: string;
+        name: string;
+        color: string;
+      };
+    }>;
+    pageInfo: {
+      __typename?: "PageInfo";
+      hasNextPage: boolean;
+      endCursor?: string | null;
+    };
+  };
+};
+
+export type AssignIssueLabelsMutationVariables = Exact<{
+  input: SetIssueLabelsInput;
+}>;
+
+export type AssignIssueLabelsMutation = {
+  __typename?: "Mutation";
+  setIssueLabels: Array<{
+    __typename?: "IssueLabel";
+    id: string;
+    name: string;
+    color: string;
+  }>;
+};
+
+export type IssueDetailsQueryVariables = Exact<{
+  id: Scalars["ID"]["input"];
+}>;
+
+export type IssueDetailsQuery = {
+  __typename?: "Query";
+  issue: {
+    __typename?: "Issue";
+    id: string;
+    title: string;
+    number: number;
+    description?: string | null;
+    archivedAt?: any | null;
+    deletedAt?: any | null;
+    dueDate?: string | null;
+    assignee?: {
+      __typename?: "WorkspaceMember";
+      id: string;
+      name: string;
+    } | null;
+    state: {
+      __typename?: "WorkflowState";
+      id: string;
+      name: string;
+      type: WorkflowStateType;
+    };
+  };
+};
+
+export type IssueAssigneeChoicesQueryVariables = Exact<{
+  after?: InputMaybe<Scalars["String"]["input"]>;
+  filter?: InputMaybe<Scalars["WorkspaceMemberFilter"]["input"]>;
+}>;
+
+export type IssueAssigneeChoicesQuery = {
+  __typename?: "Query";
+  selectedWorkspace?: {
+    __typename?: "Workspace";
+    id: string;
+    members: {
+      __typename?: "WorkspaceMemberConnection";
+      edges: Array<{
+        __typename?: "WorkspaceMemberEdge";
+        node: { __typename?: "WorkspaceMember"; id: string; name: string };
+      }>;
+      pageInfo: {
+        __typename?: "PageInfo";
+        hasNextPage: boolean;
+        endCursor?: string | null;
+      };
+    };
+  } | null;
+};
+
+export type IssueFilterLabelsQueryVariables = Exact<{
+  after?: InputMaybe<Scalars["String"]["input"]>;
+}>;
+
+export type IssueFilterLabelsQuery = {
+  __typename?: "Query";
+  labels: {
+    __typename?: "IssueLabelConnection";
+    edges: Array<{
+      __typename?: "IssueLabelEdge";
+      node: { __typename?: "IssueLabel"; id: string; name: string };
+    }>;
+    pageInfo: {
+      __typename?: "PageInfo";
+      hasNextPage: boolean;
+      endCursor?: string | null;
+    };
+  };
+};
+
+export type IssueWorkspaceStatesQueryVariables = Exact<{
+  [key: string]: never;
+}>;
+
+export type IssueWorkspaceStatesQuery = {
+  __typename?: "Query";
+  selectedWorkspace?: {
+    __typename?: "Workspace";
+    id: string;
+    states: {
+      __typename?: "WorkflowStateConnection";
+      edges: Array<{
+        __typename?: "WorkflowStateEdge";
+        node: {
+          __typename?: "WorkflowState";
+          id: string;
+          type: WorkflowStateType;
+          name: string;
+        };
+      }>;
+    };
+  } | null;
+};
+
+export type WorkspaceIssueListQueryVariables = Exact<{
+  after?: InputMaybe<Scalars["String"]["input"]>;
+  orderBy: IssueOrder;
+  includeArchived: Scalars["Boolean"]["input"];
+  includeDeleted: Scalars["Boolean"]["input"];
+  filter?: InputMaybe<Scalars["IssueFilter"]["input"]>;
+  search?: InputMaybe<Scalars["String"]["input"]>;
+  labelId?: InputMaybe<Scalars["ID"]["input"]>;
+}>;
+
+export type WorkspaceIssueListQuery = {
+  __typename?: "Query";
+  issues: {
+    __typename?: "IssueConnection";
+    edges: Array<{
+      __typename?: "IssueEdge";
+      node: {
+        __typename?: "Issue";
+        id: string;
+        number: number;
+        title: string;
+        description?: string | null;
+        dueDate?: string | null;
+        priority: number;
+        assignee?: {
+          __typename?: "WorkspaceMember";
+          id: string;
+          name: string;
+        } | null;
+        state: {
+          __typename?: "WorkflowState";
+          id: string;
+          type: WorkflowStateType;
+          name: string;
+        };
+        project?: { __typename?: "Project"; id: string; name: string } | null;
+      };
+    }>;
+    pageInfo: {
+      __typename?: "PageInfo";
+      hasNextPage: boolean;
+      endCursor?: string | null;
+    };
+  };
+};
+
+export type WorkspaceIssueCountQueryVariables = Exact<{
+  includeArchived: Scalars["Boolean"]["input"];
+  includeDeleted: Scalars["Boolean"]["input"];
+  filter?: InputMaybe<Scalars["IssueFilter"]["input"]>;
+  search?: InputMaybe<Scalars["String"]["input"]>;
+  labelId?: InputMaybe<Scalars["ID"]["input"]>;
+}>;
+
+export type WorkspaceIssueCountQuery = {
+  __typename?: "Query";
+  issuesCount: {
+    __typename?: "Count";
+    count: number;
+    precision: CountPrecision;
+  };
+};
+
+export type CreateIssueMutationVariables = Exact<{
+  input: CreateIssueInput;
+}>;
+
+export type CreateIssueMutation = {
+  __typename?: "Mutation";
+  createIssue: { __typename?: "Issue"; id: string };
+};
+
+export type UpdateIssueMutationVariables = Exact<{
+  id: Scalars["ID"]["input"];
+  input: UpdateIssueInput;
+}>;
+
+export type UpdateIssueMutation = {
+  __typename?: "Mutation";
+  updateIssue: { __typename?: "Issue"; id: string };
+};
+
+export type ArchiveIssueMutationVariables = Exact<{
+  id: Scalars["ID"]["input"];
+}>;
+
+export type ArchiveIssueMutation = {
+  __typename?: "Mutation";
+  archiveIssue: { __typename?: "Issue"; id: string };
+};
+
+export type MoveIssueMutationVariables = Exact<{
+  id: Scalars["ID"]["input"];
+  input: MoveIssueInput;
+}>;
+
+export type MoveIssueMutation = {
+  __typename?: "Mutation";
+  moveIssue: { __typename?: "Issue"; id: string };
+};
+
+export type UnarchiveIssueMutationVariables = Exact<{
+  id: Scalars["ID"]["input"];
+}>;
+
+export type UnarchiveIssueMutation = {
+  __typename?: "Mutation";
+  unarchiveIssue: { __typename?: "Issue"; id: string };
+};
+
+export type DeleteIssueMutationVariables = Exact<{
+  id: Scalars["ID"]["input"];
+}>;
+
+export type DeleteIssueMutation = {
+  __typename?: "Mutation";
+  deleteIssue: string;
+};
+
+export type IssueProjectChoicesQueryVariables = Exact<{
+  after?: InputMaybe<Scalars["String"]["input"]>;
+}>;
+
+export type IssueProjectChoicesQuery = {
+  __typename?: "Query";
+  projects: {
+    __typename?: "ProjectConnection";
+    edges: Array<{
+      __typename?: "ProjectEdge";
+      node: { __typename?: "Project"; id: string; name: string };
+    }>;
+    pageInfo: {
+      __typename?: "PageInfo";
+      hasNextPage: boolean;
+      endCursor?: string | null;
+    };
+  };
+};
+
+export type WorkspaceLabelsQueryVariables = Exact<{
+  after?: InputMaybe<Scalars["String"]["input"]>;
+}>;
+
+export type WorkspaceLabelsQuery = {
+  __typename?: "Query";
+  labels: {
+    __typename?: "IssueLabelConnection";
+    edges: Array<{
+      __typename?: "IssueLabelEdge";
+      node: {
+        __typename?: "IssueLabel";
+        id: string;
+        name: string;
+        color: string;
+        description?: string | null;
+      };
+    }>;
+    pageInfo: {
+      __typename?: "PageInfo";
+      hasNextPage: boolean;
+      endCursor?: string | null;
+    };
+  };
+};
+
+export type CreateWorkspaceLabelMutationVariables = Exact<{
+  input: CreateLabelInput;
+}>;
+
+export type CreateWorkspaceLabelMutation = {
+  __typename?: "Mutation";
+  createLabel: { __typename?: "IssueLabel"; id: string };
+};
+
+export type UpdateWorkspaceLabelMutationVariables = Exact<{
+  id: Scalars["ID"]["input"];
+  input: UpdateLabelInput;
+}>;
+
+export type UpdateWorkspaceLabelMutation = {
+  __typename?: "Mutation";
+  updateLabel: { __typename?: "IssueLabel"; id: string };
+};
+
+export type DeleteWorkspaceLabelMutationVariables = Exact<{
+  id: Scalars["ID"]["input"];
+}>;
+
+export type DeleteWorkspaceLabelMutation = {
+  __typename?: "Mutation";
+  deleteLabel: string;
+};
+
 export type GetCurrentWorkspaceFromWorkspaceLayoutQueryVariables = Exact<{
-  workspaceId: Scalars["ID"]["input"];
+  workspaceSlug: Scalars["String"]["input"];
 }>;
 
 export type GetCurrentWorkspaceFromWorkspaceLayoutQuery = {
@@ -3102,6 +4479,129 @@ export type CancelWorkspaceInvitationFromWorkspaceMembersRouteMutation = {
   };
 };
 
+export type WorkspaceProjectQueryVariables = Exact<{
+  projectId: Scalars["ID"]["input"];
+  after?: InputMaybe<Scalars["String"]["input"]>;
+}>;
+
+export type WorkspaceProjectQuery = {
+  __typename?: "Query";
+  project?: {
+    __typename?: "Project";
+    id: string;
+    name: string;
+    description?: string | null;
+    archivedAt?: any | null;
+    deletedAt?: any | null;
+    issues: {
+      __typename?: "IssueConnection";
+      edges: Array<{
+        __typename?: "IssueEdge";
+        node: {
+          __typename?: "Issue";
+          id: string;
+          number: number;
+          title: string;
+        };
+      }>;
+      pageInfo: {
+        __typename?: "PageInfo";
+        hasNextPage: boolean;
+        endCursor?: string | null;
+      };
+    };
+  } | null;
+};
+
+export type CreateProjectMutationVariables = Exact<{
+  input: CreateProjectInput;
+}>;
+
+export type CreateProjectMutation = {
+  __typename?: "Mutation";
+  createProject: { __typename?: "Project"; id: string };
+};
+
+export type UpdateProjectMutationVariables = Exact<{
+  id: Scalars["ID"]["input"];
+  input: UpdateProjectInput;
+}>;
+
+export type UpdateProjectMutation = {
+  __typename?: "Mutation";
+  updateProject: { __typename?: "Project"; id: string };
+};
+
+export type WorkspaceProjectsQueryVariables = Exact<{
+  after?: InputMaybe<Scalars["String"]["input"]>;
+  includeDeleted: Scalars["Boolean"]["input"];
+  includeArchived: Scalars["Boolean"]["input"];
+  filter?: InputMaybe<Scalars["ProjectFilter"]["input"]>;
+}>;
+
+export type WorkspaceProjectsQuery = {
+  __typename?: "Query";
+  projects: {
+    __typename?: "ProjectConnection";
+    edges: Array<{
+      __typename?: "ProjectEdge";
+      node: {
+        __typename?: "Project";
+        id: string;
+        name: string;
+        description?: string | null;
+      };
+    }>;
+    pageInfo: {
+      __typename?: "PageInfo";
+      hasNextPage: boolean;
+      endCursor?: string | null;
+    };
+  };
+};
+
+export type WorkspaceProjectCountQueryVariables = Exact<{
+  includeDeleted: Scalars["Boolean"]["input"];
+  includeArchived: Scalars["Boolean"]["input"];
+  filter?: InputMaybe<Scalars["ProjectFilter"]["input"]>;
+}>;
+
+export type WorkspaceProjectCountQuery = {
+  __typename?: "Query";
+  projectsCount: {
+    __typename?: "Count";
+    count: number;
+    precision: CountPrecision;
+  };
+};
+
+export type ArchiveProjectMutationVariables = Exact<{
+  id: Scalars["ID"]["input"];
+}>;
+
+export type ArchiveProjectMutation = {
+  __typename?: "Mutation";
+  archiveProject: { __typename?: "Project"; id: string };
+};
+
+export type DeleteProjectMutationVariables = Exact<{
+  id: Scalars["ID"]["input"];
+}>;
+
+export type DeleteProjectMutation = {
+  __typename?: "Mutation";
+  deleteProject: string;
+};
+
+export type UnarchiveProjectMutationVariables = Exact<{
+  id: Scalars["ID"]["input"];
+}>;
+
+export type UnarchiveProjectMutation = {
+  __typename?: "Mutation";
+  unarchiveProject: { __typename?: "Project"; id: string };
+};
+
 export type UpdateWorkspaceFromSettingsRouteMutationVariables = Exact<{
   id: Scalars["ID"]["input"];
   input: UpdateWorkspaceInput;
@@ -3130,6 +4630,59 @@ export type LeaveWorkspaceFromSettingsRouteMutation = {
   leaveWorkspace: { __typename?: "LeaveWorkspacePayload"; memberId: string };
 };
 
+export type WorkspaceWorkflowQueryVariables = Exact<{ [key: string]: never }>;
+
+export type WorkspaceWorkflowQuery = {
+  __typename?: "Query";
+  selectedWorkspace?: {
+    __typename?: "Workspace";
+    id: string;
+    states: {
+      __typename?: "WorkflowStateConnection";
+      edges: Array<{
+        __typename?: "WorkflowStateEdge";
+        node: {
+          __typename?: "WorkflowState";
+          id: string;
+          name: string;
+          color: string;
+          description?: string | null;
+          type: WorkflowStateType;
+        };
+      }>;
+    };
+  } | null;
+};
+
+export type CreateWorkflowStateMutationVariables = Exact<{
+  input: CreateWorkflowStateInput;
+}>;
+
+export type CreateWorkflowStateMutation = {
+  __typename?: "Mutation";
+  createWorkflowState: { __typename?: "WorkflowState"; id: string };
+};
+
+export type UpdateWorkflowStateMutationVariables = Exact<{
+  id: Scalars["ID"]["input"];
+  input: UpdateWorkflowStateInput;
+}>;
+
+export type UpdateWorkflowStateMutation = {
+  __typename?: "Mutation";
+  updateWorkflowState: { __typename?: "WorkflowState"; id: string };
+};
+
+export type MoveWorkflowStateMutationVariables = Exact<{
+  id: Scalars["ID"]["input"];
+  input: MoveWorkflowStateInput;
+}>;
+
+export type MoveWorkflowStateMutation = {
+  __typename?: "Mutation";
+  moveWorkflowState: { __typename?: "WorkflowState"; id: string };
+};
+
 export type GetFirstWorkspaceFromWorkspacesRouteQueryVariables = Exact<{
   [key: string]: never;
 }>;
@@ -3142,7 +4695,7 @@ export type GetFirstWorkspaceFromWorkspacesRouteQuery = {
       __typename?: "WorkspaceConnection";
       edges: Array<{
         __typename?: "WorkspaceEdge";
-        node: { __typename?: "Workspace"; id: string };
+        node: { __typename?: "Workspace"; id: string; slug: string };
       }>;
     };
   } | null;
@@ -3262,7 +4815,12 @@ export type GetWorkspaceInvitationFromInviteRouteQuery = {
     roles: Array<WorkspaceRole>;
     status: WorkspaceInvitationStatus;
     expiresAt: any;
-    workspace: { __typename?: "Workspace"; id: string; name: string };
+    workspace: {
+      __typename?: "Workspace";
+      id: string;
+      slug: string;
+      name: string;
+    };
   } | null;
 };
 
@@ -3543,6 +5101,24 @@ export type GetPasswordPolicyQuery = {
     minLength: number;
     maxLength: number;
   };
+};
+
+export type RequestTemporaryUploadMutationVariables = Exact<{
+  input: Array<TemporaryFileUploadInput> | TemporaryFileUploadInput;
+}>;
+
+export type RequestTemporaryUploadMutation = {
+  __typename?: "Mutation";
+  createTemporaryFileUploadUrls: Array<{
+    __typename?: "TemporaryFileUploadUrl";
+    url: string;
+    resourceUrl: string;
+    fields: Array<{
+      __typename?: "TemporaryFileUploadField";
+      name: string;
+      value: string;
+    }>;
+  }>;
 };
 
 export const SystemApiKeysDocument = {
@@ -5501,6 +7077,10 @@ export const GetWorkspacesFromWorkspaceSwitcherDocument = {
                                   },
                                   {
                                     kind: "Field",
+                                    name: { kind: "Name", value: "slug" },
+                                  },
+                                  {
+                                    kind: "Field",
                                     name: { kind: "Name", value: "name" },
                                   },
                                 ],
@@ -7095,6 +8675,55 @@ export const CreateWorkspaceFromCreateWorkspaceRouteDocument = {
   CreateWorkspaceFromCreateWorkspaceRouteMutation,
   CreateWorkspaceFromCreateWorkspaceRouteMutationVariables
 >;
+export const CreatedWorkspaceSlugDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "query",
+      name: { kind: "Name", value: "CreatedWorkspaceSlug" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: { kind: "Variable", name: { kind: "Name", value: "id" } },
+          type: {
+            kind: "NonNullType",
+            type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "workspace" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "id" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "id" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+                { kind: "Field", name: { kind: "Name", value: "slug" } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  CreatedWorkspaceSlugQuery,
+  CreatedWorkspaceSlugQueryVariables
+>;
 export const GetWorkspacesFromUserWorkspacesRouteDocument = {
   kind: "Document",
   definitions: [
@@ -7283,6 +8912,10 @@ export const GetWorkspacesFromUserWorkspacesRouteDocument = {
                                   {
                                     kind: "Field",
                                     name: { kind: "Name", value: "id" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "slug" },
                                   },
                                   {
                                     kind: "Field",
@@ -7592,6 +9225,292 @@ export const RejectWorkspaceInvitationFromUserWorkspacesRouteDocument = {
 } as unknown as DocumentNode<
   RejectWorkspaceInvitationFromUserWorkspacesRouteMutation,
   RejectWorkspaceInvitationFromUserWorkspacesRouteMutationVariables
+>;
+export const WorkspaceAgentSkillsListDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "query",
+      name: { kind: "Name", value: "WorkspaceAgentSkillsList" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "after" },
+          },
+          type: { kind: "NamedType", name: { kind: "Name", value: "String" } },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "agentSkills" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "first" },
+                value: { kind: "IntValue", value: "20" },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "after" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "after" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "edges" },
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "node" },
+                        selectionSet: {
+                          kind: "SelectionSet",
+                          selections: [
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "id" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "name" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "title" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "description" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "instructions" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "member" },
+                              selectionSet: {
+                                kind: "SelectionSet",
+                                selections: [
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "id" },
+                                  },
+                                ],
+                              },
+                            },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "pageInfo" },
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "hasNextPage" },
+                      },
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "endCursor" },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  WorkspaceAgentSkillsListQuery,
+  WorkspaceAgentSkillsListQueryVariables
+>;
+export const CreateWorkspaceAgentSkillDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "CreateWorkspaceAgentSkill" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "input" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "NamedType",
+              name: { kind: "Name", value: "CreateAgentSkillInput" },
+            },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "createAgentSkill" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "input" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "input" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  CreateWorkspaceAgentSkillMutation,
+  CreateWorkspaceAgentSkillMutationVariables
+>;
+export const UpdateWorkspaceAgentSkillDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "UpdateWorkspaceAgentSkill" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: { kind: "Variable", name: { kind: "Name", value: "id" } },
+          type: {
+            kind: "NonNullType",
+            type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
+          },
+        },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "input" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "NamedType",
+              name: { kind: "Name", value: "UpdateAgentSkillInput" },
+            },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "updateAgentSkill" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "id" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "id" },
+                },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "input" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "input" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  UpdateWorkspaceAgentSkillMutation,
+  UpdateWorkspaceAgentSkillMutationVariables
+>;
+export const DeleteWorkspaceAgentSkillDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "DeleteWorkspaceAgentSkill" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: { kind: "Variable", name: { kind: "Name", value: "id" } },
+          type: {
+            kind: "NonNullType",
+            type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "deleteAgentSkill" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "id" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "id" },
+                },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  DeleteWorkspaceAgentSkillMutation,
+  DeleteWorkspaceAgentSkillMutationVariables
 >;
 export const DeleteWorkspaceApiKeyDocument = {
   kind: "Document",
@@ -8506,19 +10425,850 @@ export const GetWorkspaceApiKeysDocument = {
   GetWorkspaceApiKeysQuery,
   GetWorkspaceApiKeysQueryVariables
 >;
-export const GetCurrentWorkspaceFromWorkspaceLayoutDocument = {
+export const WorkspaceFilesDocument = {
   kind: "Document",
   definitions: [
     {
       kind: "OperationDefinition",
       operation: "query",
-      name: { kind: "Name", value: "getCurrentWorkspaceFromWorkspaceLayout" },
+      name: { kind: "Name", value: "WorkspaceFiles" },
       variableDefinitions: [
         {
           kind: "VariableDefinition",
           variable: {
             kind: "Variable",
-            name: { kind: "Name", value: "workspaceId" },
+            name: { kind: "Name", value: "after" },
+          },
+          type: { kind: "NamedType", name: { kind: "Name", value: "String" } },
+        },
+        {
+          kind: "VariableDefinition",
+          variable: { kind: "Variable", name: { kind: "Name", value: "used" } },
+          type: { kind: "NamedType", name: { kind: "Name", value: "Boolean" } },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "files" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "first" },
+                value: { kind: "IntValue", value: "20" },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "after" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "after" },
+                },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "used" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "used" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "edges" },
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "node" },
+                        selectionSet: {
+                          kind: "SelectionSet",
+                          selections: [
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "id" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "filename" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "url" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "mimeType" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "size" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "alt" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "isUsed" },
+                            },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "pageInfo" },
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "hasNextPage" },
+                      },
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "endCursor" },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<WorkspaceFilesQuery, WorkspaceFilesQueryVariables>;
+export const SaveWorkspaceFileDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "SaveWorkspaceFile" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "input" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "NamedType",
+              name: { kind: "Name", value: "CreateFileInput" },
+            },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "createFile" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "input" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "input" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  SaveWorkspaceFileMutation,
+  SaveWorkspaceFileMutationVariables
+>;
+export const UpdateWorkspaceFileDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "UpdateWorkspaceFile" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: { kind: "Variable", name: { kind: "Name", value: "id" } },
+          type: {
+            kind: "NonNullType",
+            type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
+          },
+        },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "input" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "NamedType",
+              name: { kind: "Name", value: "UpdateFileInput" },
+            },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "updateFile" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "id" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "id" },
+                },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "input" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "input" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  UpdateWorkspaceFileMutation,
+  UpdateWorkspaceFileMutationVariables
+>;
+export const DeleteWorkspaceFileDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "DeleteWorkspaceFile" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: { kind: "Variable", name: { kind: "Name", value: "id" } },
+          type: {
+            kind: "NonNullType",
+            type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "deleteFile" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "id" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "id" },
+                },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  DeleteWorkspaceFileMutation,
+  DeleteWorkspaceFileMutationVariables
+>;
+export const IssueCommentsDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "query",
+      name: { kind: "Name", value: "IssueComments" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "issueId" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
+          },
+        },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "after" },
+          },
+          type: { kind: "NamedType", name: { kind: "Name", value: "String" } },
+        },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "showFiles" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "NamedType",
+              name: { kind: "Name", value: "Boolean" },
+            },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "issue" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "id" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "issueId" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "comments" },
+                  arguments: [
+                    {
+                      kind: "Argument",
+                      name: { kind: "Name", value: "first" },
+                      value: { kind: "IntValue", value: "15" },
+                    },
+                    {
+                      kind: "Argument",
+                      name: { kind: "Name", value: "after" },
+                      value: {
+                        kind: "Variable",
+                        name: { kind: "Name", value: "after" },
+                      },
+                    },
+                  ],
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "edges" },
+                        selectionSet: {
+                          kind: "SelectionSet",
+                          selections: [
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "node" },
+                              selectionSet: {
+                                kind: "SelectionSet",
+                                selections: [
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "id" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "body" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "createdAt" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "createdBy" },
+                                    selectionSet: {
+                                      kind: "SelectionSet",
+                                      selections: [
+                                        {
+                                          kind: "Field",
+                                          name: { kind: "Name", value: "id" },
+                                        },
+                                        {
+                                          kind: "Field",
+                                          name: { kind: "Name", value: "name" },
+                                        },
+                                      ],
+                                    },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "files" },
+                                    arguments: [
+                                      {
+                                        kind: "Argument",
+                                        name: { kind: "Name", value: "first" },
+                                        value: {
+                                          kind: "IntValue",
+                                          value: "20",
+                                        },
+                                      },
+                                    ],
+                                    directives: [
+                                      {
+                                        kind: "Directive",
+                                        name: {
+                                          kind: "Name",
+                                          value: "include",
+                                        },
+                                        arguments: [
+                                          {
+                                            kind: "Argument",
+                                            name: { kind: "Name", value: "if" },
+                                            value: {
+                                              kind: "Variable",
+                                              name: {
+                                                kind: "Name",
+                                                value: "showFiles",
+                                              },
+                                            },
+                                          },
+                                        ],
+                                      },
+                                    ],
+                                    selectionSet: {
+                                      kind: "SelectionSet",
+                                      selections: [
+                                        {
+                                          kind: "Field",
+                                          name: {
+                                            kind: "Name",
+                                            value: "edges",
+                                          },
+                                          selectionSet: {
+                                            kind: "SelectionSet",
+                                            selections: [
+                                              {
+                                                kind: "Field",
+                                                name: {
+                                                  kind: "Name",
+                                                  value: "node",
+                                                },
+                                                selectionSet: {
+                                                  kind: "SelectionSet",
+                                                  selections: [
+                                                    {
+                                                      kind: "Field",
+                                                      name: {
+                                                        kind: "Name",
+                                                        value: "id",
+                                                      },
+                                                    },
+                                                    {
+                                                      kind: "Field",
+                                                      name: {
+                                                        kind: "Name",
+                                                        value: "filename",
+                                                      },
+                                                    },
+                                                    {
+                                                      kind: "Field",
+                                                      name: {
+                                                        kind: "Name",
+                                                        value: "url",
+                                                      },
+                                                    },
+                                                  ],
+                                                },
+                                              },
+                                            ],
+                                          },
+                                        },
+                                      ],
+                                    },
+                                  },
+                                ],
+                              },
+                            },
+                          ],
+                        },
+                      },
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "pageInfo" },
+                        selectionSet: {
+                          kind: "SelectionSet",
+                          selections: [
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "hasNextPage" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "endCursor" },
+                            },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<IssueCommentsQuery, IssueCommentsQueryVariables>;
+export const PostIssueCommentDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "PostIssueComment" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "input" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "NamedType",
+              name: { kind: "Name", value: "CreateCommentInput" },
+            },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "createComment" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "input" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "input" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  PostIssueCommentMutation,
+  PostIssueCommentMutationVariables
+>;
+export const EditIssueCommentDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "EditIssueComment" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: { kind: "Variable", name: { kind: "Name", value: "id" } },
+          type: {
+            kind: "NonNullType",
+            type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
+          },
+        },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "input" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "NamedType",
+              name: { kind: "Name", value: "UpdateCommentInput" },
+            },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "updateComment" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "id" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "id" },
+                },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "input" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "input" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  EditIssueCommentMutation,
+  EditIssueCommentMutationVariables
+>;
+export const RemoveIssueCommentDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "RemoveIssueComment" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: { kind: "Variable", name: { kind: "Name", value: "id" } },
+          type: {
+            kind: "NonNullType",
+            type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "deleteComment" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "id" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "id" },
+                },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  RemoveIssueCommentMutation,
+  RemoveIssueCommentMutationVariables
+>;
+export const IssueAttachmentsDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "query",
+      name: { kind: "Name", value: "IssueAttachments" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "issueId" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
+          },
+        },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "after" },
+          },
+          type: { kind: "NamedType", name: { kind: "Name", value: "String" } },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "issue" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "id" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "issueId" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "files" },
+                  arguments: [
+                    {
+                      kind: "Argument",
+                      name: { kind: "Name", value: "first" },
+                      value: { kind: "IntValue", value: "20" },
+                    },
+                    {
+                      kind: "Argument",
+                      name: { kind: "Name", value: "after" },
+                      value: {
+                        kind: "Variable",
+                        name: { kind: "Name", value: "after" },
+                      },
+                    },
+                  ],
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "edges" },
+                        selectionSet: {
+                          kind: "SelectionSet",
+                          selections: [
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "node" },
+                              selectionSet: {
+                                kind: "SelectionSet",
+                                selections: [
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "id" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "filename" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "url" },
+                                  },
+                                ],
+                              },
+                            },
+                          ],
+                        },
+                      },
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "pageInfo" },
+                        selectionSet: {
+                          kind: "SelectionSet",
+                          selections: [
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "hasNextPage" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "endCursor" },
+                            },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  IssueAttachmentsQuery,
+  IssueAttachmentsQueryVariables
+>;
+export const AssignedIssueLabelsDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "query",
+      name: { kind: "Name", value: "AssignedIssueLabels" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "issueId" },
           },
           type: {
             kind: "NonNullType",
@@ -8531,14 +11281,1731 @@ export const GetCurrentWorkspaceFromWorkspaceLayoutDocument = {
         selections: [
           {
             kind: "Field",
-            name: { kind: "Name", value: "workspace" },
+            name: { kind: "Name", value: "issue" },
             arguments: [
               {
                 kind: "Argument",
                 name: { kind: "Name", value: "id" },
                 value: {
                   kind: "Variable",
-                  name: { kind: "Name", value: "workspaceId" },
+                  name: { kind: "Name", value: "issueId" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "labels" },
+                  arguments: [
+                    {
+                      kind: "Argument",
+                      name: { kind: "Name", value: "first" },
+                      value: { kind: "IntValue", value: "100" },
+                    },
+                  ],
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "edges" },
+                        selectionSet: {
+                          kind: "SelectionSet",
+                          selections: [
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "node" },
+                              selectionSet: {
+                                kind: "SelectionSet",
+                                selections: [
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "id" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "name" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "color" },
+                                  },
+                                ],
+                              },
+                            },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  AssignedIssueLabelsQuery,
+  AssignedIssueLabelsQueryVariables
+>;
+export const IssueLabelChoicesDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "query",
+      name: { kind: "Name", value: "IssueLabelChoices" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "after" },
+          },
+          type: { kind: "NamedType", name: { kind: "Name", value: "String" } },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "labels" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "first" },
+                value: { kind: "IntValue", value: "20" },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "after" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "after" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "edges" },
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "node" },
+                        selectionSet: {
+                          kind: "SelectionSet",
+                          selections: [
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "id" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "name" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "color" },
+                            },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "pageInfo" },
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "hasNextPage" },
+                      },
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "endCursor" },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  IssueLabelChoicesQuery,
+  IssueLabelChoicesQueryVariables
+>;
+export const AssignIssueLabelsDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "AssignIssueLabels" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "input" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "NamedType",
+              name: { kind: "Name", value: "SetIssueLabelsInput" },
+            },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "setIssueLabels" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "input" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "input" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+                { kind: "Field", name: { kind: "Name", value: "name" } },
+                { kind: "Field", name: { kind: "Name", value: "color" } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  AssignIssueLabelsMutation,
+  AssignIssueLabelsMutationVariables
+>;
+export const IssueDetailsDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "query",
+      name: { kind: "Name", value: "IssueDetails" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: { kind: "Variable", name: { kind: "Name", value: "id" } },
+          type: {
+            kind: "NonNullType",
+            type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "issue" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "id" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "id" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+                { kind: "Field", name: { kind: "Name", value: "title" } },
+                { kind: "Field", name: { kind: "Name", value: "number" } },
+                { kind: "Field", name: { kind: "Name", value: "description" } },
+                { kind: "Field", name: { kind: "Name", value: "archivedAt" } },
+                { kind: "Field", name: { kind: "Name", value: "deletedAt" } },
+                { kind: "Field", name: { kind: "Name", value: "dueDate" } },
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "assignee" },
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      { kind: "Field", name: { kind: "Name", value: "id" } },
+                      { kind: "Field", name: { kind: "Name", value: "name" } },
+                    ],
+                  },
+                },
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "state" },
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      { kind: "Field", name: { kind: "Name", value: "id" } },
+                      { kind: "Field", name: { kind: "Name", value: "name" } },
+                      { kind: "Field", name: { kind: "Name", value: "type" } },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<IssueDetailsQuery, IssueDetailsQueryVariables>;
+export const IssueAssigneeChoicesDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "query",
+      name: { kind: "Name", value: "IssueAssigneeChoices" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "after" },
+          },
+          type: { kind: "NamedType", name: { kind: "Name", value: "String" } },
+        },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "filter" },
+          },
+          type: {
+            kind: "NamedType",
+            name: { kind: "Name", value: "WorkspaceMemberFilter" },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "selectedWorkspace" },
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "members" },
+                  arguments: [
+                    {
+                      kind: "Argument",
+                      name: { kind: "Name", value: "first" },
+                      value: { kind: "IntValue", value: "30" },
+                    },
+                    {
+                      kind: "Argument",
+                      name: { kind: "Name", value: "after" },
+                      value: {
+                        kind: "Variable",
+                        name: { kind: "Name", value: "after" },
+                      },
+                    },
+                    {
+                      kind: "Argument",
+                      name: { kind: "Name", value: "filter" },
+                      value: {
+                        kind: "Variable",
+                        name: { kind: "Name", value: "filter" },
+                      },
+                    },
+                  ],
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "edges" },
+                        selectionSet: {
+                          kind: "SelectionSet",
+                          selections: [
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "node" },
+                              selectionSet: {
+                                kind: "SelectionSet",
+                                selections: [
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "id" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "name" },
+                                  },
+                                ],
+                              },
+                            },
+                          ],
+                        },
+                      },
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "pageInfo" },
+                        selectionSet: {
+                          kind: "SelectionSet",
+                          selections: [
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "hasNextPage" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "endCursor" },
+                            },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  IssueAssigneeChoicesQuery,
+  IssueAssigneeChoicesQueryVariables
+>;
+export const IssueFilterLabelsDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "query",
+      name: { kind: "Name", value: "IssueFilterLabels" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "after" },
+          },
+          type: { kind: "NamedType", name: { kind: "Name", value: "String" } },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "labels" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "first" },
+                value: { kind: "IntValue", value: "30" },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "after" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "after" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "edges" },
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "node" },
+                        selectionSet: {
+                          kind: "SelectionSet",
+                          selections: [
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "id" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "name" },
+                            },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "pageInfo" },
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "hasNextPage" },
+                      },
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "endCursor" },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  IssueFilterLabelsQuery,
+  IssueFilterLabelsQueryVariables
+>;
+export const IssueWorkspaceStatesDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "query",
+      name: { kind: "Name", value: "IssueWorkspaceStates" },
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "selectedWorkspace" },
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "states" },
+                  arguments: [
+                    {
+                      kind: "Argument",
+                      name: { kind: "Name", value: "first" },
+                      value: { kind: "IntValue", value: "100" },
+                    },
+                  ],
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "edges" },
+                        selectionSet: {
+                          kind: "SelectionSet",
+                          selections: [
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "node" },
+                              selectionSet: {
+                                kind: "SelectionSet",
+                                selections: [
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "id" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "type" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "name" },
+                                  },
+                                ],
+                              },
+                            },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  IssueWorkspaceStatesQuery,
+  IssueWorkspaceStatesQueryVariables
+>;
+export const WorkspaceIssueListDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "query",
+      name: { kind: "Name", value: "WorkspaceIssueList" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "after" },
+          },
+          type: { kind: "NamedType", name: { kind: "Name", value: "String" } },
+        },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "orderBy" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "NamedType",
+              name: { kind: "Name", value: "IssueOrder" },
+            },
+          },
+        },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "includeArchived" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "NamedType",
+              name: { kind: "Name", value: "Boolean" },
+            },
+          },
+        },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "includeDeleted" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "NamedType",
+              name: { kind: "Name", value: "Boolean" },
+            },
+          },
+        },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "filter" },
+          },
+          type: {
+            kind: "NamedType",
+            name: { kind: "Name", value: "IssueFilter" },
+          },
+        },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "search" },
+          },
+          type: { kind: "NamedType", name: { kind: "Name", value: "String" } },
+        },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "labelId" },
+          },
+          type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "issues" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "includeArchived" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "includeArchived" },
+                },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "includeDeleted" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "includeDeleted" },
+                },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "filter" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "filter" },
+                },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "search" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "search" },
+                },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "labelId" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "labelId" },
+                },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "first" },
+                value: { kind: "IntValue", value: "30" },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "after" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "after" },
+                },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "orderBy" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "orderBy" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "edges" },
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "node" },
+                        selectionSet: {
+                          kind: "SelectionSet",
+                          selections: [
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "id" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "number" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "title" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "description" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "dueDate" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "assignee" },
+                              selectionSet: {
+                                kind: "SelectionSet",
+                                selections: [
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "id" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "name" },
+                                  },
+                                ],
+                              },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "state" },
+                              selectionSet: {
+                                kind: "SelectionSet",
+                                selections: [
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "id" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "type" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "name" },
+                                  },
+                                ],
+                              },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "priority" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "project" },
+                              selectionSet: {
+                                kind: "SelectionSet",
+                                selections: [
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "id" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "name" },
+                                  },
+                                ],
+                              },
+                            },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "pageInfo" },
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "hasNextPage" },
+                      },
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "endCursor" },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  WorkspaceIssueListQuery,
+  WorkspaceIssueListQueryVariables
+>;
+export const WorkspaceIssueCountDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "query",
+      name: { kind: "Name", value: "WorkspaceIssueCount" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "includeArchived" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "NamedType",
+              name: { kind: "Name", value: "Boolean" },
+            },
+          },
+        },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "includeDeleted" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "NamedType",
+              name: { kind: "Name", value: "Boolean" },
+            },
+          },
+        },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "filter" },
+          },
+          type: {
+            kind: "NamedType",
+            name: { kind: "Name", value: "IssueFilter" },
+          },
+        },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "search" },
+          },
+          type: { kind: "NamedType", name: { kind: "Name", value: "String" } },
+        },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "labelId" },
+          },
+          type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "issuesCount" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "includeArchived" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "includeArchived" },
+                },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "includeDeleted" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "includeDeleted" },
+                },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "filter" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "filter" },
+                },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "search" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "search" },
+                },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "labelId" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "labelId" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "count" } },
+                { kind: "Field", name: { kind: "Name", value: "precision" } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  WorkspaceIssueCountQuery,
+  WorkspaceIssueCountQueryVariables
+>;
+export const CreateIssueDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "CreateIssue" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "input" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "NamedType",
+              name: { kind: "Name", value: "CreateIssueInput" },
+            },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "createIssue" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "input" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "input" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<CreateIssueMutation, CreateIssueMutationVariables>;
+export const UpdateIssueDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "UpdateIssue" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: { kind: "Variable", name: { kind: "Name", value: "id" } },
+          type: {
+            kind: "NonNullType",
+            type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
+          },
+        },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "input" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "NamedType",
+              name: { kind: "Name", value: "UpdateIssueInput" },
+            },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "updateIssue" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "id" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "id" },
+                },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "input" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "input" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<UpdateIssueMutation, UpdateIssueMutationVariables>;
+export const ArchiveIssueDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "ArchiveIssue" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: { kind: "Variable", name: { kind: "Name", value: "id" } },
+          type: {
+            kind: "NonNullType",
+            type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "archiveIssue" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "id" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "id" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  ArchiveIssueMutation,
+  ArchiveIssueMutationVariables
+>;
+export const MoveIssueDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "MoveIssue" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: { kind: "Variable", name: { kind: "Name", value: "id" } },
+          type: {
+            kind: "NonNullType",
+            type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
+          },
+        },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "input" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "NamedType",
+              name: { kind: "Name", value: "MoveIssueInput" },
+            },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "moveIssue" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "id" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "id" },
+                },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "input" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "input" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<MoveIssueMutation, MoveIssueMutationVariables>;
+export const UnarchiveIssueDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "UnarchiveIssue" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: { kind: "Variable", name: { kind: "Name", value: "id" } },
+          type: {
+            kind: "NonNullType",
+            type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "unarchiveIssue" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "id" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "id" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  UnarchiveIssueMutation,
+  UnarchiveIssueMutationVariables
+>;
+export const DeleteIssueDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "DeleteIssue" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: { kind: "Variable", name: { kind: "Name", value: "id" } },
+          type: {
+            kind: "NonNullType",
+            type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "deleteIssue" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "id" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "id" },
+                },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<DeleteIssueMutation, DeleteIssueMutationVariables>;
+export const IssueProjectChoicesDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "query",
+      name: { kind: "Name", value: "IssueProjectChoices" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "after" },
+          },
+          type: { kind: "NamedType", name: { kind: "Name", value: "String" } },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "projects" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "first" },
+                value: { kind: "IntValue", value: "30" },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "after" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "after" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "edges" },
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "node" },
+                        selectionSet: {
+                          kind: "SelectionSet",
+                          selections: [
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "id" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "name" },
+                            },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "pageInfo" },
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "hasNextPage" },
+                      },
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "endCursor" },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  IssueProjectChoicesQuery,
+  IssueProjectChoicesQueryVariables
+>;
+export const WorkspaceLabelsDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "query",
+      name: { kind: "Name", value: "WorkspaceLabels" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "after" },
+          },
+          type: { kind: "NamedType", name: { kind: "Name", value: "String" } },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "labels" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "first" },
+                value: { kind: "IntValue", value: "20" },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "after" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "after" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "edges" },
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "node" },
+                        selectionSet: {
+                          kind: "SelectionSet",
+                          selections: [
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "id" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "name" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "color" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "description" },
+                            },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "pageInfo" },
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "hasNextPage" },
+                      },
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "endCursor" },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  WorkspaceLabelsQuery,
+  WorkspaceLabelsQueryVariables
+>;
+export const CreateWorkspaceLabelDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "CreateWorkspaceLabel" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "input" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "NamedType",
+              name: { kind: "Name", value: "CreateLabelInput" },
+            },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "createLabel" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "input" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "input" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  CreateWorkspaceLabelMutation,
+  CreateWorkspaceLabelMutationVariables
+>;
+export const UpdateWorkspaceLabelDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "UpdateWorkspaceLabel" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: { kind: "Variable", name: { kind: "Name", value: "id" } },
+          type: {
+            kind: "NonNullType",
+            type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
+          },
+        },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "input" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "NamedType",
+              name: { kind: "Name", value: "UpdateLabelInput" },
+            },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "updateLabel" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "id" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "id" },
+                },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "input" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "input" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  UpdateWorkspaceLabelMutation,
+  UpdateWorkspaceLabelMutationVariables
+>;
+export const DeleteWorkspaceLabelDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "DeleteWorkspaceLabel" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: { kind: "Variable", name: { kind: "Name", value: "id" } },
+          type: {
+            kind: "NonNullType",
+            type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "deleteLabel" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "id" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "id" },
+                },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  DeleteWorkspaceLabelMutation,
+  DeleteWorkspaceLabelMutationVariables
+>;
+export const GetCurrentWorkspaceFromWorkspaceLayoutDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "query",
+      name: { kind: "Name", value: "getCurrentWorkspaceFromWorkspaceLayout" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "workspaceSlug" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "NamedType",
+              name: { kind: "Name", value: "String" },
+            },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "workspace" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "slug" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "workspaceSlug" },
                 },
               },
             ],
@@ -9892,6 +14359,660 @@ export const CancelWorkspaceInvitationFromWorkspaceMembersRouteDocument = {
   CancelWorkspaceInvitationFromWorkspaceMembersRouteMutation,
   CancelWorkspaceInvitationFromWorkspaceMembersRouteMutationVariables
 >;
+export const WorkspaceProjectDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "query",
+      name: { kind: "Name", value: "WorkspaceProject" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "projectId" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
+          },
+        },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "after" },
+          },
+          type: { kind: "NamedType", name: { kind: "Name", value: "String" } },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "project" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "id" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "projectId" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+                { kind: "Field", name: { kind: "Name", value: "name" } },
+                { kind: "Field", name: { kind: "Name", value: "description" } },
+                { kind: "Field", name: { kind: "Name", value: "archivedAt" } },
+                { kind: "Field", name: { kind: "Name", value: "deletedAt" } },
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "issues" },
+                  arguments: [
+                    {
+                      kind: "Argument",
+                      name: { kind: "Name", value: "first" },
+                      value: { kind: "IntValue", value: "30" },
+                    },
+                    {
+                      kind: "Argument",
+                      name: { kind: "Name", value: "after" },
+                      value: {
+                        kind: "Variable",
+                        name: { kind: "Name", value: "after" },
+                      },
+                    },
+                  ],
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "edges" },
+                        selectionSet: {
+                          kind: "SelectionSet",
+                          selections: [
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "node" },
+                              selectionSet: {
+                                kind: "SelectionSet",
+                                selections: [
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "id" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "number" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "title" },
+                                  },
+                                ],
+                              },
+                            },
+                          ],
+                        },
+                      },
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "pageInfo" },
+                        selectionSet: {
+                          kind: "SelectionSet",
+                          selections: [
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "hasNextPage" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "endCursor" },
+                            },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  WorkspaceProjectQuery,
+  WorkspaceProjectQueryVariables
+>;
+export const CreateProjectDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "CreateProject" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "input" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "NamedType",
+              name: { kind: "Name", value: "CreateProjectInput" },
+            },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "createProject" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "input" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "input" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  CreateProjectMutation,
+  CreateProjectMutationVariables
+>;
+export const UpdateProjectDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "UpdateProject" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: { kind: "Variable", name: { kind: "Name", value: "id" } },
+          type: {
+            kind: "NonNullType",
+            type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
+          },
+        },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "input" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "NamedType",
+              name: { kind: "Name", value: "UpdateProjectInput" },
+            },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "updateProject" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "id" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "id" },
+                },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "input" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "input" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  UpdateProjectMutation,
+  UpdateProjectMutationVariables
+>;
+export const WorkspaceProjectsDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "query",
+      name: { kind: "Name", value: "WorkspaceProjects" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "after" },
+          },
+          type: { kind: "NamedType", name: { kind: "Name", value: "String" } },
+        },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "includeDeleted" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "NamedType",
+              name: { kind: "Name", value: "Boolean" },
+            },
+          },
+        },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "includeArchived" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "NamedType",
+              name: { kind: "Name", value: "Boolean" },
+            },
+          },
+        },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "filter" },
+          },
+          type: {
+            kind: "NamedType",
+            name: { kind: "Name", value: "ProjectFilter" },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "projects" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "first" },
+                value: { kind: "IntValue", value: "30" },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "after" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "after" },
+                },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "includeDeleted" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "includeDeleted" },
+                },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "includeArchived" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "includeArchived" },
+                },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "filter" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "filter" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "edges" },
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "node" },
+                        selectionSet: {
+                          kind: "SelectionSet",
+                          selections: [
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "id" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "name" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "description" },
+                            },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "pageInfo" },
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "hasNextPage" },
+                      },
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "endCursor" },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  WorkspaceProjectsQuery,
+  WorkspaceProjectsQueryVariables
+>;
+export const WorkspaceProjectCountDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "query",
+      name: { kind: "Name", value: "WorkspaceProjectCount" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "includeDeleted" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "NamedType",
+              name: { kind: "Name", value: "Boolean" },
+            },
+          },
+        },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "includeArchived" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "NamedType",
+              name: { kind: "Name", value: "Boolean" },
+            },
+          },
+        },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "filter" },
+          },
+          type: {
+            kind: "NamedType",
+            name: { kind: "Name", value: "ProjectFilter" },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "projectsCount" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "includeDeleted" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "includeDeleted" },
+                },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "includeArchived" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "includeArchived" },
+                },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "filter" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "filter" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "count" } },
+                { kind: "Field", name: { kind: "Name", value: "precision" } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  WorkspaceProjectCountQuery,
+  WorkspaceProjectCountQueryVariables
+>;
+export const ArchiveProjectDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "ArchiveProject" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: { kind: "Variable", name: { kind: "Name", value: "id" } },
+          type: {
+            kind: "NonNullType",
+            type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "archiveProject" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "id" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "id" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  ArchiveProjectMutation,
+  ArchiveProjectMutationVariables
+>;
+export const DeleteProjectDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "DeleteProject" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: { kind: "Variable", name: { kind: "Name", value: "id" } },
+          type: {
+            kind: "NonNullType",
+            type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "deleteProject" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "id" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "id" },
+                },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  DeleteProjectMutation,
+  DeleteProjectMutationVariables
+>;
+export const UnarchiveProjectDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "UnarchiveProject" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: { kind: "Variable", name: { kind: "Name", value: "id" } },
+          type: {
+            kind: "NonNullType",
+            type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "unarchiveProject" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "id" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "id" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  UnarchiveProjectMutation,
+  UnarchiveProjectMutationVariables
+>;
 export const UpdateWorkspaceFromSettingsRouteDocument = {
   kind: "Document",
   definitions: [
@@ -10038,6 +15159,285 @@ export const LeaveWorkspaceFromSettingsRouteDocument = {
   LeaveWorkspaceFromSettingsRouteMutation,
   LeaveWorkspaceFromSettingsRouteMutationVariables
 >;
+export const WorkspaceWorkflowDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "query",
+      name: { kind: "Name", value: "WorkspaceWorkflow" },
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "selectedWorkspace" },
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "states" },
+                  arguments: [
+                    {
+                      kind: "Argument",
+                      name: { kind: "Name", value: "first" },
+                      value: { kind: "IntValue", value: "50" },
+                    },
+                  ],
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "edges" },
+                        selectionSet: {
+                          kind: "SelectionSet",
+                          selections: [
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "node" },
+                              selectionSet: {
+                                kind: "SelectionSet",
+                                selections: [
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "id" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "name" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "color" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: {
+                                      kind: "Name",
+                                      value: "description",
+                                    },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "type" },
+                                  },
+                                ],
+                              },
+                            },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  WorkspaceWorkflowQuery,
+  WorkspaceWorkflowQueryVariables
+>;
+export const CreateWorkflowStateDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "CreateWorkflowState" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "input" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "NamedType",
+              name: { kind: "Name", value: "CreateWorkflowStateInput" },
+            },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "createWorkflowState" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "input" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "input" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  CreateWorkflowStateMutation,
+  CreateWorkflowStateMutationVariables
+>;
+export const UpdateWorkflowStateDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "UpdateWorkflowState" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: { kind: "Variable", name: { kind: "Name", value: "id" } },
+          type: {
+            kind: "NonNullType",
+            type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
+          },
+        },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "input" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "NamedType",
+              name: { kind: "Name", value: "UpdateWorkflowStateInput" },
+            },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "updateWorkflowState" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "id" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "id" },
+                },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "input" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "input" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  UpdateWorkflowStateMutation,
+  UpdateWorkflowStateMutationVariables
+>;
+export const MoveWorkflowStateDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "MoveWorkflowState" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: { kind: "Variable", name: { kind: "Name", value: "id" } },
+          type: {
+            kind: "NonNullType",
+            type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
+          },
+        },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "input" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "NamedType",
+              name: { kind: "Name", value: "MoveWorkflowStateInput" },
+            },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "moveWorkflowState" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "id" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "id" },
+                },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "input" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "input" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  MoveWorkflowStateMutation,
+  MoveWorkflowStateMutationVariables
+>;
 export const GetFirstWorkspaceFromWorkspacesRouteDocument = {
   kind: "Document",
   definitions: [
@@ -10082,6 +15482,10 @@ export const GetFirstWorkspaceFromWorkspacesRouteDocument = {
                                   {
                                     kind: "Field",
                                     name: { kind: "Name", value: "id" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "slug" },
                                   },
                                 ],
                               },
@@ -10561,6 +15965,7 @@ export const GetWorkspaceInvitationFromInviteRouteDocument = {
                     kind: "SelectionSet",
                     selections: [
                       { kind: "Field", name: { kind: "Name", value: "id" } },
+                      { kind: "Field", name: { kind: "Name", value: "slug" } },
                       { kind: "Field", name: { kind: "Name", value: "name" } },
                     ],
                   },
@@ -11720,4 +17125,76 @@ export const GetPasswordPolicyDocument = {
 } as unknown as DocumentNode<
   GetPasswordPolicyQuery,
   GetPasswordPolicyQueryVariables
+>;
+export const RequestTemporaryUploadDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "RequestTemporaryUpload" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "input" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "ListType",
+              type: {
+                kind: "NonNullType",
+                type: {
+                  kind: "NamedType",
+                  name: { kind: "Name", value: "TemporaryFileUploadInput" },
+                },
+              },
+            },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "createTemporaryFileUploadUrls" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "input" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "input" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "url" } },
+                { kind: "Field", name: { kind: "Name", value: "resourceUrl" } },
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "fields" },
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      { kind: "Field", name: { kind: "Name", value: "name" } },
+                      { kind: "Field", name: { kind: "Name", value: "value" } },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  RequestTemporaryUploadMutation,
+  RequestTemporaryUploadMutationVariables
 >;

@@ -51,18 +51,19 @@ export const getRouter = () => {
       }),
       new ApolloLink((operation, forward) => {
         operation.setContext(({ headers = {} }) => {
-          const workspaceId =
-            location.pathname.match(/^\/workspaces\/(\d+)/)?.[1];
+          const workspaceSlug = location.pathname.match(
+            /^\/workspaces\/([a-z][a-z0-9-]*)(?:\/|$)/,
+          )?.[1];
 
-          if (workspaceId) {
-            document.cookie = `workspace=${encodeURIComponent(workspaceId)}; path=/; max-age=31536000; samesite=lax`;
+          if (workspaceSlug) {
+            document.cookie = `workspace=${encodeURIComponent(workspaceSlug)}; path=/; max-age=31536000; samesite=lax`;
           }
 
           return {
             headers: {
               ...headers,
-              ...(workspaceId && !("x-workspace" in headers)
-                ? { "x-workspace": workspaceId }
+              ...(workspaceSlug && !("x-workspace" in headers)
+                ? { "x-workspace": workspaceSlug }
                 : {}),
               "X-Timezone-Offset": String(new Date().getTimezoneOffset()),
             },
