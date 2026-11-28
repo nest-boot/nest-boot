@@ -1,6 +1,6 @@
 # Examples
 
-The example is split into two independently runnable applications:
+The workspace project management example has two applications:
 
 - `client`: TanStack Start, Apollo Client, Better Auth, and shadcn UI.
 - `server`: NestJS, GraphQL, Better Auth, MikroORM, and PostgreSQL.
@@ -9,7 +9,7 @@ From the repository root:
 
 ```bash
 pnpm install --frozen-lockfile
-docker compose up -d postgresql mailpit valkey
+docker compose up -d postgresql mailpit valkey rustfs-init
 cp examples/server/.env.example examples/server/.env
 pnpm exec turbo run build --filter=@nest-boot/example-server
 pnpm --filter @nest-boot/example-server command database migration up
@@ -35,7 +35,8 @@ To manage issues, create a workspace and open **Issues** in its
 sidebar. Auth generates the workspace slug, which owners can edit in **Settings**.
 Create issues directly in the workspace. Numbers start at `#1` and increase
 within the workspace. Each new workspace has Backlog, Todo, In progress, Done,
-and Canceled states. The issue editor reads them from `Workspace.states`.
+and Canceled states. Open **Workflow** to customize them. The issue editor
+reads them from `Workspace.states`.
 
 Open **Projects** to create a project. Choose a project in the issue editor to
 associate the issue with it. The project page lists its issues.
@@ -46,6 +47,7 @@ for 30 days. Archived issues can be restored at any time.
 Run `pnpm --filter @nest-boot/example-server command queue start --queue schedule`
 in a separate terminal to purge expired records hourly.
 
-The workspace route uses the Auth workspace ID. The Issues page sends the
-workspace slug in `x-workspace`. Auth resolves either selector to the workspace
-ID for membership and row-level policies.
+Workspace pages use the Auth workspace slug in the URL and send it in the
+`x-workspace` request header. The API also accepts a workspace ID in that
+header. Auth resolves either value to the workspace ID used for membership and
+row-level policies.
