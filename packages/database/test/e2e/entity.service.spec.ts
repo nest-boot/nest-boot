@@ -83,6 +83,21 @@ describe("EntityService request context integration", () => {
     expect(row).toEqual({ createdMatches: true, updatedMatches: true });
   });
 
+  it("assigns a UUID on a plain-data upsert and refreshes managed updates", async () => {
+    const em = orm.em.fork();
+    const row = await em.upsert(
+      TestEntity,
+      { label: "first", updatedAt: new Date(0) },
+      { onConflictFields: ["label"] },
+    );
+    expect(row.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7/);
+    row.label = "second";
+    await em.flush();
+    const saved = await em.fork().findOneOrFail(TestEntity, row.id);
+    expect(row.updatedAt.getTime()).toBeGreaterThan(0);
+    expect(row.updatedAt).toEqual(saved.updatedAt);
+  });
+
   it("updates the mapped timestamp column with a custom naming strategy", async () => {
     const custom = await MikroORM.init({
       dbName: "memory://",
