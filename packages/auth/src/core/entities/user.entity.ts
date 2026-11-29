@@ -64,7 +64,7 @@ export class User extends BaseEntity {
     nullable: true,
   })
   @Field(() => String, { nullable: true })
-  image?: Opt<string>;
+  image?: string;
 
   /** Application roles used to resolve user-administration permissions. */
   @Property({ type: t.array })
@@ -89,12 +89,12 @@ export class User extends BaseEntity {
     nullable: true,
   })
   @Field(() => String, { nullable: true })
-  banReason?: Opt<string> | null = null;
+  banReason?: string | null = null;
 
   /** Time when the current ban expires; `null` means it is permanent. */
   @Property({ type: t.datetime, nullable: true })
   @Field(() => Date, { nullable: true })
-  banExpiresAt?: Opt<Date> | null = null;
+  banExpiresAt?: Date | null = null;
 
   /** Timestamp when the user was created. */
   @Field(() => Date)

@@ -68,7 +68,7 @@ export class AgentSkill extends Audited {
     nullable: true,
     deleteRule: 'cascade',
   })
-  member: Opt<Ref<WorkspaceMember>> | null = null;
+  member: Ref<WorkspaceMember> | null = null;
 
   @Field(() => Date)
   declare createdAt: Opt<Date>;

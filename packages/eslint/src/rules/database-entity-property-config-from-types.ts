@@ -47,6 +47,7 @@ export default createRule<
   | "alignSearchablePropertyOptions"
   | "useEnumDecorator"
   | "useOptTypeForInitializedProperty"
+  | "redundantNullableOpt"
 >({
   name: "database-entity-property-config-from-types",
   meta: {
@@ -66,6 +67,8 @@ export default createRule<
         "@SearchableProperty should infer its entity type from the class, align nullable and omit type, index, onCreate and onUpdate.",
       useEnumDecorator:
         "Enum types should use @Enum decorator instead of @Property decorator.",
+      redundantNullableOpt:
+        "Nullable entity properties are already optional in em.create(). Remove Opt<T> and preserve the nullable type.",
       useOptTypeForInitializedProperty:
         "Properties with non-null initializers should use the Opt<T> type wrapper.",
     },
@@ -1752,6 +1755,51 @@ export default createRule<
             return;
           }
 
+          const annotation = member.typeAnnotation?.typeAnnotation;
+          if (annotation) {
+            const members =
+              annotation.type === AST_NODE_TYPES.TSUnionType
+                ? annotation.types
+                : [annotation];
+            for (const type of members) {
+              if (
+                type.type !== AST_NODE_TYPES.TSTypeReference ||
+                coreName(type.typeName) !== "Opt"
+              ) {
+                continue;
+              }
+              const inner = type.typeArguments?.params[0];
+              if (
+                !inner ||
+                !(
+                  member.optional ||
+                  members.some(isNullishTypeNode) ||
+                  hasResolvedNullishType(inner)
+                )
+              ) {
+                continue;
+              }
+              context.report({
+                node: type,
+                messageId: "redundantNullableOpt",
+                fix: (fixer) => {
+                  const text = source.getText(inner);
+                  const needsParens =
+                    members.length > 1 &&
+                    [
+                      AST_NODE_TYPES.TSFunctionType,
+                      AST_NODE_TYPES.TSConstructorType,
+                      AST_NODE_TYPES.TSConditionalType,
+                    ].some((kind) => kind === inner.type);
+                  return fixer.replaceText(
+                    type,
+                    needsParens ? `(${text})` : text,
+                  );
+                },
+              });
+            }
+          }
+
           const searchableDecorator = member.decorators.find(
             (
               decorator,
@@ -1852,6 +1900,7 @@ export default createRule<
             hasInitializer &&
             !isInitializedToNull &&
             !isOptWrapped &&
+            !typeInfo.isNullable &&
             !member.optional
           ) {
             // Has initializer but not wrapped with Opt<T>, needs to report error

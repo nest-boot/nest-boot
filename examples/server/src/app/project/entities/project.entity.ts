@@ -35,7 +35,7 @@ export class Project extends SoftDeletable {
 
   @Field(() => String, { nullable: true })
   @Property({ type: t.text, nullable: true })
-  description: Opt<string> | null = null;
+  description: string | null = null;
 
   @Field(() => GraphQLJSONObject)
   @Property({ type: t.json, defaultRaw: "'{}'::jsonb" })
@@ -43,12 +43,12 @@ export class Project extends SoftDeletable {
 
   @Field(() => Date, { nullable: true })
   @Property({ type: t.datetime, nullable: true })
-  archivedAt: Opt<Date> | null = null;
+  archivedAt: Date | null = null;
 
   @ManyToOne(() => WorkspaceMember, {
     ref: true,
     nullable: true,
     deleteRule: 'set null',
   })
-  archivedBy: Opt<Ref<WorkspaceMember>> | null = null;
+  archivedBy: Ref<WorkspaceMember> | null = null;
 }

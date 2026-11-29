@@ -1,4 +1,4 @@
-import { type Opt, type Ref, t } from '@mikro-orm/core';
+import { type Ref, t } from '@mikro-orm/core';
 import {
   Entity,
   Index,
@@ -16,12 +16,12 @@ export abstract class SoftDeletable extends Audited {
   @Field(() => Date, { nullable: true })
   @Index()
   @Property({ type: t.datetime, nullable: true })
-  deletedAt: Opt<Date> | null = null;
+  deletedAt: Date | null = null;
 
   @ManyToOne(() => WorkspaceMember, {
     ref: true,
     nullable: true,
     deleteRule: 'set null',
   })
-  deletedBy: Opt<Ref<WorkspaceMember>> | null = null;
+  deletedBy: Ref<WorkspaceMember> | null = null;
 }

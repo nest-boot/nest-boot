@@ -40,7 +40,7 @@ export class Issue extends mixinPosition(SoftDeletable) {
 
   @Field(() => String, { nullable: true })
   @Property({ type: t.text, nullable: true })
-  description: Opt<string> | null = null;
+  description: string | null = null;
 
   @Field(() => Int)
   @Property({ type: t.integer, default: 0 })
@@ -48,14 +48,14 @@ export class Issue extends mixinPosition(SoftDeletable) {
 
   @Field(() => String, { nullable: true })
   @Property({ type: t.date, nullable: true })
-  dueDate: Opt<string> | null = null;
+  dueDate: string | null = null;
 
   @ManyToOne(() => WorkspaceMember, {
     ref: true,
     nullable: true,
     deleteRule: 'set null',
   })
-  assignee: Opt<Ref<WorkspaceMember>> | null = null;
+  assignee: Ref<WorkspaceMember> | null = null;
 
   @Field(() => GraphQLJSONObject)
   @Property({ type: t.json, defaultRaw: "'{}'::jsonb" })
@@ -76,7 +76,7 @@ export class Issue extends mixinPosition(SoftDeletable) {
     deleteRule: 'no action',
     updateRule: 'no action',
   })
-  project: Opt<Ref<Project>> | null = null;
+  project: Ref<Project> | null = null;
 
   @ManyToOne(() => WorkflowState, {
     ref: true,
@@ -98,12 +98,12 @@ export class Issue extends mixinPosition(SoftDeletable) {
 
   @Field(() => Date, { nullable: true })
   @Property({ type: t.datetime, nullable: true })
-  archivedAt: Opt<Date> | null = null;
+  archivedAt: Date | null = null;
 
   @ManyToOne(() => WorkspaceMember, {
     ref: true,
     nullable: true,
     deleteRule: 'set null',
   })
-  archivedBy: Opt<Ref<WorkspaceMember>> | null = null;
+  archivedBy: Ref<WorkspaceMember> | null = null;
 }

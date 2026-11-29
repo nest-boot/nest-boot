@@ -46,7 +46,7 @@ export class File extends Audited {
 
   @Field(() => String, { nullable: true })
   @Property({ type: t.text, nullable: true })
-  alt: Opt<string> | null = null;
+  alt: string | null = null;
 
   @Field(() => GraphQLJSONObject)
   @Property({ type: t.json, defaultRaw: "'{}'::jsonb" })

@@ -53,14 +53,14 @@ export class SystemAccount extends BaseEntity {
   /** Audit reference; deleting the creator leaves the system identity intact. */
   @ManyToOne(() => User, { ref: true, nullable: true, deleteRule: "set null" })
   @HideField()
-  createdBy?: Opt<Ref<User>> | null = null;
+  createdBy?: Ref<User> | null = null;
 
   /**
    * Identifier of the administrator recorded for audit.
    * @returns Creator identifier, or null when it is unavailable.
    */
   @Field(() => ID, { nullable: true })
-  get createdById(): Opt<string> | null {
+  get createdById(): string | null {
     return this.createdBy?.id ?? null;
   }
 

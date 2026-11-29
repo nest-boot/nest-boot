@@ -16,6 +16,8 @@
 
 TypeScript 类型在编译后完全擦除，`reflect-metadata` 无法保留联合类型、数组元素类型与可空性。本规则在 Lint 阶段把 TS 属性类型确定性地同步到 MikroORM 运行时装饰器上，防止 TS 类型与数据库列类型或 `NOT NULL` 约束发生静默漂移，同时支持通过 `eslint --fix` 自动补齐装饰器与运行时导入。
 
+可空属性在 MikroORM 的 `em.create()` 输入中已经是选填的。日期字段可以声明为 `dueDate: string | null = null` 并使用 `@Property({ type: t.date, nullable: true })`。对这类字段使用 `Opt<string> | null` 会产生冗余，写成 `Opt<string | null>` 还会在严格模式下丢失 `null`。规则支持自动修复。非空且有默认值的属性可以继续使用 `Opt<T>`。
+
 ## Examples
 
 ### Incorrect
