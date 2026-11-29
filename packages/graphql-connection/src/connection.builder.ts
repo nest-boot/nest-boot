@@ -1,4 +1,5 @@
 import type { EntityClass, FilterQuery } from "@mikro-orm/core";
+import type { BaseEntity } from "@nest-boot/database";
 import { type Type } from "@nestjs/common";
 import { GraphQLScalarType } from "graphql";
 import type { ZodType } from "zod";
@@ -104,7 +105,7 @@ export type ConnectionBuildResult<Entity extends object> = {
  *   .build();
  * ```
  */
-export class ConnectionBuilder<Entity extends object> {
+export class ConnectionBuilder<Entity extends BaseEntity> {
   /**
    * Entity name for the connection.
    * @internal

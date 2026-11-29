@@ -1,9 +1,11 @@
 import "reflect-metadata";
 
+import { BaseEntity } from "@nest-boot/database";
 import type { FieldComplexityEstimatorArgs } from "@nest-boot/graphql";
 import { LazyMetadataStorage } from "@nestjs/graphql/dist/schema-builder/storages/lazy-metadata.storage.js";
 import { TypeMetadataStorage } from "@nestjs/graphql/dist/schema-builder/storages/type-metadata.storage.js";
 import { GraphQLInt, GraphQLNonNull, GraphQLObjectType, Kind } from "graphql";
+import { expectTypeOf } from "vitest";
 
 import { ConnectionBuilder } from "./connection.builder.js";
 import { GRAPHQL_CONNECTION_METADATA } from "./graphql-connection.constants.js";
@@ -11,7 +13,7 @@ import type { ConnectionMetadata } from "./interfaces/index.js";
 import { Count, PageInfo } from "./objects/index.js";
 
 interface BuilderBook {
-  id: number;
+  id: string;
   title: string;
   searchableTitle: string;
   author: {
@@ -20,9 +22,7 @@ interface BuilderBook {
   publishedAt: Date;
 }
 
-class BuilderBookEntity implements BuilderBook {
-  id!: number;
-
+class BuilderBookEntity extends BaseEntity implements BuilderBook {
   title!: string;
 
   searchableTitle!: string;
@@ -51,15 +51,23 @@ function fieldNamesAndInvokeTypeFns(
 }
 
 describe("ConnectionBuilder", () => {
+  it("requires a BaseEntity constructor", () => {
+    type ConnectionEntity = ConstructorParameters<typeof ConnectionBuilder>[0];
+    expectTypeOf<typeof BuilderBookEntity>().toExtend<ConnectionEntity>();
+    class LegacyBook {
+      id!: string;
+    }
+    expectTypeOf(LegacyBook).not.toExtend<ConnectionEntity>();
+  });
+
   it("prices normalized filters during reservation and settlement", () => {
-    class CostBook {
-      id!: number;
+    class CostBook extends BaseEntity {
       title!: string;
     }
 
     const { Connection, Filter } = new ConnectionBuilder(CostBook)
       .addField({ field: "title", type: "string", filterable: true })
-      .addField({ field: "id", type: "number", sortable: true })
+      .addField({ field: "id", type: "string", sortable: true })
       .build();
     const cost = (
       args: Record<string, unknown>,
@@ -250,10 +258,7 @@ describe("ConnectionBuilder", () => {
 });
 
 it("can exclude ID from public sorting while preserving another sortable field", () => {
-  class Timeline {
-    id!: string;
-    createdAt!: Date;
-  }
+  class Timeline extends BaseEntity {}
   const result = new ConnectionBuilder(Timeline)
     .addField({ field: "id", type: "string", sortable: false })
     .addField({

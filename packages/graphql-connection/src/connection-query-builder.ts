@@ -1,16 +1,16 @@
-/* eslint-disable @typescript-eslint/no-generated-empty-object-type -- MikroORM QueryOrderMap resolves its fields only after the entity generic is supplied. */
 import {
+  type EntityKey,
   type FilterQuery,
   type FindOptions,
   QueryOrder,
-  type QueryOrderMap,
 } from "@mikro-orm/core";
 import { type SqlEntityManager } from "@mikro-orm/sql";
+import type { BaseEntity } from "@nest-boot/database";
 import { GraphQLBadUserInputError } from "@nest-boot/graphql";
 import { get, set } from "lodash-es";
 
 import { type ConnectionFindOptions } from "./connection.manager.js";
-import { Cursor } from "./cursor.js";
+import { type Cursor, decodeCursor, encodeCursor } from "./cursor.js";
 import { OrderDirection, PagingType } from "./enums/index.js";
 import {
   ConnectionArgsInterface,
@@ -30,7 +30,7 @@ import { resolveConnectionPagination } from "./utils/resolve-connection-paginati
  *
  * This class handles the complexity of cursor-based pagination including:
  * - Forward and backward pagination
- * - Custom ordering with fallback to ID ordering
+ * - Custom ordering with an ID tie-breaker
  * - Filter query construction from multiple sources (args, options, query string)
  * - Cursor encoding/decoding for stable pagination
  *
@@ -42,7 +42,7 @@ import { resolveConnectionPagination } from "./utils/resolve-connection-paginati
  * @internal
  */
 export class ConnectionQueryBuilder<
-  Entity extends object,
+  Entity extends BaseEntity,
   Hint extends string = never,
   Fields extends string = "*",
   Excludes extends string = never,
@@ -51,22 +51,22 @@ export class ConnectionQueryBuilder<
 
   private readonly limit: number;
 
-  private readonly cursor: Cursor | null = null;
+  private readonly cursor: Cursor | null;
 
-  private readonly pagingType: PagingType;
+  private readonly forward: boolean;
 
   private readonly queryOrder: QueryOrder;
 
-  private readonly queryOrderMap: QueryOrderMap<Entity>[] = [];
+  private readonly orderFields: string[];
 
   private readonly findOptions: FindOptions<Entity, Hint, Fields, Excludes>;
 
-  private readonly allFilterQuery: FilterQuery<Entity> | null = null;
+  private readonly where: FilterQuery<Entity>;
 
   constructor(
     private readonly entityManager: SqlEntityManager,
     connectionClass: ConnectionClass<Entity>,
-    private readonly args: ConnectionArgsInterface<Entity>,
+    args: ConnectionArgsInterface<Entity>,
     private readonly options?: ConnectionFindOptions<
       Entity,
       Hint,
@@ -80,16 +80,19 @@ export class ConnectionQueryBuilder<
     if ("error" in pagination) {
       throw new GraphQLBadUserInputError(pagination.error);
     }
-    const { limit, pagingType } = pagination;
-    this.limit = limit;
-    this.pagingType = pagingType;
-    const cursor = pagingType === PagingType.FORWARD ? args.after : args.before;
-    this.cursor = cursor == null ? null : new Cursor(cursor);
-    this.queryOrder = this.getQueryOrder();
-    this.queryOrderMap = this.getQueryOrderMap();
+    this.limit = pagination.limit;
+    this.forward = pagination.pagingType === PagingType.FORWARD;
+    const cursor = this.forward ? args.after : args.before;
+    this.cursor =
+      cursor == null ? null : decodeCursor(cursor, args.orderBy?.field);
+    const field = args.orderBy?.field ?? "id";
+    this.orderFields = field === "id" ? ["id"] : [field, "id"];
+    const ascending = args.orderBy?.direction === OrderDirection.ASC;
+    this.queryOrder =
+      this.forward === ascending ? QueryOrder.ASC : QueryOrder.DESC;
     this.findOptions = this.getFindOptions();
 
-    this.allFilterQuery = getConnectionWhere(
+    this.where = getConnectionWhere(
       this.metadata,
       args,
       options?.where,
@@ -97,104 +100,80 @@ export class ConnectionQueryBuilder<
     );
   }
 
-  private getQueryOrder(): QueryOrder {
-    const direction = this.args.orderBy?.direction ?? OrderDirection.ASC;
-
-    return (
-      this.pagingType === PagingType.FORWARD
-        ? direction === OrderDirection.ASC
-        : direction === OrderDirection.DESC
-    )
-      ? QueryOrder.ASC
-      : QueryOrder.DESC;
-  }
-
-  private getQueryOrderMap(): QueryOrderMap<Entity>[] {
-    if (this.args.orderBy == null) {
-      return [
-        {
-          id: this.queryOrder,
-        } as QueryOrderMap<Entity>,
-      ];
-    }
-
-    const queryOrderMap: QueryOrderMap<Entity>[] = [
-      set({}, this.args.orderBy.field, this.queryOrder),
-    ];
-
-    if ((this.args.orderBy.field as string) !== "id") {
-      queryOrderMap.push({
-        id: this.queryOrder,
-      } as QueryOrderMap<Entity>);
-    }
-
-    return queryOrderMap;
-  }
-
   private getFindOptions(): FindOptions<Entity, Hint, Fields, Excludes> {
+    const options = this.options;
+    for (const excluded of options?.exclude ?? []) {
+      if (
+        this.orderFields.some(
+          (field) => field === excluded || field.startsWith(excluded + "."),
+        )
+      ) {
+        throw new Error(
+          "Connection find options cannot exclude a pagination sort field.",
+        );
+      }
+    }
+    const field = this.orderFields[0];
+    const needsPopulate =
+      !options?.fields &&
+      field !== "id" &&
+      (field.includes(".") ||
+        this.entityManager.getMetadata(this.metadata.entityClass).properties[
+          field as EntityKey<Entity>
+        ]?.lazy);
     return {
-      ...(this.options ?? {}),
+      ...options,
+      ...(needsPopulate && {
+        populate: [
+          ...new Set([
+            ...(Array.isArray(options?.populate) ? options.populate : []),
+            field,
+          ]),
+        ],
+      }),
+      // Partial projections must still load every value used to emit the cursor.
+      ...(options?.fields && {
+        fields: [
+          ...new Set([...options.fields, ...this.orderFields]),
+        ] as unknown as typeof options.fields,
+      }),
       limit: this.limit + 1,
-      orderBy: this.queryOrderMap,
+      orderBy: this.orderFields.map((field) => set({}, field, this.queryOrder)),
     };
   }
 
   private getCursorFilterQuery(): FilterQuery<Entity> | null {
-    const cursorOperator = this.queryOrder === QueryOrder.ASC ? "$gt" : "$lt";
-    const idFilterQuery: FilterQuery<Entity> | null =
-      typeof this.cursor?.id !== "undefined"
-        ? ({
-            id: {
-              [cursorOperator]: this.cursor.id,
-            },
-          } as unknown as FilterQuery<Entity>)
-        : null;
-
-    if (
-      this.args.orderBy == null ||
-      typeof this.cursor?.value === "undefined"
-    ) {
-      return idFilterQuery;
+    const cursor = this.cursor;
+    if (!cursor) {
+      return null;
     }
 
-    const { field } = this.args.orderBy;
-    const value = this.cursor.value;
-    const sameValue = set({}, field, { $eq: value });
-    const tieBreak =
-      idFilterQuery === null ? sameValue : { $and: [sameValue, idFilterQuery] };
-    // Follow the platform's native placement, which reverses for backward paging.
-    const nullsFirst =
-      this.entityManager.getPlatform().sortsNullsLowest() ===
-      (this.queryOrder === QueryOrder.ASC);
+    const ascending = this.queryOrder === QueryOrder.ASC;
+    const operator = ascending ? "$gt" : "$lt";
+    const idBoundary = { id: { [operator]: cursor.id } };
+    const field = this.orderFields[0];
+    if (field === "id") {
+      return idBoundary;
+    }
 
+    const value = cursor.value;
+    const tied = { $and: [set({}, field, { $eq: value }), idBoundary] };
+    const nullsFirst =
+      this.entityManager.getPlatform().sortsNullsLowest() === ascending;
     if (value === null) {
       return (
-        nullsFirst
-          ? { $or: [set({}, field, { $ne: null }), tieBreak] }
-          : tieBreak
+        nullsFirst ? { $or: [set({}, field, { $ne: null }), tied] } : tied
       ) as FilterQuery<Entity>;
     }
-
     return {
       $or: [
-        set({}, field, { [cursorOperator]: value }),
-        tieBreak,
-        ...(nullsFirst ? [] : [set({}, field, { $eq: null })]),
+        set({}, field, { [operator]: value }),
+        tied,
+        ...(nullsFirst || field === "createdAt"
+          ? []
+          : [set({}, field, { $eq: null })]),
       ],
     } as FilterQuery<Entity>;
-  }
-
-  private findPage(): Promise<Entity[]> {
-    return this.allFilterQuery === null
-      ? this.entityManager.findAll(
-          this.metadata.entityClass,
-          this.findOptions as never,
-        )
-      : this.entityManager.find(
-          this.metadata.entityClass,
-          this.allFilterQuery as never,
-          this.findOptions as never,
-        );
   }
 
   /**
@@ -202,44 +181,32 @@ export class ConnectionQueryBuilder<
    * @returns A promise that resolves to the page of edges and its pagination info.
    */
   async query(): Promise<ConnectionResult<Entity>> {
-    const entities = await this.findPage();
-
-    // Re-sort results
-    const sortedEntities =
-      this.pagingType === PagingType.FORWARD ? entities : entities.reverse();
-
-    // Generate edges from results
-    const edges = (
-      sortedEntities.length > this.limit
-        ? this.pagingType === PagingType.FORWARD
-          ? sortedEntities.slice(0, -1)
-          : sortedEntities.slice(1)
-        : sortedEntities
-    ).map<EdgeInterface<Entity>>((node) => ({
-      node: node,
-      cursor: new Cursor({
-        id: (node as any)?.id,
-        ...(this.args.orderBy != null
-          ? { value: get(node, this.args.orderBy.field) }
-          : {}),
-      }).toString(),
+    const rows = await this.entityManager.find<Entity>(
+      this.metadata.entityClass,
+      this.where as never,
+      this.findOptions as never,
+    );
+    const hasMore = rows.length > this.limit;
+    const page = rows.slice(0, this.limit);
+    if (!this.forward) {
+      page.reverse();
+    }
+    const field = this.orderFields[0];
+    const edges = page.map<EdgeInterface<Entity>>((node) => ({
+      node,
+      cursor: encodeCursor({
+        id: node.id,
+        ...(field !== "id" && { value: get(node, field) ?? null }),
+      }),
     }));
 
-    // Return collection
     return {
       edges,
       pageInfo: {
-        ...(this.pagingType === PagingType.FORWARD
-          ? {
-              hasNextPage: sortedEntities.length > this.limit,
-              hasPreviousPage: this.cursor != null,
-            }
-          : {
-              hasNextPage: this.cursor != null,
-              hasPreviousPage: sortedEntities.length > this.limit,
-            }),
-        startCursor: edges[0]?.cursor,
-        endCursor: edges[edges.length - 1]?.cursor,
+        hasNextPage: this.forward ? hasMore : this.cursor !== null,
+        hasPreviousPage: this.forward ? this.cursor !== null : hasMore,
+        startCursor: edges.at(0)?.cursor ?? null,
+        endCursor: edges.at(-1)?.cursor ?? null,
       },
     };
   }

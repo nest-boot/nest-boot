@@ -2,19 +2,18 @@ import "reflect-metadata";
 
 import { EntityManager } from "@mikro-orm/core";
 import { SqlEntityManager } from "@mikro-orm/sql";
+import { BaseEntity } from "@nest-boot/database";
 import { ObjectType, TypeMetadataStorage } from "@nest-boot/graphql";
 
 import { ConnectionBuilder } from "./connection.builder.js";
 import { ConnectionManager } from "./connection.manager.js";
 
 interface ManagerBook {
-  id: number;
+  id: string;
   title: string;
 }
 
-class ManagerBookEntity implements ManagerBook {
-  id!: number;
-
+class ManagerBookEntity extends BaseEntity implements ManagerBook {
   title!: string;
 }
 
@@ -51,23 +50,21 @@ describe("ConnectionManager", () => {
         { id: 2, title: "B" },
       ];
       const find = vi.fn().mockResolvedValue(rows);
-      const findAll = vi.fn().mockResolvedValue(rows);
       const entityManager = {
         find,
-        findAll,
       } as unknown as SqlEntityManager;
 
       const manager = new ConnectionManager(entityManager);
       const connection =
         reference === "generated class" ? Connection : ApplicationConnection;
-      const result = await manager.find<ManagerBook>(
+      const result = await manager.find(
         connection,
         {
           first: 1,
           filter: { title: { $eq: "A" } },
         },
         {
-          where: { id: { $gt: 0 } },
+          where: { id: { $gt: "0" } },
           disableIdentityMap: true,
           filters: false,
           schema: "tenant",
@@ -78,15 +75,15 @@ describe("ConnectionManager", () => {
         1,
         ManagerBookEntity,
         {
-          $and: [{ id: { $gt: 0 } }, { title: { $eq: "A" } }],
+          $and: [{ id: { $gt: "0" } }, { title: { $eq: "A" } }],
         },
         expect.objectContaining({
           disableIdentityMap: true,
           filters: false,
           limit: 2,
-          orderBy: [{ id: "ASC" }],
+          orderBy: [{ id: "DESC" }],
           schema: "tenant",
-          where: { id: { $gt: 0 } },
+          where: { id: { $gt: "0" } },
         }),
       );
       expect(result.edges).toHaveLength(1);

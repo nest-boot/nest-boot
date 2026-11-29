@@ -35,14 +35,14 @@ export function getConnectionMetadata<Entity extends object>(
  * @param args - Search and filter input arguments.
  * @param where - Server-supplied scope and permission constraints.
  * @param cursorWhere - Page boundary when querying a list.
- * @returns The combined condition, or null when it is unrestricted.
+ * @returns The combined condition, or an empty condition when it is unrestricted.
  */
 export function getConnectionWhere<Entity extends object>(
   metadata: ConnectionMetadata<Entity>,
   args: CountArgsInterface<Entity>,
   where?: FilterQuery<Entity>,
   cursorWhere?: FilterQuery<Entity> | null,
-): FilterQuery<Entity> | null {
+): FilterQuery<Entity> {
   const filters = [
     cursorWhere,
     where,
@@ -51,7 +51,7 @@ export function getConnectionWhere<Entity extends object>(
   ].filter((filter) => filter != null);
 
   if (filters.length === 0) {
-    return null;
+    return {};
   }
   return filters.length === 1
     ? filters[0]

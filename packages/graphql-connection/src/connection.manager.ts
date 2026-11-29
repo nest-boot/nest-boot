@@ -8,6 +8,7 @@ import {
   type Transaction,
 } from "@mikro-orm/core";
 import type { QueryBuilder, SqlEntityManager } from "@mikro-orm/sql";
+import type { BaseEntity } from "@nest-boot/database";
 import { Inject, Injectable } from "@nestjs/common";
 
 import { ConnectionQueryBuilder } from "./connection-query-builder.js";
@@ -110,7 +111,9 @@ export class ConnectionManager {
   constructor(@Inject(EntityManager) private readonly em: SqlEntityManager) {}
 
   /**
-   * Loads one page of the connection.
+   * Loads one page, newest first by default.
+   * Equal custom sort values are ordered by id.
+   * Date-valued sort fields must round-trip at JavaScript millisecond precision.
    * @template Entity - The entity type.
    * @template Hint - Relations to populate.
    * @template Fields - Fields to select.
@@ -121,7 +124,7 @@ export class ConnectionManager {
    * @returns The page and its cursor information.
    */
   async find<
-    Entity extends object,
+    Entity extends BaseEntity,
     Hint extends string = never,
     Fields extends string = "*",
     Excludes extends string = never,
@@ -155,7 +158,7 @@ export class ConnectionManager {
     const { entityClass } = metadata;
     const em = this.em.getContext();
     const { assertMatch, ...scope } = options ?? {};
-    const where = getConnectionWhere(metadata, args, scope.where) ?? {};
+    const where = getConnectionWhere(metadata, args, scope.where);
     const entity = em.getMetadata(entityClass);
     let count: number;
     if (entity.virtual || assertMatch) {

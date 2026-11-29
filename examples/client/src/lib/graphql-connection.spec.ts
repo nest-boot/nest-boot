@@ -6,7 +6,7 @@ import { dataFilterDefaultInputOperators } from "@/components/thread-ui/data-fil
 import { dataFilterDefaultNumberInputOperators } from "@/components/thread-ui/data-filter/utils/data-filter-default-number-input-operators";
 import { dataFilterDefaultSelectOperators } from "@/components/thread-ui/data-filter/utils/data-filter-default-select-operators";
 import { serializeDataFilterValueFilter } from "@/components/thread-ui/data-filter/utils/data-filter-value";
-import { Cursor } from "../../../../packages/graphql-connection/src/cursor";
+import { encodeCursor } from "../../../../packages/graphql-connection/src/cursor";
 import {
   OrderDirection,
   createCheckboxFilterItemSearchSchema,
@@ -294,72 +294,60 @@ describe("connection search", () => {
 });
 
 describe("cursor compatibility", () => {
+  const id = "019bba41-7000-7000-8000-000000000001";
   describe("browser connection cursor", () => {
     it.each([
-      { id: "123" },
-      { id: "123", value: "123" },
-      { id: "123", value: "2026-09-23T10:00:00.000Z" },
-      { id: "123", value: null },
-      { id: "123", value: "测试 🔑" },
+      { id },
+      { id, value: "2026-09-23T10:00:00.000Z" },
+      { id, value: null },
+      { value: "测试 🔑", id },
     ])("matches the server cursor format for %j", (position) => {
-      expect(encodeConnectionCursor(position)).toBe(
-        new Cursor(position).toString(),
-      );
+      expect(encodeConnectionCursor(position)).toBe(encodeCursor(position));
     });
 
     it.each([
-      { field: "ID", record: { id: "123" }, value: "123" },
       {
         field: "CREATED_AT",
-        record: { id: "123", createdAt: "2026-09-23T10:00:00.000Z" },
+        record: { id, createdAt: "2026-09-23T10:00:00.000Z" },
         value: "2026-09-23T10:00:00.000Z",
       },
       {
         field: "LAST_USED_AT",
-        record: { id: "123", lastUsedAt: null },
+        record: { id, lastUsedAt: null },
         value: null,
       },
       {
         field: "NAME",
-        record: { id: "123", name: "测试 🔑" },
+        record: { id, name: "测试 🔑" },
         value: "测试 🔑",
       },
-      { field: "COUNT", record: { id: "123", count: 0 }, value: 0 },
+      { field: "COUNT", record: { id, count: 0 }, value: 0 },
     ])(
       "derives the server cursor for $field from record data",
       ({ field, record, value }) => {
         expect(createConnectionCursor(record, { orderBy: { field } })).toBe(
-          new Cursor({ id: record.id, value }).toString(),
+          encodeCursor({ id: record.id, value }),
         );
       },
     );
 
     it("rejects missing sort data instead of silently falling back to ID pagination", () => {
       expect(() =>
-        createConnectionCursor(
-          { id: "123" },
-          { orderBy: { field: "CREATED_AT" } },
-        ),
+        createConnectionCursor({ id }, { orderBy: { field: "CREATED_AT" } }),
       ).toThrow('missing the "createdAt" sort field');
     });
 
-    it.each([undefined, "ID"])(
-      "preserves numeric zero IDs with ordering %s",
-      (field) => {
-        expect(
-          createConnectionCursor(
-            { id: 0 },
-            { orderBy: field ? { field } : undefined },
-          ),
-        ).toBe(new Cursor(field ? { id: 0, value: 0 } : { id: 0 }).toString());
-      },
-    );
+    it("uses an ID-only cursor for explicit ID ordering", () => {
+      expect(createConnectionCursor({ id }, { orderBy: { field: "ID" } })).toBe(
+        encodeCursor({ id }),
+      );
+    });
 
     it.each([undefined, null])(
       "matches the server's ID-only cursor without ordering (%s)",
       (orderBy) => {
-        expect(createConnectionCursor({ id: "123" }, { orderBy })).toBe(
-          new Cursor({ id: "123" }).toString(),
+        expect(createConnectionCursor({ id }, { orderBy })).toBe(
+          encodeCursor({ id }),
         );
       },
     );

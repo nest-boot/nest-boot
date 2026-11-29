@@ -310,10 +310,8 @@ test.describe("workspace management", () => {
       email: `${seed}@example.com`,
       name: "Workspace Switcher Owner",
     });
-    const { slug: firstWorkspaceSlug } = await createFirstWorkspace(
-      page,
-      `Switcher Workspace 0 ${seed}`,
-    );
+    const { id: firstWorkspaceId, slug: firstWorkspaceSlug } =
+      await createFirstWorkspace(page, `Switcher Workspace 0 ${seed}`);
     const workspaces: Array<{ id: string; name: string; slug: string }> = [];
     for (let index = 1; index <= 10; index += 1) {
       workspaces.push(
@@ -339,7 +337,12 @@ test.describe("workspace management", () => {
         name: /^(Account:|Workspace and account:|账号：|工作空间与账号：)/,
       })
       .click();
-    await expect(page.getByRole("menuitemradio")).toHaveCount(10);
+    // The selected workspace is pinned even when it is outside the first page.
+    const visibleIds = new Set([
+      firstWorkspaceId,
+      ...firstPage.edges.map(({ node }) => node.id),
+    ]);
+    await expect(page.getByRole("menuitemradio")).toHaveCount(visibleIds.size);
     await page
       .getByRole("menuitem", { name: "Load more", exact: true })
       .click();

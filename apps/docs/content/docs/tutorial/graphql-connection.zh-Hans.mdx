@@ -97,6 +97,8 @@ export class UserResolver {
 
 ## 分页
 
+连接的实体继承 `@nest-boot/database` 的 `BaseEntity`。默认按 UUID 降序分页；指定其他排序字段时，值相同的记录按 ID 同方向排序。客户端应直接使用对应排序返回的游标。
+
 查询必须且只能提供 `first` 或 `last`，且值为 1 至 100 的整数。`after` 搭配 `first`，`before` 搭配 `last`。分页参数缺失、冲突或超出范围时返回 `BAD_USER_INPUT`。
 
 如果返回生成的 Connection 的字段采用自定义分页规则，请显式设置该字段的 `complexity`，按该规则为请求条数和实际结果计费。
@@ -109,10 +111,10 @@ export class UserResolver {
 
 ```typescript
 import { Entity, Property } from "@mikro-orm/decorators/legacy";
-import { SearchableProperty } from "@nest-boot/database";
+import { BaseEntity, SearchableProperty } from "@nest-boot/database";
 
 @Entity()
-class Book {
+class Book extends BaseEntity {
   @Property()
   title!: string;
 
@@ -195,5 +197,3 @@ async usersCount(
 - **游标分页** - 使用不透明游标进行稳定分页
 
 ID 默认可作为排序键。使用 `.addField({ field: "id", type: "string", sortable: false })` 可从公开排序选项中移除 ID，内部仍用它打破同值和定位游标。直接调用时 `orderBy.field` 使用解码后的实体路径，例如 `createdAt`；GraphQL 客户端使用对应枚举，例如 `CREATED_AT`。
-
-当 GraphQL 节点类型是独立视图时，可用 `new ConnectionBuilder(NodeView, { entity: PersistentEntity })` 指定数据库查询实体；GraphQL 类型名称和节点结构仍由 NodeView 定义。
