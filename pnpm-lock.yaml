@@ -960,6 +960,9 @@ importers:
       sql-formatter:
         specifier: ^15.6.9
         version: 15.6.12
+      uuid:
+        specifier: ^11.1.1
+        version: 11.1.1
     devDependencies:
       '@mikro-orm/core':
         specifier: 7.2.0

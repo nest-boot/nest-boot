@@ -4,6 +4,7 @@ export {
   SearchableProperty,
   type SearchablePropertyOptions,
 } from "./decorators/searchable-property.decorator.js";
+export { BaseEntity } from "./entities/base.entity.js";
 export type { DatabaseFeatureOptions } from "./interfaces/database-feature-options.interface.js";
 export type { DatabaseModuleOptions } from "./interfaces/index.js";
 export * from "./interfaces/index.js";
