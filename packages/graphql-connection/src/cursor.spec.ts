@@ -1,19 +1,32 @@
-import { Cursor } from "./cursor.js";
+import { fixtureId } from "../test/fixture-id.js";
+import { decodeCursor, encodeCursor } from "./cursor.js";
 
-describe("Cursor", () => {
-  it("encodes and decodes cursor payloads", () => {
-    const encoded = new Cursor({ id: "1", value: "title" }).toString();
+describe("pagination cursors", () => {
+  const id = fixtureId(1);
+  const createdAt = "2026-11-29T00:00:00.000Z";
 
-    const cursor = new Cursor(encoded);
-
-    expect(cursor.id).toBe("1");
-    expect(cursor.value).toBe("title");
+  it("round-trips nullable custom sort values", () => {
+    const position = { id, value: null };
+    expect(decodeCursor(encodeCursor(position), "title")).toEqual(position);
   });
 
-  it("ignores invalid cursor strings", () => {
-    const cursor = new Cursor("not-base64-json");
+  it("serializes id first even when the caller supplies value first", () => {
+    const cursor = encodeCursor({ value: createdAt, id });
+    expect(Buffer.from(cursor, "base64").toString()).toBe(
+      JSON.stringify({ id, value: createdAt }),
+    );
+    expect(decodeCursor(cursor, "createdAt")).toEqual({ id, value: createdAt });
+  });
 
-    expect(cursor.id).toBeUndefined();
-    expect(cursor.toString()).toBe("e30=");
+  it.each([
+    "not-base64-json",
+    encodeCursor({ id: "invalid-uuid", value: "name" }),
+    encodeCursor({ id }),
+    Buffer.from(JSON.stringify({ id, createdAt })).toString("base64"),
+    encodeCursor({ id, value: { title: "invalid" } }),
+  ])("rejects malformed or incomplete custom boundaries", (encoded) => {
+    expect(() => decodeCursor(encoded, "title")).toThrow(
+      "Invalid pagination cursor",
+    );
   });
 });

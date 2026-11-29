@@ -260,15 +260,14 @@ export function getNextSearch<
 
 /** Derives a record cursor using the normalized page search's ordering. */
 export function createConnectionCursor<
-  Record extends { id: string | number },
+  Record extends { id: string },
   Search extends object,
 >(
   record: Record,
   search: Search & { orderBy?: { field: string } | null },
 ): string {
-  const orderField = search.orderBy?.field;
-  if (orderField == null) return encodeConnectionCursor({ id: record.id });
-  const field = camelCase(orderField);
+  const field = camelCase(search.orderBy?.field ?? "id");
+  if (field === "id") return encodeConnectionCursor({ id: record.id });
   const value: unknown = get(record, field);
   if (value === undefined) {
     throw new Error(
@@ -280,9 +279,10 @@ export function createConnectionCursor<
 
 /** Browser equivalent of @nest-boot/graphql-connection's base64 JSON cursor. */
 export function encodeConnectionCursor(position: {
-  id: string | number;
+  id: string;
   value?: unknown;
 }): string {
-  const bytes = new TextEncoder().encode(JSON.stringify(position));
+  const { id, value } = position;
+  const bytes = new TextEncoder().encode(JSON.stringify({ id, value }));
   return btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(""));
 }

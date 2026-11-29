@@ -11,6 +11,7 @@ import { PgliteDriver } from "@mikro-orm/pglite";
 import { PostgreSqlDriver } from "@mikro-orm/postgresql";
 import { FullTextType, SqlEntityManager } from "@mikro-orm/sql";
 import {
+  BaseEntity,
   DatabaseModule,
   onFullTextCreate,
   onFullTextUpdate,
@@ -24,58 +25,55 @@ import {
   GraphQLConnectionModule,
   OrderDirection,
 } from "../../src/index.js";
+import { fixtureId } from "../fixture-id.js";
 
-class ConnectionBook {
-  id!: number;
+class ConnectionBook extends BaseEntity {
   title!: string;
   lastUsedAt!: Date | null;
 }
 
 const BookSchema = new EntitySchema({
   class: ConnectionBook,
+  extends: BaseEntity,
   properties: {
-    id: { type: "number", primary: true },
     title: { type: "string" },
     lastUsedAt: { type: "Date", nullable: true },
   },
 });
 
-class Edition {
-  id!: number;
+class Edition extends BaseEntity {
   published!: boolean;
 }
 
 const EditionSchema = new EntitySchema({
   class: Edition,
+  extends: BaseEntity,
   properties: {
-    id: { type: "number", primary: true },
     published: { type: "boolean" },
   },
 });
 
-class Volume {
-  id!: number;
+class Volume extends BaseEntity {
   edition!: Edition;
 }
 
 const VolumeSchema = new EntitySchema({
   class: Volume,
+  extends: BaseEntity,
   properties: {
-    id: { type: "number", primary: true },
     edition: { kind: "m:1", entity: () => Edition, eager: true },
   },
 });
 
-class SearchableConnectionBook {
-  id!: number;
+class SearchableConnectionBook extends BaseEntity {
   title!: string;
   searchableTitle!: string | null;
 }
 
 const SearchableBookSchema = new EntitySchema({
   class: SearchableConnectionBook,
+  extends: BaseEntity,
   properties: {
-    id: { type: "number", primary: true },
     title: { type: "string" },
     searchableTitle: {
       type: FullTextType,
@@ -87,6 +85,121 @@ const SearchableBookSchema = new EntitySchema({
 });
 
 describe("GraphQL connection and official SQL driver integration", () => {
+  it("pages UUID rows by the complete ordering tuple in both directions", async () => {
+    class Entry extends BaseEntity {
+      priority!: number | null;
+    }
+    const schema = new EntitySchema({
+      class: Entry,
+      extends: BaseEntity,
+      properties: {
+        priority: { type: "number", nullable: true, lazy: true },
+      },
+    });
+    const orm = await MikroORM.init({
+      driver: PgliteDriver,
+      entities: [schema],
+      dbName: "memory://",
+    });
+    try {
+      await orm.schema.create();
+      const em = orm.em.fork();
+      const ids = [1, 2, 3, 4, 5].map(
+        (n) => `00000000-0000-7000-8000-00000000000${String(n)}`,
+      );
+      const early = new Date("2026-01-01");
+      const late = new Date("2026-01-02");
+      await em.insertMany(Entry, [
+        { id: ids[0], priority: 2, createdAt: late },
+        { id: ids[1], priority: null, createdAt: late },
+        { id: ids[2], priority: 2, createdAt: early },
+        { id: ids[3], priority: null, createdAt: early },
+        { id: ids[4], priority: 2, createdAt: early },
+      ]);
+      const { Connection } = new ConnectionBuilder(Entry).build();
+      const manager = new ConnectionManager(em);
+      for (const [orderBy, expected, cursorKeys] of [
+        [undefined, [4, 3, 2, 1, 0], ["id"]],
+        [
+          { field: "createdAt", direction: OrderDirection.ASC },
+          [2, 3, 4, 0, 1],
+          ["id", "value"],
+        ],
+        [
+          { field: "priority", direction: OrderDirection.ASC },
+          [0, 2, 4, 1, 3],
+          ["id", "value"],
+        ],
+        [
+          { field: "priority", direction: OrderDirection.DESC },
+          [3, 1, 4, 2, 0],
+          ["id", "value"],
+        ],
+        [
+          { field: "id", direction: OrderDirection.ASC },
+          [0, 1, 2, 3, 4],
+          ["id"],
+        ],
+      ] as const) {
+        for (const backward of [false, true]) {
+          let cursor: string | undefined;
+          const seen: string[] = [];
+          for (let i = 0; i < ids.length; i++) {
+            em.clear();
+            const result = await manager.find(
+              Connection,
+              {
+                ...(backward
+                  ? { last: 1, before: cursor }
+                  : { first: 1, after: cursor }),
+                orderBy,
+              },
+              backward ? undefined : { fields: ["id"] },
+            );
+            expect(result.edges).toHaveLength(1);
+            const [edge] = result.edges;
+            if (backward) {
+              seen.unshift(edge.node.id);
+            } else {
+              seen.push(edge.node.id);
+            }
+            cursor = edge.cursor;
+            expect(
+              Object.keys(JSON.parse(Buffer.from(cursor, "base64").toString())),
+            ).toEqual(cursorKeys);
+            expect(
+              backward
+                ? result.pageInfo.hasPreviousPage
+                : result.pageInfo.hasNextPage,
+            ).toBe(i < ids.length - 1);
+          }
+          expect(seen).toEqual(expected.map((index) => ids[index]));
+        }
+      }
+      await expect(
+        manager.find(Connection, { first: 1 }, { exclude: ["id"] }),
+      ).rejects.toThrow("cannot exclude a pagination sort field");
+      const timestampCursor = Buffer.from(
+        JSON.stringify({ id: ids[2], value: early }),
+      ).toString("base64");
+      const resumed = await manager.find(Connection, {
+        first: 1,
+        after: timestampCursor,
+        orderBy: { field: "createdAt", direction: OrderDirection.ASC },
+      });
+      expect(resumed.edges[0].node.id).toBe(ids[3]);
+
+      const legacy = Buffer.from(
+        JSON.stringify({ id: ids[0], createdAt: late }),
+      ).toString("base64");
+      await expect(
+        manager.find(Connection, { first: 1, after: legacy }),
+      ).rejects.toThrow("Invalid pagination cursor");
+    } finally {
+      await orm.close(true);
+    }
+  });
+
   it("counts the same matches as a list when an ORM filter reads the query schema", async () => {
     const orm = await MikroORM.init({
       driver: PgliteDriver,
@@ -97,9 +210,9 @@ describe("GraphQL connection and official SQL driver integration", () => {
       await orm.schema.create();
       const em = orm.em.fork({ schema: "public" });
       await em.insertMany(ConnectionBook, [
-        { id: 1, title: "Standard" },
-        { id: 2, title: "Annotated" },
-        { id: 3, title: "Annotated" },
+        { id: fixtureId(1), title: "Standard" },
+        { id: fixtureId(2), title: "Annotated" },
+        { id: fixtureId(3), title: "Annotated" },
       ]);
       em.addFilter({
         name: "edition",
@@ -114,7 +227,9 @@ describe("GraphQL connection and official SQL driver integration", () => {
 
       for (const scope of [{ schema: "public" }, {}]) {
         const page = await manager.find(Connection, { first: 10 }, scope);
-        expect(page.edges.map(({ node }) => node.id)).toEqual([1]);
+        expect(page.edges.map(({ node }) => node.id)).toEqual(
+          [1].map(fixtureId),
+        );
         await expect(manager.count(Connection, {}, scope)).resolves.toEqual({
           count: 1,
           precision: CountPrecision.EXACT,
@@ -123,7 +238,7 @@ describe("GraphQL connection and official SQL driver integration", () => {
       await expect(
         manager.count(Connection, {}, { filters: false }),
       ).resolves.toEqual({ count: 3, precision: CountPrecision.EXACT });
-      const zeroId = { where: 0, filters: false } as const;
+      const zeroId = { where: fixtureId(0), filters: false } as const;
       await expect(
         manager.find(Connection, { first: 10 }, zeroId),
       ).resolves.toMatchObject({ edges: [] });
@@ -146,7 +261,7 @@ describe("GraphQL connection and official SQL driver integration", () => {
       await orm.schema.create();
       const em = orm.em.fork();
       await em.execute(
-        'insert into "connection_book" ("id", "title") select id, \'Book\' from generate_series(1, 10001) as ids(id)',
+        "insert into \"connection_book\" (\"id\", \"title\") select ('00000000-0000-7000-8000-' || lpad(id::text, 12, '0'))::uuid, 'Book' from generate_series(1, 10001) as ids(id)",
       );
       const { Connection } = new ConnectionBuilder(ConnectionBook).build();
       const manager = new ConnectionManager(em);
@@ -164,10 +279,14 @@ describe("GraphQL connection and official SQL driver integration", () => {
         [10_001],
       ]);
       await expect(
-        manager.count(Connection, {}, { where: { id: { $lte: 10_000 } } }),
+        manager.count(
+          Connection,
+          {},
+          { where: { id: { $lte: fixtureId(10_000) } } },
+        ),
       ).resolves.toEqual({ count: 10_000, precision: CountPrecision.EXACT });
       await expect(
-        manager.count(Connection, {}, { where: { id: { $lt: 0 } } }),
+        manager.count(Connection, {}, { where: { id: { $lt: fixtureId(0) } } }),
       ).resolves.toEqual({ count: 0, precision: CountPrecision.EXACT });
     } finally {
       await orm.close(true);
@@ -184,11 +303,11 @@ describe("GraphQL connection and official SQL driver integration", () => {
       await orm.schema.create();
       const em = orm.em.fork();
       await em.insertMany(ConnectionBook, [
-        { id: 1, title: "First" },
-        { id: 2, title: "Second" },
+        { id: fixtureId(1), title: "First" },
+        { id: fixtureId(2), title: "Second" },
       ]);
       const { Connection } = new ConnectionBuilder(ConnectionBook).build();
-      const checked: number[] = [];
+      const checked: string[] = [];
       const result = await new ConnectionManager(em).count(
         Connection,
         {},
@@ -201,7 +320,7 @@ describe("GraphQL connection and official SQL driver integration", () => {
       );
 
       expect(result).toEqual({ count: 2, precision: CountPrecision.EXACT });
-      expect(checked.sort()).toEqual([1, 2]);
+      expect(checked.sort()).toEqual([1, 2].map(fixtureId));
     } finally {
       await orm.close(true);
     }
@@ -217,7 +336,9 @@ describe("GraphQL connection and official SQL driver integration", () => {
     try {
       await orm.schema.create();
       const em = orm.em.fork();
-      await em.insertMany(ConnectionBook, [{ id: 1, title: "Book" }]);
+      await em.insertMany(ConnectionBook, [
+        { id: fixtureId(1), title: "Book" },
+      ]);
       const { Connection } = new ConnectionBuilder(ConnectionBook).build();
       const getConnection = vi.spyOn(em.getDriver(), "getConnection");
 
@@ -270,13 +391,13 @@ describe("GraphQL connection and official SQL driver integration", () => {
       await orm.schema.create();
       const em = orm.em.fork();
       await em.insertMany(Edition, [
-        { id: 1, published: true },
-        { id: 2, published: false },
+        { id: fixtureId(1), published: true },
+        { id: fixtureId(2), published: false },
       ]);
       await em.insertMany(Volume, [
-        { id: 1, edition: 1 },
-        { id: 2, edition: 1 },
-        { id: 3, edition: 2 },
+        { id: fixtureId(1), edition: fixtureId(1) },
+        { id: fixtureId(2), edition: fixtureId(1) },
+        { id: fixtureId(3), edition: fixtureId(2) },
       ]);
       em.addFilter({
         name: "published",
@@ -285,9 +406,12 @@ describe("GraphQL connection and official SQL driver integration", () => {
       });
       const { Connection } = new ConnectionBuilder(Volume).build();
       const manager = new ConnectionManager(em);
-      const page = await manager.find(Connection, { first: 1 });
+      const page = await manager.find(Connection, {
+        first: 1,
+        orderBy: { field: "id", direction: OrderDirection.ASC },
+      });
 
-      expect(page.edges.map(({ node }) => node.id)).toEqual([1]);
+      expect(page.edges.map(({ node }) => node.id)).toEqual([1].map(fixtureId));
       expect(page.pageInfo.hasNextPage).toBe(true);
       await expect(manager.count(Connection, {})).resolves.toEqual({
         count: 2,
@@ -304,18 +428,16 @@ describe("GraphQL connection and official SQL driver integration", () => {
   });
 
   it("counts each root entity once when matching multiple related rows", async () => {
-    class Shelf {
-      id!: number;
+    class Shelf extends BaseEntity {
       books = new Collection<ShelfBook>(this);
     }
-    class ShelfBook {
-      id!: number;
+    class ShelfBook extends BaseEntity {
       shelf!: Shelf;
     }
     const shelf = new EntitySchema({
       class: Shelf,
+      extends: BaseEntity,
       properties: {
-        id: { type: "number", primary: true },
         books: {
           kind: "1:m",
           entity: () => ShelfBook,
@@ -327,8 +449,8 @@ describe("GraphQL connection and official SQL driver integration", () => {
     });
     const book = new EntitySchema({
       class: ShelfBook,
+      extends: BaseEntity,
       properties: {
-        id: { type: "number", primary: true },
         shelf: { kind: "m:1", entity: () => Shelf },
       },
     });
@@ -340,13 +462,13 @@ describe("GraphQL connection and official SQL driver integration", () => {
     try {
       await orm.schema.create();
       const em = orm.em.fork();
-      await em.insertMany(Shelf, [{ id: 1 }, { id: 2 }]);
+      await em.insertMany(Shelf, [{ id: fixtureId(1) }, { id: fixtureId(2) }]);
       await em.execute(
-        'insert into "shelf_book" ("id", "shelf_id") select id, 1 from generate_series(1, 10001) as ids(id)',
+        'insert into "shelf_book" ("id", "shelf_id") select gen_random_uuid(), \'00000000-0000-7000-8000-000000000001\' from generate_series(1, 10001) as ids(id)',
       );
       const { Connection } = new ConnectionBuilder(Shelf).build();
       const manager = new ConnectionManager(em);
-      const scope = { where: { books: { id: { $gt: 0 } } } };
+      const scope = { where: { books: { id: { $gt: fixtureId(0) } } } };
 
       const page = await manager.find(
         Connection,
@@ -356,7 +478,7 @@ describe("GraphQL connection and official SQL driver integration", () => {
           populate: false,
         },
       );
-      expect(page.edges.map(({ node }) => node.id)).toEqual([1]);
+      expect(page.edges.map(({ node }) => node.id)).toEqual([1].map(fixtureId));
       const execute = vi.spyOn(em.getConnection(), "execute");
       await expect(manager.count(Connection, {}, scope)).resolves.toEqual({
         count: 1,
@@ -369,15 +491,14 @@ describe("GraphQL connection and official SQL driver integration", () => {
   });
 
   it("applies the subtype discriminator inside the bounded count", async () => {
-    class Publication {
-      id!: number;
-    }
+    class Publication extends BaseEntity {}
     class Novel extends Publication {}
     class Magazine extends Publication {}
     const publication = new EntitySchema({
       class: Publication,
+      extends: BaseEntity,
       discriminatorColumn: "kind",
-      properties: { id: { type: "number", primary: true } },
+      properties: {},
     });
     const novel = new EntitySchema<Novel, Publication>({
       class: Novel,
@@ -399,12 +520,12 @@ describe("GraphQL connection and official SQL driver integration", () => {
       const em = orm.em.fork();
       await em.execute(
         'insert into "publication" ("id", "kind") values (?, ?), (?, ?)',
-        [1, "novel", 2, "magazine"],
+        [fixtureId(1), "novel", fixtureId(2), "magazine"],
       );
       const { Connection } = new ConnectionBuilder(Novel).build();
       const manager = new ConnectionManager(em);
       const page = await manager.find(Connection, { first: 10 });
-      expect(page.edges.map(({ node }) => node.id)).toEqual([1]);
+      expect(page.edges.map(({ node }) => node.id)).toEqual([1].map(fixtureId));
       await expect(manager.count(Connection, {})).resolves.toEqual({
         count: 1,
         precision: CountPrecision.EXACT,
@@ -415,14 +536,18 @@ describe("GraphQL connection and official SQL driver integration", () => {
   });
 
   it("counts filtered matches from a virtual SQL entity", async () => {
-    class VirtualBook {
-      id!: number;
+    class VirtualBook extends BaseEntity {
       title!: string;
     }
-    const virtual = new EntitySchema({
+    const virtual = new EntitySchema<VirtualBook, Omit<BaseEntity, "id">>({
       class: VirtualBook,
-      expression: "select id, title from connection_book",
-      properties: { id: { type: "number" }, title: { type: "string" } },
+      extends: BaseEntity,
+      expression:
+        "select id, created_at, updated_at, title from connection_book",
+      properties: {
+        id: { type: "uuid", primary: false },
+        title: { type: "string" },
+      },
     });
     const orm = await MikroORM.init({
       driver: PgliteDriver,
@@ -433,14 +558,14 @@ describe("GraphQL connection and official SQL driver integration", () => {
       await orm.schema.create();
       const em = orm.em.fork();
       await em.insertMany(ConnectionBook, [
-        { id: 1, title: "Novel" },
-        { id: 2, title: "Magazine" },
+        { id: fixtureId(1), title: "Novel" },
+        { id: fixtureId(2), title: "Magazine" },
       ]);
       const { Connection } = new ConnectionBuilder(VirtualBook).build();
       const manager = new ConnectionManager(em);
       const scope = { where: { title: "Novel" } };
       const page = await manager.find(Connection, { first: 10 }, scope);
-      expect(page.edges.map(({ node }) => node.id)).toEqual([1]);
+      expect(page.edges.map(({ node }) => node.id)).toEqual([1].map(fixtureId));
       await expect(manager.count(Connection, {}, scope)).resolves.toEqual({
         count: 1,
         precision: CountPrecision.EXACT,
@@ -459,9 +584,18 @@ describe("GraphQL connection and official SQL driver integration", () => {
     try {
       await orm.schema.create();
       const em = orm.em.fork();
-      em.create(SearchableConnectionBook, { id: 1, title: "你好世界 HELLO" });
-      em.create(SearchableConnectionBook, { id: 2, title: "你好上海 HELLO" });
-      em.create(SearchableConnectionBook, { id: 3, title: "Goodbye 世界" });
+      em.create(SearchableConnectionBook, {
+        id: fixtureId(1),
+        title: "你好世界 HELLO",
+      });
+      em.create(SearchableConnectionBook, {
+        id: fixtureId(2),
+        title: "你好上海 HELLO",
+      });
+      em.create(SearchableConnectionBook, {
+        id: fixtureId(3),
+        title: "Goodbye 世界",
+      });
       await em.flush();
       const { Connection, Filter } = new ConnectionBuilder(
         SearchableConnectionBook,
@@ -479,13 +613,17 @@ describe("GraphQL connection and official SQL driver integration", () => {
         first: 10,
         query: "你好世界",
       });
-      expect(queried.edges.map(({ node }) => node.id)).toEqual([1]);
+      expect(queried.edges.map(({ node }) => node.id)).toEqual(
+        [1].map(fixtureId),
+      );
 
       const filtered = await manager.find(Connection, {
         first: 10,
         filter: Filter.parseValue({ title: { $fulltext: "你好世界, HELLO!" } }),
       });
-      expect(filtered.edges.map(({ node }) => node.id)).toEqual([1]);
+      expect(filtered.edges.map(({ node }) => node.id)).toEqual(
+        [1].map(fixtureId),
+      );
 
       const constrained = await manager.find(Connection, {
         first: 10,
@@ -496,7 +634,9 @@ describe("GraphQL connection and official SQL driver integration", () => {
           ],
         }),
       });
-      expect(constrained.edges.map(({ node }) => node.id)).toEqual([2, 3]);
+      expect(constrained.edges.map(({ node }) => node.id).sort()).toEqual(
+        [2, 3].map(fixtureId),
+      );
 
       for (const [text, expectedIds] of [
         ["你好世界", []],
@@ -509,7 +649,9 @@ describe("GraphQL connection and official SQL driver integration", () => {
             where: { searchableTitle: { $fulltext: text } },
           },
         );
-        expect(native.edges.map(({ node }) => node.id)).toEqual(expectedIds);
+        expect(native.edges.map(({ node }) => node.id)).toEqual(
+          expectedIds.map(fixtureId),
+        );
       }
 
       const search = {
@@ -522,7 +664,9 @@ describe("GraphQL connection and official SQL driver integration", () => {
         { first: 10, ...search },
         scope,
       );
-      expect(combined.edges.map(({ node }) => node.id)).toEqual([1]);
+      expect(combined.edges.map(({ node }) => node.id)).toEqual(
+        [1].map(fixtureId),
+      );
       expect(await manager.count(Connection, search, scope)).toEqual({
         count: 1,
         precision: "EXACT",
@@ -532,7 +676,7 @@ describe("GraphQL connection and official SQL driver integration", () => {
         const scope = {
           where: {
             $and: [
-              { [raw((alias) => `${alias}."id"`)]: { $lte: 1 } },
+              { [raw((alias) => `${alias}."id"`)]: { $lte: fixtureId(1) } },
               { title: { $ne: "Unpublished" } },
             ],
           },
@@ -542,7 +686,9 @@ describe("GraphQL connection and official SQL driver integration", () => {
           { first: 10, query },
           scope,
         );
-        expect(scoped.edges.map(({ node }) => node.id)).toEqual([1]);
+        expect(scoped.edges.map(({ node }) => node.id)).toEqual(
+          [1].map(fixtureId),
+        );
         expect((await manager.count(Connection, { query }, scope)).count).toBe(
           1,
         );
@@ -575,17 +721,29 @@ describe("GraphQL connection and official SQL driver integration", () => {
         await orm.schema.create();
         const em = orm.em.fork();
         await em.insertMany(ConnectionBook, [
-          { id: 1, title: "First", lastUsedAt: new Date("2026-01-01") },
-          { id: 2, title: "Unused", lastUsedAt: null },
-          { id: 3, title: "Same date", lastUsedAt: new Date("2026-01-01") },
-          { id: 4, title: "Later", lastUsedAt: new Date("2026-01-02") },
-          { id: 5, title: "Also unused", lastUsedAt: null },
+          {
+            id: fixtureId(1),
+            title: "First",
+            lastUsedAt: new Date("2026-01-01"),
+          },
+          { id: fixtureId(2), title: "Unused", lastUsedAt: null },
+          {
+            id: fixtureId(3),
+            title: "Same date",
+            lastUsedAt: new Date("2026-01-01"),
+          },
+          {
+            id: fixtureId(4),
+            title: "Later",
+            lastUsedAt: new Date("2026-01-02"),
+          },
+          { id: fixtureId(5), title: "Also unused", lastUsedAt: null },
         ]);
         const { Connection } = new ConnectionBuilder(ConnectionBook)
           .addField({ field: "lastUsedAt", type: "date", sortable: true })
           .build();
         const manager = new ConnectionManager(em);
-        const ids: number[] = [];
+        const ids: string[] = [];
         let cursor: string | null | undefined;
         let hasMore = true;
         for (let page = 0; hasMore && page < 6; page++) {
@@ -612,7 +770,10 @@ describe("GraphQL connection and official SQL driver integration", () => {
         }
         expect(hasMore).toBe(false);
         expect(ids).toEqual(
-          direction === OrderDirection.ASC ? [1, 3, 4, 2, 5] : [5, 2, 4, 3, 1],
+          (direction === OrderDirection.ASC
+            ? [1, 3, 4, 2, 5]
+            : [5, 2, 4, 3, 1]
+          ).map(fixtureId),
         );
       } finally {
         await orm.close(true);
@@ -663,17 +824,21 @@ describe("GraphQL connection and official SQL driver integration", () => {
       const orm = module.get(MikroORM<PgliteDriver>);
       await orm.schema.create();
       await orm.em.insertMany(ConnectionBook, [
-        { id: 1, title: "First" },
-        { id: 2, title: "Second" },
+        { id: fixtureId(1), title: "First" },
+        { id: fixtureId(2), title: "Second" },
       ]);
       const { Connection } = new ConnectionBuilder(ConnectionBook).build();
       const execute = vi.spyOn(orm.em.getConnection(), "execute");
       const result = await module.get(ConnectionManager).find(Connection, {
         first: 1,
+        orderBy: { field: "id", direction: OrderDirection.ASC },
       });
 
       expect(result.edges).toHaveLength(1);
-      expect(result.edges[0].node).toMatchObject({ id: 1, title: "First" });
+      expect(result.edges[0].node).toMatchObject({
+        id: fixtureId(1),
+        title: "First",
+      });
       expect(result.pageInfo.hasNextPage).toBe(true);
       expect(execute).toHaveBeenCalledTimes(1);
       expect(execute.mock.calls[0][0]).not.toMatch(/\bcount\s*\(/i);

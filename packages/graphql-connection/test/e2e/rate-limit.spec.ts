@@ -1,5 +1,6 @@
 import { EntitySchema, MikroORM } from "@mikro-orm/core";
 import { PgliteDriver } from "@mikro-orm/pglite";
+import { BaseEntity } from "@nest-boot/database";
 import {
   Args,
   Field,
@@ -25,11 +26,12 @@ import {
   Count,
   type CountArgsInterface,
 } from "../../src/index.js";
+import { fixtureId } from "../fixture-id.js";
 
 @ObjectType()
-class CostBook {
+class CostBook extends BaseEntity {
   @Field(() => ID, { complexity: 1 })
-  id!: number;
+  declare id: string;
 
   @Field(() => String)
   name!: string;
@@ -37,8 +39,8 @@ class CostBook {
 
 const BookSchema = new EntitySchema({
   class: CostBook,
+  extends: BaseEntity,
   properties: {
-    id: { type: "number", primary: true },
     name: { type: "string" },
   },
 });
@@ -144,9 +146,9 @@ describe("Connection complexity over GraphQL HTTP", () => {
     });
     await orm.schema.create();
     await orm.em.fork().insertMany(CostBook, [
-      { id: 1, name: "alpha" },
-      { id: 2, name: "alpha" },
-      { id: 3, name: "beta" },
+      { id: fixtureId(1), name: "alpha" },
+      { id: fixtureId(2), name: "alpha" },
+      { id: fixtureId(3), name: "beta" },
     ]);
   });
 
@@ -190,13 +192,18 @@ describe("Connection complexity over GraphQL HTTP", () => {
       },
       {
         selection: "books(first: 1) { edges { node { name } } }",
-        books: { edges: [{ node: { name: "alpha" } }] },
+        books: { edges: [{ node: { name: "beta" } }] },
         requested: 4,
         actual: 4,
       },
       {
         selection: "books(last: 2) { edges { node { id } } }",
-        books: { edges: [{ node: { id: "2" } }, { node: { id: "3" } }] },
+        books: {
+          edges: [
+            { node: { id: fixtureId(2) } },
+            { node: { id: fixtureId(1) } },
+          ],
+        },
         requested: 7,
         actual: 7,
       },

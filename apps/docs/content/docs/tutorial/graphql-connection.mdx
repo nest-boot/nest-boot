@@ -100,6 +100,8 @@ and named-type lookup helpers have been removed.
 
 ## Pagination
 
+Connection entities extend `BaseEntity` from `@nest-boot/database`. The default order is descending UUID. When sorting by another field, ID breaks ties in the same direction. Use the cursor returned for that ordering.
+
 Supply exactly one of `first` and `last` with an integer from 1 to 100. Use `after` with `first` or `before` with `last`. Missing, conflicting, or out-of-range paging arguments return `BAD_USER_INPUT`.
 
 If a field returns a generated Connection with a custom pagination contract, set that field's `complexity` explicitly to price its page size and results.
@@ -112,10 +114,10 @@ String fields can map full-text filters to a dedicated MikroORM full-text proper
 
 ```typescript
 import { Entity, Property } from "@mikro-orm/decorators/legacy";
-import { SearchableProperty } from "@nest-boot/database";
+import { BaseEntity, SearchableProperty } from "@nest-boot/database";
 
 @Entity()
-class Book {
+class Book extends BaseEntity {
   @Property()
   title!: string;
 
@@ -201,5 +203,3 @@ Up to 10,000 matches return `precision: EXACT`. Above that threshold, the query 
 - **Cursor-Based Pagination** - Stable pagination with opaque cursors
 
 ID is included as a sort key by default. Declare `.addField({ field: "id", type: "string", sortable: false })` to hide it from public ordering while retaining it as the internal cursor tie-breaker. Programmatic `orderBy.field` uses the decoded entity path, such as `createdAt`; GraphQL clients use the corresponding enum, such as `CREATED_AT`.
-
-When the GraphQL node is a separate view, `new ConnectionBuilder(NodeView, { entity: PersistentEntity })` selects the entity used for database queries. NodeView still defines the GraphQL type name and node fields.

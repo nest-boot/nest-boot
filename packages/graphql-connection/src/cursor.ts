@@ -1,55 +1,56 @@
+import { GraphQLBadUserInputError } from "@nest-boot/graphql";
+import { z } from "zod";
+
+const idCursor = z.strictObject({ id: z.uuid() });
+const timestamp = z
+  .string()
+  .refine((value) => Number.isFinite(Date.parse(value)));
+const timestampCursor = idCursor.extend({ value: timestamp });
+const customCursor = idCursor.extend({
+  value: z.union([z.string(), z.number(), z.boolean(), z.null()]),
+});
+
+export type Cursor = z.infer<typeof idCursor> &
+  Partial<z.infer<typeof customCursor>>;
+
 /**
- * Represents a cursor for cursor-based pagination in GraphQL connections.
- *
- * Cursors are encoded as base64 JSON strings containing the position information
- * needed for pagination. They typically include the entity ID and optionally
- * the value of the field being sorted by.
- * @example Creating a cursor from an object
- * ```typescript
- * const cursor = new Cursor({ id: '123', value: 'some-value' });
- * console.log(cursor.toString()); // Base64 encoded string
- * ```
- * @example Parsing a cursor string
- * ```typescript
- * const cursor = new Cursor('eyJpZCI6IjEyMyJ9');
- * console.log(cursor.id); // '123'
- * ```
+ * Encodes the ordered values from a database row.
+ * @param position - Fields used to resume pagination.
+ * @param position.id - Unique row ID.
+ * @param position.value - Primary sort value when sorting by another field.
+ * @returns An opaque cursor.
  */
-export class Cursor implements Record<string, any> {
-  /**
-   * The entity ID stored in the cursor.
-   */
-  id?: string;
+export function encodeCursor(position: {
+  id: string;
+  value?: unknown;
+}): string {
+  const { id, value } = position;
+  return Buffer.from(JSON.stringify({ id, value })).toString("base64");
+}
 
-  /**
-   * Allows additional properties to be stored in the cursor.
-   */
-  [key: string]: any;
-
-  constructor(cursor: string | Record<string, any>) {
-    if (typeof cursor === "string") {
-      try {
-        const payload = JSON.parse(Buffer.from(cursor, "base64").toString());
-
-        Object.entries(payload).forEach(([key, value]) => {
-          this[key] = value;
-        });
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      } catch (err) {
-        //
-      }
-    } else {
-      Object.entries(cursor).forEach(([key, value]) => {
-        this[key] = value;
-      });
+/**
+ * Reads the boundary required by the requested order.
+ * @param encoded - Cursor returned by the connection.
+ * @param field - Explicit primary sort field, if supplied.
+ * @returns The validated cursor values.
+ */
+export function decodeCursor(encoded: string, field?: string): Cursor {
+  try {
+    const payload: unknown = JSON.parse(
+      Buffer.from(encoded, "base64").toString(),
+    );
+    switch (field) {
+      case "id":
+      case undefined:
+        return idCursor.parse(payload);
+      case "createdAt":
+        return timestampCursor.parse(payload);
+      default:
+        return customCursor.parse(payload);
     }
-  }
-
-  /**
-   * Converts the cursor to a base64-encoded string representation.
-   * @returns The cursor encoded as a base64 JSON string
-   */
-  toString(): string {
-    return Buffer.from(JSON.stringify(this)).toString("base64");
+  } catch {
+    throw new GraphQLBadUserInputError(
+      "Invalid pagination cursor for this order. Start from the first page.",
+    );
   }
 }

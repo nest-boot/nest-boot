@@ -178,7 +178,7 @@ test("browses details across pages, survives back and refresh, then anchors the 
     orderBy: { field: "ID", direction: "ASC" },
   });
   expect(JSON.parse(Buffer.from(restored.after!, "base64").toString())).toEqual(
-    { id: b.id, value: b.id },
+    { id: b.id },
   );
   // Reopening details keeps the same return destination.
   await page.getByRole("link", { name: c.name, exact: true }).click();
