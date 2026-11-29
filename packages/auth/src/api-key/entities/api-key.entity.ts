@@ -93,13 +93,13 @@ export class ApiKey extends BaseApiKey {
 
   /** Administrator or user recorded for audit, independent of credential ownership. */
   @ManyToOne(() => User, { ref: true, nullable: true, deleteRule: "set null" })
-  createdBy?: Opt<Ref<User>> | null = null;
+  createdBy?: Ref<User> | null = null;
 
   /**
    * Identifier of the creator retained for audit until that user is deleted.
    * @returns Creator identifier, or null when it is unavailable.
    */
-  get createdById(): Opt<string> | null {
+  get createdById(): string | null {
     return this.createdBy?.id ?? null;
   }
 
@@ -149,11 +149,11 @@ export class ApiKey extends BaseApiKey {
 
   /** Starting characters retained for recognition in user interfaces. */
   @Property({ type: t.string, nullable: true })
-  start?: Opt<string> | null = null;
+  start?: string | null = null;
 
   /** Public prefix embedded in the plaintext key. */
   @Property({ type: t.string, nullable: true })
-  prefix?: Opt<string> | null = null;
+  prefix?: string | null = null;
 
   /** SHA-256 hash of the complete plaintext API key. */
   @Property({ type: t.text, unique: true })
@@ -161,7 +161,7 @@ export class ApiKey extends BaseApiKey {
 
   /** Permanent revocation timestamp; null means the key has not been revoked. */
   @Property({ type: t.datetime, nullable: true })
-  revokedAt: Opt<Date> | null = null;
+  revokedAt: Date | null = null;
 
   /** Operations that this API key may perform. */
   @Property({ type: t.array, defaultRaw: "'{}'" })
@@ -169,9 +169,9 @@ export class ApiKey extends BaseApiKey {
 
   /** Last successful usage timestamp. */
   @Property({ type: t.datetime, nullable: true })
-  lastUsedAt?: Opt<Date> | null = null;
+  lastUsedAt?: Date | null = null;
 
   /** Expiration timestamp; `null` means the key does not expire. */
   @Property({ type: t.datetime, nullable: true })
-  expiresAt?: Opt<Date> | null = null;
+  expiresAt?: Date | null = null;
 }

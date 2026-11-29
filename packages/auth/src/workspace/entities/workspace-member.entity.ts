@@ -62,7 +62,7 @@ export class WorkspaceMember extends BaseEntity {
   /** Non-unique contact email shared inside this workspace, independent of login identity. */
   @Property({ type: t.string, nullable: true })
   @Field(() => String, { nullable: true })
-  email?: Opt<string> | null = null;
+  email?: string | null = null;
 
   /** WorkspaceMember roles used to resolve workspace permissions. */
   @Property({ type: t.array, defaultRaw: "'{member}'" })

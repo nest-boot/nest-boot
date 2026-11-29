@@ -35,7 +35,7 @@ export class WorkflowState extends mixinPosition(BaseEntity) {
 
   @Field(() => String, { nullable: true })
   @Property({ type: t.text, nullable: true })
-  description: Opt<string> | null = null;
+  description: string | null = null;
 
   @Field(() => WorkflowStateType)
   @Enum(() => WorkflowStateType)
@@ -49,5 +49,5 @@ export class WorkflowState extends mixinPosition(BaseEntity) {
 
   @Field(() => Date, { nullable: true })
   @Property({ type: t.datetime, nullable: true })
-  archivedAt: Opt<Date> | null = null;
+  archivedAt: Date | null = null;
 }

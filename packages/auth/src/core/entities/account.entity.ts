@@ -51,37 +51,37 @@ export class Account extends BaseEntity {
   /** OAuth access token, if available. */
   @Property({ type: t.text, nullable: true })
   @HideField()
-  accessToken?: Opt<string>;
+  accessToken?: string;
 
   /** OAuth refresh token, if available. */
   @Property({ type: t.text, nullable: true })
   @HideField()
-  refreshToken?: Opt<string>;
+  refreshToken?: string;
 
   /** OpenID Connect ID token, if available. */
   @Property({ type: t.text, nullable: true })
   @HideField()
-  idToken?: Opt<string>;
+  idToken?: string;
 
   /** Expiration timestamp of the access token. */
   @Property({ type: t.datetime, nullable: true })
   @HideField()
-  accessTokenExpiresAt?: Opt<Date>;
+  accessTokenExpiresAt?: Date;
 
   /** Expiration timestamp of the refresh token. */
   @Property({ type: t.datetime, nullable: true })
   @HideField()
-  refreshTokenExpiresAt?: Opt<Date>;
+  refreshTokenExpiresAt?: Date;
 
   /** OAuth scopes granted to this account. */
   @Property({ type: t.text, nullable: true })
   @HideField()
-  scope?: Opt<string>;
+  scope?: string;
 
   /** Hashed password for credential-based accounts. */
   @Property({ type: t.text, nullable: true })
   @HideField()
-  password?: Opt<string>;
+  password?: string;
 
   /** Timestamp when the account was created. */
   @Field(() => Date)

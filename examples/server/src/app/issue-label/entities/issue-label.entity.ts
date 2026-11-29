@@ -28,7 +28,7 @@ export class IssueLabel extends Audited {
 
   @Field(() => String, { nullable: true })
   @Property({ type: t.text, nullable: true })
-  description: Opt<string> | null = null;
+  description: string | null = null;
 
   @Field(() => GraphQLJSONObject)
   @Property({ type: t.json, defaultRaw: "'{}'::jsonb" })
