@@ -970,6 +970,12 @@ importers:
       '@nestjs/common':
         specifier: ^12.6.2
         version: 12.6.2
+      '@nestjs/core':
+        specifier: ^12.6.2
+        version: 12.6.2
+      '@nestjs/testing':
+        specifier: ^12.6.2
+        version: 12.6.2
       '@types/node':
         specifier: ^24.0.0
         version: 24.19.0

@@ -1,5 +1,6 @@
 import { CommandModule } from '@nest-boot/command';
 import { CryptModule } from '@nest-boot/crypt';
+import { CustomFieldModule } from '@nest-boot/custom-field';
 import { GraphQLModule } from '@nest-boot/graphql';
 import { GraphQLConnectionModule } from '@nest-boot/graphql-connection';
 import { GraphQLLoggerModule } from '@nest-boot/graphql-logger';
@@ -15,7 +16,6 @@ import { Global, Module } from '@nestjs/common';
 
 import { AuthDynamicModule } from './modules/auth.module.js';
 import { ConfigDynamicModule } from './modules/config.module.js';
-import { CustomFieldDynamicModule } from './modules/custom-field.module.js';
 import { DatabaseDynamicModule } from './modules/database.module.js';
 import { GraphQLRateLimitDynamicModule } from './modules/graphql-rate-limit.module.js';
 import { LoggerDynamicModule } from './modules/logger.module.js';
@@ -46,7 +46,7 @@ import { CustomFieldRetentionScheduler } from './schedulers/custom-field-retenti
     QueueModule,
     ScheduleDynamicModule,
     AuthDynamicModule,
-    CustomFieldDynamicModule,
+    CustomFieldModule,
     JwtModule,
     MastraDynamicModule,
     StorageDynamicModule,

@@ -1,8 +1,11 @@
 import { DatabaseModule } from "@nest-boot/database";
-import { type DynamicModule, Module } from "@nestjs/common";
+import { type DynamicModule, Global, Module } from "@nestjs/common";
+import { DiscoveryModule, DiscoveryService } from "@nestjs/core";
 
 import {
+  collectCustomFieldEntities,
   CUSTOM_FIELD_ENTITIES,
+  CUSTOM_FIELD_FEATURE_ENTITIES,
   type CustomFieldRegistration,
 } from "./custom-field.registry.js";
 import {
@@ -16,33 +19,55 @@ import { CustomFieldDeletion } from "./entities/custom-field-deletion.entity.js"
 import { CustomFieldReference } from "./entities/custom-field-reference.entity.js";
 
 @Module({})
+class CustomFieldFeatureModule {}
+
+@Global()
+@Module({
+  imports: [
+    DiscoveryModule,
+    DatabaseModule.forFeature([
+      CustomFieldDefinition,
+      CustomFieldReference,
+      CustomFieldDeletion,
+    ]),
+  ],
+  providers: [
+    {
+      provide: CUSTOM_FIELD_ENTITIES,
+      inject: [DiscoveryService],
+      useFactory: collectCustomFieldEntities,
+    },
+    CustomFieldResolver,
+    CustomFieldOwnerResolver,
+    CustomFieldService,
+  ],
+  exports: [CustomFieldService],
+})
 export class CustomFieldModule {
-  static register(
+  /**
+   * Enables custom fields with the same defaults as a static module import.
+   * @returns The root custom field module.
+   */
+  static forRoot(): DynamicModule {
+    return { module: CustomFieldModule };
+  }
+
+  /**
+   * Registers the custom field owners provided by a domain module.
+   * @param entities - Resource keys, entity classes and optional update hooks.
+   * @returns A feature module with field resolvers for these entities.
+   */
+  static forFeature(
     entities: Record<string, CustomFieldRegistration>,
   ): DynamicModule {
     return {
-      module: CustomFieldModule,
-      global: true,
-      imports: [
-        DatabaseModule.forFeature([
-          CustomFieldDefinition,
-          CustomFieldReference,
-          CustomFieldDeletion,
-        ]),
-      ],
+      module: CustomFieldFeatureModule,
       providers: [
-        {
-          provide: CUSTOM_FIELD_ENTITIES,
-          useValue: new Map(Object.entries(entities)),
-        },
-        CustomFieldResolver,
-        CustomFieldOwnerResolver,
-        CustomFieldService,
+        { provide: CUSTOM_FIELD_FEATURE_ENTITIES, useValue: entities },
         ...Object.values(entities).map(({ entity }) =>
           createCustomFieldResolver(entity),
         ),
       ],
-      exports: [CustomFieldService],
     };
   }
 }
