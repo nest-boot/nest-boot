@@ -18,8 +18,8 @@ const ruleTester = new RuleTester({
 
 ruleTester.run("database-entity-property-config-from-types", rule, {
   valid: [
-    `import { Entity } from "@mikro-orm/decorators/legacy";
-     class Parent { createdAt!: Date; }
+    `import { Entity, Property as Column } from "@mikro-orm/decorators/legacy";
+     class Parent { @Column() createdAt!: Date; }
      @Entity() class Task extends Parent { declare createdAt: Date; }`,
 
     `import { Entity, Property } from "@mikro-orm/decorators/legacy";
@@ -798,6 +798,18 @@ class Book {
     `,
   ],
   invalid: [
+    {
+      code: `import { Entity, Property } from "@mikro-orm/decorators/legacy";
+import { t } from "@mikro-orm/core";
+class Parent { createdAt!: Date; }
+@Entity() class Task extends Parent { declare createdAt: Date; }`,
+      output: `import { Entity, Property } from "@mikro-orm/decorators/legacy";
+import { t } from "@mikro-orm/core";
+class Parent { createdAt!: Date; }
+@Entity() class Task extends Parent { @Property({ type: t.datetime })
+  declare createdAt: Date; }`,
+      errors: [{ messageId: "alignPropertyDecoratorWithTsType" }],
+    },
     {
       code: `import { Entity } from "@mikro-orm/decorators/legacy";
 import { SearchableProperty } from "@nest-boot/database";

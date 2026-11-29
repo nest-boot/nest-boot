@@ -2100,17 +2100,42 @@ export default createRule<
                 parserServices.esTreeNodeToTSNodeMap.get(node.superClass),
               );
               const field = member.key.name;
-              if (
-                parent
-                  .getConstructSignatures()
-                  .some(
-                    (signature) =>
-                      signature.getReturnType().getProperty(field) !==
-                      undefined,
-                  )
-              ) {
-                return;
-              }
+              const inherited = parent
+                .getConstructSignatures()
+                .some((signature) =>
+                  signature
+                    .getReturnType()
+                    .getProperty(field)
+                    ?.declarations?.some((decl) => {
+                      // Published declaration files omit decorators. An autofix could shadow their mapping.
+                      if (decl.getSourceFile().isDeclarationFile) {return true;}
+                      if (!ts.canHaveDecorators(decl)) {return false;}
+                      return ts.getDecorators(decl)?.some(({ expression }) => {
+                        if (!ts.isCallExpression(expression)) {return false;}
+                        const callee = expression.expression;
+                        const symbol = checker.getSymbolAtLocation(callee);
+                        const imported = symbol?.declarations?.find(
+                          ts.isImportSpecifier,
+                        );
+                        const name = imported
+                          ? (imported.propertyName ?? imported.name).text
+                          : symbol?.getName();
+                        return (
+                          name != null &&
+                          [
+                            ...propertyLikeDecorators,
+                            "SearchableProperty",
+                            "Enum",
+                            "OneToOne",
+                            "OneToMany",
+                            "ManyToOne",
+                            "ManyToMany",
+                          ].includes(name)
+                        );
+                      });
+                    }),
+                );
+              if (inherited) {return;}
             }
 
             context.report({
