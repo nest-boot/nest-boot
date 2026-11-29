@@ -1,3 +1,4 @@
+import { DatabaseModule } from '@nest-boot/database';
 import { Module } from '@nestjs/common';
 
 import { AgentSkillModule } from '@/app/agent-skill/agent-skill.module.js';
@@ -10,12 +11,19 @@ import { WorkflowStateModule } from '@/app/workflow-state/workflow-state.module.
 
 import { WorkspaceAgent } from './agents/workspace.agent.js';
 import { AgentController } from './controllers/agent.controller.js';
-import { AgentThreadService } from './services/agent-thread.service.js';
+import { AgentConversation } from './entities/agent-conversation.entity.js';
+import { AgentMemory } from './entities/agent-memory.entity.js';
+import { AgentMessage } from './entities/agent-message.entity.js';
+import { AgentConversationResolver } from './resolvers/agent-conversation.resolver.js';
+import { AgentMessageResolver } from './resolvers/agent-message.resolver.js';
+import { AgentConversationService } from './services/agent-conversation.service.js';
 import { WorkspaceMemoryService } from './services/workspace-memory.service.js';
 import { WorkspaceToolsService } from './services/workspace-tools.service.js';
+import { MikroORMMemoryStorage } from './storage/mikro-orm-memory-storage.js';
 
 @Module({
   imports: [
+    DatabaseModule.forFeature([AgentConversation, AgentMessage, AgentMemory]),
     AgentSkillModule,
     CommentModule,
     FileModule,
@@ -26,10 +34,13 @@ import { WorkspaceToolsService } from './services/workspace-tools.service.js';
   ],
   controllers: [AgentController],
   providers: [
+    AgentConversationResolver,
+    AgentMessageResolver,
     WorkspaceAgent,
     WorkspaceToolsService,
-    AgentThreadService,
+    AgentConversationService,
     WorkspaceMemoryService,
+    MikroORMMemoryStorage,
     ...Object.values(WorkspaceToolsService.registrations),
   ],
 })

@@ -82,7 +82,7 @@ Authors can edit their own comments. Members with permission to update the
 workspace can also delete comments. Comments can reference staged images in
 their Markdown body using the same upload flow as issue descriptions.
 
-Issue, Project, AgentSkill, IssueLabel, and Comment have a non-null JSON
+Issue, Project, AgentConversation, AgentMessage, AgentMemory, AgentSkill, IssueLabel, and Comment have a non-null JSON
 `metadata` object. It defaults to `{}`. A supplied update replaces the object.
 
 ## Workspace assistant
@@ -104,9 +104,14 @@ For a custom endpoint, also set `OPENAI_BASE_URL`,
 `ANTHROPIC_BASE_URL`, or `GOOGLE_BASE_URL` as appropriate. OpenAI models use
 the Responses API, Anthropic models use Messages, and Google models use the
 Gemini API.
-Mastra uses `MASTRA_DATABASE_URL` when set and falls back to `DATABASE_URL`.
-It manages its own PostgreSQL schema, `mastra`.
-The connection role needs permission to create the schema and its tables.
+Mastra's default store for infrastructure such as observability uses
+`MASTRA_DATABASE_URL` when set and falls back to `DATABASE_URL`. Its connection
+role needs permission to create tables in the `mastra` schema.
+The workspace agent persists conversations, messages, and working memory
+through MikroORM in `agent_conversation`, `agent_message`, and `agent_memory`
+in the application database. Conversation, message, and memory resource IDs use
+UUIDv7. Each workspace and authenticated user or API key pair shares one memory
+resource across its conversations.
 
 ```bash
 curl -Ni http://localhost:4000/api/agent/chat \
@@ -125,10 +130,12 @@ resources. Read the `X-Agent-Thread-Id` response header and send it as
 The Nest controller uses Mastra's `handleChatStream()` and accepts the
 single-message request format used by `chatRoute()` with memory enabled.
 
-- `GET /api/agent/threads?page=0` lists the caller's conversations in the current
-  workspace. `POST /api/agent/threads` creates an empty conversation.
-- `GET /api/agent/threads/{threadId}/messages?page=0` loads the latest page of
-  saved messages. Both endpoints use zero-based page numbers.
+- GraphQL `agentConversations(first: 20, after: ...)` lists the caller's
+  conversations in the current workspace. `createAgentConversation` creates an
+  empty conversation.
+- `AgentConversation.messages(last: 40)` returns the latest visible messages in
+  chronological order. Pass `pageInfo.startCursor` as `before` to load older
+  messages when `pageInfo.hasPreviousPage` is true.
 - Mastra recalls recent context from the selected thread with an 8,000-token
   prompt budget for trimming old messages. The workspace and authenticated user
   or API key determine the memory resource.

@@ -18,6 +18,9 @@ import {
 import { BaseEntity, getDatabaseConfig } from '@nest-boot/database';
 import { Jwk } from '@nest-boot/jwt';
 
+import { AgentConversation } from '../../src/app/agent/entities/agent-conversation.entity.js';
+import { AgentMemory } from '../../src/app/agent/entities/agent-memory.entity.js';
+import { AgentMessage } from '../../src/app/agent/entities/agent-message.entity.js';
 import { AgentSkill } from '../../src/app/agent-skill/entities/agent-skill.entity.js';
 import { Comment } from '../../src/app/comment/entities/comment.entity.js';
 import { File } from '../../src/app/file/entities/file.entity.js';
@@ -47,6 +50,9 @@ describe('example native RLS migrations with PGlite', () => {
       instance.getMetadata(Issue),
       instance.getMetadata(WorkflowState),
       instance.getMetadata(Project),
+      instance.getMetadata(AgentConversation),
+      instance.getMetadata(AgentMemory),
+      instance.getMetadata(AgentMessage),
       instance.getMetadata(AgentSkill),
       instance.getMetadata(Comment),
       instance.getMetadata(File),
@@ -75,6 +81,9 @@ describe('example native RLS migrations with PGlite', () => {
           Issue,
           WorkflowState,
           Project,
+          AgentConversation,
+          AgentMemory,
+          AgentMessage,
           AgentSkill,
           Comment,
           File,
@@ -294,6 +303,9 @@ describe('example native RLS migrations with PGlite', () => {
       "select policyname, qual, with_check from pg_policies where qual like '%app.auth.workspace.id%'",
     );
     expect(policies.map(({ policyname }) => policyname).sort()).toEqual([
+      'agent_conversation_all_policy',
+      'agent_memory_all_policy',
+      'agent_message_all_policy',
       'agent_skill_all_policy',
       'api_key_all_policy',
       'comment_all_policy',

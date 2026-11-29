@@ -70,6 +70,124 @@ type AddWorkspaceMemberPayload {
   id: ID!
 }
 
+type AgentConversation {
+  createdAt: DateTime!
+  id: ID!
+  messages(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter agentmessages using MongoDB query syntax."""
+    filter: AgentMessageFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned agentmessages."""
+    orderBy: AgentMessageOrder
+    query: String
+  ): AgentMessageConnection!
+  title: String
+  updatedAt: DateTime!
+}
+
+type AgentConversationConnection {
+  """A list of edges."""
+  edges: [AgentConversationEdge!]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+}
+
+"""
+An auto-generated type which holds one AgentConversation and a cursor during pagination.
+"""
+type AgentConversationEdge {
+  """A cursor for use in pagination."""
+  cursor: String!
+
+  """The item at the end of AgentConversationEdge."""
+  node: AgentConversation!
+}
+
+"""
+A filter for AgentConversation that accepts MongoDB query syntax.
+Supported fields: updatedAt
+"""
+scalar AgentConversationFilter
+
+"""Ordering options for agentconversation connections"""
+input AgentConversationOrder {
+  """The ordering direction."""
+  direction: OrderDirection!
+
+  """The field to order agentconversations by."""
+  field: AgentConversationOrderField!
+}
+
+"""Properties by which agentconversation connections can be ordered."""
+enum AgentConversationOrderField {
+  ID
+  UPDATED_AT
+}
+
+type AgentMessage {
+  createdAt: DateTime!
+  id: ID!
+  parts: [JSONObject!]!
+  role: String!
+}
+
+type AgentMessageConnection {
+  """A list of edges."""
+  edges: [AgentMessageEdge!]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+}
+
+"""
+An auto-generated type which holds one AgentMessage and a cursor during pagination.
+"""
+type AgentMessageEdge {
+  """A cursor for use in pagination."""
+  cursor: String!
+
+  """The item at the end of AgentMessageEdge."""
+  node: AgentMessage!
+}
+
+"""
+A filter for AgentMessage that accepts MongoDB query syntax.
+Supported fields: createdAt
+"""
+scalar AgentMessageFilter
+
+"""Ordering options for agentmessage connections"""
+input AgentMessageOrder {
+  """The ordering direction."""
+  direction: OrderDirection!
+
+  """The field to order agentmessages by."""
+  field: AgentMessageOrderField!
+}
+
+"""Properties by which agentmessage connections can be ordered."""
+enum AgentMessageOrderField {
+  CREATED_AT
+  ID
+}
+
 type AgentSkill {
   createdAt: DateTime!
   createdBy: WorkspaceMember
@@ -778,6 +896,7 @@ type Mutation {
   cancelWorkspaceInvitation(id: ID!): CancelWorkspaceInvitationPayload!
   changeCurrentUserEmail(input: AuthChangeEmailInput!): Boolean!
   changeCurrentUserPassword(input: AuthChangePasswordInput!): AuthChangePasswordResultType!
+  createAgentConversation: AgentConversation!
   createAgentSkill(input: CreateAgentSkillInput!): AgentSkill!
   createComment(input: CreateCommentInput!): Comment!
   createFile(input: CreateFileInput!): File!
@@ -973,6 +1092,31 @@ enum ProjectOrderField {
 }
 
 type Query {
+  agentConversation(id: ID!): AgentConversation
+  agentConversations(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter agentconversations using MongoDB query syntax."""
+    filter: AgentConversationFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned agentconversations."""
+    orderBy: AgentConversationOrder
+    query: String
+  ): AgentConversationConnection!
   agentSkill(id: ID!): AgentSkill
   agentSkills(
     """Returns the elements that come after the specified cursor."""

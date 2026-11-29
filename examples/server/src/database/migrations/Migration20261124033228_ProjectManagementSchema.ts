@@ -111,6 +111,30 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     );
 
     this.addSql(
+      `create table "agent_memory" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "workspace_id" uuid not null, "owner_key" text not null, "working_memory" text null, "metadata" jsonb null, primary key ("id"));`,
+    );
+    this.addSql(
+      `alter table "agent_memory" add constraint "agent_memory_workspace_id_owner_key_unique" unique ("workspace_id", "owner_key");`,
+    );
+
+    this.addSql(
+      `create table "agent_conversation" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "workspace_id" uuid not null, "resource_id" uuid not null, "title" text null, "metadata" jsonb null, primary key ("id"));`,
+    );
+    this.addSql(
+      `create index "agent_conversation_workspace_id_resource_id_updated_at_id_index" on "agent_conversation" ("workspace_id", "resource_id", "updated_at", "id");`,
+    );
+    this.addSql(
+      `alter table "agent_conversation" add constraint "agent_conversation_workspace_id_id_unique" unique ("workspace_id", "id");`,
+    );
+
+    this.addSql(
+      `create table "agent_message" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "workspace_id" uuid not null, "conversation_id" uuid not null, "role" text not null, "content" jsonb not null, "type" text null, "visible" boolean not null default false, primary key ("id"));`,
+    );
+    this.addSql(
+      `create index "agent_message_workspace_id_conversation_id_created_at_id_index" on "agent_message" ("workspace_id", "conversation_id", "created_at", "id");`,
+    );
+
+    this.addSql(
       `create table "workspace_invitation" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "email" varchar(255) not null, "roles" text[] not null default '{member}', "status" text not null default 'pending', "expires_at" timestamptz not null, "inviter_id" uuid not null, "workspace_id" uuid not null, primary key ("id"));`,
     );
     this.addSql(
@@ -391,6 +415,51 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(`alter table "issue_sequence" enable row level security;`);
     this.addSql(
       `create policy "issue_sequence_all_policy" on "issue_sequence" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`,
+    );
+
+    this.addSql(
+      `alter table "agent_memory" add constraint "agent_memory_workspace_id_foreign" foreign key ("workspace_id") references "workspace" ("id") on delete cascade;`,
+    );
+    this.addSql(
+      `create or replace function "agent_memory_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,
+    );
+    this.addSql(
+      `create trigger "set_updated_at" BEFORE UPDATE on "agent_memory" for each ROW execute function "agent_memory_set_updated_at_fn"();`,
+    );
+    this.addSql(`alter table "agent_memory" enable row level security;`);
+    this.addSql(
+      `create policy "agent_memory_all_policy" on "agent_memory" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`,
+    );
+
+    this.addSql(
+      `alter table "agent_conversation" add constraint "agent_conversation_workspace_id_foreign" foreign key ("workspace_id") references "workspace" ("id") on delete cascade;`,
+    );
+    this.addSql(
+      `create or replace function "agent_conversation_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,
+    );
+    this.addSql(
+      `create trigger "set_updated_at" BEFORE UPDATE on "agent_conversation" for each ROW execute function "agent_conversation_set_updated_at_fn"();`,
+    );
+    this.addSql(`alter table "agent_conversation" enable row level security;`);
+    this.addSql(
+      `create policy "agent_conversation_all_policy" on "agent_conversation" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`,
+    );
+
+    this.addSql(
+      `alter table "agent_message" add constraint "agent_message_workspace_id_foreign" foreign key ("workspace_id") references "workspace" ("id") on delete cascade;`,
+    );
+    this.addSql(
+      `alter table "agent_message" add constraint "agent_message_workspace_id_conversation_id_foreign" foreign key ("workspace_id", "conversation_id") references "agent_conversation" ("workspace_id", "id") on update no action on delete cascade;`,
+    );
+    this.addSql(
+      `create or replace function "agent_message_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,
+    );
+    this.addSql(
+      `create trigger "set_updated_at" BEFORE UPDATE on "agent_message" for each ROW execute function "agent_message_set_updated_at_fn"();`,
+    );
+    this.addSql(`alter table "agent_message" enable row level security;`);
+    this.addSql(
+      `create policy "agent_message_all_policy" on "agent_message" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`,
     );
 
     this.addSql(
@@ -721,6 +790,15 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
       `alter table "issue_sequence" drop constraint "issue_sequence_workspace_id_foreign";`,
     );
     this.addSql(
+      `alter table "agent_memory" drop constraint "agent_memory_workspace_id_foreign";`,
+    );
+    this.addSql(
+      `alter table "agent_conversation" drop constraint "agent_conversation_workspace_id_foreign";`,
+    );
+    this.addSql(
+      `alter table "agent_message" drop constraint "agent_message_workspace_id_foreign";`,
+    );
+    this.addSql(
       `alter table "workspace_invitation" drop constraint "workspace_invitation_workspace_id_foreign";`,
     );
     this.addSql(
@@ -752,6 +830,9 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     );
     this.addSql(
       `alter table "issue" drop constraint "issue_workspace_state_foreign";`,
+    );
+    this.addSql(
+      `alter table "agent_message" drop constraint "agent_message_workspace_id_conversation_id_foreign";`,
     );
     this.addSql(
       `alter table "project" drop constraint "project_created_by_id_foreign";`,
@@ -862,6 +943,19 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
       `drop function if exists "issue_sequence_set_updated_at_fn"();`,
     );
     this.addSql(`drop table if exists "issue_sequence" cascade;`);
+    this.addSql(`drop trigger if exists "set_updated_at" on "agent_memory";`);
+    this.addSql(`drop function if exists "agent_memory_set_updated_at_fn"();`);
+    this.addSql(`drop table if exists "agent_memory" cascade;`);
+    this.addSql(
+      `drop trigger if exists "set_updated_at" on "agent_conversation";`,
+    );
+    this.addSql(
+      `drop function if exists "agent_conversation_set_updated_at_fn"();`,
+    );
+    this.addSql(`drop table if exists "agent_conversation" cascade;`);
+    this.addSql(`drop trigger if exists "set_updated_at" on "agent_message";`);
+    this.addSql(`drop function if exists "agent_message_set_updated_at_fn"();`);
+    this.addSql(`drop table if exists "agent_message" cascade;`);
     this.addSql(
       `drop trigger if exists "set_updated_at" on "workspace_invitation";`,
     );

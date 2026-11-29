@@ -33,6 +33,16 @@ export type Scalars = {
    */
   AccountFilter: { input: any; output: any };
   /**
+   * A filter for AgentConversation that accepts MongoDB query syntax.
+   * Supported fields: updatedAt
+   */
+  AgentConversationFilter: { input: any; output: any };
+  /**
+   * A filter for AgentMessage that accepts MongoDB query syntax.
+   * Supported fields: createdAt
+   */
+  AgentMessageFilter: { input: any; output: any };
+  /**
    * A filter for AgentSkill that accepts MongoDB query syntax.
    * Supported fields: name, title
    */
@@ -182,6 +192,99 @@ export type AddWorkspaceMemberPayload = {
   id: Scalars["ID"]["output"];
 };
 
+export type AgentConversation = {
+  __typename?: "AgentConversation";
+  createdAt: Scalars["DateTime"]["output"];
+  id: Scalars["ID"]["output"];
+  messages: AgentMessageConnection;
+  title?: Maybe<Scalars["String"]["output"]>;
+  updatedAt: Scalars["DateTime"]["output"];
+};
+
+export type AgentConversationMessagesArgs = {
+  after?: InputMaybe<Scalars["String"]["input"]>;
+  before?: InputMaybe<Scalars["String"]["input"]>;
+  filter?: InputMaybe<Scalars["AgentMessageFilter"]["input"]>;
+  first?: InputMaybe<Scalars["Int"]["input"]>;
+  last?: InputMaybe<Scalars["Int"]["input"]>;
+  orderBy?: InputMaybe<AgentMessageOrder>;
+  query?: InputMaybe<Scalars["String"]["input"]>;
+};
+
+export type AgentConversationConnection = {
+  __typename?: "AgentConversationConnection";
+  /** A list of edges. */
+  edges: Array<AgentConversationEdge>;
+  /** Information to aid in pagination. */
+  pageInfo: PageInfo;
+};
+
+/** An auto-generated type which holds one AgentConversation and a cursor during pagination. */
+export type AgentConversationEdge = {
+  __typename?: "AgentConversationEdge";
+  /** A cursor for use in pagination. */
+  cursor: Scalars["String"]["output"];
+  /** The item at the end of AgentConversationEdge. */
+  node: AgentConversation;
+};
+
+/** Ordering options for agentconversation connections */
+export type AgentConversationOrder = {
+  /** The ordering direction. */
+  direction: OrderDirection;
+  /** The field to order agentconversations by. */
+  field: AgentConversationOrderField;
+};
+
+/** Properties by which agentconversation connections can be ordered. */
+export const AgentConversationOrderField = {
+  ID: "ID",
+  UPDATED_AT: "UPDATED_AT",
+} as const;
+
+export type AgentConversationOrderField =
+  (typeof AgentConversationOrderField)[keyof typeof AgentConversationOrderField];
+export type AgentMessage = {
+  __typename?: "AgentMessage";
+  createdAt: Scalars["DateTime"]["output"];
+  id: Scalars["ID"]["output"];
+  parts: Array<Scalars["JSONObject"]["output"]>;
+  role: Scalars["String"]["output"];
+};
+
+export type AgentMessageConnection = {
+  __typename?: "AgentMessageConnection";
+  /** A list of edges. */
+  edges: Array<AgentMessageEdge>;
+  /** Information to aid in pagination. */
+  pageInfo: PageInfo;
+};
+
+/** An auto-generated type which holds one AgentMessage and a cursor during pagination. */
+export type AgentMessageEdge = {
+  __typename?: "AgentMessageEdge";
+  /** A cursor for use in pagination. */
+  cursor: Scalars["String"]["output"];
+  /** The item at the end of AgentMessageEdge. */
+  node: AgentMessage;
+};
+
+/** Ordering options for agentmessage connections */
+export type AgentMessageOrder = {
+  /** The ordering direction. */
+  direction: OrderDirection;
+  /** The field to order agentmessages by. */
+  field: AgentMessageOrderField;
+};
+
+/** Properties by which agentmessage connections can be ordered. */
+export const AgentMessageOrderField = {
+  CREATED_AT: "CREATED_AT",
+  ID: "ID",
+} as const;
+
+export type AgentMessageOrderField =
+  (typeof AgentMessageOrderField)[keyof typeof AgentMessageOrderField];
 export type AgentSkill = {
   __typename?: "AgentSkill";
   createdAt: Scalars["DateTime"]["output"];
@@ -796,6 +899,7 @@ export type Mutation = {
   cancelWorkspaceInvitation: CancelWorkspaceInvitationPayload;
   changeCurrentUserEmail: Scalars["Boolean"]["output"];
   changeCurrentUserPassword: AuthChangePasswordResultType;
+  createAgentConversation: AgentConversation;
   createAgentSkill: AgentSkill;
   createComment: Comment;
   createFile: File;
@@ -1318,6 +1422,8 @@ export type ProjectOrderField =
   (typeof ProjectOrderField)[keyof typeof ProjectOrderField];
 export type Query = {
   __typename?: "Query";
+  agentConversation?: Maybe<AgentConversation>;
+  agentConversations: AgentConversationConnection;
   agentSkill?: Maybe<AgentSkill>;
   agentSkills: AgentSkillConnection;
   comment?: Maybe<Comment>;
@@ -1362,6 +1468,20 @@ export type Query = {
   workspaceRoles: Array<WorkspaceRoleOption>;
   workspaces: WorkspaceConnection;
   workspacesCount: Count;
+};
+
+export type QueryAgentConversationArgs = {
+  id: Scalars["ID"]["input"];
+};
+
+export type QueryAgentConversationsArgs = {
+  after?: InputMaybe<Scalars["String"]["input"]>;
+  before?: InputMaybe<Scalars["String"]["input"]>;
+  filter?: InputMaybe<Scalars["AgentConversationFilter"]["input"]>;
+  first?: InputMaybe<Scalars["Int"]["input"]>;
+  last?: InputMaybe<Scalars["Int"]["input"]>;
+  orderBy?: InputMaybe<AgentConversationOrder>;
+  query?: InputMaybe<Scalars["String"]["input"]>;
 };
 
 export type QueryAgentSkillArgs = {
@@ -3482,6 +3602,69 @@ export type DeleteWorkspaceAgentSkillMutationVariables = Exact<{
 export type DeleteWorkspaceAgentSkillMutation = {
   __typename?: "Mutation";
   deleteAgentSkill: string;
+};
+
+export type WorkspaceAgentConversationsQueryVariables = Exact<{
+  after?: InputMaybe<Scalars["String"]["input"]>;
+}>;
+
+export type WorkspaceAgentConversationsQuery = {
+  __typename?: "Query";
+  agentConversations: {
+    __typename?: "AgentConversationConnection";
+    edges: Array<{
+      __typename?: "AgentConversationEdge";
+      node: {
+        __typename?: "AgentConversation";
+        id: string;
+        title?: string | null;
+      };
+    }>;
+    pageInfo: {
+      __typename?: "PageInfo";
+      hasNextPage: boolean;
+      endCursor?: string | null;
+    };
+  };
+};
+
+export type CreateAgentConversationMutationVariables = Exact<{
+  [key: string]: never;
+}>;
+
+export type CreateAgentConversationMutation = {
+  __typename?: "Mutation";
+  createAgentConversation: { __typename?: "AgentConversation"; id: string };
+};
+
+export type AgentConversationHistoryQueryVariables = Exact<{
+  id: Scalars["ID"]["input"];
+  before?: InputMaybe<Scalars["String"]["input"]>;
+}>;
+
+export type AgentConversationHistoryQuery = {
+  __typename?: "Query";
+  agentConversation?: {
+    __typename?: "AgentConversation";
+    id: string;
+    messages: {
+      __typename?: "AgentMessageConnection";
+      edges: Array<{
+        __typename?: "AgentMessageEdge";
+        node: {
+          __typename?: "AgentMessage";
+          id: string;
+          role: string;
+          parts: Array<Record<string, unknown>>;
+        };
+      }>;
+      pageInfo: {
+        __typename?: "PageInfo";
+        startCursor?: string | null;
+        hasPreviousPage: boolean;
+      };
+    };
+  } | null;
 };
 
 export type DeleteWorkspaceApiKeyMutationVariables = Exact<{
@@ -9511,6 +9694,256 @@ export const DeleteWorkspaceAgentSkillDocument = {
 } as unknown as DocumentNode<
   DeleteWorkspaceAgentSkillMutation,
   DeleteWorkspaceAgentSkillMutationVariables
+>;
+export const WorkspaceAgentConversationsDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "query",
+      name: { kind: "Name", value: "WorkspaceAgentConversations" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "after" },
+          },
+          type: { kind: "NamedType", name: { kind: "Name", value: "String" } },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "agentConversations" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "first" },
+                value: { kind: "IntValue", value: "20" },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "after" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "after" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "edges" },
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "node" },
+                        selectionSet: {
+                          kind: "SelectionSet",
+                          selections: [
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "id" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "title" },
+                            },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "pageInfo" },
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "hasNextPage" },
+                      },
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "endCursor" },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  WorkspaceAgentConversationsQuery,
+  WorkspaceAgentConversationsQueryVariables
+>;
+export const CreateAgentConversationDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "CreateAgentConversation" },
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "createAgentConversation" },
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  CreateAgentConversationMutation,
+  CreateAgentConversationMutationVariables
+>;
+export const AgentConversationHistoryDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "query",
+      name: { kind: "Name", value: "AgentConversationHistory" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: { kind: "Variable", name: { kind: "Name", value: "id" } },
+          type: {
+            kind: "NonNullType",
+            type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
+          },
+        },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "before" },
+          },
+          type: { kind: "NamedType", name: { kind: "Name", value: "String" } },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "agentConversation" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "id" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "id" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "messages" },
+                  arguments: [
+                    {
+                      kind: "Argument",
+                      name: { kind: "Name", value: "last" },
+                      value: { kind: "IntValue", value: "40" },
+                    },
+                    {
+                      kind: "Argument",
+                      name: { kind: "Name", value: "before" },
+                      value: {
+                        kind: "Variable",
+                        name: { kind: "Name", value: "before" },
+                      },
+                    },
+                  ],
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "edges" },
+                        selectionSet: {
+                          kind: "SelectionSet",
+                          selections: [
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "node" },
+                              selectionSet: {
+                                kind: "SelectionSet",
+                                selections: [
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "id" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "role" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "parts" },
+                                  },
+                                ],
+                              },
+                            },
+                          ],
+                        },
+                      },
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "pageInfo" },
+                        selectionSet: {
+                          kind: "SelectionSet",
+                          selections: [
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "startCursor" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "hasPreviousPage" },
+                            },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  AgentConversationHistoryQuery,
+  AgentConversationHistoryQueryVariables
 >;
 export const DeleteWorkspaceApiKeyDocument = {
   kind: "Document",

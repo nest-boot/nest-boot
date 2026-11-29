@@ -5,6 +5,9 @@ import { entities as authEntities, workspaceEntities } from '@nest-boot/auth';
 import { Jwk } from '@nest-boot/jwt';
 import { v7 as uuidv7 } from 'uuid';
 
+import { AgentConversation } from '../../src/app/agent/entities/agent-conversation.entity.js';
+import { AgentMemory } from '../../src/app/agent/entities/agent-memory.entity.js';
+import { AgentMessage } from '../../src/app/agent/entities/agent-message.entity.js';
 import { AgentSkill } from '../../src/app/agent-skill/entities/agent-skill.entity.js';
 import { Comment } from '../../src/app/comment/entities/comment.entity.js';
 import { File } from '../../src/app/file/entities/file.entity.js';
@@ -28,6 +31,9 @@ it('builds the current example schema from ordered migrations and can roll back 
       ...authEntities,
       Jwk,
       ...workspaceEntities,
+      AgentConversation,
+      AgentMemory,
+      AgentMessage,
       AgentSkill,
       Comment,
       File,
@@ -89,6 +95,34 @@ it('builds the current example schema from ordered migrations and can roll back 
         'workflow_state',
       ].map((table) => ({
         table_name: table,
+        data_type: 'uuid',
+      })),
+    );
+    const agentIds = await fixture.pool.query(`
+      select table_name, column_name, data_type
+      from information_schema.columns
+      where table_schema = 'public'
+        and (table_name, column_name) in (
+          ('agent_conversation', 'id'),
+          ('agent_conversation', 'resource_id'),
+          ('agent_memory', 'id'),
+          ('agent_message', 'conversation_id'),
+          ('agent_message', 'id'),
+          ('agent_message', 'workspace_id')
+        )
+      order by table_name, column_name
+    `);
+    expect(agentIds.rows).toEqual(
+      [
+        ['agent_conversation', 'id'],
+        ['agent_conversation', 'resource_id'],
+        ['agent_memory', 'id'],
+        ['agent_message', 'conversation_id'],
+        ['agent_message', 'id'],
+        ['agent_message', 'workspace_id'],
+      ].map(([table_name, column_name]) => ({
+        table_name,
+        column_name,
         data_type: 'uuid',
       })),
     );
@@ -183,6 +217,9 @@ it('builds the current example schema from ordered migrations and can roll back 
     );
     expect(rows.map(({ tablename }) => tablename)).toEqual([
       'account',
+      'agent_conversation',
+      'agent_memory',
+      'agent_message',
       'agent_skill',
       'api_key',
       'comment',

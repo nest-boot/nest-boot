@@ -5,6 +5,7 @@ import { BaseAgent } from '@nest-boot/mastra';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createUIMessageStream } from 'ai';
+import { v7 as uuidv7 } from 'uuid';
 
 import { AgentSkillService } from '@/app/agent-skill/services/agent-skill.service.js';
 
@@ -76,6 +77,7 @@ export class WorkspaceAgent extends BaseAgent {
     });
 
     return createUIMessageStream<WorkspaceAgentMessage>({
+      generateId: () => uuidv7(),
       onError: () => streamErrorMessage,
       async execute({ writer }) {
         let finish;

@@ -60,6 +60,9 @@ type Documents = {
   "\n  mutation CreateWorkspaceAgentSkill($input: CreateAgentSkillInput!) {\n    createAgentSkill(input: $input) {\n      id\n    }\n  }\n": typeof types.CreateWorkspaceAgentSkillDocument;
   "\n  mutation UpdateWorkspaceAgentSkill($id: ID!, $input: UpdateAgentSkillInput!) {\n    updateAgentSkill(id: $id, input: $input) {\n      id\n    }\n  }\n": typeof types.UpdateWorkspaceAgentSkillDocument;
   "\n  mutation DeleteWorkspaceAgentSkill($id: ID!) {\n    deleteAgentSkill(id: $id)\n  }\n": typeof types.DeleteWorkspaceAgentSkillDocument;
+  "\n  query WorkspaceAgentConversations($after: String) {\n    agentConversations(first: 20, after: $after) {\n      edges {\n        node {\n          id\n          title\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": typeof types.WorkspaceAgentConversationsDocument;
+  "\n  mutation CreateAgentConversation {\n    createAgentConversation {\n      id\n    }\n  }\n": typeof types.CreateAgentConversationDocument;
+  "\n  query AgentConversationHistory($id: ID!, $before: String) {\n    agentConversation(id: $id) {\n      id\n      messages(last: 40, before: $before) {\n        edges {\n          node {\n            id\n            role\n            parts\n          }\n        }\n        pageInfo {\n          startCursor\n          hasPreviousPage\n        }\n      }\n    }\n  }\n": typeof types.AgentConversationHistoryDocument;
   "\n  mutation deleteWorkspaceApiKey($id: ID!) {\n    deleteWorkspaceApiKey(id: $id) {\n      id\n      name\n      start\n      prefix\n      revokedAt\n      permissions\n      createdAt\n      lastUsedAt\n      expiresAt\n    }\n  }\n": typeof types.DeleteWorkspaceApiKeyDocument;
   "\n  query getWorkspaceApiKeyDetails($id: ID!) {\n    workspaceApiKeyPermissions {\n      permission\n      grantable\n      default\n    }\n    selectedWorkspace {\n      apiKey(id: $id) {\n        member {\n          __typename\n\n          id\n          name\n        }\n        id\n        name\n        start\n        prefix\n        revokedAt\n        permissions\n        createdAt\n        updatedAt\n        lastUsedAt\n        expiresAt\n      }\n    }\n  }\n": typeof types.GetWorkspaceApiKeyDetailsDocument;
   "\n  query getWorkspaceApiKeyNeighbors(\n    $cursor: String!\n    $filter: WorkspaceApiKeyFilter\n    $orderBy: WorkspaceApiKeyOrder\n    $query: String\n  ) {\n    selectedWorkspace {\n      id\n    }\n    previous: workspaceApiKeys(\n      last: 1\n      before: $cursor\n      filter: $filter\n      orderBy: $orderBy\n      query: $query\n    ) {\n      edges {\n        cursor\n        node {\n          id\n        }\n      }\n    }\n    next: workspaceApiKeys(\n      first: 1\n      after: $cursor\n      filter: $filter\n      orderBy: $orderBy\n      query: $query\n    ) {\n      edges {\n        cursor\n        node {\n          id\n        }\n      }\n    }\n  }\n": typeof types.GetWorkspaceApiKeyNeighborsDocument;
@@ -248,6 +251,12 @@ const documents: Documents = {
     types.UpdateWorkspaceAgentSkillDocument,
   "\n  mutation DeleteWorkspaceAgentSkill($id: ID!) {\n    deleteAgentSkill(id: $id)\n  }\n":
     types.DeleteWorkspaceAgentSkillDocument,
+  "\n  query WorkspaceAgentConversations($after: String) {\n    agentConversations(first: 20, after: $after) {\n      edges {\n        node {\n          id\n          title\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n":
+    types.WorkspaceAgentConversationsDocument,
+  "\n  mutation CreateAgentConversation {\n    createAgentConversation {\n      id\n    }\n  }\n":
+    types.CreateAgentConversationDocument,
+  "\n  query AgentConversationHistory($id: ID!, $before: String) {\n    agentConversation(id: $id) {\n      id\n      messages(last: 40, before: $before) {\n        edges {\n          node {\n            id\n            role\n            parts\n          }\n        }\n        pageInfo {\n          startCursor\n          hasPreviousPage\n        }\n      }\n    }\n  }\n":
+    types.AgentConversationHistoryDocument,
   "\n  mutation deleteWorkspaceApiKey($id: ID!) {\n    deleteWorkspaceApiKey(id: $id) {\n      id\n      name\n      start\n      prefix\n      revokedAt\n      permissions\n      createdAt\n      lastUsedAt\n      expiresAt\n    }\n  }\n":
     types.DeleteWorkspaceApiKeyDocument,
   "\n  query getWorkspaceApiKeyDetails($id: ID!) {\n    workspaceApiKeyPermissions {\n      permission\n      grantable\n      default\n    }\n    selectedWorkspace {\n      apiKey(id: $id) {\n        member {\n          __typename\n\n          id\n          name\n        }\n        id\n        name\n        start\n        prefix\n        revokedAt\n        permissions\n        createdAt\n        updatedAt\n        lastUsedAt\n        expiresAt\n      }\n    }\n  }\n":
@@ -728,6 +737,24 @@ export function graphql(
 export function graphql(
   source: "\n  mutation DeleteWorkspaceAgentSkill($id: ID!) {\n    deleteAgentSkill(id: $id)\n  }\n",
 ): (typeof documents)["\n  mutation DeleteWorkspaceAgentSkill($id: ID!) {\n    deleteAgentSkill(id: $id)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  query WorkspaceAgentConversations($after: String) {\n    agentConversations(first: 20, after: $after) {\n      edges {\n        node {\n          id\n          title\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n",
+): (typeof documents)["\n  query WorkspaceAgentConversations($after: String) {\n    agentConversations(first: 20, after: $after) {\n      edges {\n        node {\n          id\n          title\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  mutation CreateAgentConversation {\n    createAgentConversation {\n      id\n    }\n  }\n",
+): (typeof documents)["\n  mutation CreateAgentConversation {\n    createAgentConversation {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  query AgentConversationHistory($id: ID!, $before: String) {\n    agentConversation(id: $id) {\n      id\n      messages(last: 40, before: $before) {\n        edges {\n          node {\n            id\n            role\n            parts\n          }\n        }\n        pageInfo {\n          startCursor\n          hasPreviousPage\n        }\n      }\n    }\n  }\n",
+): (typeof documents)["\n  query AgentConversationHistory($id: ID!, $before: String) {\n    agentConversation(id: $id) {\n      id\n      messages(last: 40, before: $before) {\n        edges {\n          node {\n            id\n            role\n            parts\n          }\n        }\n        pageInfo {\n          startCursor\n          hasPreviousPage\n        }\n      }\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
