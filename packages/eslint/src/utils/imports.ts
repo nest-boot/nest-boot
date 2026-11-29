@@ -152,18 +152,29 @@ function resolveSymbolOriginName(
         ? checker.getAliasedSymbol(exported)
         : exported;
     }
-    if (!sym.declarations?.length) {
-      return null;
-    }
-    for (const decl of sym.declarations) {
-      const declFile = decl.getSourceFile().fileName;
-      const pkg = findEnclosingPackage(declFile);
-      if (pkg && matchesOriginPackage(modules, pkg, declFile)) {
-        return sym.name;
-      }
-    }
+    return getSymbolOriginName(sym, modules);
   } catch {
     // Fall back when TypeScript symbol resolution is unavailable.
+  }
+  return null;
+}
+
+/**
+ * Gets a resolved symbol's name when its declaration belongs to a target package.
+ * @param symbol - TypeScript symbol after alias resolution.
+ * @param modules - Allowed module specifiers.
+ * @returns Canonical name for a matching declaration.
+ */
+export function getSymbolOriginName(
+  symbol: ts.Symbol,
+  modules: ModuleMatcher,
+): string | null {
+  for (const declaration of symbol.declarations ?? []) {
+    const file = declaration.getSourceFile().fileName;
+    const pkg = findEnclosingPackage(file);
+    if (pkg && matchesOriginPackage(modules, pkg, file)) {
+      return symbol.name;
+    }
   }
   return null;
 }

@@ -811,6 +811,20 @@ class Parent { createdAt!: Date; }
       errors: [{ messageId: "alignPropertyDecoratorWithTsType" }],
     },
     {
+      code: `import { Entity, Property } from "@mikro-orm/decorators/legacy";
+import { t } from "@mikro-orm/core";
+function Enum(): PropertyDecorator { return () => undefined; }
+class Parent { @Enum() createdAt!: Date; }
+@Entity() class Task extends Parent { declare createdAt: Date; }`,
+      output: `import { Entity, Property } from "@mikro-orm/decorators/legacy";
+import { t } from "@mikro-orm/core";
+function Enum(): PropertyDecorator { return () => undefined; }
+class Parent { @Enum() createdAt!: Date; }
+@Entity() class Task extends Parent { @Property({ type: t.datetime })
+  declare createdAt: Date; }`,
+      errors: [{ messageId: "alignPropertyDecoratorWithTsType" }],
+    },
+    {
       code: `import { Entity } from "@mikro-orm/decorators/legacy";
 import { SearchableProperty } from "@nest-boot/database";
 @Entity() class Book { @SearchableProperty<Book>({ "properties": "title", "nullable": true, "hidden": false }) title!: string | null; }`,

@@ -20,6 +20,7 @@ import {
   ensureNamedImportFixes,
   getImportedName,
   getLocalImportBinding,
+  getSymbolOriginName,
   hasNamedImport,
   isTypeOnlyImportReference,
   promoteTypeImportFixes,
@@ -2108,18 +2109,31 @@ export default createRule<
                     .getProperty(field)
                     ?.declarations?.some((decl) => {
                       // Published declaration files omit decorators. An autofix could shadow their mapping.
-                      if (decl.getSourceFile().isDeclarationFile) {return true;}
-                      if (!ts.canHaveDecorators(decl)) {return false;}
+                      if (decl.getSourceFile().isDeclarationFile) {
+                        return true;
+                      }
+                      if (!ts.canHaveDecorators(decl)) {
+                        return false;
+                      }
                       return ts.getDecorators(decl)?.some(({ expression }) => {
-                        if (!ts.isCallExpression(expression)) {return false;}
+                        if (!ts.isCallExpression(expression)) {
+                          return false;
+                        }
                         const callee = expression.expression;
                         const symbol = checker.getSymbolAtLocation(callee);
-                        const imported = symbol?.declarations?.find(
-                          ts.isImportSpecifier,
+                        if (!symbol) {
+                          return false;
+                        }
+                        const target = isSymbolFlagSet(
+                          symbol,
+                          ts.SymbolFlags.Alias,
+                        )
+                          ? checker.getAliasedSymbol(symbol)
+                          : symbol;
+                        const name = getSymbolOriginName(
+                          target,
+                          decoratorModules,
                         );
-                        const name = imported
-                          ? (imported.propertyName ?? imported.name).text
-                          : symbol?.getName();
                         return (
                           name != null &&
                           [
@@ -2135,7 +2149,9 @@ export default createRule<
                       });
                     }),
                 );
-              if (inherited) {return;}
+              if (inherited) {
+                return;
+              }
             }
 
             context.report({
