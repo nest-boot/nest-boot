@@ -18,6 +18,10 @@ const ruleTester = new RuleTester({
 
 ruleTester.run("database-entity-property-config-from-types", rule, {
   valid: [
+    `import { Entity } from "@mikro-orm/decorators/legacy";
+     class Parent { createdAt!: Date; }
+     @Entity() class Task extends Parent { declare createdAt: Date; }`,
+
     `import { Entity, Property } from "@mikro-orm/decorators/legacy";
 import { FullTextType } from "@mikro-orm/postgresql";
 import { onFullTextCreate, onFullTextUpdate } from "@nest-boot/database";

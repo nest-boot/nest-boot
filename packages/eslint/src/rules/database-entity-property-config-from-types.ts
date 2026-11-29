@@ -2089,6 +2089,30 @@ export default createRule<
 
           // Non-enum type: if no @Property decorator, add one
           if (!propertyDecorator) {
+            // A type-only redeclaration can expose an inherited column to GraphQL.
+            // Adding @Property here would replace its primary key or database defaults.
+            if (
+              member.declare &&
+              node.superClass &&
+              member.key.type === AST_NODE_TYPES.Identifier
+            ) {
+              const parent = checker.getTypeAtLocation(
+                parserServices.esTreeNodeToTSNodeMap.get(node.superClass),
+              );
+              const field = member.key.name;
+              if (
+                parent
+                  .getConstructSignatures()
+                  .some(
+                    (signature) =>
+                      signature.getReturnType().getProperty(field) !==
+                      undefined,
+                  )
+              ) {
+                return;
+              }
+            }
+
             context.report({
               node: member,
               messageId: "alignPropertyDecoratorWithTsType",
