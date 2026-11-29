@@ -12,9 +12,9 @@ import { ProjectService } from './services/project.service.js';
 @Module({
   imports: [
     DatabaseModule.forFeature([Project]),
-    CustomFieldModule.forFeature({
-      project: { entity: Project, beforeUpdate: prepareCustomFieldUpdate },
-    }),
+    CustomFieldModule.forFeature([
+      { entity: Project, beforeUpdate: prepareCustomFieldUpdate },
+    ]),
   ],
   providers: [ProjectService, ProjectResolver, ProjectRetentionScheduler],
   exports: [ProjectService],

@@ -482,9 +482,9 @@ input CreateCommentInput {
 
 input CreateCustomFieldDefinitionInput {
   description: String
-  entityType: String!
   key: String!
   name: String!
+  ownerType: CustomFieldOwnerType!
   position: String
   type: CustomFieldType!
   validations: JSONObject
@@ -615,14 +615,19 @@ type CustomField {
 type CustomFieldDefinition {
   createdAt: DateTime!
   description: String
-  entityType: String!
   id: ID!
   key: String!
   name: String!
+  ownerType: CustomFieldOwnerType!
   position: String
   type: CustomFieldType!
   updatedAt: DateTime!
   validations: JSONObject!
+}
+
+enum CustomFieldOwnerType {
+  ISSUE
+  PROJECT
 }
 
 enum CustomFieldType {
@@ -1229,7 +1234,7 @@ type Query {
   currentWorkspace: Workspace
   currentWorkspaceMember: WorkspaceMember
   customFieldDefinition(id: ID!): CustomFieldDefinition
-  customFieldDefinitions(entityType: String!): [CustomFieldDefinition!]!
+  customFieldDefinitions(ownerType: CustomFieldOwnerType!): [CustomFieldDefinition!]!
   file(id: ID!): File
   files(
     """Returns the elements that come after the specified cursor."""
@@ -1647,9 +1652,9 @@ enum SessionOrderField {
 }
 
 input SetCustomFieldsInput {
-  entityId: ID!
-  entityType: String!
   fields: [CustomFieldValueInput!]!
+  ownerId: ID!
+  ownerType: CustomFieldOwnerType!
 }
 
 type SetCustomFieldsPayload {

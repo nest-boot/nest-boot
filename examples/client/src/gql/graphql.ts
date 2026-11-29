@@ -563,9 +563,9 @@ export type CreateCommentInput = {
 
 export type CreateCustomFieldDefinitionInput = {
   description?: InputMaybe<Scalars["String"]["input"]>;
-  entityType: Scalars["String"]["input"];
   key: Scalars["String"]["input"];
   name: Scalars["String"]["input"];
+  ownerType: CustomFieldOwnerType;
   position?: InputMaybe<Scalars["String"]["input"]>;
   type: CustomFieldType;
   validations?: InputMaybe<Scalars["JSONObject"]["input"]>;
@@ -703,16 +703,23 @@ export type CustomFieldDefinition = {
   __typename?: "CustomFieldDefinition";
   createdAt: Scalars["DateTime"]["output"];
   description?: Maybe<Scalars["String"]["output"]>;
-  entityType: Scalars["String"]["output"];
   id: Scalars["ID"]["output"];
   key: Scalars["String"]["output"];
   name: Scalars["String"]["output"];
+  ownerType: CustomFieldOwnerType;
   position?: Maybe<Scalars["String"]["output"]>;
   type: CustomFieldType;
   updatedAt: Scalars["DateTime"]["output"];
   validations: Scalars["JSONObject"]["output"];
 };
 
+export const CustomFieldOwnerType = {
+  ISSUE: "ISSUE",
+  PROJECT: "PROJECT",
+} as const;
+
+export type CustomFieldOwnerType =
+  (typeof CustomFieldOwnerType)[keyof typeof CustomFieldOwnerType];
 export const CustomFieldType = {
   BOOLEAN: "BOOLEAN",
   DATE: "DATE",
@@ -1624,7 +1631,7 @@ export type QueryCustomFieldDefinitionArgs = {
 };
 
 export type QueryCustomFieldDefinitionsArgs = {
-  entityType: Scalars["String"]["input"];
+  ownerType: CustomFieldOwnerType;
 };
 
 export type QueryFileArgs = {
@@ -1861,9 +1868,9 @@ export const SessionOrderField = {
 export type SessionOrderField =
   (typeof SessionOrderField)[keyof typeof SessionOrderField];
 export type SetCustomFieldsInput = {
-  entityId: Scalars["ID"]["input"];
-  entityType: Scalars["String"]["input"];
   fields: Array<CustomFieldValueInput>;
+  ownerId: Scalars["ID"]["input"];
+  ownerType: CustomFieldOwnerType;
 };
 
 export type SetCustomFieldsPayload = {

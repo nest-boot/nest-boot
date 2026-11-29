@@ -1,14 +1,20 @@
 import { EntityManager } from "@mikro-orm/core";
 import { AuthContext } from "@nest-boot/auth";
+import {
+  GraphQLSchemaBuilderModule,
+  GraphQLSchemaFactory,
+} from "@nest-boot/graphql";
 import type { DynamicModule } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
+import { getNamedType, isEnumType, isObjectType } from "graphql";
 
 import { CustomFieldModule } from "../../src/custom-field.module.js";
 import {
-  CUSTOM_FIELD_ENTITIES,
+  CUSTOM_FIELD_OWNERS,
   type CustomFieldOwner,
   type CustomFieldRegistration,
 } from "../../src/custom-field.registry.js";
+import { CustomFieldRootResolver } from "../../src/custom-field.resolver.js";
 
 class Owner implements CustomFieldOwner {
   id!: string;
@@ -27,7 +33,9 @@ function compile(
   root: typeof CustomFieldModule | DynamicModule,
   ...features: DynamicModule[]
 ) {
-  return Test.createTestingModule({ imports: [root, ...features] })
+  return Test.createTestingModule({
+    imports: [GraphQLSchemaBuilderModule, root, ...features],
+  })
     .useMocker((token) => {
       if (token === EntityManager) {
         return { getRepository: vi.fn() };
@@ -44,19 +52,19 @@ it.each([
   ["forRoot", CustomFieldModule.forRoot()],
 ] as const)("collects both feature modules with %s", async (_, root) => {
   const issue = { entity: Issue, beforeUpdate: vi.fn() };
-  const project = { entity: Project };
   const app = await compile(
     root,
-    CustomFieldModule.forFeature({ issue }),
-    CustomFieldModule.forFeature({ project }),
+    CustomFieldModule.forFeature([issue]),
+    CustomFieldModule.forFeature([Project]),
   );
   try {
-    const entities = app.get<ReadonlyMap<string, CustomFieldRegistration>>(
-      CUSTOM_FIELD_ENTITIES,
-    );
+    const entities =
+      app.get<ReadonlyMap<string, CustomFieldRegistration>>(
+        CUSTOM_FIELD_OWNERS,
+      );
     expect(entities.size).toBe(2);
-    expect(entities.get("issue")).toBe(issue);
-    expect(entities.get("project")).toBe(project);
+    expect(entities.get("Issue")).toBe(issue);
+    expect(entities.get("Project")?.entity).toBe(Project);
   } finally {
     await app.close();
   }
@@ -65,24 +73,62 @@ it.each([
 it("starts with an empty registry when the application imports no features", async () => {
   const app = await compile(CustomFieldModule);
   try {
-    expect(app.get(CUSTOM_FIELD_ENTITIES)).toEqual(new Map());
+    expect(app.get(CUSTOM_FIELD_OWNERS)).toEqual(new Map());
   } finally {
     await app.close();
   }
 });
 
-it.each([
-  [
-    { issue: { entity: Project } },
-    "Duplicate custom field resource key: issue",
-  ],
-  [{ alias: { entity: Issue } }, "Duplicate custom field entity: Issue"],
-] as const)("rejects ambiguous feature registrations", async (other, error) => {
+it("rejects the same owner across feature modules", async () => {
   await expect(
     compile(
       CustomFieldModule,
-      CustomFieldModule.forFeature({ issue: { entity: Issue } }),
-      CustomFieldModule.forFeature(other),
+      CustomFieldModule.forFeature([Issue]),
+      CustomFieldModule.forFeature([Issue]),
     ),
-  ).rejects.toThrow(error);
+  ).rejects.toThrow("Duplicate custom field owner: Issue");
+});
+
+it("rejects different owner names with the same GraphQL enum value", async () => {
+  class IssueLabel extends Owner {}
+  class Issue_label extends Owner {}
+  await expect(
+    compile(
+      CustomFieldModule,
+      CustomFieldModule.forFeature([IssueLabel, Issue_label]),
+    ),
+  ).rejects.toThrow("Duplicate CustomFieldOwnerType enum value: ISSUE_LABEL");
+});
+
+it("builds independent enum definitions for two applications in one process", async () => {
+  class IssueLabel extends Owner {}
+  const issueApp = await compile(
+    CustomFieldModule,
+    CustomFieldModule.forFeature([Issue]),
+  );
+  const labelApp = await compile(
+    CustomFieldModule,
+    CustomFieldModule.forFeature([IssueLabel]),
+  );
+  try {
+    for (const [app, name, value] of [
+      [issueApp, "ISSUE", "Issue"],
+      [labelApp, "ISSUE_LABEL", "IssueLabel"],
+    ] as const) {
+      const resolver = app.get(CustomFieldRootResolver);
+      const schema = await app
+        .get(GraphQLSchemaFactory)
+        .create([resolver.constructor]);
+      const type = schema.getType("CustomFieldOwnerType");
+      assert(isEnumType(type));
+      const definition = schema.getType("CustomFieldDefinition");
+      assert(isObjectType(definition));
+      expect(getNamedType(definition.getFields().ownerType.type)).toBe(type);
+      expect(
+        type.getValues().map((entry) => [entry.name, entry.value]),
+      ).toEqual([[name, value]]);
+    }
+  } finally {
+    await Promise.all([issueApp.close(), labelApp.close()]);
+  }
 });

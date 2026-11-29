@@ -219,12 +219,7 @@ export class IssueService {
         number,
         position,
       });
-      await this.customFieldService.apply(
-        em,
-        'issue',
-        issue,
-        customFields ?? [],
-      );
+      await this.customFieldService.apply(em, issue, customFields ?? []);
       em.persist(issue);
       if (content.fileIds.length) {
         await this.fileService.replaceReferences(em, issue, content.fileIds);

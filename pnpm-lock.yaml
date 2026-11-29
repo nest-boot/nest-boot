@@ -939,6 +939,9 @@ importers:
 
   packages/custom-field:
     dependencies:
+      inflection:
+        specifier: ^3.0.2
+        version: 3.0.2
       re2js:
         specifier: ^2.10.0
         version: 2.10.0

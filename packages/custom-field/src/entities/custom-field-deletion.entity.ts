@@ -8,5 +8,5 @@ import { BaseEntity } from "@nest-boot/database";
 export class CustomFieldDeletion extends BaseEntity {
   @ManyToOne(() => Workspace, { ref: true, deleteRule: "cascade" })
   workspace!: Ref<Workspace>;
-  @Property({ type: t.text }) entityType!: string;
+  @Property({ type: t.text }) ownerType!: string;
 }

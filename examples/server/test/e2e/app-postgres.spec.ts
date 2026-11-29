@@ -3966,7 +3966,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expect(other.id).not.toBe(id);
   });
 
-  it('isolates custom fields by workspace and entity type and applies patches atomically', async () => {
+  it('isolates custom fields by workspace and owner type and applies patches atomically', async () => {
     const user = await createAuthenticatedUser('Custom field owner');
     const alpha = await createWorkspace(user, 'Custom fields alpha');
     const beta = await createWorkspace(user, 'Custom fields beta');
@@ -3976,12 +3976,12 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       variables: Record<string, unknown>,
       workspaceId = alpha.id,
     ) => gql(query, { ...scope, workspaceId, variables });
-    const define = async (entityType: string, type: string) => {
+    const define = async (ownerType: string, type: string) => {
       const result = await run(
-        'mutation($input: CreateCustomFieldDefinitionInput!) { createCustomFieldDefinition(input:$input) { id } }',
+        'mutation($input: CreateCustomFieldDefinitionInput!) { createCustomFieldDefinition(input:$input) { id ownerType } }',
         {
           input: {
-            entityType,
+            ownerType,
             key: 'estimate',
             name: 'Estimate',
             type,
@@ -3990,10 +3990,25 @@ describe('Server application PostgreSQL integration (e2e)', () => {
         },
       );
       expectNoGraphQLErrors(result);
+      expect(result.body.data.createCustomFieldDefinition.ownerType).toBe(
+        ownerType,
+      );
       return result.body.data.createCustomFieldDefinition.id as string;
     };
-    const issueDefinition = await define('issue', 'INTEGER');
-    const projectDefinition = await define('project', 'TEXT');
+    const issueDefinition = await define('ISSUE', 'INTEGER');
+    const projectDefinition = await define('PROJECT', 'TEXT');
+    const listed = await run(
+      'query($owner: CustomFieldOwnerType!) { customFieldDefinitions(ownerType: $owner) { id ownerType } }',
+      { owner: 'ISSUE' },
+    );
+    expectNoGraphQLErrors(listed);
+    expect(listed.body.data.customFieldDefinitions).toEqual([
+      { id: issueDefinition, ownerType: 'ISSUE' },
+    ]);
+    expect(
+      (await run('{ customFieldDefinitions(ownerType: CUSTOMER) { id } }', {}))
+        .body.errors,
+    ).toBeDefined();
     const [state] = await workspaceStates(scope);
     const createProject =
       'mutation($input: CreateProjectInput!) { createProject(input:$input) { id customField(key:"estimate") { value } } }';
@@ -4025,13 +4040,13 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       null,
       { key: 'estimate', value: 5 },
     ]);
-    const entityId = issue.body.data.createIssue.id as string;
+    const ownerId = issue.body.data.createIssue.id as string;
     const set =
       'mutation($input: SetCustomFieldsInput!) { setCustomFields(input:$input) { customFields { key value } } }';
     const editProject = await run(set, {
       input: {
-        entityType: 'project',
-        entityId: project.body.data.createProject.id,
+        ownerType: 'PROJECT',
+        ownerId: project.body.data.createProject.id,
         fields: [{ key: 'estimate', value: 'small' }],
       },
     });
@@ -4048,8 +4063,8 @@ describe('Server application PostgreSQL integration (e2e)', () => {
         set,
         {
           input: {
-            entityType: 'issue',
-            entityId,
+            ownerType: 'ISSUE',
+            ownerId,
             fields: [{ definitionId, value }],
           },
         },
@@ -4069,7 +4084,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expectNoGraphQLErrors(renamed);
     const read = await run(
       'query($id:ID!) { issue(id:$id) { customFields(keys:["estimate","points","points"]) { value } } }',
-      { id: entityId },
+      { id: ownerId },
     );
     expectNoGraphQLErrors(read);
     expect(read.body.data.issue.customFields).toEqual([
@@ -4081,11 +4096,11 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       'mutation($input: CreateCustomFieldDefinitionInput!) { createCustomFieldDefinition(input:$input) { id } }',
       {
         input: {
-          entityType: 'issue',
+          ownerType: 'ISSUE',
           type: 'ENTITY_REFERENCE',
           name: 'Related project',
           key: 'related_project',
-          validations: { target_entity_type: 'project' },
+          validations: { target_entity_type: 'Project' },
         },
       },
     );
@@ -4096,16 +4111,16 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     // A raw write must also link a definition from the reference's workspace.
     await expect(
       migrationOrm.em.execute(
-        "insert into custom_field_reference (id, workspace_id, source_entity_type, source_entity_id, definition_id, target_entity_type, target_entity_id) values (?, ?, 'issue', ?, ?, 'project', ?)",
-        [uuidv7(), beta.id, entityId, relatedId, projectId],
+        "insert into custom_field_reference (id, workspace_id, owner_type, owner_id, definition_id, target_entity_type, target_entity_id) values (?, ?, 'Issue', ?, ?, 'Project', ?)",
+        [uuidv7(), beta.id, ownerId, relatedId, projectId],
       ),
     ).rejects.toThrow(
       /custom_field_reference_definition_id_workspace_id_foreign/,
     );
     const invalidBatch = await run(set, {
       input: {
-        entityType: 'issue',
-        entityId,
+        ownerType: 'ISSUE',
+        ownerId,
         fields: [
           { definitionId: relatedId, value: projectId },
           { definitionId: issueDefinition, value: 'invalid number' },
@@ -4122,8 +4137,8 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     const [writeRef, writePoints] = await Promise.all([
       run(set, {
         input: {
-          entityType: 'issue',
-          entityId,
+          ownerType: 'ISSUE',
+          ownerId,
           fields: [{ definitionId: relatedId, value: projectId }],
         },
       }),
@@ -4134,7 +4149,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expect(
       await migrationOrm.em.execute(
         'select custom_fields from issue where id = ?',
-        [entityId],
+        [ownerId],
       ),
     ).toEqual([
       { custom_fields: { [issueDefinition]: 7, [relatedId]: projectId } },
@@ -4151,8 +4166,8 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       bearerToken: editor.apiKey,
       variables: {
         input: {
-          entityType: 'issue',
-          entityId,
+          ownerType: 'ISSUE',
+          ownerId,
           fields: [{ definitionId: relatedId, value: null }],
         },
       },
@@ -4187,7 +4202,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expect(
       await migrationOrm.em.execute(
         'select custom_fields from issue where id = ?',
-        [entityId],
+        [ownerId],
       ),
     ).toEqual([{ custom_fields: { [issueDefinition]: 7 } }]);
     expect(

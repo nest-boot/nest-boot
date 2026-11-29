@@ -15,8 +15,8 @@ import { CustomFieldDefinition } from "./custom-field-definition.entity.js";
 @Unique({
   properties: [
     "workspace",
-    "sourceEntityType",
-    "sourceEntityId",
+    "ownerType",
+    "ownerId",
     "definition",
     "targetEntityId",
   ],
@@ -25,8 +25,8 @@ import { CustomFieldDefinition } from "./custom-field-definition.entity.js";
 export class CustomFieldReference extends BaseEntity {
   @ManyToOne(() => Workspace, { ref: true, deleteRule: "cascade" })
   workspace!: Ref<Workspace>;
-  @Property({ type: t.text }) sourceEntityType!: string;
-  @Property({ type: t.uuid }) sourceEntityId!: string;
+  @Property({ type: t.text }) ownerType!: string;
+  @Property({ type: t.uuid }) ownerId!: string;
   @ManyToOne(() => CustomFieldDefinition, {
     ref: true,
     joinColumns: ["definition_id", "workspace_id"],

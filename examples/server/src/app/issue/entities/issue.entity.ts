@@ -28,7 +28,7 @@ import { WorkflowState } from '@/app/workflow-state/entities/workflow-state.enti
   policies: [workspaceScopePolicy()],
   triggers: [
     createDeleteFileReferencesTrigger(),
-    customFieldReferenceTrigger('issue'),
+    customFieldReferenceTrigger(() => Issue),
   ],
 })
 @Unique({ properties: ['workspace', 'number'] })

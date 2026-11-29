@@ -96,12 +96,7 @@ export class ProjectService {
         createdBy: actor,
         updatedBy: actor,
       });
-      await this.customFieldService.apply(
-        em,
-        'project',
-        project,
-        customFields ?? [],
-      );
+      await this.customFieldService.apply(em, project, customFields ?? []);
       await em.persist(project).flush();
       return project;
     });

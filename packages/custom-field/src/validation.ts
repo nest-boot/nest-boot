@@ -5,12 +5,13 @@ import { z } from "zod";
 import type { CustomFieldType } from "./custom-field-type.js";
 
 export const fieldKey = z.string().regex(/^[a-z][a-z0-9_]{0,63}$/);
+export const ownerName = z.string().regex(/^[A-Za-z][A-Za-z0-9_]*$/);
 const rules = z.strictObject({
   required: z.boolean().optional(),
   min: z.number().optional(),
   max: z.number().optional(),
   regex: z.string().max(512).optional(),
-  target_entity_type: fieldKey.optional(),
+  target_entity_type: ownerName.optional(),
   options: z
     .array(
       z.strictObject({
@@ -64,13 +65,13 @@ function scalar(type: CustomFieldType) {
  * Validates the constraints before persisting a definition.
  * @param type - Declared field type.
  * @param input - Submitted validation rules.
- * @param entityTypes - Registered entity reference targets.
+ * @param ownerTypes - Registered entity reference targets.
  * @returns Normalized rules for the definition.
  */
 export function parseValidations(
   type: CustomFieldType,
   input: unknown,
-  entityTypes: string[],
+  ownerTypes: string[],
 ): Validations {
   const parsed = rules.safeParse(input);
   if (!parsed.success) {
@@ -87,7 +88,7 @@ export function parseValidations(
       (base !== "text" ||
         new Set(v.options.map((o) => o.id)).size !== v.options.length)) ||
     (base === "entity_reference"
-      ? !entityTypes.includes(v.target_entity_type ?? "")
+      ? !ownerTypes.includes(v.target_entity_type ?? "")
       : v.target_entity_type !== undefined)
   ) {
     throw new BadRequestException(

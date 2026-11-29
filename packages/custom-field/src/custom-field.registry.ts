@@ -15,9 +15,13 @@ export interface CustomFieldRegistration<
   entity: Type<T>;
   beforeUpdate?(owner: T, authContext: AuthContext): void;
 }
-export const CUSTOM_FIELD_ENTITIES = Symbol("CUSTOM_FIELD_ENTITIES");
-export const CUSTOM_FIELD_FEATURE_ENTITIES = Symbol(
-  "CUSTOM_FIELD_FEATURE_ENTITIES",
+export type CustomFieldFeatureOwner =
+  | Type<CustomFieldOwner>
+  | CustomFieldRegistration;
+
+export const CUSTOM_FIELD_OWNERS = Symbol("CUSTOM_FIELD_OWNERS");
+export const CUSTOM_FIELD_FEATURE_OWNERS = Symbol(
+  "CUSTOM_FIELD_FEATURE_OWNERS",
 );
 
 /**
@@ -25,28 +29,19 @@ export const CUSTOM_FIELD_FEATURE_ENTITIES = Symbol(
  * @param discoveryService - Provider discovery for the application container.
  * @returns The single registration for each resource key.
  */
-export function collectCustomFieldEntities(discoveryService: DiscoveryService) {
+export function collectCustomFieldOwners(discoveryService: DiscoveryService) {
   const entities = new Map<string, CustomFieldRegistration>();
-  const types = new Set<Type<CustomFieldOwner>>();
   for (const provider of discoveryService.getProviders()) {
-    if (provider.token !== CUSTOM_FIELD_FEATURE_ENTITIES) {
+    if (provider.token !== CUSTOM_FIELD_FEATURE_OWNERS) {
       continue;
     }
-    const registrations = provider.instance as Record<
-      string,
-      CustomFieldRegistration
-    >;
-    for (const [key, registration] of Object.entries(registrations)) {
+    const registrations = provider.instance as CustomFieldRegistration[];
+    for (const registration of registrations) {
+      const key = registration.entity.name;
       if (entities.has(key)) {
-        throw new Error(`Duplicate custom field resource key: ${key}`);
-      }
-      if (types.has(registration.entity)) {
-        throw new Error(
-          `Duplicate custom field entity: ${registration.entity.name}`,
-        );
+        throw new Error(`Duplicate custom field owner: ${key}`);
       }
       entities.set(key, registration);
-      types.add(registration.entity);
     }
   }
   return entities;

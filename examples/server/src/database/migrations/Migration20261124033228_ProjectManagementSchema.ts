@@ -760,28 +760,28 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
       `create policy "agent_skill_member_scope" on "agent_skill" as restrictive to "authenticated" using (member_id is null or (member_id = nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid and exists (select 1 from public.workspace_member where workspace_member.id = agent_skill.member_id and workspace_member.workspace_id = agent_skill.workspace_id))) with check (member_id is null or (member_id = nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid and exists (select 1 from public.workspace_member where workspace_member.id = agent_skill.member_id and workspace_member.workspace_id = agent_skill.workspace_id)));`,
     );
     this.addSql(
-      `create table "custom_field_definition" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "workspace_id" uuid not null, "entity_type" text not null, "key" text not null, "name" text not null, "description" text null, "type" text not null, "validations" jsonb not null default '{}', "position" text collate "C" null, primary key ("id"));`,
+      `create table "custom_field_definition" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "workspace_id" uuid not null, "owner_type" text not null, "key" text not null, "name" text not null, "description" text null, "type" text not null, "validations" jsonb not null default '{}', "position" text collate "C" null, primary key ("id"));`,
     );
     this.addSql(
-      `alter table "custom_field_definition" add constraint "custom_field_definition_workspace_id_entity_type_key_unique" unique ("workspace_id", "entity_type", "key");`,
+      `alter table "custom_field_definition" add constraint "custom_field_definition_workspace_id_owner_type_key_unique" unique ("workspace_id", "owner_type", "key");`,
     );
     this.addSql(
       `alter table "custom_field_definition" add constraint "custom_field_definition_id_workspace_id_unique" unique ("id", "workspace_id");`,
     );
     this.addSql(
-      `create table "custom_field_reference" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "workspace_id" uuid not null, "source_entity_type" text not null, "source_entity_id" uuid not null, "definition_id" uuid not null, "target_entity_type" text not null, "target_entity_id" uuid not null, primary key ("id"));`,
+      `create table "custom_field_reference" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "workspace_id" uuid not null, "owner_type" text not null, "owner_id" uuid not null, "definition_id" uuid not null, "target_entity_type" text not null, "target_entity_id" uuid not null, primary key ("id"));`,
     );
     this.addSql(
       `create index "custom_field_reference_workspace_id_target_entity__becbc_index" on "custom_field_reference" ("workspace_id", "target_entity_type", "target_entity_id");`,
     );
     this.addSql(
-      `alter table "custom_field_reference" add constraint "custom_field_reference_workspace_id_source_entity_1c339_unique" unique ("workspace_id", "source_entity_type", "source_entity_id", "definition_id", "target_entity_id");`,
+      `alter table "custom_field_reference" add constraint "custom_field_reference_workspace_id_owner_type_ow_6cf31_unique" unique ("workspace_id", "owner_type", "owner_id", "definition_id", "target_entity_id");`,
     );
     this.addSql(
       `create index "project_custom_fields_index" on "project" using gin ("custom_fields");`,
     );
     this.addSql(
-      `create or replace function "project_delete_custom_field_references_fn"() returns trigger as $$ begin delete from public.custom_field_reference where workspace_id = old.workspace_id and source_entity_type = 'project' and source_entity_id = old.id;     if exists (select 1 from public.workspace where id = old.workspace_id) and exists (select 1 from public.custom_field_reference where workspace_id = old.workspace_id and target_entity_type = 'project' and target_entity_id = old.id) then
+      `create or replace function "project_delete_custom_field_references_fn"() returns trigger as $$ begin delete from public.custom_field_reference where workspace_id = old.workspace_id and owner_type = 'Project' and owner_id = old.id;     if exists (select 1 from public.workspace where id = old.workspace_id) and exists (select 1 from public.custom_field_reference where workspace_id = old.workspace_id and target_entity_type = 'Project' and target_entity_id = old.id) then
       raise exception 'Entity is referenced by a custom field' using errcode = '23503';     end if;     return old; end; $$ language plpgsql;`,
     );
     this.addSql(
@@ -791,7 +791,7 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
       `create index "issue_custom_fields_index" on "issue" using gin ("custom_fields");`,
     );
     this.addSql(
-      `create or replace function "issue_delete_custom_field_references_fn"() returns trigger as $$ begin delete from public.custom_field_reference where workspace_id = old.workspace_id and source_entity_type = 'issue' and source_entity_id = old.id;     if exists (select 1 from public.workspace where id = old.workspace_id) and exists (select 1 from public.custom_field_reference where workspace_id = old.workspace_id and target_entity_type = 'issue' and target_entity_id = old.id) then
+      `create or replace function "issue_delete_custom_field_references_fn"() returns trigger as $$ begin delete from public.custom_field_reference where workspace_id = old.workspace_id and owner_type = 'Issue' and owner_id = old.id;     if exists (select 1 from public.workspace where id = old.workspace_id) and exists (select 1 from public.custom_field_reference where workspace_id = old.workspace_id and target_entity_type = 'Issue' and target_entity_id = old.id) then
       raise exception 'Entity is referenced by a custom field' using errcode = '23503';     end if;     return old; end; $$ language plpgsql;`,
     );
     this.addSql(
@@ -837,7 +837,7 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
       `create policy "custom_field_reference_all_policy" on "custom_field_reference" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`,
     );
     this.addSql(
-      `create table "custom_field_deletion" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "workspace_id" uuid not null, "entity_type" text not null, primary key ("id"));`,
+      `create table "custom_field_deletion" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "workspace_id" uuid not null, "owner_type" text not null, primary key ("id"));`,
     );
     this.addSql(
       `alter table "custom_field_deletion" add constraint "custom_field_deletion_workspace_id_foreign" foreign key ("workspace_id") references "workspace" ("id") on delete cascade;`,

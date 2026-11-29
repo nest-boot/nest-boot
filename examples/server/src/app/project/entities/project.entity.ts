@@ -22,7 +22,7 @@ import { SoftDeletable } from '@/app/common/entities/soft-deletable.entity.js';
 @ObjectType({ implements: () => [HasCustomFields] })
 @Entity({
   policies: [workspaceScopePolicy()],
-  triggers: [customFieldReferenceTrigger('project')],
+  triggers: [customFieldReferenceTrigger(() => Project)],
 })
 @Unique({ properties: ['workspace', 'id'] })
 export class Project extends mixinCustomFields(SoftDeletable) {

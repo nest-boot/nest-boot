@@ -57,17 +57,17 @@ it("rejects invalid definition rules before a value is written", () => {
       [],
     ),
   ).toThrow();
-  expect(() => parseValidations(T.ENTITY_REFERENCE, {}, ["issue"])).toThrow();
+  expect(() => parseValidations(T.ENTITY_REFERENCE, {}, ["Issue"])).toThrow();
   expect(() =>
     parseValidations(
       T.ENTITY_REFERENCE_LIST,
-      { target_entity_type: "project" },
-      ["issue"],
+      { target_entity_type: "Project" },
+      ["Issue"],
     ),
   ).toThrow();
   expect(() =>
-    parseValidations(T.ENTITY_REFERENCE_LIST, { target_entity_type: "issue" }, [
-      "issue",
+    parseValidations(T.ENTITY_REFERENCE_LIST, { target_entity_type: "Issue" }, [
+      "Issue",
     ]),
   ).not.toThrow();
 });

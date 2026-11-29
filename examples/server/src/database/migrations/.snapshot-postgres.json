@@ -1827,23 +1827,6 @@
           "enumItems": [],
           "mappedType": "text"
         },
-        "entity_type": {
-          "name": "entity_type",
-          "type": "text",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "text"
-        },
         "id": {
           "name": "id",
           "type": "uuid",
@@ -1880,6 +1863,23 @@
         },
         "name": {
           "name": "name",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "owner_type": {
+          "name": "owner_type",
           "type": "text",
           "unsigned": false,
           "autoincrement": false,
@@ -2018,10 +2018,10 @@
           "unique": true
         },
         {
-          "columnNames": ["workspace_id", "entity_type", "key"],
+          "columnNames": ["workspace_id", "owner_type", "key"],
           "composite": true,
           "constraint": true,
-          "keyName": "custom_field_definition_workspace_id_entity_type_key_unique",
+          "keyName": "custom_field_definition_workspace_id_owner_type_key_unique",
           "primary": false,
           "unique": true
         }
@@ -2093,23 +2093,6 @@
           "enumItems": [],
           "mappedType": "datetime"
         },
-        "entity_type": {
-          "name": "entity_type",
-          "type": "text",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "text"
-        },
         "id": {
           "name": "id",
           "type": "uuid",
@@ -2126,6 +2109,23 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "uuid"
+        },
+        "owner_type": {
+          "name": "owner_type",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
         },
         "updated_at": {
           "name": "updated_at",
@@ -2260,8 +2260,8 @@
           "enumItems": [],
           "mappedType": "uuid"
         },
-        "source_entity_id": {
-          "name": "source_entity_id",
+        "owner_id": {
+          "name": "owner_id",
           "type": "uuid",
           "unsigned": false,
           "autoincrement": false,
@@ -2277,8 +2277,8 @@
           "enumItems": [],
           "mappedType": "uuid"
         },
-        "source_entity_type": {
-          "name": "source_entity_type",
+        "owner_type": {
+          "name": "owner_type",
           "type": "text",
           "unsigned": false,
           "autoincrement": false,
@@ -2375,14 +2375,14 @@
         {
           "columnNames": [
             "workspace_id",
-            "source_entity_type",
-            "source_entity_id",
+            "owner_type",
+            "owner_id",
             "definition_id",
             "target_entity_id"
           ],
           "composite": true,
           "constraint": true,
-          "keyName": "custom_field_reference_workspace_id_source_entity_1c339_unique",
+          "keyName": "custom_field_reference_workspace_id_owner_type_ow_6cf31_unique",
           "primary": false,
           "unique": true
         },
@@ -3484,7 +3484,7 @@
           "timing": "before",
           "events": ["delete"],
           "forEach": "row",
-          "body": "delete from public.custom_field_reference where workspace_id = old.workspace_id and source_entity_type = 'issue' and source_entity_id = old.id;\n    if exists (select 1 from public.workspace where id = old.workspace_id) and exists (select 1 from public.custom_field_reference where workspace_id = old.workspace_id and target_entity_type = 'issue' and target_entity_id = old.id) then\n      raise exception 'Entity is referenced by a custom field' using errcode = '23503';\n    end if;\n    return old;"
+          "body": "delete from public.custom_field_reference where workspace_id = old.workspace_id and owner_type = 'Issue' and owner_id = old.id;\n    if exists (select 1 from public.workspace where id = old.workspace_id) and exists (select 1 from public.custom_field_reference where workspace_id = old.workspace_id and target_entity_type = 'Issue' and target_entity_id = old.id) then\n      raise exception 'Entity is referenced by a custom field' using errcode = '23503';\n    end if;\n    return old;"
         },
         {
           "name": "delete_file_references",
@@ -4549,7 +4549,7 @@
           "timing": "before",
           "events": ["delete"],
           "forEach": "row",
-          "body": "delete from public.custom_field_reference where workspace_id = old.workspace_id and source_entity_type = 'project' and source_entity_id = old.id;\n    if exists (select 1 from public.workspace where id = old.workspace_id) and exists (select 1 from public.custom_field_reference where workspace_id = old.workspace_id and target_entity_type = 'project' and target_entity_id = old.id) then\n      raise exception 'Entity is referenced by a custom field' using errcode = '23503';\n    end if;\n    return old;"
+          "body": "delete from public.custom_field_reference where workspace_id = old.workspace_id and owner_type = 'Project' and owner_id = old.id;\n    if exists (select 1 from public.workspace where id = old.workspace_id) and exists (select 1 from public.custom_field_reference where workspace_id = old.workspace_id and target_entity_type = 'Project' and target_entity_id = old.id) then\n      raise exception 'Entity is referenced by a custom field' using errcode = '23503';\n    end if;\n    return old;"
         },
         {
           "name": "set_updated_at",

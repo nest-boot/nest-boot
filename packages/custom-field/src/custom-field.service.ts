@@ -17,12 +17,12 @@ import {
 import { z } from "zod";
 
 import type {
-  CreateCustomFieldDefinitionInput,
-  SetCustomFieldsInput,
+  CreateCustomFieldDefinitionInputBase,
+  SetCustomFieldsInputBase,
   UpdateCustomFieldDefinitionInput,
 } from "./custom-field.dto.js";
 import {
-  CUSTOM_FIELD_ENTITIES,
+  CUSTOM_FIELD_OWNERS,
   type CustomFieldOwner,
   type CustomFieldRegistration,
 } from "./custom-field.registry.js";
@@ -70,8 +70,8 @@ export class CustomFieldService {
   constructor(
     private readonly em: EntityManager,
     private readonly authContext: AuthContext,
-    @Inject(CUSTOM_FIELD_ENTITIES)
-    private readonly entities: ReadonlyMap<string, CustomFieldRegistration>,
+    @Inject(CUSTOM_FIELD_OWNERS)
+    private readonly owners: ReadonlyMap<string, CustomFieldRegistration>,
   ) {}
   private get workspace() {
     const workspace = this.authContext.authWorkspace;
@@ -81,17 +81,17 @@ export class CustomFieldService {
     return workspace;
   }
   private registration(type: string) {
-    const registered = this.entities.get(type);
+    const registered = this.owners.get(type);
     if (!registered) {
-      throw new BadRequestException("Unknown custom field entity type");
+      throw new BadRequestException("Unknown custom field owner type");
     }
     return registered;
   }
-  async definitions(entityType: string) {
-    authorize("read", this.registration(entityType).entity);
+  async definitions(ownerType: string) {
+    authorize("read", this.registration(ownerType).entity);
     return await this.em.find(
       CustomFieldDefinition,
-      { workspace: this.workspace.id, entityType },
+      { workspace: this.workspace.id, ownerType },
       { orderBy: { position: "asc", id: "asc" } },
     );
   }
@@ -102,28 +102,28 @@ export class CustomFieldService {
       lock ? { lockMode: LockMode.PESSIMISTIC_WRITE } : {},
     );
     if (d) {
-      authorize("read", this.registration(d.entityType).entity);
+      authorize("read", this.registration(d.ownerType).entity);
     }
     return d;
   }
   async createDefinition({
-    entityType,
+    ownerType,
     type,
     key,
     name,
     description,
     position,
     validations,
-  }: CreateCustomFieldDefinitionInput) {
+  }: CreateCustomFieldDefinitionInputBase) {
     authorize("update", this.workspace);
-    this.registration(entityType);
+    this.registration(ownerType);
     const d = this.em.create(CustomFieldDefinition, {
       ...parse(fieldsSchema, { key, name, description, position }),
       type,
-      entityType,
+      ownerType,
       workspace: this.workspace,
       validations: parseValidations(type, validations ?? {}, [
-        ...this.entities.keys(),
+        ...this.owners.keys(),
       ]),
     });
     await this.saveDefinition(this.em, d);
@@ -152,7 +152,7 @@ export class CustomFieldService {
       }
       if (validations !== undefined) {
         const rules = parseValidations(d.type, validations ?? {}, [
-          ...this.entities.keys(),
+          ...this.owners.keys(),
         ]);
         if (rules.target_entity_type !== d.validations.target_entity_type) {
           throw new BadRequestException("Reference target type cannot change");
@@ -183,7 +183,7 @@ export class CustomFieldService {
         em.create(CustomFieldDeletion, {
           id: d.id,
           workspace: d.workspace,
-          entityType: d.entityType,
+          ownerType: d.ownerType,
         }),
       );
       em.remove(d);
@@ -213,7 +213,7 @@ export class CustomFieldService {
       if (!deletion) {
         return false;
       }
-      const registered = this.registration(deletion.entityType);
+      const registered = this.registration(deletion.ownerType);
       const limit = 100;
       const owners = await em.find(
         registered.entity,
@@ -232,22 +232,23 @@ export class CustomFieldService {
       return true;
     });
   }
-  async read(owner: CustomFieldOwner, keys: string[]) {
-    const match = [...this.entities].find(
-      ([, registration]) => owner instanceof registration.entity,
-    );
-    if (!match) {
+  private ownerTypeOf(owner: CustomFieldOwner) {
+    const type = owner.constructor.name;
+    if (this.owners.get(type)?.entity !== owner.constructor) {
       throw new BadRequestException("Unknown custom field owner");
     }
-    const [entityType] = match;
-    authorize("read", this.registration(entityType).entity);
+    return type;
+  }
+  async read(owner: CustomFieldOwner, keys: string[]) {
+    const ownerType = this.ownerTypeOf(owner);
+    authorize("read", this.registration(ownerType).entity);
     if (owner.workspace.id !== this.workspace.id) {
       throw new ForbiddenException();
     }
     parse(z.array(fieldKey).max(128), keys);
     const defs = await this.em.find(CustomFieldDefinition, {
       workspace: owner.workspace.id,
-      entityType,
+      ownerType,
       key: { $in: keys },
     });
     const byKey = new Map(defs.map((d) => [d.key, d]));
@@ -256,14 +257,14 @@ export class CustomFieldService {
       return d ? describe(owner, d) : null;
     });
   }
-  async set(input: SetCustomFieldsInput) {
-    const { entityType, entityId, fields } = input;
-    const registered = this.registration(entityType);
+  async set(input: SetCustomFieldsInputBase) {
+    const { ownerType, ownerId, fields } = input;
+    const registered = this.registration(ownerType);
     authorize("update", registered.entity);
     const patch = async (em: EntityManager) => {
       const owner = await em.findOne(
         registered.entity,
-        { workspace: this.workspace.id, id: parse(z.uuid(), entityId) },
+        { workspace: this.workspace.id, id: parse(z.uuid(), ownerId) },
         { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
       );
       if (!owner) {
@@ -271,7 +272,7 @@ export class CustomFieldService {
       }
       authorize("update", owner);
       registered.beforeUpdate?.(owner, this.authContext);
-      const touched = await this.apply(em, entityType, owner, fields);
+      const touched = await this.apply(em, owner, fields);
       await em.flush();
       return {
         customFields: touched.map((d) => describe(owner, d)),
@@ -290,17 +291,16 @@ export class CustomFieldService {
   /**
    * Applies a patch in the caller's owner transaction, including initial required fields.
    * @param em - Transaction holding the owner row.
-   * @param entityType - Registered resource discriminator.
    * @param owner - New or locked entity.
    * @param input - Changes addressed by definition ID or key.
    * @returns The definitions touched in input order.
    */
   async apply(
     em: EntityManager,
-    entityType: string,
     owner: CustomFieldOwner,
     input: CustomFieldChange[],
   ) {
+    const ownerType = this.ownerTypeOf(owner);
     if (!em.isInTransaction()) {
       throw new Error("Custom field changes require a transaction");
     }
@@ -311,7 +311,7 @@ export class CustomFieldService {
     const workspace = owner.workspace.id;
     const defs = await em.find(
       CustomFieldDefinition,
-      { workspace, entityType },
+      { workspace, ownerType },
       { lockMode: LockMode.PESSIMISTIC_READ, orderBy: { id: "asc" } },
     );
     const byKey = new Map(defs.map((d) => [d.key, d]));
@@ -358,8 +358,8 @@ export class CustomFieldService {
         }
         const source = {
           workspace,
-          sourceEntityType: entityType,
-          sourceEntityId: owner.id,
+          ownerType,
+          ownerId: owner.id,
         };
         // The definition FK also includes workspace_id, already matched by source.
         await em.nativeDelete(CustomFieldReference, {

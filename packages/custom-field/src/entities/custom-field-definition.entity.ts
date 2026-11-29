@@ -8,7 +8,7 @@ import {
 } from "@mikro-orm/decorators/legacy";
 import { Workspace, workspaceScopePolicy } from "@nest-boot/auth";
 import { BaseEntity } from "@nest-boot/database";
-import { Field, ID, ObjectType } from "@nest-boot/graphql";
+import { Field, HideField, ID, ObjectType } from "@nest-boot/graphql";
 import { GraphQLJSONObject } from "graphql-type-json";
 
 import { CustomFieldType } from "../custom-field-type.js";
@@ -16,13 +16,16 @@ import type { Validations } from "../validation.js";
 
 @ObjectType()
 @Entity({ policies: [workspaceScopePolicy()] })
-@Unique({ properties: ["workspace", "entityType", "key"] })
+@Unique({ properties: ["workspace", "ownerType", "key"] })
 @Unique({ properties: ["id", "workspace"] })
 export class CustomFieldDefinition extends BaseEntity {
   @Field(() => ID) declare id: Opt<string>;
   @ManyToOne(() => Workspace, { ref: true, deleteRule: "cascade" })
   workspace!: Ref<Workspace>;
-  @Field(() => String) @Property({ type: t.text }) entityType!: string;
+  // The resolver exposes the enum generated for this application.
+  @HideField()
+  @Property({ type: t.text })
+  ownerType!: string;
   @Field(() => String)
   @Property({
     type: t.text,

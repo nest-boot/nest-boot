@@ -31,19 +31,19 @@ export class CustomFieldValueInput {
   // eslint-disable-next-line nest-boot/graphql-field-config-from-types -- The custom scalar serializes the validated JSON type.
   @Field(() => GraphQLJSON, { nullable: true }) value!: JSONType;
 }
-@InputType()
-export class SetCustomFieldsInput {
-  @Field(() => String) entityType!: string;
-  @Field(() => ID) entityId!: string;
+@InputType({ isAbstract: true })
+export abstract class SetCustomFieldsInputBase {
+  abstract ownerType: string;
+  @Field(() => ID) ownerId!: string;
   @Field(() => [CustomFieldValueInput]) fields!: CustomFieldValueInput[];
 }
 @ObjectType()
 export class SetCustomFieldsPayload {
   @Field(() => [CustomField]) customFields!: CustomField[];
 }
-@InputType()
-export class CreateCustomFieldDefinitionInput {
-  @Field(() => String) entityType!: string;
+@InputType({ isAbstract: true })
+export abstract class CreateCustomFieldDefinitionInputBase {
+  abstract ownerType: string;
   @Field(() => String) key!: string;
   @Field(() => String) name!: string;
   @Field(() => String, { nullable: true }) description?: string | null;

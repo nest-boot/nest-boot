@@ -3,15 +3,16 @@ import { type DynamicModule, Global, Module } from "@nestjs/common";
 import { DiscoveryModule, DiscoveryService } from "@nestjs/core";
 
 import {
-  collectCustomFieldEntities,
-  CUSTOM_FIELD_ENTITIES,
-  CUSTOM_FIELD_FEATURE_ENTITIES,
-  type CustomFieldRegistration,
+  collectCustomFieldOwners,
+  CUSTOM_FIELD_FEATURE_OWNERS,
+  CUSTOM_FIELD_OWNERS,
+  type CustomFieldFeatureOwner,
 } from "./custom-field.registry.js";
 import {
   createCustomFieldResolver,
+  createCustomFieldRootResolver,
   CustomFieldOwnerResolver,
-  CustomFieldResolver,
+  CustomFieldRootResolver,
 } from "./custom-field.resolver.js";
 import { CustomFieldService } from "./custom-field.service.js";
 import { CustomFieldDefinition } from "./entities/custom-field-definition.entity.js";
@@ -33,11 +34,15 @@ class CustomFieldFeatureModule {}
   ],
   providers: [
     {
-      provide: CUSTOM_FIELD_ENTITIES,
+      provide: CUSTOM_FIELD_OWNERS,
       inject: [DiscoveryService],
-      useFactory: collectCustomFieldEntities,
+      useFactory: collectCustomFieldOwners,
     },
-    CustomFieldResolver,
+    {
+      provide: CustomFieldRootResolver,
+      inject: [CUSTOM_FIELD_OWNERS, CustomFieldService],
+      useFactory: createCustomFieldRootResolver,
+    },
     CustomFieldOwnerResolver,
     CustomFieldService,
   ],
@@ -54,19 +59,18 @@ export class CustomFieldModule {
 
   /**
    * Registers the custom field owners provided by a domain module.
-   * @param entities - Resource keys, entity classes and optional update hooks.
+   * @param owners - Entity classes or registrations with an update hook.
    * @returns A feature module with field resolvers for these entities.
    */
-  static forFeature(
-    entities: Record<string, CustomFieldRegistration>,
-  ): DynamicModule {
+  static forFeature(owners: readonly CustomFieldFeatureOwner[]): DynamicModule {
+    const entities = owners.map((owner) =>
+      typeof owner === "function" ? { entity: owner } : owner,
+    );
     return {
       module: CustomFieldFeatureModule,
       providers: [
-        { provide: CUSTOM_FIELD_FEATURE_ENTITIES, useValue: entities },
-        ...Object.values(entities).map(({ entity }) =>
-          createCustomFieldResolver(entity),
-        ),
+        { provide: CUSTOM_FIELD_FEATURE_OWNERS, useValue: entities },
+        ...entities.map(({ entity }) => createCustomFieldResolver(entity)),
       ],
     };
   }
