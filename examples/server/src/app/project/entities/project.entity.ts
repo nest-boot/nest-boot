@@ -2,7 +2,6 @@ import { type Opt, type Ref, t } from '@mikro-orm/core';
 import {
   Entity,
   ManyToOne,
-  PrimaryKey,
   Property,
   Unique,
 } from '@mikro-orm/decorators/legacy';
@@ -13,25 +12,22 @@ import {
 } from '@nest-boot/auth';
 import { Field, ID, ObjectType } from '@nest-boot/graphql';
 import { GraphQLJSONObject } from 'graphql-type-json';
-import { Sonyflake } from 'sonyflake-js';
 
 import { SoftDeletable } from '@/app/common/entities/soft-deletable.entity.js';
 
 @ObjectType()
 @Entity({ policies: [workspaceScopePolicy()] })
-@Unique({ properties: ['id'] })
+@Unique({ properties: ['workspace', 'id'] })
 export class Project extends SoftDeletable {
   @ManyToOne(() => Workspace, {
     ref: true,
-    primary: true,
     fieldName: 'workspace_id',
     deleteRule: 'cascade',
   })
   workspace!: Ref<Workspace>;
 
   @Field(() => ID)
-  @PrimaryKey({ type: t.bigint, autoincrement: false })
-  id: Opt<string> = Sonyflake.next().toString();
+  declare id: Opt<string>;
 
   @Field(() => String)
   @Property({ type: t.text })

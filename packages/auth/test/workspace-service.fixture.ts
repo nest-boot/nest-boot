@@ -10,13 +10,14 @@ import { WorkspaceService } from "../src/workspace/services/workspace.service.js
 import { WorkspaceInvitationService } from "../src/workspace/services/workspace-invitation.service.js";
 import { WorkspaceMemberService } from "../src/workspace/services/workspace-member.service.js";
 import { createTestAuthContext } from "./fixtures/auth-context.fixture.js";
+import { persistedEntity } from "./fixtures/persisted-entity.fixture.js";
 import { mockAuthorization } from "./mock-authorization.js";
 /**
  * Returns workspace fixture with deterministic identifiers.
  * @returns Workspace fixture with deterministic identifiers.
  */
 export function createTestWorkspace(): Workspace {
-  return Object.assign(new Workspace(), {
+  return Object.assign(persistedEntity(new Workspace()), {
     id: "workspace-1",
     name: "Acme",
   });
@@ -26,7 +27,7 @@ export function createTestWorkspace(): Workspace {
  * @returns WorkspaceMember fixture with deterministic identifiers.
  */
 export function createTestWorkspaceMember(): WorkspaceMember {
-  return Object.assign(new WorkspaceMember(), {
+  return Object.assign(persistedEntity(new WorkspaceMember()), {
     id: "member-1",
     roles: ["member"],
     status: "ACTIVE" as const,
@@ -40,14 +41,14 @@ export function createTestWorkspaceMember(): WorkspaceMember {
  * @returns User fixture with deterministic identifiers.
  */
 export function createTestUser(): User {
-  return new User();
+  return persistedEntity(new User());
 }
 /**
  * Returns invitation fixture with deterministic identifiers.
  * @returns WorkspaceInvitation fixture with deterministic identifiers.
  */
 export function createTestWorkspaceInvitation(): WorkspaceInvitation {
-  return Object.assign(new WorkspaceInvitation(), {
+  return Object.assign(persistedEntity(new WorkspaceInvitation()), {
     id: "invitation-1",
     workspace: {
       id: "workspace-1",

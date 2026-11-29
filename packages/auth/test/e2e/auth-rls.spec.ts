@@ -74,7 +74,7 @@ describe("Auth services and native RLS boundaries", () => {
     );
     await orm.schema.create();
     await orm.em.fork().insert(Workspace, {
-      id: "1",
+      id: "00000000-0000-4000-8000-000000000001",
       name: "Workspace boundary fixture",
       slug: "workspace-boundary-fixture",
     });
@@ -581,7 +581,9 @@ describe("Auth services and native RLS boundaries", () => {
                     password: "password",
                   })
                 : operation === "impersonate"
-                  ? service.impersonateUser("123")
+                  ? service.impersonateUser(
+                      "00000000-0000-4000-8000-000000000123",
+                    )
                   : service.stopImpersonating();
         await expect(invoke()).rejects.toThrow(
           "Change request authentication outside an active transaction",
@@ -617,6 +619,7 @@ describe("Auth services and native RLS boundaries", () => {
       expect(await em.nativeDelete(Verification, verification.id)).toBe(0);
       await expect(
         em.insert(Verification, {
+          id: randomUUID(),
           identifier: randomUUID(),
           value: "denied",
           expiresAt: new Date(),
@@ -1095,7 +1098,10 @@ describe("Auth services and native RLS boundaries", () => {
     "applies native database identity directly from AuthMiddleware for %s",
     async (kind) => {
       const admin = orm.em.fork();
-      const workspace = await admin.findOneOrFail(Workspace, "1");
+      const workspace = await admin.findOneOrFail(
+        Workspace,
+        "00000000-0000-4000-8000-000000000001",
+      );
       const user = admin.create(User, {
         name: kind,
         email: `${kind}@example.test`,
@@ -1128,7 +1134,10 @@ describe("Auth services and native RLS boundaries", () => {
           : {
               session: {
                 role: "anonymous",
-                variables: { "app.auth.workspace.id": "1" },
+                variables: {
+                  "app.auth.workspace.id":
+                    "00000000-0000-4000-8000-000000000001",
+                },
               },
             },
       );
@@ -1163,7 +1172,7 @@ describe("Auth services and native RLS boundaries", () => {
       );
       const request = {
         headers: {
-          "x-workspace": "1",
+          "x-workspace": "00000000-0000-4000-8000-000000000001",
           ...(kind.endsWith("key") ? { authorization: "Bearer sk-key" } : {}),
         },
       } as unknown as Request;
@@ -1182,18 +1191,28 @@ describe("Auth services and native RLS boundaries", () => {
             role: kind === "anonymous" ? "anonymous" : "authenticated",
             app_user: hasUser ? user.id : "",
             app_workspace:
-              kind === "anonymous" || kind === "non-member" ? "" : "1",
+              kind === "anonymous" || kind === "non-member"
+                ? ""
+                : "00000000-0000-4000-8000-000000000001",
             app_member: member?.id ?? "",
           },
         ]);
         if (kind === "anonymous") {
           expect(
-            await em.nativeUpdate(Workspace, "1", { name: "Denied" }),
+            await em.nativeUpdate(
+              Workspace,
+              "00000000-0000-4000-8000-000000000001",
+              { name: "Denied" },
+            ),
           ).toBe(0);
         } else {
-          expect(await em.nativeUpdate(Workspace, "1", { name: kind })).toBe(
-            kind === "non-member" ? 0 : 1,
-          );
+          expect(
+            await em.nativeUpdate(
+              Workspace,
+              "00000000-0000-4000-8000-000000000001",
+              { name: kind },
+            ),
+          ).toBe(kind === "non-member" ? 0 : 1);
           if (hasUser) {
             expect(
               await em.nativeUpdate(User, user.id, { name: `${kind}-updated` }),
@@ -1575,7 +1594,10 @@ describe("Auth services and native RLS boundaries", () => {
 
   it("persists member permissions across isolated auth forks without flushing unrelated changes", async () => {
     const admin = orm.em.fork();
-    const workspace = await admin.findOneOrFail(Workspace, "1");
+    const workspace = await admin.findOneOrFail(
+      Workspace,
+      "00000000-0000-4000-8000-000000000001",
+    );
     const originalName = workspace.name;
     const user = admin.create(User, {
       name: "Permission target",
@@ -1655,8 +1677,8 @@ describe("Auth services and native RLS boundaries", () => {
   });
 
   describe("API-key owner policy boundaries", () => {
-    const userId = "900001";
-    const foreignId = "900002";
+    const userId = "00000000-0000-4000-8000-000000900001";
+    const foreignId = "00000000-0000-4000-8000-000000900002";
     const probeRole = "api_key_rls_probe";
     const anonymousProbeRole = "api_key_anonymous_rls_probe";
     let keys: ApiKey[];
@@ -1791,13 +1813,21 @@ describe("Auth services and native RLS boundaries", () => {
           }
         }
         await expect(
-          em.execute(`insert into ${table} (name, key) values (?, ?)`, [
-            "No owner",
-            randomUUID(),
-          ]),
+          em.execute(
+            `insert into ${table} (id, name, key) values (gen_random_uuid(), ?, ?)`,
+            ["No owner", randomUUID()],
+          ),
         ).rejects.toThrow(/not-null constraint/i);
-        const retainedId = ownerType === "user" ? "900199" : "900200";
-        await insertKey(em, retainedId, ownerType, "999999999");
+        const retainedId =
+          ownerType === "user"
+            ? "00000000-0000-4000-8000-000000900199"
+            : "00000000-0000-4000-8000-000000900200";
+        await insertKey(
+          em,
+          retainedId,
+          ownerType,
+          "00000000-0000-4000-8000-000999999999",
+        );
         expect(await em.count(ApiKey, retainedId)).toBe(1);
         await em.nativeDelete(ApiKey, retainedId);
         const otherType = ownerType === "user" ? "workspace_member" : "user";
@@ -1887,7 +1917,12 @@ describe("Auth services and native RLS boundaries", () => {
       ).toBe(0);
       expect(await anonymous.nativeDelete(ApiKey, keys[0].id)).toBe(0);
       await expect(
-        insertKey(anonymous, "900100", "user", userId),
+        insertKey(
+          anonymous,
+          "00000000-0000-4000-8000-000000900100",
+          "user",
+          userId,
+        ),
       ).rejects.toThrow(/row.level security/i);
     });
 
@@ -1900,7 +1935,10 @@ describe("Auth services and native RLS boundaries", () => {
             ownerType === "workspace_member" ? userId : "",
         });
         const otherType = ownerType === "user" ? "workspace_member" : "user";
-        const id = ownerType === "user" ? "900101" : "900102";
+        const id =
+          ownerType === "user"
+            ? "00000000-0000-4000-8000-000000900101"
+            : "00000000-0000-4000-8000-000000900102";
         try {
           await expect(insertKey(em, id, otherType, userId)).rejects.toThrow(
             /row.level security/i,
@@ -2028,6 +2066,7 @@ describe("Auth services and native RLS boundaries", () => {
         const em = scoped(current.id, identity === "user" ? user.id : "");
         await expect(
           em.insert(WorkspaceMember, {
+            id: randomUUID(),
             user: user.id,
             workspace: unrelated.id,
             name: "WorkspaceMember profile",
@@ -2130,7 +2169,7 @@ describe("Auth services and native RLS boundaries", () => {
           ).toBeNull();
           expect(
             await invitationServiceFor(
-              scoped("", "999999999"),
+              scoped("", "00000000-0000-4000-8000-000999999999"),
             ).getWorkspaceInvitation(foreignWorkspaceInvitation.id),
           ).toBeNull();
           expect(
@@ -2142,7 +2181,7 @@ describe("Auth services and native RLS boundaries", () => {
           ).toContain(foreignWorkspaceInvitation.id);
           // Even an authorized service caller cannot override the database identity.
           const hidden = await invitationServiceFor(
-            scoped("", "999999999"),
+            scoped("", "00000000-0000-4000-8000-000999999999"),
           ).getWorkspaceInvitationConnectionByUser(user, { first: 20 });
           expect(hidden.edges).toEqual([]);
           expect(hidden.edges.length).toBe(0);
@@ -2194,7 +2233,7 @@ describe("Auth services and native RLS boundaries", () => {
       const em = scoped("");
       const name = "Must roll back";
       const missingUser = Object.assign(new User(), {
-        id: "9223372036854775807",
+        id: "00000000-0000-4000-8000-036854775807",
         name: "Missing",
         email: "missing@example.test",
       });
@@ -2221,16 +2260,17 @@ describe("Auth services and native RLS boundaries", () => {
       const em = scoped("");
       await expect(
         em.insert(Workspace, {
+          id: randomUUID(),
           name: "Direct insert is denied",
           slug: "direct-insert",
         }),
       ).rejects.toThrow(/row.level security/i);
       // Check SQL without RETURNING too: no request-role INSERT policy exists.
       await expect(
-        em.execute("insert into workspace (name, slug) values (?, ?)", [
-          "Direct insert without returning is denied",
-          "direct-insert-sql",
-        ]),
+        em.execute(
+          "insert into workspace (id, name, slug) values (gen_random_uuid(), ?, ?)",
+          ["Direct insert without returning is denied", "direct-insert-sql"],
+        ),
       ).rejects.toThrow(/row.level security/i);
     });
 
@@ -2312,7 +2352,7 @@ describe("Auth services and native RLS boundaries", () => {
         const insert = () =>
           table === "workspace_member"
             ? em.execute(
-                "insert into workspace_member (workspace_id, user_id, name) values (?, ?, ?)",
+                "insert into workspace_member (id, workspace_id, user_id, name) values (gen_random_uuid(), ?, ?, ?)",
                 [
                   targetWorkspace.id,
                   identity === "other-member" ? user.id : otherUser.id,
@@ -2402,6 +2442,7 @@ describe("Auth services and native RLS boundaries", () => {
         ).toBe("");
         await expect(
           em.insert(WorkspaceMember, {
+            id: randomUUID(),
             workspace: workspace.id,
             name: "WorkspaceMember profile",
           }),
@@ -2688,11 +2729,11 @@ describe("Auth services and native RLS boundaries", () => {
     );
     for (const [sql, params] of [
       [
-        "insert into workspace_member (workspace_id, name) values (?, ?)",
+        "insert into workspace_member (id, workspace_id, name) values (gen_random_uuid(), ?, ?)",
         [workspace.id, "Missing user"],
       ],
       [
-        "insert into workspace_member (workspace_id, user_id) values (?, ?)",
+        "insert into workspace_member (id, workspace_id, user_id) values (gen_random_uuid(), ?, ?)",
         [workspace.id, user.id],
       ],
     ] as const) {

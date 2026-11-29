@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
-import { bigintIdSchema } from '@/app/common/schemas/bigint-id.schema.js';
+import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 
 export const commentToolResultSchema = z.object({
-  id: bigintIdSchema,
+  id: uuidIdSchema,
   body: z.string(),
 });

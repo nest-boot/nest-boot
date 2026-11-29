@@ -12,6 +12,7 @@ import { expectTypeOf, type Mocked } from "vitest";
 import { createTestAuthContext } from "../../../test/fixtures/auth-context.fixture.js";
 import { withIdentity } from "../../../test/fixtures/conditional-authorization.fixture.js";
 import { withAuthTestFeatures } from "../../../test/fixtures/enabled-auth-features.fixture.js";
+import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture.js";
 import { mockAuthorization } from "../../../test/mock-authorization.js";
 import { mockRlsContext } from "../../../test/mock-rls-context.js";
 import { type CreateUserOptions } from "../../admin/interfaces/create-user-options.interface.js";
@@ -54,8 +55,11 @@ describe("UserService", () => {
   });
   it("records the final API-key use atomically before self-ban clears authentication", async () => {
     const { service, em } = createService();
-    const user = Object.assign(new User(), { id: "self", banned: false });
-    const key = Object.assign(new UserApiKey(new ApiKey()), {
+    const user = Object.assign(persistedEntity(new User()), {
+      id: "self",
+      banned: false,
+    });
+    const key = Object.assign(new UserApiKey(persistedEntity(new ApiKey())), {
       id: "key",
       user: ref(User, user),
       lastUsedAt: null,
@@ -88,7 +92,7 @@ describe("UserService", () => {
   });
   it("finishes password hashing before acquiring a transaction", async () => {
     const { service, em, hash } = createService();
-    const user = Object.assign(new User(), { id: "user" });
+    const user = Object.assign(persistedEntity(new User()), { id: "user" });
     let resolveHash!: (value: string) => void;
     hash.mockReturnValueOnce(
       new Promise<string>((resolve) => {
@@ -114,7 +118,7 @@ describe("UserService", () => {
     "revokes %s identity only after a ban commits",
     async (target) => {
       const { service, em } = createService();
-      const user = Object.assign(new User(), {
+      const user = Object.assign(persistedEntity(new User()), {
         id: "target",
         banned: false,
         banReason: null,
@@ -123,8 +127,8 @@ describe("UserService", () => {
       const current =
         target === "self"
           ? user
-          : Object.assign(new User(), { id: "impersonated" });
-      const session = Object.assign(new Session(), {
+          : Object.assign(persistedEntity(new User()), { id: "impersonated" });
+      const session = Object.assign(persistedEntity(new Session()), {
         user: current,
         impersonatedBy: target === "impersonator" ? user : null,
       });
@@ -156,13 +160,15 @@ describe("UserService", () => {
         permissions: ["user:delete"],
         roles: { admin: ["user:delete"], user: [] },
       });
-      const current = Object.assign(new User(), {
+      const current = Object.assign(persistedEntity(new User()), {
         id: "self",
         roles: field === "roles" ? ["admin"] : ["user"],
         permissions: field === "permissions" ? ["user:delete"] : [],
       });
       const stored =
-        field === "permissions" ? current : Object.assign(new User(), current);
+        field === "permissions"
+          ? current
+          : Object.assign(persistedEntity(new User()), current);
       em.findOne.mockResolvedValue(stored);
       mockRlsContext(em).variables = {
         "app.auth.user.id": current.id,
@@ -219,14 +225,16 @@ describe("UserService", () => {
         image: "avatar.png",
         name: "Original",
       };
-      const current = Object.assign(new User(), {
+      const current = Object.assign(persistedEntity(new User()), {
         id: "self",
         roles: ["admin"],
         permissions: [],
         ...previous,
       });
       const stored =
-        target === "entity" ? current : Object.assign(new User(), current);
+        target === "entity"
+          ? current
+          : Object.assign(persistedEntity(new User()), current);
       em.findOne.mockResolvedValue(stored);
       await RequestContext.run(
         new RequestContext({ type: "test" }),
@@ -265,8 +273,8 @@ describe("UserService", () => {
   );
   it("keeps the caller's identity when updating another user inside a transaction", async () => {
     const { service, em } = createService();
-    const current = Object.assign(new User(), { id: "self" });
-    const other = Object.assign(new User(), {
+    const current = Object.assign(persistedEntity(new User()), { id: "self" });
+    const other = Object.assign(persistedEntity(new User()), {
       id: "other",
       emailVerified: true,
     });
@@ -305,7 +313,7 @@ describe("UserService", () => {
       banReason: "Expired",
       banExpiresAt: new Date(0),
     };
-    const user = Object.assign(new User(), {
+    const user = Object.assign(persistedEntity(new User()), {
       id: "self",
       roles: ["admin"],
       permissions: [],
@@ -337,7 +345,7 @@ describe("UserService", () => {
   });
   it("loads mutation targets by ID without requiring user:read and preserves RLS", async () => {
     const { service, em, authorization } = createService();
-    const user = Object.assign(new User(), { id: "target" });
+    const user = Object.assign(persistedEntity(new User()), { id: "target" });
     em.findOne.mockResolvedValue(user);
     const session = mockRlsContext(em);
     await service.updateUser(user.id, { name: "Updated" });
@@ -366,7 +374,7 @@ describe("UserService", () => {
       permissions: ["user:read", "user:delete"],
       roles: { reader: ["user:read"], administrator: ["user:delete"] },
     });
-    const user = Object.assign(new User(), {
+    const user = Object.assign(persistedEntity(new User()), {
       roles: ["reader"],
       permissions: [],
     });
@@ -507,7 +515,9 @@ describe("UserService", () => {
         throw new Error("Unexpected entity in credential user creation");
       }
       const entity = Object.assign(
-        Entity === User ? new User() : new Account(),
+        Entity === User
+          ? persistedEntity(new User())
+          : persistedEntity(new Account()),
         input,
       );
       if (Entity === User) {
@@ -553,13 +563,13 @@ describe("UserService", () => {
     );
     expect(
       service.getEffectiveUserPermissions(
-        Object.assign(new User(), { roles: undefined }),
+        Object.assign(persistedEntity(new User()), { roles: undefined }),
       ),
     ).toEqual([]);
   });
   it("gets and updates configured user entities", async () => {
     const { authorization, em, service } = createService();
-    const user = Object.assign(new User(), { id: "user-1" });
+    const user = Object.assign(persistedEntity(new User()), { id: "user-1" });
     em.findOne.mockResolvedValue(user);
     await expect(service.getUser("user-1")).resolves.toBe(user);
     await expect(service.updateUser(user, { name: "Renamed" })).resolves.toBe(
@@ -579,7 +589,9 @@ describe("UserService", () => {
   });
   it("normalizes email addresses when updating a user", async () => {
     const { authorization, em, service } = createService();
-    const user = Object.assign(new User(), { email: "old@example.com" });
+    const user = Object.assign(persistedEntity(new User()), {
+      email: "old@example.com",
+    });
     await service.updateUser(user, { email: " New@Example.com " });
     expect(em.assign).toHaveBeenCalledWith(user, {
       email: "new@example.com",
@@ -589,7 +601,7 @@ describe("UserService", () => {
   });
   it("ignores omitted DTO fields without requiring email permission or clearing profile values", async () => {
     const { authorization, em, service } = createService();
-    const user = Object.assign(new User(), {
+    const user = Object.assign(persistedEntity(new User()), {
       name: "Original",
       email: "original@example.com",
       emailVerified: true,
@@ -613,7 +625,7 @@ describe("UserService", () => {
   });
   it("only updates documented user fields", async () => {
     const { em, service } = createService();
-    const user = Object.assign(new User(), { id: "user-1" });
+    const user = Object.assign(persistedEntity(new User()), { id: "user-1" });
     for (const field of ["id", "createdAt", "banned", "locale"]) {
       await expect(
         service.updateUser(user, { [field]: "overwritten" }),
@@ -624,7 +636,9 @@ describe("UserService", () => {
   });
   it("requires set-email permission when changing email verification", async () => {
     const { authorization, service } = createService();
-    const user = Object.assign(new User(), { emailVerified: false });
+    const user = Object.assign(persistedEntity(new User()), {
+      emailVerified: false,
+    });
     await service.updateUser(user, { emailVerified: true });
     expect(authorization.authorize).toHaveBeenCalledWith("set-email", user);
   });
@@ -633,7 +647,7 @@ describe("UserService", () => {
       permissions: ["User:READ", "user:read"],
       roles: { user: [] },
     });
-    const user = new User();
+    const user = persistedEntity(new User());
     await service.setUserPermissions(user, ["User:READ"]);
     expect(user.permissions).toEqual(["User:READ"]);
     expect(
@@ -658,7 +672,7 @@ describe("UserService", () => {
       }),
     ).rejects.toThrow("User contains unknown permissions: workspace:update");
     expect(em.create).not.toHaveBeenCalled();
-    const user = new User();
+    const user = persistedEntity(new User());
     await expect(
       service.setUserPermissions(user, ["user:read", "user:read"]),
     ).rejects.toThrow("User contains duplicate permissions: user:read");
@@ -669,7 +683,7 @@ describe("UserService", () => {
   });
   it("gets a configured user by normalized email", async () => {
     const { em, service } = createService();
-    const user = Object.assign(new User(), {
+    const user = Object.assign(persistedEntity(new User()), {
       email: "alice@example.com",
       id: "user-1",
     });
@@ -695,7 +709,7 @@ describe("UserService", () => {
         user: [],
       },
     });
-    const user = Object.assign(new User(), {
+    const user = Object.assign(persistedEntity(new User()), {
       permissions: ["session:read"],
       roles: ["user"],
     });
@@ -760,17 +774,21 @@ describe("UserService", () => {
       roles: { admin: [], superadmin: [], user: [] },
     });
     expect(
-      service.isAdmin(Object.assign(new User(), { roles: ["auditor"] })),
+      service.isAdmin(
+        Object.assign(persistedEntity(new User()), { roles: ["auditor"] }),
+      ),
     ).toBe(false);
     expect(
       service.isAdmin(
-        Object.assign(new User(), { roles: ["auditor", "superadmin"] }),
+        Object.assign(persistedEntity(new User()), {
+          roles: ["auditor", "superadmin"],
+        }),
       ),
     ).toBe(true);
   });
   it("resolves administration targets by ID with action permissions, not user:read", async () => {
     const { em, service, authorization } = createService();
-    const user = Object.assign(new User(), { id: "user-1" });
+    const user = Object.assign(persistedEntity(new User()), { id: "user-1" });
     em.findOne.mockResolvedValue(user);
     await service.banUser(user.id);
     await service.unbanUser(user.id);
@@ -792,7 +810,7 @@ describe("UserService", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-09-02T00:00:00Z"));
     const { em, service } = createService();
-    const user = new User();
+    const user = persistedEntity(new User());
     em.nativeDelete.mockResolvedValue(1);
     await service.banUser(user, {
       banExpiresIn: 3600,
@@ -815,7 +833,7 @@ describe("UserService", () => {
     "rejects an invalid ban lifetime of %s seconds",
     async (banExpiresIn) => {
       const { em, service } = createService();
-      const user = new User();
+      const user = persistedEntity(new User());
       await expect(service.banUser(user, { banExpiresIn })).rejects.toThrow(
         "Ban duration must be a positive integer",
       );
@@ -826,11 +844,11 @@ describe("UserService", () => {
   );
   it("creates and restores impersonation sessions", async () => {
     const { em, service } = createService();
-    const administrator = Object.assign(new User(), {
+    const administrator = Object.assign(persistedEntity(new User()), {
       id: "admin-1",
       roles: ["admin"],
     });
-    const user = Object.assign(new User(), { id: "user-1" });
+    const user = Object.assign(persistedEntity(new User()), { id: "user-1" });
     const impersonation = await service.impersonateUser(administrator, user, {
       ipAddress: "127.0.0.1",
     });
@@ -845,8 +863,10 @@ describe("UserService", () => {
   });
   it("checks the scoped ability when impersonating an administrator", async () => {
     const { authorization, service } = createService();
-    const target = Object.assign(new User(), { roles: ["admin"] });
-    const administrator = Object.assign(new User(), {
+    const target = Object.assign(persistedEntity(new User()), {
+      roles: ["admin"],
+    });
+    const administrator = Object.assign(persistedEntity(new User()), {
       roles: ["admin"],
     });
     vi.mocked(authorization.authorize).mockImplementation((action) => {
@@ -870,14 +890,17 @@ describe("UserService", () => {
   });
   it("revokes an impersonation session instead of restoring a banned administrator", async () => {
     const { em, service } = createService();
-    const administrator = Object.assign(new User(), {
+    const administrator = Object.assign(persistedEntity(new User()), {
       banned: true,
       banExpiresAt: null,
       id: "admin-1",
     });
-    const user = Object.assign(new User(), { id: "user-1" });
+    const user = Object.assign(persistedEntity(new User()), { id: "user-1" });
     const impersonation = await service.impersonateUser(
-      Object.assign(new User(), { id: "issuer-1", roles: ["admin"] }),
+      Object.assign(persistedEntity(new User()), {
+        id: "issuer-1",
+        roles: ["admin"],
+      }),
       user,
     );
     impersonation.session.impersonatedBy = ref(User, administrator);
@@ -897,18 +920,18 @@ describe("UserService", () => {
   });
   it("rejects banned targets and handles incomplete impersonation state", async () => {
     const { em, service } = createService();
-    const administrator = Object.assign(new User(), {
+    const administrator = Object.assign(persistedEntity(new User()), {
       id: "admin-1",
       roles: ["admin"],
     });
-    const bannedUser = Object.assign(new User(), {
+    const bannedUser = Object.assign(persistedEntity(new User()), {
       banned: true,
       id: "user-1",
     });
     await expect(
       service.impersonateUser(administrator, bannedUser),
     ).rejects.toThrow("Banned users cannot be impersonated");
-    const session = new Session();
+    const session = persistedEntity(new Session());
     session.impersonatedBy = null;
     await expect(service.stopImpersonating(session)).resolves.toBeNull();
     session.impersonatedBy = ref(User, administrator);
@@ -919,25 +942,27 @@ describe("UserService", () => {
     const { service, userDeletionService } = createService();
     const error = new Error("database unavailable");
     userDeletionService.deleteUser.mockRejectedValue(error);
-    await expect(service.deleteUser(new User())).rejects.toBe(error);
+    await expect(service.deleteUser(persistedEntity(new User()))).rejects.toBe(
+      error,
+    );
   });
   it("delegates user deletion to the transactional deletion coordinator", async () => {
     const { service, userDeletionService } = createService();
-    const user = Object.assign(new User(), { id: "user-1" });
+    const user = Object.assign(persistedEntity(new User()), { id: "user-1" });
     await expect(service.deleteUser(user)).resolves.toBe(user);
     expect(userDeletionService.deleteUser).toHaveBeenCalledWith("user-1");
   });
   it("does not report success when the user disappears before deletion", async () => {
     const { service, userDeletionService } = createService();
     userDeletionService.deleteUser.mockResolvedValue(null);
-    await expect(service.deleteUser(new User())).rejects.toBeInstanceOf(
-      NotFoundException,
-    );
+    await expect(
+      service.deleteUser(persistedEntity(new User())),
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
   it("sets an existing credential password or creates the account", async () => {
     const { em, hash, service } = createService();
-    const user = Object.assign(new User(), { id: "user-1" });
-    const account = Object.assign(new Account(), {
+    const user = Object.assign(persistedEntity(new User()), { id: "user-1" });
+    const account = Object.assign(persistedEntity(new Account()), {
       password: "old-hash",
     });
     hash.mockResolvedValueOnce("new-hash").mockResolvedValueOnce("first-hash");
@@ -957,7 +982,7 @@ describe("UserService", () => {
   });
   it("accepts shorter passwords only when the configured minimum permits them", async () => {
     const { hash, service } = createService(true, {}, { minPasswordLength: 6 });
-    const user = new User();
+    const user = persistedEntity(new User());
     hash.mockResolvedValue("password-hash");
     await service.createUser({
       email: "alice@example.com",
@@ -983,7 +1008,7 @@ describe("UserService", () => {
       {},
       { maxPasswordLength: 16, minPasswordLength: 12 },
     );
-    const user = new User();
+    const user = persistedEntity(new User());
     await expect(
       service.createUser({
         email: "alice@example.com",
@@ -1008,7 +1033,7 @@ describe("UserService", () => {
   });
   it("checks flattened permissions without an admin plugin", () => {
     const { service } = createService();
-    const user = Object.assign(new User(), {
+    const user = Object.assign(persistedEntity(new User()), {
       permissions: ["user:read", "session:revoke"],
     });
     expect(
@@ -1027,7 +1052,7 @@ describe("UserService", () => {
     "rejects own %s changes inside an outer transaction before modifying the identity",
     async (field) => {
       const { service, em } = createService();
-      const user = Object.assign(new User(), {
+      const user = Object.assign(persistedEntity(new User()), {
         id: "self",
         roles: ["admin"],
         permissions: ["user:delete"],
@@ -1192,7 +1217,9 @@ describe("conditional authorization", () => {
                       })
                     : kind === "session"
                       ? sessionService.getSessionConnectionByUser(
-                          Object.assign(new User(), { id: "other" }),
+                          Object.assign(persistedEntity(new User()), {
+                            id: "other",
+                          }),
                           { first: 1 },
                         )
                       : kind === "user-invitation"
@@ -1316,7 +1343,7 @@ describe("conditional authorization", () => {
                 : kind === "member"
                   ? workspaceMemberService.addWorkspaceMember(
                       workspace,
-                      Object.assign(new User(), {
+                      Object.assign(persistedEntity(new User()), {
                         id: "invitee",
                         name: "blocked",
                         email: "new@example.com",

@@ -3,13 +3,11 @@ import {
   Entity,
   Index,
   ManyToOne,
-  PrimaryKey,
   Property,
 } from '@mikro-orm/decorators/legacy';
 import { Workspace, workspaceScopePolicy } from '@nest-boot/auth';
 import { Field, ID, ObjectType } from '@nest-boot/graphql';
 import { GraphQLJSONObject } from 'graphql-type-json';
-import { Sonyflake } from 'sonyflake-js';
 
 import { Audited } from '@/app/common/entities/audited.entity.js';
 import { createDeleteFileReferencesTrigger } from '@/app/file/utils/create-delete-file-references-trigger.util.js';
@@ -35,8 +33,7 @@ const issueMatchesWorkspace = `exists (select 1 from public.issue
 @Index({ properties: ['issue', 'createdAt'] })
 export class Comment extends Audited {
   @Field(() => ID)
-  @PrimaryKey({ type: t.bigint, autoincrement: false })
-  id: Opt<string> = Sonyflake.next().toString();
+  declare id: Opt<string>;
 
   @Field(() => String)
   @Property({ type: t.text })
@@ -53,10 +50,8 @@ export class Comment extends Audited {
   issue!: Ref<Issue>;
 
   @Field(() => Date)
-  @Property({ type: t.datetime })
-  createdAt: Opt<Date> = new Date();
+  declare createdAt: Opt<Date>;
 
   @Field(() => Date)
-  @Property({ type: t.datetime, onUpdate: () => new Date() })
-  updatedAt: Opt<Date> = new Date();
+  declare updatedAt: Opt<Date>;
 }

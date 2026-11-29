@@ -1,6 +1,6 @@
 import { EntityManager, ref } from "@mikro-orm/core";
 import { RequestContext } from "@nest-boot/request-context";
-import { it as baseIt, type Mocked } from "vitest";
+import { it as baseIt, type Mock, type Mocked } from "vitest";
 
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
 import { UserApiKeyService } from "../../src/api-key/services/user-api-key.service.js";
@@ -16,13 +16,14 @@ import { WorkspaceMemberService } from "../../src/workspace/services/workspace-m
 import { createTestAuthContext } from "./auth-context.fixture.js";
 import { createTestApiKeyService } from "./auth-context.fixture.js";
 import { withAuthTestFeatures } from "./enabled-auth-features.fixture.js";
+import { persistedEntity } from "./persisted-entity.fixture.js";
 
 /**
  * Returns workspace fixture with deterministic identifiers.
  * @returns Workspace fixture with deterministic identifiers.
  */
 export function createTestWorkspace(): Workspace {
-  return Object.assign(new Workspace(), {
+  return Object.assign(persistedEntity(new Workspace()), {
     id: "workspace-1",
     name: "Acme",
   });
@@ -33,7 +34,7 @@ export function createTestWorkspace(): Workspace {
  * @returns User fixture with deterministic identifiers.
  */
 export function createTestUser(): User {
-  return Object.assign(new User(), {
+  return Object.assign(persistedEntity(new User()), {
     id: "user-1",
     name: "Alice",
     email: "alice@example.com",
@@ -46,7 +47,7 @@ export function createTestUser(): User {
  * @returns WorkspaceMember fixture with deterministic identifiers.
  */
 export function createTestWorkspaceMember(): WorkspaceMember {
-  return Object.assign(new WorkspaceMember(), {
+  return Object.assign(persistedEntity(new WorkspaceMember()), {
     id: "member-1",
     roles: ["owner"],
     status: "ACTIVE",
@@ -63,7 +64,7 @@ export function createTestWorkspaceMember(): WorkspaceMember {
  * @returns Api key fixture with deterministic identifiers.
  */
 export function createTestApiKey(): ApiKey {
-  return Object.assign(new ApiKey(), {
+  return Object.assign(persistedEntity(new ApiKey()), {
     id: "api-key-1",
     name: "Deploy key",
     start: "sk012345",
@@ -108,6 +109,13 @@ export function createService(
     "apiKey" | "user" | "workspace" | "buildAbility"
   > = {},
 ) {
+  const writeQuery: Record<"update" | "where" | "returning" | "execute", Mock> =
+    {
+      update: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+      returning: vi.fn().mockReturnThis(),
+      execute: vi.fn().mockResolvedValue({ updatedAt: new Date() }),
+    };
   const em = {
     setSessionContext: vi.fn(),
     getContext: vi.fn().mockReturnThis(),
@@ -115,13 +123,16 @@ export function createService(
       vi.fn<() => import("@mikro-orm/core").SessionContext | undefined>(),
     isInTransaction: vi.fn(() => false),
     fork: vi.fn(),
-    create: vi.fn((_entity, data) => Object.assign(new _entity(), data)),
+    create: vi.fn((_entity, data) =>
+      Object.assign(persistedEntity(new _entity()), data),
+    ),
     findOne: vi.fn(),
     populate: vi.fn().mockImplementation((entity) => Promise.resolve(entity)),
     refreshOrFail: vi.fn((entity) => Promise.resolve(entity)),
+    applyFilters: vi.fn((_entity, where) => Promise.resolve(where)),
     createQueryBuilder: vi.fn(() => ({
+      ...writeQuery,
       select: vi.fn().mockReturnThis(),
-      where: vi.fn().mockReturnThis(),
       toRaw: vi.fn().mockReturnValue("member-query"),
     })),
     nativeUpdate: vi.fn().mockResolvedValue(1),
@@ -165,6 +176,7 @@ export function createService(
     ),
   );
   return {
+    writeQuery,
     authorization,
     em,
     service: {

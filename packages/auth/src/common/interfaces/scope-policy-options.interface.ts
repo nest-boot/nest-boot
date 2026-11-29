@@ -2,7 +2,7 @@ import type { PolicyDef } from "@mikro-orm/core";
 
 /** Configuration for native user/workspace RLS policy factories. */
 export interface ScopePolicyOptions {
-  /** Database cast for the session identifier. Defaults to bigint. */
+  /** Database cast for the session identifier. Defaults to uuid. */
   type?: "bigint" | "integer" | "uuid" | "text";
   /** Entity property name, not a SQL column. Defaults to user or workspace. */
   property?: string;

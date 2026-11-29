@@ -1,8 +1,8 @@
 import { BadRequestException, type PipeTransform } from '@nestjs/common';
 
-import { bigintIdSchema } from '../schemas/bigint-id.schema.js';
+import { uuidIdSchema } from '../schemas/uuid-id.schema.js';
 
-export class BigintIdPipe implements PipeTransform {
+export class UuidIdPipe implements PipeTransform {
   constructor(private readonly options: { optional?: boolean } = {}) {}
 
   transform(value: unknown): string | null | undefined {
@@ -10,9 +10,9 @@ export class BigintIdPipe implements PipeTransform {
       return value === null ? null : undefined;
     }
 
-    const parsed = bigintIdSchema.safeParse(value);
+    const parsed = uuidIdSchema.safeParse(value);
     if (!parsed.success) {
-      throw new BadRequestException('Expected a positive bigint ID');
+      throw new BadRequestException('Expected a UUID');
     }
     return parsed.data;
   }

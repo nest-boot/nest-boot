@@ -4,7 +4,7 @@ import { toZodSchema } from '@nest-boot/validator';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 
-import { bigintIdSchema } from '@/app/common/schemas/bigint-id.schema.js';
+import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 import { MoveWorkflowStateInput } from '@/app/workflow-state/dtos/move-workflow-state.input.js';
 import { WorkflowStateService } from '@/app/workflow-state/services/workflow-state.service.js';
 
@@ -15,7 +15,7 @@ import {
 } from '../utils/to-workflow-state-tool-result.util.js';
 
 const inputSchema = z.strictObject({
-  id: bigintIdSchema,
+  id: uuidIdSchema,
   input: toZodSchema(MoveWorkflowStateInput).strict(),
 });
 

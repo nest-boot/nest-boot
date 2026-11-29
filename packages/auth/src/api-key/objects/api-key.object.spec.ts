@@ -1,5 +1,6 @@
 import { ref } from "@mikro-orm/core";
 
+import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture.js";
 import { AuthAbility } from "../../common/auth.ability.js";
 import { User } from "../../core/entities/user.entity.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
@@ -13,8 +14,8 @@ import { WorkspaceApiKey } from "./workspace-api-key.object.js";
 
 describe("credential DTO authorization boundaries", () => {
   it("evaluates workspace and member conditions against the current concrete identity", () => {
-    const workspace = new Workspace();
-    const member = Object.assign(new WorkspaceMember(), {
+    const workspace = persistedEntity(new Workspace());
+    const member = Object.assign(persistedEntity(new WorkspaceMember()), {
       workspace: ref(Workspace, workspace),
     });
     const key = new WorkspaceApiKey();
@@ -30,8 +31,8 @@ describe("credential DTO authorization boundaries", () => {
     expect(key.user).toBeUndefined();
     expect(key.systemAccount).toBeUndefined();
 
-    const otherWorkspace = new Workspace();
-    const otherMember = Object.assign(new WorkspaceMember(), {
+    const otherWorkspace = persistedEntity(new Workspace());
+    const otherMember = Object.assign(persistedEntity(new WorkspaceMember()), {
       workspace: ref(Workspace, otherWorkspace),
     });
     key.member = ref(WorkspaceMember, otherMember);
@@ -43,8 +44,8 @@ describe("credential DTO authorization boundaries", () => {
   });
 
   it("preserves account-based conditions when native keys become hash-free DTOs", () => {
-    const account = new SystemAccount();
-    const otherAccount = new SystemAccount();
+    const account = persistedEntity(new SystemAccount());
+    const otherAccount = persistedEntity(new SystemAccount());
     const ability = new AuthAbility([
       {
         action: "write",
@@ -53,7 +54,7 @@ describe("credential DTO authorization boundaries", () => {
       },
     ]);
     for (const owner of [account, otherAccount]) {
-      const record = Object.assign(new ApiKey(), {
+      const record = Object.assign(persistedEntity(new ApiKey()), {
         owner: ref(SystemAccount, owner),
         key: "credential-hash",
       });
@@ -67,8 +68,8 @@ describe("credential DTO authorization boundaries", () => {
   });
 
   it("keeps user conditions bound to the assigned user across partial updates", () => {
-    const user = new User();
-    const anotherUser = new User();
+    const user = persistedEntity(new User());
+    const anotherUser = persistedEntity(new User());
     const key = new UserApiKey();
     key.user = user;
     const ability = new AuthAbility([
@@ -89,7 +90,7 @@ describe("credential DTO authorization boundaries", () => {
 
   it("rejects foreign-scope identifiers instead of supplying misleading authorization IDs", () => {
     const key = new UserApiKey();
-    key.user = new User();
+    key.user = persistedEntity(new User());
     expect(() => key.memberId).toThrow("no member owner");
     expect(() => key.workspaceId).toThrow("no member owner");
     expect(() => key.systemAccountId).toThrow("no system-account owner");

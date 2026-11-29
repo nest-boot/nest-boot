@@ -1,17 +1,12 @@
-import { randomUUID } from "node:crypto";
-
-import { type Opt, t } from "@mikro-orm/core";
-import { Entity, PrimaryKey, Property } from "@mikro-orm/decorators/legacy";
+import { t } from "@mikro-orm/core";
+import { Entity, Property } from "@mikro-orm/decorators/legacy";
+import { BaseEntity } from "@nest-boot/database";
 import type { JWK } from "jose";
 
 import type { JwtAlgorithm } from "../types/jwt-algorithm.type.js";
 
 @Entity()
-export class Jwk {
-  /** Primary key (UUID v4, auto-generated). */
-  @PrimaryKey({ type: t.uuid })
-  id: Opt<string> = randomUUID();
-
+export class Jwk extends BaseEntity {
   /** Public JWK including its JWS `alg` parameter. */
   @Property({ type: t.json })
   publicKey!: JWK & { alg: JwtAlgorithm };
@@ -19,10 +14,6 @@ export class Jwk {
   /** Encrypted private key material. */
   @Property({ type: t.text, hidden: true })
   privateKey!: string;
-
-  /** Timestamp when the key was created. */
-  @Property({ type: t.datetime, defaultRaw: "now()" })
-  createdAt: Opt<Date> = new Date();
 
   /** When this key stops signing new tokens. */
   @Property({ type: t.datetime })

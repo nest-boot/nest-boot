@@ -16,7 +16,7 @@ import {
 } from '@nest-boot/graphql';
 import { Count } from '@nest-boot/graphql-connection';
 
-import { BigintIdPipe } from '@/app/common/pipes/bigint-id-pipe.js';
+import { UuidIdPipe } from '@/app/common/pipes/uuid-id-pipe.js';
 import { SoftDeletableEntityResolver } from '@/app/common/resolvers/soft-deletable-entity.resolver.js';
 import { File } from '@/app/file/entities/file.entity.js';
 import { FileMarkdownService } from '@/app/file/services/file-markdown.service.js';
@@ -112,7 +112,7 @@ export class IssueResolver extends SoftDeletableEntityResolver {
   @Query(() => Issue)
   async issue(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new BigintIdPipe()) id: string,
+    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
   ) {
     return await this.issueService.getIssue(workspace, id);
   }
@@ -128,7 +128,7 @@ export class IssueResolver extends SoftDeletableEntityResolver {
   @Mutation(() => Issue)
   async updateIssue(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new BigintIdPipe()) id: string,
+    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
     @Args('input') input: UpdateIssueInput,
   ) {
     return await this.issueService.updateIssue(workspace, id, input);
@@ -137,7 +137,7 @@ export class IssueResolver extends SoftDeletableEntityResolver {
   @Mutation(() => Issue)
   async moveIssue(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new BigintIdPipe()) id: string,
+    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
     @Args('input') input: MoveIssueInput,
   ) {
     return await this.issueService.moveIssue(workspace, id, input);
@@ -146,7 +146,7 @@ export class IssueResolver extends SoftDeletableEntityResolver {
   @Mutation(() => Issue)
   async archiveIssue(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new BigintIdPipe()) id: string,
+    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
   ) {
     return await this.issueService.archiveIssue(workspace, id);
   }
@@ -154,7 +154,7 @@ export class IssueResolver extends SoftDeletableEntityResolver {
   @Mutation(() => Issue)
   async unarchiveIssue(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new BigintIdPipe()) id: string,
+    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
   ) {
     return await this.issueService.unarchiveIssue(workspace, id);
   }
@@ -162,7 +162,7 @@ export class IssueResolver extends SoftDeletableEntityResolver {
   @Mutation(() => ID)
   async deleteIssue(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new BigintIdPipe()) id: string,
+    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
     @Args('permanentlyDelete', { type: () => Boolean, defaultValue: false })
     permanentlyDelete: boolean,
   ) {

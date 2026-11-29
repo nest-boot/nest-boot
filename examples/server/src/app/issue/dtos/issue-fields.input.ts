@@ -2,8 +2,8 @@ import { Field, ID, InputType, Int } from '@nest-boot/graphql';
 import { ZodField } from '@nest-boot/validator';
 import { GraphQLJSONObject } from 'graphql-type-json';
 
-import { bigintIdSchema } from '@/app/common/schemas/bigint-id.schema.js';
 import { metadataSchema } from '@/app/common/schemas/metadata.schema.js';
+import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 
 @InputType({ isAbstract: true })
 export class IssueFieldsInput {
@@ -16,15 +16,15 @@ export class IssueFieldsInput {
   description?: string | null;
 
   @Field(() => ID)
-  @ZodField(bigintIdSchema)
+  @ZodField(uuidIdSchema)
   stateId!: string;
 
   @Field(() => ID, { nullable: true })
-  @ZodField(bigintIdSchema.nullable().optional())
+  @ZodField(uuidIdSchema.nullable().optional())
   projectId?: string | null;
 
   @Field(() => ID, { nullable: true })
-  @ZodField(bigintIdSchema.nullable().optional())
+  @ZodField(uuidIdSchema.nullable().optional())
   assigneeId?: string | null;
 
   @Field(() => String, {

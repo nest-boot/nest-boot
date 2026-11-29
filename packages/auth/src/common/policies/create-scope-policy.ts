@@ -13,7 +13,7 @@ export function createScopePolicy(
   scope: "user" | "workspace",
   options: ScopePolicyOptions,
 ): PolicyDef {
-  const type = options.type ?? "bigint";
+  const type = options.type ?? "uuid";
   const property = options.property ?? scope;
   const command = options.command ?? "all";
   const roles = [...(options.roles ?? ["authenticated"])];

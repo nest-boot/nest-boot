@@ -5,7 +5,7 @@ import { toZodSchema } from '@nest-boot/validator';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 
-import { bigintIdSchema } from '@/app/common/schemas/bigint-id.schema.js';
+import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 import { CreateProjectInput } from '@/app/project/dtos/create-project.input.js';
 import { Project } from '@/app/project/entities/project.entity.js';
 import { ProjectService } from '@/app/project/services/project.service.js';
@@ -14,7 +14,7 @@ import { createOnce } from '../utils/create-once.util.js';
 import { getAgentWorkspace } from '../utils/get-agent-workspace.util.js';
 
 const inputSchema = toZodSchema(CreateProjectInput).strict();
-const outputSchema = z.object({ id: bigintIdSchema, name: z.string() });
+const outputSchema = z.object({ id: uuidIdSchema, name: z.string() });
 const projectCreation = Symbol('agent-project-creation');
 
 @Can('create', Project)

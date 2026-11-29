@@ -8,6 +8,7 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import { type NextFunction, type Request, type Response } from "express";
+import { z } from "zod";
 
 import { ApiKeyAuthenticationService } from "../api-key/services/api-key-authentication.service.js";
 import { extractApiKey } from "../api-key/utils/extract-api-key.util.js";
@@ -249,10 +250,7 @@ export class AuthMiddleware implements NestMiddleware {
     if (!selector) {
       return null;
     }
-    if (/^\d+$/.test(selector)) {
-      if (BigInt(selector) > 9223372036854775807n) {
-        throw new BadRequestException("Invalid workspace ID");
-      }
+    if (z.uuid().safeParse(selector).success) {
       return await this.em.findOne(Workspace, { id: selector });
     }
     const parsed = urlIdentifierSchema.safeParse(selector);

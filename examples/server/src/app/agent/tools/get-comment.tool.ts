@@ -5,12 +5,12 @@ import { z } from 'zod';
 
 import { Comment } from '@/app/comment/entities/comment.entity.js';
 import { CommentService } from '@/app/comment/services/comment.service.js';
-import { bigintIdSchema } from '@/app/common/schemas/bigint-id.schema.js';
+import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 
 import { commentToolResultSchema } from '../schemas/comment-tool-result.schema.js';
 import { getAgentWorkspace } from '../utils/get-agent-workspace.util.js';
 
-const inputSchema = z.strictObject({ id: bigintIdSchema });
+const inputSchema = z.strictObject({ id: uuidIdSchema });
 
 @Can('read', Comment)
 @Injectable()

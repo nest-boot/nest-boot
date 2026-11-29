@@ -9,7 +9,7 @@ import {
   Resolver,
 } from '@nest-boot/graphql';
 
-import { BigintIdPipe } from '@/app/common/pipes/bigint-id-pipe.js';
+import { UuidIdPipe } from '@/app/common/pipes/uuid-id-pipe.js';
 import { AuditedEntityResolver } from '@/app/common/resolvers/audited-entity.resolver.js';
 import { File } from '@/app/file/entities/file.entity.js';
 import { FileMarkdownService } from '@/app/file/services/file-markdown.service.js';
@@ -53,7 +53,7 @@ export class CommentResolver extends AuditedEntityResolver {
   @Query(() => Comment, { nullable: true })
   async comment(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new BigintIdPipe()) id: string,
+    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
   ) {
     return await this.commentService.get(workspace, id);
   }
@@ -69,7 +69,7 @@ export class CommentResolver extends AuditedEntityResolver {
   @Mutation(() => Comment)
   async updateComment(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new BigintIdPipe()) id: string,
+    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
     @Args('input') input: UpdateCommentInput,
   ) {
     return await this.commentService.update(workspace, id, input);
@@ -78,7 +78,7 @@ export class CommentResolver extends AuditedEntityResolver {
   @Mutation(() => ID)
   async deleteComment(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new BigintIdPipe()) id: string,
+    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
   ) {
     return await this.commentService.delete(workspace, id);
   }

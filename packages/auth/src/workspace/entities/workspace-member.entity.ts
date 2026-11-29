@@ -1,17 +1,15 @@
-import { BaseEntity, type Opt, type Ref, t } from "@mikro-orm/core";
+import { type Opt, type Ref, t } from "@mikro-orm/core";
 import {
   Check,
   Entity,
   Enum,
   Index,
   ManyToOne,
-  PrimaryKey,
   Property,
   Unique,
 } from "@mikro-orm/decorators/legacy";
-import { SearchableProperty } from "@nest-boot/database";
+import { BaseEntity, SearchableProperty } from "@nest-boot/database";
 import { Field, HideField, ID, ObjectType } from "@nest-boot/graphql";
-import { Sonyflake } from "sonyflake-js";
 
 import { userScopePolicy } from "../../common/policies/user-scope.policy.js";
 import { workspaceScopePolicy } from "../../common/policies/workspace-scope.policy.js";
@@ -47,12 +45,9 @@ export type AuthWorkspaceMemberType = "USER" | "SERVICE_ACCOUNT";
 @Index({ properties: ["user"] })
 @Index({ properties: ["workspace"] })
 export class WorkspaceMember extends BaseEntity {
-  /** Primary key (Sonyflake ID, auto-generated). */
-  @PrimaryKey({
-    type: t.bigint,
-  })
+  /** Primary key (UUID v7, auto-generated). */
   @Field(() => ID)
-  id: Opt<string> = Sonyflake.next().toString();
+  declare id: Opt<string>;
 
   /** Display name shared inside this workspace, independent of the user profile. */
   @Property({ type: t.string })
@@ -93,21 +88,12 @@ export class WorkspaceMember extends BaseEntity {
   permissions: Opt<string[]> = [];
 
   /** Timestamp when the membership was created. */
-  @Property({
-    type: t.datetime,
-    defaultRaw: "now()",
-  })
   @Field(() => Date)
-  createdAt: Opt<Date> = new Date();
+  declare createdAt: Opt<Date>;
 
   /** Timestamp of the last update. */
-  @Property({
-    type: t.datetime,
-    defaultRaw: "now()",
-    onUpdate: () => new Date(),
-  })
   @Field(() => Date)
-  updatedAt: Opt<Date> = new Date();
+  declare updatedAt: Opt<Date>;
 
   /** Login user; service accounts have no user. */
   @ManyToOne(() => User, {

@@ -1,6 +1,7 @@
 import { t } from '@mikro-orm/core';
-import { Entity, PrimaryKey, Property } from '@mikro-orm/decorators/legacy';
+import { Entity, Property } from '@mikro-orm/decorators/legacy';
 import { workspaceScopePolicy } from '@nest-boot/auth';
+import { BaseEntity } from '@nest-boot/database';
 
 @Entity({
   policies: [
@@ -13,10 +14,10 @@ import { workspaceScopePolicy } from '@nest-boot/auth';
     },
   ],
 })
-export class FileDeletion {
-  @PrimaryKey({ type: t.text })
+export class FileDeletion extends BaseEntity {
+  @Property({ type: t.text, unique: true })
   storageKey!: string;
 
-  @Property({ type: t.bigint })
+  @Property({ type: t.uuid })
   workspaceId!: string;
 }

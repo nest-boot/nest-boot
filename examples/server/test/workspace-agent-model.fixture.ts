@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 
 import { z } from 'zod';
 
-import { bigintIdSchema } from '../src/app/common/schemas/bigint-id.schema.js';
+import { uuidIdSchema } from '../src/app/common/schemas/uuid-id.schema.js';
 
 const contentBlock = z.discriminatedUnion('type', [
   z.object({ type: z.literal('text'), text: z.string() }),
@@ -30,7 +30,7 @@ const scriptedScenario = z.object({
 });
 const modelScenario = z.object({
   resource: z.enum(['issue', 'project']),
-  stateId: bigintIdSchema,
+  stateId: uuidIdSchema,
   title: z.string(),
   lookup: z.boolean(),
 });

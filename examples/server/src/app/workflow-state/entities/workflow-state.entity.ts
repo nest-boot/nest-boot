@@ -3,31 +3,27 @@ import {
   Entity,
   Enum,
   ManyToOne,
-  PrimaryKey,
   Property,
   Unique,
 } from '@mikro-orm/decorators/legacy';
 import { Workspace, workspaceScopePolicy } from '@nest-boot/auth';
-import { mixinPosition } from '@nest-boot/database';
+import { BaseEntity, mixinPosition } from '@nest-boot/database';
 import { Field, ID, ObjectType } from '@nest-boot/graphql';
-import { Sonyflake } from 'sonyflake-js';
 
 import { WorkflowStateType } from '../enums/workflow-state-type.enum.js';
 
 @ObjectType()
 @Entity({ policies: [workspaceScopePolicy()] })
-@Unique({ properties: ['id'] })
-export class WorkflowState extends mixinPosition() {
+@Unique({ properties: ['workspace', 'id'] })
+export class WorkflowState extends mixinPosition(BaseEntity) {
   @ManyToOne(() => Workspace, {
     ref: true,
-    primary: true,
     deleteRule: 'cascade',
   })
   workspace!: Ref<Workspace>;
 
   @Field(() => ID)
-  @PrimaryKey({ type: t.bigint, autoincrement: false })
-  id: Opt<string> = Sonyflake.next().toString();
+  declare id: Opt<string>;
 
   @Field(() => String)
   @Property({ type: t.text })
@@ -46,16 +42,10 @@ export class WorkflowState extends mixinPosition() {
   type!: WorkflowStateType;
 
   @Field(() => Date)
-  @Property({ type: t.datetime, defaultRaw: 'now()' })
-  createdAt: Opt<Date> = new Date();
+  declare createdAt: Opt<Date>;
 
   @Field(() => Date)
-  @Property({
-    type: t.datetime,
-    defaultRaw: 'now()',
-    onUpdate: () => new Date(),
-  })
-  updatedAt: Opt<Date> = new Date();
+  declare updatedAt: Opt<Date>;
 
   @Field(() => Date, { nullable: true })
   @Property({ type: t.datetime, nullable: true })

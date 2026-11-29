@@ -3,20 +3,20 @@ import { BaseTool } from '@nest-boot/mastra';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 
-import { bigintIdSchema } from '@/app/common/schemas/bigint-id.schema.js';
+import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 import { Project } from '@/app/project/entities/project.entity.js';
 import { ProjectService } from '@/app/project/services/project.service.js';
 
 import { getAgentWorkspace } from '../utils/get-agent-workspace.util.js';
 
-const inputSchema = z.strictObject({ id: bigintIdSchema });
+const inputSchema = z.strictObject({ id: uuidIdSchema });
 
 @Can('delete', Project)
 @Injectable()
 export class UnarchiveProjectTool extends BaseTool({
   description: 'Restore a project from the trash by ID.',
   inputSchema,
-  outputSchema: z.object({ id: bigintIdSchema }),
+  outputSchema: z.object({ id: uuidIdSchema }),
 }) {
   constructor(private readonly projectService: ProjectService) {
     super();

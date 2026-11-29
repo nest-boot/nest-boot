@@ -3,16 +3,16 @@ import type { MastraDBMessage } from '@mastra/core/agent';
 import { getToolName, isToolUIPart } from 'ai';
 import { z } from 'zod';
 
-import { bigintIdSchema } from '@/app/common/schemas/bigint-id.schema.js';
+import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 
 import type { WorkspaceAgentMessage } from '../types/workspace-agent-message.type.js';
 
 const createdIssue = z.object({
-  id: bigintIdSchema,
+  id: uuidIdSchema,
   identifier: z.string(),
   title: z.string(),
 });
-const createdProject = z.object({ id: bigintIdSchema, name: z.string() });
+const createdProject = z.object({ id: uuidIdSchema, name: z.string() });
 
 /**
  * Converts stored Mastra messages into the public chat history.

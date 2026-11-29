@@ -1,6 +1,7 @@
 import { type Ref } from '@mikro-orm/core';
-import { Entity, Index, ManyToOne } from '@mikro-orm/decorators/legacy';
+import { Entity, Index, ManyToOne, Unique } from '@mikro-orm/decorators/legacy';
 import { Workspace, workspaceScopePolicy } from '@nest-boot/auth';
+import { BaseEntity } from '@nest-boot/database';
 
 import { Issue } from '@/app/issue/entities/issue.entity.js';
 
@@ -25,13 +26,13 @@ const relatedResourcesMatch = `
     },
   ],
 })
+@Unique({ properties: ['issue', 'label'] })
 @Index({ properties: ['label'] })
-export class IssueLabelAssignment {
-  @ManyToOne(() => Issue, { primary: true, ref: true, deleteRule: 'cascade' })
+export class IssueLabelAssignment extends BaseEntity {
+  @ManyToOne(() => Issue, { ref: true, deleteRule: 'cascade' })
   issue!: Ref<Issue>;
 
   @ManyToOne(() => IssueLabel, {
-    primary: true,
     ref: true,
     deleteRule: 'cascade',
   })

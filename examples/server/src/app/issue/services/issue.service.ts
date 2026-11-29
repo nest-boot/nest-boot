@@ -21,8 +21,9 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { v7 as uuidv7 } from 'uuid';
 
-import { bigintIdSchema } from '@/app/common/schemas/bigint-id.schema.js';
+import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 import { getAuditActor } from '@/app/common/utils/get-audit-actor.util.js';
 import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
 import { trashCutoff } from '@/app/common/utils/trash-cutoff.util.js';
@@ -134,7 +135,7 @@ export class IssueService {
       ];
     }
     if (labelId != null) {
-      if (!bigintIdSchema.safeParse(labelId).success) {
+      if (!uuidIdSchema.safeParse(labelId).success) {
         throw new BadRequestException('Invalid label ID');
       }
       authorize('read', IssueLabel);
@@ -434,12 +435,12 @@ export class IssueService {
     const { last_number } = await (em as SqlEntityManager).execute<{
       last_number: number;
     }>(
-      `insert into issue_sequence (workspace_id, last_number)
-       values (?, 1)
+      `insert into issue_sequence (id, workspace_id, last_number)
+       values (?, ?, 1)
        on conflict (workspace_id) do update
        set last_number = issue_sequence.last_number + 1
        returning last_number`,
-      [workspaceId],
+      [uuidv7(), workspaceId],
       'get',
     );
     return last_number;

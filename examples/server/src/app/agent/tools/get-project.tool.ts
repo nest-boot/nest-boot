@@ -3,13 +3,13 @@ import { BaseTool } from '@nest-boot/mastra';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 
-import { bigintIdSchema } from '@/app/common/schemas/bigint-id.schema.js';
+import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 import { Project } from '@/app/project/entities/project.entity.js';
 import { ProjectService } from '@/app/project/services/project.service.js';
 
 import { getAgentWorkspace } from '../utils/get-agent-workspace.util.js';
 
-const inputSchema = z.strictObject({ id: bigintIdSchema });
+const inputSchema = z.strictObject({ id: uuidIdSchema });
 
 @Can('read', Project)
 @Injectable()
@@ -19,7 +19,7 @@ export class GetProjectTool extends BaseTool({
   inputSchema,
   outputSchema: z
     .object({
-      id: bigintIdSchema,
+      id: uuidIdSchema,
       name: z.string(),
       description: z.string().nullable(),
       archivedAt: z.iso.datetime().nullable(),

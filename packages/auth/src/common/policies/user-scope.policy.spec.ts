@@ -18,7 +18,7 @@ function resolve(value: PolicyDef["using"], columns: Record<string, string>) {
 describe.each([{ scope: "user", create: userScopePolicy }])(
   "$scope scope policy",
   ({ scope, create }) => {
-    it("defaults to bigint, the scope property, ALL, and authenticated", () => {
+    it("defaults to uuid, the scope property, ALL, and authenticated", () => {
       const policy = create();
       expect(policy).toEqual({
         command: "all",
@@ -27,7 +27,7 @@ describe.each([{ scope: "user", create: userScopePolicy }])(
         check: expect.any(Function),
       });
       expect(resolve(policy.using, { [scope]: "owner_ref" })).toBe(
-        `"owner_ref" = nullif(current_setting('app.auth.${scope}.id', true), '')::bigint`,
+        `"owner_ref" = nullif(current_setting('app.auth.${scope}.id', true), '')::uuid`,
       );
       expect(policy.using).toBe(policy.check);
     });

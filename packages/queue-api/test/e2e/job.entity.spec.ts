@@ -3,7 +3,7 @@ import { MikroORM } from "@mikro-orm/postgresql";
 import { entities } from "../../src/index.js";
 import { createPostgresFixture } from "../postgres.fixture.js";
 
-it("creates only the Job history table with database-generated UUIDs and bigint stream IDs", async () => {
+it("creates only the Job history table with application-generated UUIDs and bigint stream IDs", async () => {
   const fixture = await createPostgresFixture("public");
   const orm = await MikroORM.init({
     clientUrl: fixture.connection.connectionString,
@@ -37,12 +37,13 @@ it("creates only the Job history table with database-generated UUIDs and bigint 
       "return_value",
       "started_at",
       "status",
+      "updated_at",
     ]);
     expect(columns).toContainEqual(
       expect.objectContaining({
         column_name: "id",
         data_type: "uuid",
-        column_default: "gen_random_uuid()",
+        column_default: null,
       }),
     );
     expect(columns).toContainEqual(
@@ -93,12 +94,12 @@ it("uses ordered scope indexes for cross-queue cursor reads without sorting or o
         )
       ).rows,
     ).toEqual([]);
-    await client.query(`insert into job (queue, job_id, name, status, data, created_at)
-      select 'queue-' || (i % 10), i::text, 'send', 'waiting',
+    await client.query(`insert into job (id, queue, job_id, name, status, data, created_at)
+      select gen_random_uuid(), 'queue-' || (i % 10), i::text, 'send', 'waiting',
         jsonb_build_object('userId', 'user-' || (i % 100), 'workspaceId', 'workspace-' || (i % 200)), to_timestamp(i)
       from generate_series(1, 20000) as i`);
-    await client.query(`insert into job (queue, job_id, name, status, data, created_at)
-      select 'maintenance', 'system-' || i, 'cleanup', 'waiting', '{}'::jsonb, to_timestamp(i * 20)
+    await client.query(`insert into job (id, queue, job_id, name, status, data, created_at)
+      select gen_random_uuid(), 'maintenance', 'system-' || i, 'cleanup', 'waiting', '{}'::jsonb, to_timestamp(i * 20)
       from generate_series(1, 500) as i`);
     await client.query("analyze job");
     for (const scope of [

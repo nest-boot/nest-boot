@@ -1,13 +1,14 @@
 import { ref } from "@mikro-orm/core";
 
+import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture.js";
 import { User } from "../../core/entities/user.entity.js";
 import { ApiKey } from "../entities/api-key.entity.js";
 import { UserApiKey } from "./user-api-key.object.js";
 
 describe("UserApiKey", () => {
   it("exposes its concrete identity relation", () => {
-    const owner = new User();
-    const key = Object.assign(new UserApiKey(new ApiKey()), {
+    const owner = persistedEntity(new User());
+    const key = Object.assign(new UserApiKey(persistedEntity(new ApiKey())), {
       user: ref(User, owner),
     });
     expect(key.ownerType).toBe("user");

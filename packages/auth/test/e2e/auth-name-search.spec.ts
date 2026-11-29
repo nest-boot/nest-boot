@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { wrap } from "@mikro-orm/core";
 import { EntityManager } from "@mikro-orm/core";
 import { MikroORM } from "@mikro-orm/pglite";
-import { getDatabaseConfig } from "@nest-boot/database";
+import { type BaseEntity, getDatabaseConfig } from "@nest-boot/database";
 import { ConnectionManager } from "@nest-boot/graphql-connection";
 import { RequestContext } from "@nest-boot/request-context";
 
@@ -30,12 +30,6 @@ import { Workspace } from "../../src/workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../src/workspace/entities/workspace-member.entity.js";
 import { WorkspaceMemberService } from "../../src/workspace/services/workspace-member.service.js";
 import { withAuthTestFeatures } from "../fixtures/enabled-auth-features.fixture.js";
-
-interface NamedRecord {
-  id: string;
-  name: string;
-  searchableName?: string | null;
-}
 
 const cases = [
   ["user", User, UserConnection],
@@ -110,7 +104,7 @@ describe("Auth name search through real connection queries", () => {
       assert(record);
       const manager = new ConnectionManager(em);
       const find = (query: string, id = record.id) =>
-        manager.find<NamedRecord>(
+        manager.find<BaseEntity>(
           connection,
           { first: 10, query },
           { where: { id } },
@@ -121,7 +115,10 @@ describe("Auth name search through real connection queries", () => {
         expect(result.edges.map(({ node }) => node.id)).toEqual([record.id]);
         expect(result.edges.length).toBe(1);
       }
-      expect((await find("Deployment", "0")).edges).toEqual([]);
+      expect(
+        (await find("Deployment", "00000000-0000-4000-8000-000000000000"))
+          .edges,
+      ).toEqual([]);
       expect(wrap(record).toObject()).not.toHaveProperty("searchableName");
 
       if (record instanceof User || record instanceof WorkspaceMember) {
@@ -143,7 +140,7 @@ describe("Auth name search through real connection queries", () => {
 
       const indexes = await em.execute<{ indexdef: string }[]>(
         "select indexdef from pg_indexes where tablename = ?",
-        [orm.getMetadata().get<NamedRecord>(entity).tableName],
+        [orm.getMetadata().get<BaseEntity>(entity).tableName],
       );
       expect(
         indexes.some(({ indexdef }) =>

@@ -1,14 +1,13 @@
-import { DeferMode, type Opt, type Ref, t } from '@mikro-orm/core';
+import { DeferMode, type Ref } from '@mikro-orm/core';
 import {
   Check,
   Entity,
   Index,
   ManyToOne,
-  PrimaryKey,
   Unique,
 } from '@mikro-orm/decorators/legacy';
 import { Workspace, workspaceScopePolicy } from '@nest-boot/auth';
-import { Sonyflake } from 'sonyflake-js';
+import { BaseEntity } from '@nest-boot/database';
 
 import { Comment } from '@/app/comment/entities/comment.entity.js';
 import { Issue } from '@/app/issue/entities/issue.entity.js';
@@ -46,10 +45,7 @@ const ownerMatchesWorkspace = `(
 @Check({ property: 'owner', expression: "owner_type in ('issue', 'comment')" })
 @Unique({ properties: ['owner', 'file'] })
 @Index({ properties: ['workspace', 'file'] })
-export class FileReference {
-  @PrimaryKey({ type: t.bigint, autoincrement: false })
-  id: Opt<string> = Sonyflake.next().toString();
-
+export class FileReference extends BaseEntity {
   @ManyToOne(() => [Issue, Comment], { ref: true, discriminator: 'owner' })
   owner!: Ref<Issue | Comment>;
 

@@ -194,7 +194,7 @@ const jobApi = QueueApiModule;
 
 Job 仅保存 `id`、`queue`、`jobId`、`name`、`data`、`status`、`progress`、`returnValue`、`failedReason`、`createdAt`、`startedAt`、`finishedAt`、`lastEventMs`、`lastEventSeq`。三个时间戳使用标准数据库日期字段；锁、调度、依赖和重试配置留在 Redis。
 
-主键 UUID 由数据库 `gen_random_uuid()` 生成。BullMQ 原始 ID 保存在 jobId，`(queue, jobId)` 唯一约束识别同一任务。bigint 字段 `last_event_ms` 与 `last_event_seq` 保存流 ID，插入冲突时忽略，更新时原子比较二元组，仅接受严格更新的事件。重复和乱序事件不会覆盖新状态或改变 UUID，Redis 去重过期后同样成立。历史查询异步更新；删除 Redis 任务不会删除历史。
+应用生成 UUIDv7 作为主键。BullMQ 原始 ID 保存在 jobId，`(queue, jobId)` 唯一约束识别同一任务。bigint 字段 `last_event_ms` 与 `last_event_seq` 保存流 ID，插入冲突时忽略，更新时原子比较二元组，仅接受严格更新的事件。重复和乱序事件不会覆盖新状态或改变 UUID，Redis 去重过期后同样成立。历史查询异步更新；删除 Redis 任务不会删除历史。
 
 GraphQL 查询分为 `userJob` / `userJobs`、`workspaceJob` / `workspaceJobs`、`systemJob` / `systemJobs`，全部使用 AuthGuard。用户查询固定匹配当前用户的 data.userId；工作空间查询通过当前工作空间的有效成员和读取权限校验后，固定匹配 data.workspaceId。系统查询要求管理员身份（复用 auth 的 user.adminRoles 配置），且两个归属字段都不存在或为 JSON null；空字符串不属于系统任务。API Key 不会继承持有者的管理员访问权限。不提供通用 job / jobs 或管理员全量查询。
 

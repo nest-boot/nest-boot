@@ -3,20 +3,20 @@ import { BaseTool } from '@nest-boot/mastra';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 
-import { bigintIdSchema } from '@/app/common/schemas/bigint-id.schema.js';
+import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 import { IssueLabel } from '@/app/issue-label/entities/issue-label.entity.js';
 import { IssueLabelService } from '@/app/issue-label/services/issue-label.service.js';
 
 import { getAgentWorkspace } from '../utils/get-agent-workspace.util.js';
 
-const inputSchema = z.strictObject({ id: bigintIdSchema });
+const inputSchema = z.strictObject({ id: uuidIdSchema });
 
 @Can('delete', IssueLabel)
 @Injectable()
 export class DeleteLabelTool extends BaseTool({
   description: 'Delete a label by ID in the current workspace.',
   inputSchema,
-  outputSchema: z.object({ id: bigintIdSchema }),
+  outputSchema: z.object({ id: uuidIdSchema }),
 }) {
   constructor(private readonly issueLabelService: IssueLabelService) {
     super();

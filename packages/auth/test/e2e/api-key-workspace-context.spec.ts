@@ -46,7 +46,7 @@ import { withAuthTestFeatures } from "../fixtures/enabled-auth-features.fixture.
     {
       command: "select",
       roles: ["authenticated", "anonymous"],
-      using: `"is_public" = true AND "workspace_id" = nullif(current_setting('app.selected.workspace.id', true), '')::bigint`,
+      using: `"is_public" = true AND "workspace_id" = nullif(current_setting('app.selected.workspace.id', true), '')::uuid`,
     },
   ],
 })
@@ -54,7 +54,7 @@ class WorkspaceResource {
   @PrimaryKey({ type: t.uuid })
   id: Opt<string> = crypto.randomUUID();
 
-  @Property({ type: t.bigint })
+  @Property({ type: t.uuid })
   workspaceId!: string;
 
   @Property({ type: t.boolean })
@@ -528,7 +528,7 @@ describe("workspace selection independently of authentication", () => {
           : source === "empty-header"
             ? ""
             : source === "unknown-header"
-              ? "999999999999999"
+              ? "00000000-0000-4000-8000-999999999999"
               : source === "header-slug"
                 ? workspaces[1].slug
                 : workspaces[1].id;
@@ -640,7 +640,10 @@ describe("workspace selection independently of authentication", () => {
   it.each(["missing", "unknown"])(
     "keeps a %s workspace unset and cannot create a resource",
     async (selected) => {
-      const id = selected === "unknown" ? "999999999999999" : undefined;
+      const id =
+        selected === "unknown"
+          ? "00000000-0000-4000-8000-999999999999"
+          : undefined;
       const response = await request("/workspace-resources/context", key, id);
       expect(response.status).toBe(200);
       expect(await response.json()).toMatchObject({

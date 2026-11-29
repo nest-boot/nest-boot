@@ -226,7 +226,7 @@ describe("independent system accounts with real persistence and authentication",
     ]);
     await expect(
       em.execute(
-        "insert into api_key (name, key, owner_type, owner_id) values ('Duplicate', ?, 'user', ?)",
+        "insert into api_key (id, name, key, owner_type, owner_id) values (gen_random_uuid(), 'Duplicate', ?, 'user', ?)",
         [hashApiKey(apiKey), administrator.id],
       ),
     ).rejects.toThrow(/unique/i);
@@ -309,7 +309,7 @@ describe("independent system accounts with real persistence and authentication",
         ).rejects.toThrow(/administrator session/i);
         await expect(
           keys.createSystemApiKey({
-            systemAccountId: "1",
+            systemAccountId: "00000000-0000-4000-8000-000000000001",
             name: "Escalation",
             permissions: ["user:read"],
           }),
@@ -528,26 +528,34 @@ describe("independent system accounts with real persistence and authentication",
 
   it("rejects missing accounts and keys and cannot delegate grants beyond a limited administrator", async () => {
     await asAdministrator(async (accounts, keys) => {
-      expect(await accounts.getSystemAccount("9999999999999")).toBeNull();
-      expect(await keys.getSystemApiKey("9999999999999")).toBeNull();
+      expect(
+        await accounts.getSystemAccount("00000000-0000-4000-8000-999999999999"),
+      ).toBeNull();
+      expect(
+        await keys.getSystemApiKey("00000000-0000-4000-8000-999999999999"),
+      ).toBeNull();
       await expect(
-        accounts.updateSystemAccount("9999999999999", { name: "Missing" }),
-      ).rejects.toThrow(/not found/i);
-      await expect(
-        accounts.deleteSystemAccount("9999999999999"),
-      ).rejects.toThrow(/not found/i);
-      await expect(
-        keys.createSystemApiKey({
-          systemAccountId: "9999999999999",
+        accounts.updateSystemAccount("00000000-0000-4000-8000-999999999999", {
           name: "Missing",
         }),
       ).rejects.toThrow(/not found/i);
       await expect(
-        keys.updateSystemApiKey("9999999999999", { name: "Missing" }),
+        accounts.deleteSystemAccount("00000000-0000-4000-8000-999999999999"),
       ).rejects.toThrow(/not found/i);
-      await expect(keys.deleteSystemApiKey("9999999999999")).rejects.toThrow(
-        /not found/i,
-      );
+      await expect(
+        keys.createSystemApiKey({
+          systemAccountId: "00000000-0000-4000-8000-999999999999",
+          name: "Missing",
+        }),
+      ).rejects.toThrow(/not found/i);
+      await expect(
+        keys.updateSystemApiKey("00000000-0000-4000-8000-999999999999", {
+          name: "Missing",
+        }),
+      ).rejects.toThrow(/not found/i);
+      await expect(
+        keys.deleteSystemApiKey("00000000-0000-4000-8000-999999999999"),
+      ).rejects.toThrow(/not found/i);
     });
     const configuration: AuthModuleOptions = {
       ...options,
@@ -854,7 +862,10 @@ describe("independent system accounts with real persistence and authentication",
           withAuthTestFeatures(options),
           createTestApiKeyService(scoped, withAuthTestFeatures(options)),
           new SystemAccountService(scoped, withAuthTestFeatures(options)),
-        ).createSystemApiKey({ systemAccountId: "1", name: "Denied" }),
+        ).createSystemApiKey({
+          systemAccountId: "00000000-0000-4000-8000-000000000001",
+          name: "Denied",
+        }),
       ).rejects.toThrow(/session/i);
     });
   });
@@ -919,7 +930,7 @@ describe("independent system accounts with real persistence and authentication",
       await em.nativeDelete(ApiKey, issued.entity.id);
       await expect(
         em.execute(
-          "insert into api_key (name, key, owner_type, owner_id) values ('Denied', ?, 'system_account', ?)",
+          "insert into api_key (id, name, key, owner_type, owner_id) values (gen_random_uuid(), 'Denied', ?, 'system_account', ?)",
           [randomUUID(), issued.account.id],
         ),
       ).rejects.toThrow(/row.level security/i);
@@ -1273,8 +1284,8 @@ describe("independent system accounts with real persistence and authentication",
       const em = orm.em.fork();
       const plaintext = randomUUID();
       const [{ id }] = await em.execute<{ id: string }[]>(
-        "insert into api_key (name, key, owner_type, owner_id) values ('Retained audit key', ?, ?, ?) returning id::text as id",
-        [hashApiKey(plaintext), type, "99999999999999"],
+        "insert into api_key (id, name, key, owner_type, owner_id) values (gen_random_uuid(), 'Retained audit key', ?, ?, ?) returning id::text as id",
+        [hashApiKey(plaintext), type, "00000000-0000-4000-8000-999999999999"],
       );
       await expect(withKey(plaintext, () => null)).rejects.toThrow(
         "Invalid API key",
@@ -1286,7 +1297,7 @@ describe("independent system accounts with real persistence and authentication",
       expect(audit).toEqual({
         name: "Retained audit key",
         owner_type: type,
-        owner_id: "99999999999999",
+        owner_id: "00000000-0000-4000-8000-999999999999",
         revoked_at: null,
         last_used_at: null,
       });

@@ -1,11 +1,11 @@
 import { z } from 'zod';
 
-import { bigintIdSchema } from '@/app/common/schemas/bigint-id.schema.js';
+import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 import type { WorkflowState } from '@/app/workflow-state/entities/workflow-state.entity.js';
 import { WorkflowStateType } from '@/app/workflow-state/enums/workflow-state-type.enum.js';
 
 export const workflowStateToolResultSchema = z.object({
-  id: bigintIdSchema,
+  id: uuidIdSchema,
   name: z.string(),
   type: z.enum(WorkflowStateType),
   color: z.string(),
