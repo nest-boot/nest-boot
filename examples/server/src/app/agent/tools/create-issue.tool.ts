@@ -12,8 +12,13 @@ import { IssueService } from '@/app/issue/services/issue.service.js';
 
 import { createOnce } from '../utils/create-once.util.js';
 import { getAgentWorkspace } from '../utils/get-agent-workspace.util.js';
+import { issueToolResultSchema } from '../utils/to-issue-tool-result.util.js';
 
-const inputSchema = toZodSchema(CreateIssueInput).strict();
+const inputSchema = toZodSchema(CreateIssueInput)
+  .extend({
+    dueAt: issueToolResultSchema.shape.dueAt.optional(),
+  })
+  .strict();
 const outputSchema = z.object({
   id: uuidIdSchema,
   identifier: z.string(),
@@ -39,10 +44,10 @@ export class CreateIssueTool extends BaseTool({
 
   async execute(input: z.output<typeof inputSchema>) {
     return await createOnce(issueCreation, async () => {
-      const issue = await this.issueService.createIssue(
-        getAgentWorkspace(),
-        input,
-      );
+      const issue = await this.issueService.createIssue(getAgentWorkspace(), {
+        ...input,
+        dueAt: input.dueAt == null ? input.dueAt : new Date(input.dueAt),
+      });
       return {
         id: issue.id,
         identifier: `#${issue.number}`,

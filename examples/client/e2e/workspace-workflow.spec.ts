@@ -4,6 +4,8 @@ import { signInAsE2eAdministrator } from "./utils/auth";
 import { graphqlRequest } from "./utils/graphql";
 import { createWorkspaceByApi } from "./utils/workspace";
 
+test.use({ timezoneId: "America/Los_Angeles" });
+
 test("customizes the workflow, assigns a dated issue, and filters by content and label", async ({
   page,
 }) => {
@@ -70,7 +72,13 @@ test("customizes the workflow, assigns a dated issue, and filters by content and
   await page.goto(`${base}/issues`);
   await page.getByRole("button", { name: "New issue" }).click();
   await page.getByLabel("Title", { exact: true }).fill("Review release notes");
-  await page.getByLabel("Due date").fill("2027-02-28");
+  const deadline = page.getByLabel("Deadline (America/Los_Angeles)");
+  await deadline.fill("2027-03-14T02:30");
+  await expect(deadline).toHaveJSProperty(
+    "validationMessage",
+    "This local time does not exist in your time zone.",
+  );
+  await deadline.fill("2027-02-28T23:30:45.123");
   await page.getByRole("combobox", { name: "Assignee" }).click();
   await page
     .getByRole("option", { name: currentWorkspaceMember.name, exact: true })
@@ -81,7 +89,13 @@ test("customizes the workflow, assigns a dated issue, and filters by content and
     .filter({ hasText: "Review release notes" });
   await expect(issue).toContainText("Ready for review");
   await expect(issue).toContainText(currentWorkspaceMember.name);
-  await expect(issue.locator("time")).toHaveAttribute("datetime", "2027-02-28");
+  await expect(issue.locator("time")).toHaveAttribute(
+    "datetime",
+    "2027-03-01T07:30:45.123Z",
+  );
+  await issue.getByRole("button", { name: "Edit #1" }).click();
+  await expect(deadline).toHaveValue("2027-02-28T23:30:45.123");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   const { issues } = await graphqlRequest<{
     issues: { edges: Array<{ node: { id: string } }> };
   }>(

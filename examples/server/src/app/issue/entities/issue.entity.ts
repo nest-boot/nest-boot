@@ -46,9 +46,9 @@ export class Issue extends mixinPosition(SoftDeletable) {
   @Property({ type: t.integer, default: 0 })
   priority: Opt<number> = 0;
 
-  @Field(() => String, { nullable: true })
-  @Property({ type: t.date, nullable: true })
-  dueDate: string | null = null;
+  @Field(() => Date, { nullable: true })
+  @Property({ type: t.datetime, length: 3, nullable: true })
+  dueAt: Date | null = null;
 
   @ManyToOne(() => WorkspaceMember, {
     ref: true,

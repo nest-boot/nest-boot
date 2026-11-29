@@ -373,8 +373,8 @@ input CreateIssueInput {
   assigneeId: ID
   description: String
 
-  """Calendar date in YYYY-MM-DD format."""
-  dueDate: String
+  """Instant when the issue is due."""
+  dueAt: DateTime
   metadata: JSONObject
   priority: Int!
   projectId: ID
@@ -584,7 +584,7 @@ type Issue {
   deletedAt: DateTime
   deletedBy: WorkspaceMember
   description: String
-  dueDate: String
+  dueAt: DateTime
   files(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -1679,8 +1679,8 @@ input UpdateIssueInput {
   assigneeId: ID
   description: String
 
-  """Calendar date in YYYY-MM-DD format."""
-  dueDate: String
+  """Instant when the issue is due."""
+  dueAt: DateTime
   metadata: JSONObject
   priority: Int
   projectId: ID

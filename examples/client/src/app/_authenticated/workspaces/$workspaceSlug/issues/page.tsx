@@ -1,3 +1,4 @@
+import { format } from "date-fns";
 import { useMutation, useQuery } from "@apollo/client/react";
 import { createFileRoute } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, GripVertical } from "lucide-react";
@@ -73,7 +74,7 @@ const issuesQuery = graphql(`
           number
           title
           description
-          dueDate
+          dueAt
           assignee {
             id
             name
@@ -319,7 +320,7 @@ function WorkspaceIssues({ workspaceSelector }: { workspaceSelector: string }) {
 
   const dateFormat = new Intl.DateTimeFormat(i18n.resolvedLanguage, {
     dateStyle: "medium",
-    timeZone: "UTC",
+    timeStyle: "short",
   });
   const states =
     workspaceStates.data?.selectedWorkspace?.states.edges.map(
@@ -512,12 +513,12 @@ function WorkspaceIssues({ workspaceSelector }: { workspaceSelector: string }) {
                       {stateName(node.state)}
                     </span>
                     {node.assignee && <span>{node.assignee.name}</span>}
-                    {node.dueDate && (
+                    {node.dueAt && (
                       <time
                         className="text-muted-foreground"
-                        dateTime={node.dueDate}
+                        dateTime={node.dueAt}
                       >
-                        {dateFormat.format(new Date(node.dueDate))}
+                        {dateFormat.format(new Date(node.dueAt))}
                       </time>
                     )}
                     {node.project && (
@@ -715,6 +716,10 @@ function IssueEditor({
       setProjectLoadFailed(true);
     }
   }
+  const originalDueAt: string | null = issue?.dueAt ?? null;
+  const localDueAt = originalDueAt
+    ? formatLocalDateTime(new Date(originalDueAt))
+    : "";
   const priorities = [
     t("priority_none"),
     t("priority_urgent"),
@@ -732,13 +737,19 @@ function IssueEditor({
           return;
         }
         void submit(event, async (values) => {
+          const deadline = formValue(values, "dueAt");
           const input = {
             title: formValue(values, "title"),
             description: formValue(values, "description") || null,
             stateId: formValue(values, "stateId"),
             projectId: projectId || null,
             assigneeId,
-            dueDate: formValue(values, "dueDate") || null,
+            dueAt:
+              deadline === localDueAt
+                ? originalDueAt
+                : deadline
+                  ? new Date(deadline).toISOString()
+                  : null,
             priority: Number(formValue(values, "priority")),
           };
           if (issue) await update({ variables: { id: issue.id, input } });
@@ -801,10 +812,20 @@ function IssueEditor({
           )}
           <FormLayoutItem span="1/2">
             <Input
-              label={t("due_date")}
-              name="dueDate"
-              type="date"
-              defaultValue={issue?.dueDate ?? ""}
+              label={t("due_at_local", {
+                timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+              })}
+              name="dueAt"
+              type="datetime-local"
+              step="0.001"
+              defaultValue={localDueAt}
+              onChange={(event) => {
+                const field = event.currentTarget;
+                const value = field.value;
+                const invalid =
+                  value && formatLocalDateTime(new Date(value)) !== value;
+                field.setCustomValidity(invalid ? t("invalid_local_time") : "");
+              }}
             />
           </FormLayoutItem>
           <FormLayoutItem>
@@ -850,4 +871,12 @@ function IssueEditor({
       </FieldSet>
     </form>
   );
+}
+
+// Match the HTML datetime-local serialization, including fractional seconds when present.
+function formatLocalDateTime(date: Date) {
+  return format(date, "yyyy-MM-dd'T'HH:mm:ss.SSS")
+    .replace(/0+$/, "")
+    .replace(/\.$/, "")
+    .replace(/:00$/, "");
 }

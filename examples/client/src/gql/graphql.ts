@@ -466,8 +466,8 @@ export type CreateFileInput = {
 export type CreateIssueInput = {
   assigneeId?: InputMaybe<Scalars["ID"]["input"]>;
   description?: InputMaybe<Scalars["String"]["input"]>;
-  /** Calendar date in YYYY-MM-DD format. */
-  dueDate?: InputMaybe<Scalars["String"]["input"]>;
+  /** Instant when the issue is due. */
+  dueAt?: InputMaybe<Scalars["DateTime"]["input"]>;
   metadata?: InputMaybe<Scalars["JSONObject"]["input"]>;
   priority: Scalars["Int"]["input"];
   projectId?: InputMaybe<Scalars["ID"]["input"]>;
@@ -646,7 +646,7 @@ export type Issue = {
   deletedAt?: Maybe<Scalars["DateTime"]["output"]>;
   deletedBy?: Maybe<WorkspaceMember>;
   description?: Maybe<Scalars["String"]["output"]>;
-  dueDate?: Maybe<Scalars["String"]["output"]>;
+  dueAt?: Maybe<Scalars["DateTime"]["output"]>;
   files: FileConnection;
   id: Scalars["ID"]["output"];
   labels: IssueLabelConnection;
@@ -1854,8 +1854,8 @@ export type UpdateFileInput = {
 export type UpdateIssueInput = {
   assigneeId?: InputMaybe<Scalars["ID"]["input"]>;
   description?: InputMaybe<Scalars["String"]["input"]>;
-  /** Calendar date in YYYY-MM-DD format. */
-  dueDate?: InputMaybe<Scalars["String"]["input"]>;
+  /** Instant when the issue is due. */
+  dueAt?: InputMaybe<Scalars["DateTime"]["input"]>;
   metadata?: InputMaybe<Scalars["JSONObject"]["input"]>;
   priority?: InputMaybe<Scalars["Int"]["input"]>;
   projectId?: InputMaybe<Scalars["ID"]["input"]>;
@@ -3909,7 +3909,7 @@ export type IssueDetailsQuery = {
     description?: string | null;
     archivedAt?: any | null;
     deletedAt?: any | null;
-    dueDate?: string | null;
+    dueAt?: any | null;
     assignee?: {
       __typename?: "WorkspaceMember";
       id: string;
@@ -4015,7 +4015,7 @@ export type WorkspaceIssueListQuery = {
         number: number;
         title: string;
         description?: string | null;
-        dueDate?: string | null;
+        dueAt?: any | null;
         priority: number;
         assignee?: {
           __typename?: "WorkspaceMember";
@@ -11550,7 +11550,7 @@ export const IssueDetailsDocument = {
                 { kind: "Field", name: { kind: "Name", value: "description" } },
                 { kind: "Field", name: { kind: "Name", value: "archivedAt" } },
                 { kind: "Field", name: { kind: "Name", value: "deletedAt" } },
-                { kind: "Field", name: { kind: "Name", value: "dueDate" } },
+                { kind: "Field", name: { kind: "Name", value: "dueAt" } },
                 {
                   kind: "Field",
                   name: { kind: "Name", value: "assignee" },
@@ -12063,7 +12063,7 @@ export const WorkspaceIssueListDocument = {
                             },
                             {
                               kind: "Field",
-                              name: { kind: "Name", value: "dueDate" },
+                              name: { kind: "Name", value: "dueAt" },
                             },
                             {
                               kind: "Field",

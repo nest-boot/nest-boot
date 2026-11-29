@@ -27,7 +27,7 @@ const issueQuery = graphql(`
       description
       archivedAt
       deletedAt
-      dueDate
+      dueAt
       assignee {
         id
         name
@@ -91,15 +91,15 @@ function IssueDetails({ issueId }: { issueId: string }) {
                 <dt className="text-muted-foreground">{t("assignee")}</dt>
                 <dd>{issue.assignee?.name ?? t("unassigned")}</dd>
               </div>
-              {issue.dueDate && (
+              {issue.dueAt && (
                 <div>
-                  <dt className="text-muted-foreground">{t("due_date")}</dt>
+                  <dt className="text-muted-foreground">{t("due_at")}</dt>
                   <dd>
-                    <time dateTime={issue.dueDate}>
+                    <time dateTime={issue.dueAt}>
                       {new Intl.DateTimeFormat(i18n.resolvedLanguage, {
                         dateStyle: "medium",
-                        timeZone: "UTC",
-                      }).format(new Date(issue.dueDate))}
+                        timeStyle: "short",
+                      }).format(new Date(issue.dueAt))}
                     </time>
                   </dd>
                 </div>

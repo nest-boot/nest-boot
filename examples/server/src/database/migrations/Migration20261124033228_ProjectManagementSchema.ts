@@ -166,7 +166,7 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     );
 
     this.addSql(
-      `create table "issue" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null, "updated_by_id" uuid null, "deleted_at" timestamptz null, "deleted_by_id" uuid null, "position" text collate "C" not null, "number" int not null, "title" varchar(240) not null, "description" text null, "priority" int not null default 0, "due_date" date null, "assignee_id" uuid null, "metadata" jsonb not null default '{}', "workspace_id" uuid not null, "project_id" uuid null, "state_id" uuid not null, "archived_at" timestamptz null, "archived_by_id" uuid null, primary key ("id"));`,
+      `create table "issue" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null, "updated_by_id" uuid null, "deleted_at" timestamptz null, "deleted_by_id" uuid null, "position" text collate "C" not null, "number" int not null, "title" varchar(240) not null, "description" text null, "priority" int not null default 0, "due_at" timestamptz(3) null, "assignee_id" uuid null, "metadata" jsonb not null default '{}', "workspace_id" uuid not null, "project_id" uuid null, "state_id" uuid not null, "archived_at" timestamptz null, "archived_by_id" uuid null, primary key ("id"));`,
     );
     this.addSql(
       `create index "issue_deleted_at_index" on "issue" ("deleted_at");`,

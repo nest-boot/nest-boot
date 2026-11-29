@@ -13,7 +13,7 @@ export const issueToolResultSchema = z.object({
   stateId: uuidIdSchema,
   projectId: uuidIdSchema.nullable(),
   assigneeId: uuidIdSchema.nullable(),
-  dueDate: z.iso.date().nullable(),
+  dueAt: z.iso.datetime({ offset: true }).nullable(),
   archivedAt: z.iso.datetime().nullable(),
   deletedAt: z.iso.datetime().nullable(),
 });
@@ -36,7 +36,7 @@ export function toIssueToolResult(
     stateId: issue.state.getEntity().id,
     projectId: issue.project?.id ?? null,
     assigneeId: issue.assignee?.id ?? null,
-    dueDate: issue.dueDate,
+    dueAt: issue.dueAt?.toISOString() ?? null,
     archivedAt: issue.archivedAt?.toISOString() ?? null,
     deletedAt: issue.deletedAt?.toISOString() ?? null,
   };
