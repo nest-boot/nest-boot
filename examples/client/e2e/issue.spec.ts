@@ -5,14 +5,8 @@ import { createWorkspaceByApi } from "./utils/workspace";
 
 test("numbers issues within the selected workspace", async ({ page }) => {
   await signInAsE2eAdministrator(page);
-  const workspace = await createWorkspaceByApi(
-    page,
-    "Engineering workspace",
-  );
-  const otherWorkspace = await createWorkspaceByApi(
-    page,
-    "Other workspace",
-  );
+  const workspace = await createWorkspaceByApi(page, "Engineering workspace");
+  const otherWorkspace = await createWorkspaceByApi(page, "Other workspace");
   await page.goto("/workspaces/" + workspace.slug);
   await page.getByRole("link", { name: "Issues", exact: true }).click();
 
