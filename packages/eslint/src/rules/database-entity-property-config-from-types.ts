@@ -20,6 +20,7 @@ import {
   ensureNamedImportFixes,
   getImportedName,
   getLocalImportBinding,
+  getSymbolOriginName,
   hasNamedImport,
   isTypeOnlyImportReference,
   promoteTypeImportFixes,
@@ -2089,6 +2090,70 @@ export default createRule<
 
           // Non-enum type: if no @Property decorator, add one
           if (!propertyDecorator) {
+            // A type-only redeclaration can expose an inherited column to GraphQL.
+            // Adding @Property here would replace its primary key or database defaults.
+            if (
+              member.declare &&
+              node.superClass &&
+              member.key.type === AST_NODE_TYPES.Identifier
+            ) {
+              const parent = checker.getTypeAtLocation(
+                parserServices.esTreeNodeToTSNodeMap.get(node.superClass),
+              );
+              const field = member.key.name;
+              const inherited = parent
+                .getConstructSignatures()
+                .some((signature) =>
+                  signature
+                    .getReturnType()
+                    .getProperty(field)
+                    ?.declarations?.some((decl) => {
+                      // Published declaration files omit decorators. An autofix could shadow their mapping.
+                      if (decl.getSourceFile().isDeclarationFile) {
+                        return true;
+                      }
+                      if (!ts.canHaveDecorators(decl)) {
+                        return false;
+                      }
+                      return ts.getDecorators(decl)?.some(({ expression }) => {
+                        if (!ts.isCallExpression(expression)) {
+                          return false;
+                        }
+                        const callee = expression.expression;
+                        const symbol = checker.getSymbolAtLocation(callee);
+                        if (!symbol) {
+                          return false;
+                        }
+                        const target = isSymbolFlagSet(
+                          symbol,
+                          ts.SymbolFlags.Alias,
+                        )
+                          ? checker.getAliasedSymbol(symbol)
+                          : symbol;
+                        const name = getSymbolOriginName(
+                          target,
+                          decoratorModules,
+                        );
+                        return (
+                          name != null &&
+                          [
+                            ...propertyLikeDecorators,
+                            "SearchableProperty",
+                            "Enum",
+                            "OneToOne",
+                            "OneToMany",
+                            "ManyToOne",
+                            "ManyToMany",
+                          ].includes(name)
+                        );
+                      });
+                    }),
+                );
+              if (inherited) {
+                return;
+              }
+            }
+
             context.report({
               node: member,
               messageId: "alignPropertyDecoratorWithTsType",
