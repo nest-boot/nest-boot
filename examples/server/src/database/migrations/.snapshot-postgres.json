@@ -2304,17 +2304,17 @@
           "deleteRule": "cascade"
         },
         "issue_workspace_project_foreign": {
-          "columnNames": ["workspace_id", "project_id"],
+          "columnNames": ["project_id", "workspace_id"],
           "constraintName": "issue_workspace_project_foreign",
           "localTableName": "public.issue",
-          "referencedColumnNames": ["workspace_id", "id"],
+          "referencedColumnNames": ["id", "workspace_id"],
           "referencedTableName": "public.project"
         },
         "issue_workspace_state_foreign": {
-          "columnNames": ["workspace_id", "state_id"],
+          "columnNames": ["state_id", "workspace_id"],
           "constraintName": "issue_workspace_state_foreign",
           "localTableName": "public.issue",
-          "referencedColumnNames": ["workspace_id", "id"],
+          "referencedColumnNames": ["id", "workspace_id"],
           "referencedTableName": "public.workflow_state"
         }
       },

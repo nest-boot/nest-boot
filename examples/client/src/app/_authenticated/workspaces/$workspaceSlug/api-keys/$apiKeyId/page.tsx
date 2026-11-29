@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { useLazyQuery, useMutation } from "@apollo/client/react";
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { t } from "i18next";
@@ -120,6 +121,7 @@ export const Route = createFileRoute(
         to: "/workspaces/$workspaceSlug/api-keys",
         params: { workspaceSlug: params.workspaceSlug },
       });
+    if (!z.uuid().safeParse(params.apiKeyId).success) throw denied();
     const { data } = await context.apolloClient
       .query({
         query: GET_WORKSPACE_API_KEY,

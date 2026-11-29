@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { z } from "zod";
 import { registerUser, registerUserByApi } from "./utils/auth";
 import { graphqlRequest } from "./utils/graphql";
 import { clickPageAction } from "./utils/page-actions";
@@ -55,7 +56,7 @@ test("validates service account names and preserves grants when creation is retr
   await expect(getPermissionCheckbox(page, "WORKSPACE__READ")).toBeChecked();
   await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(page).toHaveURL(
-    new RegExp(`/workspaces/${workspace.slug}/members/[0-9]+$`),
+    isMemberDetailUrl(`/workspaces/${workspace.slug}/members`),
   );
   expect(attempts).toBe(2);
 });
@@ -147,7 +148,7 @@ test("creates service accounts with default, role and direct permission grants",
     if (variant !== "default")
       await getPermissionCheckbox(page, "WORKSPACE__READ").check();
     await page.getByRole("button", { name: "Create", exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`${path}/[0-9]+$`));
+    await expect(page).toHaveURL(isMemberDetailUrl(path));
     const memberId = new URL(page.url()).pathname.split("/").at(-1)!;
     const data = await graphqlRequest<{
       workspaceMember: {
@@ -242,8 +243,14 @@ test("guards service account creation and limits available grants", async ({
     await getPermissionCheckbox(issuer, "WORKSPACE__READ").check();
     await issuer.getByLabel("Name", { exact: true }).fill(seed);
     await issuer.getByRole("button", { name: "Create", exact: true }).click();
-    await expect(issuer).toHaveURL(new RegExp(`${path}/[0-9]+$`));
+    await expect(issuer).toHaveURL(isMemberDetailUrl(path));
   } finally {
     await context.close();
   }
 });
+
+function isMemberDetailUrl(path: string) {
+  return (url: URL) =>
+    url.pathname.startsWith(path + "/") &&
+    z.uuidv7().safeParse(url.pathname.slice(path.length + 1)).success;
+}

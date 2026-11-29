@@ -509,10 +509,10 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
       `alter table "issue" add constraint "issue_workspace_id_foreign" foreign key ("workspace_id") references "workspace" ("id") on delete cascade;`,
     );
     this.addSql(
-      `alter table "issue" add constraint "issue_workspace_project_foreign" foreign key ("workspace_id", "project_id") references "project" ("workspace_id", "id") on update no action on delete no action;`,
+      `alter table "issue" add constraint "issue_workspace_project_foreign" foreign key ("project_id", "workspace_id") references "project" ("id", "workspace_id") on update no action on delete no action;`,
     );
     this.addSql(
-      `alter table "issue" add constraint "issue_workspace_state_foreign" foreign key ("workspace_id", "state_id") references "workflow_state" ("workspace_id", "id") on update no action;`,
+      `alter table "issue" add constraint "issue_workspace_state_foreign" foreign key ("state_id", "workspace_id") references "workflow_state" ("id", "workspace_id") on update no action;`,
     );
     this.addSql(
       `alter table "issue" add constraint "issue_archived_by_id_foreign" foreign key ("archived_by_id") references "workspace_member" ("id") on delete set null;`,

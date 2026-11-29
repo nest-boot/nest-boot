@@ -64,11 +64,12 @@ export class Issue extends mixinPosition(SoftDeletable) {
   @ManyToOne(() => Workspace, { ref: true, deleteRule: 'cascade' })
   workspace!: Ref<Workspace>;
 
+  // Place the target primary key first for MikroORM scalar relation updates.
   @ManyToOne(() => Project, {
     ref: true,
-    joinColumns: ['workspace_id', 'project_id'],
+    joinColumns: ['project_id', 'workspace_id'],
     columnTypes: ['uuid', 'uuid'],
-    referencedColumnNames: ['workspace_id', 'id'],
+    referencedColumnNames: ['id', 'workspace_id'],
     ownColumns: ['project_id'],
     foreignKeyName: 'issue_workspace_project_foreign',
     nullable: true,
@@ -80,9 +81,9 @@ export class Issue extends mixinPosition(SoftDeletable) {
   @ManyToOne(() => WorkflowState, {
     ref: true,
     // Reuse Issue.workspace_id so the foreign key enforces workspace ownership.
-    joinColumns: ['workspace_id', 'state_id'],
+    joinColumns: ['state_id', 'workspace_id'],
     columnTypes: ['uuid', 'uuid'],
-    referencedColumnNames: ['workspace_id', 'id'],
+    referencedColumnNames: ['id', 'workspace_id'],
     ownColumns: ['state_id'],
     foreignKeyName: 'issue_workspace_state_foreign',
     updateRule: 'no action',

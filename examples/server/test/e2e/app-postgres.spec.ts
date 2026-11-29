@@ -5488,7 +5488,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     const foreign = await createWorkspace(owner, 'Other project association');
     const scope = { workspaceId: workspace.id, cookies: owner.cookies };
     const otherScope = { ...scope, workspaceId: foreign.id };
-    const [{ id: stateId }] = await workspaceStates(scope);
+    const [{ id: stateId }, { id: nextStateId }] = await workspaceStates(scope);
     const createProject =
       'mutation { createProject(input: { name: "Release" }) { id } }';
     const project = await gql(createProject, scope);
@@ -5544,6 +5544,18 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       (await gql(detail, { ...scope, variables: { id: projectId } })).body.data
         .project.issues.edges,
     ).toEqual([]);
+    const reassigned = await gql(
+      'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { project { id } state { id } } }',
+      {
+        ...scope,
+        variables: { id: issueId, input: { projectId, stateId: nextStateId } },
+      },
+    );
+    expectNoGraphQLErrors(reassigned);
+    expect(reassigned.body.data.updateIssue).toEqual({
+      project: { id: projectId },
+      state: { id: nextStateId },
+    });
   });
 
   it.each([false, true])(
