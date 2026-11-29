@@ -585,19 +585,8 @@ export default createRule<
       typeNode?: TSESTree.Node,
     ): boolean => {
       const spec = resolveColumnTypeSpec(typeConfig, typeNode);
-      if (!spec.canonical) {
-        return false;
-      }
-      if (
-        spec.canonical === "t.datetime" ||
-        spec.canonical === "DateTimeType"
-      ) {
-        return true;
-      }
-      // Preserve legacy bare t.date / t.time usage on Date fields, but reject DateType/TimeType constructors that hydrate to strings
       return (
-        !spec.isNew &&
-        (spec.canonical === "t.date" || spec.canonical === "t.time")
+        spec.canonical === "t.datetime" || spec.canonical === "DateTimeType"
       );
     };
 

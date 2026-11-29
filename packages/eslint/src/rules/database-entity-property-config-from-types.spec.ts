@@ -183,24 +183,24 @@ class Book {
         createdAt: Opt<Date> = new Date();
       }
     `,
-    // Date type using t.date (valid Date type configuration)
+    // String type using t.date (calendar value)
     /* typescript */ `
       import { Entity, Property } from "@mikro-orm/decorators/legacy";
 
       @Entity()
       class User {
         @Property({ type: t.date })
-        birthDate!: Date;
+        birthDate!: string;
       }
     `,
-    // Date type using t.time (valid Date type configuration)
+    // String type using t.time (calendar value)
     /* typescript */ `
       import { Entity, Property } from "@mikro-orm/decorators/legacy";
 
       @Entity()
       class User {
         @Property({ type: t.time })
-        workTime!: Date;
+        workTime!: string;
       }
     `,
     // Using t.text instead of t.string (valid string type configuration)
@@ -809,6 +809,17 @@ class Book {
     `,
   ],
   invalid: [
+    ...["date", "time"].map((column) => {
+      const code = `import { t } from "@mikro-orm/core";
+import { Entity, Property } from "@mikro-orm/decorators/legacy";
+@Entity() class Issue { @Property({ type: t.${column}, nullable: true }) dueAt: Date | null = null; }`;
+      return {
+        code,
+        output: code.replace(`type: t.${column},`, "type: t.datetime,"),
+        errors: [{ messageId: "alignPropertyDecoratorWithTsType" as const }],
+      };
+    }),
+
     ...[
       [
         "@Property({ type: t.date, nullable: true })",
