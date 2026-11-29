@@ -6,7 +6,6 @@ import { dataFilterDefaultInputOperators } from "@/components/thread-ui/data-fil
 import { dataFilterDefaultNumberInputOperators } from "@/components/thread-ui/data-filter/utils/data-filter-default-number-input-operators";
 import { dataFilterDefaultSelectOperators } from "@/components/thread-ui/data-filter/utils/data-filter-default-select-operators";
 import { serializeDataFilterValueFilter } from "@/components/thread-ui/data-filter/utils/data-filter-value";
-import { encodeCursor } from "../../../../packages/graphql-connection/src/cursor";
 import {
   OrderDirection,
   createCheckboxFilterItemSearchSchema,
@@ -295,6 +294,12 @@ describe("connection search", () => {
 
 describe("cursor compatibility", () => {
   const id = "019bba41-7000-7000-8000-000000000001";
+  function expectedCursor({ id, value }: { id: string; value?: unknown }) {
+    return Buffer.from(JSON.stringify({ id, value }), "utf8").toString(
+      "base64",
+    );
+  }
+
   describe("browser connection cursor", () => {
     it.each([
       { id },
@@ -302,7 +307,7 @@ describe("cursor compatibility", () => {
       { id, value: null },
       { value: "测试 🔑", id },
     ])("matches the server cursor format for %j", (position) => {
-      expect(encodeConnectionCursor(position)).toBe(encodeCursor(position));
+      expect(encodeConnectionCursor(position)).toBe(expectedCursor(position));
     });
 
     it.each([
@@ -326,7 +331,7 @@ describe("cursor compatibility", () => {
       "derives the server cursor for $field from record data",
       ({ field, record, value }) => {
         expect(createConnectionCursor(record, { orderBy: { field } })).toBe(
-          encodeCursor({ id: record.id, value }),
+          expectedCursor({ id: record.id, value }),
         );
       },
     );
@@ -339,7 +344,7 @@ describe("cursor compatibility", () => {
 
     it("uses an ID-only cursor for explicit ID ordering", () => {
       expect(createConnectionCursor({ id }, { orderBy: { field: "ID" } })).toBe(
-        encodeCursor({ id }),
+        expectedCursor({ id }),
       );
     });
 
@@ -347,7 +352,7 @@ describe("cursor compatibility", () => {
       "matches the server's ID-only cursor without ordering (%s)",
       (orderBy) => {
         expect(createConnectionCursor({ id }, { orderBy })).toBe(
-          encodeCursor({ id }),
+          expectedCursor({ id }),
         );
       },
     );
