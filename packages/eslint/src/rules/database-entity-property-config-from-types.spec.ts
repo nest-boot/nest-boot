@@ -18,6 +18,9 @@ const ruleTester = new RuleTester({
 
 ruleTester.run("database-entity-property-config-from-types", rule, {
   valid: [
+    `import { Entity } from "@mikro-orm/decorators/legacy";
+import { PublishedEntity } from "./test/fixtures/published-entity.js";
+@Entity() class Task extends PublishedEntity { declare createdAt: Date; }`,
     `import { Entity, Property as Column } from "@mikro-orm/decorators/legacy";
      class Parent { @Column() createdAt!: Date; }
      @Entity() class Task extends Parent { declare createdAt: Date; }`,
@@ -806,6 +809,34 @@ class Parent { createdAt!: Date; }
       output: `import { Entity, Property } from "@mikro-orm/decorators/legacy";
 import { t } from "@mikro-orm/core";
 class Parent { createdAt!: Date; }
+@Entity() class Task extends Parent { @Property({ type: t.datetime })
+  declare createdAt: Date; }`,
+      errors: [{ messageId: "alignPropertyDecoratorWithTsType" }],
+    },
+    {
+      code: `import { Entity, Property } from "@mikro-orm/decorators/legacy";
+import { t } from "@mikro-orm/core";
+declare const Marker: PropertyDecorator;
+declare function buildMarker(): () => PropertyDecorator;
+class Parent { @Marker @((buildMarker())()) createdAt!: Date; }
+@Entity() class Task extends Parent { declare createdAt: Date; }`,
+      output: `import { Entity, Property } from "@mikro-orm/decorators/legacy";
+import { t } from "@mikro-orm/core";
+declare const Marker: PropertyDecorator;
+declare function buildMarker(): () => PropertyDecorator;
+class Parent { @Marker @((buildMarker())()) createdAt!: Date; }
+@Entity() class Task extends Parent { @Property({ type: t.datetime })
+  declare createdAt: Date; }`,
+      errors: [{ messageId: "alignPropertyDecoratorWithTsType" }],
+    },
+    {
+      code: `import { Entity, Property } from "@mikro-orm/decorators/legacy";
+import { t } from "@mikro-orm/core";
+declare const Parent: new () => { createdAt: Date };
+@Entity() class Task extends Parent { declare createdAt: Date; }`,
+      output: `import { Entity, Property } from "@mikro-orm/decorators/legacy";
+import { t } from "@mikro-orm/core";
+declare const Parent: new () => { createdAt: Date };
 @Entity() class Task extends Parent { @Property({ type: t.datetime })
   declare createdAt: Date; }`,
       errors: [{ messageId: "alignPropertyDecoratorWithTsType" }],
