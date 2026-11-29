@@ -637,7 +637,11 @@ describe('Server application PostgreSQL integration (e2e)', () => {
           name: 'updateIssue',
           arguments: {
             id: home.issueId,
-            input: { title: 'Release notes', projectId: null },
+            input: {
+              title: 'Release notes',
+              projectId: null,
+              dueAt: '2027-02-28T23:30:45.123-08:00',
+            },
           },
         },
         { name: 'getIssue', arguments: { id: home.issueId } },
@@ -651,6 +655,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
           id: home.issueId,
           title: 'Release notes',
           projectId: null,
+          dueAt: '2027-03-01T07:30:45.123Z',
         }),
       ),
     );
@@ -4822,11 +4827,11 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expectNoGraphQLErrors(project);
     const projectId = project.body.data.createProject.id as string;
     const issueCreate =
-      'mutation($input: CreateIssueInput!) { createIssue(input: $input) { id dueDate assignee { id } } }';
+      'mutation($input: CreateIssueInput!) { createIssue(input: $input) { id dueAt assignee { id } } }';
     const fields = {
       title: 'Review 100% rollout',
       priority: 0,
-      dueDate: '2027-02-28',
+      dueAt: '2027-02-28T23:30:45.123-08:00',
       stateId,
       projectId,
     };
@@ -4843,7 +4848,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     const issueId = issue.body.data.createIssue.id as string;
     expect(issue.body.data.createIssue).toEqual({
       id: issueId,
-      dueDate: fields.dueDate,
+      dueAt: '2027-03-01T07:30:45.123Z',
       assignee: { id: assignee.id },
     });
     expectNoGraphQLErrors(
@@ -4905,16 +4910,16 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       expect(matches.body.data.issuesCount.count).toBe(ids.length);
     }
     const cleared = await gql(
-      'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { assignee { id } dueDate } }',
+      'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { assignee { id } dueAt } }',
       {
         ...scope,
-        variables: { id: issueId, input: { assigneeId: null, dueDate: null } },
+        variables: { id: issueId, input: { assigneeId: null, dueAt: null } },
       },
     );
     expectNoGraphQLErrors(cleared);
     expect(cleared.body.data.updateIssue).toEqual({
       assignee: null,
-      dueDate: null,
+      dueAt: null,
     });
 
     const edit =

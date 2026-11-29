@@ -27,12 +27,12 @@ export class IssueFieldsInput {
   @ZodField(uuidIdSchema.nullable().optional())
   assigneeId?: string | null;
 
-  @Field(() => String, {
+  @Field(() => Date, {
     nullable: true,
-    description: 'Calendar date in YYYY-MM-DD format.',
+    description: 'Instant when the issue is due.',
   })
-  @ZodField((z) => z.iso.date().nullable().optional())
-  dueDate?: string | null;
+  @ZodField((z) => z.date().nullish())
+  dueAt?: Date | null;
 
   @Field(() => Int)
   @ZodField((z) => z.number().int().min(0).max(4))

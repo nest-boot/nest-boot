@@ -16,7 +16,9 @@ import {
 } from '../utils/to-issue-tool-result.util.js';
 const inputSchema = z.strictObject({
   id: uuidIdSchema,
-  input: toZodSchema(UpdateIssueInput).strict(),
+  input: toZodSchema(UpdateIssueInput)
+    .extend({ dueAt: issueToolResultSchema.shape.dueAt.optional() })
+    .strict(),
 });
 
 @Can('update', Issue)
@@ -35,7 +37,13 @@ export class UpdateIssueTool extends BaseTool({
     const issue = await this.issueService.updateIssue(
       getAgentWorkspace(),
       input.id,
-      input.input,
+      {
+        ...input.input,
+        dueAt:
+          input.input.dueAt == null
+            ? input.input.dueAt
+            : new Date(input.input.dueAt),
+      },
     );
     return toIssueToolResult(issue);
   }
