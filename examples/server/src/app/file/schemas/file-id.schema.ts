@@ -1,3 +1,3 @@
 import { z } from 'zod';
 
-export const fileIdSchema = z.uuidv4();
+export const fileIdSchema = z.uuid();

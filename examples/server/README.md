@@ -51,7 +51,7 @@ existing workspace image. Comment bodies support the same references.
 Use `Issue.files(first: ...)` or `Comment.files(first: ...)` to page through
 the files referenced by that resource's Markdown.
 
-The file ID is the UUIDv4 in the permanent Storage key
+The file ID is the UUIDv7 in the permanent Storage key
 `files/YYYY/MM/DD/<id>.<ext>`. The database stores this ID in Markdown. GraphQL resolves
 `File.url`, `Issue.description` and `Comment.body` with 24-hour JWT download URLs at
 `/api/downloads/*?token=…` for authorized images in the selected workspace.
@@ -309,7 +309,7 @@ before deployment so removed migration files are not discovered from `dist`.
 
 Issues, comments and other project management records use PostgreSQL `bigint`
 IDs generated with Sonyflake. GraphQL and agent tools carry them as decimal
-strings. The `file` table uses the UUIDv4 of its permanent Storage object.
+strings. The `file` table uses the UUIDv7 of its permanent Storage object.
 
 Each created workspace receives its default workflow states in the workspace
 creation transaction. Issue creation increments the workspace's `IssueSequence`
