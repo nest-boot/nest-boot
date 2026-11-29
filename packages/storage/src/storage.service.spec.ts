@@ -50,7 +50,7 @@ const getSignedUrlMock = vi.mocked(getSignedUrl);
 const fetchExternalFileMock = vi.mocked(fetchExternalFile);
 
 const UUID_A = "550e8400-e29b-41d4-a716-446655440000";
-const UUID_B = "6ba7b810-9dad-41d1-80b4-00c04fd430c8";
+const UUID_B = "019b7cd3-9dad-71d1-80b4-00c04fd430c8";
 const UUID_C = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 const UUID_D = "8f14e45f-ceea-467a-a9a1-3b7e6b21a9e2";
 const UUID_E = "9b2e5f1a-4c3d-4e8f-8a1b-2c3d4e5f6a7b";
@@ -430,6 +430,8 @@ describe("StorageService", () => {
     it.each([
       [`tmp/${UUID_A}.png`, true],
       [`tmp/${UUID_A}`, true],
+      [`tmp/${UUID_B}.png`, true],
+      [`tmp/${UUID_B}`, true],
       [`files/2026/11/28/${UUID_A}.png`, false],
       [`tmp/nested/${UUID_A}.png`, false],
       [`tmp/${UUID_A}.png/child`, false],
@@ -542,7 +544,9 @@ describe("StorageService", () => {
       expect(getCommand).toBeInstanceOf(GetObjectCommand);
       expect(getCommand?.input).toEqual({
         Bucket: "uploads",
-        Key: expect.stringMatching(/^tenant\/tmp\/.+\.jpeg$/),
+        Key: expect.stringMatching(
+          /^tenant\/tmp\/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.jpeg$/,
+        ),
         ResponseCacheControl: "no-store",
         ResponseContentDisposition: "inline",
         ResponseContentType: "image/jpeg",
@@ -982,7 +986,9 @@ describe("StorageService", () => {
         },
       );
 
-      expect(tempKey).toMatch(/^tmp\/[^/]+\.png$/);
+      expect(tempKey).toMatch(
+        /^tmp\/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.png$/,
+      );
       expect(fallbackKey).toMatch(/^tmp\/[^/]+\.bin$/);
       expect(permanentKey).toMatch(/^files\/2026\/01\/31\/[^/]+\.pdf$/);
       expect(commandAt(send, 0, PutObjectCommand).input).toMatchObject({

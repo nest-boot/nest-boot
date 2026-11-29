@@ -37,7 +37,7 @@ export class FileResolver extends AuditedEntityResolver {
   @Query(() => File, { nullable: true })
   async file(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new ParseUUIDPipe({ version: '4' }))
+    @Args('id', { type: () => ID }, new ParseUUIDPipe())
     id: string,
   ) {
     return await this.fileService.get(workspace, id);
@@ -62,7 +62,7 @@ export class FileResolver extends AuditedEntityResolver {
   @Mutation(() => File)
   async updateFile(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new ParseUUIDPipe({ version: '4' }))
+    @Args('id', { type: () => ID }, new ParseUUIDPipe())
     id: string,
     @Args('input') input: UpdateFileInput,
   ) {
@@ -72,7 +72,7 @@ export class FileResolver extends AuditedEntityResolver {
   @Mutation(() => ID)
   async deleteFile(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new ParseUUIDPipe({ version: '4' }))
+    @Args('id', { type: () => ID }, new ParseUUIDPipe())
     id: string,
   ) {
     return await this.fileService.delete(workspace, id);

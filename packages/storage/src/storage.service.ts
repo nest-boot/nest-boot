@@ -1,4 +1,4 @@
-import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { extname } from "node:path";
 import { PassThrough, Readable, type Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -32,6 +32,7 @@ import {
 import { ApplicationConfig } from "@nestjs/core";
 import mimeTypes from "mime-types";
 import picomatch from "picomatch";
+import { v7 as uuidv7 } from "uuid";
 
 import type {
   StorageCreateFileDownloadUrlOptions,
@@ -100,8 +101,8 @@ const PERMANENT_DIRECTORY = "files";
 const TEMPORARY_DIRECTORY = "tmp";
 const STORAGE_TOKEN_META_KEY = "storage-upload-token";
 const STORAGE_TOKEN_META_HEADER = `x-amz-meta-${STORAGE_TOKEN_META_KEY}`;
-const UUID_V4_FILENAME_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(?:\.[^/\\]+)?$/i;
+const TEMPORARY_FILENAME_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[47][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(?:\.[^/\\]+)?$/i;
 const isSafeInlinePreviewMimeType = picomatch(
   [
     "image/apng",
@@ -536,7 +537,7 @@ export class StorageService {
       );
     }
 
-    const key = `${TEMPORARY_DIRECTORY}/${randomUUID()}${extension}`;
+    const key = `${TEMPORARY_DIRECTORY}/${uuidv7()}${extension}`;
     const inlinePreview = isSafeInlinePreviewMimeType(normalizedMimeType);
     const contentDisposition = inlinePreview ? "inline" : "attachment";
     const resourceUrl = await this.presignGetObject(key, {
@@ -692,7 +693,7 @@ export class StorageService {
             options.extension,
           );
           const nonEmptyStream = await ensureNonEmptyStream(fetched.stream);
-          const key = `${PERMANENT_DIRECTORY}/${formatUtcDate(new Date())}/${randomUUID()}.${extension}`;
+          const key = `${PERMANENT_DIRECTORY}/${formatUtcDate(new Date())}/${uuidv7()}.${extension}`;
           await this.putObjectStream(
             key,
             nonEmptyStream,
@@ -723,7 +724,7 @@ export class StorageService {
   ): Promise<string> {
     const { contentType, extension, ...writeOptions } = options;
     const resolvedExtension = resolveUploadExtension(contentType, extension);
-    const key = `${TEMPORARY_DIRECTORY}/${randomUUID()}.${resolvedExtension}`;
+    const key = `${TEMPORARY_DIRECTORY}/${uuidv7()}.${resolvedExtension}`;
 
     await this.writeObject(key, data, contentType, writeOptions);
     return key;
@@ -741,7 +742,7 @@ export class StorageService {
   ): Promise<string> {
     const { contentType, extension, ...writeOptions } = options;
     const resolvedExtension = resolveUploadExtension(contentType, extension);
-    const key = `${PERMANENT_DIRECTORY}/${formatUtcDate(new Date())}/${randomUUID()}.${resolvedExtension}`;
+    const key = `${PERMANENT_DIRECTORY}/${formatUtcDate(new Date())}/${uuidv7()}.${resolvedExtension}`;
 
     await this.writeObject(key, data, contentType, writeOptions);
     return key;
@@ -1181,7 +1182,7 @@ export class StorageService {
       (stagedExtension && isValidPathSegment(stagedExtension)
         ? stagedExtension
         : resolveExternalExtension(contentType, fromKey));
-    const toKey = `${PERMANENT_DIRECTORY}/${formatUtcDate(new Date())}/${randomUUID()}.${resolvedExtension}`;
+    const toKey = `${PERMANENT_DIRECTORY}/${formatUtcDate(new Date())}/${uuidv7()}.${resolvedExtension}`;
     const destination = this.objectKey(toKey);
     const copySource = `${this.bucket}/${encodeStoragePath(source)}`;
     const copyDisposition = resolveSafeContentDisposition(
@@ -1292,7 +1293,7 @@ export class StorageService {
     return await this.tmpBaseUrlsPromise;
   }
 
-  // Matches only unexpired presigned GET `resourceUrl`s for UUIDv4 keys under `tmp/`,
+  // Matches only unexpired presigned GET `resourceUrl`s for managed keys under `tmp/`,
   // verified via the S3-stored query commitment across replicas and STS credential rotations.
   private async matchOwnTemporaryUrl(
     url: string,
@@ -1461,13 +1462,13 @@ function decodeTemporarySuffix(encodedSuffix: string): string {
 /**
  * Checks the key format generated for temporary objects beneath the storage root.
  * @param key - Storage-relative object key.
- * @returns Whether the key contains one UUIDv4 filename under `tmp/`.
+ * @returns Whether the key contains one UUIDv7 or legacy UUIDv4 filename under `tmp/`.
  */
 function isTemporaryFileKey(key: string): boolean {
   const prefix = `${TEMPORARY_DIRECTORY}/`;
   return (
     key.startsWith(prefix) &&
-    UUID_V4_FILENAME_PATTERN.test(key.slice(prefix.length))
+    TEMPORARY_FILENAME_PATTERN.test(key.slice(prefix.length))
   );
 }
 

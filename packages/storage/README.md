@@ -6,8 +6,8 @@
 
 To keep bucket layouts predictable, all write and upload operations manage keys automatically under two fixed directories beneath optional `rootPath`:
 
-- `tmp/<uuid>.<ext>`: temporary uploads (`createTemporaryFileUploadUrl`, `uploadTemporaryFile`)
-- `files/YYYY/MM/DD/<uuid>.<ext>`: permanent business files (`uploadFileFromUrl`, `uploadFile`)
+- `tmp/<uuidv7>.<ext>`: temporary uploads (`createTemporaryFileUploadUrl`, `uploadTemporaryFile`)
+- `files/YYYY/MM/DD/<uuidv7>.<ext>`: permanent business files (`uploadFileFromUrl`, `uploadFile`)
 
 `createTemporaryFileUploadUrl` returns `{ url, resourceUrl, fields }`. The upload form and temporary read URL both expire one day after signing by default. Set `upload.expiresIn` to override the lifetime in seconds. Once the client uploads to `url` with `fields`, `resourceUrl` can preview the object even on private buckets. Pass either `resourceUrl` or an external HTTP/HTTPS URL to `uploadFileFromUrl(url)`:
 

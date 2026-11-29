@@ -42,7 +42,8 @@
   "dependencies": {
     "@nest-boot/common": "workspace:^",
     "mime-types": "^2.1.35",
-    "picomatch": "^4.0.7"
+    "picomatch": "^4.0.7",
+    "uuid": "^11.1.1"
   },
   "devDependencies": {
     "@aws-sdk/client-s3": "^3.1123.0",

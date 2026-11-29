@@ -4006,7 +4006,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     >('select description from issue where id = ?', [issueId]);
     const fileId = new URL(link, baseUrl).hash.slice('#file='.length);
     expect(fileId).toMatch(
-      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+      /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
     );
     expect(basename(storagePath)).toBe(`${fileId}.png`);
     expect(description).toContain(`![Screenshot](file:${fileId})`);
