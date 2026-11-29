@@ -41,13 +41,13 @@ describe("Job history persistence in PostgreSQL", () => {
     status: JobStatus.WAITING,
     createdAt: 1000,
   });
-  it("uses database-generated UUIDs, retains them on updates and ignores older stream IDs", async () => {
+  it("uses application-generated UUIDv7 IDs, retains them on updates and ignores older stream IDs", async () => {
     await apply({ eventId: "1000-10", data: snapshot("ordered", "new") });
     const first = await orm.em
       .fork()
       .findOneOrFail(JobEntity, { jobId: "ordered" });
     expect(first.id).toMatch(
-      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+      /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
     );
     await apply({ eventId: "1000-9", data: snapshot("ordered", "old") });
     await apply({
@@ -58,7 +58,7 @@ describe("Job history persistence in PostgreSQL", () => {
       eventId: "1000-11",
       data: {
         ...snapshot("ordered", "latest"),
-        // @ts-expect-error Source snapshots cannot override database-generated UUIDs.
+        // @ts-expect-error Source snapshots cannot override application-generated UUIDv7 IDs.
         id: "ignore-this",
         lockToken: "obsolete-field",
         opts: { attempts: 5 },
@@ -93,11 +93,12 @@ describe("Job history persistence in PostgreSQL", () => {
     expect(row.name).toBe("29");
     expect(await orm.em.fork().count(JobEntity, { jobId: "race" })).toBe(1);
   });
-  it("generates UUIDs even for plain SQL inserts without an ID", async () => {
-    const { rows } = await fixture.pool.query(
-      `insert into "${fixture.connection.schema}".job (queue, job_id, name, status, created_at) values ('reports', 'sql', 'sql', 'waiting', to_timestamp(0)) returning id`,
-    );
-    expect(rows[0].id).toMatch(/^[0-9a-f-]{36}$/);
+  it("requires an explicit ID for plain SQL inserts", async () => {
+    await expect(
+      fixture.pool.query(
+        `insert into "${fixture.connection.schema}".job (queue, job_id, name, status, created_at) values ('reports', 'sql', 'sql', 'waiting', to_timestamp(0)) returning id`,
+      ),
+    ).rejects.toMatchObject({ code: "23502" });
   });
 
   it("orders milliseconds before sequence numbers without losing bigint precision", async () => {

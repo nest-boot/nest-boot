@@ -15,7 +15,7 @@ import {
   WorkspaceInvitation,
   WorkspaceMember,
 } from '@nest-boot/auth';
-import { getDatabaseConfig } from '@nest-boot/database';
+import { BaseEntity, getDatabaseConfig } from '@nest-boot/database';
 import { Jwk } from '@nest-boot/jwt';
 
 import { AgentSkill } from '../../src/app/agent-skill/entities/agent-skill.entity.js';
@@ -144,6 +144,27 @@ describe('example native RLS migrations with PGlite', () => {
           [role, role],
         ),
       ).toEqual([{ can_read: true, can_update: true }]);
+    }
+  });
+
+  it('maps every application entity to the common UUID and timestamp columns', () => {
+    for (const meta of orm.getMetadata().getAll().values()) {
+      if (meta.abstract || meta.embeddable || meta.pivotTable) {
+        continue;
+      }
+      expect(meta.class.prototype, meta.className).toBeInstanceOf(BaseEntity);
+      expect(meta.primaryKeys).toEqual(['id']);
+      expect(meta.properties.id.columnTypes).toEqual(['uuid']);
+      expect(meta.properties.id.defaultRaw).toBeUndefined();
+      expect(meta.properties.createdAt.defaultRaw).toBe(
+        'statement_timestamp()',
+      );
+      expect(meta.properties.updatedAt.defaultRaw).toBe(
+        'statement_timestamp()',
+      );
+      expect(
+        meta.triggers.some((trigger) => trigger.name === 'set_updated_at'),
+      ).toBe(true);
     }
   });
 
@@ -311,26 +332,39 @@ describe('example native RLS migrations with PGlite', () => {
 
   it('enforces the example policy and grants with an anonymous workspace session', async () => {
     const admin = orm.em.fork();
-    await admin.insert(Workspace, { name: 'Example', slug: 'example' });
+    const workspace = admin.create(Workspace, {
+      name: 'Example',
+      slug: 'example',
+    });
+    await admin.persist(workspace).flush();
+    const workspaceId = workspace.id;
     const em = orm.em.fork({
       session: {
         role: 'anonymous',
-        variables: { 'app.auth.workspace.id': '1' },
+        variables: { 'app.auth.workspace.id': workspaceId },
       },
     });
     expect(
       (await em.find(Workspace, {})).map((workspace) => workspace.id),
-    ).toEqual(['1']);
+    ).toEqual([workspaceId]);
     expect(
-      await em.nativeUpdate(Workspace, { id: '1' }, { name: 'Denied' }),
+      await em.nativeUpdate(Workspace, { id: workspaceId }, { name: 'Denied' }),
     ).toBe(0);
     em.setSessionContext({ role: 'authenticated' });
     expect(
-      await em.nativeUpdate(Workspace, { id: '1' }, { name: 'Allowed' }),
+      await em.nativeUpdate(
+        Workspace,
+        { id: workspaceId },
+        { name: 'Allowed' },
+      ),
     ).toBe(1);
-    em.setSessionContext({ variables: { 'app.auth.workspace.id': '2' } });
+    em.setSessionContext({
+      variables: {
+        'app.auth.workspace.id': '00000000-0000-4000-8000-000000000002',
+      },
+    });
     expect(
-      await em.nativeUpdate(Workspace, { id: '1' }, { name: 'Denied' }),
+      await em.nativeUpdate(Workspace, { id: workspaceId }, { name: 'Denied' }),
     ).toBe(0);
   });
 

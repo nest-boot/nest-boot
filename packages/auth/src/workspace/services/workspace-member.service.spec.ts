@@ -6,6 +6,7 @@ import { BadRequestException, ForbiddenException } from "@nestjs/common";
 import { createTestAuthContext } from "../../../test/fixtures/auth-context.fixture.js";
 import { withIdentity } from "../../../test/fixtures/conditional-authorization.fixture.js";
 import { withAuthTestFeatures } from "../../../test/fixtures/enabled-auth-features.fixture.js";
+import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture.js";
 import { restoreAuthorization } from "../../../test/mock-authorization.js";
 import { mockRlsContext } from "../../../test/mock-rls-context.js";
 import {
@@ -468,7 +469,7 @@ describe("WorkspaceMemberService", () => {
             RequestContext.set<ApiKeyObject | null>(
               ApiKey,
               new WorkspaceApiKey(
-                Object.assign(new ApiKey(), {
+                Object.assign(persistedEntity(new ApiKey()), {
                   owner: { id: member.id, unwrap: () => member },
                 }),
               ),
@@ -708,7 +709,7 @@ describe("WorkspaceMemberService", () => {
       expect(authorization.authorize).not.toHaveBeenCalled();
       RequestContext.set<ApiKeyObject | null>(
         ApiKey,
-        new WorkspaceApiKey(new ApiKey()),
+        new WorkspaceApiKey(persistedEntity(new ApiKey())),
       );
       RequestContext.set(
         User,
@@ -1647,8 +1648,8 @@ describe("permission management", () => {
               ApiKey,
               Object.assign(
                 key === "user"
-                  ? new UserApiKey(new ApiKey())
-                  : new WorkspaceApiKey(new ApiKey()),
+                  ? new UserApiKey(persistedEntity(new ApiKey()))
+                  : new WorkspaceApiKey(persistedEntity(new ApiKey())),
                 {
                   user: key === "user" ? ref(User, user) : null,
                   permissions:
@@ -1816,8 +1817,8 @@ describe("permission management", () => {
                 ApiKey,
                 Object.assign(
                   scenario.key === "user"
-                    ? new UserApiKey(new ApiKey())
-                    : new WorkspaceApiKey(new ApiKey()),
+                    ? new UserApiKey(persistedEntity(new ApiKey()))
+                    : new WorkspaceApiKey(persistedEntity(new ApiKey())),
                   {
                     user: scenario.key === "user" ? ref(User, user) : null,
                     member:
@@ -1908,7 +1909,7 @@ describe("conditional authorization", () => {
           throw new Error("Missing test member");
         }
         actor.id = "blocked";
-        const target = Object.assign(new WorkspaceMember(), {
+        const target = Object.assign(persistedEntity(new WorkspaceMember()), {
           id: "target",
           workspace,
           roles: ["member"],
@@ -1946,10 +1947,10 @@ describe("conditional authorization", () => {
           }) => {
             const entity = Object.assign(
               kind === "member"
-                ? new WorkspaceMember()
+                ? persistedEntity(new WorkspaceMember())
                 : kind === "workspace"
-                  ? new Workspace()
-                  : new WorkspaceInvitation(),
+                  ? persistedEntity(new Workspace())
+                  : persistedEntity(new WorkspaceInvitation()),
               { id: "blocked", workspace, email: user.email },
             );
             em.findOne.mockResolvedValue(entity);
@@ -2040,7 +2041,9 @@ describe("conditional authorization", () => {
                       })
                     : kind === "session"
                       ? sessionService.getSessionConnectionByUser(
-                          Object.assign(new User(), { id: "other" }),
+                          Object.assign(persistedEntity(new User()), {
+                            id: "other",
+                          }),
                           { first: 1 },
                         )
                       : kind === "user-invitation"
@@ -2164,7 +2167,7 @@ describe("conditional authorization", () => {
                 : kind === "member"
                   ? workspaceMemberService.addWorkspaceMember(
                       workspace,
-                      Object.assign(new User(), {
+                      Object.assign(persistedEntity(new User()), {
                         id: "invitee",
                         name: "blocked",
                         email: "new@example.com",

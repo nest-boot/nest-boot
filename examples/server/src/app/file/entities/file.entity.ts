@@ -3,7 +3,6 @@ import {
   Entity,
   Index,
   ManyToOne,
-  PrimaryKey,
   Property,
   Unique,
 } from '@mikro-orm/decorators/legacy';
@@ -21,8 +20,8 @@ import { Audited } from '@/app/common/entities/audited.entity.js';
       name: 'enqueue_file_deletion',
       timing: 'after',
       events: ['delete'],
-      body: `insert into public.file_deletion (storage_key, workspace_id)
-      values (old.storage_key, old.workspace_id);
+      body: `insert into public.file_deletion (id, storage_key, workspace_id)
+      values (old.id, old.storage_key, old.workspace_id);
       return old;`,
     },
   ],
@@ -31,8 +30,7 @@ import { Audited } from '@/app/common/entities/audited.entity.js';
 @Unique({ properties: ['storageKey'] })
 export class File extends Audited {
   @Field(() => ID)
-  @PrimaryKey({ type: t.uuid, autoincrement: false })
-  id!: string;
+  declare id: Opt<string>;
 
   @Field(() => String)
   @Property({ type: t.text })
@@ -72,10 +70,8 @@ export class File extends Audited {
   workspace!: Ref<Workspace>;
 
   @Field(() => Date)
-  @Property({ type: t.datetime })
-  createdAt: Opt<Date> = new Date();
+  declare createdAt: Opt<Date>;
 
   @Field(() => Date)
-  @Property({ type: t.datetime, onUpdate: () => new Date() })
-  updatedAt: Opt<Date> = new Date();
+  declare updatedAt: Opt<Date>;
 }

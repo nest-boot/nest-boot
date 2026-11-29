@@ -2,13 +2,13 @@ import { Field, ID, InputType } from '@nest-boot/graphql';
 import { ZodField } from '@nest-boot/validator';
 import { GraphQLJSONObject } from 'graphql-type-json';
 
-import { bigintIdSchema } from '@/app/common/schemas/bigint-id.schema.js';
 import { metadataSchema } from '@/app/common/schemas/metadata.schema.js';
+import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 
 @InputType()
 export class CreateCommentInput {
   @Field(() => ID)
-  @ZodField(bigintIdSchema)
+  @ZodField(uuidIdSchema)
   issueId!: string;
 
   @Field(() => String)

@@ -18,7 +18,7 @@ function resolve(value: PolicyDef["using"], columns: Record<string, string>) {
 describe.each([{ scope: "workspace", create: workspaceScopePolicy }])(
   "$scope scope policy",
   ({ scope, create }) => {
-    it("defaults to bigint, the scope property, ALL, and authenticated", () => {
+    it("defaults to uuid, the scope property, ALL, and authenticated", () => {
       const policy = create();
       expect(policy).toEqual({
         command: "all",
@@ -27,7 +27,7 @@ describe.each([{ scope: "workspace", create: workspaceScopePolicy }])(
         check: expect.any(Function),
       });
       expect(resolve(policy.using, { [scope]: "owner_ref" })).toBe(
-        `"owner_ref" = nullif(current_setting('app.auth.workspace.id', true), '')::bigint`,
+        `"owner_ref" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid`,
       );
       expect(policy.using).toBe(policy.check);
     });

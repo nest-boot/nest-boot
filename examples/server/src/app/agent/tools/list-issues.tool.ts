@@ -5,7 +5,7 @@ import { Injectable } from '@nestjs/common';
 import { NotFoundException } from '@nestjs/common';
 import { z } from 'zod';
 
-import { bigintIdSchema } from '@/app/common/schemas/bigint-id.schema.js';
+import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 import type { IssueConnectionArgs } from '@/app/issue/dtos/issue-connection.args.js';
 import { Issue } from '@/app/issue/entities/issue.entity.js';
 import { IssueService } from '@/app/issue/services/issue.service.js';
@@ -17,10 +17,10 @@ import {
   toIssueToolResult,
 } from '../utils/to-issue-tool-result.util.js';
 const inputSchema = z.strictObject({
-  projectId: bigintIdSchema.optional(),
+  projectId: uuidIdSchema.optional(),
   number: z.number().int().positive().optional(),
   search: z.string().trim().max(240).optional(),
-  labelId: bigintIdSchema.optional(),
+  labelId: uuidIdSchema.optional(),
   orderBy: z.enum(['NUMBER', 'POSITION']).optional(),
   includeArchived: z.boolean().default(false),
   includeDeleted: z.boolean().default(false),

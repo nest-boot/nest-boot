@@ -1,14 +1,13 @@
-import { BaseEntity, type Opt, type Ref, t } from "@mikro-orm/core";
+import { type Opt, type Ref, t } from "@mikro-orm/core";
 import {
   Entity,
   Index,
   ManyToOne,
-  PrimaryKey,
   Property,
   Unique,
 } from "@mikro-orm/decorators/legacy";
+import { BaseEntity } from "@nest-boot/database";
 import { Field, HideField, ID, ObjectType } from "@nest-boot/graphql";
-import { randomUUID } from "crypto";
 
 import { userScopePolicy } from "../../common/policies/user-scope.policy.js";
 import { User } from "./user.entity.js";
@@ -20,10 +19,9 @@ import { User } from "./user.entity.js";
 @ObjectType()
 @Unique({ properties: ["issuer", "accountId"] })
 export class Account extends BaseEntity {
-  /** Primary key (UUID v4, auto-generated). */
-  @PrimaryKey({ type: t.uuid })
+  /** Primary key (UUID v7, auto-generated). */
   @Field(() => ID)
-  id: Opt<string> = randomUUID();
+  declare id: Opt<string>;
 
   /** Provider-scoped account identifier. */
   @Property({ type: t.text })
@@ -86,21 +84,12 @@ export class Account extends BaseEntity {
   password?: Opt<string>;
 
   /** Timestamp when the account was created. */
-  @Property({
-    type: t.datetime,
-    defaultRaw: "now()",
-  })
   @Field(() => Date)
-  createdAt: Opt<Date> = new Date();
+  declare createdAt: Opt<Date>;
 
   /** Timestamp of the last update. */
-  @Property({
-    type: t.datetime,
-    defaultRaw: "now()",
-    onUpdate: () => new Date(),
-  })
   @Field(() => Date)
-  updatedAt: Opt<Date> = new Date();
+  declare updatedAt: Opt<Date>;
 
   /**
    * Granted OAuth scopes; credentials are intentionally not GraphQL fields.

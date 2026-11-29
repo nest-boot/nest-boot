@@ -17,7 +17,7 @@ export function createMikroOrmAdapterConfig(
     supportsBooleans: true,
     supportsDates: true,
     supportsJSON: true,
-    // Auth IDs are strings, including UUIDs and bigint-backed Sonyflake IDs.
+    // Auth IDs are strings, using UUIDv7.
     supportsNumericIds: false,
     usePlural: false,
   } as const;

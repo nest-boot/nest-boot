@@ -7,6 +7,7 @@ import { type Mock } from "vitest";
 
 import { createTestAuthContext } from "../../test/fixtures/auth-context.fixture.js";
 import { withAuthTestFeatures } from "../../test/fixtures/enabled-auth-features.fixture.js";
+import { persistedEntity } from "../../test/fixtures/persisted-entity.fixture.js";
 import { mockRlsContext } from "../../test/mock-rls-context.js";
 import { ApiKey as ApiKeyRecord } from "../api-key/entities/api-key.entity.js";
 import { SystemAccount } from "../api-key/entities/system-account.entity.js";
@@ -200,12 +201,15 @@ describe("AuthMiddleware", () => {
     );
     for (const header of [
       [],
-      ["101", "102"],
+      ["00000000-0000-4000-8000-000000000101", "102"],
       "9223372036854775808",
       "invalid/slug",
     ]) {
       const invalid = {
-        headers: { "x-workspace": header, cookie: "workspace=101" },
+        headers: {
+          "x-workspace": header,
+          cookie: "workspace=00000000-0000-4000-8000-000000000101",
+        },
       } as unknown as Request;
       await runInRequestContext(invalid, async () => {
         const next = vi.fn();
@@ -216,7 +220,10 @@ describe("AuthMiddleware", () => {
       });
     }
     const empty = {
-      headers: { "x-workspace": "", cookie: "workspace=101" },
+      headers: {
+        "x-workspace": "",
+        cookie: "workspace=00000000-0000-4000-8000-000000000101",
+      },
     } as unknown as Request;
     await runInRequestContext(empty, async () => {
       const next = vi.fn();
@@ -231,14 +238,17 @@ describe("AuthMiddleware", () => {
   it.each([true, false])(
     "preserves a system credential's selected workspace without a member (selected: %s)",
     async (selected) => {
-      const workspace = selected ? new Workspace() : null;
-      const account = Object.assign(new SystemAccount(), {
+      const workspace = selected ? persistedEntity(new Workspace()) : null;
+      const account = Object.assign(persistedEntity(new SystemAccount()), {
         permissions: ["workspace:read-any"],
       });
-      const apiKey = Object.assign(new SystemApiKey(new ApiKeyRecord()), {
-        owner: { id: account.id, unwrap: () => account },
-        permissions: ["workspace:read-any"],
-      });
+      const apiKey = Object.assign(
+        new SystemApiKey(persistedEntity(new ApiKeyRecord())),
+        {
+          owner: { id: account.id, unwrap: () => account },
+          permissions: ["workspace:read-any"],
+        },
+      );
       const findOne = vi.fn().mockResolvedValue(workspace);
       const { middleware, em } = await createMiddleware(
         vi.fn().mockResolvedValue(null),
@@ -280,8 +290,10 @@ describe("AuthMiddleware", () => {
   it.each(["valid", "deleted", "failure"] as const)(
     "revalidates a %s session after password reset and fails closed",
     async (state) => {
-      const user = Object.assign(new TestUser(), { id: "user" });
-      const session = Object.assign(new TestSession(), {
+      const user = Object.assign(persistedEntity(new TestUser()), {
+        id: "user",
+      });
+      const session = Object.assign(persistedEntity(new TestSession()), {
         id: "session",
         token: "token",
         user,
@@ -302,7 +314,10 @@ describe("AuthMiddleware", () => {
           ]);
           RequestContext.set(UserEntity, user);
           RequestContext.set(SessionEntity, session);
-          RequestContext.set(SELECTED_WORKSPACE, new TestWorkspace());
+          RequestContext.set(
+            SELECTED_WORKSPACE,
+            persistedEntity(new TestWorkspace()),
+          );
           RequestContext.set(AuthAbility, ability);
           if (state === "failure") {
             await expect(middleware.revalidateCurrentSession()).rejects.toThrow(
@@ -352,7 +367,7 @@ describe("AuthMiddleware", () => {
     const { middleware, em } = await createMiddleware(vi.fn(), vi.fn());
     await middleware.revalidateCurrentSession();
     await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      const apiKey = new UserApiKey(new ApiKeyRecord());
+      const apiKey = new UserApiKey(persistedEntity(new ApiKeyRecord()));
       RequestContext.set<ApiKeyObject | null>(ApiKeyRecord, apiKey);
       await middleware.revalidateCurrentSession();
       expect(RequestContext.get(ApiKeyRecord)).toBe(apiKey);
@@ -361,8 +376,10 @@ describe("AuthMiddleware", () => {
     expect(em.setSessionContext).not.toHaveBeenCalled();
   });
   it("revokes the replacement identity when its ability cannot be built", async () => {
-    const user = Object.assign(new TestUser(), { id: "replacement" });
-    const session = Object.assign(new TestSession(), {
+    const user = Object.assign(persistedEntity(new TestUser()), {
+      id: "replacement",
+    });
+    const session = Object.assign(persistedEntity(new TestSession()), {
       user,
       token: "replacement",
       expiresAt: new Date(Date.now() + 60000),
@@ -382,8 +399,8 @@ describe("AuthMiddleware", () => {
     );
     mockRlsContext(em);
     await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      RequestContext.set(BaseUser, new TestUser());
-      RequestContext.set(BaseSession, new TestSession());
+      RequestContext.set(BaseUser, persistedEntity(new TestUser()));
+      RequestContext.set(BaseSession, persistedEntity(new TestSession()));
       await expect(
         middleware.authenticateSession("replacement"),
       ).rejects.toThrow("Invalid rules");
@@ -404,7 +421,9 @@ describe("AuthMiddleware", () => {
   it("hydrates registration results without authenticating the request or widening its database scope", async () => {
     const { middleware, em } = await createMiddleware(vi.fn(), vi.fn());
     const session = mockRlsContext(em);
-    const user = Object.assign(new TestUser(), { id: "registered-user" });
+    const user = Object.assign(persistedEntity(new TestUser()), {
+      id: "registered-user",
+    });
     const fork = em.fork() as EntityManager;
     em.fork.mockClear();
     const findOneOrFail = vi.fn().mockResolvedValue(user);
@@ -430,13 +449,19 @@ describe("AuthMiddleware", () => {
     const { middleware, em } = await createMiddleware(vi.fn(), vi.fn());
     mockRlsContext(em);
     await RequestContext.run(new RequestContext({ type: "test" }), () => {
-      RequestContext.set(UserEntity, new TestUser());
-      RequestContext.set(SessionEntity, new TestSession());
-      RequestContext.set(SELECTED_WORKSPACE, new TestWorkspace());
-      RequestContext.set(WorkspaceMemberEntity, new TestWorkspaceMember());
+      RequestContext.set(UserEntity, persistedEntity(new TestUser()));
+      RequestContext.set(SessionEntity, persistedEntity(new TestSession()));
+      RequestContext.set(
+        SELECTED_WORKSPACE,
+        persistedEntity(new TestWorkspace()),
+      );
+      RequestContext.set(
+        WorkspaceMemberEntity,
+        persistedEntity(new TestWorkspaceMember()),
+      );
       RequestContext.set<ApiKeyObject | null>(
         ApiKeyRecord,
-        new WorkspaceApiKey(new ApiKeyRecord()),
+        new WorkspaceApiKey(persistedEntity(new ApiKeyRecord())),
       );
       RequestContext.set(
         AuthAbility,
@@ -472,30 +497,35 @@ describe("AuthMiddleware", () => {
   it.each([false, true])(
     "preserves case in RLS grants and API-key intersections (key: %s)",
     async (useKey) => {
-      const user = Object.assign(new TestUser(), {
+      const user = Object.assign(persistedEntity(new TestUser()), {
         id: "user-1",
         roles: ["editor"],
         permissions: ["User:read", "user:read"],
       });
-      const workspace = Object.assign(new TestWorkspace(), {
-        id: "101",
+      const workspace = Object.assign(persistedEntity(new TestWorkspace()), {
+        id: "00000000-0000-4000-8000-000000000101",
       });
-      const member = Object.assign(new TestWorkspaceMember(), {
+      const member = Object.assign(persistedEntity(new TestWorkspaceMember()), {
         user,
         workspace,
         roles: ["manager"],
         permissions: ["Workspace:update", "workspace:update"],
       });
-      const apiKey = Object.assign(new UserApiKey(new ApiKeyRecord()), {
-        user,
-        workspace: null,
-        permissions: ["user:read", "Workspace:UPDATE"],
-      });
+      const apiKey = Object.assign(
+        new UserApiKey(persistedEntity(new ApiKeyRecord())),
+        {
+          user,
+          workspace: null,
+          permissions: ["user:read", "Workspace:UPDATE"],
+        },
+      );
       const { middleware, em } = await createMiddleware(
         vi
           .fn()
           .mockResolvedValue(
-            useKey ? null : { user, session: new TestSession() },
+            useKey
+              ? null
+              : { user, session: persistedEntity(new TestSession()) },
           ),
         vi.fn().mockResolvedValueOnce(workspace).mockResolvedValueOnce(member),
         vi.fn().mockResolvedValue({ apiKey, user, ownerType: "user" }),
@@ -540,15 +570,15 @@ describe("AuthMiddleware", () => {
   ] as const)(
     "stages only identities for %s (membership: %s)",
     async (kind, hasWorkspaceMember) => {
-      const user = Object.assign(new TestUser(), {
+      const user = Object.assign(persistedEntity(new TestUser()), {
         id: "user-1",
         roles: ["editor"],
         permissions: ["user:read", "user:delete"],
       });
-      const workspace = Object.assign(new TestWorkspace(), {
-        id: "101",
+      const workspace = Object.assign(persistedEntity(new TestWorkspace()), {
+        id: "00000000-0000-4000-8000-000000000101",
       });
-      const member = Object.assign(new TestWorkspaceMember(), {
+      const member = Object.assign(persistedEntity(new TestWorkspaceMember()), {
         roles: ["manager"],
         permissions: ["workspace-member:invite", "workspace:update"],
         type: kind === "member-key" ? "SERVICE_ACCOUNT" : "USER",
@@ -557,8 +587,8 @@ describe("AuthMiddleware", () => {
       });
       const apiKey = Object.assign(
         kind === "member-key"
-          ? new WorkspaceApiKey(new ApiKeyRecord())
-          : new UserApiKey(new ApiKeyRecord()),
+          ? new WorkspaceApiKey(persistedEntity(new ApiKeyRecord()))
+          : new UserApiKey(persistedEntity(new ApiKeyRecord())),
         {
           user: kind === "member-key" ? null : user,
           member: kind === "member-key" ? member : null,
@@ -572,7 +602,9 @@ describe("AuthMiddleware", () => {
         vi
           .fn()
           .mockResolvedValue(
-            kind === "session" ? { user, session: new TestSession() } : null,
+            kind === "session"
+              ? { user, session: persistedEntity(new TestSession()) }
+              : null,
           ),
         vi
           .fn()
@@ -626,14 +658,17 @@ describe("AuthMiddleware", () => {
     },
   );
   it("refreshes the current profile without dropping its API-key permission ceiling", async () => {
-    const user = Object.assign(new TestUser(), {
+    const user = Object.assign(persistedEntity(new TestUser()), {
       id: "user",
       name: "New name",
       permissions: ["user:read", "user:delete"],
     });
-    const key = Object.assign(new UserApiKey(new ApiKeyRecord()), {
-      permissions: ["user:read"],
-    });
+    const key = Object.assign(
+      new UserApiKey(persistedEntity(new ApiKeyRecord())),
+      {
+        permissions: ["user:read"],
+      },
+    );
     const findOne = vi.fn().mockResolvedValue(user);
     const { middleware, em } = await createMiddleware(
       vi.fn(),
@@ -651,7 +686,10 @@ describe("AuthMiddleware", () => {
     await RequestContext.run(new RequestContext({ type: "test" }), async () => {
       RequestContext.set(
         BaseUser,
-        Object.assign(new TestUser(), { id: user.id, name: "Old name" }),
+        Object.assign(persistedEntity(new TestUser()), {
+          id: user.id,
+          name: "Old name",
+        }),
       );
       RequestContext.set<ApiKeyObject | null>(ApiKeyRecord, key);
       await middleware.refreshCurrentUser();
@@ -693,11 +731,11 @@ describe("AuthMiddleware", () => {
     expect(em.setSessionContext).not.toHaveBeenCalled();
   });
   it("replaces stale identity and abilities when adopting a newly issued session", async () => {
-    const user = Object.assign(new TestUser(), {
+    const user = Object.assign(persistedEntity(new TestUser()), {
       id: "new-user",
       permissions: ["user:read"],
     });
-    const session = Object.assign(new TestSession(), {
+    const session = Object.assign(persistedEntity(new TestSession()), {
       user: { id: user.id },
       token: "new-token",
     });
@@ -708,13 +746,18 @@ describe("AuthMiddleware", () => {
       .mockResolvedValueOnce(null);
     const { middleware, em } = await createMiddleware(vi.fn(), findOne);
     await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      RequestContext.set(BaseUser, new TestUser());
+      RequestContext.set(BaseUser, persistedEntity(new TestUser()));
       RequestContext.set<ApiKeyObject | null>(ApiKeyRecord, new TestApiKey());
       RequestContext.set(
         SELECTED_WORKSPACE,
-        Object.assign(new TestWorkspace(), { id: "old-workspace" }),
+        Object.assign(persistedEntity(new TestWorkspace()), {
+          id: "old-workspace",
+        }),
       );
-      RequestContext.set(BaseWorkspaceMember, new TestWorkspaceMember());
+      RequestContext.set(
+        BaseWorkspaceMember,
+        persistedEntity(new TestWorkspaceMember()),
+      );
       RequestContext.set(AuthAbility, new AuthAbility());
       await expect(middleware.authenticateSession("new-token")).resolves.toBe(
         user,
@@ -760,20 +803,22 @@ describe("AuthMiddleware", () => {
     vi.restoreAllMocks();
   });
   it.each([
-    ["anonymous", false, false, "101"],
-    ["session", true, true, "101"],
-    ["session", true, false, "101"],
-    ["user-key", true, true, "101"],
-    ["user-key", true, false, "101"],
-    ["member-key", false, true, "101"],
+    ["anonymous", false, false, "00000000-0000-4000-8000-000000000101"],
+    ["session", true, true, "00000000-0000-4000-8000-000000000101"],
+    ["session", true, false, "00000000-0000-4000-8000-000000000101"],
+    ["user-key", true, true, "00000000-0000-4000-8000-000000000101"],
+    ["user-key", true, false, "00000000-0000-4000-8000-000000000101"],
+    ["member-key", false, true, "00000000-0000-4000-8000-000000000101"],
   ] as const)(
     "updates a staged session after %s authentication (user=%s, member=%s)",
     async (kind, hasUser, hasWorkspaceMember, expectedWorkspace) => {
-      const user = Object.assign(new TestUser(), { id: "user-1" });
-      const workspace = Object.assign(new TestWorkspace(), {
-        id: "101",
+      const user = Object.assign(persistedEntity(new TestUser()), {
+        id: "user-1",
       });
-      const member = Object.assign(new TestWorkspaceMember(), {
+      const workspace = Object.assign(persistedEntity(new TestWorkspace()), {
+        id: "00000000-0000-4000-8000-000000000101",
+      });
+      const member = Object.assign(persistedEntity(new TestWorkspaceMember()), {
         id: "member-1",
         type: kind === "member-key" ? "SERVICE_ACCOUNT" : "USER",
         user: kind === "member-key" ? null : user,
@@ -786,13 +831,21 @@ describe("AuthMiddleware", () => {
       const getCurrentAuthenticatedSession = vi
         .fn()
         .mockResolvedValue(
-          kind === "session" ? { user, session: new TestSession() } : null,
+          kind === "session"
+            ? { user, session: persistedEntity(new TestSession()) }
+            : null,
         );
       const validate = vi.fn().mockResolvedValue({
         apiKey:
           kind === "member-key"
-            ? Object.assign(new WorkspaceApiKey(new ApiKeyRecord()), { member })
-            : Object.assign(new UserApiKey(new ApiKeyRecord()), { user }),
+            ? Object.assign(
+                new WorkspaceApiKey(persistedEntity(new ApiKeyRecord())),
+                { member },
+              )
+            : Object.assign(
+                new UserApiKey(persistedEntity(new ApiKeyRecord())),
+                { user },
+              ),
         ownerType: kind === "user-key" ? "user" : "workspace_member",
         user: kind === "member-key" ? null : user,
         member: kind === "member-key" ? member : null,
@@ -806,7 +859,7 @@ describe("AuthMiddleware", () => {
       mockRlsContext(em);
       const request = {
         headers: {
-          "x-workspace": "101",
+          "x-workspace": "00000000-0000-4000-8000-000000000101",
           ...(kind.endsWith("key") ? { authorization: "Bearer sk-key" } : {}),
         },
       } as unknown as Request;
@@ -837,8 +890,8 @@ describe("AuthMiddleware", () => {
   it("stages a database session even when the application did not configure one", async () => {
     const { middleware, em } = await createMiddleware(
       vi.fn().mockResolvedValue({
-        user: new TestUser(),
-        session: new TestSession(),
+        user: persistedEntity(new TestUser()),
+        session: persistedEntity(new TestSession()),
       }),
       vi.fn(),
     );
@@ -865,7 +918,7 @@ describe("AuthMiddleware", () => {
     );
     mockRlsContext(em);
     const request = {
-      headers: { "x-workspace": "999999999999999" },
+      headers: { "x-workspace": "00000000-0000-4000-8000-999999999999" },
     } as unknown as Request;
     await runInRequestContext(request, () =>
       middleware.use(request, {} as never, vi.fn()),
@@ -982,8 +1035,10 @@ describe("AuthMiddleware", () => {
     expect(next).toHaveBeenCalledTimes(1);
   });
   it("gives a valid session precedence over a Bearer API key", async () => {
-    const user = Object.assign(new TestUser(), { id: "user-1" });
-    const session = Object.assign(new TestSession(), {
+    const user = Object.assign(persistedEntity(new TestUser()), {
+      id: "user-1",
+    });
+    const session = Object.assign(persistedEntity(new TestSession()), {
       token: "session-token",
     });
     const getCurrentAuthenticatedSession = vi
@@ -1005,12 +1060,14 @@ describe("AuthMiddleware", () => {
     expect(validate).not.toHaveBeenCalled();
   });
   it("restores a user key and resolves membership in the selected workspace", async () => {
-    const workspace = Object.assign(new TestWorkspace(), {
-      id: "101",
+    const workspace = Object.assign(persistedEntity(new TestWorkspace()), {
+      id: "00000000-0000-4000-8000-000000000101",
       name: "Acme",
     });
-    const user = Object.assign(new TestUser(), { id: "user-1" });
-    const member = Object.assign(new TestWorkspaceMember(), {
+    const user = Object.assign(persistedEntity(new TestUser()), {
+      id: "user-1",
+    });
+    const member = Object.assign(persistedEntity(new TestWorkspaceMember()), {
       id: "member-1",
     });
     const apiKey = { id: "key-1" };
@@ -1032,7 +1089,7 @@ describe("AuthMiddleware", () => {
     const request = {
       headers: {
         authorization: "Bearer sk-key",
-        "x-workspace": "101",
+        "x-workspace": "00000000-0000-4000-8000-000000000101",
       },
     } as unknown as Request;
     await runInRequestContext(request, async () => {
@@ -1056,10 +1113,12 @@ describe("AuthMiddleware", () => {
     expect(set).toHaveBeenCalledWith(BaseWorkspaceMember, member);
   });
   it("does not restore a disabled membership into the auth context", async () => {
-    const workspace = Object.assign(new TestWorkspace(), {
-      id: "101",
+    const workspace = Object.assign(persistedEntity(new TestWorkspace()), {
+      id: "00000000-0000-4000-8000-000000000101",
     });
-    const user = Object.assign(new TestUser(), { id: "user-1" });
+    const user = Object.assign(persistedEntity(new TestUser()), {
+      id: "user-1",
+    });
     const findOne = vi
       .fn()
       .mockResolvedValueOnce(workspace)
@@ -1078,7 +1137,7 @@ describe("AuthMiddleware", () => {
     const request = {
       headers: {
         authorization: "Bearer sk-key",
-        "x-workspace": "101",
+        "x-workspace": "00000000-0000-4000-8000-000000000101",
       },
     } as unknown as Request;
     await runInRequestContext(request, async () => {
@@ -1095,11 +1154,14 @@ describe("AuthMiddleware", () => {
     );
   });
   it("keeps a workspace key's authentication separate from a different selected workspace", async () => {
-    const selectedWorkspace = Object.assign(new TestWorkspace(), {
-      id: "101",
-      name: "Selected",
-    });
-    const ownerWorkspace = Object.assign(new TestWorkspace(), {
+    const selectedWorkspace = Object.assign(
+      persistedEntity(new TestWorkspace()),
+      {
+        id: "00000000-0000-4000-8000-000000000101",
+        name: "Selected",
+      },
+    );
+    const ownerWorkspace = Object.assign(persistedEntity(new TestWorkspace()), {
       id: "102",
       name: "Owner",
     });
@@ -1108,7 +1170,7 @@ describe("AuthMiddleware", () => {
       ownerType: "workspace_member",
       workspace: ownerWorkspace,
       user: null,
-      member: new WorkspaceMember(),
+      member: persistedEntity(new WorkspaceMember()),
     });
     const { middleware } = await createMiddleware(
       vi.fn().mockResolvedValue(null),
@@ -1119,7 +1181,7 @@ describe("AuthMiddleware", () => {
     const request = {
       headers: {
         authorization: "Bearer sk-key",
-        "x-workspace": "101",
+        "x-workspace": "00000000-0000-4000-8000-000000000101",
       },
     } as unknown as Request;
     await runInRequestContext(request, async () => {
@@ -1132,13 +1194,16 @@ describe("AuthMiddleware", () => {
     expect(next).toHaveBeenCalledExactlyOnceWith();
   });
   it.each([
-    { selector: "101", where: { id: "101" } },
+    {
+      selector: "00000000-0000-4000-8000-000000000101",
+      where: { id: "00000000-0000-4000-8000-000000000101" },
+    },
     { selector: "acme", where: { slug: "acme" } },
   ])(
     "reads workspace $selector from the raw Cookie header",
     async ({ selector, where }) => {
-      const workspace = Object.assign(new TestWorkspace(), {
-        id: "101",
+      const workspace = Object.assign(persistedEntity(new TestWorkspace()), {
+        id: "00000000-0000-4000-8000-000000000101",
         name: "Acme",
         slug: "acme",
       });
@@ -1167,7 +1232,7 @@ describe("optional workspace behavior", () => {
   it.each(["session", "user-key", "anonymous"])(
     "ignores workspace selectors and membership lookup for disabled %s authentication",
     async (kind) => {
-      const user = new User();
+      const user = persistedEntity(new User());
       const sessionService = {
         getCurrentAuthenticatedSession: vi
           .fn()
@@ -1177,7 +1242,7 @@ describe("optional workspace behavior", () => {
         validate: vi.fn().mockResolvedValue({
           ownerType: "user",
           user,
-          apiKey: new UserApiKey(new ApiKeyRecord()),
+          apiKey: new UserApiKey(persistedEntity(new ApiKeyRecord())),
         }),
       };
       const em = { findOne: vi.fn(), setSessionContext: vi.fn() };

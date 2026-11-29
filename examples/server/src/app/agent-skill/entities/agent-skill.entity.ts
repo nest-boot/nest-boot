@@ -2,7 +2,6 @@ import { type Opt, type Ref, t } from '@mikro-orm/core';
 import {
   Entity,
   ManyToOne,
-  PrimaryKey,
   Property,
   Unique,
 } from '@mikro-orm/decorators/legacy';
@@ -13,11 +12,10 @@ import {
 } from '@nest-boot/auth';
 import { Field, ID, ObjectType } from '@nest-boot/graphql';
 import { GraphQLJSONObject } from 'graphql-type-json';
-import { Sonyflake } from 'sonyflake-js';
 
 import { Audited } from '@/app/common/entities/audited.entity.js';
 
-const visibleSkill = `member_id is null or (member_id = nullif(current_setting('app.auth.workspace_member.id', true), '')::bigint and exists (select 1 from public.workspace_member where workspace_member.id = agent_skill.member_id and workspace_member.workspace_id = agent_skill.workspace_id))`;
+const visibleSkill = `member_id is null or (member_id = nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid and exists (select 1 from public.workspace_member where workspace_member.id = agent_skill.member_id and workspace_member.workspace_id = agent_skill.workspace_id))`;
 
 @ObjectType()
 @Entity({
@@ -36,8 +34,7 @@ const visibleSkill = `member_id is null or (member_id = nullif(current_setting('
 @Unique({ properties: ['member', 'name'] })
 export class AgentSkill extends Audited {
   @Field(() => ID)
-  @PrimaryKey({ type: t.bigint, autoincrement: false })
-  id: Opt<string> = Sonyflake.next().toString();
+  declare id: Opt<string>;
 
   @Field(() => String)
   @Property({ type: t.text })
@@ -74,10 +71,8 @@ export class AgentSkill extends Audited {
   member: Opt<Ref<WorkspaceMember>> | null = null;
 
   @Field(() => Date)
-  @Property({ type: t.datetime })
-  createdAt: Opt<Date> = new Date();
+  declare createdAt: Opt<Date>;
 
   @Field(() => Date)
-  @Property({ type: t.datetime, onUpdate: () => new Date() })
-  updatedAt: Opt<Date> = new Date();
+  declare updatedAt: Opt<Date>;
 }

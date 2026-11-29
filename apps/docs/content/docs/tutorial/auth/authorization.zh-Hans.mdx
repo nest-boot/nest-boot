@@ -469,8 +469,8 @@ User 写入及 Session 读取同样由 Service 授权。数据库请求变量不
 
 | 工厂                     | `type`   | `property`  | `command` | `roles`             |
 | ------------------------ | -------- | ----------- | --------- | ------------------- |
-| `userScopePolicy()`      | `bigint` | `user`      | `all`     | `["authenticated"]` |
-| `workspaceScopePolicy()` | `bigint` | `workspace` | `all`     | `["authenticated"]` |
+| `userScopePolicy()`      | `uuid` | `user`      | `all`     | `["authenticated"]` |
+| `workspaceScopePolicy()` | `uuid` | `workspace` | `all`     | `["authenticated"]` |
 
 ```typescript
 import { Entity, ManyToOne, PrimaryKey } from "@mikro-orm/decorators/legacy";

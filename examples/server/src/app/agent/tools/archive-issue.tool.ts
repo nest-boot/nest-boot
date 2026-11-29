@@ -3,7 +3,7 @@ import { BaseTool } from '@nest-boot/mastra';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 
-import { bigintIdSchema } from '@/app/common/schemas/bigint-id.schema.js';
+import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 import { Issue } from '@/app/issue/entities/issue.entity.js';
 import { IssueService } from '@/app/issue/services/issue.service.js';
 
@@ -12,7 +12,7 @@ import {
   issueToolResultSchema,
   toIssueToolResult,
 } from '../utils/to-issue-tool-result.util.js';
-const inputSchema = z.strictObject({ id: bigintIdSchema });
+const inputSchema = z.strictObject({ id: uuidIdSchema });
 
 @Can('update', Issue)
 @Injectable()

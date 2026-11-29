@@ -528,7 +528,7 @@ describe("scoped Job GraphQL API", () => {
           "base64",
         ).toString(),
       );
-      expect(cursor.value).toBe("2026-01-02T00:00:00.000Z");
+      expect(cursor).toEqual({ id: id(6), value: "2026-01-02T00:00:00.000Z" });
       const second = (
         await query(source, {
           orderBy,

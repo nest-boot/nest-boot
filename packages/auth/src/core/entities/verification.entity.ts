@@ -1,11 +1,6 @@
-import { BaseEntity, type Opt, t } from "@mikro-orm/core";
-import {
-  Entity,
-  Index,
-  PrimaryKey,
-  Property,
-} from "@mikro-orm/decorators/legacy";
-import { randomUUID } from "crypto";
+import { t } from "@mikro-orm/core";
+import { Entity, Index, Property } from "@mikro-orm/decorators/legacy";
+import { BaseEntity } from "@nest-boot/database";
 
 /** Built-in Verification entity with authentication persistence and access policies. */
 @Entity({
@@ -19,10 +14,6 @@ import { randomUUID } from "crypto";
   ],
 })
 export class Verification extends BaseEntity {
-  /** Primary key (UUID v4, auto-generated). */
-  @PrimaryKey({ type: t.uuid })
-  id: Opt<string> = randomUUID();
-
   /** Identifier associated with this verification (e.g. email address). */
   @Index()
   @Property({ type: t.text })
@@ -35,16 +26,4 @@ export class Verification extends BaseEntity {
   /** Timestamp when this verification expires. */
   @Property({ type: t.datetime })
   expiresAt!: Date;
-
-  /** Timestamp when the verification was created. */
-  @Property({ type: t.datetime, defaultRaw: "now()" })
-  createdAt: Opt<Date> = new Date();
-
-  /** Timestamp of the last update. */
-  @Property({
-    type: t.datetime,
-    defaultRaw: "now()",
-    onUpdate: () => new Date(),
-  })
-  updatedAt: Opt<Date> = new Date();
 }

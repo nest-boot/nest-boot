@@ -3,7 +3,7 @@ import { BaseTool } from '@nest-boot/mastra';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 
-import { bigintIdSchema } from '@/app/common/schemas/bigint-id.schema.js';
+import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 import { Project } from '@/app/project/entities/project.entity.js';
 import { ProjectService } from '@/app/project/services/project.service.js';
 
@@ -26,7 +26,7 @@ export class ListProjectsTool extends BaseTool({
   outputSchema: z.object({
     projects: z.array(
       z.object({
-        id: bigintIdSchema,
+        id: uuidIdSchema,
         name: z.string(),
         archivedAt: z.iso.datetime().nullable(),
         deletedAt: z.iso.datetime().nullable(),

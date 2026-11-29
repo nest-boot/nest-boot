@@ -1,15 +1,15 @@
 import { Field, ID, InputType } from '@nest-boot/graphql';
 import { ZodField } from '@nest-boot/validator';
 
-import { bigintIdSchema } from '@/app/common/schemas/bigint-id.schema.js';
+import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 
 @InputType()
 export class MoveWorkflowStateInput {
   @Field(() => ID, { nullable: true })
-  @ZodField(bigintIdSchema.nullish())
+  @ZodField(uuidIdSchema.nullish())
   beforeId?: string | null;
 
   @Field(() => ID, { nullable: true })
-  @ZodField(bigintIdSchema.nullish())
+  @ZodField(uuidIdSchema.nullish())
   afterId?: string | null;
 }

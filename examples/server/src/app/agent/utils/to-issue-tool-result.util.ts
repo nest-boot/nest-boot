@@ -1,18 +1,18 @@
 import { z } from 'zod';
 
-import { bigintIdSchema } from '@/app/common/schemas/bigint-id.schema.js';
+import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 import type { Issue } from '@/app/issue/entities/issue.entity.js';
 
 export const issueToolResultSchema = z.object({
-  id: bigintIdSchema,
+  id: uuidIdSchema,
   identifier: z.string(),
   title: z.string(),
   priority: z.number(),
   number: z.number().int(),
   position: z.string(),
-  stateId: bigintIdSchema,
-  projectId: bigintIdSchema.nullable(),
-  assigneeId: bigintIdSchema.nullable(),
+  stateId: uuidIdSchema,
+  projectId: uuidIdSchema.nullable(),
+  assigneeId: uuidIdSchema.nullable(),
   dueDate: z.iso.date().nullable(),
   archivedAt: z.iso.datetime().nullable(),
   deletedAt: z.iso.datetime().nullable(),

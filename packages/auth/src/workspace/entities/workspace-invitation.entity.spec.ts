@@ -28,13 +28,11 @@ describe("entity metadata", () => {
 });
 
 describe("entity defaults", () => {
-  it("initializes generated ids, timestamps and defaults", () => {
+  it("assigns an ID before persistence and leaves timestamps to the database", () => {
     const entity = new WorkspaceInvitation();
     expect(entity.id).toEqual(expect.any(String));
-    expect(entity.createdAt).toBeInstanceOf(Date);
-    if ("updatedAt" in entity) {
-      expect(entity.updatedAt).toBeInstanceOf(Date);
-    }
+    expect(entity.createdAt).toBeUndefined();
+    expect(entity.updatedAt).toBeUndefined();
     expect(entity.status).toBe("pending");
   });
 

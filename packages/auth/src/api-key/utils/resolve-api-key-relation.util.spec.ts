@@ -2,6 +2,7 @@ import { ref } from "@mikro-orm/core";
 import { RequestContext } from "@nest-boot/request-context";
 import { ForbiddenException } from "@nestjs/common";
 
+import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture.js";
 import { mockAuthorization } from "../../../test/mock-authorization.js";
 import { User } from "../../core/entities/user.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
@@ -19,21 +20,30 @@ describe("resolveApiKeyRelation", () => {
   });
 
   it("resolves each concrete identity through its own lookup", async () => {
-    const user = new User();
-    const member = new WorkspaceMember();
-    const system = new SystemAccount();
+    const user = persistedEntity(new User());
+    const member = persistedEntity(new WorkspaceMember());
+    const system = persistedEntity(new SystemAccount());
     const users = vi.fn().mockResolvedValue(user);
     const members = vi.fn().mockResolvedValue(member);
     const systems = vi.fn().mockResolvedValue(system);
-    const userKey = Object.assign(new UserApiKey(new ApiKey()), {
-      user: ref(User, user),
-    });
-    const workspaceKey = Object.assign(new WorkspaceApiKey(new ApiKey()), {
-      member: ref(WorkspaceMember, member),
-    });
-    const systemKey = Object.assign(new SystemApiKey(new ApiKey()), {
-      owner: ref(SystemAccount, system),
-    });
+    const userKey = Object.assign(
+      new UserApiKey(persistedEntity(new ApiKey())),
+      {
+        user: ref(User, user),
+      },
+    );
+    const workspaceKey = Object.assign(
+      new WorkspaceApiKey(persistedEntity(new ApiKey())),
+      {
+        member: ref(WorkspaceMember, member),
+      },
+    );
+    const systemKey = Object.assign(
+      new SystemApiKey(persistedEntity(new ApiKey())),
+      {
+        owner: ref(SystemAccount, system),
+      },
+    );
     await expect(
       resolveApiKeyRelation(userKey, userKey.user, User, users),
     ).resolves.toBe(user);
@@ -65,8 +75,8 @@ describe("resolveApiKeyRelation", () => {
     "lookup forbidden",
     "lookup failed",
   ])("handles %s without granting identity access", async (state) => {
-    const user = new User();
-    const key = Object.assign(new UserApiKey(new ApiKey()), {
+    const user = persistedEntity(new User());
+    const key = Object.assign(new UserApiKey(persistedEntity(new ApiKey())), {
       user: ref(User, user),
     });
     const read = vi.fn().mockResolvedValue(user);
@@ -99,7 +109,7 @@ describe("resolveApiKeyRelation", () => {
     const read = vi.fn();
     await expect(
       resolveApiKeyRelation(
-        new SystemApiKey(new ApiKey()),
+        new SystemApiKey(persistedEntity(new ApiKey())),
         null,
         SystemAccount,
         read,
@@ -111,19 +121,22 @@ describe("resolveApiKeyRelation", () => {
 
   it("retains self-profile access without exposing another identity", async () => {
     await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      const user = new User();
-      const member = new WorkspaceMember();
-      const other = new User();
+      const user = persistedEntity(new User());
+      const member = persistedEntity(new WorkspaceMember());
+      const other = persistedEntity(new User());
       RequestContext.set(User, user);
       RequestContext.set(WorkspaceMember, member);
       authorization.can.mockReturnValue(false);
       const read = vi.fn();
-      const key = Object.assign(new UserApiKey(new ApiKey()), {
+      const key = Object.assign(new UserApiKey(persistedEntity(new ApiKey())), {
         user: ref(User, user),
       });
-      const workspaceKey = Object.assign(new WorkspaceApiKey(new ApiKey()), {
-        member: ref(WorkspaceMember, member),
-      });
+      const workspaceKey = Object.assign(
+        new WorkspaceApiKey(persistedEntity(new ApiKey())),
+        {
+          member: ref(WorkspaceMember, member),
+        },
+      );
       await expect(
         resolveApiKeyRelation(key, key.user, User, read),
       ).resolves.toBe(user);

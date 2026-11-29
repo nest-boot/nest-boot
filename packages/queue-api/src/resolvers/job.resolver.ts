@@ -41,7 +41,7 @@ export class JobResolver {
 
   /**
    * Reads a task belonging to the current user.
-   * @param id - Database-generated Job UUID.
+   * @param id - Persisted Job UUID.
    * @returns Matching record in the authorized scope, or null.
    */
   @Query(() => JobEntity, { nullable: true })
@@ -66,7 +66,7 @@ export class JobResolver {
 
   /**
    * Reads a task in the authorized current workspace.
-   * @param id - Database-generated Job UUID.
+   * @param id - Persisted Job UUID.
    * @returns Matching record in the authorized scope, or null.
    */
   @Query(() => JobEntity, { nullable: true })
@@ -91,7 +91,7 @@ export class JobResolver {
 
   /**
    * Reads an unowned task after administrator authorization.
-   * @param id - Database-generated Job UUID.
+   * @param id - Persisted Job UUID.
    * @returns Matching record in the authorized scope, or null.
    */
   @Query(() => JobEntity, { nullable: true })

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { useMutation } from "@apollo/client/react";
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { t } from "i18next";
@@ -26,6 +27,7 @@ export const Route = createFileRoute(
   component: Details,
   beforeLoad: async ({ context, params }) => {
     const denied = () => redirect({ to: "/admin/api-keys" });
+    if (!z.uuid().safeParse(params.apiKeyId).success) throw denied();
     const { data } = await context.apolloClient
       .query({
         query: SYSTEM_API_KEY_DETAILS,

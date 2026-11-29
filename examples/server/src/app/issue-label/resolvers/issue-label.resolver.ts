@@ -1,7 +1,7 @@
 import { AuthWorkspace, type Workspace } from '@nest-boot/auth';
 import { Args, ID, Mutation, Query, Resolver } from '@nest-boot/graphql';
 
-import { BigintIdPipe } from '@/app/common/pipes/bigint-id-pipe.js';
+import { UuidIdPipe } from '@/app/common/pipes/uuid-id-pipe.js';
 import { AuditedEntityResolver } from '@/app/common/resolvers/audited-entity.resolver.js';
 
 import { CreateLabelInput } from '../dtos/create-label.input.js';
@@ -29,7 +29,7 @@ export class IssueLabelResolver extends AuditedEntityResolver {
   @Query(() => IssueLabel, { nullable: true })
   async label(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new BigintIdPipe()) id: string,
+    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
   ) {
     return await this.issueLabelService.get(workspace, id);
   }
@@ -45,7 +45,7 @@ export class IssueLabelResolver extends AuditedEntityResolver {
   @Mutation(() => IssueLabel)
   async updateLabel(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new BigintIdPipe()) id: string,
+    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
     @Args('input') input: UpdateLabelInput,
   ) {
     return await this.issueLabelService.update(workspace, id, input);
@@ -54,7 +54,7 @@ export class IssueLabelResolver extends AuditedEntityResolver {
   @Mutation(() => ID)
   async deleteLabel(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new BigintIdPipe()) id: string,
+    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
   ) {
     return await this.issueLabelService.delete(workspace, id);
   }

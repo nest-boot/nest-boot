@@ -2,6 +2,7 @@ import { RequestContext } from "@nest-boot/request-context";
 
 import { stageIdentity } from "../../../test/fixtures/auth-context.fixture.js";
 import { withAuthTestFeatures } from "../../../test/fixtures/enabled-auth-features.fixture.js";
+import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
 import { SystemAccount } from "../../api-key/entities/system-account.entity.js";
 import { SystemApiKey } from "../../api-key/objects/system-api-key.object.js";
@@ -23,11 +24,14 @@ describe("authenticated workspace scope", () => {
     "unselected",
   ])("requires verified membership rather than selection alone (%s)", (state) =>
     RequestContext.run(new RequestContext({ type: "test" }), () => {
-      const user = new User();
-      const workspace = new Workspace();
-      const member = Object.assign(new WorkspaceMember(), {
-        user: state === "wrong-user" ? new User() : user,
-        workspace: state === "wrong-workspace" ? new Workspace() : workspace,
+      const user = persistedEntity(new User());
+      const workspace = persistedEntity(new Workspace());
+      const member = Object.assign(persistedEntity(new WorkspaceMember()), {
+        user: state === "wrong-user" ? persistedEntity(new User()) : user,
+        workspace:
+          state === "wrong-workspace"
+            ? persistedEntity(new Workspace())
+            : workspace,
         status: state === "disabled" ? "DISABLED" : "ACTIVE",
       });
       stageIdentity({
@@ -50,16 +54,19 @@ describe("authenticated workspace scope", () => {
     "disabled-feature",
   ])("applies effective system grant ceilings (%s)", (state) =>
     RequestContext.run(new RequestContext({ type: "test" }), () => {
-      const workspace = new Workspace();
+      const workspace = persistedEntity(new Workspace());
       const grants =
         state === "user-only" ? ["user:read"] : ["workspace:read-any"];
-      const account = Object.assign(new SystemAccount(), {
+      const account = Object.assign(persistedEntity(new SystemAccount()), {
         permissions: state === "empty-account" ? [] : grants,
       });
-      const key = Object.assign(new SystemApiKey(new ApiKey()), {
-        owner: { id: account.id, unwrap: () => account },
-        permissions: state === "empty-key" ? [] : grants,
-      });
+      const key = Object.assign(
+        new SystemApiKey(persistedEntity(new ApiKey())),
+        {
+          owner: { id: account.id, unwrap: () => account },
+          permissions: state === "empty-key" ? [] : grants,
+        },
+      );
       const options = withAuthTestFeatures({
         workspace: { enabled: state !== "disabled-feature" },
         ...(state === "configuration-ceiling"

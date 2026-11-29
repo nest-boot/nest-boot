@@ -191,7 +191,8 @@ describe("API-key management", () => {
                     },
                   }
                 : { workspace: { enabled: true } };
-            const { service, em, authorization } = createService(options);
+            const { service, em, authorization, writeQuery } =
+              createService(options);
             vi.mocked(authorization.authorize).mockRestore();
             const user = Object.assign(createTestUser(), {
               roles: [reason === "owner" ? "user" : "admin"],
@@ -240,7 +241,7 @@ describe("API-key management", () => {
               }),
             );
             expect(key.permissions).toEqual(permissions);
-            expect(em.nativeUpdate).toHaveBeenCalledOnce();
+            expect(writeQuery.execute).toHaveBeenCalledOnce();
             expect(em.flush).not.toHaveBeenCalled();
             await expect(
               update(key.id, { name: "Audit rename" }),
@@ -250,7 +251,7 @@ describe("API-key management", () => {
             ).rejects.toThrow();
             await expect(update(key.id, { permissions })).rejects.toThrow();
             expect(revoked.revokedAt).toBeInstanceOf(Date);
-            expect(em.nativeUpdate).toHaveBeenCalledTimes(2);
+            expect(writeQuery.execute).toHaveBeenCalledTimes(2);
             expect(em.flush).not.toHaveBeenCalled();
           },
         );
@@ -258,7 +259,7 @@ describe("API-key management", () => {
       apiKeyTest(
         `rejects missing ${scope} keys and invalid expiration changes without persistence`,
         async () => {
-          const { em, service } = createService();
+          const { em, service, writeQuery } = createService();
           const user = createTestUser();
           RequestContext.set(User, user);
           const key =
@@ -308,7 +309,7 @@ describe("API-key management", () => {
             expiresAt: null,
           });
           expect(key).toMatchObject(original);
-          expect(em.nativeUpdate).toHaveBeenCalledOnce();
+          expect(writeQuery.execute).toHaveBeenCalledOnce();
           expect(em.flush).not.toHaveBeenCalled();
         },
       );
@@ -316,7 +317,7 @@ describe("API-key management", () => {
         apiKeyTest(
           `publishes ${scope} credential ${operation} changes only after commit`,
           async () => {
-            const { service, em } = createService();
+            const { service, em, writeQuery } = createService();
             const user = createTestUser();
             const key = Object.assign(new ApiKey(), {
               id: "active-key",
@@ -359,7 +360,7 @@ describe("API-key management", () => {
                       : service.revokeWorkspaceApiKey)(key.id)
                   : update(key.id, { permissions: ["workspace:read"] });
             const persistence =
-              operation === "delete" ? em.flush : em.nativeUpdate;
+              operation === "delete" ? em.flush : writeQuery.execute;
             persistence.mockRejectedValueOnce(new Error("Commit failed"));
             await expect(invoke()).rejects.toThrow("Commit failed");
             expect(RequestContext.get(ApiKey)).toMatchObject(toApiKeyView(key));
@@ -383,9 +384,9 @@ describe("API-key management", () => {
                 return Promise.resolve();
               });
             } else {
-              em.nativeUpdate.mockImplementationOnce(() => {
+              writeQuery.execute.mockImplementationOnce(() => {
                 beforeCommit();
-                return Promise.resolve(1);
+                return Promise.resolve({ updatedAt: new Date() });
               });
             }
             const changed = await invoke();

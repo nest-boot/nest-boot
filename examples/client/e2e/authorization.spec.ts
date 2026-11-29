@@ -246,10 +246,10 @@ test("authorizes workspace API-key controls and deletion without an owner role",
     const row = page
       .getByRole("row")
       .filter({ hasText: "Read-only workspace key" });
-    await row.getByRole("link", { name: "Read-only workspace key" }).click();
-    await expect(page).toHaveURL(
-      new RegExp(`/workspaces/${workspace.slug}/api-keys/\\d+$`),
-    );
+    const detail = row.getByRole("link", { name: "Read-only workspace key" });
+    const detailUrl = new URL((await detail.getAttribute("href"))!, page.url());
+    await detail.click();
+    await expect(page).toHaveURL(detailUrl.href);
     await expect(page.getByLabel("Name", { exact: true })).toBeDisabled();
     await expect(
       page.getByRole("checkbox", { name: "Update Workspace", exact: true }),

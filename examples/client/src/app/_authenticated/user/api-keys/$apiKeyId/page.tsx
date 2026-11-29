@@ -2,6 +2,7 @@ import { useLazyQuery, useMutation } from "@apollo/client/react";
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { t } from "i18next";
 import { useCallback } from "react";
+import { z } from "zod";
 
 import { REVOKE_USER_API_KEY } from "@/graphql/mutations/revoke-user-api-key";
 import { graphql } from "@/gql";
@@ -107,6 +108,7 @@ export const Route = createFileRoute(
   component: ApiKeyDetailsPage,
   beforeLoad: async ({ context, params }) => {
     const denied = () => redirect({ to: "/user/api-keys" });
+    if (!z.uuid().safeParse(params.apiKeyId).success) throw denied();
     const { data } = await context.apolloClient
       .query({
         query: GET_USER_API_KEY,

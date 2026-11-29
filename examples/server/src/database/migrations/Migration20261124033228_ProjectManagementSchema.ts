@@ -5,15 +5,18 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
 
   override up(): void | Promise<void> {
     this.addSql(
-      `create table "file_deletion" ("storage_key" text not null, "workspace_id" bigint not null, primary key ("storage_key"));`,
+      `create table "file_deletion" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "storage_key" text not null, "workspace_id" uuid not null, primary key ("id"));`,
+    );
+    this.addSql(
+      `alter table "file_deletion" add constraint "file_deletion_storage_key_unique" unique ("storage_key");`,
     );
 
     this.addSql(
-      `create table "jwk" ("id" uuid not null, "public_key" jsonb not null, "private_key" text not null, "created_at" timestamptz not null default now(), "expires_at" timestamptz not null, primary key ("id"));`,
+      `create table "jwk" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "public_key" jsonb not null, "private_key" text not null, "expires_at" timestamptz not null, primary key ("id"));`,
     );
 
     this.addSql(
-      `create table "user" ("id" bigserial primary key, "name" varchar(255) not null, "searchable_name" tsvector null, "email" varchar(255) not null, "email_verified" boolean not null, "image" varchar(255) null, "roles" text[] not null, "permissions" text[] not null, "banned" boolean not null default false, "ban_reason" varchar(255) null, "ban_expires_at" timestamptz null, "created_at" timestamptz not null default now(), "updated_at" timestamptz not null default now());`,
+      `create table "user" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "name" varchar(255) not null, "searchable_name" tsvector null, "email" varchar(255) not null, "email_verified" boolean not null, "image" varchar(255) null, "roles" text[] not null, "permissions" text[] not null, "banned" boolean not null default false, "ban_reason" varchar(255) null, "ban_expires_at" timestamptz null, primary key ("id"));`,
     );
     this.addSql(
       `alter table "user" add constraint "user_email_unique" unique ("email");`,
@@ -26,7 +29,7 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     );
 
     this.addSql(
-      `create table "system_account" ("id" bigserial primary key, "name" varchar(255) not null, "searchable_name" tsvector null, "enabled" boolean not null default true, "permissions" text[] not null default '{}', "created_by_id" bigint null, "created_at" timestamptz not null default now(), "updated_at" timestamptz not null default now());`,
+      `create table "system_account" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "name" varchar(255) not null, "searchable_name" tsvector null, "enabled" boolean not null default true, "permissions" text[] not null default '{}', "created_by_id" uuid null, primary key ("id"));`,
     );
     this.addSql(
       `create index "system_account_searchable_name_index" on "public"."system_account" using gin("searchable_name");`,
@@ -36,7 +39,7 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     );
 
     this.addSql(
-      `create table "session" ("id" uuid not null, "token" text not null, "user_id" bigint not null, "expires_at" timestamptz not null, "ip_address" text null, "user_agent" text null, "impersonated_by_id" bigint null, "created_at" timestamptz not null default now(), "updated_at" timestamptz not null default now(), primary key ("id"));`,
+      `create table "session" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "token" text not null, "user_id" uuid not null, "expires_at" timestamptz not null, "ip_address" text null, "user_agent" text null, "impersonated_by_id" uuid null, primary key ("id"));`,
     );
     this.addSql(
       `alter table "session" add constraint "session_token_unique" unique ("token");`,
@@ -46,7 +49,7 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     );
 
     this.addSql(
-      `create table "api_key" ("id" bigserial primary key, "owner_type" varchar(255) not null, "owner_id" bigint not null, "created_by_id" bigint null, "name" varchar(255) not null, "searchable_name" tsvector null, "start" varchar(255) null, "prefix" varchar(255) null, "key" text not null, "revoked_at" timestamptz null, "permissions" text[] not null default '{}', "created_at" timestamptz not null default now(), "updated_at" timestamptz not null default now(), "last_used_at" timestamptz null, "expires_at" timestamptz null);`,
+      `create table "api_key" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "owner_type" varchar(255) not null, "owner_id" uuid not null, "created_by_id" uuid null, "name" varchar(255) not null, "searchable_name" tsvector null, "start" varchar(255) null, "prefix" varchar(255) null, "key" text not null, "revoked_at" timestamptz null, "permissions" text[] not null default '{}', "last_used_at" timestamptz null, "expires_at" timestamptz null, primary key ("id"));`,
     );
     this.addSql(
       `alter table "api_key" add constraint "api_key_key_unique" unique ("key");`,
@@ -64,7 +67,7 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     );
 
     this.addSql(
-      `create table "account" ("id" uuid not null, "account_id" text not null, "issuer" text not null, "provider_id" text not null, "user_id" bigint not null, "access_token" text null, "refresh_token" text null, "id_token" text null, "access_token_expires_at" timestamptz null, "refresh_token_expires_at" timestamptz null, "scope" text null, "password" text null, "created_at" timestamptz not null default now(), "updated_at" timestamptz not null default now(), primary key ("id"));`,
+      `create table "account" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "account_id" text not null, "issuer" text not null, "provider_id" text not null, "user_id" uuid not null, "access_token" text null, "refresh_token" text null, "id_token" text null, "access_token_expires_at" timestamptz null, "refresh_token_expires_at" timestamptz null, "scope" text null, "password" text null, primary key ("id"));`,
     );
     this.addSql(
       `create index "account_user_id_index" on "account" ("user_id");`,
@@ -74,14 +77,14 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     );
 
     this.addSql(
-      `create table "verification" ("id" uuid not null, "identifier" text not null, "value" text not null, "expires_at" timestamptz not null, "created_at" timestamptz not null default now(), "updated_at" timestamptz not null default now(), primary key ("id"));`,
+      `create table "verification" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "identifier" text not null, "value" text not null, "expires_at" timestamptz not null, primary key ("id"));`,
     );
     this.addSql(
       `create index "verification_identifier_index" on "verification" ("identifier");`,
     );
 
     this.addSql(
-      `create table "workspace" ("id" bigserial primary key, "name" varchar(255) not null, "slug" text not null, "searchable_name" tsvector null, "created_at" timestamptz not null default now(), "updated_at" timestamptz not null default now());`,
+      `create table "workspace" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "name" varchar(255) not null, "slug" text not null, "searchable_name" tsvector null, primary key ("id"));`,
     );
     this.addSql(
       `alter table "workspace" add constraint "workspace_slug_unique" unique ("slug");`,
@@ -94,18 +97,21 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     );
 
     this.addSql(
-      `create table "workflow_state" ("workspace_id" bigint not null, "id" bigint not null, "position" text collate "C" not null, "name" text not null, "color" text not null default '#64748b', "description" text null, "type" text not null, "created_at" timestamptz not null default now(), "updated_at" timestamptz not null default now(), "archived_at" timestamptz null, primary key ("workspace_id", "id"));`,
+      `create table "workflow_state" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "position" text collate "C" not null, "workspace_id" uuid not null, "name" text not null, "color" text not null default '#64748b', "description" text null, "type" text not null, "archived_at" timestamptz null, primary key ("id"));`,
     );
     this.addSql(
-      `alter table "workflow_state" add constraint "workflow_state_id_unique" unique ("id");`,
-    );
-
-    this.addSql(
-      `create table "issue_sequence" ("workspace_id" bigint not null, "last_number" int not null, primary key ("workspace_id"));`,
+      `alter table "workflow_state" add constraint "workflow_state_workspace_id_id_unique" unique ("workspace_id", "id");`,
     );
 
     this.addSql(
-      `create table "workspace_invitation" ("id" uuid not null, "email" varchar(255) not null, "roles" text[] not null default '{member}', "status" text not null default 'pending', "expires_at" timestamptz not null, "created_at" timestamptz not null default now(), "inviter_id" bigint not null, "workspace_id" bigint not null, primary key ("id"));`,
+      `create table "issue_sequence" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "workspace_id" uuid not null, "last_number" int not null, primary key ("id"));`,
+    );
+    this.addSql(
+      `alter table "issue_sequence" add constraint "issue_sequence_workspace_id_unique" unique ("workspace_id");`,
+    );
+
+    this.addSql(
+      `create table "workspace_invitation" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "email" varchar(255) not null, "roles" text[] not null default '{member}', "status" text not null default 'pending', "expires_at" timestamptz not null, "inviter_id" uuid not null, "workspace_id" uuid not null, primary key ("id"));`,
     );
     this.addSql(
       `create index "workspace_invitation_workspace_id_index" on "workspace_invitation" ("workspace_id");`,
@@ -124,7 +130,7 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     );
 
     this.addSql(
-      `create table "workspace_member" ("id" bigserial primary key, "name" varchar(255) not null, "searchable_name" tsvector null, "email" varchar(255) null, "roles" text[] not null default '{member}', "type" text not null default 'USER', "status" text not null default 'ACTIVE', "permissions" text[] not null default '{}', "created_at" timestamptz not null default now(), "updated_at" timestamptz not null default now(), "user_id" bigint null, "workspace_id" bigint not null);`,
+      `create table "workspace_member" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "name" varchar(255) not null, "searchable_name" tsvector null, "email" varchar(255) null, "roles" text[] not null default '{member}', "type" text not null default 'USER', "status" text not null default 'ACTIVE', "permissions" text[] not null default '{}', "user_id" uuid null, "workspace_id" uuid not null, primary key ("id"));`,
     );
     this.addSql(
       `create index "workspace_member_searchable_name_index" on "public"."workspace_member" using gin("searchable_name");`,
@@ -143,24 +149,24 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     );
 
     this.addSql(
-      `create table "project" ("workspace_id" bigint not null, "id" bigint not null, "created_by_id" bigint null, "updated_by_id" bigint null, "deleted_at" timestamptz null, "deleted_by_id" bigint null, "name" text not null, "description" text null, "metadata" jsonb not null default '{}', "archived_at" timestamptz null, "archived_by_id" bigint null, primary key ("workspace_id", "id"));`,
+      `create table "project" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null, "updated_by_id" uuid null, "deleted_at" timestamptz null, "deleted_by_id" uuid null, "workspace_id" uuid not null, "name" text not null, "description" text null, "metadata" jsonb not null default '{}', "archived_at" timestamptz null, "archived_by_id" uuid null, primary key ("id"));`,
     );
     this.addSql(
       `create index "project_deleted_at_index" on "project" ("deleted_at");`,
     );
     this.addSql(
-      `alter table "project" add constraint "project_id_unique" unique ("id");`,
+      `alter table "project" add constraint "project_workspace_id_id_unique" unique ("workspace_id", "id");`,
     );
 
     this.addSql(
-      `create table "label" ("id" bigint not null, "created_by_id" bigint null, "updated_by_id" bigint null, "name" text not null, "color" text not null, "description" text null, "metadata" jsonb not null default '{}', "workspace_id" bigint not null, "created_at" timestamptz not null, "updated_at" timestamptz not null, primary key ("id"));`,
+      `create table "label" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null, "updated_by_id" uuid null, "name" text not null, "color" text not null, "description" text null, "metadata" jsonb not null default '{}', "workspace_id" uuid not null, primary key ("id"));`,
     );
     this.addSql(
       `alter table "label" add constraint "label_workspace_id_name_unique" unique ("workspace_id", "name");`,
     );
 
     this.addSql(
-      `create table "issue" ("id" bigint not null, "created_by_id" bigint null, "updated_by_id" bigint null, "deleted_at" timestamptz null, "deleted_by_id" bigint null, "position" text collate "C" not null, "number" int not null, "title" varchar(240) not null, "description" text null, "priority" int not null default 0, "due_date" date null, "assignee_id" bigint null, "metadata" jsonb not null default '{}', "workspace_id" bigint not null, "project_id" bigint null, "state_id" bigint not null, "created_at" timestamptz not null, "updated_at" timestamptz not null, "archived_at" timestamptz null, "archived_by_id" bigint null, primary key ("id"));`,
+      `create table "issue" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null, "updated_by_id" uuid null, "deleted_at" timestamptz null, "deleted_by_id" uuid null, "position" text collate "C" not null, "number" int not null, "title" varchar(240) not null, "description" text null, "priority" int not null default 0, "due_date" date null, "assignee_id" uuid null, "metadata" jsonb not null default '{}', "workspace_id" uuid not null, "project_id" uuid null, "state_id" uuid not null, "archived_at" timestamptz null, "archived_by_id" uuid null, primary key ("id"));`,
     );
     this.addSql(
       `create index "issue_deleted_at_index" on "issue" ("deleted_at");`,
@@ -173,14 +179,17 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     );
 
     this.addSql(
-      `create table "issue_label" ("issue_id" bigint not null, "label_id" bigint not null, "workspace_id" bigint not null, primary key ("issue_id", "label_id"));`,
+      `create table "issue_label" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "issue_id" uuid not null, "label_id" uuid not null, "workspace_id" uuid not null, primary key ("id"));`,
     );
     this.addSql(
       `create index "issue_label_label_id_index" on "issue_label" ("label_id");`,
     );
+    this.addSql(
+      `alter table "issue_label" add constraint "issue_label_issue_id_label_id_unique" unique ("issue_id", "label_id");`,
+    );
 
     this.addSql(
-      `create table "file" ("id" uuid not null, "created_by_id" bigint null, "updated_by_id" bigint null, "filename" text not null, "mime_type" text not null, "size" int not null, "alt" text null, "metadata" jsonb not null default '{}', "storage_key" text not null, "workspace_id" bigint not null, "created_at" timestamptz not null, "updated_at" timestamptz not null, primary key ("id"));`,
+      `create table "file" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null, "updated_by_id" uuid null, "filename" text not null, "mime_type" text not null, "size" int not null, "alt" text null, "metadata" jsonb not null default '{}', "storage_key" text not null, "workspace_id" uuid not null, primary key ("id"));`,
     );
     this.addSql(
       `create index "file_workspace_id_created_at_index" on "file" ("workspace_id", "created_at");`,
@@ -190,7 +199,7 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     );
 
     this.addSql(
-      `create table "file_reference" ("id" bigint not null, "owner_type" varchar(255) not null, "owner_id" bigint not null, "file_id" uuid not null, "workspace_id" bigint not null, primary key ("id"));`,
+      `create table "file_reference" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "owner_type" varchar(255) not null, "owner_id" uuid not null, "file_id" uuid not null, "workspace_id" uuid not null, primary key ("id"));`,
     );
     this.addSql(
       `create index "file_reference_workspace_id_file_id_index" on "file_reference" ("workspace_id", "file_id");`,
@@ -200,14 +209,14 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     );
 
     this.addSql(
-      `create table "comment" ("id" bigint not null, "created_by_id" bigint null, "updated_by_id" bigint null, "body" text not null, "metadata" jsonb not null default '{}', "workspace_id" bigint not null, "issue_id" bigint not null, "created_at" timestamptz not null, "updated_at" timestamptz not null, primary key ("id"));`,
+      `create table "comment" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null, "updated_by_id" uuid null, "body" text not null, "metadata" jsonb not null default '{}', "workspace_id" uuid not null, "issue_id" uuid not null, primary key ("id"));`,
     );
     this.addSql(
       `create index "comment_issue_id_created_at_index" on "comment" ("issue_id", "created_at");`,
     );
 
     this.addSql(
-      `create table "agent_skill" ("id" bigint not null, "created_by_id" bigint null, "updated_by_id" bigint null, "name" text not null, "title" text not null, "description" text not null, "instructions" text not null, "metadata" jsonb not null default '{}', "workspace_id" bigint not null, "member_id" bigint null, "created_at" timestamptz not null, "updated_at" timestamptz not null, primary key ("id"));`,
+      `create table "agent_skill" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null, "updated_by_id" uuid null, "name" text not null, "title" text not null, "description" text not null, "instructions" text not null, "metadata" jsonb not null default '{}', "workspace_id" uuid not null, "member_id" uuid null, primary key ("id"));`,
     );
     this.addSql(
       `alter table "agent_skill" add constraint "agent_skill_member_id_name_unique" unique ("member_id", "name");`,
@@ -216,17 +225,36 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
       `create unique index "agent_skill_workspace_id_name_unique" on "agent_skill" ("workspace_id", "name") where member_id is null;`,
     );
 
-    this.addSql(`alter table "file_deletion" enable row level security;`);
     this.addSql(
-      `create policy "file_deletion_select_policy" on "file_deletion" for select to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::bigint);`,
+      `create or replace function "file_deletion_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,
     );
     this.addSql(
-      `create policy "file_deletion_delete_policy" on "file_deletion" for delete to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::bigint);`,
+      `create trigger "set_updated_at" BEFORE UPDATE on "file_deletion" for each ROW execute function "file_deletion_set_updated_at_fn"();`,
+    );
+    this.addSql(`alter table "file_deletion" enable row level security;`);
+    this.addSql(
+      `create policy "file_deletion_select_policy" on "file_deletion" for select to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`,
+    );
+    this.addSql(
+      `create policy "file_deletion_delete_policy" on "file_deletion" for delete to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`,
     );
     this.addSql(
       `create policy "file_deletion_insert_policy" on "file_deletion" for insert to "authenticated" with check (pg_trigger_depth() > 0);`,
     );
 
+    this.addSql(
+      `create or replace function "jwk_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,
+    );
+    this.addSql(
+      `create trigger "set_updated_at" BEFORE UPDATE on "jwk" for each ROW execute function "jwk_set_updated_at_fn"();`,
+    );
+
+    this.addSql(
+      `create or replace function "user_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,
+    );
+    this.addSql(
+      `create trigger "set_updated_at" BEFORE UPDATE on "user" for each ROW execute function "user_set_updated_at_fn"();`,
+    );
     this.addSql(`alter table "user" enable row level security;`);
     this.addSql(
       `create policy "user_select_policy" on "user" for select to "authenticated" using (true);`,
@@ -241,6 +269,12 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(
       `alter table "system_account" add constraint "system_account_created_by_id_foreign" foreign key ("created_by_id") references "user" ("id") on delete set null;`,
     );
+    this.addSql(
+      `create or replace function "system_account_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,
+    );
+    this.addSql(
+      `create trigger "set_updated_at" BEFORE UPDATE on "system_account" for each ROW execute function "system_account_set_updated_at_fn"();`,
+    );
     this.addSql(`alter table "system_account" enable row level security;`);
     this.addSql(
       `create policy "system_account_all_policy" on "system_account" to "anonymous", "authenticated" using (false) with check (false);`,
@@ -251,6 +285,12 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     );
     this.addSql(
       `alter table "session" add constraint "session_impersonated_by_id_foreign" foreign key ("impersonated_by_id") references "user" ("id") on delete cascade;`,
+    );
+    this.addSql(
+      `create or replace function "session_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,
+    );
+    this.addSql(
+      `create trigger "set_updated_at" BEFORE UPDATE on "session" for each ROW execute function "session_set_updated_at_fn"();`,
     );
     this.addSql(`alter table "session" enable row level security;`);
     this.addSql(
@@ -263,19 +303,37 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(
       `alter table "api_key" add constraint "api_key_owner_type_check" check ("owner_type" in ('user', 'system_account', 'workspace_member'));`,
     );
+    this.addSql(
+      `create or replace function "api_key_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,
+    );
+    this.addSql(
+      `create trigger "set_updated_at" BEFORE UPDATE on "api_key" for each ROW execute function "api_key_set_updated_at_fn"();`,
+    );
     this.addSql(`alter table "api_key" enable row level security;`);
     this.addSql(
-      `create policy "api_key_all_policy" on "api_key" to "authenticated" using ((("owner_type" = 'user' AND "owner_id" = nullif(current_setting('app.auth.user.id', true), '')::bigint) OR ("owner_type" = 'workspace_member' AND nullif(current_setting('app.auth.workspace_member.id', true), '') IS NOT NULL AND EXISTS (SELECT 1 FROM "workspace_member" WHERE "workspace_member"."id" = "owner_id" AND "workspace_member"."workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::bigint)))) with check ((("owner_type" = 'user' AND "owner_id" = nullif(current_setting('app.auth.user.id', true), '')::bigint) OR ("owner_type" = 'workspace_member' AND nullif(current_setting('app.auth.workspace_member.id', true), '') IS NOT NULL AND EXISTS (SELECT 1 FROM "workspace_member" WHERE "workspace_member"."id" = "owner_id" AND "workspace_member"."workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::bigint))));`,
+      `create policy "api_key_all_policy" on "api_key" to "authenticated" using ((("owner_type" = 'user' AND "owner_id" = nullif(current_setting('app.auth.user.id', true), '')::uuid) OR ("owner_type" = 'workspace_member' AND nullif(current_setting('app.auth.workspace_member.id', true), '') IS NOT NULL AND EXISTS (SELECT 1 FROM "workspace_member" WHERE "workspace_member"."id" = "owner_id" AND "workspace_member"."workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid)))) with check ((("owner_type" = 'user' AND "owner_id" = nullif(current_setting('app.auth.user.id', true), '')::uuid) OR ("owner_type" = 'workspace_member' AND nullif(current_setting('app.auth.workspace_member.id', true), '') IS NOT NULL AND EXISTS (SELECT 1 FROM "workspace_member" WHERE "workspace_member"."id" = "owner_id" AND "workspace_member"."workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid))));`,
     );
 
     this.addSql(
       `alter table "account" add constraint "account_user_id_foreign" foreign key ("user_id") references "user" ("id") on delete cascade;`,
     );
+    this.addSql(
+      `create or replace function "account_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,
+    );
+    this.addSql(
+      `create trigger "set_updated_at" BEFORE UPDATE on "account" for each ROW execute function "account_set_updated_at_fn"();`,
+    );
     this.addSql(`alter table "account" enable row level security;`);
     this.addSql(
-      `create policy "account_select_policy" on "account" for select to "authenticated" using ("user_id" = nullif(current_setting('app.auth.user.id', true), '')::bigint);`,
+      `create policy "account_select_policy" on "account" for select to "authenticated" using ("user_id" = nullif(current_setting('app.auth.user.id', true), '')::uuid);`,
     );
 
+    this.addSql(
+      `create or replace function "verification_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,
+    );
+    this.addSql(
+      `create trigger "set_updated_at" BEFORE UPDATE on "verification" for each ROW execute function "verification_set_updated_at_fn"();`,
+    );
     this.addSql(`alter table "verification" enable row level security;`);
     this.addSql(
       `create policy "verification_all_policy" on "verification" to "anonymous", "authenticated" using (false) with check (false);`,
@@ -284,15 +342,21 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(
       `alter table "workspace" add constraint "workspace_slug_check" check (char_length("slug") >= 3 and char_length("slug") <= 30 and "slug" collate "C" ~ '^[a-z][a-z0-9]*(-[a-z0-9]+)*\$');`,
     );
+    this.addSql(
+      `create or replace function "workspace_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,
+    );
+    this.addSql(
+      `create trigger "set_updated_at" BEFORE UPDATE on "workspace" for each ROW execute function "workspace_set_updated_at_fn"();`,
+    );
     this.addSql(`alter table "workspace" enable row level security;`);
     this.addSql(
       `create policy "workspace_select_policy" on "workspace" for select to "authenticated", "anonymous" using (true);`,
     );
     this.addSql(
-      `create policy "workspace_update_policy" on "workspace" for update to "authenticated" using ("id" = nullif(current_setting('app.auth.workspace.id', true), '')::bigint) with check ("id" = nullif(current_setting('app.auth.workspace.id', true), '')::bigint);`,
+      `create policy "workspace_update_policy" on "workspace" for update to "authenticated" using ("id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`,
     );
     this.addSql(
-      `create policy "workspace_delete_policy" on "workspace" for delete to "authenticated" using ("id" = nullif(current_setting('app.auth.workspace.id', true), '')::bigint);`,
+      `create policy "workspace_delete_policy" on "workspace" for delete to "authenticated" using ("id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`,
     );
 
     this.addSql(
@@ -304,17 +368,29 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(
       `alter table "workflow_state" add constraint "workflow_state_type_check" check ("type" in ('TRIAGE', 'BACKLOG', 'UNSTARTED', 'STARTED', 'COMPLETED', 'CANCELED', 'DUPLICATE'));`,
     );
+    this.addSql(
+      `create or replace function "workflow_state_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,
+    );
+    this.addSql(
+      `create trigger "set_updated_at" BEFORE UPDATE on "workflow_state" for each ROW execute function "workflow_state_set_updated_at_fn"();`,
+    );
     this.addSql(`alter table "workflow_state" enable row level security;`);
     this.addSql(
-      `create policy "workflow_state_all_policy" on "workflow_state" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::bigint) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::bigint);`,
+      `create policy "workflow_state_all_policy" on "workflow_state" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`,
     );
 
     this.addSql(
-      `alter table "issue_sequence" add constraint "issue_sequence_workspace_id_foreign" foreign key ("workspace_id") references "workspace" ("id") on update cascade on delete cascade;`,
+      `alter table "issue_sequence" add constraint "issue_sequence_workspace_id_foreign" foreign key ("workspace_id") references "workspace" ("id") on delete cascade;`,
+    );
+    this.addSql(
+      `create or replace function "issue_sequence_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,
+    );
+    this.addSql(
+      `create trigger "set_updated_at" BEFORE UPDATE on "issue_sequence" for each ROW execute function "issue_sequence_set_updated_at_fn"();`,
     );
     this.addSql(`alter table "issue_sequence" enable row level security;`);
     this.addSql(
-      `create policy "issue_sequence_all_policy" on "issue_sequence" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::bigint) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::bigint);`,
+      `create policy "issue_sequence_all_policy" on "issue_sequence" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`,
     );
 
     this.addSql(
@@ -327,13 +403,19 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
       `alter table "workspace_invitation" add constraint "workspace_invitation_status_check" check ("status" in ('accepted', 'canceled', 'pending', 'rejected'));`,
     );
     this.addSql(
+      `create or replace function "workspace_invitation_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,
+    );
+    this.addSql(
+      `create trigger "set_updated_at" BEFORE UPDATE on "workspace_invitation" for each ROW execute function "workspace_invitation_set_updated_at_fn"();`,
+    );
+    this.addSql(
       `alter table "workspace_invitation" enable row level security;`,
     );
     this.addSql(
-      `create policy "workspace_invitation_all_policy" on "workspace_invitation" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::bigint) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::bigint);`,
+      `create policy "workspace_invitation_all_policy" on "workspace_invitation" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`,
     );
     this.addSql(
-      `create policy "workspace_invitation_recipient_select_policy" on "workspace_invitation" for select to "authenticated" using ("email" = (select lower("recipient"."email") from "user" as "recipient" where "recipient"."id" = nullif(current_setting('app.auth.user.id', true), '')::bigint));`,
+      `create policy "workspace_invitation_recipient_select_policy" on "workspace_invitation" for select to "authenticated" using ("email" = (select lower("recipient"."email") from "user" as "recipient" where "recipient"."id" = nullif(current_setting('app.auth.user.id', true), '')::uuid));`,
     );
 
     this.addSql(
@@ -351,17 +433,20 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(
       `alter table "workspace_member" add constraint "workspace_member_status_check" check ("status" in ('ACTIVE', 'DISABLED'));`,
     );
+    this.addSql(
+      `create or replace function "workspace_member_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,
+    );
+    this.addSql(
+      `create trigger "set_updated_at" BEFORE UPDATE on "workspace_member" for each ROW execute function "workspace_member_set_updated_at_fn"();`,
+    );
     this.addSql(`alter table "workspace_member" enable row level security;`);
     this.addSql(
-      `create policy "workspace_member_select_policy" on "workspace_member" for select to "authenticated" using ("user_id" = nullif(current_setting('app.auth.user.id', true), '')::bigint);`,
+      `create policy "workspace_member_select_policy" on "workspace_member" for select to "authenticated" using ("user_id" = nullif(current_setting('app.auth.user.id', true), '')::uuid);`,
     );
     this.addSql(
-      `create policy "workspace_member_all_policy" on "workspace_member" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::bigint) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::bigint);`,
+      `create policy "workspace_member_all_policy" on "workspace_member" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`,
     );
 
-    this.addSql(
-      `alter table "project" add constraint "project_workspace_id_foreign" foreign key ("workspace_id") references "workspace" ("id") on delete cascade;`,
-    );
     this.addSql(
       `alter table "project" add constraint "project_created_by_id_foreign" foreign key ("created_by_id") references "workspace_member" ("id") on delete set null;`,
     );
@@ -372,11 +457,20 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
       `alter table "project" add constraint "project_deleted_by_id_foreign" foreign key ("deleted_by_id") references "workspace_member" ("id") on delete set null;`,
     );
     this.addSql(
+      `alter table "project" add constraint "project_workspace_id_foreign" foreign key ("workspace_id") references "workspace" ("id") on delete cascade;`,
+    );
+    this.addSql(
       `alter table "project" add constraint "project_archived_by_id_foreign" foreign key ("archived_by_id") references "workspace_member" ("id") on delete set null;`,
+    );
+    this.addSql(
+      `create or replace function "project_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,
+    );
+    this.addSql(
+      `create trigger "set_updated_at" BEFORE UPDATE on "project" for each ROW execute function "project_set_updated_at_fn"();`,
     );
     this.addSql(`alter table "project" enable row level security;`);
     this.addSql(
-      `create policy "project_all_policy" on "project" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::bigint) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::bigint);`,
+      `create policy "project_all_policy" on "project" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`,
     );
 
     this.addSql(
@@ -388,9 +482,15 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(
       `alter table "label" add constraint "label_workspace_id_foreign" foreign key ("workspace_id") references "workspace" ("id") on delete cascade;`,
     );
+    this.addSql(
+      `create or replace function "label_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,
+    );
+    this.addSql(
+      `create trigger "set_updated_at" BEFORE UPDATE on "label" for each ROW execute function "label_set_updated_at_fn"();`,
+    );
     this.addSql(`alter table "label" enable row level security;`);
     this.addSql(
-      `create policy "label_all_policy" on "label" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::bigint) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::bigint);`,
+      `create policy "label_all_policy" on "label" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`,
     );
 
     this.addSql(
@@ -409,16 +509,22 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
       `alter table "issue" add constraint "issue_workspace_id_foreign" foreign key ("workspace_id") references "workspace" ("id") on delete cascade;`,
     );
     this.addSql(
-      `alter table "issue" add constraint "issue_workspace_project_foreign" foreign key ("workspace_id", "project_id") references "project" ("workspace_id", "id") on update no action on delete no action;`,
+      `alter table "issue" add constraint "issue_workspace_project_foreign" foreign key ("project_id", "workspace_id") references "project" ("id", "workspace_id") on update no action on delete no action;`,
     );
     this.addSql(
-      `alter table "issue" add constraint "issue_workspace_state_foreign" foreign key ("workspace_id", "state_id") references "workflow_state" ("workspace_id", "id") on update no action;`,
+      `alter table "issue" add constraint "issue_workspace_state_foreign" foreign key ("state_id", "workspace_id") references "workflow_state" ("id", "workspace_id") on update no action;`,
     );
     this.addSql(
       `alter table "issue" add constraint "issue_archived_by_id_foreign" foreign key ("archived_by_id") references "workspace_member" ("id") on delete set null;`,
     );
     this.addSql(
       `alter table "issue" add constraint "issue_position_check" check (position ~ '^[!-~]*["-~]\$');`,
+    );
+    this.addSql(
+      `create or replace function "issue_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,
+    );
+    this.addSql(
+      `create trigger "set_updated_at" BEFORE UPDATE on "issue" for each ROW execute function "issue_set_updated_at_fn"();`,
     );
     this
       .addSql(`create or replace function "issue_delete_file_references_fn"() returns trigger as \$\$ begin delete from public.file_reference
@@ -430,21 +536,27 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     );
     this.addSql(`alter table "issue" enable row level security;`);
     this.addSql(
-      `create policy "issue_all_policy" on "issue" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::bigint) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::bigint);`,
+      `create policy "issue_all_policy" on "issue" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`,
     );
 
     this.addSql(
-      `alter table "issue_label" add constraint "issue_label_issue_id_foreign" foreign key ("issue_id") references "issue" ("id") on update cascade on delete cascade;`,
+      `alter table "issue_label" add constraint "issue_label_issue_id_foreign" foreign key ("issue_id") references "issue" ("id") on delete cascade;`,
     );
     this.addSql(
-      `alter table "issue_label" add constraint "issue_label_label_id_foreign" foreign key ("label_id") references "label" ("id") on update cascade on delete cascade;`,
+      `alter table "issue_label" add constraint "issue_label_label_id_foreign" foreign key ("label_id") references "label" ("id") on delete cascade;`,
     );
     this.addSql(
       `alter table "issue_label" add constraint "issue_label_workspace_id_foreign" foreign key ("workspace_id") references "workspace" ("id") on delete cascade;`,
     );
+    this.addSql(
+      `create or replace function "issue_label_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,
+    );
+    this.addSql(
+      `create trigger "set_updated_at" BEFORE UPDATE on "issue_label" for each ROW execute function "issue_label_set_updated_at_fn"();`,
+    );
     this.addSql(`alter table "issue_label" enable row level security;`);
     this.addSql(
-      `create policy "issue_label_all_policy" on "issue_label" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::bigint) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::bigint);`,
+      `create policy "issue_label_all_policy" on "issue_label" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`,
     );
     this
       .addSql(`create policy "issue_label_workspace_scope" on "issue_label" as restrictive to "authenticated" using (
@@ -466,15 +578,21 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(
       `alter table "file" add constraint "file_workspace_id_foreign" foreign key ("workspace_id") references "workspace" ("id") on delete cascade;`,
     );
+    this.addSql(
+      `create or replace function "file_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,
+    );
+    this.addSql(
+      `create trigger "set_updated_at" BEFORE UPDATE on "file" for each ROW execute function "file_set_updated_at_fn"();`,
+    );
     this
-      .addSql(`create or replace function "file_enqueue_file_deletion_fn"() returns trigger as \$\$ begin insert into public.file_deletion (storage_key, workspace_id)
-      values (old.storage_key, old.workspace_id);       return old; end; \$\$ language plpgsql;`);
+      .addSql(`create or replace function "file_enqueue_file_deletion_fn"() returns trigger as \$\$ begin insert into public.file_deletion (id, storage_key, workspace_id)
+      values (old.id, old.storage_key, old.workspace_id);       return old; end; \$\$ language plpgsql;`);
     this.addSql(
       `create trigger "enqueue_file_deletion" AFTER DELETE on "file" for each ROW execute function "file_enqueue_file_deletion_fn"();`,
     );
     this.addSql(`alter table "file" enable row level security;`);
     this.addSql(
-      `create policy "file_all_policy" on "file" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::bigint) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::bigint);`,
+      `create policy "file_all_policy" on "file" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`,
     );
 
     this.addSql(
@@ -486,9 +604,15 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(
       `alter table "file_reference" add constraint "file_reference_owner_type_owner_id_check" check (owner_type in ('issue', 'comment'));`,
     );
+    this.addSql(
+      `create or replace function "file_reference_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,
+    );
+    this.addSql(
+      `create trigger "set_updated_at" BEFORE UPDATE on "file_reference" for each ROW execute function "file_reference_set_updated_at_fn"();`,
+    );
     this.addSql(`alter table "file_reference" enable row level security;`);
     this.addSql(
-      `create policy "file_reference_all_policy" on "file_reference" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::bigint) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::bigint);`,
+      `create policy "file_reference_all_policy" on "file_reference" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`,
     );
     this
       .addSql(`create policy "file_reference_target_scope" on "file_reference" as restrictive to "authenticated" using (true) with check (exists (
@@ -518,6 +642,12 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(
       `alter table "comment" add constraint "comment_issue_id_foreign" foreign key ("issue_id") references "issue" ("id") on delete cascade;`,
     );
+    this.addSql(
+      `create or replace function "comment_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,
+    );
+    this.addSql(
+      `create trigger "set_updated_at" BEFORE UPDATE on "comment" for each ROW execute function "comment_set_updated_at_fn"();`,
+    );
     this
       .addSql(`create or replace function "comment_delete_file_references_fn"() returns trigger as \$\$ begin delete from public.file_reference
     where owner_type = tg_table_name
@@ -528,7 +658,7 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     );
     this.addSql(`alter table "comment" enable row level security;`);
     this.addSql(
-      `create policy "comment_all_policy" on "comment" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::bigint) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::bigint);`,
+      `create policy "comment_all_policy" on "comment" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`,
     );
     this
       .addSql(`create policy "comment_issue_scope" on "comment" as restrictive to "authenticated" using (exists (select 1 from public.issue
@@ -547,12 +677,18 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(
       `alter table "agent_skill" add constraint "agent_skill_member_id_foreign" foreign key ("member_id") references "workspace_member" ("id") on delete cascade;`,
     );
-    this.addSql(`alter table "agent_skill" enable row level security;`);
     this.addSql(
-      `create policy "agent_skill_all_policy" on "agent_skill" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::bigint) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::bigint);`,
+      `create or replace function "agent_skill_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,
     );
     this.addSql(
-      `create policy "agent_skill_member_scope" on "agent_skill" as restrictive to "authenticated" using (member_id is null or (member_id = nullif(current_setting('app.auth.workspace_member.id', true), '')::bigint and exists (select 1 from public.workspace_member where workspace_member.id = agent_skill.member_id and workspace_member.workspace_id = agent_skill.workspace_id))) with check (member_id is null or (member_id = nullif(current_setting('app.auth.workspace_member.id', true), '')::bigint and exists (select 1 from public.workspace_member where workspace_member.id = agent_skill.member_id and workspace_member.workspace_id = agent_skill.workspace_id)));`,
+      `create trigger "set_updated_at" BEFORE UPDATE on "agent_skill" for each ROW execute function "agent_skill_set_updated_at_fn"();`,
+    );
+    this.addSql(`alter table "agent_skill" enable row level security;`);
+    this.addSql(
+      `create policy "agent_skill_all_policy" on "agent_skill" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`,
+    );
+    this.addSql(
+      `create policy "agent_skill_member_scope" on "agent_skill" as restrictive to "authenticated" using (member_id is null or (member_id = nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid and exists (select 1 from public.workspace_member where workspace_member.id = agent_skill.member_id and workspace_member.workspace_id = agent_skill.workspace_id))) with check (member_id is null or (member_id = nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid and exists (select 1 from public.workspace_member where workspace_member.id = agent_skill.member_id and workspace_member.workspace_id = agent_skill.workspace_id)));`,
     );
   }
 
@@ -687,29 +823,85 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
       `alter table "file_reference" drop constraint "file_reference_file_id_foreign";`,
     );
 
+    this.addSql(`drop trigger if exists "set_updated_at" on "file_deletion";`);
+    this.addSql(`drop function if exists "file_deletion_set_updated_at_fn"();`);
     this.addSql(`drop table if exists "file_deletion" cascade;`);
+    this.addSql(`drop trigger if exists "set_updated_at" on "jwk";`);
+    this.addSql(`drop function if exists "jwk_set_updated_at_fn"();`);
     this.addSql(`drop table if exists "jwk" cascade;`);
+    this.addSql(`drop trigger if exists "set_updated_at" on "user";`);
+    this.addSql(`drop function if exists "user_set_updated_at_fn"();`);
     this.addSql(`drop table if exists "user" cascade;`);
+    this.addSql(`drop trigger if exists "set_updated_at" on "system_account";`);
+    this.addSql(
+      `drop function if exists "system_account_set_updated_at_fn"();`,
+    );
     this.addSql(`drop table if exists "system_account" cascade;`);
+    this.addSql(`drop trigger if exists "set_updated_at" on "session";`);
+    this.addSql(`drop function if exists "session_set_updated_at_fn"();`);
     this.addSql(`drop table if exists "session" cascade;`);
+    this.addSql(`drop trigger if exists "set_updated_at" on "api_key";`);
+    this.addSql(`drop function if exists "api_key_set_updated_at_fn"();`);
     this.addSql(`drop table if exists "api_key" cascade;`);
+    this.addSql(`drop trigger if exists "set_updated_at" on "account";`);
+    this.addSql(`drop function if exists "account_set_updated_at_fn"();`);
     this.addSql(`drop table if exists "account" cascade;`);
+    this.addSql(`drop trigger if exists "set_updated_at" on "verification";`);
+    this.addSql(`drop function if exists "verification_set_updated_at_fn"();`);
     this.addSql(`drop table if exists "verification" cascade;`);
+    this.addSql(`drop trigger if exists "set_updated_at" on "workspace";`);
+    this.addSql(`drop function if exists "workspace_set_updated_at_fn"();`);
     this.addSql(`drop table if exists "workspace" cascade;`);
+    this.addSql(`drop trigger if exists "set_updated_at" on "workflow_state";`);
+    this.addSql(
+      `drop function if exists "workflow_state_set_updated_at_fn"();`,
+    );
     this.addSql(`drop table if exists "workflow_state" cascade;`);
+    this.addSql(`drop trigger if exists "set_updated_at" on "issue_sequence";`);
+    this.addSql(
+      `drop function if exists "issue_sequence_set_updated_at_fn"();`,
+    );
     this.addSql(`drop table if exists "issue_sequence" cascade;`);
+    this.addSql(
+      `drop trigger if exists "set_updated_at" on "workspace_invitation";`,
+    );
+    this.addSql(
+      `drop function if exists "workspace_invitation_set_updated_at_fn"();`,
+    );
     this.addSql(`drop table if exists "workspace_invitation" cascade;`);
+    this.addSql(
+      `drop trigger if exists "set_updated_at" on "workspace_member";`,
+    );
+    this.addSql(
+      `drop function if exists "workspace_member_set_updated_at_fn"();`,
+    );
     this.addSql(`drop table if exists "workspace_member" cascade;`);
+    this.addSql(`drop trigger if exists "set_updated_at" on "project";`);
+    this.addSql(`drop function if exists "project_set_updated_at_fn"();`);
     this.addSql(`drop table if exists "project" cascade;`);
+    this.addSql(`drop trigger if exists "set_updated_at" on "label";`);
+    this.addSql(`drop function if exists "label_set_updated_at_fn"();`);
     this.addSql(`drop table if exists "label" cascade;`);
+    this.addSql(`drop trigger if exists "set_updated_at" on "issue";`);
+    this.addSql(`drop function if exists "issue_set_updated_at_fn"();`);
     this.addSql(`drop trigger if exists "delete_file_references" on "issue";`);
     this.addSql(`drop function if exists "issue_delete_file_references_fn"();`);
     this.addSql(`drop table if exists "issue" cascade;`);
+    this.addSql(`drop trigger if exists "set_updated_at" on "issue_label";`);
+    this.addSql(`drop function if exists "issue_label_set_updated_at_fn"();`);
     this.addSql(`drop table if exists "issue_label" cascade;`);
+    this.addSql(`drop trigger if exists "set_updated_at" on "file";`);
+    this.addSql(`drop function if exists "file_set_updated_at_fn"();`);
     this.addSql(`drop trigger if exists "enqueue_file_deletion" on "file";`);
     this.addSql(`drop function if exists "file_enqueue_file_deletion_fn"();`);
     this.addSql(`drop table if exists "file" cascade;`);
+    this.addSql(`drop trigger if exists "set_updated_at" on "file_reference";`);
+    this.addSql(
+      `drop function if exists "file_reference_set_updated_at_fn"();`,
+    );
     this.addSql(`drop table if exists "file_reference" cascade;`);
+    this.addSql(`drop trigger if exists "set_updated_at" on "comment";`);
+    this.addSql(`drop function if exists "comment_set_updated_at_fn"();`);
     this.addSql(
       `drop trigger if exists "delete_file_references" on "comment";`,
     );
@@ -717,6 +909,8 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
       `drop function if exists "comment_delete_file_references_fn"();`,
     );
     this.addSql(`drop table if exists "comment" cascade;`);
+    this.addSql(`drop trigger if exists "set_updated_at" on "agent_skill";`);
+    this.addSql(`drop function if exists "agent_skill_set_updated_at_fn"();`);
     this.addSql(`drop table if exists "agent_skill" cascade;`);
   }
 }

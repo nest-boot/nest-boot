@@ -8,6 +8,7 @@ import { RequestContext } from "@nest-boot/request-context";
 import { ForbiddenException, NotFoundException } from "@nestjs/common";
 
 import { withIdentity } from "../../../test/fixtures/conditional-authorization.fixture.js";
+import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture.js";
 import { restoreAuthorization } from "../../../test/mock-authorization.js";
 import { mockRlsContext } from "../../../test/mock-rls-context.js";
 import {
@@ -75,7 +76,9 @@ describe("WorkspaceInvitationService", () => {
     em.findOne.mockImplementation((entity) => {
       if (entity === User) {
         return Promise.resolve(
-          locked ? Object.assign(new User(), { id: "new-member" }) : null,
+          locked
+            ? Object.assign(persistedEntity(new User()), { id: "new-member" })
+            : null,
         );
       }
       if (entity === WorkspaceMember) {
@@ -1235,10 +1238,13 @@ describe("read authorization", () => {
           if (scenario.key) {
             RequestContext.set<ApiKeyObject | null>(
               ApiKey,
-              Object.assign(new WorkspaceApiKey(new ApiKey()), {
-                user: null,
-                workspace: ref(Workspace, workspace),
-              }),
+              Object.assign(
+                new WorkspaceApiKey(persistedEntity(new ApiKey())),
+                {
+                  user: null,
+                  workspace: ref(Workspace, workspace),
+                },
+              ),
             );
           } else {
             RequestContext.set(
@@ -1353,14 +1359,17 @@ describe("conditional authorization", () => {
       async (operation) => {
         await withIdentity(async (fixture) => {
           const { workspaceInvitationService, em, user, workspace } = fixture;
-          const invitation = Object.assign(new WorkspaceInvitation(), {
-            id: "blocked",
-            workspace,
-            email: "another-recipient@example.com",
-            status: "pending",
-            expiresAt: new Date(Date.now() + 60000),
-            roles: ["member"],
-          });
+          const invitation = Object.assign(
+            persistedEntity(new WorkspaceInvitation()),
+            {
+              id: "blocked",
+              workspace,
+              email: "another-recipient@example.com",
+              status: "pending",
+              expiresAt: new Date(Date.now() + 60000),
+              roles: ["member"],
+            },
+          );
           em.findOne.mockImplementation((Entity: unknown) =>
             Promise.resolve(Entity === WorkspaceInvitation ? invitation : null),
           );
@@ -1404,10 +1413,10 @@ describe("conditional authorization", () => {
           }) => {
             const entity = Object.assign(
               kind === "member"
-                ? new WorkspaceMember()
+                ? persistedEntity(new WorkspaceMember())
                 : kind === "workspace"
-                  ? new Workspace()
-                  : new WorkspaceInvitation(),
+                  ? persistedEntity(new Workspace())
+                  : persistedEntity(new WorkspaceInvitation()),
               { id: "blocked", workspace, email: user.email },
             );
             em.findOne.mockResolvedValue(entity);
@@ -1498,7 +1507,9 @@ describe("conditional authorization", () => {
                       })
                     : kind === "session"
                       ? sessionService.getSessionConnectionByUser(
-                          Object.assign(new User(), { id: "other" }),
+                          Object.assign(persistedEntity(new User()), {
+                            id: "other",
+                          }),
                           { first: 1 },
                         )
                       : kind === "user-invitation"
@@ -1622,7 +1633,7 @@ describe("conditional authorization", () => {
                 : kind === "member"
                   ? workspaceMemberService.addWorkspaceMember(
                       workspace,
-                      Object.assign(new User(), {
+                      Object.assign(persistedEntity(new User()), {
                         id: "invitee",
                         name: "blocked",
                         email: "new@example.com",

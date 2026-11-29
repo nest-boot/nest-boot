@@ -4,7 +4,7 @@ import { toZodSchema } from '@nest-boot/validator';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 
-import { bigintIdSchema } from '@/app/common/schemas/bigint-id.schema.js';
+import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 import { UpdateLabelInput } from '@/app/issue-label/dtos/update-label.input.js';
 import { IssueLabel } from '@/app/issue-label/entities/issue-label.entity.js';
 import { IssueLabelService } from '@/app/issue-label/services/issue-label.service.js';
@@ -13,7 +13,7 @@ import { issueLabelToolResultSchema } from '../schemas/issue-label-tool-result.s
 import { getAgentWorkspace } from '../utils/get-agent-workspace.util.js';
 
 const inputSchema = z.strictObject({
-  id: bigintIdSchema,
+  id: uuidIdSchema,
   input: toZodSchema(UpdateLabelInput).strict(),
 });
 

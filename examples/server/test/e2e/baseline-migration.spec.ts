@@ -3,6 +3,7 @@ import { MikroORM } from '@mikro-orm/postgresql';
 import { TsMorphMetadataProvider } from '@mikro-orm/reflection';
 import { entities as authEntities, workspaceEntities } from '@nest-boot/auth';
 import { Jwk } from '@nest-boot/jwt';
+import { v7 as uuidv7 } from 'uuid';
 
 import { AgentSkill } from '../../src/app/agent-skill/entities/agent-skill.entity.js';
 import { Comment } from '../../src/app/comment/entities/comment.entity.js';
@@ -88,13 +89,13 @@ it('builds the current example schema from ordered migrations and can roll back 
         'workflow_state',
       ].map((table) => ({
         table_name: table,
-        data_type: table === 'file' ? 'uuid' : 'bigint',
+        data_type: 'uuid',
       })),
     );
     const metadata = await fixture.pool.query(`
       select table_name, data_type, is_nullable
       from information_schema.columns
-      where table_schema = 'public' and column_name = 'metadata'
+      where table_schema = 'public' and column_name = 'metadata' and table_name in ('agent_skill', 'comment', 'file', 'issue', 'label', 'project')
       order by table_name
     `);
     expect(metadata.rows).toEqual(
@@ -110,8 +111,8 @@ it('builds the current example schema from ordered migrations and can roll back 
     const constraint = 'workspace_slug_check';
     const insert = (value: string) =>
       fixture.pool.query(
-        'insert into workspace (name, slug) values ($1, $2) returning id',
-        ['Check fixture', value],
+        'insert into workspace (id, name, slug) values ($1, $2, $3) returning id',
+        [uuidv7(), 'Check fixture', value],
       );
     for (const value of ['abc', 'a-2', 'z'.repeat(30)]) {
       await expect(insert(value)).resolves.toHaveProperty('rowCount', 1);

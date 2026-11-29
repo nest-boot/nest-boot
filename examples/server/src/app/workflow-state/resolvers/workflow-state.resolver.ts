@@ -8,7 +8,7 @@ import {
   Resolver,
 } from '@nest-boot/graphql';
 
-import { BigintIdPipe } from '@/app/common/pipes/bigint-id-pipe.js';
+import { UuidIdPipe } from '@/app/common/pipes/uuid-id-pipe.js';
 
 import { CreateWorkflowStateInput } from '../dtos/create-workflow-state.input.js';
 import { MoveWorkflowStateInput } from '../dtos/move-workflow-state.input.js';
@@ -36,7 +36,7 @@ export class WorkflowStateResolver {
   @Mutation(() => WorkflowState)
   async updateWorkflowState(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new BigintIdPipe()) id: string,
+    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
     @Args('input') input: UpdateWorkflowStateInput,
   ) {
     return await this.workflowStateService.update(workspace, id, input);
@@ -45,7 +45,7 @@ export class WorkflowStateResolver {
   @Mutation(() => WorkflowState)
   async moveWorkflowState(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new BigintIdPipe()) id: string,
+    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
     @Args('input') input: MoveWorkflowStateInput,
   ) {
     return await this.workflowStateService.move(workspace, id, input);

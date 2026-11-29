@@ -1,14 +1,7 @@
-import { BaseEntity, type Opt, t } from "@mikro-orm/core";
-import {
-  Entity,
-  Index,
-  PrimaryKey,
-  Property,
-  Unique,
-} from "@mikro-orm/decorators/legacy";
-import { SearchableProperty } from "@nest-boot/database";
+import { type Opt, t } from "@mikro-orm/core";
+import { Entity, Index, Property, Unique } from "@mikro-orm/decorators/legacy";
+import { BaseEntity, SearchableProperty } from "@nest-boot/database";
 import { Field, HideField, ID, ObjectType } from "@nest-boot/graphql";
-import { Sonyflake } from "sonyflake-js";
 
 import { UserPermission } from "../enums/user-permission.enum.js";
 import { UserRole } from "../enums/user-role.enum.js";
@@ -38,12 +31,9 @@ import { UserRole } from "../enums/user-role.enum.js";
 })
 @Index({ properties: ["createdAt"] })
 export class User extends BaseEntity {
-  /** Primary key (Sonyflake ID, auto-generated). */
-  @PrimaryKey({
-    type: t.bigint,
-  })
+  /** Primary key (UUID v7, auto-generated). */
   @Field(() => ID)
-  id: Opt<string> = Sonyflake.next().toString();
+  declare id: Opt<string>;
 
   /** Display name of the user. */
   @Property({ type: t.string })
@@ -107,19 +97,10 @@ export class User extends BaseEntity {
   banExpiresAt?: Opt<Date> | null = null;
 
   /** Timestamp when the user was created. */
-  @Property({
-    type: t.datetime,
-    defaultRaw: "now()",
-  })
   @Field(() => Date)
-  createdAt: Opt<Date> = new Date();
+  declare createdAt: Opt<Date>;
 
   /** Timestamp of the last update. */
-  @Property({
-    type: t.datetime,
-    defaultRaw: "now()",
-    onUpdate: () => new Date(),
-  })
   @Field(() => Date)
-  updatedAt: Opt<Date> = new Date();
+  declare updatedAt: Opt<Date>;
 }

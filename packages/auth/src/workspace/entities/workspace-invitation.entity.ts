@@ -1,15 +1,13 @@
-import { randomUUID } from "node:crypto";
-
-import { BaseEntity, type Opt, type Ref, t } from "@mikro-orm/core";
+import { type Opt, type Ref, t } from "@mikro-orm/core";
 import {
   Entity,
   Enum,
   Index,
   ManyToOne,
-  PrimaryKey,
   Property,
   Unique,
 } from "@mikro-orm/decorators/legacy";
+import { BaseEntity } from "@nest-boot/database";
 import { Field, ID, ObjectType } from "@nest-boot/graphql";
 
 import { workspaceScopePolicy } from "../../common/policies/workspace-scope.policy.js";
@@ -36,7 +34,7 @@ export type AuthWorkspaceInvitationStatus =
       roles: ["authenticated"],
       // Recipients need not be workspace members; this policy grants reads only, not writes.
       using: ({ email }) =>
-        `"${email}" = (select lower("recipient"."email") from "user" as "recipient" where "recipient"."id" = nullif(current_setting('app.auth.user.id', true), '')::bigint)`,
+        `"${email}" = (select lower("recipient"."email") from "user" as "recipient" where "recipient"."id" = nullif(current_setting('app.auth.user.id', true), '')::uuid)`,
     },
   ],
 })
@@ -49,10 +47,9 @@ export type AuthWorkspaceInvitationStatus =
   where: { status: "pending" },
 })
 export class WorkspaceInvitation extends BaseEntity {
-  /** Primary key (UUID v4, auto-generated). */
-  @PrimaryKey({ type: t.uuid })
+  /** Primary key (UUID v7, auto-generated). */
   @Field(() => ID)
-  id: Opt<string> = randomUUID();
+  declare id: Opt<string>;
 
   /** Email address allowed to accept the invitation. */
   @Property({
@@ -83,12 +80,8 @@ export class WorkspaceInvitation extends BaseEntity {
   expiresAt!: Date;
 
   /** Timestamp when the invitation was created. */
-  @Property({
-    type: t.datetime,
-    defaultRaw: "now()",
-  })
   @Field(() => Date)
-  createdAt: Opt<Date> = new Date();
+  declare createdAt: Opt<Date>;
 
   /** User that created the invitation. */
   @ManyToOne(() => User, {

@@ -1,4 +1,10 @@
-import { EntityManager, TransactionContext } from "@mikro-orm/core";
+import {
+  type EntityData,
+  EntityManager,
+  type FilterObject,
+  TransactionContext,
+} from "@mikro-orm/core";
+import type { SqlEntityManager } from "@mikro-orm/sql";
 import { onFullTextCreate } from "@nest-boot/database";
 import { RequestContext } from "@nest-boot/request-context";
 import {
@@ -116,21 +122,19 @@ export class ApiKeyService {
       if (input.name !== undefined) {
         updated.searchableName = onFullTextCreate<ApiKey>("name")(updated);
       }
-      updated.updatedAt = new Date();
-      const affected = await this.manager.nativeUpdate(
-        ApiKey,
+      const row = await this.updateReturningTimestamp(
         { id: apiKey.id, ownerType: apiKey.ownerType },
         {
           ...data,
           ...(input.name !== undefined && {
             searchableName: updated.searchableName,
           }),
-          updatedAt: updated.updatedAt,
         },
       );
-      if (affected === 0) {
+      if (!row) {
         throw new NotFoundException("API key not found");
       }
+      updated.updatedAt = row.updatedAt;
     }
     this.publish(updated);
     return updated;
@@ -154,17 +158,15 @@ export class ApiKeyService {
     authorize("write", candidate, "revokedAt");
     // A conditional write preserves the first timestamp under concurrent revocation.
     const current = isCurrentApiKey(apiKey);
-    const affected = await this.manager.nativeUpdate(
-      ApiKey,
+    const row = await this.updateReturningTimestamp(
       { id: apiKey.id, ownerType: apiKey.ownerType, revokedAt: null },
       {
         revokedAt,
-        updatedAt: revokedAt,
         ...(current && { lastUsedAt: revokedAt }),
       },
     );
-    if (affected) {
-      candidate.updatedAt = revokedAt;
+    if (row) {
+      candidate.updatedAt = row.updatedAt;
       if (current) {
         candidate.lastUsedAt = revokedAt;
       }
@@ -196,6 +198,21 @@ export class ApiKeyService {
     this.publish(apiKey, true);
     return apiKey;
   }
+  private async updateReturningTimestamp(
+    where: FilterObject<ApiKey>,
+    data: EntityData<ApiKey>,
+  ) {
+    const em = this.manager as SqlEntityManager;
+    const condition = await em.applyFilters(ApiKey, where, {}, "update");
+    const row = await em
+      .createQueryBuilder(ApiKey)
+      .update(data)
+      .where((condition ?? where) as FilterObject<ApiKey>)
+      .returning("updatedAt")
+      .execute<{ updatedAt: Date | string } | undefined>("get");
+    return row && { updatedAt: new Date(row.updatedAt) };
+  }
+
   private get manager(): EntityManager {
     return (
       TransactionContext.getEntityManager(this.em.name) ??

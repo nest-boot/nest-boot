@@ -189,7 +189,7 @@ export class ProjectService {
       const ids = projects.map(({ id }) => id);
       // Clear only the project side of the workspace-scoped Issue–Project relation.
       await (em as SqlEntityManager).execute(
-        'update issue set project_id = null where project_id = any(?::bigint[])',
+        'update issue set project_id = null where project_id = any(?::uuid[])',
         [`{${ids.join(',')}}`],
         'run',
       );

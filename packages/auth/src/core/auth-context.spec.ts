@@ -7,6 +7,7 @@ import { assert } from "vitest";
 import { createTestAuthContext } from "../../test/fixtures/auth-context.fixture.js";
 import { stageIdentity } from "../../test/fixtures/auth-context.fixture.js";
 import { withAuthTestFeatures } from "../../test/fixtures/enabled-auth-features.fixture.js";
+import { persistedEntity } from "../../test/fixtures/persisted-entity.fixture.js";
 import { ApiKey } from "../api-key/entities/api-key.entity.js";
 import type { ApiKeyObject } from "../api-key/objects/api-key.object.js";
 import { UserApiKey } from "../api-key/objects/user-api-key.object.js";
@@ -65,12 +66,12 @@ describe("AuthContext", () => {
       async (state) => {
         const em = manager();
         const options = { workspace: { enabled: true } };
-        const workspace = new Workspace();
+        const workspace = persistedEntity(new Workspace());
         const user =
           credential === "service-account-key"
             ? null
-            : Object.assign(new User(), { roles: ["admin"] });
-        const member = Object.assign(new WorkspaceMember(), {
+            : Object.assign(persistedEntity(new User()), { roles: ["admin"] });
+        const member = Object.assign(persistedEntity(new WorkspaceMember()), {
           user,
           workspace,
           type: user ? "USER" : "SERVICE_ACCOUNT",
@@ -81,22 +82,29 @@ describe("AuthContext", () => {
           credential === "session"
             ? null
             : credential === "user-key"
-              ? Object.assign(new UserApiKey(new ApiKey()), {
+              ? Object.assign(new UserApiKey(persistedEntity(new ApiKey())), {
                   user,
                   permissions: [],
                 })
-              : Object.assign(new WorkspaceApiKey(new ApiKey()), {
-                  member,
-                  permissions: [],
-                });
+              : Object.assign(
+                  new WorkspaceApiKey(persistedEntity(new ApiKey())),
+                  {
+                    member,
+                    permissions: [],
+                  },
+                );
         if (state === "wrong-workspace") {
-          Object.assign(member, { workspace: new Workspace() });
+          Object.assign(member, {
+            workspace: persistedEntity(new Workspace()),
+          });
         }
         if (state === "wrong-owner") {
           if (apiKey instanceof WorkspaceApiKey) {
-            Object.assign(apiKey, { member: new WorkspaceMember() });
+            Object.assign(apiKey, {
+              member: persistedEntity(new WorkspaceMember()),
+            });
           } else {
-            Object.assign(member, { user: new User() });
+            Object.assign(member, { user: persistedEntity(new User()) });
           }
         }
         const valid = state === "active";
@@ -104,7 +112,8 @@ describe("AuthContext", () => {
           stageIdentity({
             user,
             apiKey,
-            session: credential === "session" ? new Session() : null,
+            session:
+              credential === "session" ? persistedEntity(new Session()) : null,
             member: state === "no-member" ? null : member,
             workspace: state === "no-workspace" ? null : workspace,
           });
@@ -144,9 +153,9 @@ describe("AuthContext", () => {
   });
   it("preserves anonymous workspace selection without granting membership", async () => {
     const em = manager();
-    const workspace = new Workspace();
-    const member = Object.assign(new WorkspaceMember(), {
-      user: new User(),
+    const workspace = persistedEntity(new Workspace());
+    const member = Object.assign(persistedEntity(new WorkspaceMember()), {
+      user: persistedEntity(new User()),
       workspace,
       roles: ["owner"],
     });
@@ -186,10 +195,16 @@ describe("AuthContext", () => {
   });
   it("synchronizes member switches in the same workspace and clears revoked membership", async () => {
     const em = manager();
-    const workspace = new Workspace();
-    const user = new User();
-    const first = Object.assign(new WorkspaceMember(), { user, workspace });
-    const second = Object.assign(new WorkspaceMember(), { user, workspace });
+    const workspace = persistedEntity(new Workspace());
+    const user = persistedEntity(new User());
+    const first = Object.assign(persistedEntity(new WorkspaceMember()), {
+      user,
+      workspace,
+    });
+    const second = Object.assign(persistedEntity(new WorkspaceMember()), {
+      user,
+      workspace,
+    });
     await RequestContext.run(new RequestContext({ type: "test" }), () => {
       stageIdentity({ user, workspace, member: first });
       createTestAuthContext(
@@ -248,17 +263,20 @@ describe("AuthContext", () => {
     const options: AuthModuleOptions = { workspace: { enabled: true } };
 
     const roles = vi.fn(() => ["admin"]);
-    const user = Object.assign(new User(), { id: "user", permissions: [] });
+    const user = Object.assign(persistedEntity(new User()), {
+      id: "user",
+      permissions: [],
+    });
     Object.defineProperty(user, "roles", { get: roles });
-    const workspace = new Workspace();
-    const member = Object.assign(new WorkspaceMember(), {
+    const workspace = persistedEntity(new Workspace());
+    const member = Object.assign(persistedEntity(new WorkspaceMember()), {
       id: "member",
       roles: ["owner"],
       status: "ACTIVE",
       user,
       workspace,
     });
-    const apiKey = Object.assign(new ApiKey(), {
+    const apiKey = Object.assign(persistedEntity(new ApiKey()), {
       id: "key",
       owner: ref(User, user),
       revokedAt: null,
@@ -348,13 +366,15 @@ describe("AuthContext", () => {
   });
   it("isolates child-context snapshots from the parent identity", async () => {
     const options = { workspace: { enabled: true } };
-    const user = Object.assign(new User(), { roles: ["admin"] });
+    const user = Object.assign(persistedEntity(new User()), {
+      roles: ["admin"],
+    });
     await RequestContext.run(new RequestContext({ type: "test" }), async () => {
       stageIdentity({ user });
       const parent = resolveRequestPermissions(withAuthTestFeatures(options));
       await RequestContext.child(() => {
         stageIdentity({
-          apiKey: Object.assign(new UserApiKey(new ApiKey()), {
+          apiKey: Object.assign(new UserApiKey(persistedEntity(new ApiKey())), {
             permissions: [],
           }),
         });
@@ -388,14 +408,14 @@ describe("AuthContext", () => {
       }
       await RequestContext.run(new RequestContext({ type: "test" }), () => {
         stageIdentity({
-          user: Object.assign(new User(), { id: "old" }),
-          member: new WorkspaceMember(),
-          workspace: new Workspace(),
-          session: new Session(),
+          user: Object.assign(persistedEntity(new User()), { id: "old" }),
+          member: persistedEntity(new WorkspaceMember()),
+          workspace: persistedEntity(new Workspace()),
+          session: persistedEntity(new Session()),
         });
         expect(() => {
           createTestAuthContext(em, withAuthTestFeatures(options)).set({
-            user: Object.assign(new User(), { id: "new" }),
+            user: Object.assign(persistedEntity(new User()), { id: "new" }),
           });
         }).toThrow();
         expect(RequestContext.get(User)).toBeNull();
@@ -437,9 +457,9 @@ describe("AuthContext", () => {
     };
     await RequestContext.run(new RequestContext({ type: "test" }), () => {
       stageIdentity({
-        user: Object.assign(new User(), { roles: ["admin"] }),
-        workspace: new Workspace(),
-        member: new WorkspaceMember(),
+        user: Object.assign(persistedEntity(new User()), { roles: ["admin"] }),
+        workspace: persistedEntity(new Workspace()),
+        member: persistedEntity(new WorkspaceMember()),
       });
       expect(() => {
         createTestAuthContext(
@@ -464,13 +484,15 @@ describe("AuthContext", () => {
           apiKey: key,
           user:
             Key === UserApiKey
-              ? Object.assign(new User(), { roles: ["admin"] })
+              ? Object.assign(persistedEntity(new User()), { roles: ["admin"] })
               : null,
           member:
             Key === UserApiKey
-              ? Object.assign(new WorkspaceMember(), { roles: ["owner"] })
+              ? Object.assign(persistedEntity(new WorkspaceMember()), {
+                  roles: ["owner"],
+                })
               : null,
-          workspace: new Workspace(),
+          workspace: persistedEntity(new Workspace()),
         });
         createTestAuthContext(
           undefined,
@@ -499,7 +521,7 @@ describe("AuthContext", () => {
   );
   it("does not stage authorization outside an active request", () => {
     const em = manager();
-    stageIdentity({ user: new User() });
+    stageIdentity({ user: persistedEntity(new User()) });
     createTestAuthContext(
       undefined,
       withAuthTestFeatures({ workspace: { enabled: true } }),
@@ -511,11 +533,11 @@ describe("AuthContext", () => {
     createTestAuthContext(
       em,
       withAuthTestFeatures({ workspace: { enabled: true } }),
-    ).set({ user: new User() });
+    ).set({ user: persistedEntity(new User()) });
     createTestAuthContext(
       em,
       withAuthTestFeatures({ workspace: { enabled: true } }),
-    ).set({ user: new User() });
+    ).set({ user: persistedEntity(new User()) });
     createTestAuthContext(
       em,
       withAuthTestFeatures({ workspace: { enabled: true } }),
@@ -556,23 +578,26 @@ describe("post-commit authorization", () => {
         await RequestContext.run(new RequestContext({ type: "test" }), () => {
           RequestContext.set(
             User,
-            Object.assign(new User(), { roles: ["admin"] }),
+            Object.assign(persistedEntity(new User()), { roles: ["admin"] }),
           );
           RequestContext.set(
             WorkspaceMember,
-            Object.assign(new WorkspaceMember(), {
+            Object.assign(persistedEntity(new WorkspaceMember()), {
               roles: ["owner"],
               status: "ACTIVE",
             }),
           );
-          RequestContext.set(SELECTED_WORKSPACE, new Workspace());
+          RequestContext.set(
+            SELECTED_WORKSPACE,
+            persistedEntity(new Workspace()),
+          );
           Object.assign(requireWorkspaceMember(), {
             user: RequestContext.get(User),
             workspace: RequestContext.get<Workspace | null>(SELECTED_WORKSPACE),
           });
           RequestContext.set<ApiKeyObject | null>(
             ApiKey,
-            Object.assign(new UserApiKey(new ApiKey()), {
+            Object.assign(new UserApiKey(persistedEntity(new ApiKey())), {
               permissions: ["user:read", "workspace:read"],
             }),
           );
@@ -627,9 +652,11 @@ describe("unified request abilities", () => {
    * @returns User, workspace, and member used by the authorization fixture.
    */
   function identity() {
-    const user = Object.assign(new User(), { roles: ["admin"] });
-    const workspace = new Workspace();
-    const member = Object.assign(new WorkspaceMember(), {
+    const user = Object.assign(persistedEntity(new User()), {
+      roles: ["admin"],
+    });
+    const workspace = persistedEntity(new Workspace());
+    const member = Object.assign(persistedEntity(new WorkspaceMember()), {
       roles: ["owner"],
       user: ref(User, user),
       workspace: ref(Workspace, workspace),
@@ -643,10 +670,13 @@ describe("unified request abilities", () => {
         const current = identity();
         current.member.roles = [];
         current.member.permissions = ["workspace-member:read"];
-        const apiKey = Object.assign(new WorkspaceApiKey(new ApiKey()), {
-          member: ref(WorkspaceMember, current.member),
-          permissions: ["workspace-member:read", "workspace-member:write"],
-        });
+        const apiKey = Object.assign(
+          new WorkspaceApiKey(persistedEntity(new ApiKey())),
+          {
+            member: ref(WorkspaceMember, current.member),
+            permissions: ["workspace-member:read", "workspace-member:write"],
+          },
+        );
         stageIdentity({ ...current, apiKey });
         expect(
           buildRequestAbility(
@@ -792,11 +822,11 @@ describe("unified request abilities", () => {
             member: ref(WorkspaceMember, current.member),
           });
           const other = Object.assign(new Entity(), {
-            workspace: ref(Workspace, new Workspace()),
+            workspace: ref(Workspace, persistedEntity(new Workspace())),
             member: ref(
               WorkspaceMember,
-              Object.assign(new WorkspaceMember(), {
-                workspace: ref(Workspace, new Workspace()),
+              Object.assign(persistedEntity(new WorkspaceMember()), {
+                workspace: ref(Workspace, persistedEntity(new Workspace())),
               }),
             ),
           });
@@ -820,7 +850,9 @@ describe("unified request abilities", () => {
           ).toBe(false);
         }
         expect(ability.can("update", current.workspace)).toBe(true);
-        expect(ability.can("update", new Workspace())).toBe(false);
+        expect(ability.can("update", persistedEntity(new Workspace()))).toBe(
+          false,
+        );
       });
     });
 
@@ -833,10 +865,13 @@ describe("unified request abilities", () => {
             current.member.status = "DISABLED";
           }
           if (state === "other-workspace") {
-            current.member.workspace = ref(Workspace, new Workspace());
+            current.member.workspace = ref(
+              Workspace,
+              persistedEntity(new Workspace()),
+            );
           }
           if (state === "other-user") {
-            current.member.user = ref(User, new User());
+            current.member.user = ref(User, persistedEntity(new User()));
           }
           stageIdentity({
             ...current,

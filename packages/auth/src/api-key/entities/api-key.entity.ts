@@ -3,11 +3,9 @@ import {
   Entity,
   Index,
   ManyToOne,
-  PrimaryKey,
   Property,
 } from "@mikro-orm/decorators/legacy";
 import { SearchableProperty } from "@nest-boot/database";
-import { Sonyflake } from "sonyflake-js";
 
 import { User } from "../../core/entities/user.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
@@ -141,10 +139,6 @@ export class ApiKey extends BaseApiKey {
     return Reference.unwrapReference(member).workspace.id;
   }
 
-  /** Primary key (Sonyflake ID, auto-generated). */
-  @PrimaryKey({ type: new t.bigint("string"), autoincrement: true })
-  id: Opt<string> = Sonyflake.next().toString();
-
   /** API-key display name. */
   @Property({ type: t.string })
   name!: string;
@@ -172,18 +166,6 @@ export class ApiKey extends BaseApiKey {
   /** Operations that this API key may perform. */
   @Property({ type: t.array, defaultRaw: "'{}'" })
   permissions: Opt<string[]> = [];
-
-  /** Timestamp when the key was created. */
-  @Property({ type: t.datetime, defaultRaw: "now()" })
-  createdAt: Opt<Date> = new Date();
-
-  /** Timestamp of the last update. */
-  @Property({
-    type: t.datetime,
-    defaultRaw: "now()",
-    onUpdate: () => new Date(),
-  })
-  updatedAt: Opt<Date> = new Date();
 
   /** Last successful usage timestamp. */
   @Property({ type: t.datetime, nullable: true })

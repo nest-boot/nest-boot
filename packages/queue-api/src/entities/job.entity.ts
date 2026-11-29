@@ -1,12 +1,12 @@
-import { BigIntType, t } from "@mikro-orm/core";
+import { BigIntType, type Opt, t } from "@mikro-orm/core";
 import {
   Entity,
   Enum,
   Index,
-  PrimaryKey,
   Property,
   Unique,
 } from "@mikro-orm/decorators/legacy";
+import { BaseEntity } from "@nest-boot/database";
 import { Field, Float, HideField, ID, ObjectType } from "@nest-boot/graphql";
 import type { JobProgress } from "bullmq";
 
@@ -30,11 +30,10 @@ import { JobStatus } from "../enums/job-status.enum.js";
   properties: ["createdAt", "id"],
   where: `"data"->>'userId' is null and "data"->>'workspaceId' is null`,
 })
-export class Job {
-  /** Database-generated UUID, stable across synchronization events. */
-  @PrimaryKey({ type: t.uuid, defaultRaw: "gen_random_uuid()" })
+export class Job extends BaseEntity {
+  /** Application-generated UUIDv7, stable across synchronization events. */
   @Field(() => ID)
-  id!: string;
+  declare id: Opt<string>;
 
   /** Queue name of the source Redis job. */
   @Property({ type: t.text })
@@ -71,9 +70,8 @@ export class Job {
   @HideField()
   failedReason!: string | null;
 
-  @Property({ type: t.datetime })
   @Field(() => Date)
-  createdAt!: Date;
+  declare createdAt: Opt<Date>;
 
   @Property({ type: t.datetime, nullable: true })
   @Field(() => Date, { nullable: true })

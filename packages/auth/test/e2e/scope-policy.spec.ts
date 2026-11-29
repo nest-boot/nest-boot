@@ -62,7 +62,7 @@ describe("scope policy factories with native PGlite RLS", () => {
       id: { type: "integer", primary: true },
       user: { type: "bigint" },
     },
-    policies: [userScopePolicy({ command: "select" })],
+    policies: [userScopePolicy({ command: "select", type: "bigint" })],
   });
   const initialize = () =>
     MikroORM.init({

@@ -14,7 +14,7 @@ import {
   Resolver,
 } from '@nest-boot/graphql';
 
-import { BigintIdPipe } from '@/app/common/pipes/bigint-id-pipe.js';
+import { UuidIdPipe } from '@/app/common/pipes/uuid-id-pipe.js';
 import { AuditedEntityResolver } from '@/app/common/resolvers/audited-entity.resolver.js';
 
 import { AgentSkillConnection } from '../dtos/agent-skill.connection.js';
@@ -41,7 +41,7 @@ export class AgentSkillResolver extends AuditedEntityResolver {
   @Query(() => AgentSkill, { nullable: true })
   async agentSkill(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new BigintIdPipe()) id: string,
+    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
   ) {
     return await this.agentSkillService.get(workspace, id);
   }
@@ -65,7 +65,7 @@ export class AgentSkillResolver extends AuditedEntityResolver {
   @Mutation(() => AgentSkill)
   async updateAgentSkill(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new BigintIdPipe()) id: string,
+    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
     @Args('input') input: UpdateAgentSkillInput,
   ) {
     return await this.agentSkillService.update(workspace, id, input);
@@ -74,7 +74,7 @@ export class AgentSkillResolver extends AuditedEntityResolver {
   @Mutation(() => ID)
   async deleteAgentSkill(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new BigintIdPipe()) id: string,
+    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
   ) {
     return await this.agentSkillService.delete(workspace, id);
   }

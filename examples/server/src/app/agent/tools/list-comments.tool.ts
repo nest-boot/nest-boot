@@ -5,7 +5,7 @@ import { z } from 'zod';
 
 import { Comment } from '@/app/comment/entities/comment.entity.js';
 import { CommentService } from '@/app/comment/services/comment.service.js';
-import { bigintIdSchema } from '@/app/common/schemas/bigint-id.schema.js';
+import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 import { Issue } from '@/app/issue/entities/issue.entity.js';
 import { IssueService } from '@/app/issue/services/issue.service.js';
 
@@ -13,7 +13,7 @@ import { commentToolResultSchema } from '../schemas/comment-tool-result.schema.j
 import { toolPaginationSchema } from '../schemas/tool-pagination.schema.js';
 import { getAgentWorkspace } from '../utils/get-agent-workspace.util.js';
 
-const inputSchema = toolPaginationSchema.extend({ issueId: bigintIdSchema });
+const inputSchema = toolPaginationSchema.extend({ issueId: uuidIdSchema });
 
 @Can('read', Comment)
 @Can('read', Issue)

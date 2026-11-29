@@ -54,7 +54,7 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
 
   /**
    * Reads one task belonging to the current user.
-   * @param id - Database-generated Job UUID.
+   * @param id - Persisted Job UUID.
    * @returns Matching record in the authorized scope, or null.
    */
   async getUserJob(id: string): Promise<JobEntity | null> {
@@ -74,7 +74,7 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
 
   /**
    * Reads one task in the authenticated, selected workspace.
-   * @param id - Database-generated Job UUID.
+   * @param id - Persisted Job UUID.
    * @returns Matching record in the authorized scope, or null.
    */
   async getWorkspaceJob(id: string): Promise<JobEntity | null> {
@@ -94,7 +94,7 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
 
   /**
    * Reads an unowned task after checking the current administrator session.
-   * @param id - Database-generated Job UUID.
+   * @param id - Persisted Job UUID.
    * @returns Matching record in the authorized scope, or null.
    */
   async getSystemJob(id: string): Promise<JobEntity | null> {

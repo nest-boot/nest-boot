@@ -21,7 +21,7 @@ import { getCurrentApiKey } from "../utils/get-current-api-key.util.js";
 apiKeyTest(
   "writes native credential fields and publishes a detached ORM identity without its hash",
   async () => {
-    const { em } = createService();
+    const { em, writeQuery } = createService();
     const options = withAuthTestFeatures({});
     const user = createTestUser();
     const record = Object.assign(new ApiKey(), {
@@ -32,10 +32,16 @@ apiKeyTest(
     });
     stageIdentity({ user, apiKey: toApiKeyView(record) });
     const before = getCurrentApiKey();
-    em.nativeUpdate.mockImplementationOnce(() => {
+    const condition = {
+      id: record.id,
+      ownerType: record.ownerType,
+      name: "Original",
+    };
+    em.applyFilters.mockResolvedValueOnce(condition);
+    writeQuery.execute.mockImplementationOnce(() => {
       expect(getCurrentApiKey()).toBe(before);
       expect(before?.name).toBe("Original");
-      return Promise.resolve(1);
+      return Promise.resolve({ updatedAt: new Date() });
     });
     const updated = await createTestApiKeyService(em, options).update(
       record,
@@ -44,15 +50,18 @@ apiKeyTest(
     );
     expect(updated).not.toBe(record);
     expect(record.name).toBe("Original");
-    expect(em.nativeUpdate.mock.calls[0]).toEqual([
+    expect(writeQuery.update).toHaveBeenCalledWith({
+      name: "Renamed",
+      searchableName: "renamed",
+    });
+    expect(em.applyFilters).toHaveBeenCalledWith(
       ApiKey,
-      { id: record.id, ownerType: "user" },
-      {
-        name: "Renamed",
-        searchableName: "renamed",
-        updatedAt: expect.any(Date),
-      },
-    ]);
+      { id: record.id, ownerType: record.ownerType },
+      {},
+      "update",
+    );
+    expect(writeQuery.where).toHaveBeenCalledWith(condition);
+    expect(writeQuery.returning).toHaveBeenCalledWith("updatedAt");
     expect(updated).toBeInstanceOf(ApiKey);
     const identity = getCurrentApiKey();
     expect(identity).toBeInstanceOf(ApiKey);
@@ -68,7 +77,7 @@ apiKeyTest(
 apiKeyTest(
   "retains native input fields and the previous identity when persistence fails",
   async () => {
-    const { em } = createService();
+    const { em, writeQuery } = createService();
     const user = createTestUser();
     const record = Object.assign(new ApiKey(), {
       owner: ref(User, user),
@@ -78,7 +87,7 @@ apiKeyTest(
     });
     stageIdentity({ user, apiKey: toApiKeyView(record) });
     const before = getCurrentApiKey();
-    em.nativeUpdate.mockRejectedValueOnce(new Error("Write failed"));
+    writeQuery.execute.mockRejectedValueOnce(new Error("Write failed"));
     await expect(
       createTestApiKeyService(em, withAuthTestFeatures({})).update(
         record,
@@ -104,7 +113,7 @@ for (const [Owner, subject] of [
   apiKeyTest(
     `rejects edits outside the authorized ${subject} fields before writing`,
     async () => {
-      const { em, authorization } = createService();
+      const { em, authorization, writeQuery } = createService();
       authorization.authorize.mockRestore();
       const record = Object.assign(new ApiKey(), {
         owner: ref(new Owner()),
@@ -122,7 +131,7 @@ for (const [Owner, subject] of [
           ["user:read"],
         ),
       ).rejects.toBeInstanceOf(ForbiddenException);
-      expect(em.nativeUpdate.mock.calls).toHaveLength(0);
+      expect(writeQuery.execute.mock.calls).toHaveLength(0);
       expect(em.persist.mock.calls).toHaveLength(0);
       expect(record.permissions).toEqual([]);
     },
@@ -132,7 +141,7 @@ for (const [Owner, subject] of [
 apiKeyTest(
   "clears an active request when its key has already been revoked",
   async () => {
-    const { em } = createService();
+    const { em, writeQuery } = createService();
     const user = createTestUser();
     const record = Object.assign(new ApiKey(), { owner: ref(User, user) });
     stageIdentity({ user, apiKey: toApiKeyView(record) });
@@ -140,14 +149,14 @@ apiKeyTest(
     await createTestApiKeyService(em).revoke(record);
     expect(getCurrentApiKey()).toBeNull();
     expect(RequestContext.get(User)).toBeNull();
-    expect(em.nativeUpdate.mock.calls).toHaveLength(0);
+    expect(writeQuery.execute.mock.calls).toHaveLength(0);
   },
 );
 
 apiKeyTest(
   "rejects an update when the key disappears between lookup and persistence",
   async () => {
-    const { em } = createService();
+    const { em, writeQuery } = createService();
     const user = createTestUser();
     const record = Object.assign(new ApiKey(), {
       owner: ref(User, user),
@@ -155,7 +164,7 @@ apiKeyTest(
     });
     stageIdentity({ user, apiKey: toApiKeyView(record) });
     const before = getCurrentApiKey();
-    em.nativeUpdate.mockResolvedValueOnce(0);
+    writeQuery.execute.mockResolvedValueOnce(0);
     await expect(
       createTestApiKeyService(em).update(
         record,
@@ -172,7 +181,7 @@ for (const operation of ["update", "revoke", "delete"] as const) {
   apiKeyTest(
     `rejects self-${operation} in an external transaction before persistence`,
     async () => {
-      const { em } = createService();
+      const { em, writeQuery } = createService();
       const user = createTestUser();
       const record = Object.assign(new ApiKey(), {
         owner: ref(User, user),
@@ -189,7 +198,7 @@ for (const operation of ["update", "revoke", "delete"] as const) {
       ).rejects.toThrow(
         "Change the current API key outside an active transaction",
       );
-      expect(em.nativeUpdate.mock.calls).toHaveLength(0);
+      expect(writeQuery.execute.mock.calls).toHaveLength(0);
       expect(em.remove.mock.calls).toHaveLength(0);
       expect(em.flush.mock.calls).toHaveLength(0);
       expect(record.name).toBe("Original");

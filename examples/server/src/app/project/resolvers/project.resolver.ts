@@ -15,7 +15,7 @@ import {
 } from '@nest-boot/graphql';
 import { Count } from '@nest-boot/graphql-connection';
 
-import { BigintIdPipe } from '@/app/common/pipes/bigint-id-pipe.js';
+import { UuidIdPipe } from '@/app/common/pipes/uuid-id-pipe.js';
 import { SoftDeletableEntityResolver } from '@/app/common/resolvers/soft-deletable-entity.resolver.js';
 
 import { CreateProjectInput } from '../dtos/create-project.input.js';
@@ -60,7 +60,7 @@ export class ProjectResolver extends SoftDeletableEntityResolver {
   @Query(() => Project, { nullable: true })
   async project(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new BigintIdPipe()) id: string,
+    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
   ) {
     return await this.projectService.get(workspace, id);
   }
@@ -76,7 +76,7 @@ export class ProjectResolver extends SoftDeletableEntityResolver {
   @Mutation(() => Project)
   async updateProject(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new BigintIdPipe()) id: string,
+    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
     @Args('input') input: UpdateProjectInput,
   ) {
     return await this.projectService.update(workspace, id, input);
@@ -85,7 +85,7 @@ export class ProjectResolver extends SoftDeletableEntityResolver {
   @Mutation(() => Project)
   async archiveProject(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new BigintIdPipe()) id: string,
+    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
   ) {
     return await this.projectService.archiveProject(workspace, id);
   }
@@ -93,7 +93,7 @@ export class ProjectResolver extends SoftDeletableEntityResolver {
   @Mutation(() => ID)
   async deleteProject(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new BigintIdPipe()) id: string,
+    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
   ) {
     return await this.projectService.deleteProject(workspace, id);
   }
@@ -101,7 +101,7 @@ export class ProjectResolver extends SoftDeletableEntityResolver {
   @Mutation(() => Project)
   async unarchiveProject(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new BigintIdPipe()) id: string,
+    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
   ) {
     return await this.projectService.unarchiveProject(workspace, id);
   }

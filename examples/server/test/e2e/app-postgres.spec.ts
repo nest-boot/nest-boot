@@ -25,6 +25,7 @@ import {
 import { QueueManager } from '@nest-boot/queue';
 import { NestFactory } from '@nestjs/core';
 import request from 'supertest';
+import { v7 as uuidv7 } from 'uuid';
 
 import { startWorkspaceAgentModel } from '../workspace-agent-model.fixture.js';
 
@@ -2392,8 +2393,8 @@ describe('Server application PostgreSQL integration (e2e)', () => {
 
       const connection = migrationOrm.em.getConnection();
       await connection.execute(
-        "insert into workspace_member (workspace_id, user_id, name, roles) values (?, ?, ?, array['member'])",
-        [workspace.id, administrator.user.id, 'Retained member'],
+        "insert into workspace_member (id, workspace_id, user_id, name, roles) values (?, ?, ?, ?, array['member'])",
+        [uuidv7(), workspace.id, administrator.user.id, 'Retained member'],
       );
       const deletedKey = await createWorkspaceApiKey(target, workspace.id, {
         name: 'Deleted user member key',
@@ -3871,8 +3872,8 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     });
     await expect(
       scoped.execute(
-        'insert into issue_label (issue_id, label_id, workspace_id) values (?, ?, ?)',
-        [issueId, foreignId, alpha.id],
+        'insert into issue_label (id, issue_id, label_id, workspace_id) values (?, ?, ?, ?)',
+        [uuidv7(), issueId, foreignId, alpha.id],
       ),
     ).rejects.toThrow(/row.level security/i);
 
@@ -4393,8 +4394,8 @@ describe('Server application PostgreSQL integration (e2e)', () => {
           );
           await em.execute(
             `insert into file_reference (id, owner_type, owner_id, file_id, workspace_id)
-             values (1, 'issue', ?, ?, ?)`,
-            [ownerId, targetFileId, workspace.id],
+             values (?, 'issue', ?, ?, ?)`,
+            [uuidv7(), ownerId, targetFileId, workspace.id],
           );
         }),
       ).rejects.toMatchObject({ code: '42501' });
@@ -4513,8 +4514,8 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     });
     await expect(
       scopedEm.execute(
-        'insert into file_deletion (storage_key, workspace_id) values (?, ?)',
-        [workspaceFileKey, workspace.id],
+        'insert into file_deletion (id, storage_key, workspace_id) values (?, ?, ?)',
+        [uuidv7(), workspaceFileKey, workspace.id],
       ),
     ).rejects.toThrow(/row.level security/i);
     expectNoGraphQLErrors(
@@ -4890,7 +4891,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       ['100%', null, [issueId]],
       ['rollout', labelId, [issueId]],
       ['#1', labelId, [issueId]],
-      ['#1', '9999999999', []],
+      ['#1', randomUUID(), []],
       ['% missing', labelId, []],
     ] as const) {
       const matches = await gql(filter, {
@@ -5487,7 +5488,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     const foreign = await createWorkspace(owner, 'Other project association');
     const scope = { workspaceId: workspace.id, cookies: owner.cookies };
     const otherScope = { ...scope, workspaceId: foreign.id };
-    const [{ id: stateId }] = await workspaceStates(scope);
+    const [{ id: stateId }, { id: nextStateId }] = await workspaceStates(scope);
     const createProject =
       'mutation { createProject(input: { name: "Release" }) { id } }';
     const project = await gql(createProject, scope);
@@ -5543,6 +5544,18 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       (await gql(detail, { ...scope, variables: { id: projectId } })).body.data
         .project.issues.edges,
     ).toEqual([]);
+    const reassigned = await gql(
+      'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { project { id } state { id } } }',
+      {
+        ...scope,
+        variables: { id: issueId, input: { projectId, stateId: nextStateId } },
+      },
+    );
+    expectNoGraphQLErrors(reassigned);
+    expect(reassigned.body.data.updateIssue).toEqual({
+      project: { id: projectId },
+      state: { id: nextStateId },
+    });
   });
 
   it.each([false, true])(
@@ -5926,8 +5939,8 @@ describe('Server application PostgreSQL integration (e2e)', () => {
           email,
         );
         await connection.execute(
-          'insert into workspace_member (user_id, workspace_id, name) values (?, ?, ?)',
-          [user.user.id, workspace.id, 'Late WorkspaceMember'],
+          'insert into workspace_member (id, user_id, workspace_id, name) values (?, ?, ?, ?)',
+          [uuidv7(), user.user.id, workspace.id, 'Late WorkspaceMember'],
           'run',
           transaction,
         );

@@ -5,17 +5,8 @@ import { createWorkspaceByApi } from "./utils/workspace";
 
 test("numbers issues within the selected workspace", async ({ page }) => {
   await signInAsE2eAdministrator(page);
-  const slug = "engineering-workspace";
-  const workspace = await createWorkspaceByApi(
-    page,
-    "Engineering workspace",
-    slug,
-  );
-  const otherWorkspace = await createWorkspaceByApi(
-    page,
-    "Other workspace",
-    "other-workspace",
-  );
+  const workspace = await createWorkspaceByApi(page, "Engineering workspace");
+  const otherWorkspace = await createWorkspaceByApi(page, "Other workspace");
   await page.goto("/workspaces/" + workspace.slug);
   await page.getByRole("link", { name: "Issues", exact: true }).click();
 
@@ -48,9 +39,9 @@ test("numbers issues within the selected workspace", async ({ page }) => {
     await expect(page.getByText(title, { exact: true })).toBeVisible();
   }
 
-  await createIssue("Engineering issue", slug);
+  await createIssue("Engineering issue", workspace.slug);
   await expect(page.getByText("#1", { exact: true })).toBeVisible();
-  await createIssue("Platform issue", slug);
+  await createIssue("Platform issue", workspace.slug);
   await expect(page.getByText("#2", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Edit #1" }).click();
   await page.getByRole("combobox", { name: "Status", exact: true }).click();

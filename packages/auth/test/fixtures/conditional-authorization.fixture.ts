@@ -14,6 +14,7 @@ import { createWorkspaceServices } from "../workspace-service.fixture.js";
 import { createTestApiKeyService } from "./auth-context.fixture.js";
 import { createTestAuthContext } from "./auth-context.fixture.js";
 import { withAuthTestFeatures } from "./enabled-auth-features.fixture.js";
+import { persistedEntity } from "./persisted-entity.fixture.js";
 
 /**
  * Runs a test with the fixture's user and workspace identity.
@@ -28,7 +29,7 @@ export async function withIdentity(
     RequestContext.set(SELECTED_WORKSPACE, data.workspace);
     RequestContext.set(
       WorkspaceMember,
-      Object.assign(new WorkspaceMember(), {
+      Object.assign(persistedEntity(new WorkspaceMember()), {
         id: "member",
         user: data.user,
         workspace: data.workspace,
@@ -88,13 +89,15 @@ function fixture() {
     toRaw: vi.fn(),
   };
   Object.assign(result.em, { createQueryBuilder: vi.fn(() => query) });
-  const user = Object.assign(new User(), {
+  const user = Object.assign(persistedEntity(new User()), {
     id: "actor",
     name: "Actor",
     email: "actor@example.com",
     roles: ["admin"],
   });
-  const workspace = Object.assign(new Workspace(), { id: "workspace" });
+  const workspace = Object.assign(persistedEntity(new Workspace()), {
+    id: "workspace",
+  });
   return {
     ...result,
     user,

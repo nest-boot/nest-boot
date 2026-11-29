@@ -10,7 +10,7 @@ Configure the application's global DatabaseModule, GraphQLModule and AuthModule,
 then import QueueApiModule. It reuses those configured modules, imports QueueModule
 and does not depend on `@nest-boot/schedule`. Register JobEntity in both runtime
 and MikroORM CLI entity lists and create its table through application migrations.
-The database generates UUID IDs; `(queue, jobId)` identifies the source Redis job.
+The application generates UUIDv7 IDs; `(queue, jobId)` identifies the source Redis job.
 
 Register queue providers in the API application and mark each visible queue:
 
@@ -98,7 +98,7 @@ Unit tests sit beside their source files. End-to-end suites live in `test/`:
 - `job-queries`: synchronized Redis history through the GraphQL API.
 - `job.processor`: atomic event ordering and retention against PostgreSQL.
 - `job.service`: producer-only event forwarding without historical replay.
-- `job.entity`: schema, UUID defaults, bigint columns and query indexes.
+- `job.entity`: schema, UUID primary keys, bigint columns and query indexes.
 - `queue-api`: multiple application instances, deduplication, retries and shutdown.
 
 Build before running end-to-end tests because they import the package output:

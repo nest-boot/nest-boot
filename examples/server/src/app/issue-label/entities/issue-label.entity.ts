@@ -2,14 +2,12 @@ import { type Opt, type Ref, t } from '@mikro-orm/core';
 import {
   Entity,
   ManyToOne,
-  PrimaryKey,
   Property,
   Unique,
 } from '@mikro-orm/decorators/legacy';
 import { Workspace, workspaceScopePolicy } from '@nest-boot/auth';
 import { Field, ID, ObjectType } from '@nest-boot/graphql';
 import { GraphQLJSONObject } from 'graphql-type-json';
-import { Sonyflake } from 'sonyflake-js';
 
 import { Audited } from '@/app/common/entities/audited.entity.js';
 
@@ -18,8 +16,7 @@ import { Audited } from '@/app/common/entities/audited.entity.js';
 @Unique({ properties: ['workspace', 'name'] })
 export class IssueLabel extends Audited {
   @Field(() => ID)
-  @PrimaryKey({ type: t.bigint, autoincrement: false })
-  id: Opt<string> = Sonyflake.next().toString();
+  declare id: Opt<string>;
 
   @Field(() => String)
   @Property({ type: t.text })
@@ -41,10 +38,8 @@ export class IssueLabel extends Audited {
   workspace!: Ref<Workspace>;
 
   @Field(() => Date)
-  @Property({ type: t.datetime })
-  createdAt: Opt<Date> = new Date();
+  declare createdAt: Opt<Date>;
 
   @Field(() => Date)
-  @Property({ type: t.datetime, onUpdate: () => new Date() })
-  updatedAt: Opt<Date> = new Date();
+  declare updatedAt: Opt<Date>;
 }

@@ -63,7 +63,7 @@ describe("built-in auth entity discovery", () => {
         await em.execute(
           "select data_type from information_schema.columns where table_schema = 'public' and table_name = 'api_key' and column_name = 'id'",
         ),
-      ).toEqual([{ data_type: "bigint" }]);
+      ).toEqual([{ data_type: "uuid" }]);
       const user = em.create(User, {
         name: "Owner",
         email: "owner@example.test",

@@ -17,6 +17,7 @@ import { createTestAuthContext } from "../../../test/fixtures/auth-context.fixtu
 import { stageIdentity } from "../../../test/fixtures/auth-context.fixture.js";
 import { withIdentity } from "../../../test/fixtures/conditional-authorization.fixture.js";
 import { withAuthTestFeatures } from "../../../test/fixtures/enabled-auth-features.fixture.js";
+import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture.js";
 import { mockRlsContext } from "../../../test/mock-rls-context.js";
 import { AuthAbility } from "../../common/auth.ability.js";
 import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
@@ -392,7 +393,7 @@ describe("API-key management", () => {
         );
         RequestContext.set<ApiKeyObject | null>(
           ApiKey,
-          Object.assign(new ApiKey(), {
+          Object.assign(persistedEntity(new ApiKey()), {
             user: ref(User, createTestUser()),
             permissions: ["workspace:update"],
           }),
@@ -501,7 +502,7 @@ describe("API-key management", () => {
           default: false,
         });
         stageIdentity({
-          apiKey: Object.assign(new ApiKey(), {
+          apiKey: Object.assign(persistedEntity(new ApiKey()), {
             user: ref(User, user),
             permissions: ["user:read"],
           }),
@@ -519,7 +520,7 @@ describe("API-key management", () => {
       async () => {
         const { service, em } = createService();
         const user = createTestUser();
-        const active = Object.assign(new ApiKey(), {
+        const active = Object.assign(persistedEntity(new ApiKey()), {
           id: "same-id",
           user: ref(User, user),
           permissions: ["workspace:update"],
@@ -564,7 +565,7 @@ describe("API-key management", () => {
             undefined,
             withAuthTestFeatures(options),
           ).getAbility();
-          const key = Object.assign(new ApiKey(), {
+          const key = Object.assign(persistedEntity(new ApiKey()), {
             id: "conditional-key",
             key: "already-hydrated-key-hash",
             permissions: [],
@@ -605,7 +606,7 @@ describe("API-key management", () => {
             undefined,
             withAuthTestFeatures(options),
           ).getAbility();
-          const key = Object.assign(new ApiKey(), {
+          const key = Object.assign(persistedEntity(new ApiKey()), {
             owner:
               scope === "user"
                 ? ref(User, user)
@@ -657,7 +658,8 @@ describe("API-key management", () => {
                     },
                   }
                 : { workspace: { enabled: true } };
-            const { service, em, authorization } = createService(options);
+            const { service, em, authorization, writeQuery } =
+              createService(options);
             vi.mocked(authorization.authorize).mockRestore();
             const user = Object.assign(createTestUser(), {
               roles: [reason === "owner" ? "user" : "admin"],
@@ -675,7 +677,7 @@ describe("API-key management", () => {
             const permissions = [
               scope === "user" ? "user:read" : "workspace:delete",
             ];
-            const key = Object.assign(new ApiKey(), {
+            const key = Object.assign(persistedEntity(new ApiKey()), {
               id: "stale-key",
               permissions,
               owner:
@@ -700,13 +702,13 @@ describe("API-key management", () => {
             });
             expect(key.revokedAt).toBeNull();
             em.findOne.mockResolvedValue(
-              Object.assign(new ApiKey(), key, {
+              Object.assign(persistedEntity(new ApiKey()), key, {
                 revokedAt: revoked.revokedAt,
                 updatedAt: revoked.updatedAt,
               }),
             );
             expect(key.permissions).toEqual(permissions);
-            expect(em.nativeUpdate).toHaveBeenCalledOnce();
+            expect(writeQuery.execute).toHaveBeenCalledOnce();
             expect(em.flush).not.toHaveBeenCalled();
             await expect(
               update(key.id, { name: "Audit rename" }),
@@ -716,7 +718,7 @@ describe("API-key management", () => {
             ).rejects.toThrow();
             await expect(update(key.id, { permissions })).rejects.toThrow();
             expect(revoked.revokedAt).toBeInstanceOf(Date);
-            expect(em.nativeUpdate).toHaveBeenCalledTimes(2);
+            expect(writeQuery.execute).toHaveBeenCalledTimes(2);
             expect(em.flush).not.toHaveBeenCalled();
           },
         );
@@ -724,12 +726,12 @@ describe("API-key management", () => {
       apiKeyTest(
         `rejects missing ${scope} keys and invalid expiration changes without persistence`,
         async () => {
-          const { em, service } = createService();
+          const { em, service, writeQuery } = createService();
           const user = createTestUser();
           RequestContext.set(User, user);
           const key =
             scope === "user"
-              ? Object.assign(new ApiKey(), {
+              ? Object.assign(persistedEntity(new ApiKey()), {
                   id: "key",
                   user: ref(User, user),
                   name: "Original",
@@ -774,7 +776,7 @@ describe("API-key management", () => {
             expiresAt: null,
           });
           expect(key).toMatchObject(original);
-          expect(em.nativeUpdate).toHaveBeenCalledOnce();
+          expect(writeQuery.execute).toHaveBeenCalledOnce();
           expect(em.flush).not.toHaveBeenCalled();
         },
       );
@@ -782,9 +784,9 @@ describe("API-key management", () => {
         apiKeyTest(
           `publishes ${scope} credential ${operation} changes only after commit`,
           async () => {
-            const { service, em } = createService();
+            const { service, em, writeQuery } = createService();
             const user = createTestUser();
-            const key = Object.assign(new ApiKey(), {
+            const key = Object.assign(persistedEntity(new ApiKey()), {
               id: "active-key",
               permissions: ["workspace:update", "workspace:read"],
               lastUsedAt: new Date(0),
@@ -825,7 +827,7 @@ describe("API-key management", () => {
                       : service.revokeWorkspaceApiKey)(key.id)
                   : update(key.id, { permissions: ["workspace:read"] });
             const persistence =
-              operation === "delete" ? em.flush : em.nativeUpdate;
+              operation === "delete" ? em.flush : writeQuery.execute;
             persistence.mockRejectedValueOnce(new Error("Commit failed"));
             await expect(invoke()).rejects.toThrow("Commit failed");
             expect(RequestContext.get(ApiKey)).toMatchObject(toApiKeyView(key));
@@ -849,9 +851,9 @@ describe("API-key management", () => {
                 return Promise.resolve();
               });
             } else {
-              em.nativeUpdate.mockImplementationOnce(() => {
+              writeQuery.execute.mockImplementationOnce(() => {
                 beforeCommit();
-                return Promise.resolve(1);
+                return Promise.resolve({ updatedAt: new Date() });
               });
             }
             const changed = await invoke();
@@ -892,7 +894,7 @@ describe("API-key management", () => {
           `checks ${scope} ${action} ability against the loaded API key`,
           async () => {
             const { service, em, authorization } = createService();
-            const key = Object.assign(new ApiKey(), {
+            const key = Object.assign(persistedEntity(new ApiKey()), {
               user: scope === "user" ? ref(User, createTestUser()) : null,
               member:
                 scope === "workspace"
@@ -969,7 +971,9 @@ describe("API-key management", () => {
         });
         for (const owner of [foreignUser, foreignWorkspace]) {
           const key = Object.assign(
-            owner instanceof User ? new ApiKey() : new ApiKey(),
+            owner instanceof User
+              ? persistedEntity(new ApiKey())
+              : persistedEntity(new ApiKey()),
             {
               user: owner instanceof User ? ref(User, owner) : null,
               member:
@@ -1454,7 +1458,7 @@ describe("API-key management", () => {
           "WorkspaceMember API key contains unknown permissions: user:read",
         );
         const user = createTestUser();
-        const userKey = Object.assign(new ApiKey(), {
+        const userKey = Object.assign(persistedEntity(new ApiKey()), {
           user: ref(User, user),
         });
         em.findOne.mockResolvedValue(userKey);
@@ -1486,7 +1490,7 @@ describe("API-key management", () => {
         );
         expect(memberKey.permissions).toEqual([]);
         const user = createTestUser();
-        const userKey = Object.assign(new ApiKey(), {
+        const userKey = Object.assign(persistedEntity(new ApiKey()), {
           user: ref(User, user),
         });
         em.findOne.mockResolvedValue(userKey);
@@ -1529,7 +1533,7 @@ describe("API-key management", () => {
           permissions: ["workspace:update"],
         });
         em.findOne.mockResolvedValue(targetKey);
-        const authenticatingKey = Object.assign(new ApiKey(), {
+        const authenticatingKey = Object.assign(persistedEntity(new ApiKey()), {
           workspace: null,
           user: ref(User, createTestUser()),
           permissions: ["workspace:update"],
@@ -2045,7 +2049,7 @@ describe("API-key management", () => {
       });
       expect(apiKey.name).toBe("Deploy key");
       expect(apiKey.expiresAt).toBeNull();
-      const persisted = Object.assign(new ApiKey(), apiKey, {
+      const persisted = Object.assign(persistedEntity(new ApiKey()), apiKey, {
         name: updated.name,
         expiresAt,
         permissions,
@@ -2099,7 +2103,7 @@ describe("conditional service authorization", () => {
               : kind === "member"
                 ? workspaceMemberService.addWorkspaceMember(
                     workspace,
-                    Object.assign(new User(), {
+                    Object.assign(persistedEntity(new User()), {
                       id: "invitee",
                       name: "blocked",
                       email: "new@example.com",

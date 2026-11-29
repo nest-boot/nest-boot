@@ -5,7 +5,7 @@ import { toZodSchema } from '@nest-boot/validator';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 
-import { bigintIdSchema } from '@/app/common/schemas/bigint-id.schema.js';
+import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 import { CreateIssueInput } from '@/app/issue/dtos/create-issue.input.js';
 import { Issue } from '@/app/issue/entities/issue.entity.js';
 import { IssueService } from '@/app/issue/services/issue.service.js';
@@ -15,7 +15,7 @@ import { getAgentWorkspace } from '../utils/get-agent-workspace.util.js';
 
 const inputSchema = toZodSchema(CreateIssueInput).strict();
 const outputSchema = z.object({
-  id: bigintIdSchema,
+  id: uuidIdSchema,
   identifier: z.string(),
   title: z.string(),
 });

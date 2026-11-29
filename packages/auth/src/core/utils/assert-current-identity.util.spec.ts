@@ -2,6 +2,7 @@ import { RequestContext } from "@nest-boot/request-context";
 import { ForbiddenException } from "@nestjs/common";
 
 import { stageIdentity } from "../../../test/fixtures/auth-context.fixture.js";
+import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture.js";
 import { UserApiKey } from "../../api-key/objects/user-api-key.object.js";
 import { WorkspaceApiKey } from "../../api-key/objects/workspace-api-key.object.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
@@ -65,13 +66,13 @@ describe("identity assertions", () => {
       "keeps self-service unavailable to %s",
       async (Key) => {
         await RequestContext.run(new RequestContext({ type: "test" }), () => {
-          const user = new User();
+          const user = persistedEntity(new User());
           stageIdentity({ user });
           expect(() => {
             assertUserSession(user);
           }).not.toThrow();
           expect(() => {
-            assertUserSession(new User());
+            assertUserSession(persistedEntity(new User()));
           }).toThrow(ForbiddenException);
           stageIdentity({ apiKey: new Key() });
           expect(() => {

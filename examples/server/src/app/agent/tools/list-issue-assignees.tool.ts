@@ -9,7 +9,7 @@ import { BaseTool } from '@nest-boot/mastra';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 
-import { bigintIdSchema } from '@/app/common/schemas/bigint-id.schema.js';
+import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 import { Issue } from '@/app/issue/entities/issue.entity.js';
 
 import { toolPaginationSchema } from '../schemas/tool-pagination.schema.js';
@@ -27,7 +27,7 @@ export class ListIssueAssigneesTool extends BaseTool({
     'List eligible issue assignees in the current workspace. Optionally filter by exact display name.',
   inputSchema,
   outputSchema: z.object({
-    members: z.array(z.object({ id: bigintIdSchema, name: z.string() })),
+    members: z.array(z.object({ id: uuidIdSchema, name: z.string() })),
     nextCursor: z.string().nullable(),
   }),
 }) {

@@ -3,20 +3,6 @@ import { MetadataStorage, t } from "@mikro-orm/core";
 import { User } from "./user.entity.js";
 
 describe("entity metadata", () => {
-  describe("auth entities", () => {
-    it.each([User])(
-      "%s refreshes its update timestamp through real ORM metadata",
-      (entity) => {
-        const property = Object.values(MetadataStorage.getMetadata()).find(
-          (meta) => meta.class === entity,
-        )?.properties.updatedAt;
-        expect(property?.onUpdate).toEqual(expect.any(Function));
-        expect(property?.onUpdate?.(new entity(), {} as never)).toBeInstanceOf(
-          Date,
-        );
-      },
-    );
-  });
   describe("built-in auth entity field ownership", () => {
     it("keeps workspace relations out of the core user metadata", () => {
       const metadata = Object.values(MetadataStorage.getMetadata()).find(
@@ -28,13 +14,11 @@ describe("entity metadata", () => {
 });
 
 describe("entity defaults", () => {
-  it("initializes generated ids, timestamps and defaults", () => {
+  it("assigns an ID before persistence and leaves timestamps to the database", () => {
     const entity = new User();
     expect(entity.id).toEqual(expect.any(String));
-    expect(entity.createdAt).toBeInstanceOf(Date);
-    if ("updatedAt" in entity) {
-      expect(entity.updatedAt).toBeInstanceOf(Date);
-    }
+    expect(entity.createdAt).toBeUndefined();
+    expect(entity.updatedAt).toBeUndefined();
     expect(entity.permissions).toEqual([]);
     expect(entity.roles).toEqual(["user"]);
     expect(entity.banned).toBe(false);

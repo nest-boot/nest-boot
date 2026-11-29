@@ -1,5 +1,6 @@
 import { ref } from "@mikro-orm/core";
 
+import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture.js";
 import { User } from "../../core/entities/user.entity.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
@@ -8,11 +9,11 @@ import { SystemAccount } from "./system-account.entity.js";
 
 describe("ApiKey identity accessors", () => {
   it("exposes only the matching owner and its authorization identifiers", () => {
-    const workspace = new Workspace();
-    const member = Object.assign(new WorkspaceMember(), {
+    const workspace = persistedEntity(new Workspace());
+    const member = Object.assign(persistedEntity(new WorkspaceMember()), {
       workspace: ref(Workspace, workspace),
     });
-    const key = Object.assign(new ApiKey(), { member });
+    const key = Object.assign(persistedEntity(new ApiKey()), { member });
     expect(key.ownerType).toBe("workspace_member");
     expect(key.member?.id).toBe(member.id);
     expect(key.memberId).toBe(member.id);
@@ -23,9 +24,9 @@ describe("ApiKey identity accessors", () => {
   });
 
   it("switches owners through the user setter and rejects member-only identifiers", () => {
-    const key = new ApiKey();
-    key.member = new WorkspaceMember();
-    const user = new User();
+    const key = persistedEntity(new ApiKey());
+    key.member = persistedEntity(new WorkspaceMember());
+    const user = persistedEntity(new User());
     key.user = user;
     expect(key.ownerType).toBe("user");
     expect(key.user?.id).toBe(user.id);
@@ -39,8 +40,8 @@ describe("ApiKey identity accessors", () => {
   });
 
   it("exposes system-account and nullable audit identifiers independently", () => {
-    const account = new SystemAccount();
-    const key = Object.assign(new ApiKey(), {
+    const account = persistedEntity(new SystemAccount());
+    const key = Object.assign(persistedEntity(new ApiKey()), {
       owner: ref(SystemAccount, account),
     });
     expect(key.ownerType).toBe("system_account");
@@ -49,7 +50,7 @@ describe("ApiKey identity accessors", () => {
     expect(key.user).toBeUndefined();
     expect(key.member).toBeUndefined();
     expect(key.createdById).toBeNull();
-    const administrator = new User();
+    const administrator = persistedEntity(new User());
     key.createdBy = ref(User, administrator);
     expect(key.createdById).toBe(administrator.id);
     expect(key.systemAccountId).toBe(account.id);

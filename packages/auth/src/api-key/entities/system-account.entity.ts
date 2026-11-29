@@ -1,14 +1,12 @@
-import { BaseEntity, type Opt, type Ref, t } from "@mikro-orm/core";
+import { type Opt, type Ref, t } from "@mikro-orm/core";
 import {
   Entity,
   Index,
   ManyToOne,
-  PrimaryKey,
   Property,
 } from "@mikro-orm/decorators/legacy";
-import { SearchableProperty } from "@nest-boot/database";
+import { BaseEntity, SearchableProperty } from "@nest-boot/database";
 import { Field, HideField, ID, ObjectType } from "@nest-boot/graphql";
-import { Sonyflake } from "sonyflake-js";
 
 import { SystemAccountPermission } from "../../admin/enums/system-account-permission.enum.js";
 import { User } from "../../core/entities/user.entity.js";
@@ -29,9 +27,8 @@ import { User } from "../../core/entities/user.entity.js";
 @Index({ properties: ["createdAt"] })
 export class SystemAccount extends BaseEntity {
   /** Stable identity identifier. */
-  @PrimaryKey({ type: t.bigint })
   @Field(() => ID)
-  id: Opt<string> = Sonyflake.next().toString();
+  declare id: Opt<string>;
 
   /** Name of the integration or background system. */
   @Property({ type: t.string })
@@ -68,16 +65,10 @@ export class SystemAccount extends BaseEntity {
   }
 
   /** Creation timestamp. */
-  @Property({ type: t.datetime, defaultRaw: "now()" })
   @Field(() => Date)
-  createdAt: Opt<Date> = new Date();
+  declare createdAt: Opt<Date>;
 
   /** Last modification timestamp. */
-  @Property({
-    type: t.datetime,
-    defaultRaw: "now()",
-    onUpdate: () => new Date(),
-  })
   @Field(() => Date)
-  updatedAt: Opt<Date> = new Date();
+  declare updatedAt: Opt<Date>;
 }

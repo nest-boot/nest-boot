@@ -11,6 +11,7 @@ import {
   createTestAuthContext,
 } from "../../../test/fixtures/auth-context.fixture.js";
 import { withAuthTestFeatures } from "../../../test/fixtures/enabled-auth-features.fixture.js";
+import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture.js";
 import { SystemAccountService } from "../../admin/services/system-account.service.js";
 import { Session } from "../../core/entities/session.entity.js";
 import { User } from "../../core/entities/user.entity.js";
@@ -29,14 +30,17 @@ function fixture(field: string) {
   authorization.authorize.mockRestore();
   const user = Object.assign(createTestUser(), { roles: ["admin"] });
   RequestContext.set(User, user);
-  RequestContext.set(Session, Object.assign(new Session(), { user }));
+  RequestContext.set(
+    Session,
+    Object.assign(persistedEntity(new Session()), { user }),
+  );
   const options = withAuthTestFeatures({
     buildAbility: ({ builder: { cannot } }) => {
       cannot("write", SystemApiKey, [field]);
     },
   } satisfies AuthModuleOptions);
   createTestAuthContext(em, options).refresh();
-  const account = Object.assign(new SystemAccount(), {
+  const account = Object.assign(persistedEntity(new SystemAccount()), {
     name: "Account",
     enabled: true,
     permissions: ["user:read"],

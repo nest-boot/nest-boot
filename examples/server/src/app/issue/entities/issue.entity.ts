@@ -2,7 +2,6 @@ import { type Opt, type Ref, t } from '@mikro-orm/core';
 import {
   Entity,
   ManyToOne,
-  PrimaryKey,
   Property,
   Unique,
 } from '@mikro-orm/decorators/legacy';
@@ -14,7 +13,6 @@ import {
 import { mixinPosition } from '@nest-boot/database';
 import { Field, ID, Int, ObjectType } from '@nest-boot/graphql';
 import { GraphQLJSONObject } from 'graphql-type-json';
-import { Sonyflake } from 'sonyflake-js';
 
 import { SoftDeletable } from '@/app/common/entities/soft-deletable.entity.js';
 import { createDeleteFileReferencesTrigger } from '@/app/file/utils/create-delete-file-references-trigger.util.js';
@@ -30,8 +28,7 @@ import { WorkflowState } from '@/app/workflow-state/entities/workflow-state.enti
 @Unique({ properties: ['workspace', 'position'] })
 export class Issue extends mixinPosition(SoftDeletable) {
   @Field(() => ID)
-  @PrimaryKey({ type: t.bigint, autoincrement: false })
-  id: Opt<string> = Sonyflake.next().toString();
+  declare id: Opt<string>;
 
   @Field(() => Int)
   @Property({ type: t.integer })
@@ -67,10 +64,12 @@ export class Issue extends mixinPosition(SoftDeletable) {
   @ManyToOne(() => Workspace, { ref: true, deleteRule: 'cascade' })
   workspace!: Ref<Workspace>;
 
+  // Place the target primary key first for MikroORM scalar relation updates.
   @ManyToOne(() => Project, {
     ref: true,
-    joinColumns: ['workspace_id', 'project_id'],
-    referencedColumnNames: ['workspace_id', 'id'],
+    joinColumns: ['project_id', 'workspace_id'],
+    columnTypes: ['uuid', 'uuid'],
+    referencedColumnNames: ['id', 'workspace_id'],
     ownColumns: ['project_id'],
     foreignKeyName: 'issue_workspace_project_foreign',
     nullable: true,
@@ -82,8 +81,9 @@ export class Issue extends mixinPosition(SoftDeletable) {
   @ManyToOne(() => WorkflowState, {
     ref: true,
     // Reuse Issue.workspace_id so the foreign key enforces workspace ownership.
-    joinColumns: ['workspace_id', 'state_id'],
-    referencedColumnNames: ['workspace_id', 'id'],
+    joinColumns: ['state_id', 'workspace_id'],
+    columnTypes: ['uuid', 'uuid'],
+    referencedColumnNames: ['id', 'workspace_id'],
     ownColumns: ['state_id'],
     foreignKeyName: 'issue_workspace_state_foreign',
     updateRule: 'no action',
@@ -91,12 +91,10 @@ export class Issue extends mixinPosition(SoftDeletable) {
   state!: Ref<WorkflowState>;
 
   @Field(() => Date)
-  @Property({ type: t.datetime })
-  createdAt: Opt<Date> = new Date();
+  declare createdAt: Opt<Date>;
 
   @Field(() => Date)
-  @Property({ type: t.datetime, onUpdate: () => new Date() })
-  updatedAt: Opt<Date> = new Date();
+  declare updatedAt: Opt<Date>;
 
   @Field(() => Date, { nullable: true })
   @Property({ type: t.datetime, nullable: true })
