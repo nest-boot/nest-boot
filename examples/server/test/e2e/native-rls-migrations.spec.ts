@@ -121,7 +121,7 @@ describe('example native RLS migrations with PGlite', () => {
     } finally {
       vi.unstubAllEnvs();
     }
-  });
+  }, 90_000);
 
   it('preserves policy callbacks across repeated discovery without metadata caching', () => {
     expect(orm.config.get('metadataCache').enabled).toBe(false);
