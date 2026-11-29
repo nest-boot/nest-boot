@@ -307,7 +307,8 @@ jobs:
         run: pnpm turbo run build --filter=@nest-boot/example-server...
 
       - name: Verify full example server integration with coverage
-        run: pnpm --filter @nest-boot/example-server test:cov
+        # Keep PostgreSQL, PGlite and the compiler fixtures from competing for the runner's CPUs during coverage.
+        run: pnpm --filter @nest-boot/example-server test:cov --maxWorkers=1
         env:
           SERVER_E2E_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
           SERVER_E2E_REDIS_URL: redis://localhost:6379
