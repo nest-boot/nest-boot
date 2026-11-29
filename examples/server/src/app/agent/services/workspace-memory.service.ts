@@ -1,14 +1,19 @@
-import { Mastra } from '@mastra/core/mastra';
 import type { WorkingMemoryTemplate } from '@mastra/core/memory';
+import { MastraCompositeStore } from '@mastra/core/storage';
 import { Memory } from '@mastra/memory';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 
+import { MikroORMMemoryStorage } from '../storage/mikro-orm-memory-storage.js';
+
 @Injectable()
 export class WorkspaceMemoryService extends Memory {
-  constructor(mastra: Mastra) {
+  constructor(mikroORMMemoryStorage: MikroORMMemoryStorage) {
     super({
-      storage: mastra.getStorage(),
+      storage: new MastraCompositeStore({
+        id: 'workspace-memory',
+        domains: { memory: mikroORMMemoryStorage },
+      }),
       options: {
         messageHistory: { maxTokens: 8_000 },
         semanticRecall: false,

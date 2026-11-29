@@ -85,6 +85,20 @@ const envKeys = [
 const oldEnv = new Map<string, string | undefined>();
 let uniqueCounter = 0;
 
+const uuidV7 =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+const agentConversationHistory = `
+  query AgentConversationHistory($id: ID!, $last: Int = 40, $before: String) {
+    agentConversation(id: $id) {
+      messages(last: $last, before: $before) {
+        edges { node { id role parts } }
+        pageInfo { startCursor hasPreviousPage }
+      }
+    }
+  }
+`;
+
 interface AuthenticatedUser {
   cookies: string[];
   email: string;
@@ -364,16 +378,23 @@ describe('Server application PostgreSQL integration (e2e)', () => {
         },
       ]);
       expect(events(home.text)).toContainEqual(
+        expect.objectContaining({
+          type: 'start',
+          messageId: expect.stringMatching(uuidV7),
+        }),
+      );
+      expect(events(home.text)).toContainEqual(
         expect.objectContaining({ type: 'text-delta' }),
       );
-      const saved = await request(baseUrl)
-        .get(`/api/agent/threads/${home.headers['x-agent-thread-id']}/messages`)
-        .set('Authorization', `Bearer ${writeKey.apiKey}`)
-        .set('x-workspace', workspace.id)
-        .expect(200);
+      const saved = await gql(agentConversationHistory, {
+        bearerToken: writeKey.apiKey,
+        workspaceId: workspace.id,
+        variables: { id: home.headers['x-agent-thread-id'] },
+      });
+      expectNoGraphQLErrors(saved);
       expect(
-        saved.body.messages.flatMap(
-          (message: { parts: unknown[] }) => message.parts,
+        saved.body.data.agentConversation.messages.edges.flatMap(
+          ({ node }: { node: { parts: unknown[] } }) => node.parts,
         ),
       ).toContainEqual(creation[0]);
       const lookups = JSON.stringify(
@@ -1110,16 +1131,18 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       Cookie: toCookieHeader(owner.cookies),
       'x-workspace': workspace.id,
     };
-    const first = await request(baseUrl)
-      .post('/api/agent/threads')
-      .set(ownerHeaders)
-      .expect(201);
-    const second = await request(baseUrl)
-      .post('/api/agent/threads')
-      .set(ownerHeaders)
-      .expect(201);
-    const firstId = first.body.id as string;
-    const secondId = second.body.id as string;
+    const ownerScope = { cookies: owner.cookies, workspaceId: workspace.id };
+    const create = `mutation { createAgentConversation { id title } }`;
+    const [first, second] = await Promise.all([
+      gql(create, ownerScope),
+      gql(create, ownerScope),
+    ]);
+    expectNoGraphQLErrors(first);
+    expectNoGraphQLErrors(second);
+    const firstId = first.body.data.createAgentConversation.id as string;
+    const secondId = second.body.data.createAgentConversation.id as string;
+    expect(firstId).toMatch(uuidV7);
+    expect(secondId).toMatch(uuidV7);
     expect(firstId).not.toBe(secondId);
 
     const preference = 'Prefer numbered acceptance criteria';
@@ -1173,41 +1196,161 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       JSON.stringify(firstContext.filter(({ role }) => role === 'user')),
     ).not.toContain(secondScript.scriptId);
 
-    const list = await request(baseUrl)
-      .get('/api/agent/threads')
-      .set(ownerHeaders)
-      .expect(200);
-    expect(list.body.threads).toEqual(
-      expect.arrayContaining([
-        { id: firstId, title: expect.stringContaining(firstScript.scriptId) },
-        { id: secondId, title: expect.stringContaining(secondScript.scriptId) },
-      ]),
-    );
-    const historyPath = `/api/agent/threads/${firstId}/messages`;
-    const history = await request(baseUrl)
-      .get(historyPath)
-      .set(ownerHeaders)
-      .expect(200);
+    const listQuery = `
+      query AgentConversations($after: String) {
+        agentConversations(first: 1, after: $after) {
+          edges { node { id title createdAt updatedAt } }
+          pageInfo { endCursor hasNextPage }
+        }
+      }
+    `;
+    const list = await gql(listQuery, ownerScope);
+    expectNoGraphQLErrors(list);
+    const connection = list.body.data.agentConversations;
+    expect(connection.edges).toEqual([
+      {
+        node: {
+          id: firstId,
+          title: expect.stringContaining(firstScript.scriptId),
+          createdAt: expect.any(String),
+          updatedAt: expect.any(String),
+        },
+      },
+    ]);
+    expect(connection.pageInfo.hasNextPage).toBe(true);
+    const next = await gql(listQuery, {
+      ...ownerScope,
+      variables: { after: connection.pageInfo.endCursor },
+    });
+    expectNoGraphQLErrors(next);
+    expect(next.body.data.agentConversations.edges).toEqual([
+      {
+        node: {
+          id: secondId,
+          title: expect.stringContaining(secondScript.scriptId),
+          createdAt: expect.any(String),
+          updatedAt: expect.any(String),
+        },
+      },
+    ]);
+    expect(next.body.data.agentConversations.pageInfo.hasNextPage).toBe(false);
+
+    const history = await gql(agentConversationHistory, {
+      ...ownerScope,
+      variables: { id: firstId },
+    });
+    expectNoGraphQLErrors(history);
     expect(
-      history.body.messages.map((message: { role: string }) => message.role),
+      history.body.data.agentConversation.messages.edges.map(
+        ({ node }: { node: { role: string } }) => node.role,
+      ),
     ).toEqual(['user', 'assistant', 'user', 'assistant']);
     expect(JSON.stringify(history.body)).not.toContain(secondScript.scriptId);
     expect(JSON.stringify(history.body)).not.toContain('working_memory_data');
 
-    const isolatedHeaders = [
-      { Cookie: toCookieHeader(member.cookies), 'x-workspace': workspace.id },
-      { ...ownerHeaders, 'x-workspace': foreign.id },
+    const db = migrationOrm.em.getConnection();
+    const conversations = await db.execute<
+      { id: string; resource_id: string }[]
+    >('select id, resource_id from agent_conversation where workspace_id = ?', [
+      workspace.id,
+    ]);
+    const resourceId = conversations.find(
+      ({ id }) => id === firstId,
+    )?.resource_id;
+    assert.ok(resourceId);
+    expect(resourceId).toMatch(uuidV7);
+    expect(conversations).toContainEqual({
+      id: secondId,
+      resource_id: resourceId,
+    });
+    expect(
+      await db.execute(
+        'select role from agent_message where conversation_id = ? order by created_at, id',
+        [firstId],
+      ),
+    ).toEqual([
+      { role: 'user' },
+      { role: 'assistant' },
+      { role: 'user' },
+      { role: 'assistant' },
+    ]);
+    expect(
+      await db.execute(
+        'select id, working_memory::jsonb as memory from agent_memory where workspace_id = ?',
+        [workspace.id],
+      ),
+    ).toEqual([{ id: resourceId, memory: { issueWritingStyle: preference } }]);
+
+    const otherWorkspaceReader = migrationOrm.em.fork({
+      session: {
+        role: 'authenticated',
+        variables: { 'app.auth.workspace.id': foreign.id },
+      },
+    });
+    expect(
+      await otherWorkspaceReader.execute(
+        'select id from agent_message where conversation_id = ?',
+        [firstId],
+      ),
+    ).toEqual([]);
+
+    const insertHiddenMessage = (workspaceId: string) =>
+      db.execute(
+        `insert into agent_message (id, workspace_id, conversation_id, role, content, created_at)
+         values (?, ?, ?, 'system', ?, now())`,
+        [
+          randomUUID(),
+          workspaceId,
+          firstId,
+          JSON.stringify({
+            format: 2,
+            parts: [{ type: 'text', text: 'Private system message' }],
+          }),
+        ],
+      );
+    await expect(insertHiddenMessage(foreign.id)).rejects.toMatchObject({
+      code: '23503',
+    });
+    await insertHiddenMessage(workspace.id);
+    const lastPage = await gql(agentConversationHistory, {
+      ...ownerScope,
+      variables: { id: firstId, last: 2 },
+    });
+    expectNoGraphQLErrors(lastPage);
+    const tail = lastPage.body.data.agentConversation.messages;
+    expect(tail.edges).toEqual(
+      history.body.data.agentConversation.messages.edges.slice(2),
+    );
+    expect(tail.pageInfo.hasPreviousPage).toBe(true);
+    const previous = await gql(agentConversationHistory, {
+      ...ownerScope,
+      variables: { id: firstId, last: 2, before: tail.pageInfo.startCursor },
+    });
+    expectNoGraphQLErrors(previous);
+    const head = previous.body.data.agentConversation.messages;
+    expect(head.edges).toEqual(
+      history.body.data.agentConversation.messages.edges.slice(0, 2),
+    );
+    expect(head.pageInfo.hasPreviousPage).toBe(false);
+
+    const isolatedScopes = [
+      { cookies: member.cookies, workspaceId: workspace.id },
+      { cookies: owner.cookies, workspaceId: foreign.id },
     ];
-    for (const headers of isolatedHeaders) {
-      const isolated = await request(baseUrl)
-        .get('/api/agent/threads')
-        .set(headers)
-        .expect(200);
-      expect(isolated.body.threads).toEqual([]);
-      await request(baseUrl).get(historyPath).set(headers).expect(404);
+    for (const scope of isolatedScopes) {
+      const isolated = await gql(listQuery, scope);
+      expectNoGraphQLErrors(isolated);
+      expect(isolated.body.data.agentConversations.edges).toEqual([]);
+      const unavailable = await gql(agentConversationHistory, {
+        ...scope,
+        variables: { id: firstId },
+      });
+      expectNoGraphQLErrors(unavailable);
+      expect(unavailable.body.data.agentConversation).toBeNull();
       await request(baseUrl)
         .post('/api/agent/chat')
-        .set(headers)
+        .set('Cookie', toCookieHeader(scope.cookies))
+        .set('x-workspace', scope.workspaceId)
         .send(agentChatBody(JSON.stringify(secondScript), firstId))
         .expect(404);
     }
@@ -1223,10 +1366,16 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       name: 'Private agent key',
       permissions: ['PROJECT_MANAGEMENT__READ'],
     });
+    const apiKeyHistory = await gql(agentConversationHistory, {
+      bearerToken: apiKey.apiKey,
+      workspaceId: workspace.id,
+      variables: { id: firstId },
+    });
+    expectNoGraphQLErrors(apiKeyHistory);
+    expect(apiKeyHistory.body.data.agentConversation).toBeNull();
     await request(baseUrl)
-      .get(historyPath)
-      .set('Authorization', `Bearer ${apiKey.apiKey}`)
-      .set('x-workspace', workspace.id)
+      .get('/api/agent/threads')
+      .set(ownerHeaders)
       .expect(404);
 
     const port = await getFreePort();
@@ -1245,10 +1394,12 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     try {
       await waitForServer(peerUrl, peer, () => peerOutput);
       const persisted = await request(peerUrl)
-        .get(historyPath)
+        .post('/api/graphql')
         .set(ownerHeaders)
+        .send({ query: agentConversationHistory, variables: { id: firstId } })
         .expect(200);
-      expect(persisted.body).toEqual(history.body);
+      expectNoGraphQLErrors(persisted);
+      expect(persisted.body.data).toEqual(history.body.data);
     } finally {
       await stopServer(peer);
     }

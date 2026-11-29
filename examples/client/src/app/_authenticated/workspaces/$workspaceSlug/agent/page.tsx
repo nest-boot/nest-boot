@@ -7,7 +7,7 @@ import {
   PageLayoutSection,
 } from "@/components/thread-ui/page-layout";
 import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context";
-import { WorkspaceThreads } from "./workspace-threads";
+import { WorkspaceConversations } from "./workspace-conversations";
 
 export const Route = createFileRoute(
   "/_authenticated/workspaces/$workspaceSlug/agent/",
@@ -29,11 +29,13 @@ function AgentPage() {
     <Page title={t("title")}>
       <PageLayout>
         <PageLayoutSection>
-          <WorkspaceThreads
+          <WorkspaceConversations
             key={workspace.id}
             workspaceSlug={workspaceSlug}
-            threadId={thread}
-            selectThread={(id) => void navigate({ search: { thread: id } })}
+            conversationId={thread}
+            selectConversation={(id) =>
+              void navigate({ search: { thread: id } })
+            }
           />
         </PageLayoutSection>
       </PageLayout>

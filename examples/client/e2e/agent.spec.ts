@@ -1,9 +1,13 @@
 import { randomUUID } from "node:crypto";
+import { v7 as uuidv7 } from "uuid";
 import { expect, test } from "@playwright/test";
 
 import { signInAsE2eAdministrator } from "./utils/auth";
 import { createWorkspaceByApi } from "./utils/workspace";
 import type { UIMessage } from "ai";
+
+const uuidV7 =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 type StoredMessage = UIMessage<
   unknown,
@@ -21,7 +25,7 @@ test("keeps conversations across reloads and separates workspaces", async ({
     page,
     "Agent " + randomUUID().slice(0, 8),
   );
-  const projectId = "197421565133828097";
+  const projectId = uuidv7();
   const threads = new Map<
     string,
     {
@@ -30,46 +34,79 @@ test("keeps conversations across reloads and separates workspaces", async ({
       messages: Array<StoredMessage>;
     }
   >();
-  await page.route("**/api/agent/**", async (route) => {
+  await page.route("**/api/graphql", async (route) => {
     const request = route.request();
     const workspace = request.headers()["x-workspace"];
-    const { pathname, searchParams } = new URL(request.url());
+    const { operationName, variables } = request.postDataJSON() as {
+      operationName: string;
+      variables?: { id?: string; before?: string };
+    };
 
-    if (pathname === "/api/agent/threads" && request.method() === "GET") {
-      const own = [...threads]
+    if (operationName === "WorkspaceAgentConversations") {
+      const edges = [...threads]
         .filter(([, thread]) => thread.workspace === workspace)
-        .map(([id, { title }]) => ({ id, title }));
-      await route.fulfill({ json: { threads: own, hasMore: false } });
+        .map(([id, { title }]) => ({ node: { id, title } }));
+      await route.fulfill({
+        json: {
+          data: {
+            agentConversations: {
+              edges,
+              pageInfo: { hasNextPage: false, endCursor: null },
+            },
+          },
+        },
+      });
       return;
     }
 
-    if (pathname === "/api/agent/threads" && request.method() === "POST") {
-      const id = randomUUID();
+    if (operationName === "CreateAgentConversation") {
+      const id = uuidv7();
       threads.set(id, { workspace, title: null, messages: [] });
-      await route.fulfill({ status: 201, json: { id, title: null } });
+      await route.fulfill({
+        json: { data: { createAgentConversation: { id } } },
+      });
       return;
     }
 
-    if (pathname.endsWith("/messages")) {
-      const thread = threads.get(pathname.split("/")[4]);
-      if (thread?.workspace === workspace) {
-        const older = searchParams.get("page") === "1";
-        const messages = older
-          ? Array.from({ length: 16 }, (_, index) => ({
-              id: `older-${index}`,
-              role: "assistant",
-              parts: [{ type: "text", text: `Earlier message ${index + 1}` }],
-            }))
-          : thread.messages;
-        await route.fulfill({
-          json: { messages, hasMore: !older && messages.length > 0 },
-        });
-      } else {
-        await route.fulfill({ status: 404 });
-      }
+    if (operationName === "AgentConversationHistory") {
+      const id = variables?.id ?? "";
+      const thread = threads.get(id);
+      const older = variables?.before === "older";
+      const messages = older
+        ? Array.from({ length: 16 }, (_, index) => ({
+            id: uuidv7(),
+            role: "assistant",
+            parts: [{ type: "text", text: `Earlier message ${index + 1}` }],
+          }))
+        : (thread?.messages ?? []);
+      await route.fulfill({
+        json: {
+          data: {
+            agentConversation:
+              thread && thread.workspace === workspace
+                ? {
+                    id,
+                    messages: {
+                      edges: messages.map((node) => ({ node })),
+                      pageInfo: {
+                        startCursor: !older && messages.length ? "older" : null,
+                        hasPreviousPage: !older && messages.length > 0,
+                      },
+                    },
+                  }
+                : null,
+          },
+        },
+      });
       return;
     }
 
+    await route.fallback();
+  });
+
+  await page.route("**/api/agent/chat", async (route) => {
+    const request = route.request();
+    const workspace = request.headers()["x-workspace"];
     const { memory, messages } = request.postDataJSON() as {
       memory: { thread: string };
       messages: [{ parts: [{ text: string }] }];
@@ -82,7 +119,7 @@ test("keeps conversations across reloads and separates workspaces", async ({
       return;
     }
 
-    const assistantId = randomUUID();
+    const assistantId = uuidv7();
     const confirmation = {
       type: "data-project-created",
       data: { id: projectId, name: "Launch" },
@@ -91,7 +128,7 @@ test("keeps conversations across reloads and separates workspaces", async ({
     thread.title ??= message;
     thread.messages.push(
       {
-        id: randomUUID(),
+        id: uuidv7(),
         role: "user",
         parts: [{ type: "text", text: message }],
       },
@@ -127,7 +164,7 @@ test("keeps conversations across reloads and separates workspaces", async ({
     .getByRole("textbox", { name: "Message", exact: true })
     .fill(prompt);
   const firstThreadId = new URL(page.url()).searchParams.get("thread");
-  expect(firstThreadId).toBeTruthy();
+  expect(firstThreadId).toMatch(uuidV7);
   const [request] = await Promise.all([
     page.waitForRequest("**/api/agent/chat"),
     page.getByRole("button", { name: "Send", exact: true }).click(),
@@ -139,7 +176,7 @@ test("keeps conversations across reloads and separates workspaces", async ({
     memory: { thread: firstThreadId },
     messages: [
       {
-        id: expect.any(String),
+        id: expect.stringMatching(uuidV7),
         role: "user",
         parts: [{ type: "text", text: prompt }],
       },
@@ -196,7 +233,7 @@ test("keeps conversations across reloads and separates workspaces", async ({
   const followUp = "为平台团队创建一个名为发布准备的项目。";
   await page.getByRole("textbox", { name: "消息", exact: true }).fill(followUp);
   const secondThreadId = new URL(page.url()).searchParams.get("thread");
-  expect(secondThreadId).toBeTruthy();
+  expect(secondThreadId).toMatch(uuidV7);
   const [switchedRequest] = await Promise.all([
     page.waitForRequest("**/api/agent/chat"),
     page.getByRole("button", { name: "发送", exact: true }).click(),
@@ -208,7 +245,7 @@ test("keeps conversations across reloads and separates workspaces", async ({
     memory: { thread: secondThreadId },
     messages: [
       {
-        id: expect.any(String),
+        id: expect.stringMatching(uuidV7),
         role: "user",
         parts: [{ type: "text", text: followUp }],
       },

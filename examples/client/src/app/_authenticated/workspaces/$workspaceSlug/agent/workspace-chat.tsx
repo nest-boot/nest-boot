@@ -1,7 +1,9 @@
+import { useApolloClient } from "@apollo/client/react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { v7 as uuidv7 } from "uuid";
 
 import { Link } from "@/components/link";
 import { Button } from "@/components/thread-ui/button";
@@ -17,24 +19,29 @@ import {
   MessageScrollerViewport,
 } from "@/components/ui/message-scroller";
 import { useAbility } from "@/contexts/ability-context";
-import { requestAgent } from "./request-agent";
+import {
+  agentConversationHistory,
+  agentRequestContext,
+  toAgentHistory,
+} from "./agent-operations";
 
-import type { AgentHistory, AgentMessage } from "./request-agent";
+import type { AgentHistory, AgentMessage } from "./agent-operations";
 import type { FormEvent } from "react";
 
 export function WorkspaceChat({
   workspaceSlug,
-  threadId,
+  conversationId,
   history,
-  onThreadUpdated,
+  onConversationUpdated,
 }: {
   workspaceSlug: string;
-  threadId: string;
+  conversationId: string;
   history: AgentHistory;
-  onThreadUpdated: () => void;
+  onConversationUpdated: () => void;
 }) {
   const { t } = useTranslation("agent");
   const ability = useAbility();
+  const client = useApolloClient();
   const [input, setInput] = useState("");
   const [transport] = useState(
     () =>
@@ -51,7 +58,7 @@ export function WorkspaceChat({
             body: {
               id,
               trigger,
-              memory: { thread: threadId },
+              memory: { thread: conversationId },
               messages: last
                 ? [
                     {
@@ -67,13 +74,14 @@ export function WorkspaceChat({
       }),
   );
   const { messages, setMessages, sendMessage, status, error, stop } = useChat({
-    id: threadId,
+    id: conversationId,
+    generateId: () => uuidv7(),
     messages: history.messages,
-    onFinish: onThreadUpdated,
+    onFinish: onConversationUpdated,
     transport,
   });
-  const [historyPage, setHistoryPage] = useState(0);
-  const [hasOlder, setHasOlder] = useState(history.hasMore);
+  const [pageInfo, setPageInfo] = useState(history.pageInfo);
+  const olderCursor = pageInfo.hasPreviousPage ? pageInfo.startCursor : null;
   const [olderStatus, setOlderStatus] = useState<"idle" | "loading" | "error">(
     "idle",
   );
@@ -82,13 +90,21 @@ export function WorkspaceChat({
   useEffect(() => () => void stop(), [stop]);
 
   async function loadOlder() {
+    if (!olderCursor) return;
     setOlderStatus("loading");
     try {
-      const page = historyPage + 1;
-      const result = await requestAgent<AgentHistory>(
-        workspaceSlug,
-        `/threads/${encodeURIComponent(threadId)}/messages?page=${page}`,
-      );
+      const { data } = await client.query({
+        query: agentConversationHistory,
+        variables: { id: conversationId, before: olderCursor },
+        context: agentRequestContext(workspaceSlug),
+        fetchPolicy: "no-cache",
+      });
+      const olderHistory = data?.agentConversation?.messages;
+      if (!olderHistory) {
+        setOlderStatus("error");
+        return;
+      }
+      const result = toAgentHistory(olderHistory);
       setMessages((current) => {
         const existing = new Set(current.map(({ id }) => id));
         return [
@@ -96,8 +112,7 @@ export function WorkspaceChat({
           ...current,
         ];
       });
-      setHistoryPage(page);
-      setHasOlder(result.hasMore);
+      setPageInfo(result.pageInfo);
       setOlderStatus("idle");
     } catch {
       setOlderStatus("error");
@@ -114,7 +129,7 @@ export function WorkspaceChat({
 
   return (
     <div className="max-w-2xl space-y-5">
-      {hasOlder && (
+      {olderCursor && (
         <Button
           variant="outline"
           disabled={pending || olderStatus === "loading"}

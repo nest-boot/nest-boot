@@ -1,50 +1,18 @@
-import { randomUUID } from 'node:crypto';
-
-import {
-  Body,
-  Controller,
-  Get,
-  Header,
-  Param,
-  ParseUUIDPipe,
-  Post,
-  Query,
-  Res,
-} from '@nestjs/common';
+import { Body, Controller, Post, Res } from '@nestjs/common';
 import { pipeUIMessageStreamToResponse } from 'ai';
 import type { Response } from 'express';
+import { v7 as uuidv7 } from 'uuid';
 
 import { WorkspaceAgent } from '../agents/workspace.agent.js';
 import { AgentChatDto } from '../dtos/agent-chat.dto.js';
-import { AgentThreadPageDto } from '../dtos/agent-thread-page.dto.js';
-import { AgentThreadService } from '../services/agent-thread.service.js';
+import { AgentConversationService } from '../services/agent-conversation.service.js';
 
 @Controller('agent')
 export class AgentController {
   constructor(
     private readonly workspaceAgent: WorkspaceAgent,
-    private readonly agentThreadService: AgentThreadService,
+    private readonly agentConversationService: AgentConversationService,
   ) {}
-
-  @Get('threads')
-  @Header('Cache-Control', 'no-store')
-  async listThreads(@Query() { page }: AgentThreadPageDto) {
-    return await this.agentThreadService.list(page);
-  }
-
-  @Post('threads')
-  async createThread() {
-    return await this.agentThreadService.create();
-  }
-
-  @Get('threads/:threadId/messages')
-  @Header('Cache-Control', 'no-store')
-  async getMessages(
-    @Param('threadId', ParseUUIDPipe) threadId: string,
-    @Query() { page }: AgentThreadPageDto,
-  ) {
-    return await this.agentThreadService.messages(threadId, page);
-  }
 
   @Post('chat')
   async chat(
@@ -52,7 +20,7 @@ export class AgentController {
     @Res() response: Response,
   ): Promise<void> {
     const message = input.messages[0];
-    const memory = await this.agentThreadService.open(
+    const memory = await this.agentConversationService.open(
       message.parts[0].text,
       input.memory?.thread,
     );
@@ -65,7 +33,7 @@ export class AgentController {
     response.once('close', onClose);
     try {
       const stream = await this.workspaceAgent.streamChat(
-        { ...message, id: randomUUID() },
+        { ...message, id: uuidv7() },
         memory,
         AbortSignal.any([disconnect.signal, AbortSignal.timeout(60_000)]),
       );
