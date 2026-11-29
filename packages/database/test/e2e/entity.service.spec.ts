@@ -1,6 +1,6 @@
 import "reflect-metadata";
 
-import { EntityManager } from "@mikro-orm/core";
+import { EntityCaseNamingStrategy, EntityManager } from "@mikro-orm/core";
 import { MikroORM } from "@mikro-orm/pglite";
 import { RequestContext } from "@nest-boot/request-context";
 
@@ -81,6 +81,28 @@ describe("EntityService request context integration", () => {
       [entity.id, entity.createdAt.toISOString()],
     );
     expect(row).toEqual({ createdMatches: true, updatedMatches: true });
+  });
+
+  it("updates the mapped timestamp column with a custom naming strategy", async () => {
+    const custom = await MikroORM.init({
+      dbName: "memory://",
+      entities: [TestEntity],
+      namingStrategy: EntityCaseNamingStrategy,
+    });
+    try {
+      await custom.schema.create();
+      const em = custom.em.fork();
+      const entity = em.create(TestEntity, {});
+      await em.persist(entity).flush();
+      const rows = await em.execute<{ matches: boolean }[]>(
+        `update "TestEntity" set "updatedAt" = '2000-01-01' where id = ?
+         returning "updatedAt" = statement_timestamp()::timestamptz(3) as matches`,
+        [entity.id],
+      );
+      expect(rows).toEqual([{ matches: true }]);
+    } finally {
+      await custom.close(true);
+    }
   });
 
   it("should batch within a request and isolate concurrent requests", async () => {

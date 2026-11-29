@@ -15,7 +15,8 @@ import { v7 as uuidv7 } from "uuid";
       name: "set_updated_at",
       timing: "before",
       events: ["update"],
-      body: "new.updated_at := statement_timestamp(); return new;",
+      body: (columns) =>
+        `new."${columns.updatedAt.replaceAll('"', '""')}" := statement_timestamp(); return new;`,
     },
   ],
 })
