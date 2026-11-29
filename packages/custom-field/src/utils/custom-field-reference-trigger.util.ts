@@ -1,0 +1,22 @@
+import type { TriggerDef } from "@mikro-orm/core";
+
+import { fieldKey } from "../validation.js";
+
+/**
+ * Maintains incoming and outgoing references on hard deletion.
+ * @param entityType - Registered source and target discriminator.
+ * @returns A PostgreSQL trigger for the owning example entity.
+ */
+export function customFieldReferenceTrigger(entityType: string): TriggerDef {
+  fieldKey.parse(entityType);
+  return {
+    name: "delete_custom_field_references",
+    timing: "before",
+    events: ["delete"],
+    body: `delete from public.custom_field_reference where workspace_id = old.workspace_id and source_entity_type = '${entityType}' and source_entity_id = old.id;
+    if exists (select 1 from public.workspace where id = old.workspace_id) and exists (select 1 from public.custom_field_reference where workspace_id = old.workspace_id and target_entity_type = '${entityType}' and target_entity_id = old.id) then
+      raise exception 'Entity is referenced by a custom field' using errcode = '23503';
+    end if;
+    return old;`,
+  };
+}

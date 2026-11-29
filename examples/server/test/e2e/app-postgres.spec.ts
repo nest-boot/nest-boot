@@ -3966,6 +3966,238 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expect(other.id).not.toBe(id);
   });
 
+  it('isolates custom fields by workspace and entity type and applies patches atomically', async () => {
+    const user = await createAuthenticatedUser('Custom field owner');
+    const alpha = await createWorkspace(user, 'Custom fields alpha');
+    const beta = await createWorkspace(user, 'Custom fields beta');
+    const scope = { cookies: user.cookies, workspaceId: alpha.id };
+    const run = (
+      query: string,
+      variables: Record<string, unknown>,
+      workspaceId = alpha.id,
+    ) => gql(query, { ...scope, workspaceId, variables });
+    const define = async (entityType: string, type: string) => {
+      const result = await run(
+        'mutation($input: CreateCustomFieldDefinitionInput!) { createCustomFieldDefinition(input:$input) { id } }',
+        {
+          input: {
+            entityType,
+            key: 'estimate',
+            name: 'Estimate',
+            type,
+            validations: { required: true },
+          },
+        },
+      );
+      expectNoGraphQLErrors(result);
+      return result.body.data.createCustomFieldDefinition.id as string;
+    };
+    const issueDefinition = await define('issue', 'INTEGER');
+    const projectDefinition = await define('project', 'TEXT');
+    const [state] = await workspaceStates(scope);
+    const createProject =
+      'mutation($input: CreateProjectInput!) { createProject(input:$input) { id customField(key:"estimate") { value } } }';
+    expect(
+      (await run(createProject, { input: { name: 'Missing required' } })).body
+        .errors,
+    ).toBeDefined();
+    const project = await run(createProject, {
+      input: {
+        name: 'Sized project',
+        customFields: [{ definitionId: projectDefinition, value: 'large' }],
+      },
+    });
+    expectNoGraphQLErrors(project);
+    expect(project.body.data.createProject.customField.value).toBe('large');
+    const issue = await run(
+      'mutation($input: CreateIssueInput!) { createIssue(input:$input) { id customFields(keys:["missing","estimate"]) { key value } } }',
+      {
+        input: {
+          title: 'Sized issue',
+          stateId: state.id,
+          priority: 0,
+          customFields: [{ key: 'estimate', value: 5 }],
+        },
+      },
+    );
+    expectNoGraphQLErrors(issue);
+    expect(issue.body.data.createIssue.customFields).toEqual([
+      null,
+      { key: 'estimate', value: 5 },
+    ]);
+    const entityId = issue.body.data.createIssue.id as string;
+    const set =
+      'mutation($input: SetCustomFieldsInput!) { setCustomFields(input:$input) { customFields { key value } } }';
+    const editProject = await run(set, {
+      input: {
+        entityType: 'project',
+        entityId: project.body.data.createProject.id,
+        fields: [{ key: 'estimate', value: 'small' }],
+      },
+    });
+    expectNoGraphQLErrors(editProject);
+    expect(editProject.body.data.setCustomFields.customFields).toEqual([
+      { key: 'estimate', value: 'small' },
+    ]);
+    const patch = (
+      definitionId: string,
+      value: unknown,
+      workspaceId = alpha.id,
+    ) =>
+      run(
+        set,
+        {
+          input: {
+            entityType: 'issue',
+            entityId,
+            fields: [{ definitionId, value }],
+          },
+        },
+        workspaceId,
+      );
+    expect((await patch(projectDefinition, 'bad')).body.errors).toBeDefined();
+    expect(
+      (await patch(issueDefinition, 6, beta.id)).body.errors,
+    ).toBeDefined();
+    expect((await patch(issueDefinition, 'six')).body.errors).toBeDefined();
+    const updated = await patch(issueDefinition.toUpperCase(), 6);
+    expectNoGraphQLErrors(updated);
+    const renamed = await run(
+      'mutation($input: UpdateCustomFieldDefinitionInput!) { updateCustomFieldDefinition(input:$input) { key } }',
+      { input: { id: issueDefinition, key: 'points' } },
+    );
+    expectNoGraphQLErrors(renamed);
+    const read = await run(
+      'query($id:ID!) { issue(id:$id) { customFields(keys:["estimate","points","points"]) { value } } }',
+      { id: entityId },
+    );
+    expectNoGraphQLErrors(read);
+    expect(read.body.data.issue.customFields).toEqual([
+      null,
+      { value: 6 },
+      { value: 6 },
+    ]);
+    const reference = await run(
+      'mutation($input: CreateCustomFieldDefinitionInput!) { createCustomFieldDefinition(input:$input) { id } }',
+      {
+        input: {
+          entityType: 'issue',
+          type: 'ENTITY_REFERENCE',
+          name: 'Related project',
+          key: 'related_project',
+          validations: { target_entity_type: 'project' },
+        },
+      },
+    );
+    expectNoGraphQLErrors(reference);
+    const projectId = project.body.data.createProject.id as string;
+    const relatedId = reference.body.data.createCustomFieldDefinition
+      .id as string;
+    // A raw write must also link a definition from the reference's workspace.
+    await expect(
+      migrationOrm.em.execute(
+        "insert into custom_field_reference (id, workspace_id, source_entity_type, source_entity_id, definition_id, target_entity_type, target_entity_id) values (?, ?, 'issue', ?, ?, 'project', ?)",
+        [uuidv7(), beta.id, entityId, relatedId, projectId],
+      ),
+    ).rejects.toThrow(
+      /custom_field_reference_definition_id_workspace_id_foreign/,
+    );
+    const invalidBatch = await run(set, {
+      input: {
+        entityType: 'issue',
+        entityId,
+        fields: [
+          { definitionId: relatedId, value: projectId },
+          { definitionId: issueDefinition, value: 'invalid number' },
+        ],
+      },
+    });
+    expectGraphQLError(invalidBatch);
+    expect(
+      await migrationOrm.em.execute(
+        'select id from custom_field_reference where definition_id = ?',
+        [relatedId],
+      ),
+    ).toEqual([]);
+    const [writeRef, writePoints] = await Promise.all([
+      run(set, {
+        input: {
+          entityType: 'issue',
+          entityId,
+          fields: [{ definitionId: relatedId, value: projectId }],
+        },
+      }),
+      patch(issueDefinition, 7),
+    ]);
+    expectNoGraphQLErrors(writeRef);
+    expectNoGraphQLErrors(writePoints);
+    expect(
+      await migrationOrm.em.execute(
+        'select custom_fields from issue where id = ?',
+        [entityId],
+      ),
+    ).toEqual([
+      { custom_fields: { [issueDefinition]: 7, [relatedId]: projectId } },
+    ]);
+    await expect(
+      migrationOrm.em.execute('delete from project where id = ?', [projectId]),
+    ).rejects.toThrow(/referenced by a custom field/);
+    const editor = await createWorkspaceApiKey(user, alpha.id, {
+      name: 'Custom field editor',
+      permissions: ['PROJECT_MANAGEMENT__WRITE'],
+    });
+    const clearReference = await gql(set, {
+      workspaceId: alpha.id,
+      bearerToken: editor.apiKey,
+      variables: {
+        input: {
+          entityType: 'issue',
+          entityId,
+          fields: [{ definitionId: relatedId, value: null }],
+        },
+      },
+    });
+    expectNoGraphQLErrors(clearReference);
+    expect(
+      await migrationOrm.em.execute(
+        'select id from custom_field_reference where definition_id = ?',
+        [relatedId],
+      ),
+    ).toEqual([]);
+    expectNoGraphQLErrors(await patch(relatedId, projectId));
+    const remove = await run(
+      'mutation($id:ID!) { deleteCustomFieldDefinition(id:$id) }',
+      { id: relatedId },
+    );
+    expectNoGraphQLErrors(remove);
+    expect(
+      await migrationOrm.em.execute(
+        'select id from custom_field_reference where definition_id = ?',
+        [relatedId],
+      ),
+    ).toEqual([]);
+    const removeProjectField = await run(
+      'mutation($id:ID!) { deleteCustomFieldDefinition(id:$id) }',
+      { id: projectDefinition },
+    );
+    expectNoGraphQLErrors(removeProjectField);
+    await runRetentionSchedules([
+      'CustomFieldRetentionScheduler.purgeDeletedFields',
+    ]);
+    expect(
+      await migrationOrm.em.execute(
+        'select custom_fields from issue where id = ?',
+        [entityId],
+      ),
+    ).toEqual([{ custom_fields: { [issueDefinition]: 7 } }]);
+    expect(
+      await migrationOrm.em.execute(
+        'select custom_fields from project where id = ?',
+        [projectId],
+      ),
+    ).toEqual([{ custom_fields: {} }]);
+  });
+
   it('scopes labels and issue links to a workspace and replaces metadata', async () => {
     const owner = await createAuthenticatedUser('Label owner');
     const alpha = await createWorkspace(owner, 'Label workspace');
@@ -3974,7 +4206,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     const betaScope = { cookies: owner.cookies, workspaceId: beta.id };
     const [state] = await workspaceStates(alphaScope);
     const issue = await gql(
-      'mutation ($input: CreateIssueInput!) { createIssue(input: $input) { id metadata } }',
+      'mutation ($input: CreateIssueInput!) { createIssue(input: $input) { id } }',
       {
         ...alphaScope,
         variables: {
@@ -3983,7 +4215,6 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       },
     );
     expectNoGraphQLErrors(issue);
-    expect(issue.body.data.createIssue.metadata).toEqual({});
     const issueId = issue.body.data.createIssue.id as string;
 
     const createLabel = (scope: typeof alphaScope) =>

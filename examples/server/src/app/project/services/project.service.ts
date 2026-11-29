@@ -1,6 +1,7 @@
 import { EntityManager, type FilterQuery, LockMode } from '@mikro-orm/core';
 import type { SqlEntityManager } from '@mikro-orm/sql';
 import { AuthContext, authorize, can, type Workspace } from '@nest-boot/auth';
+import { CustomFieldService } from '@nest-boot/custom-field';
 import {
   ConnectionManager,
   OrderDirection,
@@ -27,6 +28,7 @@ import { Project } from '../entities/project.entity.js';
 export class ProjectService {
   constructor(
     private readonly em: EntityManager,
+    private readonly customFieldService: CustomFieldService,
     private readonly authContext: AuthContext,
     private readonly cm: ConnectionManager,
   ) {}
@@ -87,12 +89,19 @@ export class ProjectService {
     authorize('create', Project);
     return await this.em.transactional(async (em) => {
       const actor = getAuditActor(this.authContext);
+      const { customFields, ...fields } = input;
       const project = em.create(Project, {
-        ...input,
+        ...fields,
         workspace: workspaceId,
         createdBy: actor,
         updatedBy: actor,
       });
+      await this.customFieldService.apply(
+        em,
+        'project',
+        project,
+        customFields ?? [],
+      );
       await em.persist(project).flush();
       return project;
     });

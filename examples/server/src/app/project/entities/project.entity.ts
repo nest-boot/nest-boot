@@ -10,15 +10,22 @@ import {
   WorkspaceMember,
   workspaceScopePolicy,
 } from '@nest-boot/auth';
+import {
+  customFieldReferenceTrigger,
+  HasCustomFields,
+  mixinCustomFields,
+} from '@nest-boot/custom-field';
 import { Field, ID, ObjectType } from '@nest-boot/graphql';
-import { GraphQLJSONObject } from 'graphql-type-json';
 
 import { SoftDeletable } from '@/app/common/entities/soft-deletable.entity.js';
 
-@ObjectType()
-@Entity({ policies: [workspaceScopePolicy()] })
+@ObjectType({ implements: () => [HasCustomFields] })
+@Entity({
+  policies: [workspaceScopePolicy()],
+  triggers: [customFieldReferenceTrigger('project')],
+})
 @Unique({ properties: ['workspace', 'id'] })
-export class Project extends SoftDeletable {
+export class Project extends mixinCustomFields(SoftDeletable) {
   @ManyToOne(() => Workspace, {
     ref: true,
     fieldName: 'workspace_id',
@@ -37,9 +44,8 @@ export class Project extends SoftDeletable {
   @Property({ type: t.text, nullable: true })
   description: string | null = null;
 
-  @Field(() => GraphQLJSONObject)
-  @Property({ type: t.json, defaultRaw: "'{}'::jsonb" })
-  metadata: Opt<Record<string, unknown>> = {};
+  @Field(() => Date, { nullable: true })
+  declare deletedAt: Date | null;
 
   @Field(() => Date, { nullable: true })
   @Property({ type: t.datetime, nullable: true })

@@ -13,6 +13,7 @@ import {
   WorkspaceMemberStatus,
   WorkspaceMemberType,
 } from '@nest-boot/auth';
+import { CustomFieldService } from '@nest-boot/custom-field';
 import { generatePositions } from '@nest-boot/database';
 import { ConnectionManager } from '@nest-boot/graphql-connection';
 import {
@@ -49,6 +50,7 @@ import { generateInitialIssuePosition } from '../utils/generate-initial-issue-po
 export class IssueService {
   constructor(
     private readonly em: EntityManager,
+    private readonly customFieldService: CustomFieldService,
     private readonly authContext: AuthContext,
     private readonly cm: ConnectionManager,
     private readonly fileMarkdownService: FileMarkdownService,
@@ -176,7 +178,14 @@ export class IssueService {
     const { id } = requireWorkspace(workspace);
     authorize('create', Issue);
     return await this.fileService.withUploads(async (em, uploadedKeys) => {
-      const { stateId, projectId, assigneeId, description, ...fields } = input;
+      const {
+        stateId,
+        projectId,
+        assigneeId,
+        description,
+        customFields,
+        ...fields
+      } = input;
       const state = await this.findState(em, id, stateId);
       const project = await this.findProject(em, id, projectId);
       const assignee = await this.findAssignee(em, id, assigneeId);
@@ -210,6 +219,12 @@ export class IssueService {
         number,
         position,
       });
+      await this.customFieldService.apply(
+        em,
+        'issue',
+        issue,
+        customFields ?? [],
+      );
       em.persist(issue);
       if (content.fileIds.length) {
         await this.fileService.replaceReferences(em, issue, content.fileIds);

@@ -15,16 +15,19 @@ import { Global, Module } from '@nestjs/common';
 
 import { AuthDynamicModule } from './modules/auth.module.js';
 import { ConfigDynamicModule } from './modules/config.module.js';
+import { CustomFieldDynamicModule } from './modules/custom-field.module.js';
 import { DatabaseDynamicModule } from './modules/database.module.js';
 import { GraphQLRateLimitDynamicModule } from './modules/graphql-rate-limit.module.js';
 import { LoggerDynamicModule } from './modules/logger.module.js';
 import { MastraDynamicModule } from './modules/mastra.module.js';
 import { ScheduleDynamicModule } from './modules/schedule.module.js';
 import { StorageDynamicModule } from './modules/storage.module.js';
+import { CustomFieldRetentionScheduler } from './schedulers/custom-field-retention.scheduler.js';
 
 /** 服务端公共基础设施模块。 */
 @Global()
 @Module({
+  providers: [CustomFieldRetentionScheduler],
   imports: [
     CommandModule,
     RequestContextModule,
@@ -43,6 +46,7 @@ import { StorageDynamicModule } from './modules/storage.module.js';
     QueueModule,
     ScheduleDynamicModule,
     AuthDynamicModule,
+    CustomFieldDynamicModule,
     JwtModule,
     MastraDynamicModule,
     StorageDynamicModule,

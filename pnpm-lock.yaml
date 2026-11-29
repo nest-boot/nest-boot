@@ -483,6 +483,9 @@ importers:
       '@nest-boot/crypt':
         specifier: workspace:^
         version: link:../../packages/crypt
+      '@nest-boot/custom-field':
+        specifier: workspace:^
+        version: link:../../packages/custom-field
       '@nest-boot/database':
         specifier: workspace:^
         version: link:../../packages/database
@@ -933,6 +936,67 @@ importers:
       vitest:
         specifier: ^5.1.1
         version: 5.1.1
+
+  packages/custom-field:
+    dependencies:
+      re2js:
+        specifier: ^2.10.0
+        version: 2.10.0
+    devDependencies:
+      '@mikro-orm/core':
+        specifier: 7.2.0
+        version: 7.2.0
+      '@mikro-orm/decorators':
+        specifier: 7.2.0
+        version: 7.2.0
+      '@mikro-orm/pglite':
+        specifier: 7.2.0
+        version: 7.2.0
+      '@nest-boot/auth':
+        specifier: workspace:^
+        version: link:../auth
+      '@nest-boot/database':
+        specifier: workspace:^
+        version: link:../database
+      '@nest-boot/eslint':
+        specifier: workspace:^
+        version: link:../eslint
+      '@nest-boot/graphql':
+        specifier: workspace:^
+        version: link:../graphql
+      '@nest-boot/tsconfig':
+        specifier: workspace:^
+        version: link:../tsconfig
+      '@nestjs/common':
+        specifier: ^12.6.2
+        version: 12.6.2
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.0
+      '@vitest/coverage-v8':
+        specifier: ^5.1.1
+        version: 5.1.2
+      graphql:
+        specifier: ^16.11.0
+        version: 16.12.0
+      graphql-type-json:
+        specifier: ^0.3.2
+        version: 0.3.2
+      reflect-metadata:
+        specifier: ^0.2.2
+        version: 0.2.2
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vite:
+        specifier: ^8.3.8
+        version: 8.3.8
+      vitest:
+        specifier: ^5.1.1
+        version: 5.1.2
+      zod:
+        specifier: ^4.3.6
+        version: 4.6.5
 
   packages/database:
     dependencies:

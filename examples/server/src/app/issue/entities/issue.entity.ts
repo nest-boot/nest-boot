@@ -10,23 +10,30 @@ import {
   WorkspaceMember,
   workspaceScopePolicy,
 } from '@nest-boot/auth';
+import {
+  customFieldReferenceTrigger,
+  HasCustomFields,
+  mixinCustomFields,
+} from '@nest-boot/custom-field';
 import { mixinPosition } from '@nest-boot/database';
 import { Field, ID, Int, ObjectType } from '@nest-boot/graphql';
-import { GraphQLJSONObject } from 'graphql-type-json';
 
 import { SoftDeletable } from '@/app/common/entities/soft-deletable.entity.js';
 import { createDeleteFileReferencesTrigger } from '@/app/file/utils/create-delete-file-references-trigger.util.js';
 import { Project } from '@/app/project/entities/project.entity.js';
 import { WorkflowState } from '@/app/workflow-state/entities/workflow-state.entity.js';
 
-@ObjectType()
+@ObjectType({ implements: () => [HasCustomFields] })
 @Entity({
   policies: [workspaceScopePolicy()],
-  triggers: [createDeleteFileReferencesTrigger()],
+  triggers: [
+    createDeleteFileReferencesTrigger(),
+    customFieldReferenceTrigger('issue'),
+  ],
 })
 @Unique({ properties: ['workspace', 'number'] })
 @Unique({ properties: ['workspace', 'position'] })
-export class Issue extends mixinPosition(SoftDeletable) {
+export class Issue extends mixinCustomFields(mixinPosition(SoftDeletable)) {
   @Field(() => ID)
   declare id: Opt<string>;
 
@@ -56,10 +63,6 @@ export class Issue extends mixinPosition(SoftDeletable) {
     deleteRule: 'set null',
   })
   assignee: Ref<WorkspaceMember> | null = null;
-
-  @Field(() => GraphQLJSONObject)
-  @Property({ type: t.json, defaultRaw: "'{}'::jsonb" })
-  metadata: Opt<Record<string, unknown>> = {};
 
   @ManyToOne(() => Workspace, { ref: true, deleteRule: 'cascade' })
   workspace!: Ref<Workspace>;

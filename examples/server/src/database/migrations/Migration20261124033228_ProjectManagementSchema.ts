@@ -173,7 +173,7 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     );
 
     this.addSql(
-      `create table "project" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null, "updated_by_id" uuid null, "deleted_at" timestamptz null, "deleted_by_id" uuid null, "workspace_id" uuid not null, "name" text not null, "description" text null, "metadata" jsonb not null default '{}', "archived_at" timestamptz null, "archived_by_id" uuid null, primary key ("id"));`,
+      `create table "project" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null, "updated_by_id" uuid null, "deleted_at" timestamptz null, "deleted_by_id" uuid null, "workspace_id" uuid not null, "name" text not null, "description" text null, "custom_fields" jsonb not null default '{}', "archived_at" timestamptz null, "archived_by_id" uuid null, primary key ("id"));`,
     );
     this.addSql(
       `create index "project_deleted_at_index" on "project" ("deleted_at");`,
@@ -190,7 +190,7 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     );
 
     this.addSql(
-      `create table "issue" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null, "updated_by_id" uuid null, "deleted_at" timestamptz null, "deleted_by_id" uuid null, "position" text collate "C" not null, "number" int not null, "title" varchar(240) not null, "description" text null, "priority" int not null default 0, "due_at" timestamptz(3) null, "assignee_id" uuid null, "metadata" jsonb not null default '{}', "workspace_id" uuid not null, "project_id" uuid null, "state_id" uuid not null, "archived_at" timestamptz null, "archived_by_id" uuid null, primary key ("id"));`,
+      `create table "issue" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null, "updated_by_id" uuid null, "deleted_at" timestamptz null, "deleted_by_id" uuid null, "position" text collate "C" not null, "number" int not null, "title" varchar(240) not null, "description" text null, "priority" int not null default 0, "due_at" timestamptz(3) null, "assignee_id" uuid null, "custom_fields" jsonb not null default '{}', "workspace_id" uuid not null, "project_id" uuid null, "state_id" uuid not null, "archived_at" timestamptz null, "archived_by_id" uuid null, primary key ("id"));`,
     );
     this.addSql(
       `create index "issue_deleted_at_index" on "issue" ("deleted_at");`,
@@ -759,9 +759,142 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(
       `create policy "agent_skill_member_scope" on "agent_skill" as restrictive to "authenticated" using (member_id is null or (member_id = nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid and exists (select 1 from public.workspace_member where workspace_member.id = agent_skill.member_id and workspace_member.workspace_id = agent_skill.workspace_id))) with check (member_id is null or (member_id = nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid and exists (select 1 from public.workspace_member where workspace_member.id = agent_skill.member_id and workspace_member.workspace_id = agent_skill.workspace_id)));`,
     );
+    this.addSql(
+      `create table "custom_field_definition" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "workspace_id" uuid not null, "entity_type" text not null, "key" text not null, "name" text not null, "description" text null, "type" text not null, "validations" jsonb not null default '{}', "position" text collate "C" null, primary key ("id"));`,
+    );
+    this.addSql(
+      `alter table "custom_field_definition" add constraint "custom_field_definition_workspace_id_entity_type_key_unique" unique ("workspace_id", "entity_type", "key");`,
+    );
+    this.addSql(
+      `alter table "custom_field_definition" add constraint "custom_field_definition_id_workspace_id_unique" unique ("id", "workspace_id");`,
+    );
+    this.addSql(
+      `create table "custom_field_reference" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "workspace_id" uuid not null, "source_entity_type" text not null, "source_entity_id" uuid not null, "definition_id" uuid not null, "target_entity_type" text not null, "target_entity_id" uuid not null, primary key ("id"));`,
+    );
+    this.addSql(
+      `create index "custom_field_reference_workspace_id_target_entity__becbc_index" on "custom_field_reference" ("workspace_id", "target_entity_type", "target_entity_id");`,
+    );
+    this.addSql(
+      `alter table "custom_field_reference" add constraint "custom_field_reference_workspace_id_source_entity_1c339_unique" unique ("workspace_id", "source_entity_type", "source_entity_id", "definition_id", "target_entity_id");`,
+    );
+    this.addSql(
+      `create index "project_custom_fields_index" on "project" using gin ("custom_fields");`,
+    );
+    this.addSql(
+      `create or replace function "project_delete_custom_field_references_fn"() returns trigger as $$ begin delete from public.custom_field_reference where workspace_id = old.workspace_id and source_entity_type = 'project' and source_entity_id = old.id;     if exists (select 1 from public.workspace where id = old.workspace_id) and exists (select 1 from public.custom_field_reference where workspace_id = old.workspace_id and target_entity_type = 'project' and target_entity_id = old.id) then
+      raise exception 'Entity is referenced by a custom field' using errcode = '23503';     end if;     return old; end; $$ language plpgsql;`,
+    );
+    this.addSql(
+      `create trigger "delete_custom_field_references" BEFORE DELETE on "project" for each ROW execute function "project_delete_custom_field_references_fn"();`,
+    );
+    this.addSql(
+      `create index "issue_custom_fields_index" on "issue" using gin ("custom_fields");`,
+    );
+    this.addSql(
+      `create or replace function "issue_delete_custom_field_references_fn"() returns trigger as $$ begin delete from public.custom_field_reference where workspace_id = old.workspace_id and source_entity_type = 'issue' and source_entity_id = old.id;     if exists (select 1 from public.workspace where id = old.workspace_id) and exists (select 1 from public.custom_field_reference where workspace_id = old.workspace_id and target_entity_type = 'issue' and target_entity_id = old.id) then
+      raise exception 'Entity is referenced by a custom field' using errcode = '23503';     end if;     return old; end; $$ language plpgsql;`,
+    );
+    this.addSql(
+      `create trigger "delete_custom_field_references" BEFORE DELETE on "issue" for each ROW execute function "issue_delete_custom_field_references_fn"();`,
+    );
+    this.addSql(
+      `alter table "custom_field_definition" add constraint "custom_field_definition_workspace_id_foreign" foreign key ("workspace_id") references "workspace" ("id") on delete cascade;`,
+    );
+    this.addSql(
+      `alter table "custom_field_definition" add constraint "custom_field_definition_key_check" check (key ~ '^[a-z][a-z0-9_]{0,63}$');`,
+    );
+    this.addSql(
+      `alter table "custom_field_definition" add constraint "custom_field_definition_type_check" check ("type" in ('text', 'text_list', 'textarea', 'integer', 'integer_list', 'decimal', 'decimal_list', 'boolean', 'date', 'date_list', 'datetime', 'datetime_list', 'url', 'url_list', 'money', 'json', 'entity_reference', 'entity_reference_list'));`,
+    );
+    this.addSql(
+      `create or replace function "custom_field_definition_set_updated_at_fn"() returns trigger as $$ begin new."updated_at" := statement_timestamp(); return new; end; $$ language plpgsql;`,
+    );
+    this.addSql(
+      `create trigger "set_updated_at" BEFORE UPDATE on "custom_field_definition" for each ROW execute function "custom_field_definition_set_updated_at_fn"();`,
+    );
+    this.addSql(
+      `alter table "custom_field_definition" enable row level security;`,
+    );
+    this.addSql(
+      `create policy "custom_field_definition_all_policy" on "custom_field_definition" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`,
+    );
+    this.addSql(
+      `alter table "custom_field_reference" add constraint "custom_field_reference_workspace_id_foreign" foreign key ("workspace_id") references "workspace" ("id") on delete cascade;`,
+    );
+    this.addSql(
+      `alter table "custom_field_reference" add constraint "custom_field_reference_definition_id_workspace_id_foreign" foreign key ("definition_id", "workspace_id") references "custom_field_definition" ("id", "workspace_id") on update no action on delete cascade;`,
+    );
+    this.addSql(
+      `create or replace function "custom_field_reference_set_updated_at_fn"() returns trigger as $$ begin new."updated_at" := statement_timestamp(); return new; end; $$ language plpgsql;`,
+    );
+    this.addSql(
+      `create trigger "set_updated_at" BEFORE UPDATE on "custom_field_reference" for each ROW execute function "custom_field_reference_set_updated_at_fn"();`,
+    );
+    this.addSql(
+      `alter table "custom_field_reference" enable row level security;`,
+    );
+    this.addSql(
+      `create policy "custom_field_reference_all_policy" on "custom_field_reference" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`,
+    );
+    this.addSql(
+      `create table "custom_field_deletion" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "workspace_id" uuid not null, "entity_type" text not null, primary key ("id"));`,
+    );
+    this.addSql(
+      `alter table "custom_field_deletion" add constraint "custom_field_deletion_workspace_id_foreign" foreign key ("workspace_id") references "workspace" ("id") on delete cascade;`,
+    );
+    this.addSql(
+      `create or replace function "custom_field_deletion_set_updated_at_fn"() returns trigger as $$ begin new."updated_at" := statement_timestamp(); return new; end; $$ language plpgsql;`,
+    );
+    this.addSql(
+      `create trigger "set_updated_at" BEFORE UPDATE on "custom_field_deletion" for each ROW execute function "custom_field_deletion_set_updated_at_fn"();`,
+    );
+    this.addSql(
+      `alter table "custom_field_deletion" enable row level security;`,
+    );
+    this.addSql(
+      `create policy "custom_field_deletion_all_policy" on "custom_field_deletion" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`,
+    );
   }
 
   override down(): void | Promise<void> {
+    this.addSql(
+      `drop trigger if exists "set_updated_at" on "custom_field_deletion";`,
+    );
+    this.addSql(
+      `drop function if exists "custom_field_deletion_set_updated_at_fn"();`,
+    );
+    this.addSql(`drop table if exists "custom_field_deletion" cascade;`);
+    this.addSql(
+      `alter table "custom_field_reference" drop constraint "custom_field_reference_definition_id_workspace_id_foreign";`,
+    );
+    this.addSql(
+      `drop trigger if exists "set_updated_at" on "custom_field_definition";`,
+    );
+    this.addSql(
+      `drop function if exists "custom_field_definition_set_updated_at_fn"();`,
+    );
+    this.addSql(`drop table if exists "custom_field_definition" cascade;`);
+    this.addSql(
+      `drop trigger if exists "set_updated_at" on "custom_field_reference";`,
+    );
+    this.addSql(
+      `drop function if exists "custom_field_reference_set_updated_at_fn"();`,
+    );
+    this.addSql(`drop table if exists "custom_field_reference" cascade;`);
+    this.addSql(`drop index "issue_custom_fields_index";`);
+    this.addSql(
+      `drop trigger if exists "delete_custom_field_references" on "issue";`,
+    );
+    this.addSql(
+      `drop function if exists "issue_delete_custom_field_references_fn"();`,
+    );
+    this.addSql(`drop index "project_custom_fields_index";`);
+    this.addSql(
+      `drop trigger if exists "delete_custom_field_references" on "project";`,
+    );
+    this.addSql(
+      `drop function if exists "project_delete_custom_field_references_fn"();`,
+    );
     this.addSql(
       `alter table "system_account" drop constraint "system_account_created_by_id_foreign";`,
     );

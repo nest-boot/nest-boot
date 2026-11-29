@@ -15,6 +15,11 @@ import {
   WorkspaceInvitation,
   WorkspaceMember,
 } from '@nest-boot/auth';
+import {
+  CustomFieldDefinition,
+  CustomFieldDeletion,
+  CustomFieldReference,
+} from '@nest-boot/custom-field';
 import { BaseEntity, getDatabaseConfig } from '@nest-boot/database';
 import { Jwk } from '@nest-boot/jwt';
 
@@ -46,6 +51,9 @@ describe('example native RLS migrations with PGlite', () => {
       instance.getMetadata(Workspace),
       instance.getMetadata(WorkspaceMember),
       instance.getMetadata(WorkspaceInvitation),
+      instance.getMetadata(CustomFieldDefinition),
+      instance.getMetadata(CustomFieldDeletion),
+      instance.getMetadata(CustomFieldReference),
       instance.getMetadata(IssueSequence),
       instance.getMetadata(Issue),
       instance.getMetadata(WorkflowState),
@@ -75,6 +83,9 @@ describe('example native RLS migrations with PGlite', () => {
         metadataCache,
         entities: [
           ...authEntities,
+          CustomFieldDefinition,
+          CustomFieldDeletion,
+          CustomFieldReference,
           Jwk,
           ...workspaceEntities,
           IssueSequence,
@@ -309,6 +320,9 @@ describe('example native RLS migrations with PGlite', () => {
       'agent_skill_all_policy',
       'api_key_all_policy',
       'comment_all_policy',
+      'custom_field_definition_all_policy',
+      'custom_field_deletion_all_policy',
+      'custom_field_reference_all_policy',
       'file_all_policy',
       'file_deletion_delete_policy',
       'file_deletion_select_policy',
