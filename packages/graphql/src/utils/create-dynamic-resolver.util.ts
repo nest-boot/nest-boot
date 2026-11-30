@@ -140,6 +140,7 @@ type InjectableReplaceOptions = Parameters<NestContainer["replace"]>[1] &
 let nextDynamicResolverId = 0;
 let schemaFactoryHookInstalled = false;
 let containerReplaceHookInstalled = false;
+let cachedNoTargetBucket: (() => void)[] | undefined;
 const injectableOverridesByModules = new WeakMap<
   ModulesContainer,
   Map<unknown, InjectableReplaceOptions>
@@ -157,18 +158,27 @@ const savedDynamicMetadataByClass = new WeakMap<
 >();
 
 /**
- * Finds the shared `NO_TARGET_METADATA` callback array in `@nestjs/graphql` `LazyMetadataStorage`.
- * @returns Mutable callback array when allocated by `@nestjs/graphql`, otherwise `undefined`.
+ * Resolves and caches the shared `NO_TARGET_METADATA` callback array in `@nestjs/graphql`
+ * `LazyMetadataStorage`.
+ * @returns Mutable `NO_TARGET_METADATA` callback array.
  */
-function getNoTargetMetadataBucket(): (() => void)[] | undefined {
+function getNoTargetMetadataBucket(): (() => void)[] {
+  if (cachedNoTargetBucket) {
+    return cachedNoTargetBucket;
+  }
+  LazyMetadataStorage.store(() => undefined);
   const lazyStorage =
     LazyMetadataStorage as unknown as LazyMetadataStorageInternal;
+  let resolvedBucket: (() => void)[] = [];
   for (const [key, bucket] of lazyStorage.lazyMetadataByTarget.entries()) {
     if (typeof key === "symbol" && key.description === "NO_TARGET_METADATA") {
-      return bucket;
+      resolvedBucket = bucket;
+      break;
     }
   }
-  return undefined;
+  resolvedBucket.pop();
+  cachedNoTargetBucket = resolvedBucket;
+  return resolvedBucket;
 }
 
 /**
@@ -180,19 +190,12 @@ function ensureSchemaFactoryHook(): void {
   if (schemaFactoryHookInstalled) {
     return;
   }
-  const proto = (
-    GraphQLSchemaFactory as unknown as {
-      prototype?: {
-        create?: (
-          resolvers: readonly unknown[],
-          ...rest: unknown[]
-        ) => Promise<unknown>;
-      };
-    }
-  ).prototype;
-  if (!proto || typeof proto.create !== "function") {
-    return;
-  }
+  const proto = GraphQLSchemaFactory.prototype as unknown as {
+    create: (
+      resolvers: readonly unknown[],
+      ...rest: unknown[]
+    ) => Promise<unknown>;
+  };
   const originalCreate = proto.create;
   let pendingSchemaBuild: Promise<void> = Promise.resolve();
   schemaFactoryHookInstalled = true;
@@ -211,7 +214,7 @@ function ensureSchemaFactoryHook(): void {
     const activeRuntimeTargets: Type[] = [];
     const placeholderCleanups: (() => void)[] = [];
     try {
-      for (const candidate of Array.isArray(resolvers) ? resolvers : []) {
+      for (const candidate of resolvers) {
         if (typeof candidate === "function") {
           if (runtimeResolvers.has(candidate as Type)) {
             activeRuntimeTargets.push(candidate as Type);
@@ -245,20 +248,14 @@ function ensureContainerReplaceHook(): void {
   if (containerReplaceHookInstalled) {
     return;
   }
-  const proto = (
-    NestContainer as unknown as {
-      prototype?: {
-        replace?: (
-          toReplace: unknown,
-          options: InjectableReplaceOptions,
-        ) => void;
-      };
-    }
-  ).prototype;
-  if (!proto || typeof proto.replace !== "function") {
-    return;
-  }
-  const originalReplace = proto.replace;
+  const proto = NestContainer.prototype as unknown as {
+    replace: (
+      this: NestContainer,
+      toReplace: unknown,
+      options: InjectableReplaceOptions,
+    ) => void;
+  };
+  const replaceFn = proto.replace;
   containerReplaceHookInstalled = true;
   proto.replace = function (
     this: NestContainer,
@@ -281,7 +278,7 @@ function ensureContainerReplaceHook(): void {
       }
       overrides.set(toReplace, options);
     }
-    originalReplace.call(this, toReplace, options);
+    replaceFn.call(this, toReplace, options);
   };
 }
 
@@ -418,9 +415,6 @@ function ensurePlaceholderResolverTypeMetadata(placeholder: Type): () => void {
   );
 
   const hadCollection = storageMap.has(placeholder);
-  if (storageMap.get(placeholder)?.resolver) {
-    return () => undefined;
-  }
   typeStorage.addResolverMetadata({
     target: placeholder,
     typeFn: inherited.typeFn,
@@ -732,8 +726,8 @@ export function createDynamicResolver<
       });
       Reflect.defineMetadata(ENTRY_PROVIDER_WATERMARK, true, runtimeResolver);
 
-      const preExistingNoTarget = getNoTargetMetadataBucket();
-      const noTargetStart = preExistingNoTarget?.length ?? 0;
+      const noTargetBucket = getNoTargetMetadataBucket();
+      const noTargetStart = noTargetBucket.length;
 
       try {
         for (const decorator of decorators) {
@@ -754,12 +748,8 @@ export function createDynamicResolver<
           lazyStorage.lazyMetadataByTarget.delete(runtimeResolver);
           capturedCallbacks.push(...targetCallbacks);
         }
-        const postDecorateNoTarget = getNoTargetMetadataBucket();
-        if (
-          postDecorateNoTarget &&
-          postDecorateNoTarget.length > noTargetStart
-        ) {
-          capturedCallbacks.push(...postDecorateNoTarget.splice(noTargetStart));
+        if (noTargetBucket.length > noTargetStart) {
+          capturedCallbacks.push(...noTargetBucket.splice(noTargetStart));
         }
         if (capturedCallbacks.length > 0) {
           dynamicCallbacksByClass.set(runtimeResolver, capturedCallbacks);
@@ -809,10 +799,6 @@ export function createDynamicResolver<
             originalWrapper.instance,
             runtimeResolver.prototype as object,
           );
-        } else {
-          originalWrapper.instance = Object.create(
-            runtimeResolver.prototype as object,
-          ) as TResolver;
         }
         registerClassRef(runtimeResolver);
         hostModule.assignControllerUniqueId(runtimeResolver);
@@ -887,9 +873,8 @@ export function createDynamicResolver<
 
         invalidateModuleRefCaches(modulesContainer);
       } catch (error) {
-        const postCatchNoTarget = getNoTargetMetadataBucket();
-        if (postCatchNoTarget && postCatchNoTarget.length > noTargetStart) {
-          postCatchNoTarget.splice(noTargetStart);
+        if (noTargetBucket.length > noTargetStart) {
+          noTargetBucket.splice(noTargetStart);
         }
         dynamicCallbacksByClass.delete(runtimeResolver);
         savedDynamicMetadataByClass.delete(runtimeResolver);
