@@ -54,7 +54,7 @@ export type Scalars = {
   CommentFilter: { input: any; output: any };
   /**
    * A filter for CustomFieldDefinition that accepts MongoDB query syntax.
-   * Supported fields: key, name, type, created_at, updated_at
+   * Supported fields: key, name, type
    */
   CustomFieldDefinitionFilter: { input: any; output: any };
   /** A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format. */

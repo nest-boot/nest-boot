@@ -33,13 +33,13 @@ export const customFieldDefinitionConnectionDefinition: ConnectionBuildResult<Cu
       replacement: "createdAt",
       type: "date",
       sortable: true,
-      filterable: true,
+      filterable: false,
     })
     .addField({
       field: "updated_at",
       replacement: "updatedAt",
       type: "date",
       sortable: true,
-      filterable: true,
+      filterable: false,
     })
     .build();
