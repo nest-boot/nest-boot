@@ -17,8 +17,11 @@ export function validateValue(
   rules: CustomFieldValidations,
   value: JsonValue,
 ): void {
-  if (!customFieldValueSchemas[type].safeParse(value).success) {
-    throw new BadRequestException(`Invalid ${type} value`);
+  const result = customFieldValueSchemas[type].safeParse(value);
+  if (!result.success) {
+    const path = result.error.issues[0]?.path;
+    const location = path?.length ? ` at ${JSON.stringify(path)}` : "";
+    throw new BadRequestException(`Invalid ${type} value${location}`);
   }
   const violation = getCustomFieldRuleViolation(type, rules, value);
   if (violation) {

@@ -1,9 +1,12 @@
 import { z } from "zod";
 
+import { findInvalidJsonString } from "../utils/find-invalid-json-string.util.js";
+import { postgresStringSchema } from "./postgres-string.schema.js";
+
 const utf8 = new TextEncoder();
-const text = z
-  .string()
-  .refine((value) => utf8.encode(value).length <= 64 * 1024);
+const text = postgresStringSchema.refine(
+  (value) => utf8.encode(value).length <= 64 * 1024,
+);
 const serializedSize = (value: unknown) =>
   utf8.encode(JSON.stringify(value)).length;
 
@@ -19,8 +22,7 @@ export const scalarSchemas = {
   boolean: z.boolean(),
   date: z.iso.date(),
   datetime: z.iso.datetime({ offset: true }).pipe(text),
-  url: z
-    .string()
+  url: postgresStringSchema
     .refine((value) => utf8.encode(value).length <= 2048)
     .pipe(z.url({ protocol: /^(https?|mailto|sms|tel)$/ })),
   money: z
@@ -29,7 +31,19 @@ export const scalarSchemas = {
       currency: z.string().regex(/^[A-Z]{3}$/),
     })
     .refine((value) => serializedSize(value) <= 64 * 1024),
-  json: z.json().refine((value) => serializedSize(value) <= 128 * 1024),
+  json: z
+    .json()
+    .superRefine((value, ctx) => {
+      const path = findInvalidJsonString(value);
+      if (path) {
+        ctx.addIssue({
+          code: "custom",
+          path,
+          message: "Invalid PostgreSQL string",
+        });
+      }
+    })
+    .refine((value) => serializedSize(value) <= 128 * 1024),
 };
 
 /**

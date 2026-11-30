@@ -1,4 +1,5 @@
 import { CustomFieldType as T } from "../enums/custom-field-type.enum.js";
+import type { JsonValue } from "../types/json-value.type.js";
 import { parseValidations } from "./parse-validations.util.js";
 import { validateValue } from "./validate-value.util.js";
 
@@ -130,4 +131,32 @@ it("requires nonempty text and lists while preserving valid falsy and JSON value
   validateValue(T.BOOLEAN, { required: true }, false);
   validateValue(T.JSON, { required: true }, []);
   validateValue(T.JSON, { required: true }, "");
+});
+
+it.each(["\0", "\uD800", "\uDC00"])(
+  "rejects characters PostgreSQL cannot store (%j)",
+  (character) => {
+    const text = `before${character}after`;
+    const url = `https://example.org/${text}`;
+    for (const [type, value] of [
+      [T.TEXT, text],
+      [T.TEXTAREA, text],
+      [T.TEXT_LIST, [text]],
+      [T.URL, url],
+      [T.URL_LIST, [url]],
+      [T.JSON, text],
+      [T.JSON, { nested: [text] }],
+      [T.JSON, { nested: [{ [text]: true }] }],
+    ] satisfies [T, JsonValue][]) {
+      expect(() => {
+        validateValue(type, {}, value);
+      }).toThrow();
+    }
+  },
+);
+
+it("preserves supplementary Unicode characters and literal escape sequences", () => {
+  const text = "😀\\u0000\\ud800";
+  validateValue(T.TEXT, {}, text);
+  validateValue(T.JSON, {}, { [text]: [text, null] });
 });

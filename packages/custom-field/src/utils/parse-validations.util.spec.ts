@@ -49,3 +49,16 @@ it("rejects invalid definition rules before a value is written", () => {
     }),
   ).toThrow();
 });
+
+it("rejects invalid PostgreSQL strings in stored definition rules", () => {
+  for (const rules of [
+    { regex: "\0" },
+    { options: [{ id: "\uD800", label: "label" }] },
+    { options: [{ id: "id", label: "\0" }] },
+    { options: [{ id: "id", label: "label", color: "\uDC00" }] },
+  ]) {
+    expect(() => parseValidations(T.TEXT, rules)).toThrow(
+      "Invalid custom field validations",
+    );
+  }
+});

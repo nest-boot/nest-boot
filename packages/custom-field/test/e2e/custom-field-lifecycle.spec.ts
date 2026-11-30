@@ -400,6 +400,30 @@ it("rejects invalid changes and keeps definition management scoped to the worksp
   ).rejects.toMatchObject({ status: 403 });
 });
 
+it("rejects invalid database strings before storing a definition or owner value", async () => {
+  const { em, issue, service, definitionInput } = await fixture();
+  await expect(
+    service.createDefinition({ ...definitionInput, name: "bad\0name" }),
+  ).rejects.toMatchObject({ status: 400 });
+  const definition = await service.createDefinition({
+    ...definitionInput,
+    type: CustomFieldType.JSON,
+  });
+  await expect(
+    service.updateDefinition({ id: definition.id, description: "\uDC00" }),
+  ).rejects.toMatchObject({ status: 400 });
+  for (const value of [{ nested: ["\uD800"] }, { nested: [{ "k\0": true }] }]) {
+    await expect(
+      em.transactional((tx) =>
+        service.apply(tx, issue, "update", [{ key: definition.key, value }]),
+      ),
+    ).rejects.toMatchObject({
+      status: 400,
+      message: expect.stringContaining('at ["nested",0'),
+    });
+  }
+});
+
 it.each([CustomFieldType.TEXT, CustomFieldType.TEXT_LIST])(
   "rejects combining options and regex when creating or updating a %s definition",
   async (type) => {

@@ -2,6 +2,7 @@ import { WorkspaceRole } from "@nest-boot/auth";
 import { z } from "zod";
 
 import { customFieldKeySchema } from "./custom-field-key.schema.js";
+import { postgresStringSchema } from "./postgres-string.schema.js";
 
 // Auth populates the role enum during application startup.
 const roles = z
@@ -17,9 +18,9 @@ const roles = z
 
 export const customFieldDefinitionSchema = z.strictObject({
   key: customFieldKeySchema,
-  name: z.string().trim().min(1).max(240),
-  description: z.string().max(4096).nullish(),
+  name: postgresStringSchema.trim().min(1).max(240),
+  description: postgresStringSchema.max(4096).nullish(),
   readRoles: roles,
   writeRoles: roles,
-  position: z.string().max(256).nullish(),
+  position: postgresStringSchema.max(256).nullish(),
 });
