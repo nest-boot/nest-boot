@@ -24,6 +24,7 @@ import { CustomFieldDeletion } from "../../src/entities/custom-field-deletion.en
 import { CustomFieldType } from "../../src/enums/custom-field-type.enum.js";
 import { CustomFieldRetentionScheduler } from "../../src/schedulers/custom-field-retention.scheduler.js";
 import { CustomFieldService } from "../../src/services/custom-field.service.js";
+import type { CustomFieldOwnerClass } from "../../src/types/custom-field-owner-class.type.js";
 import { createCustomFieldResolver } from "../../src/utils/create-custom-field-resolver.util.js";
 import { createCustomFieldRootResolver } from "../../src/utils/create-custom-field-root-resolver.util.js";
 import { mixinCustomFields } from "../../src/utils/mixin-custom-fields.util.js";
@@ -36,6 +37,12 @@ class Issue extends mixinCustomFields(BaseEntity) {
 
   @Property({ type: t.datetime, nullable: true })
   deletedAt: Date | null = null;
+}
+
+@Entity()
+class WorkspaceItem extends mixinCustomFields(BaseEntity) {
+  @ManyToOne(() => Workspace, { ref: true, primary: true })
+  workspace!: Ref<Workspace>;
 }
 
 let orm: MikroORM;
@@ -56,6 +63,7 @@ beforeAll(async () => {
       ...entities,
       ...workspaceEntities,
       Issue,
+      WorkspaceItem,
       CustomFieldDefinition,
       CustomFieldDeletion,
     ],
@@ -87,7 +95,7 @@ async function fixture() {
   vi.spyOn(auth, "authorize").mockImplementation(
     ability.authorize.bind(ability),
   );
-  const owners = new Map([["Issue", Issue]]);
+  const owners = new Map<string, CustomFieldOwnerClass>([["Issue", Issue]]);
   const service = new CustomFieldService(
     new ConnectionManager(em),
     em,
@@ -295,6 +303,45 @@ it("hides a deleted definition immediately and purges its values in batches", as
   }
   expect(await clean.count(CustomFieldDeletion, { id: removed.id })).toBe(0);
   expect(await clean.count(CustomFieldDeletion, { id: pending.id })).toBe(1);
+});
+
+it("only updates the selected workspace when owners share a local ID", async () => {
+  const { em, workspace, service, owners } = await fixture();
+  owners.set("WorkspaceItem", WorkspaceItem);
+  const otherWorkspace = em.create(Workspace, { name: "Other workspace" });
+  const deletion = em.create(CustomFieldDeletion, {
+    workspace,
+    ownerType: "WorkspaceItem",
+  });
+  const item = em.create(WorkspaceItem, {
+    workspace,
+    customFields: { [deletion.id]: 1 },
+  });
+  const updatedAt = new Date("2020-01-01T00:00:00Z");
+  em.create(WorkspaceItem, {
+    id: item.id,
+    workspace: otherWorkspace,
+    updatedAt,
+  });
+  await em.flush();
+
+  await service.purgeDeletedFields();
+
+  const clean = em.fork();
+  expect(
+    (
+      await clean.findOneOrFail(WorkspaceItem, {
+        id: item.id,
+        workspace: workspace.id,
+      })
+    ).customFields,
+  ).toEqual({});
+  const other = await clean.findOneOrFail(WorkspaceItem, {
+    id: item.id,
+    workspace: otherWorkspace.id,
+  });
+  expect(other.updatedAt).toEqual(updatedAt);
+  expect(await clean.count(CustomFieldDeletion, { id: deletion.id })).toBe(0);
 });
 
 it("rejects invalid changes and keeps definition management scoped to the workspace", async () => {

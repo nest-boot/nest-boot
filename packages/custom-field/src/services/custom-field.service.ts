@@ -263,7 +263,10 @@ export class CustomFieldService {
         .createQueryBuilder(registered)
         .with("cleanup_batch", batch, { columns: ["owner_id"] })
         .update({ customFields: raw("?? - ?::text", [column, deletion.id]) })
-        .where({ id: { $in: raw("select owner_id from cleanup_batch") } })
+        .where({
+          workspace: deletion.workspace.id,
+          id: { $in: raw("select owner_id from cleanup_batch") },
+        })
         // An explicit RETURNING prevents MikroORM from returning the raw-updated JSON.
         .returning("id")
         .execute("run");
