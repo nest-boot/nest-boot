@@ -186,6 +186,24 @@ it("pages definitions in position and ID order and combines key filters with sea
   ).toEqual([]);
 });
 
+it("allows the next write on the same manager after a conflicting create", async () => {
+  const { em, service, definitionInput } = await fixture();
+  await service.createDefinition(definitionInput);
+  await expect(service.createDefinition(definitionInput)).rejects.toMatchObject(
+    { status: 409 },
+  );
+  const next = await service.createDefinition({
+    ...definitionInput,
+    key: "priority",
+  });
+  expect(
+    await em
+      .fork()
+      .count(CustomFieldDefinition, { workspace: next.workspace.id }),
+  ).toBe(2);
+  expect(next.key).toBe("priority");
+});
+
 it("keeps the caller's definition unchanged after a conflicting rename", async () => {
   const { em, service, definitionInput } = await fixture();
   const estimate = await service.createDefinition(definitionInput);

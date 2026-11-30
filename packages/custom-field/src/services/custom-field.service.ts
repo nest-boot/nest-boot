@@ -146,9 +146,14 @@ export class CustomFieldService {
       validations: parseValidations(type, validations ?? {}),
     };
     this.validateAccess(data);
-    const d = this.em.create(CustomFieldDefinition, data);
-    await this.saveDefinition(this.em, d);
-    return d;
+    return await this.em.transactional(
+      async (em) => {
+        const definition = em.create(CustomFieldDefinition, data);
+        await this.saveDefinition(em, definition);
+        return definition;
+      },
+      { clear: true },
+    );
   }
   private validateAccess({
     readRoles,
