@@ -967,6 +967,9 @@ importers:
       '@nest-boot/graphql':
         specifier: workspace:^
         version: link:../graphql
+      '@nest-boot/schedule':
+        specifier: workspace:^
+        version: link:../schedule
       '@nest-boot/tsconfig':
         specifier: workspace:^
         version: link:../tsconfig

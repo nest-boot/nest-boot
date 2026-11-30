@@ -22,12 +22,10 @@ import { LoggerDynamicModule } from './modules/logger.module.js';
 import { MastraDynamicModule } from './modules/mastra.module.js';
 import { ScheduleDynamicModule } from './modules/schedule.module.js';
 import { StorageDynamicModule } from './modules/storage.module.js';
-import { CustomFieldRetentionScheduler } from './schedulers/custom-field-retention.scheduler.js';
 
 /** 服务端公共基础设施模块。 */
 @Global()
 @Module({
-  providers: [CustomFieldRetentionScheduler],
   imports: [
     CommandModule,
     RequestContextModule,

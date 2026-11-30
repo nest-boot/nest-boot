@@ -15,6 +15,7 @@ import {
   CustomFieldRootResolver,
 } from "./custom-field.resolver.js";
 import { CustomFieldService } from "./custom-field.service.js";
+import { CustomFieldRetentionScheduler } from "./custom-field-retention.scheduler.js";
 import { CustomFieldDefinition } from "./entities/custom-field-definition.entity.js";
 import { CustomFieldDeletion } from "./entities/custom-field-deletion.entity.js";
 import { CustomFieldReference } from "./entities/custom-field-reference.entity.js";
@@ -44,6 +45,7 @@ class CustomFieldFeatureModule {}
       useFactory: createCustomFieldRootResolver,
     },
     CustomFieldOwnerResolver,
+    CustomFieldRetentionScheduler,
     CustomFieldService,
   ],
   exports: [CustomFieldService],

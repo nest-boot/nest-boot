@@ -90,6 +90,8 @@ Pass `customFields: [{ key, value }]` on the resource’s create or update mutat
 Updates patch the supplied keys. Omit the list to keep existing values, or pass
 `value: null` to clear an optional field. Read a value with `customField(key: ...)`
 or several values with `customFields(keys: ...)`.
+Deleting a definition hides its values immediately. The custom field module’s
+hourly cleanup job removes those stored values when the schedule worker runs.
 
 Markdown image promotion creates a File and validates its required fields. If
 your workspace requires a File custom field, use `createFile` to supply its value,

@@ -1,13 +1,14 @@
-import { CustomFieldService } from '@nest-boot/custom-field';
-import { Cron } from '@nest-boot/schedule';
-import { Injectable } from '@nestjs/common';
+import { Cron } from "@nest-boot/schedule";
+import { Injectable } from "@nestjs/common";
+
+import { CustomFieldService } from "./custom-field.service.js";
 
 @Injectable()
 export class CustomFieldRetentionScheduler {
   constructor(private readonly customFieldService: CustomFieldService) {}
 
-  @Cron('0 * * * *', {
-    timezone: 'UTC',
+  @Cron("0 * * * *", {
+    timezone: "UTC",
     attempts: 3,
     removeOnComplete: true,
     removeOnFail: 100,
