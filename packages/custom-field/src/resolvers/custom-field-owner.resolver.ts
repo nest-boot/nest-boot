@@ -16,7 +16,14 @@ export class CustomFieldOwnerResolver {
     const [field] = await this.customFieldService.read(owner, [key]);
     return field;
   }
-  @ResolveField(() => [CustomField], { nullable: "items" })
+  @ResolveField(() => [CustomField], {
+    nullable: "items",
+    complexity: ({ args, childComplexity }) => {
+      const count = Array.isArray(args.keys) ? args.keys.length : 0;
+      // During settlement the rate limiter charges child fields as they resolve.
+      return Math.max(1, count * (1 + childComplexity));
+    },
+  })
   customFields(
     @Parent() owner: CustomFieldOwner,
     @Args("keys", { type: () => [String] }) keys: string[],

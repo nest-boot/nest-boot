@@ -4049,6 +4049,38 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expect(filled.body.data.createProject.customField.value).toBe('S');
   });
 
+  it('prices batch custom field reads by key and settles only executed child fields', async () => {
+    const owner = await createAuthenticatedUser('Field cost owner');
+    const workspace = await createWorkspace(owner, 'Field costs');
+    const scope = { workspaceId: workspace.id, cookies: owner.cookies };
+    const setup = await gql(
+      `mutation {
+      createCustomFieldDefinition(input:{ownerType:PROJECT,key:"size",name:"Size",type:TEXT}) { id }
+      createProject(input:{name:"Release"}) { id }
+    }`,
+      scope,
+    );
+    expectNoGraphQLErrors(setup);
+    const variables = { id: setup.body.data.createProject.id as string };
+    for (const [selection, requested, actual] of [
+      ['customField(key:"size"){value}', 2, 2],
+      ['customFields(keys:["size"]){value}', 2, 2],
+      ['customFields(keys:[]){definition{key}}', 2, 2],
+      ['customFields(keys:["size","missing","size"]){value}', 4, 4],
+      ['customFields(keys:["size","missing","size"]){definition{key}}', 7, 6],
+    ] as const) {
+      const result = await gql(
+        `query($id:ID!){project(id:$id){${selection}}}`,
+        { ...scope, variables },
+      );
+      expectNoGraphQLErrors(result);
+      expect(result.body.extensions.cost).toMatchObject({
+        requestedQueryCost: requested,
+        actualQueryCost: actual,
+      });
+    }
+  });
+
   it('accepts required custom fields from a service account with direct grants and rejects empty values', async () => {
     const owner = await createAuthenticatedUser('Required field owner');
     const workspace = await createWorkspace(owner, 'Required fields');

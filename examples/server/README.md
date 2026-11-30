@@ -108,7 +108,12 @@ Updates patch the supplied keys. Omit the list to keep existing values, or pass
 or several values with `customFields(keys: ...)`. Both check read access to the
 specific resource in the selected workspace and apply each field definition’s role policy.
 Deleting a definition hides its values immediately. The custom field module’s
-hourly cleanup job removes those stored values when the schedule worker runs.
+hourly cleanup job removes stored values for owner types registered with that worker.
+Removing a `forFeature` registration preserves definitions, values, and pending cleanup
+tasks. Registering the same owner type again resumes cleanup. When permanently retiring
+an owner type, clean up its data and pending tasks in the application migration.
+Batch reads charge one point per requested key (at least one point for an empty list),
+plus the cost of selected child fields.
 
 Field limits follow [Shopify metafield limits](https://shopify.dev/docs/apps/build/metafields/metafield-limits).
 Text fields accept 64 KiB of UTF-8, URLs 2 KiB, and serialized JSON 128 KiB.

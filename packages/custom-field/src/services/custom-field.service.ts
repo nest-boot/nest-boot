@@ -201,18 +201,22 @@ export class CustomFieldService {
   }
   /** Drain up to 100 short transactions per run so unrelated edits can proceed between batches. */
   async purgeDeletedFields(): Promise<void> {
+    const ownerTypes = [...this.owners.keys()];
+    if (!ownerTypes.length) {
+      return;
+    }
     for (let batch = 0; batch < 100; batch++) {
-      if (!(await this.purgeDeletionBatch())) {
+      if (!(await this.purgeDeletionBatch(ownerTypes))) {
         return;
       }
     }
   }
 
-  private async purgeDeletionBatch(): Promise<boolean> {
+  private async purgeDeletionBatch(ownerTypes: string[]): Promise<boolean> {
     return await this.em.transactional(async (em) => {
       const [deletion] = await em.find(
         CustomFieldDeletion,
-        {},
+        { ownerType: { $in: ownerTypes } },
         {
           orderBy: { id: "asc" },
           lockMode: LockMode.PESSIMISTIC_PARTIAL_WRITE,

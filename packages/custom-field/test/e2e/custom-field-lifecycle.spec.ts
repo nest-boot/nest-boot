@@ -94,6 +94,7 @@ async function fixture() {
     workspace,
     issue,
     selectedWorkspace,
+    owners,
     member,
     ability,
     service,
@@ -151,8 +152,22 @@ it("creates, patches, renames and clears a persisted custom field", async () => 
 });
 
 it("hides a deleted definition immediately and purges its values in batches", async () => {
-  const { em, workspace, issue, service, resolver, fields, definitionInput } =
-    await fixture();
+  const {
+    em,
+    workspace,
+    issue,
+    service,
+    resolver,
+    fields,
+    definitionInput,
+    owners,
+  } = await fixture();
+  // This older task belongs to an owner missing from the worker's registry.
+  const pending = em.create(CustomFieldDeletion, {
+    workspace,
+    ownerType: "File",
+  });
+  await em.flush();
   const removed = await service.createDefinition(definitionInput);
   const kept = await service.createDefinition({
     ...definitionInput,
@@ -171,6 +186,10 @@ it("hides a deleted definition immediately and purges its values in batches", as
   expect(await fields.customField(issue, removed.key)).toBeNull();
   expect(await em.count(CustomFieldDeletion, { id: removed.id })).toBe(1);
   const scheduler = new CustomFieldRetentionScheduler(service);
+  owners.clear();
+  await scheduler.purgeDeletedFields();
+  expect(await em.count(CustomFieldDeletion, { id: removed.id })).toBe(1);
+  owners.set("Issue", Issue);
   await scheduler.purgeDeletedFields();
   const clean = em.fork();
   const rows = await clean.find(Issue, { workspace: workspace.id });
@@ -179,6 +198,7 @@ it("hides a deleted definition immediately and purges its values in batches", as
     expect(row.customFields).toEqual({ [kept.id]: 2 });
   }
   expect(await clean.count(CustomFieldDeletion, { id: removed.id })).toBe(0);
+  expect(await clean.count(CustomFieldDeletion, { id: pending.id })).toBe(1);
 });
 
 it("rejects invalid changes and keeps definition management scoped to the workspace", async () => {
