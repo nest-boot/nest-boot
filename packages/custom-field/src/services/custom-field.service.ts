@@ -3,7 +3,12 @@ import {
   LockMode,
   UniqueConstraintViolationException,
 } from "@mikro-orm/core";
-import { AuthContext, authorize, getAuthAbility } from "@nest-boot/auth";
+import {
+  AuthContext,
+  authorize,
+  getAuthAbility,
+  WorkspaceRole,
+} from "@nest-boot/auth";
 import {
   BadRequestException,
   ConflictException,
@@ -98,26 +103,55 @@ export class CustomFieldService {
     name,
     description,
     position,
+    readRoles,
+    writeRoles,
     validations,
   }: CustomFieldDefinitionInput) {
     getAuthAbility().authorizeUnrestricted(
       "manage",
       this.registration(ownerType),
     );
-    const d = this.em.create(CustomFieldDefinition, {
+    const data = {
       ...parseCustomFieldInput(customFieldDefinitionSchema, {
         key,
         name,
         description,
         position,
+        readRoles,
+        writeRoles,
       }),
       type,
       ownerType,
       workspace: this.workspace,
       validations: parseValidations(type, validations ?? {}),
-    });
+    };
+    this.validateAccess(data);
+    const d = this.em.create(CustomFieldDefinition, data);
     await this.saveDefinition(this.em, d);
     return d;
+  }
+  private validateAccess({
+    readRoles,
+    writeRoles,
+    validations,
+  }: {
+    readRoles?: WorkspaceRole[] | null;
+    writeRoles?: WorkspaceRole[] | null;
+    validations: CustomFieldDefinition["validations"];
+  }) {
+    if (readRoles && writeRoles?.some((role) => !readRoles.includes(role))) {
+      throw new BadRequestException("writeRoles must be a subset of readRoles");
+    }
+    const writable = writeRoles ?? readRoles;
+    if (
+      validations.required &&
+      writable &&
+      Object.values(WorkspaceRole).some((role) => !writable.includes(role))
+    ) {
+      throw new BadRequestException(
+        "Required custom fields must be writable by all workspace roles",
+      );
+    }
   }
   private async saveDefinition(em: EntityManager, d: CustomFieldDefinition) {
     try {
@@ -136,18 +170,20 @@ export class CustomFieldService {
   }: UpdateCustomFieldDefinitionInput) {
     return await this.em.transactional(async (em) => {
       const d = await this.lockManagedDefinition(id, em);
-      if (validations !== undefined) {
-        d.validations = parseValidations(d.type, validations ?? {});
-      }
-      Object.assign(
-        d,
-        parseCustomFieldInput(
+      const patch = {
+        ...parseCustomFieldInput(
           customFieldDefinitionSchema.partial(),
           Object.fromEntries(
-            Object.entries(fields).filter(([, v]) => v !== undefined),
+            Object.entries(fields).filter(([, value]) => value !== undefined),
           ),
         ),
-      );
+        validations:
+          validations === undefined
+            ? d.validations
+            : parseValidations(d.type, validations ?? {}),
+      };
+      this.validateAccess({ ...d, ...patch });
+      Object.assign(d, patch);
       await this.saveDefinition(em, d);
       return d;
     });
@@ -243,6 +279,13 @@ export class CustomFieldService {
     return loader;
   }
 
+  private matchesRoles(
+    allowed: WorkspaceRole[] | null,
+    roles: WorkspaceRole[],
+  ) {
+    return allowed == null || allowed.some((role) => roles.includes(role));
+  }
+
   async read(owner: CustomFieldOwner, keys: string[]) {
     const ownerType = this.ownerTypeOf(owner);
     if (owner.workspace.id !== this.workspace.id) {
@@ -252,17 +295,24 @@ export class CustomFieldService {
     parseCustomFieldInput(z.array(customFieldKeySchema).max(128), keys);
     const loader = this.definitionLoader(owner.workspace.id, ownerType);
     const definitions = await Promise.all(keys.map((key) => loader.load(key)));
-    return definitions.map((d) => (d ? describeCustomField(owner, d) : null));
+    const roles = this.authContext.member?.roles ?? [];
+    return definitions.map((d) =>
+      d && this.matchesRoles(d.readRoles, roles)
+        ? describeCustomField(owner, d)
+        : null,
+    );
   }
   /**
    * Applies a patch in the caller's owner transaction, including initial required fields.
    * @param em - Transaction holding the owner row.
    * @param owner - New or locked entity.
+   * @param action - Resource operation performed by the caller.
    * @param input - Changes addressed by definition ID or key.
    */
   async apply(
     em: EntityManager,
     owner: CustomFieldOwner,
+    action: "create" | "update",
     input: CustomFieldChange[],
   ) {
     const ownerType = this.ownerTypeOf(owner);
@@ -273,6 +323,11 @@ export class CustomFieldService {
       throw new ForbiddenException();
     }
     const changes = parseCustomFieldInput(changesSchema, input);
+    if (changes.length) {
+      authorize("read", owner, "customFields");
+      authorize(action, owner, "customFields");
+    }
+    const roles = this.authContext.member?.roles ?? [];
     const workspace = owner.workspace.id;
     const defs = await em.find(
       CustomFieldDefinition,
@@ -291,6 +346,12 @@ export class CustomFieldService {
         : byKey.get(key ?? "");
       if (!d || touched.has(d)) {
         throw new BadRequestException("Unknown or repeated custom field");
+      }
+      if (
+        !this.matchesRoles(d.readRoles, roles) ||
+        !this.matchesRoles(d.writeRoles, roles)
+      ) {
+        throw new ForbiddenException();
       }
       touched.add(d);
       if (value === null) {

@@ -97,7 +97,12 @@ export class ProjectService {
         createdBy: actor,
         updatedBy: actor,
       });
-      await this.customFieldService.apply(em, project, customFields ?? []);
+      await this.customFieldService.apply(
+        em,
+        project,
+        'create',
+        customFields ?? [],
+      );
       await em.persist(project).flush();
       return project;
     });
@@ -122,7 +127,12 @@ export class ProjectService {
           }
           const { customFields, ...fields } = input;
           if (customFields?.length) {
-            await this.customFieldService.apply(em, project, customFields);
+            await this.customFieldService.apply(
+              em,
+              project,
+              'update',
+              customFields,
+            );
           }
           return em.assign(
             project,

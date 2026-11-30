@@ -175,7 +175,12 @@ export class FileService {
           authorize('update', file);
           const { customFields, ...fields } = input;
           if (customFields?.length) {
-            await this.customFieldService.apply(em, file, customFields);
+            await this.customFieldService.apply(
+              em,
+              file,
+              'update',
+              customFields,
+            );
           }
           return em.assign(
             file,
@@ -284,7 +289,12 @@ export class FileService {
       createdBy: actor,
       updatedBy: actor,
     });
-    await this.customFieldService.apply(em, file, input.customFields ?? []);
+    await this.customFieldService.apply(
+      em,
+      file,
+      'create',
+      input.customFields ?? [],
+    );
     em.persist(file);
     return file;
   }

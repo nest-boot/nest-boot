@@ -1,3 +1,4 @@
+import { WorkspaceRole } from "@nest-boot/auth";
 import { Field, InputType } from "@nest-boot/graphql";
 import { GraphQLJSONObject } from "graphql-type-json";
 
@@ -14,5 +15,11 @@ export abstract class CustomFieldDefinitionInput {
     string,
     unknown
   > | null;
+  @Field(() => [WorkspaceRole], { nullable: true }) readRoles?:
+    | WorkspaceRole[]
+    | null;
+  @Field(() => [WorkspaceRole], { nullable: true }) writeRoles?:
+    | WorkspaceRole[]
+    | null;
   @Field(() => String, { nullable: true }) position?: string | null;
 }

@@ -6,7 +6,11 @@ import {
   Property,
   Unique,
 } from "@mikro-orm/decorators/legacy";
-import { Workspace, workspaceScopePolicy } from "@nest-boot/auth";
+import {
+  Workspace,
+  WorkspaceRole,
+  workspaceScopePolicy,
+} from "@nest-boot/auth";
 import { BaseEntity } from "@nest-boot/database";
 import { Field, HideField, ID, ObjectType } from "@nest-boot/graphql";
 import { GraphQLJSONObject } from "graphql-type-json";
@@ -42,6 +46,12 @@ export class CustomFieldDefinition extends BaseEntity {
   @Field(() => GraphQLJSONObject)
   @Property({ type: t.json, defaultRaw: "'{}'::jsonb" })
   validations: Opt<CustomFieldValidations> = {};
+  @Field(() => [WorkspaceRole], { nullable: true })
+  @Property({ type: t.array, nullable: true })
+  readRoles: WorkspaceRole[] | null = null;
+  @Field(() => [WorkspaceRole], { nullable: true })
+  @Property({ type: t.array, nullable: true })
+  writeRoles: WorkspaceRole[] | null = null;
   @Field(() => String, { nullable: true })
   @Property({ type: t.text, collation: "C", nullable: true })
   position: string | null = null;

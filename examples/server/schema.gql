@@ -482,8 +482,10 @@ input CreateCustomFieldDefinitionInput {
   name: String!
   ownerType: CustomFieldOwnerType!
   position: String
+  readRoles: [WorkspaceRole!]
   type: CustomFieldType!
   validations: JSONObject
+  writeRoles: [WorkspaceRole!]
 }
 
 input CreateFileInput {
@@ -615,9 +617,11 @@ type CustomFieldDefinition {
   name: String!
   ownerType: CustomFieldOwnerType!
   position: String
+  readRoles: [WorkspaceRole!]
   type: CustomFieldType!
   updatedAt: DateTime!
   validations: JSONObject!
+  writeRoles: [WorkspaceRole!]
 }
 
 enum CustomFieldOwnerType {
@@ -1891,7 +1895,9 @@ input UpdateCustomFieldDefinitionInput {
   key: String
   name: String
   position: String
+  readRoles: [WorkspaceRole!]
   validations: JSONObject
+  writeRoles: [WorkspaceRole!]
 }
 
 input UpdateFileInput {

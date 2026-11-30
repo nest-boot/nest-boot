@@ -41,10 +41,22 @@ test("creates issues and projects with required workspace field values", async (
   await defineField(page, workspace.slug, "ISSUE", "INTEGER");
   await defineField(page, workspace.slug, "PROJECT", "BOOLEAN");
 
+  await graphqlRequest(
+    page.request,
+    `mutation {
+    createCustomFieldDefinition(input: {ownerType: ISSUE, name: "Read only field", key: "read_only", type: TEXT, writeRoles: []}) { id }
+  }`,
+    {},
+    context,
+  );
+
   await page.goto(`/workspaces/${workspace.slug}/issues`);
   await page.getByRole("button", { name: "New issue", exact: true }).click();
   await page.getByLabel("Title", { exact: true }).fill("Issue with zero");
   await expect(page.getByLabel("Required field")).toBeVisible();
+  await expect(page.getByLabel("Read only field", { exact: true })).toHaveCount(
+    0,
+  );
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByLabel("Required field")).toBeFocused();
   await page.getByLabel("Required field").fill("0");

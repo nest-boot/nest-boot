@@ -8,6 +8,8 @@ import {
   entities,
   Workspace,
   workspaceEntities,
+  WorkspaceMember,
+  WorkspaceRole,
 } from "@nest-boot/auth";
 import { BaseEntity, getDatabaseConfig } from "@nest-boot/database";
 
@@ -62,6 +64,7 @@ async function fixture() {
   const selectedWorkspace = vi
     .spyOn(context, "authWorkspace", "get")
     .mockReturnValue(workspace);
+  const member = vi.spyOn(context, "member", "get").mockReturnValue(null);
   const ability = new AuthAbility([{ action: "manage", subject: "all" }]);
   vi.spyOn(auth, "getAuthAbility").mockReturnValue(ability);
   vi.spyOn(auth, "authorize").mockImplementation(
@@ -89,6 +92,7 @@ async function fixture() {
     workspace,
     issue,
     selectedWorkspace,
+    member,
     ability,
     service,
     resolver,
@@ -111,7 +115,7 @@ it("creates, patches, renames and clears a persisted custom field", async () => 
   em.clear();
   const owner = await em.findOneOrFail(Issue, issue.id);
   await em.transactional((tx) =>
-    service.apply(tx, owner, [{ key: "estimate", value: 3 }]),
+    service.apply(tx, owner, "update", [{ key: "estimate", value: 3 }]),
   );
   expect((await em.fork().findOneOrFail(Issue, issue.id)).customFields).toEqual(
     { [definition.id]: 3 },
@@ -130,11 +134,13 @@ it("creates, patches, renames and clears a persisted custom field", async () => 
   ]);
   await expect(
     em.transactional((tx) =>
-      service.apply(tx, owner, [{ key: "points", value: 0 }]),
+      service.apply(tx, owner, "update", [{ key: "points", value: 0 }]),
     ),
   ).rejects.toThrow();
   await em.transactional((tx) =>
-    service.apply(tx, owner, [{ definitionId: definition.id, value: null }]),
+    service.apply(tx, owner, "update", [
+      { definitionId: definition.id, value: null },
+    ]),
   );
   expect((await fields.customField(owner, "points"))?.value).toBeNull();
   expect((await em.fork().findOneOrFail(Issue, issue.id)).customFields).toEqual(
@@ -187,15 +193,15 @@ it("rejects invalid changes and keeps definition management scoped to the worksp
     ...definitionInput,
     validations: { required: true },
   });
-  await expect(service.apply(em, issue, [])).rejects.toThrow(
+  await expect(service.apply(em, issue, "update", [])).rejects.toThrow(
     "require a transaction",
   );
   await expect(
-    em.transactional((tx) => service.apply(tx, issue, [])),
+    em.transactional((tx) => service.apply(tx, issue, "update", [])),
   ).rejects.toThrow("Missing required");
   await expect(
     em.transactional((tx) =>
-      service.apply(tx, issue, [
+      service.apply(tx, issue, "update", [
         { definitionId: definition.id, value: 1 },
         { key: definition.key, value: 2 },
       ]),
@@ -225,6 +231,113 @@ it("rejects invalid changes and keeps definition management scoped to the worksp
     }),
   ).rejects.toMatchObject({ status: 404 });
   await expect(
-    em.transactional((tx) => service.apply(tx, issue, [])),
+    em.transactional((tx) => service.apply(tx, issue, "update", [])),
   ).rejects.toMatchObject({ status: 403 });
+});
+
+it("validates the resulting role policy before storing a new definition or patch", async () => {
+  const { service, definitionInput } = await fixture();
+  const input = {
+    ...definitionInput,
+    readRoles: ["admin", "member"],
+    writeRoles: ["member"],
+  };
+  await expect(
+    service.createDefinition({ ...input, readRoles: [] }),
+  ).rejects.toMatchObject({ status: 400 });
+  await expect(
+    service.createDefinition({ ...input, writeRoles: ["unknown"] }),
+  ).rejects.toMatchObject({ status: 400 });
+  const d = await service.createDefinition(input);
+  await expect(
+    service.updateDefinition({ id: d.id, readRoles: [] }),
+  ).rejects.toMatchObject({ status: 400 });
+  await expect(service.definition(d.id)).resolves.toMatchObject({
+    readRoles: input.readRoles,
+    writeRoles: input.writeRoles,
+  });
+  await expect(
+    service.updateDefinition({ id: d.id, readRoles: [], writeRoles: [] }),
+  ).resolves.toMatchObject({ readRoles: [], writeRoles: [] });
+  await expect(
+    service.updateDefinition({ id: d.id, validations: { required: true } }),
+  ).rejects.toMatchObject({ status: 400 });
+  await expect(
+    service.updateDefinition({ id: d.id, readRoles: null }),
+  ).resolves.toMatchObject({ readRoles: null, writeRoles: [] });
+  await expect(
+    service.updateDefinition({
+      id: d.id,
+      writeRoles: null,
+      validations: { required: true },
+    }),
+  ).resolves.toMatchObject({ readRoles: null, writeRoles: null });
+});
+
+it("requires a matching membership and instance permission for each submitted field", async () => {
+  const { em, member, ability, issue, service, definitionInput } =
+    await fixture();
+  const secret = await service.createDefinition({
+    ...definitionInput,
+    readRoles: ["owner", "admin"],
+    writeRoles: ["admin"],
+  });
+  const open = await service.createDefinition({
+    ...definitionInput,
+    key: "open",
+  });
+  const update = (value: number | null) =>
+    em.transactional((tx) =>
+      service.apply(tx, issue, "update", [
+        { key: open.key, value: 1 },
+        { definitionId: secret.id, value },
+      ]),
+    );
+  const actor = Object.assign(new WorkspaceMember(), {
+    roles: ["member", "admin"],
+  });
+  member.mockReturnValue(actor);
+  await update(7);
+  actor.roles = ["owner"];
+  expect(await service.read(issue, [secret.key])).toMatchObject([{ value: 7 }]);
+  await expect(update(null)).rejects.toMatchObject({ status: 403 });
+  actor.roles = ["member"];
+  expect(await service.read(issue, [secret.key, open.key, secret.key])).toEqual(
+    [null, expect.objectContaining({ value: 1 }), null],
+  );
+  await expect(update(42)).rejects.toMatchObject({ status: 403 });
+  member.mockReturnValue(null);
+  await expect(update(42)).rejects.toMatchObject({ status: 403 });
+  expect(await service.read(issue, [secret.key])).toEqual([null]);
+  actor.roles = ["admin"];
+  member.mockReturnValue(actor);
+  ability.update([
+    { action: "read", subject: Issue, fields: ["customFields"] },
+    { action: "create", subject: Issue, fields: ["title"] },
+    { action: "update", subject: Issue, fields: ["customFields"] },
+  ]);
+  await expect(
+    em.transactional((tx) =>
+      service.apply(tx, issue, "create", [{ key: secret.key, value: 2 }]),
+    ),
+  ).rejects.toMatchObject({ status: 403 });
+  ability.update([{ action: "update", subject: Issue }]);
+  await expect(update(null)).rejects.toMatchObject({ status: 403 });
+  ability.update([{ action: ["read", "update"], subject: Issue }]);
+  await update(null);
+  expect((await em.fork().findOneOrFail(Issue, issue.id)).customFields).toEqual(
+    { [open.id]: 1 },
+  );
+});
+
+it("accepts application-defined WorkspaceRole values registered after import", async () => {
+  const { service, definitionInput } = await fixture();
+  WorkspaceRole.FINANCE = "finance";
+  try {
+    await expect(
+      service.createDefinition({ ...definitionInput, writeRoles: ["finance"] }),
+    ).resolves.toMatchObject({ writeRoles: ["finance"] });
+  } finally {
+    delete WorkspaceRole.FINANCE;
+  }
 });

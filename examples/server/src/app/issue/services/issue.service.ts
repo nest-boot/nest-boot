@@ -220,7 +220,12 @@ export class IssueService {
         number,
         position,
       });
-      await this.customFieldService.apply(em, issue, customFields ?? []);
+      await this.customFieldService.apply(
+        em,
+        issue,
+        'create',
+        customFields ?? [],
+      );
       em.persist(issue);
       if (content.fileIds.length) {
         await this.fileService.replaceReferences(em, issue, content.fileIds);
@@ -270,7 +275,12 @@ export class IssueService {
             ? issue.assignee
             : await this.findAssignee(em, current.id, assigneeId);
         if (customFields?.length) {
-          await this.customFieldService.apply(em, issue, customFields);
+          await this.customFieldService.apply(
+            em,
+            issue,
+            'update',
+            customFields,
+          );
         }
         const content =
           description == null

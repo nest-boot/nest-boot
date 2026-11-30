@@ -4050,6 +4050,61 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expect(filled.body.data.createProject.customField.value).toBe('S');
   });
 
+  it('enforces workspace role restrictions on Project custom fields through GraphQL', async () => {
+    const owner = await createAuthenticatedUser('Role policy owner');
+    const member = await createAuthenticatedUser('Role policy member');
+    const workspace = await createWorkspace(owner, 'Role policies');
+    await addWorkspaceMember(owner, workspace.id, member.email);
+    const ownerScope = { workspaceId: workspace.id, cookies: owner.cookies };
+    const memberScope = { workspaceId: workspace.id, cookies: member.cookies };
+    const definition = await gql(
+      `mutation {
+      createCustomFieldDefinition(input: {ownerType:PROJECT, key:"budget", name:"Budget", type:INTEGER, writeRoles:[OWNER]}) { id readRoles writeRoles }
+    }`,
+      ownerScope,
+    );
+    expectNoGraphQLErrors(definition);
+    const field = definition.body.data.createCustomFieldDefinition;
+    expect(field).toMatchObject({ readRoles: null, writeRoles: ['OWNER'] });
+    const create =
+      'mutation {createProject(input:{name:"Budget project",customFields:[{key:"budget",value:5}]}){id}}';
+    const deniedCreate = await gql(create, memberScope);
+    expect(deniedCreate.body.errors[0].extensions.code).toBe('FORBIDDEN');
+    const created = await gql(create, ownerScope);
+    expectNoGraphQLErrors(created);
+    const id = created.body.data.createProject.id as string;
+    const variables = { id };
+    const read =
+      'query($id:ID!){project(id:$id){name customField(key:"budget"){value}}}';
+    expect(
+      (await gql(read, { ...memberScope, variables })).body.data.project
+        .customField.value,
+    ).toBe(5);
+    const deniedEdit = await gql(
+      'mutation($id:ID!){updateProject(id:$id,input:{name:"Incorrect",customFields:[{key:"budget",value:null}]}){id}}',
+      { ...memberScope, variables },
+    );
+    expect(deniedEdit.body.errors[0].extensions.code).toBe('FORBIDDEN');
+    const update =
+      'mutation($input:UpdateCustomFieldDefinitionInput!){updateCustomFieldDefinition(input:$input){id}}';
+    const invalid = await gql(update, {
+      ...ownerScope,
+      variables: { input: { id: field.id, readRoles: [] } },
+    });
+    expect(invalid.body.errors[0].extensions.code).toBe('BAD_REQUEST');
+    const locked = await gql(update, {
+      ...ownerScope,
+      variables: { input: { id: field.id, readRoles: [], writeRoles: [] } },
+    });
+    expectNoGraphQLErrors(locked);
+    const hidden = await gql(read, { ...ownerScope, variables });
+    expectNoGraphQLErrors(hidden);
+    expect(hidden.body.data.project).toEqual({
+      name: 'Budget project',
+      customField: null,
+    });
+  });
+
   it('enforces the custom field list item count through GraphQL', async () => {
     const user = await createAuthenticatedUser('Custom field list size');
     const workspace = await createWorkspace(user, 'Custom field list size');
@@ -4283,7 +4338,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     const editor = await createWorkspaceApiKey(user, alpha.id, {
       name: 'Custom field editor',
       memberId: null,
-      permissions: ['PROJECT_MANAGEMENT__WRITE'],
+      permissions: ['PROJECT_MANAGEMENT__READ', 'PROJECT_MANAGEMENT__WRITE'],
     });
     const clearNote = await gql(updateIssue, {
       workspaceId: alpha.id,

@@ -91,7 +91,14 @@ resource type in the selected workspace. The grant must cover all records and fi
 of that type. A higher-priority restriction on `manage` prevents definition changes.
 The example grants `issue:manage`,
 `project:manage`, and `file:manage` to workspace owners and admins by default.
-Members can fill in field values when they can create or update the resource.
+Field definitions accept nullable `readRoles` and `writeRoles` lists of `WorkspaceRole`.
+Omitting a list on update preserves it, `null` clears the role restriction, and `[]` grants no roles.
+When both lists are set, `writeRoles` must be a subset of `readRoles` after applying the patch.
+Reading requires access to the resource’s `customFields` and a matching read role when restricted.
+Setting or clearing a value also requires create or update access to that property and membership matching each configured list.
+For example, `writeRoles: [OWNER, ADMIN]` allows other members to read the value.
+An unreadable value resolves to `null`. A denied write rejects the entire mutation.
+Required definitions must allow every registered workspace role to supply a value.
 The Issue, Project, and File creation forms load the selected workspace’s definitions and submit the supplied values with the resource.
 
 Pass `customFields: [{ key, value }]` on the resource’s create or update mutation.

@@ -563,8 +563,10 @@ export type CreateCustomFieldDefinitionInput = {
   name: Scalars["String"]["input"];
   ownerType: CustomFieldOwnerType;
   position?: InputMaybe<Scalars["String"]["input"]>;
+  readRoles?: InputMaybe<Array<WorkspaceRole>>;
   type: CustomFieldType;
   validations?: InputMaybe<Scalars["JSONObject"]["input"]>;
+  writeRoles?: InputMaybe<Array<WorkspaceRole>>;
 };
 
 export type CreateFileInput = {
@@ -703,9 +705,11 @@ export type CustomFieldDefinition = {
   name: Scalars["String"]["output"];
   ownerType: CustomFieldOwnerType;
   position?: Maybe<Scalars["String"]["output"]>;
+  readRoles?: Maybe<Array<WorkspaceRole>>;
   type: CustomFieldType;
   updatedAt: Scalars["DateTime"]["output"];
   validations: Scalars["JSONObject"]["output"];
+  writeRoles?: Maybe<Array<WorkspaceRole>>;
 };
 
 export const CustomFieldOwnerType = {
@@ -2098,7 +2102,9 @@ export type UpdateCustomFieldDefinitionInput = {
   key?: InputMaybe<Scalars["String"]["input"]>;
   name?: InputMaybe<Scalars["String"]["input"]>;
   position?: InputMaybe<Scalars["String"]["input"]>;
+  readRoles?: InputMaybe<Array<WorkspaceRole>>;
   validations?: InputMaybe<Scalars["JSONObject"]["input"]>;
+  writeRoles?: InputMaybe<Array<WorkspaceRole>>;
 };
 
 export type UpdateFileInput = {
@@ -4008,6 +4014,8 @@ export type CreateFormCustomFieldsQuery = {
     description?: string | null;
     type: CustomFieldType;
     validations: Record<string, unknown>;
+    readRoles?: Array<WorkspaceRole> | null;
+    writeRoles?: Array<WorkspaceRole> | null;
   }>;
 };
 
@@ -11065,6 +11073,8 @@ export const CreateFormCustomFieldsDocument = {
                 { kind: "Field", name: { kind: "Name", value: "description" } },
                 { kind: "Field", name: { kind: "Name", value: "type" } },
                 { kind: "Field", name: { kind: "Name", value: "validations" } },
+                { kind: "Field", name: { kind: "Name", value: "readRoles" } },
+                { kind: "Field", name: { kind: "Name", value: "writeRoles" } },
               ],
             },
           },

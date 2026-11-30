@@ -7,6 +7,8 @@ import { Select } from "@/components/thread-ui/select";
 import { Input } from "@/components/thread-ui/input";
 import { Textarea } from "@/components/thread-ui/textarea";
 import { graphql } from "@/gql";
+import { useAbility } from "@/contexts/ability-context";
+import { useAuthWorkspaceMemberContext } from "../contexts/auth-workspace-member-context";
 import { parseCustomFieldValue } from "./custom-field-values";
 import { workspaceRequest } from "./workspace-form";
 import type {
@@ -24,11 +26,18 @@ const definitionsQuery = graphql(`
       description
       type
       validations
+      readRoles
+      writeRoles
     }
   }
 `);
 
 type Definition = CreateFormCustomFieldsQuery["customFieldDefinitions"][number];
+const ownerSubjects: Record<CustomFieldOwnerType, string> = {
+  ISSUE: "Issue",
+  PROJECT: "Project",
+  FILE: "File",
+};
 const validationSchema = z.object({
   required: z.boolean().optional(),
   min: z.number().optional(),
@@ -41,13 +50,27 @@ export function useCreateCustomFields(
   ownerType: CustomFieldOwnerType,
   editing: boolean,
 ) {
+  const ability = useAbility();
+  const subject = ownerSubjects[ownerType];
+  const canFill =
+    ability.can("create", subject, "customFields") &&
+    ability.can("read", subject, "customFields");
   const query = useQuery(definitionsQuery, {
     variables: { ownerType },
     context: { ...workspaceRequest(workspace), queryDeduplication: false },
     fetchPolicy: "no-cache",
-    skip: editing,
+    skip: editing || !canFill,
   });
-  const definitions = query.data?.customFieldDefinitions;
+  const { roles } = useAuthWorkspaceMemberContext();
+  const definitions = !canFill
+    ? []
+    : query.data?.customFieldDefinitions.filter(
+        ({ readRoles, writeRoles }) =>
+          (readRoles == null ||
+            readRoles.some((role) => roles.includes(role))) &&
+          (writeRoles == null ||
+            writeRoles.some((role) => roles.includes(role))),
+      );
   const ready = editing || (!!definitions && !query.loading && !query.error);
   function values(data: FormData): Array<CustomFieldValueInput> {
     if (!ready || !definitions)
