@@ -156,7 +156,9 @@ const permanentKey = await storage.uploadFile(pdfStream, {
 
 ### GraphQL 集成
 
-安装 `@nest-boot/storage-graphql` 并导入 `StorageGraphQLModule`：
+安装 `@nest-boot/storage-graphql` 并导入 `StorageGraphQLModule`（也可通过
+`StorageGraphQLModule.forRoot({ decorators })` 或 `forRootAsync(...)`
+附加类装饰器）：
 
 ```bash
 pnpm add @nest-boot/storage-graphql @nest-boot/graphql

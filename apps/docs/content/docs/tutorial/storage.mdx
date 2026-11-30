@@ -158,7 +158,8 @@ Set `upload.enabled: true` to mount `POST /uploads` (customizable via
 ### GraphQL Integration
 
 Install `@nest-boot/storage-graphql` and import `StorageGraphQLModule` alongside
-`GraphQLModule`:
+`GraphQLModule` (or call `StorageGraphQLModule.forRoot({ decorators })` /
+`StorageGraphQLModule.forRootAsync(...)` to attach class decorators):
 
 ```bash
 pnpm add @nest-boot/storage-graphql @nest-boot/graphql

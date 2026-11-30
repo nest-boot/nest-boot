@@ -549,6 +549,35 @@ export class UserResolver {
 
 The query cost is reported in the response `extensions`, giving clients full transparency over their API usage budget.
 
+## Dynamic Resolvers
+
+When building reusable GraphQL extension modules whose resolver class `decorators` (`@Public()`, `@Can()`, `@SkipThrottle()`, `@UseGuards()`, `@UseInterceptors()`, `@UsePipes()`, `@UseFilters()`) are configured via `forRoot` / `forRootAsync`, use `withDynamicResolver` or `createDynamicResolver`:
+
+```typescript
+import { createDynamicResolver } from "@nest-boot/graphql";
+import { Module } from "@nestjs/common";
+
+const uploadResolver = createDynamicResolver(TemporaryFileUploadResolver, {
+  inject: [{ token: MODULE_OPTIONS_TOKEN, optional: true }],
+  useFactory: (options?: UploadGraphQLModuleOptions) => ({
+    decorators: options?.decorators ?? [],
+  }),
+});
+
+@Module({
+  providers: [
+    {
+      provide: TemporaryFileUploadResolver,
+      useClass: uploadResolver.resolver,
+    },
+    uploadResolver.provider,
+  ],
+})
+export class UploadGraphQLModule extends ConfigurableModuleClass {}
+```
+
+Each Nest container receives an isolated runtime resolver subclass so concurrent or sequential applications never share mutated class metadata. Note that Nest GraphQL executes guards, interceptors, and exception filters (`@UseGuards()`, `@UseInterceptors()`, and `@UseFilters()`) on root `@Query()`, `@Mutation()`, and `@Subscription()` handlers by default (`@UsePipes()` runs automatically during `@Args()` resolution); set `fieldResolverEnhancers` (such as `fieldResolverEnhancers: ["guards"]`) in `GraphQLModule` options if guards, interceptors, or filters must also run on `@ResolveField()` handlers.
+
 ## Best Practices
 
 1. **Global CommonModule** — Register `GraphQLModule`, `GraphQLConnectionModule`, and companion modules in a single `@Global()` `CommonModule` that all feature modules share.

@@ -173,7 +173,7 @@ export class EmailQueue extends BaseQueue {
 
 ## 数据库历史和 GraphQL
 
-数据库记录和 GraphQL 查询由可选的 `@nest-boot/queue-api` 提供。安装该包及 Database、GraphQL、GraphQL Connection、Auth peer 依赖，在应用配置对应的全局模块后导入 QueueApiModule。QueueApiModule 直接注入全局 EntityManager，复用已配置的 AuthModule，不重复注册数据库或认证模块；它不依赖 schedule。CLI 使用相同配置。
+数据库记录和 GraphQL 查询由可选的 `@nest-boot/queue-api` 提供。安装该包及 Database、GraphQL、GraphQL Connection、Auth peer 依赖，在应用配置对应的全局模块后导入 QueueApiModule（也可通过 `QueueApiModule.forRoot({ decorators })` 或 `forRootAsync(...)` 为 `JobResolver` 配置类装饰器）。QueueApiModule 直接注入全局 EntityManager，复用已配置的 AuthModule，不重复注册数据库或认证模块；它不依赖 schedule。CLI 使用相同配置。
 
 按普通实体方式注册 `JobEntity`，运行时和 MikroORM CLI 使用相同实体列表；表、字段和 schema 使用 ORM 默认命名。建表、索引与后续变更走标准应用迁移；Job 表不设置 RLS，由服务层限制查询范围。
 

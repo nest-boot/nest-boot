@@ -15,6 +15,8 @@ import {
 } from "./graphql.module-definition.js";
 import type { GraphQLModuleOptions } from "./types/graphql-module-options.type.js";
 
+const GRAPHQL_RUNTIME_MODE = Symbol("GraphQLRuntimeMode");
+
 /**
  * GraphQL module powered by Apollo Server.
  *
@@ -26,18 +28,34 @@ import type { GraphQLModuleOptions } from "./types/graphql-module-options.type.j
   imports: [
     BaseGraphQLModule.forRootAsync({
       driver: ApolloDriver,
-      inject: [MODULE_OPTIONS_TOKEN],
-      useFactory: (options: GraphQLModuleOptions) => {
+      imports: [
+        {
+          module: class GraphQLRuntimeProbeModule {},
+          providers: [
+            {
+              provide: GRAPHQL_RUNTIME_MODE,
+              useFactory: () => true,
+            },
+          ],
+          exports: [GRAPHQL_RUNTIME_MODE],
+        },
+      ],
+      inject: [MODULE_OPTIONS_TOKEN, GRAPHQL_RUNTIME_MODE],
+      useFactory: (
+        options?: GraphQLModuleOptions | null,
+        isRuntimeMode?: boolean | null,
+      ) => {
+        const resolvedOptions = options ?? {};
         return {
           path: "/graphql",
           useGlobalPrefix: true,
-          autoSchemaFile: "schema.gql",
+          autoSchemaFile: isRuntimeMode ? "schema.gql" : true,
           sortSchema: true,
           graphiql: true,
-          ...options,
+          ...resolvedOptions,
           transformSchema(schema: GraphQLSchema) {
             applyDefaultFieldComplexity(schema);
-            return options.transformSchema?.(schema) ?? schema;
+            return resolvedOptions.transformSchema?.(schema) ?? schema;
           },
         };
       },

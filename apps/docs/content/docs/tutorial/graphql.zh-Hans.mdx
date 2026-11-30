@@ -548,6 +548,35 @@ export class UserResolver {
 
 查询开销会在响应 `extensions` 中返回，让客户端对 API 使用预算有完整的了解。
 
+## 动态解析器（Dynamic Resolvers）
+
+构建可复用的 GraphQL 扩展模块时，如果需要通过 `forRoot` / `forRootAsync` 动态配置 Resolver 的类级 `decorators`（如 `@Public()`、`@Can()`、`@SkipThrottle()`、`@UseGuards()`、`@UseInterceptors()`、`@UsePipes()`、`@UseFilters()`），可使用 `withDynamicResolver` 或 `createDynamicResolver`：
+
+```typescript
+import { createDynamicResolver } from "@nest-boot/graphql";
+import { Module } from "@nestjs/common";
+
+const uploadResolver = createDynamicResolver(TemporaryFileUploadResolver, {
+  inject: [{ token: MODULE_OPTIONS_TOKEN, optional: true }],
+  useFactory: (options?: UploadGraphQLModuleOptions) => ({
+    decorators: options?.decorators ?? [],
+  }),
+});
+
+@Module({
+  providers: [
+    {
+      provide: TemporaryFileUploadResolver,
+      useClass: uploadResolver.resolver,
+    },
+    uploadResolver.provider,
+  ],
+})
+export class UploadGraphQLModule extends ConfigurableModuleClass {}
+```
+
+每个 Nest 容器都会生成独立的运行时 Resolver 子类，互不污染类元数据。需要注意，Nest GraphQL 默认仅在根级 `@Query()`、`@Mutation()` 与 `@Subscription()` 处理器上执行守卫、拦截器和异常过滤器（`@UseGuards()`、`@UseInterceptors()`、`@UseFilters()`；`@UsePipes()` 会在解析 `@Args()` 参数时自动执行）；若需在嵌套 `@ResolveField()` 字段解析器上同样执行守卫、拦截器或过滤器，请在 `GraphQLModule` 配置中显式启用 `fieldResolverEnhancers`（例如 `fieldResolverEnhancers: ["guards"]`）。
+
 ## 最佳实践
 
 1. **全局 CommonModule** — 在一个 `@Global()` 的 `CommonModule` 中注册 `GraphQLModule`、`GraphQLConnectionModule` 和配套模块，供所有功能模块共享。

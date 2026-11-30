@@ -47,6 +47,8 @@ describe("public API", () => {
     expect(publicApi.ArgsType).toBe(ArgsType);
     expect(publicApi.ObjectType).toBe(ObjectType);
     expect(publicApi.GraphQLModule).toBe(GraphQLModule);
+    expect(publicApi.createDynamicResolver).toBeTypeOf("function");
+    expect(publicApi.withDynamicResolver).toBeTypeOf("function");
     expect(publicApi.Plugin).toBeDefined();
     expect(publicApi.Query).toBeDefined();
   });
