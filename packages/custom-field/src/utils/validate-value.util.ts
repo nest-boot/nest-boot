@@ -6,6 +6,31 @@ import type { CustomFieldValidations } from "../types/custom-field-validations.t
 import { getCustomFieldRuleViolation } from "./get-custom-field-rule-violation.util.js";
 
 /**
+ * @param message - Client-facing explanation of the rejected value.
+ * @param path - Location within the submitted field value.
+ * @param code - Validation issue code.
+ * @returns An HTTP 400 with structured details for the GraphQL exception filter.
+ */
+function valueError(
+  message: string,
+  path: PropertyKey[] = [],
+  code = "custom",
+) {
+  return new BadRequestException({
+    statusCode: 400,
+    error: "Bad Request",
+    message,
+    validationErrors: [
+      {
+        code,
+        field: path.map((key) => (typeof key === "symbol" ? String(key) : key)),
+        message,
+      },
+    ],
+  });
+}
+
+/**
  * Checks a non-null field value before it enters the JSON document.
  * @param type - Declared field type.
  * @param rules - Validated field constraints.
@@ -23,11 +48,15 @@ export function validateValue(
     const path = issue?.path;
     const location = path?.length ? ` at ${JSON.stringify(path)}` : "";
     const detail = issue?.code === "custom" ? `: ${issue.message}` : "";
-    throw new BadRequestException(`Invalid ${type} value${location}${detail}`);
+    throw valueError(
+      `Invalid ${type} value${location}${detail}`,
+      path,
+      issue?.code,
+    );
   }
   const violation = getCustomFieldRuleViolation(type, rules, result.data);
   if (violation) {
-    throw new BadRequestException(
+    throw valueError(
       `Custom field value violates its definition: ${violation}`,
     );
   }

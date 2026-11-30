@@ -4109,7 +4109,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       'mutation($id:ID!){updateProject(id:$id,input:{customFields:[{key:"codes",value:"[]"}]}){id}}',
       { ...writer, variables: { id } },
     );
-    expect(rejected.body.errors[0].extensions.code).toBe('BAD_REQUEST');
+    expect(rejected.body.errors[0].extensions.code).toBe('BAD_USER_INPUT');
     const read = await gql(
       'query($id:ID!){project(id:$id){customField(key:"codes"){jsonValue}}}',
       { ...writer, variables: { id } },
@@ -4267,7 +4267,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     });
     expect(rejected.body.errors?.[0]).toMatchObject({
       message: expect.stringContaining('JSON nesting exceeds 32 levels'),
-      extensions: { code: 'BAD_REQUEST' },
+      extensions: { code: 'BAD_USER_INPUT' },
     });
     const read = await gql(
       'query($id:ID!){project(id:$id){customField(key:"data"){jsonValue}}}',
