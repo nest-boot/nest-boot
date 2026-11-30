@@ -20,11 +20,11 @@ describe("CryptModule", () => {
     process.env = originalEnv;
   });
 
-  describe("forRoot", () => {
+  describe("static import", () => {
     it("should throw error when secret is missing", async () => {
       await expect(
         Test.createTestingModule({
-          imports: [CryptModule.forRoot()],
+          imports: [CryptModule],
         }).compile(),
       ).rejects.toThrow("Crypt secret is required.");
     });
@@ -33,14 +33,16 @@ describe("CryptModule", () => {
       process.env.CRYPT_SECRET = TEST_SECRET;
 
       const moduleRef = await Test.createTestingModule({
-        imports: [CryptModule.forRoot()],
+        imports: [CryptModule],
       }).compile();
 
       const cryptService = moduleRef.get<CryptService>(CryptService);
 
       expect(cryptService).toBeDefined();
     });
+  });
 
+  describe("forRoot", () => {
     it("should use APP_SECRET env when no secret or CRYPT_SECRET provided", async () => {
       process.env.APP_SECRET = TEST_SECRET;
 

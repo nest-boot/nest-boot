@@ -96,7 +96,7 @@ describe("I18nModule", () => {
   it("registers synchronous and asynchronous options via forRoot and forRootAsync", () => {
     const options: I18nModuleOptions = { fallbackLng: "en" };
     const useFactory = () => Promise.resolve(options);
-    const defaultModule = I18nModule.forRoot();
+    const defaultModule = I18nModule.forRoot({});
     const syncModule = I18nModule.forRoot(options);
     const asyncModule = I18nModule.forRootAsync({ useFactory });
 

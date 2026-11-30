@@ -131,7 +131,7 @@ export class MastraModule
    * @param options - Synchronous Mastra module options
    * @returns Configured dynamic module
    */
-  static override forRoot(options: typeof OPTIONS_TYPE = {}): DynamicModule {
+  static override forRoot(options: typeof OPTIONS_TYPE): DynamicModule {
     const dynamicModule = super.forRoot(options);
     return normalizeMastraServerOptions(options.server).enabled
       ? this.withMastraController(dynamicModule)

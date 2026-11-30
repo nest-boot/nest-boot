@@ -4,7 +4,6 @@ import { ConnectionManager } from "./connection.manager.js";
 import {
   ASYNC_OPTIONS_TYPE,
   ConfigurableModuleClass,
-  OPTIONS_TYPE,
 } from "./graphql-connection.module-definition.js";
 
 /**
@@ -18,7 +17,7 @@ import {
  * import { GraphQLConnectionModule } from "@nest-boot/graphql-connection";
  *
  * @Module({
- *   imports: [GraphQLConnectionModule.forRoot()],
+ *   imports: [GraphQLConnectionModule],
  * })
  * export class AppModule {}
  * ```
@@ -31,15 +30,6 @@ import {
   exports: [ConnectionManager],
 })
 export class GraphQLConnectionModule extends ConfigurableModuleClass {
-  /**
-   * Registers the GraphQLConnectionModule with the given options.
-   * @param options - Configuration options
-   * @returns Dynamic module configuration
-   */
-  static override forRoot(options: typeof OPTIONS_TYPE = {}): DynamicModule {
-    return super.forRoot(options);
-  }
-
   /**
    * Registers the GraphQLConnectionModule asynchronously with factory functions.
    * @param options - Async configuration options

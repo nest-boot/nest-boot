@@ -40,7 +40,7 @@ describe("RedisModule", () => {
     const options = {
       host: "custom.redis",
     };
-    const defaultModule = RedisModule.forRoot();
+    const defaultModule = RedisModule.forRoot({});
     const dynamicModule = RedisModule.forRoot(options);
     const useFactory = () => options;
     const asyncModule = RedisModule.forRootAsync({

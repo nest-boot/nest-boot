@@ -1,12 +1,11 @@
 import { createDynamicController } from "@nest-boot/common";
-import { type DynamicModule, Global, Module } from "@nestjs/common";
+import { Global, Module } from "@nestjs/common";
 import { TerminusModule } from "@nestjs/terminus";
 
 import { HealthCheckController } from "./controllers/health-check.controller.js";
 import {
   ConfigurableModuleClass,
   MODULE_OPTIONS_TOKEN,
-  OPTIONS_TYPE,
 } from "./health-check.module-definition.js";
 import type { HealthCheckModuleOptions } from "./interfaces/health-check-module-options.interface.js";
 import { HealthCheckService } from "./services/health-check.service.js";
@@ -34,13 +33,4 @@ const healthCheckController = createDynamicController(HealthCheckController, {
   ],
   exports: [HealthCheckService, HealthCheckRegistry],
 })
-export class HealthCheckModule extends ConfigurableModuleClass {
-  /**
-   * Registers `HealthCheckModule` with custom route or controller decorators.
-   * @param options - Optional health endpoint path and class decorators
-   * @returns Dynamic health check module
-   */
-  static override forRoot(options: typeof OPTIONS_TYPE = {}): DynamicModule {
-    return super.forRoot(options);
-  }
-}
+export class HealthCheckModule extends ConfigurableModuleClass {}

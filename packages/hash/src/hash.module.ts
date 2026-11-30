@@ -4,7 +4,6 @@ import {
   ASYNC_OPTIONS_TYPE,
   ConfigurableModuleClass,
   MODULE_OPTIONS_TOKEN,
-  OPTIONS_TYPE,
 } from "./hash.module-definition.js";
 import { HashModuleOptions } from "./interfaces/hash-module-options.interface.js";
 import { HashService } from "./services/hash.service.js";
@@ -77,15 +76,6 @@ import { estimateEntropy } from "./utils/estimate-entropy.js";
   exports: [HashService],
 })
 export class HashModule extends ConfigurableModuleClass {
-  /**
-   * Registers the HashModule with the given options.
-   * @param options - Configuration options including secret
-   * @returns Dynamic module configuration
-   */
-  static override forRoot(options: typeof OPTIONS_TYPE = {}): DynamicModule {
-    return super.forRoot(options);
-  }
-
   /**
    * Registers the HashModule asynchronously with factory functions.
    * @param options - Async configuration options

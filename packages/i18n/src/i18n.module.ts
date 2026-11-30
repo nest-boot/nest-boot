@@ -24,7 +24,6 @@ import {
   type ASYNC_OPTIONS_TYPE,
   ConfigurableModuleClass,
   MODULE_OPTIONS_TOKEN,
-  type OPTIONS_TYPE,
 } from "./i18n.module-definition.js";
 import type { I18nModuleOptions } from "./types/i18n-module-options.type.js";
 import {
@@ -75,15 +74,6 @@ export class I18nModule
   extends ConfigurableModuleClass
   implements OnApplicationShutdown
 {
-  /**
-   * Registers the I18nModule with synchronous options.
-   * @param options - i18next configuration options
-   * @returns Dynamic module configuration
-   */
-  static override forRoot(options: typeof OPTIONS_TYPE = {}): DynamicModule {
-    return super.forRoot(options);
-  }
-
   /**
    * Registers the I18nModule with asynchronous options.
    * @param options - Async configuration options
