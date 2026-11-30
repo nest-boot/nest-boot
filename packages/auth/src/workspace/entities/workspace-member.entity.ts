@@ -18,13 +18,9 @@ import { WorkspaceMemberStatus } from "../enums/workspace-member-status.enum.js"
 import { WorkspaceMemberType } from "../enums/workspace-member-type.enum.js";
 import { WorkspacePermission } from "../enums/workspace-permission.enum.js";
 import { WorkspaceRole } from "../enums/workspace-role.enum.js";
+import type { AuthWorkspaceMemberStatus } from "../types/auth-workspace-member-status.type.js";
+import type { AuthWorkspaceMemberType } from "../types/auth-workspace-member-type.type.js";
 import { Workspace } from "./workspace.entity.js";
-
-/** Workspace-member states understood by the built-in authentication services. */
-export type AuthWorkspaceMemberStatus = "ACTIVE" | "DISABLED";
-
-/** Identity kinds supported by workspace members. */
-export type AuthWorkspaceMemberType = "USER" | "SERVICE_ACCOUNT";
 
 /** Built-in WorkspaceMember entity with authentication persistence and access policies. */
 @ObjectType({ isAbstract: true })

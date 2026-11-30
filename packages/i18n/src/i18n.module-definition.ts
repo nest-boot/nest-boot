@@ -1,6 +1,6 @@
 import { ConfigurableModuleBuilder } from "@nestjs/common";
 
-import { type I18nModuleOptions } from "./interfaces/i18n-module-options.interface.js";
+import type { I18nModuleOptions } from "./types/i18n-module-options.type.js";
 
 export const {
   ConfigurableModuleClass,

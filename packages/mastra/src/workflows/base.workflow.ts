@@ -10,12 +10,10 @@ import {
 } from "@mastra/core/workflows";
 import { kebabCase } from "lodash-es";
 
-import type {
-  BaseWorkflowConstructor,
-  BaseWorkflowLifecycleHooks,
-  BaseWorkflowOptions,
-  BaseWorkflowSchemas,
-} from "../interfaces/base-workflow-options.interface.js";
+import type { BaseWorkflowLifecycleHooks } from "../interfaces/base-workflow-lifecycle-hooks.interface.js";
+import type { BaseWorkflowConstructor } from "../types/base-workflow-constructor.type.js";
+import type { BaseWorkflowOptions } from "../types/base-workflow-options.type.js";
+import type { BaseWorkflowSchemas } from "../types/base-workflow-schemas.type.js";
 
 const BASE_WORKFLOW_MARKER = Symbol("nest-mastra-base-workflow");
 /**

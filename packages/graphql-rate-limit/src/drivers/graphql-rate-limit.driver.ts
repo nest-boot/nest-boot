@@ -1,22 +1,5 @@
-/** Input for one atomic rate limit bucket update. */
-export interface GraphQLRateLimitDriverInput {
-  /** Fully qualified bucket key. */
-  key: string;
-  /** Maximum number of points that the bucket can hold. */
-  maximumAvailable: number;
-  /** Number of points restored per second. */
-  restoreRate: number;
-  /** Points to consume; negative values restore points. */
-  points: number;
-}
-
-/** Result returned by a rate limit driver update. */
-export interface GraphQLRateLimitDriverResult {
-  /** Whether the requested points could not be consumed. */
-  blocked: boolean;
-  /** Points remaining after the update. */
-  currentlyAvailable: number;
-}
+import type { GraphQLRateLimitDriverInput } from "../interfaces/graphql-rate-limit-driver-input.interface.js";
+import type { GraphQLRateLimitDriverResult } from "../interfaces/graphql-rate-limit-driver-result.interface.js";
 
 /**
  * Storage backend contract for GraphQL rate limit buckets.

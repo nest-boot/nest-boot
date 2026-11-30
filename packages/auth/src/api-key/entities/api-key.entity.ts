@@ -12,22 +12,6 @@ import { WorkspaceMember } from "../../workspace/entities/workspace-member.entit
 import { BaseApiKey } from "./base-api-key.entity.js";
 import { SystemAccount } from "./system-account.entity.js";
 
-/** Concrete identity types supported by the native polymorphic owner. */
-export interface ApiKeyOwnerMap {
-  user: User;
-  workspace_member: WorkspaceMember;
-  system_account: SystemAccount;
-}
-
-/** Native ORM record whose credential hash may be omitted from a query. */
-export type ApiKeyRecord = Omit<ApiKey, "key">;
-
-/** Persisted credential narrowed to one validated owner kind. */
-export type OwnedApiKey<Kind extends keyof ApiKeyOwnerMap> = ApiKeyRecord & {
-  readonly ownerType: Kind;
-  owner: Ref<ApiKeyOwnerMap[Kind]>;
-};
-
 /** Shared credential entity with a feature-specific abstract owner mapping. */
 @Entity()
 @Index({ properties: ["owner"] })

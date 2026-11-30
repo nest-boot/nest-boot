@@ -1,4 +1,4 @@
-import { OidcPrompt } from "./generic-oauth-provider-config.type.js";
+import { OidcPrompt } from "../types/oidc-prompt.type.js";
 
 export const REQUIRED_OIDC_ENV_NAMES = [
   "AUTH_OIDC_CLIENT_ID",
@@ -15,5 +15,3 @@ export const OIDC_PROMPTS: readonly OidcPrompt[] = [
   "select_account consent",
   "login consent",
 ];
-
-export type RequiredOidcEnvName = (typeof REQUIRED_OIDC_ENV_NAMES)[number];

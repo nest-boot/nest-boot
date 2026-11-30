@@ -1,4 +1,4 @@
-import { GenericOAuthProviderConfig } from "./generic-oauth-provider-config.type.js";
+import { GenericOAuthProviderConfig } from "../types/generic-oauth-provider-config.type.js";
 import { isEnvTrue } from "./is-env-true.js";
 import { resolveOidcPrompt } from "./resolve-oidc-prompt.js";
 import { resolveOidcScopes } from "./resolve-oidc-scopes.js";

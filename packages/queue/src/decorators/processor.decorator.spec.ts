@@ -2,9 +2,9 @@ import "reflect-metadata";
 
 import { z } from "zod";
 
-import type { Job } from "../interfaces/job.interface.js";
 import { BaseProcessor } from "../processors/base.processor.js";
 import { BaseQueue } from "../queues/base.queue.js";
+import type { Job } from "../types/job.type.js";
 import { Processor } from "./processor.decorator.js";
 import { Queue } from "./queue.decorator.js";
 

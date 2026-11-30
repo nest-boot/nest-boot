@@ -1,7 +1,7 @@
 import "reflect-metadata";
 
+import { SCHEDULE_METADATA_KEY } from "./schedule.constants.js";
 import { Cron, Interval, Schedule } from "./schedule.decorator.js";
-import { SCHEDULE_METADATA_KEY } from "./schedule.module-definition.js";
 
 /**
  * Returns method implementation stored on the prototype.

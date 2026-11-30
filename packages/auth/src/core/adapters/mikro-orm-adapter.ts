@@ -1,27 +1,13 @@
-import type { MikroORM } from "@mikro-orm/core";
 import type { BetterAuthOptions } from "better-auth";
-import {
-  createAdapterFactory,
-  type DBAdapterDebugLogOption,
-} from "better-auth/adapters";
+import { createAdapterFactory } from "better-auth/adapters";
 
 import { runAuthQuery } from "../../common/utils/run-auth-query.js";
 import { authEntityMap } from "../entities/auth-entity-map.js";
+import type { MikroOrmAdapterConfig } from "./interfaces/mikro-orm-adapter-config.interface.js";
 import { createMikroOrmAdapterConfig } from "./mikro-orm/adapter-config.js";
 import { createMikroOrmCustomAdapter } from "./mikro-orm/create-custom-adapter.js";
 
 export { convertWhereToMikroOrm } from "./mikro-orm/where-compiler.js";
-
-export interface MikroOrmAdapterConfig {
-  /** The MikroORM instance. */
-  orm: MikroORM;
-  /** The entities to use for the adapter. */
-  entities?: typeof authEntityMap;
-  /** Role applied when Better Auth creates a user without an explicit role. */
-  defaultUserRole?: string;
-  /** Helps you debug issues with the adapter. */
-  debugLogs?: DBAdapterDebugLogOption;
-}
 
 export const mikroOrmAdapter = ({
   orm,

@@ -2,10 +2,7 @@ import { headers, RequestContext } from "@nest-boot/request-context";
 import { ForbiddenException, Inject, Injectable } from "@nestjs/common";
 
 import { AuthMiddleware } from "../auth.middleware.js";
-import {
-  adaptBetterAuth,
-  type BetterAuthAdapter,
-} from "../better-auth-adapter.js";
+import { adaptBetterAuth } from "../better-auth-adapter.js";
 import { AUTH_TOKEN } from "../constants/auth.constants.js";
 import { Session } from "../entities/session.entity.js";
 import { User } from "../entities/user.entity.js";
@@ -40,6 +37,7 @@ import type { UpdateAuthUserOptions } from "../interfaces/update-auth-user-optio
 import type { PasswordPolicy } from "../objects/password-policy.object.js";
 import type { SignUpPayload } from "../objects/sign-up-payload.object.js";
 import type { AuthAccountSelector } from "../types/auth-account-selector.type.js";
+import type { BetterAuthAdapter } from "../types/better-auth-adapter.type.js";
 import { applyAuthResponseCookies } from "../utils/apply-auth-response-cookies.util.js";
 import { SessionService } from "./session.service.js";
 import { UserService } from "./user.service.js";

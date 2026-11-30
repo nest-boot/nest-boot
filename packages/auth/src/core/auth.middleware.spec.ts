@@ -3,7 +3,7 @@ import { REQUEST, RequestContext } from "@nest-boot/request-context";
 import { BadRequestException } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { NextFunction, Request } from "express";
-import { type Mock } from "vitest";
+import type { Mock } from "vitest";
 
 import { createTestAuthContext } from "../../test/fixtures/auth-context.fixture.js";
 import { withAuthTestFeatures } from "../../test/fixtures/enabled-auth-features.fixture.js";
@@ -20,6 +20,7 @@ import {
   WorkspaceApiKey,
 } from "../api-key/objects/workspace-api-key.object.js";
 import { ApiKeyAuthenticationService } from "../api-key/services/api-key-authentication.service.js";
+import { MODULE_OPTIONS_TOKEN } from "../auth.module-definition.js";
 import { AuthAbility } from "../common/auth.ability.js";
 import {
   Workspace as BaseWorkspace,
@@ -36,7 +37,6 @@ import {
   WorkspaceMember as WorkspaceMemberEntity,
 } from "../workspace/entities/workspace-member.entity.js";
 import { AuthMiddleware } from "./auth.middleware.js";
-import { MODULE_OPTIONS_TOKEN } from "./auth.module-definition.js";
 import { AuthContext } from "./auth-context.js";
 import { SELECTED_WORKSPACE } from "./constants/auth.constants.js";
 import {
@@ -56,7 +56,7 @@ import {
   Verification as BaseVerification,
   Verification as VerificationEntity,
 } from "./entities/verification.entity.js";
-import { type AuthModuleOptions } from "./interfaces/auth-module-options.interface.js";
+import type { AuthModuleOptions } from "./interfaces/auth-module-options.interface.js";
 import { SessionService } from "./services/session.service.js";
 
 const TestApiKey = BaseApiKey;

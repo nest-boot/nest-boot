@@ -1,0 +1,15 @@
+import type { MikroORM } from "@mikro-orm/core";
+import type { DBAdapterDebugLogOption } from "better-auth/adapters";
+
+import { authEntityMap } from "../../entities/auth-entity-map.js";
+
+export interface MikroOrmAdapterConfig {
+  /** The MikroORM instance. */
+  orm: MikroORM;
+  /** The entities to use for the adapter. */
+  entities?: typeof authEntityMap;
+  /** Role applied when Better Auth creates a user without an explicit role. */
+  defaultUserRole?: string;
+  /** Helps you debug issues with the adapter. */
+  debugLogs?: DBAdapterDebugLogOption;
+}

@@ -15,11 +15,9 @@ import type {
 } from "@mastra/core/workflows";
 import { kebabCase } from "lodash-es";
 
-import type {
-  BaseStepConstructor,
-  BaseStepOptions,
-  BaseStepSchemas,
-} from "../interfaces/base-step-options.interface.js";
+import type { BaseStepConstructor } from "../types/base-step-constructor.type.js";
+import type { BaseStepOptions } from "../types/base-step-options.type.js";
+import type { BaseStepSchemas } from "../types/base-step-schemas.type.js";
 
 const BASE_STEP_MARKER = Symbol("nest-mastra-base-step");
 

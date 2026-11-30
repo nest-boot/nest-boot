@@ -1,4 +1,4 @@
-import type { AuthWorkspaceMemberStatus } from "../entities/workspace-member.entity.js";
+import type { AuthWorkspaceMemberStatus } from "../types/auth-workspace-member-status.type.js";
 
 /** Mutable member fields. */
 export interface UpdateWorkspaceMemberOptions {

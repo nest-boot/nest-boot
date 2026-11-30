@@ -3,7 +3,7 @@ import { Migrator } from "@mikro-orm/migrations";
 import { TsMorphMetadataProvider } from "@mikro-orm/reflection";
 import { SeedManager } from "@mikro-orm/seeder";
 
-import type { DatabaseModuleOptions } from "../interfaces/database-module-options.interface.js";
+import type { DatabaseModuleOptions } from "../types/database-module-options.type.js";
 
 /**
  * Loads the framework defaults that do not select a database connection.

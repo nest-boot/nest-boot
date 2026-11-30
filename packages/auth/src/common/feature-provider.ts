@@ -1,6 +1,6 @@
 import type { FactoryProvider, Type } from "@nestjs/common";
 
-import { MODULE_OPTIONS_TOKEN } from "../core/auth.module-definition.js";
+import { MODULE_OPTIONS_TOKEN } from "../auth.module-definition.js";
 import type { AuthModuleOptions } from "../core/interfaces/auth-module-options.interface.js";
 import { resolveAuthFeatures } from "../core/utils/resolve-auth-features.util.js";
 

@@ -1,12 +1,6 @@
 import { ConfigurableModuleBuilder } from "@nestjs/common";
 
-import { type LoggerModuleOptions } from "./logger-module-options.interface.js";
-
-export const PINO_LOGGER = Symbol("PINO_LOGGER");
-
-export const PINO_HTTP = Symbol("PINO_HTTP");
-
-export const BINDINGS = Symbol("BINDINGS");
+import type { LoggerModuleOptions } from "./types/logger-module-options.type.js";
 
 export const {
   ConfigurableModuleClass,

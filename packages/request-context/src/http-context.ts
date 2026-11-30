@@ -1,25 +1,8 @@
+import type { HttpRequestLike } from "./interfaces/http-request-like.interface.js";
+import type { HttpResponseLike } from "./interfaces/http-response-like.interface.js";
 import { REQUEST, RESPONSE } from "./request-context.constants.js";
 import { RequestContext } from "./request-context.js";
-
-export interface HttpRequestLike {
-  headers: Record<string, string | string[] | undefined>;
-}
-
-export interface HttpResponseLike {
-  headersSent?: boolean;
-  appendHeader?(name: string, value: string): unknown;
-  getHeader?(name: string): number | string | string[] | undefined;
-  setHeader?(name: string, value: string | string[]): unknown;
-}
-
-export type WritableHttpResponseLike =
-  | {
-      appendHeader(name: string, value: string): unknown;
-    }
-  | {
-      getHeader(name: string): number | string | string[] | undefined;
-      setHeader(name: string, value: string | string[]): unknown;
-    };
+import type { WritableHttpResponseLike } from "./types/writable-http-response-like.type.js";
 
 /**
  * Returns hTTP request from the active request context.

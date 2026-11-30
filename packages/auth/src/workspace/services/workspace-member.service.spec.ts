@@ -39,7 +39,6 @@ import { WorkspaceInvitation } from "../entities/workspace-invitation.entity.js"
 import { WorkspaceMember } from "../entities/workspace-member.entity.js";
 import { WorkspaceMemberType } from "../enums/workspace-member-type.enum.js";
 import { WorkspaceMemberService } from "./workspace-member.service.js";
-
 describe("WorkspaceMemberService", () => {
   it.each([
     { roles: undefined, permissions: [], expectedRoles: ["member"] },

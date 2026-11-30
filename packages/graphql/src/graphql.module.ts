@@ -5,15 +5,15 @@ import { GraphQLModule as BaseGraphQLModule } from "@nestjs/graphql";
 import type { GraphQLSchema } from "graphql";
 
 import { applyDefaultFieldComplexity } from "./field-complexity-defaults.js";
+import { MODULE_OPTIONS_TOKEN } from "./graphql.constants.js";
 import { GraphQLExceptionFilter } from "./graphql.exception-filter.js";
 import {
   ASYNC_OPTIONS_TYPE,
   BASE_MODULE_OPTIONS_TOKEN,
   ConfigurableModuleClass,
-  MODULE_OPTIONS_TOKEN,
   OPTIONS_TYPE,
 } from "./graphql.module-definition.js";
-import { type GraphQLModuleOptions } from "./graphql-module-options.interface.js";
+import type { GraphQLModuleOptions } from "./types/graphql-module-options.type.js";
 
 /**
  * GraphQL module powered by Apollo Server.

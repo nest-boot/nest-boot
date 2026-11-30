@@ -1,15 +1,10 @@
-import type { Options } from "@mikro-orm/core";
 import { type DynamicModule, Inject, Module, Optional } from "@nestjs/common";
 
+import type { DatabaseEntityLoader } from "./interfaces/database-entity-loader.interface.js";
 import type { DatabaseFeatureOptions } from "./interfaces/database-feature-options.interface.js";
 
 /** Internal descriptor token; each feature module owns its own registration. */
 export const DATABASE_FEATURE_ENTITIES = Symbol("DatabaseFeatureEntities");
-
-/** Resolves a feature's entities after its configuration dependencies are ready. */
-export interface DatabaseEntityLoader {
-  load(): Options["entities"] | Promise<Options["entities"]>;
-}
 
 /** Isolates configuration dependencies from the feature's ORM-dependent services. */
 @Module({})

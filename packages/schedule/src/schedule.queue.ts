@@ -2,11 +2,9 @@ import { BaseQueue, Queue } from "@nest-boot/queue";
 import { Inject } from "@nestjs/common";
 import { z } from "zod";
 
-import {
-  MODULE_OPTIONS_TOKEN,
-  SCHEDULE_QUEUE_NAME,
-} from "./schedule.module-definition.js";
-import type { ScheduleModuleOptions } from "./schedule-module-options.interface.js";
+import type { ScheduleModuleOptions } from "./interfaces/schedule-module-options.interface.js";
+import { SCHEDULE_QUEUE_NAME } from "./schedule.constants.js";
+import { MODULE_OPTIONS_TOKEN } from "./schedule.module-definition.js";
 
 /** Internal queue shared by the scheduler and its consumer. */
 @Queue(SCHEDULE_QUEUE_NAME)

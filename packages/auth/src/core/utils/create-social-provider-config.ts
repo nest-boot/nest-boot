@@ -1,13 +1,11 @@
 import type { BetterAuthOptions } from "better-auth";
 
+import { SocialProviderId } from "../types/social-provider-id.type.js";
 import { hasSocialProviderCredentialEnvConfig } from "./has-social-provider-credential-env-config.js";
 import { isEnvTrue } from "./is-env-true.js";
 import { resolveRequiredSocialProviderEnv } from "./resolve-required-social-provider-env.js";
 import { resolveSocialProviderEnabled } from "./resolve-social-provider-enabled.js";
-import {
-  SOCIAL_PROVIDER_ENV_CONFIGS,
-  SocialProviderId,
-} from "./social-provider.constants.js";
+import { SOCIAL_PROVIDER_ENV_CONFIGS } from "./social-provider.constants.js";
 
 type SocialProvidersConfig = NonNullable<BetterAuthOptions["socialProviders"]>;
 type SocialProviderConfig<T extends SocialProviderId> = NonNullable<

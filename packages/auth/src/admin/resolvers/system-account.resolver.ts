@@ -7,14 +7,12 @@ import {
   ResolveField,
   Resolver,
 } from "@nest-boot/graphql";
-import { type ConnectionArgsInterface } from "@nest-boot/graphql-connection";
+import type { ConnectionArgsInterface } from "@nest-boot/graphql-connection";
 
 import { SystemAccount } from "../../api-key/entities/system-account.entity.js";
 import { filterPermissionValues } from "../../common/utils/filter-permission-values.util.js";
-import {
-  SystemAccountConnection,
-  SystemAccountConnectionArgs,
-} from "../connections/system-account.connection-definition.js";
+import { SystemAccountConnection } from "../dtos/system-account.connection.js";
+import { SystemAccountConnectionArgs } from "../dtos/system-account-connection.args.js";
 import { SystemAccountPermission } from "../enums/system-account-permission.enum.js";
 import { CreateSystemAccountInput } from "../inputs/create-system-account.input.js";
 import { UpdateSystemAccountInput } from "../inputs/update-system-account.input.js";

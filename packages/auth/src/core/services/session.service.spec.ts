@@ -5,7 +5,7 @@ import { ForbiddenException, NotFoundException } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { makeSignature } from "better-auth/crypto";
 import { parseCookie } from "cookie";
-import { type Mocked } from "vitest";
+import type { Mocked } from "vitest";
 
 import { createTestAuthContext } from "../../../test/fixtures/auth-context.fixture.js";
 import { withIdentity } from "../../../test/fixtures/conditional-authorization.fixture.js";
@@ -19,8 +19,8 @@ import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceInvitation } from "../../workspace/entities/workspace-invitation.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
 import { AuthContext } from "../auth-context.js";
-import { SessionConnection } from "../connections/session.connection-definition.js";
 import { AUTH_TOKEN } from "../constants/auth.constants.js";
+import { SessionConnection } from "../dtos/session.connection.js";
 import { Session } from "../entities/session.entity.js";
 import { User } from "../entities/user.entity.js";
 import { SessionService } from "./session.service.js";

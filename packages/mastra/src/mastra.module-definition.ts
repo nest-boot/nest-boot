@@ -1,6 +1,6 @@
 import { ConfigurableModuleBuilder } from "@nestjs/common";
 
-import type { MastraModuleOptions } from "./interfaces/mastra-module-options.interface.js";
+import type { MastraModuleOptions } from "./types/mastra-module-options.type.js";
 
 export const {
   ConfigurableModuleClass,

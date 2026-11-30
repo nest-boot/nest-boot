@@ -12,11 +12,11 @@ import { z } from "zod";
 
 import { ApiKeyAuthenticationService } from "../api-key/services/api-key-authentication.service.js";
 import { extractApiKey } from "../api-key/utils/extract-api-key.util.js";
+import { MODULE_OPTIONS_TOKEN } from "../auth.module-definition.js";
 import { runAuthQuery } from "../common/utils/run-auth-query.js";
 import { urlIdentifierSchema } from "../common/utils/url-identifier.util.js";
 import { Workspace } from "../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../workspace/entities/workspace-member.entity.js";
-import { MODULE_OPTIONS_TOKEN } from "./auth.module-definition.js";
 import { AuthContext } from "./auth-context.js";
 import { Session } from "./entities/session.entity.js";
 import { User } from "./entities/user.entity.js";

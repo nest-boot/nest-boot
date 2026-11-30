@@ -1,9 +1,9 @@
 // Exercise the published ESM entry; test:e2e builds it before running.
 import { GraphQLModule, Query, Resolver } from "@nest-boot/graphql";
-import { type INestApplication } from "@nestjs/common";
+import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 
-import { type GraphQLModuleOptions } from "../../src/graphql-module-options.interface.js";
+import type { GraphQLModuleOptions } from "../../src/types/graphql-module-options.type.js";
 
 @Resolver()
 class PrefixResolver {

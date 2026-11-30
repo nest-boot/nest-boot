@@ -14,45 +14,23 @@ import {
 } from "@nestjs/common";
 
 import { databaseCommands } from "./commands/index.js";
+import { MODULE_OPTIONS_TOKEN } from "./database.constants.js";
 import { DatabaseHealthIndicator } from "./database.health-indicator.js";
 import {
   ASYNC_OPTIONS_TYPE,
   BASE_MODULE_OPTIONS_TOKEN,
   ConfigurableModuleClass,
-  MODULE_OPTIONS_TOKEN,
   OPTIONS_TYPE,
 } from "./database.module-definition.js";
 import { DatabaseEntitiesModule } from "./database-entities.module.js";
 import { DatabaseEntityRegistry } from "./database-entity-registry.js";
 import { DatabaseEntityRegistryModule } from "./database-entity-registry.module.js";
+import { DatabaseOptionsHostModule } from "./database-options-host.module.js";
 import type { DatabaseFeatureOptions } from "./interfaces/database-feature-options.interface.js";
-import type { DatabaseModuleOptions } from "./interfaces/database-module-options.interface.js";
+import type { DatabaseModuleOptions } from "./types/database-module-options.type.js";
 import { getDatabaseConfig } from "./utils/get-database-config.util.js";
+import { hasExplicitConnectionTarget } from "./utils/has-explicit-connection-target.util.js";
 import { loadDefaultConfig } from "./utils/load-default-config.util.js";
-
-const CONNECTION_TARGET_OPTION_KEYS = [
-  "dbName",
-  "clientUrl",
-  "host",
-  "port",
-  "user",
-  "password",
-  "replicas",
-] as const satisfies readonly (keyof DatabaseModuleOptions)[];
-
-@Module({})
-class DatabaseOptionsHostModule {}
-
-/**
- * Returns whether the module options specify a connection target.
- * @param options - Configuration for this operation.
- * @returns Whether the module options specify a connection target.
- */
-function hasExplicitConnectionTarget(options: DatabaseModuleOptions): boolean {
-  return CONNECTION_TARGET_OPTION_KEYS.some(
-    (key) => options[key] !== undefined,
-  );
-}
 
 /**
  * MikroORM integration module with request-scoped entity manager.

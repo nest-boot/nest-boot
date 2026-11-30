@@ -9,7 +9,7 @@ import {
 } from "@mastra/core/workflows";
 import { z } from "zod";
 
-import type { BaseWorkflowOptions } from "../interfaces/base-workflow-options.interface.js";
+import type { BaseWorkflowOptions } from "../types/base-workflow-options.type.js";
 import { BaseWorkflow } from "./base.workflow.js";
 
 const schema = z.object({ value: z.string() });

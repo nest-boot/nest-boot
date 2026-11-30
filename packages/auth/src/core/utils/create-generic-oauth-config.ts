@@ -1,4 +1,4 @@
-import type { GenericOAuthProviderConfig } from "./generic-oauth-provider-config.type.js";
+import type { GenericOAuthProviderConfig } from "../types/generic-oauth-provider-config.type.js";
 
 /**
  * Combines custom Generic OAuth providers with the environment OIDC provider.

@@ -1,4 +1,4 @@
-import { RequiredOidcEnvName } from "./oidc.constants.js";
+import { RequiredOidcEnvName } from "../types/required-oidc-env-name.type.js";
 
 /**
  * Returns nonempty value of the required OIDC setting.

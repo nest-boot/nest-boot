@@ -8,8 +8,8 @@ import {
 } from "@typescript-eslint/utils";
 import ts from "typescript";
 
+import { entryRoles } from "../structure/role-directories.js";
 import { getAppRoot } from "./app-resolution.js";
-import { entryRoles } from "./role-directories.js";
 
 type Dependency =
   | TSESTree.ImportDeclaration

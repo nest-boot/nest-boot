@@ -1,8 +1,12 @@
 import type { Subject } from "@casl/ability";
 import { IS_PUBLIC_KEY } from "@nest-boot/common";
 import { RequestContext } from "@nest-boot/request-context";
-import type { CanActivate, ExecutionContext } from "@nestjs/common";
-import { Injectable, UnauthorizedException } from "@nestjs/common";
+import {
+  type CanActivate,
+  type ExecutionContext,
+  Injectable,
+  UnauthorizedException,
+} from "@nestjs/common";
 import { ContextIdFactory, ModuleRef, Reflector } from "@nestjs/core";
 import type { Request } from "express";
 
@@ -14,8 +18,8 @@ import {
   ROUTE_ARGS_METADATA,
   ROUTE_PARAM_TYPES,
 } from "../common/constants/permission.constants.js";
-import type { CanMetadata } from "../common/interfaces/can-metadata.interface.js";
 import type { RouteArgumentMetadataValue } from "../common/interfaces/route-argument-metadata-value.interface.js";
+import type { CanMetadata } from "../common/types/can-metadata.type.js";
 import { can } from "../common/utils/can.util.js";
 import { getAuthAbility } from "../common/utils/get-auth-ability.util.js";
 import { AuthContext } from "./auth-context.js";

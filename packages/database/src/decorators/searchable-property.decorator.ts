@@ -1,19 +1,9 @@
-import type { PropertyOptions } from "@mikro-orm/core";
 import { Index, Property } from "@mikro-orm/decorators/legacy";
 import { FullTextType } from "@mikro-orm/sql";
 
-import type { FullTextProperties } from "../types/full-text-properties.type.js";
+import type { SearchablePropertyOptions } from "../interfaces/searchable-property-options.interface.js";
 import { onFullTextCreate } from "../utils/on-full-text-create.util.js";
 import { onFullTextUpdate } from "../utils/on-full-text-update.util.js";
-
-/** Options for a search property derived from other entity properties. */
-export interface SearchablePropertyOptions<T extends object> extends Omit<
-  PropertyOptions<T>,
-  "type" | "index" | "onCreate" | "onUpdate"
-> {
-  /** Source property name or names to segment into one search string. */
-  properties: FullTextProperties<T>;
-}
 
 /**
  * Defines a hidden search property maintained on entity creation and source updates.

@@ -8,8 +8,8 @@ import {
   VERSION_NEUTRAL,
 } from "@nestjs/common";
 
+import { StorageService } from "../services/storage.service.js";
 import { RESOLVE_FILE_DOWNLOAD_URL } from "../storage.constants.js";
-import { StorageService } from "../storage.service.js";
 import { DEFAULT_STORAGE_DOWNLOAD_PATH } from "../utils/resolve-storage-route-path.util.js";
 
 /** Validates storage download requests and redirects to S3. */

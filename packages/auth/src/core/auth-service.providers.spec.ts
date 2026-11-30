@@ -14,12 +14,12 @@ import {
 import { ApiKey } from "../api-key/entities/api-key.entity.js";
 import { UserApiKey } from "../api-key/objects/user-api-key.object.js";
 import { ApiKeyAuthenticationService } from "../api-key/services/api-key-authentication.service.js";
+import { MODULE_OPTIONS_TOKEN } from "../auth.module-definition.js";
 import { AuthAbility } from "../common/auth.ability.js";
 import { Workspace } from "../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../workspace/entities/workspace-member.entity.js";
 import { WorkspaceService } from "../workspace/services/workspace.service.js";
 import { WorkspaceInvitationService } from "../workspace/services/workspace-invitation.service.js";
-import { MODULE_OPTIONS_TOKEN } from "./auth.module-definition.js";
 import { AuthContext } from "./auth-context.js";
 import { authServiceProviders } from "./auth-service.providers.js";
 import { AUTH_TOKEN, SELECTED_WORKSPACE } from "./constants/auth.constants.js";

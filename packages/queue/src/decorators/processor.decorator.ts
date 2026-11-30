@@ -1,9 +1,9 @@
 import type { Type } from "@nestjs/common";
 
-import type { ProcessorContract } from "../interfaces/processor-methods.interface.js";
 import type { BaseProcessor } from "../processors/base.processor.js";
 import { PROCESSOR_QUEUE } from "../queue.constants.js";
 import type { BaseQueue } from "../queues/base.queue.js";
+import type { ProcessorContract } from "../types/processor-contract.type.js";
 
 /**
  * Binds a singleton processor and checks all of its named job methods.

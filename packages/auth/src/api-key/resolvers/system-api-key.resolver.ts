@@ -7,12 +7,10 @@ import {
   ResolveField,
   Resolver,
 } from "@nest-boot/graphql";
-import { type ConnectionArgsInterface } from "@nest-boot/graphql-connection";
+import type { ConnectionArgsInterface } from "@nest-boot/graphql-connection";
 
-import {
-  SystemApiKeyConnection,
-  SystemApiKeyConnectionArgs,
-} from "../connections/system-api-key.connection-definition.js";
+import { SystemApiKeyConnection } from "../dtos/system-api-key.connection.js";
+import { SystemApiKeyConnectionArgs } from "../dtos/system-api-key-connection.args.js";
 import { ApiKey } from "../entities/api-key.entity.js";
 import { SystemAccount } from "../entities/system-account.entity.js";
 import { CreateSystemApiKeyInput } from "../inputs/create-system-api-key.input.js";

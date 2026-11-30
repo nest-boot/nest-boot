@@ -1,41 +1,11 @@
 import type { Abstract, InjectionToken } from "@nestjs/common";
 
+import type { StorageJwtService } from "../interfaces/storage-jwt-service.interface.js";
+
 const JWT_PACKAGE_SPECIFIER = "@nest-boot/jwt";
 const MISSING_JWT_PACKAGE_PATTERN =
   /Cannot find (?:package|module) ['"]@nest-boot\/jwt['"]/;
 const UNINSTALLED_JWT_SERVICE = Symbol("UNINSTALLED_JWT_SERVICE");
-
-/** Minimal JWT claim set signed and verified for storage download links. */
-export interface StorageJwtPayload {
-  /** Expiration timestamp in seconds since the Unix epoch. */
-  exp?: number;
-  [propName: string]: unknown;
-}
-
-/**
- * Package-local structural contract matching `@nest-boot/jwt`'s `JwtService`
- * so public TypeScript declarations never require the optional peer dependency.
- */
-export interface StorageJwtService {
-  /** Signs a scoped download JWT payload. */
-  sign(
-    payload: StorageJwtPayload,
-    options: {
-      audience: string;
-      expiresIn: number;
-      subject: string;
-      type: string;
-    },
-  ): Promise<string>;
-  /** Verifies a scoped download JWT token and returns its claims. */
-  verify(
-    token: string,
-    options: {
-      audience: string;
-      type: string;
-    },
-  ): Promise<StorageJwtPayload>;
-}
 
 /**
  * Resolves the Nest injection token for optional `@nest-boot/jwt` `JwtService`.

@@ -8,16 +8,14 @@ import {
   ResolveField,
   Resolver,
 } from "@nest-boot/graphql";
-import {
-  type ConnectionArgsInterface,
-  type ConnectionResult,
+import type {
+  ConnectionArgsInterface,
+  ConnectionResult,
 } from "@nest-boot/graphql-connection";
 import { UseGuards } from "@nestjs/common";
 
-import {
-  JobConnection,
-  JobConnectionArgs,
-} from "../connections/job.connection-definition.js";
+import { JobConnection } from "../dtos/job.connection.js";
+import { JobConnectionArgs } from "../dtos/job-connection.args.js";
 import { Job as JobEntity } from "../entities/job.entity.js";
 import { JobService } from "../services/job.service.js";
 

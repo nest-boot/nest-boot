@@ -26,12 +26,11 @@ import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
 import { SELECTED_WORKSPACE } from "../../core/constants/auth.constants.js";
 import { Session } from "../../core/entities/session.entity.js";
 import { User } from "../../core/entities/user.entity.js";
-import { WorkspaceConnection } from "../connections/workspace.connection-definition.js";
-import { WorkspaceMemberConnection } from "../connections/workspace-member.connection-definition.js";
+import { WorkspaceConnection } from "../dtos/workspace.connection.js";
+import { WorkspaceMemberConnection } from "../dtos/workspace-member.connection.js";
 import { Workspace } from "../entities/workspace.entity.js";
 import { WorkspaceInvitation } from "../entities/workspace-invitation.entity.js";
 import { WorkspaceMember } from "../entities/workspace-member.entity.js";
-
 describe("WorkspaceService and cross-domain coordination", () => {
   it.each(["update", "delete"] as const)(
     "rejects platform %s of the selected workspace in an external transaction before writing",

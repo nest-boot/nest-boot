@@ -1,7 +1,7 @@
 import { Agent as MastraAgent } from "@mastra/core/agent";
 import { kebabCase } from "lodash-es";
 
-import type { BaseAgentConfig } from "../interfaces/base-agent-options.interface.js";
+import type { BaseAgentConfig } from "../types/base-agent-config.type.js";
 import { wrapAgentDiscovery } from "../utils/agent-discovery.util.js";
 
 /**

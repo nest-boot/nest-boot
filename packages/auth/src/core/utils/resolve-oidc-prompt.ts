@@ -1,7 +1,5 @@
-import {
-  GenericOAuthProviderConfig,
-  OidcPrompt,
-} from "./generic-oauth-provider-config.type.js";
+import { GenericOAuthProviderConfig } from "../types/generic-oauth-provider-config.type.js";
+import { OidcPrompt } from "../types/oidc-prompt.type.js";
 import { OIDC_PROMPTS } from "./oidc.constants.js";
 
 /**

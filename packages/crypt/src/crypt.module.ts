@@ -6,8 +6,8 @@ import {
   MODULE_OPTIONS_TOKEN,
   OPTIONS_TYPE,
 } from "./crypt.module-definition.js";
-import { CryptService } from "./crypt.service.js";
-import { CryptModuleOptions } from "./crypt-module-options.interface.js";
+import { CryptModuleOptions } from "./interfaces/crypt-module-options.interface.js";
+import { CryptService } from "./services/crypt.service.js";
 import { estimateEntropy } from "./utils/estimate-entropy.util.js";
 
 /**

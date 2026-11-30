@@ -2,7 +2,7 @@ import { basename } from "node:path";
 
 import type { TSESLint } from "@typescript-eslint/utils";
 
-import { hasImportedDecorator } from "./imported-reference.js";
+import { hasImportedDecorator } from "../structure/imported-reference.js";
 
 export const moduleDefinition: TSESLint.RuleModule<
   "location" | "name" | "missing",

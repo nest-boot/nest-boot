@@ -1,62 +1,10 @@
-import { type InjectionToken } from "@nestjs/common";
 import { AsyncLocalStorage } from "async_hooks";
 import { randomUUID } from "crypto";
 
-/**
- * Middleware function type for request context.
- * Middlewares are executed in order when running a request context.
- * @template T - The return type of the middleware chain
- * @param ctx - The current request context
- * @param next - Function to call the next middleware in the chain
- * @returns A promise resolving to the result of the middleware chain
- */
-export type RequestContextMiddlewareType = <T>(
-  ctx: RequestContext,
-  next: () => Promise<T>,
-) => Promise<T>;
-
-/**
- * Nest-compatible token used to store, resolve, or alias a request-context value.
- * @template T - The value associated with the token
- */
-export type RequestContextToken<T = unknown> = InjectionToken<T>;
-
-/** Resolves a dependency that is not stored directly in the context. */
-export type RequestContextDependencyResolver = (
-  token: RequestContextToken,
-) => unknown;
-
-/**
- * Options for creating a new RequestContext instance.
- */
-export interface RequestContextCreateOptions {
-  /** Lazy fallback used to resolve application dependencies. */
-  dependencyResolver?: RequestContextDependencyResolver;
-
-  /**
-   * Unique identifier for the request context.
-   * If not provided, a random UUID will be generated.
-   */
-  id?: string;
-
-  /**
-   * Application-level lifecycle category for this context.
-   *
-   * This value does not mirror NestJS `ExecutionContext.getType()`. Contexts
-   * created by the built-in HTTP request middleware and interceptor use
-   * `"http"`, including GraphQL resolver executions within a request. Other
-   * integrations select categories for their lifecycle, such as `"queue"` or
-   * `"repl"`; callers creating contexts directly may use categories such as
-   * `"job"`.
-   */
-  type: string;
-
-  /**
-   * Parent context for creating nested/child contexts.
-   * Child contexts can access values from parent contexts.
-   */
-  parent?: RequestContext;
-}
+import type { RequestContextCreateOptions } from "./interfaces/request-context-create-options.interface.js";
+import type { RequestContextDependencyResolver } from "./types/request-context-dependency-resolver.type.js";
+import type { RequestContextMiddlewareType } from "./types/request-context-middleware-type.type.js";
+import type { RequestContextToken } from "./types/request-context-token.type.js";
 
 /**
  * RequestContext provides a way to store and access request-scoped data

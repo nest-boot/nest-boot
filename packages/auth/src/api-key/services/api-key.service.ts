@@ -16,9 +16,10 @@ import {
 import { authorize } from "../../common/utils/authorize.util.js";
 import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
 import { AuthContext } from "../../core/auth-context.js";
-import { ApiKey, type ApiKeyRecord } from "../entities/api-key.entity.js";
+import { ApiKey } from "../entities/api-key.entity.js";
 import type { CreateApiKeyOptions } from "../interfaces/create-api-key-options.interface.js";
 import type { UpdateApiKeyOptions } from "../interfaces/update-api-key-options.interface.js";
+import type { ApiKeyRecord } from "../types/api-key-record.type.js";
 import {
   generateApiKey,
   hashApiKey,

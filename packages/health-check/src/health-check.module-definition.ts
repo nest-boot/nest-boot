@@ -1,6 +1,6 @@
 import { ConfigurableModuleBuilder } from "@nestjs/common";
 
-import type { HealthCheckModuleOptions } from "./health-check-module-options.interface.js";
+import type { HealthCheckModuleOptions } from "./interfaces/health-check-module-options.interface.js";
 
 export const {
   ConfigurableModuleClass,

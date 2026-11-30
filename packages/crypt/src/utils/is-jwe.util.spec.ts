@@ -1,4 +1,4 @@
-import { CryptService } from "../crypt.service.js";
+import { CryptService } from "../services/crypt.service.js";
 import { isJwe } from "./is-jwe.util.js";
 
 const TEST_SECRET = "myTestSecretThatIsAtLeast32Chars!";

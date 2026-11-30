@@ -27,6 +27,7 @@ import type { UserPermissionOption } from "../../admin/objects/user-permission-o
 import type { UserRoleOption } from "../../admin/objects/user-role-option.object.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
 import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
+import { MODULE_OPTIONS_TOKEN } from "../../auth.module-definition.js";
 import { authorize } from "../../common/utils/authorize.util.js";
 import { getCountAuthorization } from "../../common/utils/get-count-authorization.util.js";
 import {
@@ -39,13 +40,12 @@ import {
   resolveUserPermissions,
 } from "../../common/utils/resolve-effective-permissions.util.js";
 import { runAuthQuery } from "../../common/utils/run-auth-query.js";
-import { MODULE_OPTIONS_TOKEN } from "../auth.module-definition.js";
 import { AuthContext } from "../auth-context.js";
-import { UserConnection } from "../connections/user.connection-definition.js";
 import {
   DEFAULT_USER_ADMIN_ROLES,
   DEFAULT_USER_ROLE,
 } from "../constants/user.constants.js";
+import { UserConnection } from "../dtos/user.connection.js";
 import { Account } from "../entities/account.entity.js";
 import { Session } from "../entities/session.entity.js";
 import { User } from "../entities/user.entity.js";
@@ -65,6 +65,7 @@ import {
   normalizeAuthRoles,
 } from "../utils/auth-role.util.js";
 import { UserDeletionService } from "./user-deletion.service.js";
+
 const CREDENTIAL_ISSUER = "local:credential";
 const CREDENTIAL_PROVIDER_ID = "credential";
 const MUTABLE_USER_FIELDS = new Set([

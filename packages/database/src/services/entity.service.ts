@@ -22,10 +22,10 @@ import { NotFoundException, Type } from "@nestjs/common";
 import DataLoader from "dataloader";
 import { capitalize, isPlainObject } from "lodash-es";
 
+import type { EntityServiceOptions } from "../interfaces/entity-service-options.interface.js";
 import type { IdEntity } from "../interfaces/id-entity.interface.js";
 import type { ChunkByIdOptions } from "../types/chunk-by-id-options.type.js";
 import type { IdOrEntity } from "../types/id-or-entity.type.js";
-
 interface FindOneArgs<Entity extends IdEntity> {
   idOrEntity: IdOrEntity<Entity>;
 }
@@ -53,12 +53,6 @@ interface EntityServiceDataLoaders<Entity extends IdEntity> {
   findOne: DataLoader<FindOneArgs<Entity>, Entity | null>;
   remove: DataLoader<RemoveArgs<Entity>, Entity>;
   update: DataLoader<UpdateArgs<Entity>, Entity>;
-}
-
-/** Options for configuring an {@link EntityService} instance. */
-export interface EntityServiceOptions<Entity extends IdEntity> {
-  /** Entity property key used for soft-delete timestamps (defaults to `"deletedAt"`). */
-  softDeleteKey?: keyof Entity;
 }
 
 /**

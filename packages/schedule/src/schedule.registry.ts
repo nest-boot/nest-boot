@@ -5,9 +5,9 @@ import {
 } from "@nestjs/common";
 import { DiscoveryService, MetadataScanner, Reflector } from "@nestjs/core";
 
-import { SCHEDULE_METADATA_KEY } from "./schedule.module-definition.js";
+import type { ScheduleOptions } from "./interfaces/schedule-options.interface.js";
+import { SCHEDULE_METADATA_KEY } from "./schedule.constants.js";
 import { ScheduleQueue } from "./schedule.queue.js";
-import { type ScheduleOptions } from "./schedule-options.interface.js";
 
 /**
  * Registry that discovers and manages scheduled jobs during application startup.

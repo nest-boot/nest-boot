@@ -15,7 +15,7 @@ import { withAuthTestFeatures } from "../../../test/fixtures/enabled-auth-featur
 import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture.js";
 import { mockAuthorization } from "../../../test/mock-authorization.js";
 import { mockRlsContext } from "../../../test/mock-rls-context.js";
-import { type CreateUserOptions } from "../../admin/interfaces/create-user-options.interface.js";
+import type { CreateUserOptions } from "../../admin/interfaces/create-user-options.interface.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
 import type { ApiKeyObject } from "../../api-key/objects/api-key.object.js";
 import { UserApiKey } from "../../api-key/objects/user-api-key.object.js";
@@ -24,12 +24,12 @@ import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceInvitation } from "../../workspace/entities/workspace-invitation.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
-import { UserConnection } from "../connections/user.connection-definition.js";
 import { DEFAULT_USER_PERMISSIONS } from "../constants/user.constants.js";
+import { UserConnection } from "../dtos/user.connection.js";
 import { Account } from "../entities/account.entity.js";
 import { Session } from "../entities/session.entity.js";
 import { User } from "../entities/user.entity.js";
-import { type AuthModuleOptions } from "../interfaces/auth-module-options.interface.js";
+import type { AuthModuleOptions } from "../interfaces/auth-module-options.interface.js";
 import { UserService } from "./user.service.js";
 import { UserDeletionService } from "./user-deletion.service.js";
 

@@ -7,11 +7,10 @@ import { mockRlsContext } from "../../../test/mock-rls-context.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
 import type { ApiKeyObject } from "../../api-key/objects/api-key.object.js";
 import { WorkspaceApiKey } from "../../api-key/objects/workspace-api-key.object.js";
-import { AccountConnection } from "../connections/account.connection-definition.js";
+import { AccountConnection } from "../dtos/account.connection.js";
 import { Account } from "../entities/account.entity.js";
 import { User } from "../entities/user.entity.js";
 import { AccountService } from "./account.service.js";
-
 describe("AccountService", () => {
   afterEach(() => vi.restoreAllMocks());
 

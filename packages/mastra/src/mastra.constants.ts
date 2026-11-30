@@ -12,3 +12,6 @@ export const UNSUPPORTED_SERVER_KEYS = [
   "cors",
   "apiPrefix",
 ] as const;
+
+export const POSTGRES_PROTOCOLS = new Set(["postgres:", "postgresql:"]);
+export const HTTP_PROTOCOLS = new Set(["http:", "https:"]);

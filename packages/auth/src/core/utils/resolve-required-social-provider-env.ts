@@ -1,8 +1,6 @@
-import {
-  SOCIAL_PROVIDER_ENV_CONFIGS,
-  SocialProviderId,
-  SocialProviderRequiredEnvKey,
-} from "./social-provider.constants.js";
+import { SocialProviderId } from "../types/social-provider-id.type.js";
+import { SocialProviderRequiredEnvKey } from "../types/social-provider-required-env-key.type.js";
+import { SOCIAL_PROVIDER_ENV_CONFIGS } from "./social-provider.constants.js";
 
 /**
  * Returns nonempty value of the required provider credential.

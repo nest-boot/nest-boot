@@ -16,7 +16,3 @@ export const SOCIAL_PROVIDER_ENV_CONFIGS = {
     envPrefix: "AUTH_GOOGLE_*",
   },
 } as const;
-
-export type SocialProviderId = keyof typeof SOCIAL_PROVIDER_ENV_CONFIGS;
-
-export type SocialProviderRequiredEnvKey = "clientId" | "clientSecret";

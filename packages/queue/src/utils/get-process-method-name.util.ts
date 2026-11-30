@@ -1,4 +1,4 @@
-import type { ProcessMethodName } from "../interfaces/job-name.interface.js";
+import type { ProcessMethodName } from "../types/process-method-name.type.js";
 
 /**
  * Applies the same capitalization rule as ProcessMethodName.

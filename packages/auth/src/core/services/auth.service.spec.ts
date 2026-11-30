@@ -2,8 +2,8 @@ import { EntityManager } from "@mikro-orm/core";
 import { REQUEST, RequestContext, RESPONSE } from "@nest-boot/request-context";
 import { Test } from "@nestjs/testing";
 
+import { MODULE_OPTIONS_TOKEN } from "../../auth.module-definition.js";
 import { AuthMiddleware } from "../auth.middleware.js";
-import { MODULE_OPTIONS_TOKEN } from "../auth.module-definition.js";
 import { AUTH_TOKEN } from "../constants/auth.constants.js";
 import { Session } from "../entities/session.entity.js";
 import { User } from "../entities/user.entity.js";

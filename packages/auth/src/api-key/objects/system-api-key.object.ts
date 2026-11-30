@@ -1,4 +1,4 @@
-import { type Ref } from "@mikro-orm/core";
+import type { Ref } from "@mikro-orm/core";
 import { Field, HideField, ObjectType } from "@nest-boot/graphql";
 
 import { SystemAccount } from "../entities/system-account.entity.js";

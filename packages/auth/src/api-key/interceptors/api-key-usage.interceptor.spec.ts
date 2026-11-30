@@ -8,7 +8,6 @@ import type { ApiKeyObject } from "../objects/api-key.object.js";
 import { WorkspaceApiKey as BaseApiKey } from "../objects/workspace-api-key.object.js";
 import type { ApiKeyAuthenticationService } from "../services/api-key-authentication.service.js";
 import { ApiKeyUsageInterceptor } from "./api-key-usage.interceptor.js";
-
 describe("ApiKeyUsageInterceptor", () => {
   afterEach(() => vi.restoreAllMocks());
 
