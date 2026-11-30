@@ -970,6 +970,9 @@ importers:
       '@nest-boot/tsconfig':
         specifier: workspace:^
         version: link:../tsconfig
+      '@nest-boot/validator':
+        specifier: workspace:^
+        version: link:../validator
       '@nestjs/common':
         specifier: ^12.6.2
         version: 12.6.2

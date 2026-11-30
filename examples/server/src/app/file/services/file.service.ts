@@ -218,7 +218,9 @@ export class FileService {
   ): Promise<T> {
     const uploadedKeys: string[] = [];
     try {
-      return await this.em.transactional((em) => write(em, uploadedKeys));
+      return await this.em.transactional((em) => write(em, uploadedKeys), {
+        clear: true,
+      });
     } catch (error) {
       if (uploadedKeys.length) {
         await this.storageService.deleteFile(uploadedKeys).catch(() => {

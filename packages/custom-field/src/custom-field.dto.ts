@@ -32,16 +32,6 @@ export class CustomFieldValueInput {
   @Field(() => GraphQLJSON, { nullable: true }) value!: JSONType;
 }
 @InputType({ isAbstract: true })
-export abstract class SetCustomFieldsInputBase {
-  abstract ownerType: string;
-  @Field(() => ID) ownerId!: string;
-  @Field(() => [CustomFieldValueInput]) fields!: CustomFieldValueInput[];
-}
-@ObjectType()
-export class SetCustomFieldsPayload {
-  @Field(() => [CustomField]) customFields!: CustomField[];
-}
-@InputType({ isAbstract: true })
 export abstract class CreateCustomFieldDefinitionInputBase {
   abstract ownerType: string;
   @Field(() => String) key!: string;

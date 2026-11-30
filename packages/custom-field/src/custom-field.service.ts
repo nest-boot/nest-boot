@@ -1,5 +1,4 @@
 import {
-  DeadlockException,
   EntityManager,
   LockMode,
   raw,
@@ -18,13 +17,12 @@ import { z } from "zod";
 
 import type {
   CreateCustomFieldDefinitionInputBase,
-  SetCustomFieldsInputBase,
   UpdateCustomFieldDefinitionInput,
 } from "./custom-field.dto.js";
 import {
   CUSTOM_FIELD_OWNERS,
   type CustomFieldOwner,
-  type CustomFieldRegistration,
+  type CustomFieldOwnerClass,
 } from "./custom-field.registry.js";
 import { CustomFieldDefinition } from "./entities/custom-field-definition.entity.js";
 import { CustomFieldDeletion } from "./entities/custom-field-deletion.entity.js";
@@ -71,7 +69,7 @@ export class CustomFieldService {
     private readonly em: EntityManager,
     private readonly authContext: AuthContext,
     @Inject(CUSTOM_FIELD_OWNERS)
-    private readonly owners: ReadonlyMap<string, CustomFieldRegistration>,
+    private readonly owners: ReadonlyMap<string, CustomFieldOwnerClass>,
   ) {}
   private get workspace() {
     const workspace = this.authContext.authWorkspace;
@@ -88,7 +86,7 @@ export class CustomFieldService {
     return registered;
   }
   async definitions(ownerType: string) {
-    authorize("read", this.registration(ownerType).entity);
+    authorize("read", this.registration(ownerType));
     return await this.em.find(
       CustomFieldDefinition,
       { workspace: this.workspace.id, ownerType },
@@ -102,7 +100,7 @@ export class CustomFieldService {
       lock ? { lockMode: LockMode.PESSIMISTIC_WRITE } : {},
     );
     if (d) {
-      authorize("read", this.registration(d.ownerType).entity);
+      authorize("read", this.registration(d.ownerType));
     }
     return d;
   }
@@ -216,7 +214,7 @@ export class CustomFieldService {
       const registered = this.registration(deletion.ownerType);
       const limit = 100;
       const owners = await em.find(
-        registered.entity,
+        registered,
         {
           workspace: deletion.workspace.id,
           customFields: { $hasKey: deletion.id },
@@ -234,14 +232,14 @@ export class CustomFieldService {
   }
   private ownerTypeOf(owner: CustomFieldOwner) {
     const type = owner.constructor.name;
-    if (this.owners.get(type)?.entity !== owner.constructor) {
+    if (this.owners.get(type) !== owner.constructor) {
       throw new BadRequestException("Unknown custom field owner");
     }
     return type;
   }
   async read(owner: CustomFieldOwner, keys: string[]) {
     const ownerType = this.ownerTypeOf(owner);
-    authorize("read", this.registration(ownerType).entity);
+    authorize("read", this.registration(ownerType));
     if (owner.workspace.id !== this.workspace.id) {
       throw new ForbiddenException();
     }
@@ -257,43 +255,11 @@ export class CustomFieldService {
       return d ? describe(owner, d) : null;
     });
   }
-  async set(input: SetCustomFieldsInputBase) {
-    const { ownerType, ownerId, fields } = input;
-    const registered = this.registration(ownerType);
-    authorize("update", registered.entity);
-    const patch = async (em: EntityManager) => {
-      const owner = await em.findOne(
-        registered.entity,
-        { workspace: this.workspace.id, id: parse(z.uuid(), ownerId) },
-        { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
-      );
-      if (!owner) {
-        throw new NotFoundException("Custom field owner not found");
-      }
-      authorize("update", owner);
-      registered.beforeUpdate?.(owner, this.authContext);
-      const touched = await this.apply(em, owner, fields);
-      await em.flush();
-      return {
-        customFields: touched.map((d) => describe(owner, d)),
-      };
-    };
-    // Reciprocal references can lock their two owners in opposite order.
-    try {
-      return await this.em.transactional(patch, { clear: true });
-    } catch (error) {
-      if (!(error instanceof DeadlockException)) {
-        throw error;
-      }
-      return await this.em.transactional(patch, { clear: true });
-    }
-  }
   /**
    * Applies a patch in the caller's owner transaction, including initial required fields.
    * @param em - Transaction holding the owner row.
    * @param owner - New or locked entity.
    * @param input - Changes addressed by definition ID or key.
-   * @returns The definitions touched in input order.
    */
   async apply(
     em: EntityManager,
@@ -341,7 +307,7 @@ export class CustomFieldService {
             (id): id is string => typeof id === "string",
           ),
         );
-        const target = this.registration(targetEntityType).entity;
+        const target = this.registration(targetEntityType);
         if (ids.size) {
           authorize("read", target);
           const targets = await em.find(
@@ -386,6 +352,5 @@ export class CustomFieldService {
       }
     }
     owner.customFields = Object.fromEntries(values);
-    return [...touched];
   }
 }

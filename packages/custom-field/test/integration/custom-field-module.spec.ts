@@ -12,7 +12,7 @@ import { CustomFieldModule } from "../../src/custom-field.module.js";
 import {
   CUSTOM_FIELD_OWNERS,
   type CustomFieldOwner,
-  type CustomFieldRegistration,
+  type CustomFieldOwnerClass,
 } from "../../src/custom-field.registry.js";
 import { CustomFieldRootResolver } from "../../src/custom-field.resolver.js";
 
@@ -51,20 +51,17 @@ it.each([
   ["static import", CustomFieldModule],
   ["forRoot", CustomFieldModule.forRoot()],
 ] as const)("collects both feature modules with %s", async (_, root) => {
-  const issue = { entity: Issue, beforeUpdate: vi.fn() };
   const app = await compile(
     root,
-    CustomFieldModule.forFeature([issue]),
+    CustomFieldModule.forFeature([Issue]),
     CustomFieldModule.forFeature([Project]),
   );
   try {
     const entities =
-      app.get<ReadonlyMap<string, CustomFieldRegistration>>(
-        CUSTOM_FIELD_OWNERS,
-      );
+      app.get<ReadonlyMap<string, CustomFieldOwnerClass>>(CUSTOM_FIELD_OWNERS);
     expect(entities.size).toBe(2);
-    expect(entities.get("Issue")).toBe(issue);
-    expect(entities.get("Project")?.entity).toBe(Project);
+    expect(entities.get("Issue")).toBe(Issue);
+    expect(entities.get("Project")).toBe(Project);
   } finally {
     await app.close();
   }

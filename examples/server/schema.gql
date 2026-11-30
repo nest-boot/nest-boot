@@ -1021,7 +1021,6 @@ type Mutation {
   revokeWorkspaceApiKey(id: ID!): WorkspaceApiKey!
   sendVerificationEmail(input: AuthSendVerificationEmailInput!): Boolean!
   setCurrentUserPassword(newPassword: String!): Boolean!
-  setCustomFields(input: SetCustomFieldsInput!): SetCustomFieldsPayload!
   setIssueLabels(input: SetIssueLabelsInput!): [IssueLabel!]!
   setUserPassword(id: ID!, input: SetUserPasswordInput!): Boolean!
   setUserPermissions(id: ID!, input: SetUserPermissionsInput!): SetUserPermissionsPayload!
@@ -1651,16 +1650,6 @@ enum SessionOrderField {
   ID
 }
 
-input SetCustomFieldsInput {
-  fields: [CustomFieldValueInput!]!
-  ownerId: ID!
-  ownerType: CustomFieldOwnerType!
-}
-
-type SetCustomFieldsPayload {
-  customFields: [CustomField!]!
-}
-
 input SetIssueLabelsInput {
   issueId: ID!
   labelIds: [String!]!
@@ -1921,6 +1910,7 @@ input UpdateFileInput {
 
 input UpdateIssueInput {
   assigneeId: ID
+  customFields: [CustomFieldValueInput!]
   description: String
 
   """Instant when the issue is due."""
@@ -1939,6 +1929,7 @@ input UpdateLabelInput {
 }
 
 input UpdateProjectInput {
+  customFields: [CustomFieldValueInput!]
   description: String
   name: String
 }

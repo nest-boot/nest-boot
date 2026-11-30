@@ -1,5 +1,5 @@
 import type { Ref } from "@mikro-orm/core";
-import type { AuthContext, Workspace } from "@nest-boot/auth";
+import type { Workspace } from "@nest-boot/auth";
 import type { Type } from "@nestjs/common";
 import type { DiscoveryService } from "@nestjs/core";
 
@@ -9,15 +9,7 @@ export interface CustomFieldOwner extends WithCustomFields {
   id: string;
   workspace: Ref<Workspace>;
 }
-export interface CustomFieldRegistration<
-  T extends CustomFieldOwner = CustomFieldOwner,
-> {
-  entity: Type<T>;
-  beforeUpdate?(owner: T, authContext: AuthContext): void;
-}
-export type CustomFieldFeatureOwner =
-  | Type<CustomFieldOwner>
-  | CustomFieldRegistration;
+export type CustomFieldOwnerClass = Type<CustomFieldOwner>;
 
 export const CUSTOM_FIELD_OWNERS = Symbol("CUSTOM_FIELD_OWNERS");
 export const CUSTOM_FIELD_FEATURE_OWNERS = Symbol(
@@ -30,14 +22,14 @@ export const CUSTOM_FIELD_FEATURE_OWNERS = Symbol(
  * @returns The single registration for each resource key.
  */
 export function collectCustomFieldOwners(discoveryService: DiscoveryService) {
-  const entities = new Map<string, CustomFieldRegistration>();
+  const entities = new Map<string, CustomFieldOwnerClass>();
   for (const provider of discoveryService.getProviders()) {
     if (provider.token !== CUSTOM_FIELD_FEATURE_OWNERS) {
       continue;
     }
-    const registrations = provider.instance as CustomFieldRegistration[];
+    const registrations = provider.instance as CustomFieldOwnerClass[];
     for (const registration of registrations) {
-      const key = registration.entity.name;
+      const key = registration.name;
       if (entities.has(key)) {
         throw new Error(`Duplicate custom field owner: ${key}`);
       }

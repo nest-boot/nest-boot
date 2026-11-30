@@ -1043,7 +1043,6 @@ export type Mutation = {
   revokeWorkspaceApiKey: WorkspaceApiKey;
   sendVerificationEmail: Scalars["Boolean"]["output"];
   setCurrentUserPassword: Scalars["Boolean"]["output"];
-  setCustomFields: SetCustomFieldsPayload;
   setIssueLabels: Array<IssueLabel>;
   setUserPassword: Scalars["Boolean"]["output"];
   setUserPermissions: SetUserPermissionsPayload;
@@ -1301,10 +1300,6 @@ export type MutationSendVerificationEmailArgs = {
 
 export type MutationSetCurrentUserPasswordArgs = {
   newPassword: Scalars["String"]["input"];
-};
-
-export type MutationSetCustomFieldsArgs = {
-  input: SetCustomFieldsInput;
 };
 
 export type MutationSetIssueLabelsArgs = {
@@ -1867,17 +1862,6 @@ export const SessionOrderField = {
 
 export type SessionOrderField =
   (typeof SessionOrderField)[keyof typeof SessionOrderField];
-export type SetCustomFieldsInput = {
-  fields: Array<CustomFieldValueInput>;
-  ownerId: Scalars["ID"]["input"];
-  ownerType: CustomFieldOwnerType;
-};
-
-export type SetCustomFieldsPayload = {
-  __typename?: "SetCustomFieldsPayload";
-  customFields: Array<CustomField>;
-};
-
 export type SetIssueLabelsInput = {
   issueId: Scalars["ID"]["input"];
   labelIds: Array<Scalars["String"]["input"]>;
@@ -2125,6 +2109,7 @@ export type UpdateFileInput = {
 
 export type UpdateIssueInput = {
   assigneeId?: InputMaybe<Scalars["ID"]["input"]>;
+  customFields?: InputMaybe<Array<CustomFieldValueInput>>;
   description?: InputMaybe<Scalars["String"]["input"]>;
   /** Instant when the issue is due. */
   dueAt?: InputMaybe<Scalars["DateTime"]["input"]>;
@@ -2142,6 +2127,7 @@ export type UpdateLabelInput = {
 };
 
 export type UpdateProjectInput = {
+  customFields?: InputMaybe<Array<CustomFieldValueInput>>;
   description?: InputMaybe<Scalars["String"]["input"]>;
   name?: InputMaybe<Scalars["String"]["input"]>;
 };

@@ -10,4 +10,8 @@ export {
   mixinCustomFields,
   type WithCustomFields,
 } from "./utils/mixin-custom-fields.util.js";
+export {
+  type CustomFieldsInput,
+  mixinCustomFieldsInput,
+} from "./utils/mixin-custom-fields-input.util.js";
 export { changesSchema } from "./validation.js";

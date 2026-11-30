@@ -4041,40 +4041,60 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       { key: 'estimate', value: 5 },
     ]);
     const ownerId = issue.body.data.createIssue.id as string;
-    const set =
-      'mutation($input: SetCustomFieldsInput!) { setCustomFields(input:$input) { customFields { key value } } }';
-    const editProject = await run(set, {
+    const updateIssue =
+      'mutation($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { id title } }';
+    const updateProject =
+      'mutation($id: ID!, $input: UpdateProjectInput!) { updateProject(id: $id, input: $input) { id name customField(key:"estimate") { value } } }';
+    const projectId = project.body.data.createProject.id as string;
+    const editProject = await run(updateProject, {
+      id: projectId,
       input: {
-        ownerType: 'PROJECT',
-        ownerId: project.body.data.createProject.id,
-        fields: [{ key: 'estimate', value: 'small' }],
+        name: 'Resized project',
+        customFields: [{ key: 'estimate', value: 'small' }],
       },
     });
     expectNoGraphQLErrors(editProject);
-    expect(editProject.body.data.setCustomFields.customFields).toEqual([
-      { key: 'estimate', value: 'small' },
-    ]);
+    expect(editProject.body.data.updateProject).toMatchObject({
+      name: 'Resized project',
+      customField: { value: 'small' },
+    });
+    expectGraphQLError(
+      await run(updateProject, {
+        id: projectId,
+        input: {
+          name: 'Should roll back',
+          customFields: [{ key: 'estimate', value: 7 }],
+        },
+      }),
+    );
+    expectNoGraphQLErrors(
+      await run(updateProject, {
+        id: projectId,
+        input: { description: 'Ordinary edit' },
+      }),
+    );
+    const persistedProject = await run(updateProject, {
+      id: projectId,
+      input: { customFields: [] },
+    });
+    expectNoGraphQLErrors(persistedProject);
+    expect(persistedProject.body.data.updateProject).toMatchObject({
+      name: 'Resized project',
+      customField: { value: 'small' },
+    });
     const patch = (
       definitionId: string,
       value: unknown,
       workspaceId = alpha.id,
     ) =>
       run(
-        set,
-        {
-          input: {
-            ownerType: 'ISSUE',
-            ownerId,
-            fields: [{ definitionId, value }],
-          },
-        },
+        updateIssue,
+        { id: ownerId, input: { customFields: [{ definitionId, value }] } },
         workspaceId,
       );
-    expect((await patch(projectDefinition, 'bad')).body.errors).toBeDefined();
-    expect(
-      (await patch(issueDefinition, 6, beta.id)).body.errors,
-    ).toBeDefined();
-    expect((await patch(issueDefinition, 'six')).body.errors).toBeDefined();
+    expectGraphQLError(await patch(projectDefinition, 'bad'));
+    expectGraphQLError(await patch(issueDefinition, 6, beta.id));
+    expectGraphQLError(await patch(issueDefinition, 'six'));
     const updated = await patch(issueDefinition.toUpperCase(), 6);
     expectNoGraphQLErrors(updated);
     const renamed = await run(
@@ -4105,7 +4125,6 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       },
     );
     expectNoGraphQLErrors(reference);
-    const projectId = project.body.data.createProject.id as string;
     const relatedId = reference.body.data.createCustomFieldDefinition
       .id as string;
     // A raw write must also link a definition from the reference's workspace.
@@ -4117,17 +4136,23 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     ).rejects.toThrow(
       /custom_field_reference_definition_id_workspace_id_foreign/,
     );
-    const invalidBatch = await run(set, {
+    const invalidBatch = await run(updateIssue, {
+      id: ownerId,
       input: {
-        ownerType: 'ISSUE',
-        ownerId,
-        fields: [
+        title: 'Should roll back',
+        customFields: [
           { definitionId: relatedId, value: projectId },
           { definitionId: issueDefinition, value: 'invalid number' },
         ],
       },
     });
     expectGraphQLError(invalidBatch);
+    const unchanged = await run(
+      'query($id: ID!) { issue(id: $id) { title } }',
+      { id: ownerId },
+    );
+    expectNoGraphQLErrors(unchanged);
+    expect(unchanged.body.data.issue.title).toBe('Sized issue');
     expect(
       await migrationOrm.em.execute(
         'select id from custom_field_reference where definition_id = ?',
@@ -4135,11 +4160,10 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       ),
     ).toEqual([]);
     const [writeRef, writePoints] = await Promise.all([
-      run(set, {
+      run(updateIssue, {
+        id: ownerId,
         input: {
-          ownerType: 'ISSUE',
-          ownerId,
-          fields: [{ definitionId: relatedId, value: projectId }],
+          customFields: [{ definitionId: relatedId, value: projectId }],
         },
       }),
       patch(issueDefinition, 7),
@@ -4159,20 +4183,26 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     ).rejects.toThrow(/referenced by a custom field/);
     const editor = await createWorkspaceApiKey(user, alpha.id, {
       name: 'Custom field editor',
+      memberId: null,
       permissions: ['PROJECT_MANAGEMENT__WRITE'],
     });
-    const clearReference = await gql(set, {
+    const clearReference = await gql(updateIssue, {
       workspaceId: alpha.id,
       bearerToken: editor.apiKey,
       variables: {
+        id: ownerId,
         input: {
-          ownerType: 'ISSUE',
-          ownerId,
-          fields: [{ definitionId: relatedId, value: null }],
+          customFields: [{ definitionId: relatedId, value: null }],
         },
       },
     });
     expectNoGraphQLErrors(clearReference);
+    expect(
+      await migrationOrm.em.execute(
+        'select updated_by_id from issue where id = ?',
+        [ownerId],
+      ),
+    ).toEqual([{ updated_by_id: editor.memberId }]);
     expect(
       await migrationOrm.em.execute(
         'select id from custom_field_reference where definition_id = ?',
@@ -4191,6 +4221,27 @@ describe('Server application PostgreSQL integration (e2e)', () => {
         [relatedId],
       ),
     ).toEqual([]);
+    expectNoGraphQLErrors(
+      await run('mutation($id: ID!) { archiveIssue(id: $id) { id } }', {
+        id: ownerId,
+      }),
+    );
+    const archivedEdit = await patch(issueDefinition, 8);
+    expectGraphQLError(archivedEdit);
+    expect(archivedEdit.body.errors[0].message).toContain('Restore this issue');
+    expectNoGraphQLErrors(
+      await run('mutation($id: ID!) { deleteProject(id: $id) }', {
+        id: projectId,
+      }),
+    );
+    const deletedEdit = await run(updateProject, {
+      id: projectId,
+      input: { customFields: [{ key: 'estimate', value: 'changed' }] },
+    });
+    expectGraphQLError(deletedEdit);
+    expect(deletedEdit.body.errors[0].message).toContain(
+      'Restore this project',
+    );
     const removeProjectField = await run(
       'mutation($id:ID!) { deleteCustomFieldDefinition(id:$id) }',
       { id: projectDefinition },

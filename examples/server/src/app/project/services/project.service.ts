@@ -14,6 +14,7 @@ import {
 
 import { getAuditActor } from '@/app/common/utils/get-audit-actor.util.js';
 import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
+import { retryOnDeadlock } from '@/app/common/utils/retry-on-deadlock.util.js';
 import { trashCutoff } from '@/app/common/utils/trash-cutoff.util.js';
 import { trashVisibility } from '@/app/common/utils/trash-visibility.util.js';
 
@@ -109,20 +110,32 @@ export class ProjectService {
   ): Promise<Project> {
     const { id: workspaceId } = requireWorkspace(workspace);
     authorize('update', Project);
-    return await this.em.transactional(async (em) => {
-      const project = await this.findForWrite(em, workspaceId, id);
-      if (project.archivedAt || project.deletedAt) {
-        throw new ConflictException('Restore this project before editing it');
-      }
-      return em.assign(
-        project,
-        {
-          ...input,
-          updatedBy: getAuditActor(this.authContext),
+    return await retryOnDeadlock(() =>
+      this.em.transactional(
+        async (em) => {
+          const project = await this.findForWrite(em, workspaceId, id);
+          authorize('update', project);
+          if (project.archivedAt || project.deletedAt) {
+            throw new ConflictException(
+              'Restore this project before editing it',
+            );
+          }
+          const { customFields, ...fields } = input;
+          if (customFields?.length) {
+            await this.customFieldService.apply(em, project, customFields);
+          }
+          return em.assign(
+            project,
+            {
+              ...fields,
+              updatedBy: getAuditActor(this.authContext),
+            },
+            { ignoreUndefined: true },
+          );
         },
-        { ignoreUndefined: true },
-      );
-    });
+        { clear: true },
+      ),
+    );
   }
 
   async archiveProject(workspace: Workspace | null, id: string) {

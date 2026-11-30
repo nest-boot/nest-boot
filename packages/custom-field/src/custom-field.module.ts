@@ -6,7 +6,7 @@ import {
   collectCustomFieldOwners,
   CUSTOM_FIELD_FEATURE_OWNERS,
   CUSTOM_FIELD_OWNERS,
-  type CustomFieldFeatureOwner,
+  type CustomFieldOwnerClass,
 } from "./custom-field.registry.js";
 import {
   createCustomFieldResolver,
@@ -59,18 +59,15 @@ export class CustomFieldModule {
 
   /**
    * Registers the custom field owners provided by a domain module.
-   * @param owners - Entity classes or registrations with an update hook.
+   * @param owners - Entity classes that own custom fields.
    * @returns A feature module with field resolvers for these entities.
    */
-  static forFeature(owners: readonly CustomFieldFeatureOwner[]): DynamicModule {
-    const entities = owners.map((owner) =>
-      typeof owner === "function" ? { entity: owner } : owner,
-    );
+  static forFeature(owners: readonly CustomFieldOwnerClass[]): DynamicModule {
     return {
       module: CustomFieldFeatureModule,
       providers: [
-        { provide: CUSTOM_FIELD_FEATURE_OWNERS, useValue: entities },
-        ...entities.map(({ entity }) => createCustomFieldResolver(entity)),
+        { provide: CUSTOM_FIELD_FEATURE_OWNERS, useValue: owners },
+        ...owners.map(createCustomFieldResolver),
       ],
     };
   }

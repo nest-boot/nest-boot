@@ -17,13 +17,11 @@ import {
   CreateCustomFieldDefinitionInputBase,
   CustomField,
   HasCustomFields,
-  SetCustomFieldsInputBase,
-  SetCustomFieldsPayload,
   UpdateCustomFieldDefinitionInput,
 } from "./custom-field.dto.js";
 import type {
   CustomFieldOwner,
-  CustomFieldRegistration,
+  CustomFieldOwnerClass,
 } from "./custom-field.registry.js";
 import { CustomFieldService } from "./custom-field.service.js";
 import { CustomFieldDefinition } from "./entities/custom-field-definition.entity.js";
@@ -56,7 +54,7 @@ export abstract class CustomFieldRootResolver {
  * @returns The root resolver, or null when there are no registered owners.
  */
 export function createCustomFieldRootResolver(
-  owners: ReadonlyMap<string, CustomFieldRegistration>,
+  owners: ReadonlyMap<string, CustomFieldOwnerClass>,
   customFieldService: CustomFieldService,
 ): CustomFieldRootResolver | null {
   if (!owners.size) {
@@ -72,10 +70,6 @@ export function createCustomFieldRootResolver(
   }
   registerEnumType(ownerTypeEnum, { name: "CustomFieldOwnerType" });
 
-  @InputType()
-  class SetCustomFieldsInput extends SetCustomFieldsInputBase {
-    @Field(() => ownerTypeEnum) ownerType!: string;
-  }
   @InputType()
   class CreateCustomFieldDefinitionInput extends CreateCustomFieldDefinitionInputBase {
     @Field(() => ownerTypeEnum) ownerType!: string;
@@ -99,13 +93,6 @@ export function createCustomFieldRootResolver(
       input: CreateCustomFieldDefinitionInput,
     ) {
       return this.customFieldService.createDefinition(input);
-    }
-    @Mutation(() => SetCustomFieldsPayload)
-    setCustomFields(
-      @Args("input", { type: () => SetCustomFieldsInput })
-      input: SetCustomFieldsInput,
-    ) {
-      return this.customFieldService.set(input);
     }
   }
   return new CustomFieldResolver(customFieldService);
