@@ -92,6 +92,7 @@ of that type. A higher-priority restriction on `manage` prevents definition chan
 The example grants `issue:manage` and `project:manage` to workspace owners and admins by default.
 Field definitions accept nullable `readRoles` and `writeRoles` lists of `WorkspaceRole`.
 Omitting a list on update preserves it, `null` clears the role restriction, and `[]` grants no roles.
+Only currently registered roles appear in these lists or grant access. Removing the last listed role leaves an empty list. Registering the same role name again restores its stored grants.
 When both lists are set, `writeRoles` must be a subset of `readRoles` after applying the patch.
 Reading a value requires read access to the resource instance and a matching role when `readRoles` is set.
 Setting or clearing a value also requires create or update access to that instance and a matching role when `writeRoles` is set.

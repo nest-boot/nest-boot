@@ -1,3 +1,4 @@
+import { WorkspaceRole } from "@nest-boot/auth";
 import {
   Args,
   Field,
@@ -17,6 +18,7 @@ import { CustomFieldRootResolver } from "../resolvers/custom-field-root.resolver
 import { customFieldOwnerNameSchema } from "../schemas/custom-field-owner-name.schema.js";
 import { CustomFieldService } from "../services/custom-field.service.js";
 import type { CustomFieldOwnerClass } from "../types/custom-field-owner-class.type.js";
+import { getActiveWorkspaceRoles } from "./get-active-workspace-roles.util.js";
 
 /**
  * Builds the enum and dependent GraphQL types for this application's owners.
@@ -52,6 +54,16 @@ export function createCustomFieldRootResolver(
     @ResolveField(() => ownerTypeEnum)
     ownerType(@Parent() definition: CustomFieldDefinition) {
       return definition.ownerType;
+    }
+
+    @ResolveField(() => [WorkspaceRole], { nullable: true })
+    readRoles(@Parent() definition: CustomFieldDefinition) {
+      return getActiveWorkspaceRoles(definition.readRoles);
+    }
+
+    @ResolveField(() => [WorkspaceRole], { nullable: true })
+    writeRoles(@Parent() definition: CustomFieldDefinition) {
+      return getActiveWorkspaceRoles(definition.writeRoles);
     }
 
     @Query(() => [CustomFieldDefinition])

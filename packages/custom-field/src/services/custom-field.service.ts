@@ -32,6 +32,7 @@ import { customFieldKeySchema } from "../schemas/custom-field-key.schema.js";
 import type { CustomFieldChange } from "../types/custom-field-change.type.js";
 import type { CustomFieldOwnerClass } from "../types/custom-field-owner-class.type.js";
 import { describeCustomField } from "../utils/describe-custom-field.util.js";
+import { getActiveWorkspaceRoles } from "../utils/get-active-workspace-roles.util.js";
 import { parseCustomFieldInput } from "../utils/parse-custom-field-input.util.js";
 import { parseValidations } from "../utils/parse-validations.util.js";
 import { validateValue } from "../utils/validate-value.util.js";
@@ -283,7 +284,8 @@ export class CustomFieldService {
     allowed: WorkspaceRole[] | null,
     roles: WorkspaceRole[],
   ) {
-    return allowed == null || allowed.some((role) => roles.includes(role));
+    const active = getActiveWorkspaceRoles(allowed);
+    return active === null || active.some((role) => roles.includes(role));
   }
 
   async read(owner: CustomFieldOwner, keys: string[]) {

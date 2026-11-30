@@ -4104,6 +4104,33 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     });
   });
 
+  it('returns only registered workspace roles for persisted custom field definitions', async () => {
+    const owner = await createAuthenticatedUser('Role catalog owner');
+    const workspace = await createWorkspace(owner, 'Role catalog');
+    const scope = { workspaceId: workspace.id, cookies: owner.cookies };
+    const created = await gql(
+      'mutation { createCustomFieldDefinition(input:{ownerType:PROJECT, key:"budget", name:"Budget", type:INTEGER}) { id } }',
+      scope,
+    );
+    expectNoGraphQLErrors(created);
+    const id = created.body.data.createCustomFieldDefinition.id as string;
+    // Simulate a persisted policy from a deployment that registered finance.
+    await migrationOrm.em.execute(
+      "update custom_field_definition set read_roles = array['finance', 'owner'], write_roles = array['finance'] where id = ?",
+      [id],
+    );
+    const result = await gql(
+      'query($id:ID!) { customFieldDefinition(id:$id) { readRoles writeRoles } customFieldDefinitions(ownerType:PROJECT) { readRoles writeRoles } }',
+      { ...scope, variables: { id } },
+    );
+    expectNoGraphQLErrors(result);
+    const policy = { readRoles: ['OWNER'], writeRoles: [] };
+    expect(result.body.data).toEqual({
+      customFieldDefinition: policy,
+      customFieldDefinitions: [policy],
+    });
+  });
+
   it('enforces the custom field list item count through GraphQL', async () => {
     const user = await createAuthenticatedUser('Custom field list size');
     const workspace = await createWorkspace(user, 'Custom field list size');
@@ -4175,8 +4202,8 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       { id: issueDefinition, ownerType: 'ISSUE' },
     ]);
     expect(
-      (await run('{ customFieldDefinitions(ownerType: FILE) { id } }', {}))
-        .body.errors,
+      (await run('{ customFieldDefinitions(ownerType: FILE) { id } }', {})).body
+        .errors,
     ).toBeDefined();
     const [state] = await workspaceStates(scope);
     const createProject =

@@ -139,7 +139,9 @@ test("uploads images and manages unused workspace files", async ({ page }) => {
   await expect(unused).toHaveCount(0);
 });
 
-test("submits a workspace file with the staged upload URL", async ({ page }) => {
+test("submits a workspace file with the staged upload URL", async ({
+  page,
+}) => {
   await signInAsE2eAdministrator(page);
   const workspace = await createWorkspaceByApi(page, "File upload");
   await page.goto(`/workspaces/${workspace.slug}/files`);
