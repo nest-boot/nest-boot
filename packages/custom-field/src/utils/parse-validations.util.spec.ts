@@ -17,6 +17,19 @@ it.each([T.TEXT, T.TEXT_LIST])(
   },
 );
 
+it.each([T.TEXT, T.TEXT_LIST])("allows up to 128 options for %s", (type) => {
+  const options = Array.from({ length: 128 }, (_, index) => ({
+    id: String(index),
+    label: String(index),
+  }));
+  expect(parseValidations(type, { options }).options).toHaveLength(128);
+  expect(() =>
+    parseValidations(type, {
+      options: [...options, { id: "extra", label: "Extra" }],
+    }),
+  ).toThrow();
+});
+
 it("rejects invalid definition rules before a value is written", () => {
   expect(() => parseValidations(T.TEXT, { regex: "[" })).toThrow();
   expect(() => parseValidations(T.INTEGER, { min: 5, max: 1 })).toThrow();

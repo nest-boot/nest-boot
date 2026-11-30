@@ -14,6 +14,6 @@ export const rules = z.strictObject({
       }),
     )
     .min(1)
-    .max(256)
+    .max(128)
     .optional(),
 });
