@@ -1908,9 +1908,7 @@
             "url",
             "url_list",
             "money",
-            "json",
-            "entity_reference",
-            "entity_reference_list"
+            "json"
           ],
           "mappedType": "enum"
         },
@@ -1968,14 +1966,6 @@
       },
       "indexes": [
         {
-          "columnNames": ["id", "workspace_id"],
-          "composite": true,
-          "constraint": true,
-          "keyName": "custom_field_definition_id_workspace_id_unique",
-          "primary": false,
-          "unique": true
-        },
-        {
           "columnNames": ["id"],
           "composite": false,
           "constraint": true,
@@ -2001,8 +1991,8 @@
         },
         {
           "name": "custom_field_definition_type_check",
-          "expression": "\"type\" in ('text', 'text_list', 'textarea', 'integer', 'integer_list', 'decimal', 'decimal_list', 'boolean', 'date', 'date_list', 'datetime', 'datetime_list', 'url', 'url_list', 'money', 'json', 'entity_reference', 'entity_reference_list')",
-          "definition": "check (\"type\" in ('text', 'text_list', 'textarea', 'integer', 'integer_list', 'decimal', 'decimal_list', 'boolean', 'date', 'date_list', 'datetime', 'datetime_list', 'url', 'url_list', 'money', 'json', 'entity_reference', 'entity_reference_list'))",
+          "expression": "\"type\" in ('text', 'text_list', 'textarea', 'integer', 'integer_list', 'decimal', 'decimal_list', 'boolean', 'date', 'date_list', 'datetime', 'datetime_list', 'url', 'url_list', 'money', 'json')",
+          "definition": "check (\"type\" in ('text', 'text_list', 'textarea', 'integer', 'integer_list', 'decimal', 'decimal_list', 'boolean', 'date', 'date_list', 'datetime', 'datetime_list', 'url', 'url_list', 'money', 'json'))",
           "columnName": "type"
         }
       ],
@@ -2162,241 +2152,6 @@
       "policies": [
         {
           "name": "custom_field_deletion_all_policy",
-          "command": "all",
-          "type": "permissive",
-          "roles": ["authenticated"],
-          "using": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid",
-          "check": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid"
-        }
-      ],
-      "rlsEnabled": true
-    },
-    {
-      "name": "custom_field_reference",
-      "schema": "public",
-      "columns": {
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamptz(3)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": 3,
-          "precision": null,
-          "scale": null,
-          "default": "statement_timestamp()",
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "datetime"
-        },
-        "definition_id": {
-          "name": "definition_id",
-          "type": "uuid",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "uuid"
-        },
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": true,
-          "nullable": false,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "uuid"
-        },
-        "owner_id": {
-          "name": "owner_id",
-          "type": "uuid",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "uuid"
-        },
-        "owner_type": {
-          "name": "owner_type",
-          "type": "text",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "text"
-        },
-        "target_entity_id": {
-          "name": "target_entity_id",
-          "type": "uuid",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "uuid"
-        },
-        "target_entity_type": {
-          "name": "target_entity_type",
-          "type": "text",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "text"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamptz(3)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": 3,
-          "precision": null,
-          "scale": null,
-          "default": "statement_timestamp()",
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "datetime"
-        },
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "uuid",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": true,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "uuid"
-        }
-      },
-      "indexes": [
-        {
-          "columnNames": ["id"],
-          "composite": false,
-          "constraint": true,
-          "keyName": "custom_field_reference_pkey",
-          "primary": true,
-          "unique": true
-        },
-        {
-          "columnNames": [
-            "workspace_id",
-            "owner_type",
-            "owner_id",
-            "definition_id",
-            "target_entity_id"
-          ],
-          "composite": true,
-          "constraint": true,
-          "keyName": "custom_field_reference_workspace_id_owner_type_ow_6cf31_unique",
-          "primary": false,
-          "unique": true
-        },
-        {
-          "columnNames": [
-            "workspace_id",
-            "target_entity_type",
-            "target_entity_id"
-          ],
-          "composite": true,
-          "constraint": false,
-          "keyName": "custom_field_reference_workspace_id_target_entity__becbc_index",
-          "primary": false,
-          "unique": false
-        }
-      ],
-      "checks": [],
-      "triggers": [
-        {
-          "name": "set_updated_at",
-          "timing": "before",
-          "events": ["update"],
-          "forEach": "row",
-          "body": "new.\"updated_at\" := statement_timestamp(); return new;"
-        }
-      ],
-      "foreignKeys": {
-        "custom_field_reference_definition_id_workspace_id_foreign": {
-          "columnNames": ["definition_id", "workspace_id"],
-          "constraintName": "custom_field_reference_definition_id_workspace_id_foreign",
-          "localTableName": "public.custom_field_reference",
-          "referencedColumnNames": ["id", "workspace_id"],
-          "referencedTableName": "public.custom_field_definition",
-          "deleteRule": "cascade"
-        },
-        "custom_field_reference_workspace_id_foreign": {
-          "columnNames": ["workspace_id"],
-          "constraintName": "custom_field_reference_workspace_id_foreign",
-          "localTableName": "public.custom_field_reference",
-          "referencedColumnNames": ["id"],
-          "referencedTableName": "public.workspace",
-          "deleteRule": "cascade"
-        }
-      },
-      "comment": null,
-      "policies": [
-        {
-          "name": "custom_field_reference_all_policy",
           "command": "all",
           "type": "permissive",
           "roles": ["authenticated"],
@@ -2652,13 +2407,6 @@
       ],
       "checks": [],
       "triggers": [
-        {
-          "name": "delete_custom_field_references",
-          "timing": "before",
-          "events": ["delete"],
-          "forEach": "row",
-          "body": "delete from public.custom_field_reference where workspace_id = old.workspace_id and owner_type = 'File' and owner_id = old.id;\n    if exists (select 1 from public.workspace where id = old.workspace_id) and exists (select 1 from public.custom_field_reference where workspace_id = old.workspace_id and target_entity_type = 'File' and target_entity_id = old.id) then\n      raise exception 'Entity is referenced by a custom field' using errcode = '23503';\n    end if;\n    return old;"
-        },
         {
           "name": "enqueue_file_deletion",
           "timing": "after",
@@ -3461,13 +3209,6 @@
         }
       ],
       "triggers": [
-        {
-          "name": "delete_custom_field_references",
-          "timing": "before",
-          "events": ["delete"],
-          "forEach": "row",
-          "body": "delete from public.custom_field_reference where workspace_id = old.workspace_id and owner_type = 'Issue' and owner_id = old.id;\n    if exists (select 1 from public.workspace where id = old.workspace_id) and exists (select 1 from public.custom_field_reference where workspace_id = old.workspace_id and target_entity_type = 'Issue' and target_entity_id = old.id) then\n      raise exception 'Entity is referenced by a custom field' using errcode = '23503';\n    end if;\n    return old;"
-        },
         {
           "name": "delete_file_references",
           "timing": "after",
@@ -4509,13 +4250,6 @@
       ],
       "checks": [],
       "triggers": [
-        {
-          "name": "delete_custom_field_references",
-          "timing": "before",
-          "events": ["delete"],
-          "forEach": "row",
-          "body": "delete from public.custom_field_reference where workspace_id = old.workspace_id and owner_type = 'Project' and owner_id = old.id;\n    if exists (select 1 from public.workspace where id = old.workspace_id) and exists (select 1 from public.custom_field_reference where workspace_id = old.workspace_id and target_entity_type = 'Project' and target_entity_id = old.id) then\n      raise exception 'Entity is referenced by a custom field' using errcode = '23503';\n    end if;\n    return old;"
-        },
         {
           "name": "set_updated_at",
           "timing": "before",

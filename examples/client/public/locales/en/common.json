@@ -39,5 +39,16 @@
   },
   "mutation": {
     "refresh_failed": "Saved successfully, but the latest data could not be loaded."
+  },
+  "custom_fields": {
+    "load_failed": "Could not load custom fields.",
+    "loading": "Loading custom fields…",
+    "yes": "Yes",
+    "no": "No",
+    "select": "Select a value",
+    "invalid": "Enter a valid value for this field.",
+    "json": "Enter a JSON value.",
+    "timestamps": "Enter one ISO date and time with a time zone per line.",
+    "lines": "Enter one value per line."
   }
 }

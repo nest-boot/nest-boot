@@ -10,11 +10,7 @@ import {
   WorkspaceMember,
   workspaceScopePolicy,
 } from '@nest-boot/auth';
-import {
-  customFieldReferenceTrigger,
-  HasCustomFields,
-  mixinCustomFields,
-} from '@nest-boot/custom-field';
+import { HasCustomFields, mixinCustomFields } from '@nest-boot/custom-field';
 import { mixinPosition } from '@nest-boot/database';
 import { Field, ID, Int, ObjectType } from '@nest-boot/graphql';
 
@@ -26,10 +22,7 @@ import { WorkflowState } from '@/app/workflow-state/entities/workflow-state.enti
 @ObjectType({ implements: () => [HasCustomFields] })
 @Entity({
   policies: [workspaceScopePolicy()],
-  triggers: [
-    createDeleteFileReferencesTrigger(),
-    customFieldReferenceTrigger(() => Issue),
-  ],
+  triggers: [createDeleteFileReferencesTrigger()],
 })
 @Unique({ properties: ['workspace', 'number'] })
 @Unique({ properties: ['workspace', 'position'] })

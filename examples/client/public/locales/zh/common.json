@@ -39,5 +39,16 @@
   },
   "mutation": {
     "refresh_failed": "已保存成功，但未能加载最新数据。"
+  },
+  "custom_fields": {
+    "load_failed": "无法加载自定义字段。",
+    "loading": "正在加载自定义字段…",
+    "yes": "是",
+    "no": "否",
+    "select": "请选择一个值",
+    "invalid": "请输入此字段的有效值。",
+    "json": "请输入 JSON 值。",
+    "timestamps": "每行输入一个带时区的 ISO 日期时间。",
+    "lines": "每行输入一个值。"
   }
 }

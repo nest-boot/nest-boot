@@ -10,7 +10,6 @@ import { ConfigurableModuleClass } from "./custom-field.module-definition.js";
 import { CustomFieldFeatureModule } from "./custom-field-feature.module.js";
 import { CustomFieldDefinition } from "./entities/custom-field-definition.entity.js";
 import { CustomFieldDeletion } from "./entities/custom-field-deletion.entity.js";
-import { CustomFieldReference } from "./entities/custom-field-reference.entity.js";
 import { CustomFieldOwnerResolver } from "./resolvers/custom-field-owner.resolver.js";
 import { CustomFieldRootResolver } from "./resolvers/custom-field-root.resolver.js";
 import { CustomFieldRetentionScheduler } from "./schedulers/custom-field-retention.scheduler.js";
@@ -24,11 +23,7 @@ import { createCustomFieldRootResolver } from "./utils/create-custom-field-root-
 @Module({
   imports: [
     DiscoveryModule,
-    DatabaseModule.forFeature([
-      CustomFieldDefinition,
-      CustomFieldReference,
-      CustomFieldDeletion,
-    ]),
+    DatabaseModule.forFeature([CustomFieldDefinition, CustomFieldDeletion]),
   ],
   providers: [
     {

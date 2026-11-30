@@ -1,5 +1,6 @@
 import { EntityManager } from "@mikro-orm/core";
-import { AuthContext } from "@nest-boot/auth";
+import * as auth from "@nest-boot/auth";
+import { AuthAbility, AuthContext, Workspace } from "@nest-boot/auth";
 import {
   GraphQLSchemaBuilderModule,
   GraphQLSchemaFactory,
@@ -12,6 +13,7 @@ import { CUSTOM_FIELD_OWNERS } from "../../src/custom-field.constants.js";
 import { CustomFieldModule } from "../../src/custom-field.module.js";
 import type { CustomFieldOwner } from "../../src/interfaces/custom-field-owner.interface.js";
 import { CustomFieldRootResolver } from "../../src/resolvers/custom-field-root.resolver.js";
+import { CustomFieldService } from "../../src/services/custom-field.service.js";
 import type { CustomFieldOwnerClass } from "../../src/types/custom-field-owner-class.type.js";
 
 class Owner implements CustomFieldOwner {
@@ -126,5 +128,50 @@ it("builds independent enum definitions for two applications in one process", as
     }
   } finally {
     await Promise.all([issueApp.close(), labelApp.close()]);
+  }
+});
+
+it("reads values only for the permitted owner, workspace and field", async () => {
+  const workspace = new Workspace();
+  const issue = Object.assign(new Issue(), {
+    id: "allowed",
+    workspace,
+    customFields: {},
+  });
+  const ability = new AuthAbility([
+    { action: "read", subject: Issue, conditions: { id: "allowed" } },
+  ]);
+  const authorization = vi
+    .spyOn(auth, "authorize")
+    .mockImplementation(ability.authorize.bind(ability));
+  const app = await compile(
+    CustomFieldModule,
+    CustomFieldModule.forFeature([Issue]),
+  );
+  try {
+    const em = app.get(EntityManager);
+    const find = vi.fn().mockResolvedValue([]);
+    Object.assign(em, { find });
+    Object.assign(app.get(AuthContext), { authWorkspace: workspace });
+    const service = app.get(CustomFieldService);
+    await expect(service.read(issue, ["size"])).resolves.toEqual([null]);
+    issue.id = "denied";
+    await expect(service.read(issue, ["size"])).rejects.toMatchObject({
+      status: 403,
+    });
+    issue.id = "allowed";
+    ability.update([{ action: "read", subject: Issue, fields: ["title"] }]);
+    await expect(service.read(issue, ["size"])).rejects.toMatchObject({
+      status: 403,
+    });
+    ability.update([{ action: "read", subject: Issue }]);
+    Object.assign(issue, { workspace: new Workspace() });
+    await expect(service.read(issue, ["size"])).rejects.toMatchObject({
+      status: 403,
+    });
+    expect(find).toHaveBeenCalledTimes(1);
+  } finally {
+    authorization.mockRestore();
+    await app.close();
   }
 });

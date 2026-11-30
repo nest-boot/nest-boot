@@ -8,6 +8,10 @@ import { Textarea } from "@/components/thread-ui/textarea";
 import { FieldLegend, FieldSet } from "@/components/ui/field";
 import { graphql } from "@/gql";
 import {
+  CustomFieldInputs,
+  useCreateCustomFields,
+} from "../../components/custom-field-inputs";
+import {
   formValue,
   useFormRequest,
   workspaceRequest,
@@ -42,6 +46,7 @@ export function ProjectForm({
   const { t } = useTranslation(["project", "common"]);
   const workspace = useSelectedWorkspaceContext();
   const context = workspaceRequest(workspace.slug);
+  const fields = useCreateCustomFields(workspace.slug, "PROJECT", !!project);
   const [create] = useMutation(createProject, { context });
   const [update] = useMutation(updateProject, { context });
   const { pending, failed, submit } = useFormRequest();
@@ -59,7 +64,11 @@ export function ProjectForm({
             await update({ variables: { id: project.id, input } });
             await onSaved(project.id);
           } else {
-            const { data: created } = await create({ variables: { input } });
+            const { data: created } = await create({
+              variables: {
+                input: { ...input, customFields: fields.values(data) },
+              },
+            });
             if (created) await onSaved(created.createProject.id);
           }
         })
@@ -87,6 +96,7 @@ export function ProjectForm({
               defaultValue={project?.description ?? ""}
             />
           </FormLayoutItem>
+          {!project && <CustomFieldInputs fields={fields} />}
           <FormLayoutItem>
             {failed && (
               <p role="alert">
@@ -94,7 +104,7 @@ export function ProjectForm({
               </p>
             )}
             <div className="flex gap-2">
-              <Button type="submit">
+              <Button type="submit" disabled={!fields.ready}>
                 {project ? t("common:action.save") : t("create_project")}
               </Button>
               <Button type="button" variant="outline" onClick={onCancel}>

@@ -193,15 +193,14 @@ export class FileService {
     authorize('delete', File);
     const file = await this.em.transactional(async (em) => {
       const file = await this.findForWrite(em, current.id, id);
-      if (
-        await em.count(File, {
-          id: file.id,
-          workspace: current.id,
-          isUsed: true,
-        })
-      ) {
+      const reference = await em.findOne(
+        FileReference,
+        { workspace: current.id, file: file.id },
+        { fields: ['id'] },
+      );
+      if (reference) {
         throw new ConflictException(
-          'Remove references to the file before deleting it',
+          'Remove the file from issues and comments before deleting it',
         );
       }
       em.remove(file);

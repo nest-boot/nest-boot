@@ -3,11 +3,10 @@ import { parseValidations } from "./parse-validations.util.js";
 import { validateValue } from "./validate-value.util.js";
 
 it("validates scalar and list values using the same rules", () => {
-  const rules = parseValidations(
-    T.TEXT_LIST,
-    { options: [{ id: "a", label: "Alpha" }], regex: "^[a-z]+$" },
-    [],
-  );
+  const rules = parseValidations(T.TEXT_LIST, {
+    options: [{ id: "a", label: "Alpha" }],
+    regex: "^[a-z]+$",
+  });
   expect(() => {
     validateValue(T.TEXT_LIST, rules, ["a"]);
   }).not.toThrow();

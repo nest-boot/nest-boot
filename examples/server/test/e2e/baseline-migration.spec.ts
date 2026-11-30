@@ -5,7 +5,6 @@ import { entities as authEntities, workspaceEntities } from '@nest-boot/auth';
 import {
   CustomFieldDefinition,
   CustomFieldDeletion,
-  CustomFieldReference,
 } from '@nest-boot/custom-field';
 import { Jwk } from '@nest-boot/jwt';
 import { v7 as uuidv7 } from 'uuid';
@@ -36,7 +35,6 @@ it('builds the current example schema from ordered migrations and can roll back 
       ...authEntities,
       CustomFieldDefinition,
       CustomFieldDeletion,
-      CustomFieldReference,
       Jwk,
       ...workspaceEntities,
       AgentConversation,
@@ -232,7 +230,6 @@ it('builds the current example schema from ordered migrations and can roll back 
       'comment',
       'custom_field_definition',
       'custom_field_deletion',
-      'custom_field_reference',
       'file',
       'file_deletion',
       'file_reference',

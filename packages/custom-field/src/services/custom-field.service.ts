@@ -1,7 +1,6 @@
 import {
   EntityManager,
   LockMode,
-  raw,
   UniqueConstraintViolationException,
 } from "@mikro-orm/core";
 import { AuthContext, authorize, getAuthAbility } from "@nest-boot/auth";
@@ -20,7 +19,6 @@ import type { CustomFieldDefinitionInput } from "../dtos/custom-field-definition
 import type { UpdateCustomFieldDefinitionInput } from "../dtos/update-custom-field-definition.input.js";
 import { CustomFieldDefinition } from "../entities/custom-field-definition.entity.js";
 import { CustomFieldDeletion } from "../entities/custom-field-deletion.entity.js";
-import { CustomFieldReference } from "../entities/custom-field-reference.entity.js";
 import type { CustomFieldOwner } from "../interfaces/custom-field-owner.interface.js";
 import { changesSchema } from "../schemas/custom-field-changes.schema.js";
 import { customFieldDefinitionSchema } from "../schemas/custom-field-definition.schema.js";
@@ -110,9 +108,7 @@ export class CustomFieldService {
       type,
       ownerType,
       workspace: this.workspace,
-      validations: parseValidations(type, validations ?? {}, [
-        ...this.owners.keys(),
-      ]),
+      validations: parseValidations(type, validations ?? {}),
     });
     await this.saveDefinition(this.em, d);
     return d;
@@ -135,13 +131,7 @@ export class CustomFieldService {
     return await this.em.transactional(async (em) => {
       const d = await this.lockManagedDefinition(id, em);
       if (validations !== undefined) {
-        const rules = parseValidations(d.type, validations ?? {}, [
-          ...this.owners.keys(),
-        ]);
-        if (rules.target_entity_type !== d.validations.target_entity_type) {
-          throw new BadRequestException("Reference target type cannot change");
-        }
-        d.validations = rules;
+        d.validations = parseValidations(d.type, validations ?? {});
       }
       Object.assign(
         d,
@@ -221,10 +211,10 @@ export class CustomFieldService {
   }
   async read(owner: CustomFieldOwner, keys: string[]) {
     const ownerType = this.ownerTypeOf(owner);
-    authorize("read", this.registration(ownerType));
     if (owner.workspace.id !== this.workspace.id) {
       throw new ForbiddenException();
     }
+    authorize("read", owner, "customFields");
     parseCustomFieldInput(z.array(customFieldKeySchema).max(128), keys);
     const defs = await this.em.find(CustomFieldDefinition, {
       workspace: owner.workspace.id,
@@ -281,49 +271,6 @@ export class CustomFieldService {
       } else {
         validateValue(d.type, d.validations, value);
         values.set(d.id, value);
-      }
-      if (d.validations.target_entity_type) {
-        const targetEntityType = d.validations.target_entity_type;
-        const ids = new Set(
-          (value === null ? [] : Array.isArray(value) ? value : [value]).filter(
-            (id): id is string => typeof id === "string",
-          ),
-        );
-        const target = this.registration(targetEntityType);
-        if (ids.size) {
-          authorize("read", target);
-          const targets = await em.find(
-            target,
-            { workspace, id: { $in: [...ids] } },
-            { lockMode: LockMode.PESSIMISTIC_READ, orderBy: { id: "asc" } },
-          );
-          if (targets.length !== ids.size) {
-            throw new BadRequestException("Unknown reference target");
-          }
-          for (const row of targets) {
-            authorize("read", row);
-          }
-        }
-        const source = {
-          workspace,
-          ownerType,
-          ownerId: owner.id,
-        };
-        // The definition FK also includes workspace_id, already matched by source.
-        await em.nativeDelete(CustomFieldReference, {
-          ...source,
-          [raw("definition_id")]: d.id,
-        });
-        for (const targetEntityId of ids) {
-          em.persist(
-            em.create(CustomFieldReference, {
-              ...source,
-              definition: d,
-              targetEntityType,
-              targetEntityId,
-            }),
-          );
-        }
       }
     }
     for (const d of defs) {

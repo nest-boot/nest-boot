@@ -9,7 +9,6 @@ export const scalarSchemas = {
   date: z.iso.date(),
   datetime: z.iso.datetime({ offset: true }),
   url: z.httpUrl(),
-  entity_reference: z.uuid(),
   money: z.strictObject({
     amount: z.string().regex(/^-?\d+(?:\.\d+)?$/),
     currency: z.string().regex(/^[A-Z]{3}$/),

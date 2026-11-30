@@ -19,6 +19,10 @@ import { Select } from "@/components/thread-ui/select";
 import { FieldLegend, FieldSet } from "@/components/ui/field";
 import { useAbility } from "@/contexts/ability-context";
 import { graphql } from "@/gql";
+import {
+  CustomFieldInputs,
+  useCreateCustomFields,
+} from "../components/custom-field-inputs";
 import { MarkdownField } from "../components/markdown-field";
 import {
   formValue,
@@ -673,6 +677,7 @@ function IssueEditor({
   const ability = useAbility();
   const [uploading, setUploading] = useState(false);
   const request = workspaceRequest(workspaceSelector);
+  const fields = useCreateCustomFields(workspaceSelector, "ISSUE", !!issue);
   const [create] = useMutation(createIssueMutation, { context: request });
   const [update] = useMutation(updateIssueMutation, { context: request });
   const [projectId, setProjectId] = useState(issue?.project?.id ?? "");
@@ -732,7 +737,7 @@ function IssueEditor({
     <form
       className="rounded-md border p-4"
       onSubmit={(event) => {
-        if (uploading) {
+        if (uploading || !fields.ready) {
           event.preventDefault();
           return;
         }
@@ -753,7 +758,12 @@ function IssueEditor({
             priority: Number(formValue(values, "priority")),
           };
           if (issue) await update({ variables: { id: issue.id, input } });
-          else await create({ variables: { input } });
+          else
+            await create({
+              variables: {
+                input: { ...input, customFields: fields.values(values) },
+              },
+            });
           await onSaved();
         });
       }}
@@ -856,10 +866,11 @@ function IssueEditor({
                 </Button>
               )}
           </FormLayoutItem>
+          {!issue && <CustomFieldInputs fields={fields} />}
           <FormLayoutItem>
             {failed && <p role="alert">{t("save_failed")}</p>}
             <div className="flex gap-2">
-              <Button type="submit" disabled={uploading}>
+              <Button type="submit" disabled={uploading || !fields.ready}>
                 {t("save")}
               </Button>
               <Button type="button" variant="outline" onClick={onClose}>

@@ -17,7 +17,6 @@ import type { CustomFieldValidations } from "../types/custom-field-validations.t
 @ObjectType()
 @Entity({ policies: [workspaceScopePolicy()] })
 @Unique({ properties: ["workspace", "ownerType", "key"] })
-@Unique({ properties: ["id", "workspace"] })
 export class CustomFieldDefinition extends BaseEntity {
   @Field(() => ID) declare id: Opt<string>;
   @ManyToOne(() => Workspace, { ref: true, deleteRule: "cascade" })

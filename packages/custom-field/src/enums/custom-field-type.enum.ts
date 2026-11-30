@@ -17,7 +17,5 @@ export enum CustomFieldType {
   URL_LIST = "url_list",
   MONEY = "money",
   JSON = "json",
-  ENTITY_REFERENCE = "entity_reference",
-  ENTITY_REFERENCE_LIST = "entity_reference_list",
 }
 registerEnumType(CustomFieldType, { name: "CustomFieldType" });

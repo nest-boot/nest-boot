@@ -7,11 +7,7 @@ import {
   Unique,
 } from '@mikro-orm/decorators/legacy';
 import { Workspace, workspaceScopePolicy } from '@nest-boot/auth';
-import {
-  customFieldReferenceTrigger,
-  HasCustomFields,
-  mixinCustomFields,
-} from '@nest-boot/custom-field';
+import { HasCustomFields, mixinCustomFields } from '@nest-boot/custom-field';
 import { Field, HideField, ID, Int, ObjectType } from '@nest-boot/graphql';
 
 import { Audited } from '@/app/common/entities/audited.entity.js';
@@ -20,7 +16,6 @@ import { Audited } from '@/app/common/entities/audited.entity.js';
 @Entity({
   policies: [workspaceScopePolicy()],
   triggers: [
-    customFieldReferenceTrigger(() => File),
     {
       name: 'enqueue_file_deletion',
       timing: 'after',
@@ -56,13 +51,10 @@ export class File extends mixinCustomFields(Audited) {
   @Field(() => Boolean)
   @Property({
     type: t.boolean,
-    formula: (columns) => `(exists (
+    formula: (columns) => `exists (
     select 1 from public.file_reference as usage
     where usage.file_id = ${columns.id} and usage.workspace_id = ${columns.workspace}
-  ) or exists (
-    select 1 from public.custom_field_reference as ref
-    where ref.target_entity_type = 'File' and ref.target_entity_id = ${columns.id} and ref.workspace_id = ${columns.workspace}
-  ))`,
+  )`,
   })
   isUsed: Opt<boolean> = false;
 

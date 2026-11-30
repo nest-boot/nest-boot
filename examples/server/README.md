@@ -42,7 +42,7 @@ workspace file, or supply a supported external HTTP(S) file URL as `originalSour
 Use `files(first: ...)` and `file(id: ...)` to browse the workspace file library.
 Select `File.isUsed` to check for references, or pass `used: false` to list unused files.
 `updateFile` changes the filename, alternative text or custom fields. `deleteFile`
-removes a file after its Markdown and custom field references have been cleared.
+removes a file after its Markdown references have been cleared.
 The schedule worker retries storage cleanup after an interrupted or failed deletion and removes files from deleted workspaces.
 Include `![Screenshot](resourceUrl)` in the `description` passed to
 `createIssue` or `updateIssue` to promote a temporary upload automatically.
@@ -92,11 +92,13 @@ of that type. A higher-priority restriction on `manage` prevents definition chan
 The example grants `issue:manage`,
 `project:manage`, and `file:manage` to workspace owners and admins by default.
 Members can fill in field values when they can create or update the resource.
+The Issue, Project, and File creation forms load the selected workspace’s definitions and submit the supplied values with the resource.
 
 Pass `customFields: [{ key, value }]` on the resource’s create or update mutation.
 Updates patch the supplied keys. Omit the list to keep existing values, or pass
 `value: null` to clear an optional field. Read a value with `customField(key: ...)`
-or several values with `customFields(keys: ...)`.
+or several values with `customFields(keys: ...)`. Both check read access to the
+specific resource and its `customFields` property in the selected workspace.
 Deleting a definition hides its values immediately. The custom field module’s
 hourly cleanup job removes those stored values when the schedule worker runs.
 

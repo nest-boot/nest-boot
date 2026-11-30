@@ -4196,36 +4196,26 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       { value: 6 },
       { value: 6 },
     ]);
-    const reference = await run(
+    const noteDefinition = await run(
       'mutation($input: CreateCustomFieldDefinitionInput!) { createCustomFieldDefinition(input:$input) { id } }',
       {
         input: {
           ownerType: 'ISSUE',
-          type: 'ENTITY_REFERENCE',
-          name: 'Related project',
-          key: 'related_project',
-          validations: { target_entity_type: 'Project' },
+          type: 'TEXT',
+          name: 'Team note',
+          key: 'team_note',
         },
       },
     );
-    expectNoGraphQLErrors(reference);
-    const relatedId = reference.body.data.createCustomFieldDefinition
+    expectNoGraphQLErrors(noteDefinition);
+    const noteId = noteDefinition.body.data.createCustomFieldDefinition
       .id as string;
-    // A raw write must also link a definition from the reference's workspace.
-    await expect(
-      migrationOrm.em.execute(
-        "insert into custom_field_reference (id, workspace_id, owner_type, owner_id, definition_id, target_entity_type, target_entity_id) values (?, ?, 'Issue', ?, ?, 'Project', ?)",
-        [uuidv7(), beta.id, ownerId, relatedId, projectId],
-      ),
-    ).rejects.toThrow(
-      /custom_field_reference_definition_id_workspace_id_foreign/,
-    );
     const invalidBatch = await run(updateIssue, {
       id: ownerId,
       input: {
         title: 'Should roll back',
         customFields: [
-          { definitionId: relatedId, value: projectId },
+          { definitionId: noteId, value: 'note' },
           { definitionId: issueDefinition, value: 'invalid number' },
         ],
       },
@@ -4237,74 +4227,51 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     );
     expectNoGraphQLErrors(unchanged);
     expect(unchanged.body.data.issue.title).toBe('Sized issue');
-    expect(
-      await migrationOrm.em.execute(
-        'select id from custom_field_reference where definition_id = ?',
-        [relatedId],
-      ),
-    ).toEqual([]);
-    const [writeRef, writePoints] = await Promise.all([
+    const [writeNote, writePoints] = await Promise.all([
       run(updateIssue, {
         id: ownerId,
         input: {
-          customFields: [{ definitionId: relatedId, value: projectId }],
+          customFields: [{ definitionId: noteId, value: 'note' }],
         },
       }),
       patch(issueDefinition, 7),
     ]);
-    expectNoGraphQLErrors(writeRef);
+    expectNoGraphQLErrors(writeNote);
     expectNoGraphQLErrors(writePoints);
     expect(
       await migrationOrm.em.execute(
         'select custom_fields from issue where id = ?',
         [ownerId],
       ),
-    ).toEqual([
-      { custom_fields: { [issueDefinition]: 7, [relatedId]: projectId } },
-    ]);
-    await expect(
-      migrationOrm.em.execute('delete from project where id = ?', [projectId]),
-    ).rejects.toThrow(/referenced by a custom field/);
+    ).toEqual([{ custom_fields: { [issueDefinition]: 7, [noteId]: 'note' } }]);
     const editor = await createWorkspaceApiKey(user, alpha.id, {
       name: 'Custom field editor',
       memberId: null,
       permissions: ['PROJECT_MANAGEMENT__WRITE'],
     });
-    const clearReference = await gql(updateIssue, {
+    const clearNote = await gql(updateIssue, {
       workspaceId: alpha.id,
       bearerToken: editor.apiKey,
       variables: {
         id: ownerId,
         input: {
-          customFields: [{ definitionId: relatedId, value: null }],
+          customFields: [{ definitionId: noteId, value: null }],
         },
       },
     });
-    expectNoGraphQLErrors(clearReference);
+    expectNoGraphQLErrors(clearNote);
     expect(
       await migrationOrm.em.execute(
         'select updated_by_id from issue where id = ?',
         [ownerId],
       ),
     ).toEqual([{ updated_by_id: editor.memberId }]);
-    expect(
-      await migrationOrm.em.execute(
-        'select id from custom_field_reference where definition_id = ?',
-        [relatedId],
-      ),
-    ).toEqual([]);
-    expectNoGraphQLErrors(await patch(relatedId, projectId));
+    expectNoGraphQLErrors(await patch(noteId, 'note'));
     const remove = await run(
       'mutation($id:ID!) { deleteCustomFieldDefinition(id:$id) }',
-      { id: relatedId },
+      { id: noteId },
     );
     expectNoGraphQLErrors(remove);
-    expect(
-      await migrationOrm.em.execute(
-        'select id from custom_field_reference where definition_id = ?',
-        [relatedId],
-      ),
-    ).toEqual([]);
     expectNoGraphQLErrors(
       await run('mutation($id: ID!) { archiveIssue(id: $id) { id } }', {
         id: ownerId,
@@ -4560,41 +4527,6 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       alt: 'Photo',
       customField: { value: 'Artist' },
     });
-    expectNoGraphQLErrors(
-      await run(`mutation {
-      createCustomFieldDefinition(input: {ownerType: PROJECT, key: "cover", name: "Cover", type: ENTITY_REFERENCE, validations: {target_entity_type: "File"}}) { id }
-    }`),
-    );
-    const project = await run(
-      `mutation($fileId: JSON!) {
-      createProject(input: { name: "Book", customFields: [{key: "cover", value: $fileId}] }) { id }
-    }`,
-      { fileId: id },
-    );
-    expectNoGraphQLErrors(project);
-    const usedFiles = () =>
-      run('{ files(first: 10, used: true) { edges { node { id isUsed } } } }');
-    const used = await usedFiles();
-    expectNoGraphQLErrors(used);
-    expect(used.body.data.files.edges).toEqual([
-      { node: { id, isUsed: true } },
-    ]);
-    const denied = await run('mutation($id: ID!) { deleteFile(id: $id) }', {
-      id,
-    });
-    expectGraphQLError(denied);
-    expect(denied.body.errors[0].extensions.code).toBe('CONFLICT');
-    expectNoGraphQLErrors(
-      await run(
-        `mutation($id: ID!) {
-      updateProject(id: $id, input: {customFields: [{key: "cover", value: null}]}) { id }
-    }`,
-        { id: project.body.data.createProject.id },
-      ),
-    );
-    const unused = await usedFiles();
-    expectNoGraphQLErrors(unused);
-    expect(unused.body.data.files.edges).toEqual([]);
     const linked = await createIssue(url);
     expectNoGraphQLErrors(linked);
     expect(linked.body.data.createIssue.files.edges).toEqual([

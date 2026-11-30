@@ -10,11 +10,7 @@ import {
   WorkspaceMember,
   workspaceScopePolicy,
 } from '@nest-boot/auth';
-import {
-  customFieldReferenceTrigger,
-  HasCustomFields,
-  mixinCustomFields,
-} from '@nest-boot/custom-field';
+import { HasCustomFields, mixinCustomFields } from '@nest-boot/custom-field';
 import { Field, ID, ObjectType } from '@nest-boot/graphql';
 
 import { SoftDeletable } from '@/app/common/entities/soft-deletable.entity.js';
@@ -22,7 +18,6 @@ import { SoftDeletable } from '@/app/common/entities/soft-deletable.entity.js';
 @ObjectType({ implements: () => [HasCustomFields] })
 @Entity({
   policies: [workspaceScopePolicy()],
-  triggers: [customFieldReferenceTrigger(() => Project)],
 })
 @Unique({ properties: ['workspace', 'id'] })
 export class Project extends mixinCustomFields(SoftDeletable) {

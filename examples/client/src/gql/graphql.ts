@@ -724,8 +724,6 @@ export const CustomFieldType = {
   DATE_LIST: "DATE_LIST",
   DECIMAL: "DECIMAL",
   DECIMAL_LIST: "DECIMAL_LIST",
-  ENTITY_REFERENCE: "ENTITY_REFERENCE",
-  ENTITY_REFERENCE_LIST: "ENTITY_REFERENCE_LIST",
   INTEGER: "INTEGER",
   INTEGER_LIST: "INTEGER_LIST",
   JSON: "JSON",
@@ -3995,6 +3993,22 @@ export type GetWorkspaceApiKeysQuery = {
       startCursor?: string | null;
     };
   };
+};
+
+export type CreateFormCustomFieldsQueryVariables = Exact<{
+  ownerType: CustomFieldOwnerType;
+}>;
+
+export type CreateFormCustomFieldsQuery = {
+  __typename?: "Query";
+  customFieldDefinitions: Array<{
+    __typename?: "CustomFieldDefinition";
+    id: string;
+    name: string;
+    description?: string | null;
+    type: CustomFieldType;
+    validations: Record<string, unknown>;
+  }>;
 };
 
 export type WorkspaceFilesQueryVariables = Exact<{
@@ -11003,6 +11017,64 @@ export const GetWorkspaceApiKeysDocument = {
 } as unknown as DocumentNode<
   GetWorkspaceApiKeysQuery,
   GetWorkspaceApiKeysQueryVariables
+>;
+export const CreateFormCustomFieldsDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "query",
+      name: { kind: "Name", value: "CreateFormCustomFields" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "ownerType" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "NamedType",
+              name: { kind: "Name", value: "CustomFieldOwnerType" },
+            },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "customFieldDefinitions" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "ownerType" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "ownerType" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+                { kind: "Field", name: { kind: "Name", value: "name" } },
+                { kind: "Field", name: { kind: "Name", value: "description" } },
+                { kind: "Field", name: { kind: "Name", value: "type" } },
+                { kind: "Field", name: { kind: "Name", value: "validations" } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  CreateFormCustomFieldsQuery,
+  CreateFormCustomFieldsQueryVariables
 >;
 export const WorkspaceFilesDocument = {
   kind: "Document",
