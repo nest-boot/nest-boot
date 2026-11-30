@@ -91,7 +91,7 @@ it("enforces list count, item size and total serialized size independently", () 
   validateValue(T.TEXT_LIST, {}, JSON.stringify(items));
   expect(() => {
     validateValue(T.TEXT_LIST, {}, JSON.stringify([...items, "x"]));
-  }).toThrow();
+  }).toThrow("Lists allow at most 128 items");
   expect(() => {
     validateValue(T.TEXT_LIST, {}, JSON.stringify(["x".repeat(65537)]));
   }).toThrow();
@@ -122,6 +122,21 @@ it("enforces decimal range and precision and safe integer bounds", () => {
     }).toThrow();
   }
 });
+
+it.each([
+  [T.INTEGER, T.INTEGER_LIST, "1.0000000000000001", "1200e-2", 12],
+  [T.INTEGER, T.INTEGER_LIST, "1e-400", "0e-400", 0],
+  [T.DECIMAL, T.DECIMAL_LIST, "0.100000000000000001", "100e-11", 1e-9],
+] as const)(
+  "checks exact %s precision before conversion (%s, %s)",
+  (type, list, invalid, valid, expected) => {
+    expect(() => validateValue(type, {}, invalid)).toThrow();
+    expect(() => validateValue(list, {}, `[${invalid}]`)).toThrow();
+    expect(() => validateValue(list, {}, JSON.stringify([valid]))).toThrow();
+    expect(validateValue(type, {}, valid)).toBe(expected);
+    expect(validateValue(list, {}, `[${valid}]`)).toEqual([expected]);
+  },
+);
 
 it("requires nonempty text and lists while preserving valid falsy and JSON values", () => {
   for (const [type, value] of [

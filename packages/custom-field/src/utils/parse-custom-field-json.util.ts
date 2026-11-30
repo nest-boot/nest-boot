@@ -13,14 +13,21 @@ const chunkSize = 16 * 1024;
  * Decodes a submitted field synchronously for both the form and the server.
  * @param input - Byte-limited JSON text.
  * @param ctx - Receives input errors with the offending field path when available.
+ * @param listItems - When present, enforces the scalar-list contract during assembly.
  * @returns The decoded value, or the Zod failure sentinel.
  */
-export function parseCustomFieldJson(input: string, ctx: z.RefinementCtx) {
+export function parseCustomFieldJson(
+  input: string,
+  ctx: z.RefinementCtx,
+  listItems?: "scalar" | "number",
+) {
   // The flushable tokenizer accepts the stream-chain EOF sentinel at runtime.
   const tokenize = jsonParser({ maxDepth, streamValues: false }) as (
     chunk: string | typeof none,
   ) => ReturnType<TokenSource>;
-  const assembler = new Assembler<JsonValue>();
+  const assembler = new Assembler<JsonValue>({
+    numberAsString: listItems === "number",
+  });
   // Match the previous decoder's handling of one leading byte-order mark.
   let offset = input.charCodeAt(0) === 0xfeff ? 1 : 0;
 
@@ -33,7 +40,23 @@ export function parseCustomFieldJson(input: string, ctx: z.RefinementCtx) {
       if (batch !== none) {
         for (const token of batch.values) {
           let message: string | undefined;
-          if (token.name === "keyValue") {
+          if (
+            listItems &&
+            (token.name === "startObject" ||
+              (token.name === "startArray" && !assembler.done))
+          ) {
+            message = "Expected a list of scalar values";
+          } else if (
+            listItems &&
+            token.name !== "endArray" &&
+            Array.isArray(assembler.current) &&
+            assembler.current.length >= 128
+          ) {
+            message = "Lists allow at most 128 items";
+          } else if (listItems === "number" && token.name === "stringValue") {
+            // Keep numeric tokens exact without accepting a quoted number.
+            message = "Expected a JSON number";
+          } else if (token.name === "keyValue") {
             if (!isPostgresString(token.value)) {
               message =
                 "JSON keys must contain valid Unicode and cannot include U+0000";

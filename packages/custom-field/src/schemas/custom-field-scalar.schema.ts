@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { JsonValue } from "../types/json-value.type.js";
+import { isNumericFieldText } from "../utils/is-numeric-field-text.util.js";
 import { parseCustomFieldJson } from "../utils/parse-custom-field-json.util.js";
 import { postgresStringSchema } from "./postgres-string.schema.js";
 
@@ -11,16 +12,23 @@ const text = postgresStringSchema.refine(
 /**
  * @param maxBytes - Maximum UTF-8 bytes before decoding.
  * @param schema - Validation for the decoded value.
+ * @param listItems - Selects list parsing and preserves numeric tokens when requested.
  * @returns A schema for the submitted JSON text.
  */
-function jsonText<T>(maxBytes: number, schema: z.ZodType<T>) {
+function jsonText<T>(
+  maxBytes: number,
+  schema: z.ZodType<T>,
+  listItems?: "scalar" | "number",
+) {
   return z
     .string()
     .refine(
       (input) =>
         input.length <= maxBytes && utf8.encode(input).length <= maxBytes,
     )
-    .transform<unknown>(parseCustomFieldJson)
+    .transform<unknown>((input, ctx) =>
+      parseCustomFieldJson(input, ctx, listItems),
+    )
     .pipe(schema);
 }
 
@@ -51,27 +59,37 @@ export const scalarSchemas = {
 /**
  * Applies the item count and encoded size limits to the whole list.
  * @param item - Schema enforcing each item's scalar limits.
+ * @param listItems - Keep numeric tokens exact until item validation.
  * @returns The bounded list schema.
  */
-function list<T extends z.ZodType>(item: T) {
-  return jsonText(2 * 1024 * 1024, z.array(item).max(128));
+function list<T extends z.ZodType>(
+  item: T,
+  listItems: "scalar" | "number" = "scalar",
+) {
+  return jsonText(2 * 1024 * 1024, z.array(item), listItems);
 }
 
-const numberText = z
+const integerText = z
   .string()
-  .regex(/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/)
-  .transform(Number);
+  .refine((value) => isNumericFieldText(value, 0))
+  .transform(Number)
+  .pipe(scalarSchemas.integer);
+const decimalText = z
+  .string()
+  .refine((value) => isNumericFieldText(value, 9))
+  .transform(Number)
+  .pipe(scalarSchemas.decimal);
 
 export const customFieldValueSchemas = {
   ...scalarSchemas,
-  integer: numberText.pipe(scalarSchemas.integer),
-  decimal: numberText.pipe(scalarSchemas.decimal),
+  integer: integerText,
+  decimal: decimalText,
   boolean: z.enum(["true", "false"]).transform((value) => value === "true"),
   money: jsonText(64 * 1024, scalarSchemas.money),
   json: jsonText(128 * 1024, scalarSchemas.json),
   text_list: list(scalarSchemas.text),
-  integer_list: list(scalarSchemas.integer),
-  decimal_list: list(scalarSchemas.decimal),
+  integer_list: list(integerText, "number"),
+  decimal_list: list(decimalText, "number"),
   date_list: list(scalarSchemas.date),
   datetime_list: list(scalarSchemas.datetime),
   url_list: list(scalarSchemas.url),
