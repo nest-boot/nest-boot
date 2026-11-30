@@ -62,16 +62,27 @@ export class CustomFieldService {
       { orderBy: { position: "asc", id: "asc" } },
     );
   }
-  async definition(id: string, em = this.em, lock = false) {
-    const d = await em.findOne(
+  private findDefinition(id: string, em: EntityManager, lock: boolean) {
+    return em.findOne(
       CustomFieldDefinition,
       { workspace: this.workspace.id, id: parseCustomFieldInput(z.uuid(), id) },
       lock ? { lockMode: LockMode.PESSIMISTIC_WRITE } : {},
     );
+  }
+  async definition(id: string, em = this.em, lock = false) {
+    const d = await this.findDefinition(id, em, lock);
     if (d) {
       authorize("read", this.registration(d.ownerType));
     }
     return d;
+  }
+  private async lockManagedDefinition(id: string, em: EntityManager) {
+    const definition = await this.findDefinition(id, em, true);
+    if (!definition) {
+      throw new NotFoundException("Custom field definition not found");
+    }
+    authorize("manage", this.registration(definition.ownerType));
+    return definition;
   }
   async createDefinition({
     ownerType,
@@ -82,8 +93,7 @@ export class CustomFieldService {
     position,
     validations,
   }: CustomFieldDefinitionInput) {
-    authorize("update", this.workspace);
-    this.registration(ownerType);
+    authorize("manage", this.registration(ownerType));
     const d = this.em.create(CustomFieldDefinition, {
       ...parseCustomFieldInput(customFieldDefinitionSchema, {
         key,
@@ -116,12 +126,8 @@ export class CustomFieldService {
     validations,
     ...fields
   }: UpdateCustomFieldDefinitionInput) {
-    authorize("update", this.workspace);
     return await this.em.transactional(async (em) => {
-      const d = await this.definition(id, em, true);
-      if (!d) {
-        throw new NotFoundException("Custom field definition not found");
-      }
+      const d = await this.lockManagedDefinition(id, em);
       if (validations !== undefined) {
         const rules = parseValidations(d.type, validations ?? {}, [
           ...this.owners.keys(),
@@ -145,12 +151,8 @@ export class CustomFieldService {
     });
   }
   async deleteDefinition(id: string) {
-    authorize("update", this.workspace);
     return await this.em.transactional(async (em) => {
-      const d = await this.definition(id, em, true);
-      if (!d) {
-        throw new NotFoundException("Custom field definition not found");
-      }
+      const d = await this.lockManagedDefinition(id, em);
       em.persist(
         em.create(CustomFieldDeletion, {
           id: d.id,

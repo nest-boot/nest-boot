@@ -10,9 +10,16 @@ import { IssueLabel } from '@/app/issue-label/entities/issue-label.entity.js';
 import { Project } from '@/app/project/entities/project.entity.js';
 import { WorkflowState } from '@/app/workflow-state/entities/workflow-state.entity.js';
 
-const projectManagementPermissions = [
+const memberPermissions = [
   'project-management:read',
   'project-management:write',
+] as const;
+
+const projectManagementPermissions = [
+  ...memberPermissions,
+  'issue:manage',
+  'project:manage',
+  'file:manage',
 ] as const;
 
 export const AuthDynamicModule = AuthModule.forRootAsync({
@@ -20,6 +27,15 @@ export const AuthDynamicModule = AuthModule.forRootAsync({
     buildAbility: ({ builder, workspace, permissions }) => {
       if (!workspace) {
         return;
+      }
+      if (permissions.includes('issue:manage')) {
+        builder.can('manage', Issue);
+      }
+      if (permissions.includes('project:manage')) {
+        builder.can('manage', Project);
+      }
+      if (permissions.includes('file:manage')) {
+        builder.can('manage', File);
       }
       if (permissions.includes('project-management:read')) {
         builder.can('read', [
@@ -85,7 +101,7 @@ export const AuthDynamicModule = AuthModule.forRootAsync({
       roles: {
         owner: projectManagementPermissions,
         admin: projectManagementPermissions,
-        member: projectManagementPermissions,
+        member: memberPermissions,
       },
       sendWorkspaceInvitationEmail: async ({
         email,

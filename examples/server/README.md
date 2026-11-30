@@ -86,6 +86,11 @@ their Markdown body using the same upload flow as issue descriptions.
 
 Each workspace can define fields for `ISSUE`, `PROJECT`, and `FILE` with
 `createCustomFieldDefinition`. Keys are scoped to the workspace and owner type.
+Creating, updating, and deleting a definition requires `manage` on its owner
+resource type in the selected workspace. The example grants `issue:manage`,
+`project:manage`, and `file:manage` to workspace owners and admins by default.
+Members can fill in field values when they can create or update the resource.
+
 Pass `customFields: [{ key, value }]` on the resource’s create or update mutation.
 Updates patch the supplied keys. Omit the list to keep existing values, or pass
 `value: null` to clear an optional field. Read a value with `customField(key: ...)`

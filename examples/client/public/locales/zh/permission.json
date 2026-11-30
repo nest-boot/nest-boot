@@ -12,6 +12,18 @@
     "name": "创建项目和议题",
     "description": "创建项目和议题，编辑和归档议题，以及将项目或议题移入回收站或恢复。"
   },
+  "issue_manage": {
+    "name": "管理议题",
+    "description": "管理当前工作区的议题及其自定义字段定义"
+  },
+  "project_manage": {
+    "name": "管理项目",
+    "description": "管理当前工作区的项目及其自定义字段定义"
+  },
+  "file_manage": {
+    "name": "管理文件",
+    "description": "管理当前工作区的文件及其自定义字段定义"
+  },
   "user_create": {
     "name": "创建用户",
     "description": "创建用户账号"

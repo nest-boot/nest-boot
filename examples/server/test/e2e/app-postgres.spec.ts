@@ -3981,6 +3981,75 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expect(other.id).not.toBe(id);
   });
 
+  it('requires manage on the owner type for custom field definitions', async () => {
+    const owner = await createAuthenticatedUser('Field administrator');
+    const workspace = await createWorkspace(owner, 'Field permissions');
+    const member = await createAuthenticatedUser('Field editor');
+    await addWorkspaceMember(owner, workspace.id, member.email);
+    const ownerScope = { workspaceId: workspace.id, cookies: owner.cookies };
+    const memberScope = { workspaceId: workspace.id, cookies: member.cookies };
+    const issueManager = await createWorkspaceApiKey(owner, workspace.id, {
+      name: 'Issue manager',
+      memberId: null,
+      permissions: ['ISSUE__MANAGE'],
+    });
+    const issueScope = {
+      workspaceId: workspace.id,
+      bearerToken: issueManager.apiKey,
+    };
+    const create = `mutation($type: CustomFieldOwnerType!) {
+      createCustomFieldDefinition(input: {ownerType: $type, key: "size", name: "Size", type: TEXT}) { id }
+    }`;
+    const update = `mutation($id: ID!) {
+      updateCustomFieldDefinition(input: {id: $id, name: "New size"}) { id }
+    }`;
+    const remove =
+      'mutation($id: ID!) { deleteCustomFieldDefinition(id: $id) }';
+    for (const [scope, type] of [
+      [memberScope, 'ISSUE'],
+      [issueScope, 'PROJECT'],
+      [issueScope, 'FILE'],
+    ] as const) {
+      const denied = await gql(create, { ...scope, variables: { type } });
+      expect(denied.body.errors?.[0]?.extensions.code).toBe('FORBIDDEN');
+    }
+
+    const issue = await gql(create, {
+      ...issueScope,
+      variables: { type: 'ISSUE' },
+    });
+    const project = await gql(create, {
+      ...ownerScope,
+      variables: { type: 'PROJECT' },
+    });
+    expectNoGraphQLErrors(issue);
+    expectNoGraphQLErrors(project);
+    const issueId: string = issue.body.data.createCustomFieldDefinition.id;
+    const projectId: string = project.body.data.createCustomFieldDefinition.id;
+    for (const mutation of [update, remove]) {
+      for (const scope of [memberScope, issueScope]) {
+        const denied = await gql(mutation, {
+          ...scope,
+          variables: { id: projectId },
+        });
+        expect(denied.body.errors?.[0]?.extensions.code).toBe('FORBIDDEN');
+      }
+      expectNoGraphQLErrors(
+        await gql(mutation, { ...issueScope, variables: { id: issueId } }),
+      );
+    }
+    const filled = await gql(
+      `mutation {
+      createProject(input: {name: "Small project", customFields: [{key: "size", value: "S"}]}) {
+        customField(key: "size") { value }
+      }
+    }`,
+      memberScope,
+    );
+    expectNoGraphQLErrors(filled);
+    expect(filled.body.data.createProject.customField.value).toBe('S');
+  });
+
   it('isolates custom fields by workspace and owner type and applies patches atomically', async () => {
     const user = await createAuthenticatedUser('Custom field owner');
     const alpha = await createWorkspace(user, 'Custom fields alpha');

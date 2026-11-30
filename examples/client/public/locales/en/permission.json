@@ -12,6 +12,18 @@
     "name": "Create Projects and Issues",
     "description": "Create projects, and issues. Edit and archive issues. Move projects and issues to the trash or restore them."
   },
+  "issue_manage": {
+    "name": "Manage Issues",
+    "description": "Manage issues and their custom field definitions in the current workspace"
+  },
+  "project_manage": {
+    "name": "Manage Projects",
+    "description": "Manage projects and their custom field definitions in the current workspace"
+  },
+  "file_manage": {
+    "name": "Manage Files",
+    "description": "Manage files and their custom field definitions in the current workspace"
+  },
   "user_create": {
     "name": "Create Users",
     "description": "Create user accounts"
