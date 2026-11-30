@@ -4,7 +4,6 @@ import {
   ASYNC_OPTIONS_TYPE,
   ConfigurableModuleClass,
   MODULE_OPTIONS_TOKEN,
-  OPTIONS_TYPE,
 } from "./crypt.module-definition.js";
 import { CryptModuleOptions } from "./interfaces/crypt-module-options.interface.js";
 import { CryptService } from "./services/crypt.service.js";
@@ -79,15 +78,6 @@ import { estimateEntropy } from "./utils/estimate-entropy.util.js";
   exports: [CryptService],
 })
 export class CryptModule extends ConfigurableModuleClass {
-  /**
-   * Registers the CryptModule with the given options.
-   * @param options - Configuration options including secret
-   * @returns Dynamic module configuration
-   */
-  static override forRoot(options: typeof OPTIONS_TYPE = {}): DynamicModule {
-    return super.forRoot(options);
-  }
-
   /**
    * Registers the CryptModule asynchronously with factory functions.
    * @param options - Async configuration options

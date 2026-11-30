@@ -381,7 +381,7 @@ describe("Agent @Can discovery filtering (e2e)", () => {
     class TestAuthModule {}
 
     const moduleRef = await Test.createTestingModule({
-      imports: [RequestContextMod, TestAuthModule, MastraModule.forRoot()],
+      imports: [RequestContextMod, TestAuthModule, MastraModule],
       providers: [
         {
           provide: APP_GUARD,

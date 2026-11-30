@@ -59,7 +59,7 @@ describe("LoggerModule", () => {
     const options = {
       autoLogging: false,
     };
-    const defaultModule = LoggerModule.forRoot();
+    const defaultModule = LoggerModule.forRoot({});
     const dynamicModule = LoggerModule.forRoot(options);
     const useFactory = () => options;
     const asyncModule = LoggerModule.forRootAsync({

@@ -11,7 +11,6 @@ import {
   ASYNC_OPTIONS_TYPE,
   ConfigurableModuleClass,
   MODULE_OPTIONS_TOKEN,
-  OPTIONS_TYPE,
 } from "./view.module-definition.js";
 
 const liquidProvider: Provider<Liquid> = {
@@ -38,15 +37,6 @@ const liquidProvider: Provider<Liquid> = {
 @Global()
 @Module({ providers: [liquidProvider], exports: [liquidProvider] })
 export class ViewModule extends ConfigurableModuleClass {
-  /**
-   * Registers the ViewModule with the given options.
-   * @param options - LiquidJS configuration options
-   * @returns Dynamic module configuration
-   */
-  static override forRoot(options: typeof OPTIONS_TYPE = {}): DynamicModule {
-    return super.forRoot(options);
-  }
-
   /**
    * Registers the ViewModule asynchronously with factory functions.
    * @param options - Async configuration options

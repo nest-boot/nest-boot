@@ -163,7 +163,7 @@ describe("MetricsModule HTTP integration", () => {
     async (mode) => {
       const metricsModule =
         mode === "sync"
-          ? MetricsModule.forRoot()
+          ? MetricsModule.forRoot({})
           : mode === "async"
             ? MetricsModule.forRootAsync({ useFactory: () => ({}) })
             : MetricsModule;

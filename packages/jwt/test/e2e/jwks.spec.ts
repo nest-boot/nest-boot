@@ -165,7 +165,7 @@ describe("standalone JWT module", () => {
               dbName: "memory://",
               entities: [],
             }),
-            mode === "bare" ? JwtModule : JwtModule.forRoot(),
+            mode === "bare" ? JwtModule : JwtModule.forRoot({}),
           ],
         }).compile(),
       ).rejects.toThrow(
@@ -182,7 +182,7 @@ describe("standalone JWT module", () => {
             entities: [],
           }),
           CryptModule,
-          mode === "bare" ? JwtModule : JwtModule.forRoot(),
+          mode === "bare" ? JwtModule : JwtModule.forRoot({}),
         ],
         controllers: [ProtectedController],
         providers: [{ provide: APP_GUARD, useClass: PublicAwareGlobalGuard }],

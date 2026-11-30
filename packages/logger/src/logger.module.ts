@@ -23,7 +23,6 @@ import {
   ASYNC_OPTIONS_TYPE,
   ConfigurableModuleClass,
   MODULE_OPTIONS_TOKEN,
-  OPTIONS_TYPE,
   PINO_HTTP,
   PINO_LOGGER,
 } from "./logger.module-definition.js";
@@ -73,15 +72,6 @@ export class LoggerModule
   @Optional()
   @Inject(PINO_HTTP)
   private loggerMiddleware?: PinoHttpLogger;
-
-  /**
-   * Registers the LoggerModule with the given options.
-   * @param options - Supported logger configuration options
-   * @returns Dynamic module configuration
-   */
-  static override forRoot(options: typeof OPTIONS_TYPE = {}): DynamicModule {
-    return super.forRoot(options);
-  }
 
   /**
    * Registers the LoggerModule asynchronously with factory functions.
