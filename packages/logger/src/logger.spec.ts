@@ -41,12 +41,8 @@ vi.mock("pino", () => ({
   default: mockPino,
 }));
 
+import { BINDINGS, PINO_HTTP, PINO_LOGGER } from "./logger.constants.js";
 import { Logger } from "./logger.js";
-import {
-  BINDINGS,
-  PINO_HTTP,
-  PINO_LOGGER,
-} from "./logger.module-definition.js";
 
 @Injectable()
 class ParentService {

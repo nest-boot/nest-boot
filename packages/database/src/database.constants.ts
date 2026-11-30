@@ -9,3 +9,5 @@ export const CONNECTION_TARGET_OPTION_KEYS = [
   "password",
   "replicas",
 ] as const satisfies readonly (keyof DatabaseModuleOptions)[];
+
+export const MODULE_OPTIONS_TOKEN = Symbol("DatabaseModuleOptions");

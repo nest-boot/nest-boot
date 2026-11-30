@@ -10,11 +10,7 @@ import { INQUIRER } from "@nestjs/core";
 import type { Bindings, Level, Logger as PinoLogger } from "pino";
 import pino from "pino";
 
-import {
-  BINDINGS,
-  PINO_HTTP,
-  PINO_LOGGER,
-} from "./logger.module-definition.js";
+import { BINDINGS, PINO_HTTP, PINO_LOGGER } from "./logger.constants.js";
 import type { PinoHttpLogger } from "./types/pino-http-logger.type.js";
 
 /**

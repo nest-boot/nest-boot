@@ -13,7 +13,7 @@ import {
 
 /** Require the Nest builder to supply a library module's root registration. */
 export const configurableModule: TSESLint.RuleModule<
-  "builder" | "base" | "delegate"
+  "builder" | "definitionOnly" | "base" | "delegate"
 > = {
   meta: {
     type: "problem",
@@ -21,6 +21,8 @@ export const configurableModule: TSESLint.RuleModule<
     messages: {
       builder:
         'Export ConfigurableModuleClass from new ConfigurableModuleBuilder().setClassMethodName("forRoot").build().',
+      definitionOnly:
+        "Keep only the exported builder result in this file. Move independent constants to {{constants}}.",
       base: "Extend ConfigurableModuleClass from {{definition}} to define {{method}}.",
       delegate: "Delegate {{method}} to super.{{method}}().",
     },
@@ -28,7 +30,7 @@ export const configurableModule: TSESLint.RuleModule<
   create(context) {
     const { sourceCode } = context;
     if (context.filename.endsWith(".module-definition.ts")) {
-      let found = false;
+      const builderDeclarations = new Set<TSESTree.VariableDeclarator>();
       return {
         "ExportNamedDeclaration > VariableDeclaration > VariableDeclarator"(
           node: TSESTree.VariableDeclarator,
@@ -84,12 +86,35 @@ export const configurableModule: TSESLint.RuleModule<
               "@nestjs/common",
             ) === "ConfigurableModuleBuilder"
           ) {
-            found = true;
+            builderDeclarations.add(node);
           }
         },
         "Program:exit"(node) {
-          if (!found) {
+          if (builderDeclarations.size === 0) {
             context.report({ node, messageId: "builder" });
+          }
+          const constants = basename(context.filename).replace(
+            ".module-definition.ts",
+            ".constants.ts",
+          );
+          for (const statement of node.body) {
+            if (statement.type === AST.ImportDeclaration) {continue;}
+            const declaration =
+              statement.type === AST.ExportNamedDeclaration &&
+              statement.declaration;
+            if (
+              declaration &&
+              declaration.type === AST.VariableDeclaration &&
+              declaration.declarations.every((item) =>
+                builderDeclarations.has(item),
+              )
+            )
+              {continue;}
+            context.report({
+              node: statement,
+              messageId: "definitionOnly",
+              data: { constants },
+            });
           }
         },
       };
