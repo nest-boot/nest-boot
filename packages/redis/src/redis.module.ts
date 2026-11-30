@@ -11,7 +11,6 @@ import {
   ASYNC_OPTIONS_TYPE,
   ConfigurableModuleClass,
   MODULE_OPTIONS_TOKEN,
-  OPTIONS_TYPE,
 } from "./redis.module-definition.js";
 import { loadConfigFromEnv } from "./utils/load-config-from-env.util.js";
 
@@ -69,15 +68,6 @@ export class RedisModule
   extends ConfigurableModuleClass
   implements OnApplicationShutdown
 {
-  /**
-   * Registers the RedisModule with the given options.
-   * @param options - Redis connection options
-   * @returns Dynamic module configuration
-   */
-  static override forRoot(options: typeof OPTIONS_TYPE = {}): DynamicModule {
-    return super.forRoot(options);
-  }
-
   /**
    * Registers the RedisModule asynchronously with factory functions.
    * @param options - Async configuration options

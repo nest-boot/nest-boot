@@ -14,7 +14,6 @@ import {
   ASYNC_OPTIONS_TYPE,
   ConfigurableModuleClass,
   MODULE_OPTIONS_TOKEN,
-  OPTIONS_TYPE,
 } from "./mailer.module-definition.js";
 import type { MailerModuleOptions } from "./types/mailer-module-options.type.js";
 import {
@@ -49,15 +48,6 @@ export class MailerModule
   extends ConfigurableModuleClass
   implements OnApplicationShutdown
 {
-  /**
-   * Registers the MailerModule with the given options.
-   * @param options - Nodemailer transport configuration options
-   * @returns Dynamic module configuration
-   */
-  static override forRoot(options: typeof OPTIONS_TYPE = {}): DynamicModule {
-    return super.forRoot(options);
-  }
-
   /**
    * Registers the MailerModule asynchronously with factory functions.
    * @param options - Async configuration options

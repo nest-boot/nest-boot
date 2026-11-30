@@ -8,7 +8,6 @@ import {
   ASYNC_OPTIONS_TYPE,
   ConfigurableModuleClass,
   MODULE_OPTIONS_TOKEN,
-  OPTIONS_TYPE,
 } from "./storage.module-definition.js";
 import { OPTIONAL_JWT_SERVICE_TOKEN } from "./utils/optional-jwt.util.js";
 import { resolveDownloadControllerOptions } from "./utils/resolve-download-controller-options.util.js";
@@ -46,15 +45,6 @@ const uploadController = createDynamicController(StorageUploadController, {
   exports: [StorageService],
 })
 export class StorageModule extends ConfigurableModuleClass {
-  /**
-   * Registers the StorageModule with explicit storage options.
-   * @param options - Storage configuration.
-   * @returns Dynamic module configuration.
-   */
-  static override forRoot(options: typeof OPTIONS_TYPE = {}): DynamicModule {
-    return super.forRoot(options);
-  }
-
   /**
    * Registers the StorageModule asynchronously.
    * @param options - Async configuration options.

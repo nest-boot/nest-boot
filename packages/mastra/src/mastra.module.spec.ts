@@ -6,7 +6,7 @@ import { MastraModule } from "./mastra.module.js";
 import { MastraStudioMiddleware } from "./mastra-studio.middleware.js";
 describe("MastraModule (unit)", () => {
   it("builds headless DynamicModule by default in forRoot and attaches dynamic controller when server is enabled or async", () => {
-    const headless = MastraModule.forRoot();
+    const headless = MastraModule.forRoot({});
     expect(headless.controllers).toBeUndefined();
 
     const explicitHeadless = MastraModule.forRoot({

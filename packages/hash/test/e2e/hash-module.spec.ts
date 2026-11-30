@@ -20,11 +20,11 @@ describe("HashModule", () => {
     process.env = originalEnv;
   });
 
-  describe("forRoot", () => {
+  describe("static import", () => {
     it("should throw error when secret is missing", async () => {
       await expect(
         Test.createTestingModule({
-          imports: [HashModule.forRoot()],
+          imports: [HashModule],
         }).compile(),
       ).rejects.toThrow("Hash secret is required.");
     });
@@ -33,7 +33,7 @@ describe("HashModule", () => {
       process.env.HASH_SECRET = TEST_SECRET;
 
       const moduleRef = await Test.createTestingModule({
-        imports: [HashModule.forRoot()],
+        imports: [HashModule],
       }).compile();
 
       const hashService = moduleRef.get<HashService>(HashService);
@@ -43,7 +43,9 @@ describe("HashModule", () => {
       const hashed = await hashService.hash("password");
       expect(hashed).toContain("$argon2");
     });
+  });
 
+  describe("forRoot", () => {
     it("should use APP_SECRET env when no secret or HASH_SECRET provided", async () => {
       process.env.APP_SECRET = TEST_SECRET;
 

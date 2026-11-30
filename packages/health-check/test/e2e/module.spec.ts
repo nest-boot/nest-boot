@@ -242,7 +242,7 @@ describe("HealthCheckModule HTTP integration", () => {
     async (mode) => {
       const healthModule =
         mode === "sync"
-          ? HealthCheckModule.forRoot()
+          ? HealthCheckModule.forRoot({})
           : mode === "async"
             ? HealthCheckModule.forRootAsync({ useFactory: () => ({}) })
             : HealthCheckModule;
@@ -278,7 +278,7 @@ describe("HealthCheckModule HTTP integration", () => {
               decorators,
             }),
             imports: [
-              ...(HealthCheckModule.forRoot().imports ?? []),
+              ...(HealthCheckModule.forRoot({}).imports ?? []),
               ProbeSecurityModule,
             ],
           };

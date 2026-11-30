@@ -169,7 +169,7 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
 
     for (const mastraModule of [
       MastraModule,
-      MastraModule.forRoot(),
+      MastraModule.forRoot({}),
       MastraModule.forRootAsync({ useFactory: () => ({}) }),
     ]) {
       const moduleRef = await Test.createTestingModule({
@@ -633,7 +633,7 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
               },
             }),
             imports: [
-              ...(MastraModule.forRoot().imports ?? []),
+              ...(MastraModule.forRoot({}).imports ?? []),
               MastraSecurityModule,
             ],
           };
