@@ -52,6 +52,11 @@ export type Scalars = {
    * Supported fields: createdAt
    */
   CommentFilter: { input: any; output: any };
+  /**
+   * A filter for CustomFieldDefinition that accepts MongoDB query syntax.
+   * Supported fields: key, name, type, created_at, updated_at
+   */
+  CustomFieldDefinitionFilter: { input: any; output: any };
   /** A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format. */
   DateTime: { input: any; output: any };
   /**
@@ -711,6 +716,43 @@ export type CustomFieldDefinition = {
   writeRoles?: Maybe<Array<WorkspaceRole>>;
 };
 
+export type CustomFieldDefinitionConnection = {
+  __typename?: "CustomFieldDefinitionConnection";
+  /** A list of edges. */
+  edges: Array<CustomFieldDefinitionEdge>;
+  /** Information to aid in pagination. */
+  pageInfo: PageInfo;
+};
+
+/** An auto-generated type which holds one CustomFieldDefinition and a cursor during pagination. */
+export type CustomFieldDefinitionEdge = {
+  __typename?: "CustomFieldDefinitionEdge";
+  /** A cursor for use in pagination. */
+  cursor: Scalars["String"]["output"];
+  /** The item at the end of CustomFieldDefinitionEdge. */
+  node: CustomFieldDefinition;
+};
+
+/** Ordering options for customfielddefinition connections */
+export type CustomFieldDefinitionOrder = {
+  /** The ordering direction. */
+  direction: OrderDirection;
+  /** The field to order customfielddefinitions by. */
+  field: CustomFieldDefinitionOrderField;
+};
+
+/** Properties by which customfielddefinition connections can be ordered. */
+export const CustomFieldDefinitionOrderField = {
+  CREATED_AT: "CREATED_AT",
+  ID: "ID",
+  KEY: "KEY",
+  NAME: "NAME",
+  POSITION: "POSITION",
+  UPDATED_AT: "UPDATED_AT",
+} as const;
+
+export type CustomFieldDefinitionOrderField =
+  (typeof CustomFieldDefinitionOrderField)[keyof typeof CustomFieldDefinitionOrderField];
 export const CustomFieldOwnerType = {
   ISSUE: "ISSUE",
   PROJECT: "PROJECT",
@@ -1544,7 +1586,7 @@ export type Query = {
   currentWorkspace?: Maybe<Workspace>;
   currentWorkspaceMember?: Maybe<WorkspaceMember>;
   customFieldDefinition?: Maybe<CustomFieldDefinition>;
-  customFieldDefinitions: Array<CustomFieldDefinition>;
+  customFieldDefinitions: CustomFieldDefinitionConnection;
   file?: Maybe<File>;
   files: FileConnection;
   issue: Issue;
@@ -1620,7 +1662,15 @@ export type QueryCustomFieldDefinitionArgs = {
 };
 
 export type QueryCustomFieldDefinitionsArgs = {
+  after?: InputMaybe<Scalars["String"]["input"]>;
+  before?: InputMaybe<Scalars["String"]["input"]>;
+  filter?: InputMaybe<Scalars["CustomFieldDefinitionFilter"]["input"]>;
+  first?: InputMaybe<Scalars["Int"]["input"]>;
+  key?: InputMaybe<Scalars["String"]["input"]>;
+  last?: InputMaybe<Scalars["Int"]["input"]>;
+  orderBy?: InputMaybe<CustomFieldDefinitionOrder>;
   ownerType: CustomFieldOwnerType;
+  query?: InputMaybe<Scalars["String"]["input"]>;
 };
 
 export type QueryFileArgs = {
@@ -3987,20 +4037,33 @@ export type GetWorkspaceApiKeysQuery = {
 
 export type CreateFormCustomFieldsQueryVariables = Exact<{
   ownerType: CustomFieldOwnerType;
+  first: Scalars["Int"]["input"];
+  after?: InputMaybe<Scalars["String"]["input"]>;
 }>;
 
 export type CreateFormCustomFieldsQuery = {
   __typename?: "Query";
-  customFieldDefinitions: Array<{
-    __typename?: "CustomFieldDefinition";
-    id: string;
-    name: string;
-    description?: string | null;
-    type: CustomFieldType;
-    validations: Record<string, unknown>;
-    readRoles?: Array<WorkspaceRole> | null;
-    writeRoles?: Array<WorkspaceRole> | null;
-  }>;
+  customFieldDefinitions: {
+    __typename?: "CustomFieldDefinitionConnection";
+    edges: Array<{
+      __typename?: "CustomFieldDefinitionEdge";
+      node: {
+        __typename?: "CustomFieldDefinition";
+        id: string;
+        name: string;
+        description?: string | null;
+        type: CustomFieldType;
+        validations: Record<string, unknown>;
+        readRoles?: Array<WorkspaceRole> | null;
+        writeRoles?: Array<WorkspaceRole> | null;
+      };
+    }>;
+    pageInfo: {
+      __typename?: "PageInfo";
+      hasNextPage: boolean;
+      endCursor?: string | null;
+    };
+  };
 };
 
 export type WorkspaceFilesQueryVariables = Exact<{
@@ -11032,6 +11095,25 @@ export const CreateFormCustomFieldsDocument = {
             },
           },
         },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "first" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: { kind: "NamedType", name: { kind: "Name", value: "Int" } },
+          },
+        },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "after" },
+          },
+          type: { kind: "NamedType", name: { kind: "Name", value: "String" } },
+        },
       ],
       selectionSet: {
         kind: "SelectionSet",
@@ -11048,17 +11130,89 @@ export const CreateFormCustomFieldsDocument = {
                   name: { kind: "Name", value: "ownerType" },
                 },
               },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "first" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "first" },
+                },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "after" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "after" },
+                },
+              },
             ],
             selectionSet: {
               kind: "SelectionSet",
               selections: [
-                { kind: "Field", name: { kind: "Name", value: "id" } },
-                { kind: "Field", name: { kind: "Name", value: "name" } },
-                { kind: "Field", name: { kind: "Name", value: "description" } },
-                { kind: "Field", name: { kind: "Name", value: "type" } },
-                { kind: "Field", name: { kind: "Name", value: "validations" } },
-                { kind: "Field", name: { kind: "Name", value: "readRoles" } },
-                { kind: "Field", name: { kind: "Name", value: "writeRoles" } },
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "edges" },
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "node" },
+                        selectionSet: {
+                          kind: "SelectionSet",
+                          selections: [
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "id" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "name" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "description" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "type" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "validations" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "readRoles" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "writeRoles" },
+                            },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "pageInfo" },
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "hasNextPage" },
+                      },
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "endCursor" },
+                      },
+                    ],
+                  },
+                },
               ],
             },
           },

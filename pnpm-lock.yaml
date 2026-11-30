@@ -973,6 +973,9 @@ importers:
       '@nest-boot/graphql':
         specifier: workspace:^
         version: link:../graphql
+      '@nest-boot/graphql-connection':
+        specifier: workspace:^
+        version: link:../graphql-connection
       '@nest-boot/schedule':
         specifier: workspace:^
         version: link:../schedule

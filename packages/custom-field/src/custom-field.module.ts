@@ -1,4 +1,5 @@
 import { DatabaseModule } from "@nest-boot/database";
+import { GraphQLConnectionModule } from "@nest-boot/graphql-connection";
 import { type DynamicModule, Global, Module } from "@nestjs/common";
 import { DiscoveryModule, DiscoveryService } from "@nestjs/core";
 
@@ -23,6 +24,7 @@ import { createCustomFieldRootResolver } from "./utils/create-custom-field-root-
 @Module({
   imports: [
     DiscoveryModule,
+    GraphQLConnectionModule,
     DatabaseModule.forFeature([CustomFieldDefinition, CustomFieldDeletion]),
   ],
   providers: [

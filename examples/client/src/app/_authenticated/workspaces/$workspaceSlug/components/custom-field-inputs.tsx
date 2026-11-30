@@ -1,6 +1,6 @@
-import { useQuery } from "@apollo/client/react";
+import { useApolloClient } from "@apollo/client/react";
 import { getCustomFieldRuleViolation } from "@nest-boot/custom-field/value-rules";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
@@ -21,15 +21,31 @@ import type {
 } from "@/gql/graphql";
 
 const definitionsQuery = graphql(`
-  query CreateFormCustomFields($ownerType: CustomFieldOwnerType!) {
-    customFieldDefinitions(ownerType: $ownerType) {
-      id
-      name
-      description
-      type
-      validations
-      readRoles
-      writeRoles
+  query CreateFormCustomFields(
+    $ownerType: CustomFieldOwnerType!
+    $first: Int!
+    $after: String
+  ) {
+    customFieldDefinitions(
+      ownerType: $ownerType
+      first: $first
+      after: $after
+    ) {
+      edges {
+        node {
+          id
+          name
+          description
+          type
+          validations
+          readRoles
+          writeRoles
+        }
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
     }
   }
 `);
@@ -46,10 +62,9 @@ const validationSchema = z.object({
   options: z.array(z.object({ id: z.string(), label: z.string() })).optional(),
 });
 
-type Definition = Omit<
-  CreateFormCustomFieldsQuery["customFieldDefinitions"][number],
-  "validations"
-> & {
+type DefinitionPage = CreateFormCustomFieldsQuery["customFieldDefinitions"];
+type DefinitionNode = DefinitionPage["edges"][number]["node"];
+type Definition = Omit<DefinitionNode, "validations"> & {
   validations: z.infer<typeof validationSchema>;
 };
 type ValueError =
@@ -86,17 +101,58 @@ export function useCreateCustomFields(
   const subject = ownerSubjects[ownerType];
   const canFill =
     ability.can("create", subject) && ability.can("read", subject);
-  const query = useQuery(definitionsQuery, {
-    variables: { ownerType },
-    context: { ...workspaceRequest(workspace), queryDeduplication: false },
-    fetchPolicy: "no-cache",
-    skip: editing || !canFill,
-  });
+  const client = useApolloClient();
+  const [attempt, setAttempt] = useState(0);
+  const request = useMemo(
+    () => (editing || !canFill ? null : { workspace, ownerType, attempt }),
+    [workspace, ownerType, editing, canFill, attempt],
+  );
+  const [result, setResult] = useState<{
+    request: NonNullable<typeof request>;
+    fields?: Array<DefinitionNode>;
+    failed?: boolean;
+  }>();
+  useEffect(() => {
+    if (!request) return;
+    const controller = new AbortController();
+    async function loadFields(scope: NonNullable<typeof request>) {
+      const fields: Array<DefinitionNode> = [];
+      let after: string | null = null;
+      for (;;) {
+        const { data }: { data?: CreateFormCustomFieldsQuery } =
+          await client.query({
+            query: definitionsQuery,
+            variables: { ownerType: scope.ownerType, first: 50, after },
+            context: {
+              ...workspaceRequest(scope.workspace),
+              queryDeduplication: false,
+              fetchOptions: { signal: controller.signal },
+            },
+            fetchPolicy: "no-cache",
+          });
+        if (controller.signal.aborted) return;
+        const page: DefinitionPage | undefined = data?.customFieldDefinitions;
+        if (!page) throw new Error("Field definitions unavailable");
+        fields.push(...page.edges.map(({ node }) => node));
+        if (!page.pageInfo.hasNextPage) break;
+        const cursor = page.pageInfo.endCursor;
+        if (!cursor || cursor === after)
+          throw new Error("Missing next page cursor");
+        after = cursor;
+      }
+      setResult({ request: scope, fields });
+    }
+    void loadFields(request).catch(() => {
+      if (!controller.signal.aborted) setResult({ request, failed: true });
+    });
+    return () => controller.abort();
+  }, [client, request]);
+  const current = result?.request === request ? result : undefined;
   const { roles } = useAuthWorkspaceMemberContext();
-  const definitions = !canFill
+  const definitions = !request
     ? []
-    : query.data?.customFieldDefinitions
-        .filter(
+    : current?.fields
+        ?.filter(
           ({ readRoles, writeRoles }) =>
             (readRoles == null ||
               readRoles.some((role) => roles.includes(role))) &&
@@ -107,7 +163,7 @@ export function useCreateCustomFields(
           ...field,
           validations: validationSchema.parse(field.validations),
         }));
-  const ready = editing || (!!definitions && !query.loading && !query.error);
+  const ready = definitions !== undefined;
   function validate(definition: Definition, inputs: Array<string>) {
     const { error } = readField(definition, inputs);
     setErrors((previous) =>
@@ -138,8 +194,8 @@ export function useCreateCustomFields(
     errors,
     validate,
     ready,
-    error: query.error,
-    retry: () => query.refetch(),
+    error: current?.failed,
+    retry: () => setAttempt((previous) => previous + 1),
     values,
   };
 }
@@ -154,11 +210,7 @@ export function CustomFieldInputs({
     return (
       <div role="alert">
         {t("custom_fields.load_failed")}{" "}
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => void fields.retry().catch(() => {})}
-        >
+        <Button type="button" variant="outline" onClick={fields.retry}>
           {t("action.retry")}
         </Button>
       </div>

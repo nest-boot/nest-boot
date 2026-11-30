@@ -4189,14 +4189,14 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       [id],
     );
     const result = await gql(
-      'query($id:ID!) { customFieldDefinition(id:$id) { readRoles writeRoles } customFieldDefinitions(ownerType:PROJECT) { readRoles writeRoles } }',
+      'query($id:ID!) { customFieldDefinition(id:$id) { readRoles writeRoles } customFieldDefinitions(ownerType:PROJECT, first:10) { edges { node { readRoles writeRoles } } } }',
       { ...scope, variables: { id } },
     );
     expectNoGraphQLErrors(result);
     const policy = { readRoles: ['OWNER'], writeRoles: [] };
     expect(result.body.data).toEqual({
       customFieldDefinition: policy,
-      customFieldDefinitions: [policy],
+      customFieldDefinitions: { edges: [{ node: policy }] },
     });
   });
 
@@ -4263,16 +4263,20 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     const issueDefinition = await define('ISSUE', 'INTEGER');
     const projectDefinition = await define('PROJECT', 'TEXT');
     const listed = await run(
-      'query($owner: CustomFieldOwnerType!) { customFieldDefinitions(ownerType: $owner) { id ownerType } }',
+      'query($owner: CustomFieldOwnerType!) { customFieldDefinitions(ownerType: $owner, first: 10, query: "key:estimate") { edges { node { id ownerType } } } }',
       { owner: 'ISSUE' },
     );
     expectNoGraphQLErrors(listed);
-    expect(listed.body.data.customFieldDefinitions).toEqual([
-      { id: issueDefinition, ownerType: 'ISSUE' },
+    expect(listed.body.data.customFieldDefinitions.edges).toEqual([
+      { node: { id: issueDefinition, ownerType: 'ISSUE' } },
     ]);
     expect(
-      (await run('{ customFieldDefinitions(ownerType: FILE) { id } }', {})).body
-        .errors,
+      (
+        await run(
+          '{ customFieldDefinitions(ownerType: FILE, first: 1) { edges { node { id } } } }',
+          {},
+        )
+      ).body.errors,
     ).toBeDefined();
     const [state] = await workspaceStates(scope);
     const createProject =

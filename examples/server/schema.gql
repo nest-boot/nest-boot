@@ -623,6 +623,50 @@ type CustomFieldDefinition {
   writeRoles: [WorkspaceRole!]
 }
 
+type CustomFieldDefinitionConnection {
+  """A list of edges."""
+  edges: [CustomFieldDefinitionEdge!]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+}
+
+"""
+An auto-generated type which holds one CustomFieldDefinition and a cursor during pagination.
+"""
+type CustomFieldDefinitionEdge {
+  """A cursor for use in pagination."""
+  cursor: String!
+
+  """The item at the end of CustomFieldDefinitionEdge."""
+  node: CustomFieldDefinition!
+}
+
+"""
+A filter for CustomFieldDefinition that accepts MongoDB query syntax.
+Supported fields: key, name, type, created_at, updated_at
+"""
+scalar CustomFieldDefinitionFilter
+
+"""Ordering options for customfielddefinition connections"""
+input CustomFieldDefinitionOrder {
+  """The ordering direction."""
+  direction: OrderDirection!
+
+  """The field to order customfielddefinitions by."""
+  field: CustomFieldDefinitionOrderField!
+}
+
+"""Properties by which customfielddefinition connections can be ordered."""
+enum CustomFieldDefinitionOrderField {
+  CREATED_AT
+  ID
+  KEY
+  NAME
+  POSITION
+  UPDATED_AT
+}
+
 enum CustomFieldOwnerType {
   ISSUE
   PROJECT
@@ -1227,7 +1271,38 @@ type Query {
   currentWorkspace: Workspace
   currentWorkspaceMember: WorkspaceMember
   customFieldDefinition(id: ID!): CustomFieldDefinition
-  customFieldDefinitions(ownerType: CustomFieldOwnerType!): [CustomFieldDefinition!]!
+  customFieldDefinitions(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter customfielddefinitions using MongoDB query syntax."""
+    filter: CustomFieldDefinitionFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+    key: String
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned customfielddefinitions."""
+    orderBy: CustomFieldDefinitionOrder
+    ownerType: CustomFieldOwnerType!
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `key`, `name`, `type`, `created_at`, `updated_at`
+    """
+    query: String
+  ): CustomFieldDefinitionConnection!
   file(id: ID!): File
   files(
     """Returns the elements that come after the specified cursor."""

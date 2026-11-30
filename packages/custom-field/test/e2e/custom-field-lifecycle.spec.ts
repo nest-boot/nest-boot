@@ -17,6 +17,7 @@ import {
   WorkspaceRole,
 } from "@nest-boot/auth";
 import { BaseEntity, getDatabaseConfig } from "@nest-boot/database";
+import { ConnectionManager } from "@nest-boot/graphql-connection";
 
 import { CustomFieldDefinition } from "../../src/entities/custom-field-definition.entity.js";
 import { CustomFieldDeletion } from "../../src/entities/custom-field-deletion.entity.js";
@@ -80,7 +81,12 @@ async function fixture() {
     ability.authorize.bind(ability),
   );
   const owners = new Map([["Issue", Issue]]);
-  const service = new CustomFieldService(em, context, owners);
+  const service = new CustomFieldService(
+    new ConnectionManager(em),
+    em,
+    context,
+    owners,
+  );
   const resolver = createCustomFieldRootResolver(owners, service) as ReturnType<
     typeof createCustomFieldRootResolver
   > & {
@@ -113,13 +119,68 @@ async function fixture() {
   };
 }
 
+it("pages definitions in position and ID order and combines exact keys with search", async () => {
+  const { service, definitionInput, selectedWorkspace, em } = await fixture();
+  for (const [key, position] of [
+    ["third", null],
+    ["first", "a"],
+    ["second", "a"],
+  ] as const) {
+    await service.createDefinition({ ...definitionInput, key, position });
+  }
+  const first = await service.definitions("Issue", { first: 1 });
+  expect(first.edges.map(({ node }) => node.key)).toEqual(["first"]);
+  const rest = await service.definitions("Issue", {
+    first: 2,
+    after: first.pageInfo.endCursor,
+  });
+  expect(rest.edges.map(({ node }) => node.key)).toEqual(["second", "third"]);
+  expect(rest.pageInfo.hasNextPage).toBe(false);
+  const previous = await service.definitions("Issue", {
+    last: 2,
+    before: rest.pageInfo.endCursor,
+  });
+  expect(previous.edges.map(({ node }) => node.key)).toEqual([
+    "first",
+    "second",
+  ]);
+  expect(
+    (
+      await service.definitions("Issue", {
+        first: 2,
+        key: "second",
+        query: "name:Estimate AND type:integer",
+      })
+    ).edges,
+  ).toHaveLength(1);
+  expect(
+    (
+      await service.definitions("Issue", {
+        first: 2,
+        key: "first",
+        query: "key:second",
+      })
+    ).edges,
+  ).toEqual([]);
+  const other = em.create(Workspace, { name: "Other workspace" });
+  await em.flush();
+  selectedWorkspace.mockReturnValue(other);
+  expect(
+    (await service.definitions("Issue", { first: 2, key: "first" })).edges,
+  ).toEqual([]);
+});
+
 it("creates, patches, renames and clears a persisted custom field", async () => {
   const { em, issue, service, resolver, fields, definitionInput } =
     await fixture();
   const definition =
     await resolver.createCustomFieldDefinition(definitionInput);
   expect(resolver.ownerType(definition)).toBe("Issue");
-  expect(await resolver.customFieldDefinitions("Issue")).toEqual([definition]);
+  expect(
+    (await resolver.customFieldDefinitions("Issue", { first: 1 })).edges.map(
+      ({ node }) => node,
+    ),
+  ).toEqual([definition]);
   expect(await resolver.customFieldDefinition(definition.id)).toBe(definition);
   await expect(service.createDefinition(definitionInput)).rejects.toMatchObject(
     { status: 409 },
@@ -247,7 +308,7 @@ it("rejects invalid changes and keeps definition management scoped to the worksp
   await expect(service.read({ ...issue }, ["estimate"])).rejects.toThrow(
     "Unknown custom field owner",
   );
-  await expect(service.definitions("Unknown")).rejects.toThrow(
+  await expect(service.definitions("Unknown", { first: 1 })).rejects.toThrow(
     "Unknown custom field owner type",
   );
   ability.update([

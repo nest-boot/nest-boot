@@ -12,7 +12,9 @@ import {
 } from "@nest-boot/graphql";
 import { underscore } from "inflection";
 
+import { CustomFieldDefinitionConnection } from "../dtos/custom-field-definition.connection.js";
 import { CustomFieldDefinitionInput } from "../dtos/custom-field-definition.input.js";
+import { CustomFieldDefinitionConnectionArgs } from "../dtos/custom-field-definition-connection.args.js";
 import { CustomFieldDefinition } from "../entities/custom-field-definition.entity.js";
 import { CustomFieldRootResolver } from "../resolvers/custom-field-root.resolver.js";
 import { customFieldOwnerNameSchema } from "../schemas/custom-field-owner-name.schema.js";
@@ -66,11 +68,12 @@ export function createCustomFieldRootResolver(
       return getActiveWorkspaceRoles(definition.writeRoles);
     }
 
-    @Query(() => [CustomFieldDefinition])
+    @Query(() => CustomFieldDefinitionConnection)
     customFieldDefinitions(
       @Args("ownerType", { type: () => ownerTypeEnum }) ownerType: string,
+      @Args() args: CustomFieldDefinitionConnectionArgs,
     ) {
-      return this.customFieldService.definitions(ownerType);
+      return this.customFieldService.definitions(ownerType, args);
     }
     @Mutation(() => CustomFieldDefinition)
     createCustomFieldDefinition(

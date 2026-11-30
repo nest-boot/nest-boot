@@ -49,9 +49,32 @@ test("creates issues and projects with required workspace field values", async (
     context,
   );
 
+  let failedSecondPage = false;
+  await page.route("**/graphql", async (route) => {
+    const body = route.request().postDataJSON();
+    if (body?.operationName !== "CreateFormCustomFields")
+      return route.continue();
+    if (body.variables.after && !failedSecondPage) {
+      failedSecondPage = true;
+      return route.fulfill({
+        json: { errors: [{ message: "Page unavailable" }] },
+      });
+    }
+    // Exercise the real cursor traversal with the small set of fixture fields.
+    await route.continue({
+      postData: JSON.stringify({
+        ...body,
+        variables: { ...body.variables, first: 1 },
+      }),
+    });
+  });
   await page.goto(`/workspaces/${workspace.slug}/issues`);
   await page.getByRole("button", { name: "New issue", exact: true }).click();
   await page.getByLabel("Title", { exact: true }).fill("Issue with zero");
+  await expect(
+    page.getByRole("button", { name: "Save", exact: true }),
+  ).toBeDisabled();
+  await page.getByRole("button", { name: "Retry", exact: true }).click();
   await expect(page.getByLabel("Required field")).toBeVisible();
   await expect(page.getByLabel("Read only field", { exact: true })).toHaveCount(
     0,

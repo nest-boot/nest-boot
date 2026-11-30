@@ -10,6 +10,10 @@ import {
   type WorkspaceRole,
 } from "@nest-boot/auth";
 import {
+  ConnectionManager,
+  OrderDirection,
+} from "@nest-boot/graphql-connection";
+import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
@@ -21,7 +25,9 @@ import DataLoader from "dataloader";
 import { z } from "zod";
 
 import { CUSTOM_FIELD_OWNERS } from "../custom-field.constants.js";
+import { CustomFieldDefinitionConnection } from "../dtos/custom-field-definition.connection.js";
 import type { CustomFieldDefinitionInput } from "../dtos/custom-field-definition.input.js";
+import type { CustomFieldDefinitionConnectionArgs } from "../dtos/custom-field-definition-connection.args.js";
 import type { UpdateCustomFieldDefinitionInput } from "../dtos/update-custom-field-definition.input.js";
 import { CustomFieldDefinition } from "../entities/custom-field-definition.entity.js";
 import { CustomFieldDeletion } from "../entities/custom-field-deletion.entity.js";
@@ -46,6 +52,7 @@ export class CustomFieldService {
   >();
 
   constructor(
+    private readonly cm: ConnectionManager,
     private readonly em: EntityManager,
     private readonly authContext: AuthContext,
     @Inject(CUSTOM_FIELD_OWNERS)
@@ -65,12 +72,27 @@ export class CustomFieldService {
     }
     return registered;
   }
-  async definitions(ownerType: string) {
+  async definitions(
+    ownerType: string,
+    { key, ...args }: CustomFieldDefinitionConnectionArgs,
+  ) {
     authorize("read", this.registration(ownerType));
-    return await this.em.find(
-      CustomFieldDefinition,
-      { workspace: this.workspace.id, ownerType },
-      { orderBy: { position: "asc", id: "asc" } },
+    return await this.cm.find(
+      CustomFieldDefinitionConnection,
+      {
+        ...args,
+        orderBy: args.orderBy ?? {
+          field: "position",
+          direction: OrderDirection.ASC,
+        },
+      },
+      {
+        where: {
+          workspace: this.workspace.id,
+          ownerType,
+          ...(key != null && { key }),
+        },
+      },
     );
   }
   private findDefinition(id: string, em: EntityManager, lock: boolean) {
