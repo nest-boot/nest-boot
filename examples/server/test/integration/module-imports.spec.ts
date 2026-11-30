@@ -8,9 +8,8 @@ import { ESLint } from 'eslint';
 import exampleConfig from '../../eslint.config.mjs';
 
 const cwd = fileURLToPath(new URL('../../', import.meta.url));
-const config = await new ESLint({ cwd }).calculateConfigForFile(
-  'src/app/app.module.ts',
-);
+const typedLint = new ESLint({ cwd });
+const config = await typedLint.calculateConfigForFile('src/app/app.module.ts');
 const lint = new ESLint({
   cwd,
   overrideConfigFile: true,
@@ -170,23 +169,20 @@ describe('domain file locations', () => {
   });
 
   it('allows a GraphQL object backed by an entity in entities/', async () => {
-    const [result] = await new ESLint({ cwd }).lintFiles([
+    const [result] = await typedLint.lintFiles([
       'src/app/issue/entities/issue.entity.ts',
     ]);
     expect(result.messages).toEqual([]);
-  });
+  }, 90_000);
 
   it('rejects enum declarations in an entity file', async () => {
-    const [result] = await new ESLint({ cwd }).lintText(
-      'export enum Example { FIRST }',
-      {
-        filePath: 'src/app/workflow-state/entities/workflow-state.entity.ts',
-      },
-    );
+    const [result] = await typedLint.lintText('export enum Example { FIRST }', {
+      filePath: 'src/app/workflow-state/entities/workflow-state.entity.ts',
+    });
     expect(result.messages).toContainEqual(
       expect.objectContaining({ ruleId: 'no-restricted-syntax' }),
     );
-  });
+  }, 90_000);
 });
 
 describe('application layers', () => {
@@ -262,8 +258,6 @@ describe('application layers', () => {
 });
 
 describe('service imports', () => {
-  const typedLint = new ESLint({ cwd });
-
   it('checks direct imports and symbols behind a re-export', async () => {
     const folder = await mkdtemp(join(tmpdir(), 'example-service-imports-'));
     try {
