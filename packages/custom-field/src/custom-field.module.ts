@@ -5,7 +5,7 @@ import { DiscoveryModule, DiscoveryService } from "@nestjs/core";
 import {
   CUSTOM_FIELD_FEATURE_OWNERS,
   CUSTOM_FIELD_OWNERS,
-} from "./custom-field.constants.js";
+} from "./custom-field.module-definition.js";
 import { CustomFieldFeatureModule } from "./custom-field-feature.module.js";
 import { CustomFieldDefinition } from "./entities/custom-field-definition.entity.js";
 import { CustomFieldDeletion } from "./entities/custom-field-deletion.entity.js";

@@ -15,7 +15,7 @@ import {
 } from "@nestjs/common";
 import { z } from "zod";
 
-import { CUSTOM_FIELD_OWNERS } from "../custom-field.constants.js";
+import { CUSTOM_FIELD_OWNERS } from "../custom-field.module-definition.js";
 import type { CustomFieldDefinitionInput } from "../dtos/custom-field-definition.input.js";
 import type { UpdateCustomFieldDefinitionInput } from "../dtos/update-custom-field-definition.input.js";
 import { CustomFieldDefinition } from "../entities/custom-field-definition.entity.js";
