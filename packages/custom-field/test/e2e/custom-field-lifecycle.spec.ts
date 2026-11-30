@@ -1,5 +1,10 @@
-import { type Ref } from "@mikro-orm/core";
-import { Entity, ManyToOne } from "@mikro-orm/decorators/legacy";
+import { type Ref, t } from "@mikro-orm/core";
+import {
+  Entity,
+  Filter,
+  ManyToOne,
+  Property,
+} from "@mikro-orm/decorators/legacy";
 import { MikroORM } from "@mikro-orm/pglite";
 import * as auth from "@nest-boot/auth";
 import {
@@ -23,9 +28,13 @@ import { createCustomFieldRootResolver } from "../../src/utils/create-custom-fie
 import { mixinCustomFields } from "../../src/utils/mixin-custom-fields.util.js";
 
 @Entity()
+@Filter({ name: "active", cond: { deletedAt: null }, default: true })
 class Issue extends mixinCustomFields(BaseEntity) {
   @ManyToOne(() => Workspace, { ref: true })
   workspace!: Ref<Workspace>;
+
+  @Property({ type: t.datetime, nullable: true })
+  deletedAt: Date | null = null;
 }
 
 let orm: MikroORM;
@@ -175,10 +184,12 @@ it("hides a deleted definition immediately and purges its values in batches", as
   });
   const values = { [removed.id]: 1, [kept.id]: 2 };
   issue.customFields = { ...values };
+  issue.deletedAt = new Date();
   for (let i = 0; i < 100; i++) {
     em.create(Issue, { workspace, customFields: { ...values } });
   }
   await em.flush();
+  expect(await em.count(Issue, { workspace: workspace.id })).toBe(100);
   expect(await resolver.deleteCustomFieldDefinition(removed.id)).toBe(
     removed.id,
   );
@@ -192,7 +203,11 @@ it("hides a deleted definition immediately and purges its values in batches", as
   owners.set("Issue", Issue);
   await scheduler.purgeDeletedFields();
   const clean = em.fork();
-  const rows = await clean.find(Issue, { workspace: workspace.id });
+  const rows = await clean.find(
+    Issue,
+    { workspace: workspace.id },
+    { filters: false },
+  );
   expect(rows).toHaveLength(101);
   for (const row of rows) {
     expect(row.customFields).toEqual({ [kept.id]: 2 });

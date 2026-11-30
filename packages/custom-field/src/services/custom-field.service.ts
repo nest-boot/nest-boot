@@ -234,7 +234,12 @@ export class CustomFieldService {
           workspace: deletion.workspace.id,
           customFields: { $hasKey: deletion.id },
         },
-        { orderBy: { id: "asc" }, limit, lockMode: LockMode.PESSIMISTIC_WRITE },
+        {
+          filters: false,
+          orderBy: { id: "asc" },
+          limit,
+          lockMode: LockMode.PESSIMISTIC_WRITE,
+        },
       );
       for (const owner of owners) {
         Reflect.deleteProperty(owner.customFields, deletion.id);

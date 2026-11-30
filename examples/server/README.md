@@ -109,6 +109,9 @@ or several values with `customFields(keys: ...)`. Both check read access to the
 specific resource in the selected workspace and apply each field definition’s role policy.
 Deleting a definition hides its values immediately. The custom field module’s
 hourly cleanup job removes stored values for owner types registered with that worker.
+The cleanup query includes rows hidden by MikroORM filters. PostgreSQL still enforces
+the worker role’s permissions and row-level security policies. The worker needs access
+to pending tasks and to every matching owner row, including soft-deleted rows.
 Removing a `forFeature` registration preserves definitions, values, and pending cleanup
 tasks. Registering the same owner type again resumes cleanup. When permanently retiring
 an owner type, clean up its data and pending tasks in the application migration.
