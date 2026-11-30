@@ -104,13 +104,11 @@ test("submits File fields with the promoted upload URL", async ({ page }) => {
       });
     } else await route.continue();
   });
-  await page
-    .getByLabel("Select file")
-    .setInputFiles({
-      name: "sample.txt",
-      mimeType: "text/plain",
-      buffer: Buffer.from("sample"),
-    });
+  await page.getByLabel("Select file").setInputFiles({
+    name: "sample.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("sample"),
+  });
   await page.getByLabel("Required field").fill("Design");
   const request = page.waitForRequest(
     (r) =>

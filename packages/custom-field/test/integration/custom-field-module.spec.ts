@@ -2,20 +2,36 @@ import { EntityManager } from "@mikro-orm/core";
 import * as auth from "@nest-boot/auth";
 import { AuthAbility, AuthContext, Workspace } from "@nest-boot/auth";
 import {
+  Args,
+  Field,
   GraphQLSchemaBuilderModule,
   GraphQLSchemaFactory,
+  ID,
+  InputType,
+  Mutation,
+  ObjectType,
+  Resolver,
 } from "@nest-boot/graphql";
 import type { DynamicModule } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
-import { getNamedType, isEnumType, isObjectType } from "graphql";
+import {
+  getNamedType,
+  isEnumType,
+  isInputObjectType,
+  isObjectType,
+} from "graphql";
 
 import { CUSTOM_FIELD_OWNERS } from "../../src/custom-field.constants.js";
 import { CustomFieldModule } from "../../src/custom-field.module.js";
 import { CustomFieldDefinition } from "../../src/entities/custom-field-definition.entity.js";
 import type { CustomFieldOwner } from "../../src/interfaces/custom-field-owner.interface.js";
+import { HasCustomFields } from "../../src/interfaces/has-custom-fields.interface.js";
+import { CustomFieldOwnerResolver } from "../../src/resolvers/custom-field-owner.resolver.js";
 import { CustomFieldRootResolver } from "../../src/resolvers/custom-field-root.resolver.js";
 import { CustomFieldService } from "../../src/services/custom-field.service.js";
 import type { CustomFieldOwnerClass } from "../../src/types/custom-field-owner-class.type.js";
+import { createCustomFieldResolver } from "../../src/utils/create-custom-field-resolver.util.js";
+import { mixinCustomFieldsInput } from "../../src/utils/mixin-custom-fields-input.util.js";
 
 class Owner implements CustomFieldOwner {
   id!: string;
@@ -264,6 +280,50 @@ it("batches field keys within each manager, workspace and resource type", async 
     expect(authorization).toHaveBeenCalledTimes(53);
   } finally {
     authorization.mockRestore();
+    await app.close();
+  }
+});
+
+it("exposes field reads and optional value patches on the resource schema", async () => {
+  @ObjectType({ implements: () => [HasCustomFields] })
+  class Task extends Owner {
+    @Field(() => ID) declare id: string;
+  }
+  @InputType()
+  class EditTaskInput extends mixinCustomFieldsInput() {}
+  @Resolver(() => Task)
+  class TaskResolver {
+    @Mutation(() => Task)
+    editTask(
+      @Args("input", { type: () => EditTaskInput }) input: EditTaskInput,
+    ) {
+      return input;
+    }
+  }
+  const app = await compile(
+    CustomFieldModule,
+    CustomFieldModule.forFeature([Task]),
+  );
+  try {
+    const root = app.get(CustomFieldRootResolver);
+    const schema = await app
+      .get(GraphQLSchemaFactory)
+      .create([
+        root.constructor,
+        TaskResolver,
+        CustomFieldOwnerResolver,
+        createCustomFieldResolver(Task),
+      ]);
+    const task = schema.getType("Task");
+    assert(isObjectType(task));
+    expect(String(task.getFields().customField.type)).toBe("CustomField");
+    expect(String(task.getFields().customFields.type)).toBe("[CustomField]!");
+    const input = schema.getType("EditTaskInput");
+    assert(isInputObjectType(input));
+    expect(String(input.getFields().customFields.type)).toBe(
+      "[CustomFieldValueInput!]",
+    );
+  } finally {
     await app.close();
   }
 });
