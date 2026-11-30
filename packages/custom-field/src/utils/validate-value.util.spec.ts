@@ -57,6 +57,9 @@ it("counts UTF-8 bytes for text, URLs and serialized JSON", () => {
     }).toThrow();
   }
   validateValue(T.JSON, {}, JSON.stringify(json));
+  expect(() =>
+    validateValue(T.JSON, {}, " ".repeat(128 * 1024) + "{}"),
+  ).toThrow();
   expect(() => {
     validateValue(T.JSON, {}, JSON.stringify({ text: json.text + "x" }));
   }).toThrow();
@@ -64,6 +67,9 @@ it("counts UTF-8 bytes for text, URLs and serialized JSON", () => {
   expect(() => {
     validateValue(T.URL_LIST, {}, JSON.stringify([url + "x"]));
   }).toThrow();
+  expect(validateValue(T.URL, {}, " https://example.org ")).toBe(
+    "https://example.org",
+  );
   for (const uri of [
     "mailto:test@example.org",
     "tel:+12025550100",
@@ -190,7 +196,10 @@ it("rejects excessive nesting before the unfinished document is decoded", () => 
 });
 
 it("decodes tokens spanning chunks and accepts brackets inside strings", () => {
-  const value = { note: '["]😀'.repeat(4000), constructor: [{ prototype: 1 }] };
+  const value = {
+    note: '["]😀'.repeat(4000),
+    constructor: [{ prototype: 1, constructor: "ordinary value" }],
+  };
   expect(validateValue(T.JSON, {}, JSON.stringify(value))).toEqual(value);
 });
 
@@ -213,23 +222,9 @@ it.each([
   );
 });
 
-it("normalizes parsed values and rejects invalid storage values", () => {
-  expect(validateValue(T.JSON, {}, '{"constructor":"ordinary value"}')).toEqual(
-    {
-      constructor: "ordinary value",
-    },
-  );
-  for (const invalid of [
-    "{",
-    "null",
-    '{"nested":[1e400]}',
-    " ".repeat(128 * 1024) + "{}",
-  ]) {
-    expect(() => validateValue(T.JSON, {}, invalid)).toThrow(
-      "Invalid json value",
-    );
-  }
-  expect(validateValue(T.URL, {}, " https://example.org ")).toBe(
-    "https://example.org",
-  );
+it.each([
+  ["null", "Use null to clear a field"],
+  ['{"nested":[1e400]}', 'at ["nested",0]: Invalid JSON number'],
+])("rejects JSON values that cannot be stored (%s)", (input, message) => {
+  expect(() => validateValue(T.JSON, {}, input)).toThrow(message);
 });

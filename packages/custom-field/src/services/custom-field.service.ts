@@ -98,8 +98,8 @@ export class CustomFieldService {
       lock ? { lockMode: LockMode.PESSIMISTIC_WRITE } : {},
     );
   }
-  async definition(id: string, em: EntityManager = this.em, lock = false) {
-    const d = await this.findDefinition(id, em, lock);
+  async definition(id: string) {
+    const d = await this.findDefinition(id, this.em, false);
     if (d) {
       authorize("read", this.registration(d.ownerType));
     }
