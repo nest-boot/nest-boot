@@ -43,6 +43,7 @@
     "@mikro-orm/core": "7.2.0",
     "@mikro-orm/decorators": "7.2.0",
     "@mikro-orm/pglite": "7.2.0",
+    "@mikro-orm/sql": "7.2.0",
     "@nest-boot/auth": "workspace:^",
     "@nest-boot/database": "workspace:^",
     "@nest-boot/eslint": "workspace:^",
@@ -67,6 +68,7 @@
   "peerDependencies": {
     "@mikro-orm/core": "^7.0.0",
     "@mikro-orm/decorators": "^7.0.0",
+    "@mikro-orm/sql": "^7.2.0",
     "@nest-boot/auth": "workspace:^",
     "@nest-boot/database": "workspace:^",
     "@nest-boot/graphql": "workspace:^",

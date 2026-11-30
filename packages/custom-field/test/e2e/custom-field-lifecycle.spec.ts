@@ -1,4 +1,4 @@
-import { type Ref, t } from "@mikro-orm/core";
+import { type Ref, t, UnderscoreNamingStrategy } from "@mikro-orm/core";
 import {
   Entity,
   Filter,
@@ -45,6 +45,13 @@ beforeAll(async () => {
     dbName: "memory://",
     metadataProvider,
     metadataCache: { enabled: false },
+    namingStrategy: class extends UnderscoreNamingStrategy {
+      override propertyToColumnName(name: string, object?: boolean) {
+        return name === "customFields"
+          ? "field_values"
+          : super.propertyToColumnName(name, object);
+      }
+    },
     entities: [
       ...entities,
       ...workspaceEntities,
@@ -245,6 +252,11 @@ it("hides a deleted definition immediately and purges its values in batches", as
     key: "keep",
   });
   const values = { [removed.id]: 1, [kept.id]: 2 };
+  const otherWorkspace = em.create(Workspace, { name: "Other workspace" });
+  const otherIssue = em.create(Issue, {
+    workspace: otherWorkspace,
+    customFields: { ...values },
+  });
   issue.customFields = { ...values };
   issue.deletedAt = new Date();
   for (let i = 0; i < 100; i++) {
@@ -263,8 +275,15 @@ it("hides a deleted definition immediately and purges its values in batches", as
   await scheduler.purgeDeletedFields();
   expect(await em.count(CustomFieldDeletion, { id: removed.id })).toBe(1);
   owners.set("Issue", Issue);
+  em.clear();
   await scheduler.purgeDeletedFields();
+  expect(
+    em.getUnitOfWork().getIdentityMap().getStore(em.getMetadata(Issue)).size,
+  ).toBe(0);
   const clean = em.fork();
+  expect(
+    (await clean.findOneOrFail(Issue, otherIssue.id)).customFields,
+  ).toEqual(values);
   const rows = await clean.find(
     Issue,
     { workspace: workspace.id },

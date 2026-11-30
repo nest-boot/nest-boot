@@ -1,8 +1,10 @@
 import {
   EntityManager,
   LockMode,
+  raw,
   UniqueConstraintViolationException,
 } from "@mikro-orm/core";
+import type { SqlEntityManager } from "@mikro-orm/sql";
 import {
   AuthContext,
   authorize,
@@ -53,7 +55,7 @@ export class CustomFieldService {
 
   constructor(
     private readonly cm: ConnectionManager,
-    private readonly em: EntityManager,
+    @Inject(EntityManager) private readonly em: SqlEntityManager,
     private readonly authContext: AuthContext,
     @Inject(CUSTOM_FIELD_OWNERS)
     private readonly owners: ReadonlyMap<string, CustomFieldOwnerClass>,
@@ -96,7 +98,7 @@ export class CustomFieldService {
       lock ? { lockMode: LockMode.PESSIMISTIC_WRITE } : {},
     );
   }
-  async definition(id: string, em = this.em, lock = false) {
+  async definition(id: string, em: EntityManager = this.em, lock = false) {
     const d = await this.findDefinition(id, em, lock);
     if (d) {
       authorize("read", this.registration(d.ownerType));
@@ -244,23 +246,28 @@ export class CustomFieldService {
       }
       const registered = this.registration(deletion.ownerType);
       const limit = 100;
-      const owners = await em.find(
-        registered,
-        {
+      // QueryBuilder includes soft-deleted rows hidden by default ORM filters.
+      const batch = em
+        .createQueryBuilder(registered)
+        .select("id")
+        .where({
           workspace: deletion.workspace.id,
           customFields: { $hasKey: deletion.id },
-        },
-        {
-          filters: false,
-          orderBy: { id: "asc" },
-          limit,
-          lockMode: LockMode.PESSIMISTIC_WRITE,
-        },
-      );
-      for (const owner of owners) {
-        Reflect.deleteProperty(owner.customFields, deletion.id);
-      }
-      if (owners.length < limit) {
+        })
+        .orderBy({ id: "asc" })
+        .limit(limit)
+        .setLockMode(LockMode.PESSIMISTIC_WRITE);
+      const [column] =
+        em.getMetadata(registered).properties.customFields.fieldNames;
+      const { affectedRows } = await em
+        .createQueryBuilder(registered)
+        .with("cleanup_batch", batch, { columns: ["owner_id"] })
+        .update({ customFields: raw("?? - ?::text", [column, deletion.id]) })
+        .where({ id: { $in: raw("select owner_id from cleanup_batch") } })
+        // An explicit RETURNING prevents MikroORM from returning the raw-updated JSON.
+        .returning("id")
+        .execute("run");
+      if (affectedRows < limit) {
         em.remove(deletion);
       }
       return true;

@@ -961,6 +961,9 @@ importers:
       '@mikro-orm/pglite':
         specifier: 7.2.0
         version: 7.2.0
+      '@mikro-orm/sql':
+        specifier: 7.2.0
+        version: 7.2.0
       '@nest-boot/auth':
         specifier: workspace:^
         version: link:../auth
