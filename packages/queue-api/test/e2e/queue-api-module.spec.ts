@@ -1,6 +1,19 @@
 import { EntityManager } from "@mikro-orm/core";
 import { AuthGuard, WorkspaceService } from "@nest-boot/auth";
-import { GraphQLModule, GraphQLSchemaHost } from "@nest-boot/graphql";
+import {
+  GraphQLForbiddenError,
+  GraphQLModule,
+  GraphQLSchemaHost,
+} from "@nest-boot/graphql";
+import {
+  type CanActivate,
+  type ExecutionContext,
+  Injectable,
+  Module,
+  SetMetadata,
+  UseGuards,
+} from "@nestjs/common";
+import { Reflector } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 import { isEnumType } from "graphql";
 import request from "supertest";
@@ -58,6 +71,12 @@ it.each([true, false])(
       await app.init();
       expect(module.get(JobService)).toBeInstanceOf(JobService);
       expect(module.get(JobResolver)).toBeInstanceOf(JobResolver);
+      expect(
+        module.select(QueueApiModule).get(JobService, { strict: true }),
+      ).toBeInstanceOf(JobService);
+      expect(
+        module.select(QueueApiModule).get(JobResolver, { strict: true }),
+      ).toBeInstanceOf(JobResolver);
       expect(module.get(JobProcessor)).toBeInstanceOf(JobProcessor);
       if (!workspaceEnabled) {
         expect(module.get(WorkspaceService)).toBeNull();
@@ -107,6 +126,162 @@ it.each([true, false])(
     }
   },
 );
+
+it("supports forRoot and forRootAsync custom decorators and dynamic guard overrides", async () => {
+  const EXTRA_TAG_KEY = "test:queueApiExtra";
+  const ExtraTag = () => SetMetadata(EXTRA_TAG_KEY, "configured-queue-tag");
+  let observedTag: string | undefined;
+
+  @Injectable()
+  class ExtraTagGuard implements CanActivate {
+    constructor(private readonly reflector: Reflector) {}
+
+    canActivate(context: ExecutionContext): boolean {
+      const tag = this.reflector.getAllAndOverride<string>(EXTRA_TAG_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ]);
+      observedTag = tag;
+      if (tag === "configured-queue-tag") {
+        return true;
+      }
+      throw new GraphQLForbiddenError("Missing extra tag");
+    }
+  }
+
+  @Module({
+    imports: [
+      QueueApiModule.forRootAsync({
+        useFactory: async () => {
+          await new Promise<void>((resolve) => setImmediate(resolve));
+          return {
+            decorators: [ExtraTag(), UseGuards(ExtraTagGuard)],
+          };
+        },
+      }),
+    ],
+    exports: [QueueApiModule],
+  })
+  class ReExportedQueueApiModule {}
+
+  const decoratedModule = await Test.createTestingModule({
+    imports: [
+      GraphQLModule.forRoot({
+        autoSchemaFile: true,
+        graphiql: false,
+        include: [QueueApiModule],
+      }),
+      ReExportedQueueApiModule,
+    ],
+  })
+    .overrideGuard(AuthGuard)
+    .useValue({ canActivate: () => true })
+    .useMocker((token) =>
+      token === EntityManager ? {} : mockAuthService(token),
+    )
+    .compile();
+  const decoratedApp = decoratedModule.createNestApplication();
+  decoratedApp.useLogger(false);
+  try {
+    await decoratedApp.init();
+    expect(
+      decoratedModule.get(GraphQLSchemaHost).schema.getQueryType()?.getFields()
+        .userJob,
+    ).toBeDefined();
+    const getUserJobSpy = vi
+      .spyOn(decoratedModule.get(JobService), "getUserJob")
+      .mockResolvedValueOnce(null);
+    const jobRes = await request(decoratedApp.getHttpServer())
+      .post("/graphql")
+      .send({
+        query: '{ userJob(id: "00000000-0000-0000-0000-000000000001") { id } }',
+      });
+    expect(jobRes.status).toBe(200);
+    expect(jobRes.body).toEqual({ data: { userJob: null } });
+    expect(observedTag).toBe("configured-queue-tag");
+    expect(getUserJobSpy).toHaveBeenCalledWith(
+      "00000000-0000-0000-0000-000000000001",
+    );
+  } finally {
+    await decoratedApp.close();
+  }
+
+  @Injectable()
+  class UnconstructedDynamicQueueGuard implements CanActivate {
+    constructor() {
+      throw new Error("UnconstructedDynamicQueueGuard should be overridden");
+    }
+    canActivate(): boolean {
+      return false;
+    }
+  }
+
+  let dynamicQueueGuardOverridden = false;
+  const overriddenDynamicGuardModule = await Test.createTestingModule({
+    imports: [
+      GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
+      QueueApiModule.forRoot({
+        decorators: [UseGuards(UnconstructedDynamicQueueGuard)],
+      }),
+    ],
+  })
+    .overrideGuard(AuthGuard)
+    .useValue({ canActivate: () => true })
+    .overrideGuard(UnconstructedDynamicQueueGuard)
+    .useValue({
+      canActivate: () => {
+        dynamicQueueGuardOverridden = true;
+        return true;
+      },
+    })
+    .useMocker((token) =>
+      token === EntityManager ? {} : mockAuthService(token),
+    )
+    .compile();
+  const overriddenDynamicGuardApp =
+    overriddenDynamicGuardModule.createNestApplication();
+  overriddenDynamicGuardApp.useLogger(false);
+  try {
+    await overriddenDynamicGuardApp.init();
+    vi.spyOn(
+      overriddenDynamicGuardModule.get(JobService),
+      "getUserJob",
+    ).mockResolvedValueOnce(null);
+    const res = await request(overriddenDynamicGuardApp.getHttpServer())
+      .post("/graphql")
+      .send({
+        query: '{ userJob(id: "00000000-0000-0000-0000-000000000002") { id } }',
+      });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ data: { userJob: null } });
+    expect(dynamicQueueGuardOverridden).toBe(true);
+  } finally {
+    await overriddenDynamicGuardApp.close();
+  }
+
+  await expect(
+    Test.createTestingModule({
+      imports: [QueueApiModule.forRoot(null as never)],
+    })
+      .useMocker((token) =>
+        token === EntityManager ? {} : mockAuthService(token),
+      )
+      .compile(),
+  ).rejects.toThrow("Queue API options must be an object");
+  await expect(
+    Test.createTestingModule({
+      imports: [
+        QueueApiModule.forRootAsync({
+          useFactory: () => null as never,
+        }),
+      ],
+    })
+      .useMocker((token) =>
+        token === EntityManager ? {} : mockAuthService(token),
+      )
+      .compile(),
+  ).rejects.toThrow("Queue API options must be an object");
+});
 
 it("requires the application's global EntityManager", async () => {
   await expect(
