@@ -36,7 +36,6 @@ type Definition = CreateFormCustomFieldsQuery["customFieldDefinitions"][number];
 const ownerSubjects: Record<CustomFieldOwnerType, string> = {
   ISSUE: "Issue",
   PROJECT: "Project",
-  FILE: "File",
 };
 const validationSchema = z.object({
   required: z.boolean().optional(),

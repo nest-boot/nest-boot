@@ -571,7 +571,6 @@ export type CreateCustomFieldDefinitionInput = {
 
 export type CreateFileInput = {
   alt?: InputMaybe<Scalars["String"]["input"]>;
-  customFields?: InputMaybe<Array<CustomFieldValueInput>>;
   filename?: InputMaybe<Scalars["String"]["input"]>;
   originalSource: Scalars["String"]["input"];
 };
@@ -713,7 +712,6 @@ export type CustomFieldDefinition = {
 };
 
 export const CustomFieldOwnerType = {
-  FILE: "FILE",
   ISSUE: "ISSUE",
   PROJECT: "PROJECT",
 } as const;
@@ -757,13 +755,11 @@ export type DeleteWorkspacePayload = {
   id: Scalars["ID"]["output"];
 };
 
-export type File = HasCustomFields & {
+export type File = {
   __typename?: "File";
   alt?: Maybe<Scalars["String"]["output"]>;
   createdAt: Scalars["DateTime"]["output"];
   createdBy?: Maybe<WorkspaceMember>;
-  customField?: Maybe<CustomField>;
-  customFields: Array<Maybe<CustomField>>;
   filename: Scalars["String"]["output"];
   id: Scalars["ID"]["output"];
   isUsed: Scalars["Boolean"]["output"];
@@ -772,14 +768,6 @@ export type File = HasCustomFields & {
   updatedAt: Scalars["DateTime"]["output"];
   updatedBy?: Maybe<WorkspaceMember>;
   url: Scalars["String"]["output"];
-};
-
-export type FileCustomFieldArgs = {
-  key: Scalars["String"]["input"];
-};
-
-export type FileCustomFieldsArgs = {
-  keys: Array<Scalars["String"]["input"]>;
 };
 
 export type FileConnection = {
@@ -2109,7 +2097,6 @@ export type UpdateCustomFieldDefinitionInput = {
 
 export type UpdateFileInput = {
   alt?: InputMaybe<Scalars["String"]["input"]>;
-  customFields?: InputMaybe<Array<CustomFieldValueInput>>;
   filename?: InputMaybe<Scalars["String"]["input"]>;
 };
 
@@ -2327,7 +2314,6 @@ export const UserApiKeyOrderField = {
 export type UserApiKeyOrderField =
   (typeof UserApiKeyOrderField)[keyof typeof UserApiKeyOrderField];
 export const UserApiKeyPermission = {
-  FILE__MANAGE: "FILE__MANAGE",
   ISSUE__MANAGE: "ISSUE__MANAGE",
   PROJECT_MANAGEMENT__READ: "PROJECT_MANAGEMENT__READ",
   PROJECT_MANAGEMENT__WRITE: "PROJECT_MANAGEMENT__WRITE",
@@ -2645,7 +2631,6 @@ export const WorkspaceApiKeyOrderField = {
 export type WorkspaceApiKeyOrderField =
   (typeof WorkspaceApiKeyOrderField)[keyof typeof WorkspaceApiKeyOrderField];
 export const WorkspaceApiKeyPermission = {
-  FILE__MANAGE: "FILE__MANAGE",
   ISSUE__MANAGE: "ISSUE__MANAGE",
   PROJECT_MANAGEMENT__READ: "PROJECT_MANAGEMENT__READ",
   PROJECT_MANAGEMENT__WRITE: "PROJECT_MANAGEMENT__WRITE",
@@ -2846,7 +2831,6 @@ export const WorkspaceOrderField = {
 export type WorkspaceOrderField =
   (typeof WorkspaceOrderField)[keyof typeof WorkspaceOrderField];
 export const WorkspacePermission = {
-  FILE__MANAGE: "FILE__MANAGE",
   ISSUE__MANAGE: "ISSUE__MANAGE",
   PROJECT_MANAGEMENT__READ: "PROJECT_MANAGEMENT__READ",
   PROJECT_MANAGEMENT__WRITE: "PROJECT_MANAGEMENT__WRITE",

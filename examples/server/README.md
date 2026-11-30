@@ -41,7 +41,7 @@ Call `createFile(input: { originalSource: resourceUrl, filename })` to create a
 workspace file, or supply a supported external HTTP(S) file URL as `originalSource`.
 Use `files(first: ...)` and `file(id: ...)` to browse the workspace file library.
 Select `File.isUsed` to check for references, or pass `used: false` to list unused files.
-`updateFile` changes the filename, alternative text or custom fields. `deleteFile`
+`updateFile` changes the filename or alternative text. `deleteFile`
 removes a file after its Markdown references have been cleared.
 The schedule worker retries storage cleanup after an interrupted or failed deletion and removes files from deleted workspaces.
 Include `![Screenshot](resourceUrl)` in the `description` passed to
@@ -84,13 +84,12 @@ their Markdown body using the same upload flow as issue descriptions.
 
 ## Custom fields
 
-Each workspace can define fields for `ISSUE`, `PROJECT`, and `FILE` with
+Each workspace can define fields for `ISSUE` and `PROJECT` with
 `createCustomFieldDefinition`. Keys are scoped to the workspace and owner type.
 Creating, updating, and deleting a definition requires `manage` on its owner
 resource type in the selected workspace. The grant must cover all records and fields
 of that type. A higher-priority restriction on `manage` prevents definition changes.
-The example grants `issue:manage`,
-`project:manage`, and `file:manage` to workspace owners and admins by default.
+The example grants `issue:manage` and `project:manage` to workspace owners and admins by default.
 Field definitions accept nullable `readRoles` and `writeRoles` lists of `WorkspaceRole`.
 Omitting a list on update preserves it, `null` clears the role restriction, and `[]` grants no roles.
 When both lists are set, `writeRoles` must be a subset of `readRoles` after applying the patch.
@@ -99,7 +98,7 @@ Setting or clearing a value also requires create or update access to that instan
 For example, `writeRoles: [OWNER, ADMIN]` allows other members to read the value.
 An unreadable value resolves to `null`. A denied write rejects the entire mutation.
 Required definitions must allow every registered workspace role to supply a value.
-The Issue, Project, and File creation forms load the selected workspace’s definitions and submit the supplied values with the resource.
+The Issue and Project creation forms load the selected workspace’s definitions and submit the supplied values with the resource.
 
 Pass `customFields: [{ key, value }]` on the resource’s create or update mutation.
 Updates patch the supplied keys. Omit the list to keep existing values, or pass
@@ -114,10 +113,6 @@ Text fields accept 64 KiB of UTF-8, URLs 2 KiB, and serialized JSON 128 KiB.
 Lists allow up to 128 items and 2 MiB of compact JSON, with the scalar limit applied to each item.
 Integers use JavaScript’s safe integer range. Decimal fields use JSON numbers with at most
 13 integer digits and 9 fractional digits, subject to JavaScript number precision.
-
-Markdown image promotion creates a File and validates its required fields. If
-your workspace requires a File custom field, use `createFile` to supply its value,
-then insert the returned file URL into the issue description or comment.
 
 ## Workspace assistant
 

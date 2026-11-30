@@ -2250,23 +2250,6 @@
           "enumItems": [],
           "mappedType": "uuid"
         },
-        "custom_fields": {
-          "name": "custom_fields",
-          "type": "jsonb",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": "'{}'",
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "json"
-        },
         "filename": {
           "name": "filename",
           "type": "text",
@@ -2405,15 +2388,6 @@
         }
       },
       "indexes": [
-        {
-          "columnNames": ["custom_fields"],
-          "composite": false,
-          "constraint": false,
-          "keyName": "file_custom_fields_index",
-          "primary": false,
-          "unique": false,
-          "type": "gin"
-        },
         {
           "columnNames": ["id"],
           "composite": false,

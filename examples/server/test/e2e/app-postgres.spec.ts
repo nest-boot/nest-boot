@@ -4008,7 +4008,6 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     for (const [scope, type] of [
       [memberScope, 'ISSUE'],
       [issueScope, 'PROJECT'],
-      [issueScope, 'FILE'],
     ] as const) {
       const denied = await gql(create, { ...scope, variables: { type } });
       expect(denied.body.errors?.[0]?.extensions.code).toBe('FORBIDDEN');
@@ -4176,7 +4175,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       { id: issueDefinition, ownerType: 'ISSUE' },
     ]);
     expect(
-      (await run('{ customFieldDefinitions(ownerType: CUSTOMER) { id } }', {}))
+      (await run('{ customFieldDefinitions(ownerType: FILE) { id } }', {}))
         .body.errors,
     ).toBeDefined();
     const [state] = await workspaceStates(scope);
@@ -4517,114 +4516,6 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     const unlinked = await readLabels();
     expectNoGraphQLErrors(unlinked);
     expect(unlinked.body.data.issue.labels.edges).toEqual([]);
-  });
-
-  it('validates File custom fields on upload, Markdown promotion and edits', async () => {
-    const owner = await createAuthenticatedUser('File field owner');
-    const workspace = await createWorkspace(owner, 'File fields');
-    const scope = { cookies: owner.cookies, workspaceId: workspace.id };
-    const run = (query: string, variables: Record<string, unknown> = {}) =>
-      gql(query, { ...scope, variables });
-    expectNoGraphQLErrors(
-      await run(`mutation {
-      createCustomFieldDefinition(input: { ownerType: FILE, key: "credit", name: "Credit", type: TEXT, validations: { required: true } }) { id }
-    }`),
-    );
-    const staged = await run(`mutation {
-      createTemporaryFileUploadUrls(input: [{ name: "field.png", mimeType: "image/png", fileSize: 4 }]) {
-        resourceUrl fields { name value }
-      }
-    }`);
-    expectNoGraphQLErrors(staged);
-    const [upload] = staged.body.data.createTemporaryFileUploadUrls as {
-      resourceUrl: string;
-      fields: { name: string; value: string }[];
-    }[];
-    const path = new URL(upload.resourceUrl).pathname;
-    temporaryImageTokens.set(
-      path,
-      upload.fields.find((f) => f.name === 'x-amz-meta-storage-upload-token')
-        ?.value ?? '',
-    );
-    imageFixtures.set(path, Buffer.from('file'));
-    const initialKeys = [...imageFixtures.keys()];
-    const [state] = await workspaceStates(scope);
-    const createIssue = (url: string) =>
-      run(
-        'mutation($input: CreateIssueInput!) { createIssue(input: $input) { files(first: 1) { edges { node { id } } } } }',
-        {
-          input: {
-            title: 'Photo',
-            stateId: state.id,
-            priority: 0,
-            description: `![Photo](${url})`,
-          },
-        },
-      );
-    const createFile = (fields: Record<string, unknown>) =>
-      run(
-        'mutation($input: CreateFileInput!) { createFile(input: $input) { id url customField(key: "credit") { value } } }',
-        { input: { originalSource: upload.resourceUrl, ...fields } },
-      );
-    for (const failed of [
-      await createFile({}),
-      await createIssue(upload.resourceUrl),
-    ]) {
-      expectGraphQLError(failed);
-      expect(failed.body.errors[0].extensions.code).toBe('BAD_REQUEST');
-    }
-    expect([...imageFixtures.keys()]).toEqual(initialKeys);
-    expect(
-      await migrationOrm.em.execute(
-        'select id from file where workspace_id = ?',
-        [workspace.id],
-      ),
-    ).toEqual([]);
-    const created = await createFile({
-      customFields: [{ key: 'credit', value: 'Studio' }],
-    });
-    expectNoGraphQLErrors(created);
-    const { id, url, customField } = created.body.data.createFile as {
-      id: string;
-      url: string;
-      customField: { value: string };
-    };
-    expect(customField.value).toBe('Studio');
-    const updateFile = (input: Record<string, unknown>) =>
-      run(
-        'mutation($id: ID!, $input: UpdateFileInput!) { updateFile(id: $id, input: $input) { alt customFields(keys:["credit"]) { value } } }',
-        { id, input },
-      );
-    const updated = await updateFile({
-      alt: 'Photo',
-      customFields: [{ key: 'credit', value: 'Artist' }],
-    });
-    expectNoGraphQLErrors(updated);
-    expect(updated.body.data.updateFile).toEqual({
-      alt: 'Photo',
-      customFields: [{ value: 'Artist' }],
-    });
-    const invalid = await updateFile({
-      alt: 'Invalid edit',
-      customFields: [{ key: 'credit', value: null }],
-    });
-    expectGraphQLError(invalid);
-    const read = await run(
-      'query($id: ID!) { file(id: $id) { alt customField(key:"credit") { value } } }',
-      { id },
-    );
-    expectNoGraphQLErrors(read);
-    expect(read.body.data.file).toEqual({
-      alt: 'Photo',
-      customField: { value: 'Artist' },
-    });
-    const linked = await createIssue(url);
-    expectNoGraphQLErrors(linked);
-    expect(linked.body.data.createIssue.files.edges).toEqual([
-      { node: { id } },
-    ]);
-    imageFixtures.delete(path);
-    temporaryImageTokens.delete(path);
   });
 
   it('signs issue and comment Markdown on GraphQL reads and stores stable addresses after edits', async () => {

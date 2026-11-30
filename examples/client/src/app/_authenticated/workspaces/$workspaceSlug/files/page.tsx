@@ -16,10 +16,6 @@ import { FieldSet } from "@/components/ui/field";
 import { useAbility } from "@/contexts/ability-context";
 import { graphql } from "@/gql";
 import { useTemporaryFileUpload } from "@/lib/upload-temporary-file";
-import {
-  CustomFieldInputs,
-  useCreateCustomFields,
-} from "../components/custom-field-inputs";
 import { ConnectionNavigation } from "../components/connection-navigation";
 import {
   formValue,
@@ -248,7 +244,6 @@ function FileForm({
   const workspace = useSelectedWorkspaceContext();
   const context = workspaceRequest(workspace.slug);
   const upload = useTemporaryFileUpload();
-  const fields = useCreateCustomFields(workspace.slug, "FILE", !!file);
   const [create] = useMutation(createFile, { context });
   const [update] = useMutation(updateFile, { context });
   const { pending, failed, submit } = useFormRequest();
@@ -268,16 +263,10 @@ function FileForm({
             const source = data.get("file");
             if (!(source instanceof File) || !source.name)
               throw new Error("No file selected");
-            const customFields = fields.values(data);
             const originalSource = await upload(source);
             await create({
               variables: {
-                input: {
-                  originalSource,
-                  filename: source.name,
-                  alt,
-                  customFields,
-                },
+                input: { originalSource, filename: source.name, alt },
               },
             });
           }
@@ -301,10 +290,9 @@ function FileForm({
           label={t("alt_text")}
           defaultValue={file?.alt ?? ""}
         />
-        {!file && <CustomFieldInputs fields={fields} />}
         {failed && <p role="alert">{t("save_failed")}</p>}
         <div className="flex gap-2">
-          <Button type="submit" disabled={!fields.ready}>
+          <Button type="submit">
             {pending ? t("common:action.saving") : t("common:action.save")}
           </Button>
           <Button type="button" variant="outline" onClick={close}>

@@ -490,7 +490,6 @@ input CreateCustomFieldDefinitionInput {
 
 input CreateFileInput {
   alt: String
-  customFields: [CustomFieldValueInput!]
   filename: String
   originalSource: String!
 }
@@ -625,7 +624,6 @@ type CustomFieldDefinition {
 }
 
 enum CustomFieldOwnerType {
-  FILE
   ISSUE
   PROJECT
 }
@@ -668,12 +666,10 @@ type DeleteWorkspacePayload {
   id: ID!
 }
 
-type File implements HasCustomFields {
+type File {
   alt: String
   createdAt: DateTime!
   createdBy: WorkspaceMember
-  customField(key: String!): CustomField
-  customFields(keys: [String!]!): [CustomField]!
   filename: String!
   id: ID!
   isUsed: Boolean!
@@ -1902,7 +1898,6 @@ input UpdateCustomFieldDefinitionInput {
 
 input UpdateFileInput {
   alt: String
-  customFields: [CustomFieldValueInput!]
   filename: String
 }
 
@@ -2206,7 +2201,6 @@ enum UserApiKeyOrderField {
 }
 
 enum UserApiKeyPermission {
-  FILE__MANAGE
   ISSUE__MANAGE
   PROJECT_MANAGEMENT__READ
   PROJECT_MANAGEMENT__WRITE
@@ -2619,7 +2613,6 @@ enum WorkspaceApiKeyOrderField {
 }
 
 enum WorkspaceApiKeyPermission {
-  FILE__MANAGE
   ISSUE__MANAGE
   PROJECT_MANAGEMENT__READ
   PROJECT_MANAGEMENT__WRITE
@@ -2868,7 +2861,6 @@ enum WorkspaceOrderField {
 }
 
 enum WorkspacePermission {
-  FILE__MANAGE
   ISSUE__MANAGE
   PROJECT_MANAGEMENT__READ
   PROJECT_MANAGEMENT__WRITE

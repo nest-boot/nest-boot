@@ -213,7 +213,7 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     );
 
     this.addSql(
-      `create table "file" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null, "updated_by_id" uuid null, "filename" text not null, "mime_type" text not null, "size" int not null, "alt" text null, "custom_fields" jsonb not null default '{}', "storage_key" text not null, "workspace_id" uuid not null, primary key ("id"));`,
+      `create table "file" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null, "updated_by_id" uuid null, "filename" text not null, "mime_type" text not null, "size" int not null, "alt" text null, "storage_key" text not null, "workspace_id" uuid not null, primary key ("id"));`,
     );
     this.addSql(
       `create index "file_workspace_id_created_at_index" on "file" ("workspace_id", "created_at");`,
@@ -766,9 +766,6 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
       `alter table "custom_field_definition" add constraint "custom_field_definition_workspace_id_owner_type_key_unique" unique ("workspace_id", "owner_type", "key");`,
     );
     this.addSql(
-      `create index "file_custom_fields_index" on "file" using gin ("custom_fields");`,
-    );
-    this.addSql(
       `create index "project_custom_fields_index" on "project" using gin ("custom_fields");`,
     );
     this.addSql(
@@ -831,7 +828,6 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     );
     this.addSql(`drop table if exists "custom_field_definition" cascade;`);
     this.addSql(`drop index "issue_custom_fields_index";`);
-    this.addSql(`drop index "file_custom_fields_index";`);
     this.addSql(`drop index "project_custom_fields_index";`);
     this.addSql(
       `alter table "system_account" drop constraint "system_account_created_by_id_foreign";`,

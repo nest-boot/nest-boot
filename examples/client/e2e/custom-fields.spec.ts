@@ -11,9 +11,7 @@ async function defineField(
   ownerType: string,
   type: string,
 ) {
-  const { createCustomFieldDefinition } = await graphqlRequest<{
-    createCustomFieldDefinition: { id: string };
-  }>(
+  await graphqlRequest(
     page.request,
     `mutation($input: CreateCustomFieldDefinitionInput!) {
       createCustomFieldDefinition(input: $input) { id }
@@ -29,7 +27,6 @@ async function defineField(
     },
     { "x-workspace": workspace },
   );
-  return createCustomFieldDefinition.id;
 }
 
 test("creates issues and projects with required workspace field values", async ({
@@ -87,50 +84,5 @@ test("creates issues and projects with required workspace field values", async (
   expect(data).toEqual({
     issues: { edges: [{ node: { customField: { value: 0 } } }] },
     projects: { edges: [{ node: { customField: { value: false } } }] },
-  });
-});
-
-test("submits File fields with the promoted upload URL", async ({ page }) => {
-  await signInAsE2eAdministrator(page);
-  const workspace = await createWorkspaceByApi(page, "File fields");
-  const id = await defineField(page, workspace.slug, "FILE", "TEXT");
-  await page.goto(`/workspaces/${workspace.slug}/files`);
-  await page.getByRole("button", { name: "Upload file" }).click();
-  // Browser CI runs without object storage. Exercise the form and both upload stages.
-  const url = new URL("/test-upload", page.url()).href;
-  const resourceUrl = url + "/preview";
-  await page.route(url, (route) => route.fulfill({ status: 204 }));
-  await page.route("**/api/graphql", async (route) => {
-    const operation = route.request().postDataJSON()?.operationName;
-    if (operation === "RequestTemporaryUpload") {
-      await route.fulfill({
-        json: {
-          data: {
-            createTemporaryFileUploadUrls: [{ url, resourceUrl, fields: [] }],
-          },
-        },
-      });
-    } else if (operation === "SaveWorkspaceFile") {
-      await route.fulfill({
-        json: { data: { createFile: { id: "test-file" } } },
-      });
-    } else await route.continue();
-  });
-  await page.getByLabel("Select file").setInputFiles({
-    name: "sample.txt",
-    mimeType: "text/plain",
-    buffer: Buffer.from("sample"),
-  });
-  await page.getByLabel("Required field").fill("Design");
-  const request = page.waitForRequest(
-    (r) =>
-      r.method() === "POST" &&
-      r.url().endsWith("/api/graphql") &&
-      r.postDataJSON()?.operationName === "SaveWorkspaceFile",
-  );
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  expect((await request).postDataJSON().variables.input).toMatchObject({
-    originalSource: resourceUrl,
-    customFields: [{ definitionId: id, value: "Design" }],
   });
 });

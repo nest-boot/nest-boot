@@ -139,7 +139,7 @@ it('builds the current example schema from ordered migrations and can roll back 
       order by table_name
     `);
     expect(fieldColumns.rows).toEqual(
-      ['file', 'issue', 'project'].map((table) => ({
+      ['issue', 'project'].map((table) => ({
         column_name: 'custom_fields',
         table_name: table,
         data_type: 'jsonb',

@@ -20,10 +20,6 @@
     "name": "Manage Projects",
     "description": "Manage projects and their custom field definitions in the current workspace"
   },
-  "file_manage": {
-    "name": "Manage Files",
-    "description": "Manage files and their custom field definitions in the current workspace"
-  },
   "user_create": {
     "name": "Create Users",
     "description": "Create user accounts"

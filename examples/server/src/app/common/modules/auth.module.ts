@@ -19,7 +19,6 @@ const projectManagementPermissions = [
   ...memberPermissions,
   'issue:manage',
   'project:manage',
-  'file:manage',
 ] as const;
 
 export const AuthDynamicModule = AuthModule.forRootAsync({
@@ -33,9 +32,6 @@ export const AuthDynamicModule = AuthModule.forRootAsync({
       }
       if (permissions.includes('project:manage')) {
         builder.can('manage', Project);
-      }
-      if (permissions.includes('file:manage')) {
-        builder.can('manage', File);
       }
       if (permissions.includes('project-management:read')) {
         builder.can('read', [

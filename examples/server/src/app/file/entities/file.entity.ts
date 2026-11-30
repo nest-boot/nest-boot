@@ -7,12 +7,11 @@ import {
   Unique,
 } from '@mikro-orm/decorators/legacy';
 import { Workspace, workspaceScopePolicy } from '@nest-boot/auth';
-import { HasCustomFields, mixinCustomFields } from '@nest-boot/custom-field';
 import { Field, HideField, ID, Int, ObjectType } from '@nest-boot/graphql';
 
 import { Audited } from '@/app/common/entities/audited.entity.js';
 
-@ObjectType({ implements: () => [HasCustomFields] })
+@ObjectType()
 @Entity({
   policies: [workspaceScopePolicy()],
   triggers: [
@@ -28,7 +27,7 @@ import { Audited } from '@/app/common/entities/audited.entity.js';
 })
 @Index({ properties: ['workspace', 'createdAt'] })
 @Unique({ properties: ['storageKey'] })
-export class File extends mixinCustomFields(Audited) {
+export class File extends Audited {
   @Field(() => ID)
   declare id: Opt<string>;
 
