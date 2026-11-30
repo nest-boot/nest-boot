@@ -148,7 +148,7 @@ it("builds independent enum definitions for two applications in one process", as
   }
 });
 
-it("reads values only for the permitted owner, workspace and field", async () => {
+it("checks the owner instance and workspace when reading field values", async () => {
   const workspace = new Workspace();
   const issue = Object.assign(new Issue(), {
     id: "allowed",
@@ -178,15 +178,13 @@ it("reads values only for the permitted owner, workspace and field", async () =>
     });
     issue.id = "allowed";
     ability.update([{ action: "read", subject: Issue, fields: ["title"] }]);
-    await expect(service.read(issue, ["size"])).rejects.toMatchObject({
-      status: 403,
-    });
+    await expect(service.read(issue, ["size"])).resolves.toEqual([null]);
     ability.update([{ action: "read", subject: Issue }]);
     Object.assign(issue, { workspace: new Workspace() });
     await expect(service.read(issue, ["size"])).rejects.toMatchObject({
       status: 403,
     });
-    expect(find).toHaveBeenCalledTimes(1);
+    expect(find).toHaveBeenCalledTimes(2);
   } finally {
     authorization.mockRestore();
     await app.close();

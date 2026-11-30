@@ -291,7 +291,7 @@ export class CustomFieldService {
     if (owner.workspace.id !== this.workspace.id) {
       throw new ForbiddenException();
     }
-    authorize("read", owner, "customFields");
+    authorize("read", owner);
     parseCustomFieldInput(z.array(customFieldKeySchema).max(128), keys);
     const loader = this.definitionLoader(owner.workspace.id, ownerType);
     const definitions = await Promise.all(keys.map((key) => loader.load(key)));
@@ -324,8 +324,8 @@ export class CustomFieldService {
     }
     const changes = parseCustomFieldInput(changesSchema, input);
     if (changes.length) {
-      authorize("read", owner, "customFields");
-      authorize(action, owner, "customFields");
+      authorize("read", owner);
+      authorize(action, owner);
     }
     const roles = this.authContext.member?.roles ?? [];
     const workspace = owner.workspace.id;

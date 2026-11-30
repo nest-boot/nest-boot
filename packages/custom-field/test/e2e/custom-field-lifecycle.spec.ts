@@ -312,18 +312,19 @@ it("requires a matching membership and instance permission for each submitted fi
   actor.roles = ["admin"];
   member.mockReturnValue(actor);
   ability.update([
-    { action: "read", subject: Issue, fields: ["customFields"] },
-    { action: "create", subject: Issue, fields: ["title"] },
-    { action: "update", subject: Issue, fields: ["customFields"] },
+    { action: ["read", "create"], subject: Issue, fields: ["title"] },
+    { action: "update", subject: Issue, conditions: { id: "another-issue" } },
   ]);
-  await expect(
-    em.transactional((tx) =>
-      service.apply(tx, issue, "create", [{ key: secret.key, value: 2 }]),
-    ),
-  ).rejects.toMatchObject({ status: 403 });
+  await em.transactional((tx) =>
+    service.apply(tx, issue, "create", [{ key: secret.key, value: 2 }]),
+  );
+  expect(await service.read(issue, [secret.key])).toMatchObject([{ value: 2 }]);
+  await expect(update(null)).rejects.toMatchObject({ status: 403 });
   ability.update([{ action: "update", subject: Issue }]);
   await expect(update(null)).rejects.toMatchObject({ status: 403 });
-  ability.update([{ action: ["read", "update"], subject: Issue }]);
+  ability.update([
+    { action: ["read", "update"], subject: Issue, fields: ["title"] },
+  ]);
   await update(null);
   expect((await em.fork().findOneOrFail(Issue, issue.id)).customFields).toEqual(
     { [open.id]: 1 },

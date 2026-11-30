@@ -94,8 +94,8 @@ The example grants `issue:manage`,
 Field definitions accept nullable `readRoles` and `writeRoles` lists of `WorkspaceRole`.
 Omitting a list on update preserves it, `null` clears the role restriction, and `[]` grants no roles.
 When both lists are set, `writeRoles` must be a subset of `readRoles` after applying the patch.
-Reading requires access to the resource’s `customFields` and a matching read role when restricted.
-Setting or clearing a value also requires create or update access to that property and membership matching each configured list.
+Reading a value requires read access to the resource instance and a matching role when `readRoles` is set.
+Setting or clearing a value also requires create or update access to that instance and a matching role when `writeRoles` is set.
 For example, `writeRoles: [OWNER, ADMIN]` allows other members to read the value.
 An unreadable value resolves to `null`. A denied write rejects the entire mutation.
 Required definitions must allow every registered workspace role to supply a value.
@@ -105,7 +105,7 @@ Pass `customFields: [{ key, value }]` on the resource’s create or update mutat
 Updates patch the supplied keys. Omit the list to keep existing values, or pass
 `value: null` to clear an optional field. Read a value with `customField(key: ...)`
 or several values with `customFields(keys: ...)`. Both check read access to the
-specific resource and its `customFields` property in the selected workspace.
+specific resource in the selected workspace and apply each field definition’s role policy.
 Deleting a definition hides its values immediately. The custom field module’s
 hourly cleanup job removes those stored values when the schedule worker runs.
 

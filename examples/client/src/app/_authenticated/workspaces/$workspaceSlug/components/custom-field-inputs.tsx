@@ -53,8 +53,7 @@ export function useCreateCustomFields(
   const ability = useAbility();
   const subject = ownerSubjects[ownerType];
   const canFill =
-    ability.can("create", subject, "customFields") &&
-    ability.can("read", subject, "customFields");
+    ability.can("create", subject) && ability.can("read", subject);
   const query = useQuery(definitionsQuery, {
     variables: { ownerType },
     context: { ...workspaceRequest(workspace), queryDeduplication: false },
