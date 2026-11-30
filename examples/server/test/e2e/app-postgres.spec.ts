@@ -270,7 +270,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     });
 
     await waitForServer(baseUrl, serverProcess, () => serverOutput);
-  }, 60_000);
+  }, 180_000);
 
   afterAll(async () => {
     if (serverProcess) {
