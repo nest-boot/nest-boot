@@ -20,6 +20,7 @@ import {
 } from "@nestjs/common";
 import type { GraphQLResolveInfo } from "graphql";
 
+import { MODULE_OPTIONS_TOKEN } from "../../auth.module-definition.js";
 import { authorize } from "../../common/utils/authorize.util.js";
 import {
   assertApiKeyPermissionCeiling,
@@ -29,7 +30,6 @@ import {
 } from "../../common/utils/permission-grants.util.js";
 import { resolveWorkspaceMemberPermissions } from "../../common/utils/resolve-effective-permissions.util.js";
 import { resolveRequestPermissions } from "../../common/utils/resolve-request-permissions.util.js";
-import { MODULE_OPTIONS_TOKEN } from "../../core/auth.module-definition.js";
 import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
 import {

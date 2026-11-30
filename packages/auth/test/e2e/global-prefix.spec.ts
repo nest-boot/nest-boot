@@ -7,7 +7,7 @@ import { Global, type INestApplication, Module } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import type { betterAuth } from "better-auth";
 
-import { AuthModule } from "../../src/core/auth.module.js";
+import { AuthModule } from "../../src/auth.module.js";
 import { AUTH_TOKEN } from "../../src/core/constants/auth.constants.js";
 import type { AuthModuleOptions } from "../../src/core/interfaces/auth-module-options.interface.js";
 import { AuthService } from "../../src/core/services/auth.service.js";

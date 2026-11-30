@@ -21,59 +21,59 @@ import {
 } from "@nestjs/common";
 import { APP_INTERCEPTOR, ApplicationConfig } from "@nestjs/core";
 
-import { adminProviders } from "../admin/admin.providers.js";
-import { SystemAccountService } from "../admin/services/system-account.service.js";
-import { apiKeyProviders } from "../api-key/api-key.providers.js";
-import { ApiKey } from "../api-key/entities/api-key.entity.js";
-import { createBaseApiKeySchema } from "../api-key/entities/base-api-key.entity-schema.js";
-import { SystemAccount } from "../api-key/entities/system-account.entity.js";
-import { ApiKeyUsageInterceptor } from "../api-key/interceptors/api-key-usage.interceptor.js";
-import { ApiKeyService } from "../api-key/services/api-key.service.js";
-import { SystemApiKeyService } from "../api-key/services/system-api-key.service.js";
-import { UserApiKeyService } from "../api-key/services/user-api-key.service.js";
-import { WorkspaceApiKeyService } from "../api-key/services/workspace-api-key.service.js";
-import {
-  DEFAULT_WORKSPACE_PERMISSIONS,
-  DEFAULT_WORKSPACE_ROLES,
-} from "../workspace/constants/workspace.constants.js";
-import { Workspace } from "../workspace/entities/workspace.entity.js";
-import { WorkspaceInvitation } from "../workspace/entities/workspace-invitation.entity.js";
-import { WorkspaceMember } from "../workspace/entities/workspace-member.entity.js";
-import { WorkspaceService } from "../workspace/services/workspace.service.js";
-import { WorkspaceInvitationService } from "../workspace/services/workspace-invitation.service.js";
-import { WorkspaceMemberService } from "../workspace/services/workspace-member.service.js";
-import { workspaceProviders } from "../workspace/workspace.providers.js";
-import { AuthGuard } from "./auth.guard.js";
-import { AuthMiddleware } from "./auth.middleware.js";
+import { adminProviders } from "./admin/admin.providers.js";
+import { SystemAccountService } from "./admin/services/system-account.service.js";
+import { apiKeyProviders } from "./api-key/api-key.providers.js";
+import { ApiKey } from "./api-key/entities/api-key.entity.js";
+import { createBaseApiKeySchema } from "./api-key/entities/base-api-key.entity-schema.js";
+import { SystemAccount } from "./api-key/entities/system-account.entity.js";
+import { ApiKeyUsageInterceptor } from "./api-key/interceptors/api-key-usage.interceptor.js";
+import { ApiKeyService } from "./api-key/services/api-key.service.js";
+import { SystemApiKeyService } from "./api-key/services/system-api-key.service.js";
+import { UserApiKeyService } from "./api-key/services/user-api-key.service.js";
+import { WorkspaceApiKeyService } from "./api-key/services/workspace-api-key.service.js";
 import {
   ConfigurableModuleClass,
   MODULE_OPTIONS_TOKEN,
 } from "./auth.module-definition.js";
-import { AuthContext } from "./auth-context.js";
-import { AuthEnumRegistry } from "./auth-enum-registry.js";
-import { AuthHandlerMiddleware } from "./auth-handler.middleware.js";
 import { AuthOptionsHostModule } from "./auth-options-host.module.js";
-import { authServiceProviders } from "./auth-service.providers.js";
-import { AUTH_TOKEN } from "./constants/auth.constants.js";
+import { AuthGuard } from "./core/auth.guard.js";
+import { AuthMiddleware } from "./core/auth.middleware.js";
+import { AuthContext } from "./core/auth-context.js";
+import { AuthEnumRegistry } from "./core/auth-enum-registry.js";
+import { AuthHandlerMiddleware } from "./core/auth-handler.middleware.js";
+import { authServiceProviders } from "./core/auth-service.providers.js";
+import { AUTH_TOKEN } from "./core/constants/auth.constants.js";
 import {
   DEFAULT_USER_PERMISSIONS,
   DEFAULT_USER_ROLES,
-} from "./constants/user.constants.js";
-import { createAuthInstance } from "./create-auth-instance.js";
-import { Account } from "./entities/account.entity.js";
-import { Session } from "./entities/session.entity.js";
-import { User } from "./entities/user.entity.js";
-import { Verification } from "./entities/verification.entity.js";
-import type { AuthModuleOptions } from "./interfaces/auth-module-options.interface.js";
-import { AuthResolver } from "./resolvers/auth.resolver.js";
-import { SessionResolver } from "./resolvers/session.resolver.js";
-import { UserResolver } from "./resolvers/user.resolver.js";
-import { AccountService } from "./services/account.service.js";
-import { AuthService } from "./services/auth.service.js";
-import { SessionService } from "./services/session.service.js";
-import { UserService } from "./services/user.service.js";
-import { UserDeletionService } from "./services/user-deletion.service.js";
-import { resolveAuthFeatures } from "./utils/resolve-auth-features.util.js";
+} from "./core/constants/user.constants.js";
+import { createAuthInstance } from "./core/create-auth-instance.js";
+import { Account } from "./core/entities/account.entity.js";
+import { Session } from "./core/entities/session.entity.js";
+import { User } from "./core/entities/user.entity.js";
+import { Verification } from "./core/entities/verification.entity.js";
+import type { AuthModuleOptions } from "./core/interfaces/auth-module-options.interface.js";
+import { AuthResolver } from "./core/resolvers/auth.resolver.js";
+import { SessionResolver } from "./core/resolvers/session.resolver.js";
+import { UserResolver } from "./core/resolvers/user.resolver.js";
+import { AccountService } from "./core/services/account.service.js";
+import { AuthService } from "./core/services/auth.service.js";
+import { SessionService } from "./core/services/session.service.js";
+import { UserService } from "./core/services/user.service.js";
+import { UserDeletionService } from "./core/services/user-deletion.service.js";
+import { resolveAuthFeatures } from "./core/utils/resolve-auth-features.util.js";
+import {
+  DEFAULT_WORKSPACE_PERMISSIONS,
+  DEFAULT_WORKSPACE_ROLES,
+} from "./workspace/constants/workspace.constants.js";
+import { Workspace } from "./workspace/entities/workspace.entity.js";
+import { WorkspaceInvitation } from "./workspace/entities/workspace-invitation.entity.js";
+import { WorkspaceMember } from "./workspace/entities/workspace-member.entity.js";
+import { WorkspaceService } from "./workspace/services/workspace.service.js";
+import { WorkspaceInvitationService } from "./workspace/services/workspace-invitation.service.js";
+import { WorkspaceMemberService } from "./workspace/services/workspace-member.service.js";
+import { workspaceProviders } from "./workspace/workspace.providers.js";
 
 /**
  * Authentication module based on better-auth.

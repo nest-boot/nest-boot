@@ -20,6 +20,7 @@ import { ApiKey } from "../api-key/entities/api-key.entity.js";
 import type { ApiKeyObject } from "../api-key/objects/api-key.object.js";
 import { UserApiKey } from "../api-key/objects/user-api-key.object.js";
 import { WorkspaceApiKey } from "../api-key/objects/workspace-api-key.object.js";
+import { MODULE_OPTIONS_TOKEN } from "../auth.module-definition.js";
 import { AuthAbility } from "../common/auth.ability.js";
 import {
   CAN_METADATA,
@@ -37,7 +38,6 @@ import {
   WorkspaceMember,
 } from "../workspace/entities/workspace-member.entity.js";
 import { AuthGuard } from "./auth.guard.js";
-import { MODULE_OPTIONS_TOKEN } from "./auth.module-definition.js";
 import * as abilityFactory from "./auth-ability.factory.js";
 import { AuthContext } from "./auth-context.js";
 import { SELECTED_WORKSPACE } from "./constants/auth.constants.js";

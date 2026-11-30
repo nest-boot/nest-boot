@@ -14,6 +14,7 @@ import {
 
 import { SystemAccountService } from "../../admin/services/system-account.service.js";
 import { assertSystemAccountAdministrator } from "../../admin/utils/assert-system-account-administrator.util.js";
+import { MODULE_OPTIONS_TOKEN } from "../../auth.module-definition.js";
 import { authorize } from "../../common/utils/authorize.util.js";
 import {
   assertCanGrantPermissions,
@@ -21,7 +22,6 @@ import {
   canGrantPermissions,
 } from "../../common/utils/permission-grants.util.js";
 import { runAuthQuery } from "../../common/utils/run-auth-query.js";
-import { MODULE_OPTIONS_TOKEN } from "../../core/auth.module-definition.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
 import { SystemApiKeyConnection } from "../dtos/system-api-key.connection.js";
 import { ApiKey } from "../entities/api-key.entity.js";

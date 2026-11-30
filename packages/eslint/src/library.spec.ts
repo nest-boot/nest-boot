@@ -1,3 +1,7 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import tsParser from "@typescript-eslint/parser";
 import { Linter } from "eslint";
 
@@ -37,6 +41,11 @@ describe("library source layout", () => {
   }
 
   it.each([
+    [
+      "src/catalog.module.ts",
+      'import { Module } from "@nestjs/common"; @Module({}) export class CatalogModule {}',
+    ],
+    ["src/catalog.module.spec-d.ts", "export {};"],
     ["src/domain/enums/status.enum.ts", "export enum Status { Open }"],
     ["src/domain/types/row-id.type.ts", "export type RowId = string"],
     ["src/domain/interfaces/record.interface.ts", "export interface Record {}"],
@@ -53,7 +62,38 @@ describe("library source layout", () => {
     expect(problems(file, code)).toEqual([]);
   });
 
+  it("requires a definition to have a same-name sibling module file", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "library-module-"));
+    try {
+      mkdirSync(join(cwd, "src", "nested"), { recursive: true });
+      writeFileSync(join(cwd, "src", "other.module.ts"), "");
+      writeFileSync(join(cwd, "src", "nested", "catalog.module.ts"), "");
+      const filename = join(cwd, "src", "catalog.module-definition.ts");
+      const lint = () =>
+        new Linter({ cwd })
+          .verify("export {};", structure, { filename })
+          .map((message) => message.ruleId);
+      expect(lint()).toEqual(["library-structure/module-definition-sibling"]);
+      writeFileSync(join(cwd, "src", "catalog.module.ts"), "");
+      expect(lint()).toEqual([]);
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+
   it.each([
+    ["src/services/catalog.module.ts", "export {};", "no-restricted-syntax"],
+    [
+      "src/domain/src/catalog.module-definition.ts",
+      "export {};",
+      "no-restricted-syntax",
+    ],
+    ["src/domain/catalog.module.spec.ts", "export {};", "no-restricted-syntax"],
+    [
+      "src/domain/catalog.module-definition.spec-d.ts",
+      "export {};",
+      "no-restricted-syntax",
+    ],
     [
       "src/domain/enums/misc.ts",
       "export const unrelated = 0",

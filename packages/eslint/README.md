@@ -39,7 +39,9 @@ export default defineConfig([...library]);
 `types/*.type.ts`，接口放到 `interfaces/*.interface.ts`，枚举放到
 `enums/*.enum.ts`。GraphQL DTO 放到 `dtos/`，按输入和输出分组的库也可以使用
 `inputs/` 和 `objects/`。服务、调度器和工具分别放到 `services/`、`schedulers/` 和
-`utils/`。模块文件负责 Nest 模块组装，独立辅助函数提取为 `utils/*.util.ts`。
+`utils/`。`*.module.ts` 和 `*.module-definition.ts` 及其同置测试放在包的 `src/` 根目录。
+配置定义与同名模块配对，例如 `src/catalog.module-definition.ts` 对应
+`src/catalog.module.ts`。模块文件负责 Nest 模块组装，独立辅助函数提取为 `utils/*.util.ts`。
 工厂可以在函数体内声明依赖运行时参数的 GraphQL 类型。
 
 应用和库共用 TypeScript 测试约定。ESLint 插件包使用 `@nest-boot/eslint/eslint-plugin`。

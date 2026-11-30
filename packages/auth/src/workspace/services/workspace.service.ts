@@ -23,12 +23,12 @@ import {
 } from "@nestjs/common";
 
 import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
+import { MODULE_OPTIONS_TOKEN } from "../../auth.module-definition.js";
 import { authorize } from "../../common/utils/authorize.util.js";
 import { generateUrlIdentifier } from "../../common/utils/generate-url-identifier.util.js";
 import { getCountAuthorization } from "../../common/utils/get-count-authorization.util.js";
 import { runAuthQuery } from "../../common/utils/run-auth-query.js";
 import { urlIdentifierSchema } from "../../common/utils/url-identifier.util.js";
-import { MODULE_OPTIONS_TOKEN } from "../../core/auth.module-definition.js";
 import { AuthContext } from "../../core/auth-context.js";
 import { SELECTED_WORKSPACE } from "../../core/constants/auth.constants.js";
 import { User } from "../../core/entities/user.entity.js";

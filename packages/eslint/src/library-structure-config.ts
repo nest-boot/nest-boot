@@ -2,6 +2,7 @@ import type { ESLint, Linter } from "eslint";
 import checkFile from "eslint-plugin-check-file";
 
 import { libraryDeclarations } from "./library-structure/declarations.js";
+import { moduleDefinitionSibling } from "./library-structure/module-definition-sibling.js";
 import {
   entryDirectories,
   mastraDirectories,
@@ -52,6 +53,25 @@ const structure: Linter.Config[] = [
     },
   },
   {
+    name: "@nest-boot/eslint/library/module-location",
+    files: ["src/*/**/*.{module,module-definition}{,.spec,.spec-d}.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "Program",
+          message:
+            "Place library modules, module definitions and their colocated tests directly in src/.",
+        },
+      ],
+    },
+  },
+  {
+    name: "@nest-boot/eslint/library/module-definition",
+    files: ["src/*.module-definition.ts"],
+    rules: { "library-structure/module-definition-sibling": "error" },
+  },
+  {
     name: "@nest-boot/eslint/library/model-filenames",
     files: ["src/**/*.ts"],
     ignores: ["**/index.ts", "**/index.spec.ts", "**/*.d.ts"],
@@ -74,9 +94,10 @@ const structure: Linter.Config[] = [
     ignores: ["**/*.spec.ts", "**/*.spec-d.ts", "**/*.d.ts"],
     plugins: {
       "library-structure": {
-        rules: { declarations: libraryDeclarations } as unknown as NonNullable<
-          ESLint.Plugin["rules"]
-        >,
+        rules: {
+          declarations: libraryDeclarations,
+          "module-definition-sibling": moduleDefinitionSibling,
+        } as unknown as NonNullable<ESLint.Plugin["rules"]>,
       },
     },
     rules: { "library-structure/declarations": "error" },

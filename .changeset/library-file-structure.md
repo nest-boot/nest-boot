@@ -2,4 +2,4 @@
 "@nest-boot/eslint": minor
 ---
 
-Enforce library source layouts for published types, GraphQL DTOs, enums and Nest providers, and keep standalone helper functions out of module declarations.
+Enforce library source layouts for published types, GraphQL DTOs, enums and Nest providers, and keep standalone helper functions out of module declarations. Place library modules and their optional matching module definitions at the source root.

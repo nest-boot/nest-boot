@@ -13,6 +13,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 
+import { MODULE_OPTIONS_TOKEN } from "../../auth.module-definition.js";
 import { authorize } from "../../common/utils/authorize.util.js";
 import {
   assertApiKeyPermissionCeiling,
@@ -22,7 +23,6 @@ import {
 import { resolveAuthCatalog } from "../../common/utils/resolve-auth-catalog.util.js";
 import { resolveUserPermissions } from "../../common/utils/resolve-effective-permissions.util.js";
 import { resolveRequestPermissions } from "../../common/utils/resolve-request-permissions.util.js";
-import { MODULE_OPTIONS_TOKEN } from "../../core/auth.module-definition.js";
 import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
 import { assertCurrentUser } from "../../core/utils/assert-current-identity.util.js";

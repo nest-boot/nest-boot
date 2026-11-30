@@ -14,7 +14,7 @@ import type { GraphQLEnumType, GraphQLObjectType } from "graphql";
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
 import { ApiKeyAuthenticationService } from "../../src/api-key/services/api-key-authentication.service.js";
 import { WorkspaceApiKeyService } from "../../src/api-key/services/workspace-api-key.service.js";
-import { AuthModule } from "../../src/core/auth.module.js";
+import { AuthModule } from "../../src/auth.module.js";
 import { AUTH_TOKEN } from "../../src/core/constants/auth.constants.js";
 import { User } from "../../src/core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../src/core/interfaces/auth-module-options.interface.js";

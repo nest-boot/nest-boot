@@ -14,38 +14,38 @@ import { ApplicationConfig } from "@nestjs/core";
 import { Args as NestArgs, Resolver as NestResolver } from "@nestjs/graphql";
 import { Test } from "@nestjs/testing";
 
-import { createTestAuthContext } from "../../test/fixtures/auth-context.fixture.js";
-import { withAuthTestFeatures } from "../../test/fixtures/enabled-auth-features.fixture.js";
-import { UserApiKeyResolver } from "../api-key/resolvers/user-api-key.resolver.js";
-import { WorkspaceApiKeyResolver } from "../api-key/resolvers/workspace-api-key.resolver.js";
-import { WorkspaceApiKeyService } from "../api-key/services/workspace-api-key.service.js";
-import { CAN_METADATA } from "../common/constants/permission.constants.js";
-import { Workspace as BaseWorkspace } from "../workspace/entities/workspace.entity.js";
-import { WorkspaceResolver } from "../workspace/resolvers/workspace.resolver.js";
-import { WorkspaceInvitationResolver } from "../workspace/resolvers/workspace-invitation.resolver.js";
-import { WorkspaceMemberResolver } from "../workspace/resolvers/workspace-member.resolver.js";
-import { WorkspaceService } from "../workspace/services/workspace.service.js";
-import { WorkspaceInvitationService } from "../workspace/services/workspace-invitation.service.js";
-import { WorkspaceMemberService } from "../workspace/services/workspace-member.service.js";
-import { AuthGuard } from "./auth.guard.js";
-import { AuthMiddleware } from "./auth.middleware.js";
+import { createTestAuthContext } from "../test/fixtures/auth-context.fixture.js";
+import { withAuthTestFeatures } from "../test/fixtures/enabled-auth-features.fixture.js";
+import { UserApiKeyResolver } from "./api-key/resolvers/user-api-key.resolver.js";
+import { WorkspaceApiKeyResolver } from "./api-key/resolvers/workspace-api-key.resolver.js";
+import { WorkspaceApiKeyService } from "./api-key/services/workspace-api-key.service.js";
 import { AuthModule } from "./auth.module.js";
 import { MODULE_OPTIONS_TOKEN } from "./auth.module-definition.js";
-import { AuthContext } from "./auth-context.js";
-import { AuthHandlerMiddleware } from "./auth-handler.middleware.js";
-import { AUTH_TOKEN } from "./constants/auth.constants.js";
+import { CAN_METADATA } from "./common/constants/permission.constants.js";
+import { AuthGuard } from "./core/auth.guard.js";
+import { AuthMiddleware } from "./core/auth.middleware.js";
+import { AuthContext } from "./core/auth-context.js";
+import { AuthHandlerMiddleware } from "./core/auth-handler.middleware.js";
+import { AUTH_TOKEN } from "./core/constants/auth.constants.js";
 import {
   authEntityMap,
   workspaceEntityMap,
-} from "./entities/auth-entity-map.js";
-import { User as BaseUser } from "./entities/user.entity.js";
-import { AuthResolver } from "./resolvers/auth.resolver.js";
-import { SessionResolver } from "./resolvers/session.resolver.js";
-import { UserResolver } from "./resolvers/user.resolver.js";
-import { AuthService } from "./services/auth.service.js";
-import { SessionService } from "./services/session.service.js";
-import { UserService } from "./services/user.service.js";
-import { UserDeletionService } from "./services/user-deletion.service.js";
+} from "./core/entities/auth-entity-map.js";
+import { User as BaseUser } from "./core/entities/user.entity.js";
+import { AuthResolver } from "./core/resolvers/auth.resolver.js";
+import { SessionResolver } from "./core/resolvers/session.resolver.js";
+import { UserResolver } from "./core/resolvers/user.resolver.js";
+import { AuthService } from "./core/services/auth.service.js";
+import { SessionService } from "./core/services/session.service.js";
+import { UserService } from "./core/services/user.service.js";
+import { UserDeletionService } from "./core/services/user-deletion.service.js";
+import { Workspace as BaseWorkspace } from "./workspace/entities/workspace.entity.js";
+import { WorkspaceResolver } from "./workspace/resolvers/workspace.resolver.js";
+import { WorkspaceInvitationResolver } from "./workspace/resolvers/workspace-invitation.resolver.js";
+import { WorkspaceMemberResolver } from "./workspace/resolvers/workspace-member.resolver.js";
+import { WorkspaceService } from "./workspace/services/workspace.service.js";
+import { WorkspaceInvitationService } from "./workspace/services/workspace-invitation.service.js";
+import { WorkspaceMemberService } from "./workspace/services/workspace-member.service.js";
 
 const {
   mockBetterAuth,
@@ -84,7 +84,7 @@ vi.mock("better-auth/plugins", () => ({
   genericOAuth: mockGenericOAuth,
 }));
 
-vi.mock("./adapters/mikro-orm-adapter.js", () => ({
+vi.mock("./core/adapters/mikro-orm-adapter.js", () => ({
   mikroOrmAdapter: mockMikroOrmAdapter,
 }));
 

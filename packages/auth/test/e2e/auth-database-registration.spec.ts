@@ -7,7 +7,7 @@ import { Global, Module } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
-import { AuthModule } from "../../src/core/auth.module.js";
+import { AuthModule } from "../../src/auth.module.js";
 import { entities } from "../../src/core/auth-entities.js";
 import { workspaceEntities } from "../../src/core/auth-entities.js";
 import { User } from "../../src/core/entities/user.entity.js";

@@ -1,6 +1,6 @@
 import { ConfigurableModuleBuilder } from "@nestjs/common";
 
-import { type AuthModuleOptions } from "./interfaces/auth-module-options.interface.js";
+import { type AuthModuleOptions } from "./core/interfaces/auth-module-options.interface.js";
 
 export const {
   ConfigurableModuleClass,

@@ -19,13 +19,13 @@ import {
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
 import { SystemAccount } from "../../api-key/entities/system-account.entity.js";
 import { resolveApiKeyPermissionCatalog } from "../../api-key/utils/api-key-permissions.util.js";
+import { MODULE_OPTIONS_TOKEN } from "../../auth.module-definition.js";
 import { authorize } from "../../common/utils/authorize.util.js";
 import {
   assertCanGrantPermissions,
   canGrantPermissions,
 } from "../../common/utils/permission-grants.util.js";
 import { runAuthQuery } from "../../common/utils/run-auth-query.js";
-import { MODULE_OPTIONS_TOKEN } from "../../core/auth.module-definition.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
 import { normalizeAuthPermissions } from "../../core/utils/auth-role.util.js";
 import { resolveAuthFeatures } from "../../core/utils/resolve-auth-features.util.js";
