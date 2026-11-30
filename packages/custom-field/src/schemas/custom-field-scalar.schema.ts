@@ -1,8 +1,7 @@
-import { parse } from "secure-json-parse";
 import { z } from "zod";
 
 import type { JsonValue } from "../types/json-value.type.js";
-import { getJsonValueIssue } from "../utils/get-json-value-issue.util.js";
+import { parseCustomFieldJson } from "../utils/parse-custom-field-json.util.js";
 import { postgresStringSchema } from "./postgres-string.schema.js";
 
 const utf8 = new TextEncoder();
@@ -21,14 +20,7 @@ function jsonText<T>(maxBytes: number, schema: z.ZodType<T>) {
       (input) =>
         input.length <= maxBytes && utf8.encode(input).length <= maxBytes,
     )
-    .transform((input, ctx) => {
-      try {
-        return parse(input) as unknown;
-      } catch {
-        ctx.addIssue({ code: "custom", message: "Invalid JSON" });
-        return z.NEVER;
-      }
-    })
+    .transform<unknown>(parseCustomFieldJson)
     .pipe(schema);
 }
 
@@ -51,15 +43,8 @@ export const scalarSchemas = {
     amount: z.string().regex(/^-?\d+(?:\.\d+)?$/),
     currency: z.string().regex(/^[A-Z]{3}$/),
   }),
-  json: z.custom<JsonValue>().superRefine((value, ctx) => {
-    if (value === null) {
-      ctx.addIssue({ code: "custom", message: "Use null to clear a field" });
-      return;
-    }
-    const issue = getJsonValueIssue(value);
-    if (issue) {
-      ctx.addIssue({ code: "custom", ...issue });
-    }
+  json: z.custom<JsonValue>().refine((value) => value !== null, {
+    error: "Use null to clear a field",
   }),
 };
 

@@ -114,6 +114,7 @@
     "dataloader": "^2.2.3",
     "inflection": "^3.0.2",
     "re2js": "^2.10.0",
-    "secure-json-parse": "^4.1.1"
+    "stream-chain": "^4.4.2",
+    "stream-json": "^3.9.0"
   }
 }

@@ -183,6 +183,36 @@ it.each([
   },
 );
 
+it("rejects excessive nesting before the unfinished document is decoded", () => {
+  expect(() => validateValue(T.JSON, {}, "[".repeat(33))).toThrow(
+    "JSON nesting exceeds 32 levels",
+  );
+});
+
+it("decodes tokens spanning chunks and accepts brackets inside strings", () => {
+  const value = { note: '["]😀'.repeat(4000), constructor: [{ prototype: 1 }] };
+  expect(validateValue(T.JSON, {}, JSON.stringify(value))).toEqual(value);
+});
+
+it.each(["", "[", "1e+", "1 2", "[1,]", '{"a":"unfinished'])(
+  "rejects incomplete or trailing JSON (%j)",
+  (input) => {
+    expect(() => validateValue(T.JSON, {}, input)).toThrow("Invalid JSON");
+  },
+);
+
+it.each([
+  ['{"nested":{"__proto__":1,"keep":2}}', '["nested","__proto__"]'],
+  [
+    '{"nested":[{"constructor":{"prototype":{}}}]}',
+    '["nested",0,"constructor","prototype"]',
+  ],
+])("rejects forbidden keys at their decoded path (%s)", (input, path) => {
+  expect(() => validateValue(T.JSON, {}, input)).toThrow(
+    `Invalid json value at ${path}: Forbidden JSON key`,
+  );
+});
+
 it("normalizes parsed values and rejects invalid storage values", () => {
   expect(validateValue(T.JSON, {}, '{"constructor":"ordinary value"}')).toEqual(
     {
@@ -192,8 +222,6 @@ it("normalizes parsed values and rejects invalid storage values", () => {
   for (const invalid of [
     "{",
     "null",
-    '{"nested":{"__proto__":1,"keep":2}}',
-    '{"nested":[{"constructor":{"prototype":{}}}]}',
     '{"nested":[1e400]}',
     " ".repeat(128 * 1024) + "{}",
   ]) {
