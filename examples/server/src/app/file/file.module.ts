@@ -1,3 +1,4 @@
+import { CustomFieldModule } from '@nest-boot/custom-field';
 import { DatabaseModule } from '@nest-boot/database';
 import { Module } from '@nestjs/common';
 
@@ -12,7 +13,10 @@ import { FileService } from './services/file.service.js';
 import { FileMarkdownService } from './services/file-markdown.service.js';
 
 @Module({
-  imports: [DatabaseModule.forFeature([File, FileDeletion, FileReference])],
+  imports: [
+    CustomFieldModule.forFeature([File]),
+    DatabaseModule.forFeature([File, FileDeletion, FileReference]),
+  ],
   providers: [
     FileService,
     FileMarkdownService,

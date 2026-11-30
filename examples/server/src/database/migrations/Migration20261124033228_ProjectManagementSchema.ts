@@ -183,7 +183,7 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     );
 
     this.addSql(
-      `create table "label" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null, "updated_by_id" uuid null, "name" text not null, "color" text not null, "description" text null, "metadata" jsonb not null default '{}', "workspace_id" uuid not null, primary key ("id"));`,
+      `create table "label" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null, "updated_by_id" uuid null, "name" text not null, "color" text not null, "description" text null, "workspace_id" uuid not null, primary key ("id"));`,
     );
     this.addSql(
       `alter table "label" add constraint "label_workspace_id_name_unique" unique ("workspace_id", "name");`,
@@ -213,7 +213,7 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     );
 
     this.addSql(
-      `create table "file" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null, "updated_by_id" uuid null, "filename" text not null, "mime_type" text not null, "size" int not null, "alt" text null, "metadata" jsonb not null default '{}', "storage_key" text not null, "workspace_id" uuid not null, primary key ("id"));`,
+      `create table "file" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null, "updated_by_id" uuid null, "filename" text not null, "mime_type" text not null, "size" int not null, "alt" text null, "custom_fields" jsonb not null default '{}', "storage_key" text not null, "workspace_id" uuid not null, primary key ("id"));`,
     );
     this.addSql(
       `create index "file_workspace_id_created_at_index" on "file" ("workspace_id", "created_at");`,
@@ -233,14 +233,14 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     );
 
     this.addSql(
-      `create table "comment" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null, "updated_by_id" uuid null, "body" text not null, "metadata" jsonb not null default '{}', "workspace_id" uuid not null, "issue_id" uuid not null, primary key ("id"));`,
+      `create table "comment" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null, "updated_by_id" uuid null, "body" text not null, "workspace_id" uuid not null, "issue_id" uuid not null, primary key ("id"));`,
     );
     this.addSql(
       `create index "comment_issue_id_created_at_index" on "comment" ("issue_id", "created_at");`,
     );
 
     this.addSql(
-      `create table "agent_skill" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null, "updated_by_id" uuid null, "name" text not null, "title" text not null, "description" text not null, "instructions" text not null, "metadata" jsonb not null default '{}', "workspace_id" uuid not null, "member_id" uuid null, primary key ("id"));`,
+      `create table "agent_skill" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null, "updated_by_id" uuid null, "name" text not null, "title" text not null, "description" text not null, "instructions" text not null, "workspace_id" uuid not null, "member_id" uuid null, primary key ("id"));`,
     );
     this.addSql(
       `alter table "agent_skill" add constraint "agent_skill_member_id_name_unique" unique ("member_id", "name");`,
@@ -778,6 +778,16 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
       `alter table "custom_field_reference" add constraint "custom_field_reference_workspace_id_owner_type_ow_6cf31_unique" unique ("workspace_id", "owner_type", "owner_id", "definition_id", "target_entity_id");`,
     );
     this.addSql(
+      `create index "file_custom_fields_index" on "file" using gin ("custom_fields");`,
+    );
+    this.addSql(
+      `create or replace function "file_delete_custom_field_references_fn"() returns trigger as $$ begin delete from public.custom_field_reference where workspace_id = old.workspace_id and owner_type = 'File' and owner_id = old.id;     if exists (select 1 from public.workspace where id = old.workspace_id) and exists (select 1 from public.custom_field_reference where workspace_id = old.workspace_id and target_entity_type = 'File' and target_entity_id = old.id) then
+      raise exception 'Entity is referenced by a custom field' using errcode = '23503';     end if;     return old; end; $$ language plpgsql;`,
+    );
+    this.addSql(
+      `create trigger "delete_custom_field_references" BEFORE DELETE on "file" for each ROW execute function "file_delete_custom_field_references_fn"();`,
+    );
+    this.addSql(
       `create index "project_custom_fields_index" on "project" using gin ("custom_fields");`,
     );
     this.addSql(
@@ -887,6 +897,13 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     );
     this.addSql(
       `drop function if exists "issue_delete_custom_field_references_fn"();`,
+    );
+    this.addSql(`drop index "file_custom_fields_index";`);
+    this.addSql(
+      `drop trigger if exists "delete_custom_field_references" on "file";`,
+    );
+    this.addSql(
+      `drop function if exists "file_delete_custom_field_references_fn"();`,
     );
     this.addSql(`drop index "project_custom_fields_index";`);
     this.addSql(

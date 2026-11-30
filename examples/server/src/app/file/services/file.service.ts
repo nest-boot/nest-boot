@@ -3,6 +3,7 @@ import { basename } from 'node:path';
 import { EntityManager, LockMode, ref } from '@mikro-orm/core';
 import type { SqlEntityManager } from '@mikro-orm/sql';
 import { AuthContext, authorize, type Workspace } from '@nest-boot/auth';
+import { CustomFieldService } from '@nest-boot/custom-field';
 import {
   ConnectionManager,
   OrderDirection,
@@ -22,6 +23,7 @@ import {
 import type { Comment } from '@/app/comment/entities/comment.entity.js';
 import { getAuditActor } from '@/app/common/utils/get-audit-actor.util.js';
 import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
+import { retryOnDeadlock } from '@/app/common/utils/retry-on-deadlock.util.js';
 import type { Issue } from '@/app/issue/entities/issue.entity.js';
 
 import type { CreateFileInput } from '../dtos/create-file.input.js';
@@ -42,6 +44,7 @@ export class FileService {
     private readonly em: EntityManager,
     private readonly authContext: AuthContext,
     private readonly cm: ConnectionManager,
+    private readonly customFieldService: CustomFieldService,
     private readonly storageService: StorageService,
   ) {}
 
@@ -165,14 +168,24 @@ export class FileService {
   ): Promise<File> {
     const current = requireWorkspace(workspace);
     authorize('update', File);
-    return await this.em.transactional(async (em) => {
-      const file = await this.findForWrite(em, current.id, id);
-      return em.assign(
-        file,
-        { ...input, updatedBy: getAuditActor(this.authContext) },
-        { ignoreUndefined: true },
-      );
-    });
+    return await retryOnDeadlock(() =>
+      this.em.transactional(
+        async (em) => {
+          const file = await this.findForWrite(em, current.id, id);
+          authorize('update', file);
+          const { customFields, ...fields } = input;
+          if (customFields?.length) {
+            await this.customFieldService.apply(em, file, customFields);
+          }
+          return em.assign(
+            file,
+            { ...fields, updatedBy: getAuditActor(this.authContext) },
+            { ignoreUndefined: true },
+          );
+        },
+        { clear: true },
+      ),
+    );
   }
 
   async delete(workspace: Workspace | null, id: string) {
@@ -180,14 +193,15 @@ export class FileService {
     authorize('delete', File);
     const file = await this.em.transactional(async (em) => {
       const file = await this.findForWrite(em, current.id, id);
-      const reference = await em.findOne(
-        FileReference,
-        { workspace: current.id, file: file.id },
-        { fields: ['id'] },
-      );
-      if (reference) {
+      if (
+        await em.count(File, {
+          id: file.id,
+          workspace: current.id,
+          isUsed: true,
+        })
+      ) {
         throw new ConflictException(
-          'Remove the file from issues and comments before deleting it',
+          'Remove references to the file before deleting it',
         );
       }
       em.remove(file);
@@ -268,10 +282,10 @@ export class FileService {
       mimeType: mimeType?.length ? mimeType : 'application/octet-stream',
       size: stat.size,
       alt: input.alt ?? null,
-      metadata: input.metadata ?? {},
       createdBy: actor,
       updatedBy: actor,
     });
+    await this.customFieldService.apply(em, file, input.customFields ?? []);
     em.persist(file);
     return file;
   }

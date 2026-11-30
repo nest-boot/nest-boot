@@ -41,8 +41,8 @@ Call `createFile(input: { originalSource: resourceUrl, filename })` to create a
 workspace file, or supply a supported external HTTP(S) file URL as `originalSource`.
 Use `files(first: ...)` and `file(id: ...)` to browse the workspace file library.
 Select `File.isUsed` to check for references, or pass `used: false` to list unused files.
-`updateFile` changes the filename, alternative text or metadata. `deleteFile`
-removes a file after it has been removed from all issue and comment Markdown.
+`updateFile` changes the filename, alternative text or custom fields. `deleteFile`
+removes a file after its Markdown and custom field references have been cleared.
 The schedule worker retries storage cleanup after an interrupted or failed deletion and removes files from deleted workspaces.
 Include `![Screenshot](resourceUrl)` in the `description` passed to
 `createIssue` or `updateIssue` to promote a temporary upload automatically.
@@ -82,8 +82,18 @@ Authors can edit their own comments. Members with permission to update the
 workspace can also delete comments. Comments can reference staged images in
 their Markdown body using the same upload flow as issue descriptions.
 
-Issue, Project, AgentConversation, AgentMessage, AgentMemory, AgentSkill, IssueLabel, and Comment have a non-null JSON
-`metadata` object. It defaults to `{}`. A supplied update replaces the object.
+## Custom fields
+
+Each workspace can define fields for `ISSUE`, `PROJECT`, and `FILE` with
+`createCustomFieldDefinition`. Keys are scoped to the workspace and owner type.
+Pass `customFields: [{ key, value }]` on the resource’s create or update mutation.
+Updates patch the supplied keys. Omit the list to keep existing values, or pass
+`value: null` to clear an optional field. Read a value with `customField(key: ...)`
+or several values with `customFields(keys: ...)`.
+
+Markdown image promotion creates a File and validates its required fields. If
+your workspace requires a File custom field, use `createFile` to supply its value,
+then insert the returned file URL into the issue description or comment.
 
 ## Workspace assistant
 

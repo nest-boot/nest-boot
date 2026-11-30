@@ -1,9 +1,6 @@
 import { SKILL_LIMITS } from '@mastra/core/skills';
 import { Field, InputType } from '@nest-boot/graphql';
 import { ZodField } from '@nest-boot/validator';
-import { GraphQLJSONObject } from 'graphql-type-json';
-
-import { metadataSchema } from '@/app/common/schemas/metadata.schema.js';
 
 @InputType()
 export class CreateAgentSkillInput {
@@ -39,8 +36,4 @@ export class CreateAgentSkillInput {
   @Field(() => Boolean, { defaultValue: false })
   @ZodField((z) => z.boolean())
   shared = false;
-
-  @Field(() => GraphQLJSONObject, { nullable: true })
-  @ZodField(metadataSchema.optional())
-  metadata?: Record<string, unknown>;
 }

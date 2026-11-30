@@ -134,14 +134,15 @@ it('builds the current example schema from ordered migrations and can roll back 
         data_type: 'uuid',
       })),
     );
-    const metadata = await fixture.pool.query(`
-      select table_name, data_type, is_nullable
+    const fieldColumns = await fixture.pool.query(`
+      select table_name, column_name, data_type, is_nullable
       from information_schema.columns
-      where table_schema = 'public' and column_name = 'metadata' and table_name in ('agent_skill', 'comment', 'file', 'issue', 'label', 'project')
+      where table_schema = 'public' and column_name in ('metadata', 'custom_fields') and table_name in ('agent_skill', 'comment', 'file', 'issue', 'label', 'project')
       order by table_name
     `);
-    expect(metadata.rows).toEqual(
-      ['agent_skill', 'comment', 'file', 'label'].map((table) => ({
+    expect(fieldColumns.rows).toEqual(
+      ['file', 'issue', 'project'].map((table) => ({
+        column_name: 'custom_fields',
         table_name: table,
         data_type: 'jsonb',
         is_nullable: 'NO',

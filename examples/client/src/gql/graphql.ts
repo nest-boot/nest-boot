@@ -295,7 +295,6 @@ export type AgentSkill = {
   id: Scalars["ID"]["output"];
   instructions: Scalars["String"]["output"];
   member?: Maybe<WorkspaceMember>;
-  metadata: Scalars["JSONObject"]["output"];
   name: Scalars["String"]["output"];
   title: Scalars["String"]["output"];
   updatedAt: Scalars["DateTime"]["output"];
@@ -485,7 +484,6 @@ export type Comment = {
   files: FileConnection;
   id: Scalars["ID"]["output"];
   issue: Issue;
-  metadata: Scalars["JSONObject"]["output"];
   updatedAt: Scalars["DateTime"]["output"];
   updatedBy?: Maybe<WorkspaceMember>;
 };
@@ -549,7 +547,6 @@ export type CountPrecision =
 export type CreateAgentSkillInput = {
   description: Scalars["String"]["input"];
   instructions: Scalars["String"]["input"];
-  metadata?: InputMaybe<Scalars["JSONObject"]["input"]>;
   name: Scalars["String"]["input"];
   shared?: Scalars["Boolean"]["input"];
   title: Scalars["String"]["input"];
@@ -558,7 +555,6 @@ export type CreateAgentSkillInput = {
 export type CreateCommentInput = {
   body: Scalars["String"]["input"];
   issueId: Scalars["ID"]["input"];
-  metadata?: InputMaybe<Scalars["JSONObject"]["input"]>;
 };
 
 export type CreateCustomFieldDefinitionInput = {
@@ -573,8 +569,8 @@ export type CreateCustomFieldDefinitionInput = {
 
 export type CreateFileInput = {
   alt?: InputMaybe<Scalars["String"]["input"]>;
+  customFields?: InputMaybe<Array<CustomFieldValueInput>>;
   filename?: InputMaybe<Scalars["String"]["input"]>;
-  metadata?: InputMaybe<Scalars["JSONObject"]["input"]>;
   originalSource: Scalars["String"]["input"];
 };
 
@@ -593,7 +589,6 @@ export type CreateIssueInput = {
 export type CreateLabelInput = {
   color: Scalars["String"]["input"];
   description?: InputMaybe<Scalars["String"]["input"]>;
-  metadata?: InputMaybe<Scalars["JSONObject"]["input"]>;
   name: Scalars["String"]["input"];
 };
 
@@ -714,6 +709,7 @@ export type CustomFieldDefinition = {
 };
 
 export const CustomFieldOwnerType = {
+  FILE: "FILE",
   ISSUE: "ISSUE",
   PROJECT: "PROJECT",
 } as const;
@@ -759,20 +755,29 @@ export type DeleteWorkspacePayload = {
   id: Scalars["ID"]["output"];
 };
 
-export type File = {
+export type File = HasCustomFields & {
   __typename?: "File";
   alt?: Maybe<Scalars["String"]["output"]>;
   createdAt: Scalars["DateTime"]["output"];
   createdBy?: Maybe<WorkspaceMember>;
+  customField?: Maybe<CustomField>;
+  customFields: Array<Maybe<CustomField>>;
   filename: Scalars["String"]["output"];
   id: Scalars["ID"]["output"];
   isUsed: Scalars["Boolean"]["output"];
-  metadata: Scalars["JSONObject"]["output"];
   mimeType: Scalars["String"]["output"];
   size: Scalars["Int"]["output"];
   updatedAt: Scalars["DateTime"]["output"];
   updatedBy?: Maybe<WorkspaceMember>;
   url: Scalars["String"]["output"];
+};
+
+export type FileCustomFieldArgs = {
+  key: Scalars["String"]["input"];
+};
+
+export type FileCustomFieldsArgs = {
+  keys: Array<Scalars["String"]["input"]>;
 };
 
 export type FileConnection = {
@@ -911,7 +916,6 @@ export type IssueLabel = {
   createdBy?: Maybe<WorkspaceMember>;
   description?: Maybe<Scalars["String"]["output"]>;
   id: Scalars["ID"]["output"];
-  metadata: Scalars["JSONObject"]["output"];
   name: Scalars["String"]["output"];
   updatedAt: Scalars["DateTime"]["output"];
   updatedBy?: Maybe<WorkspaceMember>;
@@ -2081,7 +2085,6 @@ export type UnbanUserPayload = {
 export type UpdateAgentSkillInput = {
   description?: InputMaybe<Scalars["String"]["input"]>;
   instructions?: InputMaybe<Scalars["String"]["input"]>;
-  metadata?: InputMaybe<Scalars["JSONObject"]["input"]>;
   name?: InputMaybe<Scalars["String"]["input"]>;
   shared?: InputMaybe<Scalars["Boolean"]["input"]>;
   title?: InputMaybe<Scalars["String"]["input"]>;
@@ -2089,7 +2092,6 @@ export type UpdateAgentSkillInput = {
 
 export type UpdateCommentInput = {
   body?: InputMaybe<Scalars["String"]["input"]>;
-  metadata?: InputMaybe<Scalars["JSONObject"]["input"]>;
 };
 
 export type UpdateCustomFieldDefinitionInput = {
@@ -2103,8 +2105,8 @@ export type UpdateCustomFieldDefinitionInput = {
 
 export type UpdateFileInput = {
   alt?: InputMaybe<Scalars["String"]["input"]>;
+  customFields?: InputMaybe<Array<CustomFieldValueInput>>;
   filename?: InputMaybe<Scalars["String"]["input"]>;
-  metadata?: InputMaybe<Scalars["JSONObject"]["input"]>;
 };
 
 export type UpdateIssueInput = {
@@ -2122,7 +2124,6 @@ export type UpdateIssueInput = {
 export type UpdateLabelInput = {
   color?: InputMaybe<Scalars["String"]["input"]>;
   description?: InputMaybe<Scalars["String"]["input"]>;
-  metadata?: InputMaybe<Scalars["JSONObject"]["input"]>;
   name?: InputMaybe<Scalars["String"]["input"]>;
 };
 

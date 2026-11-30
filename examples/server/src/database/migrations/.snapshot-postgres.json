@@ -989,23 +989,6 @@
           "enumItems": [],
           "mappedType": "uuid"
         },
-        "metadata": {
-          "name": "metadata",
-          "type": "jsonb",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": "'{}'",
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "json"
-        },
         "name": {
           "name": "name",
           "type": "text",
@@ -1629,23 +1612,6 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "uuid"
-        },
-        "metadata": {
-          "name": "metadata",
-          "type": "jsonb",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": "'{}'",
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "json"
         },
         "updated_at": {
           "name": "updated_at",
@@ -2495,6 +2461,23 @@
           "enumItems": [],
           "mappedType": "uuid"
         },
+        "custom_fields": {
+          "name": "custom_fields",
+          "type": "jsonb",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "'{}'",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "json"
+        },
         "filename": {
           "name": "filename",
           "type": "text",
@@ -2528,23 +2511,6 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "uuid"
-        },
-        "metadata": {
-          "name": "metadata",
-          "type": "jsonb",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": "'{}'",
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "json"
         },
         "mime_type": {
           "name": "mime_type",
@@ -2651,6 +2617,15 @@
       },
       "indexes": [
         {
+          "columnNames": ["custom_fields"],
+          "composite": false,
+          "constraint": false,
+          "keyName": "file_custom_fields_index",
+          "primary": false,
+          "unique": false,
+          "type": "gin"
+        },
+        {
           "columnNames": ["id"],
           "composite": false,
           "constraint": true,
@@ -2677,6 +2652,13 @@
       ],
       "checks": [],
       "triggers": [
+        {
+          "name": "delete_custom_field_references",
+          "timing": "before",
+          "events": ["delete"],
+          "forEach": "row",
+          "body": "delete from public.custom_field_reference where workspace_id = old.workspace_id and owner_type = 'File' and owner_id = old.id;\n    if exists (select 1 from public.workspace where id = old.workspace_id) and exists (select 1 from public.custom_field_reference where workspace_id = old.workspace_id and target_entity_type = 'File' and target_entity_id = old.id) then\n      raise exception 'Entity is referenced by a custom field' using errcode = '23503';\n    end if;\n    return old;"
+        },
         {
           "name": "enqueue_file_deletion",
           "timing": "after",
@@ -4127,23 +4109,6 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "uuid"
-        },
-        "metadata": {
-          "name": "metadata",
-          "type": "jsonb",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": "'{}'",
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "json"
         },
         "name": {
           "name": "name",

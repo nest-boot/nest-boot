@@ -195,7 +195,6 @@ type AgentSkill {
   id: ID!
   instructions: String!
   member: WorkspaceMember
-  metadata: JSONObject!
   name: String!
   title: String!
   updatedAt: DateTime!
@@ -410,7 +409,6 @@ type Comment {
   ): FileConnection!
   id: ID!
   issue: Issue!
-  metadata: JSONObject!
   updatedAt: DateTime!
   updatedBy: WorkspaceMember
 }
@@ -468,7 +466,6 @@ enum CountPrecision {
 input CreateAgentSkillInput {
   description: String!
   instructions: String!
-  metadata: JSONObject
   name: String!
   shared: Boolean! = false
   title: String!
@@ -477,7 +474,6 @@ input CreateAgentSkillInput {
 input CreateCommentInput {
   body: String!
   issueId: ID!
-  metadata: JSONObject
 }
 
 input CreateCustomFieldDefinitionInput {
@@ -492,8 +488,8 @@ input CreateCustomFieldDefinitionInput {
 
 input CreateFileInput {
   alt: String
+  customFields: [CustomFieldValueInput!]
   filename: String
-  metadata: JSONObject
   originalSource: String!
 }
 
@@ -513,7 +509,6 @@ input CreateIssueInput {
 input CreateLabelInput {
   color: String!
   description: String
-  metadata: JSONObject
   name: String!
 }
 
@@ -626,6 +621,7 @@ type CustomFieldDefinition {
 }
 
 enum CustomFieldOwnerType {
+  FILE
   ISSUE
   PROJECT
 }
@@ -670,14 +666,15 @@ type DeleteWorkspacePayload {
   id: ID!
 }
 
-type File {
+type File implements HasCustomFields {
   alt: String
   createdAt: DateTime!
   createdBy: WorkspaceMember
+  customField(key: String!): CustomField
+  customFields(keys: [String!]!): [CustomField]!
   filename: String!
   id: ID!
   isUsed: Boolean!
-  metadata: JSONObject!
   mimeType: String!
   size: Int!
   updatedAt: DateTime!
@@ -875,7 +872,6 @@ type IssueLabel {
   createdBy: WorkspaceMember
   description: String
   id: ID!
-  metadata: JSONObject!
   name: String!
   updatedAt: DateTime!
   updatedBy: WorkspaceMember
@@ -1882,7 +1878,6 @@ type UnbanUserPayload {
 input UpdateAgentSkillInput {
   description: String
   instructions: String
-  metadata: JSONObject
   name: String
   shared: Boolean
   title: String
@@ -1890,7 +1885,6 @@ input UpdateAgentSkillInput {
 
 input UpdateCommentInput {
   body: String
-  metadata: JSONObject
 }
 
 input UpdateCustomFieldDefinitionInput {
@@ -1904,8 +1898,8 @@ input UpdateCustomFieldDefinitionInput {
 
 input UpdateFileInput {
   alt: String
+  customFields: [CustomFieldValueInput!]
   filename: String
-  metadata: JSONObject
 }
 
 input UpdateIssueInput {
@@ -1924,7 +1918,6 @@ input UpdateIssueInput {
 input UpdateLabelInput {
   color: String
   description: String
-  metadata: JSONObject
   name: String
 }
 

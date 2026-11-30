@@ -137,6 +137,21 @@ describe('Server application PostgreSQL integration (e2e)', () => {
   const blockedFileDeletes = new Set<string>();
   const fileStorage = createHttpServer((request, response) => {
     const url = new URL(request.url ?? '/', storageBaseUrl);
+    if (request.method === 'POST' && url.searchParams.has('delete')) {
+      let body = '';
+      request.setEncoding('utf8');
+      request.on('data', (chunk: string) => {
+        body += chunk;
+      });
+      request.on('end', () => {
+        for (const [, key] of body.matchAll(/<Key>([^<]+)<\/Key>/g)) {
+          imageFixtures.delete(`/example-uploads/${key}`);
+        }
+        response.writeHead(200, { 'content-type': 'application/xml' });
+        response.end('<DeleteResult/>');
+      });
+      return;
+    }
     if (request.method === 'DELETE') {
       if (blockedFileDeletes.has(url.pathname)) {
         response.writeHead(403, { 'content-type': 'application/xml' });
@@ -4264,7 +4279,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     ).toEqual([{ custom_fields: {} }]);
   });
 
-  it('scopes labels and issue links to a workspace and replaces metadata', async () => {
+  it('scopes labels and issue links to a workspace', async () => {
     const owner = await createAuthenticatedUser('Label owner');
     const alpha = await createWorkspace(owner, 'Label workspace');
     const beta = await createWorkspace(owner, 'Foreign label workspace');
@@ -4285,11 +4300,11 @@ describe('Server application PostgreSQL integration (e2e)', () => {
 
     const createLabel = (scope: typeof alphaScope) =>
       gql(
-        'mutation ($input: CreateLabelInput!) { createLabel(input: $input) { __typename id metadata } }',
+        'mutation ($input: CreateLabelInput!) { createLabel(input: $input) { __typename id color } }',
         {
           ...scope,
           variables: {
-            input: { name: 'Bug', color: '#de350b', metadata: { old: true } },
+            input: { name: 'Bug', color: '#de350b' },
           },
         },
       );
@@ -4301,7 +4316,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     const foreignId = foreign.body.data.createLabel.id as string;
     expect(local.body.data.createLabel).toMatchObject({
       __typename: 'IssueLabel',
-      metadata: { old: true },
+      color: '#de350b',
     });
     expect((await createLabel(alphaScope)).body.errors[0].extensions.code).toBe(
       'CONFLICT',
@@ -4331,20 +4346,18 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     ).rejects.toThrow(/row.level security/i);
 
     const update = await gql(
-      'mutation ($id: ID!, $input: UpdateLabelInput!) { updateLabel(id: $id, input: $input) { metadata } }',
+      'mutation ($id: ID!, $input: UpdateLabelInput!) { updateLabel(id: $id, input: $input) { color } }',
       {
         ...alphaScope,
-        variables: { id: localId, input: { metadata: { issue: [1, 'two'] } } },
+        variables: { id: localId, input: { color: '#112233' } },
       },
     );
     expectNoGraphQLErrors(update);
-    expect(update.body.data.updateLabel.metadata).toEqual({
-      issue: [1, 'two'],
-    });
+    expect(update.body.data.updateLabel.color).toBe('#112233');
 
     const readLabels = () =>
       gql(
-        'query ($id: ID!) { issue(id: $id) { labels(first: 1) { __typename edges { node { id metadata } } } } }',
+        'query ($id: ID!) { issue(id: $id) { labels(first: 1) { __typename edges { node { id color } } } } }',
         { ...alphaScope, variables: { id: issueId } },
       );
     const linked = await readLabels();
@@ -4353,7 +4366,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       'IssueLabelConnection',
     );
     expect(linked.body.data.issue.labels.edges).toEqual([
-      { node: { id: localId, metadata: { issue: [1, 'two'] } } },
+      { node: { id: localId, color: '#112233' } },
     ]);
     const foreignLookup = await gql(
       'query ($id: ID!) { label(id: $id) { id } }',
@@ -4377,6 +4390,149 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     const unlinked = await readLabels();
     expectNoGraphQLErrors(unlinked);
     expect(unlinked.body.data.issue.labels.edges).toEqual([]);
+  });
+
+  it('validates File custom fields on upload, Markdown promotion and edits', async () => {
+    const owner = await createAuthenticatedUser('File field owner');
+    const workspace = await createWorkspace(owner, 'File fields');
+    const scope = { cookies: owner.cookies, workspaceId: workspace.id };
+    const run = (query: string, variables: Record<string, unknown> = {}) =>
+      gql(query, { ...scope, variables });
+    expectNoGraphQLErrors(
+      await run(`mutation {
+      createCustomFieldDefinition(input: { ownerType: FILE, key: "credit", name: "Credit", type: TEXT, validations: { required: true } }) { id }
+    }`),
+    );
+    const staged = await run(`mutation {
+      createTemporaryFileUploadUrls(input: [{ name: "field.png", mimeType: "image/png", fileSize: 4 }]) {
+        resourceUrl fields { name value }
+      }
+    }`);
+    expectNoGraphQLErrors(staged);
+    const [upload] = staged.body.data.createTemporaryFileUploadUrls as {
+      resourceUrl: string;
+      fields: { name: string; value: string }[];
+    }[];
+    const path = new URL(upload.resourceUrl).pathname;
+    temporaryImageTokens.set(
+      path,
+      upload.fields.find((f) => f.name === 'x-amz-meta-storage-upload-token')
+        ?.value ?? '',
+    );
+    imageFixtures.set(path, Buffer.from('file'));
+    const initialKeys = [...imageFixtures.keys()];
+    const [state] = await workspaceStates(scope);
+    const createIssue = (url: string) =>
+      run(
+        'mutation($input: CreateIssueInput!) { createIssue(input: $input) { files(first: 1) { edges { node { id } } } } }',
+        {
+          input: {
+            title: 'Photo',
+            stateId: state.id,
+            priority: 0,
+            description: `![Photo](${url})`,
+          },
+        },
+      );
+    const createFile = (fields: Record<string, unknown>) =>
+      run(
+        'mutation($input: CreateFileInput!) { createFile(input: $input) { id url customField(key: "credit") { value } } }',
+        { input: { originalSource: upload.resourceUrl, ...fields } },
+      );
+    for (const failed of [
+      await createFile({}),
+      await createIssue(upload.resourceUrl),
+    ]) {
+      expectGraphQLError(failed);
+      expect(failed.body.errors[0].extensions.code).toBe('BAD_REQUEST');
+    }
+    expect([...imageFixtures.keys()]).toEqual(initialKeys);
+    expect(
+      await migrationOrm.em.execute(
+        'select id from file where workspace_id = ?',
+        [workspace.id],
+      ),
+    ).toEqual([]);
+    const created = await createFile({
+      customFields: [{ key: 'credit', value: 'Studio' }],
+    });
+    expectNoGraphQLErrors(created);
+    const { id, url, customField } = created.body.data.createFile as {
+      id: string;
+      url: string;
+      customField: { value: string };
+    };
+    expect(customField.value).toBe('Studio');
+    const updateFile = (input: Record<string, unknown>) =>
+      run(
+        'mutation($id: ID!, $input: UpdateFileInput!) { updateFile(id: $id, input: $input) { alt customFields(keys:["credit"]) { value } } }',
+        { id, input },
+      );
+    const updated = await updateFile({
+      alt: 'Photo',
+      customFields: [{ key: 'credit', value: 'Artist' }],
+    });
+    expectNoGraphQLErrors(updated);
+    expect(updated.body.data.updateFile).toEqual({
+      alt: 'Photo',
+      customFields: [{ value: 'Artist' }],
+    });
+    const invalid = await updateFile({
+      alt: 'Invalid edit',
+      customFields: [{ key: 'credit', value: null }],
+    });
+    expectGraphQLError(invalid);
+    const read = await run(
+      'query($id: ID!) { file(id: $id) { alt customField(key:"credit") { value } } }',
+      { id },
+    );
+    expectNoGraphQLErrors(read);
+    expect(read.body.data.file).toEqual({
+      alt: 'Photo',
+      customField: { value: 'Artist' },
+    });
+    expectNoGraphQLErrors(
+      await run(`mutation {
+      createCustomFieldDefinition(input: {ownerType: PROJECT, key: "cover", name: "Cover", type: ENTITY_REFERENCE, validations: {target_entity_type: "File"}}) { id }
+    }`),
+    );
+    const project = await run(
+      `mutation($fileId: JSON!) {
+      createProject(input: { name: "Book", customFields: [{key: "cover", value: $fileId}] }) { id }
+    }`,
+      { fileId: id },
+    );
+    expectNoGraphQLErrors(project);
+    const usedFiles = () =>
+      run('{ files(first: 10, used: true) { edges { node { id isUsed } } } }');
+    const used = await usedFiles();
+    expectNoGraphQLErrors(used);
+    expect(used.body.data.files.edges).toEqual([
+      { node: { id, isUsed: true } },
+    ]);
+    const denied = await run('mutation($id: ID!) { deleteFile(id: $id) }', {
+      id,
+    });
+    expectGraphQLError(denied);
+    expect(denied.body.errors[0].extensions.code).toBe('CONFLICT');
+    expectNoGraphQLErrors(
+      await run(
+        `mutation($id: ID!) {
+      updateProject(id: $id, input: {customFields: [{key: "cover", value: null}]}) { id }
+    }`,
+        { id: project.body.data.createProject.id },
+      ),
+    );
+    const unused = await usedFiles();
+    expectNoGraphQLErrors(unused);
+    expect(unused.body.data.files.edges).toEqual([]);
+    const linked = await createIssue(url);
+    expectNoGraphQLErrors(linked);
+    expect(linked.body.data.createIssue.files.edges).toEqual([
+      { node: { id } },
+    ]);
+    imageFixtures.delete(path);
+    temporaryImageTokens.delete(path);
   });
 
   it('signs issue and comment Markdown on GraphQL reads and stores stable addresses after edits', async () => {
@@ -5023,7 +5179,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     const issueId = issue.body.data.createIssue.id as string;
     const create = (scope: typeof ownerScope) =>
       gql(
-        'mutation ($input: CreateCommentInput!) { createComment(input: $input) { id body metadata createdBy { id } issue { id state { id } } } }',
+        'mutation ($input: CreateCommentInput!) { createComment(input: $input) { id body createdBy { id } issue { id state { id } } } }',
         {
           ...scope,
           variables: { input: { issueId, body: '**Initial comment**' } },
@@ -5036,21 +5192,19 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expectNoGraphQLErrors(created);
     expect(created.body.data.createComment).toMatchObject({
       body: '**Initial comment**',
-      metadata: {},
       createdBy: { id: member.id },
       issue: { id: issueId, state: { id: state.id } },
     });
     const id = created.body.data.createComment.id as string;
     const edit = (scope: typeof ownerScope) =>
       gql(
-        'mutation ($id: ID!, $input: UpdateCommentInput!) { updateComment(id: $id, input: $input) { body metadata } }',
+        'mutation ($id: ID!, $input: UpdateCommentInput!) { updateComment(id: $id, input: $input) { body } }',
         {
           ...scope,
           variables: {
             id,
             input: {
               body: 'Edited comment',
-              metadata: { integration: 'test' },
             },
           },
         },
@@ -5065,7 +5219,6 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expectNoGraphQLErrors(edited);
     expect(edited.body.data.updateComment).toEqual({
       body: 'Edited comment',
-      metadata: { integration: 'test' },
     });
     const comments = await gql(
       'query ($id: ID!) { issue(id: $id) { comments(first: 1) { edges { node { id body } } } } }',

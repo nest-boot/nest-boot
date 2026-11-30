@@ -7,15 +7,20 @@ import {
   Unique,
 } from '@mikro-orm/decorators/legacy';
 import { Workspace, workspaceScopePolicy } from '@nest-boot/auth';
+import {
+  customFieldReferenceTrigger,
+  HasCustomFields,
+  mixinCustomFields,
+} from '@nest-boot/custom-field';
 import { Field, HideField, ID, Int, ObjectType } from '@nest-boot/graphql';
-import { GraphQLJSONObject } from 'graphql-type-json';
 
 import { Audited } from '@/app/common/entities/audited.entity.js';
 
-@ObjectType()
+@ObjectType({ implements: () => [HasCustomFields] })
 @Entity({
   policies: [workspaceScopePolicy()],
   triggers: [
+    customFieldReferenceTrigger(() => File),
     {
       name: 'enqueue_file_deletion',
       timing: 'after',
@@ -28,7 +33,7 @@ import { Audited } from '@/app/common/entities/audited.entity.js';
 })
 @Index({ properties: ['workspace', 'createdAt'] })
 @Unique({ properties: ['storageKey'] })
-export class File extends Audited {
+export class File extends mixinCustomFields(Audited) {
   @Field(() => ID)
   declare id: Opt<string>;
 
@@ -48,17 +53,16 @@ export class File extends Audited {
   @Property({ type: t.text, nullable: true })
   alt: string | null = null;
 
-  @Field(() => GraphQLJSONObject)
-  @Property({ type: t.json, defaultRaw: "'{}'::jsonb" })
-  metadata: Opt<Record<string, unknown>> = {};
-
   @Field(() => Boolean)
   @Property({
     type: t.boolean,
-    formula: (columns) => `exists (
+    formula: (columns) => `(exists (
     select 1 from public.file_reference as usage
     where usage.file_id = ${columns.id} and usage.workspace_id = ${columns.workspace}
-  )`,
+  ) or exists (
+    select 1 from public.custom_field_reference as ref
+    where ref.target_entity_type = 'File' and ref.target_entity_id = ${columns.id} and ref.workspace_id = ${columns.workspace}
+  ))`,
   })
   isUsed: Opt<boolean> = false;
 

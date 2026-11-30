@@ -81,7 +81,6 @@ export class CommentService {
         issue,
         workspace: current.id,
         body: content.markdown,
-        metadata: input.metadata ?? {},
         createdBy: actor,
         updatedBy: actor,
       });
