@@ -1,8 +1,8 @@
 import { RE2JS } from "re2js";
-import type { JSONType } from "zod";
 
 import type { customFieldValueSchemas } from "../schemas/custom-field-scalar.schema.js";
 import type { CustomFieldValidations } from "../types/custom-field-validations.type.js";
+import type { JsonValue } from "../types/json-value.type.js";
 
 /**
  * @param type - Field type used to distinguish list and JSON values.
@@ -13,7 +13,7 @@ import type { CustomFieldValidations } from "../types/custom-field-validations.t
 export function getCustomFieldRuleViolation(
   type: keyof typeof customFieldValueSchemas,
   rules: CustomFieldValidations,
-  value: JSONType | undefined,
+  value: JsonValue | undefined,
 ) {
   const list = type.endsWith("_list") && Array.isArray(value);
   if (

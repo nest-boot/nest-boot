@@ -1,7 +1,7 @@
 import { defineEntity, type EntityCtor, p } from "@mikro-orm/core";
-import type { JSONType } from "zod";
 
 import type { WithCustomFields } from "../interfaces/with-custom-fields.interface.js";
+import type { JsonValue } from "../types/json-value.type.js";
 
 /**
  * Extends a MikroORM entity with a definition-ID keyed JSON document.
@@ -18,7 +18,7 @@ export function mixinCustomFields<
     properties: {
       customFields: p
         .json()
-        .$type<Record<string, JSONType>>()
+        .$type<Record<string, JsonValue>>()
         .defaultRaw("'{}'::jsonb")
         .onCreate(() => ({})),
     },

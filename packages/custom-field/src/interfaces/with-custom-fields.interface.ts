@@ -1,6 +1,7 @@
 import type { Opt } from "@mikro-orm/core";
-import type { JSONType } from "zod";
+
+import type { JsonValue } from "../types/json-value.type.js";
 
 export interface WithCustomFields {
-  customFields: Opt<Record<string, JSONType>>;
+  customFields: Opt<Record<string, JsonValue>>;
 }

@@ -1,9 +1,9 @@
 import { BadRequestException } from "@nestjs/common";
-import { z } from "zod";
 
 import type { CustomFieldType } from "../enums/custom-field-type.enum.js";
 import { customFieldValueSchemas } from "../schemas/custom-field-scalar.schema.js";
 import type { CustomFieldValidations } from "../types/custom-field-validations.type.js";
+import type { JsonValue } from "../types/json-value.type.js";
 import { getCustomFieldRuleViolation } from "./get-custom-field-rule-violation.util.js";
 
 /**
@@ -15,7 +15,7 @@ import { getCustomFieldRuleViolation } from "./get-custom-field-rule-violation.u
 export function validateValue(
   type: CustomFieldType,
   rules: CustomFieldValidations,
-  value: z.core.util.JSONType,
+  value: JsonValue,
 ): void {
   if (!customFieldValueSchemas[type].safeParse(value).success) {
     throw new BadRequestException(`Invalid ${type} value`);
