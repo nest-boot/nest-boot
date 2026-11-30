@@ -62,4 +62,34 @@ export class AuthAbility extends Ability<AbilityTuple, MongoQuery> {
       );
     }
   }
+
+  /**
+   * Checks for an explicit grant for the action across all records and fields of a resource type.
+   * @param action - Permission action to check.
+   * @param subjectType - Resource type in the current ability.
+   * @returns Whether an unrestricted grant permits the action.
+   */
+  canUnrestricted(action: string, subjectType: SubjectType): boolean {
+    // Rules are in priority order. A scoped allow is insufficient on its own,
+    // while a denial can restrict a lower-priority unrestricted grant.
+    const decisive = this.possibleRulesFor(action, subjectType).find(
+      (rule) =>
+        rule.inverted ||
+        (rule.conditions === undefined && rule.fields === undefined),
+    );
+    return decisive?.inverted === false;
+  }
+
+  /**
+   * Requires an explicit grant for the action across all records and fields of a resource type.
+   * @param action - Permission action to check.
+   * @param subjectType - Resource type in the current ability.
+   */
+  authorizeUnrestricted(action: string, subjectType: SubjectType): void {
+    if (!this.canUnrestricted(action, subjectType)) {
+      throw new ForbiddenException(
+        `You are not allowed to ${action} every record and field of this resource type`,
+      );
+    }
+  }
 }
