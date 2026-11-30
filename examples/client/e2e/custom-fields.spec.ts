@@ -41,6 +41,8 @@ test("creates issues and projects with required workspace field values", async (
   await graphqlRequest(
     page.request,
     `mutation {
+    estimates: createCustomFieldDefinition(input: {ownerType: ISSUE, name: "Estimates", key: "estimates", type: INTEGER_LIST, validations: {min: 1, max: 5}}) { id }
+    code: createCustomFieldDefinition(input: {ownerType: ISSUE, name: "Release code", key: "release_code", type: TEXT, validations: {regex: "^R[0-9]+$"}}) { id }
     createCustomFieldDefinition(input: {ownerType: ISSUE, name: "Read only field", key: "read_only", type: TEXT, writeRoles: []}) { id }
   }`,
     {},
@@ -57,6 +59,24 @@ test("creates issues and projects with required workspace field values", async (
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByLabel("Required field")).toBeFocused();
   await page.getByLabel("Required field").fill("0");
+  const estimates = page.getByLabel("Estimates", { exact: true });
+  const code = page.getByLabel("Release code", { exact: true });
+  await estimates.fill("2\n6");
+  await code.fill("bad");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(estimates).toHaveAccessibleDescription(
+    "Each number must be at most 5.",
+  );
+  await expect(code).toHaveAccessibleDescription(
+    "Enter a value matching ^R[0-9]+$.",
+  );
+  await estimates.fill("0");
+  await expect(estimates).toHaveAccessibleDescription(
+    "Each number must be at least 1.",
+  );
+  await estimates.fill("1\n5");
+  await code.fill("R7");
+  await expect(code).not.toHaveAttribute("aria-invalid", "true");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
     page.getByText("Issue with zero", { exact: true }),

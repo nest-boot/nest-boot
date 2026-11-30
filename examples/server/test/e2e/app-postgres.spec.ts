@@ -4049,6 +4049,43 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expect(filled.body.data.createProject.customField.value).toBe('S');
   });
 
+  it('accepts required custom fields from a service account with direct grants and rejects empty values', async () => {
+    const owner = await createAuthenticatedUser('Required field owner');
+    const workspace = await createWorkspace(owner, 'Required fields');
+    const scope = { workspaceId: workspace.id, cookies: owner.cookies };
+    const key = await createWorkspaceApiKey(owner, workspace.id, {
+      name: 'Project writer',
+      memberId: null,
+      permissions: ['PROJECT_MANAGEMENT__READ', 'PROJECT_MANAGEMENT__WRITE'],
+    });
+    const writer = { workspaceId: workspace.id, bearerToken: key.apiKey };
+    const definition = await gql(
+      'mutation { createCustomFieldDefinition(input:{ownerType:PROJECT, key:"codes", name:"Codes", type:TEXT_LIST, validations:{required:true}}) { id } }',
+      scope,
+    );
+    expectNoGraphQLErrors(definition);
+    const create =
+      'mutation($input:CreateProjectInput!){createProject(input:$input){id}}';
+    const input = {
+      name: 'Release',
+      customFields: [{ key: 'codes', value: ['A'] }],
+    };
+    const created = await gql(create, { ...writer, variables: { input } });
+    expectNoGraphQLErrors(created);
+    const id = created.body.data.createProject.id as string;
+    const rejected = await gql(
+      'mutation($id:ID!){updateProject(id:$id,input:{customFields:[{key:"codes",value:[]}]}){id}}',
+      { ...writer, variables: { id } },
+    );
+    expect(rejected.body.errors[0].extensions.code).toBe('BAD_REQUEST');
+    const read = await gql(
+      'query($id:ID!){project(id:$id){customField(key:"codes"){value}}}',
+      { ...writer, variables: { id } },
+    );
+    expectNoGraphQLErrors(read);
+    expect(read.body.data.project.customField.value).toEqual(['A']);
+  });
+
   it('enforces workspace role restrictions on Project custom fields through GraphQL', async () => {
     const owner = await createAuthenticatedUser('Role policy owner');
     const member = await createAuthenticatedUser('Role policy member');

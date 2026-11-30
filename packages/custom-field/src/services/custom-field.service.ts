@@ -7,7 +7,7 @@ import {
   AuthContext,
   authorize,
   getAuthAbility,
-  WorkspaceRole,
+  type WorkspaceRole,
 } from "@nest-boot/auth";
 import {
   BadRequestException,
@@ -33,6 +33,7 @@ import type { CustomFieldChange } from "../types/custom-field-change.type.js";
 import type { CustomFieldOwnerClass } from "../types/custom-field-owner-class.type.js";
 import { describeCustomField } from "../utils/describe-custom-field.util.js";
 import { getActiveWorkspaceRoles } from "../utils/get-active-workspace-roles.util.js";
+import { getCustomFieldRuleViolation } from "../utils/get-custom-field-rule-violation.util.js";
 import { parseCustomFieldInput } from "../utils/parse-custom-field-input.util.js";
 import { parseValidations } from "../utils/parse-validations.util.js";
 import { validateValue } from "../utils/validate-value.util.js";
@@ -143,14 +144,9 @@ export class CustomFieldService {
     if (readRoles && writeRoles?.some((role) => !readRoles.includes(role))) {
       throw new BadRequestException("writeRoles must be a subset of readRoles");
     }
-    const writable = writeRoles ?? readRoles;
-    if (
-      validations.required &&
-      writable &&
-      Object.values(WorkspaceRole).some((role) => !writable.includes(role))
-    ) {
+    if (validations.required && (readRoles != null || writeRoles != null)) {
       throw new BadRequestException(
-        "Required custom fields must be writable by all workspace roles",
+        "Required custom fields must have unrestricted readRoles and writeRoles",
       );
     }
   }
@@ -364,7 +360,14 @@ export class CustomFieldService {
       }
     }
     for (const d of defs) {
-      if (d.validations.required && !values.has(d.id)) {
+      if (
+        d.validations.required &&
+        getCustomFieldRuleViolation(
+          d.type,
+          { required: true },
+          values.get(d.id),
+        )
+      ) {
         throw new BadRequestException(
           `Missing required custom field: ${d.key}`,
         );

@@ -1,4 +1,6 @@
 import { useQuery } from "@apollo/client/react";
+import { getCustomFieldRuleViolation } from "@nest-boot/custom-field/value-rules";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
@@ -32,7 +34,6 @@ const definitionsQuery = graphql(`
   }
 `);
 
-type Definition = CreateFormCustomFieldsQuery["customFieldDefinitions"][number];
 const ownerSubjects: Record<CustomFieldOwnerType, string> = {
   ISSUE: "Issue",
   PROJECT: "Project",
@@ -41,14 +42,46 @@ const validationSchema = z.object({
   required: z.boolean().optional(),
   min: z.number().optional(),
   max: z.number().optional(),
+  regex: z.string().optional(),
   options: z.array(z.object({ id: z.string(), label: z.string() })).optional(),
 });
+
+type Definition = Omit<
+  CreateFormCustomFieldsQuery["customFieldDefinitions"][number],
+  "validations"
+> & {
+  validations: z.infer<typeof validationSchema>;
+};
+type ValueError =
+  | NonNullable<ReturnType<typeof getCustomFieldRuleViolation>>
+  | "invalid";
+
+function readField(definition: Definition, inputs: Array<string>) {
+  try {
+    const { type, validations } = definition;
+    const value =
+      type === "TEXT_LIST" && validations.options
+        ? inputs.length
+          ? inputs
+          : undefined
+        : parseCustomFieldValue(type, inputs[0] ?? "");
+    const error = getCustomFieldRuleViolation(
+      type.toLowerCase() as Lowercase<CustomFieldType>,
+      validations,
+      value,
+    );
+    return { value, error };
+  } catch {
+    return { value: undefined, error: "invalid" as const };
+  }
+}
 
 export function useCreateCustomFields(
   workspace: string,
   ownerType: CustomFieldOwnerType,
   editing: boolean,
 ) {
+  const [errors, setErrors] = useState<Record<string, ValueError | null>>({});
   const ability = useAbility();
   const subject = ownerSubjects[ownerType];
   const canFill =
@@ -62,33 +95,48 @@ export function useCreateCustomFields(
   const { roles } = useAuthWorkspaceMemberContext();
   const definitions = !canFill
     ? []
-    : query.data?.customFieldDefinitions.filter(
-        ({ readRoles, writeRoles }) =>
-          (readRoles == null ||
-            readRoles.some((role) => roles.includes(role))) &&
-          (writeRoles == null ||
-            writeRoles.some((role) => roles.includes(role))),
-      );
+    : query.data?.customFieldDefinitions
+        .filter(
+          ({ readRoles, writeRoles }) =>
+            (readRoles == null ||
+              readRoles.some((role) => roles.includes(role))) &&
+            (writeRoles == null ||
+              writeRoles.some((role) => roles.includes(role))),
+        )
+        .map((field) => ({
+          ...field,
+          validations: validationSchema.parse(field.validations),
+        }));
   const ready = editing || (!!definitions && !query.loading && !query.error);
-  function values(data: FormData): Array<CustomFieldValueInput> {
+  function validate(definition: Definition, inputs: Array<string>) {
+    const { error } = readField(definition, inputs);
+    setErrors((previous) =>
+      previous[definition.id] === error
+        ? previous
+        : { ...previous, [definition.id]: error },
+    );
+  }
+  function values(data: FormData): Array<CustomFieldValueInput> | null {
     if (!ready || !definitions)
       throw new Error("Field definitions unavailable");
     const fields: Array<CustomFieldValueInput> = [];
+    const invalid: Record<string, ValueError> = {};
     for (const definition of definitions) {
-      const inputs = data.getAll(definition.id).map(String);
-      const value =
-        definition.type === "TEXT_LIST" && definition.validations.options
-          ? inputs.length
-            ? inputs
-            : undefined
-          : parseCustomFieldValue(definition.type, inputs[0] ?? "");
-      if (value !== undefined)
+      const { value, error } = readField(
+        definition,
+        data.getAll(definition.id).map(String),
+      );
+      if (error) invalid[definition.id] = error;
+      else if (value !== undefined)
         fields.push({ definitionId: definition.id, value });
     }
-    return fields;
+    setErrors(invalid);
+    return Object.keys(invalid).length ? null : fields;
   }
   return {
     definitions,
+    errors,
+    validate,
     ready,
     error: query.error,
     retry: () => query.refetch(),
@@ -120,21 +168,43 @@ export function CustomFieldInputs({
   return (
     <div className="col-span-full grid gap-4">
       {fields.definitions.map((definition) => (
-        <CustomFieldInput key={definition.id} definition={definition} />
+        <CustomFieldInput
+          key={definition.id}
+          definition={definition}
+          error={fields.errors[definition.id]}
+          validate={fields.validate}
+        />
       ))}
     </div>
   );
 }
 
-function CustomFieldInput({ definition }: { definition: Definition }) {
+function CustomFieldInput({
+  definition,
+  error,
+  validate,
+}: {
+  definition: Definition;
+  error?: ValueError | null;
+  validate: (definition: Definition, inputs: Array<string>) => void;
+}) {
   const { t } = useTranslation("common");
   const { id, name, type, description } = definition;
-  const rules = validationSchema.parse(definition.validations);
+  const rules = definition.validations;
+  const messages = {
+    invalid: () => t("custom_fields.invalid"),
+    required: () => t("custom_fields.required"),
+    min: () => t("custom_fields.min", { min: rules.min }),
+    max: () => t("custom_fields.max", { max: rules.max }),
+    regex: () => t("custom_fields.regex", { regex: rules.regex }),
+    options: () => t("custom_fields.options"),
+  };
   const props = {
     name: id,
     label: name,
     required: rules.required,
     description: description ?? undefined,
+    error: error ? messages[error]() : undefined,
   };
   if (type === "BOOLEAN" || rules.options) {
     const multiple = type === "TEXT_LIST";
@@ -149,21 +219,18 @@ function CustomFieldInput({ definition }: { definition: Definition }) {
     if (!multiple && !rules.required)
       items.unshift({ value: "", label: t("custom_fields.select") });
     return (
-      <Select<string, boolean>
-        {...props}
-        items={items}
-        multiple={multiple}
-        placeholder={t("custom_fields.select")}
-      />
+      <div onInvalidCapture={() => validate(definition, [])}>
+        <Select<string, boolean>
+          {...props}
+          items={items}
+          onValueChange={(value) =>
+            validate(definition, Array.isArray(value) ? value : [value ?? ""])
+          }
+          multiple={multiple}
+          placeholder={t("custom_fields.select")}
+        />
+      </div>
     );
-  }
-  function validate(input: HTMLInputElement | HTMLTextAreaElement) {
-    try {
-      parseCustomFieldValue(type, input.value);
-      input.setCustomValidity("");
-    } catch {
-      input.setCustomValidity(t("custom_fields.invalid"));
-    }
   }
   if (type === "TEXTAREA" || type === "JSON" || type.endsWith("_LIST")) {
     const hint =
@@ -178,7 +245,8 @@ function CustomFieldInput({ definition }: { definition: Definition }) {
       <Textarea
         {...props}
         description={[description, hint].filter(Boolean).join(" ")}
-        onChange={(event) => validate(event.currentTarget)}
+        onInvalid={(event) => validate(definition, [event.currentTarget.value])}
+        onChange={(event) => validate(definition, [event.currentTarget.value])}
       />
     );
   }
@@ -197,7 +265,8 @@ function CustomFieldInput({ definition }: { definition: Definition }) {
       max={rules.max}
       step={type === "INTEGER" ? 1 : "any"}
       placeholder={type === "MONEY" ? "19.99 USD" : undefined}
-      onChange={(event) => validate(event.currentTarget)}
+      onInvalid={(event) => validate(definition, [event.currentTarget.value])}
+      onChange={(event) => validate(definition, [event.currentTarget.value])}
     />
   );
 }

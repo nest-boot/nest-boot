@@ -758,12 +758,11 @@ function IssueEditor({
             priority: Number(formValue(values, "priority")),
           };
           if (issue) await update({ variables: { id: issue.id, input } });
-          else
-            await create({
-              variables: {
-                input: { ...input, customFields: fields.values(values) },
-              },
-            });
+          else {
+            const customFields = fields.values(values);
+            if (!customFields) return;
+            await create({ variables: { input: { ...input, customFields } } });
+          }
           await onSaved();
         });
       }}

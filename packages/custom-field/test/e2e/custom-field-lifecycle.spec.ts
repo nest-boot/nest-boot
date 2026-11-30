@@ -250,6 +250,18 @@ it("validates the resulting role policy before storing a new definition or patch
   await expect(
     service.createDefinition({ ...input, writeRoles: ["unknown"] }),
   ).rejects.toMatchObject({ status: 400 });
+  for (const policy of [
+    { readRoles: Object.values(WorkspaceRole) },
+    { writeRoles: Object.values(WorkspaceRole) },
+  ]) {
+    await expect(
+      service.createDefinition({
+        ...definitionInput,
+        ...policy,
+        validations: { required: true },
+      }),
+    ).rejects.toMatchObject({ status: 400 });
+  }
   const d = await service.createDefinition(input);
   await expect(
     service.updateDefinition({ id: d.id, readRoles: [] }),

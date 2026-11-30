@@ -64,9 +64,11 @@ export function ProjectForm({
             await update({ variables: { id: project.id, input } });
             await onSaved(project.id);
           } else {
+            const customFields = fields.values(data);
+            if (!customFields) return;
             const { data: created } = await create({
               variables: {
-                input: { ...input, customFields: fields.values(data) },
+                input: { ...input, customFields },
               },
             });
             if (created) await onSaved(created.createProject.id);

@@ -98,7 +98,7 @@ Reading a value requires read access to the resource instance and a matching rol
 Setting or clearing a value also requires create or update access to that instance and a matching role when `writeRoles` is set.
 For example, `writeRoles: [OWNER, ADMIN]` allows other members to read the value.
 An unreadable value resolves to `null`. A denied write rejects the entire mutation.
-Required definitions must allow every registered workspace role to supply a value.
+Required fields use `null` for both role lists so service accounts with direct resource permissions can also fill them. Required text and list fields need a nonempty value. Numeric zero and boolean false are valid.
 The Issue and Project creation forms load the selected workspace’s definitions and submit the supplied values with the resource.
 
 Pass `customFields: [{ key, value }]` on the resource’s create or update mutation.

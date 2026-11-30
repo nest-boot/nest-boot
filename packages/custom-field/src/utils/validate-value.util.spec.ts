@@ -12,7 +12,13 @@ it("validates scalar and list values using the same rules", () => {
   }).not.toThrow();
   expect(() => {
     validateValue(T.TEXT_LIST, rules, ["Alpha"]);
-  }).toThrow();
+  }).toThrow("regex");
+  expect(() => {
+    validateValue(T.TEXT_LIST, rules, ["b"]);
+  }).toThrow("options");
+  expect(() => {
+    validateValue(T.INTEGER_LIST, { min: 1 }, [0]);
+  }).toThrow("min");
   expect(() => {
     validateValue(T.INTEGER_LIST, { min: 1, max: 5 }, [1, 6]);
   }).toThrow();
@@ -107,4 +113,21 @@ it("enforces decimal range and precision and safe integer bounds", () => {
       validateValue(T.DECIMAL, {}, value);
     }).toThrow();
   }
+});
+
+it("requires nonempty text and lists while preserving valid falsy and JSON values", () => {
+  for (const [type, value] of [
+    [T.TEXT, ""],
+    [T.TEXTAREA, ""],
+    [T.INTEGER_LIST, []],
+  ] satisfies [T, string | number[]][]) {
+    expect(() => {
+      validateValue(type, { required: true }, value);
+    }).toThrow("required");
+    validateValue(type, {}, value);
+  }
+  validateValue(T.INTEGER, { required: true }, 0);
+  validateValue(T.BOOLEAN, { required: true }, false);
+  validateValue(T.JSON, { required: true }, []);
+  validateValue(T.JSON, { required: true }, "");
 });
