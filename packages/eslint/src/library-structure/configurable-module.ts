@@ -98,7 +98,9 @@ export const configurableModule: TSESLint.RuleModule<
             ".constants.ts",
           );
           for (const statement of node.body) {
-            if (statement.type === AST.ImportDeclaration) {continue;}
+            if (statement.type === AST.ImportDeclaration) {
+              continue;
+            }
             const declaration =
               statement.type === AST.ExportNamedDeclaration &&
               statement.declaration;
@@ -108,8 +110,9 @@ export const configurableModule: TSESLint.RuleModule<
               declaration.declarations.every((item) =>
                 builderDeclarations.has(item),
               )
-            )
-              {continue;}
+            ) {
+              continue;
+            }
             context.report({
               node: statement,
               messageId: "definitionOnly",
