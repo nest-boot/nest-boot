@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { findInvalidJsonString } from "../utils/find-invalid-json-string.util.js";
+import { customFieldJsonSchema } from "./custom-field-json.schema.js";
 import { postgresStringSchema } from "./postgres-string.schema.js";
 
 const utf8 = new TextEncoder();
@@ -31,8 +32,7 @@ export const scalarSchemas = {
       currency: z.string().regex(/^[A-Z]{3}$/),
     })
     .refine((value) => serializedSize(value) <= 64 * 1024),
-  json: z
-    .json()
+  json: customFieldJsonSchema
     .superRefine((value, ctx) => {
       const path = findInvalidJsonString(value);
       if (path) {
