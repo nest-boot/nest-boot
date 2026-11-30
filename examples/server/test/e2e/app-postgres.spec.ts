@@ -4231,6 +4231,69 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     );
   });
 
+  it('enforces one JSON depth limit for literal and variable custom field values', async () => {
+    const user = await createAuthenticatedUser('JSON field owner');
+    const workspace = await createWorkspace(user, 'JSON depth');
+    const scope = { cookies: user.cookies, workspaceId: workspace.id };
+    expectNoGraphQLErrors(
+      await gql(
+        'mutation { createCustomFieldDefinition(input: { ownerType: PROJECT, key: "data", name: "Data", type: JSON }) { id } }',
+        scope,
+      ),
+    );
+    let literal = '1';
+    let value: unknown = 1;
+    for (let level = 0; level < 16; level++) {
+      literal = `[${literal}]`;
+      value = [value];
+    }
+    const mutation = (expression: string, declaration = '') =>
+      `mutation${declaration} { createProject(input: { name: "JSON project", customFields: [{ key: "data", value: ${expression} }] }) { customField(key: "data") { value } } }`;
+    const input = '($value: CustomFieldJSON!)';
+    const plain = await gql(mutation(literal), scope);
+    const variable = await gql(mutation('$value', input), {
+      ...scope,
+      variables: { value },
+    });
+    const mixed = await gql(mutation('[[$value]]', input), {
+      ...scope,
+      variables: { value: 1 },
+    });
+    for (const result of [plain, variable, mixed]) {
+      expectNoGraphQLErrors(result);
+    }
+    expect(plain.body.data.createProject.customField.value).toEqual(value);
+    expect(variable.body.data.createProject.customField.value).toEqual(value);
+    expect(mixed.body.data.createProject.customField.value).toEqual([[1]]);
+
+    const message = 'JSON nesting exceeds 16 levels';
+    const invalidLiteral = await gql(mutation(`[${literal}]`), scope);
+    expect(invalidLiteral.body.errors).toMatchObject([
+      { message, extensions: { code: 'GRAPHQL_VALIDATION_FAILED' } },
+    ]);
+    for (const result of [
+      await gql(mutation('$value', input), {
+        ...scope,
+        variables: { value: [value] },
+      }),
+      await gql(mutation('[$value]', input), {
+        ...scope,
+        variables: { value },
+      }),
+    ]) {
+      expect(result.body.errors).toMatchObject([
+        {
+          extensions: {
+            code: 'BAD_USER_INPUT',
+            validationErrors: [
+              { field: ['customFields', 0, 'value'], message },
+            ],
+          },
+        },
+      ]);
+    }
+  });
+
   it('isolates custom fields by workspace and owner type and applies patches atomically', async () => {
     const user = await createAuthenticatedUser('Custom field owner');
     const alpha = await createWorkspace(user, 'Custom fields alpha');

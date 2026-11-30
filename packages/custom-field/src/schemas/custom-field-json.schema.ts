@@ -1,14 +1,16 @@
 import { z } from "zod";
 
+import {
+  CUSTOM_FIELD_JSON_DEPTH_ERROR,
+  CUSTOM_FIELD_MAX_JSON_DEPTH,
+} from "../custom-field.constants.js";
 import { isWithinJsonDepth } from "../utils/is-within-json-depth.util.js";
 
-const maxDepth = 16;
-
 export const customFieldJsonSchema = z.preprocess((value, ctx) => {
-  if (!isWithinJsonDepth(value, maxDepth)) {
+  if (!isWithinJsonDepth(value, CUSTOM_FIELD_MAX_JSON_DEPTH)) {
     ctx.addIssue({
       code: "custom",
-      message: `JSON nesting exceeds ${String(maxDepth)} levels`,
+      message: CUSTOM_FIELD_JSON_DEPTH_ERROR,
     });
     return z.NEVER;
   }
