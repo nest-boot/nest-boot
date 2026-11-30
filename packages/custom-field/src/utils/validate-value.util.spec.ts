@@ -209,7 +209,7 @@ it.each([
   ],
 ])("rejects forbidden keys at their decoded path (%s)", (input, path) => {
   expect(() => validateValue(T.JSON, {}, input)).toThrow(
-    `Invalid json value at ${path}: Forbidden JSON key`,
+    `Invalid json value at ${path}: This JSON key is reserved`,
   );
 });
 

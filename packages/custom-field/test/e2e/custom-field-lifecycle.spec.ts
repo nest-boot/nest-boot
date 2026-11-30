@@ -434,7 +434,18 @@ it("rejects invalid database strings before storing a definition or owner value"
   await expect(
     service.updateDefinition({ id: definition.id, description: "\uDC00" }),
   ).rejects.toMatchObject({ status: 400 });
-  for (const value of [{ nested: ["\uD800"] }, { nested: [{ "k\0": true }] }]) {
+  for (const [value, path, message] of [
+    [
+      { nested: ["\uD800"] },
+      ["nested", 0],
+      "JSON strings must contain valid Unicode and cannot include U+0000",
+    ],
+    [
+      { nested: [{ "k\0": true }] },
+      ["nested", 0, "k\0"],
+      "JSON keys must contain valid Unicode and cannot include U+0000",
+    ],
+  ] as const) {
     await expect(
       em.transactional((tx) =>
         service.apply(tx, issue, "update", [
@@ -443,7 +454,7 @@ it("rejects invalid database strings before storing a definition or owner value"
       ),
     ).rejects.toMatchObject({
       status: 400,
-      message: expect.stringContaining('at ["nested",0'),
+      message: `Invalid json value at ${JSON.stringify(path)}: ${message}`,
     });
   }
 });

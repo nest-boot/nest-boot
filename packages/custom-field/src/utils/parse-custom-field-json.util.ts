@@ -35,19 +35,21 @@ export function parseCustomFieldJson(input: string, ctx: z.RefinementCtx) {
           let message: string | undefined;
           if (token.name === "keyValue") {
             if (!isPostgresString(token.value)) {
-              message = "Invalid PostgreSQL JSON key";
+              message =
+                "JSON keys must contain valid Unicode and cannot include U+0000";
             } else if (
               token.value === "__proto__" ||
               (token.value === "prototype" &&
                 assembler.path.at(-1) === "constructor")
             ) {
-              message = "Forbidden JSON key";
+              message = "This JSON key is reserved";
             }
           } else if (
             token.name === "stringValue" &&
             !isPostgresString(token.value)
           ) {
-            message = "Invalid PostgreSQL JSON string";
+            message =
+              "JSON strings must contain valid Unicode and cannot include U+0000";
           } else if (
             token.name === "numberValue" &&
             !Number.isFinite(Number(token.value))
