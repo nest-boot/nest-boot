@@ -183,25 +183,28 @@ export class CustomFieldService {
     validations,
     ...fields
   }: UpdateCustomFieldDefinitionInput) {
-    return await this.em.transactional(async (em) => {
-      const d = await this.lockManagedDefinition(id, em);
-      const patch = {
-        ...parseCustomFieldInput(
-          customFieldDefinitionSchema.partial(),
-          Object.fromEntries(
-            Object.entries(fields).filter(([, value]) => value !== undefined),
+    return await this.em.transactional(
+      async (em) => {
+        const d = await this.lockManagedDefinition(id, em);
+        const patch = {
+          ...parseCustomFieldInput(
+            customFieldDefinitionSchema.partial(),
+            Object.fromEntries(
+              Object.entries(fields).filter(([, value]) => value !== undefined),
+            ),
           ),
-        ),
-        validations:
-          validations === undefined
-            ? d.validations
-            : parseValidations(d.type, validations ?? {}),
-      };
-      this.validateAccess({ ...d, ...patch });
-      Object.assign(d, patch);
-      await this.saveDefinition(em, d);
-      return d;
-    });
+          validations:
+            validations === undefined
+              ? d.validations
+              : parseValidations(d.type, validations ?? {}),
+        };
+        this.validateAccess({ ...d, ...patch });
+        Object.assign(d, patch);
+        await this.saveDefinition(em, d);
+        return d;
+      },
+      { clear: true },
+    );
   }
   async deleteDefinition(id: string) {
     return await this.em.transactional(async (em) => {

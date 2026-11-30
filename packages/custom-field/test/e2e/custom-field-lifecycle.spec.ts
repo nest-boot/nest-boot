@@ -186,6 +186,28 @@ it("pages definitions in position and ID order and combines key filters with sea
   ).toEqual([]);
 });
 
+it("keeps the caller's definition unchanged after a conflicting rename", async () => {
+  const { em, service, definitionInput } = await fixture();
+  const estimate = await service.createDefinition(definitionInput);
+  const priority = await service.createDefinition({
+    ...definitionInput,
+    key: "priority",
+    name: "Priority",
+  });
+
+  await expect(
+    service.updateDefinition({ id: priority.id, key: estimate.key }),
+  ).rejects.toMatchObject({ status: 409 });
+  const stored = await em
+    .fork()
+    .findOneOrFail(CustomFieldDefinition, priority.id);
+  expect(stored.key).toBe("priority");
+  expect(priority.key).toBe("priority");
+
+  await service.updateDefinition({ id: priority.id, key: "urgency" });
+  expect(priority.key).toBe("urgency");
+});
+
 it("creates, patches, renames and clears a persisted custom field", async () => {
   const { em, issue, service, resolver, fields, definitionInput } =
     await fixture();
