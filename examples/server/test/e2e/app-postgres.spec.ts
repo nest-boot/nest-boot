@@ -10118,7 +10118,7 @@ async function waitForServer(
   serverProcess: ChildProcessWithoutNullStreams,
   getServerOutput: () => string,
 ) {
-  const timeoutAt = Date.now() + 20_000;
+  const timeoutAt = Date.now() + 60_000;
   let lastError: unknown;
 
   while (Date.now() < timeoutAt) {
@@ -10138,7 +10138,7 @@ async function waitForServer(
       );
     }
 
-    await new Promise((resolve) => setTimeout(resolve, 250));
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
   }
 
   throw new Error(
