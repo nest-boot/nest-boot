@@ -7,6 +7,7 @@ describe("custom field create inputs", () => {
   it.each<[CustomFieldType, string, unknown]>([
     ["TEXT", "", undefined],
     ["TEXT", "007", "007"],
+    ["URL", "mailto:test@example.org", "mailto:test@example.org"],
     ["TEXTAREA", "one\ntwo", "one\ntwo"],
     ["BOOLEAN", "false", false],
     ["INTEGER", "0", 0],
@@ -27,6 +28,9 @@ describe("custom field create inputs", () => {
   });
   it.each<[CustomFieldType, string]>([
     ["JSON", "null"],
+    ["TEXT_LIST", Array(129).fill("x").join("\n")],
+    ["DECIMAL", "0.0000000001"],
+    ["URL", "ftp://example.org"],
     ["INTEGER_LIST", "1.5"],
     ["DATE_LIST", "2026-02-31"],
     ["MONEY", "1.25"],

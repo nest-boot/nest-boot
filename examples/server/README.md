@@ -102,6 +102,12 @@ specific resource and its `customFields` property in the selected workspace.
 Deleting a definition hides its values immediately. The custom field module’s
 hourly cleanup job removes those stored values when the schedule worker runs.
 
+Field limits follow [Shopify metafield limits](https://shopify.dev/docs/apps/build/metafields/metafield-limits).
+Text fields accept 64 KiB of UTF-8, URLs 2 KiB, and serialized JSON 128 KiB.
+Lists allow up to 128 items and 2 MiB of compact JSON, with the scalar limit applied to each item.
+Integers use JavaScript’s safe integer range. Decimal fields use JSON numbers with at most
+13 integer digits and 9 fractional digits, subject to JavaScript number precision.
+
 Markdown image promotion creates a File and validates its required fields. If
 your workspace requires a File custom field, use `createFile` to supply its value,
 then insert the returned file URL into the issue description or comment.

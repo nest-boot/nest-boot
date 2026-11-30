@@ -1,17 +1,55 @@
 import { z } from "zod";
 
+const utf8 = new TextEncoder();
+const text = z
+  .string()
+  .refine((value) => utf8.encode(value).length <= 64 * 1024);
+const serializedSize = (value: unknown) =>
+  utf8.encode(JSON.stringify(value)).length;
+
 export const scalarSchemas = {
-  text: z.string().max(4096),
-  textarea: z.string().max(65536),
+  text: text.refine((value) => !/[\r\n]/.test(value)),
+  textarea: text,
   integer: z.int(),
-  decimal: z.number(),
+  decimal: z
+    .number()
+    .gt(-1e13)
+    .lt(1e13)
+    .refine((value) => Number(value.toFixed(9)) === value),
   boolean: z.boolean(),
   date: z.iso.date(),
-  datetime: z.iso.datetime({ offset: true }),
-  url: z.httpUrl(),
-  money: z.strictObject({
-    amount: z.string().regex(/^-?\d+(?:\.\d+)?$/),
-    currency: z.string().regex(/^[A-Z]{3}$/),
-  }),
-  json: z.json(),
+  datetime: z.iso.datetime({ offset: true }).pipe(text),
+  url: z
+    .string()
+    .refine((value) => utf8.encode(value).length <= 2048)
+    .pipe(z.url({ protocol: /^(https?|mailto|sms|tel)$/ })),
+  money: z
+    .strictObject({
+      amount: z.string().regex(/^-?\d+(?:\.\d+)?$/),
+      currency: z.string().regex(/^[A-Z]{3}$/),
+    })
+    .refine((value) => serializedSize(value) <= 64 * 1024),
+  json: z.json().refine((value) => serializedSize(value) <= 128 * 1024),
+};
+
+/**
+ * Applies the item count and encoded size limits to the whole list.
+ * @param item - Schema enforcing each item's scalar limits.
+ * @returns The bounded list schema.
+ */
+function list<T extends z.ZodType>(item: T) {
+  return z
+    .array(item)
+    .max(128)
+    .refine((value) => serializedSize(value) <= 2 * 1024 * 1024);
+}
+
+export const customFieldValueSchemas = {
+  ...scalarSchemas,
+  text_list: list(scalarSchemas.text),
+  integer_list: list(scalarSchemas.integer),
+  decimal_list: list(scalarSchemas.decimal),
+  date_list: list(scalarSchemas.date),
+  datetime_list: list(scalarSchemas.datetime),
+  url_list: list(scalarSchemas.url),
 };

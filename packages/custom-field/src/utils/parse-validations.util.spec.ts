@@ -31,6 +31,13 @@ it.each([T.TEXT, T.TEXT_LIST])("allows up to 128 options for %s", (type) => {
 });
 
 it("rejects invalid definition rules before a value is written", () => {
+  expect(() =>
+    parseValidations(T.INTEGER, { min: Number.MAX_SAFE_INTEGER + 1 }),
+  ).toThrow();
+  expect(() => parseValidations(T.DECIMAL, { max: 1e13 })).toThrow();
+  expect(() =>
+    parseValidations(T.TEXT, { options: [{ id: "a\nb", label: "Two lines" }] }),
+  ).toThrow();
   expect(() => parseValidations(T.TEXT, { regex: "[" })).toThrow();
   expect(() => parseValidations(T.INTEGER, { min: 5, max: 1 })).toThrow();
   expect(() =>

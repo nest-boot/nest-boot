@@ -3,9 +3,8 @@ import { RE2JS } from "re2js";
 import { z } from "zod";
 
 import type { CustomFieldType } from "../enums/custom-field-type.enum.js";
-import { scalarSchemas } from "../schemas/custom-field-scalar.schema.js";
+import { customFieldValueSchemas } from "../schemas/custom-field-scalar.schema.js";
 import type { CustomFieldValidations } from "../types/custom-field-validations.type.js";
-import { getCustomFieldScalar } from "./get-custom-field-scalar.util.js";
 
 /**
  * Checks a non-null field value before it enters the JSON document.
@@ -18,10 +17,8 @@ export function validateValue(
   rules: CustomFieldValidations,
   value: z.core.util.JSONType,
 ): void {
-  const base = getCustomFieldScalar(type);
-  const schema = scalarSchemas[base];
   const list = type.endsWith("_list");
-  if (!(list ? z.array(schema).max(256) : schema).safeParse(value).success) {
+  if (!customFieldValueSchemas[type].safeParse(value).success) {
     throw new BadRequestException(`Invalid ${type} value`);
   }
   const pattern =

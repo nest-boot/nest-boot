@@ -4050,6 +4050,38 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expect(filled.body.data.createProject.customField.value).toBe('S');
   });
 
+  it('writes a custom field list at its byte limit through GraphQL', async () => {
+    const user = await createAuthenticatedUser('Custom field list size');
+    const workspace = await createWorkspace(user, 'Custom field list size');
+    const scope = { cookies: user.cookies, workspaceId: workspace.id };
+    const definition = await gql(
+      'mutation { createCustomFieldDefinition(input:{ownerType:PROJECT, type:TEXT_LIST, key:"notes", name:"Notes"}) { id } }',
+      scope,
+    );
+    expectNoGraphQLErrors(definition);
+    const values = Array.from({ length: 32 }, () => 'x'.repeat(65536));
+    values[0] = values[0].slice(97);
+    const create = () =>
+      gql(
+        'mutation($input: CreateProjectInput!) { createProject(input:$input) { id } }',
+        {
+          ...scope,
+          variables: {
+            input: {
+              name: 'Large list',
+              customFields: [{ key: 'notes', value: values }],
+            },
+          },
+        },
+      );
+    expectNoGraphQLErrors(await create());
+    values[0] += 'x';
+    const rejected = await create();
+    expect(rejected.body.errors?.[0].message).toContain(
+      'Invalid text_list value',
+    );
+  });
+
   it('isolates custom fields by workspace and owner type and applies patches atomically', async () => {
     const user = await createAuthenticatedUser('Custom field owner');
     const alpha = await createWorkspace(user, 'Custom fields alpha');

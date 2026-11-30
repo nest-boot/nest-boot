@@ -38,3 +38,73 @@ it("validates scalar and list values using the same rules", () => {
     validateValue(T.MONEY, {}, { currency: "CNY", amount: 10 });
   }).toThrow();
 });
+
+it("counts UTF-8 bytes for text, URLs and serialized JSON", () => {
+  const text = "é".repeat(32768);
+  const json = { text: "é".repeat((131072 - 12) / 2) + "x" };
+  const url = "https://example.org/".padEnd(2048, "a");
+  for (const type of [T.TEXT, T.TEXTAREA]) {
+    validateValue(type, {}, text);
+    expect(() => {
+      validateValue(type, {}, text + "x");
+    }).toThrow();
+  }
+  validateValue(T.JSON, {}, json);
+  expect(() => {
+    validateValue(T.JSON, {}, { text: json.text + "x" });
+  }).toThrow();
+  validateValue(T.URL, {}, url);
+  expect(() => {
+    validateValue(T.URL_LIST, {}, [url + "x"]);
+  }).toThrow();
+  for (const uri of [
+    "mailto:test@example.org",
+    "tel:+12025550100",
+    "sms:+12025550100",
+  ]) {
+    validateValue(T.URL, {}, uri);
+  }
+  expect(() => {
+    validateValue(T.URL, {}, "ftp://example.org");
+  }).toThrow();
+  expect(() => {
+    validateValue(T.TEXT, {}, "a\nb");
+  }).toThrow();
+  validateValue(T.TEXTAREA, {}, "a\nb");
+});
+
+it("enforces list count, item size and total serialized size independently", () => {
+  const items: string[] = Array.from({ length: 128 }, () => "x");
+  validateValue(T.TEXT_LIST, {}, items);
+  expect(() => {
+    validateValue(T.TEXT_LIST, {}, [...items, "x"]);
+  }).toThrow();
+  expect(() => {
+    validateValue(T.TEXT_LIST, {}, ["x".repeat(65537)]);
+  }).toThrow();
+  const full = "x".repeat(65536);
+  const list = Array.from({ length: 32 }, () => full);
+  // The 32 JSON strings have 97 bytes of delimiters in total.
+  list[0] = full.slice(97);
+  validateValue(T.TEXT_LIST, {}, list);
+  list[0] += "x";
+  expect(() => {
+    validateValue(T.TEXT_LIST, {}, list);
+  }).toThrow();
+});
+
+it("enforces decimal range and precision and safe integer bounds", () => {
+  validateValue(T.INTEGER_LIST, {}, [
+    Number.MIN_SAFE_INTEGER,
+    Number.MAX_SAFE_INTEGER,
+  ]);
+  expect(() => {
+    validateValue(T.INTEGER, {}, Number.MAX_SAFE_INTEGER + 1);
+  }).toThrow();
+  validateValue(T.DECIMAL_LIST, {}, [-9999999999999, 1e-9, 1.234567891]);
+  for (const value of [-1e13, 1e13, 1e-10, 1.2345678912]) {
+    expect(() => {
+      validateValue(T.DECIMAL, {}, value);
+    }).toThrow();
+  }
+});

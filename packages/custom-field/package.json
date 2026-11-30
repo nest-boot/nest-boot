@@ -96,6 +96,10 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./value-schemas": {
+      "types": "./dist/schemas/custom-field-scalar.schema.d.ts",
+      "import": "./dist/schemas/custom-field-scalar.schema.js"
+    },
     "./package.json": "./package.json"
   },
   "dependencies": {

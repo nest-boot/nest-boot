@@ -156,7 +156,6 @@ function CustomFieldInput({ definition }: { definition: Definition }) {
     return (
       <Textarea
         {...props}
-        maxLength={type === "TEXTAREA" ? 65536 : undefined}
         description={[description, hint].filter(Boolean).join(" ")}
         onChange={(event) => validate(event.currentTarget)}
       />
@@ -175,7 +174,6 @@ function CustomFieldInput({ definition }: { definition: Definition }) {
       type={inputTypes[type] ?? "text"}
       min={rules.min}
       max={rules.max}
-      maxLength={type === "TEXT" ? 4096 : undefined}
       step={type === "INTEGER" ? 1 : "any"}
       placeholder={type === "MONEY" ? "19.99 USD" : undefined}
       onChange={(event) => validate(event.currentTarget)}

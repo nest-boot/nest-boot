@@ -2,6 +2,7 @@ import { BadRequestException } from "@nestjs/common";
 import { RE2JS } from "re2js";
 
 import type { CustomFieldType } from "../enums/custom-field-type.enum.js";
+import { scalarSchemas } from "../schemas/custom-field-scalar.schema.js";
 import { rules } from "../schemas/custom-field-validations.schema.js";
 import type { CustomFieldValidations } from "../types/custom-field-validations.type.js";
 import { getCustomFieldScalar } from "./get-custom-field-scalar.util.js";
@@ -23,8 +24,12 @@ export function parseValidations(
   const v = parsed.data;
   const base = getCustomFieldScalar(type);
   if (
-    ((v.min !== undefined || v.max !== undefined) &&
-      !["integer", "decimal"].includes(base)) ||
+    [v.min, v.max].some(
+      (bound) =>
+        bound !== undefined &&
+        ((base !== "integer" && base !== "decimal") ||
+          !scalarSchemas[base].safeParse(bound).success),
+    ) ||
     (v.min !== undefined && v.max !== undefined && v.min > v.max) ||
     (v.regex !== undefined && !["text", "textarea"].includes(base)) ||
     (v.options &&
