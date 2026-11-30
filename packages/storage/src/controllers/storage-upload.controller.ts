@@ -6,11 +6,9 @@ import {
   VERSION_NEUTRAL,
 } from "@nestjs/common";
 
-import type {
-  StorageTemporaryFileUploadRequest,
-  StorageTemporaryFileUploadUrl,
-} from "../interfaces/storage-upload-options.interface.js";
-import { StorageService } from "../storage.service.js";
+import type { StorageTemporaryFileUploadRequest } from "../interfaces/storage-temporary-file-upload-request.interface.js";
+import type { StorageTemporaryFileUploadUrl } from "../interfaces/storage-temporary-file-upload-url.interface.js";
+import { StorageService } from "../services/storage.service.js";
 import { MAX_TEMPORARY_FILE_UPLOAD_BATCH_SIZE } from "../storage-upload-limits.constants.js";
 import { DEFAULT_STORAGE_UPLOAD_PATH } from "../utils/resolve-storage-route-path.util.js";
 

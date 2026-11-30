@@ -27,15 +27,13 @@ import { authorize } from "../../common/utils/authorize.util.js";
 import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
 import { runAuthQuery } from "../../common/utils/run-auth-query.js";
 import { AuthContext } from "../auth-context.js";
-import {
-  adaptBetterAuth,
-  type BetterAuthAdapter,
-} from "../better-auth-adapter.js";
-import { SessionConnection } from "../connections/session.connection-definition.js";
+import { adaptBetterAuth } from "../better-auth-adapter.js";
 import { AUTH_TOKEN } from "../constants/auth.constants.js";
+import { SessionConnection } from "../dtos/session.connection.js";
 import { Session } from "../entities/session.entity.js";
 import { User } from "../entities/user.entity.js";
 import type { AuthenticatedSession } from "../interfaces/authenticated-session.interface.js";
+import type { BetterAuthAdapter } from "../types/better-auth-adapter.type.js";
 
 /** Application-facing session management operations. */
 @Injectable()

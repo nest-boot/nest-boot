@@ -1,6 +1,6 @@
 import { ConfigurableModuleBuilder } from "@nestjs/common";
 
-import { type MetricsModuleOptions } from "./metrics-module-options.interface.js";
+import type { MetricsModuleOptions } from "./types/metrics-module-options.type.js";
 
 export const {
   ConfigurableModuleClass,

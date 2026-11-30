@@ -39,13 +39,14 @@ import {
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
 import { WorkspaceMemberService } from "../../workspace/services/workspace-member.service.js";
-import { WorkspaceApiKeyConnection } from "../connections/workspace-api-key.connection-definition.js";
-import { ApiKey, type OwnedApiKey } from "../entities/api-key.entity.js";
+import { WorkspaceApiKeyConnection } from "../dtos/workspace-api-key.connection.js";
+import { ApiKey } from "../entities/api-key.entity.js";
 import type { CreateWorkspaceApiKeyOptions } from "../interfaces/create-workspace-api-key-options.interface.js";
 import type { CreatedApiKey } from "../interfaces/created-api-key.interface.js";
 import type { UpdateApiKeyOptions } from "../interfaces/update-api-key-options.interface.js";
 import { WorkspaceApiKey } from "../objects/workspace-api-key.object.js";
 import type { WorkspaceApiKeyPermissionOption } from "../objects/workspace-api-key-permission-option.object.js";
+import type { OwnedApiKey } from "../types/owned-api-key.type.js";
 import {
   normalizeApiKeyPermissions,
   resolveApiKeyPermissionCatalog,

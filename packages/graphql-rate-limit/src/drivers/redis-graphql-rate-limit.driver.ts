@@ -1,10 +1,8 @@
 import type { Redis } from "ioredis";
 
-import {
-  GraphQLRateLimitDriver,
-  type GraphQLRateLimitDriverInput,
-  type GraphQLRateLimitDriverResult,
-} from "./graphql-rate-limit.driver.js";
+import type { GraphQLRateLimitDriverInput } from "../interfaces/graphql-rate-limit-driver-input.interface.js";
+import type { GraphQLRateLimitDriverResult } from "../interfaces/graphql-rate-limit-driver-result.interface.js";
+import { GraphQLRateLimitDriver } from "./graphql-rate-limit.driver.js";
 
 const REDIS_COMMAND = "GRAPHQL_RATE_LIMIT";
 

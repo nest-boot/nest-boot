@@ -16,7 +16,7 @@ import {
   MODULE_OPTIONS_TOKEN,
   OPTIONS_TYPE,
 } from "./mailer.module-definition.js";
-import { type MailerModuleOptions } from "./mailer-module-options.interface.js";
+import type { MailerModuleOptions } from "./types/mailer-module-options.type.js";
 import {
   loadMailerDefaultsFromEnv,
   loadMailerOptionsFromEnv,

@@ -1,4 +1,5 @@
 export { BaseAgent } from "./agents/base.agent.js";
+export { MastraController } from "./controllers/mastra.controller.js";
 export type {
   BaseAgentConfig,
   BaseStepConstructor,
@@ -18,7 +19,6 @@ export type {
   MastraStudioOptions,
 } from "./interfaces/index.js";
 export { DEFAULT_MASTRA_SERVER_PREFIX } from "./mastra.constants.js";
-export { MastraController } from "./mastra.controller.js";
 export { MastraManager } from "./mastra.manager.js";
 export { MastraModule } from "./mastra.module.js";
 export { MASTRA_MODULE_OPTIONS } from "./mastra.module-definition.js";

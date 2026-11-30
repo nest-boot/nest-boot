@@ -1,6 +1,7 @@
 import { RequestContext } from "@nest-boot/request-context";
 
-import { ApiKey, type ApiKeyRecord } from "../entities/api-key.entity.js";
+import { ApiKey } from "../entities/api-key.entity.js";
+import type { ApiKeyRecord } from "../types/api-key-record.type.js";
 
 /**
  * Returns the authenticated ORM credential without loading its hash.

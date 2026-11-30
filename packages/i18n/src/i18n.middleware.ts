@@ -5,13 +5,14 @@ import {
   type NestMiddleware,
   Optional,
 } from "@nestjs/common";
-import { type Handler, type Request, type Response } from "express";
-import i18next, { type i18n } from "i18next";
+import type { Handler, Request, Response } from "express";
+import type { i18n } from "i18next";
+import i18next from "i18next";
 import * as middleware from "i18next-http-middleware";
 
 import { I18N } from "./i18n.constants.js";
 import { MODULE_OPTIONS_TOKEN } from "./i18n.module-definition.js";
-import type { I18nModuleOptions } from "./interfaces/i18n-module-options.interface.js";
+import type { I18nModuleOptions } from "./types/i18n-module-options.type.js";
 
 /**
  * Middleware that detects the request language and stores the i18n instance in the request context.

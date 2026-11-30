@@ -3,7 +3,7 @@ import { REQUEST, RequestContext } from "@nest-boot/request-context";
 import { BadRequestException } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { NextFunction, Request } from "express";
-import { type Mock } from "vitest";
+import type { Mock } from "vitest";
 
 import { createTestAuthContext } from "../../test/fixtures/auth-context.fixture.js";
 import { withAuthTestFeatures } from "../../test/fixtures/enabled-auth-features.fixture.js";
@@ -56,7 +56,7 @@ import {
   Verification as BaseVerification,
   Verification as VerificationEntity,
 } from "./entities/verification.entity.js";
-import { type AuthModuleOptions } from "./interfaces/auth-module-options.interface.js";
+import type { AuthModuleOptions } from "./interfaces/auth-module-options.interface.js";
 import { SessionService } from "./services/session.service.js";
 
 const TestApiKey = BaseApiKey;

@@ -1,14 +1,12 @@
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
-import { Configuration, IDatabaseDriver, type Options } from "@mikro-orm/core";
+import { type Options } from "@mikro-orm/core";
 
+import type { DriverConfig } from "../interfaces/driver-config.interface.js";
+import type { HostConfig } from "../interfaces/host-config.interface.js";
+import type { DatabaseDriverConstructor } from "../types/database-driver-constructor.type.js";
 import { loadDefaultConfig } from "./load-default-config.util.js";
-
-/** Constructor type for a MikroORM database driver. */
-export type DatabaseDriverConstructor = new (
-  config: Configuration,
-) => IDatabaseDriver;
 
 /**
  * Returns database driver selected by the URL protocol.
@@ -158,36 +156,6 @@ async function loadQueryConfig(
     schema,
     driverOptions: Object.keys(connection).length ? { connection } : undefined,
   };
-}
-
-/** Database driver configuration for MikroORM. */
-export interface DriverConfig {
-  /** Database driver class constructor. */
-  driver?: DatabaseDriverConstructor;
-}
-
-/** URL-based database connection configuration for explicit module options. */
-export interface UrlConfig {
-  /** Database connection URL. */
-  clientUrl?: string;
-}
-
-/** Host-based database connection configuration. */
-export interface HostConfig {
-  /** Database host. */
-  host?: string;
-  /** Database port. */
-  port?: number;
-  /** Database name. */
-  dbName?: string;
-  /** Database user. */
-  user?: string;
-  /** Database password. */
-  password?: string;
-  /** Default database schema. */
-  schema?: string;
-  /** Driver connection options parsed from URL query parameters. */
-  driverOptions?: Options["driverOptions"];
 }
 
 /**

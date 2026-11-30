@@ -26,13 +26,14 @@ import { MODULE_OPTIONS_TOKEN } from "../../core/auth.module-definition.js";
 import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
 import { assertCurrentUser } from "../../core/utils/assert-current-identity.util.js";
-import { UserApiKeyConnection } from "../connections/user-api-key.connection-definition.js";
-import { ApiKey, type OwnedApiKey } from "../entities/api-key.entity.js";
+import { UserApiKeyConnection } from "../dtos/user-api-key.connection.js";
+import { ApiKey } from "../entities/api-key.entity.js";
 import type { CreateApiKeyOptions } from "../interfaces/create-api-key-options.interface.js";
 import type { CreatedApiKey } from "../interfaces/created-api-key.interface.js";
 import type { UpdateApiKeyOptions } from "../interfaces/update-api-key-options.interface.js";
 import { UserApiKey } from "../objects/user-api-key.object.js";
 import type { UserApiKeyPermissionOption } from "../objects/user-api-key-permission-option.object.js";
+import type { OwnedApiKey } from "../types/owned-api-key.type.js";
 import {
   normalizeApiKeyPermissions,
   resolveApiKeyPermissionCatalog,

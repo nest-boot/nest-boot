@@ -37,8 +37,8 @@ import {
   assertUserSession,
 } from "../../core/utils/assert-current-identity.util.js";
 import { normalizeAuthRoles } from "../../core/utils/auth-role.util.js";
-import { WorkspaceInvitationConnection } from "../connections/workspace-invitation.connection-definition.js";
 import { DEFAULT_WORKSPACE_ROLE } from "../constants/workspace.constants.js";
+import { WorkspaceInvitationConnection } from "../dtos/workspace-invitation.connection.js";
 import { Workspace } from "../entities/workspace.entity.js";
 import { WorkspaceInvitation } from "../entities/workspace-invitation.entity.js";
 import { WorkspaceMember } from "../entities/workspace-member.entity.js";

@@ -1,8 +1,6 @@
-import type {
-  ApiKeyOwnerMap,
-  ApiKeyRecord,
-  OwnedApiKey,
-} from "../entities/api-key.entity.js";
+import type { ApiKeyOwnerMap } from "../interfaces/api-key-owner-map.interface.js";
+import type { ApiKeyRecord } from "../types/api-key-record.type.js";
+import type { OwnedApiKey } from "../types/owned-api-key.type.js";
 
 /**
  * Narrows a persisted credential to its validated polymorphic owner.

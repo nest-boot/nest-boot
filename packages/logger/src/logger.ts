@@ -7,18 +7,15 @@ import {
   Scope,
 } from "@nestjs/common";
 import { INQUIRER } from "@nestjs/core";
-import pino, {
-  type Bindings,
-  type Level,
-  type Logger as PinoLogger,
-} from "pino";
+import type { Bindings, Level, Logger as PinoLogger } from "pino";
+import pino from "pino";
 
 import {
   BINDINGS,
   PINO_HTTP,
   PINO_LOGGER,
 } from "./logger.module-definition.js";
-import { type PinoHttpLogger } from "./pino-http.js";
+import type { PinoHttpLogger } from "./types/pino-http-logger.type.js";
 
 /**
  * Request-scoped structured logger built on top of pino.

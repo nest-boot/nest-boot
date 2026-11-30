@@ -5,9 +5,8 @@ import {
 } from "@mastra/core/tools";
 import { z } from "zod";
 
-import type { BaseToolOptions } from "../interfaces/base-tool-options.interface.js";
+import type { BaseToolOptions } from "../types/base-tool-options.type.js";
 import { BaseTool } from "./base.tool.js";
-
 describe("BaseTool", () => {
   it("derives kebab-case id, preserves runtime options, binds execute, and validates schemas", async () => {
     const catalog = {

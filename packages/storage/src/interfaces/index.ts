@@ -1,5 +1,15 @@
+export type { StorageFileData } from "../types/storage-file-data.type.js";
+export type { StorageCreateFileDownloadUrlOptions } from "./storage-create-file-download-url-options.interface.js";
 export * from "./storage-download-options.interface.js";
-export * from "./storage-file-options.interface.js";
+export type { StorageFileStat } from "./storage-file-stat.interface.js";
 export * from "./storage-module-options.interface.js";
+export type { StorageReadFileOptions } from "./storage-read-file-options.interface.js";
+export type { StorageReadStreamOptions } from "./storage-read-stream-options.interface.js";
 export * from "./storage-ssrf-options.interface.js";
+export type { StorageTemporaryFileUploadField } from "./storage-temporary-file-upload-field.interface.js";
+export type { StorageTemporaryFileUploadRequest } from "./storage-temporary-file-upload-request.interface.js";
+export type { StorageTemporaryFileUploadUrl } from "./storage-temporary-file-upload-url.interface.js";
+export type { StorageUploadFileFromUrlOptions } from "./storage-upload-file-from-url-options.interface.js";
+export type { StorageUploadFileOptions } from "./storage-upload-file-options.interface.js";
+export type { StorageUploadLimit } from "./storage-upload-limit.interface.js";
 export * from "./storage-upload-options.interface.js";

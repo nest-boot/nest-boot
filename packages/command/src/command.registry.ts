@@ -6,9 +6,9 @@ import {
   type CommandClass,
 } from "clipanion";
 
-import { BaseCommand } from "./base.command.js";
 import { COMMAND_OPTIONS } from "./command.constants.js";
-import type { CommandOptions } from "./command-options.interface.js";
+import { BaseCommand } from "./commands/base.command.js";
+import type { CommandOptions } from "./interfaces/command-options.interface.js";
 
 /** Discovers command providers across imported Nest modules. */
 @Injectable()

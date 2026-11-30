@@ -35,6 +35,13 @@ import { defineConfig } from "eslint/config";
 export default defineConfig([...library]);
 ```
 
+库保留公开的 `index.ts`。在 `src` 或其业务子域中，导出的类型别名放到
+`types/*.type.ts`，接口放到 `interfaces/*.interface.ts`，枚举放到
+`enums/*.enum.ts`。GraphQL DTO 放到 `dtos/`，按输入和输出分组的库也可以使用
+`inputs/` 和 `objects/`。服务、调度器和工具分别放到 `services/`、`schedulers/` 和
+`utils/`。模块文件负责 Nest 模块组装，独立辅助函数提取为 `utils/*.util.ts`。
+工厂可以在函数体内声明依赖运行时参数的 GraphQL 类型。
+
 应用和库共用 TypeScript 测试约定。ESLint 插件包使用 `@nest-boot/eslint/eslint-plugin`。
 
 应用和库预设都要求依赖注入的构造器参数使用类名对应的小驼峰名称。常见缩写和项目别名可通过 [依赖注入参数命名规则](docs/rules/dependency-injection-parameter-name.md) 配置。
@@ -92,7 +99,7 @@ export default [
 | 入口                                                 | 说明                                                                                                    |
 | :--------------------------------------------------- | :------------------------------------------------------------------------------------------------------ |
 | `@nest-boot/eslint/app`                              | 业务应用完整预设（通用规则 + `nestBoot.configs.recommended` + 应用目录结构和导入边界规则）              |
-| `@nest-boot/eslint/library`                          | 可复用库完整预设（通用 JS/TS/JSDoc/Import/Prettier 规则 + `nestBoot.configs.recommended`）              |
+| `@nest-boot/eslint/library`                          | 可复用库完整预设（基础规则、推荐规则和库目录结构）                                                      |
 | `@nest-boot/eslint/eslint-plugin`                    | ESLint 插件完整预设（通用规则 + `nestBoot.configs.recommended` + 规则编写与元数据检查）                 |
 | `@nest-boot/eslint` (`nestBoot.configs.recommended`) | 标准 ESLint 插件推荐预设（仅注册 `nest-boot` 插件并启用全部领域规则，不覆盖外部规则与 `parserOptions`） |
 

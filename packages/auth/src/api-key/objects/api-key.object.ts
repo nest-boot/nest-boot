@@ -3,24 +3,8 @@ import { Field, HideField, ID, ObjectType } from "@nest-boot/graphql";
 
 import { User } from "../../core/entities/user.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
-import type { ApiKey } from "../entities/api-key.entity.js";
 import { SystemAccount } from "../entities/system-account.entity.js";
-
-type ApiKeyData = Pick<
-  ApiKey,
-  | "id"
-  | "name"
-  | "start"
-  | "prefix"
-  | "revokedAt"
-  | "permissions"
-  | "createdAt"
-  | "updatedAt"
-  | "lastUsedAt"
-  | "expiresAt"
-  | "createdById"
-  | "owner"
->;
+import type { ApiKeyData } from "../types/api-key-data.type.js";
 
 /** Public credential metadata, independent of ORM persistence and credential hashes. */
 @ObjectType({ isAbstract: true })

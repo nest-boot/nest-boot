@@ -1,8 +1,9 @@
-import type { ApiKeyRecord, OwnedApiKey } from "../entities/api-key.entity.js";
 import type { ApiKeyObject } from "../objects/api-key.object.js";
 import { SystemApiKey } from "../objects/system-api-key.object.js";
 import { UserApiKey } from "../objects/user-api-key.object.js";
 import { WorkspaceApiKey } from "../objects/workspace-api-key.object.js";
+import type { ApiKeyRecord } from "../types/api-key-record.type.js";
+import type { OwnedApiKey } from "../types/owned-api-key.type.js";
 
 const views = {
   user: UserApiKey,

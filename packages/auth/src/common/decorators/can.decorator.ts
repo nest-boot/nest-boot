@@ -4,7 +4,7 @@ import type { CustomDecorator } from "@nestjs/common";
 import type { CanSubject } from "../../core/types/can-subject.type.js";
 import type { CanSubjectCallback } from "../../core/types/can-subject-callback.type.js";
 import { CAN_METADATA } from "../constants/permission.constants.js";
-import type { CanMetadata } from "../interfaces/can-metadata.interface.js";
+import type { CanMetadata } from "../types/can-metadata.type.js";
 import { appendMetadata } from "../utils/append-metadata.util.js";
 
 const CLASS_CONSTRUCTOR_PATTERN = /^class(?:\s|\{)/;

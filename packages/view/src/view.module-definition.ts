@@ -1,6 +1,6 @@
 import { ConfigurableModuleBuilder } from "@nestjs/common";
 
-import { type ViewModuleOptions } from "./view-module-options.interface.js";
+import type { ViewModuleOptions } from "./types/view-module-options.type.js";
 
 export const {
   ConfigurableModuleClass,

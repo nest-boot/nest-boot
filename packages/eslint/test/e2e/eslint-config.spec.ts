@@ -167,7 +167,14 @@ describe("eslint config consumer integration", () => {
     });
     expect(libraryResults).toEqual(
       Object.fromEntries(
-        Object.keys(appResults ?? {}).map((file) => [file, []]),
+        Object.keys(appResults ?? {}).map((file) => [
+          file,
+          [`${catalog}/type-only.ts`, `${orders}/type-reexport.ts`].includes(
+            file,
+          )
+            ? ["library-structure/declarations"]
+            : [],
+        ]),
       ),
     );
   });
@@ -573,6 +580,7 @@ export function identity<T>(value: T): T {
       [
         "nest-boot/graphql-field-definite-assignment",
         `import { Field, ObjectType } from "@nestjs/graphql";
+
 @ObjectType()
 export class Book {
   @Field()

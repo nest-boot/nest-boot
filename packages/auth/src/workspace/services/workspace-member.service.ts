@@ -54,8 +54,8 @@ import {
   normalizeAuthPermissions,
   normalizeAuthRoles,
 } from "../../core/utils/auth-role.util.js";
-import { WorkspaceMemberConnection } from "../connections/workspace-member.connection-definition.js";
 import { DEFAULT_WORKSPACE_ROLE } from "../constants/workspace.constants.js";
+import { WorkspaceMemberConnection } from "../dtos/workspace-member.connection.js";
 import { Workspace } from "../entities/workspace.entity.js";
 import { WorkspaceInvitation } from "../entities/workspace-invitation.entity.js";
 import { WorkspaceMember } from "../entities/workspace-member.entity.js";

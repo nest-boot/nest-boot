@@ -38,8 +38,8 @@ import {
   assertCurrentWorkspace,
   assertUserSession,
 } from "../../core/utils/assert-current-identity.util.js";
-import { WorkspaceConnection } from "../connections/workspace.connection-definition.js";
 import { DEFAULT_WORKSPACE_CREATOR_ROLE } from "../constants/workspace.constants.js";
+import { WorkspaceConnection } from "../dtos/workspace.connection.js";
 import { Workspace } from "../entities/workspace.entity.js";
 import { WorkspaceMember } from "../entities/workspace-member.entity.js";
 import type { CreateWorkspaceOptions } from "../interfaces/create-workspace-options.interface.js";

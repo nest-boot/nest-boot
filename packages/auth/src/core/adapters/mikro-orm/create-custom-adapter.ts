@@ -6,17 +6,9 @@ import type {
 } from "better-auth/adapters";
 
 import { runAuthQuery } from "../../../common/utils/run-auth-query.js";
-import { authEntityMap } from "../../entities/auth-entity-map.js";
 import { createEntityMetadataResolver } from "./entity-metadata-resolver.js";
+import type { CreateCustomAdapterOptions } from "./interfaces/create-custom-adapter-options.interface.js";
 import { convertWhereToMikroOrm } from "./where-compiler.js";
-
-export interface CreateCustomAdapterOptions {
-  /** Role applied to user entities when Better Auth omits one. */
-  defaultUserRole?: string;
-  em: EntityManager;
-  entities: typeof authEntityMap;
-  inTransaction?: boolean;
-}
 
 /**
  * Returns factory for the MikroORM-backed Better Auth adapter.

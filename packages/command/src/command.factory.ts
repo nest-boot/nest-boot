@@ -3,21 +3,10 @@ import type { DynamicModule, Type } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { InvalidClassScopeException } from "@nestjs/core/errors/exceptions/invalid-class-scope.exception";
 import { UnknownElementException } from "@nestjs/core/errors/exceptions/unknown-element.exception";
-import { type BaseContext, Builtins, Cli, type CliOptions } from "clipanion";
+import { Builtins, Cli } from "clipanion";
 
 import { CommandRegistry } from "./command.registry.js";
-
-/** Programmatic command execution settings. */
-export interface CommandFactoryOptions extends Partial<CliOptions> {
-  /** Command arguments without the Node executable and script name. */
-  args?: string[];
-  /** Nest application settings; logger defaults to false. */
-  contextOptions?: NonNullable<
-    Parameters<typeof NestFactory.createApplicationContext>[1]
-  >;
-  /** Optional streams and environment overrides for command execution. */
-  context?: Partial<BaseContext>;
-}
+import type { CommandFactoryOptions } from "./interfaces/command-factory-options.interface.js";
 
 /** Boots a standalone Nest context, runs one command, then closes its resources. */
 export class CommandFactory {

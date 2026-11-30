@@ -1,10 +1,10 @@
-import { type Abstract, type Type } from "@nestjs/common";
+import type { Abstract, Type } from "@nestjs/common";
 import { kebabCase } from "lodash-es";
 
-import type { JobName } from "../interfaces/job.interface.js";
-import type { JobNameContract } from "../interfaces/job-name.interface.js";
 import { QUEUE_NAME } from "../queue.constants.js";
 import type { BaseQueue } from "../queues/base.queue.js";
+import type { JobName } from "../types/job-name.type.js";
+import type { JobNameContract } from "../types/job-name-contract.type.js";
 
 /**
  * Declares the static name of a singleton queue provider.

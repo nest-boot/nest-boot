@@ -2,12 +2,9 @@ import { Field, InputType } from "@nest-boot/graphql";
 import { ZodField } from "@nest-boot/validator";
 import type { Type } from "@nestjs/common";
 
-import { CustomFieldValueInput } from "../custom-field.dto.js";
-import { changesSchema } from "../validation.js";
-
-export interface CustomFieldsInput {
-  customFields?: CustomFieldValueInput[] | null;
-}
+import { CustomFieldValueInput } from "../dtos/custom-field-value.input.js";
+import type { CustomFieldsInput } from "../interfaces/custom-fields-input.interface.js";
+import { changesSchema } from "../schemas/custom-field-changes.schema.js";
 
 /**
  * Adds the optional custom field patch list to a GraphQL and Zod input.

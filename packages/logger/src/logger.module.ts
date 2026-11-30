@@ -1,5 +1,3 @@
-import { randomUUID } from "node:crypto";
-
 import {
   REQUEST,
   RequestContext,
@@ -16,22 +14,24 @@ import {
   type Provider,
 } from "@nestjs/common";
 import { APP_INTERCEPTOR } from "@nestjs/core";
-import { type Request, type Response } from "express";
-import { type Options } from "pino-http";
+import type { Request, Response } from "express";
+import type { Options } from "pino-http";
 
 import { LoggingInterceptor } from "./logger.interceptor.js";
 import { Logger } from "./logger.js";
 import {
   ASYNC_OPTIONS_TYPE,
-  BINDINGS,
   ConfigurableModuleClass,
   MODULE_OPTIONS_TOKEN,
   OPTIONS_TYPE,
   PINO_HTTP,
   PINO_LOGGER,
 } from "./logger.module-definition.js";
-import type { LoggerModuleOptions } from "./logger-module-options.interface.js";
-import pinoHttp, { type PinoHttpLogger } from "./pino-http.js";
+import pinoHttp from "./pino-http.js";
+import type { LoggerModuleOptions } from "./types/logger-module-options.type.js";
+import type { PinoHttpLogger } from "./types/pino-http-logger.type.js";
+import { createLoggerMiddleware } from "./utils/create-logger-middleware.util.js";
+import { createLoggerOptions } from "./utils/create-logger-options.util.js";
 
 const pinoHttpProvider: Provider<PinoHttpLogger> = {
   provide: PINO_HTTP,
@@ -136,49 +136,4 @@ export class LoggerModule
       return await next();
     });
   }
-}
-
-/**
- * Returns pino HTTP middleware configured for request logging.
- * @param options - Configuration for this operation.
- * @returns Pino HTTP middleware configured for request logging.
- */
-function createLoggerMiddleware(options?: LoggerModuleOptions): PinoHttpLogger {
-  return pinoHttp(createLoggerOptions(options));
-}
-
-/**
- * Returns pino options merged with Nest Boot logging defaults.
- * @param options - Configuration for this operation.
- * @returns Pino options merged with Nest Boot logging defaults.
- */
-function createLoggerOptions(options: LoggerModuleOptions = {}): Options {
-  const {
-    autoLogging,
-    enabled,
-    formatters,
-    genReqId,
-    redact,
-    serializers,
-    stream,
-    timestamp,
-  } = options;
-
-  return {
-    autoLogging: autoLogging ?? {
-      ignore: (req) =>
-        process.env.NODE_ENV !== "production" &&
-        req.headers["x-logging"] === "false",
-    },
-    enabled,
-    formatters,
-    redact: redact ?? ["req.headers.authorization", "req.headers.cookie"],
-    serializers,
-    stream,
-    timestamp,
-    genReqId: genReqId ?? (() => RequestContext.id ?? randomUUID()),
-    customReceivedMessage: () => "request received",
-    customProps: () =>
-      RequestContext.isActive() ? (RequestContext.get(BINDINGS) ?? {}) : {},
-  };
 }

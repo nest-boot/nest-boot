@@ -1,7 +1,6 @@
 import { EntityManager, type FilterQuery, raw } from "@mikro-orm/core";
 import type { SqlEntityManager } from "@mikro-orm/sql";
-import { User, UserService, WorkspaceService } from "@nest-boot/auth";
-import { ApiKey } from "@nest-boot/auth";
+import { ApiKey, User, UserService, WorkspaceService } from "@nest-boot/auth";
 import {
   type ConnectionArgsInterface,
   ConnectionManager,
@@ -21,8 +20,8 @@ import {
 } from "@nestjs/common";
 import { Job as BullmqJob, type JobProgress, type JobState } from "bullmq";
 
-import { JobConnection } from "../connections/job.connection-definition.js";
 import { isQueueVisible } from "../decorators/queue-visible.decorator.js";
+import { JobConnection } from "../dtos/job.connection.js";
 import { Job as JobEntity } from "../entities/job.entity.js";
 import { JobStatus } from "../enums/job-status.enum.js";
 import { JobQueue } from "../queues/job.queue.js";

@@ -6,17 +6,10 @@ import type {
 import type { AdapterFactoryCustomizeAdapterCreator } from "better-auth/adapters";
 
 import { authEntityMap } from "../../entities/auth-entity-map.js";
+import type { EntityMetadataResolver } from "./interfaces/entity-metadata-resolver.interface.js";
+import type { EntityRecord } from "./types/entity-record.type.js";
 
 type AdapterContext = Parameters<AdapterFactoryCustomizeAdapterCreator>[0];
-type EntityRecord = Record<string, unknown>;
-
-export interface EntityMetadataResolver {
-  getColumnName(model: string, field: string): string;
-  getEntityClass(model: string): EntityClass<object>;
-  getPropertyName(model: string, field: string): string;
-  toAdapterRecord(model: string, entity: object): object;
-  toEntityData(model: string, data: object): EntityRecord;
-}
 
 /**
  * Returns helpers that map between adapter records and entity metadata.

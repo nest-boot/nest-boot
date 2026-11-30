@@ -1,6 +1,6 @@
 import { ConfigurableModuleBuilder } from "@nestjs/common";
 
-import { type HashModuleOptions } from "./hash-module-options.interface.js";
+import type { HashModuleOptions } from "./interfaces/hash-module-options.interface.js";
 
 export const {
   ConfigurableModuleClass,

@@ -9,9 +9,9 @@ import { ForbiddenException, Injectable } from "@nestjs/common";
 
 import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
 import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
-import { AccountConnection } from "../connections/account.connection-definition.js";
-import { type Account } from "../entities/account.entity.js";
-import { type User } from "../entities/user.entity.js";
+import { AccountConnection } from "../dtos/account.connection.js";
+import type { Account } from "../entities/account.entity.js";
+import type { User } from "../entities/user.entity.js";
 import { assertCurrentUser } from "../utils/assert-current-identity.util.js";
 
 /** Safe account queries scoped to the current user session and application RLS. */

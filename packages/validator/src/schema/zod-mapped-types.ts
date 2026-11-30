@@ -1,11 +1,9 @@
-import type {
-  ZodClass,
-  ZodDtoData,
-  ZodDtoMerge,
-  ZodFieldDefinition,
-  ZodMappedTypeFactory,
-  ZodObjectOptions,
-} from "../types.js";
+import type { ZodClass } from "../interfaces/zod-class.interface.js";
+import type { ZodObjectOptions } from "../interfaces/zod-object-options.interface.js";
+import type { ZodDtoData } from "../types/zod-dto-data.type.js";
+import type { ZodDtoMerge } from "../types/zod-dto-merge.type.js";
+import type { ZodFieldDefinition } from "../types/zod-field-definition.type.js";
+import type { ZodMappedTypeFactory } from "../types/zod-mapped-type-factory.type.js";
 import {
   getZodFields,
   getZodObjectOptions,

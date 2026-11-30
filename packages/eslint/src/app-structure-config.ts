@@ -6,7 +6,7 @@ import {
   entryDirectories,
   entryFiles,
   mastraDirectories,
-} from "./app-structure/role-directories.js";
+} from "./structure/role-directories.js";
 
 const appFiles = ["src/app/**/*.ts"];
 const testFiles = ["**/*.spec.ts", "**/*.spec-d.ts"];

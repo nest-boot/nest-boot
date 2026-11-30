@@ -1,6 +1,13 @@
 import { REQUEST, RequestContext, RESPONSE } from "@nest-boot/request-context";
 import { Test } from "@nestjs/testing";
 
+import { LoggerModule } from "./logger.module.js";
+import {
+  MODULE_OPTIONS_TOKEN,
+  PINO_LOGGER,
+} from "./logger.module-definition.js";
+import type { LoggerModuleOptions } from "./types/logger-module-options.type.js";
+
 const {
   mockChildLogger,
   mockConfiguredPinoLogger,
@@ -42,13 +49,6 @@ vi.mock("./pino-http.js", () => ({
   __esModule: true,
   default: mockPinoHttp,
 }));
-
-import { LoggerModule } from "./logger.module.js";
-import {
-  MODULE_OPTIONS_TOKEN,
-  PINO_LOGGER,
-} from "./logger.module-definition.js";
-import { type LoggerModuleOptions } from "./logger-module-options.interface.js";
 
 describe("LoggerModule", () => {
   afterEach(() => {

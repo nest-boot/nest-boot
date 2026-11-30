@@ -1,2 +1,2 @@
-export * from "./database-module-options.interface.js";
+export * from "../types/database-module-options.type.js";
 export * from "./id-entity.interface.js";

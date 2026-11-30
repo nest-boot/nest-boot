@@ -9,8 +9,12 @@ import {
   ConnectionManager,
   type ConnectionResult,
 } from "@nest-boot/graphql-connection";
-import { ForbiddenException } from "@nestjs/common";
-import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
 import { SystemAccount } from "../../api-key/entities/system-account.entity.js";
@@ -25,21 +29,11 @@ import { MODULE_OPTIONS_TOKEN } from "../../core/auth.module-definition.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
 import { normalizeAuthPermissions } from "../../core/utils/auth-role.util.js";
 import { resolveAuthFeatures } from "../../core/utils/resolve-auth-features.util.js";
-import { SystemAccountConnection } from "../connections/system-account.connection-definition.js";
+import { SystemAccountConnection } from "../dtos/system-account.connection.js";
+import type { CreateSystemAccountOptions } from "../interfaces/create-system-account-options.interface.js";
+import type { UpdateSystemAccountOptions } from "../interfaces/update-system-account-options.interface.js";
 import type { SystemAccountPermissionOption } from "../objects/system-account-permission-option.object.js";
 import { assertSystemAccountAdministrator } from "../utils/assert-system-account-administrator.util.js";
-
-/** Input shared by programmatic and GraphQL system-account management. */
-export interface CreateSystemAccountOptions {
-  name: string;
-  permissions?: readonly string[] | null;
-}
-/** Mutable fields on an independent system identity. */
-export interface UpdateSystemAccountOptions {
-  name?: string;
-  enabled?: boolean;
-  permissions?: readonly string[] | null;
-}
 
 /** Administrator-only lifecycle operations for independent system identities. */
 @Injectable()

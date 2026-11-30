@@ -1,27 +1,7 @@
 import { BadRequestException } from "@nestjs/common";
 import type { ZodError } from "zod";
 
-/** A serializable, input-free Zod validation error. */
-export interface ZodValidationError {
-  /** Zod's stable issue code. */
-  code: string;
-  /** Location of the invalid value within the input. */
-  field: (string | number)[];
-  /** Human-readable validation message. */
-  message: string;
-}
-
-/** HTTP response body produced by {@link ZodValidationException}. */
-export interface ZodValidationErrorResponse {
-  /** HTTP status code. */
-  statusCode: 400;
-  /** Stable summary suitable for clients. */
-  message: "Validation failed";
-  /** NestJS error label. */
-  error: "Bad Request";
-  /** Sanitized field errors without rejected input values. */
-  validationErrors: ZodValidationError[];
-}
+import type { ZodValidationErrorResponse } from "../interfaces/zod-validation-error-response.interface.js";
 
 /** A NestJS bad-request exception that retains the original Zod error. */
 export class ZodValidationException extends BadRequestException {

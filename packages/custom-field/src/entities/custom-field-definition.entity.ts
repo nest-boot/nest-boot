@@ -11,8 +11,8 @@ import { BaseEntity } from "@nest-boot/database";
 import { Field, HideField, ID, ObjectType } from "@nest-boot/graphql";
 import { GraphQLJSONObject } from "graphql-type-json";
 
-import { CustomFieldType } from "../custom-field-type.js";
-import type { Validations } from "../validation.js";
+import { CustomFieldType } from "../enums/custom-field-type.enum.js";
+import type { CustomFieldValidations } from "../types/custom-field-validations.type.js";
 
 @ObjectType()
 @Entity({ policies: [workspaceScopePolicy()] })
@@ -42,7 +42,7 @@ export class CustomFieldDefinition extends BaseEntity {
   // eslint-disable-next-line nest-boot/graphql-field-config-from-types -- The custom scalar serializes the validated JSON type.
   @Field(() => GraphQLJSONObject)
   @Property({ type: t.json, defaultRaw: "'{}'::jsonb" })
-  validations: Opt<Validations> = {};
+  validations: Opt<CustomFieldValidations> = {};
   @Field(() => String, { nullable: true })
   @Property({ type: t.text, collation: "C", nullable: true })
   position: string | null = null;

@@ -1,11 +1,9 @@
 import { BodyLimitMiddleware, JsonBodyMiddleware } from "@mastra/nestjs";
-import type { MiddlewareConsumer } from "@nestjs/common";
-import { RequestMethod } from "@nestjs/common";
+import { type MiddlewareConsumer, RequestMethod } from "@nestjs/common";
 
-import { MastraController } from "./mastra.controller.js";
+import { MastraController } from "./controllers/mastra.controller.js";
 import { MastraModule } from "./mastra.module.js";
 import { MastraStudioMiddleware } from "./mastra-studio.middleware.js";
-
 describe("MastraModule (unit)", () => {
   it("builds headless DynamicModule by default in forRoot and attaches dynamic controller when server is enabled or async", () => {
     const headless = MastraModule.forRoot();

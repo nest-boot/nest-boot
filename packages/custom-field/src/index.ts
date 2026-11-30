@@ -1,17 +1,14 @@
-export { CustomFieldValueInput, HasCustomFields } from "./custom-field.dto.js";
 export { CustomFieldModule } from "./custom-field.module.js";
-export { CustomFieldService } from "./custom-field.service.js";
-export { CustomFieldType } from "./custom-field-type.js";
+export { CustomFieldValueInput } from "./dtos/custom-field-value.input.js";
 export { CustomFieldDefinition } from "./entities/custom-field-definition.entity.js";
 export { CustomFieldDeletion } from "./entities/custom-field-deletion.entity.js";
 export { CustomFieldReference } from "./entities/custom-field-reference.entity.js";
+export { CustomFieldType } from "./enums/custom-field-type.enum.js";
+export { type CustomFieldsInput } from "./interfaces/custom-fields-input.interface.js";
+export { HasCustomFields } from "./interfaces/has-custom-fields.interface.js";
+export { type WithCustomFields } from "./interfaces/with-custom-fields.interface.js";
+export { changesSchema } from "./schemas/custom-field-changes.schema.js";
+export { CustomFieldService } from "./services/custom-field.service.js";
 export { customFieldReferenceTrigger } from "./utils/custom-field-reference-trigger.util.js";
-export {
-  mixinCustomFields,
-  type WithCustomFields,
-} from "./utils/mixin-custom-fields.util.js";
-export {
-  type CustomFieldsInput,
-  mixinCustomFieldsInput,
-} from "./utils/mixin-custom-fields-input.util.js";
-export { changesSchema } from "./validation.js";
+export { mixinCustomFields } from "./utils/mixin-custom-fields.util.js";
+export { mixinCustomFieldsInput } from "./utils/mixin-custom-fields-input.util.js";

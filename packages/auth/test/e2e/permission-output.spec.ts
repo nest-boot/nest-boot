@@ -7,12 +7,10 @@ import { Mailer } from "@nest-boot/mailer";
 import { Global, type INestApplication, Module } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 
-import {
-  ApiKey,
-  type ApiKeyRecord,
-} from "../../src/api-key/entities/api-key.entity.js";
+import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
 import { SystemAccount } from "../../src/api-key/entities/system-account.entity.js";
 import { UserApiKey } from "../../src/api-key/objects/user-api-key.object.js";
+import type { ApiKeyRecord } from "../../src/api-key/types/api-key-record.type.js";
 import { hashApiKey } from "../../src/api-key/utils/api-key-credential.util.js";
 import { toApiKeyView } from "../../src/api-key/utils/api-key-view.util.js";
 import { assertApiKeyOwner } from "../../src/api-key/utils/assert-api-key-owner.util.js";

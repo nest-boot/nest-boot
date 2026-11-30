@@ -1,15 +1,11 @@
 import { Args, Parent, ResolveField, Resolver } from "@nest-boot/graphql";
-import { type ConnectionArgsInterface } from "@nest-boot/graphql-connection";
+import type { ConnectionArgsInterface } from "@nest-boot/graphql-connection";
 
 import { User } from "../../core/entities/user.entity.js";
-import {
-  WorkspaceConnection,
-  WorkspaceConnectionArgs,
-} from "../connections/workspace.connection-definition.js";
-import {
-  WorkspaceInvitationConnection,
-  WorkspaceInvitationConnectionArgs,
-} from "../connections/workspace-invitation.connection-definition.js";
+import { WorkspaceConnection } from "../dtos/workspace.connection.js";
+import { WorkspaceConnectionArgs } from "../dtos/workspace-connection.args.js";
+import { WorkspaceInvitationConnection } from "../dtos/workspace-invitation.connection.js";
+import { WorkspaceInvitationConnectionArgs } from "../dtos/workspace-invitation-connection.args.js";
 import type { Workspace } from "../entities/workspace.entity.js";
 import type { WorkspaceInvitation } from "../entities/workspace-invitation.entity.js";
 import { WorkspaceService } from "../services/workspace.service.js";

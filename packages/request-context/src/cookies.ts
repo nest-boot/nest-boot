@@ -1,116 +1,12 @@
 import { parseCookie, stringifyCookie, stringifySetCookie } from "cookie";
 
-import {
-  getHttpRequest,
-  getWritableHttpResponse,
-  type WritableHttpResponseLike,
-} from "./http-context.js";
-
-/** A name/value pair read from the incoming `Cookie` header. */
-export interface RequestCookie {
-  /** Cookie name. */
-  name: string;
-
-  /** Decoded cookie value. */
-  value: string;
-}
-
-/** Attributes used when emitting a `Set-Cookie` response header. */
-export interface CookieOptions {
-  /** Domain to which the cookie belongs. */
-  domain?: string;
-
-  /** Exact expiration time. Numbers are interpreted as Unix milliseconds. */
-  expires?: Date | number;
-
-  /** Prevents client-side JavaScript from reading the cookie. */
-  httpOnly?: boolean;
-
-  /** Cookie lifetime in seconds. */
-  maxAge?: number;
-
-  /** Enables partitioned cookie storage. */
-  partitioned?: boolean;
-
-  /** Cookie path. Defaults to `/`. */
-  path?: string;
-
-  /** Cookie eviction priority. */
-  priority?: "high" | "low" | "medium";
-
-  /** Same-site cookie policy. */
-  sameSite?: boolean | "lax" | "none" | "strict";
-
-  /** Restricts the cookie to secure connections. */
-  secure?: boolean;
-}
-
-/** A cookie and its response attributes. */
-export interface ResponseCookie extends CookieOptions, RequestCookie {}
-
-/** Attributes used to identify a cookie that should be deleted. */
-export interface CookieDeleteOptions extends Omit<
-  CookieOptions,
-  "expires" | "maxAge"
-> {
-  /** Cookie name. */
-  name: string;
-}
-
-/**
- * Request-scoped cookie access backed by the incoming request and outgoing
- * response headers.
- */
-export interface CookieStore {
-  /**
-   * Finds one incoming cookie by name.
-   * @param name - Cookie name
-   * @returns The cookie, or `undefined` when it is absent
-   */
-  get(name: string): RequestCookie | undefined;
-
-  /**
-   * Lists incoming cookies, optionally filtered by name.
-   * @param name - Optional cookie name
-   * @returns Matching cookies in request-header order
-   */
-  getAll(name?: string): RequestCookie[];
-
-  /**
-   * Checks whether an incoming cookie exists.
-   * @param name - Cookie name
-   * @returns Whether the cookie exists
-   */
-  has(name: string): boolean;
-
-  /**
-   * Emits a `Set-Cookie` response header without changing the incoming snapshot.
-   * @param name - Cookie name
-   * @param value - Cookie value
-   * @param options - Optional response cookie attributes
-   * @returns This cookie store
-   * @throws {Error} when no writable response exists or headers were already sent
-   */
-  set(name: string, value: string, options?: CookieOptions): this;
-
-  /**
-   * Emits a `Set-Cookie` response header from a structured cookie value.
-   * @param cookie - Cookie name, value, and response attributes
-   * @returns This cookie store
-   */
-  set(cookie: ResponseCookie): this;
-
-  /**
-   * Emits an expired `Set-Cookie` response header. The path defaults to `/`.
-   * @param nameOrOptions - Cookie name, or its name and identifying attributes
-   * @returns This cookie store
-   * @throws {Error} when no writable response exists or headers were already sent
-   */
-  delete(nameOrOptions: CookieDeleteOptions | string): this;
-
-  /** @returns The normalized incoming `Cookie` header value. */
-  toString(): string;
-}
+import { getHttpRequest, getWritableHttpResponse } from "./http-context.js";
+import type { CookieDeleteOptions } from "./interfaces/cookie-delete-options.interface.js";
+import type { CookieOptions } from "./interfaces/cookie-options.interface.js";
+import type { CookieStore } from "./interfaces/cookie-store.interface.js";
+import type { RequestCookie } from "./interfaces/request-cookie.interface.js";
+import type { ResponseCookie } from "./interfaces/response-cookie.interface.js";
+import type { WritableHttpResponseLike } from "./types/writable-http-response-like.type.js";
 
 /**
  * Returns a request-scoped cookie store for the current HTTP request.

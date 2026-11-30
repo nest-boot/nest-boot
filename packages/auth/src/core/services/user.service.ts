@@ -41,11 +41,11 @@ import {
 import { runAuthQuery } from "../../common/utils/run-auth-query.js";
 import { MODULE_OPTIONS_TOKEN } from "../auth.module-definition.js";
 import { AuthContext } from "../auth-context.js";
-import { UserConnection } from "../connections/user.connection-definition.js";
 import {
   DEFAULT_USER_ADMIN_ROLES,
   DEFAULT_USER_ROLE,
 } from "../constants/user.constants.js";
+import { UserConnection } from "../dtos/user.connection.js";
 import { Account } from "../entities/account.entity.js";
 import { Session } from "../entities/session.entity.js";
 import { User } from "../entities/user.entity.js";
@@ -65,6 +65,7 @@ import {
   normalizeAuthRoles,
 } from "../utils/auth-role.util.js";
 import { UserDeletionService } from "./user-deletion.service.js";
+
 const CREDENTIAL_ISSUER = "local:credential";
 const CREDENTIAL_PROVIDER_ID = "credential";
 const MUTABLE_USER_FIELDS = new Set([

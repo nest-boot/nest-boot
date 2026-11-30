@@ -1,0 +1,11 @@
+import type { DatabaseModuleOptions } from "./types/database-module-options.type.js";
+
+export const CONNECTION_TARGET_OPTION_KEYS = [
+  "dbName",
+  "clientUrl",
+  "host",
+  "port",
+  "user",
+  "password",
+  "replicas",
+] as const satisfies readonly (keyof DatabaseModuleOptions)[];

@@ -1,0 +1,86 @@
+import type { ESLint, Linter } from "eslint";
+import checkFile from "eslint-plugin-check-file";
+
+import { libraryDeclarations } from "./library-structure/declarations.js";
+import {
+  entryDirectories,
+  mastraDirectories,
+} from "./structure/role-directories.js";
+
+const directories = {
+  ...entryDirectories,
+  ...mastraDirectories,
+  service: "services",
+  entity: "entities",
+  enum: "enums",
+  util: "utils",
+  type: "types",
+  interface: "interfaces",
+  dto: "dtos",
+  connection: "dtos",
+  "connection-definition": "connections",
+  args: "dtos",
+  input: "{dtos,inputs}",
+  object: "{dtos,objects}",
+  schema: "schemas",
+};
+
+const modelDirectories = {
+  dtos: "{args,connection,dto,input,object}",
+  enums: "enum",
+  inputs: "input",
+  interfaces: "interface",
+  objects: "object",
+  types: "type",
+};
+
+const structure: Linter.Config[] = [
+  {
+    name: "@nest-boot/eslint/library/file-layout",
+    files: ["src/**/*.ts"],
+    plugins: { "check-file": checkFile },
+    rules: {
+      "check-file/folder-match-with-fex": [
+        "error",
+        Object.fromEntries(
+          Object.entries(directories).map(([suffix, directory]) => [
+            `*.${suffix}{,.spec,.spec-d}.ts`,
+            `**/src/**/${directory}/`,
+          ]),
+        ),
+      ],
+    },
+  },
+  {
+    name: "@nest-boot/eslint/library/model-filenames",
+    files: ["src/**/*.ts"],
+    ignores: ["**/index.ts", "**/index.spec.ts", "**/*.d.ts"],
+    rules: {
+      "check-file/filename-naming-convention": [
+        "error",
+        Object.fromEntries(
+          Object.entries(modelDirectories).flatMap(([directory, role]) => [
+            [`**/src/**/${directory}/!(*.spec|*.spec-d).ts`, `*.${role}`],
+            [`**/src/**/${directory}/*.spec.ts`, `*.${role}.spec`],
+            [`**/src/**/${directory}/*.spec-d.ts`, `*.${role}.spec-d`],
+          ]),
+        ),
+      ],
+    },
+  },
+  {
+    name: "@nest-boot/eslint/library/declarations",
+    files: ["src/**/*.ts"],
+    ignores: ["**/*.spec.ts", "**/*.spec-d.ts", "**/*.d.ts"],
+    plugins: {
+      "library-structure": {
+        rules: { declarations: libraryDeclarations } as unknown as NonNullable<
+          ESLint.Plugin["rules"]
+        >,
+      },
+    },
+    rules: { "library-structure/declarations": "error" },
+  },
+];
+
+export default structure;

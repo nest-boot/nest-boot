@@ -1,26 +1,16 @@
-export type { BaseAgentConfig } from "./base-agent-options.interface.js";
-export type {
-  BaseStepConstructor,
-  BaseStepOptions,
-  BaseStepSchemas,
-} from "./base-step-options.interface.js";
-export type {
-  BaseToolConstructor,
-  BaseToolOptions,
-  BaseToolSchemas,
-} from "./base-tool-options.interface.js";
-export type {
-  BaseWorkflowConstructor,
-  BaseWorkflowLifecycleHooks,
-  BaseWorkflowOptions,
-  BaseWorkflowSchemas,
-} from "./base-workflow-options.interface.js";
-export type {
-  MastraModuleAsyncOptions,
-  MastraModuleOptions,
-} from "./mastra-module-options.interface.js";
-export type {
-  MastraServerModuleOptions,
-  MastraServerOptions,
-} from "./mastra-server-options.interface.js";
+export type { BaseAgentConfig } from "../types/base-agent-config.type.js";
+export type { BaseStepConstructor } from "../types/base-step-constructor.type.js";
+export type { BaseStepOptions } from "../types/base-step-options.type.js";
+export type { BaseStepSchemas } from "../types/base-step-schemas.type.js";
+export type { BaseToolConstructor } from "../types/base-tool-constructor.type.js";
+export type { BaseToolOptions } from "../types/base-tool-options.type.js";
+export type { BaseWorkflowConstructor } from "../types/base-workflow-constructor.type.js";
+export type { BaseWorkflowOptions } from "../types/base-workflow-options.type.js";
+export type { BaseWorkflowSchemas } from "../types/base-workflow-schemas.type.js";
+export type { MastraModuleAsyncOptions } from "../types/mastra-module-async-options.type.js";
+export type { MastraModuleOptions } from "../types/mastra-module-options.type.js";
+export type { MastraServerModuleOptions } from "../types/mastra-server-module-options.type.js";
+export type { BaseToolSchemas } from "./base-tool-schemas.interface.js";
+export type { BaseWorkflowLifecycleHooks } from "./base-workflow-lifecycle-hooks.interface.js";
+export type { MastraServerOptions } from "./mastra-server-options.interface.js";
 export type { MastraStudioOptions } from "./mastra-studio-options.interface.js";

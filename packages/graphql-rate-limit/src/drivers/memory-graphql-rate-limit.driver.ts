@@ -1,11 +1,8 @@
 import { TTLCache } from "@isaacs/ttlcache";
 
-import {
-  GraphQLRateLimitDriver,
-  GraphQLRateLimitDriverInput,
-  GraphQLRateLimitDriverResult,
-} from "./graphql-rate-limit.driver.js";
-
+import { GraphQLRateLimitDriverInput } from "../interfaces/graphql-rate-limit-driver-input.interface.js";
+import { GraphQLRateLimitDriverResult } from "../interfaces/graphql-rate-limit-driver-result.interface.js";
+import { GraphQLRateLimitDriver } from "./graphql-rate-limit.driver.js";
 interface MemoryBucket {
   currentlyAvailable: number;
   updatedAt: number;

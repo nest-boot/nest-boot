@@ -52,6 +52,7 @@ import {
 import { AuthContext } from "./auth-context.js";
 import { AuthEnumRegistry } from "./auth-enum-registry.js";
 import { AuthHandlerMiddleware } from "./auth-handler.middleware.js";
+import { AuthOptionsHostModule } from "./auth-options-host.module.js";
 import { authServiceProviders } from "./auth-service.providers.js";
 import { AUTH_TOKEN } from "./constants/auth.constants.js";
 import {
@@ -63,7 +64,7 @@ import { Account } from "./entities/account.entity.js";
 import { Session } from "./entities/session.entity.js";
 import { User } from "./entities/user.entity.js";
 import { Verification } from "./entities/verification.entity.js";
-import { type AuthModuleOptions } from "./interfaces/auth-module-options.interface.js";
+import type { AuthModuleOptions } from "./interfaces/auth-module-options.interface.js";
 import { AuthResolver } from "./resolvers/auth.resolver.js";
 import { SessionResolver } from "./resolvers/session.resolver.js";
 import { UserResolver } from "./resolvers/user.resolver.js";
@@ -73,9 +74,6 @@ import { SessionService } from "./services/session.service.js";
 import { UserService } from "./services/user.service.js";
 import { UserDeletionService } from "./services/user-deletion.service.js";
 import { resolveAuthFeatures } from "./utils/resolve-auth-features.util.js";
-
-@Module({})
-class AuthOptionsHostModule {}
 
 /**
  * Authentication module based on better-auth.

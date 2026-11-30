@@ -23,7 +23,7 @@ import {
 import { runAuthQuery } from "../../common/utils/run-auth-query.js";
 import { MODULE_OPTIONS_TOKEN } from "../../core/auth.module-definition.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
-import { SystemApiKeyConnection } from "../connections/system-api-key.connection-definition.js";
+import { SystemApiKeyConnection } from "../dtos/system-api-key.connection.js";
 import { ApiKey } from "../entities/api-key.entity.js";
 import { SystemAccount } from "../entities/system-account.entity.js";
 import type { CreateSystemApiKeyOptions } from "../interfaces/create-system-api-key-options.interface.js";

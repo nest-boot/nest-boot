@@ -8,13 +8,11 @@ import type { DynamicModule } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { getNamedType, isEnumType, isObjectType } from "graphql";
 
+import { CUSTOM_FIELD_OWNERS } from "../../src/custom-field.constants.js";
 import { CustomFieldModule } from "../../src/custom-field.module.js";
-import {
-  CUSTOM_FIELD_OWNERS,
-  type CustomFieldOwner,
-  type CustomFieldOwnerClass,
-} from "../../src/custom-field.registry.js";
-import { CustomFieldRootResolver } from "../../src/custom-field.resolver.js";
+import type { CustomFieldOwner } from "../../src/interfaces/custom-field-owner.interface.js";
+import { CustomFieldRootResolver } from "../../src/resolvers/custom-field-root.resolver.js";
+import type { CustomFieldOwnerClass } from "../../src/types/custom-field-owner-class.type.js";
 
 class Owner implements CustomFieldOwner {
   id!: string;

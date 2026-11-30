@@ -2,16 +2,10 @@ import { EntitySchema } from "@mikro-orm/core";
 
 import { User } from "../../core/entities/user.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
+import type { BaseApiKeySchemaOptions } from "../interfaces/base-api-key-schema-options.interface.js";
 import { apiKeyOwnerPolicy } from "../policies/api-key-owner.policy.js";
 import { BaseApiKey } from "./base-api-key.entity.js";
 import { SystemAccount } from "./system-account.entity.js";
-
-/** Explicit persistence settings for the enabled credential owners. */
-export interface BaseApiKeySchemaOptions {
-  user?: boolean;
-  workspace?: boolean;
-  system?: boolean;
-}
 
 /**
  * Defines only the owner mapping and policies that depend on enabled features.

@@ -1,4 +1,4 @@
-import { type StorageUploadLimit } from "./interfaces/storage-upload-options.interface.js";
+import type { StorageUploadLimit } from "./interfaces/storage-upload-limit.interface.js";
 
 const MIB = 1024 * 1024;
 

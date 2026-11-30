@@ -1,5 +1,5 @@
-import type { OwnedApiKey } from "../entities/api-key.entity.js";
 import type { SystemAccount } from "../entities/system-account.entity.js";
+import type { OwnedApiKey } from "../types/owned-api-key.type.js";
 
 /** Successfully authenticated independent system credential. */
 export interface SystemApiKeyValidation {

@@ -4,8 +4,10 @@ import { RequestContext } from "@nest-boot/request-context";
 import { ForbiddenException } from "@nestjs/common";
 import { assert } from "vitest";
 
-import { createTestAuthContext } from "../../test/fixtures/auth-context.fixture.js";
-import { stageIdentity } from "../../test/fixtures/auth-context.fixture.js";
+import {
+  createTestAuthContext,
+  stageIdentity,
+} from "../../test/fixtures/auth-context.fixture.js";
 import { withAuthTestFeatures } from "../../test/fixtures/enabled-auth-features.fixture.js";
 import { persistedEntity } from "../../test/fixtures/persisted-entity.fixture.js";
 import { ApiKey } from "../api-key/entities/api-key.entity.js";
@@ -27,7 +29,7 @@ import { WorkspaceMember } from "../workspace/entities/workspace-member.entity.j
 import { SELECTED_WORKSPACE } from "./constants/auth.constants.js";
 import { Session } from "./entities/session.entity.js";
 import { User } from "./entities/user.entity.js";
-import { type AuthModuleOptions } from "./interfaces/auth-module-options.interface.js";
+import type { AuthModuleOptions } from "./interfaces/auth-module-options.interface.js";
 import { buildRequestAbility } from "./utils/build-request-ability.util.js";
 
 /**

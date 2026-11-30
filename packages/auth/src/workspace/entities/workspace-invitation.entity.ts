@@ -14,14 +14,8 @@ import { workspaceScopePolicy } from "../../common/policies/workspace-scope.poli
 import { User } from "../../core/entities/user.entity.js";
 import { WorkspaceInvitationStatus } from "../enums/workspace-invitation-status.enum.js";
 import { WorkspaceRole } from "../enums/workspace-role.enum.js";
+import type { AuthWorkspaceInvitationStatus } from "../types/auth-workspace-invitation-status.type.js";
 import { Workspace } from "./workspace.entity.js";
-
-/** Workspace-invitation states understood by the built-in auth services. */
-export type AuthWorkspaceInvitationStatus =
-  | "accepted"
-  | "canceled"
-  | "pending"
-  | "rejected";
 
 /** Built-in WorkspaceInvitation entity with authentication persistence and access policies. */
 @ObjectType({ isAbstract: true })

@@ -12,64 +12,18 @@ import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 import { BadRequestException } from "@nestjs/common";
 import picomatch from "picomatch";
 
-import { type StorageSsrfOptions } from "../interfaces/storage-ssrf-options.interface.js";
+import type { CompiledSsrfPolicy } from "../interfaces/compiled-ssrf-policy.interface.js";
+import type { FetchExternalFileOptions } from "../interfaces/fetch-external-file-options.interface.js";
+import type { FetchedExternalFile } from "../interfaces/fetched-external-file.interface.js";
+import type { ResolvedHostAddress } from "../interfaces/resolved-host-address.interface.js";
+import type { StorageSsrfOptions } from "../interfaces/storage-ssrf-options.interface.js";
+import type { HostLookupFn } from "../types/host-lookup-fn.type.js";
 import { linkedAbortController } from "./storage-stream.util.js";
 
 const DEFAULT_MAX_FILE_SIZE = 100 * 1024 * 1024;
 const DEFAULT_TIMEOUT_MS = 30_000;
 const ENCODED_FRAMING_OVERHEAD_BYTES = 1024;
 const MAX_REDIRECTS = 5;
-
-/** Resolved DNS address record returned by lookup functions. */
-export interface ResolvedHostAddress {
-  /** IPv4 or IPv6 address literal. */
-  address: string;
-  /** IP family (`4` or `6`). */
-  family: number;
-}
-
-/** Function signature used to resolve a hostname to all IP addresses. */
-export type HostLookupFn = (hostname: string) => Promise<ResolvedHostAddress[]>;
-
-/** Precompiled SSRF policy evaluated on each outbound request and redirect hop. */
-export interface CompiledSsrfPolicy {
-  /** Whether private, loopback, link-local, and reserved IP blocking is active. */
-  enabled: boolean;
-  /** Returns true when a bare hostname or IP literal matches `ssrf.allowedHosts`. */
-  isAllowedHost: (bareHostname: string) => boolean;
-}
-
-/** Options for {@link fetchExternalFile}. */
-export interface FetchExternalFileOptions {
-  /** Maximum response body size in bytes. Defaults to 100 MiB. */
-  maxFileSize?: number;
-  /** Total fetch deadline in milliseconds covering DNS, redirects, and body streaming. Defaults to 30,000 ms. */
-  timeout?: number;
-  /** Optional upstream abort signal. */
-  signal?: AbortSignal;
-  /** SSRF policy configuration or precompiled policy. */
-  ssrf?: StorageSsrfOptions | CompiledSsrfPolicy;
-  /**
-   * Optional callback invoked once final 2xx headers arrive to validate MIME type and
-   * compute the exact byte-size ceiling for the response stream.
-   */
-  resolveMaxFileSize?: (metadata: {
-    contentType?: string;
-    pathname: string;
-  }) => number;
-  /** Custom DNS resolver override used in unit tests. */
-  lookupFn?: HostLookupFn;
-}
-
-/** Stream and metadata returned by {@link fetchExternalFile}. */
-export interface FetchedExternalFile {
-  /** Size-bounded readable stream of the remote file body. */
-  stream: Readable;
-  /** Normalized MIME type from `Content-Type` response header, when present. */
-  contentType?: string;
-  /** Final URL pathname after following any HTTP redirects. */
-  pathname: string;
-}
 
 /**
  * Compiles and validates SSRF protection options into a reusable matcher.

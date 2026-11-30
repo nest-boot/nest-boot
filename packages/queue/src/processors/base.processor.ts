@@ -1,7 +1,7 @@
 import type { Worker as BullmqWorker } from "bullmq";
 
-import type { ProcessorOptions } from "../interfaces/processor-options.interface.js";
 import { WORKER_REF } from "../queue.constants.js";
+import type { ProcessorOptions } from "../types/processor-options.type.js";
 
 /** Singleton processor with a managed Worker and named job handlers. */
 export abstract class BaseProcessor {

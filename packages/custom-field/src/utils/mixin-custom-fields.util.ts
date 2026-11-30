@@ -1,9 +1,7 @@
-import { defineEntity, type EntityCtor, type Opt, p } from "@mikro-orm/core";
+import { defineEntity, type EntityCtor, p } from "@mikro-orm/core";
 import type { JSONType } from "zod";
 
-export interface WithCustomFields {
-  customFields: Opt<Record<string, JSONType>>;
-}
+import type { WithCustomFields } from "../interfaces/with-custom-fields.interface.js";
 
 /**
  * Extends a MikroORM entity with a definition-ID keyed JSON document.

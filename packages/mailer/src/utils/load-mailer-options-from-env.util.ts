@@ -1,7 +1,7 @@
 import type { MailDefaults } from "nodemailer";
 import type SMTPTransport from "nodemailer/lib/smtp-transport/index.js";
 
-import { type MailerModuleOptions } from "../mailer-module-options.interface.js";
+import type { MailerModuleOptions } from "../types/mailer-module-options.type.js";
 
 /**
  * Loads SMTP environment configuration with explicit options taking precedence.

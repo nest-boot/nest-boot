@@ -3,25 +3,21 @@ import { type DynamicModule, Global, Module } from "@nestjs/common";
 import { DiscoveryModule, DiscoveryService } from "@nestjs/core";
 
 import {
-  collectCustomFieldOwners,
   CUSTOM_FIELD_FEATURE_OWNERS,
   CUSTOM_FIELD_OWNERS,
-  type CustomFieldOwnerClass,
-} from "./custom-field.registry.js";
-import {
-  createCustomFieldResolver,
-  createCustomFieldRootResolver,
-  CustomFieldOwnerResolver,
-  CustomFieldRootResolver,
-} from "./custom-field.resolver.js";
-import { CustomFieldService } from "./custom-field.service.js";
-import { CustomFieldRetentionScheduler } from "./custom-field-retention.scheduler.js";
+} from "./custom-field.constants.js";
+import { CustomFieldFeatureModule } from "./custom-field-feature.module.js";
 import { CustomFieldDefinition } from "./entities/custom-field-definition.entity.js";
 import { CustomFieldDeletion } from "./entities/custom-field-deletion.entity.js";
 import { CustomFieldReference } from "./entities/custom-field-reference.entity.js";
-
-@Module({})
-class CustomFieldFeatureModule {}
+import { CustomFieldOwnerResolver } from "./resolvers/custom-field-owner.resolver.js";
+import { CustomFieldRootResolver } from "./resolvers/custom-field-root.resolver.js";
+import { CustomFieldRetentionScheduler } from "./schedulers/custom-field-retention.scheduler.js";
+import { CustomFieldService } from "./services/custom-field.service.js";
+import type { CustomFieldOwnerClass } from "./types/custom-field-owner-class.type.js";
+import { collectCustomFieldOwners } from "./utils/collect-custom-field-owners.util.js";
+import { createCustomFieldResolver } from "./utils/create-custom-field-resolver.util.js";
+import { createCustomFieldRootResolver } from "./utils/create-custom-field-root-resolver.util.js";
 
 @Global()
 @Module({
