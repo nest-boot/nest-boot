@@ -1,4 +1,4 @@
-import { type EventArgs, type PropertyOptions } from "@mikro-orm/core";
+import type { EventArgs, PropertyOptions } from "@mikro-orm/core";
 import {
   BeforeCreate,
   BeforeUpdate,
@@ -6,7 +6,7 @@ import {
 } from "@mikro-orm/decorators/legacy";
 import { CryptService, isJwe } from "@nest-boot/crypt";
 
-import { type EncryptedPropertyOptions } from "./encrypted-property-options.interface.js";
+import type { EncryptedPropertyOptions } from "./interfaces/encrypted-property-options.interface.js";
 
 const ENCRYPTED_PROPERTIES_KEY = Symbol("encryptedProperties");
 const OWN_ENCRYPTED_KEYS = Symbol("ownEncryptedKeys");

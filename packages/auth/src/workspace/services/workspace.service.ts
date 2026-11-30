@@ -23,12 +23,12 @@ import {
 } from "@nestjs/common";
 
 import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
+import { MODULE_OPTIONS_TOKEN } from "../../auth.module-definition.js";
 import { authorize } from "../../common/utils/authorize.util.js";
 import { generateUrlIdentifier } from "../../common/utils/generate-url-identifier.util.js";
 import { getCountAuthorization } from "../../common/utils/get-count-authorization.util.js";
 import { runAuthQuery } from "../../common/utils/run-auth-query.js";
 import { urlIdentifierSchema } from "../../common/utils/url-identifier.util.js";
-import { MODULE_OPTIONS_TOKEN } from "../../core/auth.module-definition.js";
 import { AuthContext } from "../../core/auth-context.js";
 import { SELECTED_WORKSPACE } from "../../core/constants/auth.constants.js";
 import { User } from "../../core/entities/user.entity.js";
@@ -38,8 +38,8 @@ import {
   assertCurrentWorkspace,
   assertUserSession,
 } from "../../core/utils/assert-current-identity.util.js";
-import { WorkspaceConnection } from "../connections/workspace.connection-definition.js";
 import { DEFAULT_WORKSPACE_CREATOR_ROLE } from "../constants/workspace.constants.js";
+import { WorkspaceConnection } from "../dtos/workspace.connection.js";
 import { Workspace } from "../entities/workspace.entity.js";
 import { WorkspaceMember } from "../entities/workspace-member.entity.js";
 import type { CreateWorkspaceOptions } from "../interfaces/create-workspace-options.interface.js";

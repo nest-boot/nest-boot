@@ -1,5 +1,5 @@
 import { registerZodField } from "../schema/metadata.js";
-import type { ZodFieldDefinition } from "../types.js";
+import type { ZodFieldDefinition } from "../types/zod-field-definition.type.js";
 
 /**
  * Associates a Zod schema with a class property.

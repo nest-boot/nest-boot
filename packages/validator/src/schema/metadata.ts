@@ -1,8 +1,6 @@
-import type {
-  ZodClass,
-  ZodFieldDefinition,
-  ZodObjectOptions,
-} from "../types.js";
+import type { ZodClass } from "../interfaces/zod-class.interface.js";
+import type { ZodObjectOptions } from "../interfaces/zod-object-options.interface.js";
+import type { ZodFieldDefinition } from "../types/zod-field-definition.type.js";
 
 const fieldsByPrototype = new WeakMap<
   object,

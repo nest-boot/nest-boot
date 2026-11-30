@@ -18,15 +18,11 @@ import {
   RequestMethod,
 } from "@nestjs/common";
 import { ApplicationConfig } from "@nestjs/core";
-import express, {
-  type NextFunction,
-  type Request,
-  type Response,
-  type Router,
-} from "express";
+import type { NextFunction, Request, Response, Router } from "express";
+import express from "express";
 
-import type { MastraModuleOptions } from "./interfaces/mastra-module-options.interface.js";
 import { MASTRA_MODULE_OPTIONS } from "./mastra.module-definition.js";
+import type { MastraModuleOptions } from "./types/mastra-module-options.type.js";
 import {
   normalizeMastraServerOptions,
   normalizeMastraStudioOptions,

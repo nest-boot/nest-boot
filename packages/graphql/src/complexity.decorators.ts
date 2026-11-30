@@ -1,11 +1,9 @@
 import { applyDecorators } from "@nestjs/common";
 import {
-  type ComplexityEstimator,
   Extensions,
   Field as NestField,
   type FieldOptions as NestFieldOptions,
   Mutation as NestMutation,
-  type MutationOptions as NestMutationOptions,
   Query as NestQuery,
   type QueryOptions as NestQueryOptions,
   ResolveField as NestResolveField,
@@ -15,7 +13,10 @@ import {
 } from "@nestjs/graphql";
 
 import { defaultComplexityForField } from "./field-complexity-defaults.js";
-import type { FieldComplexityEstimatorArgs } from "./field-complexity-estimator-args.js";
+import type { ComplexityCallback } from "./types/complexity-callback.type.js";
+import type { NativeMutationOptions } from "./types/native-mutation-options.type.js";
+import type { ResolveFieldOptions } from "./types/resolve-field-options.type.js";
+import type { WithComplexity } from "./types/with-complexity.type.js";
 
 // The last Nest Field overload infers its options from the return type function.
 type NativeFieldOptions<T extends ReturnTypeFuncValue> = NonNullable<
@@ -24,16 +25,6 @@ type NativeFieldOptions<T extends ReturnTypeFuncValue> = NonNullable<
 
 type ResolvedValue<T extends ReturnTypeFuncValue> =
   NativeFieldOptions<T>["defaultValue"];
-
-type ComplexityCallback<Result> = (
-  args: FieldComplexityEstimatorArgs<Result>,
-) => ReturnType<ComplexityEstimator>;
-
-type WithComplexity<Options, Result> = Options extends unknown
-  ? Omit<Options, "complexity"> & {
-      complexity?: number | ComplexityCallback<Result>;
-    }
-  : never;
 
 /**
  * Defines a reusable field complexity callback with a typed resolver result.
@@ -47,27 +38,6 @@ export function defineComplexity<T extends ReturnTypeFuncValue>(
 ): ComplexityCallback<ResolvedValue<T>> {
   return callback;
 }
-
-export type QueryOptions<T = any, Result = unknown> = WithComplexity<
-  NestQueryOptions<T>,
-  Result
->;
-type NativeMutationOptions<T = any> = NestMutationOptions<T> & {
-  /** Base cost of executing this mutation. Defaults to 10. */
-  mutationComplexity?: number;
-};
-export type MutationOptions<T = any, Result = unknown> = WithComplexity<
-  NativeMutationOptions<T>,
-  Result
->;
-export type ResolveFieldOptions<T = any, Result = unknown> = WithComplexity<
-  NestResolveFieldOptions<T>,
-  Result
->;
-export type FieldOptions<T = any, Result = unknown> = WithComplexity<
-  NestFieldOptions<T>,
-  Result
->;
 
 interface RootResolverDecorator<Options> {
   (name?: string): MethodDecorator;

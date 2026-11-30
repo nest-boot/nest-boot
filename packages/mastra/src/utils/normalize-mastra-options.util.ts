@@ -1,12 +1,10 @@
 import { normalizeStudioBase } from "@mastra/deployer/build";
 
-import type { MastraModuleOptions } from "../interfaces/mastra-module-options.interface.js";
-import type {
-  MastraServerModuleOptions,
-  MastraServerOptions,
-} from "../interfaces/mastra-server-options.interface.js";
+import type { MastraServerOptions } from "../interfaces/mastra-server-options.interface.js";
 import type { MastraStudioOptions } from "../interfaces/mastra-studio-options.interface.js";
 import { DEFAULT_MASTRA_SERVER_PREFIX } from "../mastra.constants.js";
+import type { MastraModuleOptions } from "../types/mastra-module-options.type.js";
+import type { MastraServerModuleOptions } from "../types/mastra-server-module-options.type.js";
 
 /**
  * Checks whether a value is a non-null, non-array plain object record.

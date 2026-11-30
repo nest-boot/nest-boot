@@ -8,7 +8,7 @@ import {
 } from "@nestjs/common";
 
 import { BaseTool } from "../tools/base.tool.js";
-import type { AnyMastraTool } from "../types/tool.type.js";
+import type { AnyMastraTool } from "../types/any-mastra-tool.type.js";
 
 type CanAuthorizedSubject = Parameters<typeof can>[1];
 

@@ -1,7 +1,7 @@
 import type { User } from "../../core/entities/user.entity.js";
 import type { Workspace } from "../../workspace/entities/workspace.entity.js";
 import type { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
-import type { OwnedApiKey } from "../entities/api-key.entity.js";
+import type { OwnedApiKey } from "../types/owned-api-key.type.js";
 
 /** Successful authentication for a member-owned, workspace-scoped API key. */
 export interface WorkspaceApiKeyValidation {

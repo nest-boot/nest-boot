@@ -1,9 +1,8 @@
-import type { ProcessMethodName } from "../interfaces/job-name.interface.js";
+import type { ProcessMethodName } from "../types/process-method-name.type.js";
 import {
   assertUniqueProcessMethods,
   getProcessMethodName,
 } from "./get-process-method-name.util.js";
-
 it.each([
   ["send", "processSend"],
   ["sendEmail", "processSendEmail"],

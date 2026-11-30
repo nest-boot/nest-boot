@@ -13,7 +13,7 @@ import {
   MODULE_OPTIONS_TOKEN,
   OPTIONS_TYPE,
 } from "./graphql.module-definition.js";
-import { type GraphQLModuleOptions } from "./graphql-module-options.interface.js";
+import type { GraphQLModuleOptions } from "./types/graphql-module-options.type.js";
 
 /**
  * GraphQL module powered by Apollo Server.

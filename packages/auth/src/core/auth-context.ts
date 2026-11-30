@@ -2,19 +2,17 @@ import { EntityManager } from "@mikro-orm/core";
 import { RequestContext } from "@nest-boot/request-context";
 import { Inject, Injectable } from "@nestjs/common";
 
-import {
-  ApiKey,
-  type ApiKeyRecord,
-} from "../api-key/entities/api-key.entity.js";
+import { ApiKey } from "../api-key/entities/api-key.entity.js";
 import type { ApiKeyObject } from "../api-key/objects/api-key.object.js";
+import type { ApiKeyRecord } from "../api-key/types/api-key-record.type.js";
 import { getCurrentApiKey } from "../api-key/utils/get-current-api-key.util.js";
+import { MODULE_OPTIONS_TOKEN } from "../auth.module-definition.js";
 import { AuthAbility } from "../common/auth.ability.js";
 import { invalidateRequestPermissions } from "../common/utils/resolve-request-permissions.util.js";
 import { Workspace } from "../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../workspace/entities/workspace-member.entity.js";
 import { resolveAuthWorkspace } from "../workspace/utils/resolve-auth-workspace.util.js";
 import { resolveRequestWorkspaceMember } from "../workspace/utils/resolve-request-workspace-member.util.js";
-import { MODULE_OPTIONS_TOKEN } from "./auth.module-definition.js";
 import { SELECTED_WORKSPACE } from "./constants/auth.constants.js";
 import { Session } from "./entities/session.entity.js";
 import { User } from "./entities/user.entity.js";

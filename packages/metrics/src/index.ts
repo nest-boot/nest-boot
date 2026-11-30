@@ -1,4 +1,4 @@
-export * from "./metrics.controller.js";
+export * from "./controllers/metrics.controller.js";
 export * from "./metrics.module.js";
-export * from "./metrics-module-options.interface.js";
+export * from "./types/metrics-module-options.type.js";
 export { Registry } from "prom-client";

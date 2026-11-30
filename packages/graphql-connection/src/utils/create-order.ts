@@ -1,8 +1,8 @@
 import { Field, InputType, registerEnumType } from "@nest-boot/graphql";
-import { type Type } from "@nestjs/common";
 import { humanize, pluralize, underscore } from "inflection";
 
 import { OrderDirection } from "../enums/index.js";
+import type { CreateOrderResult } from "../interfaces/create-order-result.interface.js";
 import type {
   ConnectionFieldOptions,
   OrderFieldType,
@@ -10,22 +10,6 @@ import type {
   OrderInterface,
   SortableFieldOptions,
 } from "../interfaces/index.js";
-
-/**
- * The result of creating order types.
- * @template Entity - The entity type for ordering
- */
-export interface CreateOrderResult<Entity extends object> {
-  /**
-   * The Order input type class.
-   */
-  Order: Type<OrderInterface<Entity>>;
-
-  /**
-   * The OrderField enum object mapping field keys to paths.
-   */
-  OrderField: OrderFieldType<Entity>;
-}
 
 /**
  * Creates GraphQL Order input type and OrderField enum.

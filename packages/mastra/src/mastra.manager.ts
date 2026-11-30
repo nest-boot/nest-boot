@@ -15,7 +15,7 @@ import { DiscoveryService } from "@nestjs/core";
 import type { InstanceWrapper } from "@nestjs/core/injector/instance-wrapper.js";
 
 import { BaseTool } from "./tools/base.tool.js";
-import type { AnyMastraTool } from "./types/tool.type.js";
+import type { AnyMastraTool } from "./types/any-mastra-tool.type.js";
 import {
   concealToolInstanceDependencies,
   isMastraToolInstance,

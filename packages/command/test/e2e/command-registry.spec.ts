@@ -4,9 +4,9 @@ import { Injectable, Module, type ModuleMetadata, Scope } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { Cli } from "clipanion";
 
-import { BaseCommand } from "../../src/base.command.js";
 import { CommandModule } from "../../src/command.module.js";
 import { CommandRegistry } from "../../src/command.registry.js";
+import { BaseCommand } from "../../src/commands/base.command.js";
 import { Command } from "../../src/decorators/command.decorator.js";
 
 /**

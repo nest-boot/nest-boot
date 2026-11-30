@@ -9,18 +9,14 @@ import {
 import { ZodObject } from "zod";
 
 import { getQueueName } from "../decorators/queue.decorator.js";
-import type {
-  Job,
-  QueueAddArgs,
-  QueueBulkJob,
-  QueueSchedulerArgs,
-} from "../interfaces/job.interface.js";
-import type {
-  JobSchema,
-  JobSchemas,
-} from "../interfaces/job-schemas.interface.js";
-import type { QueueOptions } from "../interfaces/queue-options.interface.js";
+import type { JobSchema } from "../interfaces/job-schema.interface.js";
 import { QUEUE_EVENTS_REF } from "../queue.constants.js";
+import type { Job } from "../types/job.type.js";
+import type { JobSchemas } from "../types/job-schemas.type.js";
+import type { QueueAddArgs } from "../types/queue-add-args.type.js";
+import type { QueueBulkJob } from "../types/queue-bulk-job.type.js";
+import type { QueueOptions } from "../types/queue-options.type.js";
+import type { QueueSchedulerArgs } from "../types/queue-scheduler-args.type.js";
 import { assertUniqueProcessMethods } from "../utils/get-process-method-name.util.js";
 import { getRedisConfig } from "../utils/get-redis-config.util.js";
 

@@ -4,15 +4,8 @@ import { register as registerLoader } from "node:module";
 import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
+import type { RunCliOptions } from "./interfaces/run-cli-options.interface.js";
 import { resolveCliEntry } from "./project-loader.js";
-
-/** Settings for locating and executing an application's CLI entry script. */
-export interface RunCliOptions {
-  /** Application directory; defaults to process.cwd(), not the home directory. */
-  cwd?: string;
-  /** Prefer dist/cli.js; defaults to NODE_ENV === "production". */
-  production?: boolean;
-}
 
 /**
  * Executes a project's CLI entry, which owns its bootstrap and exit code.

@@ -1,9 +1,9 @@
 import { Readable } from "node:stream";
 
-import { type PutObjectCommandInput } from "@aws-sdk/client-s3";
+import type { PutObjectCommandInput } from "@aws-sdk/client-s3";
 import { BadRequestException } from "@nestjs/common";
 
-import { type StorageFileData } from "../interfaces/storage-file-options.interface.js";
+import type { StorageFileData } from "../types/storage-file-data.type.js";
 
 /**
  * Formats an inclusive HTTP `Range` header value, or returns `undefined` when unbounded.

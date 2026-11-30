@@ -2,12 +2,11 @@ import { Public } from "@nest-boot/common";
 
 import type { JwksOptions } from "../interfaces/jwks-options.interface.js";
 import type { JwtAlgorithm } from "../types/jwt-algorithm.type.js";
+import type { ResolvedJwksOptions } from "../types/resolved-jwks-options.type.js";
 
 const thirtyDays = 60 * 60 * 24 * 30;
 const literalPath = /^\/(?:[A-Za-z0-9_~.-]+\/)*[A-Za-z0-9_~.-]+$/;
 const allowedAlgorithms = new Set<JwtAlgorithm>(["Ed25519", "ES256", "ES512"]);
-
-export type ResolvedJwksOptions = Required<JwksOptions>;
 
 /**
  * Resolves JWKS configuration shared by signing, verification, and routing.

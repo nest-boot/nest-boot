@@ -6,13 +6,13 @@ import {
 } from "@nestjs/common";
 import { Liquid } from "liquidjs";
 
+import type { ViewModuleOptions } from "./types/view-module-options.type.js";
 import {
   ASYNC_OPTIONS_TYPE,
   ConfigurableModuleClass,
   MODULE_OPTIONS_TOKEN,
   OPTIONS_TYPE,
 } from "./view.module-definition.js";
-import { type ViewModuleOptions } from "./view-module-options.interface.js";
 
 const liquidProvider: Provider<Liquid> = {
   provide: Liquid,

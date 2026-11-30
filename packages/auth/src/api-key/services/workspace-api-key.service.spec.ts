@@ -13,8 +13,10 @@ import {
   createTestWorkspace,
   createTestWorkspaceMember,
 } from "../../../test/fixtures/api-key-service.fixture.js";
-import { createTestAuthContext } from "../../../test/fixtures/auth-context.fixture.js";
-import { stageIdentity } from "../../../test/fixtures/auth-context.fixture.js";
+import {
+  createTestAuthContext,
+  stageIdentity,
+} from "../../../test/fixtures/auth-context.fixture.js";
 import { withIdentity } from "../../../test/fixtures/conditional-authorization.fixture.js";
 import { withAuthTestFeatures } from "../../../test/fixtures/enabled-auth-features.fixture.js";
 import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture.js";
@@ -28,14 +30,13 @@ import * as identityAccess from "../../core/utils/assert-current-identity.util.j
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
 import { WorkspaceMemberType } from "../../workspace/enums/workspace-member-type.enum.js";
-import { UserApiKeyConnection } from "../connections/user-api-key.connection-definition.js";
-import { WorkspaceApiKeyConnection } from "../connections/workspace-api-key.connection-definition.js";
+import { UserApiKeyConnection } from "../dtos/user-api-key.connection.js";
+import { WorkspaceApiKeyConnection } from "../dtos/workspace-api-key.connection.js";
 import { ApiKey } from "../entities/api-key.entity.js";
 import type { ApiKeyObject } from "../objects/api-key.object.js";
 import { UserApiKey } from "../objects/user-api-key.object.js";
 import { WorkspaceApiKey } from "../objects/workspace-api-key.object.js";
 import { toApiKeyView } from "../utils/api-key-view.util.js";
-
 describe("API-key management", () => {
   describe("API-key management services", () => {
     apiKeyTest(

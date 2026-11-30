@@ -1,6 +1,6 @@
 import { Module } from "@nestjs/common";
 
-import { TemporaryFileUploadResolver } from "./temporary-file-upload.resolver.js";
+import { TemporaryFileUploadResolver } from "./resolvers/temporary-file-upload.resolver.js";
 
 /** GraphQL transport module for the globally registered {@link StorageService}. */
 @Module({ providers: [TemporaryFileUploadResolver] })

@@ -1,6 +1,6 @@
 import { ConfigurableModuleBuilder } from "@nestjs/common";
 
-import { type MailerModuleOptions } from "./mailer-module-options.interface.js";
+import type { MailerModuleOptions } from "./types/mailer-module-options.type.js";
 
 export const {
   ConfigurableModuleClass,

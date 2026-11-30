@@ -2,7 +2,7 @@ import type { BetterAuthOptions } from "better-auth";
 import { socialProviderList } from "better-auth/social-providers";
 
 import type { AuthModuleProvider } from "../types/auth-module-provider.type.js";
-import type { GenericOAuthProviderConfig } from "./generic-oauth-provider-config.type.js";
+import type { GenericOAuthProviderConfig } from "../types/generic-oauth-provider-config.type.js";
 
 const BUILT_IN_PROVIDER_IDS = new Set<string>(socialProviderList);
 type SocialProvidersConfig = NonNullable<BetterAuthOptions["socialProviders"]>;

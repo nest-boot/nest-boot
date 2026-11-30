@@ -10,8 +10,11 @@ import { camelCase, kebabCase, upperFirst } from "lodash-es";
 import {
   hasImportedDecorator,
   importedReferenceName,
-} from "./imported-reference.js";
-import { entryDirectories, mastraDirectories } from "./role-directories.js";
+} from "../structure/imported-reference.js";
+import {
+  entryDirectories,
+  mastraDirectories,
+} from "../structure/role-directories.js";
 
 // check-file validates the directory. This rule connects the filename to
 // the class declaration, including decorators imported under a local alias.

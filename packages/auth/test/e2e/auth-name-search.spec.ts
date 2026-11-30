@@ -1,17 +1,16 @@
 import assert from "node:assert/strict";
 
-import { wrap } from "@mikro-orm/core";
-import { EntityManager } from "@mikro-orm/core";
+import { EntityManager, wrap } from "@mikro-orm/core";
 import { MikroORM } from "@mikro-orm/pglite";
 import { type BaseEntity, getDatabaseConfig } from "@nest-boot/database";
 import { ConnectionManager } from "@nest-boot/graphql-connection";
 import { RequestContext } from "@nest-boot/request-context";
 
-import { SystemAccountConnection } from "../../src/admin/connections/system-account.connection-definition.js";
+import { SystemAccountConnection } from "../../src/admin/dtos/system-account.connection.js";
 import { SystemAccountService } from "../../src/admin/services/system-account.service.js";
-import { SystemApiKeyConnection } from "../../src/api-key/connections/system-api-key.connection-definition.js";
-import { UserApiKeyConnection } from "../../src/api-key/connections/user-api-key.connection-definition.js";
-import { WorkspaceApiKeyConnection } from "../../src/api-key/connections/workspace-api-key.connection-definition.js";
+import { SystemApiKeyConnection } from "../../src/api-key/dtos/system-api-key.connection.js";
+import { UserApiKeyConnection } from "../../src/api-key/dtos/user-api-key.connection.js";
+import { WorkspaceApiKeyConnection } from "../../src/api-key/dtos/workspace-api-key.connection.js";
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
 import { SystemAccount } from "../../src/api-key/entities/system-account.entity.js";
 import { ApiKeyService } from "../../src/api-key/services/api-key.service.js";
@@ -20,12 +19,12 @@ import { UserApiKeyService } from "../../src/api-key/services/user-api-key.servi
 import { WorkspaceApiKeyService } from "../../src/api-key/services/workspace-api-key.service.js";
 import { mikroOrmAdapter } from "../../src/core/adapters/mikro-orm-adapter.js";
 import { AuthContext } from "../../src/core/auth-context.js";
-import { UserConnection } from "../../src/core/connections/user.connection-definition.js";
+import { UserConnection } from "../../src/core/dtos/user.connection.js";
 import { Session } from "../../src/core/entities/session.entity.js";
 import { User } from "../../src/core/entities/user.entity.js";
 import { entities, workspaceEntities } from "../../src/index.js";
-import { WorkspaceConnection } from "../../src/workspace/connections/workspace.connection-definition.js";
-import { WorkspaceMemberConnection } from "../../src/workspace/connections/workspace-member.connection-definition.js";
+import { WorkspaceConnection } from "../../src/workspace/dtos/workspace.connection.js";
+import { WorkspaceMemberConnection } from "../../src/workspace/dtos/workspace-member.connection.js";
 import { Workspace } from "../../src/workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../src/workspace/entities/workspace-member.entity.js";
 import { WorkspaceMemberService } from "../../src/workspace/services/workspace-member.service.js";

@@ -10,17 +10,11 @@ import {
 } from "mikro-orm-filter-query-schema";
 
 import { COUNT_COMPLEXITY_EXTENSION } from "../graphql-connection.constants.js";
+import type { CreateFilterResult } from "../interfaces/create-filter-result.interface.js";
 import { ConnectionFieldOptions } from "../interfaces/index.js";
+import type { FilterQuerySchema } from "../types/filter-query-schema.type.js";
 import { createCountComplexity } from "./create-connection-complexity.js";
 import { normalizeDateFilter } from "./normalize-date-filter.js";
-
-/**
- * The Zod schema type returned by FilterQuerySchemaBuilder.
- * @template Entity - The entity type for the filter
- */
-export type FilterQuerySchema<Entity extends object> = ReturnType<
-  FilterQuerySchemaBuilder<Entity>["build"]
->;
 
 /**
  * Returns client timezone offset from request headers, or the default offset.
@@ -96,22 +90,6 @@ function parseLiteralValue(ast: ValueNode): unknown {
     default:
       throw new Error(`Unexpected AST kind: ${ast.kind}`);
   }
-}
-
-/**
- * The result of creating a filter scalar and schema.
- * @template Entity - The entity type for the filter
- */
-export interface CreateFilterResult<Entity extends object> {
-  /**
-   * The GraphQL scalar type for the filter.
-   */
-  Filter: GraphQLScalarType<FilterQuery<Entity>>;
-
-  /**
-   * The Zod schema for validating filter queries.
-   */
-  filterQuerySchema: FilterQuerySchema<Entity>;
 }
 
 /**

@@ -12,7 +12,8 @@ import {
   Optional,
   type Provider,
 } from "@nestjs/common";
-import i18next, { type i18n } from "i18next";
+import type { i18n } from "i18next";
+import i18next from "i18next";
 import Backend from "i18next-fs-backend";
 import { LanguageDetector } from "i18next-http-middleware";
 import path from "path";
@@ -25,7 +26,7 @@ import {
   MODULE_OPTIONS_TOKEN,
   type OPTIONS_TYPE,
 } from "./i18n.module-definition.js";
-import { type I18nModuleOptions } from "./interfaces/i18n-module-options.interface.js";
+import type { I18nModuleOptions } from "./types/i18n-module-options.type.js";
 import {
   getDefaultI18nInstance,
   setDefaultI18nInstance,

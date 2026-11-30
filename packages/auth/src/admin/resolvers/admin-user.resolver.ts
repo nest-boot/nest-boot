@@ -5,11 +5,9 @@ import {
   type CountArgsInterface,
 } from "@nest-boot/graphql-connection";
 
-import {
-  UserConnection,
-  UserConnectionArgs,
-  UserCountArgs,
-} from "../../core/connections/user.connection-definition.js";
+import { UserConnection } from "../../core/dtos/user.connection.js";
+import { UserConnectionArgs } from "../../core/dtos/user-connection.args.js";
+import { UserCountArgs } from "../../core/dtos/user-count.args.js";
 import { User } from "../../core/entities/user.entity.js";
 import { UserService } from "../../core/services/user.service.js";
 import { BanUserInput } from "../inputs/ban-user.input.js";

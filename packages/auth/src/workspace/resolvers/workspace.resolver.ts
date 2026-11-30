@@ -17,25 +17,19 @@ import { BadRequestException } from "@nestjs/common";
 
 import { AuthUser } from "../../core/decorators/auth-user.decorator.js";
 import { User } from "../../core/entities/user.entity.js";
-import {
-  WorkspaceConnection,
-  WorkspaceConnectionArgs,
-  WorkspaceCountArgs,
-} from "../connections/workspace.connection-definition.js";
-import {
-  WorkspaceInvitationConnection,
-  WorkspaceInvitationConnectionArgs,
-} from "../connections/workspace-invitation.connection-definition.js";
-import {
-  WorkspaceMemberConnection,
-  WorkspaceMemberConnectionArgs,
-  WorkspaceMemberCountArgs,
-} from "../connections/workspace-member.connection-definition.js";
 import { AuthWorkspace } from "../decorators/auth-workspace.decorator.js";
 import { AuthWorkspaceMember } from "../decorators/auth-workspace-member.decorator.js";
 import { SelectedWorkspace } from "../decorators/selected-workspace.decorator.js";
+import { WorkspaceConnection } from "../dtos/workspace.connection.js";
+import { WorkspaceConnectionArgs } from "../dtos/workspace-connection.args.js";
+import { WorkspaceCountArgs } from "../dtos/workspace-count.args.js";
+import { WorkspaceInvitationConnection } from "../dtos/workspace-invitation.connection.js";
+import { WorkspaceInvitationConnectionArgs } from "../dtos/workspace-invitation-connection.args.js";
+import { WorkspaceMemberConnection } from "../dtos/workspace-member.connection.js";
+import { WorkspaceMemberConnectionArgs } from "../dtos/workspace-member-connection.args.js";
+import { WorkspaceMemberCountArgs } from "../dtos/workspace-member-count.args.js";
 import { Workspace } from "../entities/workspace.entity.js";
-import { type WorkspaceInvitation } from "../entities/workspace-invitation.entity.js";
+import type { WorkspaceInvitation } from "../entities/workspace-invitation.entity.js";
 import { WorkspaceMember } from "../entities/workspace-member.entity.js";
 import { CreateWorkspaceInput } from "../inputs/create-workspace.input.js";
 import { UpdateWorkspaceInput } from "../inputs/update-workspace.input.js";

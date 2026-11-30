@@ -1,16 +1,13 @@
 import { z } from "zod";
 
-import type {
-  DecoratedZodObject,
-  ZodClass,
-  ZodUnknownKeysMode,
-} from "../types.js";
+import type { ZodClass } from "../interfaces/zod-class.interface.js";
+import type { DecoratedZodObject } from "../types/decorated-zod-object.type.js";
+import type { ZodUnknownKeysMode } from "../types/zod-unknown-keys-mode.type.js";
 import {
   getZodFields,
   getZodMetadataVersion,
   getZodObjectOptions,
 } from "./metadata.js";
-
 interface CachedSchema {
   schema: z.ZodObject | undefined;
   version: number;

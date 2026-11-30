@@ -11,14 +11,14 @@ import {
   type RegistryContentType,
 } from "prom-client";
 
-import { MetricsController } from "./metrics.controller.js";
+import { MetricsController } from "./controllers/metrics.controller.js";
 import {
   ConfigurableModuleClass,
   MODULE_OPTIONS_TOKEN,
   OPTIONS_TYPE,
 } from "./metrics.module-definition.js";
-import { type MetricsModuleOptions } from "./metrics-module-options.interface.js";
-import { resolveMetricsOptions } from "./resolve-metrics-options.util.js";
+import type { MetricsModuleOptions } from "./types/metrics-module-options.type.js";
+import { resolveMetricsOptions } from "./utils/resolve-metrics-options.util.js";
 
 const RegistryProvider: Provider<Registry<RegistryContentType>> = {
   provide: Registry,

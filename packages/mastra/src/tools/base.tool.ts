@@ -7,11 +7,9 @@ import {
 } from "@mastra/core/tools";
 import { kebabCase } from "lodash-es";
 
-import type {
-  BaseToolConstructor,
-  BaseToolOptions,
-  BaseToolSchemas,
-} from "../interfaces/base-tool-options.interface.js";
+import type { BaseToolSchemas } from "../interfaces/base-tool-schemas.interface.js";
+import type { BaseToolConstructor } from "../types/base-tool-constructor.type.js";
+import type { BaseToolOptions } from "../types/base-tool-options.type.js";
 
 const BASE_TOOL_MARKER = Symbol("nest-mastra-base-tool");
 

@@ -1,17 +1,13 @@
 import { Args, Parent, ResolveField, Resolver } from "@nest-boot/graphql";
-import { type ConnectionArgsInterface } from "@nest-boot/graphql-connection";
+import type { ConnectionArgsInterface } from "@nest-boot/graphql-connection";
 
 import { filterPermissionValues } from "../../common/utils/filter-permission-values.util.js";
-import {
-  AccountConnection,
-  AccountConnectionArgs,
-} from "../connections/account.connection-definition.js";
-import {
-  SessionConnection,
-  SessionConnectionArgs,
-} from "../connections/session.connection-definition.js";
-import { type Account } from "../entities/account.entity.js";
-import { type Session } from "../entities/session.entity.js";
+import { AccountConnection } from "../dtos/account.connection.js";
+import { AccountConnectionArgs } from "../dtos/account-connection.args.js";
+import { SessionConnection } from "../dtos/session.connection.js";
+import { SessionConnectionArgs } from "../dtos/session-connection.args.js";
+import type { Account } from "../entities/account.entity.js";
+import type { Session } from "../entities/session.entity.js";
 import { User } from "../entities/user.entity.js";
 import { UserPermission } from "../enums/user-permission.enum.js";
 import { AccountService } from "../services/account.service.js";

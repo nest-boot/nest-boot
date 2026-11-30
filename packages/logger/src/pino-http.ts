@@ -1,9 +1,7 @@
-import { type Request, type Response } from "express";
-import createPinoHttp, { type HttpLogger } from "pino-http";
+import createPinoHttp from "pino-http";
 
-import { type LoggerModuleOptions } from "./logger-module-options.interface.js";
-
-export type PinoHttpLogger = HttpLogger<Request, Response>;
+import type { LoggerModuleOptions } from "./types/logger-module-options.type.js";
+import type { PinoHttpLogger } from "./types/pino-http-logger.type.js";
 
 const pinoHttp = createPinoHttp as unknown as (
   options?: LoggerModuleOptions,

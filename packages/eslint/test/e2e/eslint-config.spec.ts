@@ -167,7 +167,14 @@ describe("eslint config consumer integration", () => {
     });
     expect(libraryResults).toEqual(
       Object.fromEntries(
-        Object.keys(appResults ?? {}).map((file) => [file, []]),
+        Object.keys(appResults ?? {}).map((file) => [
+          file,
+          [`${catalog}/type-only.ts`, `${orders}/type-reexport.ts`].includes(
+            file,
+          )
+            ? ["library-structure/declarations"]
+            : [],
+        ]),
       ),
     );
   });
@@ -392,6 +399,43 @@ export class Book {
     }
   });
 
+  it.each([
+    ["app", app, "src/app/issue"],
+    ["library", library, "src"],
+    ["library subdomain", library, "src/domain"],
+  ] as const)(
+    "enforces schema file layout in %s",
+    async (_, preset, domain) => {
+      const eslint = new ESLint({
+        cwd: fixtureDirectory,
+        overrideConfigFile: true,
+        overrideConfig: preset.filter(({ rules }) =>
+          Object.keys(rules ?? {}).some((rule) =>
+            rule.startsWith("check-file/"),
+          ),
+        ),
+        ruleFilter: ({ ruleId }) => ruleId.startsWith("check-file/"),
+      });
+      for (const extension of ["ts", "spec.ts", "spec-d.ts"]) {
+        for (const [path, expected] of [
+          [`schemas/issue.schema.${extension}`, []],
+          [`issue.schema.${extension}`, ["check-file/folder-match-with-fex"]],
+          [
+            `schemas/issue.${extension}`,
+            ["check-file/filename-naming-convention"],
+          ],
+        ] as const) {
+          const filePath = `${domain}/${path}`;
+          const [result] = await eslint.lintText("export {};", { filePath });
+          expect(
+            result.messages.map(({ ruleId }) => ruleId),
+            filePath,
+          ).toEqual(expected);
+        }
+      }
+    },
+  );
+
   it("allows multiple fixtures in colocated type tests", async () => {
     const eslint = new ESLint({
       cwd: fixtureDirectory,
@@ -573,6 +617,7 @@ export function identity<T>(value: T): T {
       [
         "nest-boot/graphql-field-definite-assignment",
         `import { Field, ObjectType } from "@nestjs/graphql";
+
 @ObjectType()
 export class Book {
   @Field()

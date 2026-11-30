@@ -5,22 +5,10 @@ import {
   Optional,
   type PipeTransform,
 } from "@nestjs/common";
-import type { ZodError } from "zod";
 
 import { ZodValidationException } from "../exceptions/zod-validation.exception.js";
+import type { ZodValidationPipeOptions } from "../interfaces/zod-validation-pipe-options.interface.js";
 import { getZodSchema } from "../schema/to-zod-schema.js";
-
-/** Creates the exception thrown when a decorated DTO fails validation. */
-export type ZodValidationExceptionFactory = (
-  error: ZodError,
-  metadata: ArgumentMetadata,
-) => Error;
-
-/** Options accepted by {@link ZodValidationPipe}. */
-export interface ZodValidationPipeOptions {
-  /** Overrides the default {@link ZodValidationException}. */
-  createValidationException?: ZodValidationExceptionFactory;
-}
 
 /** Injection token for optional {@link ZodValidationPipeOptions}. */
 export const ZOD_VALIDATION_PIPE_OPTIONS = Symbol(

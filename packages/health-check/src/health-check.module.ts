@@ -2,16 +2,16 @@ import { createDynamicController } from "@nest-boot/common";
 import { type DynamicModule, Global, Module } from "@nestjs/common";
 import { TerminusModule } from "@nestjs/terminus";
 
-import { HealthCheckController } from "./health-check.controller.js";
+import { HealthCheckController } from "./controllers/health-check.controller.js";
 import {
   ConfigurableModuleClass,
   MODULE_OPTIONS_TOKEN,
   OPTIONS_TYPE,
 } from "./health-check.module-definition.js";
-import { HealthCheckService } from "./health-check.service.js";
-import type { HealthCheckModuleOptions } from "./health-check-module-options.interface.js";
-import { HealthCheckRegistry } from "./health-check-registry.service.js";
-import { resolveHealthCheckOptions } from "./resolve-health-check-options.util.js";
+import type { HealthCheckModuleOptions } from "./interfaces/health-check-module-options.interface.js";
+import { HealthCheckService } from "./services/health-check.service.js";
+import { HealthCheckRegistry } from "./services/health-check-registry.service.js";
+import { resolveHealthCheckOptions } from "./utils/resolve-health-check-options.util.js";
 
 const healthCheckController = createDynamicController(HealthCheckController, {
   inject: [{ token: MODULE_OPTIONS_TOKEN, optional: true }],

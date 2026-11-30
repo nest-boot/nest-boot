@@ -2,10 +2,8 @@ import type { Options } from "@mikro-orm/core";
 import { Inject, Injectable, type Type } from "@nestjs/common";
 import { DiscoveryService, ModuleRef } from "@nestjs/core";
 
-import {
-  DATABASE_FEATURE_ENTITIES,
-  type DatabaseEntityLoader,
-} from "./database-entities.module.js";
+import { DATABASE_FEATURE_ENTITIES } from "./database-entities.module.js";
+import type { DatabaseEntityLoader } from "./interfaces/database-entity-loader.interface.js";
 
 /** Collects module-local registrations before the root ORM discovers metadata. */
 @Injectable()

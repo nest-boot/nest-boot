@@ -2,8 +2,8 @@ import { S3Client } from "@aws-sdk/client-s3";
 import { Injectable, Module } from "@nestjs/common";
 import { Test, type TestingModule } from "@nestjs/testing";
 
+import { StorageService } from "../../src/services/storage.service.js";
 import { StorageModule } from "../../src/storage.module.js";
-import { StorageService } from "../../src/storage.service.js";
 
 @Injectable()
 class StorageConsumer {

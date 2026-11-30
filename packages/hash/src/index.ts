@@ -1,3 +1,3 @@
 export * from "./hash.module.js";
-export * from "./hash.service.js";
-export * from "./hash-module-options.interface.js";
+export * from "./interfaces/hash-module-options.interface.js";
+export * from "./services/hash.service.js";

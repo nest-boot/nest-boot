@@ -22,25 +22,15 @@ import {
 
 import { Jwk } from "../entities/jwk.entity.js";
 import type { JwtModuleOptions } from "../interfaces/jwt-module-options.interface.js";
+import type { JwtSignOptions } from "../interfaces/jwt-sign-options.interface.js";
+import type { JwtVerifyOptions } from "../interfaces/jwt-verify-options.interface.js";
 import { MODULE_OPTIONS_TOKEN } from "../jwt.module-definition.js";
-import {
-  type ResolvedJwksOptions,
-  resolveJwksOptions,
-} from "../utils/resolve-jwks-options.util.js";
+import type { ResolvedJwksOptions } from "../types/resolved-jwks-options.type.js";
+import { resolveJwksOptions } from "../utils/resolve-jwks-options.util.js";
 
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const jwtCryptOptions = { context: "jwt" } as const;
-
-export interface JwtVerifyOptions {
-  type: string;
-  audience: string;
-}
-
-export interface JwtSignOptions extends JwtVerifyOptions {
-  subject: string;
-  expiresIn: number;
-}
 
 /** Signs application tokens and publishes their public verification keys. */
 @Injectable()

@@ -1,7 +1,7 @@
 import { applyDecorators, Injectable, SetMetadata } from "@nestjs/common";
 
 import { COMMAND_OPTIONS } from "../command.constants.js";
-import type { CommandOptions } from "../command-options.interface.js";
+import type { CommandOptions } from "../interfaces/command-options.interface.js";
 
 /**
  * Declares an injectable command; register its class in a module's providers.

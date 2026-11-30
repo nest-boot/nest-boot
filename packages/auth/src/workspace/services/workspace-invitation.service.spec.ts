@@ -26,12 +26,11 @@ import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
 import { SELECTED_WORKSPACE } from "../../core/constants/auth.constants.js";
 import { Session } from "../../core/entities/session.entity.js";
 import { User } from "../../core/entities/user.entity.js";
-import { WorkspaceInvitationConnection } from "../connections/workspace-invitation.connection-definition.js";
+import { WorkspaceInvitationConnection } from "../dtos/workspace-invitation.connection.js";
 import { Workspace } from "../entities/workspace.entity.js";
 import { WorkspaceInvitation } from "../entities/workspace-invitation.entity.js";
 import { WorkspaceMember } from "../entities/workspace-member.entity.js";
 import { WorkspaceInvitationService } from "./workspace-invitation.service.js";
-
 describe("WorkspaceInvitationService", () => {
   it.each([false, true])(
     "only allows externally transactional invitation creation without email delivery (configured=%s)",

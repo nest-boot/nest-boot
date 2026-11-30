@@ -4,20 +4,21 @@ import {
   type FindOptions,
   QueryOrder,
 } from "@mikro-orm/core";
-import { type SqlEntityManager } from "@mikro-orm/sql";
+import type { SqlEntityManager } from "@mikro-orm/sql";
 import type { BaseEntity } from "@nest-boot/database";
 import { GraphQLBadUserInputError } from "@nest-boot/graphql";
 import { get, set } from "lodash-es";
 
-import { type ConnectionFindOptions } from "./connection.manager.js";
-import { type Cursor, decodeCursor, encodeCursor } from "./cursor.js";
+import { decodeCursor, encodeCursor } from "./cursor.js";
 import { OrderDirection, PagingType } from "./enums/index.js";
+import type { ConnectionFindOptions } from "./interfaces/connection-find-options.interface.js";
 import {
   ConnectionArgsInterface,
   ConnectionMetadata,
   ConnectionResult,
   EdgeInterface,
 } from "./interfaces/index.js";
+import type { Cursor } from "./types/cursor.type.js";
 import { ConnectionClass } from "./types/index.js";
 import {
   getConnectionMetadata,

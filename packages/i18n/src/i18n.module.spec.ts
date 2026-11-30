@@ -1,3 +1,18 @@
+import type { MiddlewareManager } from "@nest-boot/middleware";
+import { RequestContextMiddleware } from "@nest-boot/request-context";
+import type { FactoryProvider } from "@nestjs/common";
+import {
+  GLOBAL_MODULE_METADATA,
+  MODULE_METADATA,
+} from "@nestjs/common/constants";
+
+import { I18N } from "./i18n.constants.js";
+import type { I18nMiddleware } from "./i18n.middleware.js";
+import { I18nModule } from "./i18n.module.js";
+import { MODULE_OPTIONS_TOKEN } from "./i18n.module-definition.js";
+import type { I18nModuleOptions } from "./types/i18n-module-options.type.js";
+import { getDefaultI18nInstance } from "./utils/translation.js";
+
 const mocks = vi.hoisted(() => ({
   createInstance: vi.fn(),
   init: vi.fn(() => Promise.resolve()),
@@ -30,21 +45,6 @@ vi.mock("i18next-http-middleware", () => ({
   handle: vi.fn(),
   LanguageDetector: class TestLanguageDetector {},
 }));
-
-import type { MiddlewareManager } from "@nest-boot/middleware";
-import { RequestContextMiddleware } from "@nest-boot/request-context";
-import type { FactoryProvider } from "@nestjs/common";
-import {
-  GLOBAL_MODULE_METADATA,
-  MODULE_METADATA,
-} from "@nestjs/common/constants";
-
-import { I18N } from "./i18n.constants.js";
-import type { I18nMiddleware } from "./i18n.middleware.js";
-import { I18nModule } from "./i18n.module.js";
-import { MODULE_OPTIONS_TOKEN } from "./i18n.module-definition.js";
-import type { I18nModuleOptions } from "./interfaces/i18n-module-options.interface.js";
-import { getDefaultI18nInstance } from "./utils/translation.js";
 
 describe("I18nModule", () => {
   beforeEach(() => {

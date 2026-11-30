@@ -25,6 +25,7 @@ import {
 } from "@nestjs/common";
 
 import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
+import { MODULE_OPTIONS_TOKEN } from "../../auth.module-definition.js";
 import { authorize } from "../../common/utils/authorize.util.js";
 import { can } from "../../common/utils/can.util.js";
 import { getCountAuthorization } from "../../common/utils/get-count-authorization.util.js";
@@ -38,7 +39,6 @@ import {
   resolveWorkspaceMemberPermissions,
 } from "../../common/utils/resolve-effective-permissions.util.js";
 import { runAuthQuery } from "../../common/utils/run-auth-query.js";
-import { MODULE_OPTIONS_TOKEN } from "../../core/auth.module-definition.js";
 import { AuthContext } from "../../core/auth-context.js";
 import { SELECTED_WORKSPACE } from "../../core/constants/auth.constants.js";
 import { User } from "../../core/entities/user.entity.js";
@@ -54,8 +54,8 @@ import {
   normalizeAuthPermissions,
   normalizeAuthRoles,
 } from "../../core/utils/auth-role.util.js";
-import { WorkspaceMemberConnection } from "../connections/workspace-member.connection-definition.js";
 import { DEFAULT_WORKSPACE_ROLE } from "../constants/workspace.constants.js";
+import { WorkspaceMemberConnection } from "../dtos/workspace-member.connection.js";
 import { Workspace } from "../entities/workspace.entity.js";
 import { WorkspaceInvitation } from "../entities/workspace-invitation.entity.js";
 import { WorkspaceMember } from "../entities/workspace-member.entity.js";

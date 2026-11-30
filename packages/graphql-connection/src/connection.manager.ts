@@ -13,52 +13,19 @@ import { Inject, Injectable } from "@nestjs/common";
 
 import { ConnectionQueryBuilder } from "./connection-query-builder.js";
 import { CountPrecision } from "./enums/count-precision.enum.js";
+import type { ConnectionFindOptions } from "./interfaces/connection-find-options.interface.js";
 import {
   ConnectionArgsInterface,
   ConnectionResult,
   CountArgsInterface,
 } from "./interfaces/index.js";
 import type { Count } from "./objects/count.object.js";
+import type { ConnectionCountOptions } from "./types/connection-count-options.type.js";
 import { ConnectionClass } from "./types/index.js";
 import {
   getConnectionMetadata,
   getConnectionWhere,
 } from "./utils/connection-filters.js";
-
-/**
- * Options for the ConnectionManager.find method.
- *
- * Extends MikroORM FindOptions but excludes pagination-related options
- * (limit, offset, orderBy) which are handled by the connection arguments.
- * @template Entity - The entity type being queried
- * @template Hint - Type hints for population
- * @template Fields - Fields to select
- * @template Excludes - Fields to exclude
- */
-export interface ConnectionFindOptions<
-  Entity extends object,
-  Hint extends string = never,
-  Fields extends string = "*",
-  Excludes extends string = never,
-> extends Omit<
-  FindOptions<Entity, Hint, Fields, Excludes>,
-  "limit" | "offset" | "orderBy"
-> {
-  /**
-   * Additional filter query to apply to the connection query.
-   * This is merged with any filters from the connection arguments.
-   */
-  where?: FilterQuery<Entity>;
-}
-
-/** Scope options used to count matching entities. */
-export type ConnectionCountOptions<Entity extends object> = Pick<
-  ConnectionFindOptions<Entity>,
-  "where" | "schema" | "filters"
-> & {
-  /** An optional per-entity assertion applied before returning a count. */
-  assertMatch?: (entity: Entity) => void | Promise<void>;
-};
 
 const COUNT_LIMIT = 10_000;
 

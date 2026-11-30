@@ -1,7 +1,5 @@
-import {
-  SOCIAL_PROVIDER_ENV_CONFIGS,
-  SocialProviderId,
-} from "./social-provider.constants.js";
+import { SocialProviderId } from "../types/social-provider-id.type.js";
+import { SOCIAL_PROVIDER_ENV_CONFIGS } from "./social-provider.constants.js";
 
 /**
  * Returns whether either provider credential is configured in the environment.

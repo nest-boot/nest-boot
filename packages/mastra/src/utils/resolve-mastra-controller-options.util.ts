@@ -2,7 +2,7 @@ import { Mastra } from "@mastra/core/mastra";
 import { Can } from "@nest-boot/auth";
 import type { DynamicControllerOptions } from "@nest-boot/common";
 
-import type { MastraModuleOptions } from "../interfaces/mastra-module-options.interface.js";
+import type { MastraModuleOptions } from "../types/mastra-module-options.type.js";
 import { normalizeMastraServerOptions } from "./normalize-mastra-options.util.js";
 
 /**

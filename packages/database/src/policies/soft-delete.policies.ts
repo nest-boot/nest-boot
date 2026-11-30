@@ -1,10 +1,6 @@
 import type { PolicyCallback, PolicyDef } from "@mikro-orm/core";
 
-/** Options for the pair of native restrictive soft-delete policies. */
-export interface SoftDeletePoliciesOptions {
-  /** Nullable soft-delete property. Defaults to deletedAt. */
-  property?: string;
-}
+import type { SoftDeletePoliciesOptions } from "../interfaces/soft-delete-policies-options.interface.js";
 
 /**
  * Creates restrictive native RLS policies for a nullable soft-delete property.

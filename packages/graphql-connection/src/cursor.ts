@@ -1,17 +1,16 @@
 import { GraphQLBadUserInputError } from "@nest-boot/graphql";
 import { z } from "zod";
 
-const idCursor = z.strictObject({ id: z.uuid() });
+import type { Cursor } from "./types/cursor.type.js";
+
+export const idCursor = z.strictObject({ id: z.uuid() });
 const timestamp = z
   .string()
   .refine((value) => Number.isFinite(Date.parse(value)));
 const timestampCursor = idCursor.extend({ value: timestamp });
-const customCursor = idCursor.extend({
+export const customCursor = idCursor.extend({
   value: z.union([z.string(), z.number(), z.boolean(), z.null()]),
 });
-
-export type Cursor = z.infer<typeof idCursor> &
-  Partial<z.infer<typeof customCursor>>;
 
 /**
  * Encodes the ordered values from a database row.

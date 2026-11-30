@@ -1,8 +1,6 @@
 import { defineEntity, type EntityCtor, p } from "@mikro-orm/core";
 
-export interface Positioned {
-  position: string;
-}
+import type { Positioned } from "../interfaces/positioned.interface.js";
 
 /**
  * Adds a fractional position to an entity class.

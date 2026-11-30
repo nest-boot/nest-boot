@@ -1,6 +1,5 @@
 import { AbilityBuilder, subject as caslSubject } from "@casl/ability";
-import { EntityManager } from "@mikro-orm/core";
-import { ref } from "@mikro-orm/core";
+import { EntityManager, ref } from "@mikro-orm/core";
 import { IS_PUBLIC_KEY } from "@nest-boot/common";
 import { RequestContext } from "@nest-boot/request-context";
 import {
@@ -11,7 +10,7 @@ import {
 } from "@nestjs/common";
 import { ModuleRef, Reflector } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
-import { type Request, type Response } from "express";
+import type { Request, Response } from "express";
 import { firstValueFrom, of } from "rxjs";
 import { assert, type Mock, type MockedFunction } from "vitest";
 
@@ -21,6 +20,7 @@ import { ApiKey } from "../api-key/entities/api-key.entity.js";
 import type { ApiKeyObject } from "../api-key/objects/api-key.object.js";
 import { UserApiKey } from "../api-key/objects/user-api-key.object.js";
 import { WorkspaceApiKey } from "../api-key/objects/workspace-api-key.object.js";
+import { MODULE_OPTIONS_TOKEN } from "../auth.module-definition.js";
 import { AuthAbility } from "../common/auth.ability.js";
 import {
   CAN_METADATA,
@@ -38,15 +38,14 @@ import {
   WorkspaceMember,
 } from "../workspace/entities/workspace-member.entity.js";
 import { AuthGuard } from "./auth.guard.js";
-import { MODULE_OPTIONS_TOKEN } from "./auth.module-definition.js";
 import * as abilityFactory from "./auth-ability.factory.js";
 import { AuthContext } from "./auth-context.js";
 import { SELECTED_WORKSPACE } from "./constants/auth.constants.js";
 import { Session as BaseSession } from "./entities/session.entity.js";
 import { User as BaseUser } from "./entities/user.entity.js";
-import { type AuthModuleOptions } from "./interfaces/auth-module-options.interface.js";
-import { type AuthModuleRoles } from "./types/auth-module-roles.type.js";
-import { type RouteArgumentMetadata } from "./types/route-argument-metadata.type.js";
+import type { AuthModuleOptions } from "./interfaces/auth-module-options.interface.js";
+import type { AuthModuleRoles } from "./types/auth-module-roles.type.js";
+import type { RouteArgumentMetadata } from "./types/route-argument-metadata.type.js";
 
 class TestController {}
 

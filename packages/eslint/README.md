@@ -35,6 +35,17 @@ import { defineConfig } from "eslint/config";
 export default defineConfig([...library]);
 ```
 
+库保留公开的 `index.ts`。在 `src` 或其业务子域中，导出的类型别名放到
+`types/*.type.ts`，接口放到 `interfaces/*.interface.ts`，枚举放到
+`enums/*.enum.ts`。GraphQL DTO 放到 `dtos/`，按输入和输出分组的库也可以使用
+`inputs/` 和 `objects/`。服务、调度器和工具分别放到 `services/`、`schedulers/` 和
+`utils/`。`*.module.ts` 和 `*.module-definition.ts` 及其同置测试放在包的 `src/` 根目录。
+配置定义与同名模块配对，例如 `src/catalog.module-definition.ts` 对应
+`src/catalog.module.ts`。定义文件通过 Nest 的 `ConfigurableModuleBuilder` 配置 `forRoot` 并导出 `ConfigurableModuleClass`。库模块重写 `forRoot` 或 `forRootAsync` 时须继承同名定义文件导出的基类，并调用对应的 `super` 方法。模块文件负责 Nest 模块组装，独立辅助函数提取为 `utils/*.util.ts`。
+工厂可以在函数体内声明依赖运行时参数的 GraphQL 类型。
+
+应用和库都要求 schema 文件放在 `schemas/` 中，文件名为 `*.schema.ts`。同目录的单元测试和类型测试分别命名为 `*.schema.spec.ts` 和 `*.schema.spec-d.ts`。
+
 应用和库共用 TypeScript 测试约定。ESLint 插件包使用 `@nest-boot/eslint/eslint-plugin`。
 
 应用和库预设都要求依赖注入的构造器参数使用类名对应的小驼峰名称。常见缩写和项目别名可通过 [依赖注入参数命名规则](docs/rules/dependency-injection-parameter-name.md) 配置。
@@ -92,7 +103,7 @@ export default [
 | 入口                                                 | 说明                                                                                                    |
 | :--------------------------------------------------- | :------------------------------------------------------------------------------------------------------ |
 | `@nest-boot/eslint/app`                              | 业务应用完整预设（通用规则 + `nestBoot.configs.recommended` + 应用目录结构和导入边界规则）              |
-| `@nest-boot/eslint/library`                          | 可复用库完整预设（通用 JS/TS/JSDoc/Import/Prettier 规则 + `nestBoot.configs.recommended`）              |
+| `@nest-boot/eslint/library`                          | 可复用库完整预设（基础规则、推荐规则和库目录结构）                                                      |
 | `@nest-boot/eslint/eslint-plugin`                    | ESLint 插件完整预设（通用规则 + `nestBoot.configs.recommended` + 规则编写与元数据检查）                 |
 | `@nest-boot/eslint` (`nestBoot.configs.recommended`) | 标准 ESLint 插件推荐预设（仅注册 `nest-boot` 插件并启用全部领域规则，不覆盖外部规则与 `parserOptions`） |
 

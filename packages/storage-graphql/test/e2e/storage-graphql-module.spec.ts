@@ -1,3 +1,8 @@
+import { StorageModule, StorageService } from "@nest-boot/storage";
+import { Test } from "@nestjs/testing";
+
+import { TemporaryFileUploadResolver } from "../../src/resolvers/temporary-file-upload.resolver.js";
+import { StorageGraphQLModule } from "../../src/storage-graphql.module.js";
 vi.mock("@nest-boot/graphql", () => {
   const decorator = () => () => undefined;
   return {
@@ -10,12 +15,6 @@ vi.mock("@nest-boot/graphql", () => {
     Resolver: decorator,
   };
 });
-
-import { StorageModule, StorageService } from "@nest-boot/storage";
-import { Test } from "@nestjs/testing";
-
-import { StorageGraphQLModule } from "../../src/storage-graphql.module.js";
-import { TemporaryFileUploadResolver } from "../../src/temporary-file-upload.resolver.js";
 
 describe("StorageGraphQLModule", () => {
   it("uses the globally registered StorageService", async () => {

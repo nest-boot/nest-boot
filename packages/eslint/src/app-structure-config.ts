@@ -6,7 +6,7 @@ import {
   entryDirectories,
   entryFiles,
   mastraDirectories,
-} from "./app-structure/role-directories.js";
+} from "./structure/role-directories.js";
 
 const appFiles = ["src/app/**/*.ts"];
 const testFiles = ["**/*.spec.ts", "**/*.spec-d.ts"];
@@ -23,6 +23,7 @@ const roleSuffixes = {
   services: "service",
   entities: "entity",
   enums: "enum",
+  schemas: "schema",
   utils: "util",
   dtos: "{args,connection,dto,input,object}",
   connections: "connection-definition",

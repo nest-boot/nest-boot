@@ -1,13 +1,5 @@
 import { RequestContext } from "./request-context.js";
-
-/**
- * Helper type that extracts the argument types of a method.
- */
-export type MethodArgs<T, M extends keyof T> = T[M] extends (
-  ...args: infer A
-) => any
-  ? A
-  : never;
+import type { MethodArgs } from "./types/method-args.type.js";
 
 /**
  * Method decorator that wraps the method execution in a new request context.

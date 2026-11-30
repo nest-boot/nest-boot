@@ -2,7 +2,7 @@ import { ForbiddenException } from "@nestjs/common";
 import { MODULE_METADATA } from "@nestjs/common/constants";
 import type { Mocked } from "vitest";
 
-import { AuthModule } from "../auth.module.js";
+import { AuthModule } from "../../auth.module.js";
 import { type Session } from "../entities/session.entity.js";
 import { type User } from "../entities/user.entity.js";
 import { type SessionService } from "../services/session.service.js";

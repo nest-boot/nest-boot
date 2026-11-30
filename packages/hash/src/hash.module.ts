@@ -6,8 +6,8 @@ import {
   MODULE_OPTIONS_TOKEN,
   OPTIONS_TYPE,
 } from "./hash.module-definition.js";
-import { HashService } from "./hash.service.js";
-import { HashModuleOptions } from "./hash-module-options.interface.js";
+import { HashModuleOptions } from "./interfaces/hash-module-options.interface.js";
+import { HashService } from "./services/hash.service.js";
 import { estimateEntropy } from "./utils/estimate-entropy.js";
 
 /**
