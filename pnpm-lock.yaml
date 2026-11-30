@@ -939,6 +939,9 @@ importers:
 
   packages/custom-field:
     dependencies:
+      dataloader:
+        specifier: ^2.2.3
+        version: 2.2.3
       inflection:
         specifier: ^3.0.2
         version: 3.0.2

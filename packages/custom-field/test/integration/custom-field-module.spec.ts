@@ -11,6 +11,7 @@ import { getNamedType, isEnumType, isObjectType } from "graphql";
 
 import { CUSTOM_FIELD_OWNERS } from "../../src/custom-field.constants.js";
 import { CustomFieldModule } from "../../src/custom-field.module.js";
+import { CustomFieldDefinition } from "../../src/entities/custom-field-definition.entity.js";
 import type { CustomFieldOwner } from "../../src/interfaces/custom-field-owner.interface.js";
 import { CustomFieldRootResolver } from "../../src/resolvers/custom-field-root.resolver.js";
 import { CustomFieldService } from "../../src/services/custom-field.service.js";
@@ -38,7 +39,7 @@ function compile(
   })
     .useMocker((token) => {
       if (token === EntityManager) {
-        return { getRepository: vi.fn() };
+        return { getRepository: vi.fn(), getContext: vi.fn().mockReturnThis() };
       }
       if (token === AuthContext) {
         return {};
@@ -170,6 +171,97 @@ it("reads values only for the permitted owner, workspace and field", async () =>
       status: 403,
     });
     expect(find).toHaveBeenCalledTimes(1);
+  } finally {
+    authorization.mockRestore();
+    await app.close();
+  }
+});
+
+it("batches field keys within each manager, workspace and resource type", async () => {
+  const app = await compile(
+    CustomFieldModule,
+    CustomFieldModule.forFeature([Issue, Project]),
+  );
+  const ability = new AuthAbility([{ action: "read", subject: "all" }]);
+  const authorization = vi
+    .spyOn(auth, "authorize")
+    .mockImplementation(ability.authorize.bind(ability));
+  try {
+    const service = app.get(CustomFieldService);
+    const alpha = new Workspace();
+    const beta = new Workspace();
+    const context = app.get(AuthContext);
+    Object.assign(context, { authWorkspace: alpha });
+    const issueDefinition = { id: "issue-size", key: "size" };
+    const projectDefinition = { id: "project-size", key: "size" };
+    const otherDefinition = { id: "other-size", key: "size" };
+    const manager = {
+      find: vi
+        .fn()
+        .mockResolvedValueOnce([issueDefinition])
+        .mockResolvedValueOnce([projectDefinition])
+        .mockResolvedValueOnce([otherDefinition]),
+    };
+    const transaction = { find: vi.fn().mockResolvedValue([]) };
+    const getContext = vi.fn().mockReturnValue(manager);
+    Object.assign(app.get(EntityManager), { getContext });
+
+    const issues = Array.from({ length: 50 }, (_, i) =>
+      Object.assign(new Issue(), {
+        workspace: alpha,
+        customFields: { "issue-size": i },
+      }),
+    );
+    const reads = issues.map((issue) =>
+      service.read(issue, ["size", "missing", "size"]),
+    );
+    const project = service.read(
+      Object.assign(new Project(), {
+        workspace: alpha,
+        customFields: { "project-size": "S" },
+      }),
+      ["size"],
+    );
+    getContext.mockReturnValue(transaction);
+    const separate = service.read(issues[0], ["size"]);
+    getContext.mockReturnValue(manager);
+    Object.assign(context, { authWorkspace: beta });
+    const other = service.read(
+      Object.assign(new Issue(), {
+        workspace: beta,
+        customFields: { "other-size": 77 },
+      }),
+      ["size"],
+    );
+
+    const results = await Promise.all(reads);
+    for (const [i, fields] of results.entries()) {
+      expect(fields.map((field) => field?.value)).toEqual([i, undefined, i]);
+      expect(fields[1]).toBeNull();
+    }
+    expect(await project).toMatchObject([{ value: "S" }]);
+    expect(await other).toMatchObject([{ value: 77 }]);
+    expect(await separate).toEqual([null]);
+    expect(transaction.find).toHaveBeenCalledTimes(1);
+    expect(manager.find.mock.calls).toEqual([
+      [
+        CustomFieldDefinition,
+        {
+          workspace: alpha.id,
+          ownerType: "Issue",
+          key: { $in: ["size", "missing"] },
+        },
+      ],
+      [
+        CustomFieldDefinition,
+        { workspace: alpha.id, ownerType: "Project", key: { $in: ["size"] } },
+      ],
+      [
+        CustomFieldDefinition,
+        { workspace: beta.id, ownerType: "Issue", key: { $in: ["size"] } },
+      ],
+    ]);
+    expect(authorization).toHaveBeenCalledTimes(53);
   } finally {
     authorization.mockRestore();
     await app.close();

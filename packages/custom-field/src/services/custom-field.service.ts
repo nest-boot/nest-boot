@@ -12,6 +12,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
+import DataLoader from "dataloader";
 import { z } from "zod";
 
 import { CUSTOM_FIELD_OWNERS } from "../custom-field.constants.js";
@@ -32,6 +33,11 @@ import { validateValue } from "../utils/validate-value.util.js";
 
 @Injectable()
 export class CustomFieldService {
+  private readonly definitionLoaders = new WeakMap<
+    EntityManager,
+    Map<string, DataLoader<string, CustomFieldDefinition | null>>
+  >();
+
   constructor(
     private readonly em: EntityManager,
     private readonly authContext: AuthContext,
@@ -209,6 +215,34 @@ export class CustomFieldService {
     }
     return type;
   }
+  private definitionLoader(workspace: string, ownerType: string) {
+    const em = this.em.getContext();
+    let scopes = this.definitionLoaders.get(em);
+    if (!scopes) {
+      scopes = new Map();
+      this.definitionLoaders.set(em, scopes);
+    }
+    const scope = `${workspace}:${ownerType}`;
+    let loader = scopes.get(scope);
+    if (!loader) {
+      loader = new DataLoader<string, CustomFieldDefinition | null>(
+        async (keys) => {
+          const definitions = await em.find(CustomFieldDefinition, {
+            workspace,
+            ownerType,
+            key: { $in: [...new Set(keys)] },
+          });
+          const byKey = new Map(definitions.map((d) => [d.key, d]));
+          return keys.map((key) => byKey.get(key) ?? null);
+        },
+        // A later mutation in this request can rename or delete a definition.
+        { cache: false },
+      );
+      scopes.set(scope, loader);
+    }
+    return loader;
+  }
+
   async read(owner: CustomFieldOwner, keys: string[]) {
     const ownerType = this.ownerTypeOf(owner);
     if (owner.workspace.id !== this.workspace.id) {
@@ -216,16 +250,9 @@ export class CustomFieldService {
     }
     authorize("read", owner, "customFields");
     parseCustomFieldInput(z.array(customFieldKeySchema).max(128), keys);
-    const defs = await this.em.find(CustomFieldDefinition, {
-      workspace: owner.workspace.id,
-      ownerType,
-      key: { $in: keys },
-    });
-    const byKey = new Map(defs.map((d) => [d.key, d]));
-    return keys.map((key) => {
-      const d = byKey.get(key);
-      return d ? describeCustomField(owner, d) : null;
-    });
+    const loader = this.definitionLoader(owner.workspace.id, ownerType);
+    const definitions = await Promise.all(keys.map((key) => loader.load(key)));
+    return definitions.map((d) => (d ? describeCustomField(owner, d) : null));
   }
   /**
    * Applies a patch in the caller's owner transaction, including initial required fields.

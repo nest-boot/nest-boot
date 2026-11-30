@@ -4181,17 +4181,22 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expectGraphQLError(await patch(issueDefinition, 'six'));
     const updated = await patch(issueDefinition.toUpperCase(), 6);
     expectNoGraphQLErrors(updated);
+    // GraphQL executes top-level mutation fields serially in the same request.
     const renamed = await run(
-      'mutation($input: UpdateCustomFieldDefinitionInput!) { updateCustomFieldDefinition(input:$input) { key } }',
-      { input: { id: issueDefinition, key: 'points' } },
+      `mutation($issue: ID!, $definition: ID!) {
+        before: updateIssue(id: $issue, input: {}) {
+          customFields(keys: ["estimate", "points"]) { value }
+        }
+        updateCustomFieldDefinition(input: { id: $definition, key: "points" }) { key }
+        after: updateIssue(id: $issue, input: {}) {
+          customFields(keys: ["estimate", "points", "points"]) { value }
+        }
+      }`,
+      { issue: ownerId, definition: issueDefinition },
     );
     expectNoGraphQLErrors(renamed);
-    const read = await run(
-      'query($id:ID!) { issue(id:$id) { customFields(keys:["estimate","points","points"]) { value } } }',
-      { id: ownerId },
-    );
-    expectNoGraphQLErrors(read);
-    expect(read.body.data.issue.customFields).toEqual([
+    expect(renamed.body.data.before.customFields).toEqual([{ value: 6 }, null]);
+    expect(renamed.body.data.after.customFields).toEqual([
       null,
       { value: 6 },
       { value: 6 },
