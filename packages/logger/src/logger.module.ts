@@ -17,14 +17,13 @@ import { APP_INTERCEPTOR } from "@nestjs/core";
 import type { Request, Response } from "express";
 import type { Options } from "pino-http";
 
+import { PINO_HTTP, PINO_LOGGER } from "./logger.constants.js";
 import { LoggingInterceptor } from "./logger.interceptor.js";
 import { Logger } from "./logger.js";
 import {
   ASYNC_OPTIONS_TYPE,
   ConfigurableModuleClass,
   MODULE_OPTIONS_TOKEN,
-  PINO_HTTP,
-  PINO_LOGGER,
 } from "./logger.module-definition.js";
 import pinoHttp from "./pino-http.js";
 import type { LoggerModuleOptions } from "./types/logger-module-options.type.js";

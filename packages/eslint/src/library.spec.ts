@@ -88,6 +88,20 @@ describe("library source layout", () => {
   });
 
   it.each([
+    'export const TOKEN = Symbol("token");',
+    'const TOKEN = Symbol("token");',
+    'export { TOKEN } from "./catalog.constants.js";',
+    'export * from "./catalog.constants.js";',
+  ])(
+    "rejects an independent declaration beside a valid builder: %s",
+    (extra) => {
+      expect(
+        problems("src/catalog.module-definition.ts", `${definition} ${extra}`),
+      ).toContain("library-structure/configurable-module");
+    },
+  );
+
+  it.each([
     ["tokens alone", 'export const TOKEN = Symbol("token");'],
     [
       "the default register method",

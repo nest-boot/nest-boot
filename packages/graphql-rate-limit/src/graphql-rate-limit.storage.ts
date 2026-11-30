@@ -2,7 +2,7 @@ import type { BaseContext, GraphQLRequestContext } from "@apollo/server";
 import { Inject, Injectable } from "@nestjs/common";
 
 import { GraphQLRateLimitDriver } from "./drivers/index.js";
-import { OPTIONS_TOKEN } from "./graphql-rate-limit.module-definition.js";
+import { OPTIONS_TOKEN } from "./graphql-rate-limit.constants.js";
 import type {
   CostThrottleStatus,
   GraphQLRateLimitOptions,

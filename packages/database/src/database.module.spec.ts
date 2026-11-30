@@ -18,10 +18,8 @@ import type { DynamicModule } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 
 import { TestEntity } from "../test/entities/test.entity.js";
-import {
-  BASE_MODULE_OPTIONS_TOKEN,
-  MODULE_OPTIONS_TOKEN,
-} from "./database.module-definition.js";
+import { MODULE_OPTIONS_TOKEN } from "./database.constants.js";
+import { BASE_MODULE_OPTIONS_TOKEN } from "./database.module-definition.js";
 import { DatabaseModule } from "./index.js";
 
 type RootOptionsFactory = (

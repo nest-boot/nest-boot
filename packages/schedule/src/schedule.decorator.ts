@@ -1,7 +1,7 @@
 import { SetMetadata } from "@nestjs/common";
 
 import type { ScheduleOptions } from "./interfaces/schedule-options.interface.js";
-import { SCHEDULE_METADATA_KEY } from "./schedule.module-definition.js";
+import { SCHEDULE_METADATA_KEY } from "./schedule.constants.js";
 
 /**
  * Decorator that registers a method as a scheduled job.

@@ -2,8 +2,6 @@ import { ConfigurableModuleBuilder } from "@nestjs/common";
 
 import { DatabaseModuleOptions } from "./types/database-module-options.type.js";
 
-export const MODULE_OPTIONS_TOKEN = Symbol("DatabaseModuleOptions");
-
 export const {
   ConfigurableModuleClass,
   MODULE_OPTIONS_TOKEN: BASE_MODULE_OPTIONS_TOKEN,
