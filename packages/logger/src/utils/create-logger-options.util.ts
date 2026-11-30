@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { RequestContext } from "@nest-boot/request-context";
 import type { Options } from "pino-http";
 
-import { BINDINGS } from "../logger.module-definition.js";
+import { BINDINGS } from "../logger.constants.js";
 import type { LoggerModuleOptions } from "../types/logger-module-options.type.js";
 
 /**

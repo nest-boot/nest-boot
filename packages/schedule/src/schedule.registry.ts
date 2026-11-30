@@ -6,7 +6,7 @@ import {
 import { DiscoveryService, MetadataScanner, Reflector } from "@nestjs/core";
 
 import type { ScheduleOptions } from "./interfaces/schedule-options.interface.js";
-import { SCHEDULE_METADATA_KEY } from "./schedule.module-definition.js";
+import { SCHEDULE_METADATA_KEY } from "./schedule.constants.js";
 import { ScheduleQueue } from "./schedule.queue.js";
 
 /**

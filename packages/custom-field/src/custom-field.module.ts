@@ -3,10 +3,10 @@ import { type DynamicModule, Global, Module } from "@nestjs/common";
 import { DiscoveryModule, DiscoveryService } from "@nestjs/core";
 
 import {
-  ConfigurableModuleClass,
   CUSTOM_FIELD_FEATURE_OWNERS,
   CUSTOM_FIELD_OWNERS,
-} from "./custom-field.module-definition.js";
+} from "./custom-field.constants.js";
+import { ConfigurableModuleClass } from "./custom-field.module-definition.js";
 import { CustomFieldFeatureModule } from "./custom-field-feature.module.js";
 import { CustomFieldDefinition } from "./entities/custom-field-definition.entity.js";
 import { CustomFieldDeletion } from "./entities/custom-field-deletion.entity.js";

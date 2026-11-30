@@ -1,7 +1,7 @@
 import { Test } from "@nestjs/testing";
 
+import { PINO_HTTP } from "../../src/logger.constants.js";
 import { LoggerModule } from "../../src/logger.module.js";
-import { PINO_HTTP } from "../../src/logger.module-definition.js";
 import type { LoggerModuleOptions } from "../../src/types/logger-module-options.type.js";
 
 const { mockLoggerMiddleware, mockPino, mockPinoHttp } = vi.hoisted(() => {

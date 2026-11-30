@@ -14,12 +14,12 @@ import {
 } from "@nestjs/common";
 
 import { databaseCommands } from "./commands/index.js";
+import { MODULE_OPTIONS_TOKEN } from "./database.constants.js";
 import { DatabaseHealthIndicator } from "./database.health-indicator.js";
 import {
   ASYNC_OPTIONS_TYPE,
   BASE_MODULE_OPTIONS_TOKEN,
   ConfigurableModuleClass,
-  MODULE_OPTIONS_TOKEN,
   OPTIONS_TYPE,
 } from "./database.module-definition.js";
 import { DatabaseEntitiesModule } from "./database-entities.module.js";

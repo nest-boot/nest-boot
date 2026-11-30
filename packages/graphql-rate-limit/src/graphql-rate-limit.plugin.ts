@@ -37,7 +37,7 @@ import {
   simpleEstimator,
 } from "graphql-query-complexity";
 
-import { OPTIONS_TOKEN } from "./graphql-rate-limit.module-definition.js";
+import { OPTIONS_TOKEN } from "./graphql-rate-limit.constants.js";
 import { GraphQLRateLimitStorage } from "./graphql-rate-limit.storage.js";
 import type {
   CostResponse,

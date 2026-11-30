@@ -9,11 +9,11 @@ import { Request } from "express";
 import { Redis } from "ioredis";
 
 import { GraphQLRateLimitDriver } from "./drivers/index.js";
+import { OPTIONS_TOKEN } from "./graphql-rate-limit.constants.js";
 import {
   ASYNC_OPTIONS_TYPE,
   ConfigurableModuleClass,
   MODULE_OPTIONS_TOKEN,
-  OPTIONS_TOKEN,
   OPTIONS_TYPE,
 } from "./graphql-rate-limit.module-definition.js";
 import { GraphQLRateLimitPlugin } from "./graphql-rate-limit.plugin.js";

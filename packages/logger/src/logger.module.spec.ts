@@ -1,11 +1,9 @@
 import { REQUEST, RequestContext, RESPONSE } from "@nest-boot/request-context";
 import { Test } from "@nestjs/testing";
 
+import { PINO_LOGGER } from "./logger.constants.js";
 import { LoggerModule } from "./logger.module.js";
-import {
-  MODULE_OPTIONS_TOKEN,
-  PINO_LOGGER,
-} from "./logger.module-definition.js";
+import { MODULE_OPTIONS_TOKEN } from "./logger.module-definition.js";
 import type { LoggerModuleOptions } from "./types/logger-module-options.type.js";
 
 const {

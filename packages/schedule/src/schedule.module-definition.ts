@@ -1,11 +1,6 @@
 import { ConfigurableModuleBuilder } from "@nestjs/common";
-import { randomUUID } from "crypto";
 
 import type { ScheduleModuleOptions } from "./interfaces/schedule-module-options.interface.js";
-
-export const SCHEDULE_QUEUE_NAME = "schedule";
-
-export const SCHEDULE_METADATA_KEY = randomUUID();
 
 export const {
   ConfigurableModuleClass,

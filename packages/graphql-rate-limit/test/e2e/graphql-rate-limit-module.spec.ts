@@ -8,8 +8,8 @@ import {
   MemoryGraphQLRateLimitDriver,
   RedisGraphQLRateLimitDriver,
 } from "../../src/drivers/index.js";
+import { OPTIONS_TOKEN } from "../../src/graphql-rate-limit.constants.js";
 import { GraphQLRateLimitModule } from "../../src/graphql-rate-limit.module.js";
-import { OPTIONS_TOKEN } from "../../src/graphql-rate-limit.module-definition.js";
 import { GraphQLRateLimitPlugin } from "../../src/graphql-rate-limit.plugin.js";
 import { GraphQLRateLimitOptions } from "../../src/interfaces/index.js";
 

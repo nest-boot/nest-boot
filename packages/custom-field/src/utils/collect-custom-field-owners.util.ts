@@ -1,6 +1,6 @@
 import type { DiscoveryService } from "@nestjs/core";
 
-import { CUSTOM_FIELD_FEATURE_OWNERS } from "../custom-field.module-definition.js";
+import { CUSTOM_FIELD_FEATURE_OWNERS } from "../custom-field.constants.js";
 import type { CustomFieldOwnerClass } from "../types/custom-field-owner-class.type.js";
 
 /**
