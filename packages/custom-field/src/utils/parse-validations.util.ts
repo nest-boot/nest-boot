@@ -41,6 +41,9 @@ export function parseValidations(
     );
   }
   if (v.regex !== undefined) {
+    if (v.options !== undefined) {
+      throw new BadRequestException("options and regex are mutually exclusive");
+    }
     try {
       RE2JS.compile(v.regex);
     } catch {

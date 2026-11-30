@@ -3,18 +3,18 @@ import { parseValidations } from "./parse-validations.util.js";
 import { validateValue } from "./validate-value.util.js";
 
 it("validates scalar and list values using the same rules", () => {
-  const rules = parseValidations(T.TEXT_LIST, {
+  const choices = parseValidations(T.TEXT_LIST, {
     options: [{ id: "a", label: "Alpha" }],
-    regex: "^[a-z]+$",
   });
+  const pattern = parseValidations(T.TEXT_LIST, { regex: "^[a-z]+$" });
   expect(() => {
-    validateValue(T.TEXT_LIST, rules, ["a"]);
+    validateValue(T.TEXT_LIST, choices, ["a"]);
   }).not.toThrow();
   expect(() => {
-    validateValue(T.TEXT_LIST, rules, ["Alpha"]);
+    validateValue(T.TEXT_LIST, pattern, ["Alpha"]);
   }).toThrow("regex");
   expect(() => {
-    validateValue(T.TEXT_LIST, rules, ["b"]);
+    validateValue(T.TEXT_LIST, choices, ["b"]);
   }).toThrow("options");
   expect(() => {
     validateValue(T.INTEGER_LIST, { min: 1 }, [0]);

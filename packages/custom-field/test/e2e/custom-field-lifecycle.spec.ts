@@ -237,6 +237,43 @@ it("rejects invalid changes and keeps definition management scoped to the worksp
   ).rejects.toMatchObject({ status: 403 });
 });
 
+it.each([CustomFieldType.TEXT, CustomFieldType.TEXT_LIST])(
+  "rejects combining options and regex when creating or updating a %s definition",
+  async (type) => {
+    const { em, service, definitionInput } = await fixture();
+    const options = [{ id: "S", label: "Small" }];
+    const regex = "^[A-Z]+$";
+    const input = { ...definitionInput, type };
+    const error = {
+      status: 400,
+      message: "options and regex are mutually exclusive",
+    };
+    await expect(
+      service.createDefinition({ ...input, validations: { options, regex } }),
+    ).rejects.toMatchObject(error);
+
+    const definition = await service.createDefinition({
+      ...input,
+      validations: { options },
+    });
+    await expect(
+      service.updateDefinition({
+        id: definition.id,
+        validations: { options, regex },
+      }),
+    ).rejects.toMatchObject(error);
+    const saved = await em
+      .fork()
+      .findOneOrFail(CustomFieldDefinition, definition.id);
+    expect(saved.validations).toEqual({ options });
+    const updated = await service.updateDefinition({
+      id: definition.id,
+      validations: { regex },
+    });
+    expect(updated.validations).toEqual({ regex });
+  },
+);
+
 it("validates the resulting role policy before storing a new definition or patch", async () => {
   const { service, definitionInput } = await fixture();
   const input = {

@@ -99,6 +99,7 @@ Setting or clearing a value also requires create or update access to that instan
 For example, `writeRoles: [OWNER, ADMIN]` allows other members to read the value.
 An unreadable value resolves to `null`. A denied write rejects the entire mutation.
 Required fields use `null` for both role lists so service accounts with direct resource permissions can also fill them. Required text and list fields need a nonempty value. Numeric zero and boolean false are valid.
+For `TEXT` and `TEXT_LIST`, choose either `options` for a dropdown or `regex` for free-text input. Supplying both rejects the definition.
 The Issue and Project creation forms load the selected workspace’s definitions and submit the supplied values with the resource.
 
 Pass `customFields: [{ key, value }]` on the resource’s create or update mutation.
