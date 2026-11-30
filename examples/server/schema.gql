@@ -1285,7 +1285,6 @@ type Query {
     Returns up to the first `n` elements from the list. Use a value from 1 to 100.
     """
     first: Int
-    key: String
 
     """
     Returns up to the last `n` elements from the list. Use a value from 1 to 100.

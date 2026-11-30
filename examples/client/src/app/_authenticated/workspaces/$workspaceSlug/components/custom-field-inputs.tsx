@@ -135,7 +135,8 @@ export function useCreateCustomFields(
         if (!page) throw new Error("Field definitions unavailable");
         fields.push(...page.edges.map(({ node }) => node));
         if (!page.pageInfo.hasNextPage) break;
-        const cursor = page.pageInfo.endCursor;
+        const cursor: DefinitionPage["pageInfo"]["endCursor"] =
+          page.pageInfo.endCursor;
         if (!cursor || cursor === after)
           throw new Error("Missing next page cursor");
         after = cursor;

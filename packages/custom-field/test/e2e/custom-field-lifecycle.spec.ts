@@ -119,7 +119,7 @@ async function fixture() {
   };
 }
 
-it("pages definitions in position and ID order and combines exact keys with search", async () => {
+it("pages definitions in position and ID order and combines key filters with search", async () => {
   const { service, definitionInput, selectedWorkspace, em } = await fixture();
   for (const [key, position] of [
     ["third", null],
@@ -148,16 +148,16 @@ it("pages definitions in position and ID order and combines exact keys with sear
     (
       await service.definitions("Issue", {
         first: 2,
-        key: "second",
+        filter: { key: "second" },
         query: "name:Estimate AND type:integer",
       })
-    ).edges,
-  ).toHaveLength(1);
+    ).edges.map(({ node }) => node.key),
+  ).toEqual(["second"]);
   expect(
     (
       await service.definitions("Issue", {
         first: 2,
-        key: "first",
+        filter: { key: "first" },
         query: "key:second",
       })
     ).edges,
@@ -166,7 +166,8 @@ it("pages definitions in position and ID order and combines exact keys with sear
   await em.flush();
   selectedWorkspace.mockReturnValue(other);
   expect(
-    (await service.definitions("Issue", { first: 2, key: "first" })).edges,
+    (await service.definitions("Issue", { first: 2, filter: { key: "first" } }))
+      .edges,
   ).toEqual([]);
 });
 

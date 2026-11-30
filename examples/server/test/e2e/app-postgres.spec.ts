@@ -4263,7 +4263,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     const issueDefinition = await define('ISSUE', 'INTEGER');
     const projectDefinition = await define('PROJECT', 'TEXT');
     const listed = await run(
-      'query($owner: CustomFieldOwnerType!) { customFieldDefinitions(ownerType: $owner, first: 10, query: "key:estimate") { edges { node { id ownerType } } } }',
+      'query($owner: CustomFieldOwnerType!) { customFieldDefinitions(ownerType: $owner, first: 10, filter: { key: "estimate", type: "integer" }) { edges { node { id ownerType } } } }',
       { owner: 'ISSUE' },
     );
     expectNoGraphQLErrors(listed);

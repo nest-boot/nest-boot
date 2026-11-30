@@ -74,7 +74,7 @@ export class CustomFieldService {
   }
   async definitions(
     ownerType: string,
-    { key, ...args }: CustomFieldDefinitionConnectionArgs,
+    args: CustomFieldDefinitionConnectionArgs,
   ) {
     authorize("read", this.registration(ownerType));
     return await this.cm.find(
@@ -86,13 +86,7 @@ export class CustomFieldService {
           direction: OrderDirection.ASC,
         },
       },
-      {
-        where: {
-          workspace: this.workspace.id,
-          ownerType,
-          ...(key != null && { key }),
-        },
-      },
+      { where: { workspace: this.workspace.id, ownerType } },
     );
   }
   private findDefinition(id: string, em: EntityManager, lock: boolean) {

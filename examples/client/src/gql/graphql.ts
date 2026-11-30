@@ -1666,7 +1666,6 @@ export type QueryCustomFieldDefinitionsArgs = {
   before?: InputMaybe<Scalars["String"]["input"]>;
   filter?: InputMaybe<Scalars["CustomFieldDefinitionFilter"]["input"]>;
   first?: InputMaybe<Scalars["Int"]["input"]>;
-  key?: InputMaybe<Scalars["String"]["input"]>;
   last?: InputMaybe<Scalars["Int"]["input"]>;
   orderBy?: InputMaybe<CustomFieldDefinitionOrder>;
   ownerType: CustomFieldOwnerType;
