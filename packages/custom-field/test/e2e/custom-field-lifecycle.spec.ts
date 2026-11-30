@@ -232,7 +232,7 @@ it("creates, patches, renames and clears a persisted custom field", async () => 
     { [definition.id]: 3 },
   );
   expect(await fields.customField(owner, "estimate")).toMatchObject({
-    value: 3,
+    jsonValue: 3,
   });
   await resolver.updateCustomFieldDefinition({
     id: definition.id,
@@ -241,7 +241,7 @@ it("creates, patches, renames and clears a persisted custom field", async () => 
   });
   expect(await fields.customFields(owner, ["estimate", "points"])).toEqual([
     null,
-    expect.objectContaining({ value: 3 }),
+    expect.objectContaining({ jsonValue: 3 }),
   ]);
   await expect(
     em.transactional((tx) =>
@@ -253,7 +253,7 @@ it("creates, patches, renames and clears a persisted custom field", async () => 
       { definitionId: definition.id, value: null },
     ]),
   );
-  expect((await fields.customField(owner, "points"))?.value).toBeNull();
+  expect((await fields.customField(owner, "points"))?.jsonValue).toBeNull();
   expect((await em.fork().findOneOrFail(Issue, issue.id)).customFields).toEqual(
     {},
   );
@@ -564,11 +564,13 @@ it("requires a matching membership and instance permission for each submitted fi
   member.mockReturnValue(actor);
   await update(7);
   actor.roles = ["owner"];
-  expect(await service.read(issue, [secret.key])).toMatchObject([{ value: 7 }]);
+  expect(await service.read(issue, [secret.key])).toMatchObject([
+    { jsonValue: 7 },
+  ]);
   await expect(update(null)).rejects.toMatchObject({ status: 403 });
   actor.roles = ["member"];
   expect(await service.read(issue, [secret.key, open.key, secret.key])).toEqual(
-    [null, expect.objectContaining({ value: 1 }), null],
+    [null, expect.objectContaining({ jsonValue: 1 }), null],
   );
   await expect(update(42)).rejects.toMatchObject({ status: 403 });
   member.mockReturnValue(null);
@@ -583,7 +585,9 @@ it("requires a matching membership and instance permission for each submitted fi
   await em.transactional((tx) =>
     service.apply(tx, issue, "create", [{ key: secret.key, value: "2" }]),
   );
-  expect(await service.read(issue, [secret.key])).toMatchObject([{ value: 2 }]);
+  expect(await service.read(issue, [secret.key])).toMatchObject([
+    { jsonValue: 2 },
+  ]);
   await expect(update(null)).rejects.toMatchObject({ status: 403 });
   ability.update([{ action: "update", subject: Issue }]);
   await expect(update(null)).rejects.toMatchObject({ status: 403 });
@@ -625,7 +629,7 @@ it("revokes stored role grants until the same workspace role is registered again
 
     actor.roles.push("admin");
     await expect(service.read(issue, [field.key])).resolves.toMatchObject([
-      { value: 7 },
+      { jsonValue: 7 },
     ]);
     await expect(write(8)).rejects.toMatchObject({ status: 403 });
     actor.roles = ["member", "finance"];
@@ -633,7 +637,7 @@ it("revokes stored role grants until the same workspace role is registered again
     WorkspaceRole.FINANCE = "finance";
     expect(resolver.writeRoles(field)).toEqual(["finance"]);
     await expect(service.read(issue, [field.key])).resolves.toMatchObject([
-      { value: 7 },
+      { jsonValue: 7 },
     ]);
     await write(9);
     expect(

@@ -695,9 +695,9 @@ export type CustomField = {
   __typename?: "CustomField";
   definition: CustomFieldDefinition;
   definitionId: Scalars["ID"]["output"];
+  jsonValue?: Maybe<Scalars["JSON"]["output"]>;
   key: Scalars["String"]["output"];
   type: CustomFieldType;
-  value?: Maybe<Scalars["JSON"]["output"]>;
 };
 
 export type CustomFieldDefinition = {

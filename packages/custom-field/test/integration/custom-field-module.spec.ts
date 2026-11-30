@@ -250,11 +250,15 @@ it("batches field keys within each manager, workspace and resource type", async 
 
     const results = await Promise.all(reads);
     for (const [i, fields] of results.entries()) {
-      expect(fields.map((field) => field?.value)).toEqual([i, undefined, i]);
+      expect(fields.map((field) => field?.jsonValue)).toEqual([
+        i,
+        undefined,
+        i,
+      ]);
       expect(fields[1]).toBeNull();
     }
-    expect(await project).toMatchObject([{ value: "S" }]);
-    expect(await other).toMatchObject([{ value: 77 }]);
+    expect(await project).toMatchObject([{ jsonValue: "S" }]);
+    expect(await other).toMatchObject([{ jsonValue: 77 }]);
     expect(await separate).toEqual([null]);
     expect(transaction.find).toHaveBeenCalledTimes(1);
     expect(manager.find.mock.calls).toEqual([
@@ -322,6 +326,10 @@ it("exposes field reads and optional value patches on the resource schema", asyn
       "[CustomFieldValueInput!]",
     );
 
+    const field = schema.getType("CustomField");
+    assert(isObjectType(field));
+    expect(String(field.getFields().jsonValue.type)).toBe("JSON");
+    expect(field.getFields()).not.toHaveProperty("value");
     const change = schema.getType("CustomFieldValueInput");
     assert(isInputObjectType(change));
     expect(String(change.getFields().value.type)).toBe("String");

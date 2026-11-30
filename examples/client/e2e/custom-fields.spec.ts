@@ -118,14 +118,14 @@ test("creates issues and projects with required workspace field values", async (
   const data = await graphqlRequest(
     page.request,
     `{
-    issues(first: 1) { edges { node { customField(key:"required_field") { value } } } }
-    projects(first: 1) { edges { node { customField(key:"required_field") { value } } } }
+    issues(first: 1) { edges { node { customField(key:"required_field") { jsonValue } } } }
+    projects(first: 1) { edges { node { customField(key:"required_field") { jsonValue } } } }
   }`,
     {},
     context,
   );
   expect(data).toEqual({
-    issues: { edges: [{ node: { customField: { value: 0 } } }] },
-    projects: { edges: [{ node: { customField: { value: false } } }] },
+    issues: { edges: [{ node: { customField: { jsonValue: 0 } } }] },
+    projects: { edges: [{ node: { customField: { jsonValue: false } } }] },
   });
 });

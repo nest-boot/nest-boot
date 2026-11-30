@@ -603,9 +603,9 @@ type CreateWorkspacePayload {
 type CustomField {
   definition: CustomFieldDefinition!
   definitionId: ID!
+  jsonValue: JSON
   key: String!
   type: CustomFieldType!
-  value: JSON
 }
 
 type CustomFieldDefinition {

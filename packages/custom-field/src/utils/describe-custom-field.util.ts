@@ -9,6 +9,6 @@ export const describeCustomField = (
   definitionId: d.id,
   key: d.key,
   type: d.type,
-  value: owner.customFields?.[d.id] ?? null,
+  jsonValue: owner.customFields?.[d.id] ?? null,
   definition: d,
 });

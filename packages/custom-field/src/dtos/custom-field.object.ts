@@ -11,6 +11,6 @@ export class CustomField {
   @Field(() => String) key!: string;
   @Field(() => CustomFieldType) type!: CustomFieldType;
   // eslint-disable-next-line nest-boot/graphql-field-config-from-types -- The custom scalar serializes the validated JSON type.
-  @Field(() => GraphQLJSON, { nullable: true }) value!: JsonValue;
+  @Field(() => GraphQLJSON, { nullable: true }) jsonValue!: JsonValue;
   @Field(() => CustomFieldDefinition) definition!: CustomFieldDefinition;
 }

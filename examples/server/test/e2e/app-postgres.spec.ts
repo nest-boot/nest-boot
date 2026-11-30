@@ -4040,13 +4040,13 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     const filled = await gql(
       `mutation {
       createProject(input: {name: "Small project", customFields: [{key: "size", value: "S"}]}) {
-        customField(key: "size") { value }
+        customField(key: "size") { jsonValue }
       }
     }`,
       memberScope,
     );
     expectNoGraphQLErrors(filled);
-    expect(filled.body.data.createProject.customField.value).toBe('S');
+    expect(filled.body.data.createProject.customField.jsonValue).toBe('S');
   });
 
   it('prices batch custom field reads by key and settles only executed child fields', async () => {
@@ -4063,10 +4063,10 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expectNoGraphQLErrors(setup);
     const variables = { id: setup.body.data.createProject.id as string };
     for (const [selection, requested, actual] of [
-      ['customField(key:"size"){value}', 2, 2],
-      ['customFields(keys:["size"]){value}', 2, 2],
+      ['customField(key:"size"){jsonValue}', 2, 2],
+      ['customFields(keys:["size"]){jsonValue}', 2, 2],
       ['customFields(keys:[]){definition{key}}', 2, 2],
-      ['customFields(keys:["size","missing","size"]){value}', 4, 4],
+      ['customFields(keys:["size","missing","size"]){jsonValue}', 4, 4],
       ['customFields(keys:["size","missing","size"]){definition{key}}', 7, 6],
     ] as const) {
       const result = await gql(
@@ -4111,11 +4111,11 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     );
     expect(rejected.body.errors[0].extensions.code).toBe('BAD_REQUEST');
     const read = await gql(
-      'query($id:ID!){project(id:$id){customField(key:"codes"){value}}}',
+      'query($id:ID!){project(id:$id){customField(key:"codes"){jsonValue}}}',
       { ...writer, variables: { id } },
     );
     expectNoGraphQLErrors(read);
-    expect(read.body.data.project.customField.value).toEqual(['A']);
+    expect(read.body.data.project.customField.jsonValue).toEqual(['A']);
   });
 
   it('enforces workspace role restrictions on Project custom fields through GraphQL', async () => {
@@ -4143,10 +4143,10 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     const id = created.body.data.createProject.id as string;
     const variables = { id };
     const read =
-      'query($id:ID!){project(id:$id){name customField(key:"budget"){value}}}';
+      'query($id:ID!){project(id:$id){name customField(key:"budget"){jsonValue}}}';
     expect(
       (await gql(read, { ...memberScope, variables })).body.data.project
-        .customField.value,
+        .customField.jsonValue,
     ).toBe(5);
     const deniedEdit = await gql(
       'mutation($id:ID!){updateProject(id:$id,input:{name:"Incorrect",customFields:[{key:"budget",value:null}]}){id}}',
@@ -4247,7 +4247,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     }
     const text = JSON.stringify(value);
     const mutation = (expression: string, declaration = '') =>
-      `mutation${declaration} { createProject(input: { name: "JSON project", customFields: [{ key: "data", value: ${expression} }] }) { id customField(key: "data") { value } } }`;
+      `mutation${declaration} { createProject(input: { name: "JSON project", customFields: [{ key: "data", value: ${expression} }] }) { id customField(key: "data") { jsonValue } } }`;
     const literal = await gql(mutation(JSON.stringify(text)), scope);
     const variable = await gql(mutation('$value', '($value: String!)'), {
       ...scope,
@@ -4256,14 +4256,20 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     for (const result of [literal, variable]) {
       expectNoGraphQLErrors(result);
       const { id, customField } = result.body.data.createProject;
-      expect(customField.value).toEqual(value);
+      expect(customField.jsonValue).toEqual(value);
       const read = await gql(
-        'query($id:ID!){project(id:$id){customField(key:"data"){value}}}',
+        'query($id:ID!){project(id:$id){customField(key:"data"){jsonValue}}}',
         { ...scope, variables: { id } },
       );
       expectNoGraphQLErrors(read);
-      expect(read.body.data.project.customField.value).toEqual(value);
+      expect(read.body.data.project.customField.jsonValue).toEqual(value);
     }
+    const jsonString = await gql(mutation('$value', '($value: String!)'), {
+      ...scope,
+      variables: { value: JSON.stringify('hello') },
+    });
+    expectNoGraphQLErrors(jsonString);
+    expect(jsonString.body.data.createProject.customField.jsonValue).toBe('hello');
     const invalid = await gql(mutation('$value', '($value: String!)'), {
       ...scope,
       variables: { value: '{' },
@@ -4334,7 +4340,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     ).toBeDefined();
     const [state] = await workspaceStates(scope);
     const createProject =
-      'mutation($input: CreateProjectInput!) { createProject(input:$input) { id customField(key:"estimate") { value } } }';
+      'mutation($input: CreateProjectInput!) { createProject(input:$input) { id customField(key:"estimate") { jsonValue } } }';
     expect(
       (await run(createProject, { input: { name: 'Missing required' } })).body
         .errors,
@@ -4346,9 +4352,9 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       },
     });
     expectNoGraphQLErrors(project);
-    expect(project.body.data.createProject.customField.value).toBe('large');
+    expect(project.body.data.createProject.customField.jsonValue).toBe('large');
     const issue = await run(
-      'mutation($input: CreateIssueInput!) { createIssue(input:$input) { id customFields(keys:["missing","estimate"]) { key value } } }',
+      'mutation($input: CreateIssueInput!) { createIssue(input:$input) { id customFields(keys:["missing","estimate"]) { key jsonValue } } }',
       {
         input: {
           title: 'Sized issue',
@@ -4361,13 +4367,13 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expectNoGraphQLErrors(issue);
     expect(issue.body.data.createIssue.customFields).toEqual([
       null,
-      { key: 'estimate', value: 5 },
+      { key: 'estimate', jsonValue: 5 },
     ]);
     const ownerId = issue.body.data.createIssue.id as string;
     const updateIssue =
       'mutation($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { id title } }';
     const updateProject =
-      'mutation($id: ID!, $input: UpdateProjectInput!) { updateProject(id: $id, input: $input) { id name customField(key:"estimate") { value } } }';
+      'mutation($id: ID!, $input: UpdateProjectInput!) { updateProject(id: $id, input: $input) { id name customField(key:"estimate") { jsonValue } } }';
     const projectId = project.body.data.createProject.id as string;
     const editProject = await run(updateProject, {
       id: projectId,
@@ -4379,7 +4385,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expectNoGraphQLErrors(editProject);
     expect(editProject.body.data.updateProject).toMatchObject({
       name: 'Resized project',
-      customField: { value: 'small' },
+      customField: { jsonValue: 'small' },
     });
     expectGraphQLError(
       await run(updateProject, {
@@ -4403,7 +4409,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expectNoGraphQLErrors(persistedProject);
     expect(persistedProject.body.data.updateProject).toMatchObject({
       name: 'Resized project',
-      customField: { value: 'small' },
+      customField: { jsonValue: 'small' },
     });
     const patch = (
       definitionId: string,
@@ -4424,21 +4430,21 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     const renamed = await run(
       `mutation($issue: ID!, $definition: ID!) {
         before: updateIssue(id: $issue, input: {}) {
-          customFields(keys: ["estimate", "points"]) { value }
+          customFields(keys: ["estimate", "points"]) { jsonValue }
         }
         updateCustomFieldDefinition(input: { id: $definition, key: "points" }) { key }
         after: updateIssue(id: $issue, input: {}) {
-          customFields(keys: ["estimate", "points", "points"]) { value }
+          customFields(keys: ["estimate", "points", "points"]) { jsonValue }
         }
       }`,
       { issue: ownerId, definition: issueDefinition },
     );
     expectNoGraphQLErrors(renamed);
-    expect(renamed.body.data.before.customFields).toEqual([{ value: 6 }, null]);
+    expect(renamed.body.data.before.customFields).toEqual([{ jsonValue: 6 }, null]);
     expect(renamed.body.data.after.customFields).toEqual([
       null,
-      { value: 6 },
-      { value: 6 },
+      { jsonValue: 6 },
+      { jsonValue: 6 },
     ]);
     const noteDefinition = await run(
       'mutation($input: CreateCustomFieldDefinitionInput!) { createCustomFieldDefinition(input:$input) { id } }',
