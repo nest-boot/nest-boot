@@ -4,7 +4,7 @@ import {
   raw,
   UniqueConstraintViolationException,
 } from "@mikro-orm/core";
-import { AuthContext, authorize } from "@nest-boot/auth";
+import { AuthContext, authorize, getAuthAbility } from "@nest-boot/auth";
 import {
   BadRequestException,
   ConflictException,
@@ -81,7 +81,10 @@ export class CustomFieldService {
     if (!definition) {
       throw new NotFoundException("Custom field definition not found");
     }
-    authorize("manage", this.registration(definition.ownerType));
+    getAuthAbility().authorizeUnrestricted(
+      "manage",
+      this.registration(definition.ownerType),
+    );
     return definition;
   }
   async createDefinition({
@@ -93,7 +96,10 @@ export class CustomFieldService {
     position,
     validations,
   }: CustomFieldDefinitionInput) {
-    authorize("manage", this.registration(ownerType));
+    getAuthAbility().authorizeUnrestricted(
+      "manage",
+      this.registration(ownerType),
+    );
     const d = this.em.create(CustomFieldDefinition, {
       ...parseCustomFieldInput(customFieldDefinitionSchema, {
         key,
