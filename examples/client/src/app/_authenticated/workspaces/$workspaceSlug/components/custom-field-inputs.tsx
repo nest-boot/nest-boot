@@ -107,14 +107,14 @@ export function useCreateCustomFields(
   );
   const [result, setResult] = useState<{
     request: NonNullable<typeof request>;
-    fields?: Array<DefinitionNode>;
+    fields?: Array<Definition>;
     failed?: boolean;
   }>();
   useEffect(() => {
     if (!request) return;
     const controller = new AbortController();
     async function loadFields(scope: NonNullable<typeof request>) {
-      const fields: Array<DefinitionNode> = [];
+      const fields: Array<Definition> = [];
       let after: string | null = null;
       for (;;) {
         const { data }: { data?: CreateFormCustomFieldsQuery } =
@@ -131,7 +131,12 @@ export function useCreateCustomFields(
         if (controller.signal.aborted) return;
         const page: DefinitionPage | undefined = data?.customFieldDefinitions;
         if (!page) throw new Error("Field definitions unavailable");
-        fields.push(...page.edges.map(({ node }) => node));
+        for (const { node } of page.edges) {
+          fields.push({
+            ...node,
+            validations: validationSchema.parse(node.validations),
+          });
+        }
         if (!page.pageInfo.hasNextPage) break;
         const cursor: DefinitionPage["pageInfo"]["endCursor"] =
           page.pageInfo.endCursor;
@@ -150,18 +155,13 @@ export function useCreateCustomFields(
   const { roles } = useAuthWorkspaceMemberContext();
   const definitions = !request
     ? []
-    : current?.fields
-        ?.filter(
-          ({ readRoles, writeRoles }) =>
-            (readRoles == null ||
-              readRoles.some((role) => roles.includes(role))) &&
-            (writeRoles == null ||
-              writeRoles.some((role) => roles.includes(role))),
-        )
-        .map((field) => ({
-          ...field,
-          validations: validationSchema.parse(field.validations),
-        }));
+    : current?.fields?.filter(
+        ({ readRoles, writeRoles }) =>
+          (readRoles == null ||
+            readRoles.some((role) => roles.includes(role))) &&
+          (writeRoles == null ||
+            writeRoles.some((role) => roles.includes(role))),
+      );
   const ready = definitions !== undefined;
   function validate(definition: Definition, inputs: Array<string>) {
     const { error } = readField(definition, inputs);
@@ -172,8 +172,7 @@ export function useCreateCustomFields(
     );
   }
   function values(data: FormData): Array<CustomFieldValueInput> | null {
-    if (!ready || !definitions)
-      throw new Error("Field definitions unavailable");
+    if (!definitions) throw new Error("Field definitions unavailable");
     const fields: Array<CustomFieldValueInput> = [];
     const invalid: Record<string, ValueError> = {};
     for (const definition of definitions) {

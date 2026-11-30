@@ -28,11 +28,14 @@ function formText(type: CustomFieldType, input: string) {
   if (type.endsWith("_LIST")) {
     const lines = input.split(/\r?\n/).filter((line) => line.trim() !== "");
     if (!lines.length) throw new Error("Empty list");
-    return JSON.stringify(
-      type === "INTEGER_LIST" || type === "DECIMAL_LIST"
-        ? lines.map(Number)
-        : lines,
-    );
+    if (type === "INTEGER_LIST" || type === "DECIMAL_LIST") {
+      const item =
+        type === "INTEGER_LIST"
+          ? customFieldValueSchemas.integer
+          : customFieldValueSchemas.decimal;
+      return JSON.stringify(lines.map((line) => item.parse(line.trim())));
+    }
+    return JSON.stringify(lines);
   }
   return input;
 }

@@ -32,6 +32,8 @@ describe("custom field create inputs", () => {
     ["DECIMAL", "0.0000000001"],
     ["URL", "ftp://example.org"],
     ["INTEGER_LIST", "1.5"],
+    ["INTEGER_LIST", "0x10"],
+    ["DECIMAL_LIST", "1,2"],
     ["DATE_LIST", "2026-02-31"],
     ["MONEY", "1.25"],
     ["DATETIME", "tomorrow"],

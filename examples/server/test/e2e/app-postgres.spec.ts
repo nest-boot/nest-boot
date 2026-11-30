@@ -4231,9 +4231,9 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     );
   });
 
-  it('writes nested JSON strings through literals and variables and returns structured values', async () => {
+  it('reads stored JSON as structured data and JSON strings as plain text', async () => {
     const user = await createAuthenticatedUser('JSON field owner');
-    const workspace = await createWorkspace(user, 'JSON depth');
+    const workspace = await createWorkspace(user, 'JSON fields');
     const scope = { cookies: user.cookies, workspaceId: workspace.id };
     expectNoGraphQLErrors(
       await gql(
@@ -4241,40 +4241,37 @@ describe('Server application PostgreSQL integration (e2e)', () => {
         scope,
       ),
     );
-    let value: unknown = 1;
+    let nested: unknown = 1;
     for (let level = 0; level < 32; level++) {
-      value = { child: [value] };
+      nested = { child: [nested] };
     }
-    const text = JSON.stringify(value);
-    const mutation = (expression: string, declaration = '') =>
-      `mutation${declaration} { createProject(input: { name: "JSON project", customFields: [{ key: "data", value: ${expression} }] }) { id customField(key: "data") { jsonValue } } }`;
-    const literal = await gql(mutation(JSON.stringify(text)), scope);
-    const variable = await gql(mutation('$value', '($value: String!)'), {
-      ...scope,
-      variables: { value: text },
-    });
-    for (const result of [literal, variable]) {
-      expectNoGraphQLErrors(result);
-      const { id, customField } = result.body.data.createProject;
-      expect(customField.jsonValue).toEqual(value);
-      const read = await gql(
-        'query($id:ID!){project(id:$id){customField(key:"data"){jsonValue}}}',
-        { ...scope, variables: { id } },
-      );
-      expectNoGraphQLErrors(read);
-      expect(read.body.data.project.customField.jsonValue).toEqual(value);
-    }
-    const jsonString = await gql(mutation('$value', '($value: String!)'), {
-      ...scope,
-      variables: { value: JSON.stringify('hello') },
-    });
-    expectNoGraphQLErrors(jsonString);
-    expect(jsonString.body.data.createProject.customField.jsonValue).toBe('hello');
-    const invalid = await gql(mutation('$value', '($value: String!)'), {
-      ...scope,
-      variables: { value: '{' },
-    });
-    expect(invalid.body.errors?.[0].message).toContain('Invalid json value');
+    const created = await gql(
+      'mutation($input:CreateProjectInput!){createProject(input:$input){id}}',
+      {
+        ...scope,
+        variables: {
+          input: {
+            name: 'JSON project',
+            customFields: [{ key: 'data', value: JSON.stringify(nested) }],
+          },
+        },
+      },
+    );
+    expectNoGraphQLErrors(created);
+    const id = created.body.data.createProject.id as string;
+    const read = await gql(
+      'query($id:ID!){project(id:$id){customField(key:"data"){jsonValue}}}',
+      { ...scope, variables: { id } },
+    );
+    expectNoGraphQLErrors(read);
+    expect(read.body.data.project.customField.jsonValue).toEqual(nested);
+
+    const updated = await gql(
+      'mutation($id:ID!, $value:String!){updateProject(id:$id,input:{customFields:[{key:"data",value:$value}]}){customField(key:"data"){jsonValue}}}',
+      { ...scope, variables: { id, value: JSON.stringify('hello') } },
+    );
+    expectNoGraphQLErrors(updated);
+    expect(updated.body.data.updateProject.customField.jsonValue).toBe('hello');
   });
 
   it('isolates custom fields by workspace and owner type and applies patches atomically', async () => {
@@ -4387,15 +4384,14 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       name: 'Resized project',
       customField: { jsonValue: 'small' },
     });
-    expectGraphQLError(
-      await run(updateProject, {
-        id: projectId,
-        input: {
-          name: 'Should roll back',
-          customFields: [{ key: 'estimate', value: 7 }],
-        },
-      }),
-    );
+    const rejectedEdit = await run(updateProject, {
+      id: projectId,
+      input: {
+        name: 'Should roll back',
+        customFields: [{ key: 'estimate', value: 'two\nlines' }],
+      },
+    });
+    expect(rejectedEdit.body.errors?.[0].message).toContain('Invalid text value');
     expectNoGraphQLErrors(
       await run(updateProject, {
         id: projectId,

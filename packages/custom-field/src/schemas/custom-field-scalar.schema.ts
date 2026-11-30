@@ -20,16 +20,15 @@ function jsonText<T>(maxBytes: number, schema: z.ZodType<T>) {
       (input) =>
         input.length <= maxBytes && utf8.encode(input).length <= maxBytes,
     )
-    .pipe(
-      z.preprocess((input: string, ctx) => {
-        try {
-          return JSON.parse(input) as unknown;
-        } catch {
-          ctx.addIssue({ code: "custom", message: "Invalid JSON" });
-          return z.NEVER;
-        }
-      }, schema),
-    );
+    .transform((input, ctx) => {
+      try {
+        return JSON.parse(input) as unknown;
+      } catch {
+        ctx.addIssue({ code: "custom", message: "Invalid JSON" });
+        return z.NEVER;
+      }
+    })
+    .pipe(schema);
 }
 
 export const scalarSchemas = {

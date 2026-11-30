@@ -1,5 +1,5 @@
-import { postgresStringSchema } from "../schemas/postgres-string.schema.js";
 import type { JsonValue } from "../types/json-value.type.js";
+import { isPostgresString } from "./is-postgres-string.util.js";
 
 type Segment = string | number;
 interface Entry {
@@ -18,10 +18,8 @@ export function prepareJsonValue(value: JsonValue): Segment[] | undefined {
   for (let entry = pending.pop(); entry; entry = pending.pop()) {
     const item = entry.value;
     if (
-      (typeof entry.key === "string" &&
-        !postgresStringSchema.safeParse(entry.key).success) ||
-      (typeof item === "string" &&
-        !postgresStringSchema.safeParse(item).success) ||
+      (typeof entry.key === "string" && !isPostgresString(entry.key)) ||
+      (typeof item === "string" && !isPostgresString(item)) ||
       (typeof item === "number" && !Number.isFinite(item))
     ) {
       const path: Segment[] = [];
