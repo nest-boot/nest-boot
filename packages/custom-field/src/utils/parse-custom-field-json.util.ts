@@ -4,6 +4,7 @@ import { jsonParser, type TokenSource } from "stream-json/core/parser.js";
 import { z } from "zod";
 
 import type { JsonValue } from "../types/json-value.type.js";
+import { getDecimalParts } from "./get-decimal-parts.util.js";
 import { isPostgresString } from "./is-postgres-string.util.js";
 
 const maxDepth = 32;
@@ -73,11 +74,21 @@ export function parseCustomFieldJson(
           ) {
             message =
               "JSON strings must contain valid Unicode and cannot include U+0000";
-          } else if (
-            token.name === "numberValue" &&
-            !Number.isFinite(Number(token.value))
-          ) {
-            message = "Invalid JSON number";
+          } else if (token.name === "numberValue" && !listItems) {
+            const number = Number(token.value);
+            if (!Number.isFinite(number)) {
+              message = "Invalid JSON number";
+            } else if (token.value !== String(number)) {
+              const original = getDecimalParts(token.value);
+              const stored = getDecimalParts(String(number));
+              if (
+                original?.coefficient !== stored?.coefficient ||
+                original?.exponent !== stored?.exponent
+              ) {
+                message =
+                  "JSON number loses precision; use a string to preserve its digits";
+              }
+            }
           }
           if (message) {
             const path = assembler.path;

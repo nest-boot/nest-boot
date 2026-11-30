@@ -138,6 +138,16 @@ it.each([
   },
 );
 
+it("requires flat lists and JSON numeric spelling for number fields", () => {
+  expect(() => validateValue(T.INTEGER, {}, "0x10")).toThrow();
+  expect(() => validateValue(T.TEXT_LIST, {}, '[["text"]]')).toThrow(
+    "Expected a list of scalar values",
+  );
+  expect(() => validateValue(T.TEXT_LIST, {}, '[{"text":"value"}]')).toThrow(
+    "Expected a list of scalar values",
+  );
+});
+
 it("requires nonempty text and lists while preserving valid falsy and JSON values", () => {
   for (const [type, value] of [
     [T.TEXT, ""],
@@ -239,7 +249,19 @@ it.each([
 
 it.each([
   ["null", "Use null to clear a field"],
+  ["9007199254740993", "JSON number loses precision"],
+  ["1e-400", "JSON number loses precision"],
   ['{"nested":[1e400]}', 'at ["nested",0]: Invalid JSON number'],
 ])("rejects JSON values that cannot be stored (%s)", (input, message) => {
   expect(() => validateValue(T.JSON, {}, input)).toThrow(message);
+});
+
+it("preserves equivalent JSON number spellings and accepts exact numeric strings", () => {
+  expect(
+    validateValue(
+      T.JSON,
+      {},
+      '[120e-2, -0e-400, 9.007199254740992e15, "9007199254740993"]',
+    ),
+  ).toEqual([1.2, -0, 9007199254740992, "9007199254740993"]);
 });

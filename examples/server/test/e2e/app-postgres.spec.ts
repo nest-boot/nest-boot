@@ -4269,6 +4269,14 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       message: expect.stringContaining('JSON nesting exceeds 32 levels'),
       extensions: { code: 'BAD_USER_INPUT' },
     });
+    const rounded = await gql(update, {
+      ...scope,
+      variables: { id, value: '{"count":9007199254740993}' },
+    });
+    expect(rounded.body.errors?.[0]).toMatchObject({
+      message: expect.stringContaining('JSON number loses precision'),
+      extensions: { code: 'BAD_USER_INPUT' },
+    });
     const read = await gql(
       'query($id:ID!){project(id:$id){customField(key:"data"){jsonValue}}}',
       { ...scope, variables: { id } },
@@ -4401,7 +4409,9 @@ describe('Server application PostgreSQL integration (e2e)', () => {
         customFields: [{ key: 'estimate', value: 'two\nlines' }],
       },
     });
-    expect(rejectedEdit.body.errors?.[0].message).toContain('Invalid text value');
+    expect(rejectedEdit.body.errors?.[0].message).toContain(
+      'Invalid text value',
+    );
     expectNoGraphQLErrors(
       await run(updateProject, {
         id: projectId,
@@ -4446,7 +4456,10 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       { issue: ownerId, definition: issueDefinition },
     );
     expectNoGraphQLErrors(renamed);
-    expect(renamed.body.data.before.customFields).toEqual([{ jsonValue: 6 }, null]);
+    expect(renamed.body.data.before.customFields).toEqual([
+      { jsonValue: 6 },
+      null,
+    ]);
     expect(renamed.body.data.after.customFields).toEqual([
       null,
       { jsonValue: 6 },

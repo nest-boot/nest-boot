@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import type { JsonValue } from "../types/json-value.type.js";
-import { isNumericFieldText } from "../utils/is-numeric-field-text.util.js";
+import { getDecimalParts } from "../utils/get-decimal-parts.util.js";
 import { parseCustomFieldJson } from "../utils/parse-custom-field-json.util.js";
 import { postgresStringSchema } from "./postgres-string.schema.js";
 
@@ -71,12 +71,12 @@ function list<T extends z.ZodType>(
 
 const integerText = z
   .string()
-  .refine((value) => isNumericFieldText(value, 0))
+  .refine((value) => (getDecimalParts(value)?.exponent ?? -Infinity) >= 0)
   .transform(Number)
   .pipe(scalarSchemas.integer);
 const decimalText = z
   .string()
-  .refine((value) => isNumericFieldText(value, 9))
+  .refine((value) => (getDecimalParts(value)?.exponent ?? -Infinity) >= -9)
   .transform(Number)
   .pipe(scalarSchemas.decimal);
 
