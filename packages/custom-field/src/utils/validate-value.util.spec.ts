@@ -184,12 +184,16 @@ it.each([
 );
 
 it("normalizes parsed values and rejects invalid storage values", () => {
-  expect(
-    validateValue(T.JSON, {}, '{"nested":{"__proto__":1,"keep":2}}'),
-  ).toEqual({ nested: { keep: 2 } });
+  expect(validateValue(T.JSON, {}, '{"constructor":"ordinary value"}')).toEqual(
+    {
+      constructor: "ordinary value",
+    },
+  );
   for (const invalid of [
     "{",
     "null",
+    '{"nested":{"__proto__":1,"keep":2}}',
+    '{"nested":[{"constructor":{"prototype":{}}}]}',
     '{"nested":[1e400]}',
     " ".repeat(128 * 1024) + "{}",
   ]) {

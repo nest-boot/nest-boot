@@ -1,7 +1,8 @@
+import { parse } from "secure-json-parse";
 import { z } from "zod";
 
 import type { JsonValue } from "../types/json-value.type.js";
-import { prepareJsonValue } from "../utils/prepare-json-value.util.js";
+import { getJsonValueIssue } from "../utils/get-json-value-issue.util.js";
 import { postgresStringSchema } from "./postgres-string.schema.js";
 
 const utf8 = new TextEncoder();
@@ -22,7 +23,7 @@ function jsonText<T>(maxBytes: number, schema: z.ZodType<T>) {
     )
     .transform((input, ctx) => {
       try {
-        return JSON.parse(input) as unknown;
+        return parse(input) as unknown;
       } catch {
         ctx.addIssue({ code: "custom", message: "Invalid JSON" });
         return z.NEVER;
@@ -55,7 +56,7 @@ export const scalarSchemas = {
       ctx.addIssue({ code: "custom", message: "Use null to clear a field" });
       return;
     }
-    const issue = prepareJsonValue(value);
+    const issue = getJsonValueIssue(value);
     if (issue) {
       ctx.addIssue({ code: "custom", ...issue });
     }

@@ -7,7 +7,7 @@ const maxDepth = 32;
  * @param value - JSON decoded from the submitted string.
  * @returns The first validation issue, including its location in the field value.
  */
-export function prepareJsonValue(value: JsonValue) {
+export function getJsonValueIssue(value: JsonValue) {
   const path: (string | number)[] = [];
 
   /**
@@ -39,10 +39,6 @@ export function prepareJsonValue(value: JsonValue) {
         return message;
       }
       path.pop();
-    }
-    if (!Array.isArray(item)) {
-      // Preserve the record decoder's omission of this reserved key.
-      Reflect.deleteProperty(item, "__proto__");
     }
   }
 
