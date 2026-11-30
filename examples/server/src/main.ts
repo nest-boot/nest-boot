@@ -3,7 +3,6 @@ import { Logger } from '@nest-boot/logger';
 import { ZodValidationPipe } from '@nest-boot/validator';
 import { RequestMethod } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { json } from 'express';
 
 import { AppModule } from '@/app/app.module.js';
 
@@ -15,9 +14,6 @@ async function bootstrap() {
     bufferLogs: true,
     cors: true,
   });
-
-  // Leave room for a 2 MiB custom field list and its GraphQL request envelope.
-  app.use('/api/graphql', json({ limit: '4mb' }));
 
   const { jwksPath } = app.get(JwtService);
   app.setGlobalPrefix('api', {

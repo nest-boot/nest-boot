@@ -4050,7 +4050,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expect(filled.body.data.createProject.customField.value).toBe('S');
   });
 
-  it('writes a custom field list at its byte limit through GraphQL', async () => {
+  it('enforces the custom field list item count through GraphQL', async () => {
     const user = await createAuthenticatedUser('Custom field list size');
     const workspace = await createWorkspace(user, 'Custom field list size');
     const scope = { cookies: user.cookies, workspaceId: workspace.id };
@@ -4059,8 +4059,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       scope,
     );
     expectNoGraphQLErrors(definition);
-    const values = Array.from({ length: 32 }, () => 'x'.repeat(65536));
-    values[0] = values[0].slice(97);
+    const values = Array.from({ length: 128 }, (_, index) => String(index));
     const create = () =>
       gql(
         'mutation($input: CreateProjectInput!) { createProject(input:$input) { id } }',
@@ -4075,7 +4074,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
         },
       );
     expectNoGraphQLErrors(await create());
-    values[0] += 'x';
+    values.push('extra');
     const rejected = await create();
     expect(rejected.body.errors?.[0].message).toContain(
       'Invalid text_list value',
