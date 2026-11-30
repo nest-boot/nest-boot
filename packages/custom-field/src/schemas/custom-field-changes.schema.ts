@@ -1,13 +1,17 @@
 import { z } from "zod";
 
-import { customFieldJsonSchema } from "./custom-field-json.schema.js";
 import { customFieldKeySchema } from "./custom-field-key.schema.js";
 
 export const changeSchema = z
   .strictObject({
     definitionId: z.uuid().nullish(),
     key: customFieldKeySchema.nullish(),
-    value: customFieldJsonSchema.nullable(),
+    value: z
+      .string()
+      .nullable()
+      .describe(
+        "Use plain text for text, dates and URLs, JSON text for other types, or null to clear the field.",
+      ),
   })
   .refine(
     (x) => Boolean(x.definitionId) !== Boolean(x.key),

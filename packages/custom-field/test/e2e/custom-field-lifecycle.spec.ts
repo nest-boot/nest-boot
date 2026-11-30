@@ -226,7 +226,7 @@ it("creates, patches, renames and clears a persisted custom field", async () => 
   em.clear();
   const owner = await em.findOneOrFail(Issue, issue.id);
   await em.transactional((tx) =>
-    service.apply(tx, owner, "update", [{ key: "estimate", value: 3 }]),
+    service.apply(tx, owner, "update", [{ key: "estimate", value: "3" }]),
   );
   expect((await em.fork().findOneOrFail(Issue, issue.id)).customFields).toEqual(
     { [definition.id]: 3 },
@@ -245,7 +245,7 @@ it("creates, patches, renames and clears a persisted custom field", async () => 
   ]);
   await expect(
     em.transactional((tx) =>
-      service.apply(tx, owner, "update", [{ key: "points", value: 0 }]),
+      service.apply(tx, owner, "update", [{ key: "points", value: "0" }]),
     ),
   ).rejects.toThrow();
   await em.transactional((tx) =>
@@ -389,8 +389,8 @@ it("rejects invalid changes and keeps definition management scoped to the worksp
   await expect(
     em.transactional((tx) =>
       service.apply(tx, issue, "update", [
-        { definitionId: definition.id, value: 1 },
-        { key: definition.key, value: 2 },
+        { definitionId: definition.id, value: "1" },
+        { key: definition.key, value: "2" },
       ]),
     ),
   ).rejects.toThrow("repeated");
@@ -437,7 +437,9 @@ it("rejects invalid database strings before storing a definition or owner value"
   for (const value of [{ nested: ["\uD800"] }, { nested: [{ "k\0": true }] }]) {
     await expect(
       em.transactional((tx) =>
-        service.apply(tx, issue, "update", [{ key: definition.key, value }]),
+        service.apply(tx, issue, "update", [
+          { key: definition.key, value: JSON.stringify(value) },
+        ]),
       ),
     ).rejects.toMatchObject({
       status: 400,
@@ -549,8 +551,11 @@ it("requires a matching membership and instance permission for each submitted fi
   const update = (value: number | null) =>
     em.transactional((tx) =>
       service.apply(tx, issue, "update", [
-        { key: open.key, value: 1 },
-        { definitionId: secret.id, value },
+        { key: open.key, value: "1" },
+        {
+          definitionId: secret.id,
+          value: value === null ? null : String(value),
+        },
       ]),
     );
   const actor = Object.assign(new WorkspaceMember(), {
@@ -576,7 +581,7 @@ it("requires a matching membership and instance permission for each submitted fi
     { action: "update", subject: Issue, conditions: { id: "another-issue" } },
   ]);
   await em.transactional((tx) =>
-    service.apply(tx, issue, "create", [{ key: secret.key, value: 2 }]),
+    service.apply(tx, issue, "create", [{ key: secret.key, value: "2" }]),
   );
   expect(await service.read(issue, [secret.key])).toMatchObject([{ value: 2 }]);
   await expect(update(null)).rejects.toMatchObject({ status: 403 });
@@ -607,7 +612,9 @@ it("revokes stored role grants until the same workspace role is registered again
     });
     const write = (value: number) =>
       em.transactional((tx) =>
-        service.apply(tx, issue, "update", [{ key: field.key, value }]),
+        service.apply(tx, issue, "update", [
+          { key: field.key, value: String(value) },
+        ]),
       );
     await write(7);
     delete WorkspaceRole.FINANCE;

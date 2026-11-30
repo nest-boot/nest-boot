@@ -393,8 +393,7 @@ export class CustomFieldService {
       if (value === null) {
         values.delete(d.id);
       } else {
-        validateValue(d.type, d.validations, value);
-        values.set(d.id, value);
+        values.set(d.id, validateValue(d.type, d.validations, value));
       }
     }
     for (const d of defs) {

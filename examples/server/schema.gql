@@ -667,9 +667,6 @@ enum CustomFieldDefinitionOrderField {
   UPDATED_AT
 }
 
-"""A JSON input value with at most 16 nested objects or arrays."""
-scalar CustomFieldJSON
-
 enum CustomFieldOwnerType {
   ISSUE
   PROJECT
@@ -697,7 +694,7 @@ enum CustomFieldType {
 input CustomFieldValueInput {
   definitionId: ID
   key: String
-  value: CustomFieldJSON
+  value: String
 }
 
 """

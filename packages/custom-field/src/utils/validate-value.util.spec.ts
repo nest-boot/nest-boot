@@ -9,22 +9,22 @@ it("validates scalar and list values using the same rules", () => {
   });
   const pattern = parseValidations(T.TEXT_LIST, { regex: "^[a-z]+$" });
   expect(() => {
-    validateValue(T.TEXT_LIST, choices, ["a"]);
+    validateValue(T.TEXT_LIST, choices, '["a"]');
   }).not.toThrow();
   expect(() => {
-    validateValue(T.TEXT_LIST, pattern, ["Alpha"]);
+    validateValue(T.TEXT_LIST, pattern, '["Alpha"]');
   }).toThrow("regex");
   expect(() => {
-    validateValue(T.TEXT_LIST, choices, ["b"]);
+    validateValue(T.TEXT_LIST, choices, '["b"]');
   }).toThrow("options");
   expect(() => {
-    validateValue(T.INTEGER_LIST, { min: 1 }, [0]);
+    validateValue(T.INTEGER_LIST, { min: 1 }, "[0]");
   }).toThrow("min");
   expect(() => {
-    validateValue(T.INTEGER_LIST, { min: 1, max: 5 }, [1, 6]);
+    validateValue(T.INTEGER_LIST, { min: 1, max: 5 }, "[1,6]");
   }).toThrow();
   expect(() => {
-    validateValue(T.INTEGER, {}, 1.5);
+    validateValue(T.INTEGER, {}, "1.5");
   }).toThrow();
   expect(() => {
     validateValue(T.DATE, {}, "2024-02-29");
@@ -39,10 +39,10 @@ it("validates scalar and list values using the same rules", () => {
     validateValue(T.DATETIME, {}, "2025-01-01T00:00:00+08:00");
   }).not.toThrow();
   expect(() => {
-    validateValue(T.MONEY, {}, { currency: "CNY", amount: "10.00" });
+    validateValue(T.MONEY, {}, '{"currency":"CNY","amount":"10.00"}');
   }).not.toThrow();
   expect(() => {
-    validateValue(T.MONEY, {}, { currency: "CNY", amount: 10 });
+    validateValue(T.MONEY, {}, '{"currency":"CNY","amount":10}');
   }).toThrow();
 });
 
@@ -56,13 +56,13 @@ it("counts UTF-8 bytes for text, URLs and serialized JSON", () => {
       validateValue(type, {}, text + "x");
     }).toThrow();
   }
-  validateValue(T.JSON, {}, json);
+  validateValue(T.JSON, {}, JSON.stringify(json));
   expect(() => {
-    validateValue(T.JSON, {}, { text: json.text + "x" });
+    validateValue(T.JSON, {}, JSON.stringify({ text: json.text + "x" }));
   }).toThrow();
   validateValue(T.URL, {}, url);
   expect(() => {
-    validateValue(T.URL_LIST, {}, [url + "x"]);
+    validateValue(T.URL_LIST, {}, JSON.stringify([url + "x"]));
   }).toThrow();
   for (const uri of [
     "mailto:test@example.org",
@@ -82,36 +82,37 @@ it("counts UTF-8 bytes for text, URLs and serialized JSON", () => {
 
 it("enforces list count, item size and total serialized size independently", () => {
   const items: string[] = Array.from({ length: 128 }, () => "x");
-  validateValue(T.TEXT_LIST, {}, items);
+  validateValue(T.TEXT_LIST, {}, JSON.stringify(items));
   expect(() => {
-    validateValue(T.TEXT_LIST, {}, [...items, "x"]);
+    validateValue(T.TEXT_LIST, {}, JSON.stringify([...items, "x"]));
   }).toThrow();
   expect(() => {
-    validateValue(T.TEXT_LIST, {}, ["x".repeat(65537)]);
+    validateValue(T.TEXT_LIST, {}, JSON.stringify(["x".repeat(65537)]));
   }).toThrow();
   const full = "x".repeat(65536);
   const list = Array.from({ length: 32 }, () => full);
   // The 32 JSON strings have 97 bytes of delimiters in total.
   list[0] = full.slice(97);
-  validateValue(T.TEXT_LIST, {}, list);
+  validateValue(T.TEXT_LIST, {}, JSON.stringify(list));
   list[0] += "x";
   expect(() => {
-    validateValue(T.TEXT_LIST, {}, list);
+    validateValue(T.TEXT_LIST, {}, JSON.stringify(list));
   }).toThrow();
 });
 
 it("enforces decimal range and precision and safe integer bounds", () => {
-  validateValue(T.INTEGER_LIST, {}, [
-    Number.MIN_SAFE_INTEGER,
-    Number.MAX_SAFE_INTEGER,
-  ]);
+  validateValue(
+    T.INTEGER_LIST,
+    {},
+    JSON.stringify([Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER]),
+  );
   expect(() => {
-    validateValue(T.INTEGER, {}, Number.MAX_SAFE_INTEGER + 1);
+    validateValue(T.INTEGER, {}, String(Number.MAX_SAFE_INTEGER + 1));
   }).toThrow();
-  validateValue(T.DECIMAL_LIST, {}, [-9999999999999, 1e-9, 1.234567891]);
+  validateValue(T.DECIMAL_LIST, {}, "[-9999999999999,1e-9,1.234567891]");
   for (const value of [-1e13, 1e13, 1e-10, 1.2345678912]) {
     expect(() => {
-      validateValue(T.DECIMAL, {}, value);
+      validateValue(T.DECIMAL, {}, String(value));
     }).toThrow();
   }
 });
@@ -120,17 +121,17 @@ it("requires nonempty text and lists while preserving valid falsy and JSON value
   for (const [type, value] of [
     [T.TEXT, ""],
     [T.TEXTAREA, ""],
-    [T.INTEGER_LIST, []],
-  ] satisfies [T, string | number[]][]) {
+    [T.INTEGER_LIST, "[]"],
+  ] satisfies [T, string][]) {
     expect(() => {
       validateValue(type, { required: true }, value);
     }).toThrow("required");
     validateValue(type, {}, value);
   }
-  validateValue(T.INTEGER, { required: true }, 0);
-  validateValue(T.BOOLEAN, { required: true }, false);
-  validateValue(T.JSON, { required: true }, []);
-  validateValue(T.JSON, { required: true }, "");
+  validateValue(T.INTEGER, { required: true }, "0");
+  validateValue(T.BOOLEAN, { required: true }, "false");
+  validateValue(T.JSON, { required: true }, "[]");
+  validateValue(T.JSON, { required: true }, '""');
 });
 
 it.each(["\0", "\uD800", "\uDC00"])(
@@ -149,7 +150,13 @@ it.each(["\0", "\uD800", "\uDC00"])(
       [T.JSON, { nested: [{ [text]: true }] }],
     ] satisfies [T, JsonValue][]) {
       expect(() => {
-        validateValue(type, {}, value);
+        validateValue(
+          type,
+          {},
+          typeof value === "string" && type !== T.JSON
+            ? value
+            : JSON.stringify(value),
+        );
       }).toThrow();
     }
   },
@@ -158,5 +165,26 @@ it.each(["\0", "\uD800", "\uDC00"])(
 it("preserves supplementary Unicode characters and literal escape sequences", () => {
   const text = "😀\\u0000\\ud800";
   validateValue(T.TEXT, {}, text);
-  validateValue(T.JSON, {}, { [text]: [text, null] });
+  validateValue(T.JSON, {}, JSON.stringify({ [text]: [text, null] }));
+});
+
+it("parses JSON without a nesting policy and rejects invalid storage values", () => {
+  const input = "[".repeat(32) + "1" + "]".repeat(32);
+  expect(validateValue(T.JSON, {}, input)).toEqual(JSON.parse(input));
+  expect(
+    validateValue(T.JSON, {}, '{"nested":{"__proto__":1,"keep":2}}'),
+  ).toEqual({ nested: { keep: 2 } });
+  for (const invalid of [
+    "{",
+    "null",
+    '{"nested":[1e400]}',
+    " ".repeat(128 * 1024) + "{}",
+  ]) {
+    expect(() => validateValue(T.JSON, {}, invalid)).toThrow(
+      "Invalid json value",
+    );
+  }
+  expect(validateValue(T.URL, {}, " https://example.org ")).toBe(
+    "https://example.org",
+  );
 });

@@ -122,8 +122,8 @@ Batch reads charge one point per requested key (at least one point for an empty 
 plus the cost of selected child fields.
 
 Field limits follow [Shopify metafield limits](https://shopify.dev/docs/apps/build/metafields/metafield-limits).
-Text fields accept 64 KiB of UTF-8, URLs 2 KiB, and serialized JSON 128 KiB. A JSON field value can contain up to 16 nested objects or arrays, counting the root container as level 1. Use the `CustomFieldJSON` scalar when declaring a GraphQL variable for an individual field value.
-Lists allow up to 128 items and 2 MiB of compact JSON, with the scalar limit applied to each item.
+Text fields accept 64 KiB of UTF-8, URLs 2 KiB, and serialized JSON 128 KiB. Write individual values as GraphQL `String`: send text, dates and URLs directly, numbers and booleans in their JSON spelling (for example `"0"` and `"false"`), and JSON, money and lists as JSON-encoded strings. Reads return the typed value.
+Lists allow up to 128 items and 2 MiB of UTF-8 JSON input, with the scalar limit applied to each item.
 Integers use JavaScript’s safe integer range. Decimal fields use JSON numbers with at most
 13 integer digits and 9 fractional digits, subject to JavaScript number precision.
 

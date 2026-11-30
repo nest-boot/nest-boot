@@ -19,8 +19,6 @@ import {
   isEnumType,
   isInputObjectType,
   isObjectType,
-  parse,
-  validate,
 } from "graphql";
 
 import { CUSTOM_FIELD_OWNERS } from "../../src/custom-field.constants.js";
@@ -324,20 +322,9 @@ it("exposes field reads and optional value patches on the resource schema", asyn
       "[CustomFieldValueInput!]",
     );
 
-    const mutationWithValue = (value: string) =>
-      parse(
-        `mutation { editTask(input: {customFields: [{key: "data", value: ${value}}]}) { id } }`,
-      );
-    let literal = "null";
-    for (let i = 0; i < 16; i++) {
-      literal = i % 2 === 0 ? `[${literal}]` : `{child: ${literal}}`;
-    }
-    expect(validate(schema, mutationWithValue(literal))).toEqual([]);
-    for (const overflow of [`[${literal}]`, `{child: ${literal}}`]) {
-      expect(validate(schema, mutationWithValue(overflow))).toEqual([
-        expect.objectContaining({ message: "JSON nesting exceeds 16 levels" }),
-      ]);
-    }
+    const change = schema.getType("CustomFieldValueInput");
+    assert(isInputObjectType(change));
+    expect(String(change.getFields().value.type)).toBe("String");
   } finally {
     await app.close();
   }

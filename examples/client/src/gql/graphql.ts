@@ -57,8 +57,6 @@ export type Scalars = {
    * Supported fields: key, name, type, created_at, updated_at
    */
   CustomFieldDefinitionFilter: { input: any; output: any };
-  /** A JSON input value with at most 16 nested objects or arrays. */
-  CustomFieldJSON: { input: unknown; output: unknown };
   /** A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format. */
   DateTime: { input: any; output: any };
   /**
@@ -786,7 +784,7 @@ export type CustomFieldType =
 export type CustomFieldValueInput = {
   definitionId?: InputMaybe<Scalars["ID"]["input"]>;
   key?: InputMaybe<Scalars["String"]["input"]>;
-  value?: InputMaybe<Scalars["CustomFieldJSON"]["input"]>;
+  value?: InputMaybe<Scalars["String"]["input"]>;
 };
 
 export type DeleteUserPayload = {

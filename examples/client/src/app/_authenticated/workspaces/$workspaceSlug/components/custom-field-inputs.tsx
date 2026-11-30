@@ -74,18 +74,16 @@ type ValueError =
 function readField(definition: Definition, inputs: Array<string>) {
   try {
     const { type, validations } = definition;
-    const value =
-      type === "TEXT_LIST" && validations.options
-        ? inputs.length
-          ? inputs
-          : undefined
-        : parseCustomFieldValue(type, inputs[0] ?? "");
+    const parsed = parseCustomFieldValue(
+      type,
+      type === "TEXT_LIST" && validations.options ? inputs : (inputs[0] ?? ""),
+    );
     const error = getCustomFieldRuleViolation(
       type.toLowerCase() as Lowercase<CustomFieldType>,
       validations,
-      value,
+      parsed?.value,
     );
-    return { value, error };
+    return { value: parsed?.text, error };
   } catch {
     return { value: undefined, error: "invalid" as const };
   }

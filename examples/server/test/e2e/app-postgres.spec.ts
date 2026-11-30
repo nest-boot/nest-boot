@@ -4100,13 +4100,13 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       'mutation($input:CreateProjectInput!){createProject(input:$input){id}}';
     const input = {
       name: 'Release',
-      customFields: [{ key: 'codes', value: ['A'] }],
+      customFields: [{ key: 'codes', value: '["A"]' }],
     };
     const created = await gql(create, { ...writer, variables: { input } });
     expectNoGraphQLErrors(created);
     const id = created.body.data.createProject.id as string;
     const rejected = await gql(
-      'mutation($id:ID!){updateProject(id:$id,input:{customFields:[{key:"codes",value:[]}]}){id}}',
+      'mutation($id:ID!){updateProject(id:$id,input:{customFields:[{key:"codes",value:"[]"}]}){id}}',
       { ...writer, variables: { id } },
     );
     expect(rejected.body.errors[0].extensions.code).toBe('BAD_REQUEST');
@@ -4135,7 +4135,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     const field = definition.body.data.createCustomFieldDefinition;
     expect(field).toMatchObject({ readRoles: null, writeRoles: ['OWNER'] });
     const create =
-      'mutation {createProject(input:{name:"Budget project",customFields:[{key:"budget",value:5}]}){id}}';
+      'mutation {createProject(input:{name:"Budget project",customFields:[{key:"budget",value:"5"}]}){id}}';
     const deniedCreate = await gql(create, memberScope);
     expect(deniedCreate.body.errors[0].extensions.code).toBe('FORBIDDEN');
     const created = await gql(create, ownerScope);
@@ -4218,7 +4218,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
           variables: {
             input: {
               name: 'Large list',
-              customFields: [{ key: 'notes', value: values }],
+              customFields: [{ key: 'notes', value: JSON.stringify(values) }],
             },
           },
         },
@@ -4231,7 +4231,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     );
   });
 
-  it('enforces one JSON depth limit for literal and variable custom field values', async () => {
+  it('writes nested JSON strings through literals and variables and returns structured values', async () => {
     const user = await createAuthenticatedUser('JSON field owner');
     const workspace = await createWorkspace(user, 'JSON depth');
     const scope = { cookies: user.cookies, workspaceId: workspace.id };
@@ -4241,57 +4241,34 @@ describe('Server application PostgreSQL integration (e2e)', () => {
         scope,
       ),
     );
-    let literal = '1';
     let value: unknown = 1;
-    for (let level = 0; level < 16; level++) {
-      literal = `[${literal}]`;
-      value = [value];
+    for (let level = 0; level < 32; level++) {
+      value = { child: [value] };
     }
+    const text = JSON.stringify(value);
     const mutation = (expression: string, declaration = '') =>
-      `mutation${declaration} { createProject(input: { name: "JSON project", customFields: [{ key: "data", value: ${expression} }] }) { customField(key: "data") { value } } }`;
-    const input = '($value: CustomFieldJSON!)';
-    const plain = await gql(mutation(literal), scope);
-    const variable = await gql(mutation('$value', input), {
+      `mutation${declaration} { createProject(input: { name: "JSON project", customFields: [{ key: "data", value: ${expression} }] }) { id customField(key: "data") { value } } }`;
+    const literal = await gql(mutation(JSON.stringify(text)), scope);
+    const variable = await gql(mutation('$value', '($value: String!)'), {
       ...scope,
-      variables: { value },
+      variables: { value: text },
     });
-    const mixed = await gql(mutation('[[$value]]', input), {
-      ...scope,
-      variables: { value: 1 },
-    });
-    for (const result of [plain, variable, mixed]) {
+    for (const result of [literal, variable]) {
       expectNoGraphQLErrors(result);
+      const { id, customField } = result.body.data.createProject;
+      expect(customField.value).toEqual(value);
+      const read = await gql(
+        'query($id:ID!){project(id:$id){customField(key:"data"){value}}}',
+        { ...scope, variables: { id } },
+      );
+      expectNoGraphQLErrors(read);
+      expect(read.body.data.project.customField.value).toEqual(value);
     }
-    expect(plain.body.data.createProject.customField.value).toEqual(value);
-    expect(variable.body.data.createProject.customField.value).toEqual(value);
-    expect(mixed.body.data.createProject.customField.value).toEqual([[1]]);
-
-    const message = 'JSON nesting exceeds 16 levels';
-    const invalidLiteral = await gql(mutation(`[${literal}]`), scope);
-    expect(invalidLiteral.body.errors).toMatchObject([
-      { message, extensions: { code: 'GRAPHQL_VALIDATION_FAILED' } },
-    ]);
-    for (const result of [
-      await gql(mutation('$value', input), {
-        ...scope,
-        variables: { value: [value] },
-      }),
-      await gql(mutation('[$value]', input), {
-        ...scope,
-        variables: { value },
-      }),
-    ]) {
-      expect(result.body.errors).toMatchObject([
-        {
-          extensions: {
-            code: 'BAD_USER_INPUT',
-            validationErrors: [
-              { field: ['customFields', 0, 'value'], message },
-            ],
-          },
-        },
-      ]);
-    }
+    const invalid = await gql(mutation('$value', '($value: String!)'), {
+      ...scope,
+      variables: { value: '{' },
+    });
+    expect(invalid.body.errors?.[0].message).toContain('Invalid json value');
   });
 
   it('isolates custom fields by workspace and owner type and applies patches atomically', async () => {
@@ -4377,7 +4354,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
           title: 'Sized issue',
           stateId: state.id,
           priority: 0,
-          customFields: [{ key: 'estimate', value: 5 }],
+          customFields: [{ key: 'estimate', value: '5' }],
         },
       },
     );
@@ -4439,9 +4416,9 @@ describe('Server application PostgreSQL integration (e2e)', () => {
         workspaceId,
       );
     expectGraphQLError(await patch(projectDefinition, 'bad'));
-    expectGraphQLError(await patch(issueDefinition, 6, beta.id));
+    expectGraphQLError(await patch(issueDefinition, '6', beta.id));
     expectGraphQLError(await patch(issueDefinition, 'six'));
-    const updated = await patch(issueDefinition.toUpperCase(), 6);
+    const updated = await patch(issueDefinition.toUpperCase(), '6');
     expectNoGraphQLErrors(updated);
     // GraphQL executes top-level mutation fields serially in the same request.
     const renamed = await run(
@@ -4501,7 +4478,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
           customFields: [{ definitionId: noteId, value: 'note' }],
         },
       }),
-      patch(issueDefinition, 7),
+      patch(issueDefinition, '7'),
     ]);
     expectNoGraphQLErrors(writeNote);
     expectNoGraphQLErrors(writePoints);
@@ -4544,7 +4521,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
         id: ownerId,
       }),
     );
-    const archivedEdit = await patch(issueDefinition, 8);
+    const archivedEdit = await patch(issueDefinition, '8');
     expectGraphQLError(archivedEdit);
     expect(archivedEdit.body.errors[0].message).toContain('Restore this issue');
     expectNoGraphQLErrors(

@@ -24,7 +24,7 @@ describe("custom field create inputs", () => {
     ["DATE_LIST", "2026-11-30", ["2026-11-30"]],
     ["DATETIME_LIST", "2026-11-30T10:15:00Z", ["2026-11-30T10:15:00Z"]],
   ])("serializes %s input %s", (type, input, expected) => {
-    expect(parseCustomFieldValue(type, input)).toEqual(expected);
+    expect(parseCustomFieldValue(type, input)?.value).toEqual(expected);
   });
   it.each<[CustomFieldType, string]>([
     ["JSON", "null"],
