@@ -68,3 +68,60 @@ describe("AuthAbility.authorize", () => {
     }
   });
 });
+
+describe("AuthAbility unrestricted permissions", () => {
+  const manage = { action: "manage", subject: Post };
+  const own = { ...manage, conditions: { createdBy: "me" } };
+  const title = { ...manage, fields: ["title"] };
+
+  it.each([
+    { name: "no grant", rules: [] },
+    { name: "only owned records", rules: [own] },
+    { name: "only the title field", rules: [title] },
+    { name: "another resource", rules: [{ ...manage, subject: "Project" }] },
+    { name: "a record exception", rules: [manage, { ...own, inverted: true }] },
+    {
+      name: "a field exception",
+      rules: [manage, { ...title, inverted: true }],
+    },
+    {
+      name: "a scoped grant after a denial",
+      rules: [manage, { ...manage, inverted: true }, own],
+    },
+  ])("denies unrestricted management with $name", ({ rules }) => {
+    const ability = new AuthAbility(rules);
+    expect(ability.canUnrestricted("manage", Post)).toBe(false);
+    expect(() => {
+      ability.authorizeUnrestricted("manage", Post);
+    }).toThrow(ForbiddenException);
+  });
+
+  it.each([
+    { name: "the resource class", rules: [manage] },
+    { name: "all resources", rules: [{ ...manage, subject: "all" }] },
+    { name: "an additional conditional grant", rules: [manage, own] },
+    {
+      name: "a grant overriding an earlier restriction",
+      rules: [{ ...title, inverted: true }, manage],
+    },
+  ])("allows unrestricted management with $name", ({ rules }) => {
+    const ability = new AuthAbility(rules);
+    expect(ability.canUnrestricted("manage", Post)).toBe(true);
+    expect(() => {
+      ability.authorizeUnrestricted("manage", Post);
+    }).not.toThrow();
+  });
+
+  it("checks the requested action and honors CASL's manage wildcard", () => {
+    const publish = { action: "publish", subject: Post };
+    expect(() => {
+      new AuthAbility([publish]).authorizeUnrestricted("publish", Post);
+    }).not.toThrow();
+    expect(() => {
+      new AuthAbility([publish]).authorizeUnrestricted("delete", Post);
+    }).toThrow(ForbiddenException);
+    expect(() => {
+      new AuthAbility([manage]).authorizeUnrestricted("publish", Post);
+    }).not.toThrow();
+  });
+});
