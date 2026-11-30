@@ -19,9 +19,11 @@ export function validateValue(
 ) {
   const result = customFieldValueSchemas[type].safeParse(value);
   if (!result.success) {
-    const path = result.error.issues[0]?.path;
+    const issue = result.error.issues[0];
+    const path = issue?.path;
     const location = path?.length ? ` at ${JSON.stringify(path)}` : "";
-    throw new BadRequestException(`Invalid ${type} value${location}`);
+    const detail = issue?.code === "custom" ? `: ${issue.message}` : "";
+    throw new BadRequestException(`Invalid ${type} value${location}${detail}`);
   }
   const violation = getCustomFieldRuleViolation(type, rules, result.data);
   if (violation) {

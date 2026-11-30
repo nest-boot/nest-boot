@@ -4231,7 +4231,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     );
   });
 
-  it('reads stored JSON as structured data and JSON strings as plain text', async () => {
+  it('stores JSON up to 32 levels and preserves the value when a deeper update fails', async () => {
     const user = await createAuthenticatedUser('JSON field owner');
     const workspace = await createWorkspace(user, 'JSON fields');
     const scope = { cookies: user.cookies, workspaceId: workspace.id };
@@ -4243,7 +4243,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     );
     let nested: unknown = 1;
     for (let level = 0; level < 32; level++) {
-      nested = { child: [nested] };
+      nested = level % 2 === 0 ? [nested] : { child: nested };
     }
     const created = await gql(
       'mutation($input:CreateProjectInput!){createProject(input:$input){id}}',
@@ -4259,6 +4259,16 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     );
     expectNoGraphQLErrors(created);
     const id = created.body.data.createProject.id as string;
+    const update =
+      'mutation($id:ID!, $value:String!){updateProject(id:$id,input:{customFields:[{key:"data",value:$value}]}){customField(key:"data"){jsonValue}}}';
+    const rejected = await gql(update, {
+      ...scope,
+      variables: { id, value: JSON.stringify([nested]) },
+    });
+    expect(rejected.body.errors?.[0]).toMatchObject({
+      message: expect.stringContaining('JSON nesting exceeds 32 levels'),
+      extensions: { code: 'BAD_REQUEST' },
+    });
     const read = await gql(
       'query($id:ID!){project(id:$id){customField(key:"data"){jsonValue}}}',
       { ...scope, variables: { id } },
@@ -4266,10 +4276,10 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expectNoGraphQLErrors(read);
     expect(read.body.data.project.customField.jsonValue).toEqual(nested);
 
-    const updated = await gql(
-      'mutation($id:ID!, $value:String!){updateProject(id:$id,input:{customFields:[{key:"data",value:$value}]}){customField(key:"data"){jsonValue}}}',
-      { ...scope, variables: { id, value: JSON.stringify('hello') } },
-    );
+    const updated = await gql(update, {
+      ...scope,
+      variables: { id, value: JSON.stringify('hello') },
+    });
     expectNoGraphQLErrors(updated);
     expect(updated.body.data.updateProject.customField.jsonValue).toBe('hello');
   });

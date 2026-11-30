@@ -168,9 +168,22 @@ it("preserves supplementary Unicode characters and literal escape sequences", ()
   validateValue(T.JSON, {}, JSON.stringify({ [text]: [text, null] }));
 });
 
-it("parses JSON without a nesting policy and rejects invalid storage values", () => {
-  const input = "[".repeat(32) + "1" + "]".repeat(32);
-  expect(validateValue(T.JSON, {}, input)).toEqual(JSON.parse(input));
+it.each([
+  ["[", "]", "[]"],
+  ['{"child":', "}", "{}"],
+])(
+  "allows 32 containers and rejects a thirty-third, including an empty container (%s)",
+  (open, close, empty) => {
+    const input = open.repeat(32) + "1" + close.repeat(32);
+    expect(validateValue(T.JSON, {}, input)).toEqual(JSON.parse(input));
+    const emptyChild = open.repeat(32) + empty + close.repeat(32);
+    expect(() => validateValue(T.JSON, {}, emptyChild)).toThrow(
+      "JSON nesting exceeds 32 levels",
+    );
+  },
+);
+
+it("normalizes parsed values and rejects invalid storage values", () => {
   expect(
     validateValue(T.JSON, {}, '{"nested":{"__proto__":1,"keep":2}}'),
   ).toEqual({ nested: { keep: 2 } });

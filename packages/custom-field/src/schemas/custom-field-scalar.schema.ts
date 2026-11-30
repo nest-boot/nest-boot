@@ -55,13 +55,9 @@ export const scalarSchemas = {
       ctx.addIssue({ code: "custom", message: "Use null to clear a field" });
       return;
     }
-    const path = prepareJsonValue(value);
-    if (path) {
-      ctx.addIssue({
-        code: "custom",
-        path,
-        message: "Invalid PostgreSQL JSON value",
-      });
+    const issue = prepareJsonValue(value);
+    if (issue) {
+      ctx.addIssue({ code: "custom", ...issue });
     }
   }),
 };
