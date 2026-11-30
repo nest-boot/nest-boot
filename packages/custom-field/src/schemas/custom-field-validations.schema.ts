@@ -13,6 +13,7 @@ export const rules = z.strictObject({
         color: z.string().max(80).optional(),
       }),
     )
+    .min(1)
     .max(256)
     .optional(),
 });
