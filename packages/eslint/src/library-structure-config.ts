@@ -1,6 +1,7 @@
 import type { ESLint, Linter } from "eslint";
 import checkFile from "eslint-plugin-check-file";
 
+import { configurableModule } from "./library-structure/configurable-module.js";
 import { libraryDeclarations } from "./library-structure/declarations.js";
 import { moduleDefinitionSibling } from "./library-structure/module-definition-sibling.js";
 import {
@@ -68,6 +69,11 @@ const structure: Linter.Config[] = [
     },
   },
   {
+    name: "@nest-boot/eslint/library/configurable-module",
+    files: ["src/*.{module,module-definition}.ts"],
+    rules: { "library-structure/configurable-module": "error" },
+  },
+  {
     name: "@nest-boot/eslint/library/module-definition",
     files: ["src/*.module-definition.ts"],
     rules: { "library-structure/module-definition-sibling": "error" },
@@ -97,6 +103,7 @@ const structure: Linter.Config[] = [
       "library-structure": {
         rules: {
           declarations: libraryDeclarations,
+          "configurable-module": configurableModule,
           "module-definition-sibling": moduleDefinitionSibling,
         } as unknown as NonNullable<ESLint.Plugin["rules"]>,
       },

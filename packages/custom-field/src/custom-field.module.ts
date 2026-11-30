@@ -3,8 +3,10 @@ import { type DynamicModule, Global, Module } from "@nestjs/common";
 import { DiscoveryModule, DiscoveryService } from "@nestjs/core";
 
 import {
+  ConfigurableModuleClass,
   CUSTOM_FIELD_FEATURE_OWNERS,
   CUSTOM_FIELD_OWNERS,
+  OPTIONS_TYPE,
 } from "./custom-field.module-definition.js";
 import { CustomFieldFeatureModule } from "./custom-field-feature.module.js";
 import { CustomFieldDefinition } from "./entities/custom-field-definition.entity.js";
@@ -46,13 +48,14 @@ import { createCustomFieldRootResolver } from "./utils/create-custom-field-root-
   ],
   exports: [CustomFieldService],
 })
-export class CustomFieldModule {
+export class CustomFieldModule extends ConfigurableModuleClass {
   /**
    * Enables custom fields with the same defaults as a static module import.
+   * @param options - Root module options.
    * @returns The root custom field module.
    */
-  static forRoot(): DynamicModule {
-    return { module: CustomFieldModule };
+  static override forRoot(options: typeof OPTIONS_TYPE = {}): DynamicModule {
+    return super.forRoot(options);
   }
 
   /**

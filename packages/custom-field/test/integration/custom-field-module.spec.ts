@@ -48,6 +48,7 @@ function compile(
 it.each([
   ["static import", CustomFieldModule],
   ["forRoot", CustomFieldModule.forRoot()],
+  ["forRootAsync", CustomFieldModule.forRootAsync({ useFactory: () => ({}) })],
 ] as const)("collects both feature modules with %s", async (_, root) => {
   const app = await compile(
     root,

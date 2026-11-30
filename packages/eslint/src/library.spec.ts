@@ -62,6 +62,12 @@ describe("library source layout", () => {
     expect(problems(file, code)).toEqual([]);
   });
 
+  const builderImport =
+    'import { ConfigurableModuleBuilder as Builder } from "@nestjs/common";';
+  const build = (chain: string) =>
+    `export const { ConfigurableModuleClass } = ${chain}.build();`;
+  const definition = `${builderImport} ${build('new Builder().setClassMethodName("forRoot").setExtras({})')}`;
+
   it("requires a definition to have a same-name sibling module file", () => {
     const cwd = mkdtempSync(join(tmpdir(), "library-module-"));
     try {
@@ -71,7 +77,7 @@ describe("library source layout", () => {
       const filename = join(cwd, "src", "catalog.module-definition.ts");
       const lint = () =>
         new Linter({ cwd })
-          .verify("export {};", structure, { filename })
+          .verify(definition, structure, { filename })
           .map((message) => message.ruleId);
       expect(lint()).toEqual(["library-structure/module-definition-sibling"]);
       writeFileSync(join(cwd, "src", "catalog.module.ts"), "");
@@ -79,6 +85,68 @@ describe("library source layout", () => {
     } finally {
       rmSync(cwd, { recursive: true, force: true });
     }
+  });
+
+  it.each([
+    ["tokens alone", 'export const TOKEN = Symbol("token");'],
+    [
+      "the default register method",
+      `${builderImport} ${build("new Builder()")}`,
+    ],
+    [
+      "another configured method",
+      `${builderImport} ${build('new Builder().setClassMethodName("register")')}`,
+    ],
+    [
+      "an unrelated builder",
+      build('new Builder().setClassMethodName("forRoot")'),
+    ],
+    [
+      "an unrelated export",
+      definition.replace("{ ConfigurableModuleClass }", "{ OPTIONS_TYPE }"),
+    ],
+  ])("rejects a module definition containing %s", (_, source) => {
+    expect(problems("src/catalog.module-definition.ts", source)).toContain(
+      "library-structure/configurable-module",
+    );
+  });
+
+  it.each([
+    ["", "static forFeature() {}", []],
+    [
+      "",
+      "static forRoot() { return {}; }",
+      ["library-structure/configurable-module"],
+    ],
+    [
+      " extends OtherBase",
+      "static forRoot() { return super.forRoot({}); }",
+      ["library-structure/configurable-module"],
+    ],
+    [
+      " extends Base",
+      "static forRoot() { return {}; }",
+      ["library-structure/configurable-module"],
+    ],
+    [
+      " extends Base",
+      "static forRootAsync() { return super.forRoot({}); }",
+      ["library-structure/configurable-module"],
+    ],
+    [" extends Base", "static forRoot() { return super.forRoot({}); }", []],
+    [
+      " extends Base",
+      "static forRootAsync(opts) { return super.forRootAsync(opts); }",
+      [],
+    ],
+  ])("checks the generated base for %s %s", (heritage, method, expected) => {
+    const source = `
+      import { Module } from "@nestjs/common";
+      import { ConfigurableModuleClass as Base } from "./catalog.module-definition.js";
+      import { ConfigurableModuleClass as OtherBase } from "./other.module-definition.js";
+      @Module({}) export class CatalogModule${heritage} { ${method} }
+    `;
+    expect(problems("src/catalog.module.ts", source)).toEqual(expected);
   });
 
   it.each([

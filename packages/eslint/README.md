@@ -41,7 +41,7 @@ export default defineConfig([...library]);
 `inputs/` 和 `objects/`。服务、调度器和工具分别放到 `services/`、`schedulers/` 和
 `utils/`。`*.module.ts` 和 `*.module-definition.ts` 及其同置测试放在包的 `src/` 根目录。
 配置定义与同名模块配对，例如 `src/catalog.module-definition.ts` 对应
-`src/catalog.module.ts`。模块文件负责 Nest 模块组装，独立辅助函数提取为 `utils/*.util.ts`。
+`src/catalog.module.ts`。定义文件通过 Nest 的 `ConfigurableModuleBuilder` 配置 `forRoot` 并导出 `ConfigurableModuleClass`。库模块重写 `forRoot` 或 `forRootAsync` 时须继承同名定义文件导出的基类，并调用对应的 `super` 方法。模块文件负责 Nest 模块组装，独立辅助函数提取为 `utils/*.util.ts`。
 工厂可以在函数体内声明依赖运行时参数的 GraphQL 类型。
 
 应用和库都要求 schema 文件放在 `schemas/` 中，文件名为 `*.schema.ts`。同目录的单元测试和类型测试分别命名为 `*.schema.spec.ts` 和 `*.schema.spec-d.ts`。
