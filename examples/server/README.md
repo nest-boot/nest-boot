@@ -87,7 +87,7 @@ their Markdown body using the same upload flow as issue descriptions.
 Each workspace can define fields for `ISSUE` and `PROJECT` with
 `createCustomFieldDefinition`. Keys are scoped to the workspace and owner type.
 List definitions with `customFieldDefinitions(ownerType: ISSUE, first: 50)`. Use the required `ownerType` argument to select the resource type within the current workspace.
-Pass optional conditions on `key`, `name`, and `type` together in `filter`, for example `filter: { key: "estimate", type: "integer" }`. The standard connection `query` argument also supports text search by key or name.
+Pass optional conditions on `key`, `name`, `type`, `created_at`, and `updated_at` together in `filter`, for example `filter: { key: "estimate", type: "integer" }`. The standard connection `query` argument also supports text search by key or name.
 Read definitions from `edges.node` and pass `pageInfo.endCursor` as `after` for the next page. The default order is position, then ID.
 Creating, updating, and deleting a definition requires `manage` on its owner
 resource type in the selected workspace. The grant must cover all records and fields

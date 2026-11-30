@@ -644,7 +644,7 @@ type CustomFieldDefinitionEdge {
 
 """
 A filter for CustomFieldDefinition that accepts MongoDB query syntax.
-Supported fields: key, name, type
+Supported fields: key, name, type, created_at, updated_at
 """
 scalar CustomFieldDefinitionFilter
 
@@ -1298,7 +1298,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `key`, `name`, `type`
+    `key`, `name`, `type`, `created_at`, `updated_at`
     """
     query: String
   ): CustomFieldDefinitionConnection!

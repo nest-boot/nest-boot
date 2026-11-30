@@ -4262,14 +4262,28 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     };
     const issueDefinition = await define('ISSUE', 'INTEGER');
     const projectDefinition = await define('PROJECT', 'TEXT');
-    const listed = await run(
-      'query($owner: CustomFieldOwnerType!) { customFieldDefinitions(ownerType: $owner, first: 10, filter: { key: "estimate", type: "integer" }) { edges { node { id ownerType } } } }',
-      { owner: 'ISSUE' },
-    );
+    const listDefinitions =
+      'query($filter: CustomFieldDefinitionFilter!) { customFieldDefinitions(ownerType: ISSUE, first: 10, filter: $filter) { edges { node { id ownerType } } } }';
+    const since = '2000-01-01T00:00:00Z';
+    const listed = await run(listDefinitions, {
+      filter: {
+        key: 'estimate',
+        type: 'integer',
+        created_at: { $gte: since },
+        updated_at: { $gte: since },
+      },
+    });
     expectNoGraphQLErrors(listed);
     expect(listed.body.data.customFieldDefinitions.edges).toEqual([
       { node: { id: issueDefinition, ownerType: 'ISSUE' } },
     ]);
+    for (const field of ['created_at', 'updated_at']) {
+      const older = await run(listDefinitions, {
+        filter: { [field]: { $lt: since } },
+      });
+      expectNoGraphQLErrors(older);
+      expect(older.body.data.customFieldDefinitions.edges).toEqual([]);
+    }
     expect(
       (
         await run(
