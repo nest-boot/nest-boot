@@ -32,6 +32,7 @@ const modelDirectories = {
   inputs: "input",
   interfaces: "interface",
   objects: "object",
+  schemas: "schema",
   types: "type",
 };
 

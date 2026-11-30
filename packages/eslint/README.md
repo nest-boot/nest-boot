@@ -44,6 +44,8 @@ export default defineConfig([...library]);
 `src/catalog.module.ts`。模块文件负责 Nest 模块组装，独立辅助函数提取为 `utils/*.util.ts`。
 工厂可以在函数体内声明依赖运行时参数的 GraphQL 类型。
 
+应用和库都要求 schema 文件放在 `schemas/` 中，文件名为 `*.schema.ts`。同目录的单元测试和类型测试分别命名为 `*.schema.spec.ts` 和 `*.schema.spec-d.ts`。
+
 应用和库共用 TypeScript 测试约定。ESLint 插件包使用 `@nest-boot/eslint/eslint-plugin`。
 
 应用和库预设都要求依赖注入的构造器参数使用类名对应的小驼峰名称。常见缩写和项目别名可通过 [依赖注入参数命名规则](docs/rules/dependency-injection-parameter-name.md) 配置。

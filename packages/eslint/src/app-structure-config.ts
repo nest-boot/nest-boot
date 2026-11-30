@@ -23,6 +23,7 @@ const roleSuffixes = {
   services: "service",
   entities: "entity",
   enums: "enum",
+  schemas: "schema",
   utils: "util",
   dtos: "{args,connection,dto,input,object}",
   connections: "connection-definition",
