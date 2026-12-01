@@ -5,11 +5,12 @@ import { Workspace } from "../entities/workspace.entity.js";
 import { mixinWorkspace } from "./mixin-workspace.util.js";
 
 describe("mixinWorkspace", () => {
-  it("reuses the default standalone mixin with workspace relation and app.auth.workspace.id policy", () => {
-    const first = mixinWorkspace();
-    const second = mixinWorkspace();
+  it("caches the default mixin per base class with workspace relation, composite unique, and app.auth.workspace.id policy", () => {
+    const first = mixinWorkspace(BaseEntity);
+    const second = mixinWorkspace(BaseEntity);
 
     expect(first).toBe(second);
+    expect(Object.getPrototypeOf(first)).toBe(BaseEntity);
 
     const schema = EntitySchema.REGISTRY.get(first);
     expect(schema?.meta.abstract).toBe(true);
@@ -17,11 +18,11 @@ describe("mixinWorkspace", () => {
       kind: "m:1",
       ref: true,
       deleteRule: "cascade",
-      index: true,
       defaultRaw:
         "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
     });
     expect(schema?.meta.properties.workspace.entity?.()).toBe(Workspace);
+    expect(schema?.meta.uniques).toEqual([{ properties: ["workspace", "id"] }]);
 
     const [policy] = schema?.meta.policies ?? [];
     expect(policy).toMatchObject({
@@ -33,14 +34,6 @@ describe("mixinWorkspace", () => {
     expect(using({ workspace: "workspace_id" }, {} as never)).toBe(
       `"workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid`,
     );
-  });
-
-  it("caches the default mixin per base class", () => {
-    const first = mixinWorkspace(BaseEntity);
-    const second = mixinWorkspace(BaseEntity);
-
-    expect(first).toBe(second);
-    expect(Object.getPrototypeOf(first)).toBe(BaseEntity);
   });
 
   it("supports custom decorators, property overrides, and policy overrides", () => {
@@ -77,7 +70,7 @@ describe("mixinWorkspace", () => {
   });
 
   it("allows disabling the RLS policy", () => {
-    const Mixed = mixinWorkspace({ policy: false });
+    const Mixed = mixinWorkspace(BaseEntity, { policy: false });
     expect(EntitySchema.REGISTRY.get(Mixed)?.meta.policies).toEqual([]);
   });
 });

@@ -4,12 +4,13 @@ import { BaseEntity } from "../entities/base.entity.js";
 import { mixinSoftDelete } from "./mixin-soft-delete.util.js";
 
 describe("mixinSoftDelete", () => {
-  it("reuses the default standalone mixin when called without arguments", () => {
-    const first = mixinSoftDelete();
-    const second = mixinSoftDelete();
+  it("caches the default mixin per base class with deletedAt and restrictive policies", () => {
+    const first = mixinSoftDelete(BaseEntity);
+    const second = mixinSoftDelete(BaseEntity);
 
     expect(first).toBe(second);
-    expect(first.name).toBe("WithSoftDelete");
+    expect(first.name).toBe("BaseEntityWithSoftDelete");
+    expect(Object.getPrototypeOf(first)).toBe(BaseEntity);
 
     const schema = EntitySchema.REGISTRY.get(first);
     expect(schema?.meta.abstract).toBe(true);
@@ -18,15 +19,6 @@ describe("mixinSoftDelete", () => {
       nullable: true,
       index: true,
     });
-  });
-
-  it("caches the default mixin per base class", () => {
-    const first = mixinSoftDelete(BaseEntity);
-    const second = mixinSoftDelete(BaseEntity);
-
-    expect(first).toBe(second);
-    expect(first.name).toBe("BaseEntityWithSoftDelete");
-    expect(Object.getPrototypeOf(first)).toBe(BaseEntity);
   });
 
   it("applies custom decorators to deletedAt without mutating cached mixins", () => {
@@ -42,10 +34,14 @@ describe("mixinSoftDelete", () => {
   });
 
   it("supports disabling restrictive RLS policies via options", () => {
-    const standalone = mixinSoftDelete({ policies: false });
     const withBase = mixinSoftDelete(BaseEntity, { policies: false });
 
-    expect(EntitySchema.REGISTRY.get(standalone)?.meta.policies).toEqual([]);
     expect(EntitySchema.REGISTRY.get(withBase)?.meta.policies).toEqual([]);
+  });
+
+  it("rejects base classes that do not extend BaseEntity", () => {
+    class PlainClass {}
+
+    expect(() => mixinSoftDelete(PlainClass as never)).toThrow(/BaseEntity/);
   });
 });

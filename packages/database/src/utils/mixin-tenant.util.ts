@@ -15,6 +15,7 @@ import {
 } from "@mikro-orm/core";
 import { ObjectType } from "@nest-boot/graphql";
 
+import { BaseEntity } from "../entities/base.entity.js";
 import type { MixinTenantOptions } from "../interfaces/mixin-tenant-options.interface.js";
 import type { TenantPolicyOptions } from "../interfaces/tenant-policy-options.interface.js";
 import type { TenantColumnType } from "../types/tenant-column-type.type.js";
@@ -263,27 +264,14 @@ type TenantPropertyValue<TTenant extends object, TPolicy> = [TPolicy] extends [
   : Opt<Ref<TTenant>>;
 
 /**
- * Adds a `ManyToOne` tenant relation with session-backed default and native
- * PostgreSQL RLS policy without a base class.
- * @param options - Tenant entity, `ManyToOne` property options, decorators, and RLS policy options.
- * @returns An abstract entity class with the tenant relation.
- */
-export function mixinTenant<
-  TTenant extends object,
-  TProperty extends string = "tenant",
-  TPolicy extends false | TenantPolicyOptions | undefined = undefined,
->(
-  options: MixinTenantOptions<TTenant, TProperty> & { policy?: TPolicy },
-): EntityCtor<Record<TProperty, TenantPropertyValue<TTenant, TPolicy>>>;
-/**
- * Adds a `ManyToOne` tenant relation with session-backed default and native
- * PostgreSQL RLS policy on top of `base`.
- * @param base - The class to extend when composing entity capabilities.
+ * Adds a `ManyToOne` tenant relation with session-backed default, composite
+ * unique `(tenant, id)` constraint, and native PostgreSQL RLS policy on top of `base`.
+ * @param base - The `BaseEntity` subclass to extend.
  * @param options - Tenant entity, `ManyToOne` property options, decorators, and RLS policy options.
  * @returns An abstract entity class extending `base` with the tenant relation.
  */
 export function mixinTenant<
-  TBase extends EntityCtor<object>,
+  TBase extends EntityCtor<BaseEntity>,
   TTenant extends object,
   TProperty extends string = "tenant",
   TPolicy extends false | TenantPolicyOptions | undefined = undefined,
@@ -292,29 +280,15 @@ export function mixinTenant<
   options: MixinTenantOptions<TTenant, TProperty> & { policy?: TPolicy },
 ): EntityCtor<
   InstanceType<TBase> & Record<TProperty, TenantPropertyValue<TTenant, TPolicy>>
->;
-/**
- * Adds a `ManyToOne` tenant relation with session-backed default and native PostgreSQL RLS policy.
- * @param baseOrOptions - Optional base entity class or tenant mixin options.
- * @param maybeOptions - Tenant mixin options when `base` is provided.
- * @returns An abstract entity class with tenant scoping.
- */
-export function mixinTenant<
-  TBase extends EntityCtor<object> = EntityCtor<object>,
-  TTenant extends object = object,
-  TProperty extends string = "tenant",
-  TPolicy extends false | TenantPolicyOptions | undefined = undefined,
->(
-  baseOrOptions:
-    | TBase
-    | (MixinTenantOptions<TTenant, TProperty> & { policy?: TPolicy }),
-  maybeOptions?: MixinTenantOptions<TTenant, TProperty> & { policy?: TPolicy },
-): EntityCtor<
-  InstanceType<TBase> & Record<TProperty, TenantPropertyValue<TTenant, TPolicy>>
 > {
-  const hasBase = typeof baseOrOptions === "function";
-  const base = hasBase ? baseOrOptions : undefined;
-  const options = hasBase ? maybeOptions : baseOrOptions;
+  if (
+    typeof base !== "function" ||
+    (base !== BaseEntity && !(base.prototype instanceof BaseEntity))
+  ) {
+    throw new TypeError(
+      "mixinTenant requires a base class extending BaseEntity",
+    );
+  }
   if (!options) {
     throw new TypeError(
       "mixinTenant requires an options object with property.entity",
@@ -372,8 +346,12 @@ export function mixinTenant<
     variable && relationOptions.defaultRaw === undefined
       ? [buildTenantTrigger(propertyName, resolveColumnType, variable)]
       : [];
+  const uniques =
+    !relationOptions.unique && relationOptions.index !== false
+      ? [{ properties: [propertyName, "id"] }]
+      : [];
 
-  const baseName = base ? `${base.name}WithTenant` : "TenantScoped";
+  const baseName = `${base.name}WithTenant`;
   const schema = defineEntity({
     name: `${baseName}_${String(++mixinSequence)}`,
     abstract: true,
@@ -390,12 +368,12 @@ export function mixinTenant<
           entity,
           ref: true,
           deleteRule: "cascade",
-          index: true,
           ...relationOptions,
           ...(defaultRaw !== undefined ? { defaultRaw } : {}),
         };
       },
     } as Record<string, any>,
+    ...(uniques.length > 0 ? { uniques } : {}),
     ...(policies.length > 0 ? { policies } : {}),
     ...(triggers.length > 0 ? { triggers } : {}),
   });

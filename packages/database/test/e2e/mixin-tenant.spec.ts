@@ -1,7 +1,8 @@
 import { t } from "@mikro-orm/core";
-import { Entity, PrimaryKey, Property } from "@mikro-orm/decorators/legacy";
+import { Entity, Property } from "@mikro-orm/decorators/legacy";
 import { MikroORM } from "@mikro-orm/pglite";
 
+import { BaseEntity } from "../../src/entities/base.entity.js";
 import { mixinTenant } from "../../src/utils/mixin-tenant.util.js";
 
 describe("mixinTenant database behavior", () => {
@@ -10,29 +11,25 @@ describe("mixinTenant database behavior", () => {
   const tenantA = "00000000-0000-4000-8000-000000000001";
   const tenantB = "00000000-0000-4000-8000-000000000002";
   const deletedTenant = "00000000-0000-4000-8000-000000000099";
+  const itemA = "00000000-0000-4000-8000-000000000101";
+  const itemB = "00000000-0000-4000-8000-000000000102";
 
   @Entity({ tableName: "mixin_tenant_org" })
-  class TenantOrg {
-    @PrimaryKey({ type: t.uuid })
-    id!: string;
-
+  class TenantOrg extends BaseEntity {
     @Property({ type: t.string })
     name!: string;
   }
 
   @Entity({ tableName: "mixin_tenant_item" })
-  class TenantItem extends mixinTenant({
+  class TenantItem extends mixinTenant(BaseEntity, {
     property: { entity: () => TenantOrg },
   }) {
-    @PrimaryKey({ type: t.integer })
-    id!: number;
-
     @Property({ type: t.string })
     title!: string;
   }
 
   @Entity({ tableName: "mixin_tenant_no_fk" })
-  class NoFkTenantItem extends mixinTenant({
+  class NoFkTenantItem extends mixinTenant(BaseEntity, {
     property: {
       entity: () => TenantOrg,
       name: "org",
@@ -43,9 +40,6 @@ describe("mixinTenant database behavior", () => {
       roles: ["tenant_test_role"],
     },
   }) {
-    @PrimaryKey({ type: t.integer })
-    id!: number;
-
     @Property({ type: t.string })
     title!: string;
   }
@@ -65,10 +59,10 @@ describe("mixinTenant database behavior", () => {
       `insert into mixin_tenant_org (id, name) values ('${tenantA}', 'Org A'), ('${tenantB}', 'Org B')`,
     );
     await orm.em.execute(
-      `insert into mixin_tenant_item (id, tenant_id, title) values (1, '${tenantA}', 'A1'), (2, '${tenantB}', 'B1')`,
+      `insert into mixin_tenant_item (id, tenant_id, title) values ('${itemA}', '${tenantA}', 'A1'), ('${itemB}', '${tenantB}', 'B1')`,
     );
     await orm.em.execute(
-      `insert into mixin_tenant_no_fk (id, org_id, title) values (1, '${tenantA}', 'OrgA1'), (2, '${tenantB}', 'OrgB1')`,
+      `insert into mixin_tenant_no_fk (id, org_id, title) values ('${itemA}', '${tenantA}', 'OrgA1'), ('${itemB}', '${tenantB}', 'OrgB1')`,
     );
   }, 15000);
 
@@ -90,16 +84,16 @@ describe("mixinTenant database behavior", () => {
       },
     });
 
-    expect((await emA.find(TenantItem, {})).map((r) => r.id)).toEqual([1]);
+    expect((await emA.find(TenantItem, {})).map((r) => r.id)).toEqual([itemA]);
     expect(await emUnset.find(TenantItem, {})).toEqual([]);
 
-    const created = emA.create(TenantItem, { id: 3, title: "AutoA" });
+    const created = emA.create(TenantItem, { title: "AutoA" });
     await emA.flush();
     expect(created.tenant.id).toBe(tenantA);
 
     await expect(
       emA.execute(
-        `insert into mixin_tenant_item (id, tenant_id, title) values (4, '${tenantB}', 'CrossTenant')`,
+        `insert into mixin_tenant_item (id, tenant_id, title) values ('00000000-0000-4000-8000-000000000104', '${tenantB}', 'CrossTenant')`,
       ),
     ).rejects.toThrow(/row.level security/i);
 
@@ -107,7 +101,7 @@ describe("mixinTenant database behavior", () => {
       orm.em
         .fork()
         .execute(
-          "insert into mixin_tenant_item (id, title) values (5, 'MissingTenant')",
+          "insert into mixin_tenant_item (id, title) values ('00000000-0000-4000-8000-000000000105', 'MissingTenant')",
         ),
     ).rejects.toThrow(/not-null/i);
   });
@@ -121,7 +115,6 @@ describe("mixinTenant database behavior", () => {
     });
 
     const created = emDeleted.create(NoFkTenantItem, {
-      id: 3,
       title: "OrphanAudit",
     });
     await emDeleted.flush();
@@ -129,7 +122,7 @@ describe("mixinTenant database behavior", () => {
 
     await expect(
       emDeleted.execute(
-        `insert into mixin_tenant_no_fk (id, org_id, title) values (4, '${tenantA}', 'CrossOrg')`,
+        `insert into mixin_tenant_no_fk (id, org_id, title) values ('00000000-0000-4000-8000-000000000106', '${tenantA}', 'CrossOrg')`,
       ),
     ).rejects.toThrow(/row.level security/i);
   });

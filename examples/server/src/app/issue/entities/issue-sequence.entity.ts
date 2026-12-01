@@ -5,7 +5,7 @@ import { BaseEntity } from '@nest-boot/database';
 
 @Entity()
 export class IssueSequence extends mixinWorkspace(BaseEntity, {
-  property: { unique: true, index: false },
+  property: { unique: true },
 }) {
   @Property({ type: t.integer })
   lastNumber!: number;

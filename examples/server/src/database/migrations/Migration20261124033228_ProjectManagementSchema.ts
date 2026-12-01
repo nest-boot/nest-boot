@@ -44,29 +44,27 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(`create index "workspace_created_at_index" on "workspace" ("created_at");`);
 
     this.addSql(`create table "workflow_state" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "workspace_id" uuid not null default (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid, "position" text collate "C" not null, "name" text not null, "color" text not null default '#64748b', "description" text null, "type" text not null, "archived_at" timestamptz null, primary key ("id"));`);
-    this.addSql(`create index "workflow_state_workspace_id_index" on "workflow_state" ("workspace_id");`);
     this.addSql(`alter table "workflow_state" add constraint "workflow_state_workspace_id_id_unique" unique ("workspace_id", "id");`);
 
     this.addSql(`create table "issue_sequence" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "workspace_id" uuid not null default (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid, "last_number" int not null, primary key ("id"));`);
     this.addSql(`alter table "issue_sequence" add constraint "issue_sequence_workspace_id_unique" unique ("workspace_id");`);
 
     this.addSql(`create table "custom_field_definition" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "workspace_id" uuid not null default (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid, "owner_type" text not null, "key" text not null, "name" text not null, "description" text null, "type" text not null, "validations" jsonb not null default '{}', "read_roles" text[] null, "write_roles" text[] null, "position" text collate "C" null, "deleted_at" timestamptz null, primary key ("id"));`);
-    this.addSql(`create index "custom_field_definition_workspace_id_index" on "custom_field_definition" ("workspace_id");`);
     this.addSql(`create index "custom_field_definition_id_index" on "custom_field_definition" ("id") where "deleted_at" is not null;`);
+    this.addSql(`alter table "custom_field_definition" add constraint "custom_field_definition_workspace_id_id_unique" unique ("workspace_id", "id");`);
     this.addSql(`create unique index "custom_field_definition_workspace_id_owner_type_key_unique" on "custom_field_definition" ("workspace_id", "owner_type", "key") where "deleted_at" is null;`);
 
     this.addSql(`create table "agent_memory" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "workspace_id" uuid not null default (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid, "owner_key" text not null, "working_memory" text null, "metadata" jsonb null, primary key ("id"));`);
-    this.addSql(`create index "agent_memory_workspace_id_index" on "agent_memory" ("workspace_id");`);
+    this.addSql(`alter table "agent_memory" add constraint "agent_memory_workspace_id_id_unique" unique ("workspace_id", "id");`);
     this.addSql(`alter table "agent_memory" add constraint "agent_memory_workspace_id_owner_key_unique" unique ("workspace_id", "owner_key");`);
 
     this.addSql(`create table "agent_conversation" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "workspace_id" uuid not null default (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid, "resource_id" uuid not null, "title" text null, "metadata" jsonb null, primary key ("id"));`);
-    this.addSql(`create index "agent_conversation_workspace_id_index" on "agent_conversation" ("workspace_id");`);
     this.addSql(`create index "agent_conversation_workspace_id_resource_id_updated_at_id_index" on "agent_conversation" ("workspace_id", "resource_id", "updated_at", "id");`);
     this.addSql(`alter table "agent_conversation" add constraint "agent_conversation_workspace_id_id_unique" unique ("workspace_id", "id");`);
 
     this.addSql(`create table "agent_message" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "workspace_id" uuid not null, "conversation_id" uuid not null, "role" text not null, "content" jsonb not null, "type" text null, "visible" boolean not null default false, primary key ("id"));`);
-    this.addSql(`create index "agent_message_workspace_id_index" on "agent_message" ("workspace_id");`);
     this.addSql(`create index "agent_message_workspace_id_conversation_id_created_at_id_index" on "agent_message" ("workspace_id", "conversation_id", "created_at", "id");`);
+    this.addSql(`alter table "agent_message" add constraint "agent_message_workspace_id_id_unique" unique ("workspace_id", "id");`);
 
     this.addSql(`create table "workspace_invitation" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "email" varchar(255) not null, "roles" text[] not null default '{member}', "status" text not null default 'pending', "expires_at" timestamptz not null, "inviter_id" uuid not null, "workspace_id" uuid not null, primary key ("id"));`);
     this.addSql(`create index "workspace_invitation_workspace_id_index" on "workspace_invitation" ("workspace_id");`);
@@ -83,45 +81,42 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(`alter table "workspace_member" add constraint "workspace_member_user_id_workspace_id_unique" unique ("user_id", "workspace_id");`);
 
     this.addSql(`create table "project" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null default (NULLIF(current_setting('app.auth.workspace_member.id'::text, true), ''::text))::uuid, "last_modified_at" timestamptz null, "last_modified_by_id" uuid null, "workspace_id" uuid not null default (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid, "archived_at" timestamptz null, "archived_by_id" uuid null, "trashed_at" timestamptz null, "trashed_by_id" uuid null, "custom_fields" jsonb not null default '{}', "name" text not null, "description" text null, primary key ("id"));`);
-    this.addSql(`create index "project_workspace_id_index" on "project" ("workspace_id");`);
     this.addSql(`create index "project_trashed_at_index" on "project" ("trashed_at");`);
     this.addSql(`create index "project_custom_fields_index" on "project" using gin ("custom_fields");`);
     this.addSql(`alter table "project" add constraint "project_workspace_id_id_unique" unique ("workspace_id", "id");`);
 
     this.addSql(`create table "label" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null default (NULLIF(current_setting('app.auth.workspace_member.id'::text, true), ''::text))::uuid, "last_modified_at" timestamptz null, "last_modified_by_id" uuid null, "workspace_id" uuid not null default (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid, "name" text not null, "color" text not null, "description" text null, primary key ("id"));`);
-    this.addSql(`create index "label_workspace_id_index" on "label" ("workspace_id");`);
-    this.addSql(`alter table "label" add constraint "label_workspace_id_name_unique" unique ("workspace_id", "name");`);
     this.addSql(`alter table "label" add constraint "label_workspace_id_id_unique" unique ("workspace_id", "id");`);
+    this.addSql(`alter table "label" add constraint "label_workspace_id_name_unique" unique ("workspace_id", "name");`);
 
     this.addSql(`create table "issue" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null default (NULLIF(current_setting('app.auth.workspace_member.id'::text, true), ''::text))::uuid, "last_modified_at" timestamptz null, "last_modified_by_id" uuid null, "workspace_id" uuid not null, "archived_at" timestamptz null, "archived_by_id" uuid null, "trashed_at" timestamptz null, "trashed_by_id" uuid null, "position" text collate "C" not null, "custom_fields" jsonb not null default '{}', "number" int not null, "title" varchar(240) not null, "description" text null, "priority" int not null default 0, "due_at" timestamptz(3) null, "assignee_id" uuid null, "project_id" uuid null, "state_id" uuid not null, primary key ("id"));`);
-    this.addSql(`create index "issue_workspace_id_index" on "issue" ("workspace_id");`);
     this.addSql(`create index "issue_trashed_at_index" on "issue" ("trashed_at");`);
     this.addSql(`create index "issue_custom_fields_index" on "issue" using gin ("custom_fields");`);
+    this.addSql(`alter table "issue" add constraint "issue_workspace_id_id_unique" unique ("workspace_id", "id");`);
     this.addSql(`alter table "issue" add constraint "issue_workspace_id_position_unique" unique ("workspace_id", "position");`);
     this.addSql(`alter table "issue" add constraint "issue_workspace_id_number_unique" unique ("workspace_id", "number");`);
-    this.addSql(`alter table "issue" add constraint "issue_workspace_id_id_unique" unique ("workspace_id", "id");`);
 
     this.addSql(`create table "issue_label" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "workspace_id" uuid not null, "issue_id" uuid not null, "label_id" uuid not null, primary key ("id"));`);
-    this.addSql(`create index "issue_label_workspace_id_index" on "issue_label" ("workspace_id");`);
     this.addSql(`create index "issue_label_label_id_workspace_id_index" on "issue_label" ("label_id", "workspace_id");`);
+    this.addSql(`alter table "issue_label" add constraint "issue_label_workspace_id_id_unique" unique ("workspace_id", "id");`);
     this.addSql(`alter table "issue_label" add constraint "issue_label_issue_id_workspace_id_label_id_unique" unique ("issue_id", "workspace_id", "label_id");`);
 
     this.addSql(`create table "file" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null default (NULLIF(current_setting('app.auth.workspace_member.id'::text, true), ''::text))::uuid, "last_modified_at" timestamptz null, "last_modified_by_id" uuid null, "workspace_id" uuid not null default (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid, "filename" text not null, "mime_type" text not null, "size" int not null, "alt" text null, "storage_key" text not null, primary key ("id"));`);
-    this.addSql(`create index "file_workspace_id_index" on "file" ("workspace_id");`);
     this.addSql(`create index "file_workspace_id_created_at_index" on "file" ("workspace_id", "created_at");`);
+    this.addSql(`alter table "file" add constraint "file_workspace_id_id_unique" unique ("workspace_id", "id");`);
     this.addSql(`alter table "file" add constraint "file_storage_key_unique" unique ("storage_key");`);
 
     this.addSql(`create table "file_reference" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "workspace_id" uuid not null default (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid, "owner_type" varchar(255) not null, "owner_id" uuid not null, "file_id" uuid not null, primary key ("id"));`);
-    this.addSql(`create index "file_reference_workspace_id_index" on "file_reference" ("workspace_id");`);
     this.addSql(`create index "file_reference_workspace_id_file_id_index" on "file_reference" ("workspace_id", "file_id");`);
+    this.addSql(`alter table "file_reference" add constraint "file_reference_workspace_id_id_unique" unique ("workspace_id", "id");`);
     this.addSql(`alter table "file_reference" add constraint "file_reference_owner_type_owner_id_file_id_unique" unique ("owner_type", "owner_id", "file_id");`);
 
     this.addSql(`create table "comment" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null default (NULLIF(current_setting('app.auth.workspace_member.id'::text, true), ''::text))::uuid, "last_modified_at" timestamptz null, "last_modified_by_id" uuid null, "workspace_id" uuid not null, "body" text not null, "issue_id" uuid not null, primary key ("id"));`);
-    this.addSql(`create index "comment_workspace_id_index" on "comment" ("workspace_id");`);
     this.addSql(`create index "comment_issue_id_workspace_id_created_at_index" on "comment" ("issue_id", "workspace_id", "created_at");`);
+    this.addSql(`alter table "comment" add constraint "comment_workspace_id_id_unique" unique ("workspace_id", "id");`);
 
     this.addSql(`create table "agent_skill" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null default (NULLIF(current_setting('app.auth.workspace_member.id'::text, true), ''::text))::uuid, "last_modified_at" timestamptz null, "last_modified_by_id" uuid null, "workspace_id" uuid not null default (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid, "name" text not null, "title" text not null, "description" text not null, "instructions" text not null, "member_id" uuid null, primary key ("id"));`);
-    this.addSql(`create index "agent_skill_workspace_id_index" on "agent_skill" ("workspace_id");`);
+    this.addSql(`alter table "agent_skill" add constraint "agent_skill_workspace_id_id_unique" unique ("workspace_id", "id");`);
     this.addSql(`alter table "agent_skill" add constraint "agent_skill_member_id_name_unique" unique ("member_id", "name");`);
     this.addSql(`create unique index "agent_skill_workspace_id_name_unique" on "agent_skill" ("workspace_id", "name") where member_id is null;`);
 

@@ -1,5 +1,6 @@
 import { defineEntity, type EntityCtor, p } from '@mikro-orm/core';
 import { WorkspaceMember } from '@nest-boot/auth';
+import { BaseEntity } from '@nest-boot/database';
 import { ObjectType } from '@nest-boot/graphql';
 
 import type { WithAudit } from '../interfaces/with-audit.interface.js';
@@ -9,47 +10,31 @@ const MEMBER_ID_DEFAULT =
 const MEMBER_ID_EXPR =
   "nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid";
 
-const mixinCache = new WeakMap<EntityCtor<object>, EntityCtor<object>>();
-let defaultStandaloneMixin: EntityCtor<WithAudit> | undefined;
+const mixinCache = new WeakMap<EntityCtor<BaseEntity>, EntityCtor<object>>();
 
 /**
  * Adds business-level audit fields (`createdBy`, `lastModifiedAt`, and
- * `lastModifiedBy`) without altering `BaseEntity.updatedAt`.
- * @returns An abstract entity class with business audit fields.
- */
-export function mixinAudit(): EntityCtor<WithAudit>;
-/**
- * Adds business-level audit fields (`createdBy`, `lastModifiedAt`, and
- * `lastModifiedBy`) on top of an existing base entity class.
- * @param base - The class to extend when composing entity capabilities.
+ * `lastModifiedBy`) on top of `base` without altering `BaseEntity.updatedAt`.
+ * @param base - The `BaseEntity` subclass to extend.
  * @returns An abstract entity class extending `base` with business audit fields.
  */
-export function mixinAudit<TBase extends EntityCtor<object>>(
+export function mixinAudit<TBase extends EntityCtor<BaseEntity>>(
   base: TBase,
-): EntityCtor<InstanceType<TBase> & WithAudit>;
-/**
- * Adds business-level audit fields (`createdBy`, `lastModifiedAt`, and
- * `lastModifiedBy`) to an entity class.
- * @param base - Optional base entity class.
- * @returns An abstract entity class with business audit fields.
- */
-export function mixinAudit<
-  TBase extends EntityCtor<object> = EntityCtor<object>,
->(base?: TBase): EntityCtor<InstanceType<TBase> & WithAudit> {
-  if (!base && defaultStandaloneMixin) {
-    return defaultStandaloneMixin as EntityCtor<
-      InstanceType<TBase> & WithAudit
-    >;
+): EntityCtor<InstanceType<TBase> & WithAudit> {
+  if (
+    typeof base !== 'function' ||
+    (base !== BaseEntity && !(base.prototype instanceof BaseEntity))
+  ) {
+    throw new TypeError('mixinAudit requires a base class extending BaseEntity');
   }
-  if (base) {
-    const cached = mixinCache.get(base);
-    if (cached) {
-      return cached as EntityCtor<InstanceType<TBase> & WithAudit>;
-    }
+
+  const cached = mixinCache.get(base);
+  if (cached) {
+    return cached as EntityCtor<InstanceType<TBase> & WithAudit>;
   }
 
   const schema = defineEntity({
-    name: base ? `${base.name}WithAudit` : 'WithAudit',
+    name: `${base.name}WithAudit`,
     abstract: true,
     extends: base,
     properties: {
@@ -82,12 +67,6 @@ export function mixinAudit<
   ObjectType({ isAbstract: true })(schema.class);
 
   const created = schema.class as EntityCtor<InstanceType<TBase> & WithAudit>;
-
-  if (base) {
-    mixinCache.set(base, created);
-  } else {
-    defaultStandaloneMixin = created;
-  }
-
+  mixinCache.set(base, created);
   return created;
 }

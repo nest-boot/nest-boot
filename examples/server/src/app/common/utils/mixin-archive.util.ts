@@ -1,5 +1,6 @@
 import { defineEntity, type EntityCtor, p } from '@mikro-orm/core';
 import { WorkspaceMember } from '@nest-boot/auth';
+import { BaseEntity } from '@nest-boot/database';
 import { ObjectType } from '@nest-boot/graphql';
 
 import type { WithArchive } from '../interfaces/with-archive.interface.js';
@@ -7,46 +8,33 @@ import type { WithArchive } from '../interfaces/with-archive.interface.js';
 const MEMBER_ID_EXPR =
   "nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid";
 
-const mixinCache = new WeakMap<EntityCtor<object>, EntityCtor<object>>();
-let defaultStandaloneMixin: EntityCtor<WithArchive> | undefined;
+const mixinCache = new WeakMap<EntityCtor<BaseEntity>, EntityCtor<object>>();
 
 /**
  * Adds archive fields (`archivedAt` and `archivedBy`) with a trigger that
  * auto-populates or clears `archivedBy` from `app.auth.workspace_member.id`.
- * @returns An abstract entity class with archive fields.
- */
-export function mixinArchive(): EntityCtor<WithArchive>;
-/**
- * Adds archive fields (`archivedAt` and `archivedBy`) on top of an existing
- * base entity class.
- * @param base - The class to extend when composing entity capabilities.
+ * @param base - The `BaseEntity` subclass to extend.
  * @returns An abstract entity class extending `base` with archive fields.
  */
-export function mixinArchive<TBase extends EntityCtor<object>>(
+export function mixinArchive<TBase extends EntityCtor<BaseEntity>>(
   base: TBase,
-): EntityCtor<InstanceType<TBase> & WithArchive>;
-/**
- * Adds archive fields (`archivedAt` and `archivedBy`) to an entity class.
- * @param base - Optional base entity class.
- * @returns An abstract entity class with archive fields.
- */
-export function mixinArchive<
-  TBase extends EntityCtor<object> = EntityCtor<object>,
->(base?: TBase): EntityCtor<InstanceType<TBase> & WithArchive> {
-  if (!base && defaultStandaloneMixin) {
-    return defaultStandaloneMixin as EntityCtor<
-      InstanceType<TBase> & WithArchive
-    >;
+): EntityCtor<InstanceType<TBase> & WithArchive> {
+  if (
+    typeof base !== 'function' ||
+    (base !== BaseEntity && !(base.prototype instanceof BaseEntity))
+  ) {
+    throw new TypeError(
+      'mixinArchive requires a base class extending BaseEntity',
+    );
   }
-  if (base) {
-    const cached = mixinCache.get(base);
-    if (cached) {
-      return cached as EntityCtor<InstanceType<TBase> & WithArchive>;
-    }
+
+  const cached = mixinCache.get(base);
+  if (cached) {
+    return cached as EntityCtor<InstanceType<TBase> & WithArchive>;
   }
 
   const schema = defineEntity({
-    name: base ? `${base.name}WithArchive` : 'WithArchive',
+    name: `${base.name}WithArchive`,
     abstract: true,
     extends: base,
     properties: {
@@ -72,12 +60,6 @@ export function mixinArchive<
   ObjectType({ isAbstract: true })(schema.class);
 
   const created = schema.class as EntityCtor<InstanceType<TBase> & WithArchive>;
-
-  if (base) {
-    mixinCache.set(base, created);
-  } else {
-    defaultStandaloneMixin = created;
-  }
-
+  mixinCache.set(base, created);
   return created;
 }

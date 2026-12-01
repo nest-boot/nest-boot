@@ -445,14 +445,6 @@
           "unique": true
         },
         {
-          "columnNames": ["workspace_id"],
-          "composite": false,
-          "constraint": false,
-          "keyName": "agent_conversation_workspace_id_index",
-          "primary": false,
-          "unique": false
-        },
-        {
           "columnNames": ["workspace_id", "resource_id", "updated_at", "id"],
           "composite": true,
           "constraint": false,
@@ -635,12 +627,12 @@
           "unique": true
         },
         {
-          "columnNames": ["workspace_id"],
-          "composite": false,
-          "constraint": false,
-          "keyName": "agent_memory_workspace_id_index",
+          "columnNames": ["workspace_id", "id"],
+          "composite": true,
+          "constraint": true,
+          "keyName": "agent_memory_workspace_id_id_unique",
           "primary": false,
-          "unique": false
+          "unique": true
         },
         {
           "columnNames": ["workspace_id", "owner_key"],
@@ -838,7 +830,7 @@
           "autoincrement": false,
           "primary": false,
           "nullable": false,
-          "unique": false,
+          "unique": true,
           "length": null,
           "precision": null,
           "scale": null,
@@ -872,12 +864,12 @@
           "unique": false
         },
         {
-          "columnNames": ["workspace_id"],
-          "composite": false,
-          "constraint": false,
-          "keyName": "agent_message_workspace_id_index",
+          "columnNames": ["workspace_id", "id"],
+          "composite": true,
+          "constraint": true,
+          "keyName": "agent_message_workspace_id_id_unique",
           "primary": false,
-          "unique": false
+          "unique": true
         }
       ],
       "checks": [],
@@ -1155,12 +1147,12 @@
           "unique": true
         },
         {
-          "columnNames": ["workspace_id"],
-          "composite": false,
-          "constraint": false,
-          "keyName": "agent_skill_workspace_id_index",
+          "columnNames": ["workspace_id", "id"],
+          "composite": true,
+          "constraint": true,
+          "keyName": "agent_skill_workspace_id_id_unique",
           "primary": false,
-          "unique": false
+          "unique": true
         },
         {
           "columnNames": ["workspace_id", "name"],
@@ -1755,7 +1747,7 @@
           "autoincrement": false,
           "primary": false,
           "nullable": false,
-          "unique": false,
+          "unique": true,
           "length": null,
           "precision": null,
           "scale": null,
@@ -1784,12 +1776,12 @@
           "unique": true
         },
         {
-          "columnNames": ["workspace_id"],
-          "composite": false,
-          "constraint": false,
-          "keyName": "comment_workspace_id_index",
+          "columnNames": ["workspace_id", "id"],
+          "composite": true,
+          "constraint": true,
+          "keyName": "comment_workspace_id_id_unique",
           "primary": false,
-          "unique": false
+          "unique": true
         }
       ],
       "checks": [],
@@ -2149,12 +2141,12 @@
           "unique": true
         },
         {
-          "columnNames": ["workspace_id"],
-          "composite": false,
-          "constraint": false,
-          "keyName": "custom_field_definition_workspace_id_index",
+          "columnNames": ["workspace_id", "id"],
+          "composite": true,
+          "constraint": true,
+          "keyName": "custom_field_definition_workspace_id_id_unique",
           "primary": false,
-          "unique": false
+          "unique": true
         },
         {
           "columnNames": ["workspace_id", "owner_type", "key"],
@@ -2417,7 +2409,7 @@
           "autoincrement": false,
           "primary": false,
           "nullable": false,
-          "unique": false,
+          "unique": true,
           "length": null,
           "precision": null,
           "scale": null,
@@ -2454,12 +2446,12 @@
           "unique": false
         },
         {
-          "columnNames": ["workspace_id"],
-          "composite": false,
-          "constraint": false,
-          "keyName": "file_workspace_id_index",
+          "columnNames": ["workspace_id", "id"],
+          "composite": true,
+          "constraint": true,
+          "keyName": "file_workspace_id_id_unique",
           "primary": false,
-          "unique": false
+          "unique": true
         }
       ],
       "checks": [],
@@ -2790,7 +2782,7 @@
           "autoincrement": false,
           "primary": false,
           "nullable": false,
-          "unique": false,
+          "unique": true,
           "length": null,
           "precision": null,
           "scale": null,
@@ -2827,12 +2819,12 @@
           "unique": false
         },
         {
-          "columnNames": ["workspace_id"],
-          "composite": false,
-          "constraint": false,
-          "keyName": "file_reference_workspace_id_index",
+          "columnNames": ["workspace_id", "id"],
+          "composite": true,
+          "constraint": true,
+          "keyName": "file_reference_workspace_id_id_unique",
           "primary": false,
-          "unique": false
+          "unique": true
         }
       ],
       "checks": [
@@ -3295,14 +3287,6 @@
           "unique": true
         },
         {
-          "columnNames": ["workspace_id"],
-          "composite": false,
-          "constraint": false,
-          "keyName": "issue_workspace_id_index",
-          "primary": false,
-          "unique": false
-        },
-        {
           "columnNames": ["workspace_id", "number"],
           "composite": true,
           "constraint": true,
@@ -3544,7 +3528,7 @@
           "autoincrement": false,
           "primary": false,
           "nullable": false,
-          "unique": false,
+          "unique": true,
           "length": null,
           "precision": null,
           "scale": null,
@@ -3581,12 +3565,12 @@
           "unique": true
         },
         {
-          "columnNames": ["workspace_id"],
-          "composite": false,
-          "constraint": false,
-          "keyName": "issue_label_workspace_id_index",
+          "columnNames": ["workspace_id", "id"],
+          "composite": true,
+          "constraint": true,
+          "keyName": "issue_label_workspace_id_id_unique",
           "primary": false,
-          "unique": false
+          "unique": true
         }
       ],
       "checks": [],
@@ -4116,14 +4100,6 @@
           "unique": true
         },
         {
-          "columnNames": ["workspace_id"],
-          "composite": false,
-          "constraint": false,
-          "keyName": "label_workspace_id_index",
-          "primary": false,
-          "unique": false
-        },
-        {
           "columnNames": ["workspace_id", "name"],
           "composite": true,
           "constraint": true,
@@ -4471,14 +4447,6 @@
           "keyName": "project_workspace_id_id_unique",
           "primary": false,
           "unique": true
-        },
-        {
-          "columnNames": ["workspace_id"],
-          "composite": false,
-          "constraint": false,
-          "keyName": "project_workspace_id_index",
-          "primary": false,
-          "unique": false
         }
       ],
       "checks": [],
@@ -5644,14 +5612,6 @@
           "keyName": "workflow_state_workspace_id_id_unique",
           "primary": false,
           "unique": true
-        },
-        {
-          "columnNames": ["workspace_id"],
-          "composite": false,
-          "constraint": false,
-          "keyName": "workflow_state_workspace_id_index",
-          "primary": false,
-          "unique": false
         }
       ],
       "checks": [

@@ -1,11 +1,6 @@
 import type { StorageThreadType } from '@mastra/core/memory';
 import { t } from '@mikro-orm/core';
-import {
-  Entity,
-  Index,
-  Property,
-  Unique,
-} from '@mikro-orm/decorators/legacy';
+import { Entity, Index, Property } from '@mikro-orm/decorators/legacy';
 import { mixinWorkspace } from '@nest-boot/auth';
 import { BaseEntity } from '@nest-boot/database';
 import { Field, HideField, ObjectType } from '@nest-boot/graphql';
@@ -13,7 +8,6 @@ import { Field, HideField, ObjectType } from '@nest-boot/graphql';
 @ObjectType()
 @Entity()
 @Index({ properties: ['workspace', 'resourceId', 'updatedAt', 'id'] })
-@Unique({ properties: ['workspace', 'id'] })
 export class AgentConversation extends mixinWorkspace(BaseEntity, {
   decorators: [HideField()],
 }) {

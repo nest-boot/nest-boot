@@ -1,5 +1,5 @@
 import { t } from '@mikro-orm/core';
-import { Entity, Property, Unique } from '@mikro-orm/decorators/legacy';
+import { Entity, Property } from '@mikro-orm/decorators/legacy';
 import { mixinWorkspace } from '@nest-boot/auth';
 import { HasCustomFields, mixinCustomFields } from '@nest-boot/custom-field';
 import { BaseEntity } from '@nest-boot/database';
@@ -11,7 +11,6 @@ import { mixinTrash } from '@/app/common/utils/mixin-trash.util.js';
 
 @ObjectType({ implements: () => [HasCustomFields] })
 @Entity()
-@Unique({ properties: ['workspace', 'id'] })
 export class Project extends mixinCustomFields(
   mixinTrash(mixinArchive(mixinWorkspace(mixinAudit(BaseEntity)))),
 ) {

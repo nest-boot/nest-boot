@@ -8,19 +8,23 @@ describe("mixinTenant", () => {
   @Entity()
   class Organization extends BaseEntity {}
 
-  it("creates a ManyToOne tenant mixin with inferred PK type, defaultRaw, and app.tenant.id policy", () => {
-    const Mixed = mixinTenant({ property: { entity: () => Organization } });
+  it("creates a ManyToOne tenant mixin with composite unique (tenant, id), defaultRaw, and app.tenant.id policy", () => {
+    const Mixed = mixinTenant(BaseEntity, {
+      property: { entity: () => Organization },
+    });
 
     const schema = EntitySchema.REGISTRY.get(Mixed);
     expect(schema?.meta.abstract).toBe(true);
+    expect(Object.getPrototypeOf(Mixed)).toBe(BaseEntity);
     expect(schema?.meta.properties.tenant).toMatchObject({
       kind: "m:1",
       ref: true,
       deleteRule: "cascade",
-      index: true,
       defaultRaw:
         "(NULLIF(current_setting('app.tenant.id'::text, true), ''::text))::uuid",
     });
+    expect(schema?.meta.properties.tenant.index).toBeUndefined();
+    expect(schema?.meta.uniques).toEqual([{ properties: ["tenant", "id"] }]);
     expect(schema?.meta.policies).toHaveLength(1);
     const [policy] = schema?.meta.policies ?? [];
     expect(policy).toMatchObject({
@@ -60,10 +64,12 @@ describe("mixinTenant", () => {
       fieldName: "org_id",
       deleteRule: "restrict",
       createForeignKeyConstraint: false,
-      index: true,
       defaultRaw:
         "(NULLIF(current_setting('app.org.id'::text, true), ''::text))::uuid",
     });
+    expect(schema?.meta.uniques).toEqual([
+      { properties: ["organization", "id"] },
+    ]);
     expect(decorator).toHaveBeenCalledWith(Mixed.prototype, "organization");
 
     const [policy] = schema?.meta.policies ?? [];
@@ -78,6 +84,33 @@ describe("mixinTenant", () => {
     );
   });
 
+  it("omits composite unique when unique is true or index is false", () => {
+    const UniqueTenant = mixinTenant(BaseEntity, {
+      property: { entity: () => Organization, unique: true },
+    });
+    expect(EntitySchema.REGISTRY.get(UniqueTenant)?.meta.uniques).toEqual([]);
+
+    const NoIndexTenant = mixinTenant(BaseEntity, {
+      property: { entity: () => Organization, index: false },
+    });
+    expect(EntitySchema.REGISTRY.get(NoIndexTenant)?.meta.uniques).toEqual([]);
+  });
+
+  it("rejects base classes that do not extend BaseEntity", () => {
+    class PlainClass {}
+
+    expect(() =>
+      mixinTenant(PlainClass as never, {
+        property: { entity: () => Organization },
+      }),
+    ).toThrow(/BaseEntity/);
+    expect(() =>
+      mixinTenant(undefined as never, {
+        property: { entity: () => Organization },
+      }),
+    ).toThrow(/BaseEntity/);
+  });
+
   it("infers integer primary keys from target entities", () => {
     @Entity()
     class NumericTenant {
@@ -85,7 +118,9 @@ describe("mixinTenant", () => {
       id!: number;
     }
 
-    const Mixed = mixinTenant({ property: { entity: () => NumericTenant } });
+    const Mixed = mixinTenant(BaseEntity, {
+      property: { entity: () => NumericTenant },
+    });
     const schema = EntitySchema.REGISTRY.get(Mixed);
     expect(schema?.meta.properties.tenant).toMatchObject({
       defaultRaw:
@@ -105,16 +140,18 @@ describe("mixinTenant", () => {
 
   it("validates session variable and property names", () => {
     expect(() =>
-      mixinTenant({ property: { entity: () => Organization, name: " " } }),
+      mixinTenant(BaseEntity, {
+        property: { entity: () => Organization, name: " " },
+      }),
     ).toThrow(/property/i);
     expect(() =>
-      mixinTenant({
+      mixinTenant(BaseEntity, {
         property: { entity: () => Organization },
         policy: { variable: "invalid_without_dot" },
       }),
     ).toThrow(/session variable/i);
     expect(() =>
-      mixinTenant({
+      mixinTenant(BaseEntity, {
         property: { entity: () => Organization },
         policy: { roles: [] },
       }),
@@ -131,7 +168,7 @@ describe("mixinTenant", () => {
       tenantId!: string;
     }
 
-    const Mixed = mixinTenant({
+    const Mixed = mixinTenant(BaseEntity, {
       property: { entity: () => CompositeTenant, columnType: "uuid" },
     });
     const schema = EntitySchema.REGISTRY.get(Mixed);
@@ -140,22 +177,22 @@ describe("mixinTenant", () => {
 
   it("rejects unsupported relation mapping options at runtime", () => {
     expect(() =>
-      mixinTenant({
+      mixinTenant(BaseEntity, {
         property: { entity: () => Organization, nullable: true } as never,
       }),
     ).toThrow(/nullable/i);
     expect(() =>
-      mixinTenant({
+      mixinTenant(BaseEntity, {
         property: { entity: () => Organization, mapToPk: true } as never,
       }),
     ).toThrow(/mapToPk/i);
     expect(() =>
-      mixinTenant({
+      mixinTenant(BaseEntity, {
         property: { entity: () => Organization, targetKey: "slug" } as never,
       }),
     ).toThrow(/targetKey/i);
     expect(() =>
-      mixinTenant({
+      mixinTenant(BaseEntity, {
         property: {
           entity: () => Organization,
           joinColumns: ["a", "b"],

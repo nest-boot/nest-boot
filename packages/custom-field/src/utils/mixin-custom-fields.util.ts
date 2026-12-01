@@ -1,19 +1,29 @@
 import { defineEntity, type EntityCtor, p } from "@mikro-orm/core";
+import { BaseEntity } from "@nest-boot/database";
 import { ObjectType } from "@nest-boot/graphql";
 
 import type { WithCustomFields } from "../interfaces/with-custom-fields.interface.js";
 import type { JsonValue } from "../types/json-value.type.js";
 
 /**
- * Extends a MikroORM entity with a definition-ID keyed JSON document.
- * @param base - Optional entity superclass, including another mixin.
+ * Extends a `BaseEntity` subclass with a definition-ID keyed JSON document.
+ * @param base - The `BaseEntity` subclass to extend.
  * @returns An abstract mapped superclass.
  */
-export function mixinCustomFields<
-  TBase extends EntityCtor<object> = EntityCtor<object>,
->(base?: TBase): EntityCtor<InstanceType<TBase> & WithCustomFields> {
+export function mixinCustomFields<TBase extends EntityCtor<BaseEntity>>(
+  base: TBase,
+): EntityCtor<InstanceType<TBase> & WithCustomFields> {
+  if (
+    typeof base !== "function" ||
+    (base !== BaseEntity && !(base.prototype instanceof BaseEntity))
+  ) {
+    throw new TypeError(
+      "mixinCustomFields requires a base class extending BaseEntity",
+    );
+  }
+
   const schema = defineEntity({
-    name: base ? `${base.name}WithCustomFields` : "CustomFieldOwner",
+    name: `${base.name}WithCustomFields`,
     abstract: true,
     extends: base,
     properties: {

@@ -25,7 +25,6 @@ import { WorkflowState } from '@/app/workflow-state/entities/workflow-state.enti
 @Entity({
   triggers: [createDeleteFileReferencesTrigger()],
 })
-@Unique({ properties: ['workspace', 'id'] })
 @Unique({ properties: ['workspace', 'number'] })
 @Unique({ properties: ['workspace', 'position'] })
 export class Issue extends mixinCustomFields(

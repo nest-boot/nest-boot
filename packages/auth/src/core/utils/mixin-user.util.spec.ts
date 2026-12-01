@@ -5,11 +5,12 @@ import { User } from "../entities/user.entity.js";
 import { mixinUser } from "./mixin-user.util.js";
 
 describe("mixinUser", () => {
-  it("reuses the default standalone mixin with user relation and app.auth.user.id policy", () => {
-    const first = mixinUser();
-    const second = mixinUser();
+  it("caches the default mixin per base class with user relation, composite unique, and app.auth.user.id policy", () => {
+    const first = mixinUser(BaseEntity);
+    const second = mixinUser(BaseEntity);
 
     expect(first).toBe(second);
+    expect(Object.getPrototypeOf(first)).toBe(BaseEntity);
 
     const schema = EntitySchema.REGISTRY.get(first);
     expect(schema?.meta.abstract).toBe(true);
@@ -17,11 +18,11 @@ describe("mixinUser", () => {
       kind: "m:1",
       ref: true,
       deleteRule: "cascade",
-      index: true,
       defaultRaw:
         "(NULLIF(current_setting('app.auth.user.id'::text, true), ''::text))::uuid",
     });
     expect(schema?.meta.properties.user.entity?.()).toBe(User);
+    expect(schema?.meta.uniques).toEqual([{ properties: ["user", "id"] }]);
 
     const [policy] = schema?.meta.policies ?? [];
     expect(policy).toMatchObject({
@@ -33,14 +34,6 @@ describe("mixinUser", () => {
     expect(using({ user: "user_id" }, {} as never)).toBe(
       `"user_id" = nullif(current_setting('app.auth.user.id', true), '')::uuid`,
     );
-  });
-
-  it("caches the default mixin per base class", () => {
-    const first = mixinUser(BaseEntity);
-    const second = mixinUser(BaseEntity);
-
-    expect(first).toBe(second);
-    expect(Object.getPrototypeOf(first)).toBe(BaseEntity);
   });
 
   it("supports custom decorators, property overrides, and policy overrides", () => {
@@ -73,7 +66,7 @@ describe("mixinUser", () => {
   });
 
   it("allows disabling the RLS policy", () => {
-    const Mixed = mixinUser({ policy: false });
+    const Mixed = mixinUser(BaseEntity, { policy: false });
     expect(EntitySchema.REGISTRY.get(Mixed)?.meta.policies).toEqual([]);
   });
 });
