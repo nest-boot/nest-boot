@@ -35,7 +35,9 @@ describe("mixinWorkspaceMember", () => {
       roles: ["authenticated"],
     });
     const using = policy.using as PolicyCallback<Record<string, unknown>>;
-    expect(using({ workspaceMember: "workspace_member_id" }, {} as never)).toBe(
+    expect(
+      using({ workspaceMember: "workspace_member_id" } as never, {} as never),
+    ).toBe(
       `"workspace_member_id" = nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid`,
     );
   });

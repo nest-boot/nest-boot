@@ -33,7 +33,7 @@ describe("mixinTenant", () => {
       roles: ["authenticated"],
     });
     const using = policy.using as PolicyCallback<Record<string, unknown>>;
-    expect(using({ tenant: "tenant_id" }, {} as never)).toBe(
+    expect(using({ tenant: "tenant_id" } as never, {} as never)).toBe(
       `"tenant_id" = nullif(current_setting('app.tenant.id', true), '')::uuid`,
     );
   });
@@ -79,9 +79,65 @@ describe("mixinTenant", () => {
       roles: ["app_user"],
     });
     const using = policy.using as PolicyCallback<Record<string, unknown>>;
-    expect(using({ organization: "org_id" }, {} as never)).toBe(
+    expect(using({ organization: "org_id" } as never, {} as never)).toBe(
       `"org_id" = nullif(current_setting('app.org.id', true), '')::uuid`,
     );
+  });
+
+  it("defaults composed tenant mixins to restrictive when base already has a permissive policy", () => {
+    const First = mixinTenant(BaseEntity, {
+      property: { entity: () => Organization, name: "org" },
+      policy: { variable: "app.org.id" },
+    });
+    const Second = mixinTenant(First, {
+      property: { entity: () => Organization, name: "team" },
+      policy: { variable: "app.team.id" },
+    });
+
+    expect(EntitySchema.REGISTRY.get(First)?.meta.policies?.[0]?.type).toBe(
+      "permissive",
+    );
+    expect(EntitySchema.REGISTRY.get(Second)?.meta.policies?.[0]?.type).toBe(
+      "restrictive",
+    );
+  });
+
+  it("preserves custom defaultRaw in the BEFORE INSERT fallback trigger", () => {
+    const Mixed = mixinTenant(BaseEntity, {
+      property: {
+        entity: () => Organization,
+        defaultRaw: "'00000000-0000-4000-8000-000000000001'::uuid",
+      },
+    });
+
+    const schema = EntitySchema.REGISTRY.get(Mixed);
+    expect(schema?.meta.triggers).toHaveLength(1);
+    const body = schema?.meta.triggers?.[0]?.body;
+    expect(typeof body).toBe("function");
+    expect(
+      (body as (columns: Record<string, string>) => string)({
+        tenant: "tenant_id",
+      }),
+    ).toBe(
+      `if new."tenant_id" is null then new."tenant_id" := '00000000-0000-4000-8000-000000000001'::uuid; end if; return new;`,
+    );
+  });
+
+  it("prefers explicit SQL columnType over JS type when inferring PK cast", () => {
+    @Entity()
+    class StringUuidTenant {
+      @PrimaryKey({ type: t.string, columnType: "uuid" })
+      id!: string;
+    }
+
+    const Mixed = mixinTenant(BaseEntity, {
+      property: { entity: () => StringUuidTenant },
+    });
+    const schema = EntitySchema.REGISTRY.get(Mixed);
+    expect(schema?.meta.properties.tenant).toMatchObject({
+      defaultRaw:
+        "(NULLIF(current_setting('app.tenant.id'::text, true), ''::text))::uuid",
+    });
   });
 
   it("omits composite unique when unique is true or index is false", () => {

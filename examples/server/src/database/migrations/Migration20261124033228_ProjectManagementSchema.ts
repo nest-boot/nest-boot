@@ -120,8 +120,6 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(`alter table "agent_skill" add constraint "agent_skill_member_id_name_unique" unique ("member_id", "name");`);
     this.addSql(`create unique index "agent_skill_workspace_id_name_unique" on "agent_skill" ("workspace_id", "name") where member_id is null;`);
 
-    this.addSql(`drop table if exists "rls_migration_e2e_2512792_99826739"."rls_migrations_2512792_99826739" cascade;`);
-
     this.addSql(`create or replace function "file_deletion_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`);
     this.addSql(`create trigger "set_updated_at" BEFORE UPDATE on "file_deletion" for each ROW execute function "file_deletion_set_updated_at_fn"();`);
     this.addSql(`alter table "file_deletion" enable row level security;`);
@@ -388,12 +386,9 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(`alter table "agent_skill" enable row level security;`);
     this.addSql(`create policy "agent_skill_all_policy" on "agent_skill" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`);
     this.addSql(`create policy "agent_skill_member_scope" on "agent_skill" as restrictive to "authenticated" using (member_id is null or (member_id = nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid and exists (select 1 from public.workspace_member where workspace_member.id = agent_skill.member_id and workspace_member.workspace_id = agent_skill.workspace_id))) with check (member_id is null or (member_id = nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid and exists (select 1 from public.workspace_member where workspace_member.id = agent_skill.member_id and workspace_member.workspace_id = agent_skill.workspace_id)));`);
-
-    this.addSql(`drop schema if exists "rls_migration_e2e_2512792_99826739";`);
   }
 
   override down(): void | Promise<void> {
-    this.addSql(`create schema if not exists "rls_migration_e2e_2512792_99826739";`);
     this.addSql(`alter table "system_account" drop constraint "system_account_created_by_id_foreign";`);
     this.addSql(`alter table "session" drop constraint "session_user_id_foreign";`);
     this.addSql(`alter table "session" drop constraint "session_impersonated_by_id_foreign";`);
@@ -442,8 +437,6 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(`alter table "issue_label" drop constraint "issue_label_workspace_issue_foreign";`);
     this.addSql(`alter table "comment" drop constraint "comment_workspace_issue_foreign";`);
     this.addSql(`alter table "file_reference" drop constraint "file_reference_file_id_foreign";`);
-
-    this.addSql(`create table "rls_migration_e2e_2512792_99826739"."rls_migrations_2512792_99826739" ("id" serial primary key, "name" varchar(255) not null, "executed_at" timestamptz(6) not null default current_timestamp(6));`);
 
     this.addSql(`drop trigger if exists "set_updated_at" on "file_deletion";`);
     this.addSql(`drop function if exists "file_deletion_set_updated_at_fn"();`);

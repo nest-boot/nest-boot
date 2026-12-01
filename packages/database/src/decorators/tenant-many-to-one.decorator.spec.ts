@@ -59,4 +59,28 @@ describe("TenantManyToOne", () => {
       foreignKeyName: "custom_fk",
     });
   });
+
+  it("defaults nullable relations to deleteRule 'no action' and rejects 'set null'", () => {
+    @Entity()
+    class NullableChildEntity extends BaseEntity {
+      @TenantManyToOne(() => ParentEntity, { nullable: true })
+      parent: Ref<ParentEntity> | null = null;
+    }
+
+    const meta = (NullableChildEntity as unknown as Record<symbol, any>)[
+      MetadataStorage.META_SYMBOL
+    ];
+    expect(meta.properties.parent.deleteRule).toBe("no action");
+
+    expect(() => {
+      class BadChildEntity extends BaseEntity {
+        @TenantManyToOne(() => ParentEntity, {
+          nullable: true,
+          deleteRule: "set null",
+        })
+        parent: Ref<ParentEntity> | null = null;
+      }
+      return BadChildEntity;
+    }).toThrow(/set null/i);
+  });
 });

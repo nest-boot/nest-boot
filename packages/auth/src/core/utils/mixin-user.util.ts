@@ -9,7 +9,7 @@ import { User } from "../entities/user.entity.js";
 import type { MixinUserOptions } from "../interfaces/mixin-user-options.interface.js";
 import type { WithUser } from "../interfaces/with-user.interface.js";
 
-type UserMixinFields<TPolicy> = [TPolicy] extends [false]
+type UserMixinFields<TPolicy> = false extends TPolicy
   ? { user: Ref<User> }
   : WithUser;
 

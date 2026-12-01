@@ -125,7 +125,12 @@ function resolveEntityPrimaryKeyType(
 
   const [pk] = primaryKeys.values();
   const inferred = pk
-    ? normalizeTenantColumnType(pk.type ?? pk.customType ?? pk.columnTypes?.[0])
+    ? normalizeTenantColumnType(
+        (pk as { columnType?: string }).columnType ??
+          pk.columnTypes?.[0] ??
+          pk.customType ??
+          pk.type,
+      )
     : undefined;
   if (inferred) {
     return inferred;
@@ -169,14 +174,12 @@ function buildSessionDefaultExpression(
  * session state when `NULL`, ensuring auto-fill also works when shared
  * composite foreign keys omit the column `DEFAULT` in generated DDL.
  * @param propertyName - Entity property name mapped to the tenant column.
- * @param resolveColumnType - Lazily resolves the SQL cast type for `current_setting(...)`.
- * @param variable - Validated PostgreSQL session variable name.
+ * @param resolveDefaultExpression - Lazily resolves the SQL expression used when the tenant column is NULL.
  * @returns Native MikroORM trigger definition.
  */
 function buildTenantTrigger(
   propertyName: string,
-  resolveColumnType: () => TenantColumnType,
-  variable: string,
+  resolveDefaultExpression: () => string,
 ): TriggerDef<Record<string, unknown>> {
   return {
     name: `set_${propertyName}`,
@@ -193,10 +196,45 @@ function buildTenantTrigger(
         );
       }
       const column = columns[propertyName].replaceAll('"', '""');
-      const columnType = resolveColumnType();
-      return `if new."${column}" is null then new."${column}" := ${buildSessionSettingExpression(variable, columnType)}; end if; return new;`;
+      return `if new."${column}" is null then new."${column}" := ${resolveDefaultExpression()}; end if; return new;`;
     },
   };
+}
+
+/**
+ * Checks whether `base` or any ancestor already defines a permissive RLS policy.
+ * @param base - Base entity constructor to inspect.
+ * @returns `true` if a permissive policy is inherited.
+ */
+function hasInheritedPermissivePolicy(base: EntityCtor<object>): boolean {
+  let current: unknown = base;
+
+  while (
+    typeof current === "function" &&
+    current !== Function.prototype &&
+    current !== Object.prototype
+  ) {
+    const schemaMeta = EntitySchema.REGISTRY.get(current)?.meta;
+    const decoratorMeta = Object.hasOwn(current, MetadataStorage.META_SYMBOL)
+      ? (current as unknown as Record<symbol, EntityMetadata | undefined>)[
+          MetadataStorage.META_SYMBOL
+        ]
+      : undefined;
+
+    for (const meta of [schemaMeta, decoratorMeta]) {
+      if (
+        meta?.policies?.some(
+          (policy) => (policy.type ?? "permissive") === "permissive",
+        )
+      ) {
+        return true;
+      }
+    }
+
+    current = Object.getPrototypeOf(current);
+  }
+
+  return false;
 }
 
 /**
@@ -204,17 +242,19 @@ function buildTenantTrigger(
  * against a session variable.
  * @param propertyName - Entity property name mapped to the tenant column.
  * @param resolveColumnType - Lazily resolves the SQL cast type for `current_setting(...)`.
+ * @param defaultType - Default policy type when `options.type` is not specified.
  * @param options - Optional policy overrides.
  * @returns Native MikroORM policy definition.
  */
 function buildTenantPolicy(
   propertyName: string,
   resolveColumnType: () => TenantColumnType,
+  defaultType: NonNullable<PolicyDef["type"]>,
   options: TenantPolicyOptions = {},
 ): PolicyDef {
   const variable = options.variable ?? DEFAULT_TENANT_VARIABLE;
   const roles = [...(options.roles ?? ["authenticated"])];
-  const type = options.type ?? "permissive";
+  const type = options.type ?? defaultType;
   const command = options.command ?? "all";
 
   if (!SESSION_VARIABLE_PATTERN.test(variable)) {
@@ -257,11 +297,10 @@ function buildTenantPolicy(
   };
 }
 
-type TenantPropertyValue<TTenant extends object, TPolicy> = [TPolicy] extends [
-  false,
-]
-  ? Ref<TTenant>
-  : Opt<Ref<TTenant>>;
+type TenantPropertyValue<
+  TTenant extends object,
+  TPolicy,
+> = false extends TPolicy ? Ref<TTenant> : Opt<Ref<TTenant>>;
 
 /**
  * Adds a `ManyToOne` tenant relation with session-backed default, composite
@@ -339,13 +378,35 @@ export function mixinTenant<
     ? (policyOptions.variable ?? DEFAULT_TENANT_VARIABLE)
     : undefined;
 
+  const defaultPolicyType: NonNullable<PolicyDef["type"]> =
+    hasInheritedPermissivePolicy(base) ? "restrictive" : "permissive";
   const policies = policyOptions
-    ? [buildTenantPolicy(propertyName, resolveColumnType, policyOptions)]
+    ? [
+        buildTenantPolicy(
+          propertyName,
+          resolveColumnType,
+          defaultPolicyType,
+          policyOptions,
+        ),
+      ]
     : [];
+  const customDefaultRaw = relationOptions.defaultRaw;
   const triggers =
-    variable && relationOptions.defaultRaw === undefined
-      ? [buildTenantTrigger(propertyName, resolveColumnType, variable)]
-      : [];
+    customDefaultRaw !== undefined
+      ? [
+          buildTenantTrigger(propertyName, () =>
+            typeof customDefaultRaw === "string"
+              ? customDefaultRaw
+              : customDefaultRaw.sql,
+          ),
+        ]
+      : variable
+        ? [
+            buildTenantTrigger(propertyName, () =>
+              buildSessionSettingExpression(variable, resolveColumnType()),
+            ),
+          ]
+        : [];
   const uniques =
     !relationOptions.unique && relationOptions.index !== false
       ? [{ properties: [propertyName, "id"] }]

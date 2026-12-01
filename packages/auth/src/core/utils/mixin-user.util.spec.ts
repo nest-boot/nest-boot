@@ -31,7 +31,7 @@ describe("mixinUser", () => {
       roles: ["authenticated"],
     });
     const using = policy.using as PolicyCallback<Record<string, unknown>>;
-    expect(using({ user: "user_id" }, {} as never)).toBe(
+    expect(using({ user: "user_id" } as never, {} as never)).toBe(
       `"user_id" = nullif(current_setting('app.auth.user.id', true), '')::uuid`,
     );
   });

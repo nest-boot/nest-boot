@@ -9,7 +9,7 @@ import { WorkspaceMember } from "../entities/workspace-member.entity.js";
 import type { MixinWorkspaceMemberOptions } from "../interfaces/mixin-workspace-member-options.interface.js";
 import type { WithWorkspaceMember } from "../interfaces/with-workspace-member.interface.js";
 
-type WorkspaceMemberMixinFields<TPolicy> = [TPolicy] extends [false]
+type WorkspaceMemberMixinFields<TPolicy> = false extends TPolicy
   ? { workspaceMember: Ref<WorkspaceMember> }
   : WithWorkspaceMember;
 

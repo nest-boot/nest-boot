@@ -1,7 +1,8 @@
-import { t } from "@mikro-orm/core";
+import { type Ref, ref, t } from "@mikro-orm/core";
 import { Entity, Property } from "@mikro-orm/decorators/legacy";
 import { MikroORM } from "@mikro-orm/pglite";
 
+import { TenantManyToOne } from "../../src/decorators/tenant-many-to-one.decorator.js";
 import { BaseEntity } from "../../src/entities/base.entity.js";
 import { mixinTenant } from "../../src/utils/mixin-tenant.util.js";
 
@@ -10,6 +11,8 @@ describe("mixinTenant database behavior", () => {
 
   const tenantA = "00000000-0000-4000-8000-000000000001";
   const tenantB = "00000000-0000-4000-8000-000000000002";
+  const memberA = "00000000-0000-4000-8000-000000000011";
+  const memberB = "00000000-0000-4000-8000-000000000012";
   const deletedTenant = "00000000-0000-4000-8000-000000000099";
   const itemA = "00000000-0000-4000-8000-000000000101";
   const itemB = "00000000-0000-4000-8000-000000000102";
@@ -24,6 +27,39 @@ describe("mixinTenant database behavior", () => {
   class TenantItem extends mixinTenant(BaseEntity, {
     property: { entity: () => TenantOrg },
   }) {
+    @Property({ type: t.string })
+    title!: string;
+  }
+
+  @Entity({ tableName: "mixin_tenant_child" })
+  class TenantChild extends mixinTenant(BaseEntity, {
+    property: { entity: () => TenantOrg },
+  }) {
+    @TenantManyToOne(() => TenantItem, { deleteRule: "cascade" })
+    parent!: Ref<TenantItem>;
+
+    @TenantManyToOne(() => TenantItem, { nullable: true })
+    optionalParent: Ref<TenantItem> | null = null;
+
+    @Property({ type: t.string })
+    body!: string;
+  }
+
+  @Entity({ tableName: "mixin_tenant_composed" })
+  class ComposedScopedItem extends mixinTenant(
+    mixinTenant(BaseEntity, {
+      property: { entity: () => TenantOrg, name: "org" },
+      policy: { variable: "app.org.id" },
+    }),
+    {
+      property: {
+        entity: () => TenantOrg,
+        name: "member",
+        createForeignKeyConstraint: false,
+      },
+      policy: { variable: "app.member.id" },
+    },
+  ) {
     @Property({ type: t.string })
     title!: string;
   }
@@ -47,13 +83,19 @@ describe("mixinTenant database behavior", () => {
   beforeAll(async () => {
     orm = await MikroORM.init({
       dbName: "memory://",
-      entities: [TenantOrg, TenantItem, NoFkTenantItem],
+      entities: [
+        TenantOrg,
+        TenantItem,
+        TenantChild,
+        ComposedScopedItem,
+        NoFkTenantItem,
+      ],
     });
     await orm.em.execute("create role authenticated nologin");
     await orm.em.execute("create role tenant_test_role nologin");
     await orm.schema.create();
     await orm.em.execute(
-      "grant select, insert, update, delete on mixin_tenant_org, mixin_tenant_item, mixin_tenant_no_fk to authenticated, tenant_test_role",
+      "grant select, insert, update, delete on mixin_tenant_org, mixin_tenant_item, mixin_tenant_child, mixin_tenant_composed, mixin_tenant_no_fk to authenticated, tenant_test_role",
     );
     await orm.em.execute(
       `insert into mixin_tenant_org (id, name) values ('${tenantA}', 'Org A'), ('${tenantB}', 'Org B')`,
@@ -104,6 +146,54 @@ describe("mixinTenant database behavior", () => {
           "insert into mixin_tenant_item (id, title) values ('00000000-0000-4000-8000-000000000105', 'MissingTenant')",
         ),
     ).rejects.toThrow(/not-null/i);
+  });
+
+  it("supports @TenantManyToOne ORM inserts omitting tenant and preserves explicit tenant with null relations", async () => {
+    const emA = orm.em.fork({
+      session: {
+        role: "authenticated",
+        variables: { "app.tenant.id": tenantA },
+      },
+    });
+
+    const parentA = await emA.findOneOrFail(TenantItem, itemA);
+    const child = emA.create(TenantChild, {
+      parent: ref(parentA),
+      body: "AutoTenantChild",
+    });
+    await emA.flush();
+    expect(child.tenant.id).toBe(tenantA);
+    expect(child.parent.id).toBe(itemA);
+
+    // Explicit tenant must not be overwritten when a nullable composite relation is null and listed first.
+    const bulkId = "00000000-0000-4000-8000-000000000201";
+    await emA.insertMany(TenantChild, [
+      {
+        id: bulkId,
+        optionalParent: null,
+        parent: itemA,
+        tenant: tenantA,
+        body: "BulkNullFirst",
+      },
+    ]);
+    const loaded = await emA.findOneOrFail(TenantChild, bulkId);
+    expect(loaded.tenant.id).toBe(tenantA);
+    expect(loaded.optionalParent ?? null).toBeNull();
+  });
+
+  it("requires both scopes when tenant mixins are composed", async () => {
+    await orm.em.execute(
+      `insert into mixin_tenant_composed (id, org_id, member_id, title) values ('00000000-0000-4000-8000-000000000301', '${tenantA}', '${memberA}', 'MemberA'), ('00000000-0000-4000-8000-000000000302', '${tenantA}', '${memberB}', 'MemberB')`,
+    );
+
+    const emMemberA = orm.em.fork({
+      session: {
+        role: "authenticated",
+        variables: { "app.org.id": tenantA, "app.member.id": memberA },
+      },
+    });
+    const rows = await emMemberA.find(ComposedScopedItem, {});
+    expect(rows.map((r) => r.title)).toEqual(["MemberA"]);
   });
 
   it("supports omitting the foreign key via createForeignKeyConstraint: false while keeping RLS and defaultRaw", async () => {

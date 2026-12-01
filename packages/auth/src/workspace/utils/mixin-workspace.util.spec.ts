@@ -31,7 +31,7 @@ describe("mixinWorkspace", () => {
       roles: ["authenticated"],
     });
     const using = policy.using as PolicyCallback<Record<string, unknown>>;
-    expect(using({ workspace: "workspace_id" }, {} as never)).toBe(
+    expect(using({ workspace: "workspace_id" } as never, {} as never)).toBe(
       `"workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid`,
     );
   });
@@ -64,7 +64,7 @@ describe("mixinWorkspace", () => {
       roles: ["authenticated", "anonymous"],
     });
     const using = policy.using as PolicyCallback<Record<string, unknown>>;
-    expect(using({ workspace: "workspace_id" }, {} as never)).toBe(
+    expect(using({ workspace: "workspace_id" } as never, {} as never)).toBe(
       `"workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid`,
     );
   });
