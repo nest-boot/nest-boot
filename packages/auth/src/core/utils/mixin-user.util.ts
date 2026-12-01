@@ -18,31 +18,6 @@ const DEFAULT_USER_VARIABLE = "app.auth.user.id";
 const mixinCache = new WeakMap<EntityCtor<BaseEntity>, EntityCtor<object>>();
 
 /**
- * Builds the `mixinTenant` options preconfigured for user scoping.
- * @param options - Optional user mixin overrides.
- * @returns Options forwarded to `mixinTenant`.
- */
-function buildTenantOptions(options?: MixinUserOptions) {
-  return {
-    property: {
-      ...options?.property,
-      entity: () => User,
-      name: "user" as const,
-    },
-    ...(options?.decorators !== undefined
-      ? { decorators: options.decorators }
-      : {}),
-    policy:
-      options?.policy === false
-        ? (false as const)
-        : {
-            variable: DEFAULT_USER_VARIABLE,
-            ...options?.policy,
-          },
-  };
-}
-
-/**
  * Adds a required `user: Opt<Ref<User>>` relation, composite unique `(user, id)`
  * constraint, and native PostgreSQL RLS policy scoped to `app.auth.user.id` on top of `base`.
  * @param base - The `BaseEntity` subclass to extend.
@@ -66,10 +41,29 @@ export function mixinUser<
         InstanceType<TBase> & UserMixinFields<TPolicy>
       >;
     }
-    const created = mixinTenant(base, buildTenantOptions());
+    const created = mixinTenant(base, {
+      property: { entity: () => User, name: "user" },
+      policy: { variable: DEFAULT_USER_VARIABLE },
+    });
     mixinCache.set(base, created);
     return created;
   }
 
-  return mixinTenant(base, buildTenantOptions(options));
+  return mixinTenant(base, {
+    property: {
+      ...options?.property,
+      entity: () => User,
+      name: "user",
+    },
+    ...(options?.decorators !== undefined
+      ? { decorators: options.decorators }
+      : {}),
+    policy:
+      options?.policy === false
+        ? false
+        : {
+            variable: DEFAULT_USER_VARIABLE,
+            ...options?.policy,
+          },
+  });
 }

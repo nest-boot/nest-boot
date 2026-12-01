@@ -18,31 +18,6 @@ const DEFAULT_WORKSPACE_VARIABLE = "app.auth.workspace.id";
 const mixinCache = new WeakMap<EntityCtor<BaseEntity>, EntityCtor<object>>();
 
 /**
- * Builds the `mixinTenant` options preconfigured for workspace scoping.
- * @param options - Optional workspace mixin overrides.
- * @returns Options forwarded to `mixinTenant`.
- */
-function buildTenantOptions(options?: MixinWorkspaceOptions) {
-  return {
-    property: {
-      ...options?.property,
-      entity: () => Workspace,
-      name: "workspace" as const,
-    },
-    ...(options?.decorators !== undefined
-      ? { decorators: options.decorators }
-      : {}),
-    policy:
-      options?.policy === false
-        ? (false as const)
-        : {
-            variable: DEFAULT_WORKSPACE_VARIABLE,
-            ...options?.policy,
-          },
-  };
-}
-
-/**
  * Adds a required `workspace: Opt<Ref<Workspace>>` relation, composite unique
  * `(workspace, id)` constraint, and native PostgreSQL RLS policy scoped to
  * `app.auth.workspace.id` on top of `base`.
@@ -67,10 +42,29 @@ export function mixinWorkspace<
         InstanceType<TBase> & WorkspaceMixinFields<TPolicy>
       >;
     }
-    const created = mixinTenant(base, buildTenantOptions());
+    const created = mixinTenant(base, {
+      property: { entity: () => Workspace, name: "workspace" },
+      policy: { variable: DEFAULT_WORKSPACE_VARIABLE },
+    });
     mixinCache.set(base, created);
     return created;
   }
 
-  return mixinTenant(base, buildTenantOptions(options));
+  return mixinTenant(base, {
+    property: {
+      ...options?.property,
+      entity: () => Workspace,
+      name: "workspace",
+    },
+    ...(options?.decorators !== undefined
+      ? { decorators: options.decorators }
+      : {}),
+    policy:
+      options?.policy === false
+        ? false
+        : {
+            variable: DEFAULT_WORKSPACE_VARIABLE,
+            ...options?.policy,
+          },
+  });
 }

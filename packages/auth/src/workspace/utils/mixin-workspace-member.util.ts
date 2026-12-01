@@ -18,31 +18,6 @@ const DEFAULT_WORKSPACE_MEMBER_VARIABLE = "app.auth.workspace_member.id";
 const mixinCache = new WeakMap<EntityCtor<BaseEntity>, EntityCtor<object>>();
 
 /**
- * Builds the `mixinTenant` options preconfigured for workspace-member scoping.
- * @param options - Optional workspace-member mixin overrides.
- * @returns Options forwarded to `mixinTenant`.
- */
-function buildTenantOptions(options?: MixinWorkspaceMemberOptions) {
-  return {
-    property: {
-      ...options?.property,
-      entity: () => WorkspaceMember,
-      name: "workspaceMember" as const,
-    },
-    ...(options?.decorators !== undefined
-      ? { decorators: options.decorators }
-      : {}),
-    policy:
-      options?.policy === false
-        ? (false as const)
-        : {
-            variable: DEFAULT_WORKSPACE_MEMBER_VARIABLE,
-            ...options?.policy,
-          },
-  };
-}
-
-/**
  * Adds a required `workspaceMember: Opt<Ref<WorkspaceMember>>` relation,
  * composite unique `(workspaceMember, id)` constraint, and native PostgreSQL
  * RLS policy scoped to `app.auth.workspace_member.id` on top of `base`.
@@ -67,10 +42,29 @@ export function mixinWorkspaceMember<
         InstanceType<TBase> & WorkspaceMemberMixinFields<TPolicy>
       >;
     }
-    const created = mixinTenant(base, buildTenantOptions());
+    const created = mixinTenant(base, {
+      property: { entity: () => WorkspaceMember, name: "workspaceMember" },
+      policy: { variable: DEFAULT_WORKSPACE_MEMBER_VARIABLE },
+    });
     mixinCache.set(base, created);
     return created;
   }
 
-  return mixinTenant(base, buildTenantOptions(options));
+  return mixinTenant(base, {
+    property: {
+      ...options?.property,
+      entity: () => WorkspaceMember,
+      name: "workspaceMember",
+    },
+    ...(options?.decorators !== undefined
+      ? { decorators: options.decorators }
+      : {}),
+    policy:
+      options?.policy === false
+        ? false
+        : {
+            variable: DEFAULT_WORKSPACE_MEMBER_VARIABLE,
+            ...options?.policy,
+          },
+  });
 }
