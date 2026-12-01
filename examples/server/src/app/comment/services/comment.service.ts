@@ -49,7 +49,7 @@ export class CommentService {
           direction: OrderDirection.ASC,
         },
       },
-      { where: { workspace: id, issue: issue.id } },
+      { where: { workspace: id, issue: { id: issue.id, workspace: id } } },
     );
   }
 

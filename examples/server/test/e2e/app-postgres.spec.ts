@@ -4662,7 +4662,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
         'insert into issue_label (id, issue_id, label_id, workspace_id) values (?, ?, ?, ?)',
         [uuidv7(), issueId, foreignId, alpha.id],
       ),
-    ).rejects.toThrow(/row.level security/i);
+    ).rejects.toThrow(/issue_label_workspace_label_foreign/i);
 
     const update = await gql(
       'mutation ($id: ID!, $input: UpdateLabelInput!) { updateLabel(id: $id, input: $input) { color } }',

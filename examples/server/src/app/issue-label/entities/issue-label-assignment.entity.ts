@@ -7,33 +7,31 @@ import { Issue } from '@/app/issue/entities/issue.entity.js';
 
 import { IssueLabel } from './issue-label.entity.js';
 
-const relatedResourcesMatch = `
-  exists (select 1 from public.issue
-    where issue.id = issue_label.issue_id and issue.workspace_id = issue_label.workspace_id)
-  and exists (select 1 from public.label
-    where label.id = issue_label.label_id and label.workspace_id = issue_label.workspace_id)`;
-
-@Entity({
-  tableName: 'issue_label',
-  policies: [
-    {
-      name: 'issue_label_workspace_scope',
-      type: 'restrictive',
-      roles: ['authenticated'],
-      using: relatedResourcesMatch,
-      check: relatedResourcesMatch,
-    },
-  ],
-})
+@Entity({ tableName: 'issue_label' })
 @Unique({ properties: ['issue', 'label'] })
 @Index({ properties: ['label'] })
 export class IssueLabelAssignment extends mixinWorkspace(BaseEntity) {
-  @ManyToOne(() => Issue, { ref: true, deleteRule: 'cascade' })
+  @ManyToOne(() => Issue, {
+    ref: true,
+    joinColumns: ['issue_id', 'workspace_id'],
+    columnTypes: ['uuid', 'uuid'],
+    referencedColumnNames: ['id', 'workspace_id'],
+    ownColumns: ['issue_id'],
+    foreignKeyName: 'issue_label_workspace_issue_foreign',
+    deleteRule: 'cascade',
+    updateRule: 'no action',
+  })
   issue!: Ref<Issue>;
 
   @ManyToOne(() => IssueLabel, {
     ref: true,
+    joinColumns: ['label_id', 'workspace_id'],
+    columnTypes: ['uuid', 'uuid'],
+    referencedColumnNames: ['id', 'workspace_id'],
+    ownColumns: ['label_id'],
+    foreignKeyName: 'issue_label_workspace_label_foreign',
     deleteRule: 'cascade',
+    updateRule: 'no action',
   })
   label!: Ref<IssueLabel>;
 }

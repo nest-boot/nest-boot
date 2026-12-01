@@ -1759,7 +1759,7 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
+          "default": null,
           "comment": null,
           "collation": null,
           "enumItems": [],
@@ -1768,10 +1768,10 @@
       },
       "indexes": [
         {
-          "columnNames": ["issue_id", "created_at"],
+          "columnNames": ["issue_id", "workspace_id", "created_at"],
           "composite": true,
           "constraint": false,
-          "keyName": "comment_issue_id_created_at_index",
+          "keyName": "comment_issue_id_workspace_id_created_at_index",
           "primary": false,
           "unique": false
         },
@@ -1832,14 +1832,6 @@
           "referencedTableName": "public.workspace_member",
           "deleteRule": "set null"
         },
-        "comment_issue_id_foreign": {
-          "columnNames": ["issue_id"],
-          "constraintName": "comment_issue_id_foreign",
-          "localTableName": "public.comment",
-          "referencedColumnNames": ["id"],
-          "referencedTableName": "public.issue",
-          "deleteRule": "cascade"
-        },
         "comment_last_modified_by_id_foreign": {
           "columnNames": ["last_modified_by_id"],
           "constraintName": "comment_last_modified_by_id_foreign",
@@ -1855,6 +1847,14 @@
           "referencedColumnNames": ["id"],
           "referencedTableName": "public.workspace",
           "deleteRule": "cascade"
+        },
+        "comment_workspace_issue_foreign": {
+          "columnNames": ["issue_id", "workspace_id"],
+          "constraintName": "comment_workspace_issue_foreign",
+          "localTableName": "public.comment",
+          "referencedColumnNames": ["id", "workspace_id"],
+          "referencedTableName": "public.issue",
+          "deleteRule": "cascade"
         }
       },
       "comment": null,
@@ -1866,14 +1866,6 @@
           "roles": ["authenticated"],
           "using": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid",
           "check": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid"
-        },
-        {
-          "name": "comment_issue_scope",
-          "command": "all",
-          "type": "restrictive",
-          "roles": ["authenticated"],
-          "using": "exists (select 1 from public.issue\n  where issue.id = comment.issue_id and issue.workspace_id = comment.workspace_id)",
-          "check": "exists (select 1 from public.issue\n  where issue.id = comment.issue_id and issue.workspace_id = comment.workspace_id)"
         }
       ],
       "rlsEnabled": true
@@ -3295,6 +3287,14 @@
           "unique": false
         },
         {
+          "columnNames": ["workspace_id", "id"],
+          "composite": true,
+          "constraint": true,
+          "keyName": "issue_workspace_id_id_unique",
+          "primary": false,
+          "unique": true
+        },
+        {
           "columnNames": ["workspace_id"],
           "composite": false,
           "constraint": false,
@@ -3548,7 +3548,7 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
+          "default": null,
           "comment": null,
           "collation": null,
           "enumItems": [],
@@ -3557,18 +3557,18 @@
       },
       "indexes": [
         {
-          "columnNames": ["issue_id", "label_id"],
+          "columnNames": ["issue_id", "workspace_id", "label_id"],
           "composite": true,
           "constraint": true,
-          "keyName": "issue_label_issue_id_label_id_unique",
+          "keyName": "issue_label_issue_id_workspace_id_label_id_unique",
           "primary": false,
           "unique": true
         },
         {
-          "columnNames": ["label_id"],
-          "composite": false,
+          "columnNames": ["label_id", "workspace_id"],
+          "composite": true,
           "constraint": false,
-          "keyName": "issue_label_label_id_index",
+          "keyName": "issue_label_label_id_workspace_id_index",
           "primary": false,
           "unique": false
         },
@@ -3607,28 +3607,28 @@
         }
       ],
       "foreignKeys": {
-        "issue_label_issue_id_foreign": {
-          "columnNames": ["issue_id"],
-          "constraintName": "issue_label_issue_id_foreign",
-          "localTableName": "public.issue_label",
-          "referencedColumnNames": ["id"],
-          "referencedTableName": "public.issue",
-          "deleteRule": "cascade"
-        },
-        "issue_label_label_id_foreign": {
-          "columnNames": ["label_id"],
-          "constraintName": "issue_label_label_id_foreign",
-          "localTableName": "public.issue_label",
-          "referencedColumnNames": ["id"],
-          "referencedTableName": "public.label",
-          "deleteRule": "cascade"
-        },
         "issue_label_workspace_id_foreign": {
           "columnNames": ["workspace_id"],
           "constraintName": "issue_label_workspace_id_foreign",
           "localTableName": "public.issue_label",
           "referencedColumnNames": ["id"],
           "referencedTableName": "public.workspace",
+          "deleteRule": "cascade"
+        },
+        "issue_label_workspace_issue_foreign": {
+          "columnNames": ["issue_id", "workspace_id"],
+          "constraintName": "issue_label_workspace_issue_foreign",
+          "localTableName": "public.issue_label",
+          "referencedColumnNames": ["id", "workspace_id"],
+          "referencedTableName": "public.issue",
+          "deleteRule": "cascade"
+        },
+        "issue_label_workspace_label_foreign": {
+          "columnNames": ["label_id", "workspace_id"],
+          "constraintName": "issue_label_workspace_label_foreign",
+          "localTableName": "public.issue_label",
+          "referencedColumnNames": ["id", "workspace_id"],
+          "referencedTableName": "public.label",
           "deleteRule": "cascade"
         }
       },
@@ -3641,14 +3641,6 @@
           "roles": ["authenticated"],
           "using": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid",
           "check": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid"
-        },
-        {
-          "name": "issue_label_workspace_scope",
-          "command": "all",
-          "type": "restrictive",
-          "roles": ["authenticated"],
-          "using": "\n  exists (select 1 from public.issue\n    where issue.id = issue_label.issue_id and issue.workspace_id = issue_label.workspace_id)\n  and exists (select 1 from public.label\n    where label.id = issue_label.label_id and label.workspace_id = issue_label.workspace_id)",
-          "check": "\n  exists (select 1 from public.issue\n    where issue.id = issue_label.issue_id and issue.workspace_id = issue_label.workspace_id)\n  and exists (select 1 from public.label\n    where label.id = issue_label.label_id and label.workspace_id = issue_label.workspace_id)"
         }
       ],
       "rlsEnabled": true
@@ -4113,6 +4105,14 @@
           "constraint": true,
           "keyName": "label_pkey",
           "primary": true,
+          "unique": true
+        },
+        {
+          "columnNames": ["workspace_id", "id"],
+          "composite": true,
+          "constraint": true,
+          "keyName": "label_workspace_id_id_unique",
+          "primary": false,
           "unique": true
         },
         {

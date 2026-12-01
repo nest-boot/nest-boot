@@ -13,21 +13,9 @@ import { mixinAudit } from '@/app/common/utils/mixin-audit.util.js';
 import { createDeleteFileReferencesTrigger } from '@/app/file/utils/create-delete-file-references-trigger.util.js';
 import { Issue } from '@/app/issue/entities/issue.entity.js';
 
-const issueMatchesWorkspace = `exists (select 1 from public.issue
-  where issue.id = comment.issue_id and issue.workspace_id = comment.workspace_id)`;
-
 @ObjectType()
 @Entity({
   triggers: [createDeleteFileReferencesTrigger()],
-  policies: [
-    {
-      name: 'comment_issue_scope',
-      type: 'restrictive',
-      roles: ['authenticated'],
-      using: issueMatchesWorkspace,
-      check: issueMatchesWorkspace,
-    },
-  ],
 })
 @Index({ properties: ['issue', 'createdAt'] })
 export class Comment extends mixinWorkspace(mixinAudit(BaseEntity)) {
@@ -35,6 +23,15 @@ export class Comment extends mixinWorkspace(mixinAudit(BaseEntity)) {
   @Property({ type: t.text })
   body!: string;
 
-  @ManyToOne(() => Issue, { ref: true, deleteRule: 'cascade' })
+  @ManyToOne(() => Issue, {
+    ref: true,
+    joinColumns: ['issue_id', 'workspace_id'],
+    columnTypes: ['uuid', 'uuid'],
+    referencedColumnNames: ['id', 'workspace_id'],
+    ownColumns: ['issue_id'],
+    foreignKeyName: 'comment_workspace_issue_foreign',
+    deleteRule: 'cascade',
+    updateRule: 'no action',
+  })
   issue!: Ref<Issue>;
 }

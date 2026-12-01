@@ -3,6 +3,7 @@ import {
   type FilterQuery,
   LoadStrategy,
   LockMode,
+  raw,
 } from '@mikro-orm/core';
 import type { SqlEntityManager } from '@mikro-orm/sql';
 import {
@@ -144,8 +145,11 @@ export class IssueService {
       authorize('read', IssueLabel);
       const issueIds = (this.em as SqlEntityManager)
         .createQueryBuilder(IssueLabelAssignment)
-        .select('issue')
-        .where({ workspace: workspaceId, label: labelId })
+        .select(raw('issue_id'))
+        .where({
+          workspace: workspaceId,
+          label: { id: labelId, workspace: workspaceId },
+        })
         .toRaw();
       where.id = { $in: issueIds };
     }

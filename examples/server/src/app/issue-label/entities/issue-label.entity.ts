@@ -8,6 +8,7 @@ import { mixinAudit } from '@/app/common/utils/mixin-audit.util.js';
 
 @ObjectType()
 @Entity({ tableName: 'label' })
+@Unique({ properties: ['workspace', 'id'] })
 @Unique({ properties: ['workspace', 'name'] })
 export class IssueLabel extends mixinWorkspace(mixinAudit(BaseEntity)) {
   @Field(() => String)
