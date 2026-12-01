@@ -83,10 +83,10 @@
     "typescript": "^6.0.0"
   },
   "devDependencies": {
-    "@mikro-orm/core": "7.2.0",
-    "@mikro-orm/decorators": "7.2.0",
-    "@mikro-orm/postgresql": "7.2.0",
-    "@mikro-orm/sql": "7.2.0",
+    "@mikro-orm/core": "7.2.13",
+    "@mikro-orm/decorators": "7.2.13",
+    "@mikro-orm/postgresql": "7.2.13",
+    "@mikro-orm/sql": "7.2.13",
     "@nest-boot/tsconfig": "workspace:^",
     "@types/lodash-es": "^4.17.12",
     "@types/node": "^24.0.0",

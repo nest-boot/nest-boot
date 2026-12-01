@@ -5,9 +5,11 @@ import {
   t,
 } from "@mikro-orm/core";
 import { Entity, PrimaryKey, Property } from "@mikro-orm/decorators/legacy";
+import { Field, ID, ObjectType } from "@nest-boot/graphql";
 import { v7 as uuidv7 } from "uuid";
 
 /** Application-generated UUIDv7 identity with PostgreSQL-managed timestamps. */
+@ObjectType({ isAbstract: true })
 @Entity({
   abstract: true,
   triggers: [
@@ -21,9 +23,11 @@ import { v7 as uuidv7 } from "uuid";
   ],
 })
 export abstract class BaseEntity extends MikroOrmBaseEntity {
+  @Field(() => ID)
   @PrimaryKey({ type: t.uuid, onCreate: () => uuidv7() })
   id: Opt<string> = uuidv7();
 
+  @Field(() => Date)
   @Property({
     type: t.datetime,
     length: 3,
@@ -31,6 +35,7 @@ export abstract class BaseEntity extends MikroOrmBaseEntity {
   })
   createdAt!: Opt<Date>;
 
+  @Field(() => Date)
   @Property({
     type: t.datetime,
     length: 3,

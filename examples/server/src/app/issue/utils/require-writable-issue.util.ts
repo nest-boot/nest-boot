@@ -23,7 +23,7 @@ export async function requireWritableIssue(
   if (!issue) {
     throw new NotFoundException('Issue not found');
   }
-  if (issue.archivedAt || issue.deletedAt) {
+  if (issue.archivedAt || issue.trashedAt) {
     throw new ConflictException('Restore this issue before editing it');
   }
   return issue;

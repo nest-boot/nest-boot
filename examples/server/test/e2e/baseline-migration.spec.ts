@@ -254,13 +254,6 @@ it('builds the current example schema from ordered migrations and can roll back 
         )
       ).rows,
     ).toEqual([{ project: null }]);
-    expect(
-      (
-        await fixture.pool.query<{ extname: string }>(
-          "select extname from pg_extension where extname in ('uuid-ossp', 'pgcrypto') order by extname",
-        )
-      ).rows.map(({ extname }) => extname),
-    ).toEqual(['pgcrypto', 'uuid-ossp']);
 
     expect(await orm.migrator.up()).toHaveLength(2);
     expect(await orm.schema.getUpdateSchemaSQL({ wrap: false })).toBe('');

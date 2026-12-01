@@ -157,17 +157,17 @@ describe("Database health HTTP integration", () => {
 
   it("bounds a stalled database query, shares it across HTTP probes, and recovers", async () => {
     const { connection, probe } = await createApp();
-    const client = await connection.getNativeClient();
-    const query = client.query.bind(client);
+    const kysely = connection.getClient();
+    const executeQuery = kysely.executeQuery.bind(kysely);
     let release!: () => void;
     const pending = new Promise<void>((resolve) => {
       release = resolve;
     });
     const querySpy = vi
-      .spyOn(client, "query")
+      .spyOn(kysely, "executeQuery")
       .mockImplementationOnce(async (...args) => {
         await pending;
-        return await query(...args);
+        return await executeQuery(...args);
       });
     try {
       for (let attempt = 0; attempt < 2; attempt++) {

@@ -16,5 +16,5 @@ export const issueConnectionDefinition = new ConnectionBuilder(Issue)
     filterable: false,
   })
   .addField({ field: 'archivedAt', type: 'date', filterable: true })
-  .addField({ field: 'deletedAt', type: 'date', filterable: true })
+  .addField({ field: 'trashedAt', type: 'date', filterable: true })
   .build();

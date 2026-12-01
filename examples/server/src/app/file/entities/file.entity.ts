@@ -1,19 +1,13 @@
-import { type Opt, type Ref, t } from '@mikro-orm/core';
-import {
-  Entity,
-  Index,
-  ManyToOne,
-  Property,
-  Unique,
-} from '@mikro-orm/decorators/legacy';
-import { Workspace, workspaceScopePolicy } from '@nest-boot/auth';
-import { Field, HideField, ID, Int, ObjectType } from '@nest-boot/graphql';
+import { type Opt, t } from '@mikro-orm/core';
+import { Entity, Index, Property, Unique } from '@mikro-orm/decorators/legacy';
+import { mixinWorkspace } from '@nest-boot/auth';
+import { BaseEntity } from '@nest-boot/database';
+import { Field, HideField, Int, ObjectType } from '@nest-boot/graphql';
 
-import { Audited } from '@/app/common/entities/audited.entity.js';
+import { mixinAudit } from '@/app/common/utils/mixin-audit.util.js';
 
 @ObjectType()
 @Entity({
-  policies: [workspaceScopePolicy()],
   triggers: [
     {
       name: 'enqueue_file_deletion',
@@ -27,10 +21,7 @@ import { Audited } from '@/app/common/entities/audited.entity.js';
 })
 @Index({ properties: ['workspace', 'createdAt'] })
 @Unique({ properties: ['storageKey'] })
-export class File extends Audited {
-  @Field(() => ID)
-  declare id: Opt<string>;
-
+export class File extends mixinWorkspace(mixinAudit(BaseEntity)) {
   @Field(() => String)
   @Property({ type: t.text })
   filename!: string;
@@ -60,13 +51,4 @@ export class File extends Audited {
   @HideField()
   @Property({ type: t.text, hidden: true })
   storageKey!: string;
-
-  @ManyToOne(() => Workspace, { ref: true, deleteRule: 'cascade' })
-  workspace!: Ref<Workspace>;
-
-  @Field(() => Date)
-  declare createdAt: Opt<Date>;
-
-  @Field(() => Date)
-  declare updatedAt: Opt<Date>;
 }

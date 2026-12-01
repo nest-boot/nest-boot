@@ -10,7 +10,7 @@ export class IssueConnectionArgs
   includeArchived = false;
 
   @Field(() => Boolean, { defaultValue: false })
-  includeDeleted = false;
+  includeTrashed = false;
 
   @Field(() => String, {
     nullable: true,

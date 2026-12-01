@@ -582,7 +582,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
             id: home.projectId,
             name: 'Workspace release',
             archivedAt: null,
-            deletedAt: null,
+            trashedAt: null,
           },
         ],
         nextCursor: null,
@@ -747,7 +747,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       expect.objectContaining({
         id: home.issueId,
         archivedAt: null,
-        deletedAt: null,
+        trashedAt: null,
       }),
     ]);
     const projectLifecycle = await runTools(
@@ -763,10 +763,10 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       { id: home.projectId },
       expect.objectContaining({
         id: home.projectId,
-        deletedAt: expect.any(String),
+        trashedAt: expect.any(String),
       }),
       { id: home.projectId },
-      expect.objectContaining({ id: home.projectId, deletedAt: null }),
+      expect.objectContaining({ id: home.projectId, trashedAt: null }),
     ]);
     const projectChanges = await runTools(
       [
@@ -795,7 +795,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
             id: home.projectId,
             name: 'Release planning',
             archivedAt: expect.any(String),
-            deletedAt: null,
+            trashedAt: null,
           },
         ],
         nextCursor: null,
@@ -839,7 +839,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     };
     const foreignScope = { ...ownerScope, workspaceId: foreign.id };
     const fields =
-      'id instructions member { id } createdBy { id } updatedBy { id }';
+      'id instructions member { id } createdBy { id } lastModifiedBy { id }';
     const create = `mutation ($input: CreateAgentSkillInput!) { createAgentSkill(input: $input) { ${fields} } }`;
     const update = `mutation ($id: ID!, $input: UpdateAgentSkillInput!) { updateAgentSkill(id: $id, input: $input) { ${fields} } }`;
     const remove = 'mutation ($id: ID!) { deleteAgentSkill(id: $id) }';
@@ -867,7 +867,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       id: personalId,
       member: { id: member.id },
       createdBy: { id: member.id },
-      updatedBy: { id: member.id },
+      lastModifiedBy: { id: member.id },
       instructions: personalInput.instructions,
     });
 
@@ -998,7 +998,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       cookies: contributor.cookies,
       workspaceId: workspace.id,
     };
-    const audit = 'createdBy { id } updatedBy { id }';
+    const audit = 'createdBy { id } lastModifiedBy { id }';
     const [{ id: stateId }] = await workspaceStates(contributorScope);
     const currentMember = await gql(
       'query { currentWorkspaceMember { id } }',
@@ -1008,11 +1008,11 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     const ownerId = currentMember.body.data.currentWorkspaceMember.id as string;
     const initialAudit = {
       createdBy: { id: member.id },
-      updatedBy: { id: member.id },
+      lastModifiedBy: { id: member.id },
     };
     const changedAudit = {
       createdBy: { id: member.id },
-      updatedBy: { id: ownerId },
+      lastModifiedBy: { id: ownerId },
     };
 
     const project = await gql(
@@ -1050,15 +1050,15 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expectNoGraphQLErrors(edited);
     expect(edited.body.data.updateIssue).toEqual(changedAudit);
 
-    const lifecycle = 'archivedAt archivedBy { id } deletedAt deletedBy { id }';
+    const lifecycle = 'archivedAt archivedBy { id } trashedAt trashedBy { id }';
     const archive = `mutation { archiveIssue(id: "${issueId}") { ${lifecycle} } }`;
     const archived = await gql(archive, contributorScope);
     expectNoGraphQLErrors(archived);
     expect(archived.body.data.archiveIssue).toEqual({
       archivedAt: expect.any(String),
       archivedBy: { id: member.id },
-      deletedAt: null,
-      deletedBy: null,
+      trashedAt: null,
+      trashedBy: null,
     });
     const repeatedArchive = await gql(archive, ownerScope);
     expectNoGraphQLErrors(repeatedArchive);
@@ -1075,8 +1075,8 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expect(trashed.body.data.issue).toEqual({
       ...changedAudit,
       ...archived.body.data.archiveIssue,
-      deletedAt: expect.any(String),
-      deletedBy: { id: ownerId },
+      trashedAt: expect.any(String),
+      trashedBy: { id: ownerId },
     });
     const restoredIssue = await gql(
       `mutation { unarchiveIssue(id: "${issueId}") { ${lifecycle} } }`,
@@ -1086,11 +1086,11 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expect(restoredIssue.body.data.unarchiveIssue).toEqual({
       archivedAt: null,
       archivedBy: null,
-      deletedAt: null,
-      deletedBy: null,
+      trashedAt: null,
+      trashedBy: null,
     });
 
-    const deletion = 'deletedAt deletedBy { id }';
+    const deletion = 'trashedAt trashedBy { id }';
     expectNoGraphQLErrors(
       await gql(`mutation { deleteProject(id: "${projectId}") }`, ownerScope),
     );
@@ -1100,8 +1100,8 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     );
     expectNoGraphQLErrors(deleted);
     expect(deleted.body.data.project).toEqual({
-      deletedAt: expect.any(String),
-      deletedBy: { id: ownerId },
+      trashedAt: expect.any(String),
+      trashedBy: { id: ownerId },
     });
     const restored = await gql(
       `mutation { unarchiveProject(id: "${projectId}") { ${audit} ${deletion} } }`,
@@ -1110,8 +1110,8 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expectNoGraphQLErrors(restored);
     expect(restored.body.data.unarchiveProject).toEqual({
       ...changedAudit,
-      deletedAt: null,
-      deletedBy: null,
+      trashedAt: null,
+      trashedBy: null,
     });
 
     expectNoGraphQLErrors(await gql(archive, contributorScope));
@@ -1125,11 +1125,11 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expectNoGraphQLErrors(result);
     expect(result.body.data.issue).toEqual({
       createdBy: null,
-      updatedBy: null,
+      lastModifiedBy: null,
       archivedAt: expect.any(String),
       archivedBy: null,
-      deletedAt: expect.any(String),
-      deletedBy: null,
+      trashedAt: expect.any(String),
+      trashedBy: null,
     });
   });
 
@@ -4531,10 +4531,10 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expectNoGraphQLErrors(clearNote);
     expect(
       await migrationOrm.em.execute(
-        'select updated_by_id from issue where id = ?',
+        'select last_modified_by_id from issue where id = ?',
         [ownerId],
       ),
-    ).toEqual([{ updated_by_id: editor.memberId }]);
+    ).toEqual([{ last_modified_by_id: editor.memberId }]);
     expectNoGraphQLErrors(await patch(noteId, 'note'));
     const remove = await run(
       'mutation($id:ID!) { deleteCustomFieldDefinition(id:$id) }',
@@ -4662,7 +4662,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
         'insert into issue_label (id, issue_id, label_id, workspace_id) values (?, ?, ?, ?)',
         [uuidv7(), issueId, foreignId, alpha.id],
       ),
-    ).rejects.toThrow(/row.level security/i);
+    ).rejects.toThrow(/issue_label_workspace_label_foreign/i);
 
     const update = await gql(
       'mutation ($id: ID!, $input: UpdateLabelInput!) { updateLabel(id: $id, input: $input) { color } }',
@@ -5704,7 +5704,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     const change = { id: projectId, input: { name: 'Updated launch' } };
     expectNoGraphQLErrors(await gql(edit, { ...scope, variables: change }));
     const archive =
-      'mutation ($id: ID!) { archiveProject(id: $id) { archivedAt archivedBy { id } deletedAt } }';
+      'mutation ($id: ID!) { archiveProject(id: $id) { archivedAt archivedBy { id } trashedAt } }';
     expect(
       (await gql(archive, { ...outside, variables: { id: projectId } })).body
         .errors?.[0].extensions.code,
@@ -5717,7 +5717,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expect(archived.body.data.archiveProject).toEqual({
       archivedAt: expect.any(String),
       archivedBy: { id: expect.any(String) },
-      deletedAt: null,
+      trashedAt: null,
     });
     expect(
       (await gql(edit, { ...scope, variables: change })).body.errors?.[0]
@@ -5733,7 +5733,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       all: { count: 1 },
     });
     const restored = await gql(
-      'mutation ($id: ID!) { unarchiveProject(id: $id) { archivedAt deletedAt issues(first: 10) { edges { node { id } } } } }',
+      'mutation ($id: ID!) { unarchiveProject(id: $id) { archivedAt trashedAt issues(first: 10) { edges { node { id } } } } }',
       {
         ...scope,
         variables: { id: projectId },
@@ -5742,7 +5742,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expectNoGraphQLErrors(restored);
     expect(restored.body.data.unarchiveProject).toEqual({
       archivedAt: null,
-      deletedAt: null,
+      trashedAt: null,
       issues: { edges: [{ node: { id: issueId } }] },
     });
   });
@@ -6021,7 +6021,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     const archive =
       'mutation ($id: ID!) { archiveIssue(id: $id) { archivedAt } }';
     const restore =
-      'mutation ($id: ID!) { unarchiveIssue(id: $id) { id archivedAt deletedAt state { id } project { id } } }';
+      'mutation ($id: ID!) { unarchiveIssue(id: $id) { id archivedAt trashedAt state { id } project { id } } }';
     const trash = 'mutation ($id: ID!) { deleteIssue(id: $id) }';
     const purge =
       'mutation ($id: ID!) { deleteIssue(id: $id, permanentlyDelete: true) }';
@@ -6047,20 +6047,20 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     const list = (
       variables: {
         includeArchived?: boolean;
-        includeDeleted?: boolean;
+        includeTrashed?: boolean;
         filter?: object;
         first?: number;
       } = {},
       scope = options,
     ) =>
       gql(
-        'query ($includeArchived: Boolean! = false, $includeDeleted: Boolean! = false, $filter: IssueFilter, $first: Int = 30) { issues(includeArchived: $includeArchived, includeDeleted: $includeDeleted, filter: $filter, first: $first) { edges { node { id } } } issuesCount(includeArchived: $includeArchived, includeDeleted: $includeDeleted, filter: $filter) { count precision } }',
+        'query ($includeArchived: Boolean! = false, $includeTrashed: Boolean! = false, $filter: IssueFilter, $first: Int = 30) { issues(includeArchived: $includeArchived, includeTrashed: $includeTrashed, filter: $filter, first: $first) { edges { node { id } } } issuesCount(includeArchived: $includeArchived, includeTrashed: $includeTrashed, filter: $filter) { count precision } }',
         { ...scope, variables },
       );
     const includeArchived = { includeArchived: true };
-    const includeDeleted = { includeDeleted: true };
-    const deletedFilter = { filter: { deletedAt: { $ne: null } } };
-    const trashView = { ...includeDeleted, ...deletedFilter };
+    const includeTrashed = { includeTrashed: true };
+    const deletedFilter = { filter: { trashedAt: { $ne: null } } };
+    const trashView = { ...includeTrashed, ...deletedFilter };
     const node = { node: { id } };
     expect((await list()).body.data.issues.edges).toEqual([]);
     expect((await list(includeArchived)).body.data.issues.edges).toEqual([
@@ -6109,7 +6109,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expect(restored.body.data.unarchiveIssue).toEqual({
       id,
       archivedAt: null,
-      deletedAt: null,
+      trashedAt: null,
       state: { id: stateId },
       project: { id: projectId },
     });
@@ -6135,8 +6135,8 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     for (const [visibility, ids] of [
       [{}, [activeId]],
       [includeArchived, [activeId, archivedId]],
-      [includeDeleted, [activeId, id]],
-      [{ ...includeArchived, ...includeDeleted }, [activeId, archivedId, id]],
+      [includeTrashed, [activeId, id]],
+      [{ ...includeArchived, ...includeTrashed }, [activeId, archivedId, id]],
       [deletedFilter, []],
       [trashView, [id]],
     ] as const) {
@@ -6153,7 +6153,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       ).toEqual([...ids].sort());
     }
     const projectTrash = await gql(
-      'query ($id: ID!, $filter: IssueFilter!) { project(id: $id) { issues(first: 1, includeDeleted: true, filter: $filter) { edges { node { id } } } } }',
+      'query ($id: ID!, $filter: IssueFilter!) { project(id: $id) { issues(first: 1, includeTrashed: true, filter: $filter) { edges { node { id } } } } }',
       { ...options, variables: { id: projectId, ...deletedFilter } },
     );
     expectNoGraphQLErrors(projectTrash);
@@ -6165,7 +6165,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     await migrationOrm.em
       .getConnection()
       .execute(
-        "update issue set deleted_at = now() - interval '31 days' where id = ?",
+        "update issue set trashed_at = now() - interval '31 days' where id = ?",
         [expiredId],
       );
     const expired = await gql(restore, {
@@ -6212,7 +6212,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     const options = { ...scope, variables: { id } };
     const trash = 'mutation ($id: ID!) { deleteProject(id: $id) }';
     const restore =
-      'mutation ($id: ID!) { unarchiveProject(id: $id) { deletedAt issues(first: 1) { edges { node { id } } } } }';
+      'mutation ($id: ID!) { unarchiveProject(id: $id) { trashedAt issues(first: 1) { edges { node { id } } } } }';
     for (const operation of [trash, restore]) {
       const denied = await gql(operation, {
         ...options,
@@ -6222,14 +6222,14 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     }
     expectNoGraphQLErrors(await gql(trash, options));
     const visibility =
-      'query ($includeDeleted: Boolean!) { projects(first: 30, includeDeleted: $includeDeleted) { edges { node { id } } } projectsCount(includeDeleted: $includeDeleted) { count } }';
-    for (const [includeDeleted, ids] of [
+      'query ($includeTrashed: Boolean!) { projects(first: 30, includeTrashed: $includeTrashed) { edges { node { id } } } projectsCount(includeTrashed: $includeTrashed) { count } }';
+    for (const [includeTrashed, ids] of [
       [false, []],
       [true, [id]],
     ] as const) {
       const result = await gql(visibility, {
         ...scope,
-        variables: { includeDeleted },
+        variables: { includeTrashed },
       });
       expectNoGraphQLErrors(result);
       expect(result.body.data).toEqual({
@@ -6240,12 +6240,12 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     const restored = await gql(restore, options);
     expectNoGraphQLErrors(restored);
     expect(restored.body.data.unarchiveProject).toEqual({
-      deletedAt: null,
+      trashedAt: null,
       issues: { edges: [{ node: { id: issueId } }] },
     });
     expectNoGraphQLErrors(await gql(trash, options));
     await migrationOrm.em.execute(
-      "update project set deleted_at = now() - interval '31 days' where id = ?",
+      "update project set trashed_at = now() - interval '31 days' where id = ?",
       [id],
     );
     const expired = await gql(restore, options);

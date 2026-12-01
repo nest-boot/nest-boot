@@ -1,17 +1,11 @@
-import { type Ref, t } from '@mikro-orm/core';
-import { Entity, ManyToOne, Property } from '@mikro-orm/decorators/legacy';
-import { Workspace, workspaceScopePolicy } from '@nest-boot/auth';
+import { t } from '@mikro-orm/core';
+import { Entity, Property, Unique } from '@mikro-orm/decorators/legacy';
+import { mixinWorkspace } from '@nest-boot/auth';
 import { BaseEntity } from '@nest-boot/database';
 
-@Entity({ policies: [workspaceScopePolicy()] })
-export class IssueSequence extends BaseEntity {
-  @ManyToOne(() => Workspace, {
-    ref: true,
-    unique: true,
-    deleteRule: 'cascade',
-  })
-  workspace!: Ref<Workspace>;
-
+@Entity()
+@Unique({ properties: ['workspace'] })
+export class IssueSequence extends mixinWorkspace(BaseEntity) {
   @Property({ type: t.integer })
   lastNumber!: number;
 }

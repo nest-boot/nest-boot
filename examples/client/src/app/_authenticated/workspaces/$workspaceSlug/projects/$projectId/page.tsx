@@ -23,7 +23,7 @@ const projectQuery = graphql(`
       name
       description
       archivedAt
-      deletedAt
+      trashedAt
       issues(first: 30, after: $after) {
         edges {
           node {
@@ -106,14 +106,14 @@ function ProjectDetails({
           {!loading && !error && !project && <p>{t("not_found")}</p>}
           {project && (
             <>
-              {project.deletedAt && (
+              {project.trashedAt && (
                 <p role="status">{t("project_in_trash")}</p>
               )}
-              {!project.deletedAt && project.archivedAt && (
+              {!project.trashedAt && project.archivedAt && (
                 <p role="status">{t("project_archived")}</p>
               )}
               {!project.archivedAt &&
-                !project.deletedAt &&
+                !project.trashedAt &&
                 ability.can("update", "Project") &&
                 (editing ? (
                   <ProjectForm

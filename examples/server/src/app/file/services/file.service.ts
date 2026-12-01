@@ -170,7 +170,11 @@ export class FileService {
       authorize('update', file);
       return em.assign(
         file,
-        { ...input, updatedBy: getAuditActor(this.authContext) },
+        {
+          ...input,
+          lastModifiedAt: new Date(),
+          lastModifiedBy: getAuditActor(this.authContext),
+        },
         { ignoreUndefined: true },
       );
     });
@@ -270,7 +274,8 @@ export class FileService {
       size: stat.size,
       alt: input.alt ?? null,
       createdBy: actor,
-      updatedBy: actor,
+      lastModifiedAt: new Date(),
+      lastModifiedBy: actor,
     });
     em.persist(file);
     return file;

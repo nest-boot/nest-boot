@@ -1,22 +1,11 @@
-import {
-  AuthWorkspace,
-  AuthWorkspaceMember,
-  type Workspace,
-  WorkspaceMember,
-} from '@nest-boot/auth';
-import {
-  Args,
-  ID,
-  Mutation,
-  Parent,
-  Query,
-  ResolveField,
-  Resolver,
-} from '@nest-boot/graphql';
+import { AuthWorkspace, Can, type Workspace } from '@nest-boot/auth';
+import { Args, ID, Mutation, Query, Resolver } from '@nest-boot/graphql';
 import { Count } from '@nest-boot/graphql-connection';
 
 import { UuidIdPipe } from '@/app/common/pipes/uuid-id-pipe.js';
-import { SoftDeletableEntityResolver } from '@/app/common/resolvers/soft-deletable-entity.resolver.js';
+import { mixinArchiveResolver } from '@/app/common/utils/mixin-archive-resolver.util.js';
+import { mixinAuditResolver } from '@/app/common/utils/mixin-audit-resolver.util.js';
+import { mixinTrashResolver } from '@/app/common/utils/mixin-trash-resolver.util.js';
 
 import { CreateProjectInput } from '../dtos/create-project.input.js';
 import { ProjectConnection } from '../dtos/project.connection.js';
@@ -27,20 +16,14 @@ import { Project } from '../entities/project.entity.js';
 import { ProjectService } from '../services/project.service.js';
 
 @Resolver(() => Project)
-export class ProjectResolver extends SoftDeletableEntityResolver {
+export class ProjectResolver extends mixinTrashResolver(
+  mixinArchiveResolver(mixinAuditResolver()),
+) {
   constructor(private readonly projectService: ProjectService) {
     super();
   }
 
-  @ResolveField(() => WorkspaceMember, { nullable: true })
-  async archivedBy(
-    @Parent() project: Project,
-    @AuthWorkspace() workspace: Workspace | null,
-    @AuthWorkspaceMember() member: WorkspaceMember | null,
-  ) {
-    return await this.resolveActor(project.archivedBy, workspace, member);
-  }
-
+  @Can('read', Project)
   @Query(() => ProjectConnection)
   async projects(
     @AuthWorkspace() workspace: Workspace | null,
@@ -49,6 +32,7 @@ export class ProjectResolver extends SoftDeletableEntityResolver {
     return await this.projectService.list(workspace, args);
   }
 
+  @Can('read', Project)
   @Query(() => Count)
   async projectsCount(
     @AuthWorkspace() workspace: Workspace | null,
@@ -57,6 +41,7 @@ export class ProjectResolver extends SoftDeletableEntityResolver {
     return await this.projectService.count(workspace, args);
   }
 
+  @Can('read', Project)
   @Query(() => Project, { nullable: true })
   async project(
     @AuthWorkspace() workspace: Workspace | null,
@@ -65,6 +50,7 @@ export class ProjectResolver extends SoftDeletableEntityResolver {
     return await this.projectService.get(workspace, id);
   }
 
+  @Can('create', Project)
   @Mutation(() => Project)
   async createProject(
     @AuthWorkspace() workspace: Workspace | null,
@@ -73,6 +59,7 @@ export class ProjectResolver extends SoftDeletableEntityResolver {
     return await this.projectService.create(workspace, input);
   }
 
+  @Can('update', Project)
   @Mutation(() => Project)
   async updateProject(
     @AuthWorkspace() workspace: Workspace | null,
@@ -82,6 +69,7 @@ export class ProjectResolver extends SoftDeletableEntityResolver {
     return await this.projectService.update(workspace, id, input);
   }
 
+  @Can('update', Project)
   @Mutation(() => Project)
   async archiveProject(
     @AuthWorkspace() workspace: Workspace | null,
@@ -90,6 +78,7 @@ export class ProjectResolver extends SoftDeletableEntityResolver {
     return await this.projectService.archiveProject(workspace, id);
   }
 
+  @Can('delete', Project)
   @Mutation(() => ID)
   async deleteProject(
     @AuthWorkspace() workspace: Workspace | null,

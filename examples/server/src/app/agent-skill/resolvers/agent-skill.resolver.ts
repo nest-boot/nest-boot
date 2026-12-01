@@ -1,6 +1,7 @@
 import {
   AuthWorkspace,
   AuthWorkspaceMember,
+  Can,
   type Workspace,
   WorkspaceMember,
 } from '@nest-boot/auth';
@@ -15,7 +16,7 @@ import {
 } from '@nest-boot/graphql';
 
 import { UuidIdPipe } from '@/app/common/pipes/uuid-id-pipe.js';
-import { AuditedEntityResolver } from '@/app/common/resolvers/audited-entity.resolver.js';
+import { mixinAuditResolver } from '@/app/common/utils/mixin-audit-resolver.util.js';
 
 import { AgentSkillConnection } from '../dtos/agent-skill.connection.js';
 import { AgentSkillConnectionArgs } from '../dtos/agent-skill-connection.args.js';
@@ -25,11 +26,12 @@ import { AgentSkill } from '../entities/agent-skill.entity.js';
 import { AgentSkillService } from '../services/agent-skill.service.js';
 
 @Resolver(() => AgentSkill)
-export class AgentSkillResolver extends AuditedEntityResolver {
+export class AgentSkillResolver extends mixinAuditResolver() {
   constructor(private readonly agentSkillService: AgentSkillService) {
     super();
   }
 
+  @Can('read', AgentSkill)
   @Query(() => AgentSkillConnection)
   async agentSkills(
     @AuthWorkspace() workspace: Workspace | null,
@@ -38,6 +40,7 @@ export class AgentSkillResolver extends AuditedEntityResolver {
     return await this.agentSkillService.list(workspace, args);
   }
 
+  @Can('read', AgentSkill)
   @Query(() => AgentSkill, { nullable: true })
   async agentSkill(
     @AuthWorkspace() workspace: Workspace | null,
@@ -54,6 +57,7 @@ export class AgentSkillResolver extends AuditedEntityResolver {
     return skill.member?.id === member?.id ? member : null;
   }
 
+  @Can('create', AgentSkill)
   @Mutation(() => AgentSkill)
   async createAgentSkill(
     @AuthWorkspace() workspace: Workspace | null,
@@ -62,6 +66,7 @@ export class AgentSkillResolver extends AuditedEntityResolver {
     return await this.agentSkillService.create(workspace, input);
   }
 
+  @Can('update', AgentSkill)
   @Mutation(() => AgentSkill)
   async updateAgentSkill(
     @AuthWorkspace() workspace: Workspace | null,
@@ -71,6 +76,7 @@ export class AgentSkillResolver extends AuditedEntityResolver {
     return await this.agentSkillService.update(workspace, id, input);
   }
 
+  @Can('delete', AgentSkill)
   @Mutation(() => ID)
   async deleteAgentSkill(
     @AuthWorkspace() workspace: Workspace | null,

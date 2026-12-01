@@ -20,14 +20,14 @@ import { ProjectForm } from "./components/project-form";
 const projectPageQuery = graphql(`
   query WorkspaceProjects(
     $after: String
-    $includeDeleted: Boolean!
+    $includeTrashed: Boolean!
     $includeArchived: Boolean!
     $filter: ProjectFilter
   ) {
     projects(
       first: 30
       after: $after
-      includeDeleted: $includeDeleted
+      includeTrashed: $includeTrashed
       includeArchived: $includeArchived
       filter: $filter
     ) {
@@ -48,12 +48,12 @@ const projectPageQuery = graphql(`
 
 const projectsCountQuery = graphql(`
   query WorkspaceProjectCount(
-    $includeDeleted: Boolean!
+    $includeTrashed: Boolean!
     $includeArchived: Boolean!
     $filter: ProjectFilter
   ) {
     projectsCount(
-      includeDeleted: $includeDeleted
+      includeTrashed: $includeTrashed
       includeArchived: $includeArchived
       filter: $filter
     ) {
@@ -122,10 +122,10 @@ function WorkspaceProjects() {
   const [cursors, setCursors] = useState<Array<string | null>>([null]);
   const context = { headers: { "x-workspace": workspace.slug } };
   const filters = {
-    includeDeleted: trashOpen,
+    includeTrashed: trashOpen,
     includeArchived: archiveOpen,
     filter: trashOpen
-      ? { deletedAt: { $ne: null } }
+      ? { trashedAt: { $ne: null } }
       : archiveOpen
         ? { archivedAt: { $ne: null } }
         : null,

@@ -1,6 +1,7 @@
 import {
   AuthWorkspace,
   AuthWorkspaceMember,
+  Can,
   can,
   type Workspace,
   WorkspaceMember,
@@ -17,7 +18,10 @@ import {
 import { Count } from '@nest-boot/graphql-connection';
 
 import { UuidIdPipe } from '@/app/common/pipes/uuid-id-pipe.js';
-import { SoftDeletableEntityResolver } from '@/app/common/resolvers/soft-deletable-entity.resolver.js';
+import { mixinArchiveResolver } from '@/app/common/utils/mixin-archive-resolver.util.js';
+import { mixinAuditResolver } from '@/app/common/utils/mixin-audit-resolver.util.js';
+import { mixinTrashResolver } from '@/app/common/utils/mixin-trash-resolver.util.js';
+import { resolveWorkspaceMemberActor } from '@/app/common/utils/resolve-workspace-member-actor.util.js';
 import { File } from '@/app/file/entities/file.entity.js';
 import { FileMarkdownService } from '@/app/file/services/file-markdown.service.js';
 import { Project } from '@/app/project/entities/project.entity.js';
@@ -33,7 +37,9 @@ import { Issue } from '../entities/issue.entity.js';
 import { IssueService } from '../services/issue.service.js';
 
 @Resolver(() => Issue)
-export class IssueResolver extends SoftDeletableEntityResolver {
+export class IssueResolver extends mixinTrashResolver(
+  mixinArchiveResolver(mixinAuditResolver()),
+) {
   constructor(
     private readonly issueService: IssueService,
     private readonly fileMarkdownService: FileMarkdownService,
@@ -42,26 +48,12 @@ export class IssueResolver extends SoftDeletableEntityResolver {
   }
 
   @ResolveField(() => WorkspaceMember, { nullable: true })
-  async archivedBy(
-    @Parent() issue: Issue,
-    @AuthWorkspace() workspace: Workspace | null,
-    @AuthWorkspaceMember() member: WorkspaceMember | null,
-  ) {
-    return await this.resolveActor(issue.archivedBy, workspace, member);
-  }
-
-  @ResolveField(() => WorkspaceMember, { nullable: true })
   async assignee(
     @Parent() issue: Issue,
     @AuthWorkspace() workspace: Workspace | null,
     @AuthWorkspaceMember() member: WorkspaceMember | null,
   ) {
-    return await this.resolveActor(issue.assignee, workspace, member);
-  }
-
-  @ResolveField(() => Date, { nullable: true })
-  deletedAt(@Parent() issue: Issue): Date | null {
-    return issue.deletedAt;
+    return await resolveWorkspaceMemberActor(issue.assignee, workspace, member);
   }
 
   @ResolveField(() => String, { nullable: true })
@@ -93,6 +85,7 @@ export class IssueResolver extends SoftDeletableEntityResolver {
     return issue.project?.getEntity() ?? null;
   }
 
+  @Can('read', Issue)
   @Query(() => IssueConnection)
   async issues(
     @AuthWorkspace() workspace: Workspace | null,
@@ -101,6 +94,7 @@ export class IssueResolver extends SoftDeletableEntityResolver {
     return await this.issueService.listIssues(workspace, args);
   }
 
+  @Can('read', Issue)
   @Query(() => Count)
   async issuesCount(
     @AuthWorkspace() workspace: Workspace | null,
@@ -109,6 +103,7 @@ export class IssueResolver extends SoftDeletableEntityResolver {
     return await this.issueService.countIssues(workspace, args);
   }
 
+  @Can('read', Issue)
   @Query(() => Issue)
   async issue(
     @AuthWorkspace() workspace: Workspace | null,
@@ -117,6 +112,7 @@ export class IssueResolver extends SoftDeletableEntityResolver {
     return await this.issueService.getIssue(workspace, id);
   }
 
+  @Can('create', Issue)
   @Mutation(() => Issue)
   async createIssue(
     @AuthWorkspace() workspace: Workspace | null,
@@ -125,6 +121,7 @@ export class IssueResolver extends SoftDeletableEntityResolver {
     return await this.issueService.createIssue(workspace, input);
   }
 
+  @Can('update', Issue)
   @Mutation(() => Issue)
   async updateIssue(
     @AuthWorkspace() workspace: Workspace | null,
@@ -134,6 +131,7 @@ export class IssueResolver extends SoftDeletableEntityResolver {
     return await this.issueService.updateIssue(workspace, id, input);
   }
 
+  @Can('update', Issue)
   @Mutation(() => Issue)
   async moveIssue(
     @AuthWorkspace() workspace: Workspace | null,
@@ -143,6 +141,7 @@ export class IssueResolver extends SoftDeletableEntityResolver {
     return await this.issueService.moveIssue(workspace, id, input);
   }
 
+  @Can('update', Issue)
   @Mutation(() => Issue)
   async archiveIssue(
     @AuthWorkspace() workspace: Workspace | null,
@@ -151,6 +150,7 @@ export class IssueResolver extends SoftDeletableEntityResolver {
     return await this.issueService.archiveIssue(workspace, id);
   }
 
+  @Can('update', Issue)
   @Mutation(() => Issue)
   async unarchiveIssue(
     @AuthWorkspace() workspace: Workspace | null,
@@ -159,6 +159,7 @@ export class IssueResolver extends SoftDeletableEntityResolver {
     return await this.issueService.unarchiveIssue(workspace, id);
   }
 
+  @Can('delete', Issue)
   @Mutation(() => ID)
   async deleteIssue(
     @AuthWorkspace() workspace: Workspace | null,

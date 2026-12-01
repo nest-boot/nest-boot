@@ -47,10 +47,10 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
-    "@mikro-orm/core": "7.2.0",
-    "@mikro-orm/pglite": "7.2.0",
-    "@mikro-orm/postgresql": "7.2.0",
-    "@mikro-orm/sql": "7.2.0",
+    "@mikro-orm/core": "7.2.13",
+    "@mikro-orm/pglite": "7.2.13",
+    "@mikro-orm/postgresql": "7.2.13",
+    "@mikro-orm/sql": "7.2.13",
     "@nest-boot/database": "workspace:^",
     "@nest-boot/eslint": "workspace:^",
     "@nest-boot/graphql": "workspace:^",
@@ -76,8 +76,8 @@
     "vitest": "^5.1.1"
   },
   "peerDependencies": {
-    "@mikro-orm/core": "^7.2.0",
-    "@mikro-orm/sql": "^7.2.0",
+    "@mikro-orm/core": "^7.2.13",
+    "@mikro-orm/sql": "^7.2.13",
     "@nest-boot/database": "workspace:^",
     "@nest-boot/graphql": "workspace:^",
     "@nest-boot/request-context": "workspace:^",
