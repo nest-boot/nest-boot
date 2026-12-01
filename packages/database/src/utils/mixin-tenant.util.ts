@@ -39,7 +39,7 @@ export function mixinTenant<
   TBase extends EntityCtor<BaseEntity>,
   TTenant extends object,
   TProperty extends string = "tenant",
-  TPolicy extends false | TenantPolicyOptions | undefined = undefined,
+  TPolicy extends boolean | TenantPolicyOptions | undefined = undefined,
 >(
   base: TBase,
   options: MixinTenantOptions<TTenant, TProperty> & { policy?: TPolicy },
@@ -103,6 +103,14 @@ export function mixinTenant<
       "mixinTenant does not support property.unique; declare @Unique({ properties: [tenant] }) on the entity instead",
     );
   }
+  if (
+    relationOptions.default !== undefined ||
+    relationOptions.defaultRaw !== undefined
+  ) {
+    throw new TypeError(
+      "mixinTenant manages the session-backed default automatically and does not support default or defaultRaw",
+    );
+  }
 
   const explicitType = normalizeTenantColumnType(relationOptions.columnType);
   let cachedColumnType: TenantColumnType | undefined;
@@ -110,18 +118,17 @@ export function mixinTenant<
     (cachedColumnType ??= resolveEntityPrimaryKeyType(entity(), explicitType));
 
   const policyOptions: TenantPolicyOptions | undefined =
-    options.policy === false ? undefined : (options.policy ?? {});
+    options.policy === false
+      ? undefined
+      : options.policy === true || options.policy === undefined
+        ? {}
+        : options.policy;
   const variable = policyOptions
     ? (policyOptions.variable ?? DEFAULT_TENANT_VARIABLE)
     : undefined;
 
-  const defaultPolicyType: NonNullable<PolicyDef["type"]> =
-    policyOptions &&
-    hasInheritedPermissivePolicy(
-      base,
-      policyOptions.command ?? "all",
-      policyOptions.roles ?? ["authenticated"],
-    )
+  const policyType: NonNullable<PolicyDef["type"]> =
+    policyOptions && hasInheritedPermissivePolicy(base)
       ? "restrictive"
       : "permissive";
   const policies = policyOptions
@@ -129,51 +136,34 @@ export function mixinTenant<
         buildTenantPolicy(
           propertyName,
           resolveColumnType,
-          defaultPolicyType,
+          policyType,
           policyOptions,
         ),
       ]
     : [];
 
-  const createTrigger = (
-    resolveDefaultExpression: () => string,
-  ): TriggerDef<Record<string, unknown>> => ({
-    name: `set_${propertyName}`,
-    timing: "before",
-    events: ["insert"],
-    body: (columns) => {
-      if (
-        !Object.hasOwn(columns, propertyName) ||
-        typeof columns[propertyName] !== "string" ||
-        !columns[propertyName]
-      ) {
-        throw new TypeError(
-          `Tenant trigger requires a mapped column for property: ${propertyName}`,
-        );
-      }
-      const column = columns[propertyName].replaceAll('"', '""');
-      return `if new."${column}" is null then new."${column}" := ${resolveDefaultExpression()}; end if; return new;`;
-    },
-  });
-
-  const customDefaultRaw = relationOptions.defaultRaw;
-  const triggers =
-    customDefaultRaw !== undefined
-      ? [
-          createTrigger(() =>
-            typeof customDefaultRaw === "string"
-              ? customDefaultRaw
-              : customDefaultRaw.sql,
-          ),
-        ]
-      : variable
-        ? [
-            createTrigger(
-              () =>
-                `nullif(current_setting('${variable}', true), '')::${resolveColumnType()}`,
-            ),
-          ]
-        : [];
+  const triggers: TriggerDef<Record<string, unknown>>[] = variable
+    ? [
+        {
+          name: `set_${propertyName}`,
+          timing: "before",
+          events: ["insert"],
+          body: (columns) => {
+            if (
+              !Object.hasOwn(columns, propertyName) ||
+              typeof columns[propertyName] !== "string" ||
+              !columns[propertyName]
+            ) {
+              throw new TypeError(
+                `Tenant trigger requires a mapped column for property: ${propertyName}`,
+              );
+            }
+            const column = columns[propertyName].replaceAll('"', '""');
+            return `if new."${column}" is null then new."${column}" := nullif(current_setting('${variable}', true), '')::${resolveColumnType()}; end if; return new;`;
+          },
+        },
+      ]
+    : [];
 
   const baseName = `${base.name}WithTenant`;
   const schema = defineEntity({
@@ -182,17 +172,15 @@ export function mixinTenant<
     extends: base,
     properties: {
       [propertyName]: () => {
-        const defaultRaw =
-          relationOptions.defaultRaw ??
-          (variable
-            ? (() => {
-                const columnType = resolveColumnType();
-                const setting = `NULLIF(current_setting('${variable}'::text, true), ''::text)`;
-                return columnType === "text"
-                  ? setting
-                  : `(${setting})::${columnType}`;
-              })()
-            : undefined);
+        const defaultRaw = variable
+          ? (() => {
+              const columnType = resolveColumnType();
+              const setting = `NULLIF(current_setting('${variable}'::text, true), ''::text)`;
+              return columnType === "text"
+                ? setting
+                : `(${setting})::${columnType}`;
+            })()
+          : undefined;
         return {
           kind: ReferenceKind.MANY_TO_ONE,
           entity,

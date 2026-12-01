@@ -36,18 +36,15 @@ describe("mixinWorkspace", () => {
     );
   });
 
-  it("supports custom decorators, property overrides, and policy overrides", () => {
+  it("supports custom decorators, property overrides, and automatic restrictive composition", () => {
     const decorator = vi.fn();
-    const Mixed = mixinWorkspace(BaseEntity, {
+    const First = mixinWorkspace(BaseEntity);
+    const Mixed = mixinWorkspace(First, {
       property: {
         deleteRule: "restrict",
         fieldName: "ws_id",
       },
       decorators: [decorator],
-      policy: {
-        type: "restrictive",
-        roles: ["authenticated", "anonymous"],
-      },
     });
 
     const schema = EntitySchema.REGISTRY.get(Mixed);
@@ -61,7 +58,8 @@ describe("mixinWorkspace", () => {
     const [policy] = schema?.meta.policies ?? [];
     expect(policy).toMatchObject({
       type: "restrictive",
-      roles: ["authenticated", "anonymous"],
+      command: "all",
+      roles: ["authenticated"],
     });
     const using = policy.using as PolicyCallback<Record<string, unknown>>;
     expect(using({ workspace: "workspace_id" } as never, {} as never)).toBe(

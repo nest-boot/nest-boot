@@ -571,17 +571,17 @@ export class PrivateNote extends mixinWorkspaceMember(
 Each mixin requires a `BaseEntity` subclass and accepts `property` (single-column
 `ManyToOne` overrides such as `fieldName`, `deleteRule`, or
 `createForeignKeyConstraint: false`), `decorators` (such as GraphQL `Field()` /
-`HideField()`), and `policy` overrides (or `policy: false`). For same-scope child
-relations, `@UserManyToOne()`, `@WorkspaceManyToOne()`, and
-`@WorkspaceMemberManyToOne()` (built on `@TenantManyToOne()`) declare composite foreign
-keys sharing the scope column against the target's `UNIQUE (tenant_id, id)` constraint.
+`HideField()`), and `policy` (`boolean`, defaulting to `true`; pass `policy: false` to
+disable the built-in RLS policy). For same-scope child relations, `@UserManyToOne()`,
+`@WorkspaceManyToOne()`, and `@WorkspaceMemberManyToOne()` (built on
+`@TenantManyToOne()`) declare composite foreign keys sharing the scope column against the
+target's `UNIQUE (tenant_id, id)` constraint.
 
 The generated policies compare against the session variable with
 `nullif(current_setting(..., true), '')`, so missing or empty identifiers match no rows.
 The first scope mixin creates a `permissive` policy; composing another scope mixin on
-top of a covering permissive policy automatically defaults to `restrictive` (`AND`
-semantics — pass `policy: { type: "permissive" }` explicitly when `OR` semantics are
-intended). They do not check workspace lifecycle or replace Service authorization.
+top of a covering permissive policy automatically switches to `restrictive` (`AND`
+semantics). They do not check workspace lifecycle or replace Service authorization.
 Continue to configure database roles, table privileges, and trusted session variables
 separately.
 

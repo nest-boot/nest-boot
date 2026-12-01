@@ -36,18 +36,15 @@ describe("mixinUser", () => {
     );
   });
 
-  it("supports custom decorators, property overrides, and policy overrides", () => {
+  it("supports custom decorators, property overrides, and automatic restrictive composition", () => {
     const decorator = vi.fn();
-    const Mixed = mixinUser(BaseEntity, {
+    const First = mixinUser(BaseEntity);
+    const Mixed = mixinUser(First, {
       property: {
         deleteRule: "restrict",
         fieldName: "owner_id",
       },
       decorators: [decorator],
-      policy: {
-        command: "select",
-        type: "restrictive",
-      },
     });
 
     const schema = EntitySchema.REGISTRY.get(Mixed);
@@ -60,8 +57,9 @@ describe("mixinUser", () => {
 
     const [policy] = schema?.meta.policies ?? [];
     expect(policy).toMatchObject({
-      command: "select",
+      command: "all",
       type: "restrictive",
+      roles: ["authenticated"],
     });
   });
 

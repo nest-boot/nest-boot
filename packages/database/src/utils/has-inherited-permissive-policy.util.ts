@@ -3,27 +3,18 @@ import {
   type EntityMetadata,
   EntitySchema,
   MetadataStorage,
-  type PolicyDef,
 } from "@mikro-orm/core";
 
 /**
  * Checks whether an abstract ancestor of `base` already defines a permissive
- * RLS policy covering `command` and `roles`, throwing when an inherited
- * permissive policy only partially overlaps.
+ * RLS policy covering the `authenticated` role across `all` commands, throwing
+ * when an inherited permissive policy only covers a single command.
  * @param base - Base entity constructor to inspect.
- * @param command - Target policy command being added.
- * @param roles - Target policy roles being added.
- * @returns `true` if a covering permissive policy is inherited, `false` if none overlap.
+ * @returns `true` if a covering permissive policy is inherited, `false` otherwise.
  */
 export function hasInheritedPermissivePolicy(
   base: EntityCtor<object>,
-  command: NonNullable<PolicyDef["command"]>,
-  roles: readonly string[],
 ): boolean {
-  const targetTouchesPublic = roles.some(
-    (role) => role.toLowerCase() === "public",
-  );
-  let hasPartialOverlap = false;
   let current: unknown = base;
 
   while (
@@ -46,48 +37,26 @@ export function hasInheritedPermissivePolicy(
         if ((policy.type ?? "permissive") !== "permissive") {
           continue;
         }
-        const inheritedCommand = policy.command ?? "all";
-        const commandsOverlap =
-          inheritedCommand === "all" ||
-          command === "all" ||
-          inheritedCommand === command;
-        if (!commandsOverlap) {
-          continue;
-        }
-
         const inheritedRoles = policy.roles ?? [];
-        const inheritedIsPublic =
+        const appliesToAuthenticated =
           inheritedRoles.length === 0 ||
-          inheritedRoles.some((role) => role.toLowerCase() === "public");
-        const rolesOverlap =
-          inheritedIsPublic ||
-          targetTouchesPublic ||
-          roles.some((role) => inheritedRoles.includes(role));
-        if (!rolesOverlap) {
+          inheritedRoles.some(
+            (role) =>
+              role.toLowerCase() === "public" || role === "authenticated",
+          );
+        if (!appliesToAuthenticated) {
           continue;
         }
-
-        const coversCommand =
-          inheritedCommand === "all" || inheritedCommand === command;
-        const coversRoles =
-          inheritedIsPublic ||
-          (!targetTouchesPublic &&
-            roles.every((role) => inheritedRoles.includes(role)));
-        if (coversCommand && coversRoles) {
+        if ((policy.command ?? "all") === "all") {
           return true;
         }
-
-        hasPartialOverlap = true;
+        throw new TypeError(
+          "Cannot compose mixinTenant onto an abstract base with a partial-command permissive RLS policy",
+        );
       }
     }
 
     current = Object.getPrototypeOf(current);
-  }
-
-  if (hasPartialOverlap) {
-    throw new TypeError(
-      "Ambiguous inherited permissive RLS policy; pass policy.type ('permissive' or 'restrictive') explicitly",
-    );
   }
 
   return false;

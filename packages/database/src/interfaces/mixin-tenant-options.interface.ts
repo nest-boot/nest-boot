@@ -15,8 +15,8 @@ export interface MixinTenantOptions<
   /** Additional property decorators applied to the tenant property. */
   decorators?: PropertyDecorator[];
   /**
-   * Native PostgreSQL RLS policy configuration.
-   * Pass `false` to disable the policy, or an options object to customize it.
+   * Native PostgreSQL RLS policy configuration (`command: "all"`, `roles: ["authenticated"]`).
+   * Pass `false` to disable the policy, or `{ variable }` to customize the session variable.
    */
-  policy?: false | TenantPolicyOptions;
+  policy?: boolean | TenantPolicyOptions;
 }

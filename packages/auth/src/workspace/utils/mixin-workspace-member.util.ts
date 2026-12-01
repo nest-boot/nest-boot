@@ -1,9 +1,5 @@
 import type { EntityCtor, Ref } from "@mikro-orm/core";
-import {
-  type BaseEntity,
-  mixinTenant,
-  type TenantPolicyOptions,
-} from "@nest-boot/database";
+import { type BaseEntity, mixinTenant } from "@nest-boot/database";
 
 import { WorkspaceMember } from "../entities/workspace-member.entity.js";
 import type { MixinWorkspaceMemberOptions } from "../interfaces/mixin-workspace-member-options.interface.js";
@@ -22,18 +18,21 @@ const mixinCache = new WeakMap<EntityCtor<BaseEntity>, EntityCtor<object>>();
  * composite unique `(workspaceMember, id)` constraint, and native PostgreSQL
  * RLS policy scoped to `app.auth.workspace_member.id` on top of `base`.
  * @param base - The `BaseEntity` subclass to extend.
- * @param options - Optional property overrides, decorators, and RLS policy overrides.
+ * @param options - Optional property overrides, decorators, and RLS policy toggle.
  * @returns An abstract entity class extending `base` with workspace-member scoping.
  */
 export function mixinWorkspaceMember<
   TBase extends EntityCtor<BaseEntity>,
-  TPolicy extends false | TenantPolicyOptions | undefined = undefined,
+  TPolicy extends boolean | undefined = undefined,
 >(
   base: TBase,
   options?: MixinWorkspaceMemberOptions & { policy?: TPolicy },
 ): EntityCtor<InstanceType<TBase> & WorkspaceMemberMixinFields<TPolicy>> {
   const hasCustomOptions =
-    options !== undefined && Object.keys(options).length > 0;
+    options !== undefined &&
+    (options.property !== undefined ||
+      (options.decorators?.length ?? 0) > 0 ||
+      options.policy === false);
 
   if (!hasCustomOptions) {
     const cached = mixinCache.get(base);
@@ -62,10 +61,6 @@ export function mixinWorkspaceMember<
     policy:
       options?.policy === false
         ? false
-        : {
-            ...options?.policy,
-            variable:
-              options?.policy?.variable ?? DEFAULT_WORKSPACE_MEMBER_VARIABLE,
-          },
+        : { variable: DEFAULT_WORKSPACE_MEMBER_VARIABLE },
   });
 }

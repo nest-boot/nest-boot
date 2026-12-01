@@ -16,6 +16,8 @@ export type MixinTenantPropertyOptions<
   | "fieldNames"
   | "index"
   | "unique"
+  | "default"
+  | "defaultRaw"
 > & {
   /** Target tenant entity class mapped as a `ManyToOne` reference (`Ref<TTenant>`). */
   entity: () => EntityCtor<TTenant>;

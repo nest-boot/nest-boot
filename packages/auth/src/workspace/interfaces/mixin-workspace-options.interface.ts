@@ -1,7 +1,4 @@
-import type {
-  MixinTenantPropertyOptions,
-  TenantPolicyOptions,
-} from "@nest-boot/database";
+import type { MixinTenantPropertyOptions } from "@nest-boot/database";
 
 import type { Workspace } from "../entities/workspace.entity.js";
 
@@ -15,9 +12,8 @@ export interface MixinWorkspaceOptions {
   /** Additional property decorators applied to `workspace`. */
   decorators?: PropertyDecorator[];
   /**
-   * Native PostgreSQL RLS policy configuration.
-   * Pass `false` to disable the policy, or an options object to customize it.
-   * Defaults to `{ variable: "app.auth.workspace.id", roles: ["authenticated"], type: "permissive", command: "all" }`.
+   * Whether to attach the native PostgreSQL RLS policy scoped to `app.auth.workspace.id`.
+   * Defaults to `true`.
    */
-  policy?: false | TenantPolicyOptions;
+  policy?: boolean;
 }

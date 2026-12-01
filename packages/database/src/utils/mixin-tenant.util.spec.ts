@@ -38,7 +38,7 @@ describe("mixinTenant", () => {
     );
   });
 
-  it("forwards ManyToOne options, decorators, and policy overrides with a base class", () => {
+  it("forwards ManyToOne options, decorators, and policy variable override with a base class", () => {
     const decorator = vi.fn();
     const Mixed = mixinTenant(BaseEntity, {
       property: {
@@ -51,8 +51,6 @@ describe("mixinTenant", () => {
       decorators: [decorator],
       policy: {
         variable: "app.org.id",
-        type: "restrictive",
-        roles: ["app_user"],
       },
     });
 
@@ -74,9 +72,9 @@ describe("mixinTenant", () => {
 
     const [policy] = schema?.meta.policies ?? [];
     expect(policy).toMatchObject({
-      type: "restrictive",
+      type: "permissive",
       command: "all",
-      roles: ["app_user"],
+      roles: ["authenticated"],
     });
     const using = policy.using as PolicyCallback<Record<string, unknown>>;
     expect(using({ organization: "org_id" } as never, {} as never)).toBe(
@@ -101,16 +99,24 @@ describe("mixinTenant", () => {
       "restrictive",
     );
 
-    const SelectOnly = mixinTenant(BaseEntity, {
-      property: { entity: () => Organization, name: "org" },
-      policy: { variable: "app.org.id", command: "select" },
-    });
+    @Entity({
+      abstract: true,
+      policies: [
+        {
+          command: "select",
+          roles: ["authenticated"],
+          using: () => "true",
+        },
+      ],
+    })
+    abstract class PartialPolicyBase extends BaseEntity {}
+
     expect(() =>
-      mixinTenant(SelectOnly, {
+      mixinTenant(PartialPolicyBase, {
         property: { entity: () => Organization, name: "team" },
-        policy: { variable: "app.team.id", command: "all" },
+        policy: { variable: "app.team.id" },
       }),
-    ).toThrow(/policy\.type/i);
+    ).toThrow(/partial-command/i);
   });
 
   it("supports self-referencing tenant entities without reentering lazy metadata", () => {
@@ -130,12 +136,10 @@ describe("mixinTenant", () => {
     });
   });
 
-  it("preserves custom defaultRaw in the BEFORE INSERT fallback trigger", () => {
+  it("generates a session-backed BEFORE INSERT fallback trigger and rejects custom defaults", () => {
     const Mixed = mixinTenant(BaseEntity, {
-      property: {
-        entity: () => Organization,
-        defaultRaw: "'00000000-0000-4000-8000-000000000001'::uuid",
-      },
+      property: { entity: () => Organization },
+      policy: { variable: "app.org.id" },
     });
 
     const schema = EntitySchema.REGISTRY.get(Mixed);
@@ -147,8 +151,25 @@ describe("mixinTenant", () => {
         tenant: "tenant_id",
       }),
     ).toBe(
-      `if new."tenant_id" is null then new."tenant_id" := '00000000-0000-4000-8000-000000000001'::uuid; end if; return new;`,
+      `if new."tenant_id" is null then new."tenant_id" := nullif(current_setting('app.org.id', true), '')::uuid; end if; return new;`,
     );
+
+    expect(() =>
+      mixinTenant(BaseEntity, {
+        property: {
+          entity: () => Organization,
+          defaultRaw: "'00000000-0000-4000-8000-000000000001'::uuid",
+        } as never,
+      }),
+    ).toThrow(/defaultRaw/i);
+    expect(() =>
+      mixinTenant(BaseEntity, {
+        property: {
+          entity: () => Organization,
+          default: "00000000-0000-4000-8000-000000000001",
+        } as never,
+      }),
+    ).toThrow(/default/i);
   });
 
   it("prefers explicit SQL columnType over JS type when inferring PK cast", () => {
@@ -236,12 +257,6 @@ describe("mixinTenant", () => {
         policy: { variable: "invalid_without_dot" },
       }),
     ).toThrow(/session variable/i);
-    expect(() =>
-      mixinTenant(BaseEntity, {
-        property: { entity: () => Organization },
-        policy: { roles: [] },
-      }),
-    ).toThrow(/roles/i);
   });
 
   it("rejects composite primary keys even when columnType is explicit", () => {

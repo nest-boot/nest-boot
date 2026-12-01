@@ -1,9 +1,5 @@
 import type { EntityCtor, Ref } from "@mikro-orm/core";
-import {
-  type BaseEntity,
-  mixinTenant,
-  type TenantPolicyOptions,
-} from "@nest-boot/database";
+import { type BaseEntity, mixinTenant } from "@nest-boot/database";
 
 import { User } from "../entities/user.entity.js";
 import type { MixinUserOptions } from "../interfaces/mixin-user-options.interface.js";
@@ -21,18 +17,21 @@ const mixinCache = new WeakMap<EntityCtor<BaseEntity>, EntityCtor<object>>();
  * Adds a required `user: Opt<Ref<User>>` relation, composite unique `(user, id)`
  * constraint, and native PostgreSQL RLS policy scoped to `app.auth.user.id` on top of `base`.
  * @param base - The `BaseEntity` subclass to extend.
- * @param options - Optional property overrides, decorators, and RLS policy overrides.
+ * @param options - Optional property overrides, decorators, and RLS policy toggle.
  * @returns An abstract entity class extending `base` with user scoping.
  */
 export function mixinUser<
   TBase extends EntityCtor<BaseEntity>,
-  TPolicy extends false | TenantPolicyOptions | undefined = undefined,
+  TPolicy extends boolean | undefined = undefined,
 >(
   base: TBase,
   options?: MixinUserOptions & { policy?: TPolicy },
 ): EntityCtor<InstanceType<TBase> & UserMixinFields<TPolicy>> {
   const hasCustomOptions =
-    options !== undefined && Object.keys(options).length > 0;
+    options !== undefined &&
+    (options.property !== undefined ||
+      (options.decorators?.length ?? 0) > 0 ||
+      options.policy === false);
 
   if (!hasCustomOptions) {
     const cached = mixinCache.get(base);
@@ -59,11 +58,6 @@ export function mixinUser<
       ? { decorators: options.decorators }
       : {}),
     policy:
-      options?.policy === false
-        ? false
-        : {
-            ...options?.policy,
-            variable: options?.policy?.variable ?? DEFAULT_USER_VARIABLE,
-          },
+      options?.policy === false ? false : { variable: DEFAULT_USER_VARIABLE },
   });
 }

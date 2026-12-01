@@ -73,7 +73,6 @@ describe("mixinTenant database behavior", () => {
     },
     policy: {
       variable: "app.org.id",
-      roles: ["tenant_test_role"],
     },
   }) {
     @Property({ type: t.string })
@@ -92,10 +91,9 @@ describe("mixinTenant database behavior", () => {
       ],
     });
     await orm.em.execute("create role authenticated nologin");
-    await orm.em.execute("create role tenant_test_role nologin");
     await orm.schema.create();
     await orm.em.execute(
-      "grant select, insert, update, delete on mixin_tenant_org, mixin_tenant_item, mixin_tenant_child, mixin_tenant_composed, mixin_tenant_no_fk to authenticated, tenant_test_role",
+      "grant select, insert, update, delete on mixin_tenant_org, mixin_tenant_item, mixin_tenant_child, mixin_tenant_composed, mixin_tenant_no_fk to authenticated",
     );
     await orm.em.execute(
       `insert into mixin_tenant_org (id, name) values ('${tenantA}', 'Org A'), ('${tenantB}', 'Org B')`,
@@ -180,6 +178,36 @@ describe("mixinTenant database behavior", () => {
     expect(loaded.tenant.id).toBe(tenantA);
     expect(loaded.optionalParent ?? null).toBeNull();
 
+    // Mixed bulk inserts combining composite tuples with null nullable relations preserve explicit tenants.
+    const tupleRowId = "00000000-0000-4000-8000-000000000202";
+    const nullRowId = "00000000-0000-4000-8000-000000000203";
+    await orm.em.fork().insertMany(TenantChild, [
+      {
+        id: tupleRowId,
+        optionalParent: [itemA, tenantA] as never,
+        parent: itemA,
+        body: "TupleFirst",
+      },
+      {
+        id: nullRowId,
+        tenant: tenantB,
+        optionalParent: null,
+        parent: itemB,
+        body: "NullSecondExplicitTenant",
+      },
+    ]);
+    const [tupleLoaded, nullLoaded] = await orm.em
+      .fork()
+      .find(
+        TenantChild,
+        { id: { $in: [tupleRowId, nullRowId] } },
+        { orderBy: { id: "asc" } },
+      );
+    expect(tupleLoaded?.tenant.id).toBe(tenantA);
+    expect(tupleLoaded?.optionalParent?.id).toBe(itemA);
+    expect(nullLoaded?.tenant.id).toBe(tenantB);
+    expect(nullLoaded?.optionalParent ?? null).toBeNull();
+
     // Batched updates on two composite-FK rows preserve full UUIDs in MikroORM >= 7.2.13.
     const secondParent = emA.create(TenantItem, { title: "A2" });
     await emA.flush();
@@ -221,7 +249,7 @@ describe("mixinTenant database behavior", () => {
   it("supports omitting the foreign key via createForeignKeyConstraint: false while keeping RLS and defaultRaw", async () => {
     const emDeleted = orm.em.fork({
       session: {
-        role: "tenant_test_role",
+        role: "authenticated",
         variables: { "app.org.id": deletedTenant },
       },
     });

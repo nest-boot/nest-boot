@@ -12,7 +12,10 @@ const SHARED_COLUMN_INSERT_PATCHED = Symbol.for(
   "@nest-boot/database/shared-column-insert-patched",
 );
 
-const sharedOwnersCache = new WeakMap<EntityMetadata, Map<string, string[]>>();
+const sharedOwnersCache = new WeakMap<
+  EntityMetadata,
+  Map<string, { name: string; tupleIndex: number }[]>
+>();
 
 /**
  * Patches `AbstractSqlDriver.prototype.nativeInsertMany` once so inserts with
@@ -29,13 +32,18 @@ export function ensureSharedColumnInsertPatch(): void {
   }
   proto[SHARED_COLUMN_INSERT_PATCHED] = true;
 
-  const getSharedOwners = (meta: EntityMetadata): Map<string, string[]> => {
+  const getSharedOwners = (
+    meta: EntityMetadata,
+  ): Map<string, { name: string; tupleIndex: number }[]> => {
     const cached = sharedOwnersCache.get(meta);
     if (cached) {
       return cached;
     }
 
-    const sharedOwners = new Map<string, string[]>();
+    const sharedOwners = new Map<
+      string,
+      { name: string; tupleIndex: number }[]
+    >();
     for (const prop of meta.props) {
       if (
         !prop.ownColumns?.length ||
@@ -44,10 +52,10 @@ export function ensureSharedColumnInsertPatch(): void {
       ) {
         continue;
       }
-      const owners: string[] = [];
-      for (const col of prop.fieldNames) {
-        if (prop.ownColumns.includes(col)) {
-          continue;
+      const owners: { name: string; tupleIndex: number }[] = [];
+      prop.fieldNames.forEach((col, tupleIndex) => {
+        if (prop.ownColumns?.includes(col)) {
+          return;
         }
         const owner = meta.props.find(
           (candidate) =>
@@ -56,9 +64,9 @@ export function ensureSharedColumnInsertPatch(): void {
             candidate.fieldNames[0] === col,
         );
         if (owner) {
-          owners.push(owner.name);
+          owners.push({ name: owner.name, tupleIndex });
         }
-      }
+      });
       if (owners.length > 0) {
         sharedOwners.set(prop.name, owners);
       }
@@ -104,11 +112,29 @@ export function ensureSharedColumnInsertPatch(): void {
     let changed = false;
     const normalizedData = data.map((row) => {
       const record = row as Record<string, unknown>;
-      const requiredOwners = new Set<string>();
+      const requiredOwners = new Map<string, unknown>();
       for (const [relName, owners] of sharedOwners) {
-        if (relName in record && !Array.isArray(record[relName])) {
-          for (const owner of owners) {
-            requiredOwners.add(owner);
+        if (!(relName in record)) {
+          continue;
+        }
+        const relValue = record[relName];
+        const tuple = Array.isArray(relValue)
+          ? relValue.some(Array.isArray)
+            ? relValue.flat(Infinity)
+            : (relValue as unknown[])
+          : undefined;
+        for (const owner of owners) {
+          if (!requiredOwners.has(owner.name)) {
+            requiredOwners.set(
+              owner.name,
+              owner.name in record ? record[owner.name] : undefined,
+            );
+          }
+          if (
+            requiredOwners.get(owner.name) === undefined &&
+            tuple?.[owner.tupleIndex] !== undefined
+          ) {
+            requiredOwners.set(owner.name, tuple[owner.tupleIndex]);
           }
         }
       }
@@ -117,11 +143,9 @@ export function ensureSharedColumnInsertPatch(): void {
       }
       changed = true;
       const reordered: Record<string, unknown> = {};
-      for (const owner of requiredOwners) {
-        reordered[owner] =
-          owner in record && record[owner] !== undefined
-            ? record[owner]
-            : raw("default");
+      for (const [ownerName, ownerValue] of requiredOwners) {
+        reordered[ownerName] =
+          ownerValue !== undefined ? ownerValue : raw("default");
       }
       for (const [key, value] of Object.entries(record)) {
         if (!requiredOwners.has(key)) {

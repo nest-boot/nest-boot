@@ -1,7 +1,4 @@
-import type {
-  MixinTenantPropertyOptions,
-  TenantPolicyOptions,
-} from "@nest-boot/database";
+import type { MixinTenantPropertyOptions } from "@nest-boot/database";
 
 import type { User } from "../entities/user.entity.js";
 
@@ -12,9 +9,8 @@ export interface MixinUserOptions {
   /** Additional property decorators applied to `user`. */
   decorators?: PropertyDecorator[];
   /**
-   * Native PostgreSQL RLS policy configuration.
-   * Pass `false` to disable the policy, or an options object to customize it.
-   * Defaults to `{ variable: "app.auth.user.id", roles: ["authenticated"], type: "permissive", command: "all" }`.
+   * Whether to attach the native PostgreSQL RLS policy scoped to `app.auth.user.id`.
+   * Defaults to `true`.
    */
-  policy?: false | TenantPolicyOptions;
+  policy?: boolean;
 }

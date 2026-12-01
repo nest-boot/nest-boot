@@ -500,13 +500,14 @@ export class PrivateNote extends mixinWorkspaceMember(
 
 这些 mixin 均要求基类继承 `BaseEntity`，支持传入 `property`（单列 `ManyToOne` 覆写，如
 `fieldName`、`deleteRule`、`createForeignKeyConstraint: false`）、`decorators`（如
-GraphQL 的 `Field()` / `HideField()`）以及 `policy` 覆写（或 `policy: false`）。同租户子表关联可使用
+GraphQL 的 `Field()` / `HideField()`）以及 `policy`（布尔开关，默认 `true`；传入
+`policy: false` 可关闭内置 RLS 策略）。同租户子表关联可使用
 `@UserManyToOne()`、`@WorkspaceManyToOne()`、`@WorkspaceMemberManyToOne()`（基于
 `@TenantManyToOne()`）声明共享租户列的复合外键，自动指向父表的 `UNIQUE (tenant_id, id)` 约束。
 
 生成的策略使用 `nullif(current_setting(..., true), '')` 比较对应 session 变量，变量缺失或为空时不会匹配任何记录。
-首个作用域 mixin 默认生成 `permissive` 策略；在已有覆盖当前命令与角色的 `permissive` 策略之上继续组合时，外层会自动降级为
-`restrictive`（`AND` 语义；若确实需要 `OR` 语义，可显式传入 `policy: { type: "permissive" }`）。
+首个作用域 mixin 生成 `permissive` 策略；在已有覆盖全命令的 `permissive` 策略之上继续组合时，外层会自动切换为
+`restrictive`（`AND` 语义）。
 它们不检查工作区生命周期，也不替代 Service 授权；数据库角色、表权限及可信 session 变量仍需单独配置。
 
 Auth 设置 `app.auth.user.id`、`app.auth.workspace_member.id`、`app.auth.workspace.id` 和 `app.selected.workspace.id`。所选工作区只表示请求目标，认证工作区由有效成员关系或系统工作区权限建立。数据库不接收应用权限数组；Service 检查 CASL 动作、字段和条件，RLS 负责归属与行范围。User、Session 操作继续保留 Service 授权边界。
