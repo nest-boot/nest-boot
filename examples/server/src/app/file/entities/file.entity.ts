@@ -14,6 +14,21 @@ import { Audited } from '@/app/common/entities/audited.entity.js';
 
 @ObjectType()
 @Entity({
+  triggers: [
+    {
+      name: 'guard_file_deletion',
+      timing: 'before',
+      events: ['update'],
+      when: '((old.deleted_at IS NULL) <> (new.deleted_at IS NULL))',
+      body: `if new.deleted_at is null then
+        raise exception 'Cannot restore a file pending deletion' using errcode = 'check_violation';
+      end if;
+      if exists (select 1 from public.file_reference where file_id = old.id) then
+        raise exception 'Cannot delete a referenced file' using errcode = 'foreign_key_violation';
+      end if;
+      return new;`,
+    },
+  ],
   policies: [
     workspaceScopePolicy(),
     {

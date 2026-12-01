@@ -24,6 +24,7 @@ import {
 } from '@mikro-orm/postgresql';
 import { QueueManager } from '@nest-boot/queue';
 import { NestFactory } from '@nestjs/core';
+import { Client } from 'pg';
 import request from 'supertest';
 import { v7 as uuidv7 } from 'uuid';
 
@@ -4711,6 +4712,104 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expect(unlinked.body.data.issue.labels.edges).toEqual([]);
   });
 
+  it.each(['reference', 'deletion'] as const)(
+    'preserves file integrity when the %s transaction writes first',
+    async (firstWrite) => {
+      const owner = await createAuthenticatedUser('File concurrency');
+      const workspace = await createWorkspace(owner, 'Concurrent file updates');
+      const scope = { cookies: owner.cookies, workspaceId: workspace.id };
+      const [state] = await workspaceStates(scope);
+      const issue = await gql(
+        'mutation ($state: ID!) { createIssue(input: { title: "Concurrent attachment", stateId: $state, priority: 0 }) { id } }',
+        { ...scope, variables: { state: state.id } },
+      );
+      expectNoGraphQLErrors(issue);
+
+      const fileId = uuidv7();
+      await migrationOrm.em.execute(
+        "insert into file (id, workspace_id, filename, mime_type, size, storage_key) values (?, ?, 'note.txt', 'text/plain', 1, ?)",
+        [fileId, workspace.id, fileId],
+      );
+      const attach = {
+        text: "insert into file_reference (id, file_id, workspace_id, owner_type, owner_id) values ($1, $2, $3, 'issue', $4)",
+        values: [
+          uuidv7(),
+          fileId,
+          workspace.id,
+          issue.body.data.createIssue.id as string,
+        ],
+      };
+      const mark = {
+        text: 'update file set deleted_at = now() where id = $1',
+        values: [fileId],
+      };
+      const referenceFirst = firstWrite === 'reference';
+      const first = new Client({ connectionString: databaseUrl });
+      const second = new Client({ connectionString: databaseUrl });
+      try {
+        for (const client of [first, second]) {
+          await client.connect();
+          await client.query('set role authenticated');
+          await client.query(
+            "select set_config('app.auth.workspace.id', $1, false)",
+            [workspace.id],
+          );
+          await client.query("set statement_timeout = '10s'");
+          await client.query('begin');
+        }
+        const {
+          rows: [waiter],
+        } = await second.query<{ pid: number }>(
+          'select pg_backend_pid() as pid',
+        );
+        await first.query(referenceFirst ? attach : mark);
+        await Promise.all([
+          expect(
+            second.query(referenceFirst ? mark : attach),
+          ).rejects.toMatchObject({
+            code: referenceFirst ? '23503' : '42501',
+          }),
+          (async () => {
+            await expect
+              .poll(async () => {
+                const {
+                  rows: [lock],
+                } = await first.query<{ waiting: boolean }>(
+                  'select pg_backend_pid() = any(pg_blocking_pids($1)) as waiting',
+                  [waiter.pid],
+                );
+                return lock.waiting;
+              })
+              .toBe(true);
+            await first.query('commit');
+          })(),
+        ]);
+        if (!referenceFirst) {
+          await expect(
+            first.query('update file set deleted_at = null where id = $1', [
+              fileId,
+            ]),
+          ).rejects.toMatchObject({ code: '23514' });
+        }
+        const { rows } = await first.query(
+          'select deleted_at is not null as pending, exists (select 1 from file_reference where file_id = $1) as used from file where id = $1',
+          [fileId],
+        );
+        expect(rows).toEqual([
+          { pending: !referenceFirst, used: referenceFirst },
+        ]);
+      } finally {
+        await Promise.all([first.end(), second.end()]);
+        await migrationOrm.em.execute('delete from workspace where id = ?', [
+          workspace.id,
+        ]);
+        await migrationOrm.em.execute('delete from file where id = ?', [
+          fileId,
+        ]);
+      }
+    },
+  );
+
   it('signs issue and comment Markdown on GraphQL reads and stores stable addresses after edits', async () => {
     const owner = await createAuthenticatedUser('Issue image reader');
     const workspace = await createWorkspace(owner, 'Private issue images');
@@ -4875,21 +4974,6 @@ describe('Server application PostgreSQL integration (e2e)', () => {
         role: 'authenticated',
         variables: { 'app.auth.workspace.id': workspace.id },
       },
-    });
-    await scopedEm.transactional(async (em) => {
-      const refId = uuidv7();
-      await em.execute(
-        "insert into file_reference (id, file_id, workspace_id, owner_type, owner_id) values (?, ?, ?, 'issue', ?)",
-        [refId, standaloneId, workspace.id, issueId],
-      );
-      await expect(
-        migrationOrm.em
-          .getConnection()
-          .execute('select id from file where id = ? for update nowait', [
-            standaloneId,
-          ]),
-      ).rejects.toMatchObject({ code: '55P03' });
-      await em.execute('delete from file_reference where id = ?', [refId]);
     });
     const usageLists = await gql(
       `query {

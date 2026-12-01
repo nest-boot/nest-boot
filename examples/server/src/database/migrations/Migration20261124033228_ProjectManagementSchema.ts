@@ -626,6 +626,13 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(
       `alter table "file" add constraint "file_workspace_id_foreign" foreign key ("workspace_id") references "workspace" ("id") on delete set null;`,
     );
+    this
+      .addSql(`create or replace function "file_guard_file_deletion_fn"() returns trigger as \$\$ begin if new.deleted_at is null then
+        raise exception 'Cannot restore a file pending deletion' using errcode = 'check_violation';       end if;       if exists (select 1 from public.file_reference where file_id = old.id) then
+        raise exception 'Cannot delete a referenced file' using errcode = 'foreign_key_violation';       end if;       return new; end; \$\$ language plpgsql;`);
+    this
+      .addSql(`create trigger "guard_file_deletion" BEFORE UPDATE on "file" for each ROW
+  when (((old.deleted_at IS NULL) <> (new.deleted_at IS NULL))) execute function "file_guard_file_deletion_fn"();`);
     this.addSql(
       `create or replace function "file_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,
     );
@@ -1004,6 +1011,8 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(`drop trigger if exists "set_updated_at" on "issue_label";`);
     this.addSql(`drop function if exists "issue_label_set_updated_at_fn"();`);
     this.addSql(`drop table if exists "issue_label" cascade;`);
+    this.addSql(`drop trigger if exists "guard_file_deletion" on "file";`);
+    this.addSql(`drop function if exists "file_guard_file_deletion_fn"();`);
     this.addSql(`drop trigger if exists "set_updated_at" on "file";`);
     this.addSql(`drop function if exists "file_set_updated_at_fn"();`);
     this.addSql(`drop table if exists "file" cascade;`);

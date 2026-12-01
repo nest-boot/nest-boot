@@ -43,7 +43,7 @@ Use `files(first: ...)` and `file(id: ...)` to browse the workspace file library
 Select `File.isUsed` to check for references, or pass `used: false` to list unused files.
 `updateFile` changes the filename or alternative text. `deleteFile`
 removes a file after its Markdown references have been cleared.
-Deleting a file marks its row with `deletedAt`. Deleting a workspace sets its files’ workspace foreign keys to null. Both states hide the files from the API. The schedule worker retries cleanup and removes the file row only after object storage confirms deletion.
+Deleting a file marks its row with `deletedAt`. PostgreSQL rejects this transition while an Issue or Comment references the file and prevents clearing the marker once set. Deleting a workspace sets its files’ workspace foreign keys to null. Both states hide the files from the API. The schedule worker retries cleanup and removes the file row only after object storage confirms deletion.
 Include `![Screenshot](resourceUrl)` in the `description` passed to
 `createIssue` or `updateIssue` to promote a temporary upload automatically.
 Use the `File.url` returned by GraphQL or `![Screenshot](file:<id>)` to reuse an

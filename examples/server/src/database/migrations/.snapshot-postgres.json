@@ -2336,6 +2336,14 @@
       "checks": [],
       "triggers": [
         {
+          "name": "guard_file_deletion",
+          "timing": "before",
+          "events": ["update"],
+          "forEach": "row",
+          "body": "if new.deleted_at is null then\n        raise exception 'Cannot restore a file pending deletion' using errcode = 'check_violation';\n      end if;\n      if exists (select 1 from public.file_reference where file_id = old.id) then\n        raise exception 'Cannot delete a referenced file' using errcode = 'foreign_key_violation';\n      end if;\n      return new;",
+          "when": "((old.deleted_at IS NULL) <> (new.deleted_at IS NULL))"
+        },
+        {
           "name": "set_updated_at",
           "timing": "before",
           "events": ["update"],
