@@ -1812,7 +1812,9 @@ export default createRule<
                   "ManyToOne",
                   "ManyToMany",
                   "TenantManyToOne",
+                  "UserManyToOne",
                   "WorkspaceManyToOne",
+                  "WorkspaceMemberManyToOne",
                 ].includes(name ?? "");
               }
               return false;
@@ -2186,7 +2188,9 @@ export default createRule<
                             "ManyToOne",
                             "ManyToMany",
                             "TenantManyToOne",
+                            "UserManyToOne",
                             "WorkspaceManyToOne",
+                            "WorkspaceMemberManyToOne",
                           ].includes(name)
                         );
                       });
