@@ -1,11 +1,13 @@
 import {
   Args,
+  Field as NestField,
   GraphQLSchemaBuilderModule,
   GraphQLSchemaFactory,
   ID,
   Resolver,
+  TypeMetadataStorage,
 } from "@nestjs/graphql";
-import { Test } from "@nestjs/testing";
+import { Test, type TestingModule } from "@nestjs/testing";
 import {
   GraphQLInputObjectType,
   GraphQLInterfaceType,
@@ -21,6 +23,18 @@ import { ObjectType } from "../../src/decorators/object-type.decorator.js";
 import { Query } from "../../src/decorators/query.decorator.js";
 
 describe("type decorators", () => {
+  let moduleRef: TestingModule;
+  let factory: GraphQLSchemaFactory;
+  beforeEach(async () => {
+    moduleRef = await Test.createTestingModule({
+      imports: [GraphQLSchemaBuilderModule],
+    }).compile();
+    factory = moduleRef.get(GraphQLSchemaFactory);
+  });
+  afterEach(async () => {
+    await moduleRef.close();
+  });
+
   it("bridges ObjectType, InputType, InterfaceType, and ArgsType inheritance across unregistered mixins", async () => {
     const mixinPlain = <TBase extends abstract new (...args: any[]) => object>(
       base: TBase,
@@ -143,12 +157,6 @@ describe("type decorators", () => {
         return new BridgedIssue();
       }
     }
-
-    const moduleRef = await Test.createTestingModule({
-      imports: [GraphQLSchemaBuilderModule],
-    }).compile();
-
-    const factory = moduleRef.get(GraphQLSchemaFactory);
     const schema = await factory.create([BridgedIssueResolver]);
 
     const issueType = schema.getType("BridgedIssue") as GraphQLObjectType;
@@ -191,8 +199,6 @@ describe("type decorators", () => {
       name.startsWith("__AbstractTypeBridge_"),
     );
     expect(leakedBridges).toEqual([]);
-
-    await moduleRef.close();
   });
 
   it("does not re-register already-declared concrete InputType ancestors", async () => {
@@ -225,12 +231,6 @@ describe("type decorators", () => {
         return true;
       }
     }
-
-    const moduleRef = await Test.createTestingModule({
-      imports: [GraphQLSchemaBuilderModule],
-    }).compile();
-
-    const factory = moduleRef.get(GraphQLSchemaFactory);
     const schema = await factory.create([ConcreteInputResolver]);
 
     const baseType = schema.getType(
@@ -246,8 +246,6 @@ describe("type decorators", () => {
       "subtitle",
       "title",
     ]);
-
-    await moduleRef.close();
   });
 
   it("does not bridge output-only ObjectType fields into InputType subclasses", async () => {
@@ -288,12 +286,6 @@ describe("type decorators", () => {
         return true;
       }
     }
-
-    const moduleRef = await Test.createTestingModule({
-      imports: [GraphQLSchemaBuilderModule],
-    }).compile();
-
-    const factory = moduleRef.get(GraphQLSchemaFactory);
     const schema = await factory.create([UserInputResolver]);
 
     const inputType = schema.getType(
@@ -301,62 +293,193 @@ describe("type decorators", () => {
     ) as GraphQLInputObjectType;
     expect(inputType).toBeInstanceOf(GraphQLInputObjectType);
     expect(Object.keys(inputType.getFields())).toEqual(["name"]);
-
-    await moduleRef.close();
   });
 
-  it("preserves shared mixin fields on InterfaceType regardless of ObjectType declaration order", async () => {
-    abstract class SharedTimestampMixin {
-      @Field(() => Date)
-      createdAt!: Date;
-    }
+  it.each(["object-first", "interface-first"])(
+    "inherits only the compatible fields and interfaces when declared %s",
+    async (order) => {
+      @InterfaceType()
+      abstract class RootInterface {
+        @Field(() => String) base!: string;
+      }
+      @ObjectType({ isAbstract: true, implements: () => [RootInterface] })
+      abstract class RootObject {
+        @Field(() => String) base!: string;
+      }
+      abstract class SharedMixin extends RootObject {
+        @NestField(() => String) shared!: string;
+      }
+      class ObjectLeaf extends SharedMixin {}
+      abstract class InterfaceLeaf extends SharedMixin {}
+      if (order === "object-first") {
+        ObjectType()(ObjectLeaf);
+        InterfaceType()(InterfaceLeaf);
+      } else {
+        InterfaceType()(InterfaceLeaf);
+        ObjectType()(ObjectLeaf);
+      }
+      @Resolver()
+      class OrderResolver {
+        @Query(() => ObjectLeaf) obj(): ObjectLeaf {
+          return new ObjectLeaf();
+        }
+        @Query(() => InterfaceLeaf, { nullable: true }) iface(): null {
+          return null;
+        }
+      }
+      const schema = await factory.create([OrderResolver]);
+      const object = schema.getType("ObjectLeaf") as GraphQLObjectType;
+      const iface = schema.getType("InterfaceLeaf") as GraphQLInterfaceType;
+      expect(Object.keys(object.getFields()).sort()).toEqual([
+        "base",
+        "shared",
+      ]);
+      expect(object.getInterfaces().map((type) => type.name)).toEqual([
+        "RootInterface",
+      ]);
+      expect(Object.keys(iface.getFields())).toEqual(["shared"]);
+    },
+  );
 
-    // Declare ObjectType BEFORE InterfaceType using the exact same mixin class.
+  it("reads native and plugin fields from mixins, and defaults from each concrete constructor", async () => {
+    class OptionsMixin {
+      @NestField(() => String) value: string;
+      pluginField?: string;
+      static _GRAPHQL_METADATA_FACTORY() {
+        return { pluginField: { type: () => String, nullable: true } };
+      }
+      constructor(options: { value: string }) {
+        this.value = options.value;
+      }
+    }
+    @InputType()
+    class ConfigInput extends OptionsMixin {
+      constructor() {
+        super({ value: "input" });
+      }
+    }
+    @ArgsType()
+    class ConfigArgs extends OptionsMixin {
+      constructor() {
+        super({ value: "args" });
+      }
+    }
+    @Resolver()
+    class ConfigResolver {
+      @Query(() => String) configured(
+        @Args("input") _input: ConfigInput,
+        @Args() _args: ConfigArgs,
+      ): string {
+        return "";
+      }
+    }
+    for (let build = 0; build < 2; build++) {
+      const schema = await factory.create([ConfigResolver]);
+      expect(
+        TypeMetadataStorage.getInputTypeMetadataByTarget(OptionsMixin),
+      ).toBeUndefined();
+      expect(
+        TypeMetadataStorage.getArgumentsMetadataByTarget(OptionsMixin),
+      ).toBeUndefined();
+      const fields = (
+        schema.getType("ConfigInput") as GraphQLInputObjectType
+      ).getFields();
+      expect(Object.keys(fields).sort()).toEqual(["pluginField", "value"]);
+      expect(fields.value.defaultValue).toBe("input");
+      const args = schema.getQueryType()?.getFields().configured.args ?? [];
+      expect(args.map((arg) => arg.name).sort()).toEqual([
+        "input",
+        "pluginField",
+        "value",
+      ]);
+      expect(args.find((arg) => arg.name === "value")?.defaultValue).toBe(
+        "args",
+      );
+    }
+  });
+
+  it("keeps args fields inside their type boundary and respects later explicit registrations", async () => {
+    class SharedArgs {
+      @Field(() => String) shared!: string;
+    }
+    @ArgsType()
+    class AllowedArgs extends SharedArgs {}
     @ObjectType()
-    class SharedObjectFirst extends SharedTimestampMixin {
-      @Field(() => ID)
-      id!: string;
+    class ObjectBoundary extends SharedArgs {}
+    @ArgsType()
+    class IsolatedArgs extends ObjectBoundary {
+      @Field(() => String) own!: string;
     }
 
+    class LateObject {
+      @Field(() => String) name!: string;
+    }
+    class EarlyArgs extends LateObject {}
+    ArgsType()(EarlyArgs);
+    ObjectType()(LateObject);
     @InterfaceType()
-    abstract class SharedInterfaceSecond extends SharedTimestampMixin {
-      @Field(() => ID)
-      id!: string;
+    abstract class LateInterface extends LateObject {
+      @Field(() => String) only!: string;
     }
 
     @Resolver()
-    class SharedMixinOrderResolver {
-      @Query(() => SharedObjectFirst, { nullable: true })
-      sharedObject(): SharedObjectFirst | null {
-        return null;
+    class BoundaryResolver {
+      @Query(() => LateObject) allowed(@Args() _args: AllowedArgs): LateObject {
+        return new LateObject();
       }
-
-      @Query(() => SharedInterfaceSecond, { nullable: true })
-      sharedInterface(): SharedInterfaceSecond | null {
+      @Query(() => LateInterface, { nullable: true }) isolated(
+        @Args() _args: IsolatedArgs,
+      ): null {
         return null;
       }
     }
-
-    const moduleRef = await Test.createTestingModule({
-      imports: [GraphQLSchemaBuilderModule],
-    }).compile();
-
-    const factory = moduleRef.get(GraphQLSchemaFactory);
-    const schema = await factory.create([SharedMixinOrderResolver]);
-
-    const objectType = schema.getType("SharedObjectFirst") as GraphQLObjectType;
-    const interfaceType = schema.getType(
-      "SharedInterfaceSecond",
-    ) as GraphQLInterfaceType;
-    expect(Object.keys(objectType.getFields()).sort()).toEqual([
-      "createdAt",
-      "id",
-    ]);
-    expect(Object.keys(interfaceType.getFields()).sort()).toEqual([
-      "createdAt",
-      "id",
-    ]);
-
-    await moduleRef.close();
+    const schema = await factory.create([BoundaryResolver]);
+    const queries = schema.getQueryType()?.getFields();
+    expect(queries?.allowed.args.map((arg) => arg.name)).toEqual(["shared"]);
+    expect(queries?.isolated.args.map((arg) => arg.name)).toEqual(["own"]);
+    expect(schema.getType("LateObject")).toBeInstanceOf(GraphQLObjectType);
+    expect(
+      Object.keys(
+        (schema.getType("LateInterface") as GraphQLInterfaceType).getFields(),
+      ),
+    ).toEqual(["only"]);
   });
+
+  it.each(["object-last", "input-last"])(
+    "inherits from a dual-registered base with %s",
+    async (order) => {
+      class Both {
+        @NestField(() => String, { nullable: true }) base?: string;
+      }
+      if (order === "object-last") {
+        InputType("DualInput", { isOneOf: true })(Both);
+        ObjectType("DualObject")(Both);
+      } else {
+        ObjectType("DualObject")(Both);
+        InputType("DualInput", { isOneOf: true })(Both);
+      }
+      class Gap extends Both {}
+      @InputType()
+      class DualInputLeaf extends Gap {}
+      @ObjectType()
+      class DualObjectLeaf extends Gap {}
+      @Resolver()
+      class DualResolver {
+        @Query(() => DualObjectLeaf) dual(
+          @Args("input") _input: DualInputLeaf,
+        ): DualObjectLeaf {
+          return new DualObjectLeaf();
+        }
+      }
+      const schema = await factory.create([DualResolver]);
+      const input = schema.getType("DualInputLeaf") as GraphQLInputObjectType;
+      expect(input.isOneOf).toBe(true);
+      expect(Object.keys(input.getFields())).toEqual(["base"]);
+      expect(
+        Object.keys(
+          (schema.getType("DualObjectLeaf") as GraphQLObjectType).getFields(),
+        ),
+      ).toEqual(["base"]);
+    },
+  );
 });

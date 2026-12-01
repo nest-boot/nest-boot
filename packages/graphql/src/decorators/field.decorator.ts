@@ -10,7 +10,6 @@ import type { NativeFieldOptions } from "../types/native-field-options.type.js";
 import type { ResolvedValue } from "../types/resolved-value.type.js";
 import type { WithComplexity } from "../types/with-complexity.type.js";
 import { defaultComplexityForField } from "../utils/default-complexity-for-field.util.js";
-import { recordFieldHostClass } from "../utils/record-field-host-class.util.js";
 
 interface FieldDecorator {
   (): PropertyDecorator & MethodDecorator;
@@ -34,16 +33,5 @@ export const Field: FieldDecorator = (
   );
   const typeFn =
     typeof typeOrOptions === "function" ? typeOrOptions : undefined;
-  const recordHost: PropertyDecorator & MethodDecorator = (target: object) => {
-    if (typeof target.constructor === "function") {
-      recordFieldHostClass(
-        target.constructor as abstract new (...args: never[]) => unknown,
-      );
-    }
-  };
-  return applyDecorators(
-    recordHost,
-    decorator,
-    defaultComplexityForField(typeFn),
-  );
+  return applyDecorators(decorator, defaultComplexityForField(typeFn));
 };
