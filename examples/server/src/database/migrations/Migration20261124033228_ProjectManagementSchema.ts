@@ -5,13 +5,6 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
 
   override up(): void | Promise<void> {
     this.addSql(
-      `create table "file_deletion" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "storage_key" text not null, "workspace_id" uuid not null, primary key ("id"));`,
-    );
-    this.addSql(
-      `alter table "file_deletion" add constraint "file_deletion_storage_key_unique" unique ("storage_key");`,
-    );
-
-    this.addSql(
       `create table "jwk" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "public_key" jsonb not null, "private_key" text not null, "expires_at" timestamptz not null, primary key ("id"));`,
     );
 
@@ -213,10 +206,13 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     );
 
     this.addSql(
-      `create table "file" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null, "updated_by_id" uuid null, "filename" text not null, "mime_type" text not null, "size" int not null, "alt" text null, "storage_key" text not null, "workspace_id" uuid not null, primary key ("id"));`,
+      `create table "file" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null, "updated_by_id" uuid null, "filename" text not null, "mime_type" text not null, "size" int not null, "alt" text null, "storage_key" text not null, "workspace_id" uuid null, "deleted_at" timestamptz null, primary key ("id"));`,
     );
     this.addSql(
       `create index "file_workspace_id_created_at_index" on "file" ("workspace_id", "created_at");`,
+    );
+    this.addSql(
+      `create index "file_id_index" on "file" ("id") where ("workspace_id" is null or "deleted_at" is not null);`,
     );
     this.addSql(
       `alter table "file" add constraint "file_storage_key_unique" unique ("storage_key");`,
@@ -247,23 +243,6 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     );
     this.addSql(
       `create unique index "agent_skill_workspace_id_name_unique" on "agent_skill" ("workspace_id", "name") where member_id is null;`,
-    );
-
-    this.addSql(
-      `create or replace function "file_deletion_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,
-    );
-    this.addSql(
-      `create trigger "set_updated_at" BEFORE UPDATE on "file_deletion" for each ROW execute function "file_deletion_set_updated_at_fn"();`,
-    );
-    this.addSql(`alter table "file_deletion" enable row level security;`);
-    this.addSql(
-      `create policy "file_deletion_select_policy" on "file_deletion" for select to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`,
-    );
-    this.addSql(
-      `create policy "file_deletion_delete_policy" on "file_deletion" for delete to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`,
-    );
-    this.addSql(
-      `create policy "file_deletion_insert_policy" on "file_deletion" for insert to "authenticated" with check (pg_trigger_depth() > 0);`,
     );
 
     this.addSql(
@@ -645,7 +624,7 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
       `alter table "file" add constraint "file_updated_by_id_foreign" foreign key ("updated_by_id") references "workspace_member" ("id") on delete set null;`,
     );
     this.addSql(
-      `alter table "file" add constraint "file_workspace_id_foreign" foreign key ("workspace_id") references "workspace" ("id") on delete cascade;`,
+      `alter table "file" add constraint "file_workspace_id_foreign" foreign key ("workspace_id") references "workspace" ("id") on delete set null;`,
     );
     this.addSql(
       `create or replace function "file_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,
@@ -653,15 +632,12 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(
       `create trigger "set_updated_at" BEFORE UPDATE on "file" for each ROW execute function "file_set_updated_at_fn"();`,
     );
-    this
-      .addSql(`create or replace function "file_enqueue_file_deletion_fn"() returns trigger as \$\$ begin insert into public.file_deletion (id, storage_key, workspace_id)
-      values (old.id, old.storage_key, old.workspace_id);       return old; end; \$\$ language plpgsql;`);
-    this.addSql(
-      `create trigger "enqueue_file_deletion" AFTER DELETE on "file" for each ROW execute function "file_enqueue_file_deletion_fn"();`,
-    );
     this.addSql(`alter table "file" enable row level security;`);
     this.addSql(
       `create policy "file_all_policy" on "file" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`,
+    );
+    this.addSql(
+      `create policy "file_delete_pending_only" on "file" as restrictive for delete to "authenticated" using (deleted_at is not null);`,
     );
 
     this.addSql(
@@ -687,6 +663,7 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
       .addSql(`create policy "file_reference_target_scope" on "file_reference" as restrictive to "authenticated" using (true) with check (exists (
   select 1 from public.file
   where file.id = file_reference.file_id
+    and file.deleted_at is null
     and file.workspace_id = file_reference.workspace_id
 ) and (
   (owner_type = 'issue' and exists (
@@ -949,9 +926,6 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
       `alter table "file_reference" drop constraint "file_reference_file_id_foreign";`,
     );
 
-    this.addSql(`drop trigger if exists "set_updated_at" on "file_deletion";`);
-    this.addSql(`drop function if exists "file_deletion_set_updated_at_fn"();`);
-    this.addSql(`drop table if exists "file_deletion" cascade;`);
     this.addSql(`drop trigger if exists "set_updated_at" on "jwk";`);
     this.addSql(`drop function if exists "jwk_set_updated_at_fn"();`);
     this.addSql(`drop table if exists "jwk" cascade;`);
@@ -1031,8 +1005,6 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(`drop table if exists "issue_label" cascade;`);
     this.addSql(`drop trigger if exists "set_updated_at" on "file";`);
     this.addSql(`drop function if exists "file_set_updated_at_fn"();`);
-    this.addSql(`drop trigger if exists "enqueue_file_deletion" on "file";`);
-    this.addSql(`drop function if exists "file_enqueue_file_deletion_fn"();`);
     this.addSql(`drop table if exists "file" cascade;`);
     this.addSql(`drop trigger if exists "set_updated_at" on "file_reference";`);
     this.addSql(

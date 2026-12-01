@@ -1,6 +1,7 @@
 import { type Opt, type Ref, t } from '@mikro-orm/core';
 import {
   Entity,
+  Filter,
   Index,
   ManyToOne,
   Property,
@@ -13,17 +14,25 @@ import { Audited } from '@/app/common/entities/audited.entity.js';
 
 @ObjectType()
 @Entity({
-  policies: [workspaceScopePolicy()],
-  triggers: [
+  policies: [
+    workspaceScopePolicy(),
     {
-      name: 'enqueue_file_deletion',
-      timing: 'after',
-      events: ['delete'],
-      body: `insert into public.file_deletion (id, storage_key, workspace_id)
-      values (old.id, old.storage_key, old.workspace_id);
-      return old;`,
+      name: 'file_delete_pending_only',
+      command: 'delete',
+      type: 'restrictive',
+      roles: ['authenticated'],
+      using: 'deleted_at is not null',
     },
   ],
+})
+@Filter({
+  name: 'activeFile',
+  cond: { workspace: { $ne: null }, deletedAt: null },
+  default: true,
+})
+@Index({
+  properties: ['id'],
+  where: { $or: [{ workspace: null }, { deletedAt: { $ne: null } }] },
 })
 @Index({ properties: ['workspace', 'createdAt'] })
 @Unique({ properties: ['storageKey'] })
@@ -61,8 +70,16 @@ export class File extends Audited {
   @Property({ type: t.text, hidden: true })
   storageKey!: string;
 
-  @ManyToOne(() => Workspace, { ref: true, deleteRule: 'cascade' })
-  workspace!: Ref<Workspace>;
+  @ManyToOne(() => Workspace, {
+    ref: true,
+    nullable: true,
+    deleteRule: 'set null',
+  })
+  workspace: Ref<Workspace> | null = null;
+
+  @HideField()
+  @Property({ type: t.datetime, nullable: true })
+  deletedAt: Date | null = null;
 
   @Field(() => Date)
   declare createdAt: Opt<Date>;

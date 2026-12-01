@@ -2,7 +2,6 @@ import { DatabaseModule } from '@nest-boot/database';
 import { Module } from '@nestjs/common';
 
 import { File } from './entities/file.entity.js';
-import { FileDeletion } from './entities/file-deletion.entity.js';
 import { FileReference } from './entities/file-reference.entity.js';
 import { CommentFilesResolver } from './resolvers/comment-files.resolver.js';
 import { FileResolver } from './resolvers/file.resolver.js';
@@ -12,7 +11,7 @@ import { FileService } from './services/file.service.js';
 import { FileMarkdownService } from './services/file-markdown.service.js';
 
 @Module({
-  imports: [DatabaseModule.forFeature([File, FileDeletion, FileReference])],
+  imports: [DatabaseModule.forFeature([File, FileReference])],
   providers: [
     FileService,
     FileMarkdownService,

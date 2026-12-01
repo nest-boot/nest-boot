@@ -17,6 +17,7 @@ import { File } from './file.entity.js';
 const fileMatchesWorkspace = `exists (
   select 1 from public.file
   where file.id = file_reference.file_id
+    and file.deleted_at is null
     and file.workspace_id = file_reference.workspace_id
 )`;
 const ownerMatchesWorkspace = `(

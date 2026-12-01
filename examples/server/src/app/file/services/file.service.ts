@@ -29,7 +29,6 @@ import { FileConnection } from '../dtos/file.connection.js';
 import type { UpdateFileInput } from '../dtos/update-file.input.js';
 import type { WorkspaceFileConnectionArgs } from '../dtos/workspace-file-connection.args.js';
 import { File } from '../entities/file.entity.js';
-import { FileDeletion } from '../entities/file-deletion.entity.js';
 import { FileReference } from '../entities/file-reference.entity.js';
 import { fileIdSchema } from '../schemas/file-id.schema.js';
 import { filenameSchema } from '../schemas/filename.schema.js';
@@ -134,7 +133,7 @@ export class FileService {
 
   async signUrl(workspaceId: string, file: File): Promise<string> {
     authorize('read', File);
-    if (file.workspace.id !== workspaceId) {
+    if (file.workspace?.id !== workspaceId || file.deletedAt) {
       throw new NotFoundException('File not found');
     }
     const { apiKey, user } = this.authContext;
@@ -191,20 +190,24 @@ export class FileService {
           'Remove the file from issues and comments before deleting it',
         );
       }
-      em.remove(file);
+      file.deletedAt = new Date();
       return file;
     });
 
-    await this.purgeFile(file.storageKey);
+    await this.purgeFile(file);
     return file.id;
   }
 
   async purgeDeletedFiles(): Promise<void> {
-    const files = await this.em.find(FileDeletion, {});
+    const files = await this.em.find(
+      File,
+      { $or: [{ workspace: null }, { deletedAt: { $ne: null } }] },
+      { fields: ['id', 'storageKey'], filters: { activeFile: false } },
+    );
     const failures: unknown[] = [];
-    for (const { storageKey } of files) {
+    for (const file of files) {
       try {
-        await this.purgeFile(storageKey);
+        await this.purgeFile(file);
       } catch (error) {
         failures.push(error);
       }
@@ -292,8 +295,14 @@ export class FileService {
     return file;
   }
 
-  private async purgeFile(storageKey: string): Promise<void> {
-    await this.storageService.deleteFile(storageKey);
-    await this.em.nativeDelete(FileDeletion, { storageKey });
+  private async purgeFile(
+    file: Pick<File, 'id' | 'storageKey'>,
+  ): Promise<void> {
+    await this.storageService.deleteFile(file.storageKey);
+    await this.em.nativeDelete(
+      File,
+      { id: file.id },
+      { filters: { activeFile: false } },
+    );
   }
 }

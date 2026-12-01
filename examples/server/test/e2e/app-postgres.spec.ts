@@ -4917,10 +4917,30 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     });
     expectNoGraphQLErrors(deletedFile);
     expect(deletedFile.body.data.file).toBeNull();
+    const visibleFiles = await gql(
+      'query { files(first: 10) { edges { node { id } } } }',
+      scope,
+    );
+    expectNoGraphQLErrors(visibleFiles);
+    expect(visibleFiles.body.data.files.edges).toEqual([
+      { node: { id: fileId } },
+    ]);
+    const scopedEm = migrationOrm.em.fork({
+      session: {
+        role: 'authenticated',
+        variables: { 'app.auth.workspace.id': workspace.id },
+      },
+    });
+    await expect(
+      scopedEm.execute(
+        "insert into file_reference (id, file_id, workspace_id, owner_type, owner_id) values (?, ?, ?, 'issue', ?)",
+        [uuidv7(), standaloneId, workspace.id, issueId],
+      ),
+    ).rejects.toThrow(/row.level security/i);
     const notesKey = notesStoragePath.replace('/example-uploads/', '');
     expect(
       await migrationOrm.em.execute(
-        'select 1 from file_deletion where storage_key = ?',
+        'select 1 from file where storage_key = ? and deleted_at is not null',
         [notesKey],
       ),
     ).toHaveLength(1);
@@ -4928,7 +4948,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expect(imageFixtures.has(notesStoragePath)).toBe(false);
     expect(
       await migrationOrm.em.execute(
-        'select 1 from file_deletion where storage_key = ?',
+        'select 1 from file where storage_key = ?',
         [notesKey],
       ),
     ).toEqual([]);
@@ -5291,16 +5311,16 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       baseUrl,
     ).pathname.replace('/api/downloads/', '/example-uploads/');
     const workspaceFileKey = workspaceFilePath.replace('/example-uploads/', '');
-    const scopedEm = migrationOrm.em.fork({
-      session: {
-        role: 'authenticated',
-        variables: { 'app.auth.workspace.id': workspace.id },
-      },
-    });
+    expect(
+      await scopedEm.execute(
+        'delete from file where storage_key = ? returning id',
+        [workspaceFileKey],
+      ),
+    ).toEqual([]);
     await expect(
       scopedEm.execute(
-        'insert into file_deletion (id, storage_key, workspace_id) values (?, ?, ?)',
-        [uuidv7(), workspaceFileKey, workspace.id],
+        'update file set workspace_id = null where storage_key = ?',
+        [workspaceFileKey],
       ),
     ).rejects.toThrow(/row.level security/i);
     expectNoGraphQLErrors(
@@ -5309,12 +5329,31 @@ describe('Server application PostgreSQL integration (e2e)', () => {
         variables: { id: workspace.id },
       }),
     );
+    blockedFileDeletes.add(workspaceFilePath);
+    try {
+      await expect(
+        runRetentionSchedules(['FileRetentionScheduler.purgeDeletedFiles']),
+      ).rejects.toThrow('Could not clean up deleted files');
+    } finally {
+      blockedFileDeletes.delete(workspaceFilePath);
+    }
     expect(imageFixtures.has(workspaceFilePath)).toBe(true);
+    expect(
+      await migrationOrm.em.execute(
+        'select workspace_id, deleted_at from file where storage_key = ?',
+        [workspaceFileKey],
+      ),
+    ).toEqual([{ workspace_id: null, deleted_at: null }]);
+    expect(
+      await scopedEm.execute('select id from file where storage_key = ?', [
+        workspaceFileKey,
+      ]),
+    ).toEqual([]);
     await runRetentionSchedules(['FileRetentionScheduler.purgeDeletedFiles']);
     expect(imageFixtures.has(workspaceFilePath)).toBe(false);
     expect(
       await migrationOrm.em.execute(
-        'select 1 from file_deletion where storage_key = ?',
+        'select 1 from file where storage_key = ?',
         [workspaceFileKey],
       ),
     ).toEqual([]);
