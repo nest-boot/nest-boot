@@ -1038,7 +1038,7 @@ export type Mutation = {
   createProject: Project;
   createSystemAccount: SystemAccount;
   createSystemApiKey: CreateSystemApiKeyResult;
-  createTemporaryFileUploadUrls: Array<TemporaryFileUploadUrl>;
+  createTemporaryFileUploads: Array<TemporaryFileUpload>;
   createUser: CreateUserPayload;
   createUserApiKey: CreateUserApiKeyResult;
   createWorkflowState: WorkflowState;
@@ -1182,7 +1182,7 @@ export type MutationCreateSystemApiKeyArgs = {
   input: CreateSystemApiKeyInput;
 };
 
-export type MutationCreateTemporaryFileUploadUrlsArgs = {
+export type MutationCreateTemporaryFileUploadsArgs = {
   input: Array<TemporaryFileUploadInput>;
 };
 
@@ -2097,6 +2097,13 @@ export type SystemApiKeyPermissionOption = {
   permission: SystemApiKeyPermission;
 };
 
+export type TemporaryFileUpload = {
+  __typename?: "TemporaryFileUpload";
+  fields: Array<TemporaryFileUploadField>;
+  resourceUrl: Scalars["String"]["output"];
+  url: Scalars["String"]["output"];
+};
+
 export type TemporaryFileUploadField = {
   __typename?: "TemporaryFileUploadField";
   name: Scalars["String"]["output"];
@@ -2107,13 +2114,6 @@ export type TemporaryFileUploadInput = {
   fileSize: Scalars["Int"]["input"];
   mimeType: Scalars["String"]["input"];
   name: Scalars["String"]["input"];
-};
-
-export type TemporaryFileUploadUrl = {
-  __typename?: "TemporaryFileUploadUrl";
-  fields: Array<TemporaryFileUploadField>;
-  resourceUrl: Scalars["String"]["output"];
-  url: Scalars["String"]["output"];
 };
 
 export type UnbanUserPayload = {
@@ -5506,8 +5506,8 @@ export type RequestTemporaryUploadMutationVariables = Exact<{
 
 export type RequestTemporaryUploadMutation = {
   __typename?: "Mutation";
-  createTemporaryFileUploadUrls: Array<{
-    __typename?: "TemporaryFileUploadUrl";
+  createTemporaryFileUploads: Array<{
+    __typename?: "TemporaryFileUpload";
     url: string;
     resourceUrl: string;
     fields: Array<{
@@ -17958,7 +17958,7 @@ export const RequestTemporaryUploadDocument = {
         selections: [
           {
             kind: "Field",
-            name: { kind: "Name", value: "createTemporaryFileUploadUrls" },
+            name: { kind: "Name", value: "createTemporaryFileUploads" },
             arguments: [
               {
                 kind: "Argument",

@@ -1,6 +1,6 @@
 # @nest-boot/storage-graphql
 
-GraphQL adapter (`StorageGraphQLModule`) exposing the `createTemporaryFileUploadUrls` mutation for `@nest-boot/storage`.
+GraphQL adapter (`StorageGraphQLModule`) exposing the `createTemporaryFileUploads` mutation for `@nest-boot/storage`.
 
 ## Usage
 

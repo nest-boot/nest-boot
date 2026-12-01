@@ -84,7 +84,7 @@ describe("StorageGraphQLModule", () => {
       ).toBeInstanceOf(TemporaryFileUploadResolver);
       expect(
         directRef.get(GraphQLSchemaHost).schema.getMutationType()?.getFields()
-          .createTemporaryFileUploadUrls,
+          .createTemporaryFileUploads,
       ).toBeDefined();
 
       // Default decorators=[] respects global APP_GUARD.
@@ -92,7 +92,7 @@ describe("StorageGraphQLModule", () => {
         .post("/graphql")
         .send({
           query:
-            'mutation { createTemporaryFileUploadUrls(input: [{ name: "a.png", fileSize: 10, mimeType: "image/png" }]) { url } }',
+            'mutation { createTemporaryFileUploads(input: [{ name: "a.png", fileSize: 10, mimeType: "image/png" }]) { url } }',
         })
         .expect(200);
       expect(blocked.body.errors?.[0]?.message).toBe("Upload guard blocked");
@@ -131,11 +131,11 @@ describe("StorageGraphQLModule", () => {
         .post("/graphql")
         .send({
           query:
-            'mutation { createTemporaryFileUploadUrls(input: [{ name: "a.png", fileSize: 10, mimeType: "image/png" }]) { url } }',
+            'mutation { createTemporaryFileUploads(input: [{ name: "a.png", fileSize: 10, mimeType: "image/png" }]) { url } }',
         })
         .expect(200);
       expect(allowed.body.errors).toBeUndefined();
-      expect(allowed.body.data?.createTemporaryFileUploadUrls).toHaveLength(1);
+      expect(allowed.body.data?.createTemporaryFileUploads).toHaveLength(1);
     } finally {
       await decoratedApp.close();
     }
@@ -163,7 +163,7 @@ describe("StorageGraphQLModule", () => {
       await includedApp.init();
       expect(
         includedRef.get(GraphQLSchemaHost).schema.getMutationType()?.getFields()
-          .createTemporaryFileUploadUrls,
+          .createTemporaryFileUploads,
       ).toBeDefined();
     } finally {
       await includedApp.close();
@@ -205,12 +205,12 @@ describe("StorageGraphQLModule", () => {
         .post("/graphql")
         .send({
           query:
-            'mutation { createTemporaryFileUploadUrls(input: [{ name: "a.png", fileSize: 10, mimeType: "image/png" }]) { url } }',
+            'mutation { createTemporaryFileUploads(input: [{ name: "a.png", fileSize: 10, mimeType: "image/png" }]) { url } }',
         })
         .expect(200);
       expect(allowedIncluded.body.errors).toBeUndefined();
       expect(
-        allowedIncluded.body.data?.createTemporaryFileUploadUrls,
+        allowedIncluded.body.data?.createTemporaryFileUploads,
       ).toHaveLength(1);
     } finally {
       await configuredIncludedApp.close();

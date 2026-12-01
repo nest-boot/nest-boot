@@ -110,7 +110,7 @@ exports 只提供 `import` 入口，不再提供 CommonJS `require` 入口。
   `StorageService`，移除任意 `key` 写入与旧 `persist()` 并改用自动管理固定 `tmp/` 与
   `files/YYYY/MM/DD/` 目录的 `createTemporaryFileUploadUrl()`、
   `uploadFileFromUrl()`、`uploadTemporaryFile()` 与 `uploadFile()`，同时将
-  GraphQL Mutation 更新为 `createTemporaryFileUploadUrls`。发布切换前请先排空在途的旧版临时上传（或要求旧表单客户端重新获取上传凭证），因为
+  GraphQL Mutation 更新为 `createTemporaryFileUploads`。发布切换前请先排空在途的旧版临时上传（或要求旧表单客户端重新获取上传凭证），因为
   `uploadFileFromUrl()` 仅接受 `createTemporaryFileUploadUrl()` 返回的带签名 `resourceUrl`，不再接受未签名的
   S3 POST `Location` 地址。
 - 移除 `@nest-boot/row-level-security`，使用 MikroORM 7.2 的官方 PostgreSQL 或

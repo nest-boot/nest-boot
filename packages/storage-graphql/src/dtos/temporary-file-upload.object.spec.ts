@@ -1,6 +1,6 @@
 import { TemporaryFileUploadInput } from "../inputs/temporary-file-upload.input.js";
+import { TemporaryFileUpload } from "./temporary-file-upload.object.js";
 import { TemporaryFileUploadField } from "./temporary-file-upload-field.object.js";
-import { TemporaryFileUploadUrl } from "./temporary-file-upload-url.object.js";
 vi.mock("@nest-boot/graphql", () => {
   const decorator = () => () => undefined;
 
@@ -18,7 +18,7 @@ describe("storage GraphQL models", () => {
     field.name = "key";
     field.value = "tmp/file.png";
 
-    const upload = new TemporaryFileUploadUrl();
+    const upload = new TemporaryFileUpload();
     upload.url = "https://s3.local/uploads";
     upload.resourceUrl =
       "https://s3.local/uploads/tmp/file.png?X-Amz-Signature=1";

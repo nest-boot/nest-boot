@@ -96,7 +96,7 @@ export class AppModule {}
 
 ### 客户端临时上传与外部 URL 统一入库
 
-1. 调用 `createTemporaryFileUploadUrl(file)`（或通过 REST `POST /uploads`、GraphQL `createTemporaryFileUploadUrls`），返回 `{ url, resourceUrl, fields }`。
+1. 调用 `createTemporaryFileUploadUrl(file)`（或通过 REST `POST /uploads`、GraphQL `createTemporaryFileUploads`），返回 `{ url, resourceUrl, fields }`。
 2. 客户端向 `url` 提交包含 `fields` 的表单后，`resourceUrl` 即为该临时文件的预签名可读地址（私有桶也可直接预览）。两者默认从签发起有效一天，可通过 `upload.expiresIn` 设置有效秒数。
 3. 业务层将 `resourceUrl` 或任意外部 HTTP/HTTPS 地址（例如第三方 OAuth 头像地址）统一传给 `uploadFileFromUrl(url)`：
    - 若识别为本桶已签名的 `tmp/` `resourceUrl`，直接执行 S3 `CopyObject` 复制到新的 `files/YYYY/MM/DD/<uuid>.<ext>` 正式对象（每次成功调用都会生成独立的正式 `key`，不会覆盖此前已入库的文件），**零带宽开销**；
@@ -165,8 +165,8 @@ pnpm add @nest-boot/storage-graphql @nest-boot/graphql
 ```
 
 ```graphql
-mutation CreateTemporaryFileUploadUrls($input: [TemporaryFileUploadInput!]!) {
-  createTemporaryFileUploadUrls(input: $input) {
+mutation CreateTemporaryFileUploads($input: [TemporaryFileUploadInput!]!) {
+  createTemporaryFileUploads(input: $input) {
     url
     resourceUrl
     fields {

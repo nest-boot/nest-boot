@@ -157,7 +157,7 @@ type Documents = {
   "\n  query systemKeyAccountChoices($after: String) {\n    systemAccounts(first: 100, after: $after, filter: { enabled: true }) {\n      edges {\n        node {\n          id\n          name\n          apiKeyPermissions {\n            permission\n            grantable\n            default\n          }\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": typeof types.SystemKeyAccountChoicesDocument;
   "\n  mutation revokeSystemApiKey($id: ID!) {\n    revokeSystemApiKey(id: $id) {\n      id\n      revokedAt\n    }\n  }\n": typeof types.RevokeSystemApiKeyDocument;
   "\n  query getPasswordPolicy {\n    passwordPolicy {\n      minLength\n      maxLength\n    }\n  }\n": typeof types.GetPasswordPolicyDocument;
-  "\n  mutation RequestTemporaryUpload($input: [TemporaryFileUploadInput!]!) {\n    createTemporaryFileUploadUrls(input: $input) {\n      url\n      resourceUrl\n      fields {\n        name\n        value\n      }\n    }\n  }\n": typeof types.RequestTemporaryUploadDocument;
+  "\n  mutation RequestTemporaryUpload($input: [TemporaryFileUploadInput!]!) {\n    createTemporaryFileUploads(input: $input) {\n      url\n      resourceUrl\n      fields {\n        name\n        value\n      }\n    }\n  }\n": typeof types.RequestTemporaryUploadDocument;
 };
 const documents: Documents = {
   "\n  query systemApiKeys(\n    $first: Int\n    $last: Int\n    $after: String\n    $before: String\n    $query: String\n    $filter: SystemApiKeyFilter\n    $orderBy: SystemApiKeyOrder\n  ) {\n    systemApiKeys(\n      first: $first\n      last: $last\n      after: $after\n      before: $before\n      query: $query\n      filter: $filter\n      orderBy: $orderBy\n    ) {\n      edges {\n        node {\n          id\n          name\n          systemAccount {\n            __typename\n\n            id\n            name\n          }\n          revokedAt\n          permissions\n          prefix\n          start\n          createdAt\n          lastUsedAt\n          expiresAt\n        }\n      }\n      pageInfo {\n        hasNextPage\n        hasPreviousPage\n        startCursor\n        endCursor\n      }\n    }\n  }\n":
@@ -446,7 +446,7 @@ const documents: Documents = {
     types.RevokeSystemApiKeyDocument,
   "\n  query getPasswordPolicy {\n    passwordPolicy {\n      minLength\n      maxLength\n    }\n  }\n":
     types.GetPasswordPolicyDocument,
-  "\n  mutation RequestTemporaryUpload($input: [TemporaryFileUploadInput!]!) {\n    createTemporaryFileUploadUrls(input: $input) {\n      url\n      resourceUrl\n      fields {\n        name\n        value\n      }\n    }\n  }\n":
+  "\n  mutation RequestTemporaryUpload($input: [TemporaryFileUploadInput!]!) {\n    createTemporaryFileUploads(input: $input) {\n      url\n      resourceUrl\n      fields {\n        name\n        value\n      }\n    }\n  }\n":
     types.RequestTemporaryUploadDocument,
 };
 
@@ -1326,8 +1326,8 @@ export function graphql(
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(
-  source: "\n  mutation RequestTemporaryUpload($input: [TemporaryFileUploadInput!]!) {\n    createTemporaryFileUploadUrls(input: $input) {\n      url\n      resourceUrl\n      fields {\n        name\n        value\n      }\n    }\n  }\n",
-): (typeof documents)["\n  mutation RequestTemporaryUpload($input: [TemporaryFileUploadInput!]!) {\n    createTemporaryFileUploadUrls(input: $input) {\n      url\n      resourceUrl\n      fields {\n        name\n        value\n      }\n    }\n  }\n"];
+  source: "\n  mutation RequestTemporaryUpload($input: [TemporaryFileUploadInput!]!) {\n    createTemporaryFileUploads(input: $input) {\n      url\n      resourceUrl\n      fields {\n        name\n        value\n      }\n    }\n  }\n",
+): (typeof documents)["\n  mutation RequestTemporaryUpload($input: [TemporaryFileUploadInput!]!) {\n    createTemporaryFileUploads(input: $input) {\n      url\n      resourceUrl\n      fields {\n        name\n        value\n      }\n    }\n  }\n"];
 
 export function graphql(source: string) {
   return (documents as any)[source] ?? {};

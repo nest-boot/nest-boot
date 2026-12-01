@@ -122,7 +122,7 @@ Queue job contracts now live in `readonly jobSchemas`, replacing BaseQueue's Dat
   arbitrary-key writes and `persist()` with `createTemporaryFileUploadUrl()`,
   `uploadFileFromUrl()`, `uploadTemporaryFile()`, and `uploadFile()` (which manage
   fixed `tmp/` and `files/YYYY/MM/DD/` keys automatically), and update GraphQL
-  clients to call `createTemporaryFileUploadUrls`. Drain pending legacy staged
+  clients to call `createTemporaryFileUploads`. Drain pending legacy staged
   uploads before deployment (or have clients request a fresh upload form),
   because `uploadFileFromUrl()` requires the signed `resourceUrl` returned by
   `createTemporaryFileUploadUrl()` and rejects unsigned S3 POST `Location` URLs.

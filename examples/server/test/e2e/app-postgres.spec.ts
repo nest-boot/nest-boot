@@ -4721,7 +4721,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       'base64',
     );
     const uploadMutation =
-      'mutation ($input: [TemporaryFileUploadInput!]!) { createTemporaryFileUploadUrls(input: $input) { resourceUrl fields { name value } } }';
+      'mutation ($input: [TemporaryFileUploadInput!]!) { createTemporaryFileUploads(input: $input) { resourceUrl fields { name value } } }';
     const uploadVariables = {
       input: [
         {
@@ -4742,7 +4742,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     });
     expectNoGraphQLErrors(uploadResult);
     const [upload, textUpload] = uploadResult.body.data
-      .createTemporaryFileUploadUrls as {
+      .createTemporaryFileUploads as {
       resourceUrl: string;
       fields: { name: string; value: string }[];
     }[];

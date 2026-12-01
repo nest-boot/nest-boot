@@ -32,7 +32,7 @@ the example sends acceptance links with the globally configured Mailer.
 
 ## Workspace files and Markdown images
 
-Call `createTemporaryFileUploadUrls(input: [{ name, mimeType, fileSize }])`
+Call `createTemporaryFileUploads(input: [{ name, mimeType, fileSize }])`
 with an authenticated session or API key. For each result, POST a multipart form to `url`
 with all the returned `fields`, followed by the file in the `file` field.
 The mutation applies Storage's default MIME type and size limits.
