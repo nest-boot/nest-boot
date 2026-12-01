@@ -7,14 +7,14 @@ const mixinCache = new WeakMap<EntityCtor<object>, EntityCtor<object>>();
 let defaultStandaloneMixin: EntityCtor<WithAudit> | undefined;
 
 /**
- * Adds nullable `createdBy`, `updatedBy`, and `deletedBy` workspace-member
- * audit references to an entity class.
+ * Adds nullable `createdBy` and `updatedBy` workspace-member audit references
+ * to an entity class.
  * @returns An abstract entity class with audit actor references.
  */
 export function mixinAudit(): EntityCtor<WithAudit>;
 /**
- * Adds nullable `createdBy`, `updatedBy`, and `deletedBy` workspace-member
- * audit references on top of an existing base entity class.
+ * Adds nullable `createdBy` and `updatedBy` workspace-member audit references
+ * on top of an existing base entity class.
  * @param base - The class to extend when composing entity capabilities.
  * @returns An abstract entity class extending `base` with audit actor references.
  */
@@ -22,8 +22,8 @@ export function mixinAudit<TBase extends EntityCtor<object>>(
   base: TBase,
 ): EntityCtor<InstanceType<TBase> & WithAudit>;
 /**
- * Adds nullable `createdBy`, `updatedBy`, and `deletedBy` workspace-member
- * audit references to an entity class.
+ * Adds nullable `createdBy` and `updatedBy` workspace-member audit references
+ * to an entity class.
  * @param base - Optional base entity class.
  * @returns An abstract entity class with audit actor references.
  */
@@ -51,7 +51,6 @@ export function mixinAudit<
     properties: {
       createdBy: actorRelation,
       updatedBy: actorRelation,
-      deletedBy: actorRelation,
     },
   });
 

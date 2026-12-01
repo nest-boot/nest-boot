@@ -6,14 +6,14 @@ import {
 } from '@nest-boot/auth';
 import { Parent, ResolveField, Resolver } from '@nest-boot/graphql';
 
-import type { WithAudit } from '../interfaces/with-audit.interface.js';
+import type { WithSoftDelete } from '../interfaces/with-soft-delete.interface.js';
 import { AuditedEntityResolver } from './audited-entity.resolver.js';
 
 @Resolver({ isAbstract: true })
 export abstract class SoftDeletableEntityResolver extends AuditedEntityResolver {
   @ResolveField(() => WorkspaceMember, { nullable: true })
   async deletedBy(
-    @Parent() entity: WithAudit,
+    @Parent() entity: WithSoftDelete,
     @AuthWorkspace() workspace: Workspace | null,
     @AuthWorkspaceMember() member: WorkspaceMember | null,
   ) {

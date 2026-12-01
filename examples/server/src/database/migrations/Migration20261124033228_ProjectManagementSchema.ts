@@ -82,17 +82,17 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(`create index "workspace_member_created_at_index" on "workspace_member" ("created_at");`);
     this.addSql(`alter table "workspace_member" add constraint "workspace_member_user_id_workspace_id_unique" unique ("user_id", "workspace_id");`);
 
-    this.addSql(`create table "project" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null, "updated_by_id" uuid null, "deleted_by_id" uuid null, "workspace_id" uuid not null default (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid, "deleted_at" timestamptz null, "custom_fields" jsonb not null default '{}', "name" text not null, "description" text null, "archived_at" timestamptz null, "archived_by_id" uuid null, primary key ("id"));`);
+    this.addSql(`create table "project" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null, "updated_by_id" uuid null, "workspace_id" uuid not null default (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid, "deleted_at" timestamptz null, "deleted_by_id" uuid null, "custom_fields" jsonb not null default '{}', "name" text not null, "description" text null, "archived_at" timestamptz null, "archived_by_id" uuid null, primary key ("id"));`);
     this.addSql(`create index "project_workspace_id_index" on "project" ("workspace_id");`);
     this.addSql(`create index "project_deleted_at_index" on "project" ("deleted_at");`);
     this.addSql(`create index "project_custom_fields_index" on "project" using gin ("custom_fields");`);
     this.addSql(`alter table "project" add constraint "project_workspace_id_id_unique" unique ("workspace_id", "id");`);
 
-    this.addSql(`create table "label" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null, "updated_by_id" uuid null, "deleted_by_id" uuid null, "workspace_id" uuid not null default (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid, "name" text not null, "color" text not null, "description" text null, primary key ("id"));`);
+    this.addSql(`create table "label" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null, "updated_by_id" uuid null, "workspace_id" uuid not null default (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid, "name" text not null, "color" text not null, "description" text null, primary key ("id"));`);
     this.addSql(`create index "label_workspace_id_index" on "label" ("workspace_id");`);
     this.addSql(`alter table "label" add constraint "label_workspace_id_name_unique" unique ("workspace_id", "name");`);
 
-    this.addSql(`create table "issue" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null, "updated_by_id" uuid null, "deleted_by_id" uuid null, "workspace_id" uuid not null, "deleted_at" timestamptz null, "position" text collate "C" not null, "custom_fields" jsonb not null default '{}', "number" int not null, "title" varchar(240) not null, "description" text null, "priority" int not null default 0, "due_at" timestamptz(3) null, "assignee_id" uuid null, "project_id" uuid null, "state_id" uuid not null, "archived_at" timestamptz null, "archived_by_id" uuid null, primary key ("id"));`);
+    this.addSql(`create table "issue" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null, "updated_by_id" uuid null, "workspace_id" uuid not null, "deleted_at" timestamptz null, "deleted_by_id" uuid null, "position" text collate "C" not null, "custom_fields" jsonb not null default '{}', "number" int not null, "title" varchar(240) not null, "description" text null, "priority" int not null default 0, "due_at" timestamptz(3) null, "assignee_id" uuid null, "project_id" uuid null, "state_id" uuid not null, "archived_at" timestamptz null, "archived_by_id" uuid null, primary key ("id"));`);
     this.addSql(`create index "issue_workspace_id_index" on "issue" ("workspace_id");`);
     this.addSql(`create index "issue_deleted_at_index" on "issue" ("deleted_at");`);
     this.addSql(`create index "issue_custom_fields_index" on "issue" using gin ("custom_fields");`);
@@ -104,7 +104,7 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(`create index "issue_label_label_id_index" on "issue_label" ("label_id");`);
     this.addSql(`alter table "issue_label" add constraint "issue_label_issue_id_label_id_unique" unique ("issue_id", "label_id");`);
 
-    this.addSql(`create table "file" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null, "updated_by_id" uuid null, "deleted_by_id" uuid null, "workspace_id" uuid not null default (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid, "filename" text not null, "mime_type" text not null, "size" int not null, "alt" text null, "storage_key" text not null, primary key ("id"));`);
+    this.addSql(`create table "file" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null, "updated_by_id" uuid null, "workspace_id" uuid not null default (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid, "filename" text not null, "mime_type" text not null, "size" int not null, "alt" text null, "storage_key" text not null, primary key ("id"));`);
     this.addSql(`create index "file_workspace_id_index" on "file" ("workspace_id");`);
     this.addSql(`create index "file_workspace_id_created_at_index" on "file" ("workspace_id", "created_at");`);
     this.addSql(`alter table "file" add constraint "file_storage_key_unique" unique ("storage_key");`);
@@ -114,11 +114,11 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(`create index "file_reference_workspace_id_file_id_index" on "file_reference" ("workspace_id", "file_id");`);
     this.addSql(`alter table "file_reference" add constraint "file_reference_owner_type_owner_id_file_id_unique" unique ("owner_type", "owner_id", "file_id");`);
 
-    this.addSql(`create table "comment" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null, "updated_by_id" uuid null, "deleted_by_id" uuid null, "workspace_id" uuid not null default (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid, "body" text not null, "issue_id" uuid not null, primary key ("id"));`);
+    this.addSql(`create table "comment" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null, "updated_by_id" uuid null, "workspace_id" uuid not null default (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid, "body" text not null, "issue_id" uuid not null, primary key ("id"));`);
     this.addSql(`create index "comment_workspace_id_index" on "comment" ("workspace_id");`);
     this.addSql(`create index "comment_issue_id_created_at_index" on "comment" ("issue_id", "created_at");`);
 
-    this.addSql(`create table "agent_skill" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null, "updated_by_id" uuid null, "deleted_by_id" uuid null, "workspace_id" uuid not null default (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid, "name" text not null, "title" text not null, "description" text not null, "instructions" text not null, "member_id" uuid null, primary key ("id"));`);
+    this.addSql(`create table "agent_skill" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null, "updated_by_id" uuid null, "workspace_id" uuid not null default (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid, "name" text not null, "title" text not null, "description" text not null, "instructions" text not null, "member_id" uuid null, primary key ("id"));`);
     this.addSql(`create index "agent_skill_workspace_id_index" on "agent_skill" ("workspace_id");`);
     this.addSql(`alter table "agent_skill" add constraint "agent_skill_member_id_name_unique" unique ("member_id", "name");`);
     this.addSql(`create unique index "agent_skill_workspace_id_name_unique" on "agent_skill" ("workspace_id", "name") where member_id is null;`);
@@ -242,8 +242,8 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
 
     this.addSql(`alter table "project" add constraint "project_created_by_id_foreign" foreign key ("created_by_id") references "workspace_member" ("id") on delete set null;`);
     this.addSql(`alter table "project" add constraint "project_updated_by_id_foreign" foreign key ("updated_by_id") references "workspace_member" ("id") on delete set null;`);
-    this.addSql(`alter table "project" add constraint "project_deleted_by_id_foreign" foreign key ("deleted_by_id") references "workspace_member" ("id") on delete set null;`);
     this.addSql(`alter table "project" add constraint "project_workspace_id_foreign" foreign key ("workspace_id") references "workspace" ("id") on delete cascade;`);
+    this.addSql(`alter table "project" add constraint "project_deleted_by_id_foreign" foreign key ("deleted_by_id") references "workspace_member" ("id") on delete set null;`);
     this.addSql(`alter table "project" add constraint "project_archived_by_id_foreign" foreign key ("archived_by_id") references "workspace_member" ("id") on delete set null;`);
     this.addSql(`create or replace function "project_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`);
     this.addSql(`create trigger "set_updated_at" BEFORE UPDATE on "project" for each ROW execute function "project_set_updated_at_fn"();`);
@@ -252,7 +252,6 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
 
     this.addSql(`alter table "label" add constraint "label_created_by_id_foreign" foreign key ("created_by_id") references "workspace_member" ("id") on delete set null;`);
     this.addSql(`alter table "label" add constraint "label_updated_by_id_foreign" foreign key ("updated_by_id") references "workspace_member" ("id") on delete set null;`);
-    this.addSql(`alter table "label" add constraint "label_deleted_by_id_foreign" foreign key ("deleted_by_id") references "workspace_member" ("id") on delete set null;`);
     this.addSql(`alter table "label" add constraint "label_workspace_id_foreign" foreign key ("workspace_id") references "workspace" ("id") on delete cascade;`);
     this.addSql(`create or replace function "label_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`);
     this.addSql(`create trigger "set_updated_at" BEFORE UPDATE on "label" for each ROW execute function "label_set_updated_at_fn"();`);
@@ -261,8 +260,8 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
 
     this.addSql(`alter table "issue" add constraint "issue_created_by_id_foreign" foreign key ("created_by_id") references "workspace_member" ("id") on delete set null;`);
     this.addSql(`alter table "issue" add constraint "issue_updated_by_id_foreign" foreign key ("updated_by_id") references "workspace_member" ("id") on delete set null;`);
-    this.addSql(`alter table "issue" add constraint "issue_deleted_by_id_foreign" foreign key ("deleted_by_id") references "workspace_member" ("id") on delete set null;`);
     this.addSql(`alter table "issue" add constraint "issue_workspace_id_foreign" foreign key ("workspace_id") references "workspace" ("id") on delete cascade;`);
+    this.addSql(`alter table "issue" add constraint "issue_deleted_by_id_foreign" foreign key ("deleted_by_id") references "workspace_member" ("id") on delete set null;`);
     this.addSql(`alter table "issue" add constraint "issue_assignee_id_foreign" foreign key ("assignee_id") references "workspace_member" ("id") on delete set null;`);
     this.addSql(`alter table "issue" add constraint "issue_workspace_project_foreign" foreign key ("project_id", "workspace_id") references "project" ("id", "workspace_id") on update no action on delete no action;`);
     this.addSql(`alter table "issue" add constraint "issue_workspace_state_foreign" foreign key ("state_id", "workspace_id") references "workflow_state" ("id", "workspace_id") on update no action;`);
@@ -297,7 +296,6 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
 
     this.addSql(`alter table "file" add constraint "file_created_by_id_foreign" foreign key ("created_by_id") references "workspace_member" ("id") on delete set null;`);
     this.addSql(`alter table "file" add constraint "file_updated_by_id_foreign" foreign key ("updated_by_id") references "workspace_member" ("id") on delete set null;`);
-    this.addSql(`alter table "file" add constraint "file_deleted_by_id_foreign" foreign key ("deleted_by_id") references "workspace_member" ("id") on delete set null;`);
     this.addSql(`alter table "file" add constraint "file_workspace_id_foreign" foreign key ("workspace_id") references "workspace" ("id") on delete cascade;`);
     this.addSql(`create or replace function "file_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`);
     this.addSql(`create trigger "set_updated_at" BEFORE UPDATE on "file" for each ROW execute function "file_set_updated_at_fn"();`);
@@ -331,7 +329,6 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
 
     this.addSql(`alter table "comment" add constraint "comment_created_by_id_foreign" foreign key ("created_by_id") references "workspace_member" ("id") on delete set null;`);
     this.addSql(`alter table "comment" add constraint "comment_updated_by_id_foreign" foreign key ("updated_by_id") references "workspace_member" ("id") on delete set null;`);
-    this.addSql(`alter table "comment" add constraint "comment_deleted_by_id_foreign" foreign key ("deleted_by_id") references "workspace_member" ("id") on delete set null;`);
     this.addSql(`alter table "comment" add constraint "comment_workspace_id_foreign" foreign key ("workspace_id") references "workspace" ("id") on delete cascade;`);
     this.addSql(`alter table "comment" add constraint "comment_issue_id_foreign" foreign key ("issue_id") references "issue" ("id") on delete cascade;`);
     this.addSql(`create or replace function "comment_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`);
@@ -349,7 +346,6 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
 
     this.addSql(`alter table "agent_skill" add constraint "agent_skill_created_by_id_foreign" foreign key ("created_by_id") references "workspace_member" ("id") on delete set null;`);
     this.addSql(`alter table "agent_skill" add constraint "agent_skill_updated_by_id_foreign" foreign key ("updated_by_id") references "workspace_member" ("id") on delete set null;`);
-    this.addSql(`alter table "agent_skill" add constraint "agent_skill_deleted_by_id_foreign" foreign key ("deleted_by_id") references "workspace_member" ("id") on delete set null;`);
     this.addSql(`alter table "agent_skill" add constraint "agent_skill_workspace_id_foreign" foreign key ("workspace_id") references "workspace" ("id") on delete cascade;`);
     this.addSql(`alter table "agent_skill" add constraint "agent_skill_member_id_foreign" foreign key ("member_id") references "workspace_member" ("id") on delete cascade;`);
     this.addSql(`create or replace function "agent_skill_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`);
@@ -391,7 +387,6 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(`alter table "project" drop constraint "project_archived_by_id_foreign";`);
     this.addSql(`alter table "label" drop constraint "label_created_by_id_foreign";`);
     this.addSql(`alter table "label" drop constraint "label_updated_by_id_foreign";`);
-    this.addSql(`alter table "label" drop constraint "label_deleted_by_id_foreign";`);
     this.addSql(`alter table "issue" drop constraint "issue_created_by_id_foreign";`);
     this.addSql(`alter table "issue" drop constraint "issue_updated_by_id_foreign";`);
     this.addSql(`alter table "issue" drop constraint "issue_deleted_by_id_foreign";`);
@@ -399,13 +394,10 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(`alter table "issue" drop constraint "issue_archived_by_id_foreign";`);
     this.addSql(`alter table "file" drop constraint "file_created_by_id_foreign";`);
     this.addSql(`alter table "file" drop constraint "file_updated_by_id_foreign";`);
-    this.addSql(`alter table "file" drop constraint "file_deleted_by_id_foreign";`);
     this.addSql(`alter table "comment" drop constraint "comment_created_by_id_foreign";`);
     this.addSql(`alter table "comment" drop constraint "comment_updated_by_id_foreign";`);
-    this.addSql(`alter table "comment" drop constraint "comment_deleted_by_id_foreign";`);
     this.addSql(`alter table "agent_skill" drop constraint "agent_skill_created_by_id_foreign";`);
     this.addSql(`alter table "agent_skill" drop constraint "agent_skill_updated_by_id_foreign";`);
-    this.addSql(`alter table "agent_skill" drop constraint "agent_skill_deleted_by_id_foreign";`);
     this.addSql(`alter table "agent_skill" drop constraint "agent_skill_member_id_foreign";`);
     this.addSql(`alter table "issue" drop constraint "issue_workspace_project_foreign";`);
     this.addSql(`alter table "issue_label" drop constraint "issue_label_label_id_foreign";`);
