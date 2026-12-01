@@ -137,7 +137,9 @@ const structure: Linter.Config[] = [
     },
   },
   {
-    files: ["src/**/*.{service,entity,dto,input,object,connection,args}.ts"],
+    files: [
+      "src/**/*.{service,entity,entity-schema,dto,input,object,connection,args}.ts",
+    ],
     rules: { "library-structure/layer-dependencies": "error" },
   },
   {

@@ -219,6 +219,12 @@ describe("eslint config consumer integration", () => {
         [`${catalog}/mixed.ts`]:
           'export { CatalogService } from "./services/catalog.service.js"; export type { Safe } from "./safe.js"; export * as loop from "./barrel.js";',
         [`${catalog}/barrel.ts`]: 'export * as entries from "./mixed.js";',
+        [`${orders}/entities/order.entity-schema.ts`]: [
+          'import { entries } from "@/app/catalog/barrel.js";',
+          "void import(`@/app/catalog/services/catalog.service.js`);",
+          "void import(`@/app/catalog/barrel.js`);",
+          "void import(`@/app/catalog/safe.js`);",
+        ].join("\n"),
         [`${orders}/dtos/order.dto.ts`]: [
           'import { entries } from "@/app/catalog/barrel.js";',
           'import type allEntries = require("@/app/catalog/mixed.js");',
@@ -256,6 +262,17 @@ describe("eslint config consumer integration", () => {
           .filter(({ ruleId }) => ruleId === layerRule)
           .map(({ line }) => line),
       ).toEqual([1, 2, 4, 5, 6, 8]);
+      const [schema] = await eslint.lintFiles([
+        join(project, orders, "entities/order.entity-schema.ts"),
+      ]);
+      expect(
+        schema?.messages
+          .filter(
+            ({ ruleId }) =>
+              ruleId === layerRule || ruleId === "app-structure/dependencies",
+          )
+          .map(({ line }) => line),
+      ).toEqual([1, 2, 3]);
     },
   );
 

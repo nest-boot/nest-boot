@@ -130,8 +130,14 @@ export function createLayerDependencyRule(
             : undefined
           : node.source;
         if (
-          source?.type !== AST_NODE_TYPES.Literal ||
-          typeof source.value !== "string"
+          !(
+            source?.type === AST_NODE_TYPES.Literal &&
+            typeof source.value === "string"
+          ) &&
+          !(
+            source?.type === AST_NODE_TYPES.TemplateLiteral &&
+            source.expressions.length === 0
+          )
         ) {
           return;
         }
