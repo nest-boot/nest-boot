@@ -17,7 +17,10 @@ import {
 import { Count } from '@nest-boot/graphql-connection';
 
 import { UuidIdPipe } from '@/app/common/pipes/uuid-id-pipe.js';
-import { TrashableEntityResolver } from '@/app/common/resolvers/trashable-entity.resolver.js';
+import { mixinArchiveResolver } from '@/app/common/utils/mixin-archive-resolver.util.js';
+import { mixinAuditResolver } from '@/app/common/utils/mixin-audit-resolver.util.js';
+import { mixinTrashResolver } from '@/app/common/utils/mixin-trash-resolver.util.js';
+import { resolveWorkspaceMemberActor } from '@/app/common/utils/resolve-workspace-member-actor.util.js';
 import { File } from '@/app/file/entities/file.entity.js';
 import { FileMarkdownService } from '@/app/file/services/file-markdown.service.js';
 import { Project } from '@/app/project/entities/project.entity.js';
@@ -33,7 +36,9 @@ import { Issue } from '../entities/issue.entity.js';
 import { IssueService } from '../services/issue.service.js';
 
 @Resolver(() => Issue)
-export class IssueResolver extends TrashableEntityResolver {
+export class IssueResolver extends mixinTrashResolver(
+  mixinArchiveResolver(mixinAuditResolver()),
+) {
   constructor(
     private readonly issueService: IssueService,
     private readonly fileMarkdownService: FileMarkdownService,
@@ -42,21 +47,12 @@ export class IssueResolver extends TrashableEntityResolver {
   }
 
   @ResolveField(() => WorkspaceMember, { nullable: true })
-  async archivedBy(
-    @Parent() issue: Issue,
-    @AuthWorkspace() workspace: Workspace | null,
-    @AuthWorkspaceMember() member: WorkspaceMember | null,
-  ) {
-    return await this.resolveActor(issue.archivedBy, workspace, member);
-  }
-
-  @ResolveField(() => WorkspaceMember, { nullable: true })
   async assignee(
     @Parent() issue: Issue,
     @AuthWorkspace() workspace: Workspace | null,
     @AuthWorkspaceMember() member: WorkspaceMember | null,
   ) {
-    return await this.resolveActor(issue.assignee, workspace, member);
+    return await resolveWorkspaceMemberActor(issue.assignee, workspace, member);
   }
 
   @ResolveField(() => Date, { nullable: true })

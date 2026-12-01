@@ -2,7 +2,7 @@ import { AuthWorkspace, type Workspace } from '@nest-boot/auth';
 import { Args, ID, Mutation, Query, Resolver } from '@nest-boot/graphql';
 
 import { UuidIdPipe } from '@/app/common/pipes/uuid-id-pipe.js';
-import { AuditedEntityResolver } from '@/app/common/resolvers/audited-entity.resolver.js';
+import { mixinAuditResolver } from '@/app/common/utils/mixin-audit-resolver.util.js';
 
 import { CreateLabelInput } from '../dtos/create-label.input.js';
 import { IssueLabelConnection } from '../dtos/issue-label.connection.js';
@@ -13,7 +13,7 @@ import { IssueLabel } from '../entities/issue-label.entity.js';
 import { IssueLabelService } from '../services/issue-label.service.js';
 
 @Resolver(() => IssueLabel)
-export class IssueLabelResolver extends AuditedEntityResolver {
+export class IssueLabelResolver extends mixinAuditResolver() {
   constructor(private readonly issueLabelService: IssueLabelService) {
     super();
   }

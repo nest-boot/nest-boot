@@ -1,22 +1,11 @@
-import {
-  AuthWorkspace,
-  AuthWorkspaceMember,
-  type Workspace,
-  WorkspaceMember,
-} from '@nest-boot/auth';
-import {
-  Args,
-  ID,
-  Mutation,
-  Parent,
-  Query,
-  ResolveField,
-  Resolver,
-} from '@nest-boot/graphql';
+import { AuthWorkspace, type Workspace } from '@nest-boot/auth';
+import { Args, ID, Mutation, Query, Resolver } from '@nest-boot/graphql';
 import { Count } from '@nest-boot/graphql-connection';
 
 import { UuidIdPipe } from '@/app/common/pipes/uuid-id-pipe.js';
-import { TrashableEntityResolver } from '@/app/common/resolvers/trashable-entity.resolver.js';
+import { mixinArchiveResolver } from '@/app/common/utils/mixin-archive-resolver.util.js';
+import { mixinAuditResolver } from '@/app/common/utils/mixin-audit-resolver.util.js';
+import { mixinTrashResolver } from '@/app/common/utils/mixin-trash-resolver.util.js';
 
 import { CreateProjectInput } from '../dtos/create-project.input.js';
 import { ProjectConnection } from '../dtos/project.connection.js';
@@ -27,18 +16,11 @@ import { Project } from '../entities/project.entity.js';
 import { ProjectService } from '../services/project.service.js';
 
 @Resolver(() => Project)
-export class ProjectResolver extends TrashableEntityResolver {
+export class ProjectResolver extends mixinTrashResolver(
+  mixinArchiveResolver(mixinAuditResolver()),
+) {
   constructor(private readonly projectService: ProjectService) {
     super();
-  }
-
-  @ResolveField(() => WorkspaceMember, { nullable: true })
-  async archivedBy(
-    @Parent() project: Project,
-    @AuthWorkspace() workspace: Workspace | null,
-    @AuthWorkspaceMember() member: WorkspaceMember | null,
-  ) {
-    return await this.resolveActor(project.archivedBy, workspace, member);
   }
 
   @Query(() => ProjectConnection)

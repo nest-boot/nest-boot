@@ -10,7 +10,7 @@ import {
 } from '@nest-boot/graphql';
 
 import { UuidIdPipe } from '@/app/common/pipes/uuid-id-pipe.js';
-import { AuditedEntityResolver } from '@/app/common/resolvers/audited-entity.resolver.js';
+import { mixinAuditResolver } from '@/app/common/utils/mixin-audit-resolver.util.js';
 import { File } from '@/app/file/entities/file.entity.js';
 import { FileMarkdownService } from '@/app/file/services/file-markdown.service.js';
 import { Issue } from '@/app/issue/entities/issue.entity.js';
@@ -21,7 +21,7 @@ import { Comment } from '../entities/comment.entity.js';
 import { CommentService } from '../services/comment.service.js';
 
 @Resolver(() => Comment)
-export class CommentResolver extends AuditedEntityResolver {
+export class CommentResolver extends mixinAuditResolver() {
   constructor(
     private readonly commentService: CommentService,
     private readonly fileMarkdownService: FileMarkdownService,

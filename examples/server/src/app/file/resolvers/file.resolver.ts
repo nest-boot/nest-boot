@@ -10,7 +10,7 @@ import {
 } from '@nest-boot/graphql';
 import { ParseUUIDPipe } from '@nestjs/common';
 
-import { AuditedEntityResolver } from '@/app/common/resolvers/audited-entity.resolver.js';
+import { mixinAuditResolver } from '@/app/common/utils/mixin-audit-resolver.util.js';
 import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
 
 import { CreateFileInput } from '../dtos/create-file.input.js';
@@ -21,7 +21,7 @@ import { File } from '../entities/file.entity.js';
 import { FileService } from '../services/file.service.js';
 
 @Resolver(() => File)
-export class FileResolver extends AuditedEntityResolver {
+export class FileResolver extends mixinAuditResolver() {
   constructor(private readonly fileService: FileService) {
     super();
   }

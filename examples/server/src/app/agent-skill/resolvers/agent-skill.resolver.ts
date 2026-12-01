@@ -15,7 +15,7 @@ import {
 } from '@nest-boot/graphql';
 
 import { UuidIdPipe } from '@/app/common/pipes/uuid-id-pipe.js';
-import { AuditedEntityResolver } from '@/app/common/resolvers/audited-entity.resolver.js';
+import { mixinAuditResolver } from '@/app/common/utils/mixin-audit-resolver.util.js';
 
 import { AgentSkillConnection } from '../dtos/agent-skill.connection.js';
 import { AgentSkillConnectionArgs } from '../dtos/agent-skill-connection.args.js';
@@ -25,7 +25,7 @@ import { AgentSkill } from '../entities/agent-skill.entity.js';
 import { AgentSkillService } from '../services/agent-skill.service.js';
 
 @Resolver(() => AgentSkill)
-export class AgentSkillResolver extends AuditedEntityResolver {
+export class AgentSkillResolver extends mixinAuditResolver() {
   constructor(private readonly agentSkillService: AgentSkillService) {
     super();
   }
