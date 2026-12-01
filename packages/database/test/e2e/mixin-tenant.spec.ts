@@ -179,6 +179,28 @@ describe("mixinTenant database behavior", () => {
     const loaded = await emA.findOneOrFail(TenantChild, bulkId);
     expect(loaded.tenant.id).toBe(tenantA);
     expect(loaded.optionalParent ?? null).toBeNull();
+
+    // Batched updates on two composite-FK rows preserve full UUIDs in MikroORM >= 7.2.13.
+    const secondParent = emA.create(TenantItem, { title: "A2" });
+    await emA.flush();
+    child.optionalParent = ref(secondParent);
+    loaded.optionalParent = ref(secondParent);
+    await emA.flush();
+    const verifyEm = orm.em.fork({
+      session: {
+        role: "authenticated",
+        variables: { "app.tenant.id": tenantA },
+      },
+    });
+    const updatedChildren = await verifyEm.find(
+      TenantChild,
+      { id: { $in: [child.id, loaded.id] } },
+      { orderBy: { body: "asc" } },
+    );
+    expect(updatedChildren.map((row) => row.optionalParent?.id)).toEqual([
+      secondParent.id,
+      secondParent.id,
+    ]);
   });
 
   it("requires both scopes when tenant mixins are composed", async () => {

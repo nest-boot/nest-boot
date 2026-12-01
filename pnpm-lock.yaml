@@ -454,29 +454,29 @@ importers:
         specifier: 1.41.0
         version: 1.41.0
       '@mikro-orm/core':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@mikro-orm/decorators':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@mikro-orm/migrations':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@mikro-orm/nestjs':
         specifier: ^7.0.2
         version: 7.0.2
       '@mikro-orm/postgresql':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@mikro-orm/reflection':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@mikro-orm/seeder':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@mikro-orm/sql':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@nest-boot/auth':
         specifier: workspace:^
         version: link:../../packages/auth
@@ -620,8 +620,8 @@ importers:
         specifier: 0.5.8
         version: 0.5.8
       '@mikro-orm/pglite':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@nest-boot/eslint':
         specifier: workspace:^
         version: link:../../packages/eslint
@@ -702,17 +702,17 @@ importers:
         specifier: ^7.0.1
         version: 7.0.1
       '@mikro-orm/core':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@mikro-orm/decorators':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@mikro-orm/pglite':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@mikro-orm/sql':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@nest-boot/database':
         specifier: workspace:^
         version: link:../database
@@ -959,17 +959,17 @@ importers:
         version: 3.9.0
     devDependencies:
       '@mikro-orm/core':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@mikro-orm/decorators':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@mikro-orm/pglite':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@mikro-orm/sql':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@nest-boot/auth':
         specifier: workspace:^
         version: link:../auth
@@ -1034,14 +1034,14 @@ importers:
   packages/database:
     dependencies:
       '@mikro-orm/migrations':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@mikro-orm/seeder':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@mikro-orm/sql':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@nest-boot/health-check':
         specifier: workspace:^
         version: link:../health-check
@@ -1062,23 +1062,23 @@ importers:
         version: 11.1.1
     devDependencies:
       '@mikro-orm/core':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@mikro-orm/decorators':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@mikro-orm/nestjs':
         specifier: ^7.0.2
         version: 7.0.2
       '@mikro-orm/pglite':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@mikro-orm/postgresql':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@mikro-orm/reflection':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@nest-boot/command':
         specifier: workspace:^
         version: link:../command
@@ -1143,14 +1143,14 @@ importers:
   packages/database-crypt:
     devDependencies:
       '@mikro-orm/core':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@mikro-orm/decorators':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@mikro-orm/pglite':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@nest-boot/crypt':
         specifier: workspace:^
         version: link:../crypt
@@ -1182,14 +1182,14 @@ importers:
   packages/database-hash:
     devDependencies:
       '@mikro-orm/core':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@mikro-orm/decorators':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@mikro-orm/pglite':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@nest-boot/eslint':
         specifier: workspace:^
         version: link:../eslint
@@ -1267,17 +1267,17 @@ importers:
         version: 8.74.0
     devDependencies:
       '@mikro-orm/core':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@mikro-orm/decorators':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@mikro-orm/postgresql':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@mikro-orm/sql':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@nest-boot/tsconfig':
         specifier: workspace:^
         version: link:../tsconfig
@@ -1403,17 +1403,17 @@ importers:
         version: 4.6.5
     devDependencies:
       '@mikro-orm/core':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@mikro-orm/pglite':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@mikro-orm/postgresql':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@mikro-orm/sql':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@nest-boot/database':
         specifier: workspace:^
         version: link:../database
@@ -1839,14 +1839,14 @@ importers:
         version: 6.2.12
     devDependencies:
       '@mikro-orm/core':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@mikro-orm/decorators':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@mikro-orm/pglite':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@nest-boot/crypt':
         specifier: workspace:^
         version: link:../crypt
@@ -2283,17 +2283,17 @@ importers:
         version: 4.18.1
     devDependencies:
       '@mikro-orm/core':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@mikro-orm/decorators':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@mikro-orm/postgresql':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@mikro-orm/sql':
-        specifier: 7.2.0
-        version: 7.2.0
+        specifier: 7.2.13
+        version: 7.2.13
       '@nest-boot/auth':
         specifier: workspace:^
         version: link:../auth
@@ -3706,6 +3706,9 @@ packages:
   '@electric-sql/pglite@0.5.8':
     resolution: {integrity: sha512-n9tsbUOhwx2epK1V0ZG9Ar4SHWUju04dhmzZXiSBXwBoleOvIfals33NAaWgagQVAL4Rbvx/Ptsu3P+pA09f6Q==}
 
+  '@electric-sql/pglite@0.6.0':
+    resolution: {integrity: sha512-g3tAPFjRLEdN1g5FvawTl4ETo9LtmVwBRUJYnH6Erl6mhlKFRGB2mYhPABffIuXMYxki64mX0Al8U4UFUhuYDQ==}
+
   '@emnapi/core@1.10.0':
     resolution: {integrity: sha512-yq6OkJ4p82CAfPl0u9mQebQHKPJkY7WrIuk205cTYnYe+k2Z8YBh11FrbRG/H6ihirqcacOgl2BIO8oyMQLeXw==}
 
@@ -4683,40 +4686,40 @@ packages:
   '@mdx-js/mdx@3.1.1':
     resolution: {integrity: sha512-f6ZO2ifpwAQIpzGWaBQT2TXxPv6z3RBzQKpVftEWN78Vl/YweF1uwussDx8ECAXVtr3Rs89fKyG9YlzUs9DyGQ==}
 
-  '@mikro-orm/core@7.2.0':
-    resolution: {integrity: sha512-a4RoZXfzVJqiaOwsw2k7EH1Vv+BOdOokB+F4TofUz0mLz4XPewwaKUQIUeqRNmf0fKpOFJxlgTxsZYXhZoFxCQ==}
+  '@mikro-orm/core@7.2.13':
+    resolution: {integrity: sha512-KvSwvt3sHVh0tmd2cxfXcDdR4zDMKZR4daInDSRftODQAmcH42lkFhsDxrnM6MWAV2lsQgGDB5pRc3vTJNbm+A==}
     engines: {node: '>= 22.17.0'}
 
-  '@mikro-orm/decorators@7.2.0':
-    resolution: {integrity: sha512-iFhSIoQmt4jFA1+4hLkSEC+cvWOuUdvUv6ljN3h7qgzeSxO3pLc0vHxkUw2QZOSezo0DjOSSzjP+j9ic+l/YFg==}
+  '@mikro-orm/decorators@7.2.13':
+    resolution: {integrity: sha512-zDpyHO7/S81fUqadom3h8If0LYaSKQkpOslIDZAzvr2e97N2CF1lg0+S+b5/iP86id6nRa1lIYraL/k5KWIkjQ==}
     engines: {node: '>= 22.17.0'}
 
-  '@mikro-orm/migrations@7.2.0':
-    resolution: {integrity: sha512-C0lhvyreASOf8GelzdqCuXHo3pjg6cPDUJAFggT8kKkCNgA4x34bXQVUWOWw/Vqwpu0BuWTsMEveX/Ln3cQCmw==}
+  '@mikro-orm/migrations@7.2.13':
+    resolution: {integrity: sha512-abY1rC09HtnRN+LGzwgqiWcEUBjpfodEE2m9kHH9yIbrzKbc0urwSkJYW0OhhEdLmJBrRGvpwB4dCETiUpscRg==}
     engines: {node: '>= 22.17.0'}
 
   '@mikro-orm/nestjs@7.0.2':
     resolution: {integrity: sha512-0iEr+YzhXQ8cZaAKzfJNijHHAL1Fg/PrauaMiwlZpaxOy0aMAPCQEwaSuxsz43X6XShrCv/TlE6kRn/QPIMzZA==}
     engines: {node: '>= 22.17.0'}
 
-  '@mikro-orm/pglite@7.2.0':
-    resolution: {integrity: sha512-4yxoHwsCRGTrV8SAztXRCRLXGddglgUjlp5On2o2Dd47u1Vitl0RyqsAGZL7JfFFfHbGQvAUbPLUirhJZfZEZA==}
+  '@mikro-orm/pglite@7.2.13':
+    resolution: {integrity: sha512-KWA86PYUIA5zYb9xS6Q6lpDh9JFNbhU5JuFCxK1mIXf9L7QGqKK06KTdMCbRRQ0mIJFgKwO/QwVxO0YJtISTXg==}
     engines: {node: '>= 22.17.0'}
 
-  '@mikro-orm/postgresql@7.2.0':
-    resolution: {integrity: sha512-15M7ntKtiND22YAGYOzvKXtHJ8lm0ukRW+TaHjk9m/HFop4fXyHzqWC91cTb+kdcE+RzeLqOqbkmcIzFOC5BkA==}
+  '@mikro-orm/postgresql@7.2.13':
+    resolution: {integrity: sha512-BSO860Mrzvmu7WCMNIvWFORD++Vrbn0DuCjqJVprCQyRexGBl/m9IhByAh6nodg1ZXYGq3RnguxdPlE7eZG9Lw==}
     engines: {node: '>= 22.17.0'}
 
-  '@mikro-orm/reflection@7.2.0':
-    resolution: {integrity: sha512-g/uTW8DO5qPXqBSLBATtYEMBD0yAdxhXmI9et6nikKDkq7f1bSkl0mem0g1BWoX9oNs2i9bXjIr4LnxkXmP+9g==}
+  '@mikro-orm/reflection@7.2.13':
+    resolution: {integrity: sha512-+SDP9Or0uofe1Ru8B7OVeE+08WOwIe5CL72cc5w+P43dwUoKxi/a6SWSUL6930Xu4XFHzG4jWkZbwGlcvvk8ag==}
     engines: {node: '>= 22.17.0'}
 
-  '@mikro-orm/seeder@7.2.0':
-    resolution: {integrity: sha512-un1FaXAcnN2VRN3Hs87KxAgssSdxbLl1VG+vrRMo4gaPPUJOVk4w1CvqViggKgIkuGnrOoyMbmTKkVe2Ndz/aQ==}
+  '@mikro-orm/seeder@7.2.13':
+    resolution: {integrity: sha512-FuBTI9QB3RTTk4WmFqN/0Xtogm4B52Y1O8OJXdYUQusN8iQXbYZi58UC0t6Q2tjkDT/gFlxPekTDHYqyrIqgkw==}
     engines: {node: '>= 22.17.0'}
 
-  '@mikro-orm/sql@7.2.0':
-    resolution: {integrity: sha512-ZpuCfBL6XAYrJsUglvXrah+erB9gVgkoSuIKR/x+o1o/OVOE8ljgRxYIIIMGE+LetR9s1wrDQjrwfm0gghqsiA==}
+  '@mikro-orm/sql@7.2.13':
+    resolution: {integrity: sha512-xoRl9kfpH+sIdg0Zen7C9L5DMAS4jzIaSjwt26p5aJ63fZZLuQ1lHsZceZaIxw6dJ6RuWBIuVnsaFJQhLAsUcQ==}
     engines: {node: '>= 22.17.0'}
 
   '@modelcontextprotocol/sdk@1.32.1':
@@ -9666,6 +9669,10 @@ packages:
     resolution: {integrity: sha512-ooa+eSbBNPTo3MycPEuW5jdrxQdQwdtB3LC3h43FiXQbIry5tR0C5lDG7eealK0E4D7XjrnOP5DIUg/LyjRMYQ==}
     engines: {node: '>=22.0.0'}
 
+  kysely@0.29.9:
+    resolution: {integrity: sha512-K48ErswC3MlIcBqR0pYIIEl+n9rIgwxgzaM1FxKHMXn7egxr1NHj7bCeF98mXl9A3/QoL5I7mo5S/mLXgeDgGA==}
+    engines: {node: '>=22.0.0'}
+
   language-subtag-registry@0.3.23:
     resolution: {integrity: sha512-0K65Lea881pHotoGEa5gDlMxt3pctLi2RplBb7Ezh4rRdLEOtgi7n4EwK9lamnUCkKBqaeKRVebTq6BAxSkpXQ==}
 
@@ -10721,8 +10728,8 @@ packages:
   pg-connection-string@2.14.1:
     resolution: {integrity: sha512-qR3kGNPBLpCNtz0evbKA0Y/MRFXwSSdT+pTJvYp/bXTcReZbvX1kzF0IyTc1QnxqF7AZbOeBhNL8R5mYQZV/MA==}
 
-  pg-cursor@2.22.0:
-    resolution: {integrity: sha512-knzXLKqarTjOvb3qDSW0JiGsazmxwEKXrqHfWRte7XUsOYccQRafn3BLnQobWwInkzFJSyOej8y8cQRh2z3kGw==}
+  pg-cursor@2.22.1:
+    resolution: {integrity: sha512-X10ldv3wwBONQkOSwgWEbaEITMGLd92V2Zd+xsFPhDt3nhhU3hpAT08SERBChnIFmomczLax6lKXLJrHPPXfxA==}
 
   pg-int8@1.0.1:
     resolution: {integrity: sha512-WCtabS6t3c8SkpDBUlb1kjOs7l66xsGdKpIPZsg4wR+B3+u9UAum2odSsF9tnvxg80h4ZxLWMy4pRjOsFIqQpw==}
@@ -13632,6 +13639,8 @@ snapshots:
 
   '@electric-sql/pglite@0.5.8': {}
 
+  '@electric-sql/pglite@0.6.0': {}
+
   '@emnapi/core@1.10.0':
     dependencies:
       '@emnapi/wasi-threads': 1.2.1
@@ -14875,44 +14884,45 @@ snapshots:
       unist-util-visit: 5.1.0
       vfile: 6.0.3
 
-  '@mikro-orm/core@7.2.0': {}
+  '@mikro-orm/core@7.2.13': {}
 
-  '@mikro-orm/decorators@7.2.0': {}
+  '@mikro-orm/decorators@7.2.13': {}
 
-  '@mikro-orm/migrations@7.2.0':
+  '@mikro-orm/migrations@7.2.13':
     dependencies:
-      '@mikro-orm/sql': 7.2.0
+      '@mikro-orm/sql': 7.2.13
 
   '@mikro-orm/nestjs@7.0.2': {}
 
-  '@mikro-orm/pglite@7.2.0':
+  '@mikro-orm/pglite@7.2.13':
     dependencies:
-      '@electric-sql/pglite': 0.5.8
-      '@mikro-orm/sql': 7.2.0
-      kysely: 0.29.5
+      '@electric-sql/pglite': 0.6.0
+      '@mikro-orm/sql': 7.2.13
+      kysely: 0.29.9
       postgres-array: 3.0.4
       postgres-date: 2.1.0
       postgres-interval: 4.1.0
 
-  '@mikro-orm/postgresql@7.2.0':
+  '@mikro-orm/postgresql@7.2.13':
     dependencies:
-      '@mikro-orm/sql': 7.2.0
-      kysely: 0.29.5
-      pg: 8.23.0
-      pg-cursor: 2.22.0
+      '@mikro-orm/sql': 7.2.13
+      kysely: 0.29.9
+      pg: 8.23.1
+      pg-connection-string: 2.14.1
+      pg-cursor: 2.22.1
       postgres-array: 3.0.4
       postgres-date: 2.1.0
       postgres-interval: 4.1.0
 
-  '@mikro-orm/reflection@7.2.0':
+  '@mikro-orm/reflection@7.2.13':
     dependencies:
       ts-morph: 28.0.0
 
-  '@mikro-orm/seeder@7.2.0': {}
+  '@mikro-orm/seeder@7.2.13': {}
 
-  '@mikro-orm/sql@7.2.0':
+  '@mikro-orm/sql@7.2.13':
     dependencies:
-      kysely: 0.29.5
+      kysely: 0.29.9
 
   '@modelcontextprotocol/sdk@1.32.1':
     dependencies:
@@ -20520,6 +20530,8 @@ snapshots:
 
   kysely@0.29.5: {}
 
+  kysely@0.29.9: {}
+
   language-subtag-registry@0.3.23: {}
 
   language-tags@1.0.9:
@@ -21873,7 +21885,7 @@ snapshots:
 
   pg-connection-string@2.14.1: {}
 
-  pg-cursor@2.22.0: {}
+  pg-cursor@2.22.1: {}
 
   pg-int8@1.0.1: {}
 

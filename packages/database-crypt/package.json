@@ -40,9 +40,9 @@
     "test:debug": "vitest --inspect-brk --no-file-parallelism"
   },
   "devDependencies": {
-    "@mikro-orm/core": "7.2.0",
-    "@mikro-orm/decorators": "7.2.0",
-    "@mikro-orm/pglite": "7.2.0",
+    "@mikro-orm/core": "7.2.13",
+    "@mikro-orm/decorators": "7.2.13",
+    "@mikro-orm/pglite": "7.2.13",
     "@nest-boot/crypt": "workspace:^",
     "@nest-boot/eslint": "workspace:^",
     "@nest-boot/tsconfig": "workspace:^",
@@ -54,8 +54,8 @@
     "vitest": "^5.1.1"
   },
   "peerDependencies": {
-    "@mikro-orm/core": "^7.0.0",
-    "@mikro-orm/decorators": "^7.0.0",
+    "@mikro-orm/core": "^7.2.13",
+    "@mikro-orm/decorators": "^7.2.13",
     "@nest-boot/crypt": "workspace:^",
     "reflect-metadata": "^0.2.2"
   },
