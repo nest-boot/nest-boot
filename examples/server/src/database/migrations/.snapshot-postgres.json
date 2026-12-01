@@ -1158,7 +1158,7 @@
           "timing": "before",
           "events": ["insert", "update"],
           "forEach": "row",
-          "body": "if new.\"last_modified_at\" is not null and (tg_op = 'INSERT' or new.\"last_modified_at\" is distinct from old.\"last_modified_at\") and (tg_op = 'INSERT' and new.\"last_modified_by_id\" is null or tg_op = 'UPDATE' and new.\"last_modified_by_id\" is not distinct from old.\"last_modified_by_id\") then new.\"last_modified_by_id\" := nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid; end if; return new;"
+          "body": "if new.\"last_modified_at\" is not null and (tg_op = 'INSERT' or new.\"last_modified_at\" is distinct from old.\"last_modified_at\") and (tg_op = 'INSERT' and new.\"last_modified_by_id\" is null or tg_op = 'UPDATE' and new.\"last_modified_by_id\" is not distinct from old.\"last_modified_by_id\") then new.\"last_modified_by_id\" := coalesce(nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid, new.\"last_modified_by_id\"); end if; return new;"
         },
         {
           "name": "set_updated_at",
@@ -1778,7 +1778,7 @@
           "timing": "before",
           "events": ["insert", "update"],
           "forEach": "row",
-          "body": "if new.\"last_modified_at\" is not null and (tg_op = 'INSERT' or new.\"last_modified_at\" is distinct from old.\"last_modified_at\") and (tg_op = 'INSERT' and new.\"last_modified_by_id\" is null or tg_op = 'UPDATE' and new.\"last_modified_by_id\" is not distinct from old.\"last_modified_by_id\") then new.\"last_modified_by_id\" := nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid; end if; return new;"
+          "body": "if new.\"last_modified_at\" is not null and (tg_op = 'INSERT' or new.\"last_modified_at\" is distinct from old.\"last_modified_at\") and (tg_op = 'INSERT' and new.\"last_modified_by_id\" is null or tg_op = 'UPDATE' and new.\"last_modified_by_id\" is not distinct from old.\"last_modified_by_id\") then new.\"last_modified_by_id\" := coalesce(nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid, new.\"last_modified_by_id\"); end if; return new;"
         },
         {
           "name": "set_updated_at",
@@ -2442,7 +2442,7 @@
           "timing": "before",
           "events": ["insert", "update"],
           "forEach": "row",
-          "body": "if new.\"last_modified_at\" is not null and (tg_op = 'INSERT' or new.\"last_modified_at\" is distinct from old.\"last_modified_at\") and (tg_op = 'INSERT' and new.\"last_modified_by_id\" is null or tg_op = 'UPDATE' and new.\"last_modified_by_id\" is not distinct from old.\"last_modified_by_id\") then new.\"last_modified_by_id\" := nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid; end if; return new;"
+          "body": "if new.\"last_modified_at\" is not null and (tg_op = 'INSERT' or new.\"last_modified_at\" is distinct from old.\"last_modified_at\") and (tg_op = 'INSERT' and new.\"last_modified_by_id\" is null or tg_op = 'UPDATE' and new.\"last_modified_by_id\" is not distinct from old.\"last_modified_by_id\") then new.\"last_modified_by_id\" := coalesce(nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid, new.\"last_modified_by_id\"); end if; return new;"
         },
         {
           "name": "set_updated_at",
@@ -3291,7 +3291,7 @@
           "timing": "before",
           "events": ["insert", "update"],
           "forEach": "row",
-          "body": "if new.\"last_modified_at\" is not null and (tg_op = 'INSERT' or new.\"last_modified_at\" is distinct from old.\"last_modified_at\") and (tg_op = 'INSERT' and new.\"last_modified_by_id\" is null or tg_op = 'UPDATE' and new.\"last_modified_by_id\" is not distinct from old.\"last_modified_by_id\") then new.\"last_modified_by_id\" := nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid; end if; return new;"
+          "body": "if new.\"last_modified_at\" is not null and (tg_op = 'INSERT' or new.\"last_modified_at\" is distinct from old.\"last_modified_at\") and (tg_op = 'INSERT' and new.\"last_modified_by_id\" is null or tg_op = 'UPDATE' and new.\"last_modified_by_id\" is not distinct from old.\"last_modified_by_id\") then new.\"last_modified_by_id\" := coalesce(nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid, new.\"last_modified_by_id\"); end if; return new;"
         },
         {
           "name": "set_trashed_by",
@@ -4062,7 +4062,7 @@
           "timing": "before",
           "events": ["insert", "update"],
           "forEach": "row",
-          "body": "if new.\"last_modified_at\" is not null and (tg_op = 'INSERT' or new.\"last_modified_at\" is distinct from old.\"last_modified_at\") and (tg_op = 'INSERT' and new.\"last_modified_by_id\" is null or tg_op = 'UPDATE' and new.\"last_modified_by_id\" is not distinct from old.\"last_modified_by_id\") then new.\"last_modified_by_id\" := nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid; end if; return new;"
+          "body": "if new.\"last_modified_at\" is not null and (tg_op = 'INSERT' or new.\"last_modified_at\" is distinct from old.\"last_modified_at\") and (tg_op = 'INSERT' and new.\"last_modified_by_id\" is null or tg_op = 'UPDATE' and new.\"last_modified_by_id\" is not distinct from old.\"last_modified_by_id\") then new.\"last_modified_by_id\" := coalesce(nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid, new.\"last_modified_by_id\"); end if; return new;"
         },
         {
           "name": "set_updated_at",
@@ -4411,7 +4411,7 @@
           "timing": "before",
           "events": ["insert", "update"],
           "forEach": "row",
-          "body": "if new.\"last_modified_at\" is not null and (tg_op = 'INSERT' or new.\"last_modified_at\" is distinct from old.\"last_modified_at\") and (tg_op = 'INSERT' and new.\"last_modified_by_id\" is null or tg_op = 'UPDATE' and new.\"last_modified_by_id\" is not distinct from old.\"last_modified_by_id\") then new.\"last_modified_by_id\" := nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid; end if; return new;"
+          "body": "if new.\"last_modified_at\" is not null and (tg_op = 'INSERT' or new.\"last_modified_at\" is distinct from old.\"last_modified_at\") and (tg_op = 'INSERT' and new.\"last_modified_by_id\" is null or tg_op = 'UPDATE' and new.\"last_modified_by_id\" is not distinct from old.\"last_modified_by_id\") then new.\"last_modified_by_id\" := coalesce(nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid, new.\"last_modified_by_id\"); end if; return new;"
         },
         {
           "name": "set_trashed_by",

@@ -1,9 +1,13 @@
-import type { EntityCtor } from "@mikro-orm/core";
-import { mixinTenant } from "@nest-boot/database";
+import type { EntityCtor, Ref } from "@mikro-orm/core";
+import { mixinTenant, type TenantPolicyOptions } from "@nest-boot/database";
 
 import { User } from "../entities/user.entity.js";
 import type { MixinUserOptions } from "../interfaces/mixin-user-options.interface.js";
 import type { WithUser } from "../interfaces/with-user.interface.js";
+
+type UserMixinFields<TPolicy> = [TPolicy] extends [false]
+  ? { user: Ref<User> }
+  : WithUser;
 
 const DEFAULT_USER_VARIABLE = "app.auth.user.id";
 
@@ -41,7 +45,11 @@ function buildTenantOptions(options?: MixinUserOptions) {
  * @param options - Optional property overrides, decorators, and RLS policy overrides.
  * @returns An abstract entity class with user scoping.
  */
-export function mixinUser(options?: MixinUserOptions): EntityCtor<WithUser>;
+export function mixinUser<
+  TPolicy extends false | TenantPolicyOptions | undefined = undefined,
+>(
+  options?: MixinUserOptions & { policy?: TPolicy },
+): EntityCtor<UserMixinFields<TPolicy>>;
 /**
  * Adds a required `user: Opt<Ref<User>>` relation and native PostgreSQL
  * RLS policy scoped to `app.auth.user.id` on top of `base`.
@@ -49,10 +57,13 @@ export function mixinUser(options?: MixinUserOptions): EntityCtor<WithUser>;
  * @param options - Optional property overrides, decorators, and RLS policy overrides.
  * @returns An abstract entity class extending `base` with user scoping.
  */
-export function mixinUser<TBase extends EntityCtor<object>>(
+export function mixinUser<
+  TBase extends EntityCtor<object>,
+  TPolicy extends false | TenantPolicyOptions | undefined = undefined,
+>(
   base: TBase,
-  options?: MixinUserOptions,
-): EntityCtor<InstanceType<TBase> & WithUser>;
+  options?: MixinUserOptions & { policy?: TPolicy },
+): EntityCtor<InstanceType<TBase> & UserMixinFields<TPolicy>>;
 /**
  * Adds a required `user: Opt<Ref<User>>` relation and native PostgreSQL
  * RLS policy scoped to `app.auth.user.id`.
@@ -62,10 +73,11 @@ export function mixinUser<TBase extends EntityCtor<object>>(
  */
 export function mixinUser<
   TBase extends EntityCtor<object> = EntityCtor<object>,
+  TPolicy extends false | TenantPolicyOptions | undefined = undefined,
 >(
-  baseOrOptions?: TBase | MixinUserOptions,
-  maybeOptions?: MixinUserOptions,
-): EntityCtor<InstanceType<TBase> & WithUser> {
+  baseOrOptions?: TBase | (MixinUserOptions & { policy?: TPolicy }),
+  maybeOptions?: MixinUserOptions & { policy?: TPolicy },
+): EntityCtor<InstanceType<TBase> & UserMixinFields<TPolicy>> {
   const hasBase = typeof baseOrOptions === "function";
   const base = hasBase ? baseOrOptions : undefined;
   const options = hasBase ? maybeOptions : baseOrOptions;
@@ -76,13 +88,15 @@ export function mixinUser<
     if (!base) {
       defaultStandaloneMixin ??= mixinTenant(buildTenantOptions());
       return defaultStandaloneMixin as EntityCtor<
-        InstanceType<TBase> & WithUser
+        InstanceType<TBase> & UserMixinFields<TPolicy>
       >;
     }
 
     const cached = mixinCache.get(base);
     if (cached) {
-      return cached as EntityCtor<InstanceType<TBase> & WithUser>;
+      return cached as EntityCtor<
+        InstanceType<TBase> & UserMixinFields<TPolicy>
+      >;
     }
 
     const created = mixinTenant(base, buildTenantOptions());
@@ -90,9 +104,9 @@ export function mixinUser<
     return created;
   }
 
-  return base
-    ? mixinTenant(base, buildTenantOptions(options))
-    : (mixinTenant(buildTenantOptions(options)) as EntityCtor<
-        InstanceType<TBase> & WithUser
-      >);
+  return (
+    base
+      ? mixinTenant(base, buildTenantOptions(options))
+      : mixinTenant(buildTenantOptions(options))
+  ) as EntityCtor<InstanceType<TBase> & UserMixinFields<TPolicy>>;
 }

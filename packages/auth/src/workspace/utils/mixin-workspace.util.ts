@@ -1,9 +1,13 @@
-import type { EntityCtor } from "@mikro-orm/core";
-import { mixinTenant } from "@nest-boot/database";
+import type { EntityCtor, Ref } from "@mikro-orm/core";
+import { mixinTenant, type TenantPolicyOptions } from "@nest-boot/database";
 
 import { Workspace } from "../entities/workspace.entity.js";
 import type { MixinWorkspaceOptions } from "../interfaces/mixin-workspace-options.interface.js";
 import type { WithWorkspace } from "../interfaces/with-workspace.interface.js";
+
+type WorkspaceMixinFields<TPolicy> = [TPolicy] extends [false]
+  ? { workspace: Ref<Workspace> }
+  : WithWorkspace;
 
 const DEFAULT_WORKSPACE_VARIABLE = "app.auth.workspace.id";
 
@@ -41,9 +45,11 @@ function buildTenantOptions(options?: MixinWorkspaceOptions) {
  * @param options - Optional delete rule, decorators, and RLS policy overrides.
  * @returns An abstract entity class with workspace scoping.
  */
-export function mixinWorkspace(
-  options?: MixinWorkspaceOptions,
-): EntityCtor<WithWorkspace>;
+export function mixinWorkspace<
+  TPolicy extends false | TenantPolicyOptions | undefined = undefined,
+>(
+  options?: MixinWorkspaceOptions & { policy?: TPolicy },
+): EntityCtor<WorkspaceMixinFields<TPolicy>>;
 /**
  * Adds a required `workspace: Ref<Workspace>` relation and native PostgreSQL
  * RLS policy scoped to `app.auth.workspace.id` on top of `base`.
@@ -51,10 +57,13 @@ export function mixinWorkspace(
  * @param options - Optional delete rule, decorators, and RLS policy overrides.
  * @returns An abstract entity class extending `base` with workspace scoping.
  */
-export function mixinWorkspace<TBase extends EntityCtor<object>>(
+export function mixinWorkspace<
+  TBase extends EntityCtor<object>,
+  TPolicy extends false | TenantPolicyOptions | undefined = undefined,
+>(
   base: TBase,
-  options?: MixinWorkspaceOptions,
-): EntityCtor<InstanceType<TBase> & WithWorkspace>;
+  options?: MixinWorkspaceOptions & { policy?: TPolicy },
+): EntityCtor<InstanceType<TBase> & WorkspaceMixinFields<TPolicy>>;
 /**
  * Adds a required `workspace: Ref<Workspace>` relation and native PostgreSQL
  * RLS policy scoped to `app.auth.workspace.id`.
@@ -64,10 +73,11 @@ export function mixinWorkspace<TBase extends EntityCtor<object>>(
  */
 export function mixinWorkspace<
   TBase extends EntityCtor<object> = EntityCtor<object>,
+  TPolicy extends false | TenantPolicyOptions | undefined = undefined,
 >(
-  baseOrOptions?: TBase | MixinWorkspaceOptions,
-  maybeOptions?: MixinWorkspaceOptions,
-): EntityCtor<InstanceType<TBase> & WithWorkspace> {
+  baseOrOptions?: TBase | (MixinWorkspaceOptions & { policy?: TPolicy }),
+  maybeOptions?: MixinWorkspaceOptions & { policy?: TPolicy },
+): EntityCtor<InstanceType<TBase> & WorkspaceMixinFields<TPolicy>> {
   const hasBase = typeof baseOrOptions === "function";
   const base = hasBase ? baseOrOptions : undefined;
   const options = hasBase ? maybeOptions : baseOrOptions;
@@ -78,13 +88,15 @@ export function mixinWorkspace<
     if (!base) {
       defaultStandaloneMixin ??= mixinTenant(buildTenantOptions());
       return defaultStandaloneMixin as EntityCtor<
-        InstanceType<TBase> & WithWorkspace
+        InstanceType<TBase> & WorkspaceMixinFields<TPolicy>
       >;
     }
 
     const cached = mixinCache.get(base);
     if (cached) {
-      return cached as EntityCtor<InstanceType<TBase> & WithWorkspace>;
+      return cached as EntityCtor<
+        InstanceType<TBase> & WorkspaceMixinFields<TPolicy>
+      >;
     }
 
     const created = mixinTenant(base, buildTenantOptions());
@@ -92,9 +104,9 @@ export function mixinWorkspace<
     return created;
   }
 
-  return base
-    ? mixinTenant(base, buildTenantOptions(options))
-    : (mixinTenant(buildTenantOptions(options)) as EntityCtor<
-        InstanceType<TBase> & WithWorkspace
-      >);
+  return (
+    base
+      ? mixinTenant(base, buildTenantOptions(options))
+      : mixinTenant(buildTenantOptions(options))
+  ) as EntityCtor<InstanceType<TBase> & WorkspaceMixinFields<TPolicy>>;
 }

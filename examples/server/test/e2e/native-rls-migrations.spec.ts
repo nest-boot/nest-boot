@@ -1,7 +1,5 @@
 import { access } from 'node:fs/promises';
 
-import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
-import { uuid_ossp } from '@electric-sql/pglite/contrib/uuid_ossp';
 import { Migrator } from '@mikro-orm/migrations';
 import { MikroORM } from '@mikro-orm/pglite';
 import { TsMorphMetadataProvider } from '@mikro-orm/reflection';
@@ -72,7 +70,6 @@ describe('example native RLS migrations with PGlite', () => {
     const initialize = () =>
       MikroORM.init({
         dbName: 'memory://',
-        driverOptions: { extensions: { pgcrypto, uuid_ossp } },
         metadataProvider: TsMorphMetadataProvider,
         metadataCache,
         entities: [
@@ -177,30 +174,6 @@ describe('example native RLS migrations with PGlite', () => {
       expect(
         meta.triggers.some((trigger) => trigger.name === 'set_updated_at'),
       ).toBe(true);
-    }
-  });
-
-  it('installs extensions in their namespace and permits request-role calls', async () => {
-    expect(
-      await orm.em.execute(
-        "select e.extname, n.nspname from pg_extension e join pg_namespace n on n.oid = e.extnamespace where e.extname in ('uuid-ossp', 'pgcrypto') order by e.extname",
-      ),
-    ).toEqual([
-      { extname: 'pgcrypto', nspname: 'extensions' },
-      { extname: 'uuid-ossp', nspname: 'extensions' },
-    ]);
-    for (const role of ['anonymous', 'authenticated']) {
-      const em = orm.em.fork({ session: { role } });
-      expect(
-        await em.execute(
-          "select extensions.uuid_generate_v4() is not null as uuid, encode(extensions.digest('test', 'sha256'), 'hex') as hash",
-        ),
-      ).toEqual([
-        {
-          uuid: true,
-          hash: '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08',
-        },
-      ]);
     }
   });
 

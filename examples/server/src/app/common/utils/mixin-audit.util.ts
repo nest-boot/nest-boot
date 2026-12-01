@@ -72,7 +72,7 @@ export function mixinAudit<
         body: (columns) => {
           const lastModifiedAt = columns.lastModifiedAt.replaceAll('"', '""');
           const lastModifiedBy = columns.lastModifiedBy.replaceAll('"', '""');
-          return `if new."${lastModifiedAt}" is not null and (tg_op = 'INSERT' or new."${lastModifiedAt}" is distinct from old."${lastModifiedAt}") and (tg_op = 'INSERT' and new."${lastModifiedBy}" is null or tg_op = 'UPDATE' and new."${lastModifiedBy}" is not distinct from old."${lastModifiedBy}") then new."${lastModifiedBy}" := ${MEMBER_ID_EXPR}; end if; return new;`;
+          return `if new."${lastModifiedAt}" is not null and (tg_op = 'INSERT' or new."${lastModifiedAt}" is distinct from old."${lastModifiedAt}") and (tg_op = 'INSERT' and new."${lastModifiedBy}" is null or tg_op = 'UPDATE' and new."${lastModifiedBy}" is not distinct from old."${lastModifiedBy}") then new."${lastModifiedBy}" := coalesce(${MEMBER_ID_EXPR}, new."${lastModifiedBy}"); end if; return new;`;
         },
       },
     ],

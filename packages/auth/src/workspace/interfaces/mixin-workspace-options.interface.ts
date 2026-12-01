@@ -1,14 +1,16 @@
-import type { ManyToOneOptions } from "@mikro-orm/core";
-import type { TenantPolicyOptions } from "@nest-boot/database";
+import type {
+  MixinTenantPropertyOptions,
+  TenantPolicyOptions,
+} from "@nest-boot/database";
 
 import type { Workspace } from "../entities/workspace.entity.js";
 
 /** Configuration for `mixinWorkspace`. */
 export interface MixinWorkspaceOptions {
-  /** Optional MikroORM ManyToOne property overrides for `workspace` (e.g. `deleteRule`, `fieldName`, `index`). */
+  /** Optional supported `mixinTenant` property overrides for `workspace` (e.g. `deleteRule`, `fieldName`, `index`). */
   property?: Omit<
-    ManyToOneOptions<object, Workspace>,
-    "entity" | "name" | "ref"
+    MixinTenantPropertyOptions<Workspace, "workspace">,
+    "entity" | "name"
   >;
   /** Additional property decorators applied to `workspace`. */
   decorators?: PropertyDecorator[];

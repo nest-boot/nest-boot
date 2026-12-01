@@ -195,12 +195,12 @@ type AgentSkill {
   description: String!
   id: ID!
   instructions: String!
+  lastModifiedAt: DateTime
+  lastModifiedBy: WorkspaceMember
   member: WorkspaceMember
   name: String!
   title: String!
   updatedAt: DateTime!
-  lastModifiedAt: DateTime
-  lastModifiedBy: WorkspaceMember
 }
 
 type AgentSkillConnection {
@@ -411,9 +411,9 @@ type Comment {
   ): FileConnection!
   id: ID!
   issue: Issue!
-  updatedAt: DateTime!
   lastModifiedAt: DateTime
   lastModifiedBy: WorkspaceMember
+  updatedAt: DateTime!
 }
 
 type CommentConnection {
@@ -720,11 +720,11 @@ type File {
   filename: String!
   id: ID!
   isUsed: Boolean!
+  lastModifiedAt: DateTime
+  lastModifiedBy: WorkspaceMember
   mimeType: String!
   size: Int!
   updatedAt: DateTime!
-  lastModifiedAt: DateTime
-  lastModifiedBy: WorkspaceMember
   url: String!
 }
 
@@ -812,8 +812,6 @@ type Issue implements HasCustomFields {
   createdBy: WorkspaceMember
   customField(key: String!): CustomField
   customFields(keys: [String!]!): [CustomField]!
-  trashedAt: DateTime
-  trashedBy: WorkspaceMember
   description: String
   dueAt: DateTime
   files(
@@ -877,15 +875,17 @@ type Issue implements HasCustomFields {
     """
     query: String
   ): IssueLabelConnection!
+  lastModifiedAt: DateTime
+  lastModifiedBy: WorkspaceMember
   number: Int!
   position: String!
   priority: Int!
   project: Project
   state: WorkflowState!
   title: String!
+  trashedAt: DateTime
+  trashedBy: WorkspaceMember
   updatedAt: DateTime!
-  lastModifiedAt: DateTime
-  lastModifiedBy: WorkspaceMember
 }
 
 type IssueConnection {
@@ -919,10 +919,10 @@ type IssueLabel {
   createdBy: WorkspaceMember
   description: String
   id: ID!
-  name: String!
-  updatedAt: DateTime!
   lastModifiedAt: DateTime
   lastModifiedBy: WorkspaceMember
+  name: String!
+  updatedAt: DateTime!
 }
 
 type IssueLabelConnection {
@@ -2753,6 +2753,7 @@ type WorkspaceInvitation {
   inviter: User!
   roles: [WorkspaceRole!]!
   status: WorkspaceInvitationStatus!
+  updatedAt: DateTime!
   workspace: Workspace!
   workspaceId: ID!
 }

@@ -1,12 +1,14 @@
-import type { ManyToOneOptions } from "@mikro-orm/core";
-import type { TenantPolicyOptions } from "@nest-boot/database";
+import type {
+  MixinTenantPropertyOptions,
+  TenantPolicyOptions,
+} from "@nest-boot/database";
 
 import type { User } from "../entities/user.entity.js";
 
 /** Configuration for `mixinUser`. */
 export interface MixinUserOptions {
-  /** Optional MikroORM ManyToOne property overrides for `user` (e.g. `deleteRule`, `fieldName`, `index`). */
-  property?: Omit<ManyToOneOptions<object, User>, "entity" | "name" | "ref">;
+  /** Optional supported `mixinTenant` property overrides for `user` (e.g. `deleteRule`, `fieldName`, `index`). */
+  property?: Omit<MixinTenantPropertyOptions<User, "user">, "entity" | "name">;
   /** Additional property decorators applied to `user`. */
   decorators?: PropertyDecorator[];
   /**

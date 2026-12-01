@@ -5,15 +5,6 @@ export class Migration00000000000000_Initial extends Migration {
   override name = 'Migration00000000000000_Initial';
 
   override up(): void {
-    // Install extensions in a dedicated schema.
-    this.addSql('create schema if not exists extensions;');
-    this.addSql(
-      'create extension if not exists "uuid-ossp" with schema extensions;',
-    );
-    this.addSql(
-      'create extension if not exists pgcrypto with schema extensions;',
-    );
-
     // Create shared request roles without changing existing roles.
     this.addSql(
       "do $$ begin if not exists (select 1 from pg_roles where rolname = 'anonymous') then create role anonymous nologin noinherit; end if; end $$;",
@@ -39,11 +30,6 @@ export class Migration00000000000000_Initial extends Migration {
     );
     this.addSql(
       'alter default privileges in schema public grant all on sequences to anonymous, authenticated;',
-    );
-
-    // Allow access to extension functions.
-    this.addSql(
-      'grant usage on schema extensions to anonymous, authenticated;',
     );
   }
 

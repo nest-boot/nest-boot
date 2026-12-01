@@ -6165,7 +6165,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     await migrationOrm.em
       .getConnection()
       .execute(
-        "update issue set deleted_at = now() - interval '31 days' where id = ?",
+        "update issue set trashed_at = now() - interval '31 days' where id = ?",
         [expiredId],
       );
     const expired = await gql(restore, {
@@ -6245,7 +6245,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     });
     expectNoGraphQLErrors(await gql(trash, options));
     await migrationOrm.em.execute(
-      "update project set deleted_at = now() - interval '31 days' where id = ?",
+      "update project set trashed_at = now() - interval '31 days' where id = ?",
       [id],
     );
     const expired = await gql(restore, options);
