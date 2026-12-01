@@ -41,7 +41,6 @@ export function TenantManyToOne<
     ManyToOne(entity, {
       ...rest,
       ref: true,
-      // Place the target primary key first for MikroORM scalar relation updates.
       joinColumns: [ownColumn, tenantFieldName],
       columnTypes: [...columnTypes],
       referencedColumnNames: [referencedColumnName, referencedTenantColumnName],
