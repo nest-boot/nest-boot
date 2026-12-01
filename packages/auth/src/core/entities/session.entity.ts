@@ -62,6 +62,7 @@ export class Session extends BaseEntity {
 
   /** Administrator that created this impersonation session. */
   @ManyToOne(() => User, {
+    ref: true,
     fieldName: "impersonated_by_id",
     nullable: true,
     deleteRule: "cascade",

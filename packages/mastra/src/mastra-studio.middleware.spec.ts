@@ -6,10 +6,8 @@ import { Logger, RequestMethod } from "@nestjs/common";
 import { ApplicationConfig } from "@nestjs/core";
 import express from "express";
 
-import {
-  MastraStudioMiddleware,
-  resolveMastraStudioDistDir,
-} from "./mastra-studio.middleware.js";
+import { MastraStudioMiddleware } from "./mastra-studio.middleware.js";
+import { resolveMastraStudioDistDir } from "./utils/resolve-mastra-studio-dist-dir.util.js";
 
 const requireFromHere = createRequire(import.meta.url);
 

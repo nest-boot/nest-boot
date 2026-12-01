@@ -6,10 +6,10 @@ import { resolveRequestPermissions } from "../../common/utils/resolve-request-pe
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { resolveAuthWorkspace } from "../../workspace/utils/resolve-auth-workspace.util.js";
 import { resolveRequestWorkspaceMember } from "../../workspace/utils/resolve-request-workspace-member.util.js";
-import { createAuthAbility } from "../auth-ability.factory.js";
 import { SELECTED_WORKSPACE } from "../constants/auth.constants.js";
 import { User } from "../entities/user.entity.js";
 import type { AuthModuleOptions } from "../interfaces/auth-module-options.interface.js";
+import { createAuthAbility } from "./create-auth-ability.util.js";
 
 /**
  * Builds one ability from the current identity and credential-limited permission snapshot.

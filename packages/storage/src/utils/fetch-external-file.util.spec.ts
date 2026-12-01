@@ -1,15 +1,13 @@
 import { createServer, type RequestListener, type Server } from "node:http";
 import { createServer as createTcpServer } from "node:net";
-import { type Readable } from "node:stream";
+import type { Readable } from "node:stream";
 import { brotliCompressSync, deflateSync, gzipSync } from "node:zlib";
 
 import { BadRequestException } from "@nestjs/common";
 
-import {
-  compileSsrfPolicy,
-  fetchExternalFile,
-  isPrivateOrReservedIp,
-} from "./fetch-external-file.util.js";
+import { compileSsrfPolicy } from "./compile-ssrf-policy.util.js";
+import { fetchExternalFile } from "./fetch-external-file.util.js";
+import { isPrivateOrReservedIp } from "./is-private-or-reserved-ip.util.js";
 
 describe("fetchExternalFile", () => {
   const servers: Server[] = [];

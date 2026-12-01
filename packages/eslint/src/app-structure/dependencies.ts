@@ -1,7 +1,7 @@
 import type { Rule } from "eslint";
 import boundaries from "eslint-plugin-boundaries";
 
-import { withAppResolution } from "./app-resolution.js";
+import { withProjectResolution } from "../structure/project-resolution.js";
 
 const plugin = boundaries as unknown as {
   rules: { dependencies: Rule.RuleModule };
@@ -16,6 +16,6 @@ export const dependencies: Rule.RuleModule = {
     defaultOptions: [{ default: "allow" }],
   },
   create(context) {
-    return rule.create(withAppResolution(context));
+    return rule.create(withProjectResolution(context));
   },
 };

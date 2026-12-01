@@ -5,12 +5,7 @@ import {
   ConnectionManager,
   type ConnectionResult,
 } from "@nest-boot/graphql-connection";
-import {
-  type CookieOptions,
-  cookies,
-  headers,
-  RequestContext,
-} from "@nest-boot/request-context";
+import { cookies, headers, RequestContext } from "@nest-boot/request-context";
 import {
   BadRequestException,
   ForbiddenException,
@@ -18,22 +13,23 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { makeSignature } from "better-auth/crypto";
-import type { BetterAuthCookies } from "better-auth/types";
 import { parseCookie, stringifyCookie } from "cookie";
 
 import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
 import { authorize } from "../../common/utils/authorize.util.js";
 import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
-import { runAuthQuery } from "../../common/utils/run-auth-query.js";
+import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
 import { AuthContext } from "../auth-context.js";
-import { adaptBetterAuth } from "../better-auth-adapter.js";
 import { AUTH_TOKEN } from "../constants/auth.constants.js";
 import { SessionConnection } from "../dtos/session.connection.js";
 import { Session } from "../entities/session.entity.js";
 import { User } from "../entities/user.entity.js";
 import type { AuthenticatedSession } from "../interfaces/authenticated-session.interface.js";
 import type { BetterAuthAdapter } from "../types/better-auth-adapter.type.js";
+import { adaptBetterAuth } from "../utils/adapt-better-auth.util.js";
+import { createSessionCookieOptions } from "../utils/create-session-cookie-options.util.js";
+import { createSignedCookieValue } from "../utils/create-signed-cookie-value.util.js";
+import { expireCookieAndChunks } from "../utils/expire-cookie-and-chunks.util.js";
 
 /** Application-facing session management operations. */
 @Injectable()
@@ -425,105 +421,4 @@ export class SessionService {
       );
     }
   }
-}
-
-interface AuthCookie {
-  name: string;
-  attributes: BetterAuthCookies[keyof BetterAuthCookies]["attributes"];
-}
-
-/**
- * Returns cookie value with its HMAC signature appended.
- * @param value - Value to inspect or transform.
- * @param secret - Secret used to sign authentication data.
- * @returns Cookie value with its HMAC signature appended.
- */
-async function createSignedCookieValue(
-  value: string,
-  secret: string,
-): Promise<string> {
-  const signature = await makeSignature(value, secret);
-  return `${value}.${signature}`;
-}
-
-/**
- * Returns cookie attributes with expiration derived from the session configuration.
- * @param cookie - Cookie definition and its attributes.
- * @returns Cookie attributes with expiration derived from the session configuration.
- */
-function createSessionCookieOptions(cookie: AuthCookie): CookieOptions {
-  const options = createCookieOptions(cookie);
-  delete options.maxAge;
-  return options;
-}
-
-/**
- * Returns cookie attributes that remove the cookie immediately.
- * @param cookie - Cookie definition and its attributes.
- * @returns Cookie attributes that remove the cookie immediately.
- */
-function createExpiredCookieOptions(cookie: AuthCookie): CookieOptions {
-  return {
-    ...createCookieOptions(cookie),
-    expires: new Date(0),
-    maxAge: 0,
-  };
-}
-
-/**
- * Expires the session cookie and all of its numbered chunks.
- * @param cookieStore - Response cookie store to update.
- * @param cookie - Cookie definition and its attributes.
- */
-function expireCookieAndChunks(
-  cookieStore: ReturnType<typeof cookies>,
-  cookie: AuthCookie,
-): void {
-  const options = createExpiredCookieOptions(cookie);
-  cookieStore.set(cookie.name, "", options);
-
-  for (const { name } of cookieStore.getAll()) {
-    if (isCookieChunk(name, cookie.name)) {
-      cookieStore.set(name, "", options);
-    }
-  }
-}
-
-/**
- * Returns whether the name identifies a numbered chunk of the base cookie.
- * @param name - Name used to identify the resource.
- * @param cookieName - Base name of the cookie whose chunks are matched.
- * @returns Whether the name identifies a numbered chunk of the base cookie.
- */
-function isCookieChunk(name: string, cookieName: string): boolean {
-  const prefix = `${cookieName}.`;
-  if (!name.startsWith(prefix)) {
-    return false;
-  }
-
-  const suffix = name.slice(prefix.length);
-  const index = Number(suffix);
-  return Number.isSafeInteger(index) && index >= 0 && String(index) === suffix;
-}
-
-/**
- * Returns hTTP cookie options copied from the auth cookie definition.
- * @param cookie - Cookie definition and its attributes.
- * @returns HTTP cookie options copied from the auth cookie definition.
- */
-function createCookieOptions(cookie: AuthCookie): CookieOptions {
-  const { attributes } = cookie;
-  return {
-    domain: attributes.domain,
-    expires: attributes.expires,
-    httpOnly: attributes.httpOnly,
-    maxAge: attributes.maxAge,
-    partitioned: attributes.partitioned,
-    path: attributes.path,
-    sameSite:
-      typeof attributes.sameSite === "string"
-        ? (attributes.sameSite.toLowerCase() as CookieOptions["sameSite"])
-        : attributes.sameSite,
-    secure: attributes.secure,
-  };
 }

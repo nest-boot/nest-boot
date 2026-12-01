@@ -1,1 +1,1 @@
-export * from "../types/vector.type.js";
+export { VectorType } from "../types/vector.type.js";

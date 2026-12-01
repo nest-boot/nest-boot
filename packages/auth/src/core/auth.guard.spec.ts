@@ -38,7 +38,6 @@ import {
   WorkspaceMember,
 } from "../workspace/entities/workspace-member.entity.js";
 import { AuthGuard } from "./auth.guard.js";
-import * as abilityFactory from "./auth-ability.factory.js";
 import { AuthContext } from "./auth-context.js";
 import { SELECTED_WORKSPACE } from "./constants/auth.constants.js";
 import { Session as BaseSession } from "./entities/session.entity.js";
@@ -46,6 +45,7 @@ import { User as BaseUser } from "./entities/user.entity.js";
 import type { AuthModuleOptions } from "./interfaces/auth-module-options.interface.js";
 import type { AuthModuleRoles } from "./types/auth-module-roles.type.js";
 import type { RouteArgumentMetadata } from "./types/route-argument-metadata.type.js";
+import * as abilityFactory from "./utils/create-auth-ability.util.js";
 
 class TestController {}
 

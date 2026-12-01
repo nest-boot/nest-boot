@@ -16,10 +16,8 @@ import {
   MODULE_OPTIONS_TOKEN,
 } from "./mailer.module-definition.js";
 import type { MailerModuleOptions } from "./types/mailer-module-options.type.js";
-import {
-  loadMailerDefaultsFromEnv,
-  loadMailerOptionsFromEnv,
-} from "./utils/load-mailer-options-from-env.util.js";
+import { loadMailerDefaultsFromEnv } from "./utils/load-mailer-defaults-from-env.util.js";
+import { loadMailerOptionsFromEnv } from "./utils/load-mailer-options-from-env.util.js";
 
 const mailerProvider: Provider<Mailer> = {
   provide: Mailer,

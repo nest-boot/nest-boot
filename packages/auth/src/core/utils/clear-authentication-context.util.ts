@@ -3,7 +3,7 @@ import { RequestContext } from "@nest-boot/request-context";
 
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
 import { AuthAbility } from "../../common/auth.ability.js";
-import { invalidateRequestPermissions } from "../../common/utils/resolve-request-permissions.util.js";
+import { invalidateRequestPermissions } from "../../common/utils/invalidate-request-permissions.util.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
 import { SELECTED_WORKSPACE } from "../constants/auth.constants.js";

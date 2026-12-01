@@ -1,7 +1,7 @@
 import { EntitySchema, MikroORM } from "@mikro-orm/pglite";
 
-import { userScopePolicy } from "../../src/common/policies/user-scope.policy.js";
-import { workspaceScopePolicy } from "../../src/common/policies/workspace-scope.policy.js";
+import { userScopePolicy } from "../../src/common/policies/utils/user-scope-policy.util.js";
+import { workspaceScopePolicy } from "../../src/common/policies/utils/workspace-scope-policy.util.js";
 
 const types = [
   { type: "bigint", own: "11", other: "12" },

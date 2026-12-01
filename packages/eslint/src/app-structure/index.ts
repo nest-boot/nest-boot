@@ -1,11 +1,11 @@
 import type { ESLint } from "eslint";
 
+import { createLayerDependencyRule } from "../structure/layer-dependencies.js";
+import { noRuntimeCycle } from "../structure/no-runtime-cycle.js";
+import { toOneRelationReference } from "../structure/to-one-relation-reference.js";
 import { classDefinition } from "./class-definition.js";
 import { dependencies } from "./dependencies.js";
 import { moduleDefinition } from "./module-definition.js";
-import { noRuntimeCycle } from "./no-runtime-cycle.js";
-import { reexportedDependencies } from "./reexported-dependencies.js";
-import { toOneRelationReference } from "./to-one-relation-reference.js";
 
 export const appStructure: ESLint.Plugin = {
   rules: {
@@ -13,7 +13,7 @@ export const appStructure: ESLint.Plugin = {
     dependencies,
     "module-definition": moduleDefinition,
     "no-runtime-cycle": noRuntimeCycle,
-    "reexported-dependencies": reexportedDependencies,
+    "reexported-dependencies": createLayerDependencyRule("app"),
     "to-one-relation-reference": toOneRelationReference,
   } as unknown as NonNullable<ESLint.Plugin["rules"]>,
 };

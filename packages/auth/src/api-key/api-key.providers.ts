@@ -2,7 +2,7 @@ import { EntityManager } from "@mikro-orm/core";
 import type { Provider } from "@nestjs/common";
 
 import { SystemAccountService } from "../admin/services/system-account.service.js";
-import { featureProvider } from "../common/feature-provider.js";
+import { featureProvider } from "../common/utils/feature-provider.util.js";
 import { UserService } from "../core/services/user.service.js";
 import { WorkspaceMemberService } from "../workspace/services/workspace-member.service.js";
 import { SystemApiKeyResolver } from "./resolvers/system-api-key.resolver.js";

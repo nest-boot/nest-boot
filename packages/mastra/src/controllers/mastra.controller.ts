@@ -29,121 +29,15 @@ import type { Request, Response } from "express";
 import { DEFAULT_MASTRA_SERVER_PREFIX } from "../mastra.constants.js";
 import { MASTRA_MODULE_OPTIONS } from "../mastra.module-definition.js";
 import type { MastraModuleOptions } from "../types/mastra-module-options.type.js";
-import { normalizeMastraServerOptions } from "../utils/normalize-mastra-options.util.js";
+import { getMastraRoutePath } from "../utils/get-mastra-route-path.util.js";
+import { normalizeMastraServerOptions } from "../utils/normalize-mastra-server-options.util.js";
+import { parseQueryParams } from "../utils/parse-query-params.util.js";
+import { toWebRequest } from "../utils/to-web-request.util.js";
 
-const DANGEROUS_QUERY_KEYS = new Set(["__proto__", "prototype", "constructor"]);
 const BODY_HTTP_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 interface RequestWithMastraMetadata extends Request {
   mastraRawBodySize?: number;
-}
-
-/**
- * Normalizes a route prefix to either empty string or a leading-slash path without trailing slashes.
- * @param prefix - Raw prefix string
- * @returns Normalized route prefix
- */
-function normalizeRoutePrefix(prefix?: string): string {
-  let normalized = prefix?.trim() ?? "";
-  if (normalized && !normalized.startsWith("/")) {
-    normalized = `/${normalized}`;
-  }
-  while (normalized.endsWith("/")) {
-    normalized = normalized.slice(0, -1);
-  }
-  return normalized;
-}
-
-/**
- * Strips the effective mounted prefix (accounting for NestJS global prefix and Mastra API prefix)
- * from an incoming request path.
- * @param requestPath - Express request path
- * @param prefix - Configured Mastra API prefix
- * @param globalPrefix - Optional NestJS application global prefix
- * @returns Mastra-relative route path, or null when outside the prefix
- */
-function getMastraRoutePath(
-  requestPath: string,
-  prefix?: string,
-  globalPrefix?: string,
-): string | null {
-  const normalizedPrefix = normalizeRoutePrefix(prefix);
-  const normalizedGlobalPrefix = normalizeRoutePrefix(globalPrefix);
-  const candidatePrefixes = normalizedGlobalPrefix
-    ? [`${normalizedGlobalPrefix}${normalizedPrefix}`, normalizedPrefix]
-    : [normalizedPrefix];
-
-  for (const candidatePrefix of candidatePrefixes) {
-    if (!candidatePrefix) {
-      return requestPath || "/";
-    }
-    if (
-      requestPath === candidatePrefix ||
-      requestPath.startsWith(`${candidatePrefix}/`)
-    ) {
-      const routePath = requestPath.slice(candidatePrefix.length);
-      return routePath || "/";
-    }
-  }
-
-  return null;
-}
-
-/**
- * Converts an Express request into a Web Fetch `Request` for Mastra handlers.
- * @param req - Incoming Express request
- * @returns Web-standard Request with method and headers
- */
-function toWebRequest(req: Request): globalThis.Request {
-  const hostHeader = req.get("host");
-  const host = hostHeader && hostHeader.length > 0 ? hostHeader : "localhost";
-  const url = `${req.protocol || "http"}://${host}${req.originalUrl || req.url}`;
-  const headers = new Headers();
-
-  for (const [key, value] of Object.entries(req.headers)) {
-    if (!value) {
-      continue;
-    }
-    if (Array.isArray(value)) {
-      for (const entry of value) {
-        headers.append(key, entry);
-      }
-    } else {
-      headers.set(key, value);
-    }
-  }
-
-  return new globalThis.Request(url, {
-    method: req.method,
-    headers,
-  });
-}
-
-/**
- * Normalizes Express query values to strings or string arrays while filtering unsafe
- * keys and preserving route `pathParams` precedence when `@mastra/nestjs` merges parameters.
- * @param query - Express request query object
- * @param pathParams - Matched route path parameters
- * @returns Sanitized query parameter record
- */
-function parseQueryParams(
-  query: Request["query"],
-  pathParams?: Record<string, string>,
-): Record<string, unknown> {
-  const result: Record<string, unknown> = {};
-
-  for (const [key, value] of Object.entries(query)) {
-    if (
-      key === "requestContext" ||
-      DANGEROUS_QUERY_KEYS.has(key) ||
-      (pathParams && Object.hasOwn(pathParams, key))
-    ) {
-      continue;
-    }
-    result[key] = value;
-  }
-
-  return result;
 }
 
 /**

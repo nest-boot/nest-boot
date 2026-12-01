@@ -9,7 +9,7 @@ import {
 import { BaseEntity } from "@nest-boot/database";
 import { Field, HideField, ID, ObjectType } from "@nest-boot/graphql";
 
-import { userScopePolicy } from "../../common/policies/user-scope.policy.js";
+import { userScopePolicy } from "../../common/policies/utils/user-scope-policy.util.js";
 import { User } from "./user.entity.js";
 
 /** Built-in Account entity with authentication persistence and access policies. */

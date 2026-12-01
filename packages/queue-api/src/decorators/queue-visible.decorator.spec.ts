@@ -1,6 +1,7 @@
 import { BaseQueue, Queue } from "@nest-boot/queue";
 
-import { isQueueVisible, QueueVisible } from "./queue-visible.decorator.js";
+import { isQueueVisible } from "../utils/is-queue-visible.util.js";
+import { QueueVisible } from "./queue-visible.decorator.js";
 
 it("requires an explicit visibility marker on each concrete queue class", () => {
   @QueueVisible()

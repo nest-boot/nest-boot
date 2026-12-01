@@ -7,14 +7,14 @@ import {
   type NestMiddleware,
   UnauthorizedException,
 } from "@nestjs/common";
-import { type NextFunction, type Request, type Response } from "express";
+import type { NextFunction, Request, Response } from "express";
 import { z } from "zod";
 
 import { ApiKeyAuthenticationService } from "../api-key/services/api-key-authentication.service.js";
 import { extractApiKey } from "../api-key/utils/extract-api-key.util.js";
 import { MODULE_OPTIONS_TOKEN } from "../auth.module-definition.js";
-import { runAuthQuery } from "../common/utils/run-auth-query.js";
-import { urlIdentifierSchema } from "../common/utils/url-identifier.util.js";
+import { urlIdentifierSchema } from "../common/constants/url-identifier.constants.js";
+import { runAuthQuery } from "../common/utils/run-auth-query.util.js";
 import { Workspace } from "../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../workspace/entities/workspace-member.entity.js";
 import { AuthContext } from "./auth-context.js";

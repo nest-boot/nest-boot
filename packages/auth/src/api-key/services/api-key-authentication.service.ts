@@ -1,7 +1,7 @@
 import { EntityManager, Reference } from "@mikro-orm/core";
 import { Injectable, UnauthorizedException } from "@nestjs/common";
 
-import { runAuthQuery } from "../../common/utils/run-auth-query.js";
+import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
 import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
 import { resolveAuthFeatures } from "../../core/utils/resolve-auth-features.util.js";
@@ -10,8 +10,8 @@ import { ApiKey } from "../entities/api-key.entity.js";
 import { SystemAccount } from "../entities/system-account.entity.js";
 import type { ApiKeyObject } from "../objects/api-key.object.js";
 import type { ApiKeyValidation } from "../types/api-key-validation.type.js";
-import { hashApiKey } from "../utils/api-key-credential.util.js";
 import { assertApiKeyOwner } from "../utils/assert-api-key-owner.util.js";
+import { hashApiKey } from "../utils/hash-api-key.util.js";
 
 /**
  * Authenticates all three credential kinds; management stays in their domain services.

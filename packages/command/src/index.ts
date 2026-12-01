@@ -5,6 +5,6 @@ export * from "./decorators/command.decorator.js";
 export type { CommandFactoryOptions } from "./interfaces/command-factory-options.interface.js";
 export * from "./interfaces/command-options.interface.js";
 export type { RunCliOptions } from "./interfaces/run-cli-options.interface.js";
-export * from "./run-cli.js";
+export { runCli } from "./utils/run-cli.util.js";
 export type { BaseContext, Usage as CommandUsage } from "clipanion";
 export { Option } from "clipanion";

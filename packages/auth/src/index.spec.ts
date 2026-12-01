@@ -45,7 +45,7 @@ vi.mock("better-auth/plugins", () => ({
   genericOAuth: vi.fn(),
 }));
 
-vi.mock("./core/adapters/mikro-orm-adapter.js", () => ({
+vi.mock("./core/adapters/utils/mikro-orm-adapter.util.js", () => ({
   mikroOrmAdapter: vi.fn(),
 }));
 

@@ -1,0 +1,17 @@
+import type { ReturnTypeFuncValue } from "@nestjs/graphql";
+
+import type { ComplexityCallback } from "../types/complexity-callback.type.js";
+import type { ResolvedValue } from "../types/resolved-value.type.js";
+
+/**
+ * Defines a reusable field complexity callback with a typed resolver result.
+ * @param _type - The return type reference, such as a class or a list of that class.
+ * @param callback - The field complexity callback.
+ * @returns The original callback.
+ */
+export function defineComplexity<T extends ReturnTypeFuncValue>(
+  _type: T,
+  callback: ComplexityCallback<ResolvedValue<NoInfer<T>>>,
+): ComplexityCallback<ResolvedValue<T>> {
+  return callback;
+}

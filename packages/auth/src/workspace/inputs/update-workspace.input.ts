@@ -1,7 +1,7 @@
 import { Field, InputType } from "@nest-boot/graphql";
 import { ZodField } from "@nest-boot/validator";
 
-import { urlIdentifierSchema } from "../../common/utils/url-identifier.util.js";
+import { urlIdentifierSchema } from "../../common/constants/url-identifier.constants.js";
 
 /**
  * Input for updating a workspace.

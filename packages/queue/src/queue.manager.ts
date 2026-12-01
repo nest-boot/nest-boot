@@ -14,7 +14,6 @@ import {
   Worker as BullmqWorker,
 } from "bullmq";
 
-import { getQueueName } from "./decorators/queue.decorator.js";
 import { BaseProcessor } from "./processors/base.processor.js";
 import {
   PROCESSOR_QUEUE,
@@ -24,6 +23,7 @@ import {
 } from "./queue.constants.js";
 import { BaseQueue } from "./queues/base.queue.js";
 import { getProcessMethodName } from "./utils/get-process-method-name.util.js";
+import { getQueueName } from "./utils/get-queue-name.util.js";
 import { runInQueueContext } from "./utils/run-in-queue-context.util.js";
 
 interface QueueBinding {

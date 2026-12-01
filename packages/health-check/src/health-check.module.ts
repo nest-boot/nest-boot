@@ -7,9 +7,9 @@ import {
   ConfigurableModuleClass,
   MODULE_OPTIONS_TOKEN,
 } from "./health-check.module-definition.js";
+import { HealthCheckRegistry } from "./health-check.registry.js";
 import type { HealthCheckModuleOptions } from "./interfaces/health-check-module-options.interface.js";
 import { HealthCheckService } from "./services/health-check.service.js";
-import { HealthCheckRegistry } from "./services/health-check-registry.service.js";
 import { resolveHealthCheckOptions } from "./utils/resolve-health-check-options.util.js";
 
 const healthCheckController = createDynamicController(HealthCheckController, {

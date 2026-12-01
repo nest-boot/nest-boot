@@ -5,15 +5,15 @@ import {
   type NestInterceptor,
 } from "@nestjs/common";
 import { ModuleRef } from "@nestjs/core";
-import { type Request, type Response } from "express";
+import type { Request, Response } from "express";
 import { Observable } from "rxjs";
 
-import { createNestDependencyResolver } from "./nest-dependency-resolver.js";
 import {
   REQUEST as CTX_REQUEST_TOKEN,
   RESPONSE as CTX_RESPONSE_TOKEN,
 } from "./request-context.constants.js";
 import { RequestContext } from "./request-context.js";
+import { createNestDependencyResolver } from "./utils/create-nest-dependency-resolver.util.js";
 
 /**
  * NestJS interceptor that creates request context for HTTP and GraphQL requests.

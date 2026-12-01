@@ -2,9 +2,9 @@ import type { Server } from "node:http";
 
 import express from "express";
 
-import { cookies } from "../../src/cookies.js";
-import { headers } from "../../src/headers.js";
 import { RequestContextMiddleware } from "../../src/request-context.middleware.js";
+import { cookies } from "../../src/utils/cookies.util.js";
+import { headers } from "../../src/utils/headers.util.js";
 
 describe("HTTP request helpers", () => {
   it("reads request data and appends separate cookies through Express", async () => {

@@ -1,4 +1,5 @@
-import { type StorageModuleOptions } from "../interfaces/storage-module-options.interface.js";
+import type { StorageModuleOptions } from "../interfaces/storage-module-options.interface.js";
+import { parseBoolean } from "./parse-boolean.util.js";
 
 /**
  * Loads storage configuration with explicit options overriding the environment.
@@ -41,14 +42,4 @@ export function loadStorageOptionsFromEnv(
     ...(options.ssrf ? { ssrf: options.ssrf } : {}),
     ...(options.upload ? { upload: options.upload } : {}),
   };
-}
-
-/**
- * Returns parsed boolean, or undefined when no value is configured.
- * @param value - Value to inspect or transform.
- * @returns Parsed boolean, or undefined when no value is configured.
- */
-function parseBoolean(value?: string): boolean | undefined {
-  const normalized = value?.trim().toLowerCase();
-  return normalized ? normalized === "true" : undefined;
 }

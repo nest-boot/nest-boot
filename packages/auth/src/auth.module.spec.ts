@@ -7,7 +7,7 @@ import {
   RequestContext,
   RequestContextMiddleware,
 } from "@nest-boot/request-context";
-import { type OnModuleInit } from "@nestjs/common";
+import type { OnModuleInit } from "@nestjs/common";
 import { MODULE_METADATA } from "@nestjs/common/constants";
 import { ApplicationConfig } from "@nestjs/core";
 // eslint-disable-next-line nest-boot/graphql-no-direct-nestjs-import -- Compare the public decorators with Nest's originals.
@@ -30,7 +30,7 @@ import { AUTH_TOKEN } from "./core/constants/auth.constants.js";
 import {
   authEntityMap,
   workspaceEntityMap,
-} from "./core/entities/auth-entity-map.js";
+} from "./core/constants/auth-entity-map.constants.js";
 import { User as BaseUser } from "./core/entities/user.entity.js";
 import { AuthResolver } from "./core/resolvers/auth.resolver.js";
 import { SessionResolver } from "./core/resolvers/session.resolver.js";
@@ -84,7 +84,7 @@ vi.mock("better-auth/plugins", () => ({
   genericOAuth: mockGenericOAuth,
 }));
 
-vi.mock("./core/adapters/mikro-orm-adapter.js", () => ({
+vi.mock("./core/adapters/utils/mikro-orm-adapter.util.js", () => ({
   mikroOrmAdapter: mockMikroOrmAdapter,
 }));
 

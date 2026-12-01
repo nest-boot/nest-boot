@@ -16,11 +16,9 @@ import type { InstanceWrapper } from "@nestjs/core/injector/instance-wrapper.js"
 
 import { BaseTool } from "./tools/base.tool.js";
 import type { AnyMastraTool } from "./types/any-mastra-tool.type.js";
-import {
-  concealToolInstanceDependencies,
-  isMastraToolInstance,
-  wrapAgentDiscovery,
-} from "./utils/agent-discovery.util.js";
+import { concealToolInstanceDependencies } from "./utils/conceal-tool-instance-dependencies.util.js";
+import { isMastraToolInstance } from "./utils/is-mastra-tool-instance.util.js";
+import { wrapAgentDiscovery } from "./utils/wrap-agent-discovery.util.js";
 
 /**
  * Discovers singleton NestJS providers extending Mastra `Tool` (`BaseTool`),

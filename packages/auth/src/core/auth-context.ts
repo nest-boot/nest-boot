@@ -8,7 +8,7 @@ import type { ApiKeyRecord } from "../api-key/types/api-key-record.type.js";
 import { getCurrentApiKey } from "../api-key/utils/get-current-api-key.util.js";
 import { MODULE_OPTIONS_TOKEN } from "../auth.module-definition.js";
 import { AuthAbility } from "../common/auth.ability.js";
-import { invalidateRequestPermissions } from "../common/utils/resolve-request-permissions.util.js";
+import { invalidateRequestPermissions } from "../common/utils/invalidate-request-permissions.util.js";
 import { Workspace } from "../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../workspace/entities/workspace-member.entity.js";
 import { resolveAuthWorkspace } from "../workspace/utils/resolve-auth-workspace.util.js";

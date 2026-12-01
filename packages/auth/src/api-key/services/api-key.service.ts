@@ -20,10 +20,8 @@ import { ApiKey } from "../entities/api-key.entity.js";
 import type { CreateApiKeyOptions } from "../interfaces/create-api-key-options.interface.js";
 import type { UpdateApiKeyOptions } from "../interfaces/update-api-key-options.interface.js";
 import type { ApiKeyRecord } from "../types/api-key-record.type.js";
-import {
-  generateApiKey,
-  hashApiKey,
-} from "../utils/api-key-credential.util.js";
+import { generateApiKey } from "../utils/generate-api-key.util.js";
+import { hashApiKey } from "../utils/hash-api-key.util.js";
 import { isCurrentApiKey } from "../utils/is-current-api-key.util.js";
 
 /**

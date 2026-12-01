@@ -28,18 +28,14 @@ import type { UserRoleOption } from "../../admin/objects/user-role-option.object
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
 import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
 import { MODULE_OPTIONS_TOKEN } from "../../auth.module-definition.js";
+import { assertCanGrantPermissions } from "../../common/utils/assert-can-grant-permissions.util.js";
 import { authorize } from "../../common/utils/authorize.util.js";
+import { canGrantPermissions } from "../../common/utils/can-grant-permissions.util.js";
 import { getCountAuthorization } from "../../common/utils/get-count-authorization.util.js";
-import {
-  assertCanGrantPermissions,
-  canGrantPermissions,
-} from "../../common/utils/permission-grants.util.js";
 import { resolveAuthCatalog } from "../../common/utils/resolve-auth-catalog.util.js";
-import {
-  resolveRolePermissions,
-  resolveUserPermissions,
-} from "../../common/utils/resolve-effective-permissions.util.js";
-import { runAuthQuery } from "../../common/utils/run-auth-query.js";
+import { resolveRolePermissions } from "../../common/utils/resolve-role-permissions.util.js";
+import { resolveUserPermissions } from "../../common/utils/resolve-user-permissions.util.js";
+import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
 import { AuthContext } from "../auth-context.js";
 import {
   DEFAULT_USER_ADMIN_ROLES,
@@ -55,15 +51,11 @@ import type { UserHasPermissionsOptions } from "../interfaces/user-has-permissio
 import type { PasswordPolicy } from "../objects/password-policy.object.js";
 import { RevokedAuthenticationException } from "../revoked-authentication.exception.js";
 import type { AuthModuleRoles } from "../types/auth-module-roles.type.js";
-import {
-  assertCurrentSession,
-  assertCurrentUser,
-} from "../utils/assert-current-identity.util.js";
-import {
-  listAuthPermissions,
-  normalizeAuthPermissions,
-  normalizeAuthRoles,
-} from "../utils/auth-role.util.js";
+import { assertCurrentSession } from "../utils/assert-current-session.util.js";
+import { assertCurrentUser } from "../utils/assert-current-user.util.js";
+import { listAuthPermissions } from "../utils/list-auth-permissions.util.js";
+import { normalizeAuthPermissions } from "../utils/normalize-auth-permissions.util.js";
+import { normalizeAuthRoles } from "../utils/normalize-auth-roles.util.js";
 import { UserDeletionService } from "./user-deletion.service.js";
 
 const CREDENTIAL_ISSUER = "local:credential";

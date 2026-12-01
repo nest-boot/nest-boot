@@ -4,7 +4,7 @@ import { SystemAccountPermission } from "../admin/enums/system-account-permissio
 import { SystemApiKeyPermission } from "../api-key/enums/system-api-key-permission.enum.js";
 import { UserApiKeyPermission } from "../api-key/enums/user-api-key-permission.enum.js";
 import { WorkspaceApiKeyPermission } from "../api-key/enums/workspace-api-key-permission.enum.js";
-import { resolveApiKeyPermissionCatalog } from "../api-key/utils/api-key-permissions.util.js";
+import { resolveApiKeyPermissionCatalog } from "../api-key/utils/resolve-api-key-permission-catalog.util.js";
 import { createPermissionEnum } from "../common/utils/create-permission-enum.util.js";
 import { resolveAuthCatalog } from "../common/utils/resolve-auth-catalog.util.js";
 import { WorkspacePermission } from "../workspace/enums/workspace-permission.enum.js";

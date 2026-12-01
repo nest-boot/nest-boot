@@ -15,13 +15,11 @@ import {
 import { SystemAccountService } from "../../admin/services/system-account.service.js";
 import { assertSystemAccountAdministrator } from "../../admin/utils/assert-system-account-administrator.util.js";
 import { MODULE_OPTIONS_TOKEN } from "../../auth.module-definition.js";
+import { assertCanGrantPermissions } from "../../common/utils/assert-can-grant-permissions.util.js";
+import { assertPermissionCeiling } from "../../common/utils/assert-permission-ceiling.util.js";
 import { authorize } from "../../common/utils/authorize.util.js";
-import {
-  assertCanGrantPermissions,
-  assertPermissionCeiling,
-  canGrantPermissions,
-} from "../../common/utils/permission-grants.util.js";
-import { runAuthQuery } from "../../common/utils/run-auth-query.js";
+import { canGrantPermissions } from "../../common/utils/can-grant-permissions.util.js";
+import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
 import { SystemApiKeyConnection } from "../dtos/system-api-key.connection.js";
 import { ApiKey } from "../entities/api-key.entity.js";
@@ -31,13 +29,11 @@ import type { CreatedApiKey } from "../interfaces/created-api-key.interface.js";
 import type { UpdateApiKeyOptions } from "../interfaces/update-api-key-options.interface.js";
 import { SystemApiKey } from "../objects/system-api-key.object.js";
 import type { SystemApiKeyPermissionOption } from "../objects/system-api-key-permission-option.object.js";
-import {
-  normalizeApiKeyPermissions,
-  resolveApiKeyPermissionCatalog,
-} from "../utils/api-key-permissions.util.js";
-import { toApiKeyView } from "../utils/api-key-view.util.js";
 import { assertApiKeyFeature } from "../utils/assert-api-key-feature.util.js";
 import { assertApiKeyOwner } from "../utils/assert-api-key-owner.util.js";
+import { normalizeApiKeyPermissions } from "../utils/normalize-api-key-permissions.util.js";
+import { resolveApiKeyPermissionCatalog } from "../utils/resolve-api-key-permission-catalog.util.js";
+import { toApiKeyView } from "../utils/to-api-key-view.util.js";
 import { ApiKeyService } from "./api-key.service.js";
 
 /** Human-administrator management of credentials owned by independent system accounts. */

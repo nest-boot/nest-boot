@@ -2,7 +2,7 @@ import { Agent as MastraAgent } from "@mastra/core/agent";
 import { kebabCase } from "lodash-es";
 
 import type { BaseAgentConfig } from "../types/base-agent-config.type.js";
-import { wrapAgentDiscovery } from "../utils/agent-discovery.util.js";
+import { wrapAgentDiscovery } from "../utils/wrap-agent-discovery.util.js";
 
 /**
  * Base NestJS-injectable Mastra agent that automatically derives its `id`

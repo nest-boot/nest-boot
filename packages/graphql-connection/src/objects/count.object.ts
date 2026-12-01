@@ -7,7 +7,7 @@ import {
 
 import { CountPrecision } from "../enums/count-precision.enum.js";
 import { COUNT_COMPLEXITY_EXTENSION } from "../graphql-connection.constants.js";
-import { createCountComplexity } from "../utils/create-connection-complexity.js";
+import { createCountComplexity } from "../utils/create-count-complexity.util.js";
 
 const countComplexity = createCountComplexity();
 

@@ -8,7 +8,7 @@ import {
 
 import { ZodValidationException } from "../exceptions/zod-validation.exception.js";
 import type { ZodValidationPipeOptions } from "../interfaces/zod-validation-pipe-options.interface.js";
-import { getZodSchema } from "../schema/to-zod-schema.js";
+import { getZodSchema } from "../schema/utils/get-zod-schema.util.js";
 
 /** Injection token for optional {@link ZodValidationPipeOptions}. */
 export const ZOD_VALIDATION_PIPE_OPTIONS = Symbol(

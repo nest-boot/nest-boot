@@ -14,13 +14,11 @@ import { ApiKey } from "../api-key/entities/api-key.entity.js";
 import type { ApiKeyObject } from "../api-key/objects/api-key.object.js";
 import { UserApiKey } from "../api-key/objects/user-api-key.object.js";
 import { WorkspaceApiKey } from "../api-key/objects/workspace-api-key.object.js";
-import { toApiKeyView } from "../api-key/utils/api-key-view.util.js";
+import { toApiKeyView } from "../api-key/utils/to-api-key-view.util.js";
 import { AuthAbility } from "../common/auth.ability.js";
+import { assertApiKeyPermissionCeiling } from "../common/utils/assert-api-key-permission-ceiling.util.js";
 import { can } from "../common/utils/can.util.js";
-import {
-  assertApiKeyPermissionCeiling,
-  canGrantPermissions,
-} from "../common/utils/permission-grants.util.js";
+import { canGrantPermissions } from "../common/utils/can-grant-permissions.util.js";
 import { resolveRequestPermissions } from "../common/utils/resolve-request-permissions.util.js";
 import { serializeAbilityRules } from "../common/utils/serialize-ability-rules.util.js";
 import { Workspace } from "../workspace/entities/workspace.entity.js";
