@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 
 import nestBoot from "@nest-boot/eslint";
@@ -190,6 +190,74 @@ describe("eslint config consumer integration", () => {
     }
     expect(libraryResults).toEqual(expectedLibrary);
   });
+
+  it.each([
+    ["app-structure", app, "app-structure/reexported-dependencies"],
+    ["library-structure", library, "library-structure/layer-dependencies"],
+  ] as const)(
+    "resolves nested project cycles and layer dependencies for %s",
+    async (namespace, preset, layerRule) => {
+      const basePath = "src/packages/shop";
+      const project = join(fixtureDirectory, basePath);
+      const catalog = "src/app/catalog";
+      const orders = "src/app/orders";
+      const sources = {
+        "tsconfig.json": JSON.stringify({
+          compilerOptions: {
+            module: "NodeNext",
+            paths: { "@/*": ["./src/*"] },
+          },
+          include: ["src/**/*.ts"],
+        }),
+        [`${catalog}/left.ts`]:
+          'export { right } from "@/app/orders/right.js"; export const left = 1;',
+        [`${orders}/right.ts`]:
+          'export { left } from "@/app/catalog/left.js"; export const right = 2;',
+        [`${catalog}/services/catalog.service.ts`]:
+          "export class CatalogService {}",
+        [`${catalog}/safe.ts`]: "export interface Safe {}",
+        [`${catalog}/mixed.ts`]:
+          'export { CatalogService } from "./services/catalog.service.js"; export type { Safe } from "./safe.js"; export * as loop from "./barrel.js";',
+        [`${catalog}/barrel.ts`]: 'export * as entries from "./mixed.js";',
+        [`${orders}/dtos/order.dto.ts`]: [
+          'import { entries } from "@/app/catalog/barrel.js";',
+          'import type allEntries = require("@/app/catalog/mixed.js");',
+          "export class OrderDto {",
+          '  direct?: import("@/app/catalog/services/catalog.service.js").CatalogService;',
+          '  indirect?: import("@/app/catalog/mixed.js").CatalogService;',
+          '  nested?: import("@/app/catalog/barrel.js").entries.CatalogService;',
+          '  safe?: import("@/app/catalog/mixed.js").Safe;',
+          '  all?: typeof import("@/app/catalog/barrel.js");',
+          '  allowedNested?: import("@/app/catalog/barrel.js").entries.Safe;',
+          "}",
+        ].join("\n"),
+      };
+      for (const [name, source] of Object.entries(sources)) {
+        const filename = join(project, name);
+        await mkdir(dirname(filename), { recursive: true });
+        await writeFile(filename, source);
+      }
+      const eslint = new ESLint({
+        cwd: fixtureDirectory,
+        overrideConfigFile: true,
+        overrideConfig: preset.map((config) => ({ ...config, basePath })),
+      });
+      const [cycle] = await eslint.lintFiles([
+        join(project, catalog, "left.ts"),
+      ]);
+      expect(cycle?.messages.map(({ ruleId }) => ruleId)).toContain(
+        `${namespace}/no-runtime-cycle`,
+      );
+      const [dto] = await eslint.lintFiles([
+        join(project, orders, "dtos/order.dto.ts"),
+      ]);
+      expect(
+        dto?.messages
+          .filter(({ ruleId }) => ruleId === layerRule)
+          .map(({ line }) => line),
+      ).toEqual([1, 2, 4, 5, 6, 8]);
+    },
+  );
 
   it.each([
     ["app-structure", app],

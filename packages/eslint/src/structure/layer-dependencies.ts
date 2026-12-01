@@ -14,6 +14,8 @@ import { entryRoles } from "./role-directories.js";
 type Dependency =
   | TSESTree.ImportDeclaration
   | TSESTree.ImportExpression
+  | TSESTree.TSImportType
+  | TSESTree.TSImportEqualsDeclaration
   | TSESTree.ExportNamedDeclaration
   | TSESTree.ExportAllDeclaration;
 
@@ -70,15 +72,39 @@ export function createLayerDependencyRule(
       }
 
       /**
-       * Follows a symbol alias to the original declaration.
+       * Follows aliases and local namespace exports to their original declarations.
        * @param symbol - Imported or re-exported symbol.
+       * @param visited - Module symbols already inspected for this dependency.
        * @returns Whether the symbol points into a restricted layer.
        */
-      function pointsToRestricted(symbol: ts.Symbol | undefined): boolean {
+      function pointsToRestricted(
+        symbol: ts.Symbol | undefined,
+        visited: Set<ts.Symbol>,
+      ): boolean {
         if (symbol && (symbol.flags & ts.SymbolFlags.Alias) !== 0) {
           symbol = checker.getAliasedSymbol(symbol);
         }
-        return isRestricted(symbol);
+        if (!symbol || visited.has(symbol)) {
+          return false;
+        }
+        if (isRestricted(symbol)) {
+          return true;
+        }
+        if (
+          !(symbol.flags & ts.SymbolFlags.Module) ||
+          !symbol.declarations?.some(
+            (declaration) =>
+              !program.isSourceFileFromExternalLibrary(
+                declaration.getSourceFile(),
+              ),
+          )
+        ) {
+          return false;
+        }
+        visited.add(symbol);
+        return checker
+          .getExportsOfModule(symbol)
+          .some((member) => pointsToRestricted(member, visited));
       }
 
       /**
@@ -95,7 +121,14 @@ export function createLayerDependencyRule(
        * @param node - Import or export with an external source.
        */
       function check(node: Dependency): void {
-        const { source } = node;
+        const importEquals =
+          node.type === AST_NODE_TYPES.TSImportEqualsDeclaration;
+        const source = importEquals
+          ? node.moduleReference.type ===
+            AST_NODE_TYPES.TSExternalModuleReference
+            ? node.moduleReference.expression
+            : undefined
+          : node.source;
         if (
           source?.type !== AST_NODE_TYPES.Literal ||
           typeof source.value !== "string"
@@ -107,30 +140,41 @@ export function createLayerDependencyRule(
         if (!target) {
           return;
         }
+        const visited = new Set<ts.Symbol>();
+        let restricted: boolean;
         if (isRestricted(target)) {
-          if (preset === "library") {
-            context.report({
-              node: source,
-              messageId: isModel ? "model" : "service",
-            });
-          }
-          return;
-        }
-
-        const usesAllExports =
+          restricted =
+            preset === "library" ||
+            importEquals ||
+            node.type === AST_NODE_TYPES.TSImportType;
+        } else if (
+          node.type === AST_NODE_TYPES.TSImportType &&
+          node.qualifier
+        ) {
+          const name =
+            node.qualifier.type === AST_NODE_TYPES.TSQualifiedName
+              ? node.qualifier.right
+              : node.qualifier;
+          restricted = pointsToRestricted(symbolAt(name), visited);
+        } else if (
+          importEquals ||
+          node.type === AST_NODE_TYPES.TSImportType ||
           node.type === AST_NODE_TYPES.ImportExpression ||
           node.type === AST_NODE_TYPES.ExportAllDeclaration ||
           node.specifiers.some(
             (specifier) =>
               specifier.type === AST_NODE_TYPES.ImportNamespaceSpecifier,
+          )
+        ) {
+          restricted = checker
+            .getExportsOfModule(target)
+            .some((member) => pointsToRestricted(member, visited));
+        } else {
+          restricted = node.specifiers.some((specifier) =>
+            pointsToRestricted(symbolAt(specifier.local), visited),
           );
-        const hasRestrictedExport = usesAllExports
-          ? checker.getExportsOfModule(target).some(pointsToRestricted)
-          : node.specifiers.some((specifier) =>
-              pointsToRestricted(symbolAt(specifier.local)),
-            );
-
-        if (hasRestrictedExport) {
+        }
+        if (restricted) {
           context.report({
             node: source,
             messageId: isModel ? "model" : "service",
@@ -141,6 +185,8 @@ export function createLayerDependencyRule(
       return {
         ImportDeclaration: check,
         ImportExpression: check,
+        TSImportType: check,
+        TSImportEqualsDeclaration: check,
         ExportNamedDeclaration: check,
         ExportAllDeclaration: check,
       };

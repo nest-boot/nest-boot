@@ -1,5 +1,6 @@
+import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
-import { resolve, sep } from "node:path";
+import { basename, dirname, resolve } from "node:path";
 
 import type { Rule } from "eslint";
 
@@ -27,16 +28,22 @@ export function getProjectRoot(context: ResolutionContext): string {
     return resolve(context.cwd, configuredRoot);
   }
 
-  const sourceDirectory = `${sep}src${sep}`;
-  if (context.physicalFilename.startsWith(resolve(context.cwd, "src") + sep)) {
-    return context.cwd;
+  let directory = dirname(context.physicalFilename);
+  let fallback: string | undefined;
+  while (dirname(directory) !== directory) {
+    const parent = dirname(directory);
+    if (basename(directory) === "src") {
+      fallback ??= parent;
+      if (
+        parent === context.cwd ||
+        existsSync(resolve(parent, "tsconfig.json"))
+      ) {
+        return parent;
+      }
+    }
+    directory = parent;
   }
-
-  // A flat config with basePath can apply the preset to a nested package.
-  const sourceIndex = context.physicalFilename.lastIndexOf(sourceDirectory);
-  return sourceIndex > 0
-    ? context.physicalFilename.slice(0, sourceIndex)
-    : context.cwd;
+  return fallback ?? context.cwd;
 }
 
 /**
