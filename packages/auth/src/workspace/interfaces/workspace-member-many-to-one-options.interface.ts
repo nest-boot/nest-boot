@@ -1,15 +1,16 @@
-import type { TenantManyToOneOptions } from "@nest-boot/database";
+import type { BaseEntity, TenantManyToOneOptions } from "@nest-boot/database";
 
 /** Options for `@WorkspaceMemberManyToOne()`. */
 export interface WorkspaceMemberManyToOneOptions<
-  Target extends object = object,
+  Target extends BaseEntity = BaseEntity,
   Owner extends object = object,
 > extends Omit<
   TenantManyToOneOptions<Target, Owner>,
-  "tenantFieldName" | "referencedTenantColumnName"
+  | "tenantFieldName"
+  | "referencedColumnName"
+  | "referencedTenantColumnName"
+  | "columnTypes"
 > {
   /** Shared workspace-member SQL column name on both tables. Defaults to `"workspace_member_id"`. */
   workspaceMemberFieldName?: string;
-  /** Referenced workspace-member SQL column name on the target table. Defaults to `workspaceMemberFieldName`. */
-  referencedWorkspaceMemberColumnName?: string;
 }

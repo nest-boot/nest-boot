@@ -1,5 +1,5 @@
 import type { EntityCtor } from "@mikro-orm/core";
-import { TenantManyToOne } from "@nest-boot/database";
+import { type BaseEntity, TenantManyToOne } from "@nest-boot/database";
 
 import type { WorkspaceMemberManyToOneOptions } from "../interfaces/workspace-member-many-to-one-options.interface.js";
 
@@ -12,21 +12,16 @@ import type { WorkspaceMemberManyToOneOptions } from "../interfaces/workspace-me
  * @returns Property decorator applying `@TenantManyToOne` for `workspace_member_id`.
  */
 export function WorkspaceMemberManyToOne<
-  Target extends object,
+  Target extends BaseEntity,
   Owner extends object = object,
 >(
   entity: () => EntityCtor<Target>,
   options: WorkspaceMemberManyToOneOptions<Target, Owner> = {},
 ): PropertyDecorator {
-  const {
-    workspaceMemberFieldName = "workspace_member_id",
-    referencedWorkspaceMemberColumnName = workspaceMemberFieldName,
-    ...rest
-  } = options;
+  const { workspaceMemberFieldName = "workspace_member_id", ...rest } = options;
 
   return TenantManyToOne(entity, {
     ...rest,
     tenantFieldName: workspaceMemberFieldName,
-    referencedTenantColumnName: referencedWorkspaceMemberColumnName,
   });
 }
