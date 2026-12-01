@@ -91,9 +91,12 @@ export function mixinTenant<
   }
   if (
     (relationOptions.joinColumns && relationOptions.joinColumns.length > 1) ||
-    (relationOptions.fieldNames && relationOptions.fieldNames.length > 1)
+    (relationOptions.fieldNames && relationOptions.fieldNames.length > 1) ||
+    relationOptions.columnTypes !== undefined
   ) {
-    throw new TypeError("mixinTenant requires a single-column tenant key");
+    throw new TypeError(
+      "mixinTenant requires a single-column tenant key; use columnType instead of columnTypes",
+    );
   }
   if (relationOptions.index !== undefined) {
     throw new TypeError(
@@ -199,7 +202,7 @@ export function mixinTenant<
           ref: true,
           deleteRule: "cascade",
           ...relationOptions,
-          ...(defaultRaw !== undefined ? { defaultRaw } : {}),
+          ...(defaultRaw !== undefined ? { defaultRaw, returning: true } : {}),
         };
       },
     } as Record<string, any>,

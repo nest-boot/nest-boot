@@ -257,6 +257,7 @@ export type AgentMessage = {
   id: Scalars["ID"]["output"];
   parts: Array<Scalars["JSONObject"]["output"]>;
   role: Scalars["String"]["output"];
+  updatedAt: Scalars["DateTime"]["output"];
 };
 
 export type AgentMessageConnection = {
@@ -299,12 +300,12 @@ export type AgentSkill = {
   description: Scalars["String"]["output"];
   id: Scalars["ID"]["output"];
   instructions: Scalars["String"]["output"];
+  lastModifiedAt?: Maybe<Scalars["DateTime"]["output"]>;
+  lastModifiedBy?: Maybe<WorkspaceMember>;
   member?: Maybe<WorkspaceMember>;
   name: Scalars["String"]["output"];
   title: Scalars["String"]["output"];
   updatedAt: Scalars["DateTime"]["output"];
-  lastModifiedAt?: Maybe<Scalars["DateTime"]["output"]>;
-  lastModifiedBy?: Maybe<WorkspaceMember>;
 };
 
 export type AgentSkillConnection = {
@@ -490,9 +491,9 @@ export type Comment = {
   files: FileConnection;
   id: Scalars["ID"]["output"];
   issue: Issue;
-  updatedAt: Scalars["DateTime"]["output"];
   lastModifiedAt?: Maybe<Scalars["DateTime"]["output"]>;
   lastModifiedBy?: Maybe<WorkspaceMember>;
+  updatedAt: Scalars["DateTime"]["output"];
 };
 
 export type CommentFilesArgs = {
@@ -807,11 +808,11 @@ export type File = {
   filename: Scalars["String"]["output"];
   id: Scalars["ID"]["output"];
   isUsed: Scalars["Boolean"]["output"];
+  lastModifiedAt?: Maybe<Scalars["DateTime"]["output"]>;
+  lastModifiedBy?: Maybe<WorkspaceMember>;
   mimeType: Scalars["String"]["output"];
   size: Scalars["Int"]["output"];
   updatedAt: Scalars["DateTime"]["output"];
-  lastModifiedAt?: Maybe<Scalars["DateTime"]["output"]>;
-  lastModifiedBy?: Maybe<WorkspaceMember>;
   url: Scalars["String"]["output"];
 };
 
@@ -872,22 +873,22 @@ export type Issue = HasCustomFields & {
   createdBy?: Maybe<WorkspaceMember>;
   customField?: Maybe<CustomField>;
   customFields: Array<Maybe<CustomField>>;
-  trashedAt?: Maybe<Scalars["DateTime"]["output"]>;
-  trashedBy?: Maybe<WorkspaceMember>;
   description?: Maybe<Scalars["String"]["output"]>;
   dueAt?: Maybe<Scalars["DateTime"]["output"]>;
   files: FileConnection;
   id: Scalars["ID"]["output"];
   labels: IssueLabelConnection;
+  lastModifiedAt?: Maybe<Scalars["DateTime"]["output"]>;
+  lastModifiedBy?: Maybe<WorkspaceMember>;
   number: Scalars["Int"]["output"];
   position: Scalars["String"]["output"];
   priority: Scalars["Int"]["output"];
   project?: Maybe<Project>;
   state: WorkflowState;
   title: Scalars["String"]["output"];
+  trashedAt?: Maybe<Scalars["DateTime"]["output"]>;
+  trashedBy?: Maybe<WorkspaceMember>;
   updatedAt: Scalars["DateTime"]["output"];
-  lastModifiedAt?: Maybe<Scalars["DateTime"]["output"]>;
-  lastModifiedBy?: Maybe<WorkspaceMember>;
 };
 
 export type IssueCommentsArgs = {
@@ -952,10 +953,10 @@ export type IssueLabel = {
   createdBy?: Maybe<WorkspaceMember>;
   description?: Maybe<Scalars["String"]["output"]>;
   id: Scalars["ID"]["output"];
-  name: Scalars["String"]["output"];
-  updatedAt: Scalars["DateTime"]["output"];
   lastModifiedAt?: Maybe<Scalars["DateTime"]["output"]>;
   lastModifiedBy?: Maybe<WorkspaceMember>;
+  name: Scalars["String"]["output"];
+  updatedAt: Scalars["DateTime"]["output"];
 };
 
 export type IssueLabelConnection = {
@@ -1511,17 +1512,19 @@ export type Project = HasCustomFields & {
   __typename?: "Project";
   archivedAt?: Maybe<Scalars["DateTime"]["output"]>;
   archivedBy?: Maybe<WorkspaceMember>;
+  createdAt: Scalars["DateTime"]["output"];
   createdBy?: Maybe<WorkspaceMember>;
   customField?: Maybe<CustomField>;
   customFields: Array<Maybe<CustomField>>;
-  trashedAt?: Maybe<Scalars["DateTime"]["output"]>;
-  trashedBy?: Maybe<WorkspaceMember>;
   description?: Maybe<Scalars["String"]["output"]>;
   id: Scalars["ID"]["output"];
   issues: IssueConnection;
-  name: Scalars["String"]["output"];
   lastModifiedAt?: Maybe<Scalars["DateTime"]["output"]>;
   lastModifiedBy?: Maybe<WorkspaceMember>;
+  name: Scalars["String"]["output"];
+  trashedAt?: Maybe<Scalars["DateTime"]["output"]>;
+  trashedBy?: Maybe<WorkspaceMember>;
+  updatedAt: Scalars["DateTime"]["output"];
 };
 
 export type ProjectCustomFieldArgs = {
@@ -2739,6 +2742,7 @@ export type WorkspaceInvitation = {
   inviter: User;
   roles: Array<WorkspaceRole>;
   status: WorkspaceInvitationStatus;
+  updatedAt: Scalars["DateTime"]["output"];
   workspace: Workspace;
   workspaceId: Scalars["ID"]["output"];
 };

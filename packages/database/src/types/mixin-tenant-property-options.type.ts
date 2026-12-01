@@ -14,6 +14,7 @@ export type MixinTenantPropertyOptions<
   | "targetKey"
   | "joinColumns"
   | "fieldNames"
+  | "columnTypes"
   | "index"
   | "unique"
   | "default"

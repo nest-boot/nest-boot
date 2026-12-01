@@ -15,6 +15,7 @@ import {
 export function hasInheritedPermissivePolicy(
   base: EntityCtor<object>,
 ): boolean {
+  let hasPartialCommand = false;
   let current: unknown = base;
 
   while (
@@ -50,13 +51,17 @@ export function hasInheritedPermissivePolicy(
         if ((policy.command ?? "all") === "all") {
           return true;
         }
-        throw new TypeError(
-          "Cannot compose mixinTenant onto an abstract base with a partial-command permissive RLS policy",
-        );
+        hasPartialCommand = true;
       }
     }
 
     current = Object.getPrototypeOf(current);
+  }
+
+  if (hasPartialCommand) {
+    throw new TypeError(
+      "Cannot compose mixinTenant onto an abstract base with a partial-command permissive RLS policy",
+    );
   }
 
   return false;

@@ -117,6 +117,32 @@ describe("mixinTenant", () => {
         policy: { variable: "app.team.id" },
       }),
     ).toThrow(/partial-command/i);
+
+    @Entity({
+      abstract: true,
+      policies: [
+        {
+          command: "select",
+          roles: ["authenticated"],
+          using: () => "true",
+        },
+        {
+          command: "all",
+          roles: ["authenticated"],
+          using: () => "true",
+          check: () => "true",
+        },
+      ],
+    })
+    abstract class SelectThenAllPolicyBase extends BaseEntity {}
+
+    const Covered = mixinTenant(SelectThenAllPolicyBase, {
+      property: { entity: () => Organization, name: "team" },
+      policy: { variable: "app.team.id" },
+    });
+    expect(EntitySchema.REGISTRY.get(Covered)?.meta.policies?.[0]?.type).toBe(
+      "restrictive",
+    );
   });
 
   it("supports self-referencing tenant entities without reentering lazy metadata", () => {
@@ -306,5 +332,13 @@ describe("mixinTenant", () => {
         } as never,
       }),
     ).toThrow(/single-column/i);
+    expect(() =>
+      mixinTenant(BaseEntity, {
+        property: {
+          entity: () => Organization,
+          columnTypes: ["text"],
+        } as never,
+      }),
+    ).toThrow(/columnTypes/i);
   });
 });

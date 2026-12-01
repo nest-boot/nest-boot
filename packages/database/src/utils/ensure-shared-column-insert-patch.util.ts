@@ -14,14 +14,15 @@ const SHARED_COLUMN_INSERT_PATCHED = Symbol.for(
 
 const sharedOwnersCache = new WeakMap<
   EntityMetadata,
-  Map<string, { name: string; tupleIndex: number }[]>
+  Map<string, { name: string; column: string; tupleIndex: number }[]>
 >();
 
 /**
  * Patches `AbstractSqlDriver.prototype.nativeInsertMany` once so inserts with
  * shared-column composite `ManyToOne` relations (`ownColumns.length < fieldNames.length`)
- * always place the owning single-column property first (defaulting to `raw('default')`
- * when omitted) so PostgreSQL triggers and explicit tenant values work reliably.
+ * always place the owning single-column property first (defaulting to `undefined` so
+ * the driver emits SQL `DEFAULT` before custom-type conversion) so PostgreSQL triggers
+ * and explicit tenant values work reliably.
  */
 export function ensureSharedColumnInsertPatch(): void {
   const proto = AbstractSqlDriver.prototype as AbstractSqlDriver & {
@@ -34,7 +35,7 @@ export function ensureSharedColumnInsertPatch(): void {
 
   const getSharedOwners = (
     meta: EntityMetadata,
-  ): Map<string, { name: string; tupleIndex: number }[]> => {
+  ): Map<string, { name: string; column: string; tupleIndex: number }[]> => {
     const cached = sharedOwnersCache.get(meta);
     if (cached) {
       return cached;
@@ -42,7 +43,7 @@ export function ensureSharedColumnInsertPatch(): void {
 
     const sharedOwners = new Map<
       string,
-      { name: string; tupleIndex: number }[]
+      { name: string; column: string; tupleIndex: number }[]
     >();
     for (const prop of meta.props) {
       if (
@@ -52,7 +53,7 @@ export function ensureSharedColumnInsertPatch(): void {
       ) {
         continue;
       }
-      const owners: { name: string; tupleIndex: number }[] = [];
+      const owners: { name: string; column: string; tupleIndex: number }[] = [];
       prop.fieldNames.forEach((col, tupleIndex) => {
         if (prop.ownColumns?.includes(col)) {
           return;
@@ -64,7 +65,7 @@ export function ensureSharedColumnInsertPatch(): void {
             candidate.fieldNames[0] === col,
         );
         if (owner) {
-          owners.push({ name: owner.name, tupleIndex });
+          owners.push({ name: owner.name, column: col, tupleIndex });
         }
       });
       if (owners.length > 0) {
@@ -100,7 +101,7 @@ export function ensureSharedColumnInsertPatch(): void {
       return invoke(data);
     }
 
-    const entityMeta = this.metadata.get(entityName);
+    const entityMeta = this.getMetadata().get(entityName);
     const meta: EntityMetadata =
       entityMeta.inheritanceType === "tpt" ? entityMeta : entityMeta.root;
 
@@ -135,7 +136,8 @@ export function ensureSharedColumnInsertPatch(): void {
           if (
             ownerIndex === -1 ||
             ownerIndex > relIndex ||
-            record[owner.name] === undefined
+            record[owner.name] === undefined ||
+            (owner.column !== owner.name && owner.column in record)
           ) {
             needsRewrite = true;
             break;
@@ -150,6 +152,7 @@ export function ensureSharedColumnInsertPatch(): void {
       }
 
       const requiredOwners = new Map<string, unknown>();
+      const consumedColumns = new Set<string>();
       for (const [relName, owners] of sharedOwners) {
         if (!(relName in record)) {
           continue;
@@ -162,10 +165,16 @@ export function ensureSharedColumnInsertPatch(): void {
           : undefined;
         for (const owner of owners) {
           if (!requiredOwners.has(owner.name)) {
-            requiredOwners.set(
-              owner.name,
-              owner.name in record ? record[owner.name] : undefined,
-            );
+            const explicitValue =
+              owner.name in record && record[owner.name] !== undefined
+                ? record[owner.name]
+                : owner.column in record
+                  ? record[owner.column]
+                  : undefined;
+            if (owner.column !== owner.name && owner.column in record) {
+              consumedColumns.add(owner.column);
+            }
+            requiredOwners.set(owner.name, explicitValue);
           }
           if (
             requiredOwners.get(owner.name) === undefined &&
@@ -180,10 +189,14 @@ export function ensureSharedColumnInsertPatch(): void {
       const reordered: Record<string, unknown> = {};
       for (const [ownerName, ownerValue] of requiredOwners) {
         reordered[ownerName] =
-          ownerValue !== undefined ? ownerValue : raw("default");
+          ownerValue !== undefined
+            ? ownerValue
+            : meta.properties[ownerName]?.customType
+              ? undefined
+              : raw("default");
       }
       for (const key of keys) {
-        if (!requiredOwners.has(key)) {
+        if (!requiredOwners.has(key) && !consumedColumns.has(key)) {
           reordered[key] = record[key];
         }
       }

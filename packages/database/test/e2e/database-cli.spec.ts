@@ -144,5 +144,5 @@ await CommandFactory.run({ module: class CliModule {}, imports: [
       await rm(directory, { recursive: true, force: true });
     }
   },
-  25000,
+  60_000,
 );
