@@ -3729,6 +3729,14 @@
           "unique": true
         },
         {
+          "columnNames": ["workspace_id", "id"],
+          "composite": true,
+          "constraint": true,
+          "keyName": "issue_sequence_workspace_id_id_unique",
+          "primary": false,
+          "unique": true
+        },
+        {
           "columnNames": ["workspace_id"],
           "composite": false,
           "constraint": true,

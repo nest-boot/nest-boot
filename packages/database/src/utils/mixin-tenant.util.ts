@@ -390,6 +390,16 @@ export function mixinTenant<
   ) {
     throw new TypeError("mixinTenant requires a single-column tenant key");
   }
+  if (relationOptions.index !== undefined) {
+    throw new TypeError(
+      "mixinTenant manages the tenant index via UNIQUE (tenant, id) and does not support index",
+    );
+  }
+  if (relationOptions.unique !== undefined) {
+    throw new TypeError(
+      "mixinTenant does not support property.unique; declare @Unique({ properties: [tenant] }) on the entity instead",
+    );
+  }
 
   const explicitType = normalizeTenantColumnType(relationOptions.columnType);
   const resolveColumnType = (): TenantColumnType =>
@@ -437,11 +447,6 @@ export function mixinTenant<
             ),
           ]
         : [];
-  const uniques =
-    !relationOptions.unique && relationOptions.index !== false
-      ? [{ properties: [propertyName, "id"] }]
-      : [];
-
   const baseName = `${base.name}WithTenant`;
   const schema = defineEntity({
     name: `${baseName}_${String(++mixinSequence)}`,
@@ -464,7 +469,7 @@ export function mixinTenant<
         };
       },
     } as Record<string, any>,
-    ...(uniques.length > 0 ? { uniques } : {}),
+    uniques: [{ properties: [propertyName, "id"] }],
     ...(policies.length > 0 ? { policies } : {}),
     ...(triggers.length > 0 ? { triggers } : {}),
   });

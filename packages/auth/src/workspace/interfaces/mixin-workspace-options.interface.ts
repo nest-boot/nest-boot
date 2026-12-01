@@ -7,7 +7,7 @@ import type { Workspace } from "../entities/workspace.entity.js";
 
 /** Configuration for `mixinWorkspace`. */
 export interface MixinWorkspaceOptions {
-  /** Optional supported `mixinTenant` property overrides for `workspace` (e.g. `deleteRule`, `fieldName`, `index`). */
+  /** Optional supported `mixinTenant` property overrides for `workspace` (e.g. `deleteRule`, `fieldName`). */
   property?: Omit<
     MixinTenantPropertyOptions<Workspace, "workspace">,
     "entity" | "name"

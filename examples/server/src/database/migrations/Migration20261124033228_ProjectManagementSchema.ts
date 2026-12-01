@@ -47,6 +47,7 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(`alter table "workflow_state" add constraint "workflow_state_workspace_id_id_unique" unique ("workspace_id", "id");`);
 
     this.addSql(`create table "issue_sequence" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "workspace_id" uuid not null default (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid, "last_number" int not null, primary key ("id"));`);
+    this.addSql(`alter table "issue_sequence" add constraint "issue_sequence_workspace_id_id_unique" unique ("workspace_id", "id");`);
     this.addSql(`alter table "issue_sequence" add constraint "issue_sequence_workspace_id_unique" unique ("workspace_id");`);
 
     this.addSql(`create table "custom_field_definition" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "workspace_id" uuid not null default (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid, "owner_type" text not null, "key" text not null, "name" text not null, "description" text null, "type" text not null, "validations" jsonb not null default '{}', "read_roles" text[] null, "write_roles" text[] null, "position" text collate "C" null, "deleted_at" timestamptz null, primary key ("id"));`);

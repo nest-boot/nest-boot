@@ -140,16 +140,18 @@ describe("mixinTenant", () => {
     });
   });
 
-  it("omits composite unique when unique is true or index is false", () => {
-    const UniqueTenant = mixinTenant(BaseEntity, {
-      property: { entity: () => Organization, unique: true },
-    });
-    expect(EntitySchema.REGISTRY.get(UniqueTenant)?.meta.uniques).toEqual([]);
+  it("rejects unsupported index and unique property options at runtime", () => {
+    expect(() =>
+      mixinTenant(BaseEntity, {
+        property: { entity: () => Organization, unique: true } as never,
+      }),
+    ).toThrow(/unique/i);
 
-    const NoIndexTenant = mixinTenant(BaseEntity, {
-      property: { entity: () => Organization, index: false },
-    });
-    expect(EntitySchema.REGISTRY.get(NoIndexTenant)?.meta.uniques).toEqual([]);
+    expect(() =>
+      mixinTenant(BaseEntity, {
+        property: { entity: () => Organization, index: false } as never,
+      }),
+    ).toThrow(/index/i);
   });
 
   it("rejects base classes that do not extend BaseEntity", () => {

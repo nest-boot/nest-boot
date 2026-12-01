@@ -7,7 +7,7 @@ import type { User } from "../entities/user.entity.js";
 
 /** Configuration for `mixinUser`. */
 export interface MixinUserOptions {
-  /** Optional supported `mixinTenant` property overrides for `user` (e.g. `deleteRule`, `fieldName`, `index`). */
+  /** Optional supported `mixinTenant` property overrides for `user` (e.g. `deleteRule`, `fieldName`). */
   property?: Omit<MixinTenantPropertyOptions<User, "user">, "entity" | "name">;
   /** Additional property decorators applied to `user`. */
   decorators?: PropertyDecorator[];

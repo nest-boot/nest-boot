@@ -14,6 +14,8 @@ export type MixinTenantPropertyOptions<
   | "targetKey"
   | "joinColumns"
   | "fieldNames"
+  | "index"
+  | "unique"
 > & {
   /** Target tenant entity class mapped as a `ManyToOne` reference (`Ref<TTenant>`). */
   entity: () => EntityCtor<TTenant>;
