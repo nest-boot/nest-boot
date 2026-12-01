@@ -146,6 +146,32 @@ describe("mixinTenant", () => {
     expect(EntitySchema.REGISTRY.get(Covered)?.meta.policies?.[0]?.type).toBe(
       "restrictive",
     );
+
+    @Entity({
+      abstract: true,
+      policies: [
+        {
+          type: "restrictive",
+          command: "all",
+          roles: ["authenticated"],
+          using: () => "true",
+        },
+        {
+          command: "all",
+          roles: ["anonymous"],
+          using: () => "true",
+        },
+      ],
+    })
+    abstract class NonCoveringPolicyBase extends BaseEntity {}
+
+    const Uncovered = mixinTenant(NonCoveringPolicyBase, {
+      property: { entity: () => Organization, name: "team" },
+      policy: { variable: "app.team.id" },
+    });
+    expect(EntitySchema.REGISTRY.get(Uncovered)?.meta.policies?.[0]?.type).toBe(
+      "permissive",
+    );
   });
 
   it("supports self-referencing tenant entities", () => {
@@ -208,6 +234,21 @@ describe("mixinTenant", () => {
         property: { entity: () => Organization },
       }),
     ).toThrow(/BaseEntity/);
+    expect(() => mixinTenant(BaseEntity, undefined as never)).toThrow(
+      /property\.entity/,
+    );
+
+    mixinTenant<typeof BaseEntity, Organization, "organization">(BaseEntity, {
+      // @ts-expect-error -- non-default TProperty requires property.name
+      property: { entity: () => Organization },
+    });
+
+    const DefaultMixed = mixinTenant(BaseEntity, {
+      property: { entity: () => Organization },
+    });
+    const defaultUsing = EntitySchema.REGISTRY.get(DefaultMixed)?.meta
+      .policies?.[0]?.using as PolicyCallback<Record<string, unknown>>;
+    expect(() => defaultUsing({}, {} as never)).toThrow(/mapped column/i);
 
     const NonBaseTenant = mixinTenant(BaseEntity, {
       property: { entity: () => PlainClass as never },

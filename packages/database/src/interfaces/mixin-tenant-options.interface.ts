@@ -1,5 +1,5 @@
 import type { BaseEntity } from "../entities/base.entity.js";
-import type { MixinTenantPropertyOptions } from "./mixin-tenant-property-options.interface.js";
+import type { MixinTenantPropertyOptions } from "../types/mixin-tenant-property-options.type.js";
 import type { TenantPolicyOptions } from "./tenant-policy-options.interface.js";
 
 /** Configuration for `mixinTenant`. */
