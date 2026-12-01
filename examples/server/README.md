@@ -110,7 +110,7 @@ Updates patch the supplied keys. Omit the list to keep existing values, or pass
 `value: null` to clear an optional field. Read a value with `customField(key: ...)`
 or several values with `customFields(keys: ...)`. Both check read access to the
 specific resource in the selected workspace and apply each field definition’s role policy.
-Deleting a definition marks it with `deletedAt` and immediately hides its values.
+Deleting a definition marks it with `trashedAt` and immediately hides its values.
 The same key can be reused immediately. The hourly worker removes values by the old
 definition ID, including values on soft-deleted owners, then deletes the definition.
 PostgreSQL enforces the worker role’s permissions and row-level security policies.
@@ -238,7 +238,7 @@ configuration as the HTTP application.
 
 ## Archive and trash
 
-`archiveIssue(id)` records `archivedAt`. `deleteIssue(id)` records `deletedAt`
+`archiveIssue(id)` records `archivedAt`. `deleteIssue(id)` records `trashedAt`
 and allows recovery for 30 days. `unarchiveIssue(id)` restores archived issues
 and issues still within the recovery period. Pass `permanentlyDelete: true`
 with workspace update permission to delete an issue immediately.
@@ -247,8 +247,8 @@ with workspace update permission to delete an issue immediately.
 restores the project and its associations. Cleanup removes project links from
 issues and preserves the issues.
 
-`Issue.archivedBy` and `Issue.deletedBy` identify the workspace members
-who archived or trashed the issue. Projects also expose `deletedBy`.
+`Issue.archivedBy` and `Issue.trashedBy` identify the workspace members
+who archived or trashed the issue. Projects also expose `trashedBy`.
 Restoring a resource clears its lifecycle timestamps and actor references.
 Removing an acting member clears their references and retains the timestamps.
 
@@ -289,12 +289,12 @@ uses the internal `ArchivedTeamsQuery` and selects `archivedTeams`.
 ### Example list contract
 
 Lists return active records by default. Both the workspace `issues` query
-and `Project.issues` accept `includeArchived` and `includeDeleted`, each
-defaulting to `false`. `projects` accepts `includeDeleted`.
+and `Project.issues` accept `includeArchived` and `includeTrashed`, each
+defaulting to `false`. `projects` accepts `includeTrashed`.
 An issue with both timestamps set is treated as deleted.
 
-The trash view supplies `includeDeleted: true` and passes
-`{ "deletedAt": { "$ne": null } }` as the `filter` variable. Filters narrow
+The trash view supplies `includeTrashed: true` and passes
+`{ "trashedAt": { "$ne": null } }` as the `filter` variable. Filters narrow
 the visible scope and apply before pagination. Records beyond the 30-day
 recovery period are omitted from lists while they await cleanup.
 

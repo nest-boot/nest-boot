@@ -5,7 +5,7 @@ import { projectConnectionDefinition } from '../connections/project.connection-d
 @ArgsType()
 export class ProjectCountArgs extends projectConnectionDefinition.CountArgs {
   @Field(() => Boolean, { defaultValue: false })
-  includeDeleted = false;
+  includeTrashed = false;
 
   @Field(() => Boolean, { defaultValue: false })
   includeArchived = false;

@@ -55,14 +55,14 @@ const issuesQuery = graphql(`
     $after: String
     $orderBy: IssueOrder!
     $includeArchived: Boolean!
-    $includeDeleted: Boolean!
+    $includeTrashed: Boolean!
     $filter: IssueFilter
     $search: String
     $labelId: ID
   ) {
     issues(
       includeArchived: $includeArchived
-      includeDeleted: $includeDeleted
+      includeTrashed: $includeTrashed
       filter: $filter
       search: $search
       labelId: $labelId
@@ -103,14 +103,14 @@ const issuesQuery = graphql(`
 const issuesCountQuery = graphql(`
   query WorkspaceIssueCount(
     $includeArchived: Boolean!
-    $includeDeleted: Boolean!
+    $includeTrashed: Boolean!
     $filter: IssueFilter
     $search: String
     $labelId: ID
   ) {
     issuesCount(
       includeArchived: $includeArchived
-      includeDeleted: $includeDeleted
+      includeTrashed: $includeTrashed
       filter: $filter
       search: $search
       labelId: $labelId
@@ -213,7 +213,7 @@ type IssueView = "ACTIVE" | "ARCHIVED" | "DELETED";
 const issueViewFilters = {
   ACTIVE: null,
   ARCHIVED: { archivedAt: { $ne: null } },
-  DELETED: { deletedAt: { $ne: null } },
+  DELETED: { trashedAt: { $ne: null } },
 };
 
 function WorkspaceIssues({ workspaceSelector }: { workspaceSelector: string }) {
@@ -237,7 +237,7 @@ function WorkspaceIssues({ workspaceSelector }: { workspaceSelector: string }) {
   });
   const filters = {
     includeArchived: view === "ARCHIVED",
-    includeDeleted: view === "DELETED",
+    includeTrashed: view === "DELETED",
     filter: issueViewFilters[view],
     search: search || null,
     labelId,

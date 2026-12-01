@@ -808,8 +808,8 @@ type Issue implements HasCustomFields {
   createdBy: WorkspaceMember
   customField(key: String!): CustomField
   customFields(keys: [String!]!): [CustomField]!
-  deletedAt: DateTime
-  deletedBy: WorkspaceMember
+  trashedAt: DateTime
+  trashedBy: WorkspaceMember
   description: String
   dueAt: DateTime
   files(
@@ -904,7 +904,7 @@ type IssueEdge {
 
 """
 A filter for Issue that accepts MongoDB query syntax.
-Supported fields: number, archivedAt, deletedAt
+Supported fields: number, archivedAt, trashedAt
 """
 scalar IssueFilter
 
@@ -1123,8 +1123,8 @@ type Project implements HasCustomFields {
   createdBy: WorkspaceMember
   customField(key: String!): CustomField
   customFields(keys: [String!]!): [CustomField]!
-  deletedAt: DateTime
-  deletedBy: WorkspaceMember
+  trashedAt: DateTime
+  trashedBy: WorkspaceMember
   description: String
   id: ID!
   issues(
@@ -1142,7 +1142,7 @@ type Project implements HasCustomFields {
     """
     first: Int
     includeArchived: Boolean! = false
-    includeDeleted: Boolean! = false
+    includeTrashed: Boolean! = false
     labelId: ID
 
     """
@@ -1156,7 +1156,7 @@ type Project implements HasCustomFields {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `archivedAt`, `deletedAt`
+    `number`, `archivedAt`, `trashedAt`
     """
     query: String
 
@@ -1188,7 +1188,7 @@ type ProjectEdge {
 
 """
 A filter for Project that accepts MongoDB query syntax.
-Supported fields: name, archivedAt, deletedAt
+Supported fields: name, archivedAt, trashedAt
 """
 scalar ProjectFilter
 
@@ -1350,7 +1350,7 @@ type Query {
     """
     first: Int
     includeArchived: Boolean! = false
-    includeDeleted: Boolean! = false
+    includeTrashed: Boolean! = false
     labelId: ID
 
     """
@@ -1364,7 +1364,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `archivedAt`, `deletedAt`
+    `number`, `archivedAt`, `trashedAt`
     """
     query: String
 
@@ -1375,13 +1375,13 @@ type Query {
     """Filter issues using MongoDB query syntax."""
     filter: IssueFilter
     includeArchived: Boolean! = false
-    includeDeleted: Boolean! = false
+    includeTrashed: Boolean! = false
     labelId: ID
 
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `archivedAt`, `deletedAt`
+    `number`, `archivedAt`, `trashedAt`
     """
     query: String
 
@@ -1437,7 +1437,7 @@ type Query {
     """
     first: Int
     includeArchived: Boolean! = false
-    includeDeleted: Boolean! = false
+    includeTrashed: Boolean! = false
 
     """
     Returns up to the last `n` elements from the list. Use a value from 1 to 100.
@@ -1450,7 +1450,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `archivedAt`, `deletedAt`
+    `name`, `archivedAt`, `trashedAt`
     """
     query: String
   ): ProjectConnection!
@@ -1458,12 +1458,12 @@ type Query {
     """Filter projects using MongoDB query syntax."""
     filter: ProjectFilter
     includeArchived: Boolean! = false
-    includeDeleted: Boolean! = false
+    includeTrashed: Boolean! = false
 
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `archivedAt`, `deletedAt`
+    `name`, `archivedAt`, `trashedAt`
     """
     query: String
   ): Count!
@@ -2424,7 +2424,7 @@ type WorkflowState {
     """
     first: Int
     includeArchived: Boolean! = false
-    includeDeleted: Boolean! = false
+    includeTrashed: Boolean! = false
     labelId: ID
 
     """
@@ -2438,7 +2438,7 @@ type WorkflowState {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `archivedAt`, `deletedAt`
+    `number`, `archivedAt`, `trashedAt`
     """
     query: String
 

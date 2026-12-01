@@ -3,12 +3,17 @@ import { WorkspaceMember } from '@nest-boot/auth';
 
 import type { WithAudit } from '../interfaces/with-audit.interface.js';
 
+const MEMBER_ID_DEFAULT =
+  "(NULLIF(current_setting('app.auth.workspace_member.id'::text, true), ''::text))::uuid";
+const MEMBER_ID_EXPR =
+  "nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid";
+
 const mixinCache = new WeakMap<EntityCtor<object>, EntityCtor<object>>();
 let defaultStandaloneMixin: EntityCtor<WithAudit> | undefined;
 
 /**
  * Adds nullable `createdBy` and `updatedBy` workspace-member audit references
- * to an entity class.
+ * auto-populated from `app.auth.workspace_member.id` via defaults and trigger.
  * @returns An abstract entity class with audit actor references.
  */
 export function mixinAudit(): EntityCtor<WithAudit>;
@@ -43,7 +48,12 @@ export function mixinAudit<
   }
 
   const actorRelation = () =>
-    p.manyToOne(WorkspaceMember).ref().nullable().deleteRule('set null');
+    p
+      .manyToOne(WorkspaceMember)
+      .ref()
+      .nullable()
+      .deleteRule('set null')
+      .defaultRaw(MEMBER_ID_DEFAULT);
   const schema = defineEntity({
     name: base ? `${base.name}WithAudit` : 'WithAudit',
     abstract: true,
@@ -52,6 +62,17 @@ export function mixinAudit<
       createdBy: actorRelation,
       updatedBy: actorRelation,
     },
+    triggers: [
+      {
+        name: 'set_updated_by',
+        timing: 'before',
+        events: ['update'],
+        body: (columns) => {
+          const updatedBy = columns.updatedBy.replaceAll('"', '""');
+          return `if new."${updatedBy}" is not distinct from old."${updatedBy}" then new."${updatedBy}" := ${MEMBER_ID_EXPR}; end if; return new;`;
+        },
+      },
+    ],
   });
 
   schema.setClass(schema.class);

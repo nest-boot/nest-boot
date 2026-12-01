@@ -35,9 +35,9 @@ export class ProjectService {
   ) {}
 
   async list(workspace: Workspace | null, args: ProjectConnectionArgs) {
-    const { includeDeleted, includeArchived, ...connectionArgs } = args;
+    const { includeTrashed, includeArchived, ...connectionArgs } = args;
     const where = this.projectsWhere(workspace, {
-      includeDeleted,
+      includeTrashed,
       includeArchived,
     });
 
@@ -63,15 +63,15 @@ export class ProjectService {
   private projectsWhere(
     workspace: Workspace | null,
     {
-      includeDeleted,
+      includeTrashed,
       includeArchived,
-    }: Pick<ProjectCountArgs, 'includeDeleted' | 'includeArchived'>,
+    }: Pick<ProjectCountArgs, 'includeTrashed' | 'includeArchived'>,
   ): FilterQuery<Project> {
     const { id: workspaceId } = requireWorkspace(workspace);
     authorize('read', Project);
     return {
       workspace: workspaceId,
-      ...trashVisibility(includeDeleted, includeArchived),
+      ...trashVisibility(includeTrashed, includeArchived),
     };
   }
 
@@ -81,7 +81,7 @@ export class ProjectService {
     return await this.em.findOne(Project, {
       id,
       workspace: workspaceId,
-      $or: [{ deletedAt: null }, { deletedAt: { $gt: trashCutoff() } }],
+      $or: [{ trashedAt: null }, { trashedAt: { $gt: trashCutoff() } }],
     });
   }
 
@@ -120,7 +120,7 @@ export class ProjectService {
         async (em) => {
           const project = await this.findForWrite(em, workspaceId, id);
           authorize('update', project);
-          if (project.archivedAt || project.deletedAt) {
+          if (project.archivedAt || project.trashedAt) {
             throw new ConflictException(
               'Restore this project before editing it',
             );
@@ -153,7 +153,7 @@ export class ProjectService {
     authorize('update', Project);
     return await this.em.transactional(async (em) => {
       const project = await this.findForWrite(em, workspaceId, id);
-      if (project.deletedAt) {
+      if (project.trashedAt) {
         throw new ConflictException('Restore this project before archiving it');
       }
       if (!project.archivedAt) {
@@ -171,10 +171,10 @@ export class ProjectService {
     authorize('delete', Project);
     return await this.em.transactional(async (em) => {
       const project = await this.findForWrite(em, workspaceId, id);
-      if (!project.deletedAt) {
+      if (!project.trashedAt) {
         const actor = getAuditActor(this.authContext);
-        project.deletedAt = new Date();
-        project.deletedBy = actor;
+        project.trashedAt = new Date();
+        project.trashedBy = actor;
         project.updatedBy = actor;
       }
       return project.id;
@@ -188,13 +188,13 @@ export class ProjectService {
     }
     return await this.em.transactional(async (em) => {
       const project = await this.findForWrite(em, workspaceId, id);
-      authorize(project.deletedAt ? 'delete' : 'update', Project);
-      if (project.deletedAt && project.deletedAt <= trashCutoff()) {
+      authorize(project.trashedAt ? 'delete' : 'update', Project);
+      if (project.trashedAt && project.trashedAt <= trashCutoff()) {
         throw new ConflictException('The project recovery period has expired');
       }
-      if (project.deletedAt || project.archivedAt) {
-        project.deletedAt = null;
-        project.deletedBy = null;
+      if (project.trashedAt || project.archivedAt) {
+        project.trashedAt = null;
+        project.trashedBy = null;
         project.archivedAt = null;
         project.archivedBy = null;
         project.updatedBy = getAuditActor(this.authContext);
@@ -207,7 +207,7 @@ export class ProjectService {
     await this.em.transactional(async (em) => {
       const projects = await em.find(
         Project,
-        { deletedAt: { $lte: trashCutoff() } },
+        { trashedAt: { $lte: trashCutoff() } },
         { fields: ['id'], lockMode: LockMode.PESSIMISTIC_WRITE },
       );
       if (projects.length === 0) {

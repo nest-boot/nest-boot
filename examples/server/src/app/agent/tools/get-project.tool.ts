@@ -23,7 +23,7 @@ export class GetProjectTool extends BaseTool({
       name: z.string(),
       description: z.string().nullable(),
       archivedAt: z.iso.datetime().nullable(),
-      deletedAt: z.iso.datetime().nullable(),
+      trashedAt: z.iso.datetime().nullable(),
     })
     .nullable(),
 }) {
@@ -44,7 +44,7 @@ export class GetProjectTool extends BaseTool({
       name: project.name,
       description: project.description,
       archivedAt: project.archivedAt?.toISOString() ?? null,
-      deletedAt: project.deletedAt?.toISOString() ?? null,
+      trashedAt: project.trashedAt?.toISOString() ?? null,
     };
   }
 }

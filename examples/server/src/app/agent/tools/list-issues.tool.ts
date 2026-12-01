@@ -23,7 +23,7 @@ const inputSchema = z.strictObject({
   labelId: uuidIdSchema.optional(),
   orderBy: z.enum(['NUMBER', 'POSITION']).optional(),
   includeArchived: z.boolean().default(false),
-  includeDeleted: z.boolean().default(false),
+  includeTrashed: z.boolean().default(false),
   first: z.number().int().min(1).max(25).default(10),
   after: z.string().min(1).max(2000).optional(),
 });

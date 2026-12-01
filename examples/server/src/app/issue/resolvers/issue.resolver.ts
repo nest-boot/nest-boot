@@ -17,7 +17,7 @@ import {
 import { Count } from '@nest-boot/graphql-connection';
 
 import { UuidIdPipe } from '@/app/common/pipes/uuid-id-pipe.js';
-import { SoftDeletableEntityResolver } from '@/app/common/resolvers/soft-deletable-entity.resolver.js';
+import { TrashableEntityResolver } from '@/app/common/resolvers/trashable-entity.resolver.js';
 import { File } from '@/app/file/entities/file.entity.js';
 import { FileMarkdownService } from '@/app/file/services/file-markdown.service.js';
 import { Project } from '@/app/project/entities/project.entity.js';
@@ -33,7 +33,7 @@ import { Issue } from '../entities/issue.entity.js';
 import { IssueService } from '../services/issue.service.js';
 
 @Resolver(() => Issue)
-export class IssueResolver extends SoftDeletableEntityResolver {
+export class IssueResolver extends TrashableEntityResolver {
   constructor(
     private readonly issueService: IssueService,
     private readonly fileMarkdownService: FileMarkdownService,
@@ -60,8 +60,8 @@ export class IssueResolver extends SoftDeletableEntityResolver {
   }
 
   @ResolveField(() => Date, { nullable: true })
-  deletedAt(@Parent() issue: Issue): Date | null {
-    return issue.deletedAt;
+  trashedAt(@Parent() issue: Issue): Date | null {
+    return issue.trashedAt;
   }
 
   @ResolveField(() => String, { nullable: true })

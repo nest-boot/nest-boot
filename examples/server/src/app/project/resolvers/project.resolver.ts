@@ -16,7 +16,7 @@ import {
 import { Count } from '@nest-boot/graphql-connection';
 
 import { UuidIdPipe } from '@/app/common/pipes/uuid-id-pipe.js';
-import { SoftDeletableEntityResolver } from '@/app/common/resolvers/soft-deletable-entity.resolver.js';
+import { TrashableEntityResolver } from '@/app/common/resolvers/trashable-entity.resolver.js';
 
 import { CreateProjectInput } from '../dtos/create-project.input.js';
 import { ProjectConnection } from '../dtos/project.connection.js';
@@ -27,7 +27,7 @@ import { Project } from '../entities/project.entity.js';
 import { ProjectService } from '../services/project.service.js';
 
 @Resolver(() => Project)
-export class ProjectResolver extends SoftDeletableEntityResolver {
+export class ProjectResolver extends TrashableEntityResolver {
   constructor(private readonly projectService: ProjectService) {
     super();
   }

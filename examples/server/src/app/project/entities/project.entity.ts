@@ -1,23 +1,19 @@
-import { type Opt, type Ref, t } from '@mikro-orm/core';
-import {
-  Entity,
-  ManyToOne,
-  Property,
-  Unique,
-} from '@mikro-orm/decorators/legacy';
-import { mixinWorkspace, WorkspaceMember } from '@nest-boot/auth';
+import { type Opt, t } from '@mikro-orm/core';
+import { Entity, Property, Unique } from '@mikro-orm/decorators/legacy';
+import { mixinWorkspace } from '@nest-boot/auth';
 import { HasCustomFields, mixinCustomFields } from '@nest-boot/custom-field';
 import { BaseEntity } from '@nest-boot/database';
 import { Field, ID, ObjectType } from '@nest-boot/graphql';
 
+import { mixinArchive } from '@/app/common/utils/mixin-archive.util.js';
 import { mixinAudit } from '@/app/common/utils/mixin-audit.util.js';
-import { mixinSoftDelete } from '@/app/common/utils/mixin-soft-delete.util.js';
+import { mixinTrash } from '@/app/common/utils/mixin-trash.util.js';
 
 @ObjectType({ implements: () => [HasCustomFields] })
 @Entity()
 @Unique({ properties: ['workspace', 'id'] })
 export class Project extends mixinCustomFields(
-  mixinSoftDelete(mixinWorkspace(mixinAudit(BaseEntity))),
+  mixinTrash(mixinArchive(mixinWorkspace(mixinAudit(BaseEntity)))),
 ) {
   @Field(() => ID)
   declare id: Opt<string>;
@@ -29,18 +25,4 @@ export class Project extends mixinCustomFields(
   @Field(() => String, { nullable: true })
   @Property({ type: t.text, nullable: true })
   description: string | null = null;
-
-  @Field(() => Date, { nullable: true })
-  declare deletedAt: Date | null;
-
-  @Field(() => Date, { nullable: true })
-  @Property({ type: t.datetime, nullable: true })
-  archivedAt: Date | null = null;
-
-  @ManyToOne(() => WorkspaceMember, {
-    ref: true,
-    nullable: true,
-    deleteRule: 'set null',
-  })
-  archivedBy: Ref<WorkspaceMember> | null = null;
 }

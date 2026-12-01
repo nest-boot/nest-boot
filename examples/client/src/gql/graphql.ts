@@ -66,7 +66,7 @@ export type Scalars = {
   FileFilter: { input: any; output: any };
   /**
    * A filter for Issue that accepts MongoDB query syntax.
-   * Supported fields: number, archivedAt, deletedAt
+   * Supported fields: number, archivedAt, trashedAt
    */
   IssueFilter: { input: any; output: any };
   /**
@@ -83,7 +83,7 @@ export type Scalars = {
   };
   /**
    * A filter for Project that accepts MongoDB query syntax.
-   * Supported fields: name, archivedAt, deletedAt
+   * Supported fields: name, archivedAt, trashedAt
    */
   ProjectFilter: { input: any; output: any };
   /**
@@ -869,8 +869,8 @@ export type Issue = HasCustomFields & {
   createdBy?: Maybe<WorkspaceMember>;
   customField?: Maybe<CustomField>;
   customFields: Array<Maybe<CustomField>>;
-  deletedAt?: Maybe<Scalars["DateTime"]["output"]>;
-  deletedBy?: Maybe<WorkspaceMember>;
+  trashedAt?: Maybe<Scalars["DateTime"]["output"]>;
+  trashedBy?: Maybe<WorkspaceMember>;
   description?: Maybe<Scalars["String"]["output"]>;
   dueAt?: Maybe<Scalars["DateTime"]["output"]>;
   files: FileConnection;
@@ -1509,8 +1509,8 @@ export type Project = HasCustomFields & {
   createdBy?: Maybe<WorkspaceMember>;
   customField?: Maybe<CustomField>;
   customFields: Array<Maybe<CustomField>>;
-  deletedAt?: Maybe<Scalars["DateTime"]["output"]>;
-  deletedBy?: Maybe<WorkspaceMember>;
+  trashedAt?: Maybe<Scalars["DateTime"]["output"]>;
+  trashedBy?: Maybe<WorkspaceMember>;
   description?: Maybe<Scalars["String"]["output"]>;
   id: Scalars["ID"]["output"];
   issues: IssueConnection;
@@ -1532,7 +1532,7 @@ export type ProjectIssuesArgs = {
   filter?: InputMaybe<Scalars["IssueFilter"]["input"]>;
   first?: InputMaybe<Scalars["Int"]["input"]>;
   includeArchived?: Scalars["Boolean"]["input"];
-  includeDeleted?: Scalars["Boolean"]["input"];
+  includeTrashed?: Scalars["Boolean"]["input"];
   labelId?: InputMaybe<Scalars["ID"]["input"]>;
   last?: InputMaybe<Scalars["Int"]["input"]>;
   orderBy?: InputMaybe<IssueOrder>;
@@ -1697,7 +1697,7 @@ export type QueryIssuesArgs = {
   filter?: InputMaybe<Scalars["IssueFilter"]["input"]>;
   first?: InputMaybe<Scalars["Int"]["input"]>;
   includeArchived?: Scalars["Boolean"]["input"];
-  includeDeleted?: Scalars["Boolean"]["input"];
+  includeTrashed?: Scalars["Boolean"]["input"];
   labelId?: InputMaybe<Scalars["ID"]["input"]>;
   last?: InputMaybe<Scalars["Int"]["input"]>;
   orderBy?: InputMaybe<IssueOrder>;
@@ -1708,7 +1708,7 @@ export type QueryIssuesArgs = {
 export type QueryIssuesCountArgs = {
   filter?: InputMaybe<Scalars["IssueFilter"]["input"]>;
   includeArchived?: Scalars["Boolean"]["input"];
-  includeDeleted?: Scalars["Boolean"]["input"];
+  includeTrashed?: Scalars["Boolean"]["input"];
   labelId?: InputMaybe<Scalars["ID"]["input"]>;
   query?: InputMaybe<Scalars["String"]["input"]>;
   search?: InputMaybe<Scalars["String"]["input"]>;
@@ -1742,7 +1742,7 @@ export type QueryProjectsArgs = {
   filter?: InputMaybe<Scalars["ProjectFilter"]["input"]>;
   first?: InputMaybe<Scalars["Int"]["input"]>;
   includeArchived?: Scalars["Boolean"]["input"];
-  includeDeleted?: Scalars["Boolean"]["input"];
+  includeTrashed?: Scalars["Boolean"]["input"];
   last?: InputMaybe<Scalars["Int"]["input"]>;
   orderBy?: InputMaybe<ProjectOrder>;
   query?: InputMaybe<Scalars["String"]["input"]>;
@@ -1751,7 +1751,7 @@ export type QueryProjectsArgs = {
 export type QueryProjectsCountArgs = {
   filter?: InputMaybe<Scalars["ProjectFilter"]["input"]>;
   includeArchived?: Scalars["Boolean"]["input"];
-  includeDeleted?: Scalars["Boolean"]["input"];
+  includeTrashed?: Scalars["Boolean"]["input"];
   query?: InputMaybe<Scalars["String"]["input"]>;
 };
 
@@ -2512,7 +2512,7 @@ export type WorkflowStateIssuesArgs = {
   filter?: InputMaybe<Scalars["IssueFilter"]["input"]>;
   first?: InputMaybe<Scalars["Int"]["input"]>;
   includeArchived?: Scalars["Boolean"]["input"];
-  includeDeleted?: Scalars["Boolean"]["input"];
+  includeTrashed?: Scalars["Boolean"]["input"];
   labelId?: InputMaybe<Scalars["ID"]["input"]>;
   last?: InputMaybe<Scalars["Int"]["input"]>;
   orderBy?: InputMaybe<IssueOrder>;
@@ -4305,7 +4305,7 @@ export type IssueDetailsQuery = {
     number: number;
     description?: string | null;
     archivedAt?: any | null;
-    deletedAt?: any | null;
+    trashedAt?: any | null;
     dueAt?: any | null;
     assignee?: {
       __typename?: "WorkspaceMember";
@@ -4394,7 +4394,7 @@ export type WorkspaceIssueListQueryVariables = Exact<{
   after?: InputMaybe<Scalars["String"]["input"]>;
   orderBy: IssueOrder;
   includeArchived: Scalars["Boolean"]["input"];
-  includeDeleted: Scalars["Boolean"]["input"];
+  includeTrashed: Scalars["Boolean"]["input"];
   filter?: InputMaybe<Scalars["IssueFilter"]["input"]>;
   search?: InputMaybe<Scalars["String"]["input"]>;
   labelId?: InputMaybe<Scalars["ID"]["input"]>;
@@ -4438,7 +4438,7 @@ export type WorkspaceIssueListQuery = {
 
 export type WorkspaceIssueCountQueryVariables = Exact<{
   includeArchived: Scalars["Boolean"]["input"];
-  includeDeleted: Scalars["Boolean"]["input"];
+  includeTrashed: Scalars["Boolean"]["input"];
   filter?: InputMaybe<Scalars["IssueFilter"]["input"]>;
   search?: InputMaybe<Scalars["String"]["input"]>;
   labelId?: InputMaybe<Scalars["ID"]["input"]>;
@@ -4889,7 +4889,7 @@ export type WorkspaceProjectQuery = {
     name: string;
     description?: string | null;
     archivedAt?: any | null;
-    deletedAt?: any | null;
+    trashedAt?: any | null;
     issues: {
       __typename?: "IssueConnection";
       edges: Array<{
@@ -4931,7 +4931,7 @@ export type UpdateProjectMutation = {
 
 export type WorkspaceProjectsQueryVariables = Exact<{
   after?: InputMaybe<Scalars["String"]["input"]>;
-  includeDeleted: Scalars["Boolean"]["input"];
+  includeTrashed: Scalars["Boolean"]["input"];
   includeArchived: Scalars["Boolean"]["input"];
   filter?: InputMaybe<Scalars["ProjectFilter"]["input"]>;
 }>;
@@ -4958,7 +4958,7 @@ export type WorkspaceProjectsQuery = {
 };
 
 export type WorkspaceProjectCountQueryVariables = Exact<{
-  includeDeleted: Scalars["Boolean"]["input"];
+  includeTrashed: Scalars["Boolean"]["input"];
   includeArchived: Scalars["Boolean"]["input"];
   filter?: InputMaybe<Scalars["ProjectFilter"]["input"]>;
 }>;
@@ -12347,7 +12347,7 @@ export const IssueDetailsDocument = {
                 { kind: "Field", name: { kind: "Name", value: "number" } },
                 { kind: "Field", name: { kind: "Name", value: "description" } },
                 { kind: "Field", name: { kind: "Name", value: "archivedAt" } },
-                { kind: "Field", name: { kind: "Name", value: "deletedAt" } },
+                { kind: "Field", name: { kind: "Name", value: "trashedAt" } },
                 { kind: "Field", name: { kind: "Name", value: "dueAt" } },
                 {
                   kind: "Field",
@@ -12721,7 +12721,7 @@ export const WorkspaceIssueListDocument = {
           kind: "VariableDefinition",
           variable: {
             kind: "Variable",
-            name: { kind: "Name", value: "includeDeleted" },
+            name: { kind: "Name", value: "includeTrashed" },
           },
           type: {
             kind: "NonNullType",
@@ -12776,10 +12776,10 @@ export const WorkspaceIssueListDocument = {
               },
               {
                 kind: "Argument",
-                name: { kind: "Name", value: "includeDeleted" },
+                name: { kind: "Name", value: "includeTrashed" },
                 value: {
                   kind: "Variable",
-                  name: { kind: "Name", value: "includeDeleted" },
+                  name: { kind: "Name", value: "includeTrashed" },
                 },
               },
               {
@@ -12982,7 +12982,7 @@ export const WorkspaceIssueCountDocument = {
           kind: "VariableDefinition",
           variable: {
             kind: "Variable",
-            name: { kind: "Name", value: "includeDeleted" },
+            name: { kind: "Name", value: "includeTrashed" },
           },
           type: {
             kind: "NonNullType",
@@ -13037,10 +13037,10 @@ export const WorkspaceIssueCountDocument = {
               },
               {
                 kind: "Argument",
-                name: { kind: "Name", value: "includeDeleted" },
+                name: { kind: "Name", value: "includeTrashed" },
                 value: {
                   kind: "Variable",
-                  name: { kind: "Name", value: "includeDeleted" },
+                  name: { kind: "Name", value: "includeTrashed" },
                 },
               },
               {
@@ -15208,7 +15208,7 @@ export const WorkspaceProjectDocument = {
                 { kind: "Field", name: { kind: "Name", value: "name" } },
                 { kind: "Field", name: { kind: "Name", value: "description" } },
                 { kind: "Field", name: { kind: "Name", value: "archivedAt" } },
-                { kind: "Field", name: { kind: "Name", value: "deletedAt" } },
+                { kind: "Field", name: { kind: "Name", value: "trashedAt" } },
                 {
                   kind: "Field",
                   name: { kind: "Name", value: "issues" },
@@ -15435,7 +15435,7 @@ export const WorkspaceProjectsDocument = {
           kind: "VariableDefinition",
           variable: {
             kind: "Variable",
-            name: { kind: "Name", value: "includeDeleted" },
+            name: { kind: "Name", value: "includeTrashed" },
           },
           type: {
             kind: "NonNullType",
@@ -15493,10 +15493,10 @@ export const WorkspaceProjectsDocument = {
               },
               {
                 kind: "Argument",
-                name: { kind: "Name", value: "includeDeleted" },
+                name: { kind: "Name", value: "includeTrashed" },
                 value: {
                   kind: "Variable",
-                  name: { kind: "Name", value: "includeDeleted" },
+                  name: { kind: "Name", value: "includeTrashed" },
                 },
               },
               {
@@ -15589,7 +15589,7 @@ export const WorkspaceProjectCountDocument = {
           kind: "VariableDefinition",
           variable: {
             kind: "Variable",
-            name: { kind: "Name", value: "includeDeleted" },
+            name: { kind: "Name", value: "includeTrashed" },
           },
           type: {
             kind: "NonNullType",
@@ -15634,10 +15634,10 @@ export const WorkspaceProjectCountDocument = {
             arguments: [
               {
                 kind: "Argument",
-                name: { kind: "Name", value: "includeDeleted" },
+                name: { kind: "Name", value: "includeTrashed" },
                 value: {
                   kind: "Variable",
-                  name: { kind: "Name", value: "includeDeleted" },
+                  name: { kind: "Name", value: "includeTrashed" },
                 },
               },
               {

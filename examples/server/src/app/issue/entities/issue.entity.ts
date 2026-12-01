@@ -10,8 +10,9 @@ import { HasCustomFields, mixinCustomFields } from '@nest-boot/custom-field';
 import { BaseEntity, mixinPosition } from '@nest-boot/database';
 import { Field, ID, Int, ObjectType } from '@nest-boot/graphql';
 
+import { mixinArchive } from '@/app/common/utils/mixin-archive.util.js';
 import { mixinAudit } from '@/app/common/utils/mixin-audit.util.js';
-import { mixinSoftDelete } from '@/app/common/utils/mixin-soft-delete.util.js';
+import { mixinTrash } from '@/app/common/utils/mixin-trash.util.js';
 import { createDeleteFileReferencesTrigger } from '@/app/file/utils/create-delete-file-references-trigger.util.js';
 import { Project } from '@/app/project/entities/project.entity.js';
 import { WorkflowState } from '@/app/workflow-state/entities/workflow-state.entity.js';
@@ -23,7 +24,9 @@ import { WorkflowState } from '@/app/workflow-state/entities/workflow-state.enti
 @Unique({ properties: ['workspace', 'number'] })
 @Unique({ properties: ['workspace', 'position'] })
 export class Issue extends mixinCustomFields(
-  mixinPosition(mixinSoftDelete(mixinWorkspace(mixinAudit(BaseEntity)))),
+  mixinPosition(
+    mixinTrash(mixinArchive(mixinWorkspace(mixinAudit(BaseEntity)))),
+  ),
 ) {
   @Field(() => ID)
   declare id: Opt<string>;
@@ -86,15 +89,4 @@ export class Issue extends mixinCustomFields(
 
   @Field(() => Date)
   declare updatedAt: Opt<Date>;
-
-  @Field(() => Date, { nullable: true })
-  @Property({ type: t.datetime, nullable: true })
-  archivedAt: Date | null = null;
-
-  @ManyToOne(() => WorkspaceMember, {
-    ref: true,
-    nullable: true,
-    deleteRule: 'set null',
-  })
-  archivedBy: Ref<WorkspaceMember> | null = null;
 }

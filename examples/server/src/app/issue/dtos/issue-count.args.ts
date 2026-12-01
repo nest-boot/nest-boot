@@ -8,7 +8,7 @@ export class IssueCountArgs extends issueConnectionDefinition.CountArgs {
   includeArchived = false;
 
   @Field(() => Boolean, { defaultValue: false })
-  includeDeleted = false;
+  includeTrashed = false;
 
   @Field(() => String, {
     nullable: true,

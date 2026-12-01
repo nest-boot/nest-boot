@@ -15,7 +15,7 @@ const inputSchema = z.strictObject({
   search: z.string().trim().max(240).optional(),
   labelId: uuidIdSchema.optional(),
   includeArchived: z.boolean().default(false),
-  includeDeleted: z.boolean().default(false),
+  includeTrashed: z.boolean().default(false),
 });
 
 @Can('read', Issue)
