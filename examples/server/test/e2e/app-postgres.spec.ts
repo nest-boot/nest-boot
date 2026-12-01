@@ -839,7 +839,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     };
     const foreignScope = { ...ownerScope, workspaceId: foreign.id };
     const fields =
-      'id instructions member { id } createdBy { id } updatedBy { id }';
+      'id instructions member { id } createdBy { id } lastModifiedBy { id }';
     const create = `mutation ($input: CreateAgentSkillInput!) { createAgentSkill(input: $input) { ${fields} } }`;
     const update = `mutation ($id: ID!, $input: UpdateAgentSkillInput!) { updateAgentSkill(id: $id, input: $input) { ${fields} } }`;
     const remove = 'mutation ($id: ID!) { deleteAgentSkill(id: $id) }';
@@ -867,7 +867,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       id: personalId,
       member: { id: member.id },
       createdBy: { id: member.id },
-      updatedBy: { id: member.id },
+      lastModifiedBy: { id: member.id },
       instructions: personalInput.instructions,
     });
 
@@ -998,7 +998,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       cookies: contributor.cookies,
       workspaceId: workspace.id,
     };
-    const audit = 'createdBy { id } updatedBy { id }';
+    const audit = 'createdBy { id } lastModifiedBy { id }';
     const [{ id: stateId }] = await workspaceStates(contributorScope);
     const currentMember = await gql(
       'query { currentWorkspaceMember { id } }',
@@ -1008,11 +1008,11 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     const ownerId = currentMember.body.data.currentWorkspaceMember.id as string;
     const initialAudit = {
       createdBy: { id: member.id },
-      updatedBy: { id: member.id },
+      lastModifiedBy: { id: member.id },
     };
     const changedAudit = {
       createdBy: { id: member.id },
-      updatedBy: { id: ownerId },
+      lastModifiedBy: { id: ownerId },
     };
 
     const project = await gql(
@@ -1125,7 +1125,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expectNoGraphQLErrors(result);
     expect(result.body.data.issue).toEqual({
       createdBy: null,
-      updatedBy: null,
+      lastModifiedBy: null,
       archivedAt: expect.any(String),
       archivedBy: null,
       trashedAt: expect.any(String),
@@ -4531,10 +4531,10 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expectNoGraphQLErrors(clearNote);
     expect(
       await migrationOrm.em.execute(
-        'select updated_by_id from issue where id = ?',
+        'select last_modified_by_id from issue where id = ?',
         [ownerId],
       ),
-    ).toEqual([{ updated_by_id: editor.memberId }]);
+    ).toEqual([{ last_modified_by_id: editor.memberId }]);
     expectNoGraphQLErrors(await patch(noteId, 'note'));
     const remove = await run(
       'mutation($id:ID!) { deleteCustomFieldDefinition(id:$id) }',

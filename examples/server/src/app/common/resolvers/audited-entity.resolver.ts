@@ -22,12 +22,12 @@ export abstract class AuditedEntityResolver {
   }
 
   @ResolveField(() => WorkspaceMember, { nullable: true })
-  async updatedBy(
+  async lastModifiedBy(
     @Parent() entity: WithAudit,
     @AuthWorkspace() workspace: Workspace | null,
     @AuthWorkspaceMember() member: WorkspaceMember | null,
   ) {
-    return await this.resolveActor(entity.updatedBy, workspace, member);
+    return await this.resolveActor(entity.lastModifiedBy, workspace, member);
   }
 
   protected async resolveActor(

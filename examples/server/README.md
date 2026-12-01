@@ -208,7 +208,7 @@ Managing shared skills requires project management write access and permission
 to update the workspace. The assistant loads visible skills for each chat
 request and prefers a personal skill when names overlap.
 
-`AgentSkill`, `Issue`, and `Project` expose nullable `createdBy` and `updatedBy`
+`AgentSkill`, `Issue`, and `Project` expose nullable `createdBy` and `lastModifiedBy`
 fields. They resolve to the workspace membership that performed the operation
 when that membership is available to the caller.
 

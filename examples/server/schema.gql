@@ -198,7 +198,8 @@ type AgentSkill {
   name: String!
   title: String!
   updatedAt: DateTime!
-  updatedBy: WorkspaceMember
+  lastModifiedAt: DateTime
+  lastModifiedBy: WorkspaceMember
 }
 
 type AgentSkillConnection {
@@ -410,7 +411,8 @@ type Comment {
   id: ID!
   issue: Issue!
   updatedAt: DateTime!
-  updatedBy: WorkspaceMember
+  lastModifiedAt: DateTime
+  lastModifiedBy: WorkspaceMember
 }
 
 type CommentConnection {
@@ -720,7 +722,8 @@ type File {
   mimeType: String!
   size: Int!
   updatedAt: DateTime!
-  updatedBy: WorkspaceMember
+  lastModifiedAt: DateTime
+  lastModifiedBy: WorkspaceMember
   url: String!
 }
 
@@ -880,7 +883,8 @@ type Issue implements HasCustomFields {
   state: WorkflowState!
   title: String!
   updatedAt: DateTime!
-  updatedBy: WorkspaceMember
+  lastModifiedAt: DateTime
+  lastModifiedBy: WorkspaceMember
 }
 
 type IssueConnection {
@@ -916,7 +920,8 @@ type IssueLabel {
   id: ID!
   name: String!
   updatedAt: DateTime!
-  updatedBy: WorkspaceMember
+  lastModifiedAt: DateTime
+  lastModifiedBy: WorkspaceMember
 }
 
 type IssueLabelConnection {
@@ -1164,7 +1169,8 @@ type Project implements HasCustomFields {
     search: String
   ): IssueConnection!
   name: String!
-  updatedBy: WorkspaceMember
+  lastModifiedAt: DateTime
+  lastModifiedBy: WorkspaceMember
 }
 
 type ProjectConnection {

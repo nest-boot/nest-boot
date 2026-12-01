@@ -210,7 +210,8 @@ export class IssueService {
       const actor = getAuditActor(this.authContext);
       const issue = em.create(Issue, {
         createdBy: actor,
-        updatedBy: actor,
+        lastModifiedAt: new Date(),
+        lastModifiedBy: actor,
         ...fields,
         description: content.markdown,
         workspace: id,
@@ -302,7 +303,8 @@ export class IssueService {
             state,
             project,
             assignee,
-            updatedBy: getAuditActor(this.authContext),
+            lastModifiedAt: new Date(),
+            lastModifiedBy: getAuditActor(this.authContext),
           },
           { ignoreUndefined: true },
         );
@@ -378,7 +380,8 @@ export class IssueService {
           before ? anchor.position : neighbor?.position,
         );
         issue.position = position;
-        issue.updatedBy = getAuditActor(this.authContext);
+        issue.lastModifiedAt = new Date();
+        issue.lastModifiedBy = getAuditActor(this.authContext);
       }
       return issue;
     });
@@ -401,7 +404,8 @@ export class IssueService {
         const actor = getAuditActor(this.authContext);
         issue.archivedAt = new Date();
         issue.archivedBy = actor;
-        issue.updatedBy = actor;
+        issue.lastModifiedAt = new Date();
+        issue.lastModifiedBy = actor;
       }
       return issue;
     });
@@ -425,7 +429,8 @@ export class IssueService {
         issue.archivedBy = null;
         issue.trashedAt = null;
         issue.trashedBy = null;
-        issue.updatedBy = getAuditActor(this.authContext);
+        issue.lastModifiedAt = new Date();
+        issue.lastModifiedBy = getAuditActor(this.authContext);
       }
       return issue;
     });
@@ -454,7 +459,8 @@ export class IssueService {
         const actor = getAuditActor(this.authContext);
         issue.trashedAt = new Date();
         issue.trashedBy = actor;
-        issue.updatedBy = actor;
+        issue.lastModifiedAt = new Date();
+        issue.lastModifiedBy = actor;
       }
       return issue.id;
     });

@@ -82,7 +82,8 @@ export class CommentService {
         workspace: current.id,
         body: content.markdown,
         createdBy: actor,
-        updatedBy: actor,
+        lastModifiedAt: new Date(),
+        lastModifiedBy: actor,
       });
       em.persist(comment);
       if (content.fileIds.length) {
@@ -120,7 +121,8 @@ export class CommentService {
         {
           ...fields,
           body: content?.markdown,
-          updatedBy: getAuditActor(this.authContext),
+          lastModifiedAt: new Date(),
+          lastModifiedBy: getAuditActor(this.authContext),
         },
         { ignoreUndefined: true },
       );

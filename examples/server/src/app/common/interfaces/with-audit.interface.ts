@@ -3,5 +3,6 @@ import type { WorkspaceMember } from '@nest-boot/auth';
 
 export interface WithAudit {
   createdBy: Ref<WorkspaceMember> | null;
-  updatedBy: Ref<WorkspaceMember> | null;
+  lastModifiedAt: Date | null;
+  lastModifiedBy: Ref<WorkspaceMember> | null;
 }

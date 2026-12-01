@@ -95,7 +95,8 @@ export class ProjectService {
         ...fields,
         workspace: workspaceId,
         createdBy: actor,
-        updatedBy: actor,
+        lastModifiedAt: new Date(),
+        lastModifiedBy: actor,
       });
       await this.customFieldService.applyValueChanges(
         em,
@@ -138,7 +139,8 @@ export class ProjectService {
             project,
             {
               ...fields,
-              updatedBy: getAuditActor(this.authContext),
+              lastModifiedAt: new Date(),
+              lastModifiedBy: getAuditActor(this.authContext),
             },
             { ignoreUndefined: true },
           );
@@ -160,7 +162,8 @@ export class ProjectService {
         const actor = getAuditActor(this.authContext);
         project.archivedAt = new Date();
         project.archivedBy = actor;
-        project.updatedBy = actor;
+        project.lastModifiedAt = new Date();
+        project.lastModifiedBy = actor;
       }
       return project;
     });
@@ -175,7 +178,8 @@ export class ProjectService {
         const actor = getAuditActor(this.authContext);
         project.trashedAt = new Date();
         project.trashedBy = actor;
-        project.updatedBy = actor;
+        project.lastModifiedAt = new Date();
+        project.lastModifiedBy = actor;
       }
       return project.id;
     });
@@ -197,7 +201,8 @@ export class ProjectService {
         project.trashedBy = null;
         project.archivedAt = null;
         project.archivedBy = null;
-        project.updatedBy = getAuditActor(this.authContext);
+        project.lastModifiedAt = new Date();
+        project.lastModifiedBy = getAuditActor(this.authContext);
       }
       return project;
     });
