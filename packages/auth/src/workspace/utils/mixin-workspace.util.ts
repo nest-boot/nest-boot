@@ -41,26 +41,23 @@ export function mixinWorkspace<
         InstanceType<TBase> & WorkspaceMixinFields<TPolicy>
       >;
     }
-    const created = mixinTenant(base, {
-      property: { entity: () => Workspace, name: "workspace" },
-      policy: { variable: DEFAULT_WORKSPACE_VARIABLE },
-    });
-    mixinCache.set(base, created);
-    return created;
   }
 
-  return mixinTenant(base, {
+  const created = mixinTenant(base, {
     property: {
       ...options?.property,
       entity: () => Workspace,
       name: "workspace",
     },
-    ...(options?.decorators !== undefined
-      ? { decorators: options.decorators }
-      : {}),
+    decorators: options?.decorators,
     policy:
       options?.policy === false
         ? false
         : { variable: DEFAULT_WORKSPACE_VARIABLE },
   });
+
+  if (!hasCustomOptions) {
+    mixinCache.set(base, created);
+  }
+  return created;
 }

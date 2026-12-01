@@ -3,29 +3,60 @@ import {
   type EntityMetadata,
   EntitySchema,
   MetadataStorage,
+  t,
 } from "@mikro-orm/core";
 
 import type { TenantColumnType } from "../types/tenant-column-type.type.js";
-import { normalizeTenantColumnType } from "./normalize-tenant-column-type.util.js";
+
+const TENANT_COLUMN_TYPES = new Map<unknown, TenantColumnType>([
+  [t.uuid, "uuid"],
+  ["uuid", "uuid"],
+  [t.integer, "integer"],
+  ["integer", "integer"],
+  ["int", "integer"],
+  ["number", "integer"],
+  [t.bigint, "bigint"],
+  ["bigint", "bigint"],
+  [t.text, "text"],
+  [t.string, "text"],
+  ["text", "text"],
+  ["string", "text"],
+]);
+
+const inferredPkTypeCache = new WeakMap<EntityCtor<object>, TenantColumnType>();
 
 /**
- * Collects unique primary key properties from a target entity's metadata chain
- * and returns the inferred SQL cast type for a single-column primary key.
+ * Validates that a target entity has a single-column primary key and resolves
+ * the SQL cast type from `rawColumnType` or the entity's primary key metadata.
  * @param target - Tenant entity constructor.
- * @param explicitType - Optional caller-supplied SQL cast type.
+ * @param rawColumnType - Optional caller-supplied `property.columnType`.
  * @returns Resolved SQL cast type.
  */
 export function resolveEntityPrimaryKeyType(
   target: EntityCtor<object>,
-  explicitType?: TenantColumnType,
+  rawColumnType?: string,
 ): TenantColumnType {
+  let explicitType: TenantColumnType | undefined;
+  if (rawColumnType !== undefined) {
+    explicitType = TENANT_COLUMN_TYPES.get(rawColumnType);
+    if (!explicitType) {
+      throw new TypeError(`Unsupported tenant columnType: ${rawColumnType}`);
+    }
+  }
+
+  const cachedInferred = inferredPkTypeCache.get(target);
+  if (cachedInferred) {
+    return explicitType ?? cachedInferred;
+  }
+
   const primaryKeys = new Map<string, EntityMetadata["properties"][string]>();
   let current: unknown = target;
 
   while (
     typeof current === "function" &&
     current !== Function.prototype &&
-    current !== Object.prototype
+    current !== Object.prototype &&
+    primaryKeys.size <= 1
   ) {
     const schemaMeta = EntitySchema.REGISTRY.get(current)?.meta;
     const decoratorMeta = Object.hasOwn(current, MetadataStorage.META_SYMBOL)
@@ -64,13 +95,9 @@ export function resolveEntityPrimaryKeyType(
     );
   }
 
-  if (explicitType) {
-    return explicitType;
-  }
-
   const [pk] = primaryKeys.values();
   const inferred = pk
-    ? normalizeTenantColumnType(
+    ? TENANT_COLUMN_TYPES.get(
         (pk as { columnType?: string }).columnType ??
           pk.columnTypes?.[0] ??
           pk.customType ??
@@ -78,7 +105,12 @@ export function resolveEntityPrimaryKeyType(
       )
     : undefined;
   if (inferred) {
-    return inferred;
+    inferredPkTypeCache.set(target, inferred);
+    return explicitType ?? inferred;
+  }
+
+  if (explicitType) {
+    return explicitType;
   }
 
   throw new TypeError(

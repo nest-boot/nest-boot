@@ -40,24 +40,21 @@ export function mixinUser<
         InstanceType<TBase> & UserMixinFields<TPolicy>
       >;
     }
-    const created = mixinTenant(base, {
-      property: { entity: () => User, name: "user" },
-      policy: { variable: DEFAULT_USER_VARIABLE },
-    });
-    mixinCache.set(base, created);
-    return created;
   }
 
-  return mixinTenant(base, {
+  const created = mixinTenant(base, {
     property: {
       ...options?.property,
       entity: () => User,
       name: "user",
     },
-    ...(options?.decorators !== undefined
-      ? { decorators: options.decorators }
-      : {}),
+    decorators: options?.decorators,
     policy:
       options?.policy === false ? false : { variable: DEFAULT_USER_VARIABLE },
   });
+
+  if (!hasCustomOptions) {
+    mixinCache.set(base, created);
+  }
+  return created;
 }

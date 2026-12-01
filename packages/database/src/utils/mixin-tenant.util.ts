@@ -3,6 +3,7 @@ import {
   type EntityCtor,
   type ManyToOneOptions,
   type Opt,
+  type PolicyCallback,
   type PolicyDef,
   type Ref,
   ReferenceKind,
@@ -14,12 +15,13 @@ import { BaseEntity } from "../entities/base.entity.js";
 import type { MixinTenantOptions } from "../interfaces/mixin-tenant-options.interface.js";
 import type { TenantPolicyOptions } from "../interfaces/tenant-policy-options.interface.js";
 import type { TenantColumnType } from "../types/tenant-column-type.type.js";
-import { buildTenantPolicy } from "./build-tenant-policy.util.js";
 import { hasInheritedPermissivePolicy } from "./has-inherited-permissive-policy.util.js";
-import { normalizeTenantColumnType } from "./normalize-tenant-column-type.util.js";
 import { resolveEntityPrimaryKeyType } from "./resolve-entity-primary-key-type.util.js";
 
 const DEFAULT_TENANT_VARIABLE = "app.tenant.id";
+
+const SESSION_VARIABLE_PATTERN =
+  /^[a-zA-Z_][a-zA-Z0-9_]*(\.[a-zA-Z_][a-zA-Z0-9_]*)+$/;
 
 let mixinSequence = 0;
 
@@ -112,75 +114,85 @@ export function mixinTenant<
     );
   }
 
-  const explicitType = normalizeTenantColumnType(relationOptions.columnType);
-  let cachedColumnType: TenantColumnType | undefined;
-  const resolveColumnType = (): TenantColumnType =>
-    (cachedColumnType ??= resolveEntityPrimaryKeyType(entity(), explicitType));
-
-  const policyOptions: TenantPolicyOptions | undefined =
+  const variable =
     options.policy === false
       ? undefined
-      : options.policy === true || options.policy === undefined
-        ? {}
-        : options.policy;
-  const variable = policyOptions
-    ? (policyOptions.variable ?? DEFAULT_TENANT_VARIABLE)
-    : undefined;
+      : typeof options.policy === "object"
+        ? (options.policy.variable ?? DEFAULT_TENANT_VARIABLE)
+        : DEFAULT_TENANT_VARIABLE;
 
-  const policyType: NonNullable<PolicyDef["type"]> =
-    policyOptions && hasInheritedPermissivePolicy(base)
-      ? "restrictive"
-      : "permissive";
-  const policies = policyOptions
-    ? [
-        buildTenantPolicy(
-          propertyName,
-          resolveColumnType,
-          policyType,
-          policyOptions,
-        ),
-      ]
-    : [];
+  if (variable !== undefined && !SESSION_VARIABLE_PATTERN.test(variable)) {
+    throw new TypeError(`Invalid tenant policy session variable: ${variable}`);
+  }
 
-  const triggers: TriggerDef<Record<string, unknown>>[] = variable
-    ? [
-        {
-          name: `set_${propertyName}`,
-          timing: "before",
-          events: ["insert"],
-          body: (columns) => {
-            if (
-              !Object.hasOwn(columns, propertyName) ||
-              typeof columns[propertyName] !== "string" ||
-              !columns[propertyName]
-            ) {
-              throw new TypeError(
-                `Tenant trigger requires a mapped column for property: ${propertyName}`,
-              );
-            }
-            const column = columns[propertyName].replaceAll('"', '""');
-            return `if new."${column}" is null then new."${column}" := nullif(current_setting('${variable}', true), '')::${resolveColumnType()}; end if; return new;`;
-          },
+  let cachedColumnType: TenantColumnType | undefined;
+  const resolveColumnType = (): TenantColumnType =>
+    (cachedColumnType ??= resolveEntityPrimaryKeyType(
+      entity(),
+      relationOptions.columnType,
+    ));
+
+  const resolveMappedColumn = (columns: Record<string, unknown>): string => {
+    const column = columns[propertyName];
+    if (
+      !Object.hasOwn(columns, propertyName) ||
+      typeof column !== "string" ||
+      !column
+    ) {
+      throw new TypeError(
+        `Tenant mixin requires a mapped column for property: ${propertyName}`,
+      );
+    }
+    return column.replaceAll('"', '""');
+  };
+
+  let policies: PolicyDef[] | undefined;
+  let triggers: TriggerDef<Record<string, unknown>>[] | undefined;
+
+  if (variable !== undefined) {
+    const settingSql = (): string =>
+      `nullif(current_setting('${variable}', true), '')::${resolveColumnType()}`;
+    const matchesTenant: PolicyCallback<Record<string, unknown>> = (columns) =>
+      `"${resolveMappedColumn(columns)}" = ${settingSql()}`;
+
+    policies = [
+      {
+        type: hasInheritedPermissivePolicy(base) ? "restrictive" : "permissive",
+        command: "all",
+        roles: ["authenticated"],
+        using: matchesTenant,
+        check: matchesTenant,
+      },
+    ];
+    triggers = [
+      {
+        name: `set_${propertyName}`,
+        timing: "before",
+        events: ["insert"],
+        body: (columns) => {
+          const column = resolveMappedColumn(columns);
+          return `if new."${column}" is null then new."${column}" := ${settingSql()}; end if; return new;`;
         },
-      ]
-    : [];
+      },
+    ];
+  }
 
-  const baseName = `${base.name}WithTenant`;
   const schema = defineEntity({
-    name: `${baseName}_${String(++mixinSequence)}`,
+    name: `${base.name}WithTenant_${String(++mixinSequence)}`,
     abstract: true,
     extends: base,
     properties: {
       [propertyName]: () => {
-        const defaultRaw = variable
-          ? (() => {
-              const columnType = resolveColumnType();
-              const setting = `NULLIF(current_setting('${variable}'::text, true), ''::text)`;
-              return columnType === "text"
-                ? setting
-                : `(${setting})::${columnType}`;
-            })()
-          : undefined;
+        const defaultRaw =
+          variable !== undefined
+            ? (() => {
+                const columnType = resolveColumnType();
+                const setting = `NULLIF(current_setting('${variable}'::text, true), ''::text)`;
+                return columnType === "text"
+                  ? setting
+                  : `(${setting})::${columnType}`;
+              })()
+            : undefined;
         return {
           kind: ReferenceKind.MANY_TO_ONE,
           entity,
@@ -192,8 +204,8 @@ export function mixinTenant<
       },
     } as Record<string, any>,
     uniques: [{ properties: [propertyName, "id"] }],
-    ...(policies.length > 0 ? { policies } : {}),
-    ...(triggers.length > 0 ? { triggers } : {}),
+    ...(policies ? { policies } : {}),
+    ...(triggers ? { triggers } : {}),
   });
 
   schema.setClass(schema.class);

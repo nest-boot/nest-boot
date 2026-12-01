@@ -274,6 +274,12 @@ describe("mixinTenant", () => {
     });
     const schema = EntitySchema.REGISTRY.get(Mixed);
     expect(() => schema?.meta.properties.tenant).toThrow(/composite primary/i);
+
+    const InvalidType = mixinTenant(BaseEntity, {
+      property: { entity: () => Organization, columnType: "jsonb" },
+    });
+    const invalidSchema = EntitySchema.REGISTRY.get(InvalidType);
+    expect(() => invalidSchema?.meta.properties.tenant).toThrow(/columnType/i);
   });
 
   it("rejects unsupported relation mapping options at runtime", () => {

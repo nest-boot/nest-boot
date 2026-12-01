@@ -112,6 +112,43 @@ export function ensureSharedColumnInsertPatch(): void {
     let changed = false;
     const normalizedData = data.map((row) => {
       const record = row as Record<string, unknown>;
+      let touchesSharedRelation = false;
+      for (const relName of sharedOwners.keys()) {
+        if (relName in record) {
+          touchesSharedRelation = true;
+          break;
+        }
+      }
+      if (!touchesSharedRelation) {
+        return row;
+      }
+
+      const keys = Object.keys(record);
+      let needsRewrite = false;
+      for (const [relName, owners] of sharedOwners) {
+        const relIndex = keys.indexOf(relName);
+        if (relIndex === -1) {
+          continue;
+        }
+        for (const owner of owners) {
+          const ownerIndex = keys.indexOf(owner.name);
+          if (
+            ownerIndex === -1 ||
+            ownerIndex > relIndex ||
+            record[owner.name] === undefined
+          ) {
+            needsRewrite = true;
+            break;
+          }
+        }
+        if (needsRewrite) {
+          break;
+        }
+      }
+      if (!needsRewrite) {
+        return row;
+      }
+
       const requiredOwners = new Map<string, unknown>();
       for (const [relName, owners] of sharedOwners) {
         if (!(relName in record)) {
@@ -138,18 +175,16 @@ export function ensureSharedColumnInsertPatch(): void {
           }
         }
       }
-      if (requiredOwners.size === 0) {
-        return row;
-      }
+
       changed = true;
       const reordered: Record<string, unknown> = {};
       for (const [ownerName, ownerValue] of requiredOwners) {
         reordered[ownerName] =
           ownerValue !== undefined ? ownerValue : raw("default");
       }
-      for (const [key, value] of Object.entries(record)) {
+      for (const key of keys) {
         if (!requiredOwners.has(key)) {
-          reordered[key] = value;
+          reordered[key] = record[key];
         }
       }
       return reordered as (typeof data)[number];
