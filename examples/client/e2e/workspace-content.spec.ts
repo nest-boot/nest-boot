@@ -156,7 +156,7 @@ test("submits a workspace file with the staged upload URL", async ({
       await route.fulfill({
         json: {
           data: {
-            createTemporaryFileUploadUrls: [{ url, resourceUrl, fields: [] }],
+            createTemporaryFileUploads: [{ url, resourceUrl, fields: [] }],
           },
         },
       });

@@ -5,7 +5,7 @@ import { TemporaryFileUploadField } from "./temporary-file-upload-field.object.j
 
 /** GraphQL object representing a presigned temporary file upload target and its resource URL. */
 @ObjectType()
-export class TemporaryFileUploadUrl implements StorageTemporaryFileUploadUrl {
+export class TemporaryFileUpload implements StorageTemporaryFileUploadUrl {
   /** Presigned POST destination URL. */
   @Field(() => String)
   url!: string;

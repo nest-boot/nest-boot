@@ -1018,7 +1018,7 @@ type Mutation {
   createProject(input: CreateProjectInput!): Project!
   createSystemAccount(input: CreateSystemAccountInput!): SystemAccount!
   createSystemApiKey(input: CreateSystemApiKeyInput!): CreateSystemApiKeyResult!
-  createTemporaryFileUploadUrls(input: [TemporaryFileUploadInput!]!): [TemporaryFileUploadUrl!]!
+  createTemporaryFileUploads(input: [TemporaryFileUploadInput!]!): [TemporaryFileUpload!]!
   createUser(input: CreateUserInput!): CreateUserPayload!
   createUserApiKey(input: CreateUserApiKeyInput!): CreateUserApiKeyResult!
   createWorkflowState(input: CreateWorkflowStateInput!): WorkflowState!
@@ -1926,6 +1926,12 @@ type SystemApiKeyPermissionOption {
   permission: SystemApiKeyPermission!
 }
 
+type TemporaryFileUpload {
+  fields: [TemporaryFileUploadField!]!
+  resourceUrl: String!
+  url: String!
+}
+
 type TemporaryFileUploadField {
   name: String!
   value: String!
@@ -1935,12 +1941,6 @@ input TemporaryFileUploadInput {
   fileSize: Int!
   mimeType: String!
   name: String!
-}
-
-type TemporaryFileUploadUrl {
-  fields: [TemporaryFileUploadField!]!
-  resourceUrl: String!
-  url: String!
 }
 
 type UnbanUserPayload {

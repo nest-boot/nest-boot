@@ -4,7 +4,7 @@ import { graphql } from "@/gql";
 
 const createUpload = graphql(`
   mutation RequestTemporaryUpload($input: [TemporaryFileUploadInput!]!) {
-    createTemporaryFileUploadUrls(input: $input) {
+    createTemporaryFileUploads(input: $input) {
       url
       resourceUrl
       fields {
@@ -30,7 +30,7 @@ export function useTemporaryFileUpload() {
         ],
       },
     });
-    const target = result.data?.createTemporaryFileUploadUrls[0];
+    const target = result.data?.createTemporaryFileUploads[0];
     if (!target) throw new Error("No upload target");
 
     const form = new FormData();

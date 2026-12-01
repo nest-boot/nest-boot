@@ -40,7 +40,8 @@ class AppModule {}
 
 interface TemporaryFileUploadResponse {
   data?: {
-    createTemporaryFileUploadUrls: {
+    createTemporaryFileUploads: {
+      __typename: string;
       url: string;
       resourceUrl: string;
       fields: { name: string; value: string }[];
@@ -66,12 +67,13 @@ describe("StorageGraphQLModule - e2e", () => {
     const response = await request(app.getHttpServer())
       .post("/graphql")
       .send({
-        operationName: "CreateTemporaryFileUploadUrls",
+        operationName: "CreateTemporaryFileUploads",
         query: /* GraphQL */ `
-          mutation CreateTemporaryFileUploadUrls(
+          mutation CreateTemporaryFileUploads(
             $input: [TemporaryFileUploadInput!]!
           ) {
-            createTemporaryFileUploadUrls(input: $input) {
+            createTemporaryFileUploads(input: $input) {
+              __typename
               url
               resourceUrl
               fields {
@@ -95,14 +97,17 @@ describe("StorageGraphQLModule - e2e", () => {
     const body = response.body as TemporaryFileUploadResponse;
 
     expect(body.errors).toBeUndefined();
-    expect(body.data?.createTemporaryFileUploadUrls).toHaveLength(1);
-    expect(body.data?.createTemporaryFileUploadUrls[0]?.url).toContain(
+    expect(body.data?.createTemporaryFileUploads).toHaveLength(1);
+    expect(body.data?.createTemporaryFileUploads[0]?.__typename).toBe(
+      "TemporaryFileUpload",
+    );
+    expect(body.data?.createTemporaryFileUploads[0]?.url).toContain(
       "localhost:9000/test-bucket",
     );
-    expect(body.data?.createTemporaryFileUploadUrls[0]?.resourceUrl).toContain(
+    expect(body.data?.createTemporaryFileUploads[0]?.resourceUrl).toContain(
       "http://localhost:9000/test-bucket/tmp/",
     );
-    expect(body.data?.createTemporaryFileUploadUrls[0]?.fields).toEqual(
+    expect(body.data?.createTemporaryFileUploads[0]?.fields).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ name: "key" }),
         { name: "Content-Type", value: "image/png" },
