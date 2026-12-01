@@ -6,6 +6,7 @@ import {
   type ReturnTypeFuncValue,
 } from "@nestjs/graphql";
 
+import { recordFieldHostClass } from "../object-type.decorator.js";
 import type { NativeFieldOptions } from "../types/native-field-options.type.js";
 import type { ResolvedValue } from "../types/resolved-value.type.js";
 import type { WithComplexity } from "../types/with-complexity.type.js";
@@ -33,5 +34,16 @@ export const Field: FieldDecorator = (
   );
   const typeFn =
     typeof typeOrOptions === "function" ? typeOrOptions : undefined;
-  return applyDecorators(decorator, defaultComplexityForField(typeFn));
+  const recordHost: PropertyDecorator & MethodDecorator = (target: object) => {
+    if (typeof target.constructor === "function") {
+      recordFieldHostClass(
+        target.constructor as abstract new (...args: never[]) => unknown,
+      );
+    }
+  };
+  return applyDecorators(
+    recordHost,
+    decorator,
+    defaultComplexityForField(typeFn),
+  );
 };
