@@ -7,14 +7,20 @@ import {
 } from '@mikro-orm/decorators/legacy';
 import { mixinWorkspace, WorkspaceMember } from '@nest-boot/auth';
 import { HasCustomFields, mixinCustomFields } from '@nest-boot/custom-field';
+import { BaseEntity, mixinSoftDelete } from '@nest-boot/database';
 import { Field, ID, ObjectType } from '@nest-boot/graphql';
 
-import { SoftDeletable } from '@/app/common/entities/soft-deletable.entity.js';
+import { mixinAudit } from '@/app/common/utils/mixin-audit.util.js';
 
 @ObjectType({ implements: () => [HasCustomFields] })
 @Entity()
 @Unique({ properties: ['workspace', 'id'] })
-export class Project extends mixinCustomFields(mixinWorkspace(SoftDeletable)) {
+export class Project extends mixinCustomFields(
+  mixinSoftDelete(mixinWorkspace(mixinAudit(BaseEntity)), {
+    policies: false,
+    decorators: [Field(() => Date, { nullable: true })],
+  }),
+) {
   @Field(() => ID)
   declare id: Opt<string>;
 

@@ -945,6 +945,23 @@
           "enumItems": [],
           "mappedType": "uuid"
         },
+        "deleted_by_id": {
+          "name": "deleted_by_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
         "description": {
           "name": "description",
           "type": "text",
@@ -1148,6 +1165,14 @@
         "agent_skill_created_by_id_foreign": {
           "columnNames": ["created_by_id"],
           "constraintName": "agent_skill_created_by_id_foreign",
+          "localTableName": "public.agent_skill",
+          "referencedColumnNames": ["id"],
+          "referencedTableName": "public.workspace_member",
+          "deleteRule": "set null"
+        },
+        "agent_skill_deleted_by_id_foreign": {
+          "columnNames": ["deleted_by_id"],
+          "constraintName": "agent_skill_deleted_by_id_foreign",
           "localTableName": "public.agent_skill",
           "referencedColumnNames": ["id"],
           "referencedTableName": "public.workspace_member",
@@ -1611,6 +1636,23 @@
           "enumItems": [],
           "mappedType": "uuid"
         },
+        "deleted_by_id": {
+          "name": "deleted_by_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
         "id": {
           "name": "id",
           "type": "uuid",
@@ -1744,6 +1786,14 @@
         "comment_created_by_id_foreign": {
           "columnNames": ["created_by_id"],
           "constraintName": "comment_created_by_id_foreign",
+          "localTableName": "public.comment",
+          "referencedColumnNames": ["id"],
+          "referencedTableName": "public.workspace_member",
+          "deleteRule": "set null"
+        },
+        "comment_deleted_by_id_foreign": {
+          "columnNames": ["deleted_by_id"],
+          "constraintName": "comment_deleted_by_id_foreign",
           "localTableName": "public.comment",
           "referencedColumnNames": ["id"],
           "referencedTableName": "public.workspace_member",
@@ -2192,6 +2242,23 @@
           "enumItems": [],
           "mappedType": "uuid"
         },
+        "deleted_by_id": {
+          "name": "deleted_by_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
         "filename": {
           "name": "filename",
           "type": "text",
@@ -2384,6 +2451,14 @@
         "file_created_by_id_foreign": {
           "columnNames": ["created_by_id"],
           "constraintName": "file_created_by_id_foreign",
+          "localTableName": "public.file",
+          "referencedColumnNames": ["id"],
+          "referencedTableName": "public.workspace_member",
+          "deleteRule": "set null"
+        },
+        "file_deleted_by_id_foreign": {
+          "columnNames": ["deleted_by_id"],
+          "constraintName": "file_deleted_by_id_foreign",
           "localTableName": "public.file",
           "referencedColumnNames": ["id"],
           "referencedTableName": "public.workspace_member",
@@ -3799,6 +3874,23 @@
           "enumItems": [],
           "mappedType": "uuid"
         },
+        "deleted_by_id": {
+          "name": "deleted_by_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
         "description": {
           "name": "description",
           "type": "text",
@@ -3942,6 +4034,14 @@
         "label_created_by_id_foreign": {
           "columnNames": ["created_by_id"],
           "constraintName": "label_created_by_id_foreign",
+          "localTableName": "public.label",
+          "referencedColumnNames": ["id"],
+          "referencedTableName": "public.workspace_member",
+          "deleteRule": "set null"
+        },
+        "label_deleted_by_id_foreign": {
+          "columnNames": ["deleted_by_id"],
+          "constraintName": "label_deleted_by_id_foreign",
           "localTableName": "public.label",
           "referencedColumnNames": ["id"],
           "referencedTableName": "public.workspace_member",

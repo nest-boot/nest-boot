@@ -6,9 +6,10 @@ import {
   Unique,
 } from '@mikro-orm/decorators/legacy';
 import { mixinWorkspace, WorkspaceMember } from '@nest-boot/auth';
+import { BaseEntity } from '@nest-boot/database';
 import { Field, ID, ObjectType } from '@nest-boot/graphql';
 
-import { Audited } from '@/app/common/entities/audited.entity.js';
+import { mixinAudit } from '@/app/common/utils/mixin-audit.util.js';
 
 const visibleSkill = `member_id is null or (member_id = nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid and exists (select 1 from public.workspace_member where workspace_member.id = agent_skill.member_id and workspace_member.workspace_id = agent_skill.workspace_id))`;
 
@@ -26,7 +27,7 @@ const visibleSkill = `member_id is null or (member_id = nullif(current_setting('
 })
 @Unique({ properties: ['workspace', 'name'], where: 'member_id is null' })
 @Unique({ properties: ['member', 'name'] })
-export class AgentSkill extends mixinWorkspace(Audited) {
+export class AgentSkill extends mixinWorkspace(mixinAudit(BaseEntity)) {
   @Field(() => ID)
   declare id: Opt<string>;
 

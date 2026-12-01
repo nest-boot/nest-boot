@@ -7,10 +7,14 @@ import {
 } from '@mikro-orm/decorators/legacy';
 import { mixinWorkspace, WorkspaceMember } from '@nest-boot/auth';
 import { HasCustomFields, mixinCustomFields } from '@nest-boot/custom-field';
-import { mixinPosition } from '@nest-boot/database';
+import {
+  BaseEntity,
+  mixinPosition,
+  mixinSoftDelete,
+} from '@nest-boot/database';
 import { Field, ID, Int, ObjectType } from '@nest-boot/graphql';
 
-import { SoftDeletable } from '@/app/common/entities/soft-deletable.entity.js';
+import { mixinAudit } from '@/app/common/utils/mixin-audit.util.js';
 import { createDeleteFileReferencesTrigger } from '@/app/file/utils/create-delete-file-references-trigger.util.js';
 import { Project } from '@/app/project/entities/project.entity.js';
 import { WorkflowState } from '@/app/workflow-state/entities/workflow-state.entity.js';
@@ -22,7 +26,12 @@ import { WorkflowState } from '@/app/workflow-state/entities/workflow-state.enti
 @Unique({ properties: ['workspace', 'number'] })
 @Unique({ properties: ['workspace', 'position'] })
 export class Issue extends mixinCustomFields(
-  mixinPosition(mixinWorkspace(SoftDeletable)),
+  mixinPosition(
+    mixinSoftDelete(mixinWorkspace(mixinAudit(BaseEntity)), {
+      policies: false,
+      decorators: [Field(() => Date, { nullable: true })],
+    }),
+  ),
 ) {
   @Field(() => ID)
   declare id: Opt<string>;

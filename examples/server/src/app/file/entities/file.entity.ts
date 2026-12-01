@@ -6,9 +6,10 @@ import {
   Unique,
 } from '@mikro-orm/decorators/legacy';
 import { mixinWorkspace } from '@nest-boot/auth';
+import { BaseEntity } from '@nest-boot/database';
 import { Field, HideField, ID, Int, ObjectType } from '@nest-boot/graphql';
 
-import { Audited } from '@/app/common/entities/audited.entity.js';
+import { mixinAudit } from '@/app/common/utils/mixin-audit.util.js';
 
 @ObjectType()
 @Entity({
@@ -25,7 +26,7 @@ import { Audited } from '@/app/common/entities/audited.entity.js';
 })
 @Index({ properties: ['workspace', 'createdAt'] })
 @Unique({ properties: ['storageKey'] })
-export class File extends mixinWorkspace(Audited) {
+export class File extends mixinWorkspace(mixinAudit(BaseEntity)) {
   @Field(() => ID)
   declare id: Opt<string>;
 

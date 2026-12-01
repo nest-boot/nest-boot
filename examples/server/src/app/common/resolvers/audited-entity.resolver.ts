@@ -8,13 +8,13 @@ import {
 } from '@nest-boot/auth';
 import { Parent, ResolveField, Resolver } from '@nest-boot/graphql';
 
-import type { Audited } from '../entities/audited.entity.js';
+import type { WithAudit } from '../interfaces/with-audit.interface.js';
 
 @Resolver({ isAbstract: true })
 export abstract class AuditedEntityResolver {
   @ResolveField(() => WorkspaceMember, { nullable: true })
   async createdBy(
-    @Parent() entity: Audited,
+    @Parent() entity: WithAudit,
     @AuthWorkspace() workspace: Workspace | null,
     @AuthWorkspaceMember() member: WorkspaceMember | null,
   ) {
@@ -23,7 +23,7 @@ export abstract class AuditedEntityResolver {
 
   @ResolveField(() => WorkspaceMember, { nullable: true })
   async updatedBy(
-    @Parent() entity: Audited,
+    @Parent() entity: WithAudit,
     @AuthWorkspace() workspace: Workspace | null,
     @AuthWorkspaceMember() member: WorkspaceMember | null,
   ) {

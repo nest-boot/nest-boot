@@ -6,9 +6,10 @@ import {
   Property,
 } from '@mikro-orm/decorators/legacy';
 import { mixinWorkspace } from '@nest-boot/auth';
+import { BaseEntity } from '@nest-boot/database';
 import { Field, ID, ObjectType } from '@nest-boot/graphql';
 
-import { Audited } from '@/app/common/entities/audited.entity.js';
+import { mixinAudit } from '@/app/common/utils/mixin-audit.util.js';
 import { createDeleteFileReferencesTrigger } from '@/app/file/utils/create-delete-file-references-trigger.util.js';
 import { Issue } from '@/app/issue/entities/issue.entity.js';
 
@@ -29,7 +30,7 @@ const issueMatchesWorkspace = `exists (select 1 from public.issue
   ],
 })
 @Index({ properties: ['issue', 'createdAt'] })
-export class Comment extends mixinWorkspace(Audited) {
+export class Comment extends mixinWorkspace(mixinAudit(BaseEntity)) {
   @Field(() => ID)
   declare id: Opt<string>;
 
