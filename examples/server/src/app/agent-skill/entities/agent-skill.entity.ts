@@ -11,7 +11,6 @@ import {
   workspaceScopePolicy,
 } from '@nest-boot/auth';
 import { Field, ID, ObjectType } from '@nest-boot/graphql';
-import { GraphQLJSONObject } from 'graphql-type-json';
 
 import { Audited } from '@/app/common/entities/audited.entity.js';
 
@@ -51,10 +50,6 @@ export class AgentSkill extends Audited {
   @Field(() => String)
   @Property({ type: t.text })
   instructions!: string;
-
-  @Field(() => GraphQLJSONObject)
-  @Property({ type: t.json, defaultRaw: "'{}'::jsonb" })
-  metadata: Opt<Record<string, unknown>> = {};
 
   @ManyToOne(() => Workspace, {
     ref: true,

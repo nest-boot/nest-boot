@@ -95,6 +95,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Build client workspace dependencies
+        run: pnpm turbo run build --filter=@nest-boot/example-client^...
+
       - name: Cache Playwright headless shell
         id: playwright-cache
         uses: actions/cache@v6

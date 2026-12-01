@@ -195,7 +195,6 @@ type AgentSkill {
   id: ID!
   instructions: String!
   member: WorkspaceMember
-  metadata: JSONObject!
   name: String!
   title: String!
   updatedAt: DateTime!
@@ -410,7 +409,6 @@ type Comment {
   ): FileConnection!
   id: ID!
   issue: Issue!
-  metadata: JSONObject!
   updatedAt: DateTime!
   updatedBy: WorkspaceMember
 }
@@ -468,7 +466,6 @@ enum CountPrecision {
 input CreateAgentSkillInput {
   description: String!
   instructions: String!
-  metadata: JSONObject
   name: String!
   shared: Boolean! = false
   title: String!
@@ -477,23 +474,33 @@ input CreateAgentSkillInput {
 input CreateCommentInput {
   body: String!
   issueId: ID!
-  metadata: JSONObject
+}
+
+input CreateCustomFieldDefinitionInput {
+  description: String
+  key: String!
+  name: String!
+  ownerType: CustomFieldOwnerType!
+  position: String
+  readRoles: [WorkspaceRole!]
+  type: CustomFieldType!
+  validations: JSONObject
+  writeRoles: [WorkspaceRole!]
 }
 
 input CreateFileInput {
   alt: String
   filename: String
-  metadata: JSONObject
   originalSource: String!
 }
 
 input CreateIssueInput {
   assigneeId: ID
+  customFields: [CustomFieldValueInput!]
   description: String
 
   """Instant when the issue is due."""
   dueAt: DateTime
-  metadata: JSONObject
   priority: Int!
   projectId: ID
   stateId: ID!
@@ -503,13 +510,12 @@ input CreateIssueInput {
 input CreateLabelInput {
   color: String!
   description: String
-  metadata: JSONObject
   name: String!
 }
 
 input CreateProjectInput {
+  customFields: [CustomFieldValueInput!]
   description: String
-  metadata: JSONObject
   name: String!
 }
 
@@ -594,6 +600,103 @@ type CreateWorkspacePayload {
   id: ID!
 }
 
+type CustomField {
+  definition: CustomFieldDefinition!
+  definitionId: ID!
+  jsonValue: JSON
+  key: String!
+  type: CustomFieldType!
+}
+
+type CustomFieldDefinition {
+  createdAt: DateTime!
+  description: String
+  id: ID!
+  key: String!
+  name: String!
+  ownerType: CustomFieldOwnerType!
+  position: String
+  readRoles: [WorkspaceRole!]
+  type: CustomFieldType!
+  updatedAt: DateTime!
+  validations: JSONObject!
+  writeRoles: [WorkspaceRole!]
+}
+
+type CustomFieldDefinitionConnection {
+  """A list of edges."""
+  edges: [CustomFieldDefinitionEdge!]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+}
+
+"""
+An auto-generated type which holds one CustomFieldDefinition and a cursor during pagination.
+"""
+type CustomFieldDefinitionEdge {
+  """A cursor for use in pagination."""
+  cursor: String!
+
+  """The item at the end of CustomFieldDefinitionEdge."""
+  node: CustomFieldDefinition!
+}
+
+"""
+A filter for CustomFieldDefinition that accepts MongoDB query syntax.
+Supported fields: key, name, type, created_at, updated_at
+"""
+scalar CustomFieldDefinitionFilter
+
+"""Ordering options for customfielddefinition connections"""
+input CustomFieldDefinitionOrder {
+  """The ordering direction."""
+  direction: OrderDirection!
+
+  """The field to order customfielddefinitions by."""
+  field: CustomFieldDefinitionOrderField!
+}
+
+"""Properties by which customfielddefinition connections can be ordered."""
+enum CustomFieldDefinitionOrderField {
+  CREATED_AT
+  ID
+  KEY
+  NAME
+  POSITION
+  UPDATED_AT
+}
+
+enum CustomFieldOwnerType {
+  ISSUE
+  PROJECT
+}
+
+enum CustomFieldType {
+  BOOLEAN
+  DATE
+  DATETIME
+  DATETIME_LIST
+  DATE_LIST
+  DECIMAL
+  DECIMAL_LIST
+  INTEGER
+  INTEGER_LIST
+  JSON
+  MONEY
+  TEXT
+  TEXTAREA
+  TEXT_LIST
+  URL
+  URL_LIST
+}
+
+input CustomFieldValueInput {
+  definitionId: ID
+  key: String
+  value: String
+}
+
 """
 A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format.
 """
@@ -614,7 +717,6 @@ type File {
   filename: String!
   id: ID!
   isUsed: Boolean!
-  metadata: JSONObject!
   mimeType: String!
   size: Int!
   updatedAt: DateTime!
@@ -663,7 +765,12 @@ enum FileOrderField {
   ID
 }
 
-type Issue {
+interface HasCustomFields {
+  customField(key: String!): CustomField
+  customFields(keys: [String!]!): [CustomField]!
+}
+
+type Issue implements HasCustomFields {
   archivedAt: DateTime
   archivedBy: WorkspaceMember
   assignee: WorkspaceMember
@@ -699,6 +806,8 @@ type Issue {
   ): CommentConnection!
   createdAt: DateTime!
   createdBy: WorkspaceMember
+  customField(key: String!): CustomField
+  customFields(keys: [String!]!): [CustomField]!
   deletedAt: DateTime
   deletedBy: WorkspaceMember
   description: String
@@ -764,7 +873,6 @@ type Issue {
     """
     query: String
   ): IssueLabelConnection!
-  metadata: JSONObject!
   number: Int!
   position: String!
   priority: Int!
@@ -806,7 +914,6 @@ type IssueLabel {
   createdBy: WorkspaceMember
   description: String
   id: ID!
-  metadata: JSONObject!
   name: String!
   updatedAt: DateTime!
   updatedBy: WorkspaceMember
@@ -869,6 +976,11 @@ enum IssueOrderField {
 }
 
 """
+The `JSON` scalar type represents JSON values as specified by [ECMA-404](http://www.ecma-international.org/publications/files/ECMA-ST/ECMA-404.pdf).
+"""
+scalar JSON
+
+"""
 The `JSONObject` scalar type represents JSON objects as specified by [ECMA-404](http://www.ecma-international.org/publications/files/ECMA-ST/ECMA-404.pdf).
 """
 scalar JSONObject
@@ -899,6 +1011,7 @@ type Mutation {
   createAgentConversation: AgentConversation!
   createAgentSkill(input: CreateAgentSkillInput!): AgentSkill!
   createComment(input: CreateCommentInput!): Comment!
+  createCustomFieldDefinition(input: CreateCustomFieldDefinitionInput!): CustomFieldDefinition!
   createFile(input: CreateFileInput!): File!
   createIssue(input: CreateIssueInput!): Issue!
   createLabel(input: CreateLabelInput!): IssueLabel!
@@ -915,6 +1028,7 @@ type Mutation {
   deleteAgentSkill(id: ID!): ID!
   deleteComment(id: ID!): ID!
   deleteCurrentUser(input: AuthDeleteUserInput = {}): AuthDeleteUserResultType!
+  deleteCustomFieldDefinition(id: ID!): ID!
   deleteFile(id: ID!): ID!
   deleteIssue(id: ID!, permanentlyDelete: Boolean! = false): ID!
   deleteLabel(id: ID!): ID!
@@ -963,6 +1077,7 @@ type Mutation {
   updateAgentSkill(id: ID!, input: UpdateAgentSkillInput!): AgentSkill!
   updateComment(id: ID!, input: UpdateCommentInput!): Comment!
   updateCurrentUser(input: AuthUpdateUserInput!): Boolean!
+  updateCustomFieldDefinition(input: UpdateCustomFieldDefinitionInput!): CustomFieldDefinition!
   updateFile(id: ID!, input: UpdateFileInput!): File!
   updateIssue(id: ID!, input: UpdateIssueInput!): Issue!
   updateLabel(id: ID!, input: UpdateLabelInput!): IssueLabel!
@@ -1002,10 +1117,12 @@ type PasswordPolicy {
   minLength: Int!
 }
 
-type Project {
+type Project implements HasCustomFields {
   archivedAt: DateTime
   archivedBy: WorkspaceMember
   createdBy: WorkspaceMember
+  customField(key: String!): CustomField
+  customFields(keys: [String!]!): [CustomField]!
   deletedAt: DateTime
   deletedBy: WorkspaceMember
   description: String
@@ -1046,7 +1163,6 @@ type Project {
     """Match title, description, or issue number."""
     search: String
   ): IssueConnection!
-  metadata: JSONObject!
   name: String!
   updatedBy: WorkspaceMember
 }
@@ -1154,6 +1270,38 @@ type Query {
   currentUser: User
   currentWorkspace: Workspace
   currentWorkspaceMember: WorkspaceMember
+  customFieldDefinition(id: ID!): CustomFieldDefinition
+  customFieldDefinitions(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter customfielddefinitions using MongoDB query syntax."""
+    filter: CustomFieldDefinitionFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned customfielddefinitions."""
+    orderBy: CustomFieldDefinitionOrder
+    ownerType: CustomFieldOwnerType!
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `key`, `name`, `type`, `created_at`, `updated_at`
+    """
+    query: String
+  ): CustomFieldDefinitionConnection!
   file(id: ID!): File
   files(
     """Returns the elements that come after the specified cursor."""
@@ -1802,7 +1950,6 @@ type UnbanUserPayload {
 input UpdateAgentSkillInput {
   description: String
   instructions: String
-  metadata: JSONObject
   name: String
   shared: Boolean
   title: String
@@ -1810,22 +1957,31 @@ input UpdateAgentSkillInput {
 
 input UpdateCommentInput {
   body: String
-  metadata: JSONObject
+}
+
+input UpdateCustomFieldDefinitionInput {
+  description: String
+  id: ID!
+  key: String
+  name: String
+  position: String
+  readRoles: [WorkspaceRole!]
+  validations: JSONObject
+  writeRoles: [WorkspaceRole!]
 }
 
 input UpdateFileInput {
   alt: String
   filename: String
-  metadata: JSONObject
 }
 
 input UpdateIssueInput {
   assigneeId: ID
+  customFields: [CustomFieldValueInput!]
   description: String
 
   """Instant when the issue is due."""
   dueAt: DateTime
-  metadata: JSONObject
   priority: Int
   projectId: ID
   stateId: ID
@@ -1835,13 +1991,12 @@ input UpdateIssueInput {
 input UpdateLabelInput {
   color: String
   description: String
-  metadata: JSONObject
   name: String
 }
 
 input UpdateProjectInput {
+  customFields: [CustomFieldValueInput!]
   description: String
-  metadata: JSONObject
   name: String
 }
 
@@ -2120,8 +2275,10 @@ enum UserApiKeyOrderField {
 }
 
 enum UserApiKeyPermission {
+  ISSUE__MANAGE
   PROJECT_MANAGEMENT__READ
   PROJECT_MANAGEMENT__WRITE
+  PROJECT__MANAGE
   SESSION__READ
   SESSION__REVOKE
   SYSTEM_ACCOUNT_API_KEY__READ
@@ -2530,8 +2687,10 @@ enum WorkspaceApiKeyOrderField {
 }
 
 enum WorkspaceApiKeyPermission {
+  ISSUE__MANAGE
   PROJECT_MANAGEMENT__READ
   PROJECT_MANAGEMENT__WRITE
+  PROJECT__MANAGE
   WORKSPACE_API_KEY__READ
   WORKSPACE_API_KEY__WRITE
   WORKSPACE_MEMBER__INVITE
@@ -2776,8 +2935,10 @@ enum WorkspaceOrderField {
 }
 
 enum WorkspacePermission {
+  ISSUE__MANAGE
   PROJECT_MANAGEMENT__READ
   PROJECT_MANAGEMENT__WRITE
+  PROJECT__MANAGE
   WORKSPACE_API_KEY__READ
   WORKSPACE_API_KEY__WRITE
   WORKSPACE_MEMBER__INVITE

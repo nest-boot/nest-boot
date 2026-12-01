@@ -41,8 +41,8 @@ Call `createFile(input: { originalSource: resourceUrl, filename })` to create a
 workspace file, or supply a supported external HTTP(S) file URL as `originalSource`.
 Use `files(first: ...)` and `file(id: ...)` to browse the workspace file library.
 Select `File.isUsed` to check for references, or pass `used: false` to list unused files.
-`updateFile` changes the filename, alternative text or metadata. `deleteFile`
-removes a file after it has been removed from all issue and comment Markdown.
+`updateFile` changes the filename or alternative text. `deleteFile`
+removes a file after its Markdown references have been cleared.
 The schedule worker retries storage cleanup after an interrupted or failed deletion and removes files from deleted workspaces.
 Include `![Screenshot](resourceUrl)` in the `description` passed to
 `createIssue` or `updateIssue` to promote a temporary upload automatically.
@@ -82,8 +82,51 @@ Authors can edit their own comments. Members with permission to update the
 workspace can also delete comments. Comments can reference staged images in
 their Markdown body using the same upload flow as issue descriptions.
 
-Issue, Project, AgentConversation, AgentMessage, AgentMemory, AgentSkill, IssueLabel, and Comment have a non-null JSON
-`metadata` object. It defaults to `{}`. A supplied update replaces the object.
+## Custom fields
+
+Each workspace can define fields for `ISSUE` and `PROJECT` with
+`createCustomFieldDefinition`. Keys are scoped to the workspace and owner type.
+List definitions with `customFieldDefinitions(ownerType: ISSUE, first: 50)`. Use the required `ownerType` argument to select the resource type within the current workspace.
+Pass optional conditions on `key`, `name`, `type`, `created_at`, and `updated_at` together in `filter`, for example `filter: { key: "estimate", type: "integer" }`. The standard connection `query` argument also supports text search by key or name.
+Read definitions from `edges.node` and pass `pageInfo.endCursor` as `after` for the next page. The default order is position, then ID.
+Creating, updating, and deleting a definition requires `manage` on its owner
+resource type in the selected workspace. The grant must cover all records and fields
+of that type. A higher-priority restriction on `manage` prevents definition changes.
+The example grants `issue:manage` and `project:manage` to workspace owners and admins by default.
+Field definitions accept nullable `readRoles` and `writeRoles` lists of `WorkspaceRole`.
+Omitting a list on update preserves it, `null` clears the role restriction, and `[]` grants no roles.
+Only currently registered roles appear in these lists or grant access. Removing the last listed role leaves an empty list. Registering the same role name again restores its stored grants.
+When both lists are set, `writeRoles` must be a subset of `readRoles` after applying the patch.
+Reading a value requires read access to the resource instance and a matching role when `readRoles` is set.
+Setting or clearing a value also requires create or update access to that instance and a matching role when `writeRoles` is set.
+For example, `writeRoles: [OWNER, ADMIN]` allows other members to read the value.
+An unreadable value resolves to `null`. A denied write rejects the entire mutation.
+Required fields use `null` for both role lists so service accounts granted both read and create access to the resource can initialize them. Required text and list fields need a nonempty value. Numeric zero and boolean false are valid.
+For `TEXT` and `TEXT_LIST`, choose either `options` for a dropdown or `regex` for free-text input. Supplying both rejects the definition.
+The Issue and Project creation forms load the selected workspace’s definitions and submit the supplied values with the resource.
+
+Pass `customFields: [{ key, value }]` on the resource’s create or update mutation.
+Updates patch the supplied keys. Omit the list to keep existing values, or pass
+`value: null` to clear an optional field. Read a value with `customField(key: ...)`
+or several values with `customFields(keys: ...)`. Both check read access to the
+specific resource in the selected workspace and apply each field definition’s role policy.
+Deleting a definition marks it with `deletedAt` and immediately hides its values.
+The same key can be reused immediately. The hourly worker removes values by the old
+definition ID, including values on soft-deleted owners, then deletes the definition.
+PostgreSQL enforces the worker role’s permissions and row-level security policies.
+The worker needs access to deleted definitions and every matching owner row.
+Removing a `forFeature` registration pauses cleanup for that owner type. Registering
+it again resumes cleanup. When permanently retiring an owner type, clean up its
+definitions and values in the application migration.
+Batch reads charge one point per requested key (at least one point for an empty list),
+plus the cost of selected child fields.
+
+Field limits follow [Shopify metafield limits](https://shopify.dev/docs/apps/build/metafields/metafield-limits).
+Text fields accept 64 KiB of UTF-8, URLs 2 KiB, and serialized JSON 128 KiB. JSON fields allow up to 32 nested objects or arrays, counting the root container as level 1. Write individual values as GraphQL `String`: send text, dates and URLs directly, numbers and booleans in their JSON spelling (for example `"0"` and `"false"`), and JSON, money and lists as JSON-encoded strings. On reads, select `jsonValue` to get the typed value. For example, a text field returns a plain string, and a boolean field returns `true` or `false`. An unset field returns `jsonValue: null`.
+A JSON number must round-trip through the API without changing its decimal value. Send precision-sensitive numbers as JSON strings when necessary.
+Lists allow up to 128 items and 2 MiB of UTF-8 JSON input, with the scalar limit applied to each item.
+Integers use JavaScript’s safe integer range. Decimal fields use JSON numbers with at most
+13 integer digits and 9 fractional digits, subject to JavaScript number precision.
 
 ## Workspace assistant
 
@@ -324,7 +367,7 @@ row in the same transaction as the insert. The displayed number starts at
 The example has two migrations:
 
 1. `Migration00000000000000_Initial`: installs `uuid-ossp` and `pgcrypto` in `extensions`, creates request roles and schema grants, and sets default privileges for future public tables, functions and sequences.
-2. `Migration20261124033228_ProjectManagementSchema`: generated by MikroORM from the current Auth, WorkflowState, Issue, IssueSequence, Project, AgentConversation, AgentMessage, AgentMemory, AgentSkill, IssueLabel, IssueLabelAssignment, Comment, File, FileDeletion and FileReference entities. It creates tables, indexes, foreign-key cascades, check constraints, RLS policies, and file cleanup triggers.
+2. `Migration20261124033228_ProjectManagementSchema`: generated by MikroORM from the current Auth, WorkflowState, Issue, IssueSequence, Project, CustomFieldDefinition, AgentConversation, AgentMessage, AgentMemory, AgentSkill, IssueLabel, IssueLabelAssignment, Comment, File, FileDeletion and FileReference entities. It creates tables, indexes, foreign-key cascades, check constraints, RLS policies, and file cleanup triggers.
 
 `database migration create` generates subsequent schema changes from metadata and the
 committed snapshot. Handwritten SQL should remain in dedicated migrations.

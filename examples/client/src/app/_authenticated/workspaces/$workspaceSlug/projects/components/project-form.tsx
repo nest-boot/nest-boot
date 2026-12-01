@@ -7,6 +7,8 @@ import { Input } from "@/components/thread-ui/input";
 import { Textarea } from "@/components/thread-ui/textarea";
 import { FieldLegend, FieldSet } from "@/components/ui/field";
 import { graphql } from "@/gql";
+import { CustomFieldInputs } from "../../components/custom-field-inputs";
+import { useCustomFieldForm } from "../../hooks/use-custom-field-form";
 import {
   formValue,
   useFormRequest,
@@ -42,6 +44,7 @@ export function ProjectForm({
   const { t } = useTranslation(["project", "common"]);
   const workspace = useSelectedWorkspaceContext();
   const context = workspaceRequest(workspace.slug);
+  const fields = useCustomFieldForm(workspace.slug, "PROJECT", !!project);
   const [create] = useMutation(createProject, { context });
   const [update] = useMutation(updateProject, { context });
   const { pending, failed, submit } = useFormRequest();
@@ -59,7 +62,13 @@ export function ProjectForm({
             await update({ variables: { id: project.id, input } });
             await onSaved(project.id);
           } else {
-            const { data: created } = await create({ variables: { input } });
+            const customFields = fields.validateAndCollectValues(data);
+            if (!customFields) return;
+            const { data: created } = await create({
+              variables: {
+                input: { ...input, customFields },
+              },
+            });
             if (created) await onSaved(created.createProject.id);
           }
         })
@@ -87,6 +96,7 @@ export function ProjectForm({
               defaultValue={project?.description ?? ""}
             />
           </FormLayoutItem>
+          {!project && <CustomFieldInputs fields={fields} />}
           <FormLayoutItem>
             {failed && (
               <p role="alert">
@@ -94,7 +104,7 @@ export function ProjectForm({
               </p>
             )}
             <div className="flex gap-2">
-              <Button type="submit">
+              <Button type="submit" disabled={!fields.ready}>
                 {project ? t("common:action.save") : t("create_project")}
               </Button>
               <Button type="button" variant="outline" onClick={onCancel}>

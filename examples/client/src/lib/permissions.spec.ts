@@ -43,6 +43,8 @@ describe("permission options", () => {
   it("exposes the workspace permission catalog", () => {
     expect(workspacePermissionValues).toEqual(
       [
+        "ISSUE__MANAGE",
+        "PROJECT__MANAGE",
         "PROJECT_MANAGEMENT__READ",
         "PROJECT_MANAGEMENT__WRITE",
         "WORKSPACE__READ",

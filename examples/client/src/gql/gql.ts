@@ -73,6 +73,7 @@ type Documents = {
   "\n  mutation SaveWorkspaceFile($input: CreateFileInput!) {\n    createFile(input: $input) {\n      id\n    }\n  }\n": typeof types.SaveWorkspaceFileDocument;
   "\n  mutation UpdateWorkspaceFile($id: ID!, $input: UpdateFileInput!) {\n    updateFile(id: $id, input: $input) {\n      id\n    }\n  }\n": typeof types.UpdateWorkspaceFileDocument;
   "\n  mutation DeleteWorkspaceFile($id: ID!) {\n    deleteFile(id: $id)\n  }\n": typeof types.DeleteWorkspaceFileDocument;
+  "\n  query CreateFormCustomFields(\n    $ownerType: CustomFieldOwnerType!\n    $first: Int!\n    $after: String\n  ) {\n    customFieldDefinitions(\n      ownerType: $ownerType\n      first: $first\n      after: $after\n    ) {\n      edges {\n        node {\n          id\n          name\n          description\n          type\n          validations\n          readRoles\n          writeRoles\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": typeof types.CreateFormCustomFieldsDocument;
   "\n  query IssueComments($issueId: ID!, $after: String, $showFiles: Boolean!) {\n    issue(id: $issueId) {\n      id\n      comments(first: 15, after: $after) {\n        edges {\n          node {\n            id\n            body\n            createdAt\n            createdBy {\n              id\n              name\n            }\n            files(first: 20) @include(if: $showFiles) {\n              edges {\n                node {\n                  id\n                  filename\n                  url\n                }\n              }\n            }\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n": typeof types.IssueCommentsDocument;
   "\n  mutation PostIssueComment($input: CreateCommentInput!) {\n    createComment(input: $input) {\n      id\n    }\n  }\n": typeof types.PostIssueCommentDocument;
   "\n  mutation EditIssueComment($id: ID!, $input: UpdateCommentInput!) {\n    updateComment(id: $id, input: $input) {\n      id\n    }\n  }\n": typeof types.EditIssueCommentDocument;
@@ -277,6 +278,8 @@ const documents: Documents = {
     types.UpdateWorkspaceFileDocument,
   "\n  mutation DeleteWorkspaceFile($id: ID!) {\n    deleteFile(id: $id)\n  }\n":
     types.DeleteWorkspaceFileDocument,
+  "\n  query CreateFormCustomFields(\n    $ownerType: CustomFieldOwnerType!\n    $first: Int!\n    $after: String\n  ) {\n    customFieldDefinitions(\n      ownerType: $ownerType\n      first: $first\n      after: $after\n    ) {\n      edges {\n        node {\n          id\n          name\n          description\n          type\n          validations\n          readRoles\n          writeRoles\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n":
+    types.CreateFormCustomFieldsDocument,
   "\n  query IssueComments($issueId: ID!, $after: String, $showFiles: Boolean!) {\n    issue(id: $issueId) {\n      id\n      comments(first: 15, after: $after) {\n        edges {\n          node {\n            id\n            body\n            createdAt\n            createdBy {\n              id\n              name\n            }\n            files(first: 20) @include(if: $showFiles) {\n              edges {\n                node {\n                  id\n                  filename\n                  url\n                }\n              }\n            }\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n":
     types.IssueCommentsDocument,
   "\n  mutation PostIssueComment($input: CreateCommentInput!) {\n    createComment(input: $input) {\n      id\n    }\n  }\n":
@@ -815,6 +818,12 @@ export function graphql(
 export function graphql(
   source: "\n  mutation DeleteWorkspaceFile($id: ID!) {\n    deleteFile(id: $id)\n  }\n",
 ): (typeof documents)["\n  mutation DeleteWorkspaceFile($id: ID!) {\n    deleteFile(id: $id)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  query CreateFormCustomFields(\n    $ownerType: CustomFieldOwnerType!\n    $first: Int!\n    $after: String\n  ) {\n    customFieldDefinitions(\n      ownerType: $ownerType\n      first: $first\n      after: $after\n    ) {\n      edges {\n        node {\n          id\n          name\n          description\n          type\n          validations\n          readRoles\n          writeRoles\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n",
+): (typeof documents)["\n  query CreateFormCustomFields(\n    $ownerType: CustomFieldOwnerType!\n    $first: Int!\n    $after: String\n  ) {\n    customFieldDefinitions(\n      ownerType: $ownerType\n      first: $first\n      after: $after\n    ) {\n      edges {\n        node {\n          id\n          name\n          description\n          type\n          validations\n          readRoles\n          writeRoles\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

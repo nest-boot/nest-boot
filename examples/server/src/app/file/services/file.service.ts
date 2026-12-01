@@ -167,6 +167,7 @@ export class FileService {
     authorize('update', File);
     return await this.em.transactional(async (em) => {
       const file = await this.findForWrite(em, current.id, id);
+      authorize('update', file);
       return em.assign(
         file,
         { ...input, updatedBy: getAuditActor(this.authContext) },
@@ -218,7 +219,9 @@ export class FileService {
   ): Promise<T> {
     const uploadedKeys: string[] = [];
     try {
-      return await this.em.transactional((em) => write(em, uploadedKeys));
+      return await this.em.transactional((em) => write(em, uploadedKeys), {
+        clear: true,
+      });
     } catch (error) {
       if (uploadedKeys.length) {
         await this.storageService.deleteFile(uploadedKeys).catch(() => {
@@ -266,7 +269,6 @@ export class FileService {
       mimeType: mimeType?.length ? mimeType : 'application/octet-stream',
       size: stat.size,
       alt: input.alt ?? null,
-      metadata: input.metadata ?? {},
       createdBy: actor,
       updatedBy: actor,
     });

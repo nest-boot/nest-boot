@@ -48,6 +48,7 @@
     "@nest-boot/auth": "workspace:^",
     "@nest-boot/command": "workspace:^",
     "@nest-boot/crypt": "workspace:^",
+    "@nest-boot/custom-field": "workspace:^",
     "@nest-boot/database": "workspace:^",
     "@nest-boot/graphql": "workspace:^",
     "@nest-boot/graphql-connection": "workspace:^",

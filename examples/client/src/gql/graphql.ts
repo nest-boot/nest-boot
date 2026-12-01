@@ -52,6 +52,11 @@ export type Scalars = {
    * Supported fields: createdAt
    */
   CommentFilter: { input: any; output: any };
+  /**
+   * A filter for CustomFieldDefinition that accepts MongoDB query syntax.
+   * Supported fields: key, name, type, created_at, updated_at
+   */
+  CustomFieldDefinitionFilter: { input: any; output: any };
   /** A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format. */
   DateTime: { input: any; output: any };
   /**
@@ -69,6 +74,8 @@ export type Scalars = {
    * Supported fields: name
    */
   IssueLabelFilter: { input: any; output: any };
+  /** The `JSON` scalar type represents JSON values as specified by [ECMA-404](http://www.ecma-international.org/publications/files/ECMA-ST/ECMA-404.pdf). */
+  JSON: { input: unknown; output: unknown };
   /** The `JSONObject` scalar type represents JSON objects as specified by [ECMA-404](http://www.ecma-international.org/publications/files/ECMA-ST/ECMA-404.pdf). */
   JSONObject: {
     input: Record<string, unknown>;
@@ -293,7 +300,6 @@ export type AgentSkill = {
   id: Scalars["ID"]["output"];
   instructions: Scalars["String"]["output"];
   member?: Maybe<WorkspaceMember>;
-  metadata: Scalars["JSONObject"]["output"];
   name: Scalars["String"]["output"];
   title: Scalars["String"]["output"];
   updatedAt: Scalars["DateTime"]["output"];
@@ -483,7 +489,6 @@ export type Comment = {
   files: FileConnection;
   id: Scalars["ID"]["output"];
   issue: Issue;
-  metadata: Scalars["JSONObject"]["output"];
   updatedAt: Scalars["DateTime"]["output"];
   updatedBy?: Maybe<WorkspaceMember>;
 };
@@ -547,7 +552,6 @@ export type CountPrecision =
 export type CreateAgentSkillInput = {
   description: Scalars["String"]["input"];
   instructions: Scalars["String"]["input"];
-  metadata?: InputMaybe<Scalars["JSONObject"]["input"]>;
   name: Scalars["String"]["input"];
   shared?: Scalars["Boolean"]["input"];
   title: Scalars["String"]["input"];
@@ -556,22 +560,32 @@ export type CreateAgentSkillInput = {
 export type CreateCommentInput = {
   body: Scalars["String"]["input"];
   issueId: Scalars["ID"]["input"];
-  metadata?: InputMaybe<Scalars["JSONObject"]["input"]>;
+};
+
+export type CreateCustomFieldDefinitionInput = {
+  description?: InputMaybe<Scalars["String"]["input"]>;
+  key: Scalars["String"]["input"];
+  name: Scalars["String"]["input"];
+  ownerType: CustomFieldOwnerType;
+  position?: InputMaybe<Scalars["String"]["input"]>;
+  readRoles?: InputMaybe<Array<WorkspaceRole>>;
+  type: CustomFieldType;
+  validations?: InputMaybe<Scalars["JSONObject"]["input"]>;
+  writeRoles?: InputMaybe<Array<WorkspaceRole>>;
 };
 
 export type CreateFileInput = {
   alt?: InputMaybe<Scalars["String"]["input"]>;
   filename?: InputMaybe<Scalars["String"]["input"]>;
-  metadata?: InputMaybe<Scalars["JSONObject"]["input"]>;
   originalSource: Scalars["String"]["input"];
 };
 
 export type CreateIssueInput = {
   assigneeId?: InputMaybe<Scalars["ID"]["input"]>;
+  customFields?: InputMaybe<Array<CustomFieldValueInput>>;
   description?: InputMaybe<Scalars["String"]["input"]>;
   /** Instant when the issue is due. */
   dueAt?: InputMaybe<Scalars["DateTime"]["input"]>;
-  metadata?: InputMaybe<Scalars["JSONObject"]["input"]>;
   priority: Scalars["Int"]["input"];
   projectId?: InputMaybe<Scalars["ID"]["input"]>;
   stateId: Scalars["ID"]["input"];
@@ -581,13 +595,12 @@ export type CreateIssueInput = {
 export type CreateLabelInput = {
   color: Scalars["String"]["input"];
   description?: InputMaybe<Scalars["String"]["input"]>;
-  metadata?: InputMaybe<Scalars["JSONObject"]["input"]>;
   name: Scalars["String"]["input"];
 };
 
 export type CreateProjectInput = {
+  customFields?: InputMaybe<Array<CustomFieldValueInput>>;
   description?: InputMaybe<Scalars["String"]["input"]>;
-  metadata?: InputMaybe<Scalars["JSONObject"]["input"]>;
   name: Scalars["String"]["input"];
 };
 
@@ -678,6 +691,102 @@ export type CreateWorkspacePayload = {
   id: Scalars["ID"]["output"];
 };
 
+export type CustomField = {
+  __typename?: "CustomField";
+  definition: CustomFieldDefinition;
+  definitionId: Scalars["ID"]["output"];
+  jsonValue?: Maybe<Scalars["JSON"]["output"]>;
+  key: Scalars["String"]["output"];
+  type: CustomFieldType;
+};
+
+export type CustomFieldDefinition = {
+  __typename?: "CustomFieldDefinition";
+  createdAt: Scalars["DateTime"]["output"];
+  description?: Maybe<Scalars["String"]["output"]>;
+  id: Scalars["ID"]["output"];
+  key: Scalars["String"]["output"];
+  name: Scalars["String"]["output"];
+  ownerType: CustomFieldOwnerType;
+  position?: Maybe<Scalars["String"]["output"]>;
+  readRoles?: Maybe<Array<WorkspaceRole>>;
+  type: CustomFieldType;
+  updatedAt: Scalars["DateTime"]["output"];
+  validations: Scalars["JSONObject"]["output"];
+  writeRoles?: Maybe<Array<WorkspaceRole>>;
+};
+
+export type CustomFieldDefinitionConnection = {
+  __typename?: "CustomFieldDefinitionConnection";
+  /** A list of edges. */
+  edges: Array<CustomFieldDefinitionEdge>;
+  /** Information to aid in pagination. */
+  pageInfo: PageInfo;
+};
+
+/** An auto-generated type which holds one CustomFieldDefinition and a cursor during pagination. */
+export type CustomFieldDefinitionEdge = {
+  __typename?: "CustomFieldDefinitionEdge";
+  /** A cursor for use in pagination. */
+  cursor: Scalars["String"]["output"];
+  /** The item at the end of CustomFieldDefinitionEdge. */
+  node: CustomFieldDefinition;
+};
+
+/** Ordering options for customfielddefinition connections */
+export type CustomFieldDefinitionOrder = {
+  /** The ordering direction. */
+  direction: OrderDirection;
+  /** The field to order customfielddefinitions by. */
+  field: CustomFieldDefinitionOrderField;
+};
+
+/** Properties by which customfielddefinition connections can be ordered. */
+export const CustomFieldDefinitionOrderField = {
+  CREATED_AT: "CREATED_AT",
+  ID: "ID",
+  KEY: "KEY",
+  NAME: "NAME",
+  POSITION: "POSITION",
+  UPDATED_AT: "UPDATED_AT",
+} as const;
+
+export type CustomFieldDefinitionOrderField =
+  (typeof CustomFieldDefinitionOrderField)[keyof typeof CustomFieldDefinitionOrderField];
+export const CustomFieldOwnerType = {
+  ISSUE: "ISSUE",
+  PROJECT: "PROJECT",
+} as const;
+
+export type CustomFieldOwnerType =
+  (typeof CustomFieldOwnerType)[keyof typeof CustomFieldOwnerType];
+export const CustomFieldType = {
+  BOOLEAN: "BOOLEAN",
+  DATE: "DATE",
+  DATETIME: "DATETIME",
+  DATETIME_LIST: "DATETIME_LIST",
+  DATE_LIST: "DATE_LIST",
+  DECIMAL: "DECIMAL",
+  DECIMAL_LIST: "DECIMAL_LIST",
+  INTEGER: "INTEGER",
+  INTEGER_LIST: "INTEGER_LIST",
+  JSON: "JSON",
+  MONEY: "MONEY",
+  TEXT: "TEXT",
+  TEXTAREA: "TEXTAREA",
+  TEXT_LIST: "TEXT_LIST",
+  URL: "URL",
+  URL_LIST: "URL_LIST",
+} as const;
+
+export type CustomFieldType =
+  (typeof CustomFieldType)[keyof typeof CustomFieldType];
+export type CustomFieldValueInput = {
+  definitionId?: InputMaybe<Scalars["ID"]["input"]>;
+  key?: InputMaybe<Scalars["String"]["input"]>;
+  value?: InputMaybe<Scalars["String"]["input"]>;
+};
+
 export type DeleteUserPayload = {
   __typename?: "DeleteUserPayload";
   id: Scalars["ID"]["output"];
@@ -696,7 +805,6 @@ export type File = {
   filename: Scalars["String"]["output"];
   id: Scalars["ID"]["output"];
   isUsed: Scalars["Boolean"]["output"];
-  metadata: Scalars["JSONObject"]["output"];
   mimeType: Scalars["String"]["output"];
   size: Scalars["Int"]["output"];
   updatedAt: Scalars["DateTime"]["output"];
@@ -738,7 +846,20 @@ export const FileOrderField = {
 
 export type FileOrderField =
   (typeof FileOrderField)[keyof typeof FileOrderField];
-export type Issue = {
+export type HasCustomFields = {
+  customField?: Maybe<CustomField>;
+  customFields: Array<Maybe<CustomField>>;
+};
+
+export type HasCustomFieldsCustomFieldArgs = {
+  key: Scalars["String"]["input"];
+};
+
+export type HasCustomFieldsCustomFieldsArgs = {
+  keys: Array<Scalars["String"]["input"]>;
+};
+
+export type Issue = HasCustomFields & {
   __typename?: "Issue";
   archivedAt?: Maybe<Scalars["DateTime"]["output"]>;
   archivedBy?: Maybe<WorkspaceMember>;
@@ -746,6 +867,8 @@ export type Issue = {
   comments: CommentConnection;
   createdAt: Scalars["DateTime"]["output"];
   createdBy?: Maybe<WorkspaceMember>;
+  customField?: Maybe<CustomField>;
+  customFields: Array<Maybe<CustomField>>;
   deletedAt?: Maybe<Scalars["DateTime"]["output"]>;
   deletedBy?: Maybe<WorkspaceMember>;
   description?: Maybe<Scalars["String"]["output"]>;
@@ -753,7 +876,6 @@ export type Issue = {
   files: FileConnection;
   id: Scalars["ID"]["output"];
   labels: IssueLabelConnection;
-  metadata: Scalars["JSONObject"]["output"];
   number: Scalars["Int"]["output"];
   position: Scalars["String"]["output"];
   priority: Scalars["Int"]["output"];
@@ -772,6 +894,14 @@ export type IssueCommentsArgs = {
   last?: InputMaybe<Scalars["Int"]["input"]>;
   orderBy?: InputMaybe<CommentOrder>;
   query?: InputMaybe<Scalars["String"]["input"]>;
+};
+
+export type IssueCustomFieldArgs = {
+  key: Scalars["String"]["input"];
+};
+
+export type IssueCustomFieldsArgs = {
+  keys: Array<Scalars["String"]["input"]>;
 };
 
 export type IssueFilesArgs = {
@@ -818,7 +948,6 @@ export type IssueLabel = {
   createdBy?: Maybe<WorkspaceMember>;
   description?: Maybe<Scalars["String"]["output"]>;
   id: Scalars["ID"]["output"];
-  metadata: Scalars["JSONObject"]["output"];
   name: Scalars["String"]["output"];
   updatedAt: Scalars["DateTime"]["output"];
   updatedBy?: Maybe<WorkspaceMember>;
@@ -902,6 +1031,7 @@ export type Mutation = {
   createAgentConversation: AgentConversation;
   createAgentSkill: AgentSkill;
   createComment: Comment;
+  createCustomFieldDefinition: CustomFieldDefinition;
   createFile: File;
   createIssue: Issue;
   createLabel: IssueLabel;
@@ -918,6 +1048,7 @@ export type Mutation = {
   deleteAgentSkill: Scalars["ID"]["output"];
   deleteComment: Scalars["ID"]["output"];
   deleteCurrentUser: AuthDeleteUserResultType;
+  deleteCustomFieldDefinition: Scalars["ID"]["output"];
   deleteFile: Scalars["ID"]["output"];
   deleteIssue: Scalars["ID"]["output"];
   deleteLabel: Scalars["ID"]["output"];
@@ -966,6 +1097,7 @@ export type Mutation = {
   updateAgentSkill: AgentSkill;
   updateComment: Comment;
   updateCurrentUser: Scalars["Boolean"]["output"];
+  updateCustomFieldDefinition: CustomFieldDefinition;
   updateFile: File;
   updateIssue: Issue;
   updateLabel: IssueLabel;
@@ -1020,6 +1152,10 @@ export type MutationCreateAgentSkillArgs = {
 
 export type MutationCreateCommentArgs = {
   input: CreateCommentInput;
+};
+
+export type MutationCreateCustomFieldDefinitionArgs = {
+  input: CreateCustomFieldDefinitionInput;
 };
 
 export type MutationCreateFileArgs = {
@@ -1084,6 +1220,10 @@ export type MutationDeleteCommentArgs = {
 
 export type MutationDeleteCurrentUserArgs = {
   input?: InputMaybe<AuthDeleteUserInput>;
+};
+
+export type MutationDeleteCustomFieldDefinitionArgs = {
+  id: Scalars["ID"]["input"];
 };
 
 export type MutationDeleteFileArgs = {
@@ -1269,6 +1409,10 @@ export type MutationUpdateCurrentUserArgs = {
   input: AuthUpdateUserInput;
 };
 
+export type MutationUpdateCustomFieldDefinitionArgs = {
+  input: UpdateCustomFieldDefinitionInput;
+};
+
 export type MutationUpdateFileArgs = {
   id: Scalars["ID"]["input"];
   input: UpdateFileInput;
@@ -1358,19 +1502,28 @@ export type PasswordPolicy = {
   minLength: Scalars["Int"]["output"];
 };
 
-export type Project = {
+export type Project = HasCustomFields & {
   __typename?: "Project";
   archivedAt?: Maybe<Scalars["DateTime"]["output"]>;
   archivedBy?: Maybe<WorkspaceMember>;
   createdBy?: Maybe<WorkspaceMember>;
+  customField?: Maybe<CustomField>;
+  customFields: Array<Maybe<CustomField>>;
   deletedAt?: Maybe<Scalars["DateTime"]["output"]>;
   deletedBy?: Maybe<WorkspaceMember>;
   description?: Maybe<Scalars["String"]["output"]>;
   id: Scalars["ID"]["output"];
   issues: IssueConnection;
-  metadata: Scalars["JSONObject"]["output"];
   name: Scalars["String"]["output"];
   updatedBy?: Maybe<WorkspaceMember>;
+};
+
+export type ProjectCustomFieldArgs = {
+  key: Scalars["String"]["input"];
+};
+
+export type ProjectCustomFieldsArgs = {
+  keys: Array<Scalars["String"]["input"]>;
 };
 
 export type ProjectIssuesArgs = {
@@ -1432,6 +1585,8 @@ export type Query = {
   currentUser?: Maybe<User>;
   currentWorkspace?: Maybe<Workspace>;
   currentWorkspaceMember?: Maybe<WorkspaceMember>;
+  customFieldDefinition?: Maybe<CustomFieldDefinition>;
+  customFieldDefinitions: CustomFieldDefinitionConnection;
   file?: Maybe<File>;
   files: FileConnection;
   issue: Issue;
@@ -1500,6 +1655,21 @@ export type QueryAgentSkillsArgs = {
 
 export type QueryCommentArgs = {
   id: Scalars["ID"]["input"];
+};
+
+export type QueryCustomFieldDefinitionArgs = {
+  id: Scalars["ID"]["input"];
+};
+
+export type QueryCustomFieldDefinitionsArgs = {
+  after?: InputMaybe<Scalars["String"]["input"]>;
+  before?: InputMaybe<Scalars["String"]["input"]>;
+  filter?: InputMaybe<Scalars["CustomFieldDefinitionFilter"]["input"]>;
+  first?: InputMaybe<Scalars["Int"]["input"]>;
+  last?: InputMaybe<Scalars["Int"]["input"]>;
+  orderBy?: InputMaybe<CustomFieldDefinitionOrder>;
+  ownerType: CustomFieldOwnerType;
+  query?: InputMaybe<Scalars["String"]["input"]>;
 };
 
 export type QueryFileArgs = {
@@ -1954,7 +2124,6 @@ export type UnbanUserPayload = {
 export type UpdateAgentSkillInput = {
   description?: InputMaybe<Scalars["String"]["input"]>;
   instructions?: InputMaybe<Scalars["String"]["input"]>;
-  metadata?: InputMaybe<Scalars["JSONObject"]["input"]>;
   name?: InputMaybe<Scalars["String"]["input"]>;
   shared?: InputMaybe<Scalars["Boolean"]["input"]>;
   title?: InputMaybe<Scalars["String"]["input"]>;
@@ -1962,21 +2131,30 @@ export type UpdateAgentSkillInput = {
 
 export type UpdateCommentInput = {
   body?: InputMaybe<Scalars["String"]["input"]>;
-  metadata?: InputMaybe<Scalars["JSONObject"]["input"]>;
+};
+
+export type UpdateCustomFieldDefinitionInput = {
+  description?: InputMaybe<Scalars["String"]["input"]>;
+  id: Scalars["ID"]["input"];
+  key?: InputMaybe<Scalars["String"]["input"]>;
+  name?: InputMaybe<Scalars["String"]["input"]>;
+  position?: InputMaybe<Scalars["String"]["input"]>;
+  readRoles?: InputMaybe<Array<WorkspaceRole>>;
+  validations?: InputMaybe<Scalars["JSONObject"]["input"]>;
+  writeRoles?: InputMaybe<Array<WorkspaceRole>>;
 };
 
 export type UpdateFileInput = {
   alt?: InputMaybe<Scalars["String"]["input"]>;
   filename?: InputMaybe<Scalars["String"]["input"]>;
-  metadata?: InputMaybe<Scalars["JSONObject"]["input"]>;
 };
 
 export type UpdateIssueInput = {
   assigneeId?: InputMaybe<Scalars["ID"]["input"]>;
+  customFields?: InputMaybe<Array<CustomFieldValueInput>>;
   description?: InputMaybe<Scalars["String"]["input"]>;
   /** Instant when the issue is due. */
   dueAt?: InputMaybe<Scalars["DateTime"]["input"]>;
-  metadata?: InputMaybe<Scalars["JSONObject"]["input"]>;
   priority?: InputMaybe<Scalars["Int"]["input"]>;
   projectId?: InputMaybe<Scalars["ID"]["input"]>;
   stateId?: InputMaybe<Scalars["ID"]["input"]>;
@@ -1986,13 +2164,12 @@ export type UpdateIssueInput = {
 export type UpdateLabelInput = {
   color?: InputMaybe<Scalars["String"]["input"]>;
   description?: InputMaybe<Scalars["String"]["input"]>;
-  metadata?: InputMaybe<Scalars["JSONObject"]["input"]>;
   name?: InputMaybe<Scalars["String"]["input"]>;
 };
 
 export type UpdateProjectInput = {
+  customFields?: InputMaybe<Array<CustomFieldValueInput>>;
   description?: InputMaybe<Scalars["String"]["input"]>;
-  metadata?: InputMaybe<Scalars["JSONObject"]["input"]>;
   name?: InputMaybe<Scalars["String"]["input"]>;
 };
 
@@ -2186,8 +2363,10 @@ export const UserApiKeyOrderField = {
 export type UserApiKeyOrderField =
   (typeof UserApiKeyOrderField)[keyof typeof UserApiKeyOrderField];
 export const UserApiKeyPermission = {
+  ISSUE__MANAGE: "ISSUE__MANAGE",
   PROJECT_MANAGEMENT__READ: "PROJECT_MANAGEMENT__READ",
   PROJECT_MANAGEMENT__WRITE: "PROJECT_MANAGEMENT__WRITE",
+  PROJECT__MANAGE: "PROJECT__MANAGE",
   SESSION__READ: "SESSION__READ",
   SESSION__REVOKE: "SESSION__REVOKE",
   SYSTEM_ACCOUNT_API_KEY__READ: "SYSTEM_ACCOUNT_API_KEY__READ",
@@ -2501,8 +2680,10 @@ export const WorkspaceApiKeyOrderField = {
 export type WorkspaceApiKeyOrderField =
   (typeof WorkspaceApiKeyOrderField)[keyof typeof WorkspaceApiKeyOrderField];
 export const WorkspaceApiKeyPermission = {
+  ISSUE__MANAGE: "ISSUE__MANAGE",
   PROJECT_MANAGEMENT__READ: "PROJECT_MANAGEMENT__READ",
   PROJECT_MANAGEMENT__WRITE: "PROJECT_MANAGEMENT__WRITE",
+  PROJECT__MANAGE: "PROJECT__MANAGE",
   WORKSPACE_API_KEY__READ: "WORKSPACE_API_KEY__READ",
   WORKSPACE_API_KEY__WRITE: "WORKSPACE_API_KEY__WRITE",
   WORKSPACE_MEMBER__INVITE: "WORKSPACE_MEMBER__INVITE",
@@ -2699,8 +2880,10 @@ export const WorkspaceOrderField = {
 export type WorkspaceOrderField =
   (typeof WorkspaceOrderField)[keyof typeof WorkspaceOrderField];
 export const WorkspacePermission = {
+  ISSUE__MANAGE: "ISSUE__MANAGE",
   PROJECT_MANAGEMENT__READ: "PROJECT_MANAGEMENT__READ",
   PROJECT_MANAGEMENT__WRITE: "PROJECT_MANAGEMENT__WRITE",
+  PROJECT__MANAGE: "PROJECT__MANAGE",
   WORKSPACE_API_KEY__READ: "WORKSPACE_API_KEY__READ",
   WORKSPACE_API_KEY__WRITE: "WORKSPACE_API_KEY__WRITE",
   WORKSPACE_MEMBER__INVITE: "WORKSPACE_MEMBER__INVITE",
@@ -3907,6 +4090,37 @@ export type DeleteWorkspaceFileMutationVariables = Exact<{
 export type DeleteWorkspaceFileMutation = {
   __typename?: "Mutation";
   deleteFile: string;
+};
+
+export type CreateFormCustomFieldsQueryVariables = Exact<{
+  ownerType: CustomFieldOwnerType;
+  first: Scalars["Int"]["input"];
+  after?: InputMaybe<Scalars["String"]["input"]>;
+}>;
+
+export type CreateFormCustomFieldsQuery = {
+  __typename?: "Query";
+  customFieldDefinitions: {
+    __typename?: "CustomFieldDefinitionConnection";
+    edges: Array<{
+      __typename?: "CustomFieldDefinitionEdge";
+      node: {
+        __typename?: "CustomFieldDefinition";
+        id: string;
+        name: string;
+        description?: string | null;
+        type: CustomFieldType;
+        validations: Record<string, unknown>;
+        readRoles?: Array<WorkspaceRole> | null;
+        writeRoles?: Array<WorkspaceRole> | null;
+      };
+    }>;
+    pageInfo: {
+      __typename?: "PageInfo";
+      hasNextPage: boolean;
+      endCursor?: string | null;
+    };
+  };
 };
 
 export type IssueCommentsQueryVariables = Exact<{
@@ -11148,6 +11362,157 @@ export const DeleteWorkspaceFileDocument = {
 } as unknown as DocumentNode<
   DeleteWorkspaceFileMutation,
   DeleteWorkspaceFileMutationVariables
+>;
+export const CreateFormCustomFieldsDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "query",
+      name: { kind: "Name", value: "CreateFormCustomFields" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "ownerType" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "NamedType",
+              name: { kind: "Name", value: "CustomFieldOwnerType" },
+            },
+          },
+        },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "first" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: { kind: "NamedType", name: { kind: "Name", value: "Int" } },
+          },
+        },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "after" },
+          },
+          type: { kind: "NamedType", name: { kind: "Name", value: "String" } },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "customFieldDefinitions" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "ownerType" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "ownerType" },
+                },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "first" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "first" },
+                },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "after" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "after" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "edges" },
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "node" },
+                        selectionSet: {
+                          kind: "SelectionSet",
+                          selections: [
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "id" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "name" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "description" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "type" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "validations" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "readRoles" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "writeRoles" },
+                            },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "pageInfo" },
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "hasNextPage" },
+                      },
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "endCursor" },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  CreateFormCustomFieldsQuery,
+  CreateFormCustomFieldsQueryVariables
 >;
 export const IssueCommentsDocument = {
   kind: "Document",

@@ -1,3 +1,4 @@
+import { CustomFieldModule } from '@nest-boot/custom-field';
 import { DatabaseModule } from '@nest-boot/database';
 import { Module } from '@nestjs/common';
 
@@ -7,7 +8,10 @@ import { ProjectRetentionScheduler } from './schedulers/project-retention.schedu
 import { ProjectService } from './services/project.service.js';
 
 @Module({
-  imports: [DatabaseModule.forFeature([Project])],
+  imports: [
+    DatabaseModule.forFeature([Project]),
+    CustomFieldModule.forFeature([Project]),
+  ],
   providers: [ProjectService, ProjectResolver, ProjectRetentionScheduler],
   exports: [ProjectService],
 })

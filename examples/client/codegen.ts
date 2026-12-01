@@ -23,6 +23,7 @@ const config: CodegenConfig = {
         },
         inlineFragmentTypes: "mask",
         scalars: {
+          JSON: { input: "unknown", output: "unknown" },
           JSONObject: {
             input: "Record<string, unknown>",
             output: "Record<string, unknown>",

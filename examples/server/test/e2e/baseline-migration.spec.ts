@@ -2,6 +2,7 @@ import { Migrator } from '@mikro-orm/migrations';
 import { MikroORM } from '@mikro-orm/postgresql';
 import { TsMorphMetadataProvider } from '@mikro-orm/reflection';
 import { entities as authEntities, workspaceEntities } from '@nest-boot/auth';
+import { CustomFieldDefinition } from '@nest-boot/custom-field';
 import { Jwk } from '@nest-boot/jwt';
 import { v7 as uuidv7 } from 'uuid';
 
@@ -29,6 +30,7 @@ it('builds the current example schema from ordered migrations and can roll back 
     clientUrl: fixture.connectionString,
     entities: [
       ...authEntities,
+      CustomFieldDefinition,
       Jwk,
       ...workspaceEntities,
       AgentConversation,
@@ -126,20 +128,19 @@ it('builds the current example schema from ordered migrations and can roll back 
         data_type: 'uuid',
       })),
     );
-    const metadata = await fixture.pool.query(`
-      select table_name, data_type, is_nullable
+    const fieldColumns = await fixture.pool.query(`
+      select table_name, column_name, data_type, is_nullable
       from information_schema.columns
-      where table_schema = 'public' and column_name = 'metadata' and table_name in ('agent_skill', 'comment', 'file', 'issue', 'label', 'project')
+      where table_schema = 'public' and column_name in ('metadata', 'custom_fields') and table_name in ('agent_skill', 'comment', 'file', 'issue', 'label', 'project')
       order by table_name
     `);
-    expect(metadata.rows).toEqual(
-      ['agent_skill', 'comment', 'file', 'issue', 'label', 'project'].map(
-        (table) => ({
-          table_name: table,
-          data_type: 'jsonb',
-          is_nullable: 'NO',
-        }),
-      ),
+    expect(fieldColumns.rows).toEqual(
+      ['issue', 'project'].map((table) => ({
+        column_name: 'custom_fields',
+        table_name: table,
+        data_type: 'jsonb',
+        is_nullable: 'NO',
+      })),
     );
     // Bypass all application validation to verify the database boundary itself.
     const constraint = 'workspace_slug_check';
@@ -223,6 +224,7 @@ it('builds the current example schema from ordered migrations and can roll back 
       'agent_skill',
       'api_key',
       'comment',
+      'custom_field_definition',
       'file',
       'file_deletion',
       'file_reference',

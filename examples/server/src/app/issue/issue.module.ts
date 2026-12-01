@@ -1,3 +1,4 @@
+import { CustomFieldModule } from '@nest-boot/custom-field';
 import { DatabaseModule } from '@nest-boot/database';
 import { Module } from '@nestjs/common';
 
@@ -15,6 +16,7 @@ import { IssueService } from './services/issue.service.js';
 @Module({
   imports: [
     DatabaseModule.forFeature([Issue, IssueSequence]),
+    CustomFieldModule.forFeature([Issue]),
     WorkflowStateModule,
     FileModule,
   ],

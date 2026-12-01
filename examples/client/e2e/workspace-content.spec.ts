@@ -138,3 +138,49 @@ test("uploads images and manages unused workspace files", async ({ page }) => {
     .click();
   await expect(unused).toHaveCount(0);
 });
+
+test("submits a workspace file with the staged upload URL", async ({
+  page,
+}) => {
+  await signInAsE2eAdministrator(page);
+  const workspace = await createWorkspaceByApi(page, "File upload");
+  await page.goto(`/workspaces/${workspace.slug}/files`);
+  await page.getByRole("button", { name: "Upload file" }).click();
+  // Browser CI runs without object storage. Exercise the form and both upload stages.
+  const url = new URL("/test-upload", page.url()).href;
+  const resourceUrl = url + "/preview";
+  await page.route(url, (route) => route.fulfill({ status: 204 }));
+  await page.route("**/api/graphql", async (route) => {
+    const operation = route.request().postDataJSON()?.operationName;
+    if (operation === "RequestTemporaryUpload") {
+      await route.fulfill({
+        json: {
+          data: {
+            createTemporaryFileUploadUrls: [{ url, resourceUrl, fields: [] }],
+          },
+        },
+      });
+    } else if (operation === "SaveWorkspaceFile") {
+      await route.fulfill({
+        json: { data: { createFile: { id: "test-file" } } },
+      });
+    } else await route.continue();
+  });
+  await page.getByLabel("Select file").setInputFiles({
+    name: "sample.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("sample"),
+  });
+  const request = page.waitForRequest(
+    (r) =>
+      r.method() === "POST" &&
+      r.url().endsWith("/api/graphql") &&
+      r.postDataJSON()?.operationName === "SaveWorkspaceFile",
+  );
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  expect((await request).postDataJSON().variables.input).toEqual({
+    originalSource: resourceUrl,
+    filename: "sample.txt",
+    alt: null,
+  });
+});

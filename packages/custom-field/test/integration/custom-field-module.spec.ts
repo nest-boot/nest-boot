@@ -1,0 +1,348 @@
+import { EntityManager } from "@mikro-orm/core";
+import * as auth from "@nest-boot/auth";
+import { AuthAbility, AuthContext, Workspace } from "@nest-boot/auth";
+import {
+  Args,
+  Field,
+  GraphQLSchemaBuilderModule,
+  GraphQLSchemaFactory,
+  ID,
+  InputType,
+  Mutation,
+  ObjectType,
+  Resolver,
+} from "@nest-boot/graphql";
+import type { DynamicModule } from "@nestjs/common";
+import { Test } from "@nestjs/testing";
+import {
+  getNamedType,
+  isEnumType,
+  isInputObjectType,
+  isObjectType,
+} from "graphql";
+
+import { CUSTOM_FIELD_OWNERS } from "../../src/custom-field.constants.js";
+import { CustomFieldModule } from "../../src/custom-field.module.js";
+import { CustomFieldDefinition } from "../../src/entities/custom-field-definition.entity.js";
+import type { CustomFieldOwner } from "../../src/interfaces/custom-field-owner.interface.js";
+import { HasCustomFields } from "../../src/interfaces/has-custom-fields.interface.js";
+import { CustomFieldOwnerResolver } from "../../src/resolvers/custom-field-owner.resolver.js";
+import { CustomFieldRootResolver } from "../../src/resolvers/custom-field-root.resolver.js";
+import { CustomFieldService } from "../../src/services/custom-field.service.js";
+import type { CustomFieldOwnerClass } from "../../src/types/custom-field-owner-class.type.js";
+import { createCustomFieldResolver } from "../../src/utils/create-custom-field-resolver.util.js";
+import { mixinCustomFieldsInput } from "../../src/utils/mixin-custom-fields-input.util.js";
+
+class Owner implements CustomFieldOwner {
+  id!: string;
+  workspace!: CustomFieldOwner["workspace"];
+  customFields!: CustomFieldOwner["customFields"];
+}
+class Issue extends Owner {}
+class Project extends Owner {}
+
+/**
+ * @param root - Static or dynamic root module under test.
+ * @param features - Domain registrations in this application.
+ * @returns A compiled application container.
+ */
+function compile(
+  root: typeof CustomFieldModule | DynamicModule,
+  ...features: DynamicModule[]
+) {
+  return Test.createTestingModule({
+    imports: [GraphQLSchemaBuilderModule, root, ...features],
+  })
+    .useMocker((token) => {
+      if (token === EntityManager) {
+        return { getRepository: vi.fn(), getContext: vi.fn().mockReturnThis() };
+      }
+      if (token === AuthContext) {
+        return {};
+      }
+    })
+    .compile();
+}
+
+it.each([
+  ["static import", CustomFieldModule],
+  ["forRoot", CustomFieldModule.forRoot({})],
+  ["forRootAsync", CustomFieldModule.forRootAsync({ useFactory: () => ({}) })],
+] as const)("collects both feature modules with %s", async (_, root) => {
+  const app = await compile(
+    root,
+    CustomFieldModule.forFeature([Issue]),
+    CustomFieldModule.forFeature([Project]),
+  );
+  try {
+    const entities =
+      app.get<ReadonlyMap<string, CustomFieldOwnerClass>>(CUSTOM_FIELD_OWNERS);
+    expect(entities.size).toBe(2);
+    expect(entities.get("Issue")).toBe(Issue);
+    expect(entities.get("Project")).toBe(Project);
+  } finally {
+    await app.close();
+  }
+});
+
+it("starts with an empty registry when the application imports no features", async () => {
+  const app = await compile(CustomFieldModule);
+  try {
+    expect(app.get(CUSTOM_FIELD_OWNERS)).toEqual(new Map());
+  } finally {
+    await app.close();
+  }
+});
+
+it("rejects the same owner across feature modules", async () => {
+  await expect(
+    compile(
+      CustomFieldModule,
+      CustomFieldModule.forFeature([Issue]),
+      CustomFieldModule.forFeature([Issue]),
+    ),
+  ).rejects.toThrow("Duplicate custom field owner: Issue");
+});
+
+it("rejects different owner names with the same GraphQL enum value", async () => {
+  class IssueLabel extends Owner {}
+  class Issue_label extends Owner {}
+  await expect(
+    compile(
+      CustomFieldModule,
+      CustomFieldModule.forFeature([IssueLabel, Issue_label]),
+    ),
+  ).rejects.toThrow("Duplicate CustomFieldOwnerType enum value: ISSUE_LABEL");
+});
+
+it("builds independent enum definitions for two applications in one process", async () => {
+  class IssueLabel extends Owner {}
+  const issueApp = await compile(
+    CustomFieldModule,
+    CustomFieldModule.forFeature([Issue]),
+  );
+  const labelApp = await compile(
+    CustomFieldModule,
+    CustomFieldModule.forFeature([IssueLabel]),
+  );
+  try {
+    for (const [app, name, value] of [
+      [issueApp, "ISSUE", "Issue"],
+      [labelApp, "ISSUE_LABEL", "IssueLabel"],
+    ] as const) {
+      const resolver = app.get(CustomFieldRootResolver);
+      const schema = await app
+        .get(GraphQLSchemaFactory)
+        .create([resolver.constructor]);
+      const type = schema.getType("CustomFieldOwnerType");
+      assert(isEnumType(type));
+      const definition = schema.getType("CustomFieldDefinition");
+      assert(isObjectType(definition));
+      expect(getNamedType(definition.getFields().ownerType.type)).toBe(type);
+      expect(
+        type.getValues().map((entry) => [entry.name, entry.value]),
+      ).toEqual([[name, value]]);
+    }
+  } finally {
+    await Promise.all([issueApp.close(), labelApp.close()]);
+  }
+});
+
+it("checks the owner instance and workspace when reading field values", async () => {
+  const workspace = new Workspace();
+  const issue = Object.assign(new Issue(), {
+    id: "allowed",
+    workspace,
+    customFields: {},
+  });
+  const ability = new AuthAbility([
+    { action: "read", subject: Issue, conditions: { id: "allowed" } },
+  ]);
+  const authorization = vi
+    .spyOn(auth, "authorize")
+    .mockImplementation(ability.authorize.bind(ability));
+  const app = await compile(
+    CustomFieldModule,
+    CustomFieldModule.forFeature([Issue]),
+  );
+  try {
+    const em = app.get(EntityManager);
+    const find = vi.fn().mockResolvedValue([]);
+    Object.assign(em, { find });
+    Object.assign(app.get(AuthContext), { authWorkspace: workspace });
+    const service = app.get(CustomFieldService);
+    await expect(service.read(issue, ["size"])).resolves.toEqual([null]);
+    issue.id = "denied";
+    await expect(service.read(issue, ["size"])).rejects.toMatchObject({
+      status: 403,
+    });
+    issue.id = "allowed";
+    ability.update([{ action: "read", subject: Issue, fields: ["title"] }]);
+    await expect(service.read(issue, ["size"])).resolves.toEqual([null]);
+    ability.update([{ action: "read", subject: Issue }]);
+    Object.assign(issue, { workspace: new Workspace() });
+    await expect(service.read(issue, ["size"])).rejects.toMatchObject({
+      status: 403,
+    });
+    expect(find).toHaveBeenCalledTimes(2);
+  } finally {
+    authorization.mockRestore();
+    await app.close();
+  }
+});
+
+it("batches field keys within each manager, workspace and resource type", async () => {
+  const app = await compile(
+    CustomFieldModule,
+    CustomFieldModule.forFeature([Issue, Project]),
+  );
+  const ability = new AuthAbility([{ action: "read", subject: "all" }]);
+  const authorization = vi
+    .spyOn(auth, "authorize")
+    .mockImplementation(ability.authorize.bind(ability));
+  try {
+    const service = app.get(CustomFieldService);
+    const alpha = new Workspace();
+    const beta = new Workspace();
+    const context = app.get(AuthContext);
+    Object.assign(context, { authWorkspace: alpha });
+    const issueDefinition = { id: "issue-size", key: "size" };
+    const projectDefinition = { id: "project-size", key: "size" };
+    const otherDefinition = { id: "other-size", key: "size" };
+    const manager = {
+      find: vi
+        .fn()
+        .mockResolvedValueOnce([issueDefinition])
+        .mockResolvedValueOnce([projectDefinition])
+        .mockResolvedValueOnce([otherDefinition]),
+    };
+    const transaction = { find: vi.fn().mockResolvedValue([]) };
+    const getContext = vi.fn().mockReturnValue(manager);
+    Object.assign(app.get(EntityManager), { getContext });
+
+    const issues = Array.from({ length: 50 }, (_, i) =>
+      Object.assign(new Issue(), {
+        workspace: alpha,
+        customFields: { "issue-size": i },
+      }),
+    );
+    const reads = issues.map((issue) =>
+      service.read(issue, ["size", "missing", "size"]),
+    );
+    const project = service.read(
+      Object.assign(new Project(), {
+        workspace: alpha,
+        customFields: { "project-size": "S" },
+      }),
+      ["size"],
+    );
+    getContext.mockReturnValue(transaction);
+    const separate = service.read(issues[0], ["size"]);
+    getContext.mockReturnValue(manager);
+    Object.assign(context, { authWorkspace: beta });
+    const other = service.read(
+      Object.assign(new Issue(), {
+        workspace: beta,
+        customFields: { "other-size": 77 },
+      }),
+      ["size"],
+    );
+
+    const results = await Promise.all(reads);
+    for (const [i, fields] of results.entries()) {
+      expect(fields.map((field) => field?.jsonValue)).toEqual([
+        i,
+        undefined,
+        i,
+      ]);
+      expect(fields[1]).toBeNull();
+    }
+    expect(await project).toMatchObject([{ jsonValue: "S" }]);
+    expect(await other).toMatchObject([{ jsonValue: 77 }]);
+    expect(await separate).toEqual([null]);
+    expect(transaction.find).toHaveBeenCalledTimes(1);
+    expect(manager.find.mock.calls).toEqual([
+      [
+        CustomFieldDefinition,
+        {
+          workspace: alpha.id,
+          ownerType: "Issue",
+          key: { $in: ["size", "missing"] },
+        },
+      ],
+      [
+        CustomFieldDefinition,
+        { workspace: alpha.id, ownerType: "Project", key: { $in: ["size"] } },
+      ],
+      [
+        CustomFieldDefinition,
+        { workspace: beta.id, ownerType: "Issue", key: { $in: ["size"] } },
+      ],
+    ]);
+    expect(authorization).toHaveBeenCalledTimes(53);
+  } finally {
+    authorization.mockRestore();
+    await app.close();
+  }
+});
+
+it("exposes field reads and optional value patches on the resource schema", async () => {
+  @ObjectType({ implements: () => [HasCustomFields] })
+  class Task extends Owner {
+    @Field(() => ID) declare id: string;
+  }
+  @InputType()
+  class EditTaskInput extends mixinCustomFieldsInput() {}
+  @Resolver(() => Task)
+  class TaskResolver {
+    @Mutation(() => Task)
+    editTask(
+      @Args("input", { type: () => EditTaskInput }) input: EditTaskInput,
+    ) {
+      return input;
+    }
+  }
+  const app = await compile(
+    CustomFieldModule,
+    CustomFieldModule.forFeature([Task]),
+  );
+  try {
+    const root = app.get(CustomFieldRootResolver);
+    const schema = await app
+      .get(GraphQLSchemaFactory)
+      .create([
+        root.constructor,
+        TaskResolver,
+        CustomFieldOwnerResolver,
+        createCustomFieldResolver(Task),
+      ]);
+    const task = schema.getType("Task");
+    assert(isObjectType(task));
+    expect(String(task.getFields().customField.type)).toBe("CustomField");
+    expect(String(task.getFields().customFields.type)).toBe("[CustomField]!");
+    const complexity = task.getFields().customFields.extensions
+      .complexity as (selection: {
+      args: { keys: string[] };
+      childComplexity: number;
+    }) => number;
+    expect(complexity({ args: { keys: [] }, childComplexity: 2 })).toBe(1);
+    expect(
+      complexity({ args: { keys: ["size", "priority"] }, childComplexity: 2 }),
+    ).toBe(6);
+    const input = schema.getType("EditTaskInput");
+    assert(isInputObjectType(input));
+    expect(String(input.getFields().customFields.type)).toBe(
+      "[CustomFieldValueInput!]",
+    );
+
+    const field = schema.getType("CustomField");
+    assert(isObjectType(field));
+    expect(String(field.getFields().jsonValue.type)).toBe("JSON");
+    expect(field.getFields()).not.toHaveProperty("value");
+    const change = schema.getType("CustomFieldValueInput");
+    assert(isInputObjectType(change));
+    expect(String(change.getFields().value.type)).toBe("String");
+  } finally {
+    await app.close();
+  }
+});

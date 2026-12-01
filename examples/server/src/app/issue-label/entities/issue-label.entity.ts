@@ -7,7 +7,6 @@ import {
 } from '@mikro-orm/decorators/legacy';
 import { Workspace, workspaceScopePolicy } from '@nest-boot/auth';
 import { Field, ID, ObjectType } from '@nest-boot/graphql';
-import { GraphQLJSONObject } from 'graphql-type-json';
 
 import { Audited } from '@/app/common/entities/audited.entity.js';
 
@@ -29,10 +28,6 @@ export class IssueLabel extends Audited {
   @Field(() => String, { nullable: true })
   @Property({ type: t.text, nullable: true })
   description: string | null = null;
-
-  @Field(() => GraphQLJSONObject)
-  @Property({ type: t.json, defaultRaw: "'{}'::jsonb" })
-  metadata: Opt<Record<string, unknown>> = {};
 
   @ManyToOne(() => Workspace, { ref: true, deleteRule: 'cascade' })
   workspace!: Ref<Workspace>;
