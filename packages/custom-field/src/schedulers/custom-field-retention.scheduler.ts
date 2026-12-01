@@ -1,11 +1,13 @@
 import { Cron } from "@nest-boot/schedule";
 import { Injectable } from "@nestjs/common";
 
-import { CustomFieldService } from "../services/custom-field.service.js";
+import { CustomFieldRetentionService } from "../services/custom-field-retention.service.js";
 
 @Injectable()
 export class CustomFieldRetentionScheduler {
-  constructor(private readonly customFieldService: CustomFieldService) {}
+  constructor(
+    private readonly customFieldRetentionService: CustomFieldRetentionService,
+  ) {}
 
   @Cron("0 * * * *", {
     timezone: "UTC",
@@ -13,7 +15,7 @@ export class CustomFieldRetentionScheduler {
     removeOnComplete: true,
     removeOnFail: 100,
   })
-  async purgeDeletedFields(): Promise<void> {
-    await this.customFieldService.purgeDeletedFields();
+  async purgeDeletedFieldValues(): Promise<void> {
+    await this.customFieldRetentionService.purgeDeletedFieldValues();
   }
 }

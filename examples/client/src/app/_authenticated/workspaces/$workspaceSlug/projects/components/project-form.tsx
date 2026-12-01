@@ -7,10 +7,8 @@ import { Input } from "@/components/thread-ui/input";
 import { Textarea } from "@/components/thread-ui/textarea";
 import { FieldLegend, FieldSet } from "@/components/ui/field";
 import { graphql } from "@/gql";
-import {
-  CustomFieldInputs,
-  useCreateCustomFields,
-} from "../../components/custom-field-inputs";
+import { CustomFieldInputs } from "../../components/custom-field-inputs";
+import { useCustomFieldForm } from "../../hooks/use-custom-field-form";
 import {
   formValue,
   useFormRequest,
@@ -46,7 +44,7 @@ export function ProjectForm({
   const { t } = useTranslation(["project", "common"]);
   const workspace = useSelectedWorkspaceContext();
   const context = workspaceRequest(workspace.slug);
-  const fields = useCreateCustomFields(workspace.slug, "PROJECT", !!project);
+  const fields = useCustomFieldForm(workspace.slug, "PROJECT", !!project);
   const [create] = useMutation(createProject, { context });
   const [update] = useMutation(updateProject, { context });
   const { pending, failed, submit } = useFormRequest();
@@ -64,7 +62,7 @@ export function ProjectForm({
             await update({ variables: { id: project.id, input } });
             await onSaved(project.id);
           } else {
-            const customFields = fields.values(data);
+            const customFields = fields.validateAndCollectValues(data);
             if (!customFields) return;
             const { data: created } = await create({
               variables: {

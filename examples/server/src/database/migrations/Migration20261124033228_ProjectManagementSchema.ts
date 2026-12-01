@@ -760,10 +760,13 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
       `create policy "agent_skill_member_scope" on "agent_skill" as restrictive to "authenticated" using (member_id is null or (member_id = nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid and exists (select 1 from public.workspace_member where workspace_member.id = agent_skill.member_id and workspace_member.workspace_id = agent_skill.workspace_id))) with check (member_id is null or (member_id = nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid and exists (select 1 from public.workspace_member where workspace_member.id = agent_skill.member_id and workspace_member.workspace_id = agent_skill.workspace_id)));`,
     );
     this.addSql(
-      `create table "custom_field_definition" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "workspace_id" uuid not null, "owner_type" text not null, "key" text not null, "name" text not null, "description" text null, "type" text not null, "validations" jsonb not null default '{}', "read_roles" text[] null, "write_roles" text[] null, "position" text collate "C" null, primary key ("id"));`,
+      `create table "custom_field_definition" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "workspace_id" uuid not null, "owner_type" text not null, "key" text not null, "name" text not null, "description" text null, "type" text not null, "validations" jsonb not null default '{}', "read_roles" text[] null, "write_roles" text[] null, "position" text collate "C" null, "deleted_at" timestamptz null, primary key ("id"));`,
     );
     this.addSql(
-      `alter table "custom_field_definition" add constraint "custom_field_definition_workspace_id_owner_type_key_unique" unique ("workspace_id", "owner_type", "key");`,
+      `create index "custom_field_definition_id_index" on "custom_field_definition" ("id") where "deleted_at" is not null;`,
+    );
+    this.addSql(
+      `create unique index "custom_field_definition_workspace_id_owner_type_key_unique" on "custom_field_definition" ("workspace_id", "owner_type", "key") where "deleted_at" is null;`,
     );
     this.addSql(
       `create index "project_custom_fields_index" on "project" using gin ("custom_fields");`,
@@ -792,34 +795,9 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(
       `create policy "custom_field_definition_all_policy" on "custom_field_definition" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`,
     );
-    this.addSql(
-      `create table "custom_field_deletion" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "workspace_id" uuid not null, "owner_type" text not null, primary key ("id"));`,
-    );
-    this.addSql(
-      `alter table "custom_field_deletion" add constraint "custom_field_deletion_workspace_id_foreign" foreign key ("workspace_id") references "workspace" ("id") on delete cascade;`,
-    );
-    this.addSql(
-      `create or replace function "custom_field_deletion_set_updated_at_fn"() returns trigger as $$ begin new."updated_at" := statement_timestamp(); return new; end; $$ language plpgsql;`,
-    );
-    this.addSql(
-      `create trigger "set_updated_at" BEFORE UPDATE on "custom_field_deletion" for each ROW execute function "custom_field_deletion_set_updated_at_fn"();`,
-    );
-    this.addSql(
-      `alter table "custom_field_deletion" enable row level security;`,
-    );
-    this.addSql(
-      `create policy "custom_field_deletion_all_policy" on "custom_field_deletion" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`,
-    );
   }
 
   override down(): void | Promise<void> {
-    this.addSql(
-      `drop trigger if exists "set_updated_at" on "custom_field_deletion";`,
-    );
-    this.addSql(
-      `drop function if exists "custom_field_deletion_set_updated_at_fn"();`,
-    );
-    this.addSql(`drop table if exists "custom_field_deletion" cascade;`);
     this.addSql(
       `drop trigger if exists "set_updated_at" on "custom_field_definition";`,
     );

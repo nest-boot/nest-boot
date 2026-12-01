@@ -9,7 +9,7 @@ export abstract class CustomFieldRootResolver {
   constructor(protected readonly customFieldService: CustomFieldService) {}
   @Query(() => CustomFieldDefinition, { nullable: true })
   customFieldDefinition(@Args("id", { type: () => ID }) id: string) {
-    return this.customFieldService.definition(id);
+    return this.customFieldService.getDefinition(id);
   }
   @Mutation(() => CustomFieldDefinition)
   updateCustomFieldDefinition(

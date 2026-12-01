@@ -19,10 +19,8 @@ import { Select } from "@/components/thread-ui/select";
 import { FieldLegend, FieldSet } from "@/components/ui/field";
 import { useAbility } from "@/contexts/ability-context";
 import { graphql } from "@/gql";
-import {
-  CustomFieldInputs,
-  useCreateCustomFields,
-} from "../components/custom-field-inputs";
+import { CustomFieldInputs } from "../components/custom-field-inputs";
+import { useCustomFieldForm } from "../hooks/use-custom-field-form";
 import { MarkdownField } from "../components/markdown-field";
 import {
   formValue,
@@ -677,7 +675,7 @@ function IssueEditor({
   const ability = useAbility();
   const [uploading, setUploading] = useState(false);
   const request = workspaceRequest(workspaceSelector);
-  const fields = useCreateCustomFields(workspaceSelector, "ISSUE", !!issue);
+  const fields = useCustomFieldForm(workspaceSelector, "ISSUE", !!issue);
   const [create] = useMutation(createIssueMutation, { context: request });
   const [update] = useMutation(updateIssueMutation, { context: request });
   const [projectId, setProjectId] = useState(issue?.project?.id ?? "");
@@ -759,7 +757,7 @@ function IssueEditor({
           };
           if (issue) await update({ variables: { id: issue.id, input } });
           else {
-            const customFields = fields.values(values);
+            const customFields = fields.validateAndCollectValues(values);
             if (!customFields) return;
             await create({ variables: { input: { ...input, customFields } } });
           }

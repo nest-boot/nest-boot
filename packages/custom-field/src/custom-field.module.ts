@@ -10,11 +10,11 @@ import {
 import { ConfigurableModuleClass } from "./custom-field.module-definition.js";
 import { CustomFieldFeatureModule } from "./custom-field-feature.module.js";
 import { CustomFieldDefinition } from "./entities/custom-field-definition.entity.js";
-import { CustomFieldDeletion } from "./entities/custom-field-deletion.entity.js";
 import { CustomFieldOwnerResolver } from "./resolvers/custom-field-owner.resolver.js";
 import { CustomFieldRootResolver } from "./resolvers/custom-field-root.resolver.js";
 import { CustomFieldRetentionScheduler } from "./schedulers/custom-field-retention.scheduler.js";
 import { CustomFieldService } from "./services/custom-field.service.js";
+import { CustomFieldRetentionService } from "./services/custom-field-retention.service.js";
 import type { CustomFieldOwnerClass } from "./types/custom-field-owner-class.type.js";
 import { collectCustomFieldOwners } from "./utils/collect-custom-field-owners.util.js";
 import { createCustomFieldResolver } from "./utils/create-custom-field-resolver.util.js";
@@ -25,7 +25,7 @@ import { createCustomFieldRootResolver } from "./utils/create-custom-field-root-
   imports: [
     DiscoveryModule,
     GraphQLConnectionModule,
-    DatabaseModule.forFeature([CustomFieldDefinition, CustomFieldDeletion]),
+    DatabaseModule.forFeature([CustomFieldDefinition]),
   ],
   providers: [
     {
@@ -40,6 +40,7 @@ import { createCustomFieldRootResolver } from "./utils/create-custom-field-root-
     },
     CustomFieldOwnerResolver,
     CustomFieldRetentionScheduler,
+    CustomFieldRetentionService,
     CustomFieldService,
   ],
   exports: [CustomFieldService],

@@ -1,10 +1,8 @@
 import {
   EntityManager,
   LockMode,
-  raw,
   UniqueConstraintViolationException,
 } from "@mikro-orm/core";
-import type { SqlEntityManager } from "@mikro-orm/sql";
 import {
   AuthContext,
   authorize,
@@ -32,11 +30,10 @@ import type { CustomFieldDefinitionInput } from "../dtos/custom-field-definition
 import type { CustomFieldDefinitionConnectionArgs } from "../dtos/custom-field-definition-connection.args.js";
 import type { UpdateCustomFieldDefinitionInput } from "../dtos/update-custom-field-definition.input.js";
 import { CustomFieldDefinition } from "../entities/custom-field-definition.entity.js";
-import { CustomFieldDeletion } from "../entities/custom-field-deletion.entity.js";
 import type { CustomFieldOwner } from "../interfaces/custom-field-owner.interface.js";
 import { changesSchema } from "../schemas/custom-field-changes.schema.js";
 import { customFieldDefinitionSchema } from "../schemas/custom-field-definition.schema.js";
-import { customFieldKeySchema } from "../schemas/custom-field-key.schema.js";
+import { customFieldKeysSchema } from "../schemas/custom-field-key.schema.js";
 import type { CustomFieldChange } from "../types/custom-field-change.type.js";
 import type { CustomFieldOwnerClass } from "../types/custom-field-owner-class.type.js";
 import { describeCustomField } from "../utils/describe-custom-field.util.js";
@@ -55,7 +52,7 @@ export class CustomFieldService {
 
   constructor(
     private readonly cm: ConnectionManager,
-    @Inject(EntityManager) private readonly em: SqlEntityManager,
+    private readonly em: EntityManager,
     private readonly authContext: AuthContext,
     @Inject(CUSTOM_FIELD_OWNERS)
     private readonly owners: ReadonlyMap<string, CustomFieldOwnerClass>,
@@ -74,7 +71,7 @@ export class CustomFieldService {
     }
     return registered;
   }
-  async definitions(
+  async listDefinitions(
     ownerType: string,
     args: CustomFieldDefinitionConnectionArgs,
   ) {
@@ -98,7 +95,7 @@ export class CustomFieldService {
       lock ? { lockMode: LockMode.PESSIMISTIC_WRITE } : {},
     );
   }
-  async definition(id: string) {
+  async getDefinition(id: string) {
     const d = await this.findDefinition(id, this.em, false);
     if (d) {
       authorize("read", this.registration(d.ownerType));
@@ -145,7 +142,7 @@ export class CustomFieldService {
       workspace: this.workspace,
       validations: parseValidations(type, validations ?? {}),
     };
-    this.validateAccess(data);
+    this.validateDefinitionAccessRules(data);
     return await this.em.transactional(
       async (em) => {
         const definition = em.create(CustomFieldDefinition, data);
@@ -155,7 +152,7 @@ export class CustomFieldService {
       { clear: true },
     );
   }
-  private validateAccess({
+  private validateDefinitionAccessRules({
     readRoles,
     writeRoles,
     validations,
@@ -203,7 +200,7 @@ export class CustomFieldService {
               ? d.validations
               : parseValidations(d.type, validations ?? {}),
         };
-        this.validateAccess({ ...d, ...patch });
+        this.validateDefinitionAccessRules({ ...d, ...patch });
         Object.assign(d, patch);
         await this.saveDefinition(em, d);
         return d;
@@ -212,77 +209,14 @@ export class CustomFieldService {
     );
   }
   async deleteDefinition(id: string) {
-    return await this.em.transactional(async (em) => {
-      const d = await this.lockManagedDefinition(id, em);
-      em.persist(
-        em.create(CustomFieldDeletion, {
-          id: d.id,
-          workspace: d.workspace,
-          ownerType: d.ownerType,
-        }),
-      );
-      em.remove(d);
-      return d.id;
-    });
-  }
-  /** Drain up to 100 short transactions per run so unrelated edits can proceed between batches. */
-  async purgeDeletedFields(): Promise<void> {
-    const ownerTypes = [...this.owners.keys()];
-    if (!ownerTypes.length) {
-      return;
-    }
-    for (let batch = 0; batch < 100; batch++) {
-      if (!(await this.purgeDeletionBatch(ownerTypes))) {
-        return;
-      }
-    }
-  }
-
-  private async purgeDeletionBatch(ownerTypes: string[]): Promise<boolean> {
-    return await this.em.transactional(async (em) => {
-      const [deletion] = await em.find(
-        CustomFieldDeletion,
-        { ownerType: { $in: ownerTypes } },
-        {
-          orderBy: { id: "asc" },
-          lockMode: LockMode.PESSIMISTIC_PARTIAL_WRITE,
-          limit: 1,
-        },
-      );
-      if (!deletion) {
-        return false;
-      }
-      const registered = this.registration(deletion.ownerType);
-      const limit = 100;
-      // QueryBuilder includes soft-deleted rows hidden by default ORM filters.
-      const batch = em
-        .createQueryBuilder(registered)
-        .select("id")
-        .where({
-          workspace: deletion.workspace.id,
-          customFields: { $hasKey: deletion.id },
-        })
-        .orderBy({ id: "asc" })
-        .limit(limit)
-        .setLockMode(LockMode.PESSIMISTIC_WRITE);
-      const [column] =
-        em.getMetadata(registered).properties.customFields.fieldNames;
-      const { affectedRows } = await em
-        .createQueryBuilder(registered)
-        .with("cleanup_batch", batch, { columns: ["owner_id"] })
-        .update({ customFields: raw("?? - ?::text", [column, deletion.id]) })
-        .where({
-          workspace: deletion.workspace.id,
-          id: { $in: raw("select owner_id from cleanup_batch") },
-        })
-        // An explicit RETURNING prevents MikroORM from returning the raw-updated JSON.
-        .returning("id")
-        .execute("run");
-      if (affectedRows < limit) {
-        em.remove(deletion);
-      }
-      return true;
-    });
+    return await this.em.transactional(
+      async (em) => {
+        const definition = await this.lockManagedDefinition(id, em);
+        definition.deletedAt = new Date();
+        return definition.id;
+      },
+      { clear: true },
+    );
   }
   private ownerTypeOf(owner: CustomFieldOwner) {
     const type = owner.constructor.name;
@@ -333,7 +267,7 @@ export class CustomFieldService {
       throw new ForbiddenException();
     }
     authorize("read", owner);
-    parseCustomFieldInput(z.array(customFieldKeySchema).max(128), keys);
+    parseCustomFieldInput(customFieldKeysSchema, keys);
     const loader = this.definitionLoader(owner.workspace.id, ownerType);
     const definitions = await Promise.all(keys.map((key) => loader.load(key)));
     const roles = this.authContext.member?.roles ?? [];
@@ -350,7 +284,7 @@ export class CustomFieldService {
    * @param action - Resource operation performed by the caller.
    * @param input - Changes addressed by definition ID or key.
    */
-  async apply(
+  async applyValueChanges(
     em: EntityManager,
     owner: CustomFieldOwner,
     action: "create" | "update",

@@ -97,7 +97,7 @@ export class ProjectService {
         createdBy: actor,
         updatedBy: actor,
       });
-      await this.customFieldService.apply(
+      await this.customFieldService.applyValueChanges(
         em,
         project,
         'create',
@@ -127,7 +127,7 @@ export class ProjectService {
           }
           const { customFields, ...fields } = input;
           if (customFields?.length) {
-            await this.customFieldService.apply(
+            await this.customFieldService.applyValueChanges(
               em,
               project,
               'update',

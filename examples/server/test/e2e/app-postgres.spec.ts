@@ -4567,9 +4567,23 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       { id: projectDefinition },
     );
     expectNoGraphQLErrors(removeProjectField);
+    const replacement = await define('PROJECT', 'TEXT');
+    expect(replacement).not.toBe(projectDefinition);
+    expect(
+      await migrationOrm.em.execute(
+        'select id from custom_field_definition where id = ? and deleted_at is not null',
+        [projectDefinition],
+      ),
+    ).toEqual([{ id: projectDefinition }]);
     await runRetentionSchedules([
-      'CustomFieldRetentionScheduler.purgeDeletedFields',
+      'CustomFieldRetentionScheduler.purgeDeletedFieldValues',
     ]);
+    expect(
+      await migrationOrm.em.execute(
+        'select id from custom_field_definition where id in (?, ?)',
+        [projectDefinition, replacement],
+      ),
+    ).toEqual([{ id: replacement }]);
     expect(
       await migrationOrm.em.execute(
         'select custom_fields from issue where id = ?',

@@ -2,6 +2,8 @@ import { type Opt, type Ref, t } from "@mikro-orm/core";
 import {
   Entity,
   Enum,
+  Filter,
+  Index,
   ManyToOne,
   Property,
   Unique,
@@ -20,7 +22,12 @@ import type { CustomFieldValidations } from "../types/custom-field-validations.t
 
 @ObjectType()
 @Entity({ policies: [workspaceScopePolicy()] })
-@Unique({ properties: ["workspace", "ownerType", "key"] })
+@Filter({ name: "activeDefinition", cond: { deletedAt: null }, default: true })
+@Unique({
+  properties: ["workspace", "ownerType", "key"],
+  where: { deletedAt: null },
+})
+@Index({ properties: ["id"], where: { deletedAt: { $ne: null } } })
 export class CustomFieldDefinition extends BaseEntity {
   @Field(() => ID) declare id: Opt<string>;
   @ManyToOne(() => Workspace, { ref: true, deleteRule: "cascade" })
@@ -55,6 +62,9 @@ export class CustomFieldDefinition extends BaseEntity {
   @Field(() => String, { nullable: true })
   @Property({ type: t.text, collation: "C", nullable: true })
   position: string | null = null;
+  @HideField()
+  @Property({ type: t.datetime, nullable: true })
+  deletedAt: Date | null = null;
   @Field(() => Date) declare createdAt: Opt<Date>;
   @Field(() => Date) declare updatedAt: Opt<Date>;
 }

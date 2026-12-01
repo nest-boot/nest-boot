@@ -2,10 +2,7 @@ import { Migrator } from '@mikro-orm/migrations';
 import { MikroORM } from '@mikro-orm/postgresql';
 import { TsMorphMetadataProvider } from '@mikro-orm/reflection';
 import { entities as authEntities, workspaceEntities } from '@nest-boot/auth';
-import {
-  CustomFieldDefinition,
-  CustomFieldDeletion,
-} from '@nest-boot/custom-field';
+import { CustomFieldDefinition } from '@nest-boot/custom-field';
 import { Jwk } from '@nest-boot/jwt';
 import { v7 as uuidv7 } from 'uuid';
 
@@ -34,7 +31,6 @@ it('builds the current example schema from ordered migrations and can roll back 
     entities: [
       ...authEntities,
       CustomFieldDefinition,
-      CustomFieldDeletion,
       Jwk,
       ...workspaceEntities,
       AgentConversation,
@@ -229,7 +225,6 @@ it('builds the current example schema from ordered migrations and can roll back 
       'api_key',
       'comment',
       'custom_field_definition',
-      'custom_field_deletion',
       'file',
       'file_deletion',
       'file_reference',

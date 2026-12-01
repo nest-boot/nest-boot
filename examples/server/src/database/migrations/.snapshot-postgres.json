@@ -1996,9 +1996,35 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "uuid"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
         }
       },
       "indexes": [
+        {
+          "columnNames": ["id"],
+          "composite": false,
+          "constraint": false,
+          "keyName": "custom_field_definition_id_index",
+          "primary": false,
+          "unique": false,
+          "where": "\"deleted_at\" is not null"
+        },
         {
           "columnNames": ["id"],
           "composite": false,
@@ -2010,10 +2036,11 @@
         {
           "columnNames": ["workspace_id", "owner_type", "key"],
           "composite": true,
-          "constraint": true,
+          "constraint": false,
           "keyName": "custom_field_definition_workspace_id_owner_type_key_unique",
           "primary": false,
-          "unique": true
+          "unique": true,
+          "where": "\"deleted_at\" is null"
         }
       ],
       "checks": [
@@ -2053,139 +2080,6 @@
       "policies": [
         {
           "name": "custom_field_definition_all_policy",
-          "command": "all",
-          "type": "permissive",
-          "roles": ["authenticated"],
-          "using": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid",
-          "check": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid"
-        }
-      ],
-      "rlsEnabled": true
-    },
-    {
-      "name": "custom_field_deletion",
-      "schema": "public",
-      "columns": {
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamptz(3)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": 3,
-          "precision": null,
-          "scale": null,
-          "default": "statement_timestamp()",
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "datetime"
-        },
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": true,
-          "nullable": false,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "uuid"
-        },
-        "owner_type": {
-          "name": "owner_type",
-          "type": "text",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "text"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamptz(3)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": 3,
-          "precision": null,
-          "scale": null,
-          "default": "statement_timestamp()",
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "datetime"
-        },
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "uuid",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "uuid"
-        }
-      },
-      "indexes": [
-        {
-          "columnNames": ["id"],
-          "composite": false,
-          "constraint": true,
-          "keyName": "custom_field_deletion_pkey",
-          "primary": true,
-          "unique": true
-        }
-      ],
-      "checks": [],
-      "triggers": [
-        {
-          "name": "set_updated_at",
-          "timing": "before",
-          "events": ["update"],
-          "forEach": "row",
-          "body": "new.\"updated_at\" := statement_timestamp(); return new;"
-        }
-      ],
-      "foreignKeys": {
-        "custom_field_deletion_workspace_id_foreign": {
-          "columnNames": ["workspace_id"],
-          "constraintName": "custom_field_deletion_workspace_id_foreign",
-          "localTableName": "public.custom_field_deletion",
-          "referencedColumnNames": ["id"],
-          "referencedTableName": "public.workspace",
-          "deleteRule": "cascade"
-        }
-      },
-      "comment": null,
-      "policies": [
-        {
-          "name": "custom_field_deletion_all_policy",
           "command": "all",
           "type": "permissive",
           "roles": ["authenticated"],

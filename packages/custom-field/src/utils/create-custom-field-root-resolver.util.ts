@@ -73,7 +73,7 @@ export function createCustomFieldRootResolver(
       @Args("ownerType", { type: () => ownerTypeEnum }) ownerType: string,
       @Args() args: CustomFieldDefinitionConnectionArgs,
     ) {
-      return this.customFieldService.definitions(ownerType, args);
+      return this.customFieldService.listDefinitions(ownerType, args);
     }
     @Mutation(() => CustomFieldDefinition)
     createCustomFieldDefinition(
