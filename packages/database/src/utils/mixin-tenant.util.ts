@@ -14,6 +14,7 @@ import { BaseEntity } from "../entities/base.entity.js";
 import type { MixinTenantOptions } from "../interfaces/mixin-tenant-options.interface.js";
 import type { TenantPolicyOptions } from "../interfaces/tenant-policy-options.interface.js";
 import type { TenantReferentialAction } from "../types/tenant-referential-action.type.js";
+import { assertAbstractBaseEntity } from "./assert-abstract-base-entity.util.js";
 import { hasInheritedPermissivePolicy } from "./has-inherited-permissive-policy.util.js";
 
 const DEFAULT_TENANT_VARIABLE = "app.tenant.id";
@@ -52,14 +53,7 @@ export function mixinTenant<
 ): EntityCtor<
   InstanceType<TBase> & Record<TProperty, TenantPropertyValue<TTenant, TPolicy>>
 > {
-  if (
-    typeof base !== "function" ||
-    (base !== BaseEntity && !(base.prototype instanceof BaseEntity))
-  ) {
-    throw new TypeError(
-      "mixinTenant requires a base class extending BaseEntity",
-    );
-  }
+  assertAbstractBaseEntity(base, "mixinTenant");
   if (!options?.property?.entity) {
     throw new TypeError(
       "mixinTenant requires an options object with property.entity",

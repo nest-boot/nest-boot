@@ -1,4 +1,5 @@
 import { EntitySchema } from "@mikro-orm/core";
+import { Entity } from "@mikro-orm/decorators/legacy";
 
 import { BaseEntity } from "../entities/base.entity.js";
 import { mixinSoftDelete } from "./mixin-soft-delete.util.js";
@@ -39,9 +40,12 @@ describe("mixinSoftDelete", () => {
     expect(EntitySchema.REGISTRY.get(withBase)?.meta.policies).toEqual([]);
   });
 
-  it("rejects base classes that do not extend BaseEntity", () => {
+  it("rejects base classes that do not extend BaseEntity or are concrete entities", () => {
     class PlainClass {}
+    @Entity()
+    class ConcreteEntity extends BaseEntity {}
 
     expect(() => mixinSoftDelete(PlainClass as never)).toThrow(/BaseEntity/);
+    expect(() => mixinSoftDelete(ConcreteEntity)).toThrow(/concrete entity/i);
   });
 });

@@ -230,6 +230,11 @@ describe("mixinTenant", () => {
       }),
     ).toThrow(/BaseEntity/);
     expect(() =>
+      mixinTenant(Organization, {
+        property: { entity: () => Organization },
+      }),
+    ).toThrow(/concrete entity/i);
+    expect(() =>
       mixinTenant(undefined as never, {
         property: { entity: () => Organization },
       }),

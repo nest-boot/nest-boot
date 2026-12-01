@@ -1,4 +1,5 @@
 import { EntitySchema } from "@mikro-orm/core";
+import { Entity } from "@mikro-orm/decorators/legacy";
 
 import { BaseEntity } from "../entities/base.entity.js";
 import { mixinPosition } from "./mixin-position.util.js";
@@ -26,9 +27,12 @@ describe("mixinPosition", () => {
     expect(decorator).toHaveBeenCalledWith(decorated.prototype, "position");
   });
 
-  it("rejects base classes that do not extend BaseEntity", () => {
+  it("rejects base classes that do not extend BaseEntity or are concrete entities", () => {
     class PlainClass {}
+    @Entity()
+    class ConcreteEntity extends BaseEntity {}
 
     expect(() => mixinPosition(PlainClass as never)).toThrow(/BaseEntity/);
+    expect(() => mixinPosition(ConcreteEntity)).toThrow(/concrete entity/i);
   });
 });

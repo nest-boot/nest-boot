@@ -10,6 +10,7 @@ import { ObjectType } from "@nest-boot/graphql";
 import { BaseEntity } from "../entities/base.entity.js";
 import type { MixinSoftDeleteOptions } from "../interfaces/mixin-soft-delete-options.interface.js";
 import type { WithSoftDelete } from "../interfaces/with-soft-delete.interface.js";
+import { assertAbstractBaseEntity } from "./assert-abstract-base-entity.util.js";
 
 const mixinCache = new WeakMap<EntityCtor<BaseEntity>, EntityCtor<object>>();
 let mixinSequence = 0;
@@ -25,14 +26,7 @@ export function mixinSoftDelete<TBase extends EntityCtor<BaseEntity>>(
   base: TBase,
   options?: MixinSoftDeleteOptions,
 ): EntityCtor<InstanceType<TBase> & WithSoftDelete> {
-  if (
-    typeof base !== "function" ||
-    (base !== BaseEntity && !(base.prototype instanceof BaseEntity))
-  ) {
-    throw new TypeError(
-      "mixinSoftDelete requires a base class extending BaseEntity",
-    );
-  }
+  assertAbstractBaseEntity(base, "mixinSoftDelete");
 
   const hasCustomOptions =
     options !== undefined &&

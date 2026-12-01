@@ -4,6 +4,7 @@ import { ObjectType } from "@nest-boot/graphql";
 import { BaseEntity } from "../entities/base.entity.js";
 import type { MixinPositionOptions } from "../interfaces/mixin-position-options.interface.js";
 import type { WithPosition } from "../interfaces/with-position.interface.js";
+import { assertAbstractBaseEntity } from "./assert-abstract-base-entity.util.js";
 
 const mixinCache = new WeakMap<EntityCtor<BaseEntity>, EntityCtor<object>>();
 let mixinSequence = 0;
@@ -18,14 +19,7 @@ export function mixinPosition<TBase extends EntityCtor<BaseEntity>>(
   base: TBase,
   options?: MixinPositionOptions,
 ): EntityCtor<InstanceType<TBase> & WithPosition> {
-  if (
-    typeof base !== "function" ||
-    (base !== BaseEntity && !(base.prototype instanceof BaseEntity))
-  ) {
-    throw new TypeError(
-      "mixinPosition requires a base class extending BaseEntity",
-    );
-  }
+  assertAbstractBaseEntity(base, "mixinPosition");
 
   const hasDecorators = (options?.decorators?.length ?? 0) > 0;
   if (!hasDecorators) {
