@@ -1,23 +1,17 @@
-import { type Ref, t } from '@mikro-orm/core';
-import {
-  Entity,
-  Index,
-  ManyToOne,
-  Property,
-} from '@mikro-orm/decorators/legacy';
+import { type Ref } from '@mikro-orm/core';
+import { Entity, ManyToOne } from '@mikro-orm/decorators/legacy';
 import { WorkspaceMember } from '@nest-boot/auth';
+import { mixinSoftDelete } from '@nest-boot/database';
 import { Field, ObjectType } from '@nest-boot/graphql';
 
 import { Audited } from './audited.entity.js';
 
 @ObjectType({ isAbstract: true })
 @Entity({ abstract: true })
-export abstract class SoftDeletable extends Audited {
-  @Field(() => Date, { nullable: true })
-  @Index()
-  @Property({ type: t.datetime, nullable: true })
-  deletedAt: Date | null = null;
-
+export abstract class SoftDeletable extends mixinSoftDelete(Audited, {
+  policies: false,
+  decorators: [Field(() => Date, { nullable: true })],
+}) {
   @ManyToOne(() => WorkspaceMember, {
     ref: true,
     nullable: true,

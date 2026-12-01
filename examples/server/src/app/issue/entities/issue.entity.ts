@@ -5,11 +5,7 @@ import {
   Property,
   Unique,
 } from '@mikro-orm/decorators/legacy';
-import {
-  Workspace,
-  WorkspaceMember,
-  workspaceScopePolicy,
-} from '@nest-boot/auth';
+import { mixinWorkspace, WorkspaceMember } from '@nest-boot/auth';
 import { HasCustomFields, mixinCustomFields } from '@nest-boot/custom-field';
 import { mixinPosition } from '@nest-boot/database';
 import { Field, ID, Int, ObjectType } from '@nest-boot/graphql';
@@ -21,12 +17,13 @@ import { WorkflowState } from '@/app/workflow-state/entities/workflow-state.enti
 
 @ObjectType({ implements: () => [HasCustomFields] })
 @Entity({
-  policies: [workspaceScopePolicy()],
   triggers: [createDeleteFileReferencesTrigger()],
 })
 @Unique({ properties: ['workspace', 'number'] })
 @Unique({ properties: ['workspace', 'position'] })
-export class Issue extends mixinCustomFields(mixinPosition(SoftDeletable)) {
+export class Issue extends mixinCustomFields(
+  mixinPosition(mixinWorkspace(SoftDeletable)),
+) {
   @Field(() => ID)
   declare id: Opt<string>;
 
@@ -56,9 +53,6 @@ export class Issue extends mixinCustomFields(mixinPosition(SoftDeletable)) {
     deleteRule: 'set null',
   })
   assignee: Ref<WorkspaceMember> | null = null;
-
-  @ManyToOne(() => Workspace, { ref: true, deleteRule: 'cascade' })
-  workspace!: Ref<Workspace>;
 
   // Place the target primary key first for MikroORM scalar relation updates.
   @ManyToOne(() => Project, {

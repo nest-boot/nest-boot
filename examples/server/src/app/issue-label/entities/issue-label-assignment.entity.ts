@@ -1,6 +1,6 @@
 import { type Ref } from '@mikro-orm/core';
 import { Entity, Index, ManyToOne, Unique } from '@mikro-orm/decorators/legacy';
-import { Workspace, workspaceScopePolicy } from '@nest-boot/auth';
+import { mixinWorkspace } from '@nest-boot/auth';
 import { BaseEntity } from '@nest-boot/database';
 
 import { Issue } from '@/app/issue/entities/issue.entity.js';
@@ -16,7 +16,6 @@ const relatedResourcesMatch = `
 @Entity({
   tableName: 'issue_label',
   policies: [
-    workspaceScopePolicy(),
     {
       name: 'issue_label_workspace_scope',
       type: 'restrictive',
@@ -28,7 +27,7 @@ const relatedResourcesMatch = `
 })
 @Unique({ properties: ['issue', 'label'] })
 @Index({ properties: ['label'] })
-export class IssueLabelAssignment extends BaseEntity {
+export class IssueLabelAssignment extends mixinWorkspace(BaseEntity) {
   @ManyToOne(() => Issue, { ref: true, deleteRule: 'cascade' })
   issue!: Ref<Issue>;
 
@@ -37,7 +36,4 @@ export class IssueLabelAssignment extends BaseEntity {
     deleteRule: 'cascade',
   })
   label!: Ref<IssueLabel>;
-
-  @ManyToOne(() => Workspace, { ref: true, deleteRule: 'cascade' })
-  workspace!: Ref<Workspace>;
 }

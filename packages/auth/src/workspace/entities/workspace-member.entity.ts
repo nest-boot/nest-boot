@@ -11,8 +11,6 @@ import {
 import { BaseEntity, SearchableProperty } from "@nest-boot/database";
 import { Field, HideField, ID, ObjectType } from "@nest-boot/graphql";
 
-import { userScopePolicy } from "../../common/policies/utils/user-scope-policy.util.js";
-import { workspaceScopePolicy } from "../../common/policies/utils/workspace-scope-policy.util.js";
 import { User } from "../../core/entities/user.entity.js";
 import { WorkspaceMemberStatus } from "../enums/workspace-member-status.enum.js";
 import { WorkspaceMemberType } from "../enums/workspace-member-type.enum.js";
@@ -28,8 +26,20 @@ import { Workspace } from "./workspace.entity.js";
 @Entity({
   policies: [
     // Allow users to read their own memberships across workspaces without granting writes.
-    userScopePolicy({ command: "select" }),
-    workspaceScopePolicy(),
+    {
+      command: "select",
+      roles: ["authenticated"],
+      using: ({ user }) =>
+        `"${user}" = nullif(current_setting('app.auth.user.id', true), '')::uuid`,
+    },
+    {
+      command: "all",
+      roles: ["authenticated"],
+      using: ({ workspace }) =>
+        `"${workspace}" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid`,
+      check: ({ workspace }) =>
+        `"${workspace}" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid`,
+    },
   ],
 })
 @Check<typeof WorkspaceMember>({

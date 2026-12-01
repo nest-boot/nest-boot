@@ -465,50 +465,36 @@ const rules = getAuthAbility().rules;
 User 写入及 Session 读取同样由 Service 授权。数据库请求变量不传递应用权限，
 其他 RLS 策略仍保留归属和工作区范围约束。
 
-`userScopePolicy()` 和 `workspaceScopePolicy()` 返回 MikroORM 原生策略定义，所有参数都可省略：
+`mixinUser()` 和 `mixinWorkspace()`（基于 `@nest-boot/database` 的 `mixinTenant()`）
+将归属 `ManyToOne` 关联、基于 session 的 `defaultRaw` 列默认值与原生 MikroORM RLS 策略
+合为一体：
 
-| 工厂                     | `type`   | `property`  | `command` | `roles`             |
-| ------------------------ | -------- | ----------- | --------- | ------------------- |
-| `userScopePolicy()`      | `uuid` | `user`      | `all`     | `["authenticated"]` |
-| `workspaceScopePolicy()` | `uuid` | `workspace` | `all`     | `["authenticated"]` |
+| Mixin                    | 关联属性          | Session 变量                   | `command` | `roles`             |
+| ------------------------ | ----------------- | ------------------------------ | --------- | ------------------- |
+| `mixinUser()`            | `user`            | `app.auth.user.id`             | `all`     | `["authenticated"]` |
+| `mixinWorkspace()`       | `workspace`       | `app.auth.workspace.id`        | `all`     | `["authenticated"]` |
+| `mixinWorkspaceMember()` | `workspaceMember` | `app.auth.workspace_member.id` | `all`     | `["authenticated"]` |
 
 ```typescript
-import { Entity, ManyToOne, PrimaryKey } from "@mikro-orm/decorators/legacy";
-import {
-  User,
-  Workspace,
-  userScopePolicy,
-  workspaceScopePolicy,
-} from "@nest-boot/auth";
+import { Entity } from "@mikro-orm/decorators/legacy";
+import { mixinUser, mixinWorkspace } from "@nest-boot/auth";
+import { BaseEntity } from "@nest-boot/database";
 
-@Entity({
-  policies: [
-    // 跨工作区读取自己的文章；写操作仍限定在当前工作区。
-    userScopePolicy({ command: "select" }),
-    workspaceScopePolicy(),
-  ],
-})
-export class Post {
-  @PrimaryKey()
-  id!: number;
-
-  @ManyToOne(() => User)
-  user!: User;
-
-  @ManyToOne(() => Workspace)
-  workspace!: Workspace;
-}
+@Entity()
+export class Post extends mixinUser(mixinWorkspace(BaseEntity), {
+  // 跨工作区读取自己的文章；写操作仍限定在当前工作区。
+  policy: { command: "select" },
+}) {}
 ```
 
-`property` 是实体属性名，不是数据库列名；原生回调会读取映射后的列名。适用于标量 ID
-或持有关联一方的单列外键。`type` 是显式的数据库转换类型，支持 `bigint`、`integer`、
-`uuid`、`text`。例如 `userScopePolicy({ property: "owner", type: "uuid" })`；
-用于 User 实体自身时指定 `property: "id"`。还可以覆盖 `command`、`roles` 和可选的 `name`。
+两者都支持传入 `property`（透传 MikroORM `ManyToOneOptions`，如 `fieldName`、`deleteRule`、
+`createForeignKeyConstraint: false`）、`decorators`（如 GraphQL 的 `Field()` / `HideField()`）
+以及 `policy` 覆写（或 `policy: false`）。
 
 策略分别比较 `app.auth.user.id` 和 `app.auth.workspace.id`，保留
 `nullif(current_setting(..., true), '')`，变量缺失或为空时不会匹配记录。
-这些是允许型策略，同一操作的多条策略按 OR 合并；不查询工作区生命周期，也不替代
-Service 授权。数据库角色、表权限及可信 session 变量仍需单独配置。
+默认是允许型策略（与其他允许型策略组合时可设为 `policy: { type: "restrictive" }`）；
+不查询工作区生命周期，也不替代 Service 授权。数据库角色、表权限及可信 session 变量仍需单独配置。
 
 Auth 设置 `app.auth.user.id`、`app.auth.workspace_member.id`、`app.auth.workspace.id` 和 `app.selected.workspace.id`。所选工作区只表示请求目标，认证工作区由有效成员关系或系统工作区权限建立。数据库不接收应用权限数组；Service 检查 CASL 动作、字段和条件，RLS 负责归属与行范围。User、Session 操作继续保留 Service 授权边界。
 
@@ -521,7 +507,7 @@ SystemApiKey 同样使用 `authenticated` 角色，根据账户、密钥和配�
 这几个函数不是 Filter 或装饰器，运行时与 CLI 都不需要额外 discovery 钩子。
 修改策略后需要生成并执行迁移；使用策略回调时保持元数据缓存关闭。
 自定义业务实体如果需要数据库层的软删除限制，可组合使用
-[`softDeletePolicies()`](/docs/tutorial/database#软删除-rls-策略)。
+[`mixinSoftDelete()`](/docs/tutorial/database#软删除-mixin-与-rls-策略)。
 
 ## 同一请求内的授权变更
 

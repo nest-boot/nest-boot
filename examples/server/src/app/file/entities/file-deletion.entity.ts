@@ -1,12 +1,21 @@
 import { t } from '@mikro-orm/core';
 import { Entity, Property } from '@mikro-orm/decorators/legacy';
-import { workspaceScopePolicy } from '@nest-boot/auth';
 import { BaseEntity } from '@nest-boot/database';
 
 @Entity({
   policies: [
-    workspaceScopePolicy({ property: 'workspaceId', command: 'select' }),
-    workspaceScopePolicy({ property: 'workspaceId', command: 'delete' }),
+    {
+      command: 'select',
+      roles: ['authenticated'],
+      using: ({ workspaceId }) =>
+        `"${workspaceId}" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid`,
+    },
+    {
+      command: 'delete',
+      roles: ['authenticated'],
+      using: ({ workspaceId }) =>
+        `"${workspaceId}" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid`,
+    },
     {
       command: 'insert',
       roles: ['authenticated'],

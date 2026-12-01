@@ -6,7 +6,7 @@ import {
   ManyToOne,
   Property,
 } from '@mikro-orm/decorators/legacy';
-import { Workspace, workspaceScopePolicy } from '@nest-boot/auth';
+import { mixinWorkspace } from '@nest-boot/auth';
 import { BaseEntity } from '@nest-boot/database';
 import { Field, HideField, ID, ObjectType } from '@nest-boot/graphql';
 
@@ -15,15 +15,13 @@ import { toAgentMessageParts } from '../utils/to-agent-message-parts.util.js';
 import { AgentConversation } from './agent-conversation.entity.js';
 
 @ObjectType()
-@Entity({ policies: [workspaceScopePolicy()] })
+@Entity()
 @Index({ properties: ['workspace', 'conversation', 'createdAt', 'id'] })
-export class AgentMessage extends BaseEntity {
+export class AgentMessage extends mixinWorkspace(BaseEntity, {
+  decorators: [HideField()],
+}) {
   @Field(() => ID)
   declare id: Opt<string>;
-
-  @HideField()
-  @ManyToOne(() => Workspace, { ref: true, deleteRule: 'cascade' })
-  workspace!: Ref<Workspace>;
 
   @HideField()
   @ManyToOne(() => AgentConversation, {

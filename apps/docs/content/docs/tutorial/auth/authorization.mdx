@@ -535,55 +535,38 @@ writes and Session reads likewise rely on Service authorization. Database reques
 variables do not carry application permissions; other RLS policies retain their
 ownership and workspace-scope constraints.
 
-`userScopePolicy()` and `workspaceScopePolicy()` return native MikroORM policy
-definitions. Every option is optional:
+`mixinUser()` and `mixinWorkspace()` (built on `@nest-boot/database`'s `mixinTenant()`)
+compose the owning `ManyToOne` relation, session-backed `defaultRaw`, and native
+MikroORM RLS policy in one declaration:
 
-| Factory                  | `type`   | `property`  | `command` | `roles`             |
-| ------------------------ | -------- | ----------- | --------- | ------------------- |
-| `userScopePolicy()`      | `uuid` | `user`      | `all`     | `["authenticated"]` |
-| `workspaceScopePolicy()` | `uuid` | `workspace` | `all`     | `["authenticated"]` |
+| Mixin                    | Relation          | Session variable               | `command` | `roles`             |
+| ------------------------ | ----------------- | ------------------------------ | --------- | ------------------- |
+| `mixinUser()`            | `user`            | `app.auth.user.id`             | `all`     | `["authenticated"]` |
+| `mixinWorkspace()`       | `workspace`       | `app.auth.workspace.id`        | `all`     | `["authenticated"]` |
+| `mixinWorkspaceMember()` | `workspaceMember` | `app.auth.workspace_member.id` | `all`     | `["authenticated"]` |
 
 ```typescript
-import { Entity, ManyToOne, PrimaryKey } from "@mikro-orm/decorators/legacy";
-import {
-  User,
-  Workspace,
-  userScopePolicy,
-  workspaceScopePolicy,
-} from "@nest-boot/auth";
+import { Entity } from "@mikro-orm/decorators/legacy";
+import { mixinUser, mixinWorkspace } from "@nest-boot/auth";
+import { BaseEntity } from "@nest-boot/database";
 
-@Entity({
-  policies: [
-    // Read your posts across workspaces; writes remain workspace-scoped.
-    userScopePolicy({ command: "select" }),
-    workspaceScopePolicy(),
-  ],
-})
-export class Post {
-  @PrimaryKey()
-  id!: number;
-
-  @ManyToOne(() => User)
-  user!: User;
-
-  @ManyToOne(() => Workspace)
-  workspace!: Workspace;
-}
+@Entity()
+export class Post extends mixinUser(mixinWorkspace(BaseEntity), {
+  // Read your posts across workspaces; writes remain workspace-scoped.
+  policy: { command: "select" },
+}) {}
 ```
 
-`property` names an entity property, not its SQL column. Native callbacks resolve
-custom column mappings; use a scalar ID or a single-column owning relation.
-`type` is an explicit database cast: `bigint`, `integer`, `uuid` or `text`.
-For example, `userScopePolicy({ property: "owner", type: "uuid" })` matches an
-owner UUID. On the User entity itself, use `property: "id"`.
-`command`, `roles` and the optional policy `name` can also be overridden.
+Both mixins accept `property` (any MikroORM `ManyToOneOptions`, such as `fieldName`,
+`deleteRule`, or `createForeignKeyConstraint: false`), `decorators` (such as GraphQL
+`Field()` / `HideField()`), and `policy` overrides (or `policy: false`).
 
-The policies compare against `app.auth.user.id` or `app.auth.workspace.id` and preserve
-`nullif(current_setting(..., true), '')`, so missing/empty identifiers match no
-rows. They are permissive policies: policies for the same operation combine with
-OR. They do not check workspace lifecycle or replace Service authorization.
-Continue to configure database roles, table privileges and trusted session
-variables separately.
+The generated policies compare against `app.auth.user.id` or `app.auth.workspace.id`
+with `nullif(current_setting(..., true), '')`, so missing/empty identifiers match no
+rows. They are permissive policies by default (pass `policy: { type: "restrictive" }`
+when combining with other permissive policies). They do not check workspace lifecycle
+or replace Service authorization. Continue to configure database roles, table
+privileges and trusted session variables separately.
 
 Auth stages `app.auth.user.id`, `app.auth.workspace_member.id`, `app.auth.workspace.id` and `app.selected.workspace.id`. The selected workspace is a request target, while the authenticated workspace is backed by effective membership or system workspace grants. Application permission arrays stay out of the database. Services enforce CASL actions, fields and conditions; RLS restricts ownership and row scope. User and Session operations retain their Service authorization boundaries.
 
@@ -597,7 +580,7 @@ These are plain factories, not filters or decorators. Neither runtime nor CLI
 needs a custom discovery hook. Generate and apply migrations after changing
 policies; keep metadata caching disabled when using policy callbacks.
 For custom application entities that need soft deletion, compose
-[`softDeletePolicies()`](/docs/tutorial/database#soft-delete-rls-policies).
+[`mixinSoftDelete()`](/docs/tutorial/database#soft-delete-mixin-and-rls-policies).
 
 ## Authorization Changes Within a Request
 

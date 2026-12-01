@@ -5,11 +5,7 @@ import {
   Property,
   Unique,
 } from '@mikro-orm/decorators/legacy';
-import {
-  Workspace,
-  WorkspaceMember,
-  workspaceScopePolicy,
-} from '@nest-boot/auth';
+import { mixinWorkspace, WorkspaceMember } from '@nest-boot/auth';
 import { Field, ID, ObjectType } from '@nest-boot/graphql';
 
 import { Audited } from '@/app/common/entities/audited.entity.js';
@@ -19,7 +15,6 @@ const visibleSkill = `member_id is null or (member_id = nullif(current_setting('
 @ObjectType()
 @Entity({
   policies: [
-    workspaceScopePolicy(),
     {
       name: 'agent_skill_member_scope',
       type: 'restrictive',
@@ -31,7 +26,7 @@ const visibleSkill = `member_id is null or (member_id = nullif(current_setting('
 })
 @Unique({ properties: ['workspace', 'name'], where: 'member_id is null' })
 @Unique({ properties: ['member', 'name'] })
-export class AgentSkill extends Audited {
+export class AgentSkill extends mixinWorkspace(Audited) {
   @Field(() => ID)
   declare id: Opt<string>;
 
@@ -50,13 +45,6 @@ export class AgentSkill extends Audited {
   @Field(() => String)
   @Property({ type: t.text })
   instructions!: string;
-
-  @ManyToOne(() => Workspace, {
-    ref: true,
-    fieldName: 'workspace_id',
-    deleteRule: 'cascade',
-  })
-  workspace!: Ref<Workspace>;
 
   @ManyToOne(() => WorkspaceMember, {
     ref: true,

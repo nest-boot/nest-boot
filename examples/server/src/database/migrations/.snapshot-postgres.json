@@ -420,7 +420,7 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
           "comment": null,
           "collation": null,
           "enumItems": [],
@@ -443,6 +443,14 @@
           "keyName": "agent_conversation_workspace_id_id_unique",
           "primary": false,
           "unique": true
+        },
+        {
+          "columnNames": ["workspace_id"],
+          "composite": false,
+          "constraint": false,
+          "keyName": "agent_conversation_workspace_id_index",
+          "primary": false,
+          "unique": false
         },
         {
           "columnNames": ["workspace_id", "resource_id", "updated_at", "id"],
@@ -603,7 +611,7 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
           "comment": null,
           "collation": null,
           "enumItems": [],
@@ -618,6 +626,14 @@
           "keyName": "agent_memory_pkey",
           "primary": true,
           "unique": true
+        },
+        {
+          "columnNames": ["workspace_id"],
+          "composite": false,
+          "constraint": false,
+          "keyName": "agent_memory_workspace_id_index",
+          "primary": false,
+          "unique": false
         },
         {
           "columnNames": ["workspace_id", "owner_key"],
@@ -838,6 +854,14 @@
           "composite": true,
           "constraint": false,
           "keyName": "agent_message_workspace_id_conversation_id_created_at_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": ["workspace_id"],
+          "composite": false,
+          "constraint": false,
+          "keyName": "agent_message_workspace_id_index",
           "primary": false,
           "unique": false
         }
@@ -1068,7 +1092,7 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
           "comment": null,
           "collation": null,
           "enumItems": [],
@@ -1091,6 +1115,14 @@
           "keyName": "agent_skill_pkey",
           "primary": true,
           "unique": true
+        },
+        {
+          "columnNames": ["workspace_id"],
+          "composite": false,
+          "constraint": false,
+          "keyName": "agent_skill_workspace_id_index",
+          "primary": false,
+          "unique": false
         },
         {
           "columnNames": ["workspace_id", "name"],
@@ -1658,7 +1690,7 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
           "comment": null,
           "collation": null,
           "enumItems": [],
@@ -1681,6 +1713,14 @@
           "keyName": "comment_pkey",
           "primary": true,
           "unique": true
+        },
+        {
+          "columnNames": ["workspace_id"],
+          "composite": false,
+          "constraint": false,
+          "keyName": "comment_workspace_id_index",
+          "primary": false,
+          "unique": false
         }
       ],
       "checks": [],
@@ -1776,6 +1816,23 @@
           "enumItems": [],
           "mappedType": "datetime"
         },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
         "description": {
           "name": "description",
           "type": "text",
@@ -1800,7 +1857,7 @@
           "autoincrement": false,
           "primary": true,
           "nullable": false,
-          "unique": true,
+          "unique": false,
           "length": null,
           "precision": null,
           "scale": null,
@@ -1861,40 +1918,6 @@
           "enumItems": [],
           "mappedType": "text"
         },
-        "read_roles": {
-          "name": "read_roles",
-          "type": "text[]",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "array"
-        },
-        "write_roles": {
-          "name": "write_roles",
-          "type": "text[]",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "array"
-        },
         "position": {
           "name": "position",
           "type": "text",
@@ -1911,6 +1934,23 @@
           "collation": "C",
           "enumItems": [],
           "mappedType": "text"
+        },
+        "read_roles": {
+          "name": "read_roles",
+          "type": "text[]",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "array"
         },
         "type": {
           "name": "type",
@@ -1991,28 +2031,28 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
           "comment": null,
           "collation": null,
           "enumItems": [],
           "mappedType": "uuid"
         },
-        "deleted_at": {
-          "name": "deleted_at",
-          "type": "timestamptz(6)",
+        "write_roles": {
+          "name": "write_roles",
+          "type": "text[]",
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
           "nullable": true,
           "unique": false,
-          "length": 6,
+          "length": null,
           "precision": null,
           "scale": null,
           "default": null,
           "comment": null,
           "collation": null,
           "enumItems": [],
-          "mappedType": "datetime"
+          "mappedType": "array"
         }
       },
       "indexes": [
@@ -2032,6 +2072,14 @@
           "keyName": "custom_field_definition_pkey",
           "primary": true,
           "unique": true
+        },
+        {
+          "columnNames": ["workspace_id"],
+          "composite": false,
+          "constraint": false,
+          "keyName": "custom_field_definition_workspace_id_index",
+          "primary": false,
+          "unique": false
         },
         {
           "columnNames": ["workspace_id", "owner_type", "key"],
@@ -2274,7 +2322,7 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
           "comment": null,
           "collation": null,
           "enumItems": [],
@@ -2303,6 +2351,14 @@
           "composite": true,
           "constraint": false,
           "keyName": "file_workspace_id_created_at_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": ["workspace_id"],
+          "composite": false,
+          "constraint": false,
+          "keyName": "file_workspace_id_index",
           "primary": false,
           "unique": false
         }
@@ -2625,7 +2681,7 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
           "comment": null,
           "collation": null,
           "enumItems": [],
@@ -2654,6 +2710,14 @@
           "composite": true,
           "constraint": false,
           "keyName": "file_reference_workspace_id_file_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": ["workspace_id"],
+          "composite": false,
+          "constraint": false,
+          "keyName": "file_reference_workspace_id_index",
           "primary": false,
           "unique": false
         }
@@ -3086,6 +3150,14 @@
           "unique": true
         },
         {
+          "columnNames": ["workspace_id"],
+          "composite": false,
+          "constraint": false,
+          "keyName": "issue_workspace_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
           "columnNames": ["workspace_id", "number"],
           "composite": true,
           "constraint": true,
@@ -3303,7 +3375,7 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
           "comment": null,
           "collation": null,
           "enumItems": [],
@@ -3334,6 +3406,14 @@
           "keyName": "issue_label_pkey",
           "primary": true,
           "unique": true
+        },
+        {
+          "columnNames": ["workspace_id"],
+          "composite": false,
+          "constraint": false,
+          "keyName": "issue_label_workspace_id_index",
+          "primary": false,
+          "unique": false
         }
       ],
       "checks": [],
@@ -3476,7 +3556,7 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
           "comment": null,
           "collation": null,
           "enumItems": [],
@@ -3815,7 +3895,7 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
           "comment": null,
           "collation": null,
           "enumItems": [],
@@ -3830,6 +3910,14 @@
           "keyName": "label_pkey",
           "primary": true,
           "unique": true
+        },
+        {
+          "columnNames": ["workspace_id"],
+          "composite": false,
+          "constraint": false,
+          "keyName": "label_workspace_id_index",
+          "primary": false,
+          "unique": false
         },
         {
           "columnNames": ["workspace_id", "name"],
@@ -4108,7 +4196,7 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
           "comment": null,
           "collation": null,
           "enumItems": [],
@@ -4148,6 +4236,14 @@
           "keyName": "project_workspace_id_id_unique",
           "primary": false,
           "unique": true
+        },
+        {
+          "columnNames": ["workspace_id"],
+          "composite": false,
+          "constraint": false,
+          "keyName": "project_workspace_id_index",
+          "primary": false,
+          "unique": false
         }
       ],
       "checks": [],
@@ -5262,7 +5358,7 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
           "comment": null,
           "collation": null,
           "enumItems": [],
@@ -5285,6 +5381,14 @@
           "keyName": "workflow_state_workspace_id_id_unique",
           "primary": false,
           "unique": true
+        },
+        {
+          "columnNames": ["workspace_id"],
+          "composite": false,
+          "constraint": false,
+          "keyName": "workflow_state_workspace_id_index",
+          "primary": false,
+          "unique": false
         }
       ],
       "checks": [

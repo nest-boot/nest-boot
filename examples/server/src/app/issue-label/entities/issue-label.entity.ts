@@ -1,19 +1,14 @@
-import { type Opt, type Ref, t } from '@mikro-orm/core';
-import {
-  Entity,
-  ManyToOne,
-  Property,
-  Unique,
-} from '@mikro-orm/decorators/legacy';
-import { Workspace, workspaceScopePolicy } from '@nest-boot/auth';
+import { type Opt, t } from '@mikro-orm/core';
+import { Entity, Property, Unique } from '@mikro-orm/decorators/legacy';
+import { mixinWorkspace } from '@nest-boot/auth';
 import { Field, ID, ObjectType } from '@nest-boot/graphql';
 
 import { Audited } from '@/app/common/entities/audited.entity.js';
 
 @ObjectType()
-@Entity({ tableName: 'label', policies: [workspaceScopePolicy()] })
+@Entity({ tableName: 'label' })
 @Unique({ properties: ['workspace', 'name'] })
-export class IssueLabel extends Audited {
+export class IssueLabel extends mixinWorkspace(Audited) {
   @Field(() => ID)
   declare id: Opt<string>;
 
@@ -28,9 +23,6 @@ export class IssueLabel extends Audited {
   @Field(() => String, { nullable: true })
   @Property({ type: t.text, nullable: true })
   description: string | null = null;
-
-  @ManyToOne(() => Workspace, { ref: true, deleteRule: 'cascade' })
-  workspace!: Ref<Workspace>;
 
   @Field(() => Date)
   declare createdAt: Opt<Date>;

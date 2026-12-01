@@ -243,15 +243,15 @@ await this.fileService.remove(fileId);
 await this.fileService.remove(fileId, false);
 ```
 
-#### 软删除 RLS 策略
+#### 软删除 Mixin 与 RLS 策略
 
-对于 PostgreSQL 和 PGlite，`softDeletePolicies()` 为包含可空 `deletedAt` 属性的实体
-添加数据库层限制。需要显式加入实体，并与应用自己的允许型策略组合：
+对于 PostgreSQL 和 PGlite，`mixinSoftDelete()` 会为实体注入带索引的可空 `deletedAt`
+属性及限制型数据库 RLS 策略，可与任意基类和应用自己的允许型策略组合使用：
 
 ```typescript
 import { t } from "@mikro-orm/core";
-import { Entity, PrimaryKey, Property } from "@mikro-orm/decorators/legacy";
-import { softDeletePolicies } from "@nest-boot/database";
+import { Entity, PrimaryKey } from "@mikro-orm/decorators/legacy";
+import { mixinSoftDelete } from "@nest-boot/database";
 
 @Entity({
   policies: [
@@ -260,30 +260,20 @@ import { softDeletePolicies } from "@nest-boot/database";
       roles: ["app_reader"],
       using: () => "true",
     },
-    ...softDeletePolicies(),
   ],
 })
-export class Article {
+export class Article extends mixinSoftDelete() {
   @PrimaryKey({ type: t.integer })
   id!: number;
-
-  @Property({ type: t.datetime, nullable: true })
-  deletedAt?: Date | null;
 }
 ```
 
-在迁移中单独创建 `app_reader` 并授予表权限。此工具只包含限制型策略，本身不授予
-任何访问权限，也不初始化数据库角色或 session。策略回调使用映射后的数据库列名，
-因此支持自定义 `fieldName`。
-
-所有参数均可省略：`softDeletePolicies()` 默认使用 `property: "deletedAt"`。
-属性名不同时可传入 `softDeletePolicies({ property: "removedAt" })`。每次调用返回
-独立的策略定义，不需要额外 discovery 钩子或 Filter；由 MikroORM 解析列名并生成迁移。
-
-对于受 RLS 约束的角色，已删除记录不可见，插入和更新都必须保持 `deletedAt` 为空，
-并禁止物理删除。因此，直接软删除和恢复也会被阻止，包括通过 `EntityService.remove()`
-执行的删除。此类操作应由独立授权的 Service 路径负责，使用允许绕过这些限制的
-数据库角色执行。使用这些策略回调时，请保持元数据缓存关闭。
+在迁移中单独创建 `app_reader` 并授予表权限。默认情况下，`mixinSoftDelete()` 会附加
+限制型策略：对受 RLS 约束的角色隐藏已删除记录，要求插入和更新保持 `deletedAt` 为空，
+并禁止物理删除（因此直接软删除与恢复也会被阻止，应由允许绕过 RLS 的特权路径执行）。
+如果业务需要类似“回收站”的交互（允许认证用户直接软删、查回收站、恢复），可传入
+`{ policies: false }` 关闭限制型策略，并可通过 `decorators` 附加如 `Field()` 等装饰器。
+使用策略回调时，请保持元数据缓存关闭。
 
 ### 分块处理
 

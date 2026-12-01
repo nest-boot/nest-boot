@@ -5,7 +5,7 @@ import {
   ManyToOne,
   Property,
 } from '@mikro-orm/decorators/legacy';
-import { Workspace, workspaceScopePolicy } from '@nest-boot/auth';
+import { mixinWorkspace } from '@nest-boot/auth';
 import { Field, ID, ObjectType } from '@nest-boot/graphql';
 
 import { Audited } from '@/app/common/entities/audited.entity.js';
@@ -19,7 +19,6 @@ const issueMatchesWorkspace = `exists (select 1 from public.issue
 @Entity({
   triggers: [createDeleteFileReferencesTrigger()],
   policies: [
-    workspaceScopePolicy(),
     {
       name: 'comment_issue_scope',
       type: 'restrictive',
@@ -30,16 +29,13 @@ const issueMatchesWorkspace = `exists (select 1 from public.issue
   ],
 })
 @Index({ properties: ['issue', 'createdAt'] })
-export class Comment extends Audited {
+export class Comment extends mixinWorkspace(Audited) {
   @Field(() => ID)
   declare id: Opt<string>;
 
   @Field(() => String)
   @Property({ type: t.text })
   body!: string;
-
-  @ManyToOne(() => Workspace, { ref: true, deleteRule: 'cascade' })
-  workspace!: Ref<Workspace>;
 
   @ManyToOne(() => Issue, { ref: true, deleteRule: 'cascade' })
   issue!: Ref<Issue>;

@@ -26,7 +26,6 @@ import { SystemAccount } from "../../src/api-key/entities/system-account.entity.
 import type { ApiKeyRecord } from "../../src/api-key/types/api-key-record.type.js";
 import { hashApiKey } from "../../src/api-key/utils/hash-api-key.util.js";
 import { AuthModule } from "../../src/auth.module.js";
-import { workspaceScopePolicy } from "../../src/common/policies/utils/workspace-scope-policy.util.js";
 import { authorize } from "../../src/common/utils/authorize.util.js";
 import { AuthGuard } from "../../src/core/auth.guard.js";
 import { AuthContext } from "../../src/core/auth-context.js";
@@ -40,7 +39,14 @@ import { withAuthTestFeatures } from "../fixtures/enabled-auth-features.fixture.
 
 @Entity({
   policies: [
-    workspaceScopePolicy({ property: "workspaceId" }),
+    {
+      command: "all",
+      roles: ["authenticated"],
+      using: ({ workspaceId }) =>
+        `"${workspaceId}" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid`,
+      check: ({ workspaceId }) =>
+        `"${workspaceId}" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid`,
+    },
     {
       command: "select",
       roles: ["authenticated", "anonymous"],

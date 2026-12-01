@@ -1,27 +1,15 @@
-import { type Opt, type Ref, t } from '@mikro-orm/core';
-import {
-  Entity,
-  Enum,
-  ManyToOne,
-  Property,
-  Unique,
-} from '@mikro-orm/decorators/legacy';
-import { Workspace, workspaceScopePolicy } from '@nest-boot/auth';
+import { type Opt, t } from '@mikro-orm/core';
+import { Entity, Enum, Property, Unique } from '@mikro-orm/decorators/legacy';
+import { mixinWorkspace } from '@nest-boot/auth';
 import { BaseEntity, mixinPosition } from '@nest-boot/database';
 import { Field, ID, ObjectType } from '@nest-boot/graphql';
 
 import { WorkflowStateType } from '../enums/workflow-state-type.enum.js';
 
 @ObjectType()
-@Entity({ policies: [workspaceScopePolicy()] })
+@Entity()
 @Unique({ properties: ['workspace', 'id'] })
-export class WorkflowState extends mixinPosition(BaseEntity) {
-  @ManyToOne(() => Workspace, {
-    ref: true,
-    deleteRule: 'cascade',
-  })
-  workspace!: Ref<Workspace>;
-
+export class WorkflowState extends mixinPosition(mixinWorkspace(BaseEntity)) {
   @Field(() => ID)
   declare id: Opt<string>;
 

@@ -5,29 +5,16 @@ import {
   Property,
   Unique,
 } from '@mikro-orm/decorators/legacy';
-import {
-  Workspace,
-  WorkspaceMember,
-  workspaceScopePolicy,
-} from '@nest-boot/auth';
+import { mixinWorkspace, WorkspaceMember } from '@nest-boot/auth';
 import { HasCustomFields, mixinCustomFields } from '@nest-boot/custom-field';
 import { Field, ID, ObjectType } from '@nest-boot/graphql';
 
 import { SoftDeletable } from '@/app/common/entities/soft-deletable.entity.js';
 
 @ObjectType({ implements: () => [HasCustomFields] })
-@Entity({
-  policies: [workspaceScopePolicy()],
-})
+@Entity()
 @Unique({ properties: ['workspace', 'id'] })
-export class Project extends mixinCustomFields(SoftDeletable) {
-  @ManyToOne(() => Workspace, {
-    ref: true,
-    fieldName: 'workspace_id',
-    deleteRule: 'cascade',
-  })
-  workspace!: Ref<Workspace>;
-
+export class Project extends mixinCustomFields(mixinWorkspace(SoftDeletable)) {
   @Field(() => ID)
   declare id: Opt<string>;
 

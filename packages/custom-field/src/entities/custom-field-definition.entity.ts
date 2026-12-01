@@ -1,18 +1,13 @@
-import { type Opt, type Ref, t } from "@mikro-orm/core";
+import { type Opt, t } from "@mikro-orm/core";
 import {
   Entity,
   Enum,
   Filter,
   Index,
-  ManyToOne,
   Property,
   Unique,
 } from "@mikro-orm/decorators/legacy";
-import {
-  Workspace,
-  WorkspaceRole,
-  workspaceScopePolicy,
-} from "@nest-boot/auth";
+import { mixinWorkspace, WorkspaceRole } from "@nest-boot/auth";
 import { BaseEntity } from "@nest-boot/database";
 import { Field, HideField, ID, ObjectType } from "@nest-boot/graphql";
 import { GraphQLJSONObject } from "graphql-type-json";
@@ -21,17 +16,15 @@ import { CustomFieldType } from "../enums/custom-field-type.enum.js";
 import type { CustomFieldValidations } from "../types/custom-field-validations.type.js";
 
 @ObjectType()
-@Entity({ policies: [workspaceScopePolicy()] })
+@Entity()
 @Filter({ name: "activeDefinition", cond: { deletedAt: null }, default: true })
 @Unique({
   properties: ["workspace", "ownerType", "key"],
   where: { deletedAt: null },
 })
 @Index({ properties: ["id"], where: { deletedAt: { $ne: null } } })
-export class CustomFieldDefinition extends BaseEntity {
+export class CustomFieldDefinition extends mixinWorkspace(BaseEntity) {
   @Field(() => ID) declare id: Opt<string>;
-  @ManyToOne(() => Workspace, { ref: true, deleteRule: "cascade" })
-  workspace!: Ref<Workspace>;
   // The resolver exposes the enum generated for this application.
   @HideField()
   @Property({ type: t.text })
