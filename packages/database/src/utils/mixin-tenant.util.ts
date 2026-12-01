@@ -11,6 +11,7 @@ import {
   type Ref,
   ReferenceKind,
   t,
+  type TriggerDef,
 } from "@mikro-orm/core";
 import { ObjectType } from "@nest-boot/graphql";
 
@@ -160,6 +161,41 @@ function buildSessionDefaultExpression(
 ): string {
   const base = `NULLIF(current_setting('${variable}'::text, true), ''::text)`;
   return columnType === "text" ? base : `(${base})::${columnType}`;
+}
+
+/**
+ * Builds a `BEFORE INSERT` trigger that fills the tenant column from PostgreSQL
+ * session state when `NULL`, ensuring auto-fill also works when shared
+ * composite foreign keys omit the column `DEFAULT` in generated DDL.
+ * @param propertyName - Entity property name mapped to the tenant column.
+ * @param resolveColumnType - Lazily resolves the SQL cast type for `current_setting(...)`.
+ * @param variable - Validated PostgreSQL session variable name.
+ * @returns Native MikroORM trigger definition.
+ */
+function buildTenantTrigger(
+  propertyName: string,
+  resolveColumnType: () => TenantColumnType,
+  variable: string,
+): TriggerDef<Record<string, unknown>> {
+  return {
+    name: `set_${propertyName}`,
+    timing: "before",
+    events: ["insert"],
+    body: (columns) => {
+      if (
+        !Object.hasOwn(columns, propertyName) ||
+        typeof columns[propertyName] !== "string" ||
+        !columns[propertyName]
+      ) {
+        throw new TypeError(
+          `Tenant trigger requires a mapped column for property: ${propertyName}`,
+        );
+      }
+      const column = columns[propertyName].replaceAll('"', '""');
+      const columnType = resolveColumnType();
+      return `if new."${column}" is null then new."${column}" := ${buildSessionSettingExpression(variable, columnType)}; end if; return new;`;
+    },
+  };
 }
 
 /**
@@ -332,6 +368,10 @@ export function mixinTenant<
   const policies = policyOptions
     ? [buildTenantPolicy(propertyName, resolveColumnType, policyOptions)]
     : [];
+  const triggers =
+    variable && relationOptions.defaultRaw === undefined
+      ? [buildTenantTrigger(propertyName, resolveColumnType, variable)]
+      : [];
 
   const baseName = base ? `${base.name}WithTenant` : "TenantScoped";
   const schema = defineEntity({
@@ -357,6 +397,7 @@ export function mixinTenant<
       },
     } as Record<string, any>,
     ...(policies.length > 0 ? { policies } : {}),
+    ...(triggers.length > 0 ? { triggers } : {}),
   });
 
   schema.setClass(schema.class);

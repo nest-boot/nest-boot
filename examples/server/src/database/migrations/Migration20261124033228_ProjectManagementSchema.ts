@@ -186,12 +186,16 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(`alter table "workflow_state" add constraint "workflow_state_type_check" check ("type" in ('TRIAGE', 'BACKLOG', 'UNSTARTED', 'STARTED', 'COMPLETED', 'CANCELED', 'DUPLICATE'));`);
     this.addSql(`create or replace function "workflow_state_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`);
     this.addSql(`create trigger "set_updated_at" BEFORE UPDATE on "workflow_state" for each ROW execute function "workflow_state_set_updated_at_fn"();`);
+    this.addSql(`create or replace function "workflow_state_set_workspace_fn"() returns trigger as \$\$ begin if new."workspace_id" is null then new."workspace_id" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new; end; \$\$ language plpgsql;`);
+    this.addSql(`create trigger "set_workspace" BEFORE INSERT on "workflow_state" for each ROW execute function "workflow_state_set_workspace_fn"();`);
     this.addSql(`alter table "workflow_state" enable row level security;`);
     this.addSql(`create policy "workflow_state_all_policy" on "workflow_state" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`);
 
     this.addSql(`alter table "issue_sequence" add constraint "issue_sequence_workspace_id_foreign" foreign key ("workspace_id") references "workspace" ("id") on delete cascade;`);
     this.addSql(`create or replace function "issue_sequence_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`);
     this.addSql(`create trigger "set_updated_at" BEFORE UPDATE on "issue_sequence" for each ROW execute function "issue_sequence_set_updated_at_fn"();`);
+    this.addSql(`create or replace function "issue_sequence_set_workspace_fn"() returns trigger as \$\$ begin if new."workspace_id" is null then new."workspace_id" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new; end; \$\$ language plpgsql;`);
+    this.addSql(`create trigger "set_workspace" BEFORE INSERT on "issue_sequence" for each ROW execute function "issue_sequence_set_workspace_fn"();`);
     this.addSql(`alter table "issue_sequence" enable row level security;`);
     this.addSql(`create policy "issue_sequence_all_policy" on "issue_sequence" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`);
 
@@ -200,18 +204,24 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(`alter table "custom_field_definition" add constraint "custom_field_definition_type_check" check ("type" in ('text', 'text_list', 'textarea', 'integer', 'integer_list', 'decimal', 'decimal_list', 'boolean', 'date', 'date_list', 'datetime', 'datetime_list', 'url', 'url_list', 'money', 'json'));`);
     this.addSql(`create or replace function "custom_field_definition_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`);
     this.addSql(`create trigger "set_updated_at" BEFORE UPDATE on "custom_field_definition" for each ROW execute function "custom_field_definition_set_updated_at_fn"();`);
+    this.addSql(`create or replace function "custom_field_definition_set_workspace_fn"() returns trigger as \$\$ begin if new."workspace_id" is null then new."workspace_id" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new; end; \$\$ language plpgsql;`);
+    this.addSql(`create trigger "set_workspace" BEFORE INSERT on "custom_field_definition" for each ROW execute function "custom_field_definition_set_workspace_fn"();`);
     this.addSql(`alter table "custom_field_definition" enable row level security;`);
     this.addSql(`create policy "custom_field_definition_all_policy" on "custom_field_definition" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`);
 
     this.addSql(`alter table "agent_memory" add constraint "agent_memory_workspace_id_foreign" foreign key ("workspace_id") references "workspace" ("id") on delete cascade;`);
     this.addSql(`create or replace function "agent_memory_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`);
     this.addSql(`create trigger "set_updated_at" BEFORE UPDATE on "agent_memory" for each ROW execute function "agent_memory_set_updated_at_fn"();`);
+    this.addSql(`create or replace function "agent_memory_set_workspace_fn"() returns trigger as \$\$ begin if new."workspace_id" is null then new."workspace_id" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new; end; \$\$ language plpgsql;`);
+    this.addSql(`create trigger "set_workspace" BEFORE INSERT on "agent_memory" for each ROW execute function "agent_memory_set_workspace_fn"();`);
     this.addSql(`alter table "agent_memory" enable row level security;`);
     this.addSql(`create policy "agent_memory_all_policy" on "agent_memory" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`);
 
     this.addSql(`alter table "agent_conversation" add constraint "agent_conversation_workspace_id_foreign" foreign key ("workspace_id") references "workspace" ("id") on delete cascade;`);
     this.addSql(`create or replace function "agent_conversation_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`);
     this.addSql(`create trigger "set_updated_at" BEFORE UPDATE on "agent_conversation" for each ROW execute function "agent_conversation_set_updated_at_fn"();`);
+    this.addSql(`create or replace function "agent_conversation_set_workspace_fn"() returns trigger as \$\$ begin if new."workspace_id" is null then new."workspace_id" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new; end; \$\$ language plpgsql;`);
+    this.addSql(`create trigger "set_workspace" BEFORE INSERT on "agent_conversation" for each ROW execute function "agent_conversation_set_workspace_fn"();`);
     this.addSql(`alter table "agent_conversation" enable row level security;`);
     this.addSql(`create policy "agent_conversation_all_policy" on "agent_conversation" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`);
 
@@ -219,8 +229,8 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(`alter table "agent_message" add constraint "agent_message_workspace_id_conversation_id_foreign" foreign key ("workspace_id", "conversation_id") references "agent_conversation" ("workspace_id", "id") on update no action on delete cascade;`);
     this.addSql(`create or replace function "agent_message_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`);
     this.addSql(`create trigger "set_updated_at" BEFORE UPDATE on "agent_message" for each ROW execute function "agent_message_set_updated_at_fn"();`);
-    this.addSql(`create or replace function "agent_message_set_workspace_id_fn"() returns trigger as \$\$ begin if new."workspace_id" is null then new."workspace_id" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new; end; \$\$ language plpgsql;`);
-    this.addSql(`create trigger "set_workspace_id" BEFORE INSERT on "agent_message" for each ROW execute function "agent_message_set_workspace_id_fn"();`);
+    this.addSql(`create or replace function "agent_message_set_workspace_fn"() returns trigger as \$\$ begin if new."workspace_id" is null then new."workspace_id" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new; end; \$\$ language plpgsql;`);
+    this.addSql(`create trigger "set_workspace" BEFORE INSERT on "agent_message" for each ROW execute function "agent_message_set_workspace_fn"();`);
     this.addSql(`alter table "agent_message" enable row level security;`);
     this.addSql(`create policy "agent_message_all_policy" on "agent_message" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`);
 
@@ -253,6 +263,8 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(`create trigger "set_updated_at" BEFORE UPDATE on "project" for each ROW execute function "project_set_updated_at_fn"();`);
     this.addSql(`create or replace function "project_set_last_modified_by_fn"() returns trigger as \$\$ begin if new."last_modified_at" is not null and (tg_op = 'INSERT' or new."last_modified_at" is distinct from old."last_modified_at") and (tg_op = 'INSERT' and new."last_modified_by_id" is null or tg_op = 'UPDATE' and new."last_modified_by_id" is not distinct from old."last_modified_by_id") then new."last_modified_by_id" := coalesce(nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid, new."last_modified_by_id"); end if; return new; end; \$\$ language plpgsql;`);
     this.addSql(`create trigger "set_last_modified_by" BEFORE INSERT OR UPDATE on "project" for each ROW execute function "project_set_last_modified_by_fn"();`);
+    this.addSql(`create or replace function "project_set_workspace_fn"() returns trigger as \$\$ begin if new."workspace_id" is null then new."workspace_id" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new; end; \$\$ language plpgsql;`);
+    this.addSql(`create trigger "set_workspace" BEFORE INSERT on "project" for each ROW execute function "project_set_workspace_fn"();`);
     this.addSql(`create or replace function "project_set_archived_by_fn"() returns trigger as \$\$ begin if new."archived_at" is null then new."archived_by_id" := null; elsif (tg_op = 'INSERT' or old."archived_at" is null) and new."archived_by_id" is null then new."archived_by_id" := nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid; end if; return new; end; \$\$ language plpgsql;`);
     this.addSql(`create trigger "set_archived_by" BEFORE INSERT OR UPDATE on "project" for each ROW execute function "project_set_archived_by_fn"();`);
     this.addSql(`create or replace function "project_set_trashed_by_fn"() returns trigger as \$\$ begin if new."trashed_at" is null then new."trashed_by_id" := null; elsif (tg_op = 'INSERT' or old."trashed_at" is null) and new."trashed_by_id" is null then new."trashed_by_id" := nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid; end if; return new; end; \$\$ language plpgsql;`);
@@ -267,6 +279,8 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(`create trigger "set_updated_at" BEFORE UPDATE on "label" for each ROW execute function "label_set_updated_at_fn"();`);
     this.addSql(`create or replace function "label_set_last_modified_by_fn"() returns trigger as \$\$ begin if new."last_modified_at" is not null and (tg_op = 'INSERT' or new."last_modified_at" is distinct from old."last_modified_at") and (tg_op = 'INSERT' and new."last_modified_by_id" is null or tg_op = 'UPDATE' and new."last_modified_by_id" is not distinct from old."last_modified_by_id") then new."last_modified_by_id" := coalesce(nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid, new."last_modified_by_id"); end if; return new; end; \$\$ language plpgsql;`);
     this.addSql(`create trigger "set_last_modified_by" BEFORE INSERT OR UPDATE on "label" for each ROW execute function "label_set_last_modified_by_fn"();`);
+    this.addSql(`create or replace function "label_set_workspace_fn"() returns trigger as \$\$ begin if new."workspace_id" is null then new."workspace_id" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new; end; \$\$ language plpgsql;`);
+    this.addSql(`create trigger "set_workspace" BEFORE INSERT on "label" for each ROW execute function "label_set_workspace_fn"();`);
     this.addSql(`alter table "label" enable row level security;`);
     this.addSql(`create policy "label_all_policy" on "label" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`);
 
@@ -283,6 +297,8 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(`create trigger "set_updated_at" BEFORE UPDATE on "issue" for each ROW execute function "issue_set_updated_at_fn"();`);
     this.addSql(`create or replace function "issue_set_last_modified_by_fn"() returns trigger as \$\$ begin if new."last_modified_at" is not null and (tg_op = 'INSERT' or new."last_modified_at" is distinct from old."last_modified_at") and (tg_op = 'INSERT' and new."last_modified_by_id" is null or tg_op = 'UPDATE' and new."last_modified_by_id" is not distinct from old."last_modified_by_id") then new."last_modified_by_id" := coalesce(nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid, new."last_modified_by_id"); end if; return new; end; \$\$ language plpgsql;`);
     this.addSql(`create trigger "set_last_modified_by" BEFORE INSERT OR UPDATE on "issue" for each ROW execute function "issue_set_last_modified_by_fn"();`);
+    this.addSql(`create or replace function "issue_set_workspace_fn"() returns trigger as \$\$ begin if new."workspace_id" is null then new."workspace_id" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new; end; \$\$ language plpgsql;`);
+    this.addSql(`create trigger "set_workspace" BEFORE INSERT on "issue" for each ROW execute function "issue_set_workspace_fn"();`);
     this.addSql(`create or replace function "issue_set_archived_by_fn"() returns trigger as \$\$ begin if new."archived_at" is null then new."archived_by_id" := null; elsif (tg_op = 'INSERT' or old."archived_at" is null) and new."archived_by_id" is null then new."archived_by_id" := nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid; end if; return new; end; \$\$ language plpgsql;`);
     this.addSql(`create trigger "set_archived_by" BEFORE INSERT OR UPDATE on "issue" for each ROW execute function "issue_set_archived_by_fn"();`);
     this.addSql(`create or replace function "issue_set_trashed_by_fn"() returns trigger as \$\$ begin if new."trashed_at" is null then new."trashed_by_id" := null; elsif (tg_op = 'INSERT' or old."trashed_at" is null) and new."trashed_by_id" is null then new."trashed_by_id" := nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid; end if; return new; end; \$\$ language plpgsql;`);
@@ -292,8 +308,6 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
       and owner_id = old.id
       and workspace_id = old.workspace_id;     return old; end; \$\$ language plpgsql;`);
     this.addSql(`create trigger "delete_file_references" AFTER DELETE on "issue" for each ROW execute function "issue_delete_file_references_fn"();`);
-    this.addSql(`create or replace function "issue_set_workspace_id_fn"() returns trigger as \$\$ begin if new."workspace_id" is null then new."workspace_id" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new; end; \$\$ language plpgsql;`);
-    this.addSql(`create trigger "set_workspace_id" BEFORE INSERT on "issue" for each ROW execute function "issue_set_workspace_id_fn"();`);
     this.addSql(`alter table "issue" enable row level security;`);
     this.addSql(`create policy "issue_all_policy" on "issue" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`);
 
@@ -302,6 +316,8 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(`alter table "issue_label" add constraint "issue_label_label_id_foreign" foreign key ("label_id") references "label" ("id") on delete cascade;`);
     this.addSql(`create or replace function "issue_label_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`);
     this.addSql(`create trigger "set_updated_at" BEFORE UPDATE on "issue_label" for each ROW execute function "issue_label_set_updated_at_fn"();`);
+    this.addSql(`create or replace function "issue_label_set_workspace_fn"() returns trigger as \$\$ begin if new."workspace_id" is null then new."workspace_id" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new; end; \$\$ language plpgsql;`);
+    this.addSql(`create trigger "set_workspace" BEFORE INSERT on "issue_label" for each ROW execute function "issue_label_set_workspace_fn"();`);
     this.addSql(`alter table "issue_label" enable row level security;`);
     this.addSql(`create policy "issue_label_all_policy" on "issue_label" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`);
     this.addSql(`create policy "issue_label_workspace_scope" on "issue_label" as restrictive to "authenticated" using (
@@ -321,6 +337,8 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(`create trigger "set_updated_at" BEFORE UPDATE on "file" for each ROW execute function "file_set_updated_at_fn"();`);
     this.addSql(`create or replace function "file_set_last_modified_by_fn"() returns trigger as \$\$ begin if new."last_modified_at" is not null and (tg_op = 'INSERT' or new."last_modified_at" is distinct from old."last_modified_at") and (tg_op = 'INSERT' and new."last_modified_by_id" is null or tg_op = 'UPDATE' and new."last_modified_by_id" is not distinct from old."last_modified_by_id") then new."last_modified_by_id" := coalesce(nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid, new."last_modified_by_id"); end if; return new; end; \$\$ language plpgsql;`);
     this.addSql(`create trigger "set_last_modified_by" BEFORE INSERT OR UPDATE on "file" for each ROW execute function "file_set_last_modified_by_fn"();`);
+    this.addSql(`create or replace function "file_set_workspace_fn"() returns trigger as \$\$ begin if new."workspace_id" is null then new."workspace_id" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new; end; \$\$ language plpgsql;`);
+    this.addSql(`create trigger "set_workspace" BEFORE INSERT on "file" for each ROW execute function "file_set_workspace_fn"();`);
     this.addSql(`create or replace function "file_enqueue_file_deletion_fn"() returns trigger as \$\$ begin insert into public.file_deletion (id, storage_key, workspace_id)
       values (old.id, old.storage_key, old.workspace_id);       return old; end; \$\$ language plpgsql;`);
     this.addSql(`create trigger "enqueue_file_deletion" AFTER DELETE on "file" for each ROW execute function "file_enqueue_file_deletion_fn"();`);
@@ -332,6 +350,8 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(`alter table "file_reference" add constraint "file_reference_owner_type_owner_id_check" check (owner_type in ('issue', 'comment'));`);
     this.addSql(`create or replace function "file_reference_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`);
     this.addSql(`create trigger "set_updated_at" BEFORE UPDATE on "file_reference" for each ROW execute function "file_reference_set_updated_at_fn"();`);
+    this.addSql(`create or replace function "file_reference_set_workspace_fn"() returns trigger as \$\$ begin if new."workspace_id" is null then new."workspace_id" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new; end; \$\$ language plpgsql;`);
+    this.addSql(`create trigger "set_workspace" BEFORE INSERT on "file_reference" for each ROW execute function "file_reference_set_workspace_fn"();`);
     this.addSql(`alter table "file_reference" enable row level security;`);
     this.addSql(`create policy "file_reference_all_policy" on "file_reference" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`);
     this.addSql(`create policy "file_reference_target_scope" on "file_reference" as restrictive to "authenticated" using (true) with check (exists (
@@ -357,6 +377,8 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(`create trigger "set_updated_at" BEFORE UPDATE on "comment" for each ROW execute function "comment_set_updated_at_fn"();`);
     this.addSql(`create or replace function "comment_set_last_modified_by_fn"() returns trigger as \$\$ begin if new."last_modified_at" is not null and (tg_op = 'INSERT' or new."last_modified_at" is distinct from old."last_modified_at") and (tg_op = 'INSERT' and new."last_modified_by_id" is null or tg_op = 'UPDATE' and new."last_modified_by_id" is not distinct from old."last_modified_by_id") then new."last_modified_by_id" := coalesce(nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid, new."last_modified_by_id"); end if; return new; end; \$\$ language plpgsql;`);
     this.addSql(`create trigger "set_last_modified_by" BEFORE INSERT OR UPDATE on "comment" for each ROW execute function "comment_set_last_modified_by_fn"();`);
+    this.addSql(`create or replace function "comment_set_workspace_fn"() returns trigger as \$\$ begin if new."workspace_id" is null then new."workspace_id" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new; end; \$\$ language plpgsql;`);
+    this.addSql(`create trigger "set_workspace" BEFORE INSERT on "comment" for each ROW execute function "comment_set_workspace_fn"();`);
     this.addSql(`create or replace function "comment_delete_file_references_fn"() returns trigger as \$\$ begin delete from public.file_reference
     where owner_type = tg_table_name
       and owner_id = old.id
@@ -376,6 +398,8 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(`create trigger "set_updated_at" BEFORE UPDATE on "agent_skill" for each ROW execute function "agent_skill_set_updated_at_fn"();`);
     this.addSql(`create or replace function "agent_skill_set_last_modified_by_fn"() returns trigger as \$\$ begin if new."last_modified_at" is not null and (tg_op = 'INSERT' or new."last_modified_at" is distinct from old."last_modified_at") and (tg_op = 'INSERT' and new."last_modified_by_id" is null or tg_op = 'UPDATE' and new."last_modified_by_id" is not distinct from old."last_modified_by_id") then new."last_modified_by_id" := coalesce(nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid, new."last_modified_by_id"); end if; return new; end; \$\$ language plpgsql;`);
     this.addSql(`create trigger "set_last_modified_by" BEFORE INSERT OR UPDATE on "agent_skill" for each ROW execute function "agent_skill_set_last_modified_by_fn"();`);
+    this.addSql(`create or replace function "agent_skill_set_workspace_fn"() returns trigger as \$\$ begin if new."workspace_id" is null then new."workspace_id" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new; end; \$\$ language plpgsql;`);
+    this.addSql(`create trigger "set_workspace" BEFORE INSERT on "agent_skill" for each ROW execute function "agent_skill_set_workspace_fn"();`);
     this.addSql(`alter table "agent_skill" enable row level security;`);
     this.addSql(`create policy "agent_skill_all_policy" on "agent_skill" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`);
     this.addSql(`create policy "agent_skill_member_scope" on "agent_skill" as restrictive to "authenticated" using (member_id is null or (member_id = nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid and exists (select 1 from public.workspace_member where workspace_member.id = agent_skill.member_id and workspace_member.workspace_id = agent_skill.workspace_id))) with check (member_id is null or (member_id = nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid and exists (select 1 from public.workspace_member where workspace_member.id = agent_skill.member_id and workspace_member.workspace_id = agent_skill.workspace_id)));`);
@@ -465,23 +489,33 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(`drop table if exists "workspace" cascade;`);
     this.addSql(`drop trigger if exists "set_updated_at" on "workflow_state";`);
     this.addSql(`drop function if exists "workflow_state_set_updated_at_fn"();`);
+    this.addSql(`drop trigger if exists "set_workspace" on "workflow_state";`);
+    this.addSql(`drop function if exists "workflow_state_set_workspace_fn"();`);
     this.addSql(`drop table if exists "workflow_state" cascade;`);
     this.addSql(`drop trigger if exists "set_updated_at" on "issue_sequence";`);
     this.addSql(`drop function if exists "issue_sequence_set_updated_at_fn"();`);
+    this.addSql(`drop trigger if exists "set_workspace" on "issue_sequence";`);
+    this.addSql(`drop function if exists "issue_sequence_set_workspace_fn"();`);
     this.addSql(`drop table if exists "issue_sequence" cascade;`);
     this.addSql(`drop trigger if exists "set_updated_at" on "custom_field_definition";`);
     this.addSql(`drop function if exists "custom_field_definition_set_updated_at_fn"();`);
+    this.addSql(`drop trigger if exists "set_workspace" on "custom_field_definition";`);
+    this.addSql(`drop function if exists "custom_field_definition_set_workspace_fn"();`);
     this.addSql(`drop table if exists "custom_field_definition" cascade;`);
     this.addSql(`drop trigger if exists "set_updated_at" on "agent_memory";`);
     this.addSql(`drop function if exists "agent_memory_set_updated_at_fn"();`);
+    this.addSql(`drop trigger if exists "set_workspace" on "agent_memory";`);
+    this.addSql(`drop function if exists "agent_memory_set_workspace_fn"();`);
     this.addSql(`drop table if exists "agent_memory" cascade;`);
     this.addSql(`drop trigger if exists "set_updated_at" on "agent_conversation";`);
     this.addSql(`drop function if exists "agent_conversation_set_updated_at_fn"();`);
+    this.addSql(`drop trigger if exists "set_workspace" on "agent_conversation";`);
+    this.addSql(`drop function if exists "agent_conversation_set_workspace_fn"();`);
     this.addSql(`drop table if exists "agent_conversation" cascade;`);
     this.addSql(`drop trigger if exists "set_updated_at" on "agent_message";`);
     this.addSql(`drop function if exists "agent_message_set_updated_at_fn"();`);
-    this.addSql(`drop trigger if exists "set_workspace_id" on "agent_message";`);
-    this.addSql(`drop function if exists "agent_message_set_workspace_id_fn"();`);
+    this.addSql(`drop trigger if exists "set_workspace" on "agent_message";`);
+    this.addSql(`drop function if exists "agent_message_set_workspace_fn"();`);
     this.addSql(`drop table if exists "agent_message" cascade;`);
     this.addSql(`drop trigger if exists "set_updated_at" on "workspace_invitation";`);
     this.addSql(`drop function if exists "workspace_invitation_set_updated_at_fn"();`);
@@ -493,6 +527,8 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(`drop function if exists "project_set_updated_at_fn"();`);
     this.addSql(`drop trigger if exists "set_last_modified_by" on "project";`);
     this.addSql(`drop function if exists "project_set_last_modified_by_fn"();`);
+    this.addSql(`drop trigger if exists "set_workspace" on "project";`);
+    this.addSql(`drop function if exists "project_set_workspace_fn"();`);
     this.addSql(`drop trigger if exists "set_archived_by" on "project";`);
     this.addSql(`drop function if exists "project_set_archived_by_fn"();`);
     this.addSql(`drop trigger if exists "set_trashed_by" on "project";`);
@@ -502,37 +538,47 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(`drop function if exists "label_set_updated_at_fn"();`);
     this.addSql(`drop trigger if exists "set_last_modified_by" on "label";`);
     this.addSql(`drop function if exists "label_set_last_modified_by_fn"();`);
+    this.addSql(`drop trigger if exists "set_workspace" on "label";`);
+    this.addSql(`drop function if exists "label_set_workspace_fn"();`);
     this.addSql(`drop table if exists "label" cascade;`);
     this.addSql(`drop trigger if exists "set_updated_at" on "issue";`);
     this.addSql(`drop function if exists "issue_set_updated_at_fn"();`);
     this.addSql(`drop trigger if exists "set_last_modified_by" on "issue";`);
     this.addSql(`drop function if exists "issue_set_last_modified_by_fn"();`);
+    this.addSql(`drop trigger if exists "set_workspace" on "issue";`);
+    this.addSql(`drop function if exists "issue_set_workspace_fn"();`);
     this.addSql(`drop trigger if exists "set_archived_by" on "issue";`);
     this.addSql(`drop function if exists "issue_set_archived_by_fn"();`);
     this.addSql(`drop trigger if exists "set_trashed_by" on "issue";`);
     this.addSql(`drop function if exists "issue_set_trashed_by_fn"();`);
     this.addSql(`drop trigger if exists "delete_file_references" on "issue";`);
     this.addSql(`drop function if exists "issue_delete_file_references_fn"();`);
-    this.addSql(`drop trigger if exists "set_workspace_id" on "issue";`);
-    this.addSql(`drop function if exists "issue_set_workspace_id_fn"();`);
     this.addSql(`drop table if exists "issue" cascade;`);
     this.addSql(`drop trigger if exists "set_updated_at" on "issue_label";`);
     this.addSql(`drop function if exists "issue_label_set_updated_at_fn"();`);
+    this.addSql(`drop trigger if exists "set_workspace" on "issue_label";`);
+    this.addSql(`drop function if exists "issue_label_set_workspace_fn"();`);
     this.addSql(`drop table if exists "issue_label" cascade;`);
     this.addSql(`drop trigger if exists "set_updated_at" on "file";`);
     this.addSql(`drop function if exists "file_set_updated_at_fn"();`);
     this.addSql(`drop trigger if exists "set_last_modified_by" on "file";`);
     this.addSql(`drop function if exists "file_set_last_modified_by_fn"();`);
+    this.addSql(`drop trigger if exists "set_workspace" on "file";`);
+    this.addSql(`drop function if exists "file_set_workspace_fn"();`);
     this.addSql(`drop trigger if exists "enqueue_file_deletion" on "file";`);
     this.addSql(`drop function if exists "file_enqueue_file_deletion_fn"();`);
     this.addSql(`drop table if exists "file" cascade;`);
     this.addSql(`drop trigger if exists "set_updated_at" on "file_reference";`);
     this.addSql(`drop function if exists "file_reference_set_updated_at_fn"();`);
+    this.addSql(`drop trigger if exists "set_workspace" on "file_reference";`);
+    this.addSql(`drop function if exists "file_reference_set_workspace_fn"();`);
     this.addSql(`drop table if exists "file_reference" cascade;`);
     this.addSql(`drop trigger if exists "set_updated_at" on "comment";`);
     this.addSql(`drop function if exists "comment_set_updated_at_fn"();`);
     this.addSql(`drop trigger if exists "set_last_modified_by" on "comment";`);
     this.addSql(`drop function if exists "comment_set_last_modified_by_fn"();`);
+    this.addSql(`drop trigger if exists "set_workspace" on "comment";`);
+    this.addSql(`drop function if exists "comment_set_workspace_fn"();`);
     this.addSql(`drop trigger if exists "delete_file_references" on "comment";`);
     this.addSql(`drop function if exists "comment_delete_file_references_fn"();`);
     this.addSql(`drop table if exists "comment" cascade;`);
@@ -540,6 +586,8 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(`drop function if exists "agent_skill_set_updated_at_fn"();`);
     this.addSql(`drop trigger if exists "set_last_modified_by" on "agent_skill";`);
     this.addSql(`drop function if exists "agent_skill_set_last_modified_by_fn"();`);
+    this.addSql(`drop trigger if exists "set_workspace" on "agent_skill";`);
+    this.addSql(`drop function if exists "agent_skill_set_workspace_fn"();`);
     this.addSql(`drop table if exists "agent_skill" cascade;`);
   }
 

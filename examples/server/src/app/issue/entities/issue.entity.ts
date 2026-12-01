@@ -10,7 +10,6 @@ import { HasCustomFields, mixinCustomFields } from '@nest-boot/custom-field';
 import { BaseEntity, mixinPosition } from '@nest-boot/database';
 import { Field, Int, ObjectType } from '@nest-boot/graphql';
 
-import { createWorkspaceDefaultTrigger } from '@/app/common/utils/create-workspace-default-trigger.util.js';
 import { mixinArchive } from '@/app/common/utils/mixin-archive.util.js';
 import { mixinAudit } from '@/app/common/utils/mixin-audit.util.js';
 import { mixinTrash } from '@/app/common/utils/mixin-trash.util.js';
@@ -20,10 +19,7 @@ import { WorkflowState } from '@/app/workflow-state/entities/workflow-state.enti
 
 @ObjectType({ implements: () => [HasCustomFields] })
 @Entity({
-  triggers: [
-    createDeleteFileReferencesTrigger(),
-    createWorkspaceDefaultTrigger(),
-  ],
+  triggers: [createDeleteFileReferencesTrigger()],
 })
 @Unique({ properties: ['workspace', 'number'] })
 @Unique({ properties: ['workspace', 'position'] })
