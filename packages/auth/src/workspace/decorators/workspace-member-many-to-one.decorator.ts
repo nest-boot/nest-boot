@@ -1,27 +1,22 @@
 import type { EntityCtor } from "@mikro-orm/core";
 import { type BaseEntity, TenantManyToOne } from "@nest-boot/database";
 
-import type { WorkspaceMemberManyToOneOptions } from "../interfaces/workspace-member-many-to-one-options.interface.js";
+import type { WorkspaceMemberManyToOneOptions } from "../types/workspace-member-many-to-one-options.type.js";
 
 /**
  * Declares a workspace-member-scoped composite `ManyToOne` relation
  * (`ref: true`) sharing `workspace_member_id` so PostgreSQL enforces
  * same-member referential integrity.
- * @param entity - Target entity constructor thunk.
+ * @param entity - Target `BaseEntity` constructor thunk.
  * @param options - Optional relation overrides.
  * @returns Property decorator applying `@TenantManyToOne` for `workspace_member_id`.
  */
-export function WorkspaceMemberManyToOne<
-  Target extends BaseEntity,
-  Owner extends object = object,
->(
+export function WorkspaceMemberManyToOne<Target extends BaseEntity>(
   entity: () => EntityCtor<Target>,
-  options: WorkspaceMemberManyToOneOptions<Target, Owner> = {},
+  options: WorkspaceMemberManyToOneOptions = {},
 ): PropertyDecorator {
-  const { workspaceMemberFieldName = "workspace_member_id", ...rest } = options;
-
   return TenantManyToOne(entity, {
-    ...rest,
-    tenantFieldName: workspaceMemberFieldName,
+    ...options,
+    tenantFieldName: "workspace_member_id",
   });
 }

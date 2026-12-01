@@ -498,8 +498,8 @@ export class PrivateNote extends mixinWorkspaceMember(
 }
 ```
 
-这些 mixin 均要求基类继承 `BaseEntity`，支持传入 `property`（单列 `ManyToOne` 覆写，如
-`fieldName`、`deleteRule`、`createForeignKeyConstraint: false`）、`decorators`（如
+这些 mixin 均要求基类继承 `BaseEntity`，支持传入 `property`（`ManyToOne` 覆写，如
+`deleteRule`、`createForeignKeyConstraint: false`）、`decorators`（如
 GraphQL 的 `Field()` / `HideField()`）以及 `policy`（布尔开关，默认 `true`；传入
 `policy: false` 可关闭内置 RLS 策略）。同租户子表关联可使用
 `@UserManyToOne()`、`@WorkspaceManyToOne()`、`@WorkspaceMemberManyToOne()`（基于

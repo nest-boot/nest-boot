@@ -33,15 +33,12 @@ describe("TenantManyToOne", () => {
     });
   });
 
-  it("allows overriding field names, tenant column, and column types", () => {
+  it("allows overriding fieldName, tenantFieldName, and foreignKeyName", () => {
     @Entity()
     class CustomChildEntity extends BaseEntity {
       @TenantManyToOne(() => ParentEntity, {
         fieldName: "state_id",
         tenantFieldName: "org_id",
-        referencedColumnName: "uuid",
-        referencedTenantColumnName: "organization_id",
-        columnTypes: ["text", "integer"],
         foreignKeyName: "custom_fk",
       })
       state!: Ref<ParentEntity>;
@@ -53,14 +50,14 @@ describe("TenantManyToOne", () => {
     expect(meta.properties.state).toMatchObject({
       ref: true,
       joinColumns: ["state_id", "org_id"],
-      referencedColumnNames: ["uuid", "organization_id"],
+      referencedColumnNames: ["id", "org_id"],
       ownColumns: ["state_id"],
-      columnTypes: ["text", "integer"],
+      columnTypes: ["uuid", "uuid"],
       foreignKeyName: "custom_fk",
     });
   });
 
-  it("defaults nullable relations to deleteRule 'no action' and rejects 'set null'", () => {
+  it("defaults nullable relations to deleteRule 'no action' and rejects unsafe rules and non-BaseEntity targets", () => {
     @Entity()
     class NullableChildEntity extends BaseEntity {
       @TenantManyToOne(() => ParentEntity, { nullable: true })
@@ -76,21 +73,31 @@ describe("TenantManyToOne", () => {
       class BadChildEntity extends BaseEntity {
         @TenantManyToOne(() => ParentEntity, {
           nullable: true,
-          deleteRule: "set null",
+          deleteRule: "SET NULL" as never,
         })
         parent: Ref<ParentEntity> | null = null;
       }
       return BadChildEntity;
-    }).toThrow(/set null/i);
+    }).toThrow(/SET NULL/);
 
     expect(() => {
       class BadUpdateEntity extends BaseEntity {
         @TenantManyToOne(() => ParentEntity, {
-          updateRule: "set default",
+          updateRule: "set default" as never,
         })
         parent!: Ref<ParentEntity>;
       }
       return BadUpdateEntity;
     }).toThrow(/set default/i);
+
+    class PlainTarget {}
+    class NonBaseTargetOwner extends BaseEntity {
+      @TenantManyToOne(() => PlainTarget as never)
+      parent!: Ref<ParentEntity>;
+    }
+    const nonBaseMeta = (NonBaseTargetOwner as unknown as Record<symbol, any>)[
+      MetadataStorage.META_SYMBOL
+    ];
+    expect(() => nonBaseMeta.properties.parent.entity()).toThrow(/BaseEntity/);
   });
 });

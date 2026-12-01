@@ -12,17 +12,13 @@ const SHARED_COLUMN_INSERT_PATCHED = Symbol.for(
   "@nest-boot/database/shared-column-insert-patched",
 );
 
-const sharedOwnersCache = new WeakMap<
-  EntityMetadata,
-  Map<string, { name: string; column: string; tupleIndex: number }[]>
->();
+const sharedOwnersCache = new WeakMap<EntityMetadata, Map<string, string[]>>();
 
 /**
  * Patches `AbstractSqlDriver.prototype.nativeInsertMany` once so inserts with
  * shared-column composite `ManyToOne` relations (`ownColumns.length < fieldNames.length`)
- * always place the owning single-column property first (defaulting to `undefined` so
- * the driver emits SQL `DEFAULT` before custom-type conversion) so PostgreSQL triggers
- * and explicit tenant values work reliably.
+ * always place the owning single-column property first (defaulting to `raw('default')`
+ * when omitted) so PostgreSQL triggers and explicit tenant values work reliably.
  */
 export function ensureSharedColumnInsertPatch(): void {
   const proto = AbstractSqlDriver.prototype as AbstractSqlDriver & {
@@ -33,18 +29,13 @@ export function ensureSharedColumnInsertPatch(): void {
   }
   proto[SHARED_COLUMN_INSERT_PATCHED] = true;
 
-  const getSharedOwners = (
-    meta: EntityMetadata,
-  ): Map<string, { name: string; column: string; tupleIndex: number }[]> => {
+  const getSharedOwners = (meta: EntityMetadata): Map<string, string[]> => {
     const cached = sharedOwnersCache.get(meta);
     if (cached) {
       return cached;
     }
 
-    const sharedOwners = new Map<
-      string,
-      { name: string; column: string; tupleIndex: number }[]
-    >();
+    const sharedOwners = new Map<string, string[]>();
     for (const prop of meta.props) {
       if (
         !prop.ownColumns?.length ||
@@ -53,10 +44,10 @@ export function ensureSharedColumnInsertPatch(): void {
       ) {
         continue;
       }
-      const owners: { name: string; column: string; tupleIndex: number }[] = [];
-      prop.fieldNames.forEach((col, tupleIndex) => {
-        if (prop.ownColumns?.includes(col)) {
-          return;
+      const owners: string[] = [];
+      for (const col of prop.fieldNames) {
+        if (prop.ownColumns.includes(col)) {
+          continue;
         }
         const owner = meta.props.find(
           (candidate) =>
@@ -65,9 +56,9 @@ export function ensureSharedColumnInsertPatch(): void {
             candidate.fieldNames[0] === col,
         );
         if (owner) {
-          owners.push({ name: owner.name, column: col, tupleIndex });
+          owners.push(owner.name);
         }
-      });
+      }
       if (owners.length > 0) {
         sharedOwners.set(prop.name, owners);
       }
@@ -126,77 +117,36 @@ export function ensureSharedColumnInsertPatch(): void {
 
       const keys = Object.keys(record);
       let needsRewrite = false;
+      const requiredOwners = new Set<string>();
       for (const [relName, owners] of sharedOwners) {
         const relIndex = keys.indexOf(relName);
         if (relIndex === -1) {
           continue;
         }
         for (const owner of owners) {
-          const ownerIndex = keys.indexOf(owner.name);
+          requiredOwners.add(owner);
+          const ownerIndex = keys.indexOf(owner);
           if (
             ownerIndex === -1 ||
             ownerIndex > relIndex ||
-            record[owner.name] === undefined ||
-            (owner.column !== owner.name && owner.column in record)
+            record[owner] === undefined
           ) {
             needsRewrite = true;
-            break;
           }
-        }
-        if (needsRewrite) {
-          break;
         }
       }
       if (!needsRewrite) {
         return row;
       }
 
-      const requiredOwners = new Map<string, unknown>();
-      const consumedColumns = new Set<string>();
-      for (const [relName, owners] of sharedOwners) {
-        if (!(relName in record)) {
-          continue;
-        }
-        const relValue = record[relName];
-        const tuple = Array.isArray(relValue)
-          ? relValue.some(Array.isArray)
-            ? relValue.flat(Infinity)
-            : (relValue as unknown[])
-          : undefined;
-        for (const owner of owners) {
-          if (!requiredOwners.has(owner.name)) {
-            const explicitValue =
-              owner.name in record && record[owner.name] !== undefined
-                ? record[owner.name]
-                : owner.column in record
-                  ? record[owner.column]
-                  : undefined;
-            if (owner.column !== owner.name && owner.column in record) {
-              consumedColumns.add(owner.column);
-            }
-            requiredOwners.set(owner.name, explicitValue);
-          }
-          if (
-            requiredOwners.get(owner.name) === undefined &&
-            tuple?.[owner.tupleIndex] !== undefined
-          ) {
-            requiredOwners.set(owner.name, tuple[owner.tupleIndex]);
-          }
-        }
-      }
-
       changed = true;
       const reordered: Record<string, unknown> = {};
-      for (const [ownerName, ownerValue] of requiredOwners) {
-        reordered[ownerName] =
-          ownerValue !== undefined
-            ? ownerValue
-            : meta.properties[ownerName]?.customType
-              ? undefined
-              : raw("default");
+      for (const owner of requiredOwners) {
+        reordered[owner] =
+          record[owner] !== undefined ? record[owner] : raw("default");
       }
       for (const key of keys) {
-        if (!requiredOwners.has(key) && !consumedColumns.has(key)) {
+        if (!requiredOwners.has(key)) {
           reordered[key] = record[key];
         }
       }

@@ -1,28 +1,31 @@
-import type { ManyToOneOptions } from "@mikro-orm/core";
+import type { DeferMode } from "@mikro-orm/core";
+
+import type { TenantReferentialAction } from "../types/tenant-referential-action.type.js";
 
 /** Options for `@TenantManyToOne()`. */
-export interface TenantManyToOneOptions<
-  Target extends object = object,
-  Owner extends object = object,
-> extends Omit<
-  ManyToOneOptions<Owner, Target>,
-  | "entity"
-  | "ref"
-  | "joinColumns"
-  | "referencedColumnNames"
-  | "ownColumns"
-  | "fieldName"
-  | "fieldNames"
-  | "columnTypes"
-> {
+export interface TenantManyToOneOptions {
+  /** Whether the relation can be `null`. Defaults to `false`. */
+  nullable?: boolean;
   /** Local SQL column name for the referenced entity's primary key. Defaults to `<snake_case(propertyName)>_id`. */
   fieldName?: string;
   /** Shared tenant SQL column name on both tables. Defaults to `"tenant_id"`. */
   tenantFieldName?: string;
-  /** Referenced primary key SQL column name on the target table. Defaults to `"id"`. */
-  referencedColumnName?: string;
-  /** Referenced tenant SQL column name on the target table. Defaults to `tenantFieldName`. */
-  referencedTenantColumnName?: string;
-  /** SQL column types for `[ownColumn, tenantColumn]`. Defaults to `["uuid", "uuid"]`. */
-  columnTypes?: [string, string];
+  /** Foreign-key `ON DELETE` action. Defaults to `"no action"` when nullable, otherwise PostgreSQL's default. */
+  deleteRule?: TenantReferentialAction;
+  /** Foreign-key `ON UPDATE` action. Defaults to `"no action"`. */
+  updateRule?: TenantReferentialAction;
+  /** Whether to create the PostgreSQL foreign-key constraint. Defaults to `true`. */
+  createForeignKeyConstraint?: boolean;
+  /** PostgreSQL constraint deferrability mode. */
+  deferMode?: DeferMode;
+  /** Custom PostgreSQL foreign-key constraint name. */
+  foreignKeyName?: string;
+  /** Create an index on the relation columns. */
+  index?: boolean | string;
+  /** Hide property from serialized output. */
+  hidden?: boolean;
+  /** Load relation lazily. */
+  lazy?: boolean;
+  /** SQL column comment. */
+  comment?: string;
 }

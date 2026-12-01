@@ -42,7 +42,7 @@ describe("mixinUser", () => {
     const Mixed = mixinUser(First, {
       property: {
         deleteRule: "restrict",
-        fieldName: "owner_id",
+        createForeignKeyConstraint: false,
       },
       decorators: [decorator],
     });
@@ -50,7 +50,7 @@ describe("mixinUser", () => {
     const schema = EntitySchema.REGISTRY.get(Mixed);
     expect(schema?.meta.properties.user).toMatchObject({
       deleteRule: "restrict",
-      fieldName: "owner_id",
+      createForeignKeyConstraint: false,
     });
     expect(decorator).toHaveBeenCalledTimes(1);
     expect(decorator).toHaveBeenCalledWith(Mixed.prototype, "user");

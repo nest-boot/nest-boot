@@ -48,7 +48,7 @@ describe("mixinWorkspaceMember", () => {
     const Mixed = mixinWorkspaceMember(First, {
       property: {
         deleteRule: "restrict",
-        fieldName: "member_id",
+        createForeignKeyConstraint: false,
       },
       decorators: [decorator],
     });
@@ -56,7 +56,7 @@ describe("mixinWorkspaceMember", () => {
     const schema = EntitySchema.REGISTRY.get(Mixed);
     expect(schema?.meta.properties.workspaceMember).toMatchObject({
       deleteRule: "restrict",
-      fieldName: "member_id",
+      createForeignKeyConstraint: false,
     });
     expect(decorator).toHaveBeenCalledTimes(1);
     expect(decorator).toHaveBeenCalledWith(Mixed.prototype, "workspaceMember");

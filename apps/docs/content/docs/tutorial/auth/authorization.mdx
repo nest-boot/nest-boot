@@ -568,11 +568,10 @@ export class PrivateNote extends mixinWorkspaceMember(
 }
 ```
 
-Each mixin requires a `BaseEntity` subclass and accepts `property` (single-column
-`ManyToOne` overrides such as `fieldName`, `deleteRule`, or
-`createForeignKeyConstraint: false`), `decorators` (such as GraphQL `Field()` /
-`HideField()`), and `policy` (`boolean`, defaulting to `true`; pass `policy: false` to
-disable the built-in RLS policy). For same-scope child relations, `@UserManyToOne()`,
+Each mixin requires a `BaseEntity` subclass and accepts `property` (`ManyToOne`
+overrides such as `deleteRule` or `createForeignKeyConstraint: false`), `decorators`
+(such as GraphQL `Field()` / `HideField()`), and `policy` (`boolean`, defaulting to
+`true`; pass `policy: false` to disable the built-in RLS policy). For same-scope child relations, `@UserManyToOne()`,
 `@WorkspaceManyToOne()`, and `@WorkspaceMemberManyToOne()` (built on
 `@TenantManyToOne()`) declare composite foreign keys sharing the scope column against the
 target's `UNIQUE (tenant_id, id)` constraint.

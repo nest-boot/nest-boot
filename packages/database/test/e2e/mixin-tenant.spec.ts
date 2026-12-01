@@ -178,45 +178,36 @@ describe("mixinTenant database behavior", () => {
     expect(loaded.tenant.id).toBe(tenantA);
     expect(loaded.optionalParent ?? null).toBeNull();
 
-    // Mixed bulk inserts combining composite tuples with null nullable relations preserve explicit tenants.
-    const tupleRowId = "00000000-0000-4000-8000-000000000202";
+    // Multi-row bulk inserts preserve explicit tenants regardless of relation property order.
+    const firstRowId = "00000000-0000-4000-8000-000000000202";
     const nullRowId = "00000000-0000-4000-8000-000000000203";
-    const physicalColumnRowId = "00000000-0000-4000-8000-000000000204";
     await orm.em.fork().insertMany(TenantChild, [
       {
-        id: tupleRowId,
-        optionalParent: [itemA, tenantA] as never,
+        id: firstRowId,
+        tenant: tenantA,
+        optionalParent: itemA,
         parent: itemA,
-        body: "TupleFirst",
+        body: "FirstWithParent",
       },
       {
         id: nullRowId,
+        optionalParent: null,
+        parent: itemB,
         tenant: tenantB,
-        optionalParent: null,
-        parent: itemB,
-        body: "NullSecondExplicitTenant",
+        body: "SecondNullFirstExplicitTenant",
       },
-      {
-        id: physicalColumnRowId,
-        tenant_id: tenantB,
-        optionalParent: null,
-        parent: itemB,
-        body: "NullThirdPhysicalTenantColumn",
-      } as never,
     ]);
-    const [tupleLoaded, nullLoaded, physicalLoaded] = await orm.em
+    const [firstLoaded, nullLoaded] = await orm.em
       .fork()
       .find(
         TenantChild,
-        { id: { $in: [tupleRowId, nullRowId, physicalColumnRowId] } },
+        { id: { $in: [firstRowId, nullRowId] } },
         { orderBy: { id: "asc" } },
       );
-    expect(tupleLoaded?.tenant.id).toBe(tenantA);
-    expect(tupleLoaded?.optionalParent?.id).toBe(itemA);
+    expect(firstLoaded?.tenant.id).toBe(tenantA);
+    expect(firstLoaded?.optionalParent?.id).toBe(itemA);
     expect(nullLoaded?.tenant.id).toBe(tenantB);
     expect(nullLoaded?.optionalParent ?? null).toBeNull();
-    expect(physicalLoaded?.tenant.id).toBe(tenantB);
-    expect(physicalLoaded?.optionalParent ?? null).toBeNull();
 
     // Batched updates on two composite-FK rows preserve full UUIDs in MikroORM >= 7.2.13.
     const secondParent = emA.create(TenantItem, { title: "A2" });

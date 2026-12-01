@@ -1,7 +1,6 @@
 import {
   defineEntity,
   type EntityCtor,
-  type ManyToOneOptions,
   type Opt,
   type PolicyCallback,
   type PolicyDef,
@@ -14,24 +13,29 @@ import { ObjectType } from "@nest-boot/graphql";
 import { BaseEntity } from "../entities/base.entity.js";
 import type { MixinTenantOptions } from "../interfaces/mixin-tenant-options.interface.js";
 import type { TenantPolicyOptions } from "../interfaces/tenant-policy-options.interface.js";
-import type { TenantColumnType } from "../types/tenant-column-type.type.js";
+import type { TenantReferentialAction } from "../types/tenant-referential-action.type.js";
 import { hasInheritedPermissivePolicy } from "./has-inherited-permissive-policy.util.js";
-import { resolveEntityPrimaryKeyType } from "./resolve-entity-primary-key-type.util.js";
 
 const DEFAULT_TENANT_VARIABLE = "app.tenant.id";
 
 const SESSION_VARIABLE_PATTERN =
   /^[a-zA-Z_][a-zA-Z0-9_]*(\.[a-zA-Z_][a-zA-Z0-9_]*)+$/;
 
+const VALID_REFERENTIAL_ACTIONS = new Set<string>([
+  "cascade",
+  "no action",
+  "restrict",
+]);
+
 let mixinSequence = 0;
 
 type TenantPropertyValue<
-  TTenant extends object,
+  TTenant extends BaseEntity,
   TPolicy,
 > = false extends TPolicy ? Ref<TTenant> : Opt<Ref<TTenant>>;
 
 /**
- * Adds a `ManyToOne` tenant relation with session-backed default, composite
+ * Adds a `ManyToOne` tenant relation with session-backed UUID default, composite
  * unique `(tenant, id)` constraint, and native PostgreSQL RLS policy on top of `base`.
  * @param base - The `BaseEntity` subclass to extend.
  * @param options - Tenant entity, `ManyToOne` property options, decorators, and RLS policy options.
@@ -39,7 +43,7 @@ type TenantPropertyValue<
  */
 export function mixinTenant<
   TBase extends EntityCtor<BaseEntity>,
-  TTenant extends object,
+  TTenant extends BaseEntity,
   TProperty extends string = "tenant",
   TPolicy extends boolean | TenantPolicyOptions | undefined = undefined,
 >(
@@ -56,65 +60,43 @@ export function mixinTenant<
       "mixinTenant requires a base class extending BaseEntity",
     );
   }
-  if (!options) {
+  if (!options?.property?.entity) {
     throw new TypeError(
       "mixinTenant requires an options object with property.entity",
     );
   }
+
   const { decorators } = options;
   const {
     entity,
     name: rawPropertyName,
-    ...relationOptions
-  } = options.property as Omit<
-    ManyToOneOptions<object, TTenant>,
-    "entity" | "name" | "ref"
-  > & {
-    entity: () => EntityCtor<TTenant>;
-    name?: string;
-  };
+    deleteRule = "cascade",
+    updateRule,
+    createForeignKeyConstraint,
+    deferMode,
+    foreignKeyName,
+    hidden,
+    lazy,
+    comment,
+  } = options.property;
   const propertyName = rawPropertyName ?? "tenant";
 
   if (!propertyName.trim()) {
     throw new TypeError("Tenant property name must not be empty");
   }
-  if (relationOptions.nullable) {
-    throw new TypeError(
-      "mixinTenant does not support nullable tenant relations",
-    );
-  }
-  if (relationOptions.mapToPk) {
-    throw new TypeError("mixinTenant does not support mapToPk");
-  }
-  if (relationOptions.targetKey !== undefined) {
-    throw new TypeError("mixinTenant does not support targetKey");
-  }
-  if (
-    (relationOptions.joinColumns && relationOptions.joinColumns.length > 1) ||
-    (relationOptions.fieldNames && relationOptions.fieldNames.length > 1) ||
-    relationOptions.columnTypes !== undefined
-  ) {
-    throw new TypeError(
-      "mixinTenant requires a single-column tenant key; use columnType instead of columnTypes",
-    );
-  }
-  if (relationOptions.index !== undefined) {
-    throw new TypeError(
-      "mixinTenant manages the tenant index via UNIQUE (tenant, id) and does not support index",
-    );
-  }
-  if (relationOptions.unique !== undefined) {
-    throw new TypeError(
-      "mixinTenant does not support property.unique; declare @Unique({ properties: [tenant] }) on the entity instead",
-    );
-  }
-  if (
-    relationOptions.default !== undefined ||
-    relationOptions.defaultRaw !== undefined
-  ) {
-    throw new TypeError(
-      "mixinTenant manages the session-backed default automatically and does not support default or defaultRaw",
-    );
+
+  for (const [ruleName, ruleValue] of [
+    ["deleteRule", deleteRule],
+    ["updateRule", updateRule],
+  ] as const) {
+    if (
+      ruleValue !== undefined &&
+      !VALID_REFERENTIAL_ACTIONS.has(ruleValue.trim().toLowerCase())
+    ) {
+      throw new TypeError(
+        `mixinTenant does not support ${ruleName}: '${ruleValue}'`,
+      );
+    }
   }
 
   const variable =
@@ -127,13 +109,6 @@ export function mixinTenant<
   if (variable !== undefined && !SESSION_VARIABLE_PATTERN.test(variable)) {
     throw new TypeError(`Invalid tenant policy session variable: ${variable}`);
   }
-
-  let cachedColumnType: TenantColumnType | undefined;
-  const resolveColumnType = (): TenantColumnType =>
-    (cachedColumnType ??= resolveEntityPrimaryKeyType(
-      entity(),
-      relationOptions.columnType,
-    ));
 
   const resolveMappedColumn = (columns: Record<string, unknown>): string => {
     const column = columns[propertyName];
@@ -153,10 +128,9 @@ export function mixinTenant<
   let triggers: TriggerDef<Record<string, unknown>>[] | undefined;
 
   if (variable !== undefined) {
-    const settingSql = (): string =>
-      `nullif(current_setting('${variable}', true), '')::${resolveColumnType()}`;
+    const settingSql = `nullif(current_setting('${variable}', true), '')::uuid`;
     const matchesTenant: PolicyCallback<Record<string, unknown>> = (columns) =>
-      `"${resolveMappedColumn(columns)}" = ${settingSql()}`;
+      `"${resolveMappedColumn(columns)}" = ${settingSql}`;
 
     policies = [
       {
@@ -174,11 +148,23 @@ export function mixinTenant<
         events: ["insert"],
         body: (columns) => {
           const column = resolveMappedColumn(columns);
-          return `if new."${column}" is null then new."${column}" := ${settingSql()}; end if; return new;`;
+          return `if new."${column}" is null then new."${column}" := ${settingSql}; end if; return new;`;
         },
       },
     ];
   }
+
+  const defaultRaw =
+    variable !== undefined
+      ? `(NULLIF(current_setting('${variable}'::text, true), ''::text))::uuid`
+      : undefined;
+  const normalizedDeleteRule = deleteRule
+    .trim()
+    .toLowerCase() as TenantReferentialAction;
+  const normalizedUpdateRule =
+    updateRule !== undefined
+      ? (updateRule.trim().toLowerCase() as TenantReferentialAction)
+      : undefined;
 
   const schema = defineEntity({
     name: `${base.name}WithTenant_${String(++mixinSequence)}`,
@@ -186,22 +172,31 @@ export function mixinTenant<
     extends: base,
     properties: {
       [propertyName]: () => {
-        const defaultRaw =
-          variable !== undefined
-            ? (() => {
-                const columnType = resolveColumnType();
-                const setting = `NULLIF(current_setting('${variable}'::text, true), ''::text)`;
-                return columnType === "text"
-                  ? setting
-                  : `(${setting})::${columnType}`;
-              })()
-            : undefined;
+        const target = entity();
+        if (
+          typeof target !== "function" ||
+          (target !== BaseEntity && !(target.prototype instanceof BaseEntity))
+        ) {
+          throw new TypeError(
+            "mixinTenant requires a tenant entity extending BaseEntity",
+          );
+        }
         return {
           kind: ReferenceKind.MANY_TO_ONE,
           entity,
           ref: true,
-          deleteRule: "cascade",
-          ...relationOptions,
+          deleteRule: normalizedDeleteRule,
+          ...(normalizedUpdateRule !== undefined
+            ? { updateRule: normalizedUpdateRule }
+            : {}),
+          ...(createForeignKeyConstraint !== undefined
+            ? { createForeignKeyConstraint }
+            : {}),
+          ...(deferMode !== undefined ? { deferMode } : {}),
+          ...(foreignKeyName !== undefined ? { foreignKeyName } : {}),
+          ...(hidden !== undefined ? { hidden } : {}),
+          ...(lazy !== undefined ? { lazy } : {}),
+          ...(comment !== undefined ? { comment } : {}),
           ...(defaultRaw !== undefined ? { defaultRaw, returning: true } : {}),
         };
       },
