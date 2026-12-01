@@ -1,5 +1,6 @@
 import { defineEntity, type EntityCtor, p } from '@mikro-orm/core';
 import { WorkspaceMember } from '@nest-boot/auth';
+import { ObjectType } from '@nest-boot/graphql';
 
 import type { WithArchive } from '../interfaces/with-archive.interface.js';
 
@@ -68,6 +69,7 @@ export function mixinArchive<
   });
 
   schema.setClass(schema.class);
+  ObjectType({ isAbstract: true })(schema.class);
 
   const created = schema.class as EntityCtor<InstanceType<TBase> & WithArchive>;
 

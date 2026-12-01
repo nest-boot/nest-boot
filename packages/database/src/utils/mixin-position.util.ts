@@ -1,4 +1,5 @@
 import { defineEntity, type EntityCtor, p } from "@mikro-orm/core";
+import { ObjectType } from "@nest-boot/graphql";
 
 import type { MixinPositionOptions } from "../interfaces/mixin-position-options.interface.js";
 import type { WithPosition } from "../interfaces/with-position.interface.js";
@@ -33,6 +34,7 @@ function createPositionMixin<TBase extends EntityCtor<object>>(
   });
 
   schema.setClass(schema.class);
+  ObjectType({ isAbstract: true })(schema.class);
 
   for (const decorator of options?.decorators ?? []) {
     decorator(schema.class.prototype as object, "position");

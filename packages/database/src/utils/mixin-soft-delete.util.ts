@@ -5,6 +5,7 @@ import {
   type PolicyCallback,
   type PolicyDef,
 } from "@mikro-orm/core";
+import { ObjectType } from "@nest-boot/graphql";
 
 import type { MixinSoftDeleteOptions } from "../interfaces/mixin-soft-delete-options.interface.js";
 import type { WithSoftDelete } from "../interfaces/with-soft-delete.interface.js";
@@ -63,6 +64,7 @@ function createSoftDeleteMixin<TBase extends EntityCtor<object>>(
   });
 
   schema.setClass(schema.class);
+  ObjectType({ isAbstract: true })(schema.class);
 
   for (const decorator of options?.decorators ?? []) {
     decorator(schema.class.prototype as object, "deletedAt");

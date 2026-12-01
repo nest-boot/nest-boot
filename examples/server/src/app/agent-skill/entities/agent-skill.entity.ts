@@ -1,4 +1,4 @@
-import { type Opt, type Ref, t } from '@mikro-orm/core';
+import { type Ref, t } from '@mikro-orm/core';
 import {
   Entity,
   ManyToOne,
@@ -7,7 +7,7 @@ import {
 } from '@mikro-orm/decorators/legacy';
 import { mixinWorkspace, WorkspaceMember } from '@nest-boot/auth';
 import { BaseEntity } from '@nest-boot/database';
-import { Field, ID, ObjectType } from '@nest-boot/graphql';
+import { Field, ObjectType } from '@nest-boot/graphql';
 
 import { mixinAudit } from '@/app/common/utils/mixin-audit.util.js';
 
@@ -28,9 +28,6 @@ const visibleSkill = `member_id is null or (member_id = nullif(current_setting('
 @Unique({ properties: ['workspace', 'name'], where: 'member_id is null' })
 @Unique({ properties: ['member', 'name'] })
 export class AgentSkill extends mixinWorkspace(mixinAudit(BaseEntity)) {
-  @Field(() => ID)
-  declare id: Opt<string>;
-
   @Field(() => String)
   @Property({ type: t.text })
   name!: string;
@@ -53,10 +50,4 @@ export class AgentSkill extends mixinWorkspace(mixinAudit(BaseEntity)) {
     deleteRule: 'cascade',
   })
   member: Ref<WorkspaceMember> | null = null;
-
-  @Field(() => Date)
-  declare createdAt: Opt<Date>;
-
-  @Field(() => Date)
-  declare updatedAt: Opt<Date>;
 }

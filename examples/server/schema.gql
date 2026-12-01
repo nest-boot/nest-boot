@@ -146,6 +146,7 @@ type AgentMessage {
   id: ID!
   parts: [JSONObject!]!
   role: String!
+  updatedAt: DateTime!
 }
 
 type AgentMessageConnection {
@@ -1125,11 +1126,10 @@ type PasswordPolicy {
 type Project implements HasCustomFields {
   archivedAt: DateTime
   archivedBy: WorkspaceMember
+  createdAt: DateTime!
   createdBy: WorkspaceMember
   customField(key: String!): CustomField
   customFields(keys: [String!]!): [CustomField]!
-  trashedAt: DateTime
-  trashedBy: WorkspaceMember
   description: String
   id: ID!
   issues(
@@ -1168,9 +1168,12 @@ type Project implements HasCustomFields {
     """Match title, description, or issue number."""
     search: String
   ): IssueConnection!
-  name: String!
   lastModifiedAt: DateTime
   lastModifiedBy: WorkspaceMember
+  name: String!
+  trashedAt: DateTime
+  trashedBy: WorkspaceMember
+  updatedAt: DateTime!
 }
 
 type ProjectConnection {

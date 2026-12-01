@@ -7,7 +7,7 @@ import {
 } from '@mikro-orm/decorators/legacy';
 import { mixinWorkspace } from '@nest-boot/auth';
 import { BaseEntity } from '@nest-boot/database';
-import { Field, HideField, ID, Int, ObjectType } from '@nest-boot/graphql';
+import { Field, HideField, Int, ObjectType } from '@nest-boot/graphql';
 
 import { mixinAudit } from '@/app/common/utils/mixin-audit.util.js';
 
@@ -27,9 +27,6 @@ import { mixinAudit } from '@/app/common/utils/mixin-audit.util.js';
 @Index({ properties: ['workspace', 'createdAt'] })
 @Unique({ properties: ['storageKey'] })
 export class File extends mixinWorkspace(mixinAudit(BaseEntity)) {
-  @Field(() => ID)
-  declare id: Opt<string>;
-
   @Field(() => String)
   @Property({ type: t.text })
   filename!: string;
@@ -59,10 +56,4 @@ export class File extends mixinWorkspace(mixinAudit(BaseEntity)) {
   @HideField()
   @Property({ type: t.text, hidden: true })
   storageKey!: string;
-
-  @Field(() => Date)
-  declare createdAt: Opt<Date>;
-
-  @Field(() => Date)
-  declare updatedAt: Opt<Date>;
 }

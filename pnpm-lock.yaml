@@ -1085,6 +1085,9 @@ importers:
       '@nest-boot/eslint':
         specifier: workspace:^
         version: link:../eslint
+      '@nest-boot/graphql':
+        specifier: workspace:^
+        version: link:../graphql
       '@nest-boot/request-context':
         specifier: workspace:^
         version: link:../request-context
@@ -1118,6 +1121,9 @@ importers:
       eslint:
         specifier: ^9.39.3
         version: 9.39.3
+      graphql:
+        specifier: ^16.11.0
+        version: 16.12.0
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2

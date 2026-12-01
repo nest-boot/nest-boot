@@ -1,4 +1,5 @@
 import { defineEntity, type EntityCtor, p } from "@mikro-orm/core";
+import { ObjectType } from "@nest-boot/graphql";
 
 import type { WithCustomFields } from "../interfaces/with-custom-fields.interface.js";
 import type { JsonValue } from "../types/json-value.type.js";
@@ -25,5 +26,6 @@ export function mixinCustomFields<
     indexes: [{ properties: ["customFields"], type: "gin" }],
   });
   schema.setClass(schema.class);
+  ObjectType({ isAbstract: true })(schema.class);
   return schema.class as EntityCtor<InstanceType<TBase> & WithCustomFields>;
 }

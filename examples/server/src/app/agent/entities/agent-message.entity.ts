@@ -8,7 +8,7 @@ import {
 } from '@mikro-orm/decorators/legacy';
 import { mixinWorkspace, type Workspace } from '@nest-boot/auth';
 import { BaseEntity } from '@nest-boot/database';
-import { Field, HideField, ID, ObjectType } from '@nest-boot/graphql';
+import { Field, HideField, ObjectType } from '@nest-boot/graphql';
 
 import type { WorkspaceAgentMessage } from '../types/workspace-agent-message.type.js';
 import { toAgentMessageParts } from '../utils/to-agent-message-parts.util.js';
@@ -20,9 +20,6 @@ import { AgentConversation } from './agent-conversation.entity.js';
 export class AgentMessage extends mixinWorkspace(BaseEntity, {
   decorators: [HideField()],
 }) {
-  @Field(() => ID)
-  declare id: Opt<string>;
-
   // Shared composite FK joinColumns omit the DB default on workspace_id.
   @HideField()
   declare workspace: Ref<Workspace>;
@@ -54,9 +51,6 @@ export class AgentMessage extends mixinWorkspace(BaseEntity, {
   @HideField()
   @Property({ type: t.boolean, default: false })
   visible: Opt<boolean> = false;
-
-  @Field(() => Date)
-  declare createdAt: Opt<Date>;
 
   toPublicParts(): WorkspaceAgentMessage['parts'] {
     return toAgentMessageParts(this.toMessage());

@@ -12,6 +12,7 @@ import {
   ReferenceKind,
   t,
 } from "@mikro-orm/core";
+import { ObjectType } from "@nest-boot/graphql";
 
 import type { MixinTenantOptions } from "../interfaces/mixin-tenant-options.interface.js";
 import type { TenantPolicyOptions } from "../interfaces/tenant-policy-options.interface.js";
@@ -359,6 +360,7 @@ export function mixinTenant<
   });
 
   schema.setClass(schema.class);
+  ObjectType({ isAbstract: true })(schema.class);
 
   for (const decorator of decorators ?? []) {
     decorator(schema.class.prototype as object, propertyName);

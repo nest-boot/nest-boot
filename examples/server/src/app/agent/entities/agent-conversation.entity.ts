@@ -1,5 +1,5 @@
 import type { StorageThreadType } from '@mastra/core/memory';
-import { type Opt, t } from '@mikro-orm/core';
+import { t } from '@mikro-orm/core';
 import {
   Entity,
   Index,
@@ -8,7 +8,7 @@ import {
 } from '@mikro-orm/decorators/legacy';
 import { mixinWorkspace } from '@nest-boot/auth';
 import { BaseEntity } from '@nest-boot/database';
-import { Field, HideField, ID, ObjectType } from '@nest-boot/graphql';
+import { Field, HideField, ObjectType } from '@nest-boot/graphql';
 
 @ObjectType()
 @Entity()
@@ -17,9 +17,6 @@ import { Field, HideField, ID, ObjectType } from '@nest-boot/graphql';
 export class AgentConversation extends mixinWorkspace(BaseEntity, {
   decorators: [HideField()],
 }) {
-  @Field(() => ID)
-  declare id: Opt<string>;
-
   @HideField()
   @Property({ type: t.uuid })
   resourceId!: string;
@@ -31,12 +28,6 @@ export class AgentConversation extends mixinWorkspace(BaseEntity, {
   @HideField()
   @Property({ type: t.json, nullable: true })
   metadata?: Record<string, unknown>;
-
-  @Field(() => Date)
-  declare createdAt: Opt<Date>;
-
-  @Field(() => Date)
-  declare updatedAt: Opt<Date>;
 
   toThread(): StorageThreadType {
     return {
