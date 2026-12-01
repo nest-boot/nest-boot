@@ -1,10 +1,5 @@
 import { type Opt, t } from '@mikro-orm/core';
-import {
-  Entity,
-  Index,
-  Property,
-  Unique,
-} from '@mikro-orm/decorators/legacy';
+import { Entity, Index, Property, Unique } from '@mikro-orm/decorators/legacy';
 import { mixinWorkspace } from '@nest-boot/auth';
 import { BaseEntity } from '@nest-boot/database';
 import { Field, HideField, Int, ObjectType } from '@nest-boot/graphql';

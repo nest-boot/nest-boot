@@ -100,6 +100,34 @@ describe("mixinTenant", () => {
     expect(EntitySchema.REGISTRY.get(Second)?.meta.policies?.[0]?.type).toBe(
       "restrictive",
     );
+
+    const SelectOnly = mixinTenant(BaseEntity, {
+      property: { entity: () => Organization, name: "org" },
+      policy: { variable: "app.org.id", command: "select" },
+    });
+    expect(() =>
+      mixinTenant(SelectOnly, {
+        property: { entity: () => Organization, name: "team" },
+        policy: { variable: "app.team.id", command: "all" },
+      }),
+    ).toThrow(/policy\.type/i);
+  });
+
+  it("supports self-referencing tenant entities without reentering lazy metadata", () => {
+    const holder: { target: typeof BaseEntity } = { target: BaseEntity };
+    const SelfBase = mixinTenant(BaseEntity, {
+      property: { entity: () => holder.target, name: "parent" },
+    });
+
+    @Entity()
+    class SelfScopedOrg extends SelfBase {}
+    holder.target = SelfScopedOrg;
+
+    const schema = EntitySchema.REGISTRY.get(SelfBase);
+    expect(schema?.meta.properties.parent).toMatchObject({
+      defaultRaw:
+        "(NULLIF(current_setting('app.tenant.id'::text, true), ''::text))::uuid",
+    });
   });
 
   it("preserves custom defaultRaw in the BEFORE INSERT fallback trigger", () => {

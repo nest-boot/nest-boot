@@ -62,8 +62,8 @@ export function mixinUser<
       options?.policy === false
         ? false
         : {
-            variable: DEFAULT_USER_VARIABLE,
             ...options?.policy,
+            variable: options?.policy?.variable ?? DEFAULT_USER_VARIABLE,
           },
   });
 }

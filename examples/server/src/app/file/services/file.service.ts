@@ -170,7 +170,11 @@ export class FileService {
       authorize('update', file);
       return em.assign(
         file,
-        { ...input, lastModifiedAt: new Date(), lastModifiedBy: getAuditActor(this.authContext) },
+        {
+          ...input,
+          lastModifiedAt: new Date(),
+          lastModifiedBy: getAuditActor(this.authContext),
+        },
         { ignoreUndefined: true },
       );
     });

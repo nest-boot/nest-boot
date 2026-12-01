@@ -38,8 +38,18 @@ export function resolveEntityPrimaryKeyType(
       if (!meta) {
         continue;
       }
-      for (const [propName, prop] of Object.entries(meta.properties)) {
-        if (prop.primary && !primaryKeys.has(propName)) {
+      for (const propName of Object.keys(meta.properties)) {
+        if (primaryKeys.has(propName)) {
+          continue;
+        }
+        const descriptor = Object.getOwnPropertyDescriptor(
+          meta.properties,
+          propName,
+        );
+        const prop = descriptor?.value as
+          | EntityMetadata["properties"][string]
+          | undefined;
+        if (prop?.primary) {
           primaryKeys.set(propName, prop);
         }
       }

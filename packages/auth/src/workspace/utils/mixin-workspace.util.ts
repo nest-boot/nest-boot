@@ -63,8 +63,8 @@ export function mixinWorkspace<
       options?.policy === false
         ? false
         : {
-            variable: DEFAULT_WORKSPACE_VARIABLE,
             ...options?.policy,
+            variable: options?.policy?.variable ?? DEFAULT_WORKSPACE_VARIABLE,
           },
   });
 }

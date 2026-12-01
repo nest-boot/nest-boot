@@ -303,7 +303,7 @@ export type AgentSkill = {
   name: Scalars["String"]["output"];
   title: Scalars["String"]["output"];
   updatedAt: Scalars["DateTime"]["output"];
-  lastModifiedAt?: Maybe<Scalars['DateTime']['output']>;
+  lastModifiedAt?: Maybe<Scalars["DateTime"]["output"]>;
   lastModifiedBy?: Maybe<WorkspaceMember>;
 };
 
@@ -491,7 +491,7 @@ export type Comment = {
   id: Scalars["ID"]["output"];
   issue: Issue;
   updatedAt: Scalars["DateTime"]["output"];
-  lastModifiedAt?: Maybe<Scalars['DateTime']['output']>;
+  lastModifiedAt?: Maybe<Scalars["DateTime"]["output"]>;
   lastModifiedBy?: Maybe<WorkspaceMember>;
 };
 
@@ -810,7 +810,7 @@ export type File = {
   mimeType: Scalars["String"]["output"];
   size: Scalars["Int"]["output"];
   updatedAt: Scalars["DateTime"]["output"];
-  lastModifiedAt?: Maybe<Scalars['DateTime']['output']>;
+  lastModifiedAt?: Maybe<Scalars["DateTime"]["output"]>;
   lastModifiedBy?: Maybe<WorkspaceMember>;
   url: Scalars["String"]["output"];
 };
@@ -886,7 +886,7 @@ export type Issue = HasCustomFields & {
   state: WorkflowState;
   title: Scalars["String"]["output"];
   updatedAt: Scalars["DateTime"]["output"];
-  lastModifiedAt?: Maybe<Scalars['DateTime']['output']>;
+  lastModifiedAt?: Maybe<Scalars["DateTime"]["output"]>;
   lastModifiedBy?: Maybe<WorkspaceMember>;
 };
 
@@ -954,7 +954,7 @@ export type IssueLabel = {
   id: Scalars["ID"]["output"];
   name: Scalars["String"]["output"];
   updatedAt: Scalars["DateTime"]["output"];
-  lastModifiedAt?: Maybe<Scalars['DateTime']['output']>;
+  lastModifiedAt?: Maybe<Scalars["DateTime"]["output"]>;
   lastModifiedBy?: Maybe<WorkspaceMember>;
 };
 
@@ -1520,7 +1520,7 @@ export type Project = HasCustomFields & {
   id: Scalars["ID"]["output"];
   issues: IssueConnection;
   name: Scalars["String"]["output"];
-  lastModifiedAt?: Maybe<Scalars['DateTime']['output']>;
+  lastModifiedAt?: Maybe<Scalars["DateTime"]["output"]>;
   lastModifiedBy?: Maybe<WorkspaceMember>;
 };
 

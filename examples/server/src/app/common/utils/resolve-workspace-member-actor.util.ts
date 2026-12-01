@@ -1,9 +1,5 @@
 import type { Ref } from '@mikro-orm/core';
-import {
-  can,
-  type Workspace,
-  WorkspaceMember,
-} from '@nest-boot/auth';
+import { can, type Workspace, WorkspaceMember } from '@nest-boot/auth';
 
 /**
  * Resolves a workspace-member actor reference within the active workspace scope

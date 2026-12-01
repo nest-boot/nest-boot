@@ -23,7 +23,9 @@ export function mixinTrash<TBase extends EntityCtor<BaseEntity>>(
     typeof base !== 'function' ||
     (base !== BaseEntity && !(base.prototype instanceof BaseEntity))
   ) {
-    throw new TypeError('mixinTrash requires a base class extending BaseEntity');
+    throw new TypeError(
+      'mixinTrash requires a base class extending BaseEntity',
+    );
   }
 
   const cached = mixinCache.get(base);

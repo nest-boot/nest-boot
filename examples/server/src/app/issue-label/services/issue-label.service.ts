@@ -104,7 +104,11 @@ export class IssueLabelService {
       const label = await this.findForWrite(em, current.id, id);
       return em.assign(
         label,
-        { ...input, lastModifiedAt: new Date(), lastModifiedBy: getAuditActor(this.authContext) },
+        {
+          ...input,
+          lastModifiedAt: new Date(),
+          lastModifiedBy: getAuditActor(this.authContext),
+        },
         { ignoreUndefined: true },
       );
     });

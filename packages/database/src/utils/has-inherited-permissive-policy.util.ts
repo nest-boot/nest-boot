@@ -8,17 +8,22 @@ import {
 
 /**
  * Checks whether an abstract ancestor of `base` already defines a permissive
- * RLS policy covering `command` and overlapping `roles`.
+ * RLS policy covering `command` and `roles`, throwing when an inherited
+ * permissive policy only partially overlaps.
  * @param base - Base entity constructor to inspect.
  * @param command - Target policy command being added.
  * @param roles - Target policy roles being added.
- * @returns `true` if a covering permissive policy is inherited.
+ * @returns `true` if a covering permissive policy is inherited, `false` if none overlap.
  */
 export function hasInheritedPermissivePolicy(
   base: EntityCtor<object>,
   command: NonNullable<PolicyDef["command"]>,
   roles: readonly string[],
 ): boolean {
+  const targetTouchesPublic = roles.some(
+    (role) => role.toLowerCase() === "public",
+  );
+  let hasPartialOverlap = false;
   let current: unknown = base;
 
   while (
@@ -34,32 +39,55 @@ export function hasInheritedPermissivePolicy(
       : undefined;
 
     for (const meta of [schemaMeta, decoratorMeta]) {
-      if (!meta?.abstract) {
+      if (!meta?.abstract || !meta.policies) {
         continue;
       }
-      if (
-        meta.policies?.some((policy) => {
-          if ((policy.type ?? "permissive") !== "permissive") {
-            return false;
-          }
-          const inheritedCommand = policy.command ?? "all";
-          const coversCommand =
-            inheritedCommand === "all" || inheritedCommand === command;
-          if (!coversCommand) {
-            return false;
-          }
-          const inheritedRoles = policy.roles ?? [];
-          return (
-            inheritedRoles.length === 0 ||
-            roles.some((role) => inheritedRoles.includes(role))
-          );
-        })
-      ) {
-        return true;
+      for (const policy of meta.policies) {
+        if ((policy.type ?? "permissive") !== "permissive") {
+          continue;
+        }
+        const inheritedCommand = policy.command ?? "all";
+        const commandsOverlap =
+          inheritedCommand === "all" ||
+          command === "all" ||
+          inheritedCommand === command;
+        if (!commandsOverlap) {
+          continue;
+        }
+
+        const inheritedRoles = policy.roles ?? [];
+        const inheritedIsPublic =
+          inheritedRoles.length === 0 ||
+          inheritedRoles.some((role) => role.toLowerCase() === "public");
+        const rolesOverlap =
+          inheritedIsPublic ||
+          targetTouchesPublic ||
+          roles.some((role) => inheritedRoles.includes(role));
+        if (!rolesOverlap) {
+          continue;
+        }
+
+        const coversCommand =
+          inheritedCommand === "all" || inheritedCommand === command;
+        const coversRoles =
+          inheritedIsPublic ||
+          (!targetTouchesPublic &&
+            roles.every((role) => inheritedRoles.includes(role)));
+        if (coversCommand && coversRoles) {
+          return true;
+        }
+
+        hasPartialOverlap = true;
       }
     }
 
     current = Object.getPrototypeOf(current);
+  }
+
+  if (hasPartialOverlap) {
+    throw new TypeError(
+      "Ambiguous inherited permissive RLS policy; pass policy.type ('permissive' or 'restrictive') explicitly",
+    );
   }
 
   return false;

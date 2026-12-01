@@ -44,9 +44,10 @@ export function TenantManyToOne<
       ["deleteRule", deleteRule],
       ["updateRule", updateRule],
     ] as const) {
-      if (ruleValue === "set null" || ruleValue === "set default") {
+      const normalizedRule = ruleValue?.trim().toLowerCase();
+      if (normalizedRule === "set null" || normalizedRule === "set default") {
         throw new TypeError(
-          `TenantManyToOne does not support ${ruleName}: '${ruleValue}' because PostgreSQL would also rewrite the shared tenant column`,
+          `TenantManyToOne does not support ${ruleName}: '${String(ruleValue)}' because PostgreSQL would also rewrite the shared tenant column`,
         );
       }
     }
