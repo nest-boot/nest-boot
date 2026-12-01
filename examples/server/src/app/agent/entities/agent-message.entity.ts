@@ -6,24 +6,24 @@ import {
   ManyToOne,
   Property,
 } from '@mikro-orm/decorators/legacy';
-import { mixinWorkspace, type Workspace } from '@nest-boot/auth';
+import { mixinWorkspace } from '@nest-boot/auth';
 import { BaseEntity } from '@nest-boot/database';
 import { Field, HideField, ObjectType } from '@nest-boot/graphql';
+
+import { createWorkspaceDefaultTrigger } from '@/app/common/utils/create-workspace-default-trigger.util.js';
 
 import type { WorkspaceAgentMessage } from '../types/workspace-agent-message.type.js';
 import { toAgentMessageParts } from '../utils/to-agent-message-parts.util.js';
 import { AgentConversation } from './agent-conversation.entity.js';
 
 @ObjectType()
-@Entity()
+@Entity({
+  triggers: [createWorkspaceDefaultTrigger()],
+})
 @Index({ properties: ['workspace', 'conversation', 'createdAt', 'id'] })
 export class AgentMessage extends mixinWorkspace(BaseEntity, {
   decorators: [HideField()],
 }) {
-  // Shared composite FK joinColumns omit the DB default on workspace_id.
-  @HideField()
-  declare workspace: Ref<Workspace>;
-
   @HideField()
   @ManyToOne(() => AgentConversation, {
     ref: true,

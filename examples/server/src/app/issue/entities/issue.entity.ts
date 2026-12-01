@@ -5,15 +5,12 @@ import {
   Property,
   Unique,
 } from '@mikro-orm/decorators/legacy';
-import {
-  mixinWorkspace,
-  type Workspace,
-  WorkspaceMember,
-} from '@nest-boot/auth';
+import { mixinWorkspace, WorkspaceMember } from '@nest-boot/auth';
 import { HasCustomFields, mixinCustomFields } from '@nest-boot/custom-field';
 import { BaseEntity, mixinPosition } from '@nest-boot/database';
-import { Field, HideField, Int, ObjectType } from '@nest-boot/graphql';
+import { Field, Int, ObjectType } from '@nest-boot/graphql';
 
+import { createWorkspaceDefaultTrigger } from '@/app/common/utils/create-workspace-default-trigger.util.js';
 import { mixinArchive } from '@/app/common/utils/mixin-archive.util.js';
 import { mixinAudit } from '@/app/common/utils/mixin-audit.util.js';
 import { mixinTrash } from '@/app/common/utils/mixin-trash.util.js';
@@ -23,7 +20,10 @@ import { WorkflowState } from '@/app/workflow-state/entities/workflow-state.enti
 
 @ObjectType({ implements: () => [HasCustomFields] })
 @Entity({
-  triggers: [createDeleteFileReferencesTrigger()],
+  triggers: [
+    createDeleteFileReferencesTrigger(),
+    createWorkspaceDefaultTrigger(),
+  ],
 })
 @Unique({ properties: ['workspace', 'number'] })
 @Unique({ properties: ['workspace', 'position'] })
@@ -32,10 +32,6 @@ export class Issue extends mixinCustomFields(
     mixinTrash(mixinArchive(mixinWorkspace(mixinAudit(BaseEntity)))),
   ),
 ) {
-  // Shared composite FK joinColumns omit the DB default on workspace_id.
-  @HideField()
-  declare workspace: Ref<Workspace>;
-
   @Field(() => Int)
   @Property({ type: t.integer })
   number!: number;

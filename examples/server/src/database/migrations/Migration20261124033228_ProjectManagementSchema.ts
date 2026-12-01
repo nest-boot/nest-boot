@@ -219,6 +219,8 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(`alter table "agent_message" add constraint "agent_message_workspace_id_conversation_id_foreign" foreign key ("workspace_id", "conversation_id") references "agent_conversation" ("workspace_id", "id") on update no action on delete cascade;`);
     this.addSql(`create or replace function "agent_message_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`);
     this.addSql(`create trigger "set_updated_at" BEFORE UPDATE on "agent_message" for each ROW execute function "agent_message_set_updated_at_fn"();`);
+    this.addSql(`create or replace function "agent_message_set_workspace_id_fn"() returns trigger as \$\$ begin if new."workspace_id" is null then new."workspace_id" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new; end; \$\$ language plpgsql;`);
+    this.addSql(`create trigger "set_workspace_id" BEFORE INSERT on "agent_message" for each ROW execute function "agent_message_set_workspace_id_fn"();`);
     this.addSql(`alter table "agent_message" enable row level security;`);
     this.addSql(`create policy "agent_message_all_policy" on "agent_message" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`);
 
@@ -290,6 +292,8 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
       and owner_id = old.id
       and workspace_id = old.workspace_id;     return old; end; \$\$ language plpgsql;`);
     this.addSql(`create trigger "delete_file_references" AFTER DELETE on "issue" for each ROW execute function "issue_delete_file_references_fn"();`);
+    this.addSql(`create or replace function "issue_set_workspace_id_fn"() returns trigger as \$\$ begin if new."workspace_id" is null then new."workspace_id" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new; end; \$\$ language plpgsql;`);
+    this.addSql(`create trigger "set_workspace_id" BEFORE INSERT on "issue" for each ROW execute function "issue_set_workspace_id_fn"();`);
     this.addSql(`alter table "issue" enable row level security;`);
     this.addSql(`create policy "issue_all_policy" on "issue" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`);
 
@@ -476,6 +480,8 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(`drop table if exists "agent_conversation" cascade;`);
     this.addSql(`drop trigger if exists "set_updated_at" on "agent_message";`);
     this.addSql(`drop function if exists "agent_message_set_updated_at_fn"();`);
+    this.addSql(`drop trigger if exists "set_workspace_id" on "agent_message";`);
+    this.addSql(`drop function if exists "agent_message_set_workspace_id_fn"();`);
     this.addSql(`drop table if exists "agent_message" cascade;`);
     this.addSql(`drop trigger if exists "set_updated_at" on "workspace_invitation";`);
     this.addSql(`drop function if exists "workspace_invitation_set_updated_at_fn"();`);
@@ -507,6 +513,8 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(`drop function if exists "issue_set_trashed_by_fn"();`);
     this.addSql(`drop trigger if exists "delete_file_references" on "issue";`);
     this.addSql(`drop function if exists "issue_delete_file_references_fn"();`);
+    this.addSql(`drop trigger if exists "set_workspace_id" on "issue";`);
+    this.addSql(`drop function if exists "issue_set_workspace_id_fn"();`);
     this.addSql(`drop table if exists "issue" cascade;`);
     this.addSql(`drop trigger if exists "set_updated_at" on "issue_label";`);
     this.addSql(`drop function if exists "issue_label_set_updated_at_fn"();`);
