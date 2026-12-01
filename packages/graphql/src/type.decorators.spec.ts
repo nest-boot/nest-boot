@@ -13,10 +13,15 @@ import {
 } from "graphql";
 
 import { Field, Mutation, Query } from "./complexity.decorators.js";
-import { InputType, InterfaceType, ObjectType } from "./type.decorators.js";
+import {
+  ArgsType,
+  InputType,
+  InterfaceType,
+  ObjectType,
+} from "./type.decorators.js";
 
 describe("type decorators", () => {
-  it("bridges ObjectType, InputType, and InterfaceType inheritance across unregistered mixins", async () => {
+  it("bridges ObjectType, InputType, InterfaceType, and ArgsType inheritance across unregistered mixins", async () => {
     const mixinPlain = <TBase extends abstract new (...args: any[]) => object>(
       base: TBase,
     ) => {
@@ -93,10 +98,36 @@ describe("type decorators", () => {
       name!: string;
     }
 
+    @ArgsType()
+    abstract class BaseSearchArgs {
+      @Field(() => String, { nullable: true })
+      query?: string;
+    }
+
+    const mixinArchivedFilter = <
+      TBase extends abstract new (...args: any[]) => object,
+    >(
+      base: TBase,
+    ) => {
+      abstract class ArchivedFilterMixin extends base {
+        @Field(() => Boolean, { defaultValue: false })
+        includeArchived = false;
+      }
+      return ArchivedFilterMixin;
+    };
+
+    @ArgsType()
+    class BridgedIssueArgs extends mixinPlain(
+      mixinArchivedFilter(mixinPlain(BaseSearchArgs)),
+    ) {
+      @Field(() => ID, { nullable: true })
+      projectId?: string;
+    }
+
     @Resolver(() => BridgedIssue)
     class BridgedIssueResolver {
       @Query(() => BridgedIssue)
-      bridgedIssue(): BridgedIssue {
+      bridgedIssue(@Args() _args: BridgedIssueArgs): BridgedIssue {
         return new BridgedIssue();
       }
 
@@ -148,6 +179,13 @@ describe("type decorators", () => {
       "lastModifiedAt",
       "name",
     ]);
+
+    const queryType = schema.getQueryType();
+    const bridgedIssueArgs = queryType
+      ?.getFields()
+      .bridgedIssue.args.map((arg) => arg.name)
+      .sort();
+    expect(bridgedIssueArgs).toEqual(["includeArchived", "projectId", "query"]);
 
     const leakedBridges = Object.keys(schema.getTypeMap()).filter((name) =>
       name.startsWith("__AbstractTypeBridge_"),
