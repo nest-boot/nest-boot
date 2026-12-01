@@ -1,6 +1,5 @@
 import { defineEntity, type EntityCtor, p } from '@mikro-orm/core';
 import { WorkspaceMember } from '@nest-boot/auth';
-import { Field } from '@nest-boot/graphql';
 
 import type { WithAudit } from '../interfaces/with-audit.interface.js';
 
@@ -79,10 +78,6 @@ export function mixinAudit<
   });
 
   schema.setClass(schema.class);
-  Field(() => Date, { nullable: true })(
-    schema.class.prototype as object,
-    'lastModifiedAt',
-  );
 
   const created = schema.class as EntityCtor<InstanceType<TBase> & WithAudit>;
 

@@ -50,6 +50,11 @@ export function mixinAuditResolver<TBase extends Constructor = Constructor>(
       );
     }
 
+    @ResolveField(() => Date, { nullable: true })
+    lastModifiedAt(@Parent() entity: WithAudit): Date | null {
+      return entity.lastModifiedAt;
+    }
+
     @ResolveField(() => WorkspaceMember, { nullable: true })
     async lastModifiedBy(
       @Parent() entity: WithAudit,

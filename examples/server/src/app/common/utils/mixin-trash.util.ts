@@ -1,6 +1,5 @@
 import { defineEntity, type EntityCtor, p } from '@mikro-orm/core';
 import { WorkspaceMember } from '@nest-boot/auth';
-import { Field } from '@nest-boot/graphql';
 
 import type { WithTrash } from '../interfaces/with-trash.interface.js';
 
@@ -69,10 +68,6 @@ export function mixinTrash<
   });
 
   schema.setClass(schema.class);
-  Field(() => Date, { nullable: true })(
-    schema.class.prototype as object,
-    'trashedAt',
-  );
 
   const created = schema.class as EntityCtor<InstanceType<TBase> & WithTrash>;
 

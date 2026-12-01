@@ -120,4 +120,47 @@ describe("mixinTenant", () => {
       }),
     ).toThrow(/roles/i);
   });
+
+  it("rejects composite primary keys even when columnType is explicit", () => {
+    @Entity()
+    class CompositeTenant {
+      @PrimaryKey({ type: t.uuid })
+      regionId!: string;
+
+      @PrimaryKey({ type: t.uuid })
+      tenantId!: string;
+    }
+
+    const Mixed = mixinTenant({
+      property: { entity: () => CompositeTenant, columnType: "uuid" },
+    });
+    const schema = EntitySchema.REGISTRY.get(Mixed);
+    expect(() => schema?.meta.properties.tenant).toThrow(/composite primary/i);
+  });
+
+  it("rejects unsupported relation mapping options at runtime", () => {
+    expect(() =>
+      mixinTenant({
+        property: { entity: () => Organization, nullable: true } as never,
+      }),
+    ).toThrow(/nullable/i);
+    expect(() =>
+      mixinTenant({
+        property: { entity: () => Organization, mapToPk: true } as never,
+      }),
+    ).toThrow(/mapToPk/i);
+    expect(() =>
+      mixinTenant({
+        property: { entity: () => Organization, targetKey: "slug" } as never,
+      }),
+    ).toThrow(/targetKey/i);
+    expect(() =>
+      mixinTenant({
+        property: {
+          entity: () => Organization,
+          joinColumns: ["a", "b"],
+        } as never,
+      }),
+    ).toThrow(/single-column/i);
+  });
 });

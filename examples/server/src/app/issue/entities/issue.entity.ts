@@ -5,10 +5,14 @@ import {
   Property,
   Unique,
 } from '@mikro-orm/decorators/legacy';
-import { mixinWorkspace, WorkspaceMember } from '@nest-boot/auth';
+import {
+  mixinWorkspace,
+  type Workspace,
+  WorkspaceMember,
+} from '@nest-boot/auth';
 import { HasCustomFields, mixinCustomFields } from '@nest-boot/custom-field';
 import { BaseEntity, mixinPosition } from '@nest-boot/database';
-import { Field, ID, Int, ObjectType } from '@nest-boot/graphql';
+import { Field, HideField, ID, Int, ObjectType } from '@nest-boot/graphql';
 
 import { mixinArchive } from '@/app/common/utils/mixin-archive.util.js';
 import { mixinAudit } from '@/app/common/utils/mixin-audit.util.js';
@@ -30,6 +34,10 @@ export class Issue extends mixinCustomFields(
 ) {
   @Field(() => ID)
   declare id: Opt<string>;
+
+  // Shared composite FK joinColumns omit the DB default on workspace_id.
+  @HideField()
+  declare workspace: Ref<Workspace>;
 
   @Field(() => Int)
   @Property({ type: t.integer })

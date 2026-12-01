@@ -56,11 +56,6 @@ export class IssueResolver extends mixinTrashResolver(
     return await resolveWorkspaceMemberActor(issue.assignee, workspace, member);
   }
 
-  @ResolveField(() => Date, { nullable: true })
-  trashedAt(@Parent() issue: Issue): Date | null {
-    return issue.trashedAt;
-  }
-
   @ResolveField(() => String, { nullable: true })
   async description(
     @Parent() issue: Issue,

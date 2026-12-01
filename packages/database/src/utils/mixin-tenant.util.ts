@@ -71,13 +71,17 @@ function normalizeTenantColumnType(
 }
 
 /**
- * Infers the tenant SQL cast type from the primary key of a target entity class.
+ * Collects unique primary key properties from a target entity's metadata chain
+ * and returns the inferred SQL cast type for a single-column primary key.
  * @param target - Tenant entity constructor.
- * @returns Inferred SQL cast type.
+ * @param explicitType - Optional caller-supplied SQL cast type.
+ * @returns Resolved SQL cast type.
  */
-function inferEntityPrimaryKeyType(
+function resolveEntityPrimaryKeyType(
   target: EntityCtor<object>,
+  explicitType?: TenantColumnType,
 ): TenantColumnType {
+  const primaryKeys = new Map<string, EntityMetadata["properties"][string]>();
   let current: unknown = target;
 
   while (
@@ -96,20 +100,32 @@ function inferEntityPrimaryKeyType(
       if (!meta) {
         continue;
       }
-      for (const prop of Object.values(meta.properties)) {
-        if (!prop.primary) {
-          continue;
-        }
-        const inferred = normalizeTenantColumnType(
-          prop.type ?? prop.customType ?? prop.columnTypes?.[0],
-        );
-        if (inferred) {
-          return inferred;
+      for (const [propName, prop] of Object.entries(meta.properties)) {
+        if (prop.primary && !primaryKeys.has(propName)) {
+          primaryKeys.set(propName, prop);
         }
       }
     }
 
     current = Object.getPrototypeOf(current);
+  }
+
+  if (primaryKeys.size > 1) {
+    throw new TypeError(
+      `mixinTenant does not support composite primary keys on ${target.name || "tenant entity"}`,
+    );
+  }
+
+  if (explicitType) {
+    return explicitType;
+  }
+
+  const [pk] = primaryKeys.values();
+  const inferred = pk
+    ? normalizeTenantColumnType(pk.type ?? pk.customType ?? pk.columnTypes?.[0])
+    : undefined;
+  if (inferred) {
+    return inferred;
   }
 
   throw new TypeError(
@@ -203,21 +219,28 @@ function buildTenantPolicy(
   };
 }
 
+type TenantPropertyValue<TTenant extends object, TPolicy> = [TPolicy] extends [
+  false,
+]
+  ? Ref<TTenant>
+  : Opt<Ref<TTenant>>;
+
 /**
- * Adds a `ManyToOne` tenant relation (`Opt<Ref<TTenant>>`) with session-backed
- * default and native PostgreSQL RLS policy without a base class.
+ * Adds a `ManyToOne` tenant relation with session-backed default and native
+ * PostgreSQL RLS policy without a base class.
  * @param options - Tenant entity, `ManyToOne` property options, decorators, and RLS policy options.
  * @returns An abstract entity class with the tenant relation.
  */
 export function mixinTenant<
   TTenant extends object,
   TProperty extends string = "tenant",
+  TPolicy extends false | TenantPolicyOptions | undefined = undefined,
 >(
-  options: MixinTenantOptions<TTenant, TProperty>,
-): EntityCtor<Record<TProperty, Opt<Ref<TTenant>>>>;
+  options: MixinTenantOptions<TTenant, TProperty> & { policy?: TPolicy },
+): EntityCtor<Record<TProperty, TenantPropertyValue<TTenant, TPolicy>>>;
 /**
- * Adds a `ManyToOne` tenant relation (`Opt<Ref<TTenant>>`) with session-backed
- * default and native PostgreSQL RLS policy on top of `base`.
+ * Adds a `ManyToOne` tenant relation with session-backed default and native
+ * PostgreSQL RLS policy on top of `base`.
  * @param base - The class to extend when composing entity capabilities.
  * @param options - Tenant entity, `ManyToOne` property options, decorators, and RLS policy options.
  * @returns An abstract entity class extending `base` with the tenant relation.
@@ -226,10 +249,13 @@ export function mixinTenant<
   TBase extends EntityCtor<object>,
   TTenant extends object,
   TProperty extends string = "tenant",
+  TPolicy extends false | TenantPolicyOptions | undefined = undefined,
 >(
   base: TBase,
-  options: MixinTenantOptions<TTenant, TProperty>,
-): EntityCtor<InstanceType<TBase> & Record<TProperty, Opt<Ref<TTenant>>>>;
+  options: MixinTenantOptions<TTenant, TProperty> & { policy?: TPolicy },
+): EntityCtor<
+  InstanceType<TBase> & Record<TProperty, TenantPropertyValue<TTenant, TPolicy>>
+>;
 /**
  * Adds a `ManyToOne` tenant relation with session-backed default and native PostgreSQL RLS policy.
  * @param baseOrOptions - Optional base entity class or tenant mixin options.
@@ -240,10 +266,15 @@ export function mixinTenant<
   TBase extends EntityCtor<object> = EntityCtor<object>,
   TTenant extends object = object,
   TProperty extends string = "tenant",
+  TPolicy extends false | TenantPolicyOptions | undefined = undefined,
 >(
-  baseOrOptions: TBase | MixinTenantOptions<TTenant, TProperty>,
-  maybeOptions?: MixinTenantOptions<TTenant, TProperty>,
-): EntityCtor<InstanceType<TBase> & Record<TProperty, Opt<Ref<TTenant>>>> {
+  baseOrOptions:
+    | TBase
+    | (MixinTenantOptions<TTenant, TProperty> & { policy?: TPolicy }),
+  maybeOptions?: MixinTenantOptions<TTenant, TProperty> & { policy?: TPolicy },
+): EntityCtor<
+  InstanceType<TBase> & Record<TProperty, TenantPropertyValue<TTenant, TPolicy>>
+> {
   const hasBase = typeof baseOrOptions === "function";
   const base = hasBase ? baseOrOptions : undefined;
   const options = hasBase ? maybeOptions : baseOrOptions;
@@ -269,12 +300,29 @@ export function mixinTenant<
   if (!propertyName.trim()) {
     throw new TypeError("Tenant property name must not be empty");
   }
+  if (relationOptions.nullable) {
+    throw new TypeError(
+      "mixinTenant does not support nullable tenant relations",
+    );
+  }
+  if (relationOptions.mapToPk) {
+    throw new TypeError("mixinTenant does not support mapToPk");
+  }
+  if (relationOptions.targetKey !== undefined) {
+    throw new TypeError("mixinTenant does not support targetKey");
+  }
+  if (
+    (relationOptions.joinColumns && relationOptions.joinColumns.length > 1) ||
+    (relationOptions.fieldNames && relationOptions.fieldNames.length > 1)
+  ) {
+    throw new TypeError("mixinTenant requires a single-column tenant key");
+  }
 
   const explicitType = normalizeTenantColumnType(relationOptions.columnType);
   const resolveColumnType = (): TenantColumnType =>
-    explicitType ?? inferEntityPrimaryKeyType(entity());
+    resolveEntityPrimaryKeyType(entity(), explicitType);
 
-  const policyOptions =
+  const policyOptions: TenantPolicyOptions | undefined =
     options.policy === false ? undefined : (options.policy ?? {});
   const variable = policyOptions
     ? (policyOptions.variable ?? DEFAULT_TENANT_VARIABLE)
@@ -317,6 +365,7 @@ export function mixinTenant<
   }
 
   return schema.class as EntityCtor<
-    InstanceType<TBase> & Record<TProperty, Opt<Ref<TTenant>>>
+    InstanceType<TBase> &
+      Record<TProperty, TenantPropertyValue<TTenant, TPolicy>>
   >;
 }

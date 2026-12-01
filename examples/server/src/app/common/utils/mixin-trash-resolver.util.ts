@@ -37,6 +37,11 @@ export function mixinTrashResolver<TBase extends Constructor = Constructor>(
   /* eslint-disable app-structure/class-definition */
   @Resolver({ isAbstract: true })
   abstract class TrashResolver extends BaseClass {
+    @ResolveField(() => Date, { nullable: true })
+    trashedAt(@Parent() entity: WithTrash): Date | null {
+      return entity.trashedAt;
+    }
+
     @ResolveField(() => WorkspaceMember, { nullable: true })
     async trashedBy(
       @Parent() entity: WithTrash,

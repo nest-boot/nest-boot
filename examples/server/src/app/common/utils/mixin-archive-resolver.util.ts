@@ -37,6 +37,11 @@ export function mixinArchiveResolver<TBase extends Constructor = Constructor>(
   /* eslint-disable app-structure/class-definition */
   @Resolver({ isAbstract: true })
   abstract class ArchiveResolver extends BaseClass {
+    @ResolveField(() => Date, { nullable: true })
+    archivedAt(@Parent() entity: WithArchive): Date | null {
+      return entity.archivedAt;
+    }
+
     @ResolveField(() => WorkspaceMember, { nullable: true })
     async archivedBy(
       @Parent() entity: WithArchive,
