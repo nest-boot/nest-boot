@@ -4,6 +4,8 @@ import {
   GraphQLSchemaBuilderModule,
   GraphQLSchemaFactory,
   ID,
+  PickType,
+  ResolveField,
   Resolver,
   TypeMetadataStorage,
 } from "@nestjs/graphql";
@@ -14,13 +16,15 @@ import {
   GraphQLObjectType,
 } from "graphql";
 
-import { ArgsType } from "../../src/decorators/args-type.decorator.js";
 import { Field } from "../../src/decorators/field.decorator.js";
-import { InputType } from "../../src/decorators/input-type.decorator.js";
-import { InterfaceType } from "../../src/decorators/interface-type.decorator.js";
 import { Mutation } from "../../src/decorators/mutation.decorator.js";
-import { ObjectType } from "../../src/decorators/object-type.decorator.js";
 import { Query } from "../../src/decorators/query.decorator.js";
+import {
+  ArgsType,
+  InputType,
+  InterfaceType,
+  ObjectType,
+} from "../../src/index.js";
 
 describe("type decorators", () => {
   let moduleRef: TestingModule;
@@ -482,4 +486,230 @@ describe("type decorators", () => {
       ).toEqual(["base"]);
     },
   );
+  it("uses only ancestors visible to the current schema", async () => {
+    class CatalogModule {}
+    class ReportingModule {}
+    @ObjectType({ registerIn: ReportingModule })
+    class ReportRow {
+      @NestField(() => String) reportKey!: string;
+    }
+    @InputType({ registerIn: () => ReportingModule })
+    class ReportFilter {
+      @NestField(() => String) reportKey!: string;
+    }
+    class RowMixin extends ReportRow {
+      @NestField(() => String) label!: string;
+    }
+    class FilterMixin extends ReportFilter {}
+    @ObjectType()
+    class CatalogRow extends RowMixin {}
+    @InputType()
+    class CatalogFilter extends FilterMixin {
+      @NestField(() => String) label!: string;
+    }
+    @Resolver()
+    class CatalogResolver {
+      @Query(() => CatalogRow) catalog(
+        @Args("filter") _filter: CatalogFilter,
+      ): CatalogRow {
+        return new CatalogRow();
+      }
+    }
+    for (const modules of [
+      [CatalogModule],
+      [CatalogModule, ReportingModule],
+      [CatalogModule],
+    ]) {
+      const options = { includeModules: modules, orphanedTypes: [] };
+      const schema = await factory.create([CatalogResolver], options);
+      const expected = modules.includes(ReportingModule)
+        ? ["label", "reportKey"]
+        : ["label"];
+      const row = schema.getType("CatalogRow") as GraphQLObjectType;
+      const filter = schema.getType("CatalogFilter") as GraphQLInputObjectType;
+      expect(Object.keys(row.getFields()).sort()).toEqual(expected);
+      expect(Object.keys(filter.getFields()).sort()).toEqual(expected);
+    }
+  });
+
+  it("preserves list depth and item nullability on the first and subsequent schema builds", async () => {
+    class Lists {
+      @NestField(() => [String], { nullable: "items" }) values!: (
+        | string
+        | null
+      )[];
+      @NestField(() => [[String]]) matrix!: string[][];
+    }
+    @ObjectType()
+    class ListResult extends Lists {}
+    @InputType()
+    class ListInput extends Lists {}
+    @ArgsType()
+    class ListArgs extends Lists {}
+    @Resolver()
+    class ListResolver {
+      @Query(() => ListResult) lists(
+        @Args("input") _input: ListInput,
+        @Args() _args: ListArgs,
+      ): ListResult {
+        return new ListResult();
+      }
+    }
+    for (let i = 0; i < 2; i++) {
+      const schema = await factory.create([ListResolver]);
+      for (const name of ["ListResult", "ListInput"]) {
+        const fields = (
+          schema.getType(name) as GraphQLObjectType | GraphQLInputObjectType
+        ).getFields();
+        expect(String(fields.values.type)).toBe("[String]!");
+        expect(String(fields.matrix.type)).toBe("[[String!]!]!");
+      }
+      const args = schema.getQueryType()?.getFields().lists.args;
+      expect(String(args?.find((arg) => arg.name === "matrix")?.type)).toBe(
+        "[[String!]!]!",
+      );
+    }
+  });
+
+  it("lets native mapped types select the input registration of a dual-decorated class", async () => {
+    @InputType()
+    class SourceInput {
+      @NestField(() => String) inputOnly!: string;
+    }
+    class Gap extends SourceInput {}
+    @ObjectType("MappedObject")
+    @InputType("MappedInput")
+    class MappedSource extends Gap {
+      @NestField(() => String) shared!: string;
+    }
+    @InputType()
+    class PickedInput extends PickType(
+      MappedSource,
+      ["inputOnly", "shared"],
+      InputType,
+    ) {}
+    @Resolver()
+    class PickResolver {
+      @Query(() => String) pick(@Args("input") _input: PickedInput): string {
+        return "";
+      }
+    }
+    const schema = await factory.create([PickResolver]);
+    const input = schema.getType("PickedInput") as GraphQLInputObjectType;
+    expect(Object.keys(input.getFields()).sort()).toEqual([
+      "inputOnly",
+      "shared",
+    ]);
+  });
+
+  it("compiles field resolvers with mixin declarations and preserves native parent overrides", async () => {
+    class LabelMixin {
+      @NestField(() => String, { description: "Declared label" })
+      label!: string;
+    }
+    @ObjectType()
+    class LabeledParent extends LabelMixin {
+      @NestField(() => String, { nullable: true }) base?: string;
+    }
+    @ObjectType()
+    class LabeledLeaf extends LabeledParent {}
+    @Resolver(() => LabeledParent)
+    class ParentResolver {
+      @ResolveField(() => String, {
+        nullable: false,
+        description: "Resolved on parent",
+      })
+      base(): string {
+        return "";
+      }
+    }
+    @Resolver(() => LabeledLeaf)
+    class LeafResolver {
+      @Query(() => LabeledLeaf) labeled(): LabeledLeaf {
+        return new LabeledLeaf();
+      }
+      @ResolveField("label") async label(): Promise<string> {
+        return await Promise.resolve("ok");
+      }
+    }
+    const schema = await factory.create([ParentResolver, LeafResolver]);
+    const fields = (
+      schema.getType("LabeledLeaf") as GraphQLObjectType
+    ).getFields();
+    expect(String(fields.base.type)).toBe("String!");
+    expect(fields.base.description).toBe("Resolved on parent");
+    expect(String(fields.label.type)).toBe("String!");
+    expect(fields.label.description).toBe("Declared label");
+  });
+
+  it("keeps inferred input defaults local to each generated definition", async () => {
+    @InputType()
+    class DefaultParent {
+      @NestField(() => String) value = "parent";
+    }
+    class DefaultGap extends DefaultParent {}
+    @InputType()
+    class DefaultChild extends DefaultGap {
+      @NestField(() => String)
+      override value = "child";
+    }
+    @Resolver()
+    class DefaultResolver {
+      @Query(() => String) defaults(
+        @Args("input") _input: DefaultChild,
+      ): string {
+        return "";
+      }
+    }
+    for (let i = 0; i < 2; i++) {
+      const schema = await factory.create([DefaultResolver], {
+        orphanedTypes: [DefaultParent],
+      });
+      const parent = schema.getType("DefaultParent") as GraphQLInputObjectType;
+      const child = schema.getType("DefaultChild") as GraphQLInputObjectType;
+      expect(parent.getFields().value.defaultValue).toBe("parent");
+      expect(child.getFields().value.defaultValue).toBe("child");
+    }
+  });
+
+  it("adds mixin arguments only for the compatible portion of each args chain", async () => {
+    class ArgsMixin {
+      @NestField(() => String) mixed!: string;
+    }
+    @ArgsType()
+    class FirstArgs extends ArgsMixin {
+      @NestField(() => String) base!: string;
+    }
+    @ObjectType()
+    class Boundary extends FirstArgs {}
+    @ArgsType()
+    class LastArgs extends Boundary {
+      @NestField(() => String) own!: string;
+    }
+    @ArgsType()
+    class PickedArgs extends PickType(LastArgs, ["mixed", "own"], ArgsType) {}
+    @Resolver()
+    class ChainResolver {
+      @Query(() => String) picked(@Args() _args: PickedArgs): string {
+        return "";
+      }
+      @Query(() => String) first(@Args() _args: FirstArgs): string {
+        return "";
+      }
+      @Query(() => String) last(@Args() _args: LastArgs): string {
+        return "";
+      }
+    }
+    const schema = await factory.create([ChainResolver]);
+    const queries = schema.getQueryType()?.getFields();
+    expect(queries?.picked.args.map((arg) => arg.name)).toEqual(["own"]);
+    expect(queries?.first.args.map((arg) => arg.name).sort()).toEqual([
+      "base",
+      "mixed",
+    ]);
+    expect(queries?.last.args.map((arg) => arg.name).sort()).toEqual([
+      "base",
+      "own",
+    ]);
+  });
 });

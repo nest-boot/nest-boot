@@ -1,9 +1,9 @@
-export { ArgsType } from "./decorators/args-type.decorator.js";
+import { installMixinInheritance } from "./utils/install-mixin-inheritance.util.js";
+
+installMixinInheritance();
+
 export { Field } from "./decorators/field.decorator.js";
-export { InputType } from "./decorators/input-type.decorator.js";
-export { InterfaceType } from "./decorators/interface-type.decorator.js";
 export { Mutation } from "./decorators/mutation.decorator.js";
-export { ObjectType } from "./decorators/object-type.decorator.js";
 export { Query } from "./decorators/query.decorator.js";
 export { ResolveField } from "./decorators/resolve-field.decorator.js";
 export * from "./errors/index.js";

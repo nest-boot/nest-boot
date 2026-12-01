@@ -2,6 +2,10 @@
 
 Apollo-backed `GraphQLModule`, field complexity defaults, standard GraphQL error classes, and dynamic resolver helpers for Nest Boot applications.
 
+## Mixin inheritance
+
+Importing `@nest-boot/graphql` enables mixin field inheritance for Nest code-first schemas in the process. Types declared with decorators from either package participate. The schema builder collects GraphQL fields from undecorated intermediate classes and respects the type categories and modules selected for that schema. Native mapped-type helpers such as `PickType` use the same decorators.
+
 ## Dynamic Resolvers
 
 Use `withDynamicResolver` (or the lower-level `createDynamicResolver`) when a GraphQL extension module configures class `decorators` (including `@Public()`, `@Can()`, `@SkipThrottle()`, `@UseGuards()`, `@UseInterceptors()`, `@UsePipes()`, and `@UseFilters()`) dynamically via synchronous or asynchronous module options:

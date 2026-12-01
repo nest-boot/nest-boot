@@ -1,84 +1,85 @@
 import type { Type } from "@nestjs/common";
-import type { TypeMetadataStorage } from "@nestjs/graphql";
+import type { PropertyMetadata } from "@nestjs/graphql";
 import { mergeInheritedFields } from "@nestjs/graphql/dist/schema-builder/helpers/merge-inherited-fields.helper.js";
 import type { ObjectTypeMetadata } from "@nestjs/graphql/dist/schema-builder/metadata/object-type.metadata.js";
 import { getInterfacesArray } from "@nestjs/graphql/dist/schema-builder/utils/get-interfaces-array.util.js";
 
-import { typeRegistrations } from "../constants/type-registrations.constants.js";
+import {
+  compileDeclarations,
+  typeRegistrations,
+} from "../constants/type-registrations.constants.js";
 
 /**
- * Fills gaps in Nest's native inheritance chain without registering or constructing a mixin.
- * @param item - Metadata of the decorated child.
- * @param declaration - The child's category and original inheritance options.
- * @param compile - Nest's compiler for a class's own field declarations.
+ * Fills an immediate gap in a type's inheritance chain. A direct registered
+ * parent is already inherited by Nest. ArgsFactory visits registered args
+ * ancestors itself, so an args entry only contributes its adjacent mixins.
+ * @param item - The child's compiled declarations, including resolver overrides.
+ * @param kind - GraphQL category being built.
+ * @param visible - Registrations available in this schema, when module-scoped.
+ * @returns Metadata for this consumer; source registrations remain independent.
  */
 export function inheritMixinFields(
   item: ObjectTypeMetadata,
-  declaration: Pick<ObjectTypeMetadata, "interfaces" | "isOneOf"> & {
-    kind: keyof typeof typeRegistrations;
-  },
-  compile: typeof TypeMetadataStorage.compileClassMetadata,
-): void {
-  const ancestors: ObjectTypeMetadata[] = [];
+  kind: keyof typeof typeRegistrations,
+  visible?: ReadonlySet<ObjectTypeMetadata>,
+): ObjectTypeMetadata {
+  const fields: PropertyMetadata[][] = [];
   const interfaces: ObjectTypeMetadata[] = [];
-  let { kind } = declaration;
-  let hasMixin = false;
-  let isOneOf = declaration.isOneOf;
+  let isOneOf = item.isOneOf;
   for (
     let parent = Object.getPrototypeOf(item.target) as Type;
-    parent.prototype;
+    parent?.prototype;
     parent = Object.getPrototypeOf(parent) as Type
   ) {
-    let registration: ObjectTypeMetadata | undefined =
-      typeRegistrations[kind](parent);
-    if (!registration && kind === "ObjectType") {
-      registration = typeRegistrations.InterfaceType(parent);
-      if (registration) {
+    let entry: ObjectTypeMetadata | undefined = typeRegistrations[kind](parent);
+    if (kind === "ObjectType" && (!entry || (visible && !visible.has(entry)))) {
+      const iface = typeRegistrations.InterfaceType(parent);
+      if (iface && (!visible || visible.has(iface))) {
         kind = "InterfaceType";
+        entry = iface;
       }
     }
-    if (
-      !registration &&
-      Object.values(typeRegistrations).some((lookup) => lookup(parent))
-    ) {
-      break;
+    if (entry) {
+      if (
+        !fields.length ||
+        kind === "ArgsType" ||
+        (visible && !visible.has(entry))
+      ) {
+        break;
+      }
+      if (!entry.properties) {
+        compileDeclarations([entry]);
+      }
+      fields.unshift(entry.properties ?? []);
+      if (entry.interfaces) {
+        interfaces.push(entry);
+      }
+      isOneOf ??= entry.isOneOf;
+    } else {
+      if (Object.values(typeRegistrations).some((lookup) => lookup(parent))) {
+        break;
+      }
+      const own: ObjectTypeMetadata = { target: parent, name: parent.name };
+      compileDeclarations([own]);
+      fields.unshift(own.properties ?? []);
     }
-    if (!registration) {
-      hasMixin = true;
-    }
-    if (registration?.interfaces) {
-      interfaces.push(registration);
-    }
-    isOneOf ??= registration?.isOneOf;
-    ancestors.unshift({ target: parent, name: parent.name });
   }
-  item.interfaces = declaration.interfaces;
-  item.isOneOf = declaration.isOneOf;
-  if (!hasMixin) {
-    return;
+  if (!fields.length) {
+    return item;
   }
-
-  compile(ancestors);
-  const inherited = mergeInheritedFields(
-    ancestors.map((ancestor) => ancestor.properties ?? []),
-  );
-  // Nest writes inferred defaults into field options. A sibling can initialize
-  // the same mixin property to a different value in its own constructor.
-  item.properties = mergeInheritedFields([
-    inherited.map((field) => ({ ...field, options: { ...field.options } })),
-    item.properties ?? [],
-  ]);
-  if (kind === "InputType") {
-    item.isOneOf = isOneOf;
-  }
-  if (interfaces.length) {
-    item.interfaces = () => [
-      ...new Set([
-        ...getInterfacesArray(declaration.interfaces),
-        ...interfaces.flatMap((parent) =>
-          getInterfacesArray(parent.interfaces),
-        ),
-      ]),
-    ];
-  }
+  return {
+    ...item,
+    isOneOf,
+    properties: mergeInheritedFields([...fields, item.properties ?? []]),
+    interfaces: interfaces.length
+      ? () => [
+          ...new Set([
+            ...getInterfacesArray(item.interfaces),
+            ...interfaces.flatMap((parent) =>
+              getInterfacesArray(parent.interfaces),
+            ),
+          ]),
+        ]
+      : item.interfaces,
+  };
 }
