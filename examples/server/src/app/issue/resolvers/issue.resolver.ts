@@ -1,6 +1,7 @@
 import {
   AuthWorkspace,
   AuthWorkspaceMember,
+  Can,
   can,
   type Workspace,
   WorkspaceMember,
@@ -89,6 +90,7 @@ export class IssueResolver extends mixinTrashResolver(
     return issue.project?.getEntity() ?? null;
   }
 
+  @Can('read', Issue)
   @Query(() => IssueConnection)
   async issues(
     @AuthWorkspace() workspace: Workspace | null,
@@ -97,6 +99,7 @@ export class IssueResolver extends mixinTrashResolver(
     return await this.issueService.listIssues(workspace, args);
   }
 
+  @Can('read', Issue)
   @Query(() => Count)
   async issuesCount(
     @AuthWorkspace() workspace: Workspace | null,
@@ -105,6 +108,7 @@ export class IssueResolver extends mixinTrashResolver(
     return await this.issueService.countIssues(workspace, args);
   }
 
+  @Can('read', Issue)
   @Query(() => Issue)
   async issue(
     @AuthWorkspace() workspace: Workspace | null,
@@ -113,6 +117,7 @@ export class IssueResolver extends mixinTrashResolver(
     return await this.issueService.getIssue(workspace, id);
   }
 
+  @Can('create', Issue)
   @Mutation(() => Issue)
   async createIssue(
     @AuthWorkspace() workspace: Workspace | null,
@@ -121,6 +126,7 @@ export class IssueResolver extends mixinTrashResolver(
     return await this.issueService.createIssue(workspace, input);
   }
 
+  @Can('update', Issue)
   @Mutation(() => Issue)
   async updateIssue(
     @AuthWorkspace() workspace: Workspace | null,
@@ -130,6 +136,7 @@ export class IssueResolver extends mixinTrashResolver(
     return await this.issueService.updateIssue(workspace, id, input);
   }
 
+  @Can('update', Issue)
   @Mutation(() => Issue)
   async moveIssue(
     @AuthWorkspace() workspace: Workspace | null,
@@ -139,6 +146,7 @@ export class IssueResolver extends mixinTrashResolver(
     return await this.issueService.moveIssue(workspace, id, input);
   }
 
+  @Can('update', Issue)
   @Mutation(() => Issue)
   async archiveIssue(
     @AuthWorkspace() workspace: Workspace | null,
@@ -147,6 +155,7 @@ export class IssueResolver extends mixinTrashResolver(
     return await this.issueService.archiveIssue(workspace, id);
   }
 
+  @Can('update', Issue)
   @Mutation(() => Issue)
   async unarchiveIssue(
     @AuthWorkspace() workspace: Workspace | null,
@@ -155,6 +164,7 @@ export class IssueResolver extends mixinTrashResolver(
     return await this.issueService.unarchiveIssue(workspace, id);
   }
 
+  @Can('delete', Issue)
   @Mutation(() => ID)
   async deleteIssue(
     @AuthWorkspace() workspace: Workspace | null,

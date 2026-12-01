@@ -1,6 +1,7 @@
 import {
   AuthWorkspace,
   AuthWorkspaceMember,
+  Can,
   type Workspace,
   WorkspaceMember,
 } from '@nest-boot/auth';
@@ -30,6 +31,7 @@ export class AgentSkillResolver extends mixinAuditResolver() {
     super();
   }
 
+  @Can('read', AgentSkill)
   @Query(() => AgentSkillConnection)
   async agentSkills(
     @AuthWorkspace() workspace: Workspace | null,
@@ -38,6 +40,7 @@ export class AgentSkillResolver extends mixinAuditResolver() {
     return await this.agentSkillService.list(workspace, args);
   }
 
+  @Can('read', AgentSkill)
   @Query(() => AgentSkill, { nullable: true })
   async agentSkill(
     @AuthWorkspace() workspace: Workspace | null,
@@ -54,6 +57,7 @@ export class AgentSkillResolver extends mixinAuditResolver() {
     return skill.member?.id === member?.id ? member : null;
   }
 
+  @Can('create', AgentSkill)
   @Mutation(() => AgentSkill)
   async createAgentSkill(
     @AuthWorkspace() workspace: Workspace | null,
@@ -62,6 +66,7 @@ export class AgentSkillResolver extends mixinAuditResolver() {
     return await this.agentSkillService.create(workspace, input);
   }
 
+  @Can('update', AgentSkill)
   @Mutation(() => AgentSkill)
   async updateAgentSkill(
     @AuthWorkspace() workspace: Workspace | null,
@@ -71,6 +76,7 @@ export class AgentSkillResolver extends mixinAuditResolver() {
     return await this.agentSkillService.update(workspace, id, input);
   }
 
+  @Can('delete', AgentSkill)
   @Mutation(() => ID)
   async deleteAgentSkill(
     @AuthWorkspace() workspace: Workspace | null,

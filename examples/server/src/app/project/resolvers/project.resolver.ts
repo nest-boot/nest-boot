@@ -1,4 +1,4 @@
-import { AuthWorkspace, type Workspace } from '@nest-boot/auth';
+import { AuthWorkspace, Can, type Workspace } from '@nest-boot/auth';
 import { Args, ID, Mutation, Query, Resolver } from '@nest-boot/graphql';
 import { Count } from '@nest-boot/graphql-connection';
 
@@ -23,6 +23,7 @@ export class ProjectResolver extends mixinTrashResolver(
     super();
   }
 
+  @Can('read', Project)
   @Query(() => ProjectConnection)
   async projects(
     @AuthWorkspace() workspace: Workspace | null,
@@ -31,6 +32,7 @@ export class ProjectResolver extends mixinTrashResolver(
     return await this.projectService.list(workspace, args);
   }
 
+  @Can('read', Project)
   @Query(() => Count)
   async projectsCount(
     @AuthWorkspace() workspace: Workspace | null,
@@ -39,6 +41,7 @@ export class ProjectResolver extends mixinTrashResolver(
     return await this.projectService.count(workspace, args);
   }
 
+  @Can('read', Project)
   @Query(() => Project, { nullable: true })
   async project(
     @AuthWorkspace() workspace: Workspace | null,
@@ -47,6 +50,7 @@ export class ProjectResolver extends mixinTrashResolver(
     return await this.projectService.get(workspace, id);
   }
 
+  @Can('create', Project)
   @Mutation(() => Project)
   async createProject(
     @AuthWorkspace() workspace: Workspace | null,
@@ -55,6 +59,7 @@ export class ProjectResolver extends mixinTrashResolver(
     return await this.projectService.create(workspace, input);
   }
 
+  @Can('update', Project)
   @Mutation(() => Project)
   async updateProject(
     @AuthWorkspace() workspace: Workspace | null,
@@ -64,6 +69,7 @@ export class ProjectResolver extends mixinTrashResolver(
     return await this.projectService.update(workspace, id, input);
   }
 
+  @Can('update', Project)
   @Mutation(() => Project)
   async archiveProject(
     @AuthWorkspace() workspace: Workspace | null,
@@ -72,6 +78,7 @@ export class ProjectResolver extends mixinTrashResolver(
     return await this.projectService.archiveProject(workspace, id);
   }
 
+  @Can('delete', Project)
   @Mutation(() => ID)
   async deleteProject(
     @AuthWorkspace() workspace: Workspace | null,

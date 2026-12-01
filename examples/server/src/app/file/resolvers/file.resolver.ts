@@ -1,4 +1,4 @@
-import { AuthWorkspace, type Workspace } from '@nest-boot/auth';
+import { AuthWorkspace, Can, type Workspace } from '@nest-boot/auth';
 import {
   Args,
   ID,
@@ -26,6 +26,7 @@ export class FileResolver extends mixinAuditResolver() {
     super();
   }
 
+  @Can('read', File)
   @Query(() => FileConnection)
   async files(
     @AuthWorkspace() workspace: Workspace | null,
@@ -34,6 +35,7 @@ export class FileResolver extends mixinAuditResolver() {
     return await this.fileService.list(workspace, args);
   }
 
+  @Can('read', File)
   @Query(() => File, { nullable: true })
   async file(
     @AuthWorkspace() workspace: Workspace | null,
@@ -51,6 +53,7 @@ export class FileResolver extends mixinAuditResolver() {
     return await this.fileService.signUrl(requireWorkspace(workspace).id, file);
   }
 
+  @Can('create', File)
   @Mutation(() => File)
   async createFile(
     @AuthWorkspace() workspace: Workspace | null,
@@ -59,6 +62,7 @@ export class FileResolver extends mixinAuditResolver() {
     return await this.fileService.create(workspace, input);
   }
 
+  @Can('update', File)
   @Mutation(() => File)
   async updateFile(
     @AuthWorkspace() workspace: Workspace | null,
@@ -69,6 +73,7 @@ export class FileResolver extends mixinAuditResolver() {
     return await this.fileService.update(workspace, id, input);
   }
 
+  @Can('delete', File)
   @Mutation(() => ID)
   async deleteFile(
     @AuthWorkspace() workspace: Workspace | null,

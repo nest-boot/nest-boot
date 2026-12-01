@@ -1,4 +1,10 @@
-import { authorize, AuthWorkspace, can, type Workspace } from '@nest-boot/auth';
+import {
+  authorize,
+  AuthWorkspace,
+  Can,
+  can,
+  type Workspace,
+} from '@nest-boot/auth';
 import {
   Args,
   ID,
@@ -50,6 +56,7 @@ export class CommentResolver extends mixinAuditResolver() {
     });
   }
 
+  @Can('read', Comment)
   @Query(() => Comment, { nullable: true })
   async comment(
     @AuthWorkspace() workspace: Workspace | null,
@@ -58,6 +65,7 @@ export class CommentResolver extends mixinAuditResolver() {
     return await this.commentService.get(workspace, id);
   }
 
+  @Can('create', Comment)
   @Mutation(() => Comment)
   async createComment(
     @AuthWorkspace() workspace: Workspace | null,
@@ -66,6 +74,7 @@ export class CommentResolver extends mixinAuditResolver() {
     return await this.commentService.create(workspace, input);
   }
 
+  @Can('update', Comment)
   @Mutation(() => Comment)
   async updateComment(
     @AuthWorkspace() workspace: Workspace | null,
@@ -75,6 +84,7 @@ export class CommentResolver extends mixinAuditResolver() {
     return await this.commentService.update(workspace, id, input);
   }
 
+  @Can('delete', Comment)
   @Mutation(() => ID)
   async deleteComment(
     @AuthWorkspace() workspace: Workspace | null,
