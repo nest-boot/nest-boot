@@ -5,6 +5,8 @@ import { ObjectType } from "@nest-boot/graphql";
 import type { WithCustomFields } from "../interfaces/with-custom-fields.interface.js";
 import type { JsonValue } from "../types/json-value.type.js";
 
+const mixinCache = new WeakMap<EntityCtor<BaseEntity>, EntityCtor<object>>();
+
 /**
  * Extends a `BaseEntity` subclass with a definition-ID keyed JSON document.
  * @param base - The `BaseEntity` subclass to extend.
@@ -22,6 +24,11 @@ export function mixinCustomFields<TBase extends EntityCtor<BaseEntity>>(
     );
   }
 
+  const cached = mixinCache.get(base);
+  if (cached) {
+    return cached as EntityCtor<InstanceType<TBase> & WithCustomFields>;
+  }
+
   const schema = defineEntity({
     name: `${base.name}WithCustomFields`,
     abstract: true,
@@ -37,5 +44,10 @@ export function mixinCustomFields<TBase extends EntityCtor<BaseEntity>>(
   });
   schema.setClass(schema.class);
   ObjectType({ isAbstract: true })(schema.class);
-  return schema.class as EntityCtor<InstanceType<TBase> & WithCustomFields>;
+
+  const created = schema.class as EntityCtor<
+    InstanceType<TBase> & WithCustomFields
+  >;
+  mixinCache.set(base, created);
+  return created;
 }

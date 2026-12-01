@@ -245,13 +245,14 @@ await this.fileService.remove(fileId, false);
 
 #### 软删除 Mixin 与 RLS 策略
 
-对于 PostgreSQL 和 PGlite，`mixinSoftDelete()` 会为实体注入带索引的可空 `deletedAt`
-属性及限制型数据库 RLS 策略，可与任意基类和应用自己的允许型策略组合使用：
+对于 PostgreSQL 和 PGlite，`mixinSoftDelete(BaseEntity)` 会为实体注入带索引的可空
+`deletedAt` 属性及限制型数据库 RLS 策略，可基于 `BaseEntity`（或其他 `BaseEntity`
+mixin）与应用自己的允许型策略组合使用：
 
 ```typescript
 import { t } from "@mikro-orm/core";
-import { Entity, PrimaryKey } from "@mikro-orm/decorators/legacy";
-import { mixinSoftDelete } from "@nest-boot/database";
+import { Entity, Property } from "@mikro-orm/decorators/legacy";
+import { BaseEntity, mixinSoftDelete } from "@nest-boot/database";
 
 @Entity({
   policies: [
@@ -262,9 +263,9 @@ import { mixinSoftDelete } from "@nest-boot/database";
     },
   ],
 })
-export class Article extends mixinSoftDelete() {
-  @PrimaryKey({ type: t.integer })
-  id!: number;
+export class Article extends mixinSoftDelete(BaseEntity) {
+  @Property({ type: t.string })
+  title!: string;
 }
 ```
 

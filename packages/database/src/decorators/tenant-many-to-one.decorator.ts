@@ -17,6 +17,53 @@ const SHARED_COLUMN_INSERT_PATCHED = Symbol.for(
   "@nest-boot/database/shared-column-insert-patched",
 );
 
+const sharedOwnersCache = new WeakMap<EntityMetadata, Map<string, string[]>>();
+
+/**
+ * Resolves and caches the mapping from composite shared-column relations to
+ * their single-column owning properties for `meta`.
+ * @param meta - Concrete or root MikroORM entity metadata.
+ * @returns Cached map of composite relation property names to owner property names.
+ */
+function getSharedOwners(meta: EntityMetadata): Map<string, string[]> {
+  const cached = sharedOwnersCache.get(meta);
+  if (cached) {
+    return cached;
+  }
+
+  const sharedOwners = new Map<string, string[]>();
+  for (const prop of meta.props) {
+    if (
+      !prop.ownColumns?.length ||
+      !prop.fieldNames?.length ||
+      prop.fieldNames.length <= prop.ownColumns.length
+    ) {
+      continue;
+    }
+    const owners: string[] = [];
+    for (const col of prop.fieldNames) {
+      if (prop.ownColumns.includes(col)) {
+        continue;
+      }
+      const owner = meta.props.find(
+        (candidate) =>
+          candidate.name !== prop.name &&
+          candidate.fieldNames?.length === 1 &&
+          candidate.fieldNames[0] === col,
+      );
+      if (owner) {
+        owners.push(owner.name);
+      }
+    }
+    if (owners.length > 0) {
+      sharedOwners.set(prop.name, owners);
+    }
+  }
+
+  sharedOwnersCache.set(meta, sharedOwners);
+  return sharedOwners;
+}
+
 /**
  * Patches `AbstractSqlDriver.prototype.nativeInsertMany` once so inserts with
  * shared-column composite `ManyToOne` relations (`ownColumns.length < fieldNames.length`)
@@ -60,39 +107,12 @@ function ensureSharedColumnInsertPatch(): void {
     const meta: EntityMetadata =
       entityMeta.inheritanceType === "tpt" ? entityMeta : entityMeta.root;
 
-    const sharedOwners = new Map<string, string[]>();
-    for (const prop of meta.props) {
-      if (
-        !prop.ownColumns?.length ||
-        !prop.fieldNames?.length ||
-        prop.fieldNames.length <= prop.ownColumns.length
-      ) {
-        continue;
-      }
-      const owners: string[] = [];
-      for (const col of prop.fieldNames) {
-        if (prop.ownColumns.includes(col)) {
-          continue;
-        }
-        const owner = meta.props.find(
-          (candidate) =>
-            candidate.name !== prop.name &&
-            candidate.fieldNames?.length === 1 &&
-            candidate.fieldNames[0] === col,
-        );
-        if (owner) {
-          owners.push(owner.name);
-        }
-      }
-      if (owners.length > 0) {
-        sharedOwners.set(prop.name, owners);
-      }
-    }
-
+    const sharedOwners = getSharedOwners(meta);
     if (sharedOwners.size === 0) {
       return invoke(data);
     }
 
+    let changed = false;
     const normalizedData = data.map((row) => {
       const record = row as Record<string, unknown>;
       const requiredOwners = new Set<string>();
@@ -106,6 +126,7 @@ function ensureSharedColumnInsertPatch(): void {
       if (requiredOwners.size === 0) {
         return row;
       }
+      changed = true;
       const reordered: Record<string, unknown> = {};
       for (const owner of requiredOwners) {
         reordered[owner] =
@@ -121,7 +142,7 @@ function ensureSharedColumnInsertPatch(): void {
       return reordered as (typeof data)[number];
     });
 
-    return invoke(normalizedData);
+    return invoke(changed ? normalizedData : data);
   };
 }
 

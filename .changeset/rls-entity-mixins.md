@@ -2,10 +2,12 @@
 "@nest-boot/database": minor
 "@nest-boot/auth": minor
 "@nest-boot/custom-field": patch
+"@nest-boot/eslint": patch
 ---
 
-Replace standalone RLS policy factories (`softDeletePolicies`, `workspaceScopePolicy`, `userScopePolicy`) with composable MikroORM entity mixins and unify mixin capability interfaces under `With*`:
+Replace standalone RLS policy factories with composable `BaseEntity` mixins and add composite tenant `ManyToOne` decorators:
 
-- Add `mixinSoftDelete` (`WithSoftDelete`) and `mixinTenant` to `@nest-boot/database`, add `decorators` support to `mixinPosition`, and rename `Positioned` to `WithPosition`.
-- Add `mixinUser` (`WithUser`), `mixinWorkspace` (`WithWorkspace`), and `mixinWorkspaceMember` (`WithWorkspaceMember`) to `@nest-boot/auth` with session-backed `defaultRaw` defaults and native PostgreSQL RLS policies.
-- Adopt `mixinWorkspace` in `@nest-boot/custom-field` and `examples/server`.
+- `@nest-boot/database`: add `mixinSoftDelete` (`WithSoftDelete`), `mixinTenant`, and `@TenantManyToOne`; expose GraphQL `@ObjectType({ isAbstract: true })` and `@Field()` (`id`, `createdAt`, `updatedAt`) on `BaseEntity`; require `BaseEntity` on entity mixins and rename `Positioned` to `WithPosition`; bump `@mikro-orm/*` to `7.2.13`.
+- `@nest-boot/auth`: add `mixinUser` (`WithUser`), `mixinWorkspace` (`WithWorkspace`), `mixinWorkspaceMember` (`WithWorkspaceMember`), `@UserManyToOne`, `@WorkspaceManyToOne`, and `@WorkspaceMemberManyToOne`.
+- `@nest-boot/custom-field`: require `BaseEntity` in `mixinCustomFields`, mark generated abstract classes with `@ObjectType({ isAbstract: true })`, and adopt `mixinWorkspace`.
+- `@nest-boot/eslint`: recognize `TenantManyToOne`, `UserManyToOne`, `WorkspaceManyToOne`, and `WorkspaceMemberManyToOne` as relation decorators in entity and GraphQL field rules.

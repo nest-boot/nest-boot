@@ -402,8 +402,9 @@ export function mixinTenant<
   }
 
   const explicitType = normalizeTenantColumnType(relationOptions.columnType);
+  let cachedColumnType: TenantColumnType | undefined;
   const resolveColumnType = (): TenantColumnType =>
-    resolveEntityPrimaryKeyType(entity(), explicitType);
+    (cachedColumnType ??= resolveEntityPrimaryKeyType(entity(), explicitType));
 
   const policyOptions: TenantPolicyOptions | undefined =
     options.policy === false ? undefined : (options.policy ?? {});

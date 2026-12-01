@@ -259,14 +259,15 @@ await this.fileService.remove(fileId, false);
 
 #### Soft-delete mixin and RLS policies
 
-For PostgreSQL and PGlite, `mixinSoftDelete()` adds an indexed nullable `deletedAt`
-property along with restrictive database-level RLS policies. Compose it on top of
-any base entity alongside your application's permissive policies:
+For PostgreSQL and PGlite, `mixinSoftDelete(BaseEntity)` adds an indexed nullable
+`deletedAt` property along with restrictive database-level RLS policies. Compose it on
+top of `BaseEntity` (or another `BaseEntity` mixin) alongside your application's
+permissive policies:
 
 ```typescript
 import { t } from "@mikro-orm/core";
-import { Entity, PrimaryKey } from "@mikro-orm/decorators/legacy";
-import { mixinSoftDelete } from "@nest-boot/database";
+import { Entity, Property } from "@mikro-orm/decorators/legacy";
+import { BaseEntity, mixinSoftDelete } from "@nest-boot/database";
 
 @Entity({
   policies: [
@@ -277,9 +278,9 @@ import { mixinSoftDelete } from "@nest-boot/database";
     },
   ],
 })
-export class Article extends mixinSoftDelete() {
-  @PrimaryKey({ type: t.integer })
-  id!: number;
+export class Article extends mixinSoftDelete(BaseEntity) {
+  @Property({ type: t.string })
+  title!: string;
 }
 ```
 
