@@ -898,11 +898,11 @@
         }
       ],
       "foreignKeys": {
-        "agent_message_workspace_id_conversation_id_foreign": {
-          "columnNames": ["workspace_id", "conversation_id"],
-          "constraintName": "agent_message_workspace_id_conversation_id_foreign",
+        "agent_message_conversation_id_workspace_id_foreign": {
+          "columnNames": ["conversation_id", "workspace_id"],
+          "constraintName": "agent_message_conversation_id_workspace_id_foreign",
           "localTableName": "public.agent_message",
-          "referencedColumnNames": ["workspace_id", "id"],
+          "referencedColumnNames": ["id", "workspace_id"],
           "referencedTableName": "public.agent_conversation",
           "deleteRule": "cascade"
         },

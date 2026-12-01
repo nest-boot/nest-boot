@@ -98,6 +98,8 @@ export default createRule<
           OneToMany: "remove",
           ManyToOne: "remove",
           ManyToMany: "remove",
+          TenantManyToOne: "remove",
+          WorkspaceManyToOne: "remove",
         },
       },
     ],

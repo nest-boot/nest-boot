@@ -88,6 +88,7 @@ export default createRule<
       getImportedName(source, coreModule, local, filename);
     const decoratorModules = [
       decoratorsModule,
+      "@nest-boot/auth",
       "@nest-boot/database",
       "@nest-boot/database-crypt",
       "@nest-boot/database-hash",
@@ -1810,6 +1811,8 @@ export default createRule<
                   "OneToMany",
                   "ManyToOne",
                   "ManyToMany",
+                  "TenantManyToOne",
+                  "WorkspaceManyToOne",
                 ].includes(name ?? "");
               }
               return false;
@@ -2182,6 +2185,8 @@ export default createRule<
                             "OneToMany",
                             "ManyToOne",
                             "ManyToMany",
+                            "TenantManyToOne",
+                            "WorkspaceManyToOne",
                           ].includes(name)
                         );
                       });

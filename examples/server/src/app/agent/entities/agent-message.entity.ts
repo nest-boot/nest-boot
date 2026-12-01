@@ -1,12 +1,7 @@
 import type { MastraDBMessage } from '@mastra/core/agent';
 import { type Opt, type Ref, t } from '@mikro-orm/core';
-import {
-  Entity,
-  Index,
-  ManyToOne,
-  Property,
-} from '@mikro-orm/decorators/legacy';
-import { mixinWorkspace } from '@nest-boot/auth';
+import { Entity, Index, Property } from '@mikro-orm/decorators/legacy';
+import { mixinWorkspace, WorkspaceManyToOne } from '@nest-boot/auth';
 import { BaseEntity } from '@nest-boot/database';
 import { Field, HideField, ObjectType } from '@nest-boot/graphql';
 
@@ -21,14 +16,8 @@ export class AgentMessage extends mixinWorkspace(BaseEntity, {
   decorators: [HideField()],
 }) {
   @HideField()
-  @ManyToOne(() => AgentConversation, {
-    ref: true,
-    joinColumns: ['workspace_id', 'conversation_id'],
-    columnTypes: ['uuid', 'uuid'],
-    referencedColumnNames: ['workspace_id', 'id'],
-    ownColumns: ['conversation_id'],
+  @WorkspaceManyToOne(() => AgentConversation, {
     deleteRule: 'cascade',
-    updateRule: 'no action',
   })
   conversation!: Ref<AgentConversation>;
 

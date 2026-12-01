@@ -228,7 +228,7 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(`create policy "agent_conversation_all_policy" on "agent_conversation" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`);
 
     this.addSql(`alter table "agent_message" add constraint "agent_message_workspace_id_foreign" foreign key ("workspace_id") references "workspace" ("id") on delete cascade;`);
-    this.addSql(`alter table "agent_message" add constraint "agent_message_workspace_id_conversation_id_foreign" foreign key ("workspace_id", "conversation_id") references "agent_conversation" ("workspace_id", "id") on update no action on delete cascade;`);
+    this.addSql(`alter table "agent_message" add constraint "agent_message_conversation_id_workspace_id_foreign" foreign key ("conversation_id", "workspace_id") references "agent_conversation" ("id", "workspace_id") on update no action on delete cascade;`);
     this.addSql(`create or replace function "agent_message_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`);
     this.addSql(`create trigger "set_updated_at" BEFORE UPDATE on "agent_message" for each ROW execute function "agent_message_set_updated_at_fn"();`);
     this.addSql(`create or replace function "agent_message_set_workspace_fn"() returns trigger as \$\$ begin if new."workspace_id" is null then new."workspace_id" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new; end; \$\$ language plpgsql;`);
@@ -423,7 +423,7 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     this.addSql(`alter table "comment" drop constraint "comment_workspace_id_foreign";`);
     this.addSql(`alter table "agent_skill" drop constraint "agent_skill_workspace_id_foreign";`);
     this.addSql(`alter table "issue" drop constraint "issue_workspace_state_foreign";`);
-    this.addSql(`alter table "agent_message" drop constraint "agent_message_workspace_id_conversation_id_foreign";`);
+    this.addSql(`alter table "agent_message" drop constraint "agent_message_conversation_id_workspace_id_foreign";`);
     this.addSql(`alter table "project" drop constraint "project_created_by_id_foreign";`);
     this.addSql(`alter table "project" drop constraint "project_last_modified_by_id_foreign";`);
     this.addSql(`alter table "project" drop constraint "project_archived_by_id_foreign";`);

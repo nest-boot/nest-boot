@@ -5,7 +5,11 @@ import {
   Property,
   Unique,
 } from '@mikro-orm/decorators/legacy';
-import { mixinWorkspace, WorkspaceMember } from '@nest-boot/auth';
+import {
+  mixinWorkspace,
+  WorkspaceManyToOne,
+  WorkspaceMember,
+} from '@nest-boot/auth';
 import { HasCustomFields, mixinCustomFields } from '@nest-boot/custom-field';
 import { BaseEntity, mixinPosition } from '@nest-boot/database';
 import { Field, Int, ObjectType } from '@nest-boot/graphql';
@@ -56,29 +60,15 @@ export class Issue extends mixinCustomFields(
   })
   assignee: Ref<WorkspaceMember> | null = null;
 
-  // Place the target primary key first for MikroORM scalar relation updates.
-  @ManyToOne(() => Project, {
-    ref: true,
-    joinColumns: ['project_id', 'workspace_id'],
-    columnTypes: ['uuid', 'uuid'],
-    referencedColumnNames: ['id', 'workspace_id'],
-    ownColumns: ['project_id'],
+  @WorkspaceManyToOne(() => Project, {
     foreignKeyName: 'issue_workspace_project_foreign',
     nullable: true,
     deleteRule: 'no action',
-    updateRule: 'no action',
   })
   project: Ref<Project> | null = null;
 
-  @ManyToOne(() => WorkflowState, {
-    ref: true,
-    // Reuse Issue.workspace_id so the foreign key enforces workspace ownership.
-    joinColumns: ['state_id', 'workspace_id'],
-    columnTypes: ['uuid', 'uuid'],
-    referencedColumnNames: ['id', 'workspace_id'],
-    ownColumns: ['state_id'],
+  @WorkspaceManyToOne(() => WorkflowState, {
     foreignKeyName: 'issue_workspace_state_foreign',
-    updateRule: 'no action',
   })
   state!: Ref<WorkflowState>;
 }

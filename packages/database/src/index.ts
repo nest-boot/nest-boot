@@ -1,6 +1,7 @@
 export { DatabaseHealthIndicator } from "./database.health-indicator.js";
 export { DatabaseModule } from "./database.module.js";
 export { SearchableProperty } from "./decorators/searchable-property.decorator.js";
+export { TenantManyToOne } from "./decorators/tenant-many-to-one.decorator.js";
 export { BaseEntity } from "./entities/base.entity.js";
 export type { DatabaseFeatureOptions } from "./interfaces/database-feature-options.interface.js";
 export type { DriverConfig } from "./interfaces/driver-config.interface.js";
@@ -12,6 +13,7 @@ export { type MixinPositionOptions } from "./interfaces/mixin-position-options.i
 export { type MixinSoftDeleteOptions } from "./interfaces/mixin-soft-delete-options.interface.js";
 export { type MixinTenantOptions } from "./interfaces/mixin-tenant-options.interface.js";
 export { type SearchablePropertyOptions } from "./interfaces/searchable-property-options.interface.js";
+export type { TenantManyToOneOptions } from "./interfaces/tenant-many-to-one-options.interface.js";
 export { type TenantPolicyOptions } from "./interfaces/tenant-policy-options.interface.js";
 export type { UrlConfig } from "./interfaces/url-config.interface.js";
 export { type WithPosition } from "./interfaces/with-position.interface.js";
