@@ -14,11 +14,13 @@ import { Issue } from '@/app/issue/entities/issue.entity.js';
 
 import { File } from './file.entity.js';
 
+// Hold the file row until the referencing transaction commits so deletion sees the reference.
 const fileMatchesWorkspace = `exists (
   select 1 from public.file
   where file.id = file_reference.file_id
     and file.deleted_at is null
     and file.workspace_id = file_reference.workspace_id
+  for share of file
 )`;
 const ownerMatchesWorkspace = `(
   (owner_type = 'issue' and exists (

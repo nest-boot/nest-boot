@@ -2590,7 +2590,7 @@
           "type": "restrictive",
           "roles": ["authenticated"],
           "using": "true",
-          "check": "exists (\n  select 1 from public.file\n  where file.id = file_reference.file_id\n    and file.deleted_at is null\n    and file.workspace_id = file_reference.workspace_id\n) and (\n  (owner_type = 'issue' and exists (\n    select 1 from public.issue\n    where issue.id = file_reference.owner_id and issue.workspace_id = file_reference.workspace_id\n  )) or\n  (owner_type = 'comment' and exists (\n    select 1 from public.comment\n    where comment.id = file_reference.owner_id and comment.workspace_id = file_reference.workspace_id\n  ))\n)"
+          "check": "exists (\n  select 1 from public.file\n  where file.id = file_reference.file_id\n    and file.deleted_at is null\n    and file.workspace_id = file_reference.workspace_id\n  for share of file\n) and (\n  (owner_type = 'issue' and exists (\n    select 1 from public.issue\n    where issue.id = file_reference.owner_id and issue.workspace_id = file_reference.workspace_id\n  )) or\n  (owner_type = 'comment' and exists (\n    select 1 from public.comment\n    where comment.id = file_reference.owner_id and comment.workspace_id = file_reference.workspace_id\n  ))\n)"
         }
       ],
       "rlsEnabled": true

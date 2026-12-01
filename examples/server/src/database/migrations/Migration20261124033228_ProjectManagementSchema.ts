@@ -665,6 +665,7 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
   where file.id = file_reference.file_id
     and file.deleted_at is null
     and file.workspace_id = file_reference.workspace_id
+  for share of file
 ) and (
   (owner_type = 'issue' and exists (
     select 1 from public.issue

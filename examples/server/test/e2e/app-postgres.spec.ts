@@ -4870,6 +4870,27 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     });
     const standaloneId = createdFile.body.data.createFile.id as string;
     expect(standaloneId).not.toBe(fileId);
+    const scopedEm = migrationOrm.em.fork({
+      session: {
+        role: 'authenticated',
+        variables: { 'app.auth.workspace.id': workspace.id },
+      },
+    });
+    await scopedEm.transactional(async (em) => {
+      const refId = uuidv7();
+      await em.execute(
+        "insert into file_reference (id, file_id, workspace_id, owner_type, owner_id) values (?, ?, ?, 'issue', ?)",
+        [refId, standaloneId, workspace.id, issueId],
+      );
+      await expect(
+        migrationOrm.em
+          .getConnection()
+          .execute('select id from file where id = ? for update nowait', [
+            standaloneId,
+          ]),
+      ).rejects.toMatchObject({ code: '55P03' });
+      await em.execute('delete from file_reference where id = ?', [refId]);
+    });
     const usageLists = await gql(
       `query {
         used: files(first: 10, used: true) { edges { node { id isUsed } } }
@@ -4925,12 +4946,6 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expect(visibleFiles.body.data.files.edges).toEqual([
       { node: { id: fileId } },
     ]);
-    const scopedEm = migrationOrm.em.fork({
-      session: {
-        role: 'authenticated',
-        variables: { 'app.auth.workspace.id': workspace.id },
-      },
-    });
     await expect(
       scopedEm.execute(
         "insert into file_reference (id, file_id, workspace_id, owner_type, owner_id) values (?, ?, ?, 'issue', ?)",
