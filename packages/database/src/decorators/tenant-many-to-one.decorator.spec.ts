@@ -82,5 +82,15 @@ describe("TenantManyToOne", () => {
       }
       return BadChildEntity;
     }).toThrow(/set null/i);
+
+    expect(() => {
+      class BadUpdateEntity extends BaseEntity {
+        @TenantManyToOne(() => ParentEntity, {
+          updateRule: "set default",
+        })
+        parent!: Ref<ParentEntity>;
+      }
+      return BadUpdateEntity;
+    }).toThrow(/set default/i);
   });
 });

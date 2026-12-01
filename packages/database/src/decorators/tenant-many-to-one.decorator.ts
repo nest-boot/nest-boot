@@ -97,7 +97,7 @@ function ensureSharedColumnInsertPatch(): void {
       const record = row as Record<string, unknown>;
       const requiredOwners = new Set<string>();
       for (const [relName, owners] of sharedOwners) {
-        if (relName in record) {
+        if (relName in record && !Array.isArray(record[relName])) {
           for (const owner of owners) {
             requiredOwners.add(owner);
           }
@@ -160,10 +160,15 @@ export function TenantManyToOne<
       ...rest
     } = options;
 
-    if (deleteRule === "set null") {
-      throw new TypeError(
-        "TenantManyToOne does not support deleteRule: 'set null' because PostgreSQL would also nullify the shared tenant column",
-      );
+    for (const [ruleName, ruleValue] of [
+      ["deleteRule", deleteRule],
+      ["updateRule", updateRule],
+    ] as const) {
+      if (ruleValue === "set null" || ruleValue === "set default") {
+        throw new TypeError(
+          `TenantManyToOne does not support ${ruleName}: '${ruleValue}' because PostgreSQL would also rewrite the shared tenant column`,
+        );
+      }
     }
 
     const ownColumn = fieldName ?? `${snakeCase(propertyKey)}_id`;

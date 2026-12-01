@@ -202,11 +202,18 @@ function buildTenantTrigger(
 }
 
 /**
- * Checks whether `base` or any ancestor already defines a permissive RLS policy.
+ * Checks whether an abstract ancestor of `base` already defines a permissive
+ * RLS policy covering `command` and overlapping `roles`.
  * @param base - Base entity constructor to inspect.
- * @returns `true` if a permissive policy is inherited.
+ * @param command - Target policy command being added.
+ * @param roles - Target policy roles being added.
+ * @returns `true` if a covering permissive policy is inherited.
  */
-function hasInheritedPermissivePolicy(base: EntityCtor<object>): boolean {
+function hasInheritedPermissivePolicy(
+  base: EntityCtor<object>,
+  command: NonNullable<PolicyDef["command"]>,
+  roles: readonly string[],
+): boolean {
   let current: unknown = base;
 
   while (
@@ -222,10 +229,26 @@ function hasInheritedPermissivePolicy(base: EntityCtor<object>): boolean {
       : undefined;
 
     for (const meta of [schemaMeta, decoratorMeta]) {
+      if (!meta?.abstract) {
+        continue;
+      }
       if (
-        meta?.policies?.some(
-          (policy) => (policy.type ?? "permissive") === "permissive",
-        )
+        meta.policies?.some((policy) => {
+          if ((policy.type ?? "permissive") !== "permissive") {
+            return false;
+          }
+          const inheritedCommand = policy.command ?? "all";
+          const coversCommand =
+            inheritedCommand === "all" || inheritedCommand === command;
+          if (!coversCommand) {
+            return false;
+          }
+          const inheritedRoles = policy.roles ?? [];
+          return (
+            inheritedRoles.length === 0 ||
+            roles.some((role) => inheritedRoles.includes(role))
+          );
+        })
       ) {
         return true;
       }
@@ -379,7 +402,14 @@ export function mixinTenant<
     : undefined;
 
   const defaultPolicyType: NonNullable<PolicyDef["type"]> =
-    hasInheritedPermissivePolicy(base) ? "restrictive" : "permissive";
+    policyOptions &&
+    hasInheritedPermissivePolicy(
+      base,
+      policyOptions.command ?? "all",
+      policyOptions.roles ?? ["authenticated"],
+    )
+      ? "restrictive"
+      : "permissive";
   const policies = policyOptions
     ? [
         buildTenantPolicy(
