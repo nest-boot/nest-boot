@@ -6,7 +6,7 @@ import {
   type ReturnTypeFuncValue,
 } from "@nestjs/graphql";
 
-import { recordFieldHostClass } from "../object-type.decorator.js";
+import { recordFieldHostClass } from "../type.decorators.js";
 import type { NativeFieldOptions } from "../types/native-field-options.type.js";
 import type { ResolvedValue } from "../types/resolved-value.type.js";
 import type { WithComplexity } from "../types/with-complexity.type.js";

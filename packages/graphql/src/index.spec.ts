@@ -27,6 +27,7 @@ vi.mock("@nestjs/graphql", async () => {
     GraphQLModule: MockBaseGraphQLModule,
     InputType: decorator,
     Int: Number,
+    InterfaceType: decorator,
     Mutation: decorator,
     ObjectType: decorator,
     Query: decorator,
@@ -41,12 +42,14 @@ import { GraphQLError } from "graphql";
 
 import { GraphQLModule } from "./graphql.module.js";
 import * as publicApi from "./index.js";
-import { ObjectType } from "./object-type.decorator.js";
+import { InputType, InterfaceType, ObjectType } from "./type.decorators.js";
 
 describe("public API", () => {
   it("should expose local and upstream GraphQL helpers", () => {
     expect(publicApi.ArgsType).toBe(ArgsType);
     expect(publicApi.ObjectType).toBe(ObjectType);
+    expect(publicApi.InputType).toBe(InputType);
+    expect(publicApi.InterfaceType).toBe(InterfaceType);
     expect(publicApi.GraphQLModule).toBe(GraphQLModule);
     expect(publicApi.createDynamicResolver).toBeTypeOf("function");
     expect(publicApi.withDynamicResolver).toBeTypeOf("function");
