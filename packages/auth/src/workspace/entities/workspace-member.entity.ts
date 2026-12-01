@@ -11,8 +11,8 @@ import {
 import { BaseEntity, SearchableProperty } from "@nest-boot/database";
 import { Field, HideField, ID, ObjectType } from "@nest-boot/graphql";
 
-import { userScopePolicy } from "../../common/policies/user-scope.policy.js";
-import { workspaceScopePolicy } from "../../common/policies/workspace-scope.policy.js";
+import { userScopePolicy } from "../../common/policies/utils/user-scope-policy.util.js";
+import { workspaceScopePolicy } from "../../common/policies/utils/workspace-scope-policy.util.js";
 import { User } from "../../core/entities/user.entity.js";
 import { WorkspaceMemberStatus } from "../enums/workspace-member-status.enum.js";
 import { WorkspaceMemberType } from "../enums/workspace-member-type.enum.js";
@@ -20,6 +20,7 @@ import { WorkspacePermission } from "../enums/workspace-permission.enum.js";
 import { WorkspaceRole } from "../enums/workspace-role.enum.js";
 import type { AuthWorkspaceMemberStatus } from "../types/auth-workspace-member-status.type.js";
 import type { AuthWorkspaceMemberType } from "../types/auth-workspace-member-type.type.js";
+// eslint-disable-next-line library-structure/no-runtime-cycle -- MikroORM resolves both sides of this bidirectional relation through deferred class callbacks.
 import { Workspace } from "./workspace.entity.js";
 
 /** Built-in WorkspaceMember entity with authentication persistence and access policies. */
@@ -93,6 +94,7 @@ export class WorkspaceMember extends BaseEntity {
 
   /** Login user; service accounts have no user. */
   @ManyToOne(() => User, {
+    ref: true,
     nullable: true,
     updateRule: "cascade",
     deleteRule: "cascade",
@@ -101,6 +103,7 @@ export class WorkspaceMember extends BaseEntity {
 
   /** Workspace that owns this member. */
   @ManyToOne(() => Workspace, {
+    ref: true,
     updateRule: "cascade",
     deleteRule: "cascade",
   })

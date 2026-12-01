@@ -41,7 +41,6 @@ export { WorkspaceApiKeyConnection } from "./api-key/dtos/workspace-api-key.conn
 export { WorkspaceApiKeyConnectionArgs } from "./api-key/dtos/workspace-api-key-connection.args.js";
 export * from "./api-key/entities/api-key.entity.js";
 export * from "./api-key/entities/base-api-key.entity.js";
-export * from "./api-key/entities/base-api-key.entity-schema.js";
 export * from "./api-key/entities/system-account.entity.js";
 export * from "./api-key/enums/system-api-key-permission.enum.js";
 export * from "./api-key/enums/user-api-key-permission.enum.js";
@@ -87,11 +86,15 @@ export * from "./api-key/services/workspace-api-key.service.js";
 export type { ApiKeyRecord } from "./api-key/types/api-key-record.type.js";
 export * from "./api-key/types/api-key-validation.type.js";
 export type { OwnedApiKey } from "./api-key/types/owned-api-key.type.js";
+export {
+  BaseApiKeySchema,
+  createBaseApiKeySchema,
+} from "./api-key/utils/create-base-api-key-schema.util.js";
 export * from "./api-key/utils/extract-api-key.util.js";
 export * from "./auth.module.js";
 export { AuthAbility } from "./common/auth.ability.js";
 export * from "./common/constants/permission.constants.js";
-export * from "./common/decorators/can.decorator.js";
+export { Can } from "./common/decorators/can.decorator.js";
 export * from "./common/interfaces/ability-context.interface.js";
 export * from "./common/interfaces/route-argument-metadata-value.interface.js";
 export * from "./common/interfaces/scope-policy-options.interface.js";
@@ -100,7 +103,7 @@ export * from "./common/policies/index.js";
 export { authorize } from "./common/utils/authorize.util.js";
 export { can } from "./common/utils/can.util.js";
 export { getAuthAbility } from "./common/utils/get-auth-ability.util.js";
-export * from "./common/utils/serialize-ability-rules.util.js";
+export { serializeAbilityRules } from "./common/utils/serialize-ability-rules.util.js";
 export * from "./core/auth.guard.js";
 export * from "./core/auth.middleware.js";
 export * from "./core/auth-context.js";
@@ -208,12 +211,12 @@ export * from "./core/interfaces/update-auth-user-options.interface.js";
 export * from "./core/interfaces/user-has-permissions-options.interface.js";
 export * from "./core/objects/password-policy.object.js";
 export * from "./core/objects/sign-up-payload.object.js";
-export * from "./core/resolvers/auth.resolver.js";
+export { AuthResolver } from "./core/resolvers/auth.resolver.js";
 export * from "./core/resolvers/session.resolver.js";
 export * from "./core/resolvers/user.resolver.js";
 export * from "./core/services/account.service.js";
 export * from "./core/services/auth.service.js";
-export * from "./core/services/session.service.js";
+export { SessionService } from "./core/services/session.service.js";
 export * from "./core/services/user.service.js";
 export * from "./core/types/auth-account-selector.type.js";
 export * from "./core/types/auth-maybe-promise.type.js";

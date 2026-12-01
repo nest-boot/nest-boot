@@ -3,7 +3,7 @@ import { Can } from "@nest-boot/auth";
 import type { DynamicControllerOptions } from "@nest-boot/common";
 
 import type { MastraModuleOptions } from "../types/mastra-module-options.type.js";
-import { normalizeMastraServerOptions } from "./normalize-mastra-options.util.js";
+import { normalizeMastraServerOptions } from "./normalize-mastra-server-options.util.js";
 
 /**
  * Resolves route path and class decorators for the dynamic `MastraController`.

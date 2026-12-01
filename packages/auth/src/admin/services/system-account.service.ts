@@ -18,16 +18,14 @@ import {
 
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
 import { SystemAccount } from "../../api-key/entities/system-account.entity.js";
-import { resolveApiKeyPermissionCatalog } from "../../api-key/utils/api-key-permissions.util.js";
+import { resolveApiKeyPermissionCatalog } from "../../api-key/utils/resolve-api-key-permission-catalog.util.js";
 import { MODULE_OPTIONS_TOKEN } from "../../auth.module-definition.js";
+import { assertCanGrantPermissions } from "../../common/utils/assert-can-grant-permissions.util.js";
 import { authorize } from "../../common/utils/authorize.util.js";
-import {
-  assertCanGrantPermissions,
-  canGrantPermissions,
-} from "../../common/utils/permission-grants.util.js";
-import { runAuthQuery } from "../../common/utils/run-auth-query.js";
+import { canGrantPermissions } from "../../common/utils/can-grant-permissions.util.js";
+import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
-import { normalizeAuthPermissions } from "../../core/utils/auth-role.util.js";
+import { normalizeAuthPermissions } from "../../core/utils/normalize-auth-permissions.util.js";
 import { resolveAuthFeatures } from "../../core/utils/resolve-auth-features.util.js";
 import { SystemAccountConnection } from "../dtos/system-account.connection.js";
 import type { CreateSystemAccountOptions } from "../interfaces/create-system-account-options.interface.js";

@@ -5,7 +5,7 @@ import { DEFAULT_USER_ADMIN_ROLES } from "../../core/constants/user.constants.js
 import { Session } from "../../core/entities/session.entity.js";
 import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
-import { assertUserSession } from "../../core/utils/assert-current-identity.util.js";
+import { assertUserSession } from "../../core/utils/assert-user-session.util.js";
 
 /**
  * Requires an administrator's human session for platform credential management.

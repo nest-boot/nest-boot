@@ -1,7 +1,7 @@
 import { EntityManager } from "@mikro-orm/core";
 import type { Provider } from "@nestjs/common";
 
-import { featureProvider } from "../common/feature-provider.js";
+import { featureProvider } from "../common/utils/feature-provider.util.js";
 import { AuthService } from "../core/services/auth.service.js";
 import { SessionService } from "../core/services/session.service.js";
 import { UserService } from "../core/services/user.service.js";

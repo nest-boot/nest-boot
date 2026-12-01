@@ -8,11 +8,9 @@ import {
 import { MastraController } from "../controllers/mastra.controller.js";
 import { MastraStudioMiddleware } from "../mastra-studio.middleware.js";
 import type { MastraModuleOptions } from "../types/mastra-module-options.type.js";
-import {
-  normalizeMastraServerOptions,
-  normalizeMastraStudioOptions,
-  resolveMastraStudioBasePath,
-} from "./normalize-mastra-options.util.js";
+import { normalizeMastraServerOptions } from "./normalize-mastra-server-options.util.js";
+import { normalizeMastraStudioOptions } from "./normalize-mastra-studio-options.util.js";
+import { resolveMastraStudioBasePath } from "./resolve-mastra-studio-base-path.util.js";
 
 /**
  * Registers Mastra Studio and server body-parsing middlewares according to resolved options.

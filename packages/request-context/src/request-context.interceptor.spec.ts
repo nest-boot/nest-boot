@@ -3,10 +3,10 @@ import type { ModuleRef } from "@nestjs/core";
 import type { Request, Response } from "express";
 import { lastValueFrom, Observable, of, take } from "rxjs";
 
-import { cookies } from "./cookies.js";
-import { headers } from "./headers.js";
 import { RequestContextInterceptor } from "./request-context.interceptor.js";
 import { RequestContext } from "./request-context.js";
+import { cookies } from "./utils/cookies.util.js";
+import { headers } from "./utils/headers.util.js";
 
 describe("RequestContextInterceptor", () => {
   class GlobalProvider {}

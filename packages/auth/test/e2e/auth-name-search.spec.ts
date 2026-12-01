@@ -17,7 +17,7 @@ import { ApiKeyService } from "../../src/api-key/services/api-key.service.js";
 import { SystemApiKeyService } from "../../src/api-key/services/system-api-key.service.js";
 import { UserApiKeyService } from "../../src/api-key/services/user-api-key.service.js";
 import { WorkspaceApiKeyService } from "../../src/api-key/services/workspace-api-key.service.js";
-import { mikroOrmAdapter } from "../../src/core/adapters/mikro-orm-adapter.js";
+import { mikroOrmAdapter } from "../../src/core/adapters/utils/mikro-orm-adapter.util.js";
 import { AuthContext } from "../../src/core/auth-context.js";
 import { UserConnection } from "../../src/core/dtos/user.connection.js";
 import { Session } from "../../src/core/entities/session.entity.js";

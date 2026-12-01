@@ -1,0 +1,22 @@
+import picomatch from "picomatch";
+
+export const TEMPORARY_DIRECTORY = "tmp";
+
+export const STORAGE_TOKEN_META_KEY = "storage-upload-token";
+
+export const isSafeInlinePreviewMimeType = picomatch(
+  [
+    "image/apng",
+    "image/avif",
+    "image/bmp",
+    "image/gif",
+    "image/jpeg",
+    "image/png",
+    "image/vnd.microsoft.icon",
+    "image/webp",
+    "application/pdf",
+    "audio/*",
+    "video/*",
+  ],
+  { nocase: true },
+);

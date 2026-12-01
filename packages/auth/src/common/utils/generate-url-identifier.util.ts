@@ -1,6 +1,6 @@
 import { randomBytes, randomInt } from "node:crypto";
 
-import { URL_IDENTIFIER_MAX_LENGTH } from "./url-identifier.util.js";
+import { URL_IDENTIFIER_MAX_LENGTH } from "./url-identifier-check-expression.util.js";
 
 /**
  * Generates a valid random workspace slug at the maximum length.

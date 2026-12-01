@@ -1,3 +1,3 @@
-import type { createAuthInstance } from "../create-auth-instance.js";
+import type { createAuthInstance } from "../utils/create-auth-instance.util.js";
 
 export type AuthInstance = ReturnType<typeof createAuthInstance>;

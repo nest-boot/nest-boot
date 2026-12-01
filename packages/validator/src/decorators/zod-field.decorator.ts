@@ -1,4 +1,4 @@
-import { registerZodField } from "../schema/metadata.js";
+import { registerZodField } from "../schema/utils/register-zod-field.util.js";
 import type { ZodFieldDefinition } from "../types/zod-field-definition.type.js";
 
 /**

@@ -1,7 +1,7 @@
 import type { MikroORM } from "@mikro-orm/core";
 import type { DBAdapterDebugLogOption } from "better-auth/adapters";
 
-import { authEntityMap } from "../../entities/auth-entity-map.js";
+import { authEntityMap } from "../../constants/auth-entity-map.constants.js";
 
 export interface MikroOrmAdapterConfig {
   /** The MikroORM instance. */

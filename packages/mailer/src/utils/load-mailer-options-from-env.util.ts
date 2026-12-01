@@ -1,7 +1,8 @@
-import type { MailDefaults } from "nodemailer";
 import type SMTPTransport from "nodemailer/lib/smtp-transport/index.js";
 
 import type { MailerModuleOptions } from "../types/mailer-module-options.type.js";
+import { parseBoolean } from "./parse-boolean.util.js";
+import { parsePort } from "./parse-port.util.js";
 
 /**
  * Loads SMTP environment configuration with explicit options taking precedence.
@@ -43,52 +44,4 @@ export function loadMailerOptionsFromEnv(
     };
   }
   return environmentOptions;
-}
-
-/**
- * Loads the default sender independently from SMTP connection options.
- * @returns Default sender options, or undefined when no sender is configured.
- */
-export function loadMailerDefaultsFromEnv(): MailDefaults | undefined {
-  const from = process.env.SMTP_FROM?.trim();
-  return from ? { from } : undefined;
-}
-
-/**
- * Returns validated SMTP port, or undefined when absent.
- * @param value - Value to inspect or transform.
- * @returns Validated SMTP port, or undefined when absent.
- */
-function parsePort(value?: string): number | undefined {
-  if (!value) {
-    return undefined;
-  }
-  const port = Number(value);
-  if (!Number.isInteger(port) || port < 1 || port > 65_535) {
-    throw new Error("SMTP_PORT must be an integer between 1 and 65535");
-  }
-  return port;
-}
-
-/**
- * Returns parsed boolean, or undefined when no value is configured.
- * @param value - Value to inspect or transform.
- * @param name - Name used to identify the resource.
- * @returns Parsed boolean, or undefined when no value is configured.
- */
-function parseBoolean(
-  value: string | undefined,
-  name: string,
-): boolean | undefined {
-  if (value === undefined || value === "") {
-    return undefined;
-  }
-  const normalized = value.trim().toLowerCase();
-  if (normalized === "true") {
-    return true;
-  }
-  if (normalized === "false") {
-    return false;
-  }
-  throw new Error(`${name} must be either true or false`);
 }

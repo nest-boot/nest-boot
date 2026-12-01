@@ -17,7 +17,7 @@ export * from "./services/entity.service.js";
 export type { DatabaseDriverConstructor } from "./types/database-driver-constructor.type.js";
 export * from "./types/index.js";
 export { generatePositions } from "./utils/generate-positions.util.js";
-export * from "./utils/get-database-config.util.js";
+export { getDatabaseConfig } from "./utils/get-database-config.util.js";
 export { mixinPosition } from "./utils/mixin-position.util.js";
 export { onFullTextCreate } from "./utils/on-full-text-create.util.js";
 export { onFullTextUpdate } from "./utils/on-full-text-update.util.js";

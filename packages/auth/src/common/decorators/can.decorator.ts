@@ -6,27 +6,7 @@ import type { CanSubjectCallback } from "../../core/types/can-subject-callback.t
 import { CAN_METADATA } from "../constants/permission.constants.js";
 import type { CanMetadata } from "../types/can-metadata.type.js";
 import { appendMetadata } from "../utils/append-metadata.util.js";
-
-const CLASS_CONSTRUCTOR_PATTERN = /^class(?:\s|\{)/;
-
-/**
- * Determines whether a value passed to `Can` is a static subject type rather than a callback.
- * @param value - Candidate subject type or callback.
- * @returns `true` when the value is a non-empty subject name or ES class constructor.
- */
-function isSubjectType(value: unknown): value is SubjectType {
-  if (typeof value === "string") {
-    return value.length > 0;
-  }
-
-  if (typeof value !== "function") {
-    return false;
-  }
-
-  return CLASS_CONSTRUCTOR_PATTERN.test(
-    Function.prototype.toString.call(value),
-  );
-}
+import { isSubjectType } from "../utils/is-subject-type.util.js";
 
 /**
  * Requires an action on a static subject type; repeated declarations must all be allowed.

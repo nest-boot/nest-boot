@@ -1,9 +1,14 @@
 import { afterEach, vi } from "vitest";
 
+import * as assertCanGrantPermissionsUtil from "../src/common/utils/assert-can-grant-permissions.util.js";
 import * as authorizeUtil from "../src/common/utils/authorize.util.js";
 import * as canUtil from "../src/common/utils/can.util.js";
-import * as grants from "../src/common/utils/permission-grants.util.js";
-import * as identityAccess from "../src/core/utils/assert-current-identity.util.js";
+import * as canGrantPermissionsUtil from "../src/common/utils/can-grant-permissions.util.js";
+import * as assertCurrentSessionUtil from "../src/core/utils/assert-current-session.util.js";
+import * as assertCurrentUserUtil from "../src/core/utils/assert-current-user.util.js";
+import * as assertCurrentWorkspaceUtil from "../src/core/utils/assert-current-workspace.util.js";
+import * as assertCurrentWorkspaceMemberUtil from "../src/core/utils/assert-current-workspace-member.util.js";
+import * as assertUserSessionUtil from "../src/core/utils/assert-user-session.util.js";
 
 /**
  * Isolates persistence tests from authorization; boundary tests restore the relevant check.
@@ -17,57 +22,50 @@ export function mockAuthorization() {
       .mockClear()
       .mockImplementation(() => undefined),
     assertCurrentUser: vi
-      .spyOn(identityAccess, "assertCurrentUser")
+      .spyOn(assertCurrentUserUtil, "assertCurrentUser")
       .mockClear()
       .mockImplementation(() => undefined),
     assertCurrentSession: vi
-      .spyOn(identityAccess, "assertCurrentSession")
+      .spyOn(assertCurrentSessionUtil, "assertCurrentSession")
       .mockClear()
       .mockImplementation(() => undefined),
     assertUserSession: vi
-      .spyOn(identityAccess, "assertUserSession")
+      .spyOn(assertUserSessionUtil, "assertUserSession")
       .mockClear()
       .mockImplementation(() => undefined),
     assertCurrentWorkspace: vi
-      .spyOn(identityAccess, "assertCurrentWorkspace")
+      .spyOn(assertCurrentWorkspaceUtil, "assertCurrentWorkspace")
       .mockClear()
       .mockImplementation(() => undefined),
     assertCurrentWorkspaceMember: vi
-      .spyOn(identityAccess, "assertCurrentWorkspaceMember")
+      .spyOn(assertCurrentWorkspaceMemberUtil, "assertCurrentWorkspaceMember")
       .mockClear()
       .mockImplementation(() => undefined),
     canGrantPermissions: vi
-      .spyOn(grants, "canGrantPermissions")
+      .spyOn(canGrantPermissionsUtil, "canGrantPermissions")
       .mockClear()
       .mockReturnValue(true),
     assertCanGrantPermissions: vi
-      .spyOn(grants, "assertCanGrantPermissions")
+      .spyOn(assertCanGrantPermissionsUtil, "assertCanGrantPermissions")
       .mockClear()
       .mockImplementation(() => undefined),
   };
 }
 /** Restores real checks for integration and authorization-boundary tests. */
 export function restoreAuthorization(): void {
-  for (const [target, names] of [
-    [canUtil, ["can"]],
-    [authorizeUtil, ["authorize"]],
-    [
-      identityAccess,
-      [
-        "assertCurrentUser",
-        "assertCurrentSession",
-        "assertUserSession",
-        "assertCurrentWorkspace",
-        "assertCurrentWorkspaceMember",
-      ],
-    ],
-    [grants, ["canGrantPermissions", "assertCanGrantPermissions"]],
-  ] as const) {
-    for (const name of names) {
-      const check = Reflect.get(target, name);
-      if (vi.isMockFunction(check)) {
-        check.mockRestore();
-      }
+  for (const check of [
+    canUtil.can,
+    authorizeUtil.authorize,
+    assertCurrentUserUtil.assertCurrentUser,
+    assertCurrentSessionUtil.assertCurrentSession,
+    assertUserSessionUtil.assertUserSession,
+    assertCurrentWorkspaceUtil.assertCurrentWorkspace,
+    assertCurrentWorkspaceMemberUtil.assertCurrentWorkspaceMember,
+    canGrantPermissionsUtil.canGrantPermissions,
+    assertCanGrantPermissionsUtil.assertCanGrantPermissions,
+  ]) {
+    if (vi.isMockFunction(check)) {
+      check.mockRestore();
     }
   }
 }

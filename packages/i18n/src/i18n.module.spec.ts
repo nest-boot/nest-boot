@@ -11,7 +11,7 @@ import type { I18nMiddleware } from "./i18n.middleware.js";
 import { I18nModule } from "./i18n.module.js";
 import { MODULE_OPTIONS_TOKEN } from "./i18n.module-definition.js";
 import type { I18nModuleOptions } from "./types/i18n-module-options.type.js";
-import { getDefaultI18nInstance } from "./utils/translation.js";
+import { getDefaultI18nInstance } from "./utils/get-default-i18n-instance.util.js";
 
 const mocks = vi.hoisted(() => ({
   createInstance: vi.fn(),

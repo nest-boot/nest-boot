@@ -7,7 +7,7 @@ import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
 import { ApiKey } from "../entities/api-key.entity.js";
 import { SystemAccount } from "../entities/system-account.entity.js";
-import { toApiKeyView } from "../utils/api-key-view.util.js";
+import { toApiKeyView } from "../utils/to-api-key-view.util.js";
 import { SystemApiKey } from "./system-api-key.object.js";
 import { UserApiKey } from "./user-api-key.object.js";
 import { WorkspaceApiKey } from "./workspace-api-key.object.js";

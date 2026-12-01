@@ -20,11 +20,11 @@ import {
 } from "@nestjs/common";
 import { Job as BullmqJob, type JobProgress, type JobState } from "bullmq";
 
-import { isQueueVisible } from "../decorators/queue-visible.decorator.js";
 import { JobConnection } from "../dtos/job.connection.js";
 import { Job as JobEntity } from "../entities/job.entity.js";
 import { JobStatus } from "../enums/job-status.enum.js";
 import { JobQueue } from "../queues/job.queue.js";
+import { isQueueVisible } from "../utils/is-queue-visible.util.js";
 
 const jobStatuses = new Map<string, JobStatus>(
   Object.values(JobStatus).map((status) => [status, status]),

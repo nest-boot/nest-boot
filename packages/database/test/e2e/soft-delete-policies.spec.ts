@@ -1,6 +1,6 @@
 import { EntitySchema, MikroORM } from "@mikro-orm/pglite";
 
-import { softDeletePolicies } from "../../src/policies/soft-delete.policies.js";
+import { softDeletePolicies } from "../../src/policies/utils/soft-delete-policies.util.js";
 
 describe("softDeletePolicies database behavior", () => {
   let orm: MikroORM;

@@ -6,7 +6,7 @@ import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
 import type { ApiKeyObject } from "../../src/api-key/objects/api-key.object.js";
 import { ApiKeyService } from "../../src/api-key/services/api-key.service.js";
 import { AuthAbility } from "../../src/common/auth.ability.js";
-import { invalidateRequestPermissions } from "../../src/common/utils/resolve-request-permissions.util.js";
+import { invalidateRequestPermissions } from "../../src/common/utils/invalidate-request-permissions.util.js";
 import { AuthContext } from "../../src/core/auth-context.js";
 import { SELECTED_WORKSPACE } from "../../src/core/constants/auth.constants.js";
 import { Session } from "../../src/core/entities/session.entity.js";

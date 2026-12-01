@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { runCli } from "./run-cli.js";
+import { runCli } from "./utils/run-cli.util.js";
 
 try {
   await runCli();

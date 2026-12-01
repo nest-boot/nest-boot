@@ -15,8 +15,8 @@ import { User } from "../../core/entities/user.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
 import { ApiKey } from "../entities/api-key.entity.js";
 import { SystemAccount } from "../entities/system-account.entity.js";
-import { toApiKeyView } from "../utils/api-key-view.util.js";
 import { getCurrentApiKey } from "../utils/get-current-api-key.util.js";
+import { toApiKeyView } from "../utils/to-api-key-view.util.js";
 
 apiKeyTest(
   "writes native credential fields and publishes a detached ORM identity without its hash",

@@ -1,34 +1,8 @@
-import { BadRequestException } from "@nestjs/common";
-
 import type { CustomFieldType } from "../enums/custom-field-type.enum.js";
 import { customFieldValueSchemas } from "../schemas/custom-field-scalar.schema.js";
 import type { CustomFieldValidations } from "../types/custom-field-validations.type.js";
 import { getCustomFieldRuleViolation } from "./get-custom-field-rule-violation.util.js";
-
-/**
- * @param message - Client-facing explanation of the rejected value.
- * @param path - Location within the submitted field value.
- * @param code - Validation issue code.
- * @returns An HTTP 400 with structured details for the GraphQL exception filter.
- */
-function valueError(
-  message: string,
-  path: PropertyKey[] = [],
-  code = "custom",
-) {
-  return new BadRequestException({
-    statusCode: 400,
-    error: "Bad Request",
-    message,
-    validationErrors: [
-      {
-        code,
-        field: path.map((key) => (typeof key === "symbol" ? String(key) : key)),
-        message,
-      },
-    ],
-  });
-}
+import { valueError } from "./value-error.util.js";
 
 /**
  * Checks a non-null field value before it enters the JSON document.

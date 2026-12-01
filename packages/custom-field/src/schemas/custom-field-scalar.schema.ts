@@ -2,35 +2,13 @@ import { z } from "zod";
 
 import type { JsonValue } from "../types/json-value.type.js";
 import { getDecimalParts } from "../utils/get-decimal-parts.util.js";
-import { parseCustomFieldJson } from "../utils/parse-custom-field-json.util.js";
+import { jsonText, utf8 } from "../utils/json-text.util.js";
+import { list } from "../utils/list.util.js";
 import { postgresStringSchema } from "./postgres-string.schema.js";
 
-const utf8 = new TextEncoder();
 const text = postgresStringSchema.refine(
   (value) => utf8.encode(value).length <= 64 * 1024,
 );
-/**
- * @param maxBytes - Maximum UTF-8 bytes before decoding.
- * @param schema - Validation for the decoded value.
- * @param listItems - Selects list parsing and preserves numeric tokens when requested.
- * @returns A schema for the submitted JSON text.
- */
-function jsonText<T>(
-  maxBytes: number,
-  schema: z.ZodType<T>,
-  listItems?: "scalar" | "number",
-) {
-  return z
-    .string()
-    .refine(
-      (input) =>
-        input.length <= maxBytes && utf8.encode(input).length <= maxBytes,
-    )
-    .transform<unknown>((input, ctx) =>
-      parseCustomFieldJson(input, ctx, listItems),
-    )
-    .pipe(schema);
-}
 
 export const scalarSchemas = {
   text: text.refine((value) => !/[\r\n]/.test(value)),
@@ -56,24 +34,12 @@ export const scalarSchemas = {
   }),
 };
 
-/**
- * Applies the item count and encoded size limits to the whole list.
- * @param item - Schema enforcing each item's scalar limits.
- * @param listItems - Keep numeric tokens exact until item validation.
- * @returns The bounded list schema.
- */
-function list<T extends z.ZodType>(
-  item: T,
-  listItems: "scalar" | "number" = "scalar",
-) {
-  return jsonText(2 * 1024 * 1024, z.array(item), listItems);
-}
-
 const integerText = z
   .string()
   .refine((value) => (getDecimalParts(value)?.exponent ?? -Infinity) >= 0)
   .transform(Number)
   .pipe(scalarSchemas.integer);
+
 const decimalText = z
   .string()
   .refine((value) => (getDecimalParts(value)?.exponent ?? -Infinity) >= -9)

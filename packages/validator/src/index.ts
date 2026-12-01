@@ -6,8 +6,12 @@ export type { ZodValidationError } from "./interfaces/zod-validation-error.inter
 export type { ZodValidationErrorResponse } from "./interfaces/zod-validation-error-response.interface.js";
 export type { ZodValidationPipeOptions } from "./interfaces/zod-validation-pipe-options.interface.js";
 export * from "./pipes/zod-validation.pipe.js";
-export * from "./schema/to-zod-schema.js";
-export * from "./schema/zod-mapped-types.js";
+export { ZodIntersectionType } from "./schema/factories/zod-intersection-type.factory.js";
+export { ZodOmitType } from "./schema/factories/zod-omit-type.factory.js";
+export { ZodPartialType } from "./schema/factories/zod-partial-type.factory.js";
+export { ZodPickType } from "./schema/factories/zod-pick-type.factory.js";
+export { getZodSchema } from "./schema/utils/get-zod-schema.util.js";
+export { toZodSchema } from "./schema/utils/to-zod-schema.util.js";
 export type { DecoratedZodObject } from "./types/decorated-zod-object.type.js";
 export type { ZodDtoData } from "./types/zod-dto-data.type.js";
 export type { ZodDtoMerge } from "./types/zod-dto-merge.type.js";

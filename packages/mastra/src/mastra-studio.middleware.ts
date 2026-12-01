@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
-import { createRequire } from "node:module";
 import path from "node:path";
 
 import {
@@ -23,79 +22,12 @@ import express from "express";
 
 import { MASTRA_MODULE_OPTIONS } from "./mastra.module-definition.js";
 import type { MastraModuleOptions } from "./types/mastra-module-options.type.js";
-import {
-  normalizeMastraServerOptions,
-  normalizeMastraStudioOptions,
-  resolveMastraStudioBasePath,
-} from "./utils/normalize-mastra-options.util.js";
-
-const requireFromHere = createRequire(import.meta.url);
-
-/**
- * Resolves the bundled `mastra/dist/studio` directory path when the optional
- * `mastra` peer dependency is installed.
- * @param resolvePackage - Package specifier resolver (overridable for tests)
- * @returns Absolute path to the Mastra Studio distribution directory, or `null` when unavailable
- */
-export function resolveMastraStudioDistDir(
-  resolvePackage: (specifier: string) => string = (specifier) =>
-    requireFromHere.resolve(specifier),
-): string | null {
-  try {
-    const mastraPkgPath = resolvePackage("mastra/package.json");
-    return path.join(path.dirname(mastraPkgPath), "dist", "studio");
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Checks whether a route path is excluded from NestJS's configured global prefix.
- * @param applicationConfig - NestJS application configuration
- * @param routePath - Candidate route path without global prefix
- * @param method - HTTP request method to match against exclude rules
- * @returns True when the route matches a global prefix exclude entry
- */
-function isGlobalPrefixExcluded(
-  applicationConfig: ApplicationConfig | undefined,
-  routePath: string,
-  method: RequestMethod,
-): boolean {
-  const excludedRoutes = applicationConfig?.getGlobalPrefixOptions().exclude;
-  if (!Array.isArray(excludedRoutes) || excludedRoutes.length === 0) {
-    return false;
-  }
-
-  const normalizedPath = routePath.startsWith("/")
-    ? routePath
-    : `/${routePath}`;
-  return excludedRoutes.some((route) => {
-    const matchesMethod =
-      route.requestMethod === RequestMethod.ALL ||
-      route.requestMethod === method;
-    if (!matchesMethod) {
-      return false;
-    }
-
-    return route.pathRegex.test(normalizedPath);
-  });
-}
-
-/**
- * Checks whether an unmatched Studio relative path looks like a missing static asset.
- * @param relativePath - Request path relative to the Studio base path
- * @returns True when the path should return 404 instead of SPA `index.html`
- */
-function looksLikeMissingAsset(relativePath: string): boolean {
-  if (
-    relativePath.startsWith("/assets/") ||
-    relativePath.startsWith("/dist/assets/")
-  ) {
-    return true;
-  }
-
-  return /\.[a-z0-9]{1,8}$/i.test(relativePath);
-}
+import { isGlobalPrefixExcluded } from "./utils/is-global-prefix-excluded.util.js";
+import { looksLikeMissingAsset } from "./utils/looks-like-missing-asset.util.js";
+import { normalizeMastraServerOptions } from "./utils/normalize-mastra-server-options.util.js";
+import { normalizeMastraStudioOptions } from "./utils/normalize-mastra-studio-options.util.js";
+import { resolveMastraStudioBasePath } from "./utils/resolve-mastra-studio-base-path.util.js";
+import { resolveMastraStudioDistDir } from "./utils/resolve-mastra-studio-dist-dir.util.js";
 
 /**
  * Express-backed NestJS middleware serving bundled Mastra Studio assets and SPA HTML

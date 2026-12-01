@@ -1,1 +1,1 @@
-export * from "./hashed-property.decorator.js";
+export { HashedProperty } from "./decorators/hashed-property.decorator.js";

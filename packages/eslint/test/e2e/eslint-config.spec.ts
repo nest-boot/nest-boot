@@ -101,6 +101,8 @@ describe("eslint config consumer integration", () => {
           'export { CatalogService as CatalogReader } from "@/app/catalog/services/catalog.service.js";\n',
         [`${orders}/dtos/order.dto.ts`]:
           'import type { CatalogReader } from "../reader.js";\n\nexport class OrderDto { readonly catalog?: CatalogReader; }\n',
+        [`${orders}/dtos/direct.dto.ts`]:
+          'import type { CatalogService } from "@/app/catalog/services/catalog.service.js";\n\nexport class DirectDto { readonly catalog?: CatalogService; }\n',
         [`${orders}/dtos/external.dto.ts`]:
           'import type { Missing } from "unresolved-fixture";\n\nexport class ExternalDto { readonly catalog?: Missing; }\n',
         [`${orders}/schedulers/order.scheduler.ts`]:
@@ -161,35 +163,50 @@ describe("eslint config consumer integration", () => {
       [`${orders}/dtos/order.dto.ts`]: [
         "app-structure/reexported-dependencies",
       ],
+      [`${orders}/dtos/direct.dto.ts`]: ["app-structure/dependencies"],
       [`${orders}/dtos/external.dto.ts`]: [],
       [`${orders}/schedulers/order.scheduler.ts`]: ["no-restricted-syntax"],
       "scripts/sync.mjs": [],
     });
-    expect(libraryResults).toEqual(
-      Object.fromEntries(
-        Object.keys(appResults ?? {}).map((file) => [
-          file,
-          [`${catalog}/type-only.ts`, `${orders}/type-reexport.ts`].includes(
-            file,
-          )
-            ? ["library-structure/declarations"]
-            : [],
-        ]),
-      ),
+    const expectedLibrary = Object.fromEntries(
+      Object.keys(appResults ?? {}).map((file) => [file, [] as string[]]),
     );
+    expectedLibrary[`${catalog}/type-only.ts`] = [
+      "library-structure/declarations",
+    ];
+    expectedLibrary[`${orders}/type-reexport.ts`] = [
+      "library-structure/declarations",
+    ];
+    expectedLibrary[`${orders}/dtos/order.dto.ts`] = [
+      "library-structure/layer-dependencies",
+    ];
+    expectedLibrary[`${orders}/dtos/direct.dto.ts`] = [
+      "library-structure/layer-dependencies",
+    ];
+    for (const domain of [catalog, orders]) {
+      expectedLibrary[`${domain}/cycle.ts`] = [
+        "library-structure/no-runtime-cycle",
+      ];
+    }
+    expect(libraryResults).toEqual(expectedLibrary);
   });
 
-  it("requires Ref types and ref options on application to-one associations", async () => {
-    const directory = join(fixtureDirectory, "src/app/catalog/entities");
-    await mkdir(directory, { recursive: true });
-    await writeFile(
-      join(fixtureDirectory, "tsconfig.json"),
-      JSON.stringify({ include: ["src/**/*.ts"] }),
-    );
-    const file = join(directory, "book.entity.ts");
-    await writeFile(
-      file,
-      `import type { Opt, Ref as EntityRef } from "@mikro-orm/core";
+  it.each([
+    ["app-structure", app],
+    ["library-structure", library],
+  ] as const)(
+    "requires Ref types and ref options for %s to-one associations",
+    async (namespace, preset) => {
+      const directory = join(fixtureDirectory, "src/app/catalog/entities");
+      await mkdir(directory, { recursive: true });
+      await writeFile(
+        join(fixtureDirectory, "tsconfig.json"),
+        JSON.stringify({ include: ["src/**/*.ts"] }),
+      );
+      const file = join(directory, "book.entity.ts");
+      await writeFile(
+        file,
+        `import type { Opt, Ref as EntityRef } from "@mikro-orm/core";
 import type * as ormTypes from "@mikro-orm/core";
 import { ManyToOne, OneToOne, OneToOne as RelatedTo } from "@mikro-orm/decorators/legacy";
 import * as orm from "@mikro-orm/decorators/legacy";
@@ -219,22 +236,23 @@ export class Book {
   unrelatedRef!: Ref<Author>;
 }
 `,
-    );
-    const eslint = new ESLint({
-      cwd: fixtureDirectory,
-      overrideConfig: app,
-      overrideConfigFile: true,
-    });
+      );
+      const eslint = new ESLint({
+        cwd: fixtureDirectory,
+        overrideConfig: [...preset],
+        overrideConfigFile: true,
+      });
 
-    const [result] = await eslint.lintFiles([file]);
-    expect(
-      result?.messages
-        .filter(
-          ({ ruleId }) => ruleId === "app-structure/to-one-relation-reference",
-        )
-        .map(({ messageId }) => messageId),
-    ).toEqual(["options", "options", "type"]);
-  });
+      const [result] = await eslint.lintFiles([file]);
+      expect(
+        result?.messages
+          .filter(
+            ({ ruleId }) => ruleId === `${namespace}/to-one-relation-reference`,
+          )
+          .map(({ messageId }) => messageId),
+      ).toEqual(["options", "options", "type"]);
+    },
+  );
 
   it("distinguishes Nest module classes from dynamic registrations", async () => {
     const eslint = new ESLint({

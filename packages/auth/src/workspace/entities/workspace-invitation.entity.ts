@@ -10,7 +10,7 @@ import {
 import { BaseEntity } from "@nest-boot/database";
 import { Field, ID, ObjectType } from "@nest-boot/graphql";
 
-import { workspaceScopePolicy } from "../../common/policies/workspace-scope.policy.js";
+import { workspaceScopePolicy } from "../../common/policies/utils/workspace-scope-policy.util.js";
 import { User } from "../../core/entities/user.entity.js";
 import { WorkspaceInvitationStatus } from "../enums/workspace-invitation-status.enum.js";
 import { WorkspaceRole } from "../enums/workspace-role.enum.js";
@@ -79,6 +79,7 @@ export class WorkspaceInvitation extends BaseEntity {
 
   /** User that created the invitation. */
   @ManyToOne(() => User, {
+    ref: true,
     updateRule: "cascade",
     deleteRule: "cascade",
   })
@@ -86,6 +87,7 @@ export class WorkspaceInvitation extends BaseEntity {
 
   /** Workspace to which the recipient was invited. */
   @ManyToOne(() => Workspace, {
+    ref: true,
     updateRule: "cascade",
     deleteRule: "cascade",
   })

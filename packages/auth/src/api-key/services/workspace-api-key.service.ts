@@ -21,21 +21,17 @@ import {
 import type { GraphQLResolveInfo } from "graphql";
 
 import { MODULE_OPTIONS_TOKEN } from "../../auth.module-definition.js";
+import { assertApiKeyPermissionCeiling } from "../../common/utils/assert-api-key-permission-ceiling.util.js";
+import { assertCanGrantPermissions } from "../../common/utils/assert-can-grant-permissions.util.js";
+import { assertPermissionCeiling } from "../../common/utils/assert-permission-ceiling.util.js";
 import { authorize } from "../../common/utils/authorize.util.js";
-import {
-  assertApiKeyPermissionCeiling,
-  assertCanGrantPermissions,
-  assertPermissionCeiling,
-  canGrantPermissions,
-} from "../../common/utils/permission-grants.util.js";
-import { resolveWorkspaceMemberPermissions } from "../../common/utils/resolve-effective-permissions.util.js";
+import { canGrantPermissions } from "../../common/utils/can-grant-permissions.util.js";
 import { resolveRequestPermissions } from "../../common/utils/resolve-request-permissions.util.js";
+import { resolveWorkspaceMemberPermissions } from "../../common/utils/resolve-workspace-member-permissions.util.js";
 import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
-import {
-  assertCurrentWorkspace,
-  assertCurrentWorkspaceMember,
-} from "../../core/utils/assert-current-identity.util.js";
+import { assertCurrentWorkspace } from "../../core/utils/assert-current-workspace.util.js";
+import { assertCurrentWorkspaceMember } from "../../core/utils/assert-current-workspace-member.util.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
 import { WorkspaceMemberService } from "../../workspace/services/workspace-member.service.js";
@@ -47,14 +43,12 @@ import type { UpdateApiKeyOptions } from "../interfaces/update-api-key-options.i
 import { WorkspaceApiKey } from "../objects/workspace-api-key.object.js";
 import type { WorkspaceApiKeyPermissionOption } from "../objects/workspace-api-key-permission-option.object.js";
 import type { OwnedApiKey } from "../types/owned-api-key.type.js";
-import {
-  normalizeApiKeyPermissions,
-  resolveApiKeyPermissionCatalog,
-} from "../utils/api-key-permissions.util.js";
-import { toApiKeyView } from "../utils/api-key-view.util.js";
 import { assertApiKeyFeature } from "../utils/assert-api-key-feature.util.js";
 import { assertApiKeyOwner } from "../utils/assert-api-key-owner.util.js";
 import { getCurrentApiKey } from "../utils/get-current-api-key.util.js";
+import { normalizeApiKeyPermissions } from "../utils/normalize-api-key-permissions.util.js";
+import { resolveApiKeyPermissionCatalog } from "../utils/resolve-api-key-permission-catalog.util.js";
+import { toApiKeyView } from "../utils/to-api-key-view.util.js";
 import { ApiKeyService } from "./api-key.service.js";
 
 /** Manages member-owned, workspace-scoped API keys within the current request's authorization scope. */
