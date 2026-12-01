@@ -39,14 +39,12 @@ vi.mock("@nestjs/graphql", async () => {
 
 import { GraphQLError } from "graphql";
 
+import { ArgsType } from "./decorators/args-type.decorator.js";
+import { InputType } from "./decorators/input-type.decorator.js";
+import { InterfaceType } from "./decorators/interface-type.decorator.js";
+import { ObjectType } from "./decorators/object-type.decorator.js";
 import { GraphQLModule } from "./graphql.module.js";
 import * as publicApi from "./index.js";
-import {
-  ArgsType,
-  InputType,
-  InterfaceType,
-  ObjectType,
-} from "./type.decorators.js";
 
 describe("public API", () => {
   it("should expose local and upstream GraphQL helpers", () => {

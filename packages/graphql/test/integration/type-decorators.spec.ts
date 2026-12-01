@@ -12,13 +12,13 @@ import {
   GraphQLObjectType,
 } from "graphql";
 
-import { Field, Mutation, Query } from "./complexity.decorators.js";
-import {
-  ArgsType,
-  InputType,
-  InterfaceType,
-  ObjectType,
-} from "./type.decorators.js";
+import { ArgsType } from "../../src/decorators/args-type.decorator.js";
+import { Field } from "../../src/decorators/field.decorator.js";
+import { InputType } from "../../src/decorators/input-type.decorator.js";
+import { InterfaceType } from "../../src/decorators/interface-type.decorator.js";
+import { Mutation } from "../../src/decorators/mutation.decorator.js";
+import { ObjectType } from "../../src/decorators/object-type.decorator.js";
+import { Query } from "../../src/decorators/query.decorator.js";
 
 describe("type decorators", () => {
   it("bridges ObjectType, InputType, InterfaceType, and ArgsType inheritance across unregistered mixins", async () => {
