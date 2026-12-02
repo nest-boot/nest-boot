@@ -83,7 +83,7 @@ import { OPTIONAL_JWT_SERVICE_TOKEN } from "../utils/resolve-optional-jwt-servic
 import { resolveS3PrefixBaseUrl } from "../utils/resolve-s-3-prefix-base-url.util.js";
 import { resolveSafeContentDisposition } from "../utils/resolve-safe-content-disposition.util.js";
 import {
-  DEFAULT_STORAGE_DOWNLOAD_PATH,
+  DEFAULT_FILE_PATH,
   resolveStorageRoutePath,
 } from "../utils/resolve-storage-route-path.util.js";
 import { resolveUploadExtension } from "../utils/resolve-upload-extension.util.js";
@@ -176,9 +176,7 @@ export class FileStorageService {
   ) {
     const s3 = loadS3OptionsFromEnv(options?.s3);
     if (!s3.bucket?.trim()) {
-      throw new Error(
-        "Storage bucket is required; set s3.bucket or STORAGE_BUCKET",
-      );
+      throw new Error("Storage bucket is required; set s3.bucket or S3_BUCKET");
     }
     if (Boolean(s3.accessKeyId) !== Boolean(s3.secretAccessKey)) {
       throw new Error(
@@ -289,7 +287,7 @@ export class FileStorageService {
       download?.enabled === false ? { enabled: false } : (download ?? {});
     this.downloadPath = resolveStorageRoutePath(
       this.downloadOptions.path,
-      DEFAULT_STORAGE_DOWNLOAD_PATH,
+      DEFAULT_FILE_PATH,
       "download",
     );
     const base = this.downloadOptions.baseURL

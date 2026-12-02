@@ -22,7 +22,7 @@ const file = {
 } as File;
 const temporaryKey = 'tmp/6636648d-0c03-405c-aca4-bdef0dd88af9.png';
 const resourceUrl = `https://storage.example.test/bucket/${temporaryKey}?response-content-type=image%2Fpng`;
-const downloadUrl = `/api/downloads/${file.storageKey}?token=test`;
+const downloadUrl = `/api/files/${file.storageKey}?token=test`;
 const signedUrl = `${downloadUrl}#file=${file.id}`;
 const reference = `file:${file.id}`;
 const em = {} as EntityManager;
@@ -92,7 +92,7 @@ it('signs and restores references without promoting the existing file again', as
 
 it('renders a missing image and saves the edited Markdown without a file reference', async () => {
   const signed = await service.sign('202', `![Screenshot](${reference})`);
-  expect(signed.trim()).toBe('![Screenshot](/api/downloads/404)');
+  expect(signed.trim()).toBe('![Screenshot](/api/files/404)');
   const edited = `Updated description\n\n${signed}`;
   await expect(service.persist(em, '202', edited)).resolves.toEqual({
     markdown: edited,
@@ -106,7 +106,7 @@ it('keeps available images and replaces missing ones without linking them', asyn
   const missing = 'file:1f04bf47-4633-44a4-9c73-c8fa35befa64';
   const text = `![Available](${signedUrl})\n\n![Missing](${missing} "Caption")\n`;
   await expect(service.persist(em, workspaceId, text)).resolves.toEqual({
-    markdown: `![Available](${reference})\n\n![Missing](/api/downloads/404 "Caption")\n`,
+    markdown: `![Available](${reference})\n\n![Missing](/api/files/404 "Caption")\n`,
     fileIds: [file.id],
   });
 });

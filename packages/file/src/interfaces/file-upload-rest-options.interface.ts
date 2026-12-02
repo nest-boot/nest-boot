@@ -1,9 +1,9 @@
 /** Configuration for the temporary upload HTTP controller. */
 export interface FileUploadRestOptions {
-  /** Mounts the REST upload endpoint (`POST /uploads` by default). Defaults to false. */
+  /** Mounts the REST upload endpoint (`POST /files` by default). Defaults to false. */
   enabled?: boolean;
 
-  /** Static route path under the Nest global prefix for the REST upload endpoint. Defaults to `/uploads`. */
+  /** Static route path under the Nest global prefix for the REST upload endpoint. Defaults to `/files`. */
   path?: string;
 
   /**

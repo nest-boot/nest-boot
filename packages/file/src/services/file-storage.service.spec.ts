@@ -101,16 +101,16 @@ describe("FileStorageService", () => {
     for (const name of [
       "AWS_ENDPOINT_URL",
       "AWS_ENDPOINT_URL_S3",
-      "STORAGE_ACCESS_KEY_ID",
-      "STORAGE_BUCKET",
-      "STORAGE_BUCKET_ENDPOINT",
-      "STORAGE_ENDPOINT_URL",
-      "STORAGE_FORCE_PATH_STYLE",
-      "STORAGE_INTERNAL_BUCKET_ENDPOINT",
-      "STORAGE_INTERNAL_ENDPOINT_URL",
-      "STORAGE_REGION",
-      "STORAGE_ROOT_PATH",
-      "STORAGE_SECRET_ACCESS_KEY",
+      "S3_ACCESS_KEY_ID",
+      "S3_BUCKET",
+      "S3_BUCKET_ENDPOINT",
+      "S3_ENDPOINT_URL",
+      "S3_FORCE_PATH_STYLE",
+      "S3_INTERNAL_BUCKET_ENDPOINT",
+      "S3_INTERNAL_ENDPOINT_URL",
+      "S3_REGION",
+      "S3_ROOT_PATH",
+      "S3_SECRET_ACCESS_KEY",
     ]) {
       vi.stubEnv(name, "");
     }
@@ -1051,13 +1051,13 @@ describe("FileStorageService", () => {
       config.setGlobalPrefixOptions({
         exclude: [
           {
-            path: "/downloads/*key",
-            pathRegex: /^\/downloads\/.+$/,
+            path: "/files/*key",
+            pathRegex: /^\/files\/.+$/,
             requestMethod: RequestMethod.POST,
           },
           {
-            path: "/downloads/*key",
-            pathRegex: /^\/downloads\/.+$/,
+            path: "/files/*key",
+            pathRegex: /^\/files\/.+$/,
             requestMethod: RequestMethod.GET,
           },
         ],
@@ -1090,46 +1090,38 @@ describe("FileStorageService", () => {
         { subject: "user:1", expiresIn: 180 },
       );
       expect(url).toBe(
-        "https://downloads.example.com/gateway/downloads/files/2026/01/31/report.pdf?token=jwt-token",
+        "https://downloads.example.com/gateway/files/files/2026/01/31/report.pdf?token=jwt-token",
       );
       expect(storage.parseFileDownloadUrl(url)).toBe(
         "files/2026/01/31/report.pdf",
       );
       expect(
         storage.parseFileDownloadUrl(
-          "/downloads/files/2026/01/31/report.pdf?token=jwt-token",
+          "/files/files/2026/01/31/report.pdf?token=jwt-token",
         ),
       ).toBe("files/2026/01/31/report.pdf");
       expect(
         storage.parseFileDownloadUrl(
-          "https://downloads.example.com/downloads/files/2026/01/31/report.pdf",
+          "https://downloads.example.com/files/files/2026/01/31/report.pdf",
         ),
+      ).toBeUndefined();
+      expect(
+        storage.parseFileDownloadUrl("/api/files/files/2026/01/31/report.pdf"),
       ).toBeUndefined();
       expect(
         storage.parseFileDownloadUrl(
-          "/api/downloads/files/2026/01/31/report.pdf",
+          "https://other.example.com/files/files/2026/01/31/report.pdf",
         ),
       ).toBeUndefined();
       expect(
-        storage.parseFileDownloadUrl(
-          "https://other.example.com/downloads/files/2026/01/31/report.pdf",
-        ),
+        storage.parseFileDownloadUrl("//evil.example.com/files/a.pdf"),
       ).toBeUndefined();
       expect(
-        storage.parseFileDownloadUrl("//evil.example.com/downloads/a.pdf"),
-      ).toBeUndefined();
-      expect(
-        storage.parseFileDownloadUrl(
-          "ftp://downloads.example.com/downloads/a.pdf",
-        ),
+        storage.parseFileDownloadUrl("ftp://downloads.example.com/files/a.pdf"),
       ).toBeUndefined();
       expect(storage.parseFileDownloadUrl("not a url")).toBeUndefined();
-      expect(
-        storage.parseFileDownloadUrl("/downloads/%E0%A4%A"),
-      ).toBeUndefined();
-      expect(
-        storage.parseFileDownloadUrl("/downloads/a%5Cb.pdf"),
-      ).toBeUndefined();
+      expect(storage.parseFileDownloadUrl("/files/%E0%A4%A")).toBeUndefined();
+      expect(storage.parseFileDownloadUrl("/files/a%5Cb.pdf")).toBeUndefined();
 
       await expect(
         storage[RESOLVE_FILE_DOWNLOAD_URL](
@@ -1152,7 +1144,7 @@ describe("FileStorageService", () => {
         s3: { bucket: "uploads" },
         download: { enabled: false },
       });
-      expect(disabled.parseFileDownloadUrl("/downloads/a.txt")).toBeUndefined();
+      expect(disabled.parseFileDownloadUrl("/files/a.txt")).toBeUndefined();
       await expect(
         disabled.createFileDownloadUrl("a.txt", { subject: "user:1" }),
       ).rejects.toThrow("Storage downloads are disabled");

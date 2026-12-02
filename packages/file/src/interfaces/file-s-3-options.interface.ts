@@ -6,7 +6,7 @@ export interface FileS3Options {
   /**
    * S3 bucket used for all storage operations.
    *
-   * When omitted, the module reads `STORAGE_BUCKET` from the environment.
+   * When omitted, the module reads `S3_BUCKET` from the environment.
    */
   bucket?: string;
 
@@ -39,7 +39,7 @@ export interface FileS3Options {
    * Optional key prefix that scopes every storage path. Defaults to the bucket
    * root (`/`), represented internally by an empty prefix.
    *
-   * When omitted, the module reads `STORAGE_ROOT_PATH` from the environment.
+   * When omitted, the module reads `S3_ROOT_PATH` from the environment.
    */
   rootPath?: string;
 

@@ -60,16 +60,16 @@ const envKeys = [
   'DATABASE_URL',
   'REDIS_URL',
   'SCHEDULE_QUEUE_PREFIX',
-  'STORAGE_BUCKET',
-  'STORAGE_REGION',
-  'STORAGE_ACCESS_KEY_ID',
-  'STORAGE_SECRET_ACCESS_KEY',
-  'STORAGE_ENDPOINT_URL',
-  'STORAGE_INTERNAL_ENDPOINT_URL',
-  'STORAGE_ROOT_PATH',
-  'STORAGE_FORCE_PATH_STYLE',
-  'STORAGE_BUCKET_ENDPOINT',
-  'STORAGE_INTERNAL_BUCKET_ENDPOINT',
+  'S3_BUCKET',
+  'S3_REGION',
+  'S3_ACCESS_KEY_ID',
+  'S3_SECRET_ACCESS_KEY',
+  'S3_ENDPOINT_URL',
+  'S3_INTERNAL_ENDPOINT_URL',
+  'S3_ROOT_PATH',
+  'S3_FORCE_PATH_STYLE',
+  'S3_BUCKET_ENDPOINT',
+  'S3_INTERNAL_BUCKET_ENDPOINT',
   'APP_URL',
   'AUTH_URL',
   'APP_SECRET',
@@ -279,14 +279,14 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     }
     storageBaseUrl = `http://127.0.0.1:${address.port}`;
     Object.assign(process.env, {
-      STORAGE_ACCESS_KEY_ID: 'example-test-key',
-      STORAGE_SECRET_ACCESS_KEY: 'example-test-secret',
-      STORAGE_ENDPOINT_URL: storageBaseUrl,
-      STORAGE_INTERNAL_ENDPOINT_URL: storageBaseUrl,
-      STORAGE_ROOT_PATH: '',
-      STORAGE_FORCE_PATH_STYLE: 'true',
-      STORAGE_BUCKET_ENDPOINT: 'false',
-      STORAGE_INTERNAL_BUCKET_ENDPOINT: 'false',
+      S3_ACCESS_KEY_ID: 'example-test-key',
+      S3_SECRET_ACCESS_KEY: 'example-test-secret',
+      S3_ENDPOINT_URL: storageBaseUrl,
+      S3_INTERNAL_ENDPOINT_URL: storageBaseUrl,
+      S3_ROOT_PATH: '',
+      S3_FORCE_PATH_STYLE: 'true',
+      S3_BUCKET_ENDPOINT: 'false',
+      S3_INTERNAL_BUCKET_ENDPOINT: 'false',
     });
     serverProcess = spawn(
       process.execPath,
@@ -4993,13 +4993,13 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     const managedDescription = creation.body.data.createIssue
       .description as string;
     const link =
-      /\]\((\/api\/downloads\/[^\s)]+)\)/.exec(managedDescription)?.[1] ?? '';
+      /\]\((\/api\/files\/[^\s)]+)\)/.exec(managedDescription)?.[1] ?? '';
     const downloadPath = new URL(link, baseUrl).pathname;
     expect(downloadPath).toMatch(
-      /^\/api\/downloads\/files\/\d{4}\/\d{2}\/\d{2}\/.+\.png$/,
+      /^\/api\/files\/files\/\d{4}\/\d{2}\/\d{2}\/.+\.png$/,
     );
     const storagePath = downloadPath.replace(
-      '/api/downloads/',
+      '/api/files/',
       '/example-uploads/',
     );
     const [{ description }] = await migrationOrm.em.execute<
@@ -5109,7 +5109,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       ),
     ).toBe('attachment');
     const notesStoragePath = notesUrl.pathname.replace(
-      '/api/downloads/',
+      '/api/files/',
       '/example-uploads/',
     );
     blockedFileDeletes.add(notesStoragePath);
@@ -5392,7 +5392,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expectNoGraphQLErrors(otherAttachment);
     const otherDownload = otherAttachment.body.data.createIssue
       .description as string;
-    expect(otherDownload).toContain('/api/downloads/files/');
+    expect(otherDownload).toContain('/api/files/files/');
     expect(otherDownload).not.toContain(downloadPath);
     const otherIssueId = otherAttachment.body.data.createIssue.id as string;
     const otherFileId = /#file=([0-9a-f-]+)/.exec(otherDownload)?.[1] ?? '';
@@ -5446,7 +5446,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
         variables: { id: otherFileId },
       }),
     );
-    const placeholder = '![Screenshot](/api/downloads/404)\n';
+    const placeholder = '![Screenshot](/api/files/404)\n';
     for (const foreignImage of [signedBody, description]) {
       const copied = await gql(createIssueMutation, {
         ...otherScope,
@@ -5550,7 +5550,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     const workspaceFilePath = new URL(
       workspaceFile.body.data.createFile.url as string,
       baseUrl,
-    ).pathname.replace('/api/downloads/', '/example-uploads/');
+    ).pathname.replace('/api/files/', '/example-uploads/');
     const workspaceFileKey = workspaceFilePath.replace('/example-uploads/', '');
     expect(
       await scopedEm.execute(
@@ -10358,8 +10358,8 @@ function setTestEnv() {
     process.env.REDIS_URL ??
     'redis://127.0.0.1:36379/0';
   process.env.SCHEDULE_QUEUE_PREFIX = databaseName;
-  process.env.STORAGE_BUCKET = 'example-uploads';
-  process.env.STORAGE_REGION = 'us-east-1';
+  process.env.S3_BUCKET = 'example-uploads';
+  process.env.S3_REGION = 'us-east-1';
   process.env.APP_URL = 'http://127.0.0.1';
   process.env.AUTH_URL = 'http://127.0.0.1';
   process.env.APP_SECRET = '1oAdy3zpD3S0t1AdAqPTlj4Hhkyx83pT2UlNGfS4P2c';

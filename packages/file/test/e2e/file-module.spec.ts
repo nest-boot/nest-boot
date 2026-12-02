@@ -20,16 +20,16 @@ describe("FileModule", () => {
     for (const name of [
       "AWS_ENDPOINT_URL",
       "AWS_ENDPOINT_URL_S3",
-      "STORAGE_ACCESS_KEY_ID",
-      "STORAGE_BUCKET",
-      "STORAGE_BUCKET_ENDPOINT",
-      "STORAGE_ENDPOINT_URL",
-      "STORAGE_FORCE_PATH_STYLE",
-      "STORAGE_INTERNAL_BUCKET_ENDPOINT",
-      "STORAGE_INTERNAL_ENDPOINT_URL",
-      "STORAGE_REGION",
-      "STORAGE_ROOT_PATH",
-      "STORAGE_SECRET_ACCESS_KEY",
+      "S3_ACCESS_KEY_ID",
+      "S3_BUCKET",
+      "S3_BUCKET_ENDPOINT",
+      "S3_ENDPOINT_URL",
+      "S3_FORCE_PATH_STYLE",
+      "S3_INTERNAL_BUCKET_ENDPOINT",
+      "S3_INTERNAL_ENDPOINT_URL",
+      "S3_REGION",
+      "S3_ROOT_PATH",
+      "S3_SECRET_ACCESS_KEY",
     ]) {
       vi.stubEnv(name, "");
     }
@@ -41,16 +41,16 @@ describe("FileModule", () => {
   });
 
   it("loads storage and client configuration from the environment", async () => {
-    vi.stubEnv("STORAGE_ACCESS_KEY_ID", "access-key");
-    vi.stubEnv("STORAGE_SECRET_ACCESS_KEY", "secret-key");
-    vi.stubEnv("STORAGE_ENDPOINT_URL", "https://environment-bucket.s3.local");
-    vi.stubEnv("STORAGE_INTERNAL_ENDPOINT_URL", "http://s3.internal:9000");
-    vi.stubEnv("STORAGE_BUCKET_ENDPOINT", "true");
-    vi.stubEnv("STORAGE_INTERNAL_BUCKET_ENDPOINT", "false");
-    vi.stubEnv("STORAGE_FORCE_PATH_STYLE", "true");
-    vi.stubEnv("STORAGE_REGION", "us-west-2");
-    vi.stubEnv("STORAGE_BUCKET", "environment-bucket");
-    vi.stubEnv("STORAGE_ROOT_PATH", "environment-root");
+    vi.stubEnv("S3_ACCESS_KEY_ID", "access-key");
+    vi.stubEnv("S3_SECRET_ACCESS_KEY", "secret-key");
+    vi.stubEnv("S3_ENDPOINT_URL", "https://environment-bucket.s3.local");
+    vi.stubEnv("S3_INTERNAL_ENDPOINT_URL", "http://s3.internal:9000");
+    vi.stubEnv("S3_BUCKET_ENDPOINT", "true");
+    vi.stubEnv("S3_INTERNAL_BUCKET_ENDPOINT", "false");
+    vi.stubEnv("S3_FORCE_PATH_STYLE", "true");
+    vi.stubEnv("S3_REGION", "us-west-2");
+    vi.stubEnv("S3_BUCKET", "environment-bucket");
+    vi.stubEnv("S3_ROOT_PATH", "environment-root");
     const module = await compile(FileModule);
     const storage = module.get(FileStorageService);
     const { client, internalClient } = storageClients(storage);
@@ -112,9 +112,9 @@ describe("FileModule", () => {
   });
 
   it("merges async S3 options with environment defaults per setting", async () => {
-    vi.stubEnv("STORAGE_BUCKET", "environment-bucket");
-    vi.stubEnv("STORAGE_REGION", "us-east-1");
-    vi.stubEnv("STORAGE_FORCE_PATH_STYLE", "true");
+    vi.stubEnv("S3_BUCKET", "environment-bucket");
+    vi.stubEnv("S3_REGION", "us-east-1");
+    vi.stubEnv("S3_FORCE_PATH_STYLE", "true");
     const useFactory = vi.fn(() =>
       Promise.resolve({ s3: { region: "eu-west-1", forcePathStyle: false } }),
     );
@@ -176,8 +176,8 @@ describe("FileModule", () => {
     expect(destroyInternalClient).toHaveBeenCalledOnce();
   });
 
-  it("fails fast when neither options nor STORAGE_BUCKET define a bucket", async () => {
-    vi.stubEnv("STORAGE_BUCKET", "");
+  it("fails fast when neither options nor S3_BUCKET define a bucket", async () => {
+    vi.stubEnv("S3_BUCKET", "");
 
     await expect(compile(FileModule)).rejects.toThrow(
       "Storage bucket is required",
@@ -185,7 +185,7 @@ describe("FileModule", () => {
   });
 
   it("requires both S3 credential values", async () => {
-    vi.stubEnv("STORAGE_SECRET_ACCESS_KEY", "");
+    vi.stubEnv("S3_SECRET_ACCESS_KEY", "");
 
     await expect(
       compile(

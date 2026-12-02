@@ -41,7 +41,7 @@ Call `createFile(input: { originalSource: resourceUrl, filename })` to create a
 workspace file, or supply a supported external HTTP(S) file URL as `originalSource`.
 Use `files(first: ...)` and `file(id: ...)` to browse the workspace file library.
 Select `File.isUsed` to check for references, or pass `used: false` to list unused files.
-`updateFile` changes the filename or alternative text. `deleteFile` sets the file status to `deleting` and returns the file ID once the transaction commits. Deleted files immediately disappear from file lists and attachments. Markdown serves missing images at `/api/downloads/404`.
+`updateFile` changes the filename or alternative text. `deleteFile` sets the file status to `deleting` and returns the file ID once the transaction commits. Deleted files immediately disappear from file lists and attachments. Markdown serves missing images at `/api/files/404`.
 Request roles can only update active files. Deleting a workspace sets its files’ workspace foreign keys to null. The hourly queue worker deletes marked and orphaned files from S3, along with pending uploads abandoned for 24 hours. After S3 confirms deletion, the worker deletes the file row and PostgreSQL cascades the deletion to its references. Failed cleanup is retried. Previously issued download links can still serve the object until they expire or cleanup succeeds.
 Include `![Screenshot](resourceUrl)` in the `description` passed to
 `createIssue` or `updateIssue` to promote a temporary upload automatically.
@@ -55,7 +55,7 @@ the files referenced by that resource's Markdown.
 The file ID is the UUIDv7 in the permanent Storage key
 `files/YYYY/MM/DD/<id>.<ext>`. The database stores this ID in Markdown. GraphQL resolves
 `File.url`, `Issue.description` and `Comment.body` with 24-hour JWT download URLs at
-`/api/downloads/*?token=…` for authorized images in the selected workspace.
+`/api/files/*?token=…` for authorized images in the selected workspace.
 The links are relative to the frontend origin. Vite proxies `/api` to NestJS
 for development and preview. The production frontend needs the same forwarding
 rule at its public entry point.

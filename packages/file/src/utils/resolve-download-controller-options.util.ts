@@ -4,7 +4,7 @@ import type { FileJwtService } from "../interfaces/file-jwt-service.interface.js
 import type { FileModuleOptions } from "../interfaces/file-module-options.interface.js";
 import { assertClassDecorators } from "./assert-class-decorators.util.js";
 import {
-  DEFAULT_STORAGE_DOWNLOAD_PATH,
+  DEFAULT_FILE_PATH,
   resolveStorageRoutePath,
 } from "./resolve-storage-route-path.util.js";
 
@@ -24,7 +24,7 @@ export function resolveDownloadControllerOptions(
   }
   const path = resolveStorageRoutePath(
     download?.path,
-    DEFAULT_STORAGE_DOWNLOAD_PATH,
+    DEFAULT_FILE_PATH,
     "download",
   );
   const decorators = download?.decorators ?? [Public()];

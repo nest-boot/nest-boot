@@ -65,16 +65,16 @@ class DownloadHeaderInterceptor implements NestInterceptor {
 const ISOLATED_ENV_KEYS = [
   "AWS_ENDPOINT_URL",
   "AWS_ENDPOINT_URL_S3",
-  "STORAGE_ACCESS_KEY_ID",
-  "STORAGE_BUCKET",
-  "STORAGE_BUCKET_ENDPOINT",
-  "STORAGE_ENDPOINT_URL",
-  "STORAGE_FORCE_PATH_STYLE",
-  "STORAGE_INTERNAL_BUCKET_ENDPOINT",
-  "STORAGE_INTERNAL_ENDPOINT_URL",
-  "STORAGE_REGION",
-  "STORAGE_ROOT_PATH",
-  "STORAGE_SECRET_ACCESS_KEY",
+  "S3_ACCESS_KEY_ID",
+  "S3_BUCKET",
+  "S3_BUCKET_ENDPOINT",
+  "S3_ENDPOINT_URL",
+  "S3_FORCE_PATH_STYLE",
+  "S3_INTERNAL_BUCKET_ENDPOINT",
+  "S3_INTERNAL_ENDPOINT_URL",
+  "S3_REGION",
+  "S3_ROOT_PATH",
+  "S3_SECRET_ACCESS_KEY",
 ];
 
 beforeEach(() => {
@@ -96,9 +96,7 @@ it("keeps storage usable and returns 404 when the app has no JwtModule", async (
   const app = module.createNestApplication();
   try {
     await app.listen(0, "127.0.0.1");
-    const response = await fetch(
-      `${await app.getUrl()}/downloads/files/file.txt`,
-    );
+    const response = await fetch(`${await app.getUrl()}/files/files/file.txt`);
     expect(response.status).toBe(404);
     await expect(
       app
@@ -114,7 +112,7 @@ it.each([
   {
     label: "without JwtModule (direct)",
     factory: () => {
-      vi.stubEnv("STORAGE_BUCKET", "files");
+      vi.stubEnv("S3_BUCKET", "files");
       return FileModule;
     },
     expectedError: "Storage download links require JwtModule",
@@ -155,7 +153,7 @@ it.each([
 ])(
   "leaves the download path free $label",
   async ({ factory, expectedError }) => {
-    @Controller("downloads")
+    @Controller("files")
     class CustomDownloadController {
       @Get("*key")
       getFile(): { custom: boolean } {
@@ -173,7 +171,7 @@ it.each([
     try {
       await app.listen(0, "127.0.0.1");
       const response = await fetch(
-        `${await app.getUrl()}/downloads/files/file.txt`,
+        `${await app.getUrl()}/files/files/file.txt`,
       );
       expect(response.status).toBe(200);
       await expect(response.json()).resolves.toEqual({ custom: true });
@@ -193,7 +191,7 @@ it.each([
   {
     registration: "direct",
     path: undefined,
-    route: "downloads",
+    route: "files",
     excluded: false,
   },
   {
@@ -211,7 +209,7 @@ it.each([
 ] as const)(
   "mounts the $registration download route at $route (excluded: $excluded) with @Public() and VERSION_NEUTRAL by default",
   async ({ registration, path: configuredPath, route, excluded }) => {
-    vi.stubEnv("STORAGE_BUCKET", "files");
+    vi.stubEnv("S3_BUCKET", "files");
     getSignedUrlMock.mockResolvedValue(
       "https://files.example.com/image.png?signature=example",
     );
@@ -335,7 +333,7 @@ it.each([
       }
       if (registration !== "direct") {
         const defaultRoute = new URL(
-          `/${prefix}/downloads/files/file.txt`,
+          `/${prefix}/files/files/file.txt`,
           baseAppUrl,
         );
         expect((await fetch(defaultRoute)).status).toBe(404);
@@ -437,7 +435,7 @@ it("rejects invalid download route options during registration", async () => {
       imports: [
         FileModule.forRoot({
           s3: { bucket: "files" },
-          download: { path: "/downloads/:id" },
+          download: { path: "/files/:id" },
         }),
       ],
     }).compile(),

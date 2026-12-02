@@ -10,11 +10,11 @@ import { MAX_TEMPORARY_FILE_UPLOAD_BATCH_SIZE } from "../file-upload-limits.cons
 import type { TemporaryFileUploadRequest } from "../interfaces/temporary-file-upload-request.interface.js";
 import type { TemporaryFileUploadTarget } from "../interfaces/temporary-file-upload-target.interface.js";
 import { FileStorageService } from "../services/file-storage.service.js";
-import { DEFAULT_STORAGE_UPLOAD_PATH } from "../utils/resolve-storage-route-path.util.js";
+import { DEFAULT_FILE_PATH } from "../utils/resolve-storage-route-path.util.js";
 
 /** REST controller that issues presigned temporary file upload URLs. */
 @Controller({
-  path: DEFAULT_STORAGE_UPLOAD_PATH,
+  path: DEFAULT_FILE_PATH,
   version: VERSION_NEUTRAL,
 })
 export class FileUploadController {

@@ -4,7 +4,7 @@ import type { FileUploadOptions } from "./file-upload-options.interface.js";
 
 /** Configuration for database-backed files and their upload and download endpoints. */
 export interface FileModuleOptions {
-  /** S3 settings. Explicit values take precedence over the corresponding STORAGE_* variables. */
+  /** S3 settings. Explicit values take precedence over the corresponding S3_* variables. */
   s3?: FileS3Options;
 
   /** Upload policies and temporary upload endpoints. */

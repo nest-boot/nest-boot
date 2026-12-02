@@ -1,5 +1,4 @@
-export const DEFAULT_STORAGE_DOWNLOAD_PATH = "downloads";
-export const DEFAULT_STORAGE_UPLOAD_PATH = "uploads";
+export const DEFAULT_FILE_PATH = "files";
 
 /**
  * Resolves static route segments before Nest adds its global prefix.

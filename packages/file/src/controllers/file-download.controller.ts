@@ -15,11 +15,11 @@ import {
   MISSING_FILE_DOWNLOAD_SEGMENT,
   RESOLVE_FILE_DOWNLOAD_URL,
 } from "../storage.constants.js";
-import { DEFAULT_STORAGE_DOWNLOAD_PATH } from "../utils/resolve-storage-route-path.util.js";
+import { DEFAULT_FILE_PATH } from "../utils/resolve-storage-route-path.util.js";
 
 /** Validates storage download requests and redirects to S3. */
 @Controller({
-  path: DEFAULT_STORAGE_DOWNLOAD_PATH,
+  path: DEFAULT_FILE_PATH,
   version: VERSION_NEUTRAL,
 })
 export class FileDownloadController {

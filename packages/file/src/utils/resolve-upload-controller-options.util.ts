@@ -3,7 +3,7 @@ import type { DynamicControllerOptions } from "@nest-boot/common";
 import type { FileModuleOptions } from "../interfaces/file-module-options.interface.js";
 import { assertClassDecorators } from "./assert-class-decorators.util.js";
 import {
-  DEFAULT_STORAGE_UPLOAD_PATH,
+  DEFAULT_FILE_PATH,
   resolveStorageRoutePath,
 } from "./resolve-storage-route-path.util.js";
 
@@ -19,11 +19,7 @@ export function resolveUploadControllerOptions(
   if (!rest?.enabled) {
     return { enabled: false };
   }
-  const path = resolveStorageRoutePath(
-    rest.path,
-    DEFAULT_STORAGE_UPLOAD_PATH,
-    "upload",
-  );
+  const path = resolveStorageRoutePath(rest.path, DEFAULT_FILE_PATH, "upload");
   const decorators = rest.decorators ?? [];
   assertClassDecorators(decorators, "upload");
   return { path, decorators };

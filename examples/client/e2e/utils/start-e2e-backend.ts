@@ -61,8 +61,8 @@ function createServerEnv(): NodeJS.ProcessEnv {
   env.NODE_ENV = "testing";
   env.EXAMPLE_BROWSER_E2E = "true";
   env.SCHEDULE_QUEUE_PREFIX = databaseName;
-  env.STORAGE_BUCKET ??= "default";
-  env.STORAGE_REGION ??= "us-east-1";
+  env.S3_BUCKET ??= "default";
+  env.S3_REGION ??= "us-east-1";
   env.DATABASE_URL = databaseUrl;
   env.MIKRO_ORM_MIGRATIONS_SNAPSHOT_ON_MIGRATE = "false";
   env.REDIS_URL =

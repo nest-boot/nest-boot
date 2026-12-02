@@ -88,7 +88,7 @@ test("manages labels, comments, and skills in the selected workspace", async ({
 
 test("deletes used and unused workspace files", async ({ page }) => {
   test.skip(
-    !process.env.STORAGE_ENDPOINT_URL,
+    !process.env.S3_ENDPOINT_URL,
     "Requires an S3-compatible endpoint and its test bucket.",
   );
   const image = Buffer.from(
@@ -111,7 +111,7 @@ test("deletes used and unused workspace files", async ({ page }) => {
   const embedded = page.getByRole("img", { name: png.name });
   await expect(embedded).toHaveAttribute(
     "src",
-    /^\/api\/downloads\/.*\?token=.*#file=/,
+    /^\/api\/files\/.*\?token=.*#file=/,
   );
   await expect
     .poll(() => embedded.evaluate((img: HTMLImageElement) => img.naturalWidth))
@@ -146,11 +146,11 @@ test("deletes used and unused workspace files", async ({ page }) => {
   await dialog.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(used).toHaveCount(0);
   const missing = page.waitForResponse(
-    (res) => new URL(res.url()).pathname === "/api/downloads/404",
+    (res) => new URL(res.url()).pathname === "/api/files/404",
   );
   await page.goto(issueUrl);
   expect((await missing).status()).toBe(404);
-  await expect(embedded).toHaveAttribute("src", "/api/downloads/404");
+  await expect(embedded).toHaveAttribute("src", "/api/files/404");
 });
 
 test("submits a workspace file with the staged upload URL", async ({

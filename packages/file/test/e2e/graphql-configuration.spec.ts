@@ -237,7 +237,7 @@ describe("Storage GraphQL registration", () => {
     })
     class FeatureImportingBareModule {}
 
-    vi.stubEnv("STORAGE_BUCKET", "test-bucket");
+    vi.stubEnv("S3_BUCKET", "test-bucket");
     const includedRef = await Test.createTestingModule({
       imports: [
         FeatureImportingBareModule,

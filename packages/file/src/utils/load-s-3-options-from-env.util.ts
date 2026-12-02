@@ -9,23 +9,22 @@ import { parseBoolean } from "./parse-boolean.util.js";
 export function loadS3OptionsFromEnv(
   options: FileS3Options = {},
 ): FileS3Options {
-  const accessKeyId = options.accessKeyId ?? process.env.STORAGE_ACCESS_KEY_ID;
-  const bucket = options.bucket ?? process.env.STORAGE_BUCKET;
+  const accessKeyId = options.accessKeyId ?? process.env.S3_ACCESS_KEY_ID;
+  const bucket = options.bucket ?? process.env.S3_BUCKET;
   const bucketEndpoint =
-    options.bucketEndpoint ?? parseBoolean(process.env.STORAGE_BUCKET_ENDPOINT);
-  const endpointUrl = options.endpointUrl ?? process.env.STORAGE_ENDPOINT_URL;
+    options.bucketEndpoint ?? parseBoolean(process.env.S3_BUCKET_ENDPOINT);
+  const endpointUrl = options.endpointUrl ?? process.env.S3_ENDPOINT_URL;
   const forcePathStyle =
-    options.forcePathStyle ??
-    parseBoolean(process.env.STORAGE_FORCE_PATH_STYLE);
-  const region = options.region ?? process.env.STORAGE_REGION;
+    options.forcePathStyle ?? parseBoolean(process.env.S3_FORCE_PATH_STYLE);
+  const region = options.region ?? process.env.S3_REGION;
   const internalBucketEndpoint =
     options.internalBucketEndpoint ??
-    parseBoolean(process.env.STORAGE_INTERNAL_BUCKET_ENDPOINT);
+    parseBoolean(process.env.S3_INTERNAL_BUCKET_ENDPOINT);
   const internalEndpointUrl =
-    options.internalEndpointUrl ?? process.env.STORAGE_INTERNAL_ENDPOINT_URL;
-  const rootPath = options.rootPath ?? process.env.STORAGE_ROOT_PATH;
+    options.internalEndpointUrl ?? process.env.S3_INTERNAL_ENDPOINT_URL;
+  const rootPath = options.rootPath ?? process.env.S3_ROOT_PATH;
   const secretAccessKey =
-    options.secretAccessKey ?? process.env.STORAGE_SECRET_ACCESS_KEY;
+    options.secretAccessKey ?? process.env.S3_SECRET_ACCESS_KEY;
 
   return {
     ...(accessKeyId ? { accessKeyId } : {}),

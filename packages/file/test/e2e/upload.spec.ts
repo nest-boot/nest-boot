@@ -1,10 +1,12 @@
 import { createPresignedPost } from "@aws-sdk/s3-presigned-post";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { IS_PUBLIC_KEY, Public } from "@nest-boot/common";
+import { JwtService } from "@nest-boot/jwt";
 import {
   type CanActivate,
   Controller,
   type ExecutionContext,
+  Global,
   Injectable,
   Module,
   type NestInterceptor,
@@ -71,16 +73,16 @@ beforeEach(() => {
   for (const name of [
     "AWS_ENDPOINT_URL",
     "AWS_ENDPOINT_URL_S3",
-    "STORAGE_ACCESS_KEY_ID",
-    "STORAGE_BUCKET",
-    "STORAGE_BUCKET_ENDPOINT",
-    "STORAGE_ENDPOINT_URL",
-    "STORAGE_FORCE_PATH_STYLE",
-    "STORAGE_INTERNAL_BUCKET_ENDPOINT",
-    "STORAGE_INTERNAL_ENDPOINT_URL",
-    "STORAGE_REGION",
-    "STORAGE_ROOT_PATH",
-    "STORAGE_SECRET_ACCESS_KEY",
+    "S3_ACCESS_KEY_ID",
+    "S3_BUCKET",
+    "S3_BUCKET_ENDPOINT",
+    "S3_ENDPOINT_URL",
+    "S3_FORCE_PATH_STYLE",
+    "S3_INTERNAL_BUCKET_ENDPOINT",
+    "S3_INTERNAL_ENDPOINT_URL",
+    "S3_REGION",
+    "S3_ROOT_PATH",
+    "S3_SECRET_ACCESS_KEY",
   ]) {
     vi.stubEnv(name, "");
   }
@@ -91,8 +93,8 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-it("leaves /uploads unmounted by default so custom controllers can own the path", async () => {
-  @Controller("uploads")
+it("leaves /files unmounted by default so custom controllers can own the path", async () => {
+  @Controller("files")
   class CustomUploadController {
     @Post()
     custom(): { custom: boolean } {
@@ -112,7 +114,7 @@ it("leaves /uploads unmounted by default so custom controllers can own the path"
   const app = module.createNestApplication();
   try {
     await app.listen(0, "127.0.0.1");
-    const response = await fetch(`${await app.getUrl()}/uploads`, {
+    const response = await fetch(`${await app.getUrl()}/files`, {
       method: "POST",
     });
     expect(response.status).toBe(201);
@@ -122,7 +124,7 @@ it("leaves /uploads unmounted by default so custom controllers can own the path"
   }
 });
 
-it("mounts POST /uploads when enabled, enforces global guards by default, and validates payloads", async () => {
+it("mounts POST /files when enabled, enforces global guards by default, and validates payloads", async () => {
   createPresignedPostMock.mockImplementation((_, { Key }) =>
     Promise.resolve({
       fields: { key: Key, Policy: "policy" },
@@ -133,8 +135,16 @@ it("mounts POST /uploads when enabled, enforces global guards by default, and va
     "https://s3.example.com/files/tenant/tmp/avatar.png?X-Amz-Signature=signed",
   );
 
+  @Global()
+  @Module({
+    providers: [{ provide: JwtService, useValue: { verify: vi.fn() } }],
+    exports: [JwtService],
+  })
+  class JwtFixtureModule {}
+
   const module = await Test.createTestingModule({
     imports: [
+      JwtFixtureModule,
       FileModule.forRoot({
         s3: { bucket: "files", rootPath: "tenant" },
         upload: {
@@ -150,7 +160,11 @@ it("mounts POST /uploads when enabled, enforces global guards by default, and va
     app.setGlobalPrefix("api");
     app.enableVersioning({ type: VersioningType.URI, defaultVersion: "1" });
     await app.listen(0, "127.0.0.1");
-    const endpoint = `${await app.getUrl()}/api/uploads`;
+    const endpoint = `${await app.getUrl()}/api/files`;
+
+    const missing = await fetch(`${endpoint}/404`);
+    expect(missing.status).toBe(404);
+    expect(await missing.text()).toBe("");
 
     const unauthenticated = await fetch(endpoint, {
       method: "POST",
@@ -283,7 +297,7 @@ it("rejects invalid upload route options during registration", async () => {
       imports: [
         FileModule.forRoot({
           s3: { bucket: "files" },
-          upload: { rest: { enabled: true, path: "/uploads/:id" } },
+          upload: { rest: { enabled: true, path: "/files/:id" } },
         }),
       ],
     }).compile(),

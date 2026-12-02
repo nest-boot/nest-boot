@@ -26,23 +26,23 @@ import {
 } from "../../src/index.js";
 
 const requiredS3Env = [
-  "STORAGE_ACCESS_KEY_ID",
-  "STORAGE_BUCKET",
-  "STORAGE_ENDPOINT_URL",
-  "STORAGE_SECRET_ACCESS_KEY",
+  "S3_ACCESS_KEY_ID",
+  "S3_BUCKET",
+  "S3_ENDPOINT_URL",
+  "S3_SECRET_ACCESS_KEY",
 ];
 const describeIfS3Configured = requiredS3Env.every((name) => process.env[name])
   ? describe
   : describe.skip;
 const testRoot = `storage-e2e/${randomUUID()}`;
-const testBucket = process.env.STORAGE_BUCKET ?? "test-bucket";
+const testBucket = process.env.S3_BUCKET ?? "test-bucket";
 
 /**
  * Returns bucket configured for storage integration tests.
  * @returns Bucket configured for storage integration tests.
  */
 function getS3Bucket(): string {
-  const bucket = process.env.STORAGE_BUCKET;
+  const bucket = process.env.S3_BUCKET;
   if (!bucket) {
     throw new Error(
       "S3 environment variables are required for this test suite",
@@ -317,22 +317,22 @@ async function ensureBucketExists(
  */
 function createSetupClient(): S3Client {
   const bucketEndpoint =
-    process.env.STORAGE_BUCKET_ENDPOINT?.toLowerCase() === "true";
+    process.env.S3_BUCKET_ENDPOINT?.toLowerCase() === "true";
 
   return new S3Client({
     ...(bucketEndpoint ? { bucketEndpoint: true } : {}),
     credentials: {
-      accessKeyId: requiredStorageEnv("STORAGE_ACCESS_KEY_ID"),
-      secretAccessKey: requiredStorageEnv("STORAGE_SECRET_ACCESS_KEY"),
+      accessKeyId: requiredStorageEnv("S3_ACCESS_KEY_ID"),
+      secretAccessKey: requiredStorageEnv("S3_SECRET_ACCESS_KEY"),
     },
-    endpoint: process.env.STORAGE_ENDPOINT_URL,
+    endpoint: process.env.S3_ENDPOINT_URL,
     ...(bucketEndpoint
       ? {}
       : {
           forcePathStyle:
-            process.env.STORAGE_FORCE_PATH_STYLE?.toLowerCase() === "true",
+            process.env.S3_FORCE_PATH_STYLE?.toLowerCase() === "true",
         }),
-    region: process.env.STORAGE_REGION ?? "us-east-1",
+    region: process.env.S3_REGION ?? "us-east-1",
   });
 }
 
@@ -341,8 +341,8 @@ function createSetupClient(): S3Client {
  * @returns Bucket name or bucket endpoint used by setup operations.
  */
 function getSetupBucket(): string {
-  return process.env.STORAGE_BUCKET_ENDPOINT?.toLowerCase() === "true"
-    ? requiredStorageEnv("STORAGE_ENDPOINT_URL")
+  return process.env.S3_BUCKET_ENDPOINT?.toLowerCase() === "true"
+    ? requiredStorageEnv("S3_ENDPOINT_URL")
     : getS3Bucket();
 }
 

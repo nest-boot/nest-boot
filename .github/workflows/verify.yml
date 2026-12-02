@@ -229,6 +229,13 @@ jobs:
           STORAGE_ROOT_PATH: tmp/tenant
           STORAGE_ACCESS_KEY_ID: rustfs
           STORAGE_SECRET_ACCESS_KEY: secretsecret
+          S3_ENDPOINT_URL: http://localhost:9000
+          S3_REGION: us-east-1
+          S3_BUCKET: test-files
+          S3_FORCE_PATH_STYLE: true
+          S3_ROOT_PATH: tmp/tenant
+          S3_ACCESS_KEY_ID: rustfs
+          S3_SECRET_ACCESS_KEY: secretsecret
 
       - name: Upload package coverage to Codecov
         uses: codecov/codecov-action@v7
