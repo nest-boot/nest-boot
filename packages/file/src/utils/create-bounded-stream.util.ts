@@ -1,7 +1,7 @@
 import type { IncomingMessage } from "node:http";
 import { type Readable, Transform } from "node:stream";
 
-import { BadRequestException } from "@nestjs/common";
+import { BadRequestException, type HttpException } from "@nestjs/common";
 
 import { abortException } from "./abort-exception.util.js";
 import { createByteLimitTransform } from "./create-byte-limit-transform.util.js";
@@ -23,7 +23,7 @@ export function createBoundedStream(
   decoder: Transform | undefined,
   maxFileSize: number,
   signal: AbortSignal,
-  timeoutError: BadRequestException,
+  timeoutError: HttpException,
   dispose: () => void,
 ): Readable {
   const limiter = createByteLimitTransform(maxFileSize);

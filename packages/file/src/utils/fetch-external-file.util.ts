@@ -1,6 +1,9 @@
 import { Transform } from "node:stream";
 
-import { BadRequestException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ServiceUnavailableException,
+} from "@nestjs/common";
 
 import type { FetchExternalFileOptions } from "../interfaces/fetch-external-file-options.interface.js";
 import type { FetchedExternalFile } from "../interfaces/fetched-external-file.interface.js";
@@ -51,7 +54,7 @@ export async function fetchExternalFile(
   let currentUrl = parseExternalHttpUrl(rawUrl);
 
   const deadline = Date.now() + timeoutMs;
-  const timeoutError = new BadRequestException(
+  const timeoutError = new ServiceUnavailableException(
     "External file request timed out",
   );
   const { controller, dispose } = linkedAbortController(
@@ -109,6 +112,11 @@ export async function fetchExternalFile(
         response.headers["content-range"] !== undefined
       ) {
         response.destroy();
+        if (statusCode === 408 || statusCode === 429 || statusCode >= 500) {
+          throw new ServiceUnavailableException(
+            "External file source temporarily unavailable",
+          );
+        }
         throw new BadRequestException(
           `External file request failed with HTTP ${String(statusCode)}`,
         );

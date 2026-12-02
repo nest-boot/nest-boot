@@ -3,6 +3,7 @@ import { AuthContext } from "@nest-boot/auth";
 import { createDynamicController } from "@nest-boot/common";
 import { DatabaseModule } from "@nest-boot/database";
 import { createDynamicResolver, TypeMetadataStorage } from "@nest-boot/graphql";
+import { QueueModule } from "@nest-boot/queue";
 import { type DynamicModule, Global, Module } from "@nestjs/common";
 import { DiscoveryModule, DiscoveryService, ModuleRef } from "@nestjs/core";
 
@@ -15,8 +16,11 @@ import {
 import { FileFeatureModule } from "./file-feature.module.js";
 import type { FileModuleOptions } from "./interfaces/file-module-options.interface.js";
 import type { FileReferenceOwner } from "./interfaces/file-reference-owner.interface.js";
+import { FileProcessor } from "./processors/file.processor.js";
+import { FileQueue } from "./queues/file.queue.js";
 import { TemporaryFileUploadResolver } from "./resolvers/temporary-file-upload.resolver.js";
 import { FileRetentionScheduler } from "./schedulers/file-retention.scheduler.js";
+import { FileImportService } from "./services/file-import.service.js";
 import { FileStorageService } from "./services/file-storage.service.js";
 import { ManagedFileService } from "./services/managed-file.service.js";
 import { FILE_REFERENCE_OWNERS } from "./storage.constants.js";
@@ -62,6 +66,7 @@ const uploadController = createDynamicController(FileUploadController, {
 @Global()
 @Module({
   imports: [
+    QueueModule,
     DatabaseModule.forFeatureAsync({
       imports: [DiscoveryModule],
       inject: [DiscoveryService],
@@ -82,6 +87,9 @@ const uploadController = createDynamicController(FileUploadController, {
     FileStorageService,
     ManagedFileService,
     FileRetentionScheduler,
+    FileQueue,
+    FileProcessor,
+    FileImportService,
     {
       provide: FileService,
       inject: [ModuleRef, { token: AuthContext, optional: true }],

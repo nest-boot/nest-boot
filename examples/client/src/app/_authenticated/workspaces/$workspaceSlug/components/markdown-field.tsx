@@ -1,22 +1,11 @@
-import { useMutation } from "@apollo/client/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Input } from "@/components/thread-ui/input";
 import { Textarea } from "@/components/thread-ui/textarea";
 import { useTemporaryFileUpload } from "@/lib/upload-temporary-file";
-import { graphql } from "@/gql";
-import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context";
-import { workspaceRequest } from "./workspace-form";
+import { useCreateFile } from "./use-create-file";
 import { Markdown } from "./markdown";
-
-const createImage = graphql(`
-  mutation CreateMarkdownImage($input: CreateFileInput!) {
-    createFile(input: $input) {
-      url
-    }
-  }
-`);
 
 const imageTypes = [
   "image/png",
@@ -44,10 +33,7 @@ export function MarkdownField({
 }) {
   const { t } = useTranslation("file");
   const upload = useTemporaryFileUpload();
-  const workspace = useSelectedWorkspaceContext();
-  const [createFile] = useMutation(createImage, {
-    context: workspaceRequest(workspace.slug),
-  });
+  const createFile = useCreateFile();
   const [value, setValue] = useState(initialValue);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState(false);
@@ -61,11 +47,7 @@ export function MarkdownField({
       if (!imageTypes.includes(file.type))
         throw new Error("Unsupported image type");
       const originalSource = await upload(file);
-      const { data } = await createFile({
-        variables: { input: { originalSource, filename: file.name } },
-      });
-      const url = data?.createFile.url;
-      if (!url) throw new Error("Missing file URL");
+      const url = await createFile({ originalSource, filename: file.name });
       const alt = file.name.replace(/[[\]\\\r\n]/g, " ");
       const next = `${value}${value ? "\n\n" : ""}![${alt}](<${url}>)`;
       if (next.length > maxLength) throw new Error("Markdown is too long");

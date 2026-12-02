@@ -38,7 +38,7 @@ export class FileMarkdownService {
         }
         replacements.set(
           url,
-          file
+          file?.storageKey
             ? this.fileStorageService.getFileDownloadUrl(file.storageKey)
             : this.fileStorageService.missingFileDownloadUrl,
         );
@@ -63,7 +63,7 @@ export class FileMarkdownService {
             async ([url, file]) =>
               [
                 url,
-                file
+                file?.storageKey
                   ? await this.fileService.signUrl(workspaceId, file)
                   : this.fileStorageService.missingFileDownloadUrl,
               ] as const,
@@ -111,7 +111,8 @@ export class FileMarkdownService {
         const file = byId.get(id);
         if (
           file &&
-          (!imageTypes.has(file.mimeType) ||
+          (!file.mimeType ||
+            !imageTypes.has(file.mimeType) ||
             (key !== undefined && key !== file.storageKey))
         ) {
           throw new BadRequestException(

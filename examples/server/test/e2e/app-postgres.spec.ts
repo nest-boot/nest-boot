@@ -223,18 +223,27 @@ describe('Server application PostgreSQL integration (e2e)', () => {
   });
 
   /**
-   * Runs jobs through the same queue worker for the duration of this test.
-   * @param names - Registered retention schedule names.
+   * Starts the file and schedule consumers for this test database.
+   * @returns The worker application context.
    */
-  async function runRetentionSchedules(names: string[]) {
+  async function startWorker() {
     if (!retentionWorker) {
       const { AppModule } = await import('../../src/app/app.module.js');
       retentionWorker = await NestFactory.createApplicationContext(AppModule, {
         logger: false,
       });
-      await retentionWorker.get(QueueManager).start(['schedule']);
+      await retentionWorker.get(QueueManager).start(['schedule', 'file']);
     }
-    const queue = retentionWorker
+    return retentionWorker;
+  }
+
+  /**
+   * Runs jobs through the same queue worker for the duration of this test.
+   * @param names - Registered retention schedule names.
+   */
+  async function runRetentionSchedules(names: string[]) {
+    const worker = await startWorker();
+    const queue = worker
       .get(QueueManager)
       .getQueues()
       .find(({ name }) => name === 'schedule');
@@ -4898,6 +4907,48 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     ).toEqual([]);
   });
 
+  it('exposes pending and failed imports only in the owning workspace', async () => {
+    const owner = await createAuthenticatedUser('File importer');
+    const workspace = await createWorkspace(owner, 'Import');
+    const other = await createWorkspace(owner, 'Other imports');
+    const scope = { cookies: owner.cookies, workspaceId: workspace.id };
+    const created = await gql(
+      'mutation { createFile(input: { originalSource: "http://127.0.0.1/private.png" }) { id status url } }',
+      scope,
+    );
+    expectNoGraphQLErrors(created);
+    const { id } = created.body.data.createFile as { id: string };
+    const read = (workspaceId: string) =>
+      gql('query ($id: ID!) { file(id: $id) { status url } }', {
+        ...scope,
+        workspaceId,
+        variables: { id },
+      });
+    expect((await read(workspace.id)).body.data.file).toEqual({
+      status: 'PENDING',
+      url: null,
+    });
+    expect((await read(other.id)).body.data.file).toBeNull();
+    await startWorker();
+    await vi.waitFor(
+      async () => {
+        expect((await read(workspace.id)).body.data.file).toEqual({
+          status: 'FAILED',
+          url: null,
+        });
+      },
+      { timeout: 10000, interval: 150 },
+    );
+    expect((await read(other.id)).body.data.file).toBeNull();
+    expectNoGraphQLErrors(
+      await gql('mutation ($id: ID!) { deleteFile(id: $id) }', {
+        ...scope,
+        variables: { id },
+      }),
+    );
+    expect((await read(workspace.id)).body.data.file).toBeNull();
+  });
+
   it('signs issue and comment Markdown on GraphQL reads and stores stable addresses after edits', async () => {
     const owner = await createAuthenticatedUser('Issue image reader');
     const workspace = await createWorkspace(owner, 'Private issue images');
@@ -4946,13 +4997,43 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     temporaryImageTokens.set(fixturePath, storageProof?.value ?? '');
     imageFixtures.set(fixturePath, image);
 
+    const readReadyFile = async (id: string, fileScope: typeof scope) => {
+      await startWorker();
+      const read = () =>
+        gql(
+          'query ($id: ID!) { file(id: $id) { id status filename mimeType size url } }',
+          { ...fileScope, variables: { id } },
+        );
+      await vi.waitFor(
+        async () => {
+          const result = await read();
+          expectNoGraphQLErrors(result);
+          expect(result.body.data.file.status).toBe('READY');
+        },
+        { timeout: 10000, interval: 150 },
+      );
+      return (await read()).body.data.file as {
+        id: string;
+        url: string;
+        mimeType: string;
+        size: number;
+        filename: string;
+      };
+    };
     const createImage = async (imageScope: typeof scope) => {
       const result = await gql(
-        'mutation ($source: String!) { createFile(input: {originalSource: $source, filename: "screenshot.png"}) { id url } }',
+        'mutation ($source: String!) { createFile(input: {originalSource: $source, filename: "screenshot.png"}) { id status url } }',
         { ...imageScope, variables: { source: upload.resourceUrl } },
       );
       expectNoGraphQLErrors(result);
-      return result.body.data.createFile as { id: string; url: string };
+      expect(result.body.data.createFile).toMatchObject({
+        status: 'PENDING',
+        url: null,
+      });
+      return await readReadyFile(
+        result.body.data.createFile.id as string,
+        imageScope,
+      );
     };
     const firstImage = await createImage(scope);
     const body = `![Screenshot](${firstImage.url})\n`;
@@ -5051,7 +5132,11 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       },
     );
     expectNoGraphQLErrors(createdFile);
-    expect(createdFile.body.data.createFile).toMatchObject({
+    const readyNotes = await readReadyFile(
+      createdFile.body.data.createFile.id as string,
+      scope,
+    );
+    expect(readyNotes).toMatchObject({
       filename: 'notes.txt',
       mimeType: 'text/plain',
       size: notes.length,
@@ -5076,10 +5161,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       used: { edges: [{ node: { id: fileId, isUsed: true } }] },
       unused: { edges: [{ node: { id: standaloneId, isUsed: false } }] },
     });
-    const notesUrl = new URL(
-      createdFile.body.data.createFile.url as string,
-      baseUrl,
-    );
+    const notesUrl = new URL(readyNotes.url, baseUrl);
     expect(basename(notesUrl.pathname)).toBe(`${standaloneId}.txt`);
     const notesRedirect = await request(baseUrl)
       .get(`${notesUrl.pathname}${notesUrl.search}`)
@@ -5529,7 +5611,12 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     );
     expectNoGraphQLErrors(workspaceFile);
     const workspaceFilePath = new URL(
-      workspaceFile.body.data.createFile.url as string,
+      (
+        await readReadyFile(
+          workspaceFile.body.data.createFile.id as string,
+          scope,
+        )
+      ).url,
       baseUrl,
     ).pathname.replace('/api/files/', '/example-uploads/');
     const workspaceFileKey = workspaceFilePath.replace('/example-uploads/', '');

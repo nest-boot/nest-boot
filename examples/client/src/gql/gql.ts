@@ -69,9 +69,9 @@ type Documents = {
   "\n  mutation createWorkspaceApiKey($input: CreateWorkspaceApiKeyInput!) {\n    createWorkspaceApiKey(input: $input) {\n      apiKey\n      entity {\n        id\n        name\n        start\n        prefix\n        revokedAt\n        permissions\n        createdAt\n        lastUsedAt\n        expiresAt\n      }\n    }\n  }\n": typeof types.CreateWorkspaceApiKeyDocument;
   "\n  query getWorkspaceApiKeyOptions(\n    $includeWorkspaceMembers: Boolean! = false\n    $after: String\n    $memberFilter: WorkspaceMemberFilter\n  ) {\n    selectedWorkspace @include(if: $includeWorkspaceMembers) {\n      members(first: 100, after: $after, filter: $memberFilter) {\n        edges {\n          node {\n            id\n            name\n          }\n        }\n        pageInfo {\n          endCursor\n          hasNextPage\n        }\n      }\n    }\n    workspaceApiKeyPermissions {\n      permission\n      grantable\n      default\n    }\n  }\n": typeof types.GetWorkspaceApiKeyOptionsDocument;
   "\n  query getWorkspaceApiKeys(\n    $after: String\n    $before: String\n    $first: Int\n    $last: Int\n    $filter: WorkspaceApiKeyFilter\n    $orderBy: WorkspaceApiKeyOrder\n    $query: String\n  ) {\n    workspaceApiKeys(\n      after: $after\n      before: $before\n      first: $first\n      last: $last\n      orderBy: $orderBy\n      filter: $filter\n      query: $query\n    ) {\n      edges {\n        node {\n          id\n          member {\n            __typename\n\n            id\n            name\n            type\n            workspaceId\n          }\n          name\n          start\n          prefix\n          revokedAt\n          permissions\n          createdAt\n          lastUsedAt\n          expiresAt\n        }\n      }\n      pageInfo {\n        endCursor\n        hasNextPage\n        hasPreviousPage\n        startCursor\n      }\n    }\n  }\n": typeof types.GetWorkspaceApiKeysDocument;
-  "\n  mutation CreateMarkdownImage($input: CreateFileInput!) {\n    createFile(input: $input) {\n      url\n    }\n  }\n": typeof types.CreateMarkdownImageDocument;
+  "\n  mutation CreateWorkspaceFile($input: CreateFileInput!) {\n    createFile(input: $input) {\n      id\n    }\n  }\n": typeof types.CreateWorkspaceFileDocument;
+  "\n  query FileImportStatus($id: ID!) {\n    file(id: $id) {\n      status\n      url\n    }\n  }\n": typeof types.FileImportStatusDocument;
   "\n  query WorkspaceFiles($after: String, $used: Boolean) {\n    files(first: 20, after: $after, used: $used) {\n      edges {\n        node {\n          id\n          filename\n          url\n          mimeType\n          size\n          alt\n          isUsed\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": typeof types.WorkspaceFilesDocument;
-  "\n  mutation SaveWorkspaceFile($input: CreateFileInput!) {\n    createFile(input: $input) {\n      id\n    }\n  }\n": typeof types.SaveWorkspaceFileDocument;
   "\n  mutation UpdateWorkspaceFile($id: ID!, $input: UpdateFileInput!) {\n    updateFile(id: $id, input: $input) {\n      id\n    }\n  }\n": typeof types.UpdateWorkspaceFileDocument;
   "\n  mutation DeleteWorkspaceFile($id: ID!) {\n    deleteFile(id: $id)\n  }\n": typeof types.DeleteWorkspaceFileDocument;
   "\n  query CreateFormCustomFields(\n    $ownerType: CustomFieldOwnerType!\n    $first: Int!\n    $after: String\n  ) {\n    customFieldDefinitions(\n      ownerType: $ownerType\n      first: $first\n      after: $after\n    ) {\n      edges {\n        node {\n          id\n          name\n          description\n          type\n          validations\n          readRoles\n          writeRoles\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": typeof types.CreateFormCustomFieldsDocument;
@@ -271,12 +271,12 @@ const documents: Documents = {
     types.GetWorkspaceApiKeyOptionsDocument,
   "\n  query getWorkspaceApiKeys(\n    $after: String\n    $before: String\n    $first: Int\n    $last: Int\n    $filter: WorkspaceApiKeyFilter\n    $orderBy: WorkspaceApiKeyOrder\n    $query: String\n  ) {\n    workspaceApiKeys(\n      after: $after\n      before: $before\n      first: $first\n      last: $last\n      orderBy: $orderBy\n      filter: $filter\n      query: $query\n    ) {\n      edges {\n        node {\n          id\n          member {\n            __typename\n\n            id\n            name\n            type\n            workspaceId\n          }\n          name\n          start\n          prefix\n          revokedAt\n          permissions\n          createdAt\n          lastUsedAt\n          expiresAt\n        }\n      }\n      pageInfo {\n        endCursor\n        hasNextPage\n        hasPreviousPage\n        startCursor\n      }\n    }\n  }\n":
     types.GetWorkspaceApiKeysDocument,
-  "\n  mutation CreateMarkdownImage($input: CreateFileInput!) {\n    createFile(input: $input) {\n      url\n    }\n  }\n":
-    types.CreateMarkdownImageDocument,
+  "\n  mutation CreateWorkspaceFile($input: CreateFileInput!) {\n    createFile(input: $input) {\n      id\n    }\n  }\n":
+    types.CreateWorkspaceFileDocument,
+  "\n  query FileImportStatus($id: ID!) {\n    file(id: $id) {\n      status\n      url\n    }\n  }\n":
+    types.FileImportStatusDocument,
   "\n  query WorkspaceFiles($after: String, $used: Boolean) {\n    files(first: 20, after: $after, used: $used) {\n      edges {\n        node {\n          id\n          filename\n          url\n          mimeType\n          size\n          alt\n          isUsed\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n":
     types.WorkspaceFilesDocument,
-  "\n  mutation SaveWorkspaceFile($input: CreateFileInput!) {\n    createFile(input: $input) {\n      id\n    }\n  }\n":
-    types.SaveWorkspaceFileDocument,
   "\n  mutation UpdateWorkspaceFile($id: ID!, $input: UpdateFileInput!) {\n    updateFile(id: $id, input: $input) {\n      id\n    }\n  }\n":
     types.UpdateWorkspaceFileDocument,
   "\n  mutation DeleteWorkspaceFile($id: ID!) {\n    deleteFile(id: $id)\n  }\n":
@@ -801,20 +801,20 @@ export function graphql(
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(
-  source: "\n  mutation CreateMarkdownImage($input: CreateFileInput!) {\n    createFile(input: $input) {\n      url\n    }\n  }\n",
-): (typeof documents)["\n  mutation CreateMarkdownImage($input: CreateFileInput!) {\n    createFile(input: $input) {\n      url\n    }\n  }\n"];
+  source: "\n  mutation CreateWorkspaceFile($input: CreateFileInput!) {\n    createFile(input: $input) {\n      id\n    }\n  }\n",
+): (typeof documents)["\n  mutation CreateWorkspaceFile($input: CreateFileInput!) {\n    createFile(input: $input) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  query FileImportStatus($id: ID!) {\n    file(id: $id) {\n      status\n      url\n    }\n  }\n",
+): (typeof documents)["\n  query FileImportStatus($id: ID!) {\n    file(id: $id) {\n      status\n      url\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(
   source: "\n  query WorkspaceFiles($after: String, $used: Boolean) {\n    files(first: 20, after: $after, used: $used) {\n      edges {\n        node {\n          id\n          filename\n          url\n          mimeType\n          size\n          alt\n          isUsed\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n",
 ): (typeof documents)["\n  query WorkspaceFiles($after: String, $used: Boolean) {\n    files(first: 20, after: $after, used: $used) {\n      edges {\n        node {\n          id\n          filename\n          url\n          mimeType\n          size\n          alt\n          isUsed\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n"];
-/**
- * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
- */
-export function graphql(
-  source: "\n  mutation SaveWorkspaceFile($input: CreateFileInput!) {\n    createFile(input: $input) {\n      id\n    }\n  }\n",
-): (typeof documents)["\n  mutation SaveWorkspaceFile($input: CreateFileInput!) {\n    createFile(input: $input) {\n      id\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

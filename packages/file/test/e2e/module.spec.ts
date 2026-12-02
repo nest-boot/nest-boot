@@ -12,8 +12,9 @@ import {
 } from "@aws-sdk/client-s3";
 import { ref } from "@mikro-orm/core";
 import { type EntityManager, MikroORM, PgliteDriver } from "@mikro-orm/pglite";
-import { Workspace } from "@nest-boot/auth";
+import { AuthAbility, Workspace } from "@nest-boot/auth";
 import { DatabaseModule } from "@nest-boot/database";
+import { QueueManager } from "@nest-boot/queue";
 import { type INestApplication, Injectable, Module } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 
@@ -24,6 +25,7 @@ import {
   FileStorageService,
   ManagedFileService,
 } from "../../src/index.js";
+import { FileImportService } from "../../src/services/file-import.service.js";
 
 const requiredS3Env = [
   "S3_ACCESS_KEY_ID",
@@ -67,6 +69,7 @@ class FeatureModule {}
       entities: [],
     }),
     FileModule.forRoot({
+      queue: { prefix: testRoot },
       s3: { bucket: testBucket, rootPath: testRoot },
       upload: {
         ssrf: {
@@ -287,6 +290,58 @@ describeIfS3Configured("FileModule - e2e", () => {
       });
     }
   }, 30_000);
+  it("authorizes a one-use external URL and imports its inspected bytes through the file queue", async () => {
+    let requests = 0;
+    const server = createServer((_request, res) => {
+      res.writeHead(++requests === 1 ? 200 : 410, {
+        "content-type": "image/png",
+      });
+      res.end("inspected bytes");
+    });
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve),
+    );
+    try {
+      const addr = server.address();
+      if (!addr || typeof addr === "string") {
+        throw new Error("Expected a TCP address");
+      }
+      const file = newFile();
+      file.filename = "image.png";
+      const ability = new AuthAbility([
+        {
+          action: "create",
+          subject: File,
+          conditions: { mimeType: "image/png" },
+        },
+      ]);
+      await app.get(QueueManager).start(["file"]);
+      const imported = await app
+        .get(FileImportService)
+        .submit(
+          em,
+          file,
+          `http://127.0.0.1:${String(addr.port)}/image.png`,
+          ability,
+        );
+      expect(imported.status).toBe(FileStatus.PENDING);
+      await vi.waitFor(
+        async () => {
+          const ready = await em.fork().findOneOrFail(File, imported.id);
+          expect(ready.size).toBe(15);
+          expect(ready.originalSource).toBeNull();
+        },
+        { timeout: 10000 },
+      );
+      expect(requests).toBe(1);
+    } finally {
+      await new Promise<void>((resolve) =>
+        server.close(() => {
+          resolve();
+        }),
+      );
+    }
+  }, 30000);
 });
 
 /**

@@ -440,12 +440,16 @@ export class FileStorageService {
    * @param source - Signed temporary URL, external URL, or server-side upload.
    * @param options - Validation constraints and upload deadline.
    * @param inTransaction - Only already-staged URLs can be promoted in an owner transaction.
+   * @param destination - Stable identity of an already accepted import.
+   * @param destination.id - File UUID used in the permanent key.
+   * @param destination.date - Creation date used for the permanent key prefix across retries.
    * @returns The destination metadata and a conditional copy to run after recording it.
    */
   async [PREPARE_FILE_UPLOAD](
     source: string | { data: FileData; options: UploadFileOptions },
     options: UploadFileFromUrlOptions,
     inTransaction: boolean,
+    destination?: { id: string; date: Date },
   ) {
     const explicitExtension =
       options.extension === undefined
@@ -465,6 +469,7 @@ export class FileStorageService {
       options.timeout,
       async (abortSignal, timeoutMs) => {
         const deadline = Date.now() + timeoutMs;
+        let stagedUrl: string | undefined;
         let staged: string | MatchedTemporarySource | undefined;
         if (typeof source === "string") {
           staged = await this.matchOwnTemporaryUrl(source, abortSignal);
@@ -475,26 +480,32 @@ export class FileStorageService {
               "Stage the file before opening a database transaction",
             );
           }
-          staged =
-            typeof source === "string"
-              ? await this.stageExternalFile(
-                  source,
-                  options,
-                  abortSignal,
-                  deadline,
-                )
-              : await this.stageFile(source.data, {
-                  ...source.options,
-                  signal: abortSignal,
-                });
+          if (typeof source === "string") {
+            const temporary = await this.stageExternalFile(
+              source,
+              options,
+              abortSignal,
+              deadline,
+              destination !== undefined,
+            );
+            staged = temporary.key;
+            stagedUrl = temporary.url;
+          } else {
+            staged = await this.stageFile(source.data, {
+              ...source.options,
+              signal: abortSignal,
+            });
+          }
         }
-        return await this.prepareCopy(
+        const upload = await this.prepareCopy(
           staged,
           options,
           explicitExtension,
           abortSignal,
           deadline,
+          destination,
         );
+        return { ...upload, ...(stagedUrl && { stagedUrl }) };
       },
     );
   }
@@ -504,6 +515,7 @@ export class FileStorageService {
     options: UploadFileFromUrlOptions,
     abortSignal: AbortSignal,
     deadline: number,
+    resumable: boolean,
   ) {
     const remainingTimeoutMs = Math.max(1, deadline - Date.now());
     let resolvedContentType: string | undefined;
@@ -545,14 +557,30 @@ export class FileStorageService {
       const nonEmptyStream = await ensureNonEmptyStream(fetched.stream);
       const key = `${TEMPORARY_DIRECTORY}/${uuidv7()}.${extension}`;
       abortSignal.throwIfAborted();
+      const resourceUrl = resumable
+        ? await this.presignGetObject(key, {
+            expiresIn: this.uploadExpiresIn,
+            ResponseCacheControl: "no-store",
+            ResponseContentType: contentType,
+            ResponseContentDisposition: "attachment",
+          })
+        : undefined;
       await this.putObjectStream(
         key,
         nonEmptyStream,
         contentType,
-        {},
+        resourceUrl
+          ? {
+              Metadata: {
+                [STORAGE_TOKEN_META_KEY]: hashTemporaryResourceQuery(
+                  new URL(resourceUrl).search,
+                ),
+              },
+            }
+          : {},
         abortSignal,
       );
-      return key;
+      return { key, url: resourceUrl };
     } catch (error) {
       if (!fetched.stream.destroyed) {
         fetched.stream.destroy();
@@ -970,6 +998,7 @@ export class FileStorageService {
     explicitExtension: string | undefined,
     abortSignal: AbortSignal,
     deadline: number,
+    target?: { id: string; date: Date },
   ) {
     const fromKey = typeof staged === "string" ? staged : staged.key;
     const source = this.objectKey(fromKey);
@@ -1029,8 +1058,8 @@ export class FileStorageService {
       (stagedExtension && isValidPathSegment(stagedExtension)
         ? stagedExtension
         : resolveExternalExtension(contentType, fromKey));
-    const id = uuidv7();
-    const toKey = `${PERMANENT_DIRECTORY}/${formatUtcDate(new Date())}/${id}.${resolvedExtension}`;
+    const id = target?.id ?? uuidv7();
+    const toKey = `${PERMANENT_DIRECTORY}/${formatUtcDate(target?.date ?? new Date())}/${id}.${resolvedExtension}`;
     const destination = this.objectKey(toKey);
     const copySource = `${this.bucket}/${encodeStoragePath(source)}`;
     const copyDisposition = resolveSafeContentDisposition(

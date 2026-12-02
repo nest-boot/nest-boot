@@ -116,7 +116,7 @@ describe("Storage GraphQL registration", () => {
       expect(response.body.data.file.fields).not.toContainEqual({
         name: "storageKey",
       });
-      expect(response.body.data.file.fields).not.toContainEqual({
+      expect(response.body.data.file.fields).toContainEqual({
         name: "status",
       });
     } finally {

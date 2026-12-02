@@ -24,6 +24,8 @@ import {
   FileStorageService,
   ManagedFileService,
 } from "../../src/index.js";
+import { FileQueue } from "../../src/queues/file.queue.js";
+import { FileImportService } from "../../src/services/file-import.service.js";
 import {
   DELETE_FILE_OBJECT,
   PREPARE_FILE_UPLOAD,
@@ -177,7 +179,10 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
       em,
       new AuthContext(em, {}),
       storage,
-      new ManagedFileService(storage),
+      new FileImportService(
+        storage,
+        Object.create(FileQueue.prototype) as FileQueue,
+      ),
     );
     await RequestContext.run(new RequestContext({ type: "test" }), async () => {
       RequestContext.set(User, new User());

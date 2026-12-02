@@ -36,7 +36,7 @@ export class ManagedFileService {
     file: File,
     data: FileData,
     options: UploadFileOptions,
-  ): Promise<File> {
+  ): Promise<File & { storageKey: string }> {
     return this.create(em, file, { data, options }, options);
   }
 
@@ -55,7 +55,7 @@ export class ManagedFileService {
     url: string,
     options: UploadFileFromUrlOptions = {},
     authorizeCreate?: (file: File) => void,
-  ): Promise<File> {
+  ): Promise<File & { storageKey: string }> {
     return this.create(em, file, url, options, authorizeCreate);
   }
 
@@ -65,7 +65,7 @@ export class ManagedFileService {
     source: string | { data: FileData; options: UploadFileOptions },
     options: UploadFileFromUrlOptions,
     authorizeCreate?: (file: File) => void,
-  ): Promise<File> {
+  ): Promise<File & { storageKey: string }> {
     if (!file.workspace) {
       throw new TypeError("A workspace is required to create a file");
     }
@@ -102,7 +102,7 @@ export class ManagedFileService {
       );
       await upload.copy();
       pending.status = FileStatus.READY;
-      return pending;
+      return Object.assign(pending, { storageKey: upload.key });
     };
     return em.isInTransaction()
       ? await publish(em)
@@ -165,9 +165,11 @@ export class ManagedFileService {
               },
             );
             if (file) {
-              await this.fileStorageService[DELETE_FILE_OBJECT](
-                file.storageKey,
-              );
+              if (file.storageKey) {
+                await this.fileStorageService[DELETE_FILE_OBJECT](
+                  file.storageKey,
+                );
+              }
               em.remove(file);
             }
           },

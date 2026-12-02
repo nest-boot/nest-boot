@@ -88,23 +88,28 @@ export class File extends mixinWorkspace(BaseEntity, {
   @Property({ type: t.text })
   filename!: string;
 
-  @Field(() => String)
-  @Property({ type: t.text })
-  mimeType!: string;
+  @Field(() => String, { nullable: true })
+  @Property({ type: t.text, nullable: true })
+  mimeType: string | null = null;
 
-  @Field(() => Int)
-  @Property({ type: t.integer })
-  size!: number;
+  @Field(() => Int, { nullable: true })
+  @Property({ type: t.integer, nullable: true })
+  size: number | null = null;
 
   @Field(() => String, { nullable: true })
   @Property({ type: t.text, nullable: true })
   alt: string | null = null;
 
   @HideField()
-  @Property({ type: t.text, hidden: true })
-  storageKey!: string;
+  @Property({ type: t.text, hidden: true, nullable: true })
+  storageKey: string | null = null;
 
+  /** Durable import intent. It can contain a signed URL and is never public. */
   @HideField()
+  @Property({ type: t.text, hidden: true, nullable: true })
+  originalSource: string | null = null;
+
+  @Field(() => FileStatus)
   @Enum({ items: () => FileStatus, default: FileStatus.PENDING })
   status!: FileStatus;
 
@@ -117,7 +122,11 @@ export class File extends mixinWorkspace(BaseEntity, {
       $or: [
         { workspace: null },
         { status: FileStatus.DELETING },
-        { status: FileStatus.PENDING, createdAt: { $lt: cutoff } },
+        {
+          status: FileStatus.PENDING,
+          originalSource: null,
+          createdAt: { $lt: cutoff },
+        },
       ],
     };
   }

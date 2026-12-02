@@ -17,6 +17,7 @@ import {
 } from "@nest-boot/graphql";
 import { ParseUUIDPipe } from "@nestjs/common";
 
+import { FileStatus } from "../../enums/file-status.enum.js";
 import { CreateFileInput } from "../dtos/create-file.input.js";
 import { FileConnection } from "../dtos/file.connection.js";
 import { UpdateFileInput } from "../dtos/update-file.input.js";
@@ -46,11 +47,14 @@ export class FileResolver {
     return await this.fileService.get(workspace, id);
   }
 
-  @ResolveField(() => String)
+  @ResolveField(() => String, { nullable: true })
   async url(
     @Parent() file: File,
     @AuthWorkspace() workspace: Workspace | null,
   ) {
+    if (file.status !== FileStatus.READY) {
+      return null;
+    }
     return await this.fileService.signUrl(requireWorkspace(workspace).id, file);
   }
 

@@ -1,6 +1,10 @@
 import { isIP } from "node:net";
 
-import { BadRequestException } from "@nestjs/common";
+import {
+  BadRequestException,
+  HttpException,
+  ServiceUnavailableException,
+} from "@nestjs/common";
 
 import type { CompiledSsrfPolicy } from "../interfaces/compiled-ssrf-policy.interface.js";
 import type { ResolvedHostAddress } from "../interfaces/resolved-host-address.interface.js";
@@ -23,7 +27,7 @@ export async function resolveTargetAddress(
   lookupFn: HostLookupFn,
   ssrfPolicy: CompiledSsrfPolicy,
   signal: AbortSignal,
-  timeoutError: BadRequestException,
+  timeoutError: HttpException,
 ): Promise<ResolvedHostAddress[]> {
   throwIfSignalAborted(signal, timeoutError);
 
@@ -47,10 +51,12 @@ export async function resolveTargetAddress(
   try {
     records = await raceWithAbort(lookupFn(bareHost), signal, timeoutError);
   } catch (error) {
-    if (error instanceof BadRequestException) {
+    if (error instanceof HttpException) {
       throw error;
     }
-    throw new BadRequestException("Unable to resolve external file hostname");
+    throw new ServiceUnavailableException(
+      "Unable to resolve external file hostname",
+    );
   }
 
   if (

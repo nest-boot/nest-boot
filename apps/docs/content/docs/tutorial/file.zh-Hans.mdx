@@ -11,6 +11,8 @@ S3 参数放在 `s3` 下，显式设置优先于对应的 `S3_*` 环境变量。
 
 数据先写入 `tmp/`。服务记录正式对象的 key 后，锁定 File 行，在 S3 内复制文件，并在事务提交时将文件标记为可用。为 `tmp/` 配置桶生命周期规则。正式对象删除失败时，定时任务会根据数据库记录重试。
 
+提交 S3 表单后，将带签名的 `resourceUrl` 作为 `originalSource` 调用 `createFile`，也可以直接提交第三方 HTTP(S) URL。运行 `nb queue start --queue file --queue schedule`，客户端轮询 `file(id: $id) { status url }` 直到返回 `READY` 或 `FAILED`。文件就绪后即可获取签名地址。
+
 ```graphql
 mutation CreateUploads($input: [TemporaryFileUploadInput!]!) {
   createTemporaryFileUploads(input: $input) {

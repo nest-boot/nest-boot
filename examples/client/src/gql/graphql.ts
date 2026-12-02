@@ -810,10 +810,11 @@ export type File = {
   isUsed: Scalars["Boolean"]["output"];
   lastModifiedAt?: Maybe<Scalars["DateTime"]["output"]>;
   lastModifiedBy?: Maybe<WorkspaceMember>;
-  mimeType: Scalars["String"]["output"];
-  size: Scalars["Int"]["output"];
+  mimeType?: Maybe<Scalars["String"]["output"]>;
+  size?: Maybe<Scalars["Int"]["output"]>;
+  status: FileStatus;
   updatedAt: Scalars["DateTime"]["output"];
-  url: Scalars["String"]["output"];
+  url?: Maybe<Scalars["String"]["output"]>;
 };
 
 export type FileConnection = {
@@ -850,6 +851,15 @@ export const FileOrderField = {
 
 export type FileOrderField =
   (typeof FileOrderField)[keyof typeof FileOrderField];
+export const FileStatus = {
+  DELETING: "DELETING",
+  FAILED: "FAILED",
+  PENDING: "PENDING",
+  PROCESSING: "PROCESSING",
+  READY: "READY",
+} as const;
+
+export type FileStatus = (typeof FileStatus)[keyof typeof FileStatus];
 export type HasCustomFields = {
   customField?: Maybe<CustomField>;
   customFields: Array<Maybe<CustomField>>;
@@ -4044,13 +4054,26 @@ export type GetWorkspaceApiKeysQuery = {
   };
 };
 
-export type CreateMarkdownImageMutationVariables = Exact<{
+export type CreateWorkspaceFileMutationVariables = Exact<{
   input: CreateFileInput;
 }>;
 
-export type CreateMarkdownImageMutation = {
+export type CreateWorkspaceFileMutation = {
   __typename?: "Mutation";
-  createFile: { __typename?: "File"; url: string };
+  createFile: { __typename?: "File"; id: string };
+};
+
+export type FileImportStatusQueryVariables = Exact<{
+  id: Scalars["ID"]["input"];
+}>;
+
+export type FileImportStatusQuery = {
+  __typename?: "Query";
+  file?: {
+    __typename?: "File";
+    status: FileStatus;
+    url?: string | null;
+  } | null;
 };
 
 export type WorkspaceFilesQueryVariables = Exact<{
@@ -4068,9 +4091,9 @@ export type WorkspaceFilesQuery = {
         __typename?: "File";
         id: string;
         filename: string;
-        url: string;
-        mimeType: string;
-        size: number;
+        url?: string | null;
+        mimeType?: string | null;
+        size?: number | null;
         alt?: string | null;
         isUsed: boolean;
       };
@@ -4081,15 +4104,6 @@ export type WorkspaceFilesQuery = {
       endCursor?: string | null;
     };
   };
-};
-
-export type SaveWorkspaceFileMutationVariables = Exact<{
-  input: CreateFileInput;
-}>;
-
-export type SaveWorkspaceFileMutation = {
-  __typename?: "Mutation";
-  createFile: { __typename?: "File"; id: string };
 };
 
 export type UpdateWorkspaceFileMutationVariables = Exact<{
@@ -4175,7 +4189,7 @@ export type IssueCommentsQuery = {
                 __typename?: "File";
                 id: string;
                 filename: string;
-                url: string;
+                url?: string | null;
               };
             }>;
           };
@@ -4236,7 +4250,7 @@ export type IssueAttachmentsQuery = {
           __typename?: "File";
           id: string;
           filename: string;
-          url: string;
+          url?: string | null;
         };
       }>;
       pageInfo: {
@@ -11091,13 +11105,13 @@ export const GetWorkspaceApiKeysDocument = {
   GetWorkspaceApiKeysQuery,
   GetWorkspaceApiKeysQueryVariables
 >;
-export const CreateMarkdownImageDocument = {
+export const CreateWorkspaceFileDocument = {
   kind: "Document",
   definitions: [
     {
       kind: "OperationDefinition",
       operation: "mutation",
-      name: { kind: "Name", value: "CreateMarkdownImage" },
+      name: { kind: "Name", value: "CreateWorkspaceFile" },
       variableDefinitions: [
         {
           kind: "VariableDefinition",
@@ -11133,6 +11147,55 @@ export const CreateMarkdownImageDocument = {
             selectionSet: {
               kind: "SelectionSet",
               selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  CreateWorkspaceFileMutation,
+  CreateWorkspaceFileMutationVariables
+>;
+export const FileImportStatusDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "query",
+      name: { kind: "Name", value: "FileImportStatus" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: { kind: "Variable", name: { kind: "Name", value: "id" } },
+          type: {
+            kind: "NonNullType",
+            type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "file" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "id" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "id" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "status" } },
                 { kind: "Field", name: { kind: "Name", value: "url" } },
               ],
             },
@@ -11142,8 +11205,8 @@ export const CreateMarkdownImageDocument = {
     },
   ],
 } as unknown as DocumentNode<
-  CreateMarkdownImageMutation,
-  CreateMarkdownImageMutationVariables
+  FileImportStatusQuery,
+  FileImportStatusQueryVariables
 >;
 export const WorkspaceFilesDocument = {
   kind: "Document",
@@ -11270,60 +11333,6 @@ export const WorkspaceFilesDocument = {
     },
   ],
 } as unknown as DocumentNode<WorkspaceFilesQuery, WorkspaceFilesQueryVariables>;
-export const SaveWorkspaceFileDocument = {
-  kind: "Document",
-  definitions: [
-    {
-      kind: "OperationDefinition",
-      operation: "mutation",
-      name: { kind: "Name", value: "SaveWorkspaceFile" },
-      variableDefinitions: [
-        {
-          kind: "VariableDefinition",
-          variable: {
-            kind: "Variable",
-            name: { kind: "Name", value: "input" },
-          },
-          type: {
-            kind: "NonNullType",
-            type: {
-              kind: "NamedType",
-              name: { kind: "Name", value: "CreateFileInput" },
-            },
-          },
-        },
-      ],
-      selectionSet: {
-        kind: "SelectionSet",
-        selections: [
-          {
-            kind: "Field",
-            name: { kind: "Name", value: "createFile" },
-            arguments: [
-              {
-                kind: "Argument",
-                name: { kind: "Name", value: "input" },
-                value: {
-                  kind: "Variable",
-                  name: { kind: "Name", value: "input" },
-                },
-              },
-            ],
-            selectionSet: {
-              kind: "SelectionSet",
-              selections: [
-                { kind: "Field", name: { kind: "Name", value: "id" } },
-              ],
-            },
-          },
-        ],
-      },
-    },
-  ],
-} as unknown as DocumentNode<
-  SaveWorkspaceFileMutation,
-  SaveWorkspaceFileMutationVariables
->;
 export const UpdateWorkspaceFileDocument = {
   kind: "Document",
   definitions: [

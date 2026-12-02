@@ -16,6 +16,14 @@ FileModule.forRoot({
 
 `upload.expiresIn` controls the temporary form and preview link lifetime in seconds. `upload.timeout` sets the server-side upload timeout in milliseconds. `upload.ssrf` configures external URL fetches. Signed download links use `download.expiresIn`.
 
+## Asynchronous GraphQL imports
+
+`createFile(input: { originalSource, filename })` accepts a signed temporary URL or an external HTTP(S) URL and returns a file ID with status `PENDING`. Run the `file` worker with `nb queue start --queue file`. Register ScheduleModule and run the `schedule` worker for recovery and retention. All processes must share a database, bucket and Redis queue prefix.
+
+Poll `file(id: $id) { status url }` in the same workspace. The worker marks the file `PROCESSING` while staging and copying. A successful copy publishes `READY` and enables the signed URL. Invalid sources and exhausted retries leave a queryable `FAILED` file. Delete it or submit a new import. Only ready files appear in lists and can be attached to other resources.
+
+The database stores the import source until completion or deletion. Redis jobs contain only the file ID. A scheduled scan redelivers outstanding imports if dispatch was interrupted. Conditional create grants require inspecting source metadata before accepting the request. The worker verifies the staged object again before publishing. The external source is fetched once.
+
 ## Server-side uploads
 
 `ManagedFileService` accepts a new File with its workspace set. Start stream and external URL imports outside business transactions. The slow transfer and source inspection finish before the database write. An already-staged, signed temporary URL can also be promoted inside the transaction that creates its owner.

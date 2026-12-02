@@ -10,6 +10,8 @@ import {
   FileStorageService,
   ManagedFileService,
 } from "../../src/index.js";
+import { FileQueue } from "../../src/queues/file.queue.js";
+import { FileImportService } from "../../src/services/file-import.service.js";
 import {
   DELETE_FILE_OBJECT,
   PREPARE_FILE_UPLOAD,
@@ -27,12 +29,15 @@ it("checks conditional create permissions against the inspected file before rese
     const workspace = em.create(Workspace, { name: "Documents" });
     await em.flush();
     const storage = new FileStorageService({ s3: { bucket: "test" } });
-    const managed = new ManagedFileService(storage);
+
+    const queue = Object.create(FileQueue.prototype) as FileQueue;
+    vi.spyOn(queue, "enqueue").mockResolvedValue(undefined as never);
+    const imports = new FileImportService(storage, queue);
     const service = new FileService(
       em,
       new AuthContext(em, {}),
       storage,
-      managed,
+      imports,
     );
     const copy = vi.fn(() => Promise.resolve());
     const upload = {
@@ -73,7 +78,13 @@ it("checks conditional create permissions against the inspected file before rese
           },
         ]),
       );
-      expect((await service.create(workspace, input)).status).toBe(
+      const file = await service.create(workspace, input);
+      expect(file.status).toBe(FileStatus.PENDING);
+      expect(copy).not.toHaveBeenCalled();
+      expect(queue.enqueue).toHaveBeenCalledWith(file.id);
+      vi.mocked(storage[PREPARE_FILE_UPLOAD]).mockResolvedValue(upload);
+      await imports.process(em.fork(), file.id, true);
+      expect((await em.fork().findOneOrFail(File, file.id)).status).toBe(
         FileStatus.READY,
       );
       expect(copy).toHaveBeenCalledOnce();
@@ -110,11 +121,14 @@ it("isolates file queries, edits and signed links across workspaces until retent
       .mockResolvedValue("/signed");
     const remove = vi.spyOn(storage, DELETE_FILE_OBJECT).mockResolvedValue();
     const managed = new ManagedFileService(storage);
+    const queue = Object.create(FileQueue.prototype) as FileQueue;
+    vi.spyOn(queue, "enqueue").mockResolvedValue(undefined as never);
+    const imports = new FileImportService(storage, queue);
     const files = new FileService(
       em,
       new AuthContext(em, {}),
       storage,
-      managed,
+      imports,
     );
     const resolver = new FileResolver(files);
     await RequestContext.run(new RequestContext({ type: "test" }), async () => {
@@ -163,6 +177,100 @@ it("isolates file queries, edits and signed links across workspaces until retent
       expect(remove).toHaveBeenCalledExactlyOnceWith(file.storageKey);
       expect(await em.count(File, {}, { filters: false })).toBe(0);
     });
+  } finally {
+    await orm.close();
+  }
+});
+
+it("recovers a missed dispatch, retries transient failures, and never republishes a deleted file", async () => {
+  const orm = await MikroORM.init({
+    dbName: "memory://",
+    ...createFileMapping(),
+  });
+  try {
+    const em = orm.em.fork();
+    await em.execute("create role authenticated nologin");
+    await em.execute("create role anonymous nologin");
+    await orm.schema.create();
+    const workspace = em.create(Workspace, { name: "Imports" });
+    await em.flush();
+    const storage = new FileStorageService({ s3: { bucket: "test" } });
+    const queue = Object.create(FileQueue.prototype) as FileQueue;
+    const enqueue = vi
+      .spyOn(queue, "enqueue")
+      .mockRejectedValueOnce(new Error("Redis unavailable"));
+    const imports = new FileImportService(storage, queue);
+    const ability = new AuthAbility([{ action: "manage", subject: File }]);
+    const newFile = () =>
+      em.create(
+        File,
+        { workspace, filename: "photo.png", status: FileStatus.PENDING },
+        { persist: false },
+      );
+    const url = "https://example.com/photo.png";
+    const file = await imports.submit(em, newFile(), url, ability);
+    expect(file.status).toBe(FileStatus.PENDING);
+    const read = (id: string) =>
+      em.fork().findOneOrFail(File, id, { filters: false });
+    expect((await read(file.id)).originalSource).toBe(url);
+    const copy = vi.fn(() => Promise.resolve());
+    const upload = {
+      id: file.id,
+      key: "files/photo.png",
+      contentType: "image/png",
+      size: 24,
+      copy,
+    };
+    const prepare = vi.spyOn(storage, PREPARE_FILE_UPLOAD);
+    // Advancing the clock lets the outbox scan pick up the committed but undispatched row.
+    vi.spyOn(Date, "now").mockReturnValueOnce(Date.now() + 120_000);
+    enqueue.mockResolvedValue({ getState: async () => "waiting" } as Awaited<
+      ReturnType<FileQueue["enqueue"]>
+    >);
+    await imports.reconcile(em.fork());
+    expect(enqueue).toHaveBeenNthCalledWith(2, file.id);
+    prepare.mockResolvedValue(upload);
+    copy.mockRejectedValueOnce(new Error("S3 unavailable"));
+    await expect(imports.process(em.fork(), file.id, false)).rejects.toThrow(
+      "File import attempt failed",
+    );
+    expect(await read(file.id)).toMatchObject({
+      status: FileStatus.PROCESSING,
+      storageKey: upload.key,
+      originalSource: url,
+    });
+    await imports.process(em.fork(), file.id, true);
+    await imports.process(em.fork(), file.id, true);
+    expect(copy).toHaveBeenCalledTimes(2);
+    expect(await read(file.id)).toMatchObject({
+      status: FileStatus.READY,
+      originalSource: null,
+    });
+
+    const failed = await imports.submit(em, newFile(), url, ability);
+    prepare.mockRejectedValueOnce(new Error("Remote server unavailable"));
+    await expect(imports.process(em.fork(), failed.id, true)).rejects.toThrow(
+      "File import failed",
+    );
+    expect(await read(failed.id)).toMatchObject({
+      status: FileStatus.FAILED,
+      originalSource: null,
+    });
+    const deleting = await imports.submit(em, newFile(), url, ability);
+    prepare.mockImplementationOnce(async () => {
+      await em
+        .fork()
+        .nativeUpdate(
+          File,
+          { id: deleting.id },
+          { status: FileStatus.DELETING, originalSource: null },
+          { filters: false },
+        );
+      return upload;
+    });
+    await imports.process(em.fork(), deleting.id, true);
+    expect(copy).toHaveBeenCalledTimes(2);
+    expect((await read(deleting.id)).status).toBe(FileStatus.DELETING);
   } finally {
     await orm.close();
   }

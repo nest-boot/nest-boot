@@ -1,4 +1,4 @@
-import { BadRequestException } from "@nestjs/common";
+import { type HttpException } from "@nestjs/common";
 
 import { abortException } from "./abort-exception.util.js";
 
@@ -12,7 +12,7 @@ import { abortException } from "./abort-exception.util.js";
 export async function raceWithAbort<T>(
   promise: Promise<T>,
   signal: AbortSignal,
-  timeoutError: BadRequestException,
+  timeoutError: HttpException,
 ): Promise<T> {
   if (signal.aborted) {
     promise.catch(() => undefined);

@@ -16,6 +16,7 @@ import { FieldSet } from "@/components/ui/field";
 import { useAbility } from "@/contexts/ability-context";
 import { graphql } from "@/gql";
 import { useTemporaryFileUpload } from "@/lib/upload-temporary-file";
+import { useCreateFile } from "../components/use-create-file";
 import { ConnectionNavigation } from "../components/connection-navigation";
 import {
   formValue,
@@ -43,13 +44,6 @@ const filesQuery = graphql(`
         hasNextPage
         endCursor
       }
-    }
-  }
-`);
-const createFile = graphql(`
-  mutation SaveWorkspaceFile($input: CreateFileInput!) {
-    createFile(input: $input) {
-      id
     }
   }
 `);
@@ -191,15 +185,18 @@ function WorkspaceFiles() {
                 <div className="min-w-0 space-y-1">
                   <a
                     className="wrap-anywhere underline"
-                    href={node.url}
+                    href={node.url ?? undefined}
                     target="_blank"
                     rel="noreferrer"
                   >
                     {node.filename}
                   </a>
                   <p className="text-muted-foreground text-sm">
-                    {node.mimeType} · {sizeFormat.format(node.size / 1000)} ·{" "}
-                    {node.isUsed ? t("in_use") : t("unused")}
+                    {node.mimeType} ·{" "}
+                    {node.size == null
+                      ? null
+                      : sizeFormat.format(node.size / 1000)}{" "}
+                    · {node.isUsed ? t("in_use") : t("unused")}
                   </p>
                 </div>
                 <div className="flex gap-1">
@@ -245,7 +242,7 @@ function FileForm({
   const workspace = useSelectedWorkspaceContext();
   const context = workspaceRequest(workspace.slug);
   const upload = useTemporaryFileUpload();
-  const [create] = useMutation(createFile, { context });
+  const create = useCreateFile();
   const [update] = useMutation(updateFile, { context });
   const { pending, failed, submit } = useFormRequest();
 
@@ -265,11 +262,7 @@ function FileForm({
             if (!(source instanceof File) || !source.name)
               throw new Error("No file selected");
             const originalSource = await upload(source);
-            await create({
-              variables: {
-                input: { originalSource, filename: source.name, alt },
-              },
-            });
+            await create({ originalSource, filename: source.name, alt });
           }
           await saved();
         })

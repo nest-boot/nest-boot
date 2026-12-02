@@ -1,17 +1,17 @@
-import { BadRequestException } from "@nestjs/common";
+import { BadRequestException, type HttpException } from "@nestjs/common";
 
 /**
- * Maps an aborted signal into the appropriate `BadRequestException`.
+ * Maps an aborted signal into the appropriate HTTP exception.
  * @param signal - Aborted signal.
  * @param timeoutError - Deadline timeout exception.
  * @param fallbackMessage - Message used for caller-initiated aborts.
- * @returns Normalized `BadRequestException`.
+ * @returns Normalized HTTP exception.
  */
 export function abortException(
   signal: AbortSignal,
-  timeoutError: BadRequestException,
+  timeoutError: HttpException,
   fallbackMessage = "Failed to fetch external file URL",
-): BadRequestException {
+): HttpException {
   if (signal.reason === timeoutError) {
     return timeoutError;
   }

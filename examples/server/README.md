@@ -43,7 +43,7 @@ Use `files(first: ...)` and `file(id: ...)` to browse the workspace file library
 Select `File.isUsed` to check for references, or pass `used: false` to list unused files.
 `updateFile` changes the filename or alternative text. `deleteFile` sets the file status to `deleting` and returns the file ID once the transaction commits. Deleted files immediately disappear from file lists and attachments. Markdown serves missing images at `/api/files/404`.
 Request roles can only update active files. Deleting a workspace sets its files’ workspace foreign keys to null. The hourly queue worker deletes marked and orphaned files from S3, along with pending uploads abandoned for 24 hours. After S3 confirms deletion, the worker deletes the file row and PostgreSQL cascades the deletion to its references. Failed cleanup is retried. Previously issued download links can still serve the object until they expire or cleanup succeeds.
-Create the file first, then insert its `File.url` into the Issue description or Comment body.
+Wait for `file(id) { status url }` to return `READY`, then insert its signed URL into the Issue description or Comment body.
 Saving Markdown verifies the workspace file and records its unsigned download address and file reference in the same transaction.
 The example uses the default workspace-scoped `File` and `FileReference` entities from `@nest-boot/file`.
 `FileModule.forFeature` registers Issue and Comment in their respective domain modules.
@@ -255,14 +255,14 @@ who archived or trashed the issue. Projects also expose `trashedBy`.
 Restoring a resource clears its lifecycle timestamps and actor references.
 Removing an acting member clears their references and retains the timestamps.
 
-Run the schedule worker alongside the API to purge expired records hourly.
+Run the file and schedule workers alongside the API to import files, dispatch outstanding imports and purge expired records.
 It uses the Redis connection configured in `REDIS_URL`.
 
 ```bash
-pnpm --filter @nest-boot/example-server command queue start --queue schedule
+pnpm --filter @nest-boot/example-server command queue start --queue file --queue schedule
 ```
 
-For a compiled deployment, run `node dist/cli.js queue start --queue schedule`.
+For a compiled deployment, run `node dist/cli.js queue start --queue file --queue schedule`.
 Set `SCHEDULE_QUEUE_PREFIX` to a distinct value for each example deployment
 that shares the same Redis database.
 

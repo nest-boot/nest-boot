@@ -1375,6 +1375,9 @@ importers:
       '@nest-boot/jwt':
         specifier: workspace:^
         version: link:../jwt
+      '@nest-boot/queue':
+        specifier: workspace:^
+        version: link:../queue
       '@nest-boot/request-context':
         specifier: workspace:^
         version: link:../request-context
@@ -1420,6 +1423,9 @@ importers:
       '@vitest/coverage-v8':
         specifier: ^5.1.2
         version: 5.1.2
+      bullmq:
+        specifier: ^6.3.12
+        version: 6.3.12
       eslint:
         specifier: ^9.39.3
         version: 9.39.3

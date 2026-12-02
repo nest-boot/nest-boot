@@ -5,7 +5,10 @@ import {
 } from "node:http";
 import { request as httpsRequest } from "node:https";
 
-import { BadRequestException } from "@nestjs/common";
+import {
+  type HttpException,
+  ServiceUnavailableException,
+} from "@nestjs/common";
 
 import type { ResolvedHostAddress } from "../interfaces/resolved-host-address.interface.js";
 import { abortException } from "./abort-exception.util.js";
@@ -24,7 +27,7 @@ export function sendPinnedGetRequest(
   pinned: ResolvedHostAddress[],
   timeoutMs: number,
   signal: AbortSignal,
-  timeoutError: BadRequestException,
+  timeoutError: HttpException,
 ): Promise<IncomingMessage> {
   const requestFn = url.protocol === "https:" ? httpsRequest : httpRequest;
   const primary = pinned[0];
@@ -71,14 +74,18 @@ export function sendPinnedGetRequest(
       fail(
         signal.aborted
           ? abortException(signal, timeoutError)
-          : new BadRequestException("Failed to fetch external file URL"),
+          : new ServiceUnavailableException(
+              "Failed to fetch external file URL",
+            ),
       );
     });
     req.once("close", () => {
       fail(
         signal.aborted
           ? abortException(signal, timeoutError)
-          : new BadRequestException("Failed to fetch external file URL"),
+          : new ServiceUnavailableException(
+              "Failed to fetch external file URL",
+            ),
       );
     });
     req.end();

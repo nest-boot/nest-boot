@@ -2333,7 +2333,24 @@
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
-          "nullable": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "original_source": {
+          "name": "original_source",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
           "unique": false,
           "length": null,
           "precision": null,
@@ -2350,7 +2367,7 @@
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
-          "nullable": false,
+          "nullable": true,
           "unique": false,
           "length": null,
           "precision": null,
@@ -2375,7 +2392,7 @@
           "default": "'pending'",
           "comment": null,
           "collation": null,
-          "enumItems": ["pending", "ready", "deleting"],
+          "enumItems": ["pending", "processing", "failed", "ready", "deleting"],
           "mappedType": "enum"
         },
         "storage_key": {
@@ -2384,7 +2401,7 @@
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
-          "nullable": false,
+          "nullable": true,
           "unique": true,
           "length": null,
           "precision": null,
@@ -2476,8 +2493,8 @@
       "checks": [
         {
           "name": "file_status_check",
-          "expression": "\"status\" in ('pending', 'ready', 'deleting')",
-          "definition": "check (\"status\" in ('pending', 'ready', 'deleting'))",
+          "expression": "\"status\" in ('pending', 'processing', 'failed', 'ready', 'deleting')",
+          "definition": "check (\"status\" in ('pending', 'processing', 'failed', 'ready', 'deleting'))",
           "columnName": "status"
         }
       ],

@@ -11,6 +11,8 @@ Browser uploads use `createTemporaryFileUploads`. For Node.js streams and buffer
 
 Uploads go to `tmp/` before acquiring a File row lock. The service records the permanent key, copies the staged object within S3 and marks the File ready. Configure a bucket lifecycle rule for `tmp/`. The retention worker retries failed deletions using the recorded key.
 
+After submitting the S3 form, call `createFile` with its signed `resourceUrl` as `originalSource`. External HTTP(S) URLs are also accepted. Run `nb queue start --queue file --queue schedule` and poll `file(id: $id) { status url }` until `READY` or `FAILED`. The signed URL becomes available at `READY`.
+
 ```graphql
 mutation CreateUploads($input: [TemporaryFileUploadInput!]!) {
   createTemporaryFileUploads(input: $input) {

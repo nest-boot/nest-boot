@@ -2,7 +2,12 @@ import { basename } from "node:path";
 
 import { EntityManager, LockMode, ref, wrap } from "@mikro-orm/core";
 import type { SqlEntityManager } from "@mikro-orm/sql";
-import { AuthContext, authorize, Workspace } from "@nest-boot/auth";
+import {
+  AuthContext,
+  authorize,
+  getAuthAbility,
+  Workspace,
+} from "@nest-boot/auth";
 import {
   ConnectionManager,
   type ConnectionResult,
@@ -16,8 +21,8 @@ import {
 
 import { FileStatus } from "../../enums/file-status.enum.js";
 import type { FileReferenceOwner } from "../../interfaces/file-reference-owner.interface.js";
+import { FileImportService } from "../../services/file-import.service.js";
 import { FileStorageService } from "../../services/file-storage.service.js";
-import { ManagedFileService } from "../../services/managed-file.service.js";
 import type { CreateFileInput } from "../dtos/create-file.input.js";
 import { FileConnection } from "../dtos/file.connection.js";
 import type { UpdateFileInput } from "../dtos/update-file.input.js";
@@ -33,7 +38,7 @@ export class FileService {
     private readonly em: EntityManager,
     private readonly authContext: AuthContext,
     private readonly fileStorageService: FileStorageService,
-    private readonly managedFileService: ManagedFileService,
+    private readonly fileImportService: FileImportService,
   ) {}
 
   async list(
@@ -87,10 +92,15 @@ export class FileService {
   async get(workspace: Workspace | null, id: string) {
     const current = requireWorkspace(workspace);
     authorize("read", File);
-    const file = await this.em.findOne(File, {
-      id,
-      workspace: current.id,
-    });
+    const file = await this.em.findOne(
+      File,
+      {
+        id,
+        workspace: current.id,
+        status: { $ne: FileStatus.DELETING },
+      },
+      { filters: { activeFile: false } },
+    );
     if (file) {
       authorize("read", file);
     }
@@ -121,7 +131,8 @@ export class FileService {
     authorize("read", File);
     if (
       file.workspace?.id !== workspaceId ||
-      file.status !== FileStatus.READY
+      file.status !== FileStatus.READY ||
+      !file.storageKey
     ) {
       throw new NotFoundException("File not found");
     }
@@ -160,17 +171,12 @@ export class FileService {
     file.alt = input.alt ?? null;
     const name =
       input.filename ?? (filename.success ? filename.data : undefined);
-    if (name !== undefined) {
-      file.filename = name;
-    }
-    return await this.managedFileService.uploadFileFromUrl(
+    file.filename = name ?? file.id;
+    return await this.fileImportService.submit(
       this.em,
       file,
       input.originalSource,
-      {},
-      (candidate) => {
-        authorize("create", candidate);
-      },
+      getAuthAbility(),
     );
   }
 
@@ -200,9 +206,20 @@ export class FileService {
     const current = requireWorkspace(workspace);
     authorize("delete", File);
     return await this.em.transactional(async (em) => {
-      const file = await this.findForWrite(em, current.id, id);
+      const file = await em.findOne(
+        File,
+        { id, workspace: current.id, status: { $ne: FileStatus.DELETING } },
+        {
+          filters: { activeFile: false },
+          lockMode: LockMode.PESSIMISTIC_WRITE,
+        },
+      );
+      if (!file) {
+        throw new NotFoundException("File not found");
+      }
       authorize("delete", file);
       file.status = FileStatus.DELETING;
+      file.originalSource = null;
       return file.id;
     });
   }
