@@ -30,6 +30,7 @@ export function createTestWorkspaceMember(): WorkspaceMember {
   return Object.assign(persistedEntity(new WorkspaceMember()), {
     id: "member-1",
     roles: ["member"],
+    type: "USER" as const,
     status: "ACTIVE" as const,
     workspace: {
       id: "workspace-1",
@@ -81,7 +82,13 @@ export function createWorkspaceServices(
           : data,
       ),
     ),
-    create: vi.fn((Entity, data) => Object.assign(new Entity(), data)),
+    create: vi.fn((Entity, data) => {
+      const entity = Object.assign(new Entity(), data);
+      if (entity instanceof WorkspaceMember && entity.type === undefined) {
+        entity.type = entity.user ? "USER" : "SERVICE_ACCOUNT";
+      }
+      return entity;
+    }),
     find: vi.fn(),
     findOne: vi.fn(),
     populate: vi.fn().mockImplementation((entity) => Promise.resolve(entity)),

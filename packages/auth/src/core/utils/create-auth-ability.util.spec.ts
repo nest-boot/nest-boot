@@ -210,6 +210,7 @@ describe("permission ability builders", () => {
     const workspace = Object.assign(new Workspace(), { id: "workspace-1" });
     const member = Object.assign(new WorkspaceMember(), {
       id: "member-1",
+      type: "USER" as const,
       workspace,
     });
     const ability = createAuthAbility(
@@ -224,6 +225,7 @@ describe("permission ability builders", () => {
     );
     const other = Object.assign(new WorkspaceMember(), {
       id: "member-2",
+      type: "USER" as const,
       workspace,
     });
     expect(ability.can("write", member)).toBe(true);
@@ -260,6 +262,7 @@ describe("permission ability builders", () => {
     (action) => {
       const workspace = Object.assign(new Workspace(), { id: "workspace-1" });
       const userWorkspaceMember = Object.assign(new WorkspaceMember(), {
+        type: "USER" as const,
         workspace,
       });
       const serviceAccount = Object.assign(new WorkspaceMember(), {

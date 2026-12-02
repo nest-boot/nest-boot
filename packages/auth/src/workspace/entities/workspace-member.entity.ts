@@ -1,6 +1,5 @@
 import { type Opt, type Ref, t } from "@mikro-orm/core";
 import {
-  Check,
   Entity,
   Enum,
   Index,
@@ -42,11 +41,6 @@ import { Workspace } from "./workspace.entity.js";
     },
   ],
 })
-@Check<typeof WorkspaceMember>({
-  name: "workspace_member_type_user_check",
-  expression: (columns) =>
-    `("${columns.type}" = 'USER' AND "${columns.user}" IS NOT NULL) OR ("${columns.type}" = 'SERVICE_ACCOUNT' AND "${columns.user}" IS NULL)`,
-})
 @Unique({ properties: ["user", "workspace"] })
 @Index({ properties: ["createdAt"] })
 @Index({ properties: ["user"] })
@@ -78,8 +72,16 @@ export class WorkspaceMember extends BaseEntity {
 
   /** Whether this member represents a login user or a service account. */
   @Field(() => WorkspaceMemberType)
-  @Enum({ items: () => WorkspaceMemberType, default: WorkspaceMemberType.USER })
-  type: Opt<AuthWorkspaceMemberType> = WorkspaceMemberType.USER;
+  @Enum({
+    items: () => WorkspaceMemberType,
+    generated: (columns) =>
+      `(case when "${columns.user}" is null then 'SERVICE_ACCOUNT' else 'USER' end) stored`,
+    onCreate: (member: Partial<WorkspaceMember>) =>
+      member.user
+        ? WorkspaceMemberType.USER
+        : WorkspaceMemberType.SERVICE_ACCOUNT,
+  })
+  type!: Opt<AuthWorkspaceMemberType>;
 
   /** WorkspaceMember lifecycle status. */
   @Field(() => WorkspaceMemberStatus)

@@ -158,12 +158,12 @@ describe("Auth name search through real connection queries", () => {
     const other = em.create(Workspace, { name: "Other", slug: "other" });
     const member = em.create(WorkspaceMember, {
       name: "Shared Deployment",
-      type: "SERVICE_ACCOUNT",
+      user: null,
       workspace,
     });
     const hidden = em.create(WorkspaceMember, {
       name: "Shared Deployment",
-      type: "SERVICE_ACCOUNT",
+      user: null,
       workspace: other,
     });
     await em.persist([workspace, other, member, hidden]).flush();
