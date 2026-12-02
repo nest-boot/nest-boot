@@ -605,10 +605,8 @@ export class FileStorageService {
         "Storage download expiry must be between 1 and 604800 seconds",
       );
     }
-    if (
-      !this.isObjectKey(key) ||
-      this.downloadOptions.resolveContentType?.(key) === null
-    ) {
+    const url = this.getFileDownloadUrl(key);
+    if (this.downloadOptions.resolveContentType?.(key) === null) {
       throw new BadRequestException("Invalid storage download key");
     }
 
@@ -625,14 +623,26 @@ export class FileStorageService {
       },
     );
     const query = new URLSearchParams({ token });
-    return `${this.downloadOrigin}${this.downloadRoutePrefix()}${encodeStoragePath(key)}?${query.toString()}`;
+    return `${url}?${query.toString()}`;
+  }
+
+  /**
+   * Formats a stable link to the download controller without an access token.
+   * @param key - Canonical object key relative to the storage root.
+   * @returns The configured download address for storing a file reference.
+   */
+  getFileDownloadUrl(key: string): string {
+    if (!this.isObjectKey(key)) {
+      throw new BadRequestException("Invalid storage download key");
+    }
+    return `${this.downloadOrigin}${this.downloadRoutePrefix()}${encodeStoragePath(key)}`;
   }
 
   /**
    * @returns Unsigned download URL that responds with an empty HTTP 404.
    */
   get missingFileDownloadUrl(): string {
-    return `${this.downloadOrigin}${this.downloadRoutePrefix()}${MISSING_FILE_DOWNLOAD_SEGMENT}`;
+    return this.getFileDownloadUrl(MISSING_FILE_DOWNLOAD_SEGMENT);
   }
 
   /**

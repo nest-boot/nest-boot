@@ -8,15 +8,13 @@ import { visit } from 'unist-util-visit';
 import { uuidIdSchema } from '../schemas/uuid-id.schema.js';
 
 const markdown = remark().use(remarkGfm);
-const imageExtensions = new Map([
-  ['image/png', 'png'],
-  ['image/jpeg', 'jpg'],
-  ['image/gif', 'gif'],
-  ['image/webp', 'webp'],
-  ['image/avif', 'avif'],
+const imageTypes = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/gif',
+  'image/webp',
+  'image/avif',
 ]);
-const storedReference = 'file:';
-const fileMarker = '#file=';
 
 @Injectable()
 export class FileMarkdownService {
@@ -32,77 +30,18 @@ export class FileMarkdownService {
   ): Promise<{ markdown: string; fileIds: string[] }> {
     const fileIds = new Set<string>();
     const saved = await this.rewriteMarkdownImages(value, async (urls) => {
-      const references = new Map<string, { id: string; key?: string }>();
-      const staged = new Map<string, string>();
+      const files = await this.resolveImages(workspaceId, urls, em);
       const replacements = new Map<string, string>();
-
-      for (const url of urls) {
-        if (url === this.fileStorageService.missingFileDownloadUrl) {
-          continue;
+      for (const [url, file] of files) {
+        if (file) {
+          fileIds.add(file.id);
         }
-        if (url.startsWith(storedReference)) {
-          references.set(url, {
-            id: url.slice(storedReference.length).toLowerCase(),
-          });
-          continue;
-        }
-        const [source, id] = url.split(fileMarker);
-        const key =
-          source.startsWith('/') || id !== undefined
-            ? this.fileStorageService.parseFileDownloadUrl(source)
-            : undefined;
-        if (key !== undefined) {
-          references.set(url, { id: id?.toLowerCase() ?? '', key });
-          continue;
-        }
-        const parsed = URL.parse(url);
-        if (parsed && (await this.fileStorageService.isTemporaryFile(url))) {
-          const mimeType = parsed.searchParams.get('response-content-type');
-          const extension = mimeType && imageExtensions.get(mimeType);
-          if (!extension) {
-            throw new BadRequestException('Choose a supported image to upload');
-          }
-          staged.set(url, extension);
-        }
-      }
-
-      const ids = [...new Set([...references.values()].map(({ id }) => id))];
-      if (ids.some((id) => !uuidIdSchema.safeParse(id).success)) {
-        throw new BadRequestException('Invalid image file reference');
-      }
-      const existing = new Map(
-        (await this.fileService.findAttachments(workspaceId, ids, em)).map(
-          (file) => [file.id, file],
-        ),
-      );
-      for (const [url, { id, key }] of references) {
-        const file = existing.get(id);
-        if (!file) {
-          replacements.set(url, this.fileStorageService.missingFileDownloadUrl);
-          continue;
-        }
-        if (
-          !imageExtensions.has(file.mimeType) ||
-          (key !== undefined && key !== file.storageKey)
-        ) {
-          throw new BadRequestException(
-            'Image file is unavailable in this workspace',
-          );
-        }
-        fileIds.add(id);
-        replacements.set(url, `${storedReference}${id}`);
-      }
-
-      for (const [url, extension] of staged) {
-        const file = await this.fileService.storeFromUrl(
-          em,
-          workspaceId,
-          { originalSource: url },
-
-          { extension, allowedMimeTypes: [...imageExtensions.keys()] },
+        replacements.set(
+          url,
+          file
+            ? this.fileStorageService.getFileDownloadUrl(file.storageKey)
+            : this.fileStorageService.missingFileDownloadUrl,
         );
-        fileIds.add(file.id);
-        replacements.set(url, `${storedReference}${file.id}`);
       }
       return replacements;
     });
@@ -116,24 +55,81 @@ export class FileMarkdownService {
 
   async sign(workspaceId: string, value: string): Promise<string> {
     return await this.rewriteMarkdownImages(value, async (urls) => {
-      const ids = urls
-        .filter((url) => url.startsWith(storedReference))
-        .map((url) => url.slice(storedReference.length))
-        .filter((id) => uuidIdSchema.safeParse(id).success);
-      const files = await this.fileService.findAttachments(workspaceId, ids);
-      const byId = new Map(files.map((file) => [file.id, file]));
+      const files = await this.resolveImages(workspaceId, urls);
       return new Map(
         await Promise.all(
-          ids.map(async (id) => {
-            const file = byId.get(id);
-            const url = file
-              ? await this.fileService.signUrl(workspaceId, file)
-              : this.fileStorageService.missingFileDownloadUrl;
-            return [`${storedReference}${id}`, url] as const;
-          }),
+          Array.from(
+            files,
+            async ([url, file]) =>
+              [
+                url,
+                file
+                  ? await this.fileService.signUrl(workspaceId, file)
+                  : this.fileStorageService.missingFileDownloadUrl,
+              ] as const,
+          ),
         ),
       );
     });
+  }
+
+  private async resolveImages(
+    workspaceId: string,
+    urls: string[],
+    em?: EntityManager,
+  ) {
+    const references = new Map<string, { id: string; key?: string }>();
+    for (const url of urls) {
+      if (url === this.fileStorageService.missingFileDownloadUrl) {
+        continue;
+      }
+      // Previously stored Markdown used file:<uuid>. The next edit normalizes it.
+      const legacy = url.startsWith('file:');
+      const key = this.fileStorageService.parseFileDownloadUrl(url);
+      if (!legacy && !(key && this.isManagedUrl(url, key))) {
+        if (em && (await this.fileStorageService.isTemporaryFile(url))) {
+          throw new BadRequestException(
+            'Create the file before referencing it in Markdown',
+          );
+        }
+        continue;
+      }
+      const filename = key?.slice(key.lastIndexOf('/') + 1);
+      const id = uuidIdSchema.safeParse(
+        legacy ? url.slice(5) : filename?.split('.')[0],
+      );
+      if (!id.success) {
+        throw new BadRequestException('Invalid image file reference');
+      }
+      references.set(url, { id: id.data.toLowerCase(), key });
+    }
+    const ids = [...new Set(Array.from(references.values(), ({ id }) => id))];
+    const files = await this.fileService.findAttachments(workspaceId, ids, em);
+    const byId = new Map(files.map((file) => [file.id, file]));
+    return new Map(
+      Array.from(references, ([url, { id, key }]) => {
+        const file = byId.get(id);
+        if (
+          file &&
+          (!imageTypes.has(file.mimeType) ||
+            (key !== undefined && key !== file.storageKey))
+        ) {
+          throw new BadRequestException(
+            'Image file is unavailable in this workspace',
+          );
+        }
+        return [url, file] as const;
+      }),
+    );
+  }
+
+  private isManagedUrl(url: string, key: string): boolean {
+    if (url.startsWith('/')) {
+      return true;
+    }
+    const canonical = this.fileStorageService.getFileDownloadUrl(key);
+    const origin = process.env.APP_URL ?? 'http://localhost:3000';
+    return URL.parse(url)?.origin === URL.parse(canonical, origin)?.origin;
   }
 
   private async rewriteMarkdownImages(

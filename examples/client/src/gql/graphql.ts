@@ -4044,6 +4044,15 @@ export type GetWorkspaceApiKeysQuery = {
   };
 };
 
+export type CreateMarkdownImageMutationVariables = Exact<{
+  input: CreateFileInput;
+}>;
+
+export type CreateMarkdownImageMutation = {
+  __typename?: "Mutation";
+  createFile: { __typename?: "File"; url: string };
+};
+
 export type WorkspaceFilesQueryVariables = Exact<{
   after?: InputMaybe<Scalars["String"]["input"]>;
   used?: InputMaybe<Scalars["Boolean"]["input"]>;
@@ -11081,6 +11090,60 @@ export const GetWorkspaceApiKeysDocument = {
 } as unknown as DocumentNode<
   GetWorkspaceApiKeysQuery,
   GetWorkspaceApiKeysQueryVariables
+>;
+export const CreateMarkdownImageDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "CreateMarkdownImage" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "input" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "NamedType",
+              name: { kind: "Name", value: "CreateFileInput" },
+            },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "createFile" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "input" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "input" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "url" } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  CreateMarkdownImageMutation,
+  CreateMarkdownImageMutationVariables
 >;
 export const WorkspaceFilesDocument = {
   kind: "Document",

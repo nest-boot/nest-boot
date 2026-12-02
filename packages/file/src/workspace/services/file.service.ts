@@ -16,7 +16,6 @@ import {
 
 import { FileStatus } from "../../enums/file-status.enum.js";
 import type { FileReferenceOwner } from "../../interfaces/file-reference-owner.interface.js";
-import type { UploadFileFromUrlOptions } from "../../interfaces/upload-file-from-url-options.interface.js";
 import { FileStorageService } from "../../services/file-storage.service.js";
 import { ManagedFileService } from "../../services/managed-file.service.js";
 import type { CreateFileInput } from "../dtos/create-file.input.js";
@@ -143,7 +142,36 @@ export class FileService {
 
   async create(workspace: Workspace | null, input: CreateFileInput) {
     const { id } = requireWorkspace(workspace);
-    return await this.storeFromUrl(this.em, id, input);
+    authorize("create", File);
+    const sourceName = basename(
+      URL.parse(input.originalSource)?.pathname ?? "",
+    );
+    let filename = filenameSchema.safeParse(sourceName);
+    try {
+      filename = filenameSchema.safeParse(decodeURIComponent(sourceName));
+    } catch {
+      // Keep the original path segment when it has invalid percent encoding.
+    }
+    const file = new File();
+    file.workspace = ref(Workspace, id);
+    file.createdBy = this.auditActor;
+    file.lastModifiedAt = new Date();
+    file.lastModifiedBy = file.createdBy;
+    file.alt = input.alt ?? null;
+    const name =
+      input.filename ?? (filename.success ? filename.data : undefined);
+    if (name !== undefined) {
+      file.filename = name;
+    }
+    return await this.managedFileService.uploadFileFromUrl(
+      this.em,
+      file,
+      input.originalSource,
+      {},
+      (candidate) => {
+        authorize("create", candidate);
+      },
+    );
   }
 
   async update(
@@ -177,44 +205,6 @@ export class FileService {
       file.status = FileStatus.DELETING;
       return file.id;
     });
-  }
-
-  async storeFromUrl(
-    em: EntityManager,
-    workspaceId: string,
-    input: CreateFileInput,
-    options?: UploadFileFromUrlOptions,
-  ): Promise<File> {
-    authorize("create", File);
-    const sourceName = basename(
-      URL.parse(input.originalSource)?.pathname ?? "",
-    );
-    let filename = filenameSchema.safeParse(sourceName);
-    try {
-      filename = filenameSchema.safeParse(decodeURIComponent(sourceName));
-    } catch {
-      // Keep the original path segment when it has invalid percent encoding.
-    }
-    const file = new File();
-    file.workspace = ref(Workspace, workspaceId);
-    file.createdBy = this.auditActor;
-    file.lastModifiedAt = new Date();
-    file.lastModifiedBy = file.createdBy;
-    file.alt = input.alt ?? null;
-    const name =
-      input.filename ?? (filename.success ? filename.data : undefined);
-    if (name !== undefined) {
-      file.filename = name;
-    }
-    return await this.managedFileService.uploadFileFromUrl(
-      em,
-      file,
-      input.originalSource,
-      options,
-      (candidate) => {
-        authorize("create", candidate);
-      },
-    );
   }
 
   private get auditActor() {

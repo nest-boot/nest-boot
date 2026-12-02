@@ -4849,7 +4849,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     },
   );
 
-  it('retains and eventually removes the destination when an issue write rolls back after copying', async () => {
+  it('rejects a staged image without creating a File when saving an issue', async () => {
     const owner = await createAuthenticatedUser('Pending attachment');
     const workspace = await createWorkspace(
       owner,
@@ -4884,45 +4884,17 @@ describe('Server application PostgreSQL integration (e2e)', () => {
             stateId: state.id,
             priority: 0,
             description: `![file](${staged.resourceUrl})`,
-            customFields: [{ key: 'undefined_field', value: 'test' }],
           },
         },
       },
     );
     expect(rejected.body.errors).toHaveLength(1);
-    const pending = await migrationOrm.em.execute<
-      { id: string; storage_key: string }[]
-    >(
-      "select id, storage_key from file where workspace_id = ? and status = 'pending'",
-      [workspace.id],
-    );
-    expect(pending).toHaveLength(1);
-    const [file] = pending;
-    expect(imageFixtures.has(`/example-uploads/${file.storage_key}`)).toBe(
-      true,
-    );
-    const hidden = await gql('query ($id:ID!) {file(id:$id){id}}', {
-      ...scope,
-      variables: { id: file.id },
-    });
-    expectNoGraphQLErrors(hidden);
-    expect(hidden.body.data.file).toBeNull();
-    await runRetentionSchedules(['FileRetentionScheduler.purgeDeletedFiles']);
-    expect(imageFixtures.has(`/example-uploads/${file.storage_key}`)).toBe(
-      true,
-    );
-    await migrationOrm.em.execute(
-      "update file set created_at = now() - interval '25 hours' where id = ?",
-      [file.id],
-    );
-    await runRetentionSchedules(['FileRetentionScheduler.purgeDeletedFiles']);
-    expect(imageFixtures.has(`/example-uploads/${file.storage_key}`)).toBe(
-      false,
-    );
+    expect(rejected.body.errors[0].message).toContain('Create the file');
     expect(
-      await migrationOrm.em.execute('select id from file where id = ?', [
-        file.id,
-      ]),
+      await migrationOrm.em.execute(
+        'select id from file where workspace_id = ?',
+        [workspace.id],
+      ),
     ).toEqual([]);
   });
 
@@ -4974,7 +4946,16 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     temporaryImageTokens.set(fixturePath, storageProof?.value ?? '');
     imageFixtures.set(fixturePath, image);
 
-    const body = `![Screenshot](${upload.resourceUrl})\n`;
+    const createImage = async (imageScope: typeof scope) => {
+      const result = await gql(
+        'mutation ($source: String!) { createFile(input: {originalSource: $source, filename: "screenshot.png"}) { id url } }',
+        { ...imageScope, variables: { source: upload.resourceUrl } },
+      );
+      expectNoGraphQLErrors(result);
+      return result.body.data.createFile as { id: string; url: string };
+    };
+    const firstImage = await createImage(scope);
+    const body = `![Screenshot](${firstImage.url})\n`;
     const createIssueMutation =
       'mutation ($input: CreateIssueInput!) { createIssue(input: $input) { id description } }';
     const creation = await gql(createIssueMutation, {
@@ -4996,7 +4977,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       /\]\((\/api\/files\/[^\s)]+)\)/.exec(managedDescription)?.[1] ?? '';
     const downloadPath = new URL(link, baseUrl).pathname;
     expect(downloadPath).toMatch(
-      /^\/api\/files\/files\/\d{4}\/\d{2}\/\d{2}\/.+\.png$/,
+      /^\/api\/files\/files\/\d{4}\/\d{2}\/\d{2}\/.+\.PNG$/,
     );
     const storagePath = downloadPath.replace(
       '/api/files/',
@@ -5009,8 +4990,8 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expect(fileId).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
     );
-    expect(basename(storagePath)).toBe(`${fileId}.png`);
-    expect(description).toContain(`![Screenshot](file:${fileId})`);
+    expect(basename(storagePath)).toBe(`${fileId}.PNG`);
+    expect(description).toBe(`![Screenshot](${downloadPath})\n`);
     const fileQuery =
       'query ($id: ID!) { file(id: $id) { id filename mimeType size url isUsed } }';
     const invalidFile = await gql(fileQuery, {
@@ -5185,7 +5166,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
         ...scope,
         variables: {
           id: issueId,
-          description: `${managedDescription}\n![Second](${upload.resourceUrl})`,
+          description: `${managedDescription}\n![Second](${(await createImage(scope)).url})`,
         },
       }),
     );
@@ -5347,7 +5328,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       'Other image workspace',
     );
     await request(baseUrl)
-      .get(downloadPath.replace(/\.png$/, '.jpg'))
+      .get(downloadPath.replace(/\.png$/i, '.jpg'))
       .query({ token: sessionToken })
       .expect(401);
     await request(baseUrl)
@@ -5385,7 +5366,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
           title: 'Second attachment',
           stateId: otherState.id,
           priority: 0,
-          description: body,
+          description: `![Screenshot](${(await createImage(otherScope)).url})\n`,
         },
       },
     });

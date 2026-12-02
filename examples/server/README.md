@@ -43,17 +43,15 @@ Use `files(first: ...)` and `file(id: ...)` to browse the workspace file library
 Select `File.isUsed` to check for references, or pass `used: false` to list unused files.
 `updateFile` changes the filename or alternative text. `deleteFile` sets the file status to `deleting` and returns the file ID once the transaction commits. Deleted files immediately disappear from file lists and attachments. Markdown serves missing images at `/api/files/404`.
 Request roles can only update active files. Deleting a workspace sets its files’ workspace foreign keys to null. The hourly queue worker deletes marked and orphaned files from S3, along with pending uploads abandoned for 24 hours. After S3 confirms deletion, the worker deletes the file row and PostgreSQL cascades the deletion to its references. Failed cleanup is retried. Previously issued download links can still serve the object until they expire or cleanup succeeds.
-Include `![Screenshot](resourceUrl)` in the `description` passed to
-`createIssue` or `updateIssue` to promote a temporary upload automatically.
-Use the `File.url` returned by GraphQL or `![Screenshot](file:<id>)` to reuse an
-existing workspace image. Comment bodies support the same references.
+Create the file first, then insert its `File.url` into the Issue description or Comment body.
+Saving Markdown verifies the workspace file and records its unsigned download address and file reference in the same transaction.
 The example uses the default workspace-scoped `File` and `FileReference` entities from `@nest-boot/file`.
 `FileModule.forFeature` registers Issue and Comment in their respective domain modules.
 Use `Issue.files(first: ...)` or `Comment.files(first: ...)` to page through
 the files referenced by that resource's Markdown.
 
 The file ID is the UUIDv7 in the permanent Storage key
-`files/YYYY/MM/DD/<id>.<ext>`. The database stores this ID in Markdown. GraphQL resolves
+`files/YYYY/MM/DD/<id>.<ext>`. Markdown stores the download address without its query or fragment. GraphQL resolves
 `File.url`, `Issue.description` and `Comment.body` with 24-hour JWT download URLs at
 `/api/files/*?token=…` for authorized images in the selected workspace.
 The links are relative to the frontend origin. Vite proxies `/api` to NestJS

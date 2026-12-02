@@ -104,7 +104,7 @@ test("deletes used and unused workspace files", async ({ page }) => {
   await page.getByLabel("Title", { exact: true }).fill("Image checklist");
   await page.getByLabel("Insert image").setInputFiles(png);
   await expect(page.getByLabel("Description", { exact: true })).toHaveValue(
-    /!\[checklist\.png\]/,
+    /!\[checklist\.png\]\(<\/api\/files\/.+\?token=.+>\)/,
   );
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await page.getByRole("link", { name: "Image checklist" }).click();
