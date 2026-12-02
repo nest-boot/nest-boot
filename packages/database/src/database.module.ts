@@ -11,10 +11,15 @@ import {
   Logger,
   Module,
   OnModuleInit,
+  Optional,
 } from "@nestjs/common";
+import { DiscoveryModule } from "@nestjs/core";
 
 import { databaseCommands } from "./commands/index.js";
-import { MODULE_OPTIONS_TOKEN } from "./database.constants.js";
+import {
+  DATABASE_FEATURE_REGISTRATION,
+  MODULE_OPTIONS_TOKEN,
+} from "./database.constants.js";
 import { DatabaseHealthIndicator } from "./database.health-indicator.js";
 import {
   ASYNC_OPTIONS_TYPE,
@@ -22,12 +27,14 @@ import {
   ConfigurableModuleClass,
   OPTIONS_TYPE,
 } from "./database.module-definition.js";
-import { DatabaseEntitiesModule } from "./database-entities.module.js";
-import { DatabaseEntityRegistry } from "./database-entity-registry.js";
-import { DatabaseEntityRegistryModule } from "./database-entity-registry.module.js";
+import { DatabaseFeatureRegistry } from "./database-feature.registry.js";
+import { DatabaseFeatureHostModule } from "./database-feature-host.module.js";
 import { DatabaseOptionsHostModule } from "./database-options-host.module.js";
-import type { DatabaseFeatureOptions } from "./interfaces/database-feature-options.interface.js";
+import type { DatabaseFeatureRegistration } from "./interfaces/database-feature-registration.interface.js";
+import type { DatabaseModuleFeatureAsyncOptions } from "./interfaces/database-module-feature-async-options.interface.js";
+import type { DatabaseModuleFeatureOptions } from "./interfaces/database-module-feature-options.interface.js";
 import type { DatabaseModuleOptions } from "./types/database-module-options.type.js";
+import { createRepositoryProviders } from "./utils/create-repository-providers.util.js";
 import { getDatabaseConfig } from "./utils/get-database-config.util.js";
 import { hasExplicitConnectionTarget } from "./utils/has-explicit-connection-target.util.js";
 import { loadDefaultConfig } from "./utils/load-default-config.util.js";
@@ -45,8 +52,9 @@ import { loadDefaultConfig } from "./utils/load-default-config.util.js";
  */
 @Global()
 @Module({
-  imports: [RequestContextModule],
+  imports: [RequestContextModule, DiscoveryModule],
   providers: [
+    DatabaseFeatureRegistry,
     DatabaseHealthIndicator,
     ...databaseCommands,
     {
@@ -55,7 +63,11 @@ import { loadDefaultConfig } from "./utils/load-default-config.util.js";
       useFactory: (options?: DatabaseModuleOptions) => options ?? {},
     },
   ],
-  exports: [MODULE_OPTIONS_TOKEN, DatabaseHealthIndicator],
+  exports: [
+    MODULE_OPTIONS_TOKEN,
+    DatabaseHealthIndicator,
+    DatabaseFeatureRegistry,
+  ],
 })
 export class DatabaseModule
   extends ConfigurableModuleClass
@@ -108,17 +120,26 @@ export class DatabaseModule
     };
   }
 
+  private static createFeatureHostModule() {
+    class HostModule extends DatabaseFeatureHostModule {}
+    Module({})(HostModule);
+    Object.defineProperty(HostModule, "name", {
+      value: DatabaseFeatureHostModule.name,
+    });
+    return HostModule;
+  }
+
   private static createRootModule(
     optionsModule: DynamicModule,
     driver?: DatabaseModuleOptions["driver"],
   ) {
     return BaseDatabaseModule.forRootAsync({
       driver,
-      imports: [optionsModule, DatabaseEntityRegistryModule],
-      inject: [BASE_MODULE_OPTIONS_TOKEN, DatabaseEntityRegistry],
+      imports: [optionsModule],
+      inject: [BASE_MODULE_OPTIONS_TOKEN, DatabaseFeatureRegistry],
       useFactory: async (
         options: DatabaseModuleOptions,
-        registry: DatabaseEntityRegistry,
+        registry: DatabaseFeatureRegistry,
       ) => {
         const ormOptions = { ...options };
         delete ormOptions.session;
@@ -169,31 +190,37 @@ export class DatabaseModule
           resolvedOptions.entitiesTs = options.entities;
         }
 
-        const mappings = resolvedOptions.autoLoadEntities
-          ? await registry.getMappings(options.contextName)
-          : [];
-        const contributed = mappings.flatMap((mapping) => mapping.entities);
-        const hooks = mappings.flatMap(
-          ({ discovery }) => discovery?.afterDiscovered ?? [],
+        const features = await registry.resolve(options.contextName);
+        const hooks = features.flatMap(({ discovery }) =>
+          discovery?.afterDiscovered ? [discovery] : [],
         );
-        if (hooks.length) {
-          const discovery = resolvedOptions.discovery;
+        if (hooks.length > 0) {
+          const rootDiscovery = resolvedOptions.discovery;
           resolvedOptions.discovery = {
-            ...discovery,
+            ...rootDiscovery,
             async afterDiscovered(metadata, platform) {
               for (const hook of hooks) {
-                await hook(metadata, platform);
+                await hook.afterDiscovered?.(metadata, platform);
               }
-              await discovery?.afterDiscovered?.(metadata, platform);
+              await rootDiscovery?.afterDiscovered?.call(
+                this,
+                metadata,
+                platform,
+              );
             },
           };
         }
-        resolvedOptions.entities = [
-          ...new Set([...(resolvedOptions.entities ?? []), ...contributed]),
-        ];
-        resolvedOptions.entitiesTs = [
-          ...new Set([...(resolvedOptions.entitiesTs ?? []), ...contributed]),
-        ];
+        if (resolvedOptions.autoLoadEntities) {
+          const contributed = features.flatMap(
+            (feature) => feature.entities ?? [],
+          );
+          resolvedOptions.entities = [
+            ...new Set([...(resolvedOptions.entities ?? []), ...contributed]),
+          ];
+          resolvedOptions.entitiesTs = [
+            ...new Set([...(resolvedOptions.entitiesTs ?? []), ...contributed]),
+          ];
+        }
         return resolvedOptions;
       },
     });
@@ -205,6 +232,7 @@ export class DatabaseModule
    * @param options - Nest Boot configuration, including the session factory
    */
   constructor(
+    @Inject(MikroORM)
     private readonly orm: MikroORM,
     @Inject(MODULE_OPTIONS_TOKEN)
     private readonly options: DatabaseModuleOptions = {},
@@ -213,21 +241,78 @@ export class DatabaseModule
   }
 
   /**
-   * Registers entity classes for use in the given module scope.
-   * @param args - forFeature arguments (entity classes, options)
-   * @returns Dynamic module configuration
+   * Registers synchronous feature entities, optional discovery hooks, and entity repositories.
+   * @param options - Synchronous feature registration options.
+   * @returns Dynamic module contributing the feature and exporting its repositories.
    */
-  static forFeature(...args: Parameters<typeof BaseDatabaseModule.forFeature>) {
-    return BaseDatabaseModule.forFeature(...args);
+  static forFeature(options: DatabaseModuleFeatureOptions): DynamicModule {
+    const { contextName, ...feature } = options;
+    const repositoryProviders = createRepositoryProviders(
+      feature.entities ?? [],
+      contextName,
+    );
+    const registration: DatabaseFeatureRegistration = {
+      contextName: contextName ?? "default",
+      resolve: () => feature,
+    };
+
+    return {
+      module: this.createFeatureHostModule(),
+      providers: [
+        { provide: DATABASE_FEATURE_REGISTRATION, useValue: registration },
+        ...repositoryProviders,
+      ],
+      exports: repositoryProviders,
+    };
   }
 
   /**
-   * Registers feature entities from asynchronous configuration before ORM initialization.
-   * @param options - Feature configuration imports and an entity factory.
-   * @returns Module contributing entities to the configured database.
+   * Registers feature entities and optional discovery hooks from asynchronous configuration before ORM initialization.
+   * @param options - Asynchronous feature registration options.
+   * @returns Dynamic module contributing the deferred feature registration.
    */
-  static forFeatureAsync(options: DatabaseFeatureOptions): DynamicModule {
-    return DatabaseEntitiesModule.register(options);
+  static forFeatureAsync(
+    options: DatabaseModuleFeatureAsyncOptions,
+  ): DynamicModule {
+    class FeatureFactoryHost {
+      private readonly args: unknown[];
+
+      constructor(...args: unknown[]) {
+        this.args = args;
+      }
+
+      create() {
+        return options.useFactory(...this.args);
+      }
+    }
+
+    // Nest resolves factory parameters through the feature's imports before ORM initialization.
+    for (const [index, dependency] of (options.inject ?? []).entries()) {
+      const isOptionalObject =
+        typeof dependency === "object" && "token" in dependency;
+      Inject(isOptionalObject ? dependency.token : dependency)(
+        FeatureFactoryHost,
+        undefined,
+        index,
+      );
+      if (isOptionalObject && dependency.optional) {
+        Optional()(FeatureFactoryHost, undefined, index);
+      }
+    }
+
+    const registration: DatabaseFeatureRegistration = {
+      contextName: options.contextName ?? "default",
+      resolve: async (moduleRef) =>
+        await (await moduleRef.create(FeatureFactoryHost)).create(),
+    };
+
+    return {
+      module: this.createFeatureHostModule(),
+      imports: options.imports,
+      providers: [
+        { provide: DATABASE_FEATURE_REGISTRATION, useValue: registration },
+      ],
+    };
   }
 
   /**

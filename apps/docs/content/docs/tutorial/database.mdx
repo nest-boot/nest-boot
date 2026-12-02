@@ -121,18 +121,20 @@ Schema updates also support `--safe` and `--no-drop-tables`.
 accept `--seed SeederName`. `database create` creates the configured database.
 
 `DatabaseModule` enables `autoLoadEntities` by default and collects business entities
-registered through `forFeature()`:
+registered through `forFeature({ entities })`:
 
 ```typescript
-@Module({ imports: [DatabaseModule.forFeature([Post])] })
+@Module({ imports: [DatabaseModule.forFeature({ entities: [Post] })] })
 export class PostModule {}
 ```
 
-Framework features can select entities before ORM initialization with
-`forFeatureAsync({ imports, inject, useFactory })`. Its factory must depend only on
+Both `forFeature()` and `forFeatureAsync({ imports, inject, useFactory })` accept
+object options (`{ entities, discovery }`), allowing modules to contribute an
+optional MikroORM `discovery.afterDiscovered` hook that runs before the application's hook.
+`forFeatureAsync()` resolves before ORM initialization, so its factory must depend only on
 configuration services, not MikroORM or EntityManager.
-Auth and QueueApi automatically contribute their entities; applications need no manual
-registration of those packages' entity arrays.
+Auth, Jwt, QueueApi, and CustomField automatically contribute their entities; applications
+need no manual registration of those packages' entity arrays.
 
 Commands use the existing `nb` lifecycle: initialize the application, execute, then close it.
 Other application initialization hooks still run, sharing configuration and infrastructure

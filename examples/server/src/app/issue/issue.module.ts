@@ -15,7 +15,7 @@ import { IssueService } from './services/issue.service.js';
 
 @Module({
   imports: [
-    DatabaseModule.forFeature([Issue, IssueSequence]),
+    DatabaseModule.forFeature({ entities: [Issue, IssueSequence] }),
     CustomFieldModule.forFeature([Issue]),
     FileModule.forFeature([Issue]),
     WorkflowStateModule,

@@ -7,7 +7,7 @@ import { WorkspaceStatesResolver } from './resolvers/workspace-states.resolver.j
 import { WorkflowStateService } from './services/workflow-state.service.js';
 
 @Module({
-  imports: [DatabaseModule.forFeature([WorkflowState])],
+  imports: [DatabaseModule.forFeature({ entities: [WorkflowState] })],
   providers: [
     WorkflowStateService,
     WorkspaceStatesResolver,

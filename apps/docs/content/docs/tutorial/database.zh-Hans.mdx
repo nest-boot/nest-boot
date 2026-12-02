@@ -115,16 +115,18 @@ pnpm exec nb database seeder run --class DemoSeeder
 删除并重建 schema；`database migration fresh` 删除 schema 后重新应用所有迁移。
 两种 fresh 命令均支持 `--seed SeederName`。`database create` 创建配置的数据库。
 
-`DatabaseModule` 默认启用 `autoLoadEntities`，收集业务模块通过 `forFeature()` 注册的实体：
+`DatabaseModule` 默认启用 `autoLoadEntities`，收集业务模块通过 `forFeature({ entities })` 注册的实体：
 
 ```typescript
-@Module({ imports: [DatabaseModule.forFeature([Post])] })
+@Module({ imports: [DatabaseModule.forFeature({ entities: [Post] })] })
 export class PostModule {}
 ```
 
-框架功能可通过 `forFeatureAsync({ imports, inject, useFactory })` 在 ORM 初始化前
-根据配置决定实体。工厂只能依赖配置服务，不应依赖 MikroORM 或 EntityManager。
-Auth 与 QueueApi 会自动注册自身实体，应用无需手动导入它们的实体数组。
+`forFeature()` 与 `forFeatureAsync({ imports, inject, useFactory })` 统一采用对象参数
+（`{ entities, discovery }`），允许模块一并注册在应用钩子之前执行的 MikroORM
+`discovery.afterDiscovered` 钩子。`forFeatureAsync()` 在 ORM 初始化前求值，其工厂只能依赖配置服务，
+不应依赖 MikroORM 或 EntityManager。
+Auth、Jwt、QueueApi 与 CustomField 会自动注册自身实体，应用无需手动导入它们的实体数组。
 
 命令遵循现有 `nb` 生命周期：初始化应用、执行命令、关闭应用。应用的其他模块初始化钩子
 仍会运行，CLI 和 HTTP 使用相同的配置与基础设施。

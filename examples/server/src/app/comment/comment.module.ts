@@ -11,7 +11,7 @@ import { CommentService } from './services/comment.service.js';
 
 @Module({
   imports: [
-    DatabaseModule.forFeature([Comment]),
+    DatabaseModule.forFeature({ entities: [Comment] }),
     FileModule.forFeature([Comment]),
     IssueModule,
   ],

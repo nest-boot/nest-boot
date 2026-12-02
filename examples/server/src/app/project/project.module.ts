@@ -9,7 +9,7 @@ import { ProjectService } from './services/project.service.js';
 
 @Module({
   imports: [
-    DatabaseModule.forFeature([Project]),
+    DatabaseModule.forFeature({ entities: [Project] }),
     CustomFieldModule.forFeature([Project]),
   ],
   providers: [ProjectService, ProjectResolver, ProjectRetentionScheduler],
