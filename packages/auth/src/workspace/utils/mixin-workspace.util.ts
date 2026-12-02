@@ -1,22 +1,28 @@
 import type { EntityCtor, Ref } from "@mikro-orm/core";
-import { type BaseEntity, mixinTenant } from "@nest-boot/database";
+import {
+  type BaseEntity,
+  mixinTenant,
+  type MixinTenantPropertyOptions,
+} from "@nest-boot/database";
 
 import { Workspace } from "../entities/workspace.entity.js";
 import type { MixinWorkspaceOptions } from "../interfaces/mixin-workspace-options.interface.js";
 import type { WithWorkspace } from "../interfaces/with-workspace.interface.js";
 
-type WorkspaceMixinFields<TPolicy> = false extends TPolicy
-  ? { workspace: Ref<Workspace> }
-  : WithWorkspace;
+type WorkspaceMixinFields<TPolicy, TNullable> = true extends TNullable
+  ? WithWorkspace<true>
+  : false extends TPolicy
+    ? { workspace: Ref<Workspace> }
+    : WithWorkspace;
 
 const DEFAULT_WORKSPACE_VARIABLE = "app.auth.workspace.id";
 
 const mixinCache = new WeakMap<EntityCtor<BaseEntity>, EntityCtor<object>>();
 
 /**
- * Adds a required `workspace: Opt<Ref<Workspace>>` relation, composite unique
- * `(workspace, id)` constraint, and native PostgreSQL RLS policy scoped to
- * `app.auth.workspace.id` on top of `base`.
+ * Adds a `workspace` relation (`Opt<Ref<Workspace>>` by default, or `Ref<Workspace> | null`
+ * when `property.nullable` is `true`), composite unique `(workspace, id)` constraint, and
+ * native PostgreSQL RLS policy scoped to `app.auth.workspace.id` on top of `base`.
  * @param base - The `BaseEntity` subclass to extend.
  * @param options - Optional property overrides, decorators, and RLS policy toggle.
  * @returns An abstract entity class extending `base` with workspace scoping.
@@ -24,10 +30,17 @@ const mixinCache = new WeakMap<EntityCtor<BaseEntity>, EntityCtor<object>>();
 export function mixinWorkspace<
   TBase extends EntityCtor<BaseEntity>,
   TPolicy extends boolean | undefined = undefined,
+  TNullable extends boolean | undefined = undefined,
 >(
   base: TBase,
-  options?: MixinWorkspaceOptions & { policy?: TPolicy },
-): EntityCtor<InstanceType<TBase> & WorkspaceMixinFields<TPolicy>> {
+  options?: MixinWorkspaceOptions<TNullable> & { policy?: TPolicy } & ([
+      TNullable,
+    ] extends [never]
+      ? unknown
+      : [TNullable] extends [true]
+        ? { property: { nullable: true } }
+        : unknown),
+): EntityCtor<InstanceType<TBase> & WorkspaceMixinFields<TPolicy, TNullable>> {
   const hasCustomOptions =
     options !== undefined &&
     (options.property !== undefined ||
@@ -38,14 +51,17 @@ export function mixinWorkspace<
     const cached = mixinCache.get(base);
     if (cached) {
       return cached as EntityCtor<
-        InstanceType<TBase> & WorkspaceMixinFields<TPolicy>
+        InstanceType<TBase> & WorkspaceMixinFields<TPolicy, TNullable>
       >;
     }
   }
 
   const created = mixinTenant(base, {
     property: {
-      ...options?.property,
+      ...(options?.property as Omit<
+        MixinTenantPropertyOptions<Workspace, "workspace">,
+        "entity" | "name"
+      >),
       entity: () => Workspace,
       name: "workspace",
     },

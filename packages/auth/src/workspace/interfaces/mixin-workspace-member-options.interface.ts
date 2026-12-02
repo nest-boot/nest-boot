@@ -3,10 +3,12 @@ import type { MixinTenantPropertyOptions } from "@nest-boot/database";
 import type { WorkspaceMember } from "../entities/workspace-member.entity.js";
 
 /** Configuration for `mixinWorkspaceMember`. */
-export interface MixinWorkspaceMemberOptions {
-  /** Optional supported `mixinTenant` property overrides for `workspaceMember` (e.g. `deleteRule`, `createForeignKeyConstraint`). */
+export interface MixinWorkspaceMemberOptions<
+  TNullable extends boolean | undefined = false | undefined,
+> {
+  /** Optional supported `mixinTenant` property overrides for `workspaceMember` (e.g. `nullable`, `deleteRule`, `createForeignKeyConstraint`). */
   property?: Omit<
-    MixinTenantPropertyOptions<WorkspaceMember, "workspaceMember">,
+    MixinTenantPropertyOptions<WorkspaceMember, "workspaceMember", TNullable>,
     "entity" | "name"
   >;
   /** Additional property decorators applied to `workspaceMember`. */

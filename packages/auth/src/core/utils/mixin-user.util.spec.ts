@@ -1,4 +1,9 @@
-import { EntitySchema, type PolicyCallback } from "@mikro-orm/core";
+import {
+  EntitySchema,
+  type Opt,
+  type PolicyCallback,
+  type Ref,
+} from "@mikro-orm/core";
 import { BaseEntity } from "@nest-boot/database";
 
 import { User } from "../entities/user.entity.js";
@@ -66,5 +71,40 @@ describe("mixinUser", () => {
   it("allows disabling the RLS policy", () => {
     const Mixed = mixinUser(BaseEntity, { policy: false });
     expect(EntitySchema.REGISTRY.get(Mixed)?.meta.policies).toEqual([]);
+    expectTypeOf<InstanceType<typeof Mixed>["user"]>().toEqualTypeOf<
+      Ref<User>
+    >();
+  });
+
+  it("supports nullable user relations and ON DELETE SET NULL when nullable is true", () => {
+    const DefaultMixed = mixinUser(BaseEntity);
+    expect(
+      EntitySchema.REGISTRY.get(DefaultMixed)?.meta.properties.user.nullable,
+    ).toBeUndefined();
+    expectTypeOf<InstanceType<typeof DefaultMixed>["user"]>().toEqualTypeOf<
+      Opt<Ref<User>>
+    >();
+
+    const NullableMixed = mixinUser(BaseEntity, {
+      property: { nullable: true, deleteRule: "set null" },
+    });
+    expect(
+      EntitySchema.REGISTRY.get(NullableMixed)?.meta.properties.user,
+    ).toMatchObject({
+      nullable: true,
+      deleteRule: "set null",
+    });
+    expectTypeOf<
+      InstanceType<typeof NullableMixed>["user"]
+    >().toEqualTypeOf<Ref<User> | null>();
+
+    expect(() =>
+      mixinUser(BaseEntity, {
+        property: {
+          // @ts-expect-error -- "set null" requires nullable: true
+          deleteRule: "set null",
+        },
+      }),
+    ).toThrow(/nullable/i);
   });
 });

@@ -1,4 +1,9 @@
-import { EntitySchema, type PolicyCallback } from "@mikro-orm/core";
+import {
+  EntitySchema,
+  type Opt,
+  type PolicyCallback,
+  type Ref,
+} from "@mikro-orm/core";
 import { BaseEntity } from "@nest-boot/database";
 
 import { WorkspaceMember } from "../entities/workspace-member.entity.js";
@@ -72,5 +77,41 @@ describe("mixinWorkspaceMember", () => {
   it("allows disabling the RLS policy", () => {
     const Mixed = mixinWorkspaceMember(BaseEntity, { policy: false });
     expect(EntitySchema.REGISTRY.get(Mixed)?.meta.policies).toEqual([]);
+    expectTypeOf<InstanceType<typeof Mixed>["workspaceMember"]>().toEqualTypeOf<
+      Ref<WorkspaceMember>
+    >();
+  });
+
+  it("supports nullable workspaceMember relations and ON DELETE SET NULL when nullable is true", () => {
+    const DefaultMixed = mixinWorkspaceMember(BaseEntity);
+    expect(
+      EntitySchema.REGISTRY.get(DefaultMixed)?.meta.properties.workspaceMember
+        .nullable,
+    ).toBeUndefined();
+    expectTypeOf<
+      InstanceType<typeof DefaultMixed>["workspaceMember"]
+    >().toEqualTypeOf<Opt<Ref<WorkspaceMember>>>();
+
+    const NullableMixed = mixinWorkspaceMember(BaseEntity, {
+      property: { nullable: true, deleteRule: "set null" },
+    });
+    expect(
+      EntitySchema.REGISTRY.get(NullableMixed)?.meta.properties.workspaceMember,
+    ).toMatchObject({
+      nullable: true,
+      deleteRule: "set null",
+    });
+    expectTypeOf<
+      InstanceType<typeof NullableMixed>["workspaceMember"]
+    >().toEqualTypeOf<Ref<WorkspaceMember> | null>();
+
+    expect(() =>
+      mixinWorkspaceMember(BaseEntity, {
+        property: {
+          // @ts-expect-error -- "set null" requires nullable: true
+          deleteRule: "set null",
+        },
+      }),
+    ).toThrow(/nullable/i);
   });
 });

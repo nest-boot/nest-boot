@@ -11,6 +11,7 @@ describe("mixinTenant database behavior", () => {
 
   const tenantA = "00000000-0000-4000-8000-000000000001";
   const tenantB = "00000000-0000-4000-8000-000000000002";
+  const ephemeralTenant = "00000000-0000-4000-8000-000000000003";
   const memberA = "00000000-0000-4000-8000-000000000011";
   const memberB = "00000000-0000-4000-8000-000000000012";
   const deletedTenant = "00000000-0000-4000-8000-000000000099";
@@ -79,6 +80,30 @@ describe("mixinTenant database behavior", () => {
     title!: string;
   }
 
+  @Entity({ tableName: "mixin_tenant_nullable" })
+  class NullableTenantItem extends mixinTenant(BaseEntity, {
+    property: {
+      entity: () => TenantOrg,
+      nullable: true,
+      deleteRule: "set null",
+    },
+  }) {
+    @Property({ type: t.string })
+    storageKey!: string;
+  }
+
+  @Entity({ tableName: "mixin_tenant_optional_no_policy" })
+  class OptionalTenantNoPolicyItem extends mixinTenant(BaseEntity, {
+    property: {
+      entity: () => TenantOrg,
+      nullable: true,
+    },
+    policy: false,
+  }) {
+    @Property({ type: t.string })
+    label!: string;
+  }
+
   beforeAll(async () => {
     orm = await MikroORM.init({
       dbName: "memory://",
@@ -88,12 +113,20 @@ describe("mixinTenant database behavior", () => {
         TenantChild,
         ComposedScopedItem,
         NoFkTenantItem,
+        NullableTenantItem,
+        OptionalTenantNoPolicyItem,
       ],
     });
     await orm.em.execute("create role authenticated nologin");
     await orm.schema.create();
     await orm.em.execute(
-      "grant select, insert, update, delete on mixin_tenant_org, mixin_tenant_item, mixin_tenant_child, mixin_tenant_composed, mixin_tenant_no_fk to authenticated",
+      "alter table mixin_tenant_org enable row level security",
+    );
+    await orm.em.execute(
+      "create policy mixin_tenant_org_all on mixin_tenant_org to authenticated using (id = nullif(current_setting('app.tenant.id', true), '')::uuid) with check (id = nullif(current_setting('app.tenant.id', true), '')::uuid)",
+    );
+    await orm.em.execute(
+      "grant select, insert, update, delete on mixin_tenant_org, mixin_tenant_item, mixin_tenant_child, mixin_tenant_composed, mixin_tenant_no_fk, mixin_tenant_nullable to authenticated",
     );
     await orm.em.execute(
       `insert into mixin_tenant_org (id, name) values ('${tenantA}', 'Org A'), ('${tenantB}', 'Org B')`,
@@ -266,5 +299,57 @@ describe("mixinTenant database behavior", () => {
         `insert into mixin_tenant_no_fk (id, org_id, title) values ('00000000-0000-4000-8000-000000000106', '${tenantA}', 'CrossOrg')`,
       ),
     ).rejects.toThrow(/row.level security/i);
+  });
+
+  it("sets nullable tenant foreign keys to null on tenant deletion and hides orphaned rows from authenticated sessions", async () => {
+    await orm.em.execute(
+      `insert into mixin_tenant_org (id, name) values ('${ephemeralTenant}', 'Ephemeral Org')`,
+    );
+
+    const emTenant = orm.em.fork({
+      session: {
+        role: "authenticated",
+        variables: { "app.tenant.id": ephemeralTenant },
+      },
+    });
+
+    const created = emTenant.create(NullableTenantItem, {
+      storageKey: "uploads/orphan-candidate.txt",
+    });
+    await emTenant.flush();
+    expect(created.tenant?.id).toBe(ephemeralTenant);
+
+    // Deleting the owning tenant under `authenticated` sets `tenant_id` to NULL via ON DELETE SET NULL.
+    const org = await emTenant.findOneOrFail(TenantOrg, ephemeralTenant);
+    await emTenant.remove(org).flush();
+
+    expect(await emTenant.find(NullableTenantItem, {})).toEqual([]);
+    expect(
+      await orm.em
+        .fork({
+          session: {
+            role: "authenticated",
+            variables: { "app.tenant.id": "" },
+          },
+        })
+        .find(NullableTenantItem, {}),
+    ).toEqual([]);
+
+    const orphaned = await orm.em
+      .fork()
+      .findOneOrFail(NullableTenantItem, created.id);
+    expect(orphaned.tenant).toBeNull();
+    expect(orphaned.storageKey).toBe("uploads/orphan-candidate.txt");
+
+    const optionalFork = orm.em.fork();
+    const withoutTenant = optionalFork.create(OptionalTenantNoPolicyItem, {
+      label: "Unscoped",
+    });
+    expect(withoutTenant.tenant).toBeNull();
+    await optionalFork.flush();
+    const reloadedOptional = await orm.em
+      .fork()
+      .findOneOrFail(OptionalTenantNoPolicyItem, withoutTenant.id);
+    expect(reloadedOptional.tenant).toBeNull();
   });
 });

@@ -30,10 +30,17 @@ const VALID_REFERENTIAL_ACTIONS = new Set<string>([
 
 let mixinSequence = 0;
 
+type TenantDeleteRule = TenantReferentialAction | "set null";
+
 type TenantPropertyValue<
   TTenant extends BaseEntity,
   TPolicy,
-> = false extends TPolicy ? Ref<TTenant> : Opt<Ref<TTenant>>;
+  TNullable,
+> = true extends TNullable
+  ? Ref<TTenant> | null
+  : false extends TPolicy
+    ? Ref<TTenant>
+    : Opt<Ref<TTenant>>;
 
 /**
  * Adds a `ManyToOne` tenant relation with session-backed UUID default, composite
@@ -47,11 +54,15 @@ export function mixinTenant<
   TTenant extends BaseEntity,
   TProperty extends string = "tenant",
   TPolicy extends boolean | TenantPolicyOptions | undefined = undefined,
+  TNullable extends boolean | undefined = undefined,
 >(
   base: TBase,
-  options: MixinTenantOptions<TTenant, TProperty> & { policy?: TPolicy },
+  options: MixinTenantOptions<TTenant, TProperty, TNullable> & {
+    policy?: TPolicy;
+  },
 ): EntityCtor<
-  InstanceType<TBase> & Record<TProperty, TenantPropertyValue<TTenant, TPolicy>>
+  InstanceType<TBase> &
+    Record<TProperty, TenantPropertyValue<TTenant, TPolicy, TNullable>>
 > {
   assertAbstractBaseEntity(base, "mixinTenant");
   if (!options?.property?.entity) {
@@ -64,6 +75,7 @@ export function mixinTenant<
   const {
     entity,
     name: rawPropertyName,
+    nullable,
     deleteRule = "cascade",
     updateRule,
     createForeignKeyConstraint,
@@ -79,18 +91,30 @@ export function mixinTenant<
     throw new TypeError("Tenant property name must not be empty");
   }
 
-  for (const [ruleName, ruleValue] of [
-    ["deleteRule", deleteRule],
-    ["updateRule", updateRule],
-  ] as const) {
-    if (
-      ruleValue !== undefined &&
-      !VALID_REFERENTIAL_ACTIONS.has(ruleValue.trim().toLowerCase())
-    ) {
+  if (nullable !== undefined && typeof nullable !== "boolean") {
+    throw new TypeError("mixinTenant property.nullable must be a boolean");
+  }
+
+  const normalizedDeleteRuleValue = deleteRule.trim().toLowerCase();
+  if (normalizedDeleteRuleValue === "set null") {
+    if (nullable !== true) {
       throw new TypeError(
-        `mixinTenant does not support ${ruleName}: '${ruleValue}'`,
+        "mixinTenant does not support deleteRule: 'set null' unless property.nullable is true",
       );
     }
+  } else if (!VALID_REFERENTIAL_ACTIONS.has(normalizedDeleteRuleValue)) {
+    throw new TypeError(
+      `mixinTenant does not support deleteRule: '${deleteRule}'`,
+    );
+  }
+
+  if (
+    updateRule !== undefined &&
+    !VALID_REFERENTIAL_ACTIONS.has(updateRule.trim().toLowerCase())
+  ) {
+    throw new TypeError(
+      `mixinTenant does not support updateRule: '${updateRule}'`,
+    );
   }
 
   const variable =
@@ -152,16 +176,15 @@ export function mixinTenant<
     variable !== undefined
       ? `(NULLIF(current_setting('${variable}'::text, true), ''::text))::uuid`
       : undefined;
-  const normalizedDeleteRule = deleteRule
-    .trim()
-    .toLowerCase() as TenantReferentialAction;
+  const normalizedDeleteRule = normalizedDeleteRuleValue as TenantDeleteRule;
   const normalizedUpdateRule =
     updateRule !== undefined
       ? (updateRule.trim().toLowerCase() as TenantReferentialAction)
       : undefined;
 
+  const className = `${base.name}WithTenant_${String(++mixinSequence)}`;
   const schema = defineEntity({
-    name: `${base.name}WithTenant_${String(++mixinSequence)}`,
+    name: className,
     abstract: true,
     extends: base,
     properties: {
@@ -179,6 +202,7 @@ export function mixinTenant<
           kind: ReferenceKind.MANY_TO_ONE,
           entity,
           ref: true,
+          ...(nullable !== undefined ? { nullable } : {}),
           deleteRule: normalizedDeleteRule,
           ...(normalizedUpdateRule !== undefined
             ? { updateRule: normalizedUpdateRule }
@@ -200,15 +224,26 @@ export function mixinTenant<
     ...(triggers ? { triggers } : {}),
   });
 
-  schema.setClass(schema.class);
-  ObjectType({ isAbstract: true })(schema.class);
-
-  for (const decorator of decorators ?? []) {
-    decorator(schema.class.prototype as object, propertyName);
+  // When `nullable: true` has no session-backed SQL default (`policy: false`), initialize
+  // the relation to `null` on new instances so omitted `em.create()` fields match `Ref<T> | null`.
+  let generatedClass: EntityCtor<object> = schema.class;
+  if (nullable === true && defaultRaw === undefined) {
+    abstract class NullableTenantMixin extends (base as EntityCtor<BaseEntity>) {
+      [propertyName]: unknown = null;
+    }
+    Object.defineProperty(NullableTenantMixin, "name", { value: className });
+    generatedClass = NullableTenantMixin;
   }
 
-  return schema.class as EntityCtor<
+  schema.setClass(generatedClass as typeof schema.class);
+  ObjectType({ isAbstract: true })(generatedClass);
+
+  for (const decorator of decorators ?? []) {
+    decorator(generatedClass.prototype as object, propertyName);
+  }
+
+  return generatedClass as EntityCtor<
     InstanceType<TBase> &
-      Record<TProperty, TenantPropertyValue<TTenant, TPolicy>>
+      Record<TProperty, TenantPropertyValue<TTenant, TPolicy, TNullable>>
   >;
 }
