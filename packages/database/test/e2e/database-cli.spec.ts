@@ -89,6 +89,28 @@ await CommandFactory.run({ module: class CliModule {}, imports: [
       });
       expect(result.stdout).toContain('create table "core_record"');
       expect(result.stdout).toContain('create table "feature_record"');
+      const initialized = spawnSync(
+        process.execPath,
+        [join(commandDirectory, "bin/nb"), "database", "migration", "init"],
+        {
+          cwd: directory,
+          encoding: "utf8",
+          timeout: 20000,
+          env: {
+            ...process.env,
+            VITEST: undefined,
+            NODE_ENV: production ? "production" : "development",
+          },
+        },
+      );
+      expect({
+        status: initialized.status,
+        output: initialized.stdout,
+        error: initialized.stderr,
+      }).toMatchObject({
+        status: 0,
+        output: `Created Migration00000000000000.${production ? "cjs" : "ts"}\n`,
+      });
       const migration = spawnSync(
         process.execPath,
         [

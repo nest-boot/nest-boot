@@ -20,6 +20,7 @@ describe("database schema commands", { timeout: 30000 }, () => {
     const output = await app.succeed("--help");
     for (const path of [
       "database create",
+      "database migration init",
       "database migration create",
       "database migration up",
       "database migration down",

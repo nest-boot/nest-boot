@@ -3,6 +3,7 @@ import { DatabaseMigrationCheckCommand } from "./database-migration-check.comman
 import { DatabaseMigrationCreateCommand } from "./database-migration-create.command.js";
 import { DatabaseMigrationDownCommand } from "./database-migration-down.command.js";
 import { DatabaseMigrationFreshCommand } from "./database-migration-fresh.command.js";
+import { DatabaseMigrationInitCommand } from "./database-migration-init.command.js";
 import { DatabaseMigrationListCommand } from "./database-migration-list.command.js";
 import { DatabaseMigrationPendingCommand } from "./database-migration-pending.command.js";
 import { DatabaseMigrationUpCommand } from "./database-migration-up.command.js";
@@ -16,6 +17,7 @@ import { DatabaseSeederRunCommand } from "./database-seeder-run.command.js";
 /** Database commands discovered by the application's CommandModule. */
 export const databaseCommands = [
   DatabaseCreateCommand,
+  DatabaseMigrationInitCommand,
   DatabaseMigrationCreateCommand,
   DatabaseMigrationUpCommand,
   DatabaseMigrationDownCommand,

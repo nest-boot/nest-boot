@@ -18,6 +18,116 @@ describe("database migration commands", { timeout: 30000 }, () => {
     await app.close();
   });
 
+  it("generates Migration00000000000000 without touching database tables and refuses to overwrite it", async () => {
+    const directory = join(app.directory, "init-migrations");
+    const output = await app.succeed(
+      "database",
+      "migration",
+      "init",
+      "--path",
+      directory,
+      "--dump",
+    );
+    expect(output).toContain("create role anonymous nologin noinherit");
+    expect(output).toContain("create role authenticated nologin noinherit");
+    expect(output).toContain(
+      "alter default privileges in schema %I grant all on tables to anonymous, authenticated",
+    );
+    expect(output).toContain("Created Migration00000000000000.js\n");
+    expect(await readdir(directory)).toEqual(["Migration00000000000000.js"]);
+    expect(
+      await readFile(join(directory, "Migration00000000000000.js"), "utf8"),
+    ).toContain("class Migration00000000000000 extends Migration");
+    expect(await app.hasTable("command_record")).toBe(false);
+    expect(await app.hasTable("mikro_orm_migrations")).toBe(false);
+
+    const duplicate = await app.run(
+      "database",
+      "migration",
+      "init",
+      "--path",
+      directory,
+    );
+    expect(duplicate.code).toBe(1);
+    expect(duplicate.output).toContain(
+      "Migration Migration00000000000000.js already exists.",
+    );
+  });
+
+  it("provisions request roles and default privileges before RLS entity migrations and rolls back cleanly", async () => {
+    await app.close();
+    app = await databaseCommandFixture({ includeProtectedEntity: true });
+
+    expect(await app.succeed("database", "migration", "init")).toBe(
+      "Created Migration00000000000000.js\n",
+    );
+    const schemaMigration = await app.generateMigration("entities");
+    expect(await app.migrationNames()).toEqual([
+      "Migration00000000000000",
+      schemaMigration,
+    ]);
+
+    expect(await app.succeed("database", "migration", "up")).toBe(
+      "Applied 2 migration(s).\n",
+    );
+
+    await app.query(
+      "insert into protected_record (title) values (?)",
+      ["visible"],
+      "authenticated",
+    );
+    const authenticatedRows = await app.query<{ title: string }>(
+      "select title from protected_record",
+      [],
+      "authenticated",
+    );
+    expect(authenticatedRows).toEqual([{ title: "visible" }]);
+
+    const anonymousRows = await app.query<{ title: string }>(
+      "select title from protected_record",
+      [],
+      "anonymous",
+    );
+    expect(anonymousRows).toEqual([]);
+
+    await app.succeed("database", "migration", "down", "--to", "0");
+    expect(await app.hasTable("protected_record")).toBe(false);
+    expect(await app.succeed("database", "migration", "list")).toBe(
+      "No executed migrations.\n",
+    );
+    expect(
+      await app.query<{ rolname: string }>(
+        "select rolname from pg_roles where rolname in ('anonymous', 'authenticated') order by rolname",
+      ),
+    ).toEqual([{ rolname: "anonymous" }, { rolname: "authenticated" }]);
+
+    expect(await app.succeed("database", "migration", "up")).toBe(
+      "Applied 2 migration(s).\n",
+    );
+    expect(await app.hasTable("protected_record")).toBe(true);
+  });
+
+  it("applies default privileges to the runtime --schema passed to migration up", async () => {
+    await app.succeed("database", "migration", "init");
+    await app.generateMigration("tenant_entities");
+    await app.succeed("database", "migration", "up", "--schema", "tenant_a");
+
+    expect(await app.hasTable("command_record", "tenant_a")).toBe(true);
+    expect(await app.hasTable("command_record", "public")).toBe(false);
+    await app.query(
+      "insert into tenant_a.command_record (name) values (?)",
+      ["scoped"],
+      "authenticated",
+    );
+    expect(
+      await app.query<{ name: string }>(
+        "select name from tenant_a.command_record",
+        [],
+        "anonymous",
+      ),
+    ).toEqual([{ name: "scoped" }]);
+  });
+
   it("generates a migration and SQL in the requested directory without creating entity tables", async () => {
     const directory = join(app.directory, "custom-migrations");
     const output = await app.succeed(

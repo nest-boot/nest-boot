@@ -31,7 +31,7 @@ import { IssueLabel } from '../../src/app/issue-label/entities/issue-label.entit
 import { IssueLabelAssignment } from '../../src/app/issue-label/entities/issue-label-assignment.entity.js';
 import { Project } from '../../src/app/project/entities/project.entity.js';
 import { WorkflowState } from '../../src/app/workflow-state/entities/workflow-state.entity.js';
-import { Migration00000000000000_Initial } from '../../src/database/migrations/Migration00000000000000_Initial.js';
+import { Migration00000000000000 } from '../../src/database/migrations/Migration00000000000000.js';
 import { Migration20261124033228_ProjectManagementSchema } from '../../src/database/migrations/Migration20261124033228_ProjectManagementSchema.js';
 
 describe('example native RLS migrations with PGlite', () => {
@@ -95,7 +95,7 @@ describe('example native RLS migrations with PGlite', () => {
         extensions: [Migrator],
         migrations: {
           migrationsList: [
-            Migration00000000000000_Initial,
+            Migration00000000000000,
             Migration20261124033228_ProjectManagementSchema,
           ],
           path: './src/database/migrations',

@@ -98,6 +98,7 @@ in `DatabaseModule.forRoot/forRootAsync`. Follow the [Command tutorial](/docs/tu
 to register `CommandModule` and the CLI entry first.
 
 ```bash
+pnpm exec nb database migration init
 pnpm exec nb database migration create --name add-posts
 pnpm exec nb database migration up
 pnpm exec nb database migration down --to 0
@@ -108,8 +109,9 @@ pnpm exec nb database seeder create DemoSeeder
 pnpm exec nb database seeder run --class DemoSeeder
 ```
 
+`database migration init` generates `Migration00000000000000` (supporting `--path`, `--dump`, and `--schema`) to provision the cluster-wide `anonymous` and `authenticated` request roles, grant membership to `current_user`, and set schema `usage` and default `ALL` privileges on future tables, functions, and sequences created by the migration role in the target schema (including runtime `--schema` overrides on `migration up`), with a no-op `down()`. Creating missing roles requires `CREATEROLE`; if an administrator provisions those roles beforehand (and grants membership to the migration and runtime connection roles), existing role settings are preserved. Because `ALL` includes `TRUNCATE` (which bypasses RLS) and routine `EXECUTE`, never expose request roles to arbitrary SQL and review `SECURITY DEFINER` functions separately.
 `database migration check` exits with status 1 when a new migration is needed, otherwise 0.
-Migration creation supports `--blank`, `--initial`, `--name`, `--path`, and `--dump`.
+`database migration create` supports `--blank`, `--initial`, `--name`, `--path`, and `--dump`.
 `up/down` support `--from`, `--to`, `--only` (comma-separated names), and `--schema`.
 
 `database schema create/update/drop` print SQL by default; pass `--run` to execute it.

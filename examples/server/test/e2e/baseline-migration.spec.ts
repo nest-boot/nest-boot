@@ -20,7 +20,7 @@ import { IssueLabel } from '../../src/app/issue-label/entities/issue-label.entit
 import { IssueLabelAssignment } from '../../src/app/issue-label/entities/issue-label-assignment.entity.js';
 import { Project } from '../../src/app/project/entities/project.entity.js';
 import { WorkflowState } from '../../src/app/workflow-state/entities/workflow-state.entity.js';
-import { Migration00000000000000_Initial } from '../../src/database/migrations/Migration00000000000000_Initial.js';
+import { Migration00000000000000 } from '../../src/database/migrations/Migration00000000000000.js';
 import { Migration20261124033228_ProjectManagementSchema } from '../../src/database/migrations/Migration20261124033228_ProjectManagementSchema.js';
 import { createDatabaseFixture } from '../postgres.fixture.js';
 
@@ -61,7 +61,7 @@ it('builds the current example schema from ordered migrations and can roll back 
   const orm = await MikroORM.init(options);
   try {
     expect((await orm.migrator.up()).map(({ name }) => name)).toEqual([
-      Migration00000000000000_Initial.name,
+      Migration00000000000000.name,
       Migration20261124033228_ProjectManagementSchema.name,
     ]);
     const identifiers = await fixture.pool.query(`
@@ -188,7 +188,7 @@ it('builds the current example schema from ordered migrations and can roll back 
       migrations: {
         ...options.migrations,
         migrationsList: [
-          Migration00000000000000_Initial,
+          Migration00000000000000,
           Migration20261124033228_ProjectManagementSchema,
         ],
       },
