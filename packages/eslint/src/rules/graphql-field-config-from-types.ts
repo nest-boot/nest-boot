@@ -57,7 +57,9 @@ export interface Options {
 
 export default createRule<
   [Options],
-  "alignFieldDecoratorWithTsType" | "removeFieldDecorator"
+  | "alignFieldDecoratorWithTsType"
+  | "missingFieldDecorator"
+  | "removeFieldDecorator"
 >({
   name: "graphql-field-config-from-types",
   meta: {
@@ -107,7 +109,9 @@ export default createRule<
     ],
     messages: {
       alignFieldDecoratorWithTsType:
-        "@Field decorator should align with the TypeScript type (type and nullable).",
+        "@Field decorator should align with the TypeScript type (type and nullable), or use @HideField() to exclude the property from the GraphQL schema.",
+      missingFieldDecorator:
+        "Add a @Field decorator aligned with the TypeScript type (type and nullable), or @HideField() to exclude the property from the GraphQL schema.",
       removeFieldDecorator:
         "Property has a @{{decoratorName}} decorator, @Field decorator should be removed.",
     },
@@ -2053,7 +2057,7 @@ export default createRule<
             ) {
               context.report({
                 node: member,
-                messageId: "alignFieldDecoratorWithTsType",
+                messageId: "missingFieldDecorator",
               });
               return;
             }
@@ -2064,7 +2068,7 @@ export default createRule<
               const customRef = typeInfo.typeReference;
               context.report({
                 node: member,
-                messageId: "alignFieldDecoratorWithTsType",
+                messageId: "missingFieldDecorator",
                 fix: (fixer) =>
                   promoteTypeImportFixes(fixer, source, [customRef]),
               });
@@ -2072,7 +2076,7 @@ export default createRule<
             }
             context.report({
               node: member,
-              messageId: "alignFieldDecoratorWithTsType",
+              messageId: "missingFieldDecorator",
               fix: (fixer) => addFieldDecorator(fixer, member, typeInfo),
             });
             return;

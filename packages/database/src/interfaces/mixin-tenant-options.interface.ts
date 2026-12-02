@@ -6,12 +6,14 @@ import type { TenantPolicyOptions } from "./tenant-policy-options.interface.js";
 export interface MixinTenantOptions<
   TTenant extends BaseEntity = BaseEntity,
   TProperty extends string = "tenant",
+  TNullable extends boolean | undefined = false | undefined,
 > {
   /**
    * Tenant `ManyToOne` configuration (`entity` specifies the `BaseEntity` tenant,
-   * `name` specifies the property name, and `createForeignKeyConstraint: false` omits the FK).
+   * `name` specifies the property name, `nullable` makes the FK nullable, and
+   * `createForeignKeyConstraint: false` omits the FK).
    */
-  property: MixinTenantPropertyOptions<TTenant, TProperty>;
+  property: MixinTenantPropertyOptions<TTenant, TProperty, TNullable>;
   /** Additional property decorators applied to the tenant property. */
   decorators?: PropertyDecorator[];
   /**

@@ -204,7 +204,7 @@ unit and end-to-end suites with `pnpm test` and `pnpm test:e2e`.
 
 ### API-key ownership and database cascades
 
-Run `Migration00000000000000_Initial` before the MikroORM-generated
+Run `Migration00000000000000` before the MikroORM-generated
 `Migration20261111092714`. Initialization grants schema `USAGE` and sets default
 `ALL` privileges on tables, functions, and sequences in `public` for both
 `anonymous` and `authenticated`. These defaults apply only to future objects

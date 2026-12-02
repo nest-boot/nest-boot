@@ -277,6 +277,7 @@ export class AppModule {}
 The CLI entry calls `CommandFactory.run(AppModule)` to load the same modules:
 
 ```bash
+pnpm exec nb database migration init
 pnpm exec nb database migration create --name add-auth
 pnpm exec nb database migration up
 ```

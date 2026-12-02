@@ -1,7 +1,13 @@
-import { EntitySchema, type PolicyCallback } from "@mikro-orm/core";
+import {
+  EntitySchema,
+  type Opt,
+  type PolicyCallback,
+  type Ref,
+} from "@mikro-orm/core";
 import { Entity } from "@mikro-orm/decorators/legacy";
 
 import { BaseEntity } from "../entities/base.entity.js";
+import type { MixinTenantOptions } from "../interfaces/mixin-tenant-options.interface.js";
 import { mixinTenant } from "./mixin-tenant.util.js";
 
 describe("mixinTenant", () => {
@@ -219,6 +225,87 @@ describe("mixinTenant", () => {
     expect(schema?.meta.policies).toEqual([]);
     expect(schema?.meta.triggers).toEqual([]);
     expect(schema?.meta.properties.tenant.defaultRaw).toBeUndefined();
+    expectTypeOf<InstanceType<typeof Mixed>["tenant"]>().toEqualTypeOf<
+      Ref<Organization>
+    >();
+  });
+
+  it("supports nullable tenant relations and ON DELETE SET NULL when nullable is true", () => {
+    const DefaultMixed = mixinTenant(BaseEntity, {
+      property: { entity: () => Organization },
+    });
+    expect(
+      EntitySchema.REGISTRY.get(DefaultMixed)?.meta.properties.tenant.nullable,
+    ).toBeUndefined();
+    expectTypeOf<InstanceType<typeof DefaultMixed>["tenant"]>().toEqualTypeOf<
+      Opt<Ref<Organization>>
+    >();
+
+    const typedOptions: MixinTenantOptions<Organization> = {
+      property: { entity: () => Organization },
+    };
+    const MixedFromTypedOptions = mixinTenant(BaseEntity, typedOptions);
+    expect(
+      EntitySchema.REGISTRY.get(MixedFromTypedOptions)?.meta.properties.tenant
+        .nullable,
+    ).toBeUndefined();
+    expectTypeOf<
+      InstanceType<typeof MixedFromTypedOptions>["tenant"]
+    >().toEqualTypeOf<Ref<Organization>>();
+
+    const NullableMixed = mixinTenant(BaseEntity, {
+      property: {
+        entity: () => Organization,
+        nullable: true,
+        deleteRule: "set null",
+      },
+    });
+    const schema = EntitySchema.REGISTRY.get(NullableMixed);
+    expect(schema?.meta.properties.tenant).toMatchObject({
+      kind: "m:1",
+      ref: true,
+      nullable: true,
+      deleteRule: "set null",
+      returning: true,
+      defaultRaw:
+        "(NULLIF(current_setting('app.tenant.id'::text, true), ''::text))::uuid",
+    });
+    expectTypeOf<
+      InstanceType<typeof NullableMixed>["tenant"]
+    >().toEqualTypeOf<Ref<Organization> | null>();
+
+    const NullableWithoutPolicy = mixinTenant(BaseEntity, {
+      property: {
+        entity: () => Organization,
+        nullable: true,
+      },
+      policy: false,
+    });
+    expect(
+      EntitySchema.REGISTRY.get(NullableWithoutPolicy)?.meta.properties.tenant,
+    ).toMatchObject({
+      nullable: true,
+      deleteRule: "cascade",
+    });
+    @Entity()
+    class ConcreteNullableWithoutPolicy extends NullableWithoutPolicy {}
+    expect(new ConcreteNullableWithoutPolicy().tenant).toBeNull();
+    expectTypeOf<
+      InstanceType<typeof NullableWithoutPolicy>["tenant"]
+    >().toEqualTypeOf<Ref<Organization> | null>();
+
+    expect(() =>
+      mixinTenant<typeof BaseEntity, Organization, "tenant", undefined, true>(
+        BaseEntity,
+        {
+          // @ts-expect-error -- TNullable = true requires property.nullable: true
+          property: {
+            entity: () => Organization,
+            deleteRule: "set null",
+          },
+        },
+      ),
+    ).toThrow(/nullable/i);
   });
 
   it("validates base class, tenant entity, referential actions, and session variable", () => {
@@ -277,7 +364,44 @@ describe("mixinTenant", () => {
       mixinTenant(BaseEntity, {
         property: {
           entity: () => Organization,
-          deleteRule: "SET NULL" as never,
+          // @ts-expect-error -- "set null" requires nullable: true
+          deleteRule: "set null",
+        },
+      }),
+    ).toThrow(/nullable/i);
+    expect(() =>
+      mixinTenant(BaseEntity, {
+        property: {
+          entity: () => Organization,
+          nullable: false,
+          // @ts-expect-error -- "set null" requires nullable: true
+          deleteRule: "set null",
+        },
+      }),
+    ).toThrow(/nullable/i);
+    expect(() =>
+      mixinTenant(BaseEntity, {
+        property: {
+          entity: () => Organization,
+          nullable: true,
+          // @ts-expect-error -- updateRule does not support "set null"
+          updateRule: "set null",
+        },
+      }),
+    ).toThrow(/updateRule/i);
+    expect(() =>
+      mixinTenant(BaseEntity, {
+        property: {
+          entity: () => Organization,
+          nullable: "yes" as never,
+        },
+      }),
+    ).toThrow(/nullable/i);
+    expect(() =>
+      mixinTenant(BaseEntity, {
+        property: {
+          entity: () => Organization,
+          deleteRule: "SET DEFAULT" as never,
         },
       }),
     ).toThrow(/deleteRule/i);

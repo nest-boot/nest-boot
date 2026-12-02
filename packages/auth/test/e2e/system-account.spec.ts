@@ -200,7 +200,6 @@ describe("independent system accounts with real persistence and authentication",
     const em = orm.em.fork();
     const member = em.create(WorkspaceMember, {
       workspace,
-      type: "SERVICE_ACCOUNT",
       user: null,
       name: "WorkspaceMember key owner",
     });
@@ -488,7 +487,6 @@ describe("independent system accounts with real persistence and authentication",
     });
     const member = admin.create(WorkspaceMember, {
       workspace: tenant,
-      type: "SERVICE_ACCOUNT",
       user: null,
       name: "Tenant automation",
     });
@@ -979,7 +977,6 @@ describe("independent system accounts with real persistence and authentication",
             : em.create(WorkspaceMember, {
                 workspace: tenant,
                 name: "Audit member",
-                type: "SERVICE_ACCOUNT",
                 user: null,
               });
       const plaintext = randomUUID();

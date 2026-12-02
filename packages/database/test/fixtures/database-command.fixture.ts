@@ -23,6 +23,10 @@ class TenantRecord {
   id!: number;
   name!: string;
 }
+class ProtectedRecord {
+  id!: number;
+  title!: string;
+}
 const record = new EntitySchema({
   class: CommandRecord,
   properties: {
@@ -40,6 +44,22 @@ const tenant = new EntitySchema({
   properties: {
     id: { type: "integer", primary: true },
     name: { type: "string" },
+  },
+});
+const protectedRecord = new EntitySchema({
+  class: ProtectedRecord,
+  policies: [
+    {
+      name: "protected_record_authenticated_all",
+      command: "all",
+      roles: ["authenticated"],
+      using: () => "true",
+      check: () => "true",
+    },
+  ],
+  properties: {
+    id: { type: "integer", primary: true },
+    title: { type: "string" },
   },
 });
 
@@ -63,6 +83,7 @@ interface FixtureOptions {
   defaultSeeder?: string;
   seedersFromFiles?: boolean;
   includeTenantEntity?: boolean;
+  includeProtectedEntity?: boolean;
 }
 
 /**
@@ -89,7 +110,11 @@ export async function databaseCommandFixture(options: FixtureOptions = {}) {
       DatabaseModule.forRoot({
         driver: PgliteDriver,
         dbName,
-        entities: [record, ...(options.includeTenantEntity ? [tenant] : [])],
+        entities: [
+          record,
+          ...(options.includeTenantEntity ? [tenant] : []),
+          ...(options.includeProtectedEntity ? [protectedRecord] : []),
+        ],
         migrations: { path: migrations, pathTs: migrations, emit: "js" },
         seeder: {
           path: seeders,
@@ -151,12 +176,18 @@ export async function databaseCommandFixture(options: FixtureOptions = {}) {
    * Reads persisted state through a separate ORM after the command app closes.
    * @param sql - SQL used to inspect or prepare database state.
    * @param params - Bound query parameters.
+   * @param role - Optional database session role for RLS verification.
    * @returns Database rows returned by the query.
    */
-  async function query<T extends object>(sql: string, params: unknown[] = []) {
+  async function query<T extends object>(
+    sql: string,
+    params: unknown[] = [],
+    role?: string,
+  ) {
     const orm = await MikroORM.init({ dbName, entities: [record] });
     try {
-      return await orm.em.execute<T[]>(sql, params);
+      const em = role ? orm.em.fork({ session: { role } }) : orm.em;
+      return await em.execute<T[]>(sql, params);
     } finally {
       await orm.close();
     }

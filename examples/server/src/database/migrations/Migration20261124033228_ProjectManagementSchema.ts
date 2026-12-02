@@ -169,7 +169,7 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     );
 
     this.addSql(
-      `create table "workspace_member" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "name" varchar(255) not null, "searchable_name" tsvector null, "email" varchar(255) null, "roles" text[] not null default '{member}', "type" text not null default 'USER', "status" text not null default 'ACTIVE', "permissions" text[] not null default '{}', "user_id" uuid null, "workspace_id" uuid not null, primary key ("id"));`,
+      `create table "workspace_member" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "name" varchar(255) not null, "searchable_name" tsvector null, "email" varchar(255) null, "roles" text[] not null default '{member}', "type" text generated always as (case when "user_id" is null then 'SERVICE_ACCOUNT' else 'USER' end) stored not null, "status" text not null default 'ACTIVE', "permissions" text[] not null default '{}', "user_id" uuid null, "workspace_id" uuid not null, primary key ("id"));`,
     );
     this.addSql(
       `create index "workspace_member_searchable_name_index" on "public"."workspace_member" using gin("searchable_name");`,
@@ -575,9 +575,6 @@ export class Migration20261124033228_ProjectManagementSchema extends Migration {
     );
     this.addSql(
       `alter table "workspace_member" add constraint "workspace_member_workspace_id_foreign" foreign key ("workspace_id") references "workspace" ("id") on update cascade on delete cascade;`,
-    );
-    this.addSql(
-      `alter table "workspace_member" add constraint "workspace_member_type_user_check" check (("type" = 'USER' AND "user_id" IS NOT NULL) OR ("type" = 'SERVICE_ACCOUNT' AND "user_id" IS NULL));`,
     );
     this.addSql(
       `alter table "workspace_member" add constraint "workspace_member_type_check" check ("type" in ('USER', 'SERVICE_ACCOUNT'));`,

@@ -7,11 +7,21 @@ import type { TenantReferentialAction } from "./tenant-referential-action.type.j
 export type MixinTenantPropertyOptions<
   TTenant extends BaseEntity = BaseEntity,
   TProperty extends string = "tenant",
+  TNullable extends boolean | undefined = false | undefined,
 > = {
   /** Target `BaseEntity` tenant class mapped as a `ManyToOne` reference (`Ref<TTenant>`). */
   entity: () => EntityCtor<TTenant>;
-  /** Foreign-key `ON DELETE` action. Defaults to `"cascade"`. */
-  deleteRule?: TenantReferentialAction;
+  /** Whether the tenant relation can be `null`. Defaults to `false`. */
+  nullable?: TNullable;
+  /**
+   * Foreign-key `ON DELETE` action. Defaults to `"cascade"`.
+   * `"set null"` is only supported when `nullable` is `true`.
+   */
+  deleteRule?: [TNullable] extends [never]
+    ? never
+    : [TNullable] extends [true]
+      ? TenantReferentialAction | "set null"
+      : TenantReferentialAction;
   /** Foreign-key `ON UPDATE` action. */
   updateRule?: TenantReferentialAction;
   /** Whether to create the PostgreSQL foreign-key constraint. Defaults to `true`. */
@@ -34,4 +44,12 @@ export type MixinTenantPropertyOptions<
   : {
       /** Entity property name (determines the `<snake_case(name)>_id` SQL column). */
       name: TProperty;
-    });
+    }) &
+  ([TNullable] extends [never]
+    ? unknown
+    : [TNullable] extends [true]
+      ? {
+          /** Whether the tenant relation can be `null`. */
+          nullable: true;
+        }
+      : unknown);
