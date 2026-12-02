@@ -10,7 +10,6 @@
 "@nest-boot/mastra": minor
 "@nest-boot/metrics": minor
 "@nest-boot/redis": minor
-"@nest-boot/storage": minor
 "@nest-boot/view": minor
 ---
 

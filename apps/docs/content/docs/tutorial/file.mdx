@@ -20,3 +20,13 @@ mutation CreateUploads($input: [TemporaryFileUploadInput!]!) {
   }
 }
 ```
+
+To renew a download link, request the file’s URL again in its workspace. The resolver checks read access and signs a fresh link for a ready file. The default lifetime is 24 hours.
+
+```graphql
+query FileUrl($id: ID!) {
+  file(id: $id) {
+    url
+  }
+}
+```

@@ -20,7 +20,6 @@
 "@nest-boot/redis": patch
 "@nest-boot/request-context": patch
 "@nest-boot/schedule": patch
-"@nest-boot/storage": patch
 "@nest-boot/validator": patch
 ---
 

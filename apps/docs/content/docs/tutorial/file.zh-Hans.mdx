@@ -20,3 +20,13 @@ mutation CreateUploads($input: [TemporaryFileUploadInput!]!) {
   }
 }
 ```
+
+需要续签下载链接时，在文件所属的工作区重新查询 `url`。解析器会检查读取权限，为可用的文件签发新链接，默认有效期为 24 小时。
+
+```graphql
+query FileUrl($id: ID!) {
+  file(id: $id) {
+    url
+  }
+}
+```
