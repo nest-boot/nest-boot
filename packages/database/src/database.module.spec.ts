@@ -1,30 +1,45 @@
 import { DataloaderType, EntityManager, MikroORM } from "@mikro-orm/core";
 import { PostgreSqlDriver } from "@mikro-orm/postgresql";
 
-vi.mock("@mikro-orm/nestjs", () => ({
-  MikroOrmModule: {
-    clearStorage: vi.fn(),
-    forFeature: vi.fn(),
-    forMiddleware: vi.fn(),
-    forRootAsync: vi.fn(() => ({
-      module: class BaseRootModule {},
-    })),
-  },
-}));
+vi.mock("@mikro-orm/nestjs", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@mikro-orm/nestjs")>();
+  return {
+    ...actual,
+    MikroOrmModule: {
+      clearStorage: vi.fn(),
+      forMiddleware: vi.fn(),
+      forRootAsync: vi.fn(() => ({
+        module: class BaseRootModule {},
+      })),
+    },
+  };
+});
 
-import { MikroOrmModule as BaseDatabaseModule } from "@mikro-orm/nestjs";
+import {
+  getRepositoryToken,
+  MikroOrmModule as BaseDatabaseModule,
+} from "@mikro-orm/nestjs";
 import { RequestContext } from "@nest-boot/request-context";
-import type { DynamicModule } from "@nestjs/common";
+import type { DynamicModule, FactoryProvider } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 
 import { TestEntity } from "../test/entities/test.entity.js";
-import { MODULE_OPTIONS_TOKEN } from "./database.constants.js";
+import {
+  DATABASE_FEATURE_REGISTRATION,
+  MODULE_OPTIONS_TOKEN,
+} from "./database.constants.js";
 import { BASE_MODULE_OPTIONS_TOKEN } from "./database.module-definition.js";
+import { DatabaseFeatureHostModule } from "./database-feature-host.module.js";
 import { DatabaseModule } from "./index.js";
+import type { DatabaseModuleFeatureOptions } from "./interfaces/database-module-feature-options.interface.js";
 
 type RootOptionsFactory = (
   options: Parameters<typeof DatabaseModule.forRoot>[0],
-  registry?: { getEntities: () => Promise<never[]> },
+  registry?: {
+    resolve: (
+      contextName?: string,
+    ) => Promise<Omit<DatabaseModuleFeatureOptions, "contextName">[]>;
+  },
 ) => Promise<Record<string, unknown>>;
 
 /**
@@ -38,10 +53,12 @@ function getRootOptionsFactory(): RootOptionsFactory {
     -1,
   ) as unknown as [{ useFactory: RootOptionsFactory }];
 
-  return (options) =>
-    rootOptions.useFactory(options, {
-      getEntities: () => Promise.resolve([]),
-    });
+  return (
+    options,
+    registry = {
+      resolve: () => Promise.resolve([]),
+    },
+  ) => rootOptions.useFactory(options, registry);
 }
 
 /**
@@ -239,14 +256,10 @@ describe("DatabaseModule", () => {
     }
   });
 
-  it("should delegate feature and middleware registration to the base module", () => {
-    const featureModule = {
-      module: class FeatureModule {},
-    };
-    const middlewareModule = {
+  it("should build isolated feature host modules and delegate middleware and storage registration", () => {
+    const middlewareModule: DynamicModule = {
       module: class MiddlewareModule {},
     };
-    vi.spyOn(BaseDatabaseModule, "forFeature").mockReturnValue(featureModule);
     vi.spyOn(BaseDatabaseModule, "forMiddleware").mockReturnValue(
       middlewareModule,
     );
@@ -254,7 +267,26 @@ describe("DatabaseModule", () => {
       .spyOn(BaseDatabaseModule, "clearStorage")
       .mockReturnValue();
 
-    expect(DatabaseModule.forFeature([TestEntity])).toBe(featureModule);
+    const syncFeature = DatabaseModule.forFeature({ entities: [TestEntity] });
+    const asyncFeature = DatabaseModule.forFeatureAsync({
+      useFactory: () => ({ entities: [TestEntity] }),
+    });
+
+    expect(syncFeature.module.prototype).toBeInstanceOf(
+      DatabaseFeatureHostModule,
+    );
+    expect(asyncFeature.module.prototype).toBeInstanceOf(
+      DatabaseFeatureHostModule,
+    );
+    expect(syncFeature.module).not.toBe(asyncFeature.module);
+    expect(syncFeature.providers).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ provide: DATABASE_FEATURE_REGISTRATION }),
+        expect.objectContaining({
+          provide: getRepositoryToken(TestEntity),
+        }) as FactoryProvider,
+      ]),
+    );
     expect(DatabaseModule.forMiddleware()).toBe(middlewareModule);
     DatabaseModule.clearStorage();
     expect(clearStorage).toHaveBeenCalledTimes(1);

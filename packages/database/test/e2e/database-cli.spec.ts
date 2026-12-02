@@ -60,7 +60,7 @@ const feature = new EntitySchema({ name: 'FeatureRecord', properties: { id: { ty
 await CommandFactory.run({ module: class CliModule {}, imports: [
   CommandModule,
   DatabaseModule.forRoot({ driver: PgliteDriver, dbName: 'memory://', entities: [core], migrations: { path: 'dist/migrations', pathTs: 'src/migrations', emit: '${production ? "cjs" : "ts"}' } }),
-  DatabaseModule.forFeatureAsync({ useFactory: () => Promise.resolve([feature]) }),
+  DatabaseModule.forFeatureAsync({ useFactory: () => Promise.resolve({ entities: [feature] }) }),
 ] });
 `,
       );

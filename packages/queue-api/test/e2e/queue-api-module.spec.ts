@@ -62,7 +62,9 @@ it.each([true, false])(
       .overrideGuard(AuthGuard)
       .useValue({ canActivate: () => true })
       .useMocker((token) =>
-        token === EntityManager ? {} : mockAuthService(token),
+        token === EntityManager
+          ? { getRepository: vi.fn() }
+          : mockAuthService(token),
       )
       .compile();
     const app = module.createNestApplication();
@@ -177,7 +179,9 @@ it("supports forRoot and forRootAsync custom decorators and dynamic guard overri
     .overrideGuard(AuthGuard)
     .useValue({ canActivate: () => true })
     .useMocker((token) =>
-      token === EntityManager ? {} : mockAuthService(token),
+      token === EntityManager
+        ? { getRepository: vi.fn() }
+        : mockAuthService(token),
     )
     .compile();
   const decoratedApp = decoratedModule.createNestApplication();
@@ -235,7 +239,9 @@ it("supports forRoot and forRootAsync custom decorators and dynamic guard overri
       },
     })
     .useMocker((token) =>
-      token === EntityManager ? {} : mockAuthService(token),
+      token === EntityManager
+        ? { getRepository: vi.fn() }
+        : mockAuthService(token),
     )
     .compile();
   const overriddenDynamicGuardApp =
@@ -264,7 +270,9 @@ it("supports forRoot and forRootAsync custom decorators and dynamic guard overri
       imports: [QueueApiModule.forRoot(null as never)],
     })
       .useMocker((token) =>
-        token === EntityManager ? {} : mockAuthService(token),
+        token === EntityManager
+          ? { getRepository: vi.fn() }
+          : mockAuthService(token),
       )
       .compile(),
   ).rejects.toThrow("Queue API options must be an object");
@@ -277,7 +285,9 @@ it("supports forRoot and forRootAsync custom decorators and dynamic guard overri
       ],
     })
       .useMocker((token) =>
-        token === EntityManager ? {} : mockAuthService(token),
+        token === EntityManager
+          ? { getRepository: vi.fn() }
+          : mockAuthService(token),
       )
       .compile(),
   ).rejects.toThrow("Queue API options must be an object");

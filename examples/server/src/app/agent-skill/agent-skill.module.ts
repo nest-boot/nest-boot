@@ -8,7 +8,7 @@ import { WorkspaceMemberAgentSkillsResolver } from './resolvers/workspace-member
 import { AgentSkillService } from './services/agent-skill.service.js';
 
 @Module({
-  imports: [DatabaseModule.forFeature([AgentSkill])],
+  imports: [DatabaseModule.forFeature({ entities: [AgentSkill] })],
   providers: [
     AgentSkillService,
     AgentSkillResolver,

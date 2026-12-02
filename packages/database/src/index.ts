@@ -3,7 +3,8 @@ export { DatabaseModule } from "./database.module.js";
 export { SearchableProperty } from "./decorators/searchable-property.decorator.js";
 export { TenantManyToOne } from "./decorators/tenant-many-to-one.decorator.js";
 export { BaseEntity } from "./entities/base.entity.js";
-export type { DatabaseFeatureOptions } from "./interfaces/database-feature-options.interface.js";
+export type { DatabaseModuleFeatureAsyncOptions } from "./interfaces/database-module-feature-async-options.interface.js";
+export type { DatabaseModuleFeatureOptions } from "./interfaces/database-module-feature-options.interface.js";
 export type { DriverConfig } from "./interfaces/driver-config.interface.js";
 export type { EntityServiceOptions } from "./interfaces/entity-service-options.interface.js";
 export type { HostConfig } from "./interfaces/host-config.interface.js";
@@ -33,12 +34,10 @@ export { onFullTextCreate } from "./utils/on-full-text-create.util.js";
 export { onFullTextUpdate } from "./utils/on-full-text-update.util.js";
 export { tokenizer } from "./utils/tokenizer.util.js";
 export { whenChanged } from "./utils/when-changed.util.js";
+export type { EntityName, MaybePromise } from "@mikro-orm/core";
 export type {
-  EntityName,
-  MaybePromise,
   MikroOrmMiddlewareModuleOptions,
   MikroOrmModuleAsyncOptions,
-  MikroOrmModuleFeatureOptions,
   MikroOrmModuleSyncOptions,
   MikroOrmOptionsFactory,
   NestMiddlewareConsumer,

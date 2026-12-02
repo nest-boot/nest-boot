@@ -29,5 +29,7 @@ describe("public API", () => {
     expect(publicApi.mixinTenant).toBe(mixinTenant);
     expect(publicApi).not.toHaveProperty("loadConfigFromEnv");
     expect(publicApi).not.toHaveProperty("MikroOrmModule");
+    expect(publicApi).not.toHaveProperty("DatabaseFeatureHostModule");
+    expect(publicApi).not.toHaveProperty("DatabaseFeatureRegistry");
   });
 });

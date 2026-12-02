@@ -135,7 +135,7 @@ export async function databaseCommandFixture(options: FixtureOptions = {}) {
         },
       }),
       DatabaseModule.forFeatureAsync({
-        useFactory: () => (featureEnabled ? [added] : []),
+        useFactory: () => ({ entities: featureEnabled ? [added] : [] }),
       }),
     ],
   })
