@@ -116,7 +116,7 @@ Queue job contracts now live in `readonly jobSchemas`, replacing BaseQueue's Dat
   `@mikro-orm/sqlite`.
 - Replace `@nest-boot/file-upload`, `@nest-boot/staged-upload`, and
   `@nest-boot/staged-upload-graphql` with unified `@nest-boot/storage`
-  (`StorageModule` and `StorageService`), including the temporary upload mutation.
+  (`StorageService`) and `@nest-boot/file` (`FileModule`) for managed GraphQL uploads.
   Configure upload limits under `StorageModule.forRoot({ upload })`, inject
   `StorageService` instead of `Storage` or `StagedUploadService`, replace
   arbitrary-key writes and `persist()` with `createTemporaryFileUploadUrl()`,

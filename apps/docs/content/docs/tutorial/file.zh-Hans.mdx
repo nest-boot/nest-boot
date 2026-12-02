@@ -1,0 +1,20 @@
+---
+title: "文件管理"
+description: "使用 FileModule 管理 S3 上传、数据库文件记录与工作区引用。"
+---
+
+应用注册 `DatabaseModule` 和来自 `@nest-boot/file` 的 `FileModule`。使用 `FileModule.forFeature([Issue, Comment])` 注册引用文件的实体。启用 GraphQL 时，对象类型还会获得分页的 `files` 字段。
+
+浏览器通过 `createTemporaryFileUploads` 获取上传表单。Node.js 流和 Buffer 使用 `ManagedFileService.uploadFile(em, file, data, options)`。签名临时地址和外部 URL 使用 `uploadFileFromUrl(em, file, url, options)`。两个方法都返回已持久化的 File 实体。
+
+数据先写入 `tmp/`。服务记录正式对象的 key 后，锁定 File 行，在 S3 内复制文件，并在事务提交时将文件标记为可用。为 `tmp/` 配置桶生命周期规则。正式对象删除失败时，定时任务会根据数据库记录重试。
+
+```graphql
+mutation CreateUploads($input: [TemporaryFileUploadInput!]!) {
+  createTemporaryFileUploads(input: $input) {
+    url
+    resourceUrl
+    fields { name value }
+  }
+}
+```

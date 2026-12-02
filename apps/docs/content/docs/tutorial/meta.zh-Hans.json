@@ -17,6 +17,7 @@
     "mailer",
     "mastra",
     "metrics",
+    "file",
     "storage",
     "validator",
     "view"

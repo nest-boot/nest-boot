@@ -16,11 +16,11 @@ import { Global, Module } from '@nestjs/common';
 import { AuthDynamicModule } from './modules/auth.module.js';
 import { ConfigDynamicModule } from './modules/config.module.js';
 import { DatabaseDynamicModule } from './modules/database.module.js';
+import { FileDynamicModule } from './modules/file.module.js';
 import { GraphQLRateLimitDynamicModule } from './modules/graphql-rate-limit.module.js';
 import { LoggerDynamicModule } from './modules/logger.module.js';
 import { MastraDynamicModule } from './modules/mastra.module.js';
 import { ScheduleDynamicModule } from './modules/schedule.module.js';
-import { StorageDynamicModule } from './modules/storage.module.js';
 import { FileMarkdownService } from './services/file-markdown.service.js';
 
 /** 服务端公共基础设施模块。 */
@@ -49,7 +49,7 @@ import { FileMarkdownService } from './services/file-markdown.service.js';
     CustomFieldModule,
     JwtModule,
     MastraDynamicModule,
-    StorageDynamicModule,
+    FileDynamicModule,
   ],
 })
 export class CommonModule {}

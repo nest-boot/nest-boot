@@ -283,18 +283,6 @@ it.each([
         subject: "user:42",
       });
       const effectivePrefix = prefix && !excluded ? `/${prefix}` : "";
-      const missingPath = `${effectivePrefix}/${route}/404`;
-      expect(storage.missingFileDownloadUrl).toBe(
-        `${registration === "direct" ? "" : options.download.baseURL}${missingPath}`,
-      );
-      const missing = await fetch(new URL(missingPath, baseAppUrl), {
-        redirect: "manual",
-      });
-      expect(missing.status).toBe(404);
-      expect(await missing.text()).toBe("");
-      expect(missing.headers.get("location")).toBeNull();
-      expect(jwt.verify).not.toHaveBeenCalled();
-      expect(getSignedUrlMock).not.toHaveBeenCalled();
       const path = `${effectivePrefix}/${route}/files/2026/11/27/image%20%23%3F%20%25.png`;
       expect(link).toBe(
         `${registration === "direct" ? "" : options.download.baseURL}${path}?token=signed-token`,
@@ -394,20 +382,6 @@ it.each([
       expect((await fetch(url, { redirect: "manual" })).status).toBe(401);
 
       expect(getSignedUrlMock).toHaveBeenCalledTimes(1);
-      if (registration === "direct") {
-        const signed404 = await storage.createFileDownloadUrl("404", {
-          subject: "user:42",
-        });
-        jwt.verify.mockResolvedValueOnce({
-          ...expectedPayload,
-          key: "404",
-          exp,
-        });
-        expect(
-          (await fetch(new URL(signed404, baseAppUrl), { redirect: "manual" }))
-            .status,
-        ).toBe(302);
-      }
       await expect(
         storage.createFileDownloadUrl("nested/../private.png", {
           subject: "user:42",

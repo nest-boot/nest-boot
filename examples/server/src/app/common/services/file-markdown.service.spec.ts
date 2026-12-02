@@ -2,15 +2,15 @@ import type { EntityManager } from '@mikro-orm/core';
 import {
   type File,
   type FileService,
-  StorageService,
-} from '@nest-boot/storage';
+  FileStorageService,
+} from '@nest-boot/file';
 import { ApplicationConfig } from '@nestjs/core';
 
 import { FileMarkdownService } from './file-markdown.service.js';
 
 const config = new ApplicationConfig();
 config.setGlobalPrefix('api');
-const storage = new StorageService(
+const storage = new FileStorageService(
   { bucket: 'test', region: 'us-east-1' },
   config,
 );

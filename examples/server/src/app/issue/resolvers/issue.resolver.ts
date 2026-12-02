@@ -6,6 +6,7 @@ import {
   type Workspace,
   WorkspaceMember,
 } from '@nest-boot/auth';
+import { File } from '@nest-boot/file';
 import {
   Args,
   ID,
@@ -16,7 +17,6 @@ import {
   Resolver,
 } from '@nest-boot/graphql';
 import { Count } from '@nest-boot/graphql-connection';
-import { File } from '@nest-boot/storage';
 
 import { UuidIdPipe } from '@/app/common/pipes/uuid-id-pipe.js';
 import { FileMarkdownService } from '@/app/common/services/file-markdown.service.js';

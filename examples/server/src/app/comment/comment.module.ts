@@ -1,5 +1,5 @@
 import { DatabaseModule } from '@nest-boot/database';
-import { StorageModule } from '@nest-boot/storage';
+import { FileModule } from '@nest-boot/file';
 import { Module } from '@nestjs/common';
 
 import { IssueModule } from '@/app/issue/issue.module.js';
@@ -12,7 +12,7 @@ import { CommentService } from './services/comment.service.js';
 @Module({
   imports: [
     DatabaseModule.forFeature([Comment]),
-    StorageModule.forFeature([Comment]),
+    FileModule.forFeature([Comment]),
     IssueModule,
   ],
   providers: [CommentService, CommentResolver, IssueCommentsResolver],

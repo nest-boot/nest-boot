@@ -1,10 +1,10 @@
 import { EntityManager } from '@mikro-orm/core';
 import { AuthContext, authorize, type Workspace } from '@nest-boot/auth';
+import { ManagedFileService } from '@nest-boot/file';
 import {
   ConnectionManager,
   OrderDirection,
 } from '@nest-boot/graphql-connection';
-import { StorageFileService } from '@nest-boot/storage';
 import {
   ForbiddenException,
   Injectable,
@@ -30,7 +30,7 @@ export class CommentService {
     private readonly authContext: AuthContext,
     private readonly cm: ConnectionManager,
     private readonly fileMarkdownService: FileMarkdownService,
-    private readonly storageFileService: StorageFileService,
+    private readonly managedFileService: ManagedFileService,
   ) {}
 
   async list(
@@ -87,7 +87,7 @@ export class CommentService {
         });
         em.persist(comment);
         if (content.fileIds.length) {
-          await this.storageFileService.replaceReferences(
+          await this.managedFileService.replaceReferences(
             em,
             comment,
             content.fileIds,
@@ -129,7 +129,7 @@ export class CommentService {
           { ignoreUndefined: true },
         );
         if (content) {
-          await this.storageFileService.replaceReferences(
+          await this.managedFileService.replaceReferences(
             em,
             comment,
             content.fileIds,

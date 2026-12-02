@@ -1,6 +1,6 @@
 import { Can } from '@nest-boot/auth';
+import { File, FileService } from '@nest-boot/file';
 import { BaseTool } from '@nest-boot/mastra';
-import { File, FileService } from '@nest-boot/storage';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 

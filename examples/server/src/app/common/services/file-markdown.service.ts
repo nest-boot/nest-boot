@@ -1,5 +1,5 @@
 import type { EntityManager } from '@mikro-orm/core';
-import { FileService, StorageService } from '@nest-boot/storage';
+import { FileService, FileStorageService } from '@nest-boot/file';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { remark } from 'remark';
 import remarkGfm from 'remark-gfm';
@@ -21,7 +21,7 @@ const fileMarker = '#file=';
 @Injectable()
 export class FileMarkdownService {
   constructor(
-    private readonly storageService: StorageService,
+    private readonly fileStorageService: FileStorageService,
     private readonly fileService: FileService,
   ) {}
 
@@ -37,7 +37,7 @@ export class FileMarkdownService {
       const replacements = new Map<string, string>();
 
       for (const url of urls) {
-        if (url === this.storageService.missingFileDownloadUrl) {
+        if (url === this.fileStorageService.missingFileDownloadUrl) {
           continue;
         }
         if (url.startsWith(storedReference)) {
@@ -49,14 +49,14 @@ export class FileMarkdownService {
         const [source, id] = url.split(fileMarker);
         const key =
           source.startsWith('/') || id !== undefined
-            ? this.storageService.parseFileDownloadUrl(source)
+            ? this.fileStorageService.parseFileDownloadUrl(source)
             : undefined;
         if (key !== undefined) {
           references.set(url, { id: id?.toLowerCase() ?? '', key });
           continue;
         }
         const parsed = URL.parse(url);
-        if (parsed && (await this.storageService.isTemporaryFile(url))) {
+        if (parsed && (await this.fileStorageService.isTemporaryFile(url))) {
           const mimeType = parsed.searchParams.get('response-content-type');
           const extension = mimeType && imageExtensions.get(mimeType);
           if (!extension) {
@@ -78,7 +78,7 @@ export class FileMarkdownService {
       for (const [url, { id, key }] of references) {
         const file = existing.get(id);
         if (!file) {
-          replacements.set(url, this.storageService.missingFileDownloadUrl);
+          replacements.set(url, this.fileStorageService.missingFileDownloadUrl);
           continue;
         }
         if (
@@ -128,7 +128,7 @@ export class FileMarkdownService {
             const file = byId.get(id);
             const url = file
               ? await this.fileService.signUrl(workspaceId, file)
-              : this.storageService.missingFileDownloadUrl;
+              : this.fileStorageService.missingFileDownloadUrl;
             return [`${storedReference}${id}`, url] as const;
           }),
         ),

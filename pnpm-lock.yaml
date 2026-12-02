@@ -492,6 +492,9 @@ importers:
       '@nest-boot/database':
         specifier: workspace:^
         version: link:../../packages/database
+      '@nest-boot/file':
+        specifier: workspace:^
+        version: link:../../packages/file
       '@nest-boot/graphql':
         specifier: workspace:^
         version: link:../../packages/graphql
@@ -534,9 +537,6 @@ importers:
       '@nest-boot/schedule':
         specifier: workspace:^
         version: link:../../packages/schedule
-      '@nest-boot/storage':
-        specifier: workspace:^
-        version: link:../../packages/storage
       '@nest-boot/validator':
         specifier: workspace:^
         version: link:../../packages/validator
@@ -1311,6 +1311,142 @@ importers:
       vitest:
         specifier: ^5.1.1
         version: 5.1.1
+
+  packages/file:
+    dependencies:
+      '@nest-boot/common':
+        specifier: workspace:^
+        version: link:../common
+      mime-types:
+        specifier: ^2.1.35
+        version: 2.1.35
+      picomatch:
+        specifier: ^4.0.7
+        version: 4.0.7
+      uuid:
+        specifier: ^11.1.1
+        version: 11.1.1
+    devDependencies:
+      '@apollo/server':
+        specifier: ^5.5.1
+        version: 5.5.1
+      '@as-integrations/express5':
+        specifier: ^1.1.2
+        version: 1.1.2
+      '@aws-sdk/client-s3':
+        specifier: ^3.1123.0
+        version: 3.1123.0
+      '@aws-sdk/lib-storage':
+        specifier: ^3.1123.0
+        version: 3.1123.0
+      '@aws-sdk/s3-presigned-post':
+        specifier: ^3.1123.0
+        version: 3.1123.0
+      '@aws-sdk/s3-request-presigner':
+        specifier: ^3.1123.0
+        version: 3.1123.0
+      '@mikro-orm/core':
+        specifier: 7.2.13
+        version: 7.2.13
+      '@mikro-orm/decorators':
+        specifier: 7.2.13
+        version: 7.2.13
+      '@mikro-orm/pglite':
+        specifier: 7.2.13
+        version: 7.2.13
+      '@mikro-orm/sql':
+        specifier: 7.2.13
+        version: 7.2.13
+      '@nest-boot/auth':
+        specifier: workspace:^
+        version: link:../auth
+      '@nest-boot/database':
+        specifier: workspace:^
+        version: link:../database
+      '@nest-boot/eslint':
+        specifier: workspace:^
+        version: link:../eslint
+      '@nest-boot/graphql':
+        specifier: workspace:^
+        version: link:../graphql
+      '@nest-boot/graphql-connection':
+        specifier: workspace:^
+        version: link:../graphql-connection
+      '@nest-boot/jwt':
+        specifier: workspace:^
+        version: link:../jwt
+      '@nest-boot/schedule':
+        specifier: workspace:^
+        version: link:../schedule
+      '@nest-boot/tsconfig':
+        specifier: workspace:^
+        version: link:../tsconfig
+      '@nest-boot/validator':
+        specifier: workspace:^
+        version: link:../validator
+      '@nestjs/apollo':
+        specifier: ^14.2.1
+        version: 14.2.1
+      '@nestjs/common':
+        specifier: ^12.6.2
+        version: 12.6.2
+      '@nestjs/core':
+        specifier: ^12.6.2
+        version: 12.6.2
+      '@nestjs/graphql':
+        specifier: ^14.2.1
+        version: 14.2.1
+      '@nestjs/platform-express':
+        specifier: ^12.6.2
+        version: 12.6.2
+      '@nestjs/testing':
+        specifier: ^12.6.2
+        version: 12.6.2
+      '@types/mime-types':
+        specifier: ^2.1.4
+        version: 2.1.4
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.13.3
+      '@types/picomatch':
+        specifier: ^4.0.3
+        version: 4.0.3
+      '@types/supertest':
+        specifier: ^7.2.1
+        version: 7.2.1
+      '@vitest/coverage-v8':
+        specifier: ^5.1.2
+        version: 5.1.2
+      eslint:
+        specifier: ^9.39.3
+        version: 9.39.3
+      express:
+        specifier: ^5.3.0
+        version: 5.3.0
+      graphql:
+        specifier: ^16.11.0
+        version: 16.12.0
+      reflect-metadata:
+        specifier: ^0.2.2
+        version: 0.2.2
+      rxjs:
+        specifier: ^7.8.2
+        version: 7.8.2
+      supertest:
+        specifier: ^7.2.2
+        version: 7.2.2
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vite:
+        specifier: ^8.3.8
+        version: 8.3.8
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2
+      zod:
+        specifier: ^4.3.6
+        version: 4.6.5
 
   packages/graphql:
     devDependencies:
@@ -2576,12 +2712,6 @@ importers:
         specifier: ^11.1.1
         version: 11.1.1
     devDependencies:
-      '@apollo/server':
-        specifier: ^5.5.1
-        version: 5.5.1
-      '@as-integrations/express5':
-        specifier: ^1.1.2
-        version: 1.1.2
       '@aws-sdk/client-s3':
         specifier: ^3.1123.0
         version: 3.1123.0
@@ -2594,57 +2724,21 @@ importers:
       '@aws-sdk/s3-request-presigner':
         specifier: ^3.1123.0
         version: 3.1123.0
-      '@mikro-orm/core':
-        specifier: 7.2.13
-        version: 7.2.13
-      '@mikro-orm/decorators':
-        specifier: 7.2.13
-        version: 7.2.13
-      '@mikro-orm/pglite':
-        specifier: 7.2.13
-        version: 7.2.13
-      '@mikro-orm/sql':
-        specifier: 7.2.13
-        version: 7.2.13
-      '@nest-boot/auth':
-        specifier: workspace:^
-        version: link:../auth
-      '@nest-boot/database':
-        specifier: workspace:^
-        version: link:../database
       '@nest-boot/eslint':
         specifier: workspace:^
         version: link:../eslint
-      '@nest-boot/graphql':
-        specifier: workspace:^
-        version: link:../graphql
-      '@nest-boot/graphql-connection':
-        specifier: workspace:^
-        version: link:../graphql-connection
       '@nest-boot/jwt':
         specifier: workspace:^
         version: link:../jwt
-      '@nest-boot/schedule':
-        specifier: workspace:^
-        version: link:../schedule
       '@nest-boot/tsconfig':
         specifier: workspace:^
         version: link:../tsconfig
-      '@nest-boot/validator':
-        specifier: workspace:^
-        version: link:../validator
-      '@nestjs/apollo':
-        specifier: ^14.2.1
-        version: 14.2.1
       '@nestjs/common':
         specifier: ^12.6.2
         version: 12.6.2
       '@nestjs/core':
         specifier: ^12.6.2
         version: 12.6.2
-      '@nestjs/graphql':
-        specifier: ^14.2.1
-        version: 14.2.1
       '@nestjs/platform-express':
         specifier: ^12.6.2
         version: 12.6.2
@@ -2660,30 +2754,18 @@ importers:
       '@types/picomatch':
         specifier: ^4.0.3
         version: 4.0.3
-      '@types/supertest':
-        specifier: ^7.2.1
-        version: 7.2.1
       '@vitest/coverage-v8':
         specifier: ^5.1.2
         version: 5.1.2
       eslint:
         specifier: ^9.39.3
         version: 9.39.3
-      express:
-        specifier: ^5.3.0
-        version: 5.3.0
-      graphql:
-        specifier: ^16.11.0
-        version: 16.12.0
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2
       rxjs:
         specifier: ^7.8.2
         version: 7.8.2
-      supertest:
-        specifier: ^7.2.2
-        version: 7.2.2
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -2693,9 +2775,6 @@ importers:
       vitest:
         specifier: ^5.1.2
         version: 5.1.2
-      zod:
-        specifier: ^4.3.6
-        version: 4.6.5
 
   packages/temporary-directory:
     devDependencies:

@@ -3,8 +3,8 @@ import { MikroORM } from '@mikro-orm/postgresql';
 import { TsMorphMetadataProvider } from '@mikro-orm/reflection';
 import { entities as authEntities, workspaceEntities } from '@nest-boot/auth';
 import { CustomFieldDefinition } from '@nest-boot/custom-field';
+import { createFileMapping } from '@nest-boot/file';
 import { Jwk } from '@nest-boot/jwt';
-import { createStorageMapping } from '@nest-boot/storage';
 import { v7 as uuidv7 } from 'uuid';
 
 import { AgentConversation } from '../../src/app/agent/entities/agent-conversation.entity.js';
@@ -24,7 +24,7 @@ import { createDatabaseFixture } from '../postgres.fixture.js';
 
 it('builds the current example schema from ordered migrations and can roll back and rebuild it', async () => {
   const fixture = await createDatabaseFixture();
-  const storage = createStorageMapping([Issue, Comment]);
+  const storage = createFileMapping([Issue, Comment]);
   const options = {
     discovery: storage.discovery,
     clientUrl: fixture.connectionString,

@@ -2,19 +2,14 @@ import {
   Controller,
   Get,
   Header,
-  HttpStatus,
   Param,
   Query,
-  Res,
+  Redirect,
   VERSION_NEUTRAL,
 } from "@nestjs/common";
-import { HttpAdapterHost } from "@nestjs/core";
 
 import { StorageService } from "../services/storage.service.js";
-import {
-  MISSING_FILE_DOWNLOAD_SEGMENT,
-  RESOLVE_FILE_DOWNLOAD_URL,
-} from "../storage.constants.js";
+import { RESOLVE_FILE_DOWNLOAD_URL } from "../storage.constants.js";
 import { DEFAULT_STORAGE_DOWNLOAD_PATH } from "../utils/resolve-storage-route-path.util.js";
 
 /** Validates storage download requests and redirects to S3. */
@@ -26,39 +21,29 @@ export class StorageDownloadController {
   /**
    * Creates a StorageDownloadController instance.
    * @param storageService - Storage service that verifies tokens and signs S3 redirects.
-   * @param httpAdapterHost - HTTP adapter for empty responses and redirects.
    */
-  constructor(
-    private readonly storageService: StorageService,
-    private readonly httpAdapterHost: HttpAdapterHost,
-  ) {}
+  constructor(private readonly storageService: StorageService) {}
 
   /**
    * Verifies the query download token and redirects the client to S3.
    * @param key - Wildcard path segments identifying the requested file.
    * @param token - Signed JWT download token from the query string.
-   * @param response - Native HTTP response.
+   * @returns Redirect target descriptor containing the S3 presigned URL.
    */
   // Express 5 path-to-regexp named wildcard; Nest Boot HTTP packages target Express 5.
   @Get("*key")
+  @Redirect()
   @Header("Cache-Control", "no-store")
   @Header("X-Content-Type-Options", "nosniff")
   async download(
     @Param("key") key: string[],
     @Query("token") token: unknown,
-    @Res() response: unknown,
-  ): Promise<void> {
-    const path = key.join("/");
-    const { httpAdapter } = this.httpAdapterHost;
-    if (path === MISSING_FILE_DOWNLOAD_SEGMENT && token === undefined) {
-      httpAdapter.reply(response, undefined, HttpStatus.NOT_FOUND);
-      return;
-    }
-
-    const url = await this.storageService[RESOLVE_FILE_DOWNLOAD_URL](
-      path,
-      token,
-    );
-    httpAdapter.redirect(response, HttpStatus.FOUND, url);
+  ): Promise<{ url: string }> {
+    return {
+      url: await this.storageService[RESOLVE_FILE_DOWNLOAD_URL](
+        key.join("/"),
+        token,
+      ),
+    };
   }
 }

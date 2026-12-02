@@ -1,0 +1,1254 @@
+import { extname } from "node:path";
+import { Readable } from "node:stream";
+
+import {
+  AbortMultipartUploadCommand,
+  CopyObjectCommand,
+  CreateMultipartUploadCommand,
+  DeleteObjectCommand,
+  GetObjectCommand,
+  type GetObjectCommandInput,
+  HeadObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
+import { Upload } from "@aws-sdk/lib-storage";
+import {
+  createPresignedPost,
+  type PresignedPostOptions,
+} from "@aws-sdk/s3-presigned-post";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  Optional,
+  RequestMethod,
+  UnauthorizedException,
+} from "@nestjs/common";
+import { ApplicationConfig } from "@nestjs/core";
+import picomatch from "picomatch";
+import { v7 as uuidv7 } from "uuid";
+
+import {
+  isSafeInlinePreviewMimeType,
+  STORAGE_TOKEN_META_KEY,
+  TEMPORARY_DIRECTORY,
+} from "../constants/storage.constants.js";
+import { MODULE_OPTIONS_TOKEN } from "../file.module-definition.js";
+import { DEFAULT_FILE_UPLOAD_LIMITS } from "../file-upload-limits.constants.js";
+import type { CompiledSsrfPolicy } from "../interfaces/compiled-ssrf-policy.interface.js";
+import type { FileDownloadOptions } from "../interfaces/file-download-options.interface.js";
+import type { FileDownloadUrlOptions } from "../interfaces/file-download-url-options.interface.js";
+import type { FileJwtService } from "../interfaces/file-jwt-service.interface.js";
+import type { FileModuleOptions } from "../interfaces/file-module-options.interface.js";
+import type { FileUploadLimit } from "../interfaces/file-upload-limit.interface.js";
+import type { TemporaryFileUploadRequest } from "../interfaces/temporary-file-upload-request.interface.js";
+import type { TemporaryFileUploadTarget } from "../interfaces/temporary-file-upload-target.interface.js";
+import type { UploadFileFromUrlOptions } from "../interfaces/upload-file-from-url-options.interface.js";
+import type { UploadFileOptions } from "../interfaces/upload-file-options.interface.js";
+import {
+  DELETE_FILE_OBJECT,
+  MISSING_FILE_DOWNLOAD_SEGMENT,
+  PREPARE_FILE_UPLOAD,
+  RESOLVE_FILE_DOWNLOAD_URL,
+} from "../storage.constants.js";
+import type { FileData } from "../types/file-data.type.js";
+import { asError } from "../utils/as-error.util.js";
+import { assertUnexpiredPresignedQuery } from "../utils/assert-unexpired-presigned-query.util.js";
+import { compileSsrfPolicy } from "../utils/compile-ssrf-policy.util.js";
+import { createS3ClientConfig } from "../utils/create-s-3-client-config.util.js";
+import { decodeTemporarySuffix } from "../utils/decode-temporary-suffix.util.js";
+import { destroyReadableSafely } from "../utils/destroy-readable-safely.util.js";
+import { encodeStoragePath } from "../utils/encode-storage-path.util.js";
+import { ensureNonEmptyStream } from "../utils/ensure-non-empty-stream.util.js";
+import { ensureTrailingSlash } from "../utils/ensure-trailing-slash.util.js";
+import { fetchExternalFile } from "../utils/fetch-external-file.util.js";
+import { formatUtcDate } from "../utils/format-utc-date.util.js";
+import { hashTemporaryResourceQuery } from "../utils/hash-temporary-resource-query.util.js";
+import { isS3NotFoundError } from "../utils/is-s-3-not-found-error.util.js";
+import { isTemporaryFileKey } from "../utils/is-temporary-file-key.util.js";
+import { isValidLifetimeSeconds } from "../utils/is-valid-lifetime-seconds.util.js";
+import { isValidPathSegment } from "../utils/is-valid-path-segment.util.js";
+import { linkedAbortController } from "../utils/linked-abort-controller.util.js";
+import { loadStorageOptionsFromEnv } from "../utils/load-storage-options-from-env.util.js";
+import { normalizeBucketEndpointUrl } from "../utils/normalize-bucket-endpoint-url.util.js";
+import { normalizeExplicitExtension } from "../utils/normalize-explicit-extension.util.js";
+import { normalizeMimeType } from "../utils/normalize-mime-type.util.js";
+import { normalizeStoragePath } from "../utils/normalize-storage-path.util.js";
+import { raceWithAbortSignal } from "../utils/race-with-abort-signal.util.js";
+import { resolveExternalContentType } from "../utils/resolve-external-content-type.util.js";
+import { resolveExternalExtension } from "../utils/resolve-external-extension.util.js";
+import { OPTIONAL_JWT_SERVICE_TOKEN } from "../utils/resolve-optional-jwt-service-token.util.js";
+import { resolveS3PrefixBaseUrl } from "../utils/resolve-s-3-prefix-base-url.util.js";
+import { resolveSafeContentDisposition } from "../utils/resolve-safe-content-disposition.util.js";
+import {
+  DEFAULT_STORAGE_DOWNLOAD_PATH,
+  resolveStorageRoutePath,
+} from "../utils/resolve-storage-route-path.util.js";
+import { resolveUploadExtension } from "../utils/resolve-upload-extension.util.js";
+import { stripInternalUploadMetadata } from "../utils/strip-internal-upload-metadata.util.js";
+import { tokensEqual } from "../utils/tokens-equal.util.js";
+import { uploadBody } from "../utils/upload-body.util.js";
+
+const DOWNLOAD_JWT_SCOPE = {
+  type: "file-download+jwt",
+  audience: "file-download",
+} as const;
+
+const DEFAULT_EXPIRES_IN = 24 * 60 * 60;
+
+const DEFAULT_EXTERNAL_MAX_FILE_SIZE = 100 * 1024 * 1024;
+
+const DEFAULT_UPLOAD_TIMEOUT_MS = 30_000;
+
+const MAX_SINGLE_COPY_SIZE = 5 * 1024 * 1024 * 1024;
+
+const PERMANENT_DIRECTORY = "files";
+
+const STORAGE_TOKEN_META_HEADER = `x-amz-meta-${STORAGE_TOKEN_META_KEY}`;
+
+interface CompiledUploadLimit {
+  fileSize: number;
+  matchesMimeType: (mimeType: string) => boolean;
+}
+
+interface InternalPresignGetOptions extends Omit<
+  GetObjectCommandInput,
+  "Bucket" | "Key"
+> {
+  expiresIn: number;
+  signingDate?: Date;
+}
+
+interface InternalPresignPostOptions {
+  conditions: NonNullable<PresignedPostOptions["Conditions"]>;
+  expiresIn: number;
+  fields: Record<string, string>;
+}
+
+interface MatchedTemporarySource {
+  key: string;
+  queryDigest: string;
+}
+
+/**
+ * Unified S3-compatible object storage service enforcing a fixed `tmp/` and
+ * `files/YYYY/MM/DD/` layout, zero-bandwidth temporary URL promotion, SSRF-safe
+ * external URL uploading, and JWT-signed downloads.
+ */
+@Injectable()
+export class FileStorageService {
+  readonly bucket: string;
+  readonly rootPath: string;
+
+  private readonly client: S3Client;
+  private readonly clientBucket: string;
+  private readonly downloadBasePath: string;
+  private readonly downloadExpiresIn: number;
+  private readonly downloadOptions: FileDownloadOptions;
+  private readonly downloadOrigin: string;
+  private readonly downloadPath: string;
+  private readonly endpointUrl?: string;
+  private readonly internalClient: S3Client;
+  private readonly internalClientBucket: string;
+  private readonly ssrfPolicy: CompiledSsrfPolicy;
+  private tmpBaseUrlsPromise?: Promise<{ clientBase: URL; internalBase?: URL }>;
+  private readonly uploadExpiresIn: number;
+  private readonly uploadLimits: CompiledUploadLimit[];
+  private readonly uploadTimeout: number;
+
+  /**
+   * Creates a FileStorageService instance.
+   * @param options - Storage, upload, and download configuration options.
+   * @param applicationConfig - Optional Nest application configuration for global route prefixes.
+   * @param jwt - Optional JWT service used to sign and verify file download tokens.
+   */
+  constructor(
+    @Optional()
+    @Inject(MODULE_OPTIONS_TOKEN)
+    options?: FileModuleOptions,
+    @Optional()
+    private readonly applicationConfig?: ApplicationConfig,
+    @Optional()
+    @Inject(OPTIONAL_JWT_SERVICE_TOKEN)
+    private readonly jwt?: FileJwtService,
+  ) {
+    const resolved = loadStorageOptionsFromEnv(options);
+    if (!resolved.bucket?.trim()) {
+      throw new Error(
+        "Storage bucket is required; set STORAGE_BUCKET or register FileModule with a bucket",
+      );
+    }
+    if (Boolean(resolved.accessKeyId) !== Boolean(resolved.secretAccessKey)) {
+      throw new Error(
+        "Storage credentials require both accessKeyId and secretAccessKey",
+      );
+    }
+    if (resolved.bucketEndpoint && !resolved.endpointUrl) {
+      throw new Error("Storage bucketEndpoint requires endpointUrl");
+    }
+
+    const bucketEndpoint = resolved.bucketEndpoint ?? false;
+    const endpointUrl = normalizeBucketEndpointUrl(
+      resolved.endpointUrl,
+      bucketEndpoint,
+    );
+    const internalBucketEndpoint =
+      resolved.internalBucketEndpoint ?? bucketEndpoint;
+    const internalEndpointUrl = normalizeBucketEndpointUrl(
+      resolved.internalEndpointUrl ?? resolved.endpointUrl,
+      internalBucketEndpoint,
+    );
+
+    if (internalBucketEndpoint && !internalEndpointUrl) {
+      throw new Error(
+        "Storage internalBucketEndpoint requires internalEndpointUrl or endpointUrl",
+      );
+    }
+
+    this.bucket = resolved.bucket.trim();
+    this.endpointUrl = endpointUrl;
+    this.rootPath = normalizeStoragePath(resolved.rootPath ?? "");
+
+    this.client = new S3Client(
+      createS3ClientConfig(resolved, endpointUrl, bucketEndpoint),
+    );
+    this.clientBucket =
+      bucketEndpoint && endpointUrl ? endpointUrl : this.bucket;
+    this.internalClientBucket =
+      internalBucketEndpoint && internalEndpointUrl
+        ? internalEndpointUrl
+        : this.bucket;
+    this.internalClient =
+      internalEndpointUrl === endpointUrl &&
+      internalBucketEndpoint === bucketEndpoint
+        ? this.client
+        : new S3Client(
+            createS3ClientConfig(
+              resolved,
+              internalEndpointUrl,
+              internalBucketEndpoint,
+            ),
+          );
+
+    const upload = resolved.upload;
+    this.uploadExpiresIn = upload?.expiresIn ?? DEFAULT_EXPIRES_IN;
+    if (!isValidLifetimeSeconds(this.uploadExpiresIn)) {
+      throw new Error(
+        "Storage upload expiry must be between 1 and 604800 seconds",
+      );
+    }
+    this.uploadTimeout = upload?.timeout ?? DEFAULT_UPLOAD_TIMEOUT_MS;
+    if (!Number.isSafeInteger(this.uploadTimeout) || this.uploadTimeout < 1) {
+      throw new Error("Storage upload timeout must be a positive integer");
+    }
+    const configuredLimits = upload?.limits ?? DEFAULT_FILE_UPLOAD_LIMITS;
+    if (!Array.isArray(configuredLimits)) {
+      throw new Error("Storage upload limits must be an array");
+    }
+    this.uploadLimits = (configuredLimits as readonly FileUploadLimit[]).map(
+      (limit) => {
+        if (!Number.isSafeInteger(limit.fileSize) || limit.fileSize < 1) {
+          throw new Error(
+            "Storage upload limit fileSize must be a positive integer",
+          );
+        }
+        const rawPatterns: readonly unknown[] = Array.isArray(limit.mimeTypes)
+          ? limit.mimeTypes
+          : [""];
+        if (
+          rawPatterns.some(
+            (pattern) => typeof pattern !== "string" || !pattern.trim(),
+          )
+        ) {
+          throw new Error(
+            "Storage upload limit mimeTypes must contain non-empty patterns",
+          );
+        }
+        const patterns = (rawPatterns as readonly string[]).map((pattern) =>
+          pattern.trim(),
+        );
+        if (patterns.some((pattern) => pattern.startsWith("!"))) {
+          throw new Error(
+            "Storage upload limit mimeTypes must not use negation",
+          );
+        }
+        return {
+          fileSize: limit.fileSize,
+          matchesMimeType:
+            patterns.length > 0
+              ? picomatch(patterns, { nocase: true, nonegate: true })
+              : () => false,
+        };
+      },
+    );
+    this.ssrfPolicy = compileSsrfPolicy(resolved.ssrf);
+
+    const download = resolved.download;
+    this.downloadOptions =
+      download?.enabled === false ? { enabled: false } : (download ?? {});
+    this.downloadPath = resolveStorageRoutePath(
+      this.downloadOptions.path,
+      DEFAULT_STORAGE_DOWNLOAD_PATH,
+      "download",
+    );
+    const base = this.downloadOptions.baseURL
+      ? new URL(this.downloadOptions.baseURL)
+      : undefined;
+    if (base && base.protocol !== "http:" && base.protocol !== "https:") {
+      throw new Error("Storage download baseURL must use HTTP or HTTPS");
+    }
+    if (base && (base.search || base.hash)) {
+      throw new Error(
+        "Storage download baseURL must not include query or hash",
+      );
+    }
+    this.downloadOrigin = base?.origin ?? "";
+    this.downloadBasePath = base ? base.pathname.replace(/\/+$/, "") : "";
+    this.downloadExpiresIn =
+      this.downloadOptions.expiresIn ?? DEFAULT_EXPIRES_IN;
+    if (!isValidLifetimeSeconds(this.downloadExpiresIn)) {
+      throw new Error(
+        "Storage download expiry must be between 1 and 604800 seconds",
+      );
+    }
+  }
+
+  /** Releases resources held by the AWS SDK clients. */
+  onApplicationShutdown(): void {
+    for (const client of new Set([this.client, this.internalClient])) {
+      client.destroy();
+    }
+  }
+
+  /**
+   * Removes the object after the retention worker has locked its File record.
+   * @param key - Storage key recorded in the pending or deleting File.
+   */
+  async [DELETE_FILE_OBJECT](key: string): Promise<void> {
+    await this.internalClient.send(
+      new DeleteObjectCommand({
+        Bucket: this.internalClientBucket,
+        Key: this.objectKey(key),
+      }),
+    );
+  }
+
+  /**
+   * Creates a presigned POST upload target in `tmp/` together with its temporary readable `resourceUrl`.
+   * @param file - Requested file name, byte size, and MIME type.
+   * @returns Presigned POST URL, temporary `resourceUrl`, and ordered form fields.
+   */
+  async createTemporaryFileUploadUrl(
+    file: TemporaryFileUploadRequest,
+  ): Promise<TemporaryFileUploadTarget> {
+    if (
+      typeof file !== "object" ||
+      file === null ||
+      typeof file.name !== "string" ||
+      !file.name.trim() ||
+      typeof file.mimeType !== "string" ||
+      !file.mimeType.trim() ||
+      typeof file.fileSize !== "number" ||
+      !Number.isSafeInteger(file.fileSize) ||
+      file.fileSize < 1
+    ) {
+      throw new BadRequestException("Invalid temporary file upload request");
+    }
+
+    const extension = extname(file.name);
+    if (extension.includes("/") || extension.includes("\\")) {
+      throw new BadRequestException("Invalid temporary file upload request");
+    }
+
+    const normalizedMimeType = normalizeMimeType(file.mimeType);
+    const limit = this.matchUploadLimit(normalizedMimeType);
+    if (!limit || file.fileSize > limit.fileSize) {
+      throw new BadRequestException(
+        "The uploaded file does not meet the requirements",
+      );
+    }
+
+    const key = `${TEMPORARY_DIRECTORY}/${uuidv7()}${extension}`;
+    const inlinePreview = isSafeInlinePreviewMimeType(normalizedMimeType);
+    const contentDisposition = inlinePreview ? "inline" : "attachment";
+    const resourceUrl = await this.presignGetObject(key, {
+      expiresIn: this.uploadExpiresIn,
+      ResponseCacheControl: "no-store",
+      ResponseContentDisposition: contentDisposition,
+      ResponseContentType: normalizedMimeType,
+    });
+    const promotionToken = hashTemporaryResourceQuery(
+      new URL(resourceUrl).search,
+    );
+    const conditions: InternalPresignPostOptions["conditions"] = [
+      ["content-length-range", 1, limit.fileSize],
+      ["eq", "$Cache-Control", "no-store"],
+      ["eq", "$Content-Disposition", contentDisposition],
+      ["eq", "$Content-Type", normalizedMimeType],
+      ["eq", "$success_action_status", "201"],
+      ["eq", `$${STORAGE_TOKEN_META_HEADER}`, promotionToken],
+    ];
+    const presigned = await this.createPresignedPostUpload(key, {
+      conditions,
+      expiresIn: this.uploadExpiresIn,
+      fields: {
+        "Cache-Control": "no-store",
+        "Content-Disposition": contentDisposition,
+        "Content-Type": normalizedMimeType,
+        success_action_status: "201",
+        [STORAGE_TOKEN_META_HEADER]: promotionToken,
+      },
+    });
+
+    return {
+      url: presigned.url,
+      resourceUrl,
+      fields: [
+        { name: "key", value: presigned.fields.key },
+        ...Object.entries(presigned.fields)
+          .filter(([name]) => name !== "key")
+          .map(([name, value]) => ({ name, value })),
+      ],
+    };
+  }
+
+  /**
+   * Identifies a temporary file by its storage-relative key or presigned resource URL.
+   * Signature verification and object lookup happen during managed file promotion.
+   * @param keyOrUrl - A storage-relative file key or an absolute HTTP(S) URL.
+   * @returns Whether the key or URL matches this storage instance's temporary file format.
+   * @throws {BadRequestException} If a URL under this bucket's temporary path is invalid or expired.
+   */
+  async isTemporaryFile(keyOrUrl: string): Promise<boolean> {
+    const parsed = URL.parse(keyOrUrl);
+    if (!parsed) {
+      return isTemporaryFileKey(keyOrUrl);
+    }
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return false;
+    }
+
+    return (
+      (await this.matchOwnTemporaryUrl(
+        keyOrUrl,
+        AbortSignal.timeout(this.uploadTimeout),
+      )) !== undefined
+    );
+  }
+
+  /**
+   * Stages the input and validates the temporary object before the caller locks its File.
+   * @param source - Signed temporary URL, external URL, or server-side upload.
+   * @param options - Validation constraints and upload deadline.
+   * @param inTransaction - Only already-staged URLs can be promoted in an owner transaction.
+   * @returns The destination metadata and a conditional copy to run after recording it.
+   */
+  async [PREPARE_FILE_UPLOAD](
+    source: string | { data: FileData; options: UploadFileOptions },
+    options: UploadFileFromUrlOptions,
+    inTransaction: boolean,
+  ) {
+    const explicitExtension =
+      options.extension === undefined
+        ? undefined
+        : normalizeExplicitExtension(options.extension);
+    if (
+      options.maxFileSize !== undefined &&
+      (!Number.isSafeInteger(options.maxFileSize) || options.maxFileSize < 1)
+    ) {
+      throw new BadRequestException(
+        "Storage upload maxFileSize must be a positive integer",
+      );
+    }
+
+    return await this.withUploadTimeout(
+      options.signal,
+      options.timeout,
+      async (abortSignal, timeoutMs) => {
+        const deadline = Date.now() + timeoutMs;
+        let staged: string | MatchedTemporarySource | undefined;
+        if (typeof source === "string") {
+          staged = await this.matchOwnTemporaryUrl(source, abortSignal);
+        }
+        if (!staged) {
+          if (inTransaction) {
+            throw new BadRequestException(
+              "Stage the file before opening a database transaction",
+            );
+          }
+          staged =
+            typeof source === "string"
+              ? await this.stageExternalFile(
+                  source,
+                  options,
+                  abortSignal,
+                  deadline,
+                )
+              : await this.stageFile(source.data, {
+                  ...source.options,
+                  signal: abortSignal,
+                });
+        }
+        return await this.prepareCopy(
+          staged,
+          options,
+          explicitExtension,
+          abortSignal,
+          deadline,
+        );
+      },
+    );
+  }
+
+  private async stageExternalFile(
+    url: string,
+    options: UploadFileFromUrlOptions,
+    abortSignal: AbortSignal,
+    deadline: number,
+  ) {
+    const remainingTimeoutMs = Math.max(1, deadline - Date.now());
+    let resolvedContentType: string | undefined;
+    const fetched = await fetchExternalFile(url, {
+      ...(options.maxFileSize === undefined
+        ? {}
+        : { maxFileSize: options.maxFileSize }),
+      resolveMaxFileSize: ({ contentType, pathname }) => {
+        const effectiveType = resolveExternalContentType(contentType, pathname);
+        resolvedContentType = effectiveType;
+        return this.resolveUploadSourceLimits(
+          effectiveType,
+          options,
+          "The remote file does not meet the requirements",
+        );
+      },
+      signal: abortSignal,
+      ssrf: this.ssrfPolicy,
+      timeout: remainingTimeoutMs,
+    });
+
+    try {
+      const contentType =
+        resolvedContentType ??
+        resolveExternalContentType(fetched.contentType, fetched.pathname);
+      if (resolvedContentType === undefined) {
+        this.resolveUploadSourceLimits(
+          contentType,
+          options,
+          "The remote file does not meet the requirements",
+        );
+      }
+
+      const extension = resolveExternalExtension(
+        contentType,
+        fetched.pathname,
+        options.extension,
+      );
+      const nonEmptyStream = await ensureNonEmptyStream(fetched.stream);
+      const key = `${TEMPORARY_DIRECTORY}/${uuidv7()}.${extension}`;
+      abortSignal.throwIfAborted();
+      await this.putObjectStream(
+        key,
+        nonEmptyStream,
+        contentType,
+        {},
+        abortSignal,
+      );
+      return key;
+    } catch (error) {
+      if (!fetched.stream.destroyed) {
+        fetched.stream.destroy();
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Uploads server-side data directly into `tmp/<uuid>.<ext>`.
+   * @param data - File content as a string, buffer view, iterable, or stream.
+   * @param options - Content type, optional extension, and S3 write options.
+   * @returns Canonical storage-relative temporary key (for example `"tmp/<uuid>.png"`).
+   */
+  private async stageFile(
+    data: FileData,
+    options: UploadFileOptions,
+  ): Promise<string> {
+    const { contentType, extension, ...writeOptions } = options;
+    const resolvedExtension = resolveUploadExtension(contentType, extension);
+    const key = `${TEMPORARY_DIRECTORY}/${uuidv7()}.${resolvedExtension}`;
+
+    await this.writeObject(key, data, contentType, writeOptions);
+    return key;
+  }
+
+  /**
+   * Creates an application JWT download link for a file the caller has already authorized.
+   * @param key - Canonical object path relative to the storage root.
+   * @param options - Authorized subject identity and optional per-link expiry override.
+   * @returns Application download URL pointing to the signed download controller.
+   */
+  async createFileDownloadUrl(
+    key: string,
+    options: FileDownloadUrlOptions,
+  ): Promise<string> {
+    if (this.downloadOptions.enabled === false) {
+      throw new Error("Storage downloads are disabled");
+    }
+    if (!this.jwt) {
+      throw new Error("Storage download links require JwtModule");
+    }
+    if (typeof options.subject !== "string" || !options.subject.trim()) {
+      throw new BadRequestException("Storage download subject is required");
+    }
+
+    const expiresIn = options.expiresIn ?? this.downloadExpiresIn;
+    if (!isValidLifetimeSeconds(expiresIn)) {
+      throw new BadRequestException(
+        "Storage download expiry must be between 1 and 604800 seconds",
+      );
+    }
+    if (
+      !this.isObjectKey(key) ||
+      this.downloadOptions.resolveContentType?.(key) === null
+    ) {
+      throw new BadRequestException("Invalid storage download key");
+    }
+
+    const token = await this.jwt.sign(
+      {
+        bucket: this.bucket,
+        ...(this.rootPath ? { rootPath: this.rootPath } : {}),
+        key,
+      },
+      {
+        ...DOWNLOAD_JWT_SCOPE,
+        subject: options.subject,
+        expiresIn,
+      },
+    );
+    const query = new URLSearchParams({ token });
+    return `${this.downloadOrigin}${this.downloadRoutePrefix()}${encodeStoragePath(key)}?${query.toString()}`;
+  }
+
+  /**
+   * @returns Unsigned download URL that responds with an empty HTTP 404.
+   */
+  get missingFileDownloadUrl(): string {
+    return `${this.downloadOrigin}${this.downloadRoutePrefix()}${MISSING_FILE_DOWNLOAD_SEGMENT}`;
+  }
+
+  /**
+   * Extracts the canonical storage-relative key from an application file download URL.
+   * @param url - An absolute HTTP(S) or root-relative download link.
+   * @returns Decoded storage key when the link matches the download route, otherwise `undefined`.
+   */
+  parseFileDownloadUrl(url: string): string | undefined {
+    if (this.downloadOptions.enabled === false) {
+      return undefined;
+    }
+    const pathname = this.extractDownloadPathname(url);
+    if (!pathname) {
+      return undefined;
+    }
+    const publicRoute = this.downloadRoutePrefix();
+    const appRoute = this.appDownloadRoutePrefix();
+    const matchedRoute = pathname.startsWith(publicRoute)
+      ? publicRoute
+      : url.startsWith("/") &&
+          !url.startsWith("//") &&
+          pathname.startsWith(appRoute)
+        ? appRoute
+        : undefined;
+    if (!matchedRoute) {
+      return undefined;
+    }
+
+    try {
+      const key = decodeURIComponent(pathname.slice(matchedRoute.length));
+      return this.isObjectKey(key) ? key : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
+   * Exchanges a verified download token for an S3 presigned URL with the matching deadline.
+   * @param key - Object path requested by the client.
+   * @param token - Download token from the query string.
+   * @returns S3 presigned GET URL with the remaining token lifetime.
+   * @internal
+   */
+  async [RESOLVE_FILE_DOWNLOAD_URL](
+    key: string,
+    token: unknown,
+  ): Promise<string> {
+    if (this.downloadOptions.enabled === false || !this.jwt) {
+      throw new NotFoundException();
+    }
+    if (typeof token !== "string" || !this.isObjectKey(key)) {
+      throw new UnauthorizedException("Invalid file download");
+    }
+
+    const payload = await this.jwt.verify(token, DOWNLOAD_JWT_SCOPE);
+    if (
+      payload.bucket !== this.bucket ||
+      (payload.rootPath ?? "") !== this.rootPath ||
+      payload.key !== key ||
+      payload.exp === undefined
+    ) {
+      throw new UnauthorizedException("Invalid file download");
+    }
+
+    const contentType = this.downloadOptions.resolveContentType?.(key);
+    const signingDate = new Date();
+    const expiresIn =
+      Math.floor(payload.exp) - Math.floor(signingDate.getTime() / 1000);
+    if (contentType === null || !isValidLifetimeSeconds(expiresIn)) {
+      throw new UnauthorizedException("Invalid file download");
+    }
+
+    const inlineSafe =
+      contentType !== undefined &&
+      isSafeInlinePreviewMimeType(normalizeMimeType(contentType));
+
+    return await this.presignGetObject(key, {
+      expiresIn,
+      signingDate,
+      ResponseCacheControl: "no-store",
+      ...(inlineSafe ? {} : { ResponseContentDisposition: "attachment" }),
+      ResponseContentType: contentType,
+    });
+  }
+
+  private async writeObject(
+    key: string,
+    data: FileData,
+    contentType: string,
+    options: Omit<UploadFileOptions, "contentType" | "extension">,
+  ): Promise<void> {
+    const { signal, timeout, ...restOptions } = options;
+    await this.withUploadTimeout(signal, timeout, async (abortSignal) => {
+      await this.putObjectStream(
+        key,
+        data,
+        contentType,
+        restOptions,
+        abortSignal,
+      );
+    });
+  }
+
+  private async putObjectStream(
+    key: string,
+    data: FileData,
+    contentType: string,
+    options: Omit<
+      UploadFileOptions,
+      "contentType" | "extension" | "signal" | "timeout"
+    >,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    const {
+      encoding,
+      leavePartsOnError,
+      partSize,
+      queueSize,
+      ...putObjectOptions
+    } = options;
+    const objectKey = this.objectKey(key);
+    const body = uploadBody(data, encoding);
+    if (body instanceof Readable && body.errored) {
+      throw asError(body.errored);
+    }
+    const { controller, dispose } = linkedAbortController(signal);
+    const destroySourceOnAbort = () => {
+      const abortError = asError(
+        controller.signal.reason ?? new Error("Upload aborted."),
+      );
+      if (body instanceof Readable) {
+        destroyReadableSafely(body, abortError);
+      }
+      if (data instanceof Readable && data !== body) {
+        destroyReadableSafely(data, abortError);
+      }
+    };
+    if (controller.signal.aborted) {
+      destroySourceOnAbort();
+      dispose();
+      throw asError(controller.signal.reason ?? new Error("Upload aborted."));
+    }
+    controller.signal.addEventListener("abort", destroySourceOnAbort, {
+      once: true,
+    });
+
+    let multipartAborted = false;
+    const cancellableClient = {
+      config: this.internalClient.config,
+      send: async (
+        command: unknown,
+        requestOptions?: { abortSignal?: AbortSignal },
+      ) => {
+        if (command instanceof AbortMultipartUploadCommand) {
+          multipartAborted = true;
+          return await this.internalClient.send(command, requestOptions);
+        }
+        if (command instanceof CreateMultipartUploadCommand) {
+          const { controller: initController, dispose: disposeInit } =
+            linkedAbortController(undefined, 10_000);
+          const createPromise = this.internalClient.send(command, {
+            ...requestOptions,
+            abortSignal: initController.signal,
+          });
+          createPromise.then(
+            (res) => {
+              disposeInit();
+              if (
+                controller.signal.aborted &&
+                !leavePartsOnError &&
+                !multipartAborted &&
+                res.UploadId
+              ) {
+                multipartAborted = true;
+                void this.internalClient
+                  .send(
+                    new AbortMultipartUploadCommand({
+                      Bucket: this.internalClientBucket,
+                      Key: objectKey,
+                      UploadId: res.UploadId,
+                    }),
+                  )
+                  .catch(() => undefined);
+              }
+            },
+            () => {
+              disposeInit();
+            },
+          );
+          return await createPromise;
+        }
+        return await this.internalClient.send(
+          command as Parameters<S3Client["send"]>[0],
+          {
+            ...requestOptions,
+            abortSignal: controller.signal,
+          },
+        );
+      },
+    } as S3Client;
+
+    const safeDisposition = resolveSafeContentDisposition(
+      contentType,
+      putObjectOptions.ContentDisposition,
+    );
+    const upload = new Upload({
+      client: cancellableClient,
+      params: {
+        ...putObjectOptions,
+        Bucket: this.internalClientBucket,
+        CacheControl: putObjectOptions.CacheControl ?? "no-store",
+        ...(safeDisposition ? { ContentDisposition: safeDisposition } : {}),
+        Key: objectKey,
+        Body: body,
+        ContentType: contentType,
+      },
+      abortController: controller,
+      leavePartsOnError,
+      partSize,
+      queueSize,
+    });
+
+    try {
+      await upload.done();
+    } finally {
+      controller.signal.removeEventListener("abort", destroySourceOnAbort);
+      dispose();
+    }
+  }
+
+  private resolveUploadTimeout(override?: number): number {
+    if (override === undefined) {
+      return this.uploadTimeout;
+    }
+    if (!Number.isSafeInteger(override) || override < 1) {
+      throw new BadRequestException(
+        "Storage upload timeout must be a positive integer",
+      );
+    }
+    return override;
+  }
+
+  private async withUploadTimeout<T>(
+    signal: AbortSignal | undefined,
+    timeoutOverride: number | undefined,
+    operation: (abortSignal: AbortSignal, timeoutMs: number) => Promise<T>,
+  ): Promise<T> {
+    const timeoutMs = this.resolveUploadTimeout(timeoutOverride);
+    const timeoutError = new Error(
+      `Storage upload timed out after ${String(timeoutMs)}ms`,
+    );
+    const { controller, dispose } = linkedAbortController(
+      signal,
+      timeoutMs,
+      timeoutError,
+    );
+
+    try {
+      return await raceWithAbortSignal(
+        operation(controller.signal, timeoutMs),
+        controller.signal,
+      );
+    } catch (error) {
+      if (
+        controller.signal.reason === timeoutError &&
+        !(error instanceof BadRequestException)
+      ) {
+        throw timeoutError;
+      }
+      throw error;
+    } finally {
+      dispose();
+    }
+  }
+
+  private matchUploadLimit(mimeType: string): CompiledUploadLimit | undefined {
+    return this.uploadLimits.find((candidate) =>
+      candidate.matchesMimeType(mimeType),
+    );
+  }
+
+  private resolveUploadSourceLimits(
+    contentType: string,
+    constraints: Pick<
+      UploadFileFromUrlOptions,
+      "allowedMimeTypes" | "maxFileSize"
+    >,
+    errorMessage: string,
+  ): number {
+    const normalizedType = normalizeMimeType(contentType);
+    const matchedRule = this.matchUploadLimit(normalizedType);
+
+    if (constraints.allowedMimeTypes !== undefined) {
+      const patterns = constraints.allowedMimeTypes
+        .map((pattern) => pattern.trim())
+        .filter(Boolean);
+      if (patterns.some((pattern) => pattern.startsWith("!"))) {
+        throw new BadRequestException(
+          "Storage upload allowedMimeTypes must not use negation",
+        );
+      }
+      const matchesOverride =
+        patterns.length > 0 &&
+        picomatch(patterns, { nocase: true, nonegate: true })(normalizedType);
+      if (!matchesOverride) {
+        throw new BadRequestException(errorMessage);
+      }
+      return (
+        constraints.maxFileSize ??
+        matchedRule?.fileSize ??
+        DEFAULT_EXTERNAL_MAX_FILE_SIZE
+      );
+    }
+
+    if (!matchedRule) {
+      throw new BadRequestException(errorMessage);
+    }
+
+    return constraints.maxFileSize ?? matchedRule.fileSize;
+  }
+
+  private async prepareCopy(
+    staged: MatchedTemporarySource | string,
+    constraints: UploadFileFromUrlOptions,
+    explicitExtension: string | undefined,
+    abortSignal: AbortSignal,
+    deadline: number,
+  ) {
+    const fromKey = typeof staged === "string" ? staged : staged.key;
+    const source = this.objectKey(fromKey);
+    let sourceMetadata;
+    try {
+      sourceMetadata = await this.internalClient.send(
+        new HeadObjectCommand({
+          Bucket: this.internalClientBucket,
+          Key: source,
+        }),
+        { abortSignal },
+      );
+    } catch (error: unknown) {
+      if (isS3NotFoundError(error)) {
+        throw new BadRequestException("Temporary file not found");
+      }
+      throw error;
+    }
+
+    const storedToken = sourceMetadata.Metadata?.[STORAGE_TOKEN_META_KEY];
+    if (
+      typeof staged !== "string" &&
+      (typeof storedToken !== "string" ||
+        !tokensEqual(storedToken, staged.queryDigest))
+    ) {
+      throw new BadRequestException("Invalid or expired temporary file URL");
+    }
+
+    if (sourceMetadata.ContentLength === undefined) {
+      throw new Error(`S3 did not return a content length for ${fromKey}`);
+    }
+
+    if (sourceMetadata.ContentLength > MAX_SINGLE_COPY_SIZE) {
+      throw new RangeError(
+        `Storage copy source exceeds the 5 GB limit: ${fromKey}`,
+      );
+    }
+
+    const contentType = resolveExternalContentType(
+      sourceMetadata.ContentType
+        ? normalizeMimeType(sourceMetadata.ContentType)
+        : undefined,
+      fromKey,
+    );
+    const effectiveMaxSize = this.resolveUploadSourceLimits(
+      contentType,
+      constraints,
+      "The uploaded file does not meet the requirements",
+    );
+    if (sourceMetadata.ContentLength > effectiveMaxSize) {
+      throw new BadRequestException("Temporary file exceeds maximum size");
+    }
+
+    const stagedExtension = extname(fromKey).replace(/^\.+/, "");
+    const resolvedExtension =
+      explicitExtension ??
+      (stagedExtension && isValidPathSegment(stagedExtension)
+        ? stagedExtension
+        : resolveExternalExtension(contentType, fromKey));
+    const toKey = `${PERMANENT_DIRECTORY}/${formatUtcDate(new Date())}/${uuidv7()}.${resolvedExtension}`;
+    const destination = this.objectKey(toKey);
+    const copySource = `${this.bucket}/${encodeStoragePath(source)}`;
+    const copyDisposition = resolveSafeContentDisposition(
+      contentType,
+      sourceMetadata.ContentDisposition,
+    );
+
+    if (!sourceMetadata.ETag) {
+      throw new Error("S3 did not return an ETag for the temporary file");
+    }
+    const command = new CopyObjectCommand({
+      Bucket: this.internalClientBucket,
+      CacheControl: sourceMetadata.CacheControl ?? "no-store",
+      ...(copyDisposition ? { ContentDisposition: copyDisposition } : {}),
+      ...(sourceMetadata.ContentEncoding
+        ? { ContentEncoding: sourceMetadata.ContentEncoding }
+        : {}),
+      ...(sourceMetadata.ContentLanguage
+        ? { ContentLanguage: sourceMetadata.ContentLanguage }
+        : {}),
+      ContentType: contentType,
+      CopySource: copySource,
+      CopySourceIfMatch: sourceMetadata.ETag,
+      Key: destination,
+      ...(stripInternalUploadMetadata(sourceMetadata.Metadata)
+        ? { Metadata: stripInternalUploadMetadata(sourceMetadata.Metadata) }
+        : {}),
+      MetadataDirective: "REPLACE",
+    });
+    return {
+      key: toKey,
+      contentType,
+      size: sourceMetadata.ContentLength,
+      copy: async () => {
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) {
+          throw new Error("Storage upload timed out before promotion");
+        }
+        await this.withUploadTimeout(constraints.signal, remaining, (signal) =>
+          this.internalClient.send(command, { abortSignal: signal }),
+        );
+      },
+    };
+  }
+
+  private async createPresignedPostUpload(
+    key: string,
+    options: InternalPresignPostOptions,
+  ): Promise<{ fields: Record<string, string>; url: string }> {
+    const objectKey = this.objectKey(key);
+    const upload = await createPresignedPost(this.client, {
+      Bucket: this.bucket,
+      Key: objectKey,
+      Conditions: [
+        ["eq", "$bucket", this.bucket],
+        ["eq", "$key", objectKey],
+        ...options.conditions,
+      ],
+      Fields: options.fields,
+      Expires: options.expiresIn,
+    });
+
+    return this.client.config.bucketEndpoint && this.endpointUrl
+      ? { ...upload, url: ensureTrailingSlash(this.endpointUrl) }
+      : upload;
+  }
+
+  private async presignGetObject(
+    key: string,
+    options: InternalPresignGetOptions,
+  ): Promise<string> {
+    const { expiresIn, signingDate, ...getObjectOptions } = options;
+
+    return await getSignedUrl(
+      this.client,
+      new GetObjectCommand({
+        ...getObjectOptions,
+        Bucket: this.clientBucket,
+        Key: this.objectKey(key),
+      }),
+      {
+        expiresIn,
+        ...(signingDate === undefined ? {} : { signingDate }),
+      },
+    );
+  }
+
+  private async getTmpBaseUrls(): Promise<{
+    clientBase: URL;
+    internalBase?: URL;
+  }> {
+    if (!this.tmpBaseUrlsPromise) {
+      const tmpPrefix = this.objectKey(TEMPORARY_DIRECTORY);
+      const externalPromise = resolveS3PrefixBaseUrl(
+        this.client,
+        this.clientBucket,
+        tmpPrefix,
+      );
+      const pending =
+        this.internalClient === this.client
+          ? externalPromise.then((clientBase) => ({ clientBase }))
+          : Promise.all([
+              externalPromise,
+              resolveS3PrefixBaseUrl(
+                this.internalClient,
+                this.internalClientBucket,
+                tmpPrefix,
+              ),
+            ]).then(([clientBase, internalBase]) => ({
+              clientBase,
+              internalBase,
+            }));
+      this.tmpBaseUrlsPromise = pending.catch((error: unknown) => {
+        this.tmpBaseUrlsPromise = undefined;
+        throw error;
+      });
+    }
+    return await this.tmpBaseUrlsPromise;
+  }
+
+  // Matches only unexpired presigned GET `resourceUrl`s for managed keys under `tmp/`,
+  // verified via the S3-stored query commitment across replicas and STS credential rotations.
+  private async matchOwnTemporaryUrl(
+    url: string,
+    abortSignal: AbortSignal,
+  ): Promise<MatchedTemporarySource | undefined> {
+    if (abortSignal.aborted) {
+      throw asError(abortSignal.reason ?? new Error("Upload aborted."));
+    }
+    if (url.startsWith("/")) {
+      throw new BadRequestException("Invalid file source URL");
+    }
+
+    let parsed: URL;
+    try {
+      parsed = new URL(url);
+    } catch {
+      throw new BadRequestException("Invalid file source URL");
+    }
+
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      throw new BadRequestException("Invalid file source URL");
+    }
+
+    const { clientBase, internalBase } = await raceWithAbortSignal(
+      this.getTmpBaseUrls(),
+      abortSignal,
+    );
+
+    if (
+      parsed.origin === clientBase.origin &&
+      parsed.pathname.startsWith(clientBase.pathname)
+    ) {
+      const key = decodeTemporarySuffix(
+        parsed.pathname.slice(clientBase.pathname.length),
+      );
+      assertUnexpiredPresignedQuery(parsed);
+      return {
+        key,
+        queryDigest: hashTemporaryResourceQuery(parsed.search),
+      };
+    }
+
+    if (
+      parsed.origin === internalBase?.origin &&
+      parsed.pathname.startsWith(internalBase.pathname)
+    ) {
+      throw new BadRequestException("Invalid or expired temporary file URL");
+    }
+
+    return undefined;
+  }
+
+  private extractDownloadPathname(url: string): string | undefined {
+    if (url.startsWith("/") && !url.startsWith("//")) {
+      return url.split(/[?#]/, 1)[0];
+    }
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+        return undefined;
+      }
+      if (this.downloadOrigin && parsed.origin !== this.downloadOrigin) {
+        return undefined;
+      }
+      return parsed.pathname;
+    } catch {
+      return undefined;
+    }
+  }
+
+  private downloadRoutePrefix(): string {
+    return `${this.downloadBasePath}${this.appDownloadRoutePrefix()}`;
+  }
+
+  private appDownloadRoutePrefix(): string {
+    const prefix =
+      this.applicationConfig?.getGlobalPrefix().replace(/^\/+|\/+$/g, "") ?? "";
+    const routePath = `/${this.downloadPath}/*key`;
+    const excluded = this.applicationConfig
+      ?.getGlobalPrefixOptions()
+      .exclude?.some(
+        (route) =>
+          (route.requestMethod === RequestMethod.ALL ||
+            route.requestMethod === RequestMethod.GET) &&
+          route.pathRegex.test(routePath),
+      );
+    return prefix && !excluded
+      ? `/${prefix}/${this.downloadPath}/`
+      : `/${this.downloadPath}/`;
+  }
+
+  private isObjectKey(key: string): boolean {
+    return (
+      Boolean(key) &&
+      !key.includes("\\") &&
+      key.split("/").every((segment) => isValidPathSegment(segment))
+    );
+  }
+
+  private objectKey(path: string): string {
+    const relative = normalizeStoragePath(path);
+    if (!relative) {
+      throw new TypeError("Storage path must not be empty");
+    }
+
+    return this.rootPath ? `${this.rootPath}/${relative}` : relative;
+  }
+}

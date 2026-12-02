@@ -23,6 +23,7 @@ import {
   PostgreSqlDriver,
 } from '@mikro-orm/postgresql';
 import { QueueManager } from '@nest-boot/queue';
+import type { INestApplicationContext } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { Client } from 'pg';
 import request from 'supertest';
@@ -186,6 +187,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     if (request.method === 'HEAD') {
       response.writeHead(200, {
         'content-length': image.length,
+        etag: '"example"',
         'content-type': url.pathname.endsWith('.txt')
           ? 'text/plain'
           : 'image/png',
@@ -212,9 +214,45 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     clientIndex++;
   });
 
-  afterEach(() => {
+  let retentionWorker: INestApplicationContext | undefined;
+
+  afterEach(async () => {
     graphqlAgent.destroy();
+    await retentionWorker?.close();
+    retentionWorker = undefined;
   });
+
+  /**
+   * Runs jobs through the same queue worker for the duration of this test.
+   * @param names - Registered retention schedule names.
+   */
+  async function runRetentionSchedules(names: string[]) {
+    if (!retentionWorker) {
+      const { AppModule } = await import('../../src/app/app.module.js');
+      retentionWorker = await NestFactory.createApplicationContext(AppModule, {
+        logger: false,
+      });
+      await retentionWorker.get(QueueManager).start(['schedule']);
+    }
+    const queue = retentionWorker
+      .get(QueueManager)
+      .getQueues()
+      .find(({ name }) => name === 'schedule');
+    if (!queue) {
+      throw new Error('Expected the schedule queue');
+    }
+    expect(await queue.getJobSchedulers()).toEqual(
+      expect.arrayContaining(
+        names.map((key) =>
+          expect.objectContaining({ key, pattern: '0 * * * *' }),
+        ),
+      ),
+    );
+    for (const name of names) {
+      const job = await queue.add('run', { name });
+      await job.waitUntilFinished(queue.queueEvents, 5_000);
+    }
+  }
 
   beforeAll(async () => {
     setTestEnv();
@@ -5253,12 +5291,12 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       expect(JSON.parse(Buffer.from(header, 'base64url').toString())).toEqual({
         alg: 'Ed25519',
         kid: jwk.kid,
-        typ: 'storage-download+jwt',
+        typ: 'file-download+jwt',
       });
       const payload = JSON.parse(Buffer.from(claims, 'base64url').toString());
       expect(payload).toMatchObject({
         iss: baseUrl,
-        aud: 'storage-download',
+        aud: 'file-download',
         sub: subject,
         key: storagePath.slice('/example-uploads/'.length),
       });
@@ -10184,38 +10222,6 @@ function collectRawSetCookies(response: request.Response): string[] {
  */
 function expectNoGraphQLErrors(response: request.Response) {
   expect(response.body.errors).toBeUndefined();
-}
-
-/**
- * Runs the registered trash jobs through the real schedule worker.
- * @param names - Registered schedule handler names.
- */
-async function runRetentionSchedules(names: string[]) {
-  const { AppModule } = await import('../../src/app/app.module.js');
-  const worker = await NestFactory.createApplicationContext(AppModule, {
-    logger: false,
-  });
-  try {
-    const manager = worker.get(QueueManager);
-    const queue = manager.getQueues().find(({ name }) => name === 'schedule');
-    if (!queue) {
-      throw new Error('Expected the schedule queue');
-    }
-    expect(await queue.getJobSchedulers()).toEqual(
-      expect.arrayContaining(
-        names.map((key) =>
-          expect.objectContaining({ key, pattern: '0 * * * *' }),
-        ),
-      ),
-    );
-    await manager.start(['schedule']);
-    for (const name of names) {
-      const job = await queue.add('run', { name });
-      await job.waitUntilFinished(queue.queueEvents, 5_000);
-    }
-  } finally {
-    await worker.close();
-  }
 }
 
 /**

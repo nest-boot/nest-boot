@@ -15,12 +15,8 @@ import {
 } from '@nest-boot/auth';
 import { CustomFieldDefinition } from '@nest-boot/custom-field';
 import { BaseEntity, getDatabaseConfig } from '@nest-boot/database';
+import { createFileMapping, File, FileReference } from '@nest-boot/file';
 import { Jwk } from '@nest-boot/jwt';
-import {
-  createStorageMapping,
-  File,
-  FileReference,
-} from '@nest-boot/storage';
 
 import { AgentConversation } from '../../src/app/agent/entities/agent-conversation.entity.js';
 import { AgentMemory } from '../../src/app/agent/entities/agent-memory.entity.js';
@@ -68,7 +64,7 @@ describe('example native RLS migrations with PGlite', () => {
   beforeAll(async () => {
     vi.stubEnv('DATABASE_URL', 'memory://');
     const { metadataCache } = await getDatabaseConfig();
-    const storage = createStorageMapping([Issue, Comment]);
+    const storage = createFileMapping([Issue, Comment]);
     const initialize = () =>
       MikroORM.init({
         dbName: 'memory://',

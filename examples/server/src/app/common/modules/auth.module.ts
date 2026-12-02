@@ -1,7 +1,7 @@
 import { AuthModule } from '@nest-boot/auth';
+import { File } from '@nest-boot/file';
 import { Mailer } from '@nest-boot/mailer';
 import { RequestContext } from '@nest-boot/request-context';
-import { File } from '@nest-boot/storage';
 
 import { AgentSkill } from '@/app/agent-skill/entities/agent-skill.entity.js';
 import { Comment } from '@/app/comment/entities/comment.entity.js';

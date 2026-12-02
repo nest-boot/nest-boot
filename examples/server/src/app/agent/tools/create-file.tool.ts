@@ -1,6 +1,6 @@
 import { Can } from '@nest-boot/auth';
+import { CreateFileInput, File, FileService } from '@nest-boot/file';
 import { BaseTool } from '@nest-boot/mastra';
-import { CreateFileInput, File, FileService } from '@nest-boot/storage';
 import { toZodSchema } from '@nest-boot/validator';
 import { Injectable } from '@nestjs/common';
 import type { z } from 'zod';

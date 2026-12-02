@@ -47,8 +47,8 @@ Include `![Screenshot](resourceUrl)` in the `description` passed to
 `createIssue` or `updateIssue` to promote a temporary upload automatically.
 Use the `File.url` returned by GraphQL or `![Screenshot](file:<id>)` to reuse an
 existing workspace image. Comment bodies support the same references.
-The example uses the default workspace-scoped `File` and `FileReference` entities from `@nest-boot/storage`.
-`StorageModule.forFeature` registers Issue and Comment in their respective domain modules.
+The example uses the default workspace-scoped `File` and `FileReference` entities from `@nest-boot/file`.
+`FileModule.forFeature` registers Issue and Comment in their respective domain modules.
 Use `Issue.files(first: ...)` or `Comment.files(first: ...)` to page through
 the files referenced by that resource's Markdown.
 
@@ -59,7 +59,7 @@ The file ID is the UUIDv7 in the permanent Storage key
 The links are relative to the frontend origin. Vite proxies `/api` to NestJS
 for development and preview. The production frontend needs the same forwarding
 rule at its public entry point.
-`StorageModule` verifies the JWT and redirects to a presigned S3 URL that expires with
+`FileModule` verifies the JWT and redirects to a presigned S3 URL that expires with
 the JWT. Both responses use `Cache-Control: no-store`. The S3 endpoint must
 be reachable by the client. The public keys are available at `/.well-known/jwks.json` on the `AUTH_URL` origin.
 Saving either field restores permanent references for available images. Keep the URL
