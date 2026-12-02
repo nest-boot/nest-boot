@@ -11,7 +11,7 @@ import { FileMarkdownService } from './file-markdown.service.js';
 const config = new ApplicationConfig();
 config.setGlobalPrefix('api');
 const storage = new FileStorageService(
-  { bucket: 'test', region: 'us-east-1' },
+  { s3: { bucket: 'test', region: 'us-east-1' } },
   config,
 );
 const workspaceId = '101';

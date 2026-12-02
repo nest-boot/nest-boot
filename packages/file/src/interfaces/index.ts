@@ -4,9 +4,11 @@ export type { FileDownloadUrlOptions } from "./file-download-url-options.interfa
 export type { FileGraphQLOptions } from "./file-graphql-options.interface.js";
 export * from "./file-module-options.interface.js";
 export type { FileReferenceOwner } from "./file-reference-owner.interface.js";
+export type { FileS3Options } from "./file-s-3-options.interface.js";
 export * from "./file-ssrf-options.interface.js";
 export type { FileUploadLimit } from "./file-upload-limit.interface.js";
 export * from "./file-upload-options.interface.js";
+export type { FileUploadRestOptions } from "./file-upload-rest-options.interface.js";
 export type { TemporaryFileUploadFormField } from "./temporary-file-upload-form-field.interface.js";
 export type { TemporaryFileUploadRequest } from "./temporary-file-upload-request.interface.js";
 export type { TemporaryFileUploadTarget } from "./temporary-file-upload-target.interface.js";

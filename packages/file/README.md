@@ -1,8 +1,21 @@
 # @nest-boot/file
 
-`FileModule` manages files in a MikroORM database and an S3-compatible bucket. Register the application's `DatabaseModule` and configure the bucket through `FileModule.forRoot` or the supported `STORAGE_*` environment variables.
+`FileModule` manages files in a MikroORM database and an S3-compatible bucket. Register the application's `DatabaseModule` and configure the bucket through `s3.bucket` or `STORAGE_BUCKET`. Each explicit `s3` setting overrides its corresponding `STORAGE_*` environment variable.
 
 Browser uploads, Node.js streams and external URL imports all start in `tmp/`. Configure the bucket lifecycle to expire that prefix. Before copying an object to `files/YYYY/MM/DD/`, the module commits a `PENDING` File with its destination key. The copy uses the staged object's ETag. A failed copy or rolled-back owner edit leaves a record for the retention worker to clean up. A successful transaction publishes the File as `READY`.
+
+```ts
+FileModule.forRoot({
+  s3: { bucket: "project-files" },
+  upload: {
+    limits: [{ mimeTypes: ["image/*"], fileSize: 5 * 1024 * 1024 }],
+    rest: { enabled: true },
+  },
+  download: { path: "downloads" },
+});
+```
+
+`upload.expiresIn` controls the temporary form and preview link lifetime in seconds. `upload.timeout` sets the server-side upload timeout in milliseconds. `upload.ssrf` configures external URL fetches. Signed download links use `download.expiresIn`.
 
 ## Server-side uploads
 
@@ -30,6 +43,6 @@ For standalone MikroORM initialization and migrations, include both `entities` a
 
 ## HTTP and GraphQL
 
-GraphQL exposes `createTemporaryFileUploads` for direct uploads and, with workspace Auth configured, queries and mutations for managed files. Temporary forms and signed downloads default to 24 hours. Enable `upload.enabled` for the REST upload endpoint. With JwtModule registered, downloads use `/downloads/*` under the global prefix. Missing files resolve to an empty HTTP 404 at `/downloads/404`.
+GraphQL exposes `createTemporaryFileUploads` for direct uploads and, with workspace Auth configured, queries and mutations for managed files. Temporary forms and signed downloads default to 24 hours. Set `upload.rest.enabled` to serve `POST /uploads`. Configure that controller with `upload.rest.path` and `upload.rest.decorators`. Use `upload.graphql.decorators` for the temporary upload mutation. With JwtModule registered, downloads use `/downloads/*` under the global prefix. Missing files resolve to an empty HTTP 404 at `/downloads/404`.
 
 When using multiple object-storage modules in one application, allocate separate bucket prefixes and route paths.

@@ -145,12 +145,14 @@ describe("FileStorageService", () => {
     } as unknown as JwtService;
     const storage = new FileStorageService(
       {
-        bucket: "uploads",
-        bucketEndpoint: true,
-        endpointUrl: "https://uploads.public.example.com/assets/",
-        internalBucketEndpoint: true,
-        internalEndpointUrl: "https://uploads.internal.example.com/storage/",
-        region: "us-east-1",
+        s3: {
+          bucket: "uploads",
+          bucketEndpoint: true,
+          endpointUrl: "https://uploads.public.example.com/assets/",
+          internalBucketEndpoint: true,
+          internalEndpointUrl: "https://uploads.internal.example.com/storage/",
+          region: "us-east-1",
+        },
       },
       undefined,
       jwt,
@@ -221,9 +223,11 @@ describe("FileStorageService", () => {
     const signedQuery = freshAmzSignedQuery("valid");
     const validMeta = stagedTokenMetadata(signedQuery);
     const { send, storage } = createStorage({
-      bucket: "test-bucket",
-      endpointUrl: "http://s3.local:9000",
-      forcePathStyle: true,
+      s3: {
+        bucket: "test-bucket",
+        endpointUrl: "http://s3.local:9000",
+        forcePathStyle: true,
+      },
     });
     send
       .mockResolvedValueOnce({
@@ -300,7 +304,7 @@ describe("FileStorageService", () => {
       ["not a URL", false],
       ["ftp://bucket.s3.local/uploads/tmp/image.png", false],
     ])("recognizes %s as temporary: %s", async (keyOrUrl, expected) => {
-      const storage = new FileStorageService({ bucket: "uploads" });
+      const storage = new FileStorageService({ s3: { bucket: "uploads" } });
 
       await expect(storage.isTemporaryFile(keyOrUrl)).resolves.toBe(expected);
     });
@@ -324,7 +328,7 @@ describe("FileStorageService", () => {
           "https://bucket.s3.local/uploads/tmp/generated?X-Amz-Signature=1",
         );
         const storage = new FileStorageService({
-          bucket: "uploads",
+          s3: { bucket: "uploads" },
           upload: { limits: [{ fileSize: 1024, mimeTypes: patterns }] },
         });
         const result = storage.createTemporaryFileUploadUrl({
@@ -372,8 +376,7 @@ describe("FileStorageService", () => {
           "https://bucket.s3.local/uploads/tenant/tmp/vector.svg?X-Amz-Signature=signed-svg",
         );
       const storage = new FileStorageService({
-        bucket: "uploads",
-        rootPath: "tenant",
+        s3: { bucket: "uploads", rootPath: "tenant" },
         upload: {
           expiresIn: 120,
           limits: [{ fileSize: 1024, mimeTypes: ["image/*"] }],
@@ -430,7 +433,9 @@ describe("FileStorageService", () => {
         "https://bucket.s3.local/uploads/tmp/generated.pdf?X-Amz-Signature=1",
       );
 
-      const defaultStorage = new FileStorageService({ bucket: "uploads" });
+      const defaultStorage = new FileStorageService({
+        s3: { bucket: "uploads" },
+      });
       await expect(
         defaultStorage.createTemporaryFileUploadUrl({
           fileSize: 20 * 1024 * 1024,
@@ -468,7 +473,7 @@ describe("FileStorageService", () => {
 
       // First matching MIME rule wins even when a broader rule appears later
       const customizedStorage = new FileStorageService({
-        bucket: "uploads",
+        s3: { bucket: "uploads" },
         upload: {
           limits: [
             { fileSize: 1024, mimeTypes: ["image/png"] },
@@ -493,7 +498,7 @@ describe("FileStorageService", () => {
     });
 
     it("rejects malformed temporary upload requests", async () => {
-      const storage = new FileStorageService({ bucket: "uploads" });
+      const storage = new FileStorageService({ s3: { bucket: "uploads" } });
 
       await expect(
         storage.createTemporaryFileUploadUrl(null as never),
@@ -518,10 +523,12 @@ describe("FileStorageService", () => {
       vi.useFakeTimers();
       vi.setSystemTime(new Date("2026-01-31T12:00:00.000Z"));
       const { send, storage } = createStorage({
-        bucket: "uploads",
-        endpointUrl: "http://s3.local:9000",
-        forcePathStyle: true,
-        rootPath: "tenant(archive)",
+        s3: {
+          bucket: "uploads",
+          endpointUrl: "http://s3.local:9000",
+          forcePathStyle: true,
+          rootPath: "tenant(archive)",
+        },
       });
 
       const signedSearch =
@@ -580,8 +587,7 @@ describe("FileStorageService", () => {
       // and matches SDK endpoints configured via AWS_ENDPOINT_URL_S3 across STS credential rotations
       vi.stubEnv("AWS_ENDPOINT_URL_S3", "http://10.0.0.5:9000");
       const envS3Storage = createStorage({
-        bucket: "uploads",
-        forcePathStyle: true,
+        s3: { bucket: "uploads", forcePathStyle: true },
         upload: { limits: [{ fileSize: 1024, mimeTypes: ["image/*"] }] },
       });
       envS3Storage.send
@@ -607,10 +613,11 @@ describe("FileStorageService", () => {
       vi.useFakeTimers();
       vi.setSystemTime(new Date("2026-01-31T12:00:00.000Z"));
       const { send, storage } = createStorage({
-        bucket: "uploads",
-        rootPath: "tenant",
-        ssrf: { allowedHosts: ["*.corp.internal"] },
-        upload: { timeout: 15_000 },
+        s3: { bucket: "uploads", rootPath: "tenant" },
+        upload: {
+          ssrf: { allowedHosts: ["*.corp.internal"] },
+          timeout: 15_000,
+        },
       });
 
       const avatarStream = new PassThrough();
@@ -685,9 +692,11 @@ describe("FileStorageService", () => {
 
     it("rejects invalid URLs, disallowed MIME types, empty streams, and stream errors without uploading", async () => {
       const { send, storage } = createStorage({
-        bucket: "uploads",
-        endpointUrl: "http://s3.local:9000",
-        forcePathStyle: true,
+        s3: {
+          bucket: "uploads",
+          endpointUrl: "http://s3.local:9000",
+          forcePathStyle: true,
+        },
       });
 
       for (const invalidUrl of [
@@ -840,8 +849,7 @@ describe("FileStorageService", () => {
       vi.useFakeTimers();
       vi.setSystemTime(new Date("2026-01-31T12:00:00.000Z"));
       const { send, storage } = createStorage({
-        bucket: "uploads",
-        rootPath: "tenant",
+        s3: { bucket: "uploads", rootPath: "tenant" },
       });
 
       const tempKey = await copyServerFile(storage, "hello", {
@@ -886,9 +894,11 @@ describe("FileStorageService", () => {
     it("enforces upload timeouts and cancellation for streams and URL imports", async () => {
       vi.useFakeTimers();
       const { send, storage } = createStorage({
-        bucket: "uploads",
-        endpointUrl: "http://s3.local:9000",
-        forcePathStyle: true,
+        s3: {
+          bucket: "uploads",
+          endpointUrl: "http://s3.local:9000",
+          forcePathStyle: true,
+        },
         upload: { timeout: 1_000 },
       });
 
@@ -1064,8 +1074,7 @@ describe("FileStorageService", () => {
       } as unknown as JwtService;
       const storage = new FileStorageService(
         {
-          bucket: "uploads",
-          rootPath: "tenant",
+          s3: { bucket: "uploads", rootPath: "tenant" },
           download: {
             baseURL: "https://downloads.example.com/gateway/",
             resolveContentType: (key) =>
@@ -1140,7 +1149,7 @@ describe("FileStorageService", () => {
 
     it("rejects disabled, malformed, expired, and disallowed download operations", async () => {
       const disabled = new FileStorageService({
-        bucket: "uploads",
+        s3: { bucket: "uploads" },
         download: { enabled: false },
       });
       expect(disabled.parseFileDownloadUrl("/downloads/a.txt")).toBeUndefined();
@@ -1151,7 +1160,7 @@ describe("FileStorageService", () => {
         disabled[RESOLVE_FILE_DOWNLOAD_URL]("a.txt", "token"),
       ).rejects.toThrow(NotFoundException);
 
-      const withoutJwt = new FileStorageService({ bucket: "uploads" });
+      const withoutJwt = new FileStorageService({ s3: { bucket: "uploads" } });
       await expect(
         withoutJwt.createFileDownloadUrl("a.txt", { subject: "user:1" }),
       ).rejects.toThrow("Storage download links require JwtModule");
@@ -1163,7 +1172,7 @@ describe("FileStorageService", () => {
       } as unknown as JwtService;
       const storage = new FileStorageService(
         {
-          bucket: "uploads",
+          s3: { bucket: "uploads" },
           download: {
             resolveContentType: (key) =>
               key.endsWith(".png") ? "image/png" : null,
@@ -1224,7 +1233,7 @@ describe("FileStorageService", () => {
         "https://s3.example.com/signed-svg",
       );
       const svgStorage = new FileStorageService(
-        { bucket: "uploads" },
+        { s3: { bucket: "uploads" } },
         undefined,
         jwt,
       );
@@ -1250,54 +1259,55 @@ describe("FileStorageService", () => {
     );
     expect(
       () =>
-        new FileStorageService({ bucket: "test-bucket", bucketEndpoint: true }),
+        new FileStorageService({
+          s3: { bucket: "test-bucket", bucketEndpoint: true },
+        }),
     ).toThrow("bucketEndpoint requires endpointUrl");
     expect(
       () =>
         new FileStorageService({
-          bucket: "test-bucket",
-          internalBucketEndpoint: true,
+          s3: { bucket: "test-bucket", internalBucketEndpoint: true },
         }),
     ).toThrow("internalBucketEndpoint requires");
     expect(
       () =>
         new FileStorageService({
-          bucket: "test-bucket",
+          s3: { bucket: "test-bucket" },
           upload: { expiresIn: 0 },
         }),
     ).toThrow("Storage upload expiry must be between 1 and 604800 seconds");
     expect(
       () =>
         new FileStorageService({
-          bucket: "test-bucket",
+          s3: { bucket: "test-bucket" },
           upload: { timeout: 0 },
         }),
     ).toThrow("Storage upload timeout must be a positive integer");
     expect(
       () =>
         new FileStorageService({
-          bucket: "test-bucket",
+          s3: { bucket: "test-bucket" },
           upload: { limits: "bad" as never },
         }),
     ).toThrow("Storage upload limits must be an array");
     expect(
       () =>
         new FileStorageService({
-          bucket: "test-bucket",
+          s3: { bucket: "test-bucket" },
           upload: { limits: [{ fileSize: 0, mimeTypes: ["image/*"] }] },
         }),
     ).toThrow("Storage upload limit fileSize must be a positive integer");
     expect(
       () =>
         new FileStorageService({
-          bucket: "test-bucket",
+          s3: { bucket: "test-bucket" },
           upload: { limits: [{ fileSize: 1024, mimeTypes: ["   "] }] },
         }),
     ).toThrow("Storage upload limit mimeTypes must contain non-empty patterns");
     expect(
       () =>
         new FileStorageService({
-          bucket: "test-bucket",
+          s3: { bucket: "test-bucket" },
           upload: {
             limits: [{ fileSize: 1024, mimeTypes: ["!image/svg+xml"] }],
           },
@@ -1306,35 +1316,35 @@ describe("FileStorageService", () => {
     expect(
       () =>
         new FileStorageService({
-          bucket: "test-bucket",
+          s3: { bucket: "test-bucket" },
           download: { baseURL: "ftp://files.example.com" },
         }),
     ).toThrow("Storage download baseURL must use HTTP or HTTPS");
     expect(
       () =>
         new FileStorageService({
-          bucket: "test-bucket",
+          s3: { bucket: "test-bucket" },
           download: { baseURL: "https://files.example.com/prefix?bad=1" },
         }),
     ).toThrow("Storage download baseURL must not include query or hash");
     expect(
       () =>
         new FileStorageService({
-          bucket: "test-bucket",
+          s3: { bucket: "test-bucket" },
           download: { expiresIn: 604_801 },
         }),
     ).toThrow("Storage download expiry must be between 1 and 604800 seconds");
     expect(
       () =>
         new FileStorageService({
-          bucket: "test-bucket",
-          ssrf: { allowedHosts: [""] },
+          s3: { bucket: "test-bucket" },
+          upload: { ssrf: { allowedHosts: [""] } },
         }),
     ).toThrow(
       "Storage SSRF allowedHosts entries must be non-empty host or IP patterns",
     );
 
-    const storage = new FileStorageService({ bucket: "test-bucket" });
+    const storage = new FileStorageService({ s3: { bucket: "test-bucket" } });
     await expect(storage[DELETE_FILE_OBJECT]("/")).rejects.toThrow(
       "Storage path must not be empty",
     );
@@ -1363,7 +1373,10 @@ function createStorage(options: FileModuleOptions): {
   send: MockSend;
   storage: FileStorageService;
 } {
-  const storage = new FileStorageService({ region: "us-east-1", ...options });
+  const storage = new FileStorageService({
+    ...options,
+    s3: { region: "us-east-1", ...options.s3 },
+  });
   const { internalClient: client } = storageClients(storage);
   const send: MockSend = vi.fn((command: unknown) =>
     Promise.resolve(

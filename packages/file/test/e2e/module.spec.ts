@@ -67,12 +67,11 @@ class FeatureModule {}
       entities: [],
     }),
     FileModule.forRoot({
-      bucket: testBucket,
-      rootPath: testRoot,
-      ssrf: {
-        allowedHosts: ["127.0.0.1"],
-      },
+      s3: { bucket: testBucket, rootPath: testRoot },
       upload: {
+        ssrf: {
+          allowedHosts: ["127.0.0.1"],
+        },
         limits: [{ fileSize: 1024 * 1024, mimeTypes: ["text/*", "image/*"] }],
       },
     }),

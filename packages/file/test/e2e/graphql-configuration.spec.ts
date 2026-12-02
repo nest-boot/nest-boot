@@ -29,10 +29,12 @@ import { TemporaryFileUploadResolver } from "../../src/resolvers/temporary-file-
 import { FILE_REFERENCE_OWNERS } from "../../src/storage.constants.js";
 
 const testStorage = {
-  bucket: "test-bucket",
-  region: "us-east-1",
-  accessKeyId: "access-key",
-  secretAccessKey: "secret-key",
+  s3: {
+    bucket: "test-bucket",
+    region: "us-east-1",
+    accessKeyId: "access-key",
+    secretAccessKey: "secret-key",
+  },
 };
 
 const ALLOW_UPLOAD_KEY = "test:allowUpload";
@@ -124,7 +126,7 @@ describe("Storage GraphQL registration", () => {
 
   it("starts FileModule without a GraphQL HTTP endpoint", async () => {
     const module = await Test.createTestingModule({
-      imports: [FileModule.forRoot({ bucket: "test-bucket" })],
+      imports: [FileModule.forRoot({ s3: { bucket: "test-bucket" } })],
     }).compile();
     const app = module.createNestApplication();
     try {
@@ -144,12 +146,14 @@ describe("Storage GraphQL registration", () => {
     const directRef = await Test.createTestingModule({
       imports: [
         FileModule.forRoot({
-          accessKeyId: "access-key",
-          bucket: "test-bucket",
-          endpointUrl: "http://localhost:9000",
-          forcePathStyle: true,
-          region: "us-east-1",
-          secretAccessKey: "secret-key",
+          s3: {
+            accessKeyId: "access-key",
+            bucket: "test-bucket",
+            endpointUrl: "http://localhost:9000",
+            forcePathStyle: true,
+            region: "us-east-1",
+            secretAccessKey: "secret-key",
+          },
         }),
         FileModule.forFeature([StorageOwner]),
         GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
@@ -198,7 +202,10 @@ describe("Storage GraphQL registration", () => {
         FileModule.forRootAsync({
           useFactory: async () => {
             await new Promise<void>((resolve) => setImmediate(resolve));
-            return { ...testStorage, graphql: { decorators: [AllowUpload()] } };
+            return {
+              ...testStorage,
+              upload: { graphql: { decorators: [AllowUpload()] } },
+            };
           },
         }),
       ],
@@ -258,7 +265,7 @@ describe("Storage GraphQL registration", () => {
       imports: [
         FileModule.forRoot({
           ...testStorage,
-          graphql: { decorators: [AllowUpload()] },
+          upload: { graphql: { decorators: [AllowUpload()] } },
         }),
       ],
       providers: [HealthQueryResolver],
@@ -302,8 +309,8 @@ describe("Storage GraphQL registration", () => {
       Test.createTestingModule({
         imports: [
           FileModule.forRoot({
-            bucket: "test-bucket",
-            graphql: null as never,
+            s3: { bucket: "test-bucket" },
+            upload: { graphql: null as never },
           }),
         ],
       }).compile(),
@@ -314,8 +321,8 @@ describe("Storage GraphQL registration", () => {
         imports: [
           FileModule.forRootAsync({
             useFactory: () => ({
-              bucket: "test-bucket",
-              graphql: null as never,
+              s3: { bucket: "test-bucket" },
+              upload: { graphql: null as never },
             }),
           }),
         ],

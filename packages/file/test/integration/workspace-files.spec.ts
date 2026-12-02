@@ -26,7 +26,7 @@ it("checks conditional create permissions against the inspected file before rese
     await orm.schema.create();
     const workspace = em.create(Workspace, { name: "Documents" });
     await em.flush();
-    const storage = new FileStorageService({ bucket: "test" });
+    const storage = new FileStorageService({ s3: { bucket: "test" } });
     const managed = new ManagedFileService(storage);
     const service = new FileService(
       em,
@@ -104,7 +104,7 @@ it("isolates file queries, edits and signed links across workspaces until retent
       status: FileStatus.READY,
     });
     await em.flush();
-    const storage = new FileStorageService({ bucket: "test" });
+    const storage = new FileStorageService({ s3: { bucket: "test" } });
     const sign = vi
       .spyOn(storage, "createFileDownloadUrl")
       .mockResolvedValue("/signed");

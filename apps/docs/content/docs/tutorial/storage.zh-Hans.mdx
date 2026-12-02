@@ -156,7 +156,7 @@ const permanentKey = await storage.uploadFile(pdfStream, {
 
 ### GraphQL 文件上传
 
-在使用数据库管理文件的应用里，注册 [FileModule](/docs/tutorial/file) 和 GraphQLModule 即可提供 `createTemporaryFileUploads`。解析器装饰器可通过 `FileModule.forRoot({ graphql: { decorators } })` 配置。
+在使用数据库管理文件的应用里，注册 [FileModule](/docs/tutorial/file) 和 GraphQLModule 即可提供 `createTemporaryFileUploads`。解析器装饰器可通过 `FileModule.forRoot({ upload: { graphql: { decorators } } })` 配置。
 
 ## 读取、元数据查询与删除
 

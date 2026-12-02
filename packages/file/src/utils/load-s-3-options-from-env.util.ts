@@ -1,4 +1,4 @@
-import type { FileModuleOptions } from "../interfaces/file-module-options.interface.js";
+import type { FileS3Options } from "../interfaces/file-s-3-options.interface.js";
 import { parseBoolean } from "./parse-boolean.util.js";
 
 /**
@@ -6,9 +6,9 @@ import { parseBoolean } from "./parse-boolean.util.js";
  * @param options - Configuration for this operation.
  * @returns Storage options derived from environment variables and explicit options.
  */
-export function loadStorageOptionsFromEnv(
-  options: FileModuleOptions = {},
-): FileModuleOptions {
+export function loadS3OptionsFromEnv(
+  options: FileS3Options = {},
+): FileS3Options {
   const accessKeyId = options.accessKeyId ?? process.env.STORAGE_ACCESS_KEY_ID;
   const bucket = options.bucket ?? process.env.STORAGE_BUCKET;
   const bucketEndpoint =
@@ -31,7 +31,6 @@ export function loadStorageOptionsFromEnv(
     ...(accessKeyId ? { accessKeyId } : {}),
     ...(bucket ? { bucket } : {}),
     ...(bucketEndpoint === undefined ? {} : { bucketEndpoint }),
-    ...(options.download ? { download: options.download } : {}),
     ...(endpointUrl ? { endpointUrl } : {}),
     ...(forcePathStyle === undefined ? {} : { forcePathStyle }),
     ...(internalBucketEndpoint === undefined ? {} : { internalBucketEndpoint }),
@@ -39,7 +38,5 @@ export function loadStorageOptionsFromEnv(
     ...(region ? { region } : {}),
     ...(rootPath ? { rootPath } : {}),
     ...(secretAccessKey ? { secretAccessKey } : {}),
-    ...(options.ssrf ? { ssrf: options.ssrf } : {}),
-    ...(options.upload ? { upload: options.upload } : {}),
   };
 }

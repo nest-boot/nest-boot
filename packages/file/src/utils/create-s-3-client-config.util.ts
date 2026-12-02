@@ -1,6 +1,6 @@
 import type { S3ClientConfig } from "@aws-sdk/client-s3";
 
-import type { FileModuleOptions } from "../interfaces/file-module-options.interface.js";
+import type { FileS3Options } from "../interfaces/file-s-3-options.interface.js";
 
 /**
  * Builds S3 client configuration with credentials, endpoint, and bucket addressing settings.
@@ -10,7 +10,7 @@ import type { FileModuleOptions } from "../interfaces/file-module-options.interf
  * @returns AWS SDK S3Client configuration object.
  */
 export function createS3ClientConfig(
-  options: FileModuleOptions,
+  options: FileS3Options,
   endpointUrl: string | undefined,
   bucketEndpoint: boolean,
 ): S3ClientConfig {

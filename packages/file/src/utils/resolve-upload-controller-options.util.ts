@@ -10,21 +10,21 @@ import {
 /**
  * Resolves the dynamic controller configuration for REST temporary file uploads.
  * @param options - Storage module options, when provided.
- * @returns Dynamic controller mount options; disabled unless `upload.enabled` is true.
+ * @returns Dynamic controller mount options; disabled unless `upload.rest.enabled` is true.
  */
 export function resolveUploadControllerOptions(
   options?: FileModuleOptions,
 ): DynamicControllerOptions {
-  const upload = options?.upload;
-  if (!upload?.enabled) {
+  const rest = options?.upload?.rest;
+  if (!rest?.enabled) {
     return { enabled: false };
   }
   const path = resolveStorageRoutePath(
-    upload.path,
+    rest.path,
     DEFAULT_STORAGE_UPLOAD_PATH,
     "upload",
   );
-  const decorators = upload.decorators ?? [];
+  const decorators = rest.decorators ?? [];
   assertClassDecorators(decorators, "upload");
   return { path, decorators };
 }

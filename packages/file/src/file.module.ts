@@ -34,7 +34,7 @@ const temporaryUploadResolver = createDynamicResolver(
   {
     inject: [{ token: MODULE_OPTIONS_TOKEN, optional: true }],
     useFactory: (options?: FileModuleOptions) =>
-      resolveFileGraphQLOptions(options?.graphql),
+      resolveFileGraphQLOptions(options?.upload?.graphql),
   },
 );
 

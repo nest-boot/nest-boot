@@ -80,17 +80,19 @@ describe("FileModule", () => {
   it("supports synchronous registration, globally exports FileStorageService, and keeps clients private", async () => {
     const module = await compile(
       FileModule.forRoot({
-        accessKeyId: "registered-access-key",
-        bucket: "registered-bucket",
-        bucketEndpoint: true,
-        endpointUrl: "https://registered-bucket.s3.public.example.com",
-        forcePathStyle: true,
-        internalBucketEndpoint: true,
-        internalEndpointUrl:
-          "http://registered-bucket.s3.internal.example.com:9000",
-        region: "us-east-1",
-        rootPath: "tenant",
-        secretAccessKey: "registered-secret-key",
+        s3: {
+          accessKeyId: "registered-access-key",
+          bucket: "registered-bucket",
+          bucketEndpoint: true,
+          endpointUrl: "https://registered-bucket.s3.public.example.com",
+          forcePathStyle: true,
+          internalBucketEndpoint: true,
+          internalEndpointUrl:
+            "http://registered-bucket.s3.internal.example.com:9000",
+          region: "us-east-1",
+          rootPath: "tenant",
+          secretAccessKey: "registered-secret-key",
+        },
       }),
       FeatureModule,
     );
@@ -109,17 +111,19 @@ describe("FileModule", () => {
     expect(() => module.get(S3Client)).toThrow();
   });
 
-  it("supports asynchronous registration", async () => {
+  it("merges async S3 options with environment defaults per setting", async () => {
+    vi.stubEnv("STORAGE_BUCKET", "environment-bucket");
+    vi.stubEnv("STORAGE_REGION", "us-east-1");
+    vi.stubEnv("STORAGE_FORCE_PATH_STYLE", "true");
     const useFactory = vi.fn(() =>
-      Promise.resolve({
-        bucket: "async-bucket",
-        region: "eu-west-1",
-      }),
+      Promise.resolve({ s3: { region: "eu-west-1", forcePathStyle: false } }),
     );
     const module = await compile(FileModule.forRootAsync({ useFactory }));
     const storage = module.get(FileStorageService);
 
     expect(useFactory).toHaveBeenCalledOnce();
+    expect(storage.bucket).toBe("environment-bucket");
+    expect(storageClients(storage).client.config.forcePathStyle).toBe(false);
     await expect(storageClients(storage).client.config.region()).resolves.toBe(
       "eu-west-1",
     );
@@ -128,10 +132,12 @@ describe("FileModule", () => {
   it("reuses one client when the internal configuration is identical", async () => {
     const module = await compile(
       FileModule.forRoot({
-        bucket: "registered-bucket",
-        bucketEndpoint: true,
-        endpointUrl: "https://registered-bucket.s3.public.example.com",
-        region: "us-east-1",
+        s3: {
+          bucket: "registered-bucket",
+          bucketEndpoint: true,
+          endpointUrl: "https://registered-bucket.s3.public.example.com",
+          region: "us-east-1",
+        },
       }),
     );
     const storage = module.get(FileStorageService);
@@ -150,10 +156,12 @@ describe("FileModule", () => {
   it("destroys both clients on application shutdown", async () => {
     const module = await compile(
       FileModule.forRoot({
-        bucket: "registered-bucket",
-        endpointUrl: "https://s3.public.example.com",
-        internalEndpointUrl: "http://s3.internal:9000",
-        region: "us-east-1",
+        s3: {
+          bucket: "registered-bucket",
+          endpointUrl: "https://s3.public.example.com",
+          internalEndpointUrl: "http://s3.internal:9000",
+          region: "us-east-1",
+        },
       }),
     );
     const storage = module.get(FileStorageService);
@@ -176,14 +184,13 @@ describe("FileModule", () => {
     );
   });
 
-  it("requires both flattened credential values", async () => {
+  it("requires both S3 credential values", async () => {
     vi.stubEnv("STORAGE_SECRET_ACCESS_KEY", "");
 
     await expect(
       compile(
         FileModule.forRoot({
-          accessKeyId: "access-key",
-          bucket: "registered-bucket",
+          s3: { accessKeyId: "access-key", bucket: "registered-bucket" },
         }),
       ),
     ).rejects.toThrow(

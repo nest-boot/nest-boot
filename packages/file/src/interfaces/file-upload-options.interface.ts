@@ -1,20 +1,18 @@
+import type { FileGraphQLOptions } from "./file-graphql-options.interface.js";
+import type { FileSsrfOptions } from "./file-ssrf-options.interface.js";
 import type { FileUploadLimit } from "./file-upload-limit.interface.js";
+import type { FileUploadRestOptions } from "./file-upload-rest-options.interface.js";
 
 /** Configures temporary file upload rules and the optional REST upload route. */
 export interface FileUploadOptions {
-  /** Mounts the REST upload endpoint (`POST /uploads` by default). Defaults to false. */
-  enabled?: boolean;
+  /** REST endpoint for temporary upload forms. */
+  rest?: FileUploadRestOptions;
 
-  /** Static route path under the Nest global prefix for the REST upload endpoint. Defaults to `/uploads`. */
-  path?: string;
+  /** GraphQL resolver for the createTemporaryFileUploads mutation. */
+  graphql?: FileGraphQLOptions;
 
-  /**
-   * Class decorators applied to the upload controller, defaulting to `[]`.
-   *
-   * Supports both metadata decorators (such as `Public()` or `SkipThrottle()`) and
-   * Nest enhancers (`@UseGuards`, `@UseInterceptors`, `@UsePipes`, `@UseFilters`).
-   */
-  decorators?: ClassDecorator[];
+  /** Protection applied when importing files from external HTTP(S) URLs. */
+  ssrf?: FileSsrfOptions;
 
   /** Presigned upload and temporary resource URL expiration in seconds. Defaults to 86,400 (one day). */
   expiresIn?: number;

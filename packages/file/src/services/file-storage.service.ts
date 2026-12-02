@@ -71,7 +71,7 @@ import { isTemporaryFileKey } from "../utils/is-temporary-file-key.util.js";
 import { isValidLifetimeSeconds } from "../utils/is-valid-lifetime-seconds.util.js";
 import { isValidPathSegment } from "../utils/is-valid-path-segment.util.js";
 import { linkedAbortController } from "../utils/linked-abort-controller.util.js";
-import { loadStorageOptionsFromEnv } from "../utils/load-storage-options-from-env.util.js";
+import { loadS3OptionsFromEnv } from "../utils/load-s-3-options-from-env.util.js";
 import { normalizeBucketEndpointUrl } from "../utils/normalize-bucket-endpoint-url.util.js";
 import { normalizeExplicitExtension } from "../utils/normalize-explicit-extension.util.js";
 import { normalizeMimeType } from "../utils/normalize-mime-type.util.js";
@@ -174,30 +174,29 @@ export class FileStorageService {
     @Inject(OPTIONAL_JWT_SERVICE_TOKEN)
     private readonly jwt?: FileJwtService,
   ) {
-    const resolved = loadStorageOptionsFromEnv(options);
-    if (!resolved.bucket?.trim()) {
+    const s3 = loadS3OptionsFromEnv(options?.s3);
+    if (!s3.bucket?.trim()) {
       throw new Error(
-        "Storage bucket is required; set STORAGE_BUCKET or register FileModule with a bucket",
+        "Storage bucket is required; set s3.bucket or STORAGE_BUCKET",
       );
     }
-    if (Boolean(resolved.accessKeyId) !== Boolean(resolved.secretAccessKey)) {
+    if (Boolean(s3.accessKeyId) !== Boolean(s3.secretAccessKey)) {
       throw new Error(
         "Storage credentials require both accessKeyId and secretAccessKey",
       );
     }
-    if (resolved.bucketEndpoint && !resolved.endpointUrl) {
+    if (s3.bucketEndpoint && !s3.endpointUrl) {
       throw new Error("Storage bucketEndpoint requires endpointUrl");
     }
 
-    const bucketEndpoint = resolved.bucketEndpoint ?? false;
+    const bucketEndpoint = s3.bucketEndpoint ?? false;
     const endpointUrl = normalizeBucketEndpointUrl(
-      resolved.endpointUrl,
+      s3.endpointUrl,
       bucketEndpoint,
     );
-    const internalBucketEndpoint =
-      resolved.internalBucketEndpoint ?? bucketEndpoint;
+    const internalBucketEndpoint = s3.internalBucketEndpoint ?? bucketEndpoint;
     const internalEndpointUrl = normalizeBucketEndpointUrl(
-      resolved.internalEndpointUrl ?? resolved.endpointUrl,
+      s3.internalEndpointUrl ?? s3.endpointUrl,
       internalBucketEndpoint,
     );
 
@@ -207,12 +206,12 @@ export class FileStorageService {
       );
     }
 
-    this.bucket = resolved.bucket.trim();
+    this.bucket = s3.bucket.trim();
     this.endpointUrl = endpointUrl;
-    this.rootPath = normalizeStoragePath(resolved.rootPath ?? "");
+    this.rootPath = normalizeStoragePath(s3.rootPath ?? "");
 
     this.client = new S3Client(
-      createS3ClientConfig(resolved, endpointUrl, bucketEndpoint),
+      createS3ClientConfig(s3, endpointUrl, bucketEndpoint),
     );
     this.clientBucket =
       bucketEndpoint && endpointUrl ? endpointUrl : this.bucket;
@@ -226,13 +225,13 @@ export class FileStorageService {
         ? this.client
         : new S3Client(
             createS3ClientConfig(
-              resolved,
+              s3,
               internalEndpointUrl,
               internalBucketEndpoint,
             ),
           );
 
-    const upload = resolved.upload;
+    const upload = options?.upload;
     this.uploadExpiresIn = upload?.expiresIn ?? DEFAULT_EXPIRES_IN;
     if (!isValidLifetimeSeconds(this.uploadExpiresIn)) {
       throw new Error(
@@ -283,9 +282,9 @@ export class FileStorageService {
         };
       },
     );
-    this.ssrfPolicy = compileSsrfPolicy(resolved.ssrf);
+    this.ssrfPolicy = compileSsrfPolicy(upload?.ssrf);
 
-    const download = resolved.download;
+    const download = options?.download;
     this.downloadOptions =
       download?.enabled === false ? { enabled: false } : (download ?? {});
     this.downloadPath = resolveStorageRoutePath(

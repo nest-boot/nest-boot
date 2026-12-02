@@ -91,7 +91,7 @@ afterEach(() => {
 
 it("keeps storage usable and returns 404 when the app has no JwtModule", async () => {
   const module = await Test.createTestingModule({
-    imports: [FileModule.forRoot({ bucket: "files" })],
+    imports: [FileModule.forRoot({ s3: { bucket: "files" } })],
   }).compile();
   const app = module.createNestApplication();
   try {
@@ -121,19 +121,24 @@ it.each([
   },
   {
     label: "without JwtModule (sync)",
-    factory: () => FileModule.forRoot({ bucket: "files" }),
+    factory: () => FileModule.forRoot({ s3: { bucket: "files" } }),
     expectedError: "Storage download links require JwtModule",
   },
   {
     label: "without JwtModule (async)",
     factory: () =>
-      FileModule.forRootAsync({ useFactory: () => ({ bucket: "files" }) }),
+      FileModule.forRootAsync({
+        useFactory: () => ({ s3: { bucket: "files" } }),
+      }),
     expectedError: "Storage download links require JwtModule",
   },
   {
     label: "when explicitly disabled (sync)",
     factory: () =>
-      FileModule.forRoot({ bucket: "files", download: { enabled: false } }),
+      FileModule.forRoot({
+        s3: { bucket: "files" },
+        download: { enabled: false },
+      }),
     expectedError: "Storage downloads are disabled",
   },
   {
@@ -141,7 +146,7 @@ it.each([
     factory: () =>
       FileModule.forRootAsync({
         useFactory: () => ({
-          bucket: "files",
+          s3: { bucket: "files" },
           download: { enabled: false, baseURL: "unused" },
         }),
       }),
@@ -234,8 +239,7 @@ it.each([
     class JwtFixtureModule {}
 
     const options = {
-      bucket: "files",
-      ...(rootPath ? { rootPath } : {}),
+      s3: { bucket: "files", ...(rootPath ? { rootPath } : {}) },
       download: {
         baseURL: "https://downloads.example.com",
         path: configuredPath,
@@ -432,7 +436,7 @@ it("rejects invalid download route options during registration", async () => {
     Test.createTestingModule({
       imports: [
         FileModule.forRoot({
-          bucket: "files",
+          s3: { bucket: "files" },
           download: { path: "/downloads/:id" },
         }),
       ],
@@ -445,7 +449,7 @@ it("rejects invalid download route options during registration", async () => {
     Test.createTestingModule({
       imports: [
         FileModule.forRoot({
-          bucket: "files",
+          s3: { bucket: "files" },
           download: {
             decorators: ["invalid" as unknown as ClassDecorator],
           },

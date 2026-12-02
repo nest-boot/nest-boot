@@ -157,7 +157,7 @@ Set `upload.enabled: true` to mount `POST /uploads` (customizable via
 
 ### GraphQL file uploads
 
-Applications managing files in a database can register [FileModule](/docs/tutorial/file) with GraphQLModule to expose `createTemporaryFileUploads`. Configure resolver decorators through `FileModule.forRoot({ graphql: { decorators } })`.
+Applications managing files in a database can register [FileModule](/docs/tutorial/file) with GraphQLModule to expose `createTemporaryFileUploads`. Configure resolver decorators through `FileModule.forRoot({ upload: { graphql: { decorators } } })`.
 
 ## Reading, Inspecting, and Deleting Files
 

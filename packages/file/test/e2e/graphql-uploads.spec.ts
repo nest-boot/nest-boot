@@ -16,15 +16,15 @@ class TestResolver {
 @Module({
   imports: [
     FileModule.forRoot({
-      accessKeyId: "access-key",
-      bucket: "test-bucket",
-      endpointUrl: "http://localhost:9000",
-      forcePathStyle: true,
-      region: "us-east-1",
-      secretAccessKey: "secret-key",
-      upload: {
-        limits: [{ fileSize: 1024, mimeTypes: ["image/*"] }],
+      s3: {
+        accessKeyId: "access-key",
+        bucket: "test-bucket",
+        endpointUrl: "http://localhost:9000",
+        forcePathStyle: true,
+        region: "us-east-1",
+        secretAccessKey: "secret-key",
       },
+      upload: { limits: [{ fileSize: 1024, mimeTypes: ["image/*"] }] },
     }),
     GraphQLModule.forRoot({
       autoSchemaFile: true,

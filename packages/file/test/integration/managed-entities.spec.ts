@@ -41,9 +41,7 @@ it("registers workspace files and cascades file references", async () => {
         entities: [Document],
       }),
       FileModule.forRootAsync({
-        useFactory: () => ({
-          bucket: "test",
-        }),
+        useFactory: () => ({ s3: { bucket: "test" } }),
       }),
       FileModule.forFeature([Document]),
     ],
@@ -174,7 +172,7 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
       });
     }
     await attach(note);
-    const storage = new FileStorageService({ bucket: "test" });
+    const storage = new FileStorageService({ s3: { bucket: "test" } });
     const files = new FileService(
       em,
       new AuthContext(em, {}),
@@ -219,9 +217,7 @@ it("keeps the permanent key when promotion fails and rejects unstaged inputs ins
         dbName: "memory://",
         entities: [],
       }),
-      FileModule.forRoot({
-        bucket: "test",
-      }),
+      FileModule.forRoot({ s3: { bucket: "test" } }),
     ],
   }).compile();
   try {

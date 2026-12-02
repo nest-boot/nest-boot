@@ -104,7 +104,10 @@ it("leaves /uploads unmounted by default so custom controllers can own the path"
   class CustomUploadModule {}
 
   const module = await Test.createTestingModule({
-    imports: [FileModule.forRoot({ bucket: "files" }), CustomUploadModule],
+    imports: [
+      FileModule.forRoot({ s3: { bucket: "files" } }),
+      CustomUploadModule,
+    ],
   }).compile();
   const app = module.createNestApplication();
   try {
@@ -133,10 +136,9 @@ it("mounts POST /uploads when enabled, enforces global guards by default, and va
   const module = await Test.createTestingModule({
     imports: [
       FileModule.forRoot({
-        bucket: "files",
-        rootPath: "tenant",
+        s3: { bucket: "files", rootPath: "tenant" },
         upload: {
-          enabled: true,
+          rest: { enabled: true },
           limits: [{ fileSize: 1024, mimeTypes: ["image/*"] }],
         },
       }),
@@ -242,11 +244,13 @@ it("supports custom upload path and decorators via forRootAsync", async () => {
     imports: [
       FileModule.forRootAsync({
         useFactory: () => ({
-          bucket: "files",
+          s3: { bucket: "files" },
           upload: {
-            enabled: true,
-            path: "/media/temporary-uploads/",
-            decorators: [Public(), UseInterceptors(UploadHeaderInterceptor)],
+            rest: {
+              enabled: true,
+              path: "/media/temporary-uploads/",
+              decorators: [Public(), UseInterceptors(UploadHeaderInterceptor)],
+            },
           },
         }),
       }),
@@ -278,8 +282,8 @@ it("rejects invalid upload route options during registration", async () => {
     Test.createTestingModule({
       imports: [
         FileModule.forRoot({
-          bucket: "files",
-          upload: { enabled: true, path: "/uploads/:id" },
+          s3: { bucket: "files" },
+          upload: { rest: { enabled: true, path: "/uploads/:id" } },
         }),
       ],
     }).compile(),
@@ -291,10 +295,12 @@ it("rejects invalid upload route options during registration", async () => {
     Test.createTestingModule({
       imports: [
         FileModule.forRoot({
-          bucket: "files",
+          s3: { bucket: "files" },
           upload: {
-            enabled: true,
-            decorators: ["invalid" as unknown as ClassDecorator],
+            rest: {
+              enabled: true,
+              decorators: ["invalid" as unknown as ClassDecorator],
+            },
           },
         }),
       ],
