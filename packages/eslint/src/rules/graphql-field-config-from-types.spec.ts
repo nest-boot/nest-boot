@@ -99,6 +99,19 @@ ruleTester.run("graphql-field-config-from-types", rule, {
         password!: string;
       }
     `,
+    /* typescript */ `
+      @InputType()
+      class CreateUserInput {
+        @HideField()
+        internalToken?: string;
+      }
+
+      @ArgsType()
+      class FindUsersArgs {
+        @HideField()
+        tenantScopeId!: string;
+      }
+    `,
     // Configured decorators can be ignored
     {
       code: /* typescript */ `
@@ -677,7 +690,7 @@ class User {
   @Field(() => String)
   name!: string;
 }`,
-      errors: [{ messageId: "alignFieldDecoratorWithTsType" }],
+      errors: [{ messageId: "missingFieldDecorator" }],
     },
     // Missing @Field decorator should add required ID import
     {
@@ -691,7 +704,7 @@ class User {
   @Field(() => ID)
   id!: string;
 }`,
-      errors: [{ messageId: "alignFieldDecoratorWithTsType" }],
+      errors: [{ messageId: "missingFieldDecorator" }],
     },
     // Existing scalar imports should be reused
     {
@@ -706,7 +719,7 @@ class User {
   @Field(() => ID)
   ownerID!: string;
 }`,
-      errors: [{ messageId: "alignFieldDecoratorWithTsType" }],
+      errors: [{ messageId: "missingFieldDecorator" }],
     },
     // Record types should use GraphQLJSONObject and add its import
     {
@@ -738,7 +751,7 @@ class User {
   @Field(() => GraphQLJSONObject)
   metadata!: Record<string, unknown>;
 }`,
-      errors: [{ messageId: "alignFieldDecoratorWithTsType" }],
+      errors: [{ messageId: "missingFieldDecorator" }],
     },
     // Ref<T | null> should unwrap the type and mark the field nullable
     {
@@ -752,7 +765,7 @@ class User {
   @Field(() => User, { nullable: true })
   friend!: Ref<User | null>;
 }`,
-      errors: [{ messageId: "alignFieldDecoratorWithTsType" }],
+      errors: [{ messageId: "missingFieldDecorator" }],
     },
     // Ref<T | undefined> should also mark the field nullable
     {
@@ -766,7 +779,7 @@ class User {
   @Field(() => User, { nullable: true })
   friend!: Ref<User | undefined>;
 }`,
-      errors: [{ messageId: "alignFieldDecoratorWithTsType" }],
+      errors: [{ messageId: "missingFieldDecorator" }],
     },
     // Heterogeneous unions without a compatible built-in GraphQL scalar report without broken autofix
     {
@@ -778,8 +791,8 @@ class User {
 }`,
       output: null,
       errors: [
-        { messageId: "alignFieldDecoratorWithTsType" },
-        { messageId: "alignFieldDecoratorWithTsType" },
+        { messageId: "missingFieldDecorator" },
+        { messageId: "missingFieldDecorator" },
       ],
     },
     // Undefined unions should be nullable
@@ -794,7 +807,7 @@ class User {
   @Field(() => String, { nullable: true })
   nickname!: string | undefined;
 }`,
-      errors: [{ messageId: "alignFieldDecoratorWithTsType" }],
+      errors: [{ messageId: "missingFieldDecorator" }],
     },
     // Array<T> should be emitted as a GraphQL array type
     {
@@ -808,7 +821,7 @@ class User {
   @Field(() => [String])
   tags!: Array<string>;
 }`,
-      errors: [{ messageId: "alignFieldDecoratorWithTsType" }],
+      errors: [{ messageId: "missingFieldDecorator" }],
     },
     // Bare Array references should still be handled as identifier types
     {
@@ -822,7 +835,7 @@ class User {
   @Field(() => Array)
   values!: Array;
 }`,
-      errors: [{ messageId: "alignFieldDecoratorWithTsType" }],
+      errors: [{ messageId: "missingFieldDecorator" }],
     },
     // Literal initializers should be used when no type annotation exists
     {
@@ -836,7 +849,7 @@ class User {
   @Field(() => Boolean)
   published = true;
 }`,
-      errors: [{ messageId: "alignFieldDecoratorWithTsType" }],
+      errors: [{ messageId: "missingFieldDecorator" }],
     },
     // Number literal initializers should infer Float
     {
@@ -851,7 +864,7 @@ class User {
   @Field(() => Float)
   score = 1;
 }`,
-      errors: [{ messageId: "alignFieldDecoratorWithTsType" }],
+      errors: [{ messageId: "missingFieldDecorator" }],
     },
     // String literal initializers should infer String
     {
@@ -865,7 +878,7 @@ class User {
   @Field(() => String)
   title = "hello";
 }`,
-      errors: [{ messageId: "alignFieldDecoratorWithTsType" }],
+      errors: [{ messageId: "missingFieldDecorator" }],
     },
     // Relation decorators configured for removal should remove @Field
     {
@@ -1128,7 +1141,32 @@ class Account {
   profile!: ProfileDto;
 }`,
       output: null,
-      errors: [{ messageId: "alignFieldDecoratorWithTsType" }],
+      errors: [{ messageId: "missingFieldDecorator" }],
+    },
+    // Missing @Field on a type-only imported runtime class promotes the import before adding @Field
+    {
+      code: /* typescript */ `import { ObjectType } from "@nestjs/graphql";
+import { type PublishedEntity } from "./test/fixtures/published-entity.js";
+@ObjectType()
+class Account {
+  entity!: PublishedEntity;
+}`,
+      output: [
+        /* typescript */ `import { ObjectType } from "@nestjs/graphql";
+import { PublishedEntity } from "./test/fixtures/published-entity.js";
+@ObjectType()
+class Account {
+  entity!: PublishedEntity;
+}`,
+        /* typescript */ `import { ObjectType, Field } from "@nestjs/graphql";
+import { PublishedEntity } from "./test/fixtures/published-entity.js";
+@ObjectType()
+class Account {
+  @Field(() => PublishedEntity)
+  entity!: PublishedEntity;
+}`,
+      ],
+      errors: [{ messageId: "missingFieldDecorator" }],
     },
     // Non-enum values (Date, primitive, empty object, non-literal object, computed enum, wrong literal set) are rejected
     {
@@ -1346,7 +1384,7 @@ class ListItemNullability {
       errors: [
         { messageId: "alignFieldDecoratorWithTsType" },
         { messageId: "alignFieldDecoratorWithTsType" },
-        { messageId: "alignFieldDecoratorWithTsType" },
+        { messageId: "missingFieldDecorator" },
       ],
     },
     // Numeric enum inside tuple/set/record scalars and invalid nullable options are rejected
@@ -1639,8 +1677,8 @@ class DeepTypeMismatches {
         { messageId: "alignFieldDecoratorWithTsType" },
         { messageId: "alignFieldDecoratorWithTsType" },
         { messageId: "alignFieldDecoratorWithTsType" },
-        { messageId: "alignFieldDecoratorWithTsType" },
-        { messageId: "alignFieldDecoratorWithTsType" },
+        { messageId: "missingFieldDecorator" },
+        { messageId: "missingFieldDecorator" },
         { messageId: "alignFieldDecoratorWithTsType" },
         { messageId: "alignFieldDecoratorWithTsType" },
         { messageId: "alignFieldDecoratorWithTsType" },
@@ -1679,7 +1717,7 @@ class Metrics {
       ],
       errors: [
         { messageId: "alignFieldDecoratorWithTsType" },
-        { messageId: "alignFieldDecoratorWithTsType" },
+        { messageId: "missingFieldDecorator" },
       ],
     },
     // Preserves non-object options expressions (e.g. middleware) by reporting without autofix
@@ -1826,4 +1864,13 @@ class SearchResponse {
       ],
     },
   ],
+});
+
+describe("graphql-field-config-from-types diagnostic messages", () => {
+  it("mentions @HideField() when @Field is missing or misaligned", () => {
+    expect(rule.meta.messages.missingFieldDecorator).toContain("@HideField()");
+    expect(rule.meta.messages.alignFieldDecoratorWithTsType).toContain(
+      "@HideField()",
+    );
+  });
 });
