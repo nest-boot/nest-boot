@@ -124,6 +124,33 @@ describe("Storage GraphQL registration", () => {
     }
   });
 
+  it.each([
+    [{ download: { enabled: false } }, "Use redirect instead of download"],
+    [
+      { upload: { graphql: { decorators: [AllowUpload()] } } },
+      "Use upload.decorators",
+    ],
+    [{ redirect: null }, "File redirect options must be an object"],
+    [
+      { redirect: { decorators: null } },
+      "File redirect decorators must be an array",
+    ],
+  ] as const)(
+    "rejects invalid access configuration %j during registration",
+    async (options, message) => {
+      await expect(
+        Test.createTestingModule({
+          imports: [
+            FileModule.forRootAsync({
+              useFactory: () =>
+                ({ ...testStorage, ...options }) as typeof testStorage,
+            }),
+          ],
+        }).compile(),
+      ).rejects.toThrow(message);
+    },
+  );
+
   it("starts FileModule without a GraphQL HTTP endpoint", async () => {
     const module = await Test.createTestingModule({
       imports: [FileModule.forRoot({ s3: { bucket: "test-bucket" } })],
@@ -204,7 +231,7 @@ describe("Storage GraphQL registration", () => {
             await new Promise<void>((resolve) => setImmediate(resolve));
             return {
               ...testStorage,
-              upload: { graphql: { decorators: [AllowUpload()] } },
+              upload: { decorators: [AllowUpload()] },
             };
           },
         }),
@@ -265,7 +292,7 @@ describe("Storage GraphQL registration", () => {
       imports: [
         FileModule.forRoot({
           ...testStorage,
-          upload: { graphql: { decorators: [AllowUpload()] } },
+          upload: { decorators: [AllowUpload()] },
         }),
       ],
       providers: [HealthQueryResolver],
@@ -310,11 +337,11 @@ describe("Storage GraphQL registration", () => {
         imports: [
           FileModule.forRoot({
             s3: { bucket: "test-bucket" },
-            upload: { graphql: null as never },
+            upload: null as never,
           }),
         ],
       }).compile(),
-    ).rejects.toThrow("Storage GraphQL options must be an object");
+    ).rejects.toThrow("File upload options must be an object");
 
     await expect(
       Test.createTestingModule({
@@ -322,11 +349,11 @@ describe("Storage GraphQL registration", () => {
           FileModule.forRootAsync({
             useFactory: () => ({
               s3: { bucket: "test-bucket" },
-              upload: { graphql: null as never },
+              upload: null as never,
             }),
           }),
         ],
       }).compile(),
-    ).rejects.toThrow("Storage GraphQL options must be an object");
+    ).rejects.toThrow("File upload options must be an object");
   });
 });

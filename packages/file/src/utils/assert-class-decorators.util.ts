@@ -5,14 +5,14 @@
  */
 export function assertClassDecorators(
   decorators: ClassDecorator[],
-  label: "download" | "GraphQL",
+  label: "redirect" | "upload",
 ): void {
   if (
     !Array.isArray(decorators) ||
     decorators.some((decorator) => typeof decorator !== "function")
   ) {
     throw new Error(
-      `Storage ${label} decorators must be an array of class decorators`,
+      `File ${label} decorators must be an array of class decorators`,
     );
   }
 }

@@ -24,9 +24,9 @@ import { FileStorageService } from "./services/file-storage.service.js";
 import { ManagedFileService } from "./services/managed-file.service.js";
 import { FILE_REFERENCE_OWNERS } from "./storage.constants.js";
 import { createFileMapping } from "./utils/create-file-mapping.util.js";
-import { resolveFileGraphQLOptions } from "./utils/resolve-file-graphql-options.util.js";
 import { OPTIONAL_JWT_SERVICE_TOKEN } from "./utils/resolve-optional-jwt-service-token.util.js";
 import { resolveRedirectControllerOptions } from "./utils/resolve-redirect-controller-options.util.js";
+import { resolveUploadResolverOptions } from "./utils/resolve-upload-resolver-options.util.js";
 import { FileResolver } from "./workspace/resolvers/file.resolver.js";
 import { FileService } from "./workspace/services/file.service.js";
 import { createFileOwnerResolver } from "./workspace/utils/create-file-owner-resolver.util.js";
@@ -36,7 +36,7 @@ const temporaryUploadResolver = createDynamicResolver(
   {
     inject: [{ token: MODULE_OPTIONS_TOKEN, optional: true }],
     useFactory: (options?: FileModuleOptions) =>
-      resolveFileGraphQLOptions(options?.upload?.graphql),
+      resolveUploadResolverOptions(options?.upload),
   },
 );
 

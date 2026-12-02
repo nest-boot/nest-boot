@@ -1,11 +1,10 @@
-import type { FileGraphQLOptions } from "./file-graphql-options.interface.js";
 import type { FileSsrfOptions } from "./file-ssrf-options.interface.js";
 import type { FileUploadLimit } from "./file-upload-limit.interface.js";
 
-/** Configures temporary file upload rules. */
+/** Settings for staged uploads, server-side imports and the temporary upload mutation. */
 export interface FileUploadOptions {
-  /** GraphQL resolver for the createTemporaryFileUploads mutation. */
-  graphql?: FileGraphQLOptions;
+  /** Class decorators applied only to the createTemporaryFileUploads resolver. Defaults to []. */
+  decorators?: ClassDecorator[];
 
   /** Protection applied when importing files from external HTTP(S) URLs. */
   ssrf?: FileSsrfOptions;

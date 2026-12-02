@@ -135,7 +135,7 @@ it.each([
     factory: () =>
       FileModule.forRoot({
         s3: { bucket: "files" },
-        download: { enabled: false },
+        redirect: { enabled: false },
       }),
     expectedError: "Storage downloads are disabled",
   },
@@ -145,7 +145,7 @@ it.each([
       FileModule.forRootAsync({
         useFactory: () => ({
           s3: { bucket: "files" },
-          download: { enabled: false, baseURL: "unused" },
+          redirect: { enabled: false, baseURL: "unused" },
         }),
       }),
     expectedError: "Storage downloads are disabled",
@@ -238,7 +238,7 @@ it.each([
 
     const options = {
       s3: { bucket: "files", ...(rootPath ? { rootPath } : {}) },
-      download: {
+      redirect: {
         baseURL: "https://downloads.example.com",
         path: configuredPath,
         ...(registration === "async"
@@ -287,7 +287,7 @@ it.each([
       const effectivePrefix = prefix && !excluded ? `/${prefix}` : "";
       const missingPath = `${effectivePrefix}/${route}/404`;
       expect(storage.missingFileDownloadUrl).toBe(
-        `${registration === "direct" ? "" : options.download.baseURL}${missingPath}`,
+        `${registration === "direct" ? "" : options.redirect.baseURL}${missingPath}`,
       );
       const missing = await fetch(new URL(missingPath, baseAppUrl), {
         redirect: "manual",
@@ -299,7 +299,7 @@ it.each([
       expect(getSignedUrlMock).not.toHaveBeenCalled();
       const path = `${effectivePrefix}/${route}/files/2026/11/27/image%20%23%3F%20%25.png`;
       expect(link).toBe(
-        `${registration === "direct" ? "" : options.download.baseURL}${path}?token=signed-token`,
+        `${registration === "direct" ? "" : options.redirect.baseURL}${path}?token=signed-token`,
       );
       expect(storage.parseFileDownloadUrl(link)).toBe(key);
       expect(storage.parseFileDownloadUrl(`${path}?token=signed-token`)).toBe(
@@ -435,26 +435,24 @@ it("rejects invalid download route options during registration", async () => {
       imports: [
         FileModule.forRoot({
           s3: { bucket: "files" },
-          download: { path: "/files/:id" },
+          redirect: { path: "/files/:id" },
         }),
       ],
     }).compile(),
-  ).rejects.toThrow(
-    "Storage download path must contain only static URL segments",
-  );
+  ).rejects.toThrow("File redirect path must contain only static URL segments");
 
   await expect(
     Test.createTestingModule({
       imports: [
         FileModule.forRoot({
           s3: { bucket: "files" },
-          download: {
+          redirect: {
             decorators: ["invalid" as unknown as ClassDecorator],
           },
         }),
       ],
     }).compile(),
   ).rejects.toThrow(
-    "Storage download decorators must be an array of class decorators",
+    "File redirect decorators must be an array of class decorators",
   );
 });

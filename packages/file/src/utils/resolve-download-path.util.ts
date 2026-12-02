@@ -17,9 +17,7 @@ export function resolveDownloadPath(path: string | undefined): string {
     );
 
   if (invalid) {
-    throw new Error(
-      "Storage download path must contain only static URL segments",
-    );
+    throw new Error("File redirect path must contain only static URL segments");
   }
   return normalized;
 }

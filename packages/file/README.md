@@ -13,11 +13,11 @@ FileModule.forRoot({
 });
 ```
 
-`upload.expiresIn` controls the temporary form and preview link lifetime in seconds. `upload.timeout` sets the server-side upload timeout in milliseconds. `upload.ssrf` configures external URL fetches. Signed download links use `download.expiresIn`.
+`upload.expiresIn` controls the temporary form and preview link lifetime in seconds. `upload.timeout` sets the server-side upload timeout in milliseconds. `upload.ssrf` configures external URL fetches. Set `redirect.expiresIn` independently for signed file links. Both lifetimes default to 86,400 seconds. Use `redirect.path` to change the route for those links or `redirect.enabled: false` to disable signing and the route.
 
 ## Asynchronous GraphQL imports
 
-`createFile(input: { originalSource, filename })` accepts a signed temporary URL or an external HTTP(S) URL and returns a file ID with status `PENDING`. Run the `file` worker with `nb queue start --queue file`. Register ScheduleModule and run the `schedule` worker for recovery and retention. All processes must share a database, bucket and Redis queue prefix.
+`createFile(input: { originalSource, filename })` accepts a signed temporary URL or an external HTTP(S) URL and returns a file ID with status `PENDING`. Run the `file` worker with `nb queue start --queue file`. Register ScheduleModule and run the `schedule` worker for recovery and retention. All processes must share a database, bucket and Redis queue prefix. Use `queue.prefix` to isolate file jobs and `queue.connection` to override the Redis connection from `REDIS_URL`.
 
 Poll `file(id: $id) { status url }` in the same workspace. The worker marks the file `PROCESSING` while staging and copying. A successful copy publishes `READY` and enables the signed URL. Invalid sources and exhausted retries leave a queryable `FAILED` file. Delete it or submit a new import. Only ready files appear in lists and can be attached to other resources.
 
@@ -49,6 +49,6 @@ For standalone MikroORM initialization and migrations, include both `entities` a
 
 ## HTTP and GraphQL
 
-GraphQL exposes `createTemporaryFileUploads` for direct uploads and, with workspace Auth configured, queries and mutations for managed files. Temporary forms and signed downloads default to 24 hours. Use `upload.graphql.decorators` for the temporary upload mutation. With JwtModule registered, downloads use `/files/*` under the global prefix. Missing files resolve to an empty HTTP 404 at `/files/404`.
+GraphQL exposes `createTemporaryFileUploads` for direct uploads and, with workspace Auth configured, queries and mutations for managed files. Temporary forms and signed downloads default to 24 hours. Use `upload.decorators` for the temporary upload mutation. With JwtModule registered, downloads use `/files/*` under the global prefix. Missing files resolve to an empty HTTP 404 at `/files/404`.
 
 When using multiple object-storage modules in one application, allocate separate bucket prefixes and route paths.

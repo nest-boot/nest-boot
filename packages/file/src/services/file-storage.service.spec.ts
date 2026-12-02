@@ -1075,7 +1075,7 @@ describe("FileStorageService", () => {
       const storage = new FileStorageService(
         {
           s3: { bucket: "uploads", rootPath: "tenant" },
-          download: {
+          redirect: {
             baseURL: "https://downloads.example.com/gateway/",
             resolveContentType: (key) =>
               key.endsWith(".pdf") ? "application/pdf" : null,
@@ -1142,7 +1142,7 @@ describe("FileStorageService", () => {
     it("rejects disabled, malformed, expired, and disallowed download operations", async () => {
       const disabled = new FileStorageService({
         s3: { bucket: "uploads" },
-        download: { enabled: false },
+        redirect: { enabled: false },
       });
       expect(disabled.parseFileDownloadUrl("/files/a.txt")).toBeUndefined();
       await expect(
@@ -1165,7 +1165,7 @@ describe("FileStorageService", () => {
       const storage = new FileStorageService(
         {
           s3: { bucket: "uploads" },
-          download: {
+          redirect: {
             resolveContentType: (key) =>
               key.endsWith(".png") ? "image/png" : null,
           },
@@ -1309,23 +1309,23 @@ describe("FileStorageService", () => {
       () =>
         new FileStorageService({
           s3: { bucket: "test-bucket" },
-          download: { baseURL: "ftp://files.example.com" },
+          redirect: { baseURL: "ftp://files.example.com" },
         }),
-    ).toThrow("Storage download baseURL must use HTTP or HTTPS");
+    ).toThrow("File redirect baseURL must use HTTP or HTTPS");
     expect(
       () =>
         new FileStorageService({
           s3: { bucket: "test-bucket" },
-          download: { baseURL: "https://files.example.com/prefix?bad=1" },
+          redirect: { baseURL: "https://files.example.com/prefix?bad=1" },
         }),
-    ).toThrow("Storage download baseURL must not include query or hash");
+    ).toThrow("File redirect baseURL must not include query or hash");
     expect(
       () =>
         new FileStorageService({
           s3: { bucket: "test-bucket" },
-          download: { expiresIn: 604_801 },
+          redirect: { expiresIn: 604_801 },
         }),
-    ).toThrow("Storage download expiry must be between 1 and 604800 seconds");
+    ).toThrow("File redirect expiresIn must be between 1 and 604800 seconds");
     expect(
       () =>
         new FileStorageService({

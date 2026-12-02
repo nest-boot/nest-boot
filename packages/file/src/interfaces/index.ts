@@ -1,8 +1,7 @@
 export type { FileData } from "../types/file-data.type.js";
-export * from "./file-download-options.interface.js";
 export type { FileDownloadUrlOptions } from "./file-download-url-options.interface.js";
-export type { FileGraphQLOptions } from "./file-graphql-options.interface.js";
 export * from "./file-module-options.interface.js";
+export * from "./file-redirect-options.interface.js";
 export type { FileReferenceOwner } from "./file-reference-owner.interface.js";
 export type { FileS3Options } from "./file-s-3-options.interface.js";
 export * from "./file-ssrf-options.interface.js";

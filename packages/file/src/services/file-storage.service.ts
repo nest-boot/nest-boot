@@ -38,10 +38,10 @@ import {
 import { MODULE_OPTIONS_TOKEN } from "../file.module-definition.js";
 import { DEFAULT_FILE_UPLOAD_LIMITS } from "../file-upload-limits.constants.js";
 import type { CompiledSsrfPolicy } from "../interfaces/compiled-ssrf-policy.interface.js";
-import type { FileDownloadOptions } from "../interfaces/file-download-options.interface.js";
 import type { FileDownloadUrlOptions } from "../interfaces/file-download-url-options.interface.js";
 import type { FileJwtService } from "../interfaces/file-jwt-service.interface.js";
 import type { FileModuleOptions } from "../interfaces/file-module-options.interface.js";
+import type { FileRedirectOptions } from "../interfaces/file-redirect-options.interface.js";
 import type { FileUploadLimit } from "../interfaces/file-upload-limit.interface.js";
 import type { TemporaryFileUploadRequest } from "../interfaces/temporary-file-upload-request.interface.js";
 import type { TemporaryFileUploadTarget } from "../interfaces/temporary-file-upload-target.interface.js";
@@ -143,7 +143,7 @@ export class FileStorageService {
   private readonly clientBucket: string;
   private readonly downloadBasePath: string;
   private readonly downloadExpiresIn: number;
-  private readonly downloadOptions: FileDownloadOptions;
+  private readonly redirectOptions: FileRedirectOptions;
   private readonly downloadOrigin: string;
   private readonly downloadPath: string;
   private readonly endpointUrl?: string;
@@ -279,28 +279,26 @@ export class FileStorageService {
     );
     this.ssrfPolicy = compileSsrfPolicy(upload?.ssrf);
 
-    const download = options?.download;
-    this.downloadOptions =
-      download?.enabled === false ? { enabled: false } : (download ?? {});
-    this.downloadPath = resolveDownloadPath(this.downloadOptions.path);
-    const base = this.downloadOptions.baseURL
-      ? new URL(this.downloadOptions.baseURL)
+    const redirect = options?.redirect;
+    this.redirectOptions =
+      redirect?.enabled === false ? { enabled: false } : (redirect ?? {});
+    this.downloadPath = resolveDownloadPath(this.redirectOptions.path);
+    const base = this.redirectOptions.baseURL
+      ? new URL(this.redirectOptions.baseURL)
       : undefined;
     if (base && base.protocol !== "http:" && base.protocol !== "https:") {
-      throw new Error("Storage download baseURL must use HTTP or HTTPS");
+      throw new Error("File redirect baseURL must use HTTP or HTTPS");
     }
     if (base && (base.search || base.hash)) {
-      throw new Error(
-        "Storage download baseURL must not include query or hash",
-      );
+      throw new Error("File redirect baseURL must not include query or hash");
     }
     this.downloadOrigin = base?.origin ?? "";
     this.downloadBasePath = base ? base.pathname.replace(/\/+$/, "") : "";
     this.downloadExpiresIn =
-      this.downloadOptions.expiresIn ?? DEFAULT_EXPIRES_IN;
+      this.redirectOptions.expiresIn ?? DEFAULT_EXPIRES_IN;
     if (!isValidLifetimeSeconds(this.downloadExpiresIn)) {
       throw new Error(
-        "Storage download expiry must be between 1 and 604800 seconds",
+        "File redirect expiresIn must be between 1 and 604800 seconds",
       );
     }
   }
@@ -610,7 +608,7 @@ export class FileStorageService {
     key: string,
     options: FileDownloadUrlOptions,
   ): Promise<string> {
-    if (this.downloadOptions.enabled === false) {
+    if (this.redirectOptions.enabled === false) {
       throw new Error("Storage downloads are disabled");
     }
     if (!this.jwt) {
@@ -627,7 +625,7 @@ export class FileStorageService {
       );
     }
     const url = this.getFileDownloadUrl(key);
-    if (this.downloadOptions.resolveContentType?.(key) === null) {
+    if (this.redirectOptions.resolveContentType?.(key) === null) {
       throw new BadRequestException("Invalid storage download key");
     }
 
@@ -672,7 +670,7 @@ export class FileStorageService {
    * @returns Decoded storage key when the link matches the download route, otherwise `undefined`.
    */
   parseFileDownloadUrl(url: string): string | undefined {
-    if (this.downloadOptions.enabled === false) {
+    if (this.redirectOptions.enabled === false) {
       return undefined;
     }
     const pathname = this.extractDownloadPathname(url);
@@ -711,7 +709,7 @@ export class FileStorageService {
     key: string,
     token: unknown,
   ): Promise<string> {
-    if (this.downloadOptions.enabled === false || !this.jwt) {
+    if (this.redirectOptions.enabled === false || !this.jwt) {
       throw new NotFoundException();
     }
     if (typeof token !== "string" || !this.isObjectKey(key)) {
@@ -728,7 +726,7 @@ export class FileStorageService {
       throw new UnauthorizedException("Invalid file download");
     }
 
-    const contentType = this.downloadOptions.resolveContentType?.(key);
+    const contentType = this.redirectOptions.resolveContentType?.(key);
     const signingDate = new Date();
     const expiresIn =
       Math.floor(payload.exp) - Math.floor(signingDate.getTime() / 1000);
