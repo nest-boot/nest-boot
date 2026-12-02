@@ -1,21 +1,28 @@
 import type { EntityCtor, Ref } from "@mikro-orm/core";
-import { type BaseEntity, mixinTenant } from "@nest-boot/database";
+import {
+  type BaseEntity,
+  mixinTenant,
+  type MixinTenantPropertyOptions,
+} from "@nest-boot/database";
 
 import { User } from "../entities/user.entity.js";
 import type { MixinUserOptions } from "../interfaces/mixin-user-options.interface.js";
 import type { WithUser } from "../interfaces/with-user.interface.js";
 
-type UserMixinFields<TPolicy> = false extends TPolicy
-  ? { user: Ref<User> }
-  : WithUser;
+type UserMixinFields<TPolicy, TNullable> = true extends TNullable
+  ? WithUser<true>
+  : false extends TPolicy
+    ? { user: Ref<User> }
+    : WithUser;
 
 const DEFAULT_USER_VARIABLE = "app.auth.user.id";
 
 const mixinCache = new WeakMap<EntityCtor<BaseEntity>, EntityCtor<object>>();
 
 /**
- * Adds a required `user: Opt<Ref<User>>` relation, composite unique `(user, id)`
- * constraint, and native PostgreSQL RLS policy scoped to `app.auth.user.id` on top of `base`.
+ * Adds a `user` relation (`Opt<Ref<User>>` by default, or `Ref<User> | null` when
+ * `property.nullable` is `true`), composite unique `(user, id)` constraint, and native
+ * PostgreSQL RLS policy scoped to `app.auth.user.id` on top of `base`.
  * @param base - The `BaseEntity` subclass to extend.
  * @param options - Optional property overrides, decorators, and RLS policy toggle.
  * @returns An abstract entity class extending `base` with user scoping.
@@ -23,10 +30,17 @@ const mixinCache = new WeakMap<EntityCtor<BaseEntity>, EntityCtor<object>>();
 export function mixinUser<
   TBase extends EntityCtor<BaseEntity>,
   TPolicy extends boolean | undefined = undefined,
+  TNullable extends boolean | undefined = undefined,
 >(
   base: TBase,
-  options?: MixinUserOptions & { policy?: TPolicy },
-): EntityCtor<InstanceType<TBase> & UserMixinFields<TPolicy>> {
+  options?: MixinUserOptions<TNullable> & { policy?: TPolicy } & ([
+      TNullable,
+    ] extends [never]
+      ? unknown
+      : [TNullable] extends [true]
+        ? { property: { nullable: true } }
+        : unknown),
+): EntityCtor<InstanceType<TBase> & UserMixinFields<TPolicy, TNullable>> {
   const hasCustomOptions =
     options !== undefined &&
     (options.property !== undefined ||
@@ -37,14 +51,17 @@ export function mixinUser<
     const cached = mixinCache.get(base);
     if (cached) {
       return cached as EntityCtor<
-        InstanceType<TBase> & UserMixinFields<TPolicy>
+        InstanceType<TBase> & UserMixinFields<TPolicy, TNullable>
       >;
     }
   }
 
   const created = mixinTenant(base, {
     property: {
-      ...options?.property,
+      ...(options?.property as Omit<
+        MixinTenantPropertyOptions<User, "user">,
+        "entity" | "name"
+      >),
       entity: () => User,
       name: "user",
     },

@@ -1,7 +1,13 @@
-import { EntitySchema, type PolicyCallback } from "@mikro-orm/core";
+import {
+  EntitySchema,
+  type Opt,
+  type PolicyCallback,
+  type Ref,
+} from "@mikro-orm/core";
 import { BaseEntity } from "@nest-boot/database";
 
 import { Workspace } from "../entities/workspace.entity.js";
+import type { MixinWorkspaceOptions } from "../interfaces/mixin-workspace-options.interface.js";
 import { mixinWorkspace } from "./mixin-workspace.util.js";
 
 describe("mixinWorkspace", () => {
@@ -70,5 +76,59 @@ describe("mixinWorkspace", () => {
   it("allows disabling the RLS policy", () => {
     const Mixed = mixinWorkspace(BaseEntity, { policy: false });
     expect(EntitySchema.REGISTRY.get(Mixed)?.meta.policies).toEqual([]);
+    expectTypeOf<InstanceType<typeof Mixed>["workspace"]>().toEqualTypeOf<
+      Ref<Workspace>
+    >();
+  });
+
+  it("supports nullable workspace relations and ON DELETE SET NULL when nullable is true", () => {
+    const DefaultMixed = mixinWorkspace(BaseEntity);
+    expect(
+      EntitySchema.REGISTRY.get(DefaultMixed)?.meta.properties.workspace
+        .nullable,
+    ).toBeUndefined();
+    expectTypeOf<
+      InstanceType<typeof DefaultMixed>["workspace"]
+    >().toEqualTypeOf<Opt<Ref<Workspace>>>();
+
+    const typedOptions: MixinWorkspaceOptions = {};
+    const TypedMixed = mixinWorkspace(BaseEntity, typedOptions);
+    expect(
+      EntitySchema.REGISTRY.get(TypedMixed)?.meta.properties.workspace.nullable,
+    ).toBeUndefined();
+    expectTypeOf<InstanceType<typeof TypedMixed>["workspace"]>().toEqualTypeOf<
+      Ref<Workspace>
+    >();
+
+    const NullableMixed = mixinWorkspace(BaseEntity, {
+      property: { nullable: true, deleteRule: "set null" },
+    });
+    expect(
+      EntitySchema.REGISTRY.get(NullableMixed)?.meta.properties.workspace,
+    ).toMatchObject({
+      nullable: true,
+      deleteRule: "set null",
+    });
+    expectTypeOf<
+      InstanceType<typeof NullableMixed>["workspace"]
+    >().toEqualTypeOf<Ref<Workspace> | null>();
+
+    expect(() =>
+      mixinWorkspace<typeof BaseEntity, undefined, true>(BaseEntity, {
+        // @ts-expect-error -- TNullable = true requires property.nullable: true
+        property: {
+          deleteRule: "set null",
+        },
+      }),
+    ).toThrow(/nullable/i);
+
+    expect(() =>
+      mixinWorkspace(BaseEntity, {
+        property: {
+          // @ts-expect-error -- "set null" requires nullable: true
+          deleteRule: "set null",
+        },
+      }),
+    ).toThrow(/nullable/i);
   });
 });
