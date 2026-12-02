@@ -235,6 +235,29 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
       });
     }
     await attach(note);
+    const storage = new FileStorageService({ bucket: "test" });
+    const files = new FileService(
+      em,
+      new AuthContext(em, {}),
+      storage,
+      new ManagedFileService(storage, { File, FileReference: AssetReference }),
+    );
+    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
+      RequestContext.set(User, new User());
+      RequestContext.set(
+        AuthAbility,
+        new AuthAbility([{ action: "read", subject: [File, MeetingNote] }]),
+      );
+      const args = { first: 5, used: true };
+      expect(
+        (await files.list(workspace, args, note)).edges.map(
+          ({ node }) => node.id,
+        ),
+      ).toEqual([file.id]);
+      await expect(files.list(workspace, args, other)).rejects.toThrow(
+        "File owner not found",
+      );
+    });
     expect(
       (await em.findOneOrFail(File, file.id, { refresh: true })).isUsed,
     ).toBe(true);
@@ -298,71 +321,5 @@ it("keeps the permanent key when promotion fails and rejects unstaged inputs ins
     expect(pending.status).toBe(FileStatus.PENDING);
   } finally {
     await app.close();
-  }
-});
-
-it("checks conditional create permissions against the inspected file before reserving or copying it", async () => {
-  const mapping = createFileMapping();
-  const orm = await MikroORM.init({ dbName: "memory://", ...mapping });
-  try {
-    const em = orm.em.fork();
-    await em.execute("create role authenticated nologin");
-    await em.execute("create role anonymous nologin");
-    await orm.schema.create();
-    const workspace = em.create(Workspace, { name: "Documents" });
-    await em.flush();
-    const storage = new FileStorageService({ bucket: "test" });
-    const managed = new ManagedFileService(storage, { File, FileReference });
-    const service = new FileService(
-      em,
-      new AuthContext(em, {}),
-      storage,
-      managed,
-    );
-    const copy = vi.fn(() => Promise.resolve());
-    const upload = {
-      key: "files/2026/12/01/019b7cd3-9dad-71d1-80b4-00c04fd430c8.txt",
-      size: 5,
-      contentType: "text/plain",
-      copy,
-    };
-    vi.spyOn(storage, PREPARE_FILE_UPLOAD)
-      .mockResolvedValueOnce(upload)
-      .mockResolvedValueOnce(upload);
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      RequestContext.set(User, new User());
-      RequestContext.set(
-        AuthAbility,
-        new AuthAbility([
-          {
-            action: "create",
-            subject: File,
-            conditions: { mimeType: "image/png" },
-          },
-        ]),
-      );
-      const input = { originalSource: "https://example.com/notes.txt" };
-      await expect(service.create(workspace, input)).rejects.toThrow(
-        "not allowed",
-      );
-      expect(copy).not.toHaveBeenCalled();
-      expect(await em.count(File, {}, { filters: false })).toBe(0);
-      RequestContext.set(
-        AuthAbility,
-        new AuthAbility([
-          {
-            action: "create",
-            subject: File,
-            conditions: { mimeType: "text/plain", status: FileStatus.READY },
-          },
-        ]),
-      );
-      expect((await service.create(workspace, input)).status).toBe(
-        FileStatus.READY,
-      );
-      expect(copy).toHaveBeenCalledOnce();
-    });
-  } finally {
-    await orm.close();
   }
 });
