@@ -1,0 +1,123 @@
+import { resolveApiKeyPermissionCatalog } from "../../api-key/utils/resolve-api-key-permission-catalog.util.js";
+import { resolveAuthCatalog } from "../../common/utils/resolve-auth-catalog.util.js";
+import {
+  DEFAULT_WORKSPACE_CREATOR_ROLE,
+  DEFAULT_WORKSPACE_ROLE,
+} from "../../workspace/constants/workspace.constants.js";
+import {
+  DEFAULT_USER_ADMIN_ROLES,
+  DEFAULT_USER_ROLE,
+} from "../constants/user.constants.js";
+import type { AuthModuleOptions } from "../interfaces/auth-module-options.interface.js";
+import { assertAuthPermissionList } from "./assert-auth-permission-list.util.js";
+import { assertAuthPermissionSubset } from "./assert-auth-permission-subset.util.js";
+import { assertAuthRolePermissions } from "./assert-auth-role-permissions.util.js";
+import { assertAuthRolesExist } from "./assert-auth-roles-exist.util.js";
+import { resolveAuthFeatures } from "./resolve-auth-features.util.js";
+
+/**
+ * Validates authentication options before constructing Better Auth.
+ * @param options - Authentication module configuration.
+ */
+export function validateAuthOptions(options: AuthModuleOptions): void {
+  const features = resolveAuthFeatures(options);
+  const { roles: userRoles, permissions: userPermissions } = resolveAuthCatalog(
+    options,
+    "user",
+  );
+  const { roles: workspaceRoles, permissions: workspacePermissions } =
+    resolveAuthCatalog(options, "workspace");
+
+  assertAuthRolePermissions(userRoles, userPermissions, "user");
+  if (options.workspace?.enabled === true) {
+    assertAuthRolePermissions(
+      workspaceRoles,
+      workspacePermissions,
+      "workspace",
+    );
+  }
+  if (
+    options.apiKey?.enabled === true &&
+    options.apiKey.workspace?.enabled === true &&
+    !features.workspace
+  ) {
+    throw new Error("apiKey.workspace requires workspace.enabled: true");
+  }
+  if (
+    options.apiKey &&
+    ("defaultPermissions" in options.apiKey ||
+      "allowedPermissions" in options.apiKey)
+  ) {
+    throw new Error(
+      "Configure API key permissions under apiKey.user or apiKey.workspace",
+    );
+  }
+  if (options.apiKey && "member" in options.apiKey) {
+    throw new Error("apiKey.member has been removed; use apiKey.workspace");
+  }
+  if (options.apiKey && "systemAccount" in options.apiKey) {
+    throw new Error("apiKey.systemAccount has been removed; use apiKey.system");
+  }
+  for (const scope of ["user", "member", "systemAccount"] as const) {
+    const scopeName =
+      scope === "member"
+        ? "workspace"
+        : scope === "systemAccount"
+          ? "system"
+          : scope;
+    const active =
+      scope === "user"
+        ? features.userApiKey
+        : scope === "member"
+          ? features.workspaceApiKey
+          : features.systemApiKey;
+    if (!active) {
+      continue;
+    }
+    const { permissions: catalog, defaults } = resolveApiKeyPermissionCatalog(
+      options,
+      scope,
+    );
+    const configured = options.apiKey?.[scopeName];
+    const allowed = configured?.allowedPermissions ?? catalog;
+    assertAuthPermissionList(
+      allowed,
+      catalog,
+      `apiKey.${scopeName}.allowedPermissions`,
+    );
+    assertAuthPermissionList(
+      defaults,
+      catalog,
+      `apiKey.${scopeName}.defaultPermissions`,
+    );
+    assertAuthPermissionSubset(
+      defaults,
+      allowed,
+      `apiKey.${scopeName}.defaultPermissions`,
+      `apiKey.${scopeName}.allowedPermissions`,
+    );
+  }
+  assertAuthRolesExist(
+    userRoles,
+    [options.user?.defaultRole ?? DEFAULT_USER_ROLE],
+    "user.defaultRole",
+  );
+  assertAuthRolesExist(
+    userRoles,
+    options.user?.adminRoles ?? DEFAULT_USER_ADMIN_ROLES,
+    "user.adminRoles",
+  );
+  if (options.workspace?.enabled !== true) {
+    return;
+  }
+  assertAuthRolesExist(
+    workspaceRoles,
+    [options.workspace?.defaultRole ?? DEFAULT_WORKSPACE_ROLE],
+    "workspace.defaultRole",
+  );
+  assertAuthRolesExist(
+    workspaceRoles,
+    [options.workspace?.creatorRole ?? DEFAULT_WORKSPACE_CREATOR_ROLE],
+    "workspace.creatorRole",
+  );
+}

@@ -20,16 +20,14 @@ import type { ApiKeyObject } from "../../api-key/objects/api-key.object.js";
 import { UserApiKey } from "../../api-key/objects/user-api-key.object.js";
 import { WorkspaceApiKey } from "../../api-key/objects/workspace-api-key.object.js";
 import { AuthAbility } from "../../common/auth.ability.js";
+import { assertCanGrantPermissions } from "../../common/utils/assert-can-grant-permissions.util.js";
 import { can } from "../../common/utils/can.util.js";
+import { canGrantPermissions } from "../../common/utils/can-grant-permissions.util.js";
 import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
-import {
-  assertCanGrantPermissions,
-  canGrantPermissions,
-} from "../../common/utils/permission-grants.util.js";
-import { createAuthAbility } from "../../core/auth-ability.factory.js";
 import { SELECTED_WORKSPACE } from "../../core/constants/auth.constants.js";
 import { Session } from "../../core/entities/session.entity.js";
 import { User } from "../../core/entities/user.entity.js";
+import { createAuthAbility } from "../../core/utils/create-auth-ability.util.js";
 import {
   DEFAULT_WORKSPACE_PERMISSIONS,
   DEFAULT_WORKSPACE_ROLES,
@@ -39,6 +37,7 @@ import { WorkspaceInvitation } from "../entities/workspace-invitation.entity.js"
 import { WorkspaceMember } from "../entities/workspace-member.entity.js";
 import { WorkspaceMemberType } from "../enums/workspace-member-type.enum.js";
 import { WorkspaceMemberService } from "./workspace-member.service.js";
+
 describe("WorkspaceMemberService", () => {
   it.each([
     { roles: undefined, permissions: [], expectedRoles: ["member"] },

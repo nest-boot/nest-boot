@@ -26,10 +26,8 @@ import {
   MODULE_OPTIONS_TOKEN,
 } from "./i18n.module-definition.js";
 import type { I18nModuleOptions } from "./types/i18n-module-options.type.js";
-import {
-  getDefaultI18nInstance,
-  setDefaultI18nInstance,
-} from "./utils/translation.js";
+import { getDefaultI18nInstance } from "./utils/get-default-i18n-instance.util.js";
+import { setDefaultI18nInstance } from "./utils/set-default-i18n-instance.util.js";
 
 const i18nProvider: Provider<i18n> = {
   provide: I18N,

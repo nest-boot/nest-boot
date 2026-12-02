@@ -10,75 +10,27 @@ import { registerClassRef } from "@nestjs/core/helpers/class-ref-registry.js";
 
 import type { DynamicController } from "../interfaces/dynamic-controller.interface.js";
 import type { DynamicControllerFactoryOptions } from "../interfaces/dynamic-controller-factory-options.interface.js";
-
-type ContainerModule =
-  ModulesContainer extends Map<string, infer TModule> ? TModule : never;
-type ControllerWrapper =
-  ContainerModule["controllers"] extends Map<unknown, infer TWrapper>
-    ? TWrapper
-    : never;
-type EnhancerWrapper = ReturnType<
-  ControllerWrapper["getEnhancersMetadata"]
->[number];
-
-interface EnhancerCacheEntry {
-  moduleToken: string;
-  classRef: unknown;
-  enhancerInstanceWrapper?: EnhancerWrapper;
-  targetNodeId?: string;
-  enhancerRef?: unknown;
-  methodKey?: string;
-  subtype: "guard" | "interceptor" | "pipe" | "filter";
-}
-
-interface GraphInspectorLike {
-  enhancersMetadataCache?: EnhancerCacheEntry[];
-  insertEnhancerMetadataCache?: (entry: EnhancerCacheEntry) => void;
-}
+import type { EnhancerCacheEntry } from "../interfaces/enhancer-cache-entry.interface.js";
+import type { EnhancerWrapper } from "../types/enhancer-wrapper.type.js";
+import { invalidateModuleRefCaches } from "./invalidate-module-ref-caches.util.js";
+import { resolveGraphInspector } from "./resolve-graph-inspector.util.js";
 
 const CONTROLLER_WATERMARK = "__controller__";
+
 const HOST_METADATA = "host";
+
 const PATH_METADATA = "path";
+
 const SCOPE_OPTIONS_METADATA = "scope:options";
+
 const VERSION_METADATA = "__version__";
+
 const ENHANCER_METADATA_ENTRIES = [
   ["__guards__", "guard"],
   ["__interceptors__", "interceptor"],
   ["__pipes__", "pipe"],
   ["__exceptionFilters__", "filter"],
 ] as const;
-
-/**
- * Resolves the active `GraphInspector` instance from Nest's `LazyModuleLoader` when
- * graph inspection (`snapshot: true`) is enabled.
- * @param lazyModuleLoader - Container lazy module loader
- * @returns Graph inspector instance, if present
- */
-function resolveGraphInspector(
-  lazyModuleLoader: LazyModuleLoader,
-): GraphInspectorLike | undefined {
-  return (
-    lazyModuleLoader as unknown as {
-      instanceLoader?: { graphInspector?: GraphInspectorLike };
-    }
-  ).instanceLoader?.graphInspector;
-}
-
-/**
- * Clears any prematurely initialized `InstanceLinksHost` caches across module `ModuleRef`
- * providers so post-bootstrap `ModuleRef.get()` sees replaced or removed controllers.
- * @param modulesContainer - Active Nest modules container
- */
-function invalidateModuleRefCaches(modulesContainer: ModulesContainer): void {
-  for (const candidate of modulesContainer.values()) {
-    const ref = candidate.providers.get(ModuleRef)?.instance as
-      | { _instanceLinksHost?: unknown }
-      | undefined;
-    if (ref) {
-      delete ref._instanceLinksHost;
-    }
-  }
-}
 
 /**
  * Creates an isolated controller subclass and paired factory provider that mounts

@@ -1,7 +1,8 @@
 import { EntityManager } from "@mikro-orm/core";
 import { RequestContext } from "@nest-boot/request-context";
 
-import { runAuthQuery } from "../../common/utils/run-auth-query.js";
+import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
+
 /**
  * Looks up an invitation identity without changing its locked transaction or caller role.
  * @param em - Entity manager for this persistence boundary.

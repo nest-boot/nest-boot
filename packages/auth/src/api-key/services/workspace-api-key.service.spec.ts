@@ -26,7 +26,7 @@ import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
 import { SELECTED_WORKSPACE } from "../../core/constants/auth.constants.js";
 import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
-import * as identityAccess from "../../core/utils/assert-current-identity.util.js";
+import * as assertCurrentWorkspaceUtil from "../../core/utils/assert-current-workspace.util.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
 import { WorkspaceMemberType } from "../../workspace/enums/workspace-member-type.enum.js";
@@ -36,7 +36,8 @@ import { ApiKey } from "../entities/api-key.entity.js";
 import type { ApiKeyObject } from "../objects/api-key.object.js";
 import { UserApiKey } from "../objects/user-api-key.object.js";
 import { WorkspaceApiKey } from "../objects/workspace-api-key.object.js";
-import { toApiKeyView } from "../utils/api-key-view.util.js";
+import { toApiKeyView } from "../utils/to-api-key-view.util.js";
+
 describe("API-key management", () => {
   describe("API-key management services", () => {
     apiKeyTest(
@@ -1008,7 +1009,7 @@ describe("API-key management", () => {
       "paginates user and member keys in the authorized ORM context",
       async () => {
         const { service, em, authorization } = createService();
-        vi.spyOn(identityAccess, "assertCurrentWorkspace");
+        vi.spyOn(assertCurrentWorkspaceUtil, "assertCurrentWorkspace");
         const user = createTestUser();
         const workspace = createTestWorkspace();
         const args = { first: 10, after: "cursor" };

@@ -7,7 +7,7 @@ export class ProjectConnectionArgs
   extends projectConnectionDefinition.ConnectionArgs
 {
   @Field(() => Boolean, { defaultValue: false })
-  includeDeleted = false;
+  includeTrashed = false;
 
   @Field(() => Boolean, { defaultValue: false })
   includeArchived = false;

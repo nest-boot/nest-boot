@@ -9,7 +9,6 @@ import type { BaseEntity } from "@nest-boot/database";
 import { GraphQLBadUserInputError } from "@nest-boot/graphql";
 import { get, set } from "lodash-es";
 
-import { decodeCursor, encodeCursor } from "./cursor.js";
 import { OrderDirection, PagingType } from "./enums/index.js";
 import type { ConnectionFindOptions } from "./interfaces/connection-find-options.interface.js";
 import {
@@ -20,11 +19,11 @@ import {
 } from "./interfaces/index.js";
 import type { Cursor } from "./types/cursor.type.js";
 import { ConnectionClass } from "./types/index.js";
-import {
-  getConnectionMetadata,
-  getConnectionWhere,
-} from "./utils/connection-filters.js";
-import { resolveConnectionPagination } from "./utils/resolve-connection-pagination.js";
+import { decodeCursor } from "./utils/decode-cursor.util.js";
+import { encodeCursor } from "./utils/encode-cursor.util.js";
+import { getConnectionMetadata } from "./utils/get-connection-metadata.util.js";
+import { getConnectionWhere } from "./utils/get-connection-where.util.js";
+import { resolveConnectionPagination } from "./utils/resolve-connection-pagination.util.js";
 
 /**
  * Builds and executes paginated queries for GraphQL connections.

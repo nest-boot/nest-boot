@@ -4,7 +4,6 @@ import { APP_FILTER } from "@nestjs/core";
 import { GraphQLModule as BaseGraphQLModule } from "@nestjs/graphql";
 import type { GraphQLSchema } from "graphql";
 
-import { applyDefaultFieldComplexity } from "./field-complexity-defaults.js";
 import { MODULE_OPTIONS_TOKEN } from "./graphql.constants.js";
 import { GraphQLExceptionFilter } from "./graphql.exception-filter.js";
 import {
@@ -14,6 +13,7 @@ import {
   OPTIONS_TYPE,
 } from "./graphql.module-definition.js";
 import type { GraphQLModuleOptions } from "./types/graphql-module-options.type.js";
+import { applyDefaultFieldComplexity } from "./utils/apply-default-field-complexity.util.js";
 
 const GRAPHQL_RUNTIME_MODE = Symbol("GraphQLRuntimeMode");
 

@@ -420,7 +420,7 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
           "comment": null,
           "collation": null,
           "enumItems": [],
@@ -461,6 +461,13 @@
           "events": ["update"],
           "forEach": "row",
           "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+        },
+        {
+          "name": "set_workspace",
+          "timing": "before",
+          "events": ["insert"],
+          "forEach": "row",
+          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
         }
       ],
       "foreignKeys": {
@@ -603,7 +610,7 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
           "comment": null,
           "collation": null,
           "enumItems": [],
@@ -617,6 +624,14 @@
           "constraint": true,
           "keyName": "agent_memory_pkey",
           "primary": true,
+          "unique": true
+        },
+        {
+          "columnNames": ["workspace_id", "id"],
+          "composite": true,
+          "constraint": true,
+          "keyName": "agent_memory_workspace_id_id_unique",
+          "primary": false,
           "unique": true
         },
         {
@@ -636,6 +651,13 @@
           "events": ["update"],
           "forEach": "row",
           "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+        },
+        {
+          "name": "set_workspace",
+          "timing": "before",
+          "events": ["insert"],
+          "forEach": "row",
+          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
         }
       ],
       "foreignKeys": {
@@ -808,7 +830,7 @@
           "autoincrement": false,
           "primary": false,
           "nullable": false,
-          "unique": false,
+          "unique": true,
           "length": null,
           "precision": null,
           "scale": null,
@@ -840,6 +862,14 @@
           "keyName": "agent_message_workspace_id_conversation_id_created_at_id_index",
           "primary": false,
           "unique": false
+        },
+        {
+          "columnNames": ["workspace_id", "id"],
+          "composite": true,
+          "constraint": true,
+          "keyName": "agent_message_workspace_id_id_unique",
+          "primary": false,
+          "unique": true
         }
       ],
       "checks": [],
@@ -850,14 +880,21 @@
           "events": ["update"],
           "forEach": "row",
           "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+        },
+        {
+          "name": "set_workspace",
+          "timing": "before",
+          "events": ["insert"],
+          "forEach": "row",
+          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
         }
       ],
       "foreignKeys": {
-        "agent_message_workspace_id_conversation_id_foreign": {
-          "columnNames": ["workspace_id", "conversation_id"],
-          "constraintName": "agent_message_workspace_id_conversation_id_foreign",
+        "agent_message_conversation_id_workspace_id_foreign": {
+          "columnNames": ["conversation_id", "workspace_id"],
+          "constraintName": "agent_message_conversation_id_workspace_id_foreign",
           "localTableName": "public.agent_message",
-          "referencedColumnNames": ["workspace_id", "id"],
+          "referencedColumnNames": ["id", "workspace_id"],
           "referencedTableName": "public.agent_conversation",
           "deleteRule": "cascade"
         },
@@ -915,7 +952,7 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace_member.id'::text, true), ''::text))::uuid",
           "comment": null,
           "collation": null,
           "enumItems": [],
@@ -971,6 +1008,40 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "text"
+        },
+        "last_modified_at": {
+          "name": "last_modified_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "last_modified_by_id": {
+          "name": "last_modified_by_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
         },
         "member_id": {
           "name": "member_id",
@@ -1040,23 +1111,6 @@
           "enumItems": [],
           "mappedType": "datetime"
         },
-        "updated_by_id": {
-          "name": "updated_by_id",
-          "type": "uuid",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "uuid"
-        },
         "workspace_id": {
           "name": "workspace_id",
           "type": "uuid",
@@ -1068,7 +1122,7 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
           "comment": null,
           "collation": null,
           "enumItems": [],
@@ -1093,6 +1147,14 @@
           "unique": true
         },
         {
+          "columnNames": ["workspace_id", "id"],
+          "composite": true,
+          "constraint": true,
+          "keyName": "agent_skill_workspace_id_id_unique",
+          "primary": false,
+          "unique": true
+        },
+        {
           "columnNames": ["workspace_id", "name"],
           "composite": true,
           "constraint": false,
@@ -1105,17 +1167,39 @@
       "checks": [],
       "triggers": [
         {
+          "name": "set_last_modified_by",
+          "timing": "before",
+          "events": ["insert", "update"],
+          "forEach": "row",
+          "body": "if new.\"last_modified_at\" is not null and (tg_op = 'INSERT' or new.\"last_modified_at\" is distinct from old.\"last_modified_at\") and (tg_op = 'INSERT' and new.\"last_modified_by_id\" is null or tg_op = 'UPDATE' and new.\"last_modified_by_id\" is not distinct from old.\"last_modified_by_id\") then new.\"last_modified_by_id\" := coalesce(nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid, new.\"last_modified_by_id\"); end if; return new;"
+        },
+        {
           "name": "set_updated_at",
           "timing": "before",
           "events": ["update"],
           "forEach": "row",
           "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+        },
+        {
+          "name": "set_workspace",
+          "timing": "before",
+          "events": ["insert"],
+          "forEach": "row",
+          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
         }
       ],
       "foreignKeys": {
         "agent_skill_created_by_id_foreign": {
           "columnNames": ["created_by_id"],
           "constraintName": "agent_skill_created_by_id_foreign",
+          "localTableName": "public.agent_skill",
+          "referencedColumnNames": ["id"],
+          "referencedTableName": "public.workspace_member",
+          "deleteRule": "set null"
+        },
+        "agent_skill_last_modified_by_id_foreign": {
+          "columnNames": ["last_modified_by_id"],
+          "constraintName": "agent_skill_last_modified_by_id_foreign",
           "localTableName": "public.agent_skill",
           "referencedColumnNames": ["id"],
           "referencedTableName": "public.workspace_member",
@@ -1128,14 +1212,6 @@
           "referencedColumnNames": ["id"],
           "referencedTableName": "public.workspace_member",
           "deleteRule": "cascade"
-        },
-        "agent_skill_updated_by_id_foreign": {
-          "columnNames": ["updated_by_id"],
-          "constraintName": "agent_skill_updated_by_id_foreign",
-          "localTableName": "public.agent_skill",
-          "referencedColumnNames": ["id"],
-          "referencedTableName": "public.workspace_member",
-          "deleteRule": "set null"
         },
         "agent_skill_workspace_id_foreign": {
           "columnNames": ["workspace_id"],
@@ -1573,7 +1649,7 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace_member.id'::text, true), ''::text))::uuid",
           "comment": null,
           "collation": null,
           "enumItems": [],
@@ -1613,6 +1689,40 @@
           "enumItems": [],
           "mappedType": "uuid"
         },
+        "last_modified_at": {
+          "name": "last_modified_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "last_modified_by_id": {
+          "name": "last_modified_by_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamptz(3)",
@@ -1630,23 +1740,6 @@
           "enumItems": [],
           "mappedType": "datetime"
         },
-        "updated_by_id": {
-          "name": "updated_by_id",
-          "type": "uuid",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "uuid"
-        },
         "workspace_id": {
           "name": "workspace_id",
           "type": "uuid",
@@ -1654,7 +1747,7 @@
           "autoincrement": false,
           "primary": false,
           "nullable": false,
-          "unique": false,
+          "unique": true,
           "length": null,
           "precision": null,
           "scale": null,
@@ -1667,10 +1760,10 @@
       },
       "indexes": [
         {
-          "columnNames": ["issue_id", "created_at"],
+          "columnNames": ["issue_id", "workspace_id", "created_at"],
           "composite": true,
           "constraint": false,
-          "keyName": "comment_issue_id_created_at_index",
+          "keyName": "comment_issue_id_workspace_id_created_at_index",
           "primary": false,
           "unique": false
         },
@@ -1680,6 +1773,14 @@
           "constraint": true,
           "keyName": "comment_pkey",
           "primary": true,
+          "unique": true
+        },
+        {
+          "columnNames": ["workspace_id", "id"],
+          "composite": true,
+          "constraint": true,
+          "keyName": "comment_workspace_id_id_unique",
+          "primary": false,
           "unique": true
         }
       ],
@@ -1693,11 +1794,25 @@
           "body": "delete from public.file_reference\n    where owner_type = tg_table_name\n      and owner_id = old.id\n      and workspace_id = old.workspace_id;\n    return old;"
         },
         {
+          "name": "set_last_modified_by",
+          "timing": "before",
+          "events": ["insert", "update"],
+          "forEach": "row",
+          "body": "if new.\"last_modified_at\" is not null and (tg_op = 'INSERT' or new.\"last_modified_at\" is distinct from old.\"last_modified_at\") and (tg_op = 'INSERT' and new.\"last_modified_by_id\" is null or tg_op = 'UPDATE' and new.\"last_modified_by_id\" is not distinct from old.\"last_modified_by_id\") then new.\"last_modified_by_id\" := coalesce(nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid, new.\"last_modified_by_id\"); end if; return new;"
+        },
+        {
           "name": "set_updated_at",
           "timing": "before",
           "events": ["update"],
           "forEach": "row",
           "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+        },
+        {
+          "name": "set_workspace",
+          "timing": "before",
+          "events": ["insert"],
+          "forEach": "row",
+          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
         }
       ],
       "foreignKeys": {
@@ -1709,17 +1824,9 @@
           "referencedTableName": "public.workspace_member",
           "deleteRule": "set null"
         },
-        "comment_issue_id_foreign": {
-          "columnNames": ["issue_id"],
-          "constraintName": "comment_issue_id_foreign",
-          "localTableName": "public.comment",
-          "referencedColumnNames": ["id"],
-          "referencedTableName": "public.issue",
-          "deleteRule": "cascade"
-        },
-        "comment_updated_by_id_foreign": {
-          "columnNames": ["updated_by_id"],
-          "constraintName": "comment_updated_by_id_foreign",
+        "comment_last_modified_by_id_foreign": {
+          "columnNames": ["last_modified_by_id"],
+          "constraintName": "comment_last_modified_by_id_foreign",
           "localTableName": "public.comment",
           "referencedColumnNames": ["id"],
           "referencedTableName": "public.workspace_member",
@@ -1732,6 +1839,14 @@
           "referencedColumnNames": ["id"],
           "referencedTableName": "public.workspace",
           "deleteRule": "cascade"
+        },
+        "comment_workspace_issue_foreign": {
+          "columnNames": ["issue_id", "workspace_id"],
+          "constraintName": "comment_workspace_issue_foreign",
+          "localTableName": "public.comment",
+          "referencedColumnNames": ["id", "workspace_id"],
+          "referencedTableName": "public.issue",
+          "deleteRule": "cascade"
         }
       },
       "comment": null,
@@ -1743,14 +1858,6 @@
           "roles": ["authenticated"],
           "using": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid",
           "check": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid"
-        },
-        {
-          "name": "comment_issue_scope",
-          "command": "all",
-          "type": "restrictive",
-          "roles": ["authenticated"],
-          "using": "exists (select 1 from public.issue\n  where issue.id = comment.issue_id and issue.workspace_id = comment.workspace_id)",
-          "check": "exists (select 1 from public.issue\n  where issue.id = comment.issue_id and issue.workspace_id = comment.workspace_id)"
         }
       ],
       "rlsEnabled": true
@@ -1771,6 +1878,23 @@
           "precision": null,
           "scale": null,
           "default": "statement_timestamp()",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
           "comment": null,
           "collation": null,
           "enumItems": [],
@@ -1800,7 +1924,7 @@
           "autoincrement": false,
           "primary": true,
           "nullable": false,
-          "unique": true,
+          "unique": false,
           "length": null,
           "precision": null,
           "scale": null,
@@ -1861,40 +1985,6 @@
           "enumItems": [],
           "mappedType": "text"
         },
-        "read_roles": {
-          "name": "read_roles",
-          "type": "text[]",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "array"
-        },
-        "write_roles": {
-          "name": "write_roles",
-          "type": "text[]",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "array"
-        },
         "position": {
           "name": "position",
           "type": "text",
@@ -1911,6 +2001,23 @@
           "collation": "C",
           "enumItems": [],
           "mappedType": "text"
+        },
+        "read_roles": {
+          "name": "read_roles",
+          "type": "text[]",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "array"
         },
         "type": {
           "name": "type",
@@ -1991,28 +2098,28 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
           "comment": null,
           "collation": null,
           "enumItems": [],
           "mappedType": "uuid"
         },
-        "deleted_at": {
-          "name": "deleted_at",
-          "type": "timestamptz(6)",
+        "write_roles": {
+          "name": "write_roles",
+          "type": "text[]",
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
           "nullable": true,
           "unique": false,
-          "length": 6,
+          "length": null,
           "precision": null,
           "scale": null,
           "default": null,
           "comment": null,
           "collation": null,
           "enumItems": [],
-          "mappedType": "datetime"
+          "mappedType": "array"
         }
       },
       "indexes": [
@@ -2031,6 +2138,14 @@
           "constraint": true,
           "keyName": "custom_field_definition_pkey",
           "primary": true,
+          "unique": true
+        },
+        {
+          "columnNames": ["workspace_id", "id"],
+          "composite": true,
+          "constraint": true,
+          "keyName": "custom_field_definition_workspace_id_id_unique",
+          "primary": false,
           "unique": true
         },
         {
@@ -2064,6 +2179,13 @@
           "events": ["update"],
           "forEach": "row",
           "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+        },
+        {
+          "name": "set_workspace",
+          "timing": "before",
+          "events": ["insert"],
+          "forEach": "row",
+          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
         }
       ],
       "foreignKeys": {
@@ -2138,7 +2260,7 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace_member.id'::text, true), ''::text))::uuid",
           "comment": null,
           "collation": null,
           "enumItems": [],
@@ -2185,6 +2307,40 @@
           "autoincrement": false,
           "primary": true,
           "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "last_modified_at": {
+          "name": "last_modified_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "last_modified_by_id": {
+          "name": "last_modified_by_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
           "unique": false,
           "length": null,
           "precision": null,
@@ -2263,23 +2419,6 @@
           "enumItems": [],
           "mappedType": "datetime"
         },
-        "updated_by_id": {
-          "name": "updated_by_id",
-          "type": "uuid",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "uuid"
-        },
         "workspace_id": {
           "name": "workspace_id",
           "type": "uuid",
@@ -2344,6 +2483,13 @@
           "when": "((old.deleted_at IS NULL) <> (new.deleted_at IS NULL))"
         },
         {
+          "name": "set_last_modified_by",
+          "timing": "before",
+          "events": ["insert", "update"],
+          "forEach": "row",
+          "body": "if new.\"last_modified_at\" is not null and (tg_op = 'INSERT' or new.\"last_modified_at\" is distinct from old.\"last_modified_at\") and (tg_op = 'INSERT' and new.\"last_modified_by_id\" is null or tg_op = 'UPDATE' and new.\"last_modified_by_id\" is not distinct from old.\"last_modified_by_id\") then new.\"last_modified_by_id\" := coalesce(nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid, new.\"last_modified_by_id\"); end if; return new;"
+        },
+        {
           "name": "set_updated_at",
           "timing": "before",
           "events": ["update"],
@@ -2360,9 +2506,9 @@
           "referencedTableName": "public.workspace_member",
           "deleteRule": "set null"
         },
-        "file_updated_by_id_foreign": {
-          "columnNames": ["updated_by_id"],
-          "constraintName": "file_updated_by_id_foreign",
+        "file_last_modified_by_id_foreign": {
+          "columnNames": ["last_modified_by_id"],
+          "constraintName": "file_last_modified_by_id_foreign",
           "localTableName": "public.file",
           "referencedColumnNames": ["id"],
           "referencedTableName": "public.workspace_member",
@@ -2510,11 +2656,11 @@
           "autoincrement": false,
           "primary": false,
           "nullable": false,
-          "unique": false,
+          "unique": true,
           "length": null,
           "precision": null,
           "scale": null,
-          "default": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
           "comment": null,
           "collation": null,
           "enumItems": [],
@@ -2545,6 +2691,14 @@
           "keyName": "file_reference_workspace_id_file_id_index",
           "primary": false,
           "unique": false
+        },
+        {
+          "columnNames": ["workspace_id", "id"],
+          "composite": true,
+          "constraint": true,
+          "keyName": "file_reference_workspace_id_id_unique",
+          "primary": false,
+          "unique": true
         }
       ],
       "checks": [
@@ -2562,6 +2716,13 @@
           "events": ["update"],
           "forEach": "row",
           "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+        },
+        {
+          "name": "set_workspace",
+          "timing": "before",
+          "events": ["insert"],
+          "forEach": "row",
+          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
         }
       ],
       "foreignKeys": {
@@ -2686,7 +2847,7 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace_member.id'::text, true), ''::text))::uuid",
           "comment": null,
           "collation": null,
           "enumItems": [],
@@ -2708,40 +2869,6 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "json"
-        },
-        "deleted_at": {
-          "name": "deleted_at",
-          "type": "timestamptz(6)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "unique": false,
-          "length": 6,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "datetime"
-        },
-        "deleted_by_id": {
-          "name": "deleted_by_id",
-          "type": "uuid",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "uuid"
         },
         "description": {
           "name": "description",
@@ -2784,6 +2911,40 @@
           "autoincrement": false,
           "primary": true,
           "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "last_modified_at": {
+          "name": "last_modified_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "last_modified_by_id": {
+          "name": "last_modified_by_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
           "unique": false,
           "length": null,
           "precision": null,
@@ -2896,6 +3057,40 @@
           "enumItems": [],
           "mappedType": "string"
         },
+        "trashed_at": {
+          "name": "trashed_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "trashed_by_id": {
+          "name": "trashed_by_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamptz(3)",
@@ -2912,23 +3107,6 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "datetime"
-        },
-        "updated_by_id": {
-          "name": "updated_by_id",
-          "type": "uuid",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "uuid"
         },
         "workspace_id": {
           "name": "workspace_id",
@@ -2959,19 +3137,27 @@
           "type": "gin"
         },
         {
-          "columnNames": ["deleted_at"],
-          "composite": false,
-          "constraint": false,
-          "keyName": "issue_deleted_at_index",
-          "primary": false,
-          "unique": false
-        },
-        {
           "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "keyName": "issue_pkey",
           "primary": true,
+          "unique": true
+        },
+        {
+          "columnNames": ["trashed_at"],
+          "composite": false,
+          "constraint": false,
+          "keyName": "issue_trashed_at_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": ["workspace_id", "id"],
+          "composite": true,
+          "constraint": true,
+          "keyName": "issue_workspace_id_id_unique",
+          "primary": false,
           "unique": true
         },
         {
@@ -3008,11 +3194,39 @@
           "body": "delete from public.file_reference\n    where owner_type = tg_table_name\n      and owner_id = old.id\n      and workspace_id = old.workspace_id;\n    return old;"
         },
         {
+          "name": "set_archived_by",
+          "timing": "before",
+          "events": ["insert", "update"],
+          "forEach": "row",
+          "body": "if new.\"archived_at\" is null then new.\"archived_by_id\" := null; elsif (tg_op = 'INSERT' or old.\"archived_at\" is null) and new.\"archived_by_id\" is null then new.\"archived_by_id\" := nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid; end if; return new;"
+        },
+        {
+          "name": "set_last_modified_by",
+          "timing": "before",
+          "events": ["insert", "update"],
+          "forEach": "row",
+          "body": "if new.\"last_modified_at\" is not null and (tg_op = 'INSERT' or new.\"last_modified_at\" is distinct from old.\"last_modified_at\") and (tg_op = 'INSERT' and new.\"last_modified_by_id\" is null or tg_op = 'UPDATE' and new.\"last_modified_by_id\" is not distinct from old.\"last_modified_by_id\") then new.\"last_modified_by_id\" := coalesce(nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid, new.\"last_modified_by_id\"); end if; return new;"
+        },
+        {
+          "name": "set_trashed_by",
+          "timing": "before",
+          "events": ["insert", "update"],
+          "forEach": "row",
+          "body": "if new.\"trashed_at\" is null then new.\"trashed_by_id\" := null; elsif (tg_op = 'INSERT' or old.\"trashed_at\" is null) and new.\"trashed_by_id\" is null then new.\"trashed_by_id\" := nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid; end if; return new;"
+        },
+        {
           "name": "set_updated_at",
           "timing": "before",
           "events": ["update"],
           "forEach": "row",
           "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+        },
+        {
+          "name": "set_workspace",
+          "timing": "before",
+          "events": ["insert"],
+          "forEach": "row",
+          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
         }
       ],
       "foreignKeys": {
@@ -3040,17 +3254,17 @@
           "referencedTableName": "public.workspace_member",
           "deleteRule": "set null"
         },
-        "issue_deleted_by_id_foreign": {
-          "columnNames": ["deleted_by_id"],
-          "constraintName": "issue_deleted_by_id_foreign",
+        "issue_last_modified_by_id_foreign": {
+          "columnNames": ["last_modified_by_id"],
+          "constraintName": "issue_last_modified_by_id_foreign",
           "localTableName": "public.issue",
           "referencedColumnNames": ["id"],
           "referencedTableName": "public.workspace_member",
           "deleteRule": "set null"
         },
-        "issue_updated_by_id_foreign": {
-          "columnNames": ["updated_by_id"],
-          "constraintName": "issue_updated_by_id_foreign",
+        "issue_trashed_by_id_foreign": {
+          "columnNames": ["trashed_by_id"],
+          "constraintName": "issue_trashed_by_id_foreign",
           "localTableName": "public.issue",
           "referencedColumnNames": ["id"],
           "referencedTableName": "public.workspace_member",
@@ -3188,7 +3402,7 @@
           "autoincrement": false,
           "primary": false,
           "nullable": false,
-          "unique": false,
+          "unique": true,
           "length": null,
           "precision": null,
           "scale": null,
@@ -3201,18 +3415,18 @@
       },
       "indexes": [
         {
-          "columnNames": ["issue_id", "label_id"],
+          "columnNames": ["issue_id", "workspace_id", "label_id"],
           "composite": true,
           "constraint": true,
-          "keyName": "issue_label_issue_id_label_id_unique",
+          "keyName": "issue_label_issue_id_workspace_id_label_id_unique",
           "primary": false,
           "unique": true
         },
         {
-          "columnNames": ["label_id"],
-          "composite": false,
+          "columnNames": ["label_id", "workspace_id"],
+          "composite": true,
           "constraint": false,
-          "keyName": "issue_label_label_id_index",
+          "keyName": "issue_label_label_id_workspace_id_index",
           "primary": false,
           "unique": false
         },
@@ -3222,6 +3436,14 @@
           "constraint": true,
           "keyName": "issue_label_pkey",
           "primary": true,
+          "unique": true
+        },
+        {
+          "columnNames": ["workspace_id", "id"],
+          "composite": true,
+          "constraint": true,
+          "keyName": "issue_label_workspace_id_id_unique",
+          "primary": false,
           "unique": true
         }
       ],
@@ -3233,31 +3455,38 @@
           "events": ["update"],
           "forEach": "row",
           "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+        },
+        {
+          "name": "set_workspace",
+          "timing": "before",
+          "events": ["insert"],
+          "forEach": "row",
+          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
         }
       ],
       "foreignKeys": {
-        "issue_label_issue_id_foreign": {
-          "columnNames": ["issue_id"],
-          "constraintName": "issue_label_issue_id_foreign",
-          "localTableName": "public.issue_label",
-          "referencedColumnNames": ["id"],
-          "referencedTableName": "public.issue",
-          "deleteRule": "cascade"
-        },
-        "issue_label_label_id_foreign": {
-          "columnNames": ["label_id"],
-          "constraintName": "issue_label_label_id_foreign",
-          "localTableName": "public.issue_label",
-          "referencedColumnNames": ["id"],
-          "referencedTableName": "public.label",
-          "deleteRule": "cascade"
-        },
         "issue_label_workspace_id_foreign": {
           "columnNames": ["workspace_id"],
           "constraintName": "issue_label_workspace_id_foreign",
           "localTableName": "public.issue_label",
           "referencedColumnNames": ["id"],
           "referencedTableName": "public.workspace",
+          "deleteRule": "cascade"
+        },
+        "issue_label_workspace_issue_foreign": {
+          "columnNames": ["issue_id", "workspace_id"],
+          "constraintName": "issue_label_workspace_issue_foreign",
+          "localTableName": "public.issue_label",
+          "referencedColumnNames": ["id", "workspace_id"],
+          "referencedTableName": "public.issue",
+          "deleteRule": "cascade"
+        },
+        "issue_label_workspace_label_foreign": {
+          "columnNames": ["label_id", "workspace_id"],
+          "constraintName": "issue_label_workspace_label_foreign",
+          "localTableName": "public.issue_label",
+          "referencedColumnNames": ["id", "workspace_id"],
+          "referencedTableName": "public.label",
           "deleteRule": "cascade"
         }
       },
@@ -3270,14 +3499,6 @@
           "roles": ["authenticated"],
           "using": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid",
           "check": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid"
-        },
-        {
-          "name": "issue_label_workspace_scope",
-          "command": "all",
-          "type": "restrictive",
-          "roles": ["authenticated"],
-          "using": "\n  exists (select 1 from public.issue\n    where issue.id = issue_label.issue_id and issue.workspace_id = issue_label.workspace_id)\n  and exists (select 1 from public.label\n    where label.id = issue_label.label_id and label.workspace_id = issue_label.workspace_id)",
-          "check": "\n  exists (select 1 from public.issue\n    where issue.id = issue_label.issue_id and issue.workspace_id = issue_label.workspace_id)\n  and exists (select 1 from public.label\n    where label.id = issue_label.label_id and label.workspace_id = issue_label.workspace_id)"
         }
       ],
       "rlsEnabled": true
@@ -3365,7 +3586,7 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
           "comment": null,
           "collation": null,
           "enumItems": [],
@@ -3379,6 +3600,14 @@
           "constraint": true,
           "keyName": "issue_sequence_pkey",
           "primary": true,
+          "unique": true
+        },
+        {
+          "columnNames": ["workspace_id", "id"],
+          "composite": true,
+          "constraint": true,
+          "keyName": "issue_sequence_workspace_id_id_unique",
+          "primary": false,
           "unique": true
         },
         {
@@ -3398,6 +3627,13 @@
           "events": ["update"],
           "forEach": "row",
           "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+        },
+        {
+          "name": "set_workspace",
+          "timing": "before",
+          "events": ["insert"],
+          "forEach": "row",
+          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
         }
       ],
       "foreignKeys": {
@@ -3602,7 +3838,7 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace_member.id'::text, true), ''::text))::uuid",
           "comment": null,
           "collation": null,
           "enumItems": [],
@@ -3632,6 +3868,40 @@
           "autoincrement": false,
           "primary": true,
           "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "last_modified_at": {
+          "name": "last_modified_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "last_modified_by_id": {
+          "name": "last_modified_by_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
           "unique": false,
           "length": null,
           "precision": null,
@@ -3676,23 +3946,6 @@
           "enumItems": [],
           "mappedType": "datetime"
         },
-        "updated_by_id": {
-          "name": "updated_by_id",
-          "type": "uuid",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "uuid"
-        },
         "workspace_id": {
           "name": "workspace_id",
           "type": "uuid",
@@ -3704,7 +3957,7 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
           "comment": null,
           "collation": null,
           "enumItems": [],
@@ -3721,6 +3974,14 @@
           "unique": true
         },
         {
+          "columnNames": ["workspace_id", "id"],
+          "composite": true,
+          "constraint": true,
+          "keyName": "label_workspace_id_id_unique",
+          "primary": false,
+          "unique": true
+        },
+        {
           "columnNames": ["workspace_id", "name"],
           "composite": true,
           "constraint": true,
@@ -3732,11 +3993,25 @@
       "checks": [],
       "triggers": [
         {
+          "name": "set_last_modified_by",
+          "timing": "before",
+          "events": ["insert", "update"],
+          "forEach": "row",
+          "body": "if new.\"last_modified_at\" is not null and (tg_op = 'INSERT' or new.\"last_modified_at\" is distinct from old.\"last_modified_at\") and (tg_op = 'INSERT' and new.\"last_modified_by_id\" is null or tg_op = 'UPDATE' and new.\"last_modified_by_id\" is not distinct from old.\"last_modified_by_id\") then new.\"last_modified_by_id\" := coalesce(nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid, new.\"last_modified_by_id\"); end if; return new;"
+        },
+        {
           "name": "set_updated_at",
           "timing": "before",
           "events": ["update"],
           "forEach": "row",
           "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+        },
+        {
+          "name": "set_workspace",
+          "timing": "before",
+          "events": ["insert"],
+          "forEach": "row",
+          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
         }
       ],
       "foreignKeys": {
@@ -3748,9 +4023,9 @@
           "referencedTableName": "public.workspace_member",
           "deleteRule": "set null"
         },
-        "label_updated_by_id_foreign": {
-          "columnNames": ["updated_by_id"],
-          "constraintName": "label_updated_by_id_foreign",
+        "label_last_modified_by_id_foreign": {
+          "columnNames": ["last_modified_by_id"],
+          "constraintName": "label_last_modified_by_id_foreign",
           "localTableName": "public.label",
           "referencedColumnNames": ["id"],
           "referencedTableName": "public.workspace_member",
@@ -3844,7 +4119,7 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace_member.id'::text, true), ''::text))::uuid",
           "comment": null,
           "collation": null,
           "enumItems": [],
@@ -3866,40 +4141,6 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "json"
-        },
-        "deleted_at": {
-          "name": "deleted_at",
-          "type": "timestamptz(6)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "unique": false,
-          "length": 6,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "datetime"
-        },
-        "deleted_by_id": {
-          "name": "deleted_by_id",
-          "type": "uuid",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "uuid"
         },
         "description": {
           "name": "description",
@@ -3935,6 +4176,40 @@
           "enumItems": [],
           "mappedType": "uuid"
         },
+        "last_modified_at": {
+          "name": "last_modified_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "last_modified_by_id": {
+          "name": "last_modified_by_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
         "name": {
           "name": "name",
           "type": "text",
@@ -3951,6 +4226,40 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "text"
+        },
+        "trashed_at": {
+          "name": "trashed_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "trashed_by_id": {
+          "name": "trashed_by_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
         },
         "updated_at": {
           "name": "updated_at",
@@ -3969,23 +4278,6 @@
           "enumItems": [],
           "mappedType": "datetime"
         },
-        "updated_by_id": {
-          "name": "updated_by_id",
-          "type": "uuid",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "uuid"
-        },
         "workspace_id": {
           "name": "workspace_id",
           "type": "uuid",
@@ -3997,7 +4289,7 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
           "comment": null,
           "collation": null,
           "enumItems": [],
@@ -4015,20 +4307,20 @@
           "type": "gin"
         },
         {
-          "columnNames": ["deleted_at"],
-          "composite": false,
-          "constraint": false,
-          "keyName": "project_deleted_at_index",
-          "primary": false,
-          "unique": false
-        },
-        {
           "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "keyName": "project_pkey",
           "primary": true,
           "unique": true
+        },
+        {
+          "columnNames": ["trashed_at"],
+          "composite": false,
+          "constraint": false,
+          "keyName": "project_trashed_at_index",
+          "primary": false,
+          "unique": false
         },
         {
           "columnNames": ["workspace_id", "id"],
@@ -4042,11 +4334,39 @@
       "checks": [],
       "triggers": [
         {
+          "name": "set_archived_by",
+          "timing": "before",
+          "events": ["insert", "update"],
+          "forEach": "row",
+          "body": "if new.\"archived_at\" is null then new.\"archived_by_id\" := null; elsif (tg_op = 'INSERT' or old.\"archived_at\" is null) and new.\"archived_by_id\" is null then new.\"archived_by_id\" := nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid; end if; return new;"
+        },
+        {
+          "name": "set_last_modified_by",
+          "timing": "before",
+          "events": ["insert", "update"],
+          "forEach": "row",
+          "body": "if new.\"last_modified_at\" is not null and (tg_op = 'INSERT' or new.\"last_modified_at\" is distinct from old.\"last_modified_at\") and (tg_op = 'INSERT' and new.\"last_modified_by_id\" is null or tg_op = 'UPDATE' and new.\"last_modified_by_id\" is not distinct from old.\"last_modified_by_id\") then new.\"last_modified_by_id\" := coalesce(nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid, new.\"last_modified_by_id\"); end if; return new;"
+        },
+        {
+          "name": "set_trashed_by",
+          "timing": "before",
+          "events": ["insert", "update"],
+          "forEach": "row",
+          "body": "if new.\"trashed_at\" is null then new.\"trashed_by_id\" := null; elsif (tg_op = 'INSERT' or old.\"trashed_at\" is null) and new.\"trashed_by_id\" is null then new.\"trashed_by_id\" := nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid; end if; return new;"
+        },
+        {
           "name": "set_updated_at",
           "timing": "before",
           "events": ["update"],
           "forEach": "row",
           "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+        },
+        {
+          "name": "set_workspace",
+          "timing": "before",
+          "events": ["insert"],
+          "forEach": "row",
+          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
         }
       ],
       "foreignKeys": {
@@ -4066,17 +4386,17 @@
           "referencedTableName": "public.workspace_member",
           "deleteRule": "set null"
         },
-        "project_deleted_by_id_foreign": {
-          "columnNames": ["deleted_by_id"],
-          "constraintName": "project_deleted_by_id_foreign",
+        "project_last_modified_by_id_foreign": {
+          "columnNames": ["last_modified_by_id"],
+          "constraintName": "project_last_modified_by_id_foreign",
           "localTableName": "public.project",
           "referencedColumnNames": ["id"],
           "referencedTableName": "public.workspace_member",
           "deleteRule": "set null"
         },
-        "project_updated_by_id_foreign": {
-          "columnNames": ["updated_by_id"],
-          "constraintName": "project_updated_by_id_foreign",
+        "project_trashed_by_id_foreign": {
+          "columnNames": ["trashed_by_id"],
+          "constraintName": "project_trashed_by_id_foreign",
           "localTableName": "public.project",
           "referencedColumnNames": ["id"],
           "referencedTableName": "public.workspace_member",
@@ -5151,7 +5471,7 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
           "comment": null,
           "collation": null,
           "enumItems": [],
@@ -5197,6 +5517,13 @@
           "events": ["update"],
           "forEach": "row",
           "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+        },
+        {
+          "name": "set_workspace",
+          "timing": "before",
+          "events": ["insert"],
+          "forEach": "row",
+          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
         }
       ],
       "foreignKeys": {

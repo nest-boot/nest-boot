@@ -9,8 +9,8 @@ import {
   ConfigurableModuleClass,
   MODULE_OPTIONS_TOKEN,
 } from "./storage.module-definition.js";
-import { OPTIONAL_JWT_SERVICE_TOKEN } from "./utils/optional-jwt.util.js";
 import { resolveDownloadControllerOptions } from "./utils/resolve-download-controller-options.util.js";
+import { OPTIONAL_JWT_SERVICE_TOKEN } from "./utils/resolve-optional-jwt-service-token.util.js";
 import { resolveUploadControllerOptions } from "./utils/resolve-upload-controller-options.util.js";
 
 const downloadController = createDynamicController(StorageDownloadController, {

@@ -1,39 +1,23 @@
 import type { MastraDBMessage } from '@mastra/core/agent';
 import { type Opt, type Ref, t } from '@mikro-orm/core';
-import {
-  Entity,
-  Index,
-  ManyToOne,
-  Property,
-} from '@mikro-orm/decorators/legacy';
-import { Workspace, workspaceScopePolicy } from '@nest-boot/auth';
+import { Entity, Index, Property } from '@mikro-orm/decorators/legacy';
+import { mixinWorkspace, WorkspaceManyToOne } from '@nest-boot/auth';
 import { BaseEntity } from '@nest-boot/database';
-import { Field, HideField, ID, ObjectType } from '@nest-boot/graphql';
+import { Field, HideField, ObjectType } from '@nest-boot/graphql';
 
 import type { WorkspaceAgentMessage } from '../types/workspace-agent-message.type.js';
 import { toAgentMessageParts } from '../utils/to-agent-message-parts.util.js';
 import { AgentConversation } from './agent-conversation.entity.js';
 
 @ObjectType()
-@Entity({ policies: [workspaceScopePolicy()] })
+@Entity()
 @Index({ properties: ['workspace', 'conversation', 'createdAt', 'id'] })
-export class AgentMessage extends BaseEntity {
-  @Field(() => ID)
-  declare id: Opt<string>;
-
+export class AgentMessage extends mixinWorkspace(BaseEntity, {
+  decorators: [HideField()],
+}) {
   @HideField()
-  @ManyToOne(() => Workspace, { ref: true, deleteRule: 'cascade' })
-  workspace!: Ref<Workspace>;
-
-  @HideField()
-  @ManyToOne(() => AgentConversation, {
-    ref: true,
-    joinColumns: ['workspace_id', 'conversation_id'],
-    columnTypes: ['uuid', 'uuid'],
-    referencedColumnNames: ['workspace_id', 'id'],
-    ownColumns: ['conversation_id'],
+  @WorkspaceManyToOne(() => AgentConversation, {
     deleteRule: 'cascade',
-    updateRule: 'no action',
   })
   conversation!: Ref<AgentConversation>;
 
@@ -52,9 +36,6 @@ export class AgentMessage extends BaseEntity {
   @HideField()
   @Property({ type: t.boolean, default: false })
   visible: Opt<boolean> = false;
-
-  @Field(() => Date)
-  declare createdAt: Opt<Date>;
 
   toPublicParts(): WorkspaceAgentMessage['parts'] {
     return toAgentMessageParts(this.toMessage());

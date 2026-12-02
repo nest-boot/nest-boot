@@ -45,10 +45,8 @@ export type {
   WorkflowRequestContext,
   WorkflowState,
 } from "./types/index.js";
-export {
-  normalizeMastraServerOptions,
-  normalizeMastraStudioOptions,
-  resolveMastraServerPrefix,
-  resolveMastraStudioBasePath,
-} from "./utils/normalize-mastra-options.util.js";
+export { normalizeMastraServerOptions } from "./utils/normalize-mastra-server-options.util.js";
+export { normalizeMastraStudioOptions } from "./utils/normalize-mastra-studio-options.util.js";
+export { resolveMastraServerPrefix } from "./utils/resolve-mastra-server-prefix.util.js";
+export { resolveMastraStudioBasePath } from "./utils/resolve-mastra-studio-base-path.util.js";
 export { BaseWorkflow } from "./workflows/base.workflow.js";

@@ -257,16 +257,17 @@ await this.fileService.remove(fileId);
 await this.fileService.remove(fileId, false);
 ```
 
-#### Soft-delete RLS policies
+#### Soft-delete mixin and RLS policies
 
-For PostgreSQL and PGlite, `softDeletePolicies()` adds database-level restrictions
-to an entity with a nullable `deletedAt` property. Apply it explicitly alongside
-your application's permissive policies:
+For PostgreSQL and PGlite, `mixinSoftDelete(BaseEntity)` adds an indexed nullable
+`deletedAt` property along with restrictive database-level RLS policies. Compose it on
+top of `BaseEntity` (or another `BaseEntity` mixin) alongside your application's
+permissive policies:
 
 ```typescript
 import { t } from "@mikro-orm/core";
-import { Entity, PrimaryKey, Property } from "@mikro-orm/decorators/legacy";
-import { softDeletePolicies } from "@nest-boot/database";
+import { Entity, Property } from "@mikro-orm/decorators/legacy";
+import { BaseEntity, mixinSoftDelete } from "@nest-boot/database";
 
 @Entity({
   policies: [
@@ -275,34 +276,23 @@ import { softDeletePolicies } from "@nest-boot/database";
       roles: ["app_reader"],
       using: () => "true",
     },
-    ...softDeletePolicies(),
   ],
 })
-export class Article {
-  @PrimaryKey({ type: t.integer })
-  id!: number;
-
-  @Property({ type: t.datetime, nullable: true })
-  deletedAt?: Date | null;
+export class Article extends mixinSoftDelete(BaseEntity) {
+  @Property({ type: t.string })
+  title!: string;
 }
 ```
 
 Create `app_reader` and grant its table privileges separately in a migration.
-The helper contains only restrictive policies: it grants no access on its own,
-and does not initialize database roles or sessions. Policy callbacks use the
-mapped database column name, so custom `fieldName` values are supported.
-
-All options are optional: `softDeletePolicies()` uses `property: "deletedAt"`.
-Use `softDeletePolicies({ property: "removedAt" })` for a different entity property.
-Each call returns fresh policy definitions. No custom discovery hook or filter is
-required; MikroORM resolves the column mappings and generates the migration.
-
-For roles subject to RLS, deleted rows are hidden, inserts and updates must keep
-`deletedAt` null, and physical deletion is denied. Direct soft deletion and
-restoration are therefore blocked too, including through `EntityService.remove()`.
-Perform these operations only through a separately authorized service path using
-a database role permitted to bypass the restrictions. Keep metadata caching
-disabled when using these policy callbacks.
+By default, `mixinSoftDelete()` attaches restrictive policies that hide soft-deleted
+rows, require inserts and updates to keep `deletedAt` null, and deny physical
+deletion. Direct soft deletion and restoration are therefore blocked for RLS-scoped
+roles (including through `EntityService.remove()`), and should run through a
+privileged path. For user-facing trash/recycle-bin workflows where authenticated
+sessions manage soft deletion directly, pass `{ policies: false }` (and optional
+`decorators` such as GraphQL `Field()`). Keep metadata caching disabled when using
+policy callbacks.
 
 ### Chunk Processing
 

@@ -34,6 +34,8 @@ describe("library source layout", () => {
         [
           { files: ["**/*.ts"], languageOptions: { parser: tsParser } },
           ...structure,
+          // Project-backed import resolution is covered by the consumer E2E suite.
+          { rules: { "library-structure/layer-dependencies": "off" } },
         ],
         { filename },
       )
@@ -56,6 +58,26 @@ describe("library source layout", () => {
     [
       "src/domain/utils/create-input.util.ts",
       'import { InputType } from "@nest-boot/graphql"; export function createInput() { @InputType() class GeneratedInput {} return GeneratedInput; }',
+    ],
+    [
+      "src/domain/utils/format-id.util.ts",
+      "export function formatId(id: string): string; export function formatId(id: string) { return id; }",
+    ],
+    [
+      "src/domain/decorators/object-type.decorator.ts",
+      "export function ObjectType() { return (target: object) => target; }",
+    ],
+    [
+      "src/domain/tools/base.tool.ts",
+      "export function BaseTool() { return class GeneratedTool {}; }",
+    ],
+    [
+      "src/domain/utils/index.ts",
+      'export { formatId } from "./format-id.util.js"',
+    ],
+    [
+      "src/domain/example.spec.ts",
+      "function helperOne() {} function helperTwo() {}",
     ],
     ["src/index.ts", 'export type { RowId } from "./types/row-id.type.js"'],
   ])("accepts %s", (file, code) => {
@@ -164,6 +186,61 @@ describe("library source layout", () => {
   });
 
   it.each([
+    [
+      "src/object-type.decorator.ts",
+      "export function ObjectType() {}",
+      "check-file/folder-match-with-fex",
+    ],
+    [
+      "src/decorators/object-type.decorator.ts",
+      "function bridge() {} export function ObjectType() {}",
+      "library-structure/declarations",
+    ],
+    [
+      "src/type.decorators.ts",
+      "export function ObjectType() {}",
+      "library-structure/declarations",
+    ],
+    [
+      "src/domain/helper.ts",
+      "const formatId = ((id: string) => id) satisfies Function;",
+      "library-structure/declarations",
+    ],
+    [
+      "src/domain/utils/format-id.util.ts",
+      "export const id = 1;",
+      "library-structure/declarations",
+    ],
+    [
+      "src/domain/utils/format-id.util.ts",
+      "function formatId() {} class Extra {}",
+      "library-structure/declarations",
+    ],
+    [
+      "src/domain/resolvers/misc.ts",
+      "export const id = 1;",
+      "check-file/filename-naming-convention",
+    ],
+    [
+      "src/domain/wrong.ts",
+      'import { Resolver as Resolve } from "@nest-boot/graphql"; @Resolve() class IssueResolver {}',
+      "library-structure/declarations",
+    ],
+    [
+      "src/domain/services/wrong.service.ts",
+      "export class CatalogService {}",
+      "library-structure/declarations",
+    ],
+    [
+      "src/domain/issue.inputs.ts",
+      "export {};",
+      "check-file/filename-blocklist",
+    ],
+    [
+      "src/wrong.ts",
+      "export const Catalog = class {};",
+      "library-structure/declarations",
+    ],
     ["src/services/catalog.module.ts", "export {};", "no-restricted-syntax"],
     [
       "src/domain/src/catalog.module-definition.ts",

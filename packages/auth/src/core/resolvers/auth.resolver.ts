@@ -27,6 +27,7 @@ import { AuthUpdateUserInput } from "../inputs/auth-update-user.input.js";
 import { PasswordPolicy } from "../objects/password-policy.object.js";
 import { SignUpPayload } from "../objects/sign-up-payload.object.js";
 import { AuthService } from "../services/auth.service.js";
+import { toAbilityRuleTypes } from "../utils/to-ability-rule-types.util.js";
 
 /** GraphQL transport for application authentication operations. */
 @Resolver(() => User)
@@ -255,27 +256,4 @@ export class AuthResolver {
       accountId: id,
     });
   }
-}
-
-/**
- * Returns graphQL rule objects with actions and subjects normalized to arrays.
- * @param rules - Authorization rules to apply.
- * @returns GraphQL rule objects with actions and subjects normalized to arrays.
- */
-function toAbilityRuleTypes(
-  rules: ReturnType<typeof serializeAbilityRules>,
-): AuthAbilityRuleType[] {
-  return rules.map((rule) => ({
-    actions: Array.isArray(rule.action) ? rule.action : [rule.action],
-    subjects: Array.isArray(rule.subject) ? rule.subject : [rule.subject],
-    fields:
-      rule.fields === undefined
-        ? null
-        : Array.isArray(rule.fields)
-          ? rule.fields
-          : [rule.fields],
-    conditions: rule.conditions ?? null,
-    inverted: rule.inverted ?? false,
-    reason: rule.reason ?? null,
-  }));
 }

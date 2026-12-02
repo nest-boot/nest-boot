@@ -22,7 +22,7 @@ import {
   GraphQLRateLimitModuleOptions,
   GraphQLRateLimitOptions,
 } from "./interfaces/index.js";
-import { createGraphQLRateLimitDriver } from "./utils/create-driver.util.js";
+import { createGraphQLRateLimitDriver } from "./utils/create-graphql-rate-limit-driver.util.js";
 
 /**
  * GraphQL rate limiting module using a pluggable leaky bucket driver.

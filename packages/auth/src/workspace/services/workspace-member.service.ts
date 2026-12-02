@@ -26,34 +26,26 @@ import {
 
 import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
 import { MODULE_OPTIONS_TOKEN } from "../../auth.module-definition.js";
+import { assertCanGrantPermissions } from "../../common/utils/assert-can-grant-permissions.util.js";
 import { authorize } from "../../common/utils/authorize.util.js";
 import { can } from "../../common/utils/can.util.js";
+import { canGrantPermissions } from "../../common/utils/can-grant-permissions.util.js";
 import { getCountAuthorization } from "../../common/utils/get-count-authorization.util.js";
-import {
-  assertCanGrantPermissions,
-  canGrantPermissions,
-} from "../../common/utils/permission-grants.util.js";
 import { resolveAuthCatalog } from "../../common/utils/resolve-auth-catalog.util.js";
-import {
-  resolveRolePermissions,
-  resolveWorkspaceMemberPermissions,
-} from "../../common/utils/resolve-effective-permissions.util.js";
-import { runAuthQuery } from "../../common/utils/run-auth-query.js";
+import { resolveRolePermissions } from "../../common/utils/resolve-role-permissions.util.js";
+import { resolveWorkspaceMemberPermissions } from "../../common/utils/resolve-workspace-member-permissions.util.js";
+import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
 import { AuthContext } from "../../core/auth-context.js";
 import { SELECTED_WORKSPACE } from "../../core/constants/auth.constants.js";
 import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
 import type { AuthModuleRoles } from "../../core/types/auth-module-roles.type.js";
-import {
-  assertCurrentWorkspace,
-  assertCurrentWorkspaceMember,
-  assertUserSession,
-} from "../../core/utils/assert-current-identity.util.js";
-import {
-  listAuthPermissions,
-  normalizeAuthPermissions,
-  normalizeAuthRoles,
-} from "../../core/utils/auth-role.util.js";
+import { assertCurrentWorkspace } from "../../core/utils/assert-current-workspace.util.js";
+import { assertCurrentWorkspaceMember } from "../../core/utils/assert-current-workspace-member.util.js";
+import { assertUserSession } from "../../core/utils/assert-user-session.util.js";
+import { listAuthPermissions } from "../../core/utils/list-auth-permissions.util.js";
+import { normalizeAuthPermissions } from "../../core/utils/normalize-auth-permissions.util.js";
+import { normalizeAuthRoles } from "../../core/utils/normalize-auth-roles.util.js";
 import { DEFAULT_WORKSPACE_ROLE } from "../constants/workspace.constants.js";
 import { WorkspaceMemberConnection } from "../dtos/workspace-member.connection.js";
 import { Workspace } from "../entities/workspace.entity.js";

@@ -1,0 +1,74 @@
+import {
+  AuthWorkspace,
+  AuthWorkspaceMember,
+  type Workspace,
+  WorkspaceMember,
+} from '@nest-boot/auth';
+import { Parent, ResolveField, Resolver } from '@nest-boot/graphql';
+
+import type { WithAudit } from '../interfaces/with-audit.interface.js';
+import { resolveWorkspaceMemberActor } from './resolve-workspace-member-actor.util.js';
+
+type Constructor<T = object> = abstract new (...args: any[]) => T;
+
+/**
+ * Adds GraphQL field resolvers for `createdBy` and `lastModifiedBy`.
+ * @returns An abstract resolver class providing audit actor field resolvers.
+ */
+export function mixinAuditResolver(): Constructor;
+/**
+ * Adds GraphQL field resolvers for `createdBy` and `lastModifiedBy` on top of `base`.
+ * @param base - Superclass to extend when composing resolver capabilities.
+ * @returns An abstract resolver class extending `base`.
+ */
+export function mixinAuditResolver<TBase extends Constructor>(
+  base: TBase,
+): TBase;
+/**
+ * Adds GraphQL field resolvers for `createdBy` and `lastModifiedBy`.
+ * @param base - Optional superclass to extend.
+ * @returns An abstract resolver class providing audit actor field resolvers.
+ */
+export function mixinAuditResolver<TBase extends Constructor = Constructor>(
+  base?: TBase,
+): TBase {
+  const BaseClass = base ?? (Object as unknown as TBase);
+
+  /* eslint-disable app-structure/class-definition */
+  @Resolver({ isAbstract: true })
+  abstract class AuditResolver extends BaseClass {
+    @ResolveField(() => WorkspaceMember, { nullable: true })
+    async createdBy(
+      @Parent() entity: WithAudit,
+      @AuthWorkspace() workspace: Workspace | null,
+      @AuthWorkspaceMember() member: WorkspaceMember | null,
+    ) {
+      return await resolveWorkspaceMemberActor(
+        entity.createdBy,
+        workspace,
+        member,
+      );
+    }
+
+    @ResolveField(() => Date, { nullable: true })
+    lastModifiedAt(@Parent() entity: WithAudit): Date | null {
+      return entity.lastModifiedAt;
+    }
+
+    @ResolveField(() => WorkspaceMember, { nullable: true })
+    async lastModifiedBy(
+      @Parent() entity: WithAudit,
+      @AuthWorkspace() workspace: Workspace | null,
+      @AuthWorkspaceMember() member: WorkspaceMember | null,
+    ) {
+      return await resolveWorkspaceMemberActor(
+        entity.lastModifiedBy,
+        workspace,
+        member,
+      );
+    }
+  }
+  /* eslint-enable app-structure/class-definition */
+
+  return AuditResolver;
+}

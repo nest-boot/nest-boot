@@ -6,7 +6,7 @@ import {
   ManyToOne,
   Unique,
 } from '@mikro-orm/decorators/legacy';
-import { Workspace, workspaceScopePolicy } from '@nest-boot/auth';
+import { mixinWorkspace } from '@nest-boot/auth';
 import { BaseEntity } from '@nest-boot/database';
 
 import { Comment } from '@/app/comment/entities/comment.entity.js';
@@ -35,7 +35,6 @@ const ownerMatchesWorkspace = `(
 
 @Entity({
   policies: [
-    workspaceScopePolicy(),
     {
       name: 'file_reference_target_scope',
       type: 'restrictive',
@@ -48,7 +47,7 @@ const ownerMatchesWorkspace = `(
 @Check({ property: 'owner', expression: "owner_type in ('issue', 'comment')" })
 @Unique({ properties: ['owner', 'file'] })
 @Index({ properties: ['workspace', 'file'] })
-export class FileReference extends BaseEntity {
+export class FileReference extends mixinWorkspace(BaseEntity) {
   @ManyToOne(() => [Issue, Comment], { ref: true, discriminator: 'owner' })
   owner!: Ref<Issue | Comment>;
 
@@ -58,7 +57,4 @@ export class FileReference extends BaseEntity {
     deferMode: DeferMode.INITIALLY_DEFERRED,
   })
   file!: Ref<File>;
-
-  @ManyToOne(() => Workspace, { ref: true, deleteRule: 'cascade' })
-  workspace!: Ref<Workspace>;
 }

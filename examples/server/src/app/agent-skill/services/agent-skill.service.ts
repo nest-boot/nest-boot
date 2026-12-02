@@ -100,7 +100,8 @@ export class AgentSkillService {
         member,
         workspace: currentWorkspace,
         createdBy: actor,
-        updatedBy: actor,
+        lastModifiedAt: new Date(),
+        lastModifiedBy: actor,
       });
       em.persist(skill);
       return skill;
@@ -127,7 +128,8 @@ export class AgentSkillService {
           shared === undefined
             ? skill.member
             : this.resolveMember(currentWorkspace, shared),
-        updatedBy: getAuditActor(this.authContext),
+        lastModifiedAt: new Date(),
+        lastModifiedBy: getAuditActor(this.authContext),
       });
     });
   }

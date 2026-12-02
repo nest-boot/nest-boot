@@ -4,7 +4,7 @@ import {
   HealthCheckService as TerminusHealthCheckService,
 } from "@nestjs/terminus";
 
-import { HealthCheckRegistry } from "./health-check-registry.service.js";
+import { HealthCheckRegistry } from "../health-check.registry.js";
 
 /** Executes all registered health indicators using Terminus. */
 @Injectable()

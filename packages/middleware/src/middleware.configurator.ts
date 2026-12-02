@@ -1,7 +1,7 @@
 import { NestMiddleware, Type } from "@nestjs/common";
 import type { RouteInfo } from "@nestjs/common/interfaces/middleware/middleware-configuration.interface.js";
 
-import { MiddlewareManager } from "./middleware.manager.js";
+import type { MiddlewareManager } from "./middleware.manager.js";
 import { MiddlewareInstanceOrFunction } from "./types/index.js";
 
 /**

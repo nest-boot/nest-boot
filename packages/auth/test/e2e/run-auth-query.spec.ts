@@ -7,7 +7,7 @@ import { Entity, PrimaryKey, Property } from "@mikro-orm/decorators/legacy";
 import { MikroORM } from "@mikro-orm/pglite";
 import { RequestContext } from "@nest-boot/request-context";
 
-import { runAuthQuery } from "../../src/common/utils/run-auth-query.js";
+import { runAuthQuery } from "../../src/common/utils/run-auth-query.util.js";
 import { SELECTED_WORKSPACE } from "../../src/core/constants/auth.constants.js";
 import { Session } from "../../src/core/entities/session.entity.js";
 import { User } from "../../src/core/entities/user.entity.js";

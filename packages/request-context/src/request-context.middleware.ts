@@ -1,13 +1,13 @@
 import { Injectable, type NestMiddleware } from "@nestjs/common";
 import { ModuleRef } from "@nestjs/core";
-import { type NextFunction, type Request, type Response } from "express";
+import type { NextFunction, Request, Response } from "express";
 
-import { createNestDependencyResolver } from "./nest-dependency-resolver.js";
 import {
   REQUEST as CTX_REQUEST_TOKEN,
   RESPONSE as CTX_RESPONSE_TOKEN,
 } from "./request-context.constants.js";
 import { RequestContext } from "./request-context.js";
+import { createNestDependencyResolver } from "./utils/create-nest-dependency-resolver.util.js";
 
 /**
  * Express middleware that creates and manages request context for HTTP requests.

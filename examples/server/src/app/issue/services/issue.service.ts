@@ -3,6 +3,7 @@ import {
   type FilterQuery,
   LoadStrategy,
   LockMode,
+  raw,
 } from '@mikro-orm/core';
 import type { SqlEntityManager } from '@mikro-orm/sql';
 import {
@@ -144,8 +145,11 @@ export class IssueService {
       authorize('read', IssueLabel);
       const issueIds = (this.em as SqlEntityManager)
         .createQueryBuilder(IssueLabelAssignment)
-        .select('issue')
-        .where({ workspace: workspaceId, label: labelId })
+        .select(raw('issue_id'))
+        .where({
+          workspace: workspaceId,
+          label: { id: labelId, workspace: workspaceId },
+        })
         .toRaw();
       where.id = { $in: issueIds };
     }
@@ -154,9 +158,9 @@ export class IssueService {
 
   private issueVisibility({
     includeArchived,
-    includeDeleted,
+    includeTrashed,
   }: IssueCountArgs): FilterQuery<Issue> {
-    return trashVisibility(includeDeleted, includeArchived);
+    return trashVisibility(includeTrashed, includeArchived);
   }
 
   private async findIssuePage(
@@ -210,7 +214,8 @@ export class IssueService {
       const actor = getAuditActor(this.authContext);
       const issue = em.create(Issue, {
         createdBy: actor,
-        updatedBy: actor,
+        lastModifiedAt: new Date(),
+        lastModifiedBy: actor,
         ...fields,
         description: content.markdown,
         workspace: id,
@@ -250,7 +255,7 @@ export class IssueService {
           LockMode.PESSIMISTIC_WRITE,
         );
         authorize('update', issue);
-        if (issue.archivedAt || issue.deletedAt) {
+        if (issue.archivedAt || issue.trashedAt) {
           throw new ConflictException('Restore this issue before editing it');
         }
         const {
@@ -302,7 +307,8 @@ export class IssueService {
             state,
             project,
             assignee,
-            updatedBy: getAuditActor(this.authContext),
+            lastModifiedAt: new Date(),
+            lastModifiedBy: getAuditActor(this.authContext),
           },
           { ignoreUndefined: true },
         );
@@ -340,7 +346,7 @@ export class IssueService {
         em,
         LockMode.PESSIMISTIC_WRITE,
       );
-      if (issue.archivedAt || issue.deletedAt) {
+      if (issue.archivedAt || issue.trashedAt) {
         throw new ConflictException('Restore this issue before moving it');
       }
       const anchor = await em.findOne(
@@ -349,7 +355,7 @@ export class IssueService {
           id: anchorId,
           workspace: workspaceId,
           archivedAt: null,
-          deletedAt: null,
+          trashedAt: null,
         },
         { fields: ['position'] },
       );
@@ -378,7 +384,8 @@ export class IssueService {
           before ? anchor.position : neighbor?.position,
         );
         issue.position = position;
-        issue.updatedBy = getAuditActor(this.authContext);
+        issue.lastModifiedAt = new Date();
+        issue.lastModifiedBy = getAuditActor(this.authContext);
       }
       return issue;
     });
@@ -394,14 +401,15 @@ export class IssueService {
         em,
         LockMode.PESSIMISTIC_WRITE,
       );
-      if (issue.deletedAt) {
+      if (issue.trashedAt) {
         throw new ConflictException('Restore this issue before archiving it');
       }
       if (!issue.archivedAt) {
         const actor = getAuditActor(this.authContext);
         issue.archivedAt = new Date();
         issue.archivedBy = actor;
-        issue.updatedBy = actor;
+        issue.lastModifiedAt = new Date();
+        issue.lastModifiedBy = actor;
       }
       return issue;
     });
@@ -417,15 +425,16 @@ export class IssueService {
         em,
         LockMode.PESSIMISTIC_WRITE,
       );
-      if (issue.deletedAt && issue.deletedAt <= trashCutoff()) {
+      if (issue.trashedAt && issue.trashedAt <= trashCutoff()) {
         throw new ConflictException('The issue recovery period has expired');
       }
-      if (issue.archivedAt || issue.deletedAt) {
+      if (issue.archivedAt || issue.trashedAt) {
         issue.archivedAt = null;
         issue.archivedBy = null;
-        issue.deletedAt = null;
-        issue.deletedBy = null;
-        issue.updatedBy = getAuditActor(this.authContext);
+        issue.trashedAt = null;
+        issue.trashedBy = null;
+        issue.lastModifiedAt = new Date();
+        issue.lastModifiedBy = getAuditActor(this.authContext);
       }
       return issue;
     });
@@ -450,11 +459,12 @@ export class IssueService {
       );
       if (permanentlyDelete) {
         em.remove(issue);
-      } else if (!issue.deletedAt) {
+      } else if (!issue.trashedAt) {
         const actor = getAuditActor(this.authContext);
-        issue.deletedAt = new Date();
-        issue.deletedBy = actor;
-        issue.updatedBy = actor;
+        issue.trashedAt = new Date();
+        issue.trashedBy = actor;
+        issue.lastModifiedAt = new Date();
+        issue.lastModifiedBy = actor;
       }
       return issue.id;
     });
@@ -462,7 +472,7 @@ export class IssueService {
 
   async purgeDeletedIssues(): Promise<void> {
     await this.em.nativeDelete(Issue, {
-      deletedAt: { $lte: trashCutoff() },
+      trashedAt: { $lte: trashCutoff() },
     });
   }
 
@@ -491,7 +501,7 @@ export class IssueService {
     }
     const project = await em.findOne(
       Project,
-      { id, workspace: workspaceId, deletedAt: null, archivedAt: null },
+      { id, workspace: workspaceId, trashedAt: null, archivedAt: null },
       { lockMode: LockMode.PESSIMISTIC_READ },
     );
     if (!project) {

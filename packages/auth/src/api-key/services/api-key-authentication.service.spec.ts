@@ -12,7 +12,7 @@ import { SystemAccount } from "../entities/system-account.entity.js";
 import { SystemApiKey } from "../objects/system-api-key.object.js";
 import { UserApiKey } from "../objects/user-api-key.object.js";
 import { WorkspaceApiKey } from "../objects/workspace-api-key.object.js";
-import { hashApiKey } from "../utils/api-key-credential.util.js";
+import { hashApiKey } from "../utils/hash-api-key.util.js";
 import { ApiKeyAuthenticationService } from "./api-key-authentication.service.js";
 
 /**

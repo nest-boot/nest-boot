@@ -7,10 +7,11 @@ import {
   Property,
   Unique,
 } from '@mikro-orm/decorators/legacy';
-import { Workspace, workspaceScopePolicy } from '@nest-boot/auth';
-import { Field, HideField, ID, Int, ObjectType } from '@nest-boot/graphql';
+import { Workspace } from '@nest-boot/auth';
+import { BaseEntity } from '@nest-boot/database';
+import { Field, HideField, Int, ObjectType } from '@nest-boot/graphql';
 
-import { Audited } from '@/app/common/entities/audited.entity.js';
+import { mixinAudit } from '@/app/common/utils/mixin-audit.util.js';
 
 @ObjectType()
 @Entity({
@@ -30,7 +31,11 @@ import { Audited } from '@/app/common/entities/audited.entity.js';
     },
   ],
   policies: [
-    workspaceScopePolicy(),
+    {
+      roles: ['authenticated'],
+      using: `"workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid`,
+      check: `"workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid`,
+    },
     {
       name: 'file_delete_pending_only',
       command: 'delete',
@@ -51,10 +56,7 @@ import { Audited } from '@/app/common/entities/audited.entity.js';
 })
 @Index({ properties: ['workspace', 'createdAt'] })
 @Unique({ properties: ['storageKey'] })
-export class File extends Audited {
-  @Field(() => ID)
-  declare id: Opt<string>;
-
+export class File extends mixinAudit(BaseEntity) {
   @Field(() => String)
   @Property({ type: t.text })
   filename!: string;
@@ -95,10 +97,4 @@ export class File extends Audited {
   @HideField()
   @Property({ type: t.datetime, nullable: true })
   deletedAt: Date | null = null;
-
-  @Field(() => Date)
-  declare createdAt: Opt<Date>;
-
-  @Field(() => Date)
-  declare updatedAt: Opt<Date>;
 }

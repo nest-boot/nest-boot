@@ -6,30 +6,32 @@ import {
   Unique,
 } from '@mikro-orm/decorators/legacy';
 import {
-  Workspace,
+  mixinWorkspace,
+  WorkspaceManyToOne,
   WorkspaceMember,
-  workspaceScopePolicy,
 } from '@nest-boot/auth';
 import { HasCustomFields, mixinCustomFields } from '@nest-boot/custom-field';
-import { mixinPosition } from '@nest-boot/database';
-import { Field, ID, Int, ObjectType } from '@nest-boot/graphql';
+import { BaseEntity, mixinPosition } from '@nest-boot/database';
+import { Field, Int, ObjectType } from '@nest-boot/graphql';
 
-import { SoftDeletable } from '@/app/common/entities/soft-deletable.entity.js';
+import { mixinArchive } from '@/app/common/utils/mixin-archive.util.js';
+import { mixinAudit } from '@/app/common/utils/mixin-audit.util.js';
+import { mixinTrash } from '@/app/common/utils/mixin-trash.util.js';
 import { createDeleteFileReferencesTrigger } from '@/app/file/utils/create-delete-file-references-trigger.util.js';
 import { Project } from '@/app/project/entities/project.entity.js';
 import { WorkflowState } from '@/app/workflow-state/entities/workflow-state.entity.js';
 
 @ObjectType({ implements: () => [HasCustomFields] })
 @Entity({
-  policies: [workspaceScopePolicy()],
   triggers: [createDeleteFileReferencesTrigger()],
 })
 @Unique({ properties: ['workspace', 'number'] })
 @Unique({ properties: ['workspace', 'position'] })
-export class Issue extends mixinCustomFields(mixinPosition(SoftDeletable)) {
-  @Field(() => ID)
-  declare id: Opt<string>;
-
+export class Issue extends mixinCustomFields(
+  mixinPosition(
+    mixinTrash(mixinArchive(mixinWorkspace(mixinAudit(BaseEntity)))),
+  ),
+) {
   @Field(() => Int)
   @Property({ type: t.integer })
   number!: number;
@@ -57,49 +59,15 @@ export class Issue extends mixinCustomFields(mixinPosition(SoftDeletable)) {
   })
   assignee: Ref<WorkspaceMember> | null = null;
 
-  @ManyToOne(() => Workspace, { ref: true, deleteRule: 'cascade' })
-  workspace!: Ref<Workspace>;
-
-  // Place the target primary key first for MikroORM scalar relation updates.
-  @ManyToOne(() => Project, {
-    ref: true,
-    joinColumns: ['project_id', 'workspace_id'],
-    columnTypes: ['uuid', 'uuid'],
-    referencedColumnNames: ['id', 'workspace_id'],
-    ownColumns: ['project_id'],
+  @WorkspaceManyToOne(() => Project, {
     foreignKeyName: 'issue_workspace_project_foreign',
     nullable: true,
     deleteRule: 'no action',
-    updateRule: 'no action',
   })
   project: Ref<Project> | null = null;
 
-  @ManyToOne(() => WorkflowState, {
-    ref: true,
-    // Reuse Issue.workspace_id so the foreign key enforces workspace ownership.
-    joinColumns: ['state_id', 'workspace_id'],
-    columnTypes: ['uuid', 'uuid'],
-    referencedColumnNames: ['id', 'workspace_id'],
-    ownColumns: ['state_id'],
+  @WorkspaceManyToOne(() => WorkflowState, {
     foreignKeyName: 'issue_workspace_state_foreign',
-    updateRule: 'no action',
   })
   state!: Ref<WorkflowState>;
-
-  @Field(() => Date)
-  declare createdAt: Opt<Date>;
-
-  @Field(() => Date)
-  declare updatedAt: Opt<Date>;
-
-  @Field(() => Date, { nullable: true })
-  @Property({ type: t.datetime, nullable: true })
-  archivedAt: Date | null = null;
-
-  @ManyToOne(() => WorkspaceMember, {
-    ref: true,
-    nullable: true,
-    deleteRule: 'set null',
-  })
-  archivedBy: Ref<WorkspaceMember> | null = null;
 }

@@ -9,7 +9,9 @@ import * as abilityHelpers from "../../src/common/utils/authorize.util.js";
 import { SELECTED_WORKSPACE } from "../../src/core/constants/auth.constants.js";
 import { User } from "../../src/core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../src/core/interfaces/auth-module-options.interface.js";
-import * as identityAccess from "../../src/core/utils/assert-current-identity.util.js";
+import * as assertCurrentUserUtil from "../../src/core/utils/assert-current-user.util.js";
+import * as assertCurrentWorkspaceUtil from "../../src/core/utils/assert-current-workspace.util.js";
+import * as assertCurrentWorkspaceMemberUtil from "../../src/core/utils/assert-current-workspace-member.util.js";
 import { Workspace } from "../../src/workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../src/workspace/entities/workspace-member.entity.js";
 import { WorkspaceMemberService } from "../../src/workspace/services/workspace-member.service.js";
@@ -149,13 +151,16 @@ export function createService(
   } as unknown as AuthModuleOptions;
   const authorization = {
     assertCurrentUser: vi
-      .spyOn(identityAccess, "assertCurrentUser")
+      .spyOn(assertCurrentUserUtil, "assertCurrentUser")
       .mockImplementation(vi.fn()),
     assertCurrentWorkspaceMember: vi.spyOn(
-      identityAccess,
+      assertCurrentWorkspaceMemberUtil,
       "assertCurrentWorkspaceMember",
     ),
-    assertCurrentWorkspace: vi.spyOn(identityAccess, "assertCurrentWorkspace"),
+    assertCurrentWorkspace: vi.spyOn(
+      assertCurrentWorkspaceUtil,
+      "assertCurrentWorkspace",
+    ),
     authorize: vi
       .spyOn(abilityHelpers, "authorize")
       .mockImplementation(vi.fn()),

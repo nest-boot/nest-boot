@@ -26,7 +26,7 @@ const issueQuery = graphql(`
       number
       description
       archivedAt
-      deletedAt
+      trashedAt
       dueAt
       assignee {
         id
@@ -66,7 +66,7 @@ function IssueDetails({ issueId }: { issueId: string }) {
     skip: !canRead,
   });
   const issue = data?.issue;
-  const writable = !!issue && !issue.archivedAt && !issue.deletedAt;
+  const writable = !!issue && !issue.archivedAt && !issue.trashedAt;
   return (
     <Page title={issue ? `#${issue.number} · ${issue.title}` : t("details")}>
       <PageLayout>

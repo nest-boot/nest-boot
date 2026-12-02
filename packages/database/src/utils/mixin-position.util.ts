@@ -1,17 +1,37 @@
 import { defineEntity, type EntityCtor, p } from "@mikro-orm/core";
+import { ObjectType } from "@nest-boot/graphql";
 
-import type { Positioned } from "../interfaces/positioned.interface.js";
+import { BaseEntity } from "../entities/base.entity.js";
+import type { MixinPositionOptions } from "../interfaces/mixin-position-options.interface.js";
+import type { WithPosition } from "../interfaces/with-position.interface.js";
+import { assertAbstractBaseEntity } from "./assert-abstract-base-entity.util.js";
+
+const mixinCache = new WeakMap<EntityCtor<BaseEntity>, EntityCtor<object>>();
+let mixinSequence = 0;
 
 /**
- * Adds a fractional position to an entity class.
- * @param base - The class to extend when composing entity capabilities.
- * @returns An abstract entity class with the fractional position fields.
+ * Adds a fractional position on top of `base`.
+ * @param base - The `BaseEntity` subclass to extend.
+ * @param options - Optional property decorators applied to `position`.
+ * @returns An abstract entity class extending `base` with the fractional position fields.
  */
-export function mixinPosition<
-  TBase extends EntityCtor<object> = EntityCtor<object>,
->(base?: TBase): EntityCtor<InstanceType<TBase> & Positioned> {
+export function mixinPosition<TBase extends EntityCtor<BaseEntity>>(
+  base: TBase,
+  options?: MixinPositionOptions,
+): EntityCtor<InstanceType<TBase> & WithPosition> {
+  assertAbstractBaseEntity(base, "mixinPosition");
+
+  const hasDecorators = (options?.decorators?.length ?? 0) > 0;
+  if (!hasDecorators) {
+    const cached = mixinCache.get(base);
+    if (cached) {
+      return cached as EntityCtor<InstanceType<TBase> & WithPosition>;
+    }
+  }
+
+  const suffix = hasDecorators ? `_${String(++mixinSequence)}` : "";
   const schema = defineEntity({
-    name: base ? `${base.name}WithPosition` : "Positioned",
+    name: `${base.name}WithPosition${suffix}`,
     abstract: true,
     extends: base,
     properties: {
@@ -23,6 +43,17 @@ export function mixinPosition<
   });
 
   schema.setClass(schema.class);
-  // MikroORM generates a constructor that extends the supplied base class.
-  return schema.class as EntityCtor<InstanceType<TBase> & Positioned>;
+  ObjectType({ isAbstract: true })(schema.class);
+
+  for (const decorator of options?.decorators ?? []) {
+    decorator(schema.class.prototype as object, "position");
+  }
+
+  const created = schema.class as EntityCtor<
+    InstanceType<TBase> & WithPosition
+  >;
+  if (!hasDecorators) {
+    mixinCache.set(base, created);
+  }
+  return created;
 }

@@ -7,7 +7,7 @@ import { BadRequestException } from "@nestjs/common";
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
 import { ApiKeyService } from "../../src/api-key/services/api-key.service.js";
 import { UserApiKeyService } from "../../src/api-key/services/user-api-key.service.js";
-import { toApiKeyView } from "../../src/api-key/utils/api-key-view.util.js";
+import { toApiKeyView } from "../../src/api-key/utils/to-api-key-view.util.js";
 import { AuthContext } from "../../src/core/auth-context.js";
 import { User } from "../../src/core/entities/user.entity.js";
 import { entities, workspaceEntities } from "../../src/index.js";

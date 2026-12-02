@@ -7,7 +7,7 @@ import {
 } from "./hash.module-definition.js";
 import { HashModuleOptions } from "./interfaces/hash-module-options.interface.js";
 import { HashService } from "./services/hash.service.js";
-import { estimateEntropy } from "./utils/estimate-entropy.js";
+import { estimateEntropy } from "./utils/estimate-entropy.util.js";
 
 /**
  * Module that provides password hashing services using Argon2.

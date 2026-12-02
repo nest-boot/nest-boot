@@ -12,7 +12,7 @@ import {
 import { ForbiddenException } from "@nestjs/common";
 
 import { ApiKey } from "../api-key/entities/api-key.entity.js";
-import { getApiKeyView } from "../api-key/utils/api-key-view.util.js";
+import { getApiKeyView } from "../api-key/utils/get-api-key-view.util.js";
 
 /** CASL ability for the authenticated request and its selected workspace. */
 export class AuthAbility extends Ability<AbilityTuple, MongoQuery> {

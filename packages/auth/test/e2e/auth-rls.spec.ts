@@ -11,13 +11,13 @@ import type { Request } from "express";
 
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
 import { ApiKeyAuthenticationService } from "../../src/api-key/services/api-key-authentication.service.js";
-import { mikroOrmAdapter } from "../../src/core/adapters/mikro-orm-adapter.js";
+import { mikroOrmAdapter } from "../../src/core/adapters/utils/mikro-orm-adapter.util.js";
 import {
   AUTH_TOKEN,
   SELECTED_WORKSPACE,
 } from "../../src/core/constants/auth.constants.js";
-import { createAuthInstance } from "../../src/core/create-auth-instance.js";
 import { UserDeletionService } from "../../src/core/services/user-deletion.service.js";
+import { createAuthInstance } from "../../src/core/utils/create-auth-instance.util.js";
 import { entities, workspaceEntities } from "../../src/index.js";
 import {
   Account,

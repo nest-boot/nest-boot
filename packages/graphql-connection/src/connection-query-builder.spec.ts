@@ -1,12 +1,11 @@
 import "reflect-metadata";
 
 import { QueryOrder } from "@mikro-orm/core";
-import { type SqlEntityManager } from "@mikro-orm/sql";
+import type { SqlEntityManager } from "@mikro-orm/sql";
 import { BaseEntity } from "@nest-boot/database";
 
 import { fixtureId } from "../test/fixture-id.js";
 import { ConnectionQueryBuilder } from "./connection-query-builder.js";
-import { decodeCursor, encodeCursor } from "./cursor.js";
 import { OrderDirection } from "./enums/index.js";
 import { GRAPHQL_CONNECTION_METADATA } from "./graphql-connection.constants.js";
 import type {
@@ -15,6 +14,8 @@ import type {
   FieldOptions,
 } from "./interfaces/index.js";
 import type { ConnectionClass } from "./types/index.js";
+import { decodeCursor } from "./utils/decode-cursor.util.js";
+import { encodeCursor } from "./utils/encode-cursor.util.js";
 import { createFilter } from "./utils/index.js";
 
 class Book extends BaseEntity {

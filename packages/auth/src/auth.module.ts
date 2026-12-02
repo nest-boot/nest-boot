@@ -25,13 +25,13 @@ import { adminProviders } from "./admin/admin.providers.js";
 import { SystemAccountService } from "./admin/services/system-account.service.js";
 import { apiKeyProviders } from "./api-key/api-key.providers.js";
 import { ApiKey } from "./api-key/entities/api-key.entity.js";
-import { createBaseApiKeySchema } from "./api-key/entities/base-api-key.entity-schema.js";
 import { SystemAccount } from "./api-key/entities/system-account.entity.js";
 import { ApiKeyUsageInterceptor } from "./api-key/interceptors/api-key-usage.interceptor.js";
 import { ApiKeyService } from "./api-key/services/api-key.service.js";
 import { SystemApiKeyService } from "./api-key/services/system-api-key.service.js";
 import { UserApiKeyService } from "./api-key/services/user-api-key.service.js";
 import { WorkspaceApiKeyService } from "./api-key/services/workspace-api-key.service.js";
+import { createBaseApiKeySchema } from "./api-key/utils/create-base-api-key-schema.util.js";
 import {
   ConfigurableModuleClass,
   MODULE_OPTIONS_TOKEN,
@@ -48,7 +48,6 @@ import {
   DEFAULT_USER_PERMISSIONS,
   DEFAULT_USER_ROLES,
 } from "./core/constants/user.constants.js";
-import { createAuthInstance } from "./core/create-auth-instance.js";
 import { Account } from "./core/entities/account.entity.js";
 import { Session } from "./core/entities/session.entity.js";
 import { User } from "./core/entities/user.entity.js";
@@ -62,6 +61,7 @@ import { AuthService } from "./core/services/auth.service.js";
 import { SessionService } from "./core/services/session.service.js";
 import { UserService } from "./core/services/user.service.js";
 import { UserDeletionService } from "./core/services/user-deletion.service.js";
+import { createAuthInstance } from "./core/utils/create-auth-instance.util.js";
 import { resolveAuthFeatures } from "./core/utils/resolve-auth-features.util.js";
 import {
   DEFAULT_WORKSPACE_PERMISSIONS,

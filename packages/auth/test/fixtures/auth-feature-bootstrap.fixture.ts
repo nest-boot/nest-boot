@@ -28,7 +28,7 @@ import { ApiKeyAuthenticationService } from "../../src/api-key/services/api-key-
 import { SystemApiKeyService } from "../../src/api-key/services/system-api-key.service.js";
 import { UserApiKeyService } from "../../src/api-key/services/user-api-key.service.js";
 import { WorkspaceApiKeyService } from "../../src/api-key/services/workspace-api-key.service.js";
-import { hashApiKey } from "../../src/api-key/utils/api-key-credential.util.js";
+import { hashApiKey } from "../../src/api-key/utils/hash-api-key.util.js";
 import { AuthModule } from "../../src/auth.module.js";
 import { AuthGuard } from "../../src/core/auth.guard.js";
 import { User } from "../../src/core/entities/user.entity.js";

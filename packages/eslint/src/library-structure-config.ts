@@ -4,10 +4,13 @@ import checkFile from "eslint-plugin-check-file";
 import { configurableModule } from "./library-structure/configurable-module.js";
 import { libraryDeclarations } from "./library-structure/declarations.js";
 import { moduleDefinitionSibling } from "./library-structure/module-definition-sibling.js";
+import { createLayerDependencyRule } from "./structure/layer-dependencies.js";
+import { noRuntimeCycle } from "./structure/no-runtime-cycle.js";
 import {
   entryDirectories,
   mastraDirectories,
 } from "./structure/role-directories.js";
+import { toOneRelationReference } from "./structure/to-one-relation-reference.js";
 
 const directories = {
   ...entryDirectories,
@@ -16,6 +19,7 @@ const directories = {
   entity: "entities",
   enum: "enums",
   util: "utils",
+  decorator: "decorators",
   type: "types",
   interface: "interfaces",
   dto: "dtos",
@@ -28,6 +32,17 @@ const directories = {
 };
 
 const modelDirectories = {
+  ...Object.fromEntries(
+    Object.entries({ ...entryDirectories, ...mastraDirectories }).map(
+      ([role, directory]) => [directory, role],
+    ),
+  ),
+  services: "service",
+  entities: "{entity,entity-schema}",
+  connections: "connection-definition",
+  utils: "util",
+  decorators: "decorator",
+  factories: "factory",
   dtos: "{args,connection,dto,input,object}",
   enums: "enum",
   inputs: "input",
@@ -43,6 +58,10 @@ const structure: Linter.Config[] = [
     files: ["src/**/*.ts"],
     plugins: { "check-file": checkFile },
     rules: {
+      "check-file/filename-blocklist": [
+        "error",
+        { "**/*.inputs.ts": "*.input.ts" },
+      ],
       "check-file/folder-match-with-fex": [
         "error",
         Object.fromEntries(
@@ -103,12 +122,29 @@ const structure: Linter.Config[] = [
       "library-structure": {
         rules: {
           declarations: libraryDeclarations,
+          "layer-dependencies": createLayerDependencyRule("library"),
+          "to-one-relation-reference": toOneRelationReference,
+          "no-runtime-cycle": noRuntimeCycle,
           "configurable-module": configurableModule,
           "module-definition-sibling": moduleDefinitionSibling,
         } as unknown as NonNullable<ESLint.Plugin["rules"]>,
       },
     },
-    rules: { "library-structure/declarations": "error" },
+    settings: { "import-x/extensions": [".ts", ".js", ".mjs", ".cjs"] },
+    rules: {
+      "library-structure/declarations": "error",
+      "library-structure/no-runtime-cycle": "error",
+    },
+  },
+  {
+    files: [
+      "src/**/*.{service,entity,entity-schema,dto,input,object,connection,args}.ts",
+    ],
+    rules: { "library-structure/layer-dependencies": "error" },
+  },
+  {
+    files: ["src/**/*.entity.ts"],
+    rules: { "library-structure/to-one-relation-reference": "error" },
   },
 ];
 

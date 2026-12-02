@@ -11,7 +11,8 @@ import { Logger } from "@nestjs/common";
 import { DiscoveryService, MetadataScanner, Reflector } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 
-import { Cron, Interval } from "./schedule.decorator.js";
+import { Cron } from "./decorators/cron.decorator.js";
+import { Interval } from "./decorators/interval.decorator.js";
 import { ScheduleRegistry } from "./schedule.registry.js";
 
 describe("ScheduleRegistry", () => {

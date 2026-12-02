@@ -1,0 +1,53 @@
+import type { FilterQuery } from "@mikro-orm/core";
+import { ArgsType, Field } from "@nest-boot/graphql";
+import type { Type } from "@nestjs/common";
+import { GraphQLScalarType } from "graphql";
+import { humanize, pluralize } from "inflection";
+
+import type {
+  ConnectionFieldOptions,
+  CountArgsInterface,
+} from "../interfaces/index.js";
+
+/**
+ * Creates the GraphQL arguments shared by list and count queries.
+ * @template Entity - The entity type.
+ * @param entityName - Entity name used for the GraphQL type.
+ * @param fieldOptionsMap - Field configurations.
+ * @param FilterScalar - Filter scalar shared by the two operations.
+ * @returns The count arguments class.
+ */
+export function createCountArgs<Entity extends object>(
+  entityName: string,
+  fieldOptionsMap: Map<string, ConnectionFieldOptions<Entity>>,
+  FilterScalar: GraphQLScalarType<FilterQuery<Entity>>,
+): Type<CountArgsInterface<Entity>> {
+  const humanizeAndPluralizeEntityName = pluralize(humanize(entityName, true));
+
+  const filterableFields = [...fieldOptionsMap.values()].filter(
+    (field) => field.filterable,
+  );
+
+  @ArgsType(`${entityName}CountArgs`)
+  class CountArgs implements CountArgsInterface<Entity> {
+    @Field(() => String, {
+      nullable: true,
+      ...(filterableFields.length > 0
+        ? {
+            description: `Apply one or multiple filters to the query.\nSupported filter parameters:\n${filterableFields
+              .map(({ field }) => `\`${field}\``)
+              .join(", ")}`,
+          }
+        : {}),
+    })
+    query?: string | null;
+
+    @Field(() => FilterScalar, {
+      nullable: true,
+      description: `Filter ${humanizeAndPluralizeEntityName} using MongoDB query syntax.`,
+    })
+    filter?: FilterQuery<Entity> | null;
+  }
+
+  return CountArgs;
+}

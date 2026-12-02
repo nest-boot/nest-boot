@@ -42,7 +42,7 @@ import type { MastraModuleAsyncOptions } from "./types/mastra-module-async-optio
 import type { MastraModuleOptions } from "./types/mastra-module-options.type.js";
 import { configureMastraMiddlewares } from "./utils/configure-mastra-middlewares.util.js";
 import { extractMastraCoreConfig } from "./utils/extract-mastra-core-config.util.js";
-import { normalizeMastraServerOptions } from "./utils/normalize-mastra-options.util.js";
+import { normalizeMastraServerOptions } from "./utils/normalize-mastra-server-options.util.js";
 import { resolveMastraControllerOptions } from "./utils/resolve-mastra-controller-options.util.js";
 
 const MASTRA_SHARED_PROVIDERS: Provider[] = [

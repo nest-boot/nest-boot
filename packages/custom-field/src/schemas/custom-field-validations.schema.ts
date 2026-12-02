@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { scalarSchemas } from "./custom-field-scalar.schema.js";
+import { scalarSchemas } from "../schemas/custom-field-scalar.schema.js";
 import { postgresStringSchema } from "./postgres-string.schema.js";
 
 export const rules = z.strictObject({

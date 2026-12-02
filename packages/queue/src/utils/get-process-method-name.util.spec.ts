@@ -1,8 +1,7 @@
 import type { ProcessMethodName } from "../types/process-method-name.type.js";
-import {
-  assertUniqueProcessMethods,
-  getProcessMethodName,
-} from "./get-process-method-name.util.js";
+import { assertUniqueProcessMethods } from "./assert-unique-process-methods.util.js";
+import { getProcessMethodName } from "./get-process-method-name.util.js";
+
 it.each([
   ["send", "processSend"],
   ["sendEmail", "processSendEmail"],

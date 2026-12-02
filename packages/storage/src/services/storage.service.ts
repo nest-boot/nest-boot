@@ -1,4 +1,3 @@
-import { createHash, timingSafeEqual } from "node:crypto";
 import { extname } from "node:path";
 import { PassThrough, Readable, type Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -30,10 +29,14 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import { ApplicationConfig } from "@nestjs/core";
-import mimeTypes from "mime-types";
 import picomatch from "picomatch";
 import { v7 as uuidv7 } from "uuid";
 
+import {
+  isSafeInlinePreviewMimeType,
+  STORAGE_TOKEN_META_KEY,
+  TEMPORARY_DIRECTORY,
+} from "../constants/storage.constants.js";
 import type { CompiledSsrfPolicy } from "../interfaces/compiled-ssrf-policy.interface.js";
 import type { StorageCreateFileDownloadUrlOptions } from "../interfaces/storage-create-file-download-url-options.interface.js";
 import type { StorageDownloadOptions } from "../interfaces/storage-download-options.interface.js";
@@ -51,66 +54,62 @@ import { RESOLVE_FILE_DOWNLOAD_URL } from "../storage.constants.js";
 import { MODULE_OPTIONS_TOKEN } from "../storage.module-definition.js";
 import { DEFAULT_STORAGE_UPLOAD_LIMITS } from "../storage-upload-limits.constants.js";
 import type { StorageFileData } from "../types/storage-file-data.type.js";
-import {
-  compileSsrfPolicy,
-  fetchExternalFile,
-} from "../utils/fetch-external-file.util.js";
+import { asError } from "../utils/as-error.util.js";
+import { assertUnexpiredPresignedQuery } from "../utils/assert-unexpired-presigned-query.util.js";
+import { byteRange } from "../utils/byte-range.util.js";
+import { compileSsrfPolicy } from "../utils/compile-ssrf-policy.util.js";
+import { createS3ClientConfig } from "../utils/create-s-3-client-config.util.js";
+import { decodeTemporarySuffix } from "../utils/decode-temporary-suffix.util.js";
+import { destroyReadableSafely } from "../utils/destroy-readable-safely.util.js";
+import { encodeStoragePath } from "../utils/encode-storage-path.util.js";
+import { ensureNonEmptyStream } from "../utils/ensure-non-empty-stream.util.js";
+import { ensureTrailingSlash } from "../utils/ensure-trailing-slash.util.js";
+import { fetchExternalFile } from "../utils/fetch-external-file.util.js";
+import { formatUtcDate } from "../utils/format-utc-date.util.js";
+import { hashTemporaryResourceQuery } from "../utils/hash-temporary-resource-query.util.js";
+import { isS3NotFoundError } from "../utils/is-s-3-not-found-error.util.js";
+import { isTemporaryFileKey } from "../utils/is-temporary-file-key.util.js";
+import { isValidLifetimeSeconds } from "../utils/is-valid-lifetime-seconds.util.js";
+import { isValidPathSegment } from "../utils/is-valid-path-segment.util.js";
+import { linkedAbortController } from "../utils/linked-abort-controller.util.js";
 import { loadStorageOptionsFromEnv } from "../utils/load-storage-options-from-env.util.js";
+import { normalizeBucketEndpointUrl } from "../utils/normalize-bucket-endpoint-url.util.js";
+import { normalizeExplicitExtension } from "../utils/normalize-explicit-extension.util.js";
+import { normalizeMimeType } from "../utils/normalize-mime-type.util.js";
 import { normalizeStoragePath } from "../utils/normalize-storage-path.util.js";
-import { OPTIONAL_JWT_SERVICE_TOKEN } from "../utils/optional-jwt.util.js";
+import { raceWithAbortSignal } from "../utils/race-with-abort-signal.util.js";
+import { resolveExternalContentType } from "../utils/resolve-external-content-type.util.js";
+import { resolveExternalExtension } from "../utils/resolve-external-extension.util.js";
+import { OPTIONAL_JWT_SERVICE_TOKEN } from "../utils/resolve-optional-jwt-service-token.util.js";
+import { resolveS3PrefixBaseUrl } from "../utils/resolve-s-3-prefix-base-url.util.js";
+import { resolveSafeContentDisposition } from "../utils/resolve-safe-content-disposition.util.js";
 import {
   DEFAULT_STORAGE_DOWNLOAD_PATH,
   resolveStorageRoutePath,
 } from "../utils/resolve-storage-route-path.util.js";
-import {
-  createS3ClientConfig,
-  encodeStoragePath,
-  ensureTrailingSlash,
-  isS3NotFoundError,
-  normalizeBucketEndpointUrl,
-  resolveS3PrefixBaseUrl,
-} from "../utils/s3-client.util.js";
-import {
-  asError,
-  byteRange,
-  ensureNonEmptyStream,
-  linkedAbortController,
-  uploadBody,
-} from "../utils/storage-stream.util.js";
+import { resolveUploadExtension } from "../utils/resolve-upload-extension.util.js";
+import { stripInternalUploadMetadata } from "../utils/strip-internal-upload-metadata.util.js";
+import { tokensEqual } from "../utils/tokens-equal.util.js";
+import { uploadBody } from "../utils/upload-body.util.js";
 
 const DOWNLOAD_JWT_SCOPE = {
   type: "storage-download+jwt",
   audience: "storage-download",
 } as const;
+
 const DEFAULT_EXPIRES_IN = 24 * 60 * 60;
+
 const DEFAULT_EXTERNAL_MAX_FILE_SIZE = 100 * 1024 * 1024;
+
 const DEFAULT_UPLOAD_TIMEOUT_MS = 30_000;
+
 const MAX_DELETE_OBJECTS = 1000;
-const MAX_PRESIGNED_LIFETIME = 7 * 24 * 60 * 60;
+
 const MAX_SINGLE_COPY_SIZE = 5 * 1024 * 1024 * 1024;
-const MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
+
 const PERMANENT_DIRECTORY = "files";
-const TEMPORARY_DIRECTORY = "tmp";
-const STORAGE_TOKEN_META_KEY = "storage-upload-token";
+
 const STORAGE_TOKEN_META_HEADER = `x-amz-meta-${STORAGE_TOKEN_META_KEY}`;
-const TEMPORARY_FILENAME_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[47][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(?:\.[^/\\]+)?$/i;
-const isSafeInlinePreviewMimeType = picomatch(
-  [
-    "image/apng",
-    "image/avif",
-    "image/bmp",
-    "image/gif",
-    "image/jpeg",
-    "image/png",
-    "image/vnd.microsoft.icon",
-    "image/webp",
-    "application/pdf",
-    "audio/*",
-    "video/*",
-  ],
-  { nocase: true },
-);
 
 interface CompiledUploadLimit {
   fileSize: number;
@@ -1415,346 +1414,4 @@ export class StorageService {
 
     return this.rootPath ? `${this.rootPath}/${relative}` : relative;
   }
-}
-
-/**
- * Normalizes a MIME type string by stripping parameters and lowercasing.
- * @param mimeType - Raw MIME type string.
- * @returns Normalized `type/subtype` string.
- */
-function normalizeMimeType(mimeType: string): string {
-  return (mimeType.split(";", 1)[0] ?? "").trim().toLowerCase();
-}
-
-/**
- * Decodes and validates the object suffix beneath `tmp/` from a matched S3 URL.
- * @param encodedSuffix - Percent-encoded path suffix after `.../tmp/`.
- * @returns Validated `tmp/<segments>` storage key.
- */
-function decodeTemporarySuffix(encodedSuffix: string): string {
-  if (!encodedSuffix || encodedSuffix.includes("/")) {
-    throw new BadRequestException("Invalid file source URL");
-  }
-
-  let filename: string;
-  try {
-    filename = decodeURIComponent(encodedSuffix);
-  } catch {
-    throw new BadRequestException("Invalid file source URL");
-  }
-
-  const key = `${TEMPORARY_DIRECTORY}/${filename}`;
-  if (!isTemporaryFileKey(key)) {
-    throw new BadRequestException("Invalid file source URL");
-  }
-
-  return key;
-}
-
-/**
- * Checks the key format generated for temporary objects beneath the storage root.
- * @param key - Storage-relative object key.
- * @returns Whether the key contains one UUIDv7 or legacy UUIDv4 filename under `tmp/`.
- */
-function isTemporaryFileKey(key: string): boolean {
-  const prefix = `${TEMPORARY_DIRECTORY}/`;
-  return (
-    key.startsWith(prefix) &&
-    TEMPORARY_FILENAME_PATTERN.test(key.slice(prefix.length))
-  );
-}
-
-/**
- * Computes a SHA-256 hex digest of the signed `resourceUrl` query string.
- * @param search - Raw `URL.search` string including leading `?`.
- * @returns Hex-encoded SHA-256 digest.
- */
-function hashTemporaryResourceQuery(search: string): string {
-  return createHash("sha256").update(search).digest("hex");
-}
-
-/**
- * Compares two digest strings in constant time.
- * @param left - Stored metadata token digest.
- * @param right - Presented query string digest.
- * @returns True when both strings are identical.
- */
-function tokensEqual(left: string, right: string): boolean {
-  const leftBuf = Buffer.from(left, "utf8");
-  const rightBuf = Buffer.from(right, "utf8");
-  return (
-    leftBuf.byteLength === rightBuf.byteLength &&
-    timingSafeEqual(leftBuf, rightBuf)
-  );
-}
-
-/**
- * Validates that a candidate `resourceUrl` carries non-empty, unexpired SigV4 query parameters.
- * @param parsed - Parsed candidate `resourceUrl`.
- */
-function assertUnexpiredPresignedQuery(parsed: URL): void {
-  const amzDate = parsed.searchParams.get("X-Amz-Date");
-  const amzExpires = parsed.searchParams.get("X-Amz-Expires");
-  const signature = parsed.searchParams.get("X-Amz-Signature");
-  const signedAtMs = amzDate ? parseAmzIsoBasicDate(amzDate) : Number.NaN;
-  const expiresIn = Number(amzExpires);
-  const now = Date.now();
-
-  if (
-    !signature?.trim() ||
-    !Number.isFinite(signedAtMs) ||
-    !isValidLifetimeSeconds(expiresIn) ||
-    signedAtMs > now + MAX_CLOCK_SKEW_MS ||
-    signedAtMs + expiresIn * 1000 <= now
-  ) {
-    throw new BadRequestException("Invalid or expired temporary file URL");
-  }
-}
-
-/**
- * Removes internal temporary upload token metadata before copying to permanent storage.
- * @param metadata - Source S3 user metadata dictionary.
- * @returns Cleaned user metadata, or `undefined` when empty.
- */
-function stripInternalUploadMetadata(
-  metadata: Record<string, string> | undefined,
-): Record<string, string> | undefined {
-  if (!metadata) {
-    return undefined;
-  }
-  const entries = Object.entries(metadata).filter(
-    ([key]) => key !== STORAGE_TOKEN_META_KEY,
-  );
-  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
-}
-
-/**
- * Parses an AWS SigV4 basic ISO-8601 timestamp (`YYYYMMDDTHHMMSSZ`) into epoch milliseconds.
- * @param value - Raw `X-Amz-Date` query value.
- * @returns Epoch timestamp in milliseconds, or `NaN` when malformed.
- */
-function parseAmzIsoBasicDate(value: string): number {
-  const match =
-    /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/.exec(value) ?? undefined;
-  if (!match) {
-    return Number.NaN;
-  }
-  return Date.UTC(
-    Number(match[1]),
-    Number(match[2]) - 1,
-    Number(match[3]),
-    Number(match[4]),
-    Number(match[5]),
-    Number(match[6]),
-  );
-}
-
-/**
- * Destroys a Readable stream with an error while guaranteeing at least one `'error'` listener
- * is attached so Node.js never terminates with an unhandled `'error'` event.
- * @param stream - Readable stream to destroy.
- * @param error - Abort error to pass to `destroy`.
- */
-function destroyReadableSafely(stream: Readable, error: Error): void {
-  if (stream.listenerCount("error") === 0) {
-    stream.on("error", () => undefined);
-  }
-  if (!stream.destroyed) {
-    stream.destroy(error);
-  }
-}
-
-/**
- * Validates and normalizes an explicit file extension override (stripping leading dots).
- * @param explicitExtension - Raw extension string provided by the caller.
- * @returns Validated extension without leading dots.
- */
-function normalizeExplicitExtension(explicitExtension: string): string {
-  if (typeof explicitExtension !== "string") {
-    throw new BadRequestException("Invalid file extension");
-  }
-  const normalized = explicitExtension.replace(/^\.+/, "");
-  if (!normalized || !isValidPathSegment(normalized)) {
-    throw new BadRequestException("Invalid file extension");
-  }
-  return normalized;
-}
-
-/**
- * Checks whether a `Content-Disposition` header forces download as an attachment.
- * @param disposition - Raw `Content-Disposition` header string.
- * @returns True when the disposition type is `attachment`.
- */
-function isAttachmentDisposition(disposition: string): boolean {
-  return (
-    (disposition.split(";", 1)[0] ?? "").trim().toLowerCase() === "attachment"
-  );
-}
-
-/**
- * Ensures active or unknown MIME types always store an `attachment` `Content-Disposition`.
- * @param mimeType - Object MIME type.
- * @param existingDisposition - Optional caller- or source-provided `Content-Disposition`.
- * @returns Safe `Content-Disposition` header value, or `undefined` when inline preview is safe.
- */
-function resolveSafeContentDisposition(
-  mimeType: string,
-  existingDisposition?: string,
-): string | undefined {
-  if (isSafeInlinePreviewMimeType(normalizeMimeType(mimeType))) {
-    return existingDisposition;
-  }
-  return existingDisposition && isAttachmentDisposition(existingDisposition)
-    ? existingDisposition
-    : "attachment";
-}
-
-/**
- * Races an async operation against an `AbortSignal`.
- * @param promise - Operation to await.
- * @param signal - Abort signal to observe.
- * @returns Resolved value of `promise`.
- */
-async function raceWithAbortSignal<T>(
-  promise: Promise<T>,
-  signal: AbortSignal,
-): Promise<T> {
-  if (signal.aborted) {
-    promise.catch(() => undefined);
-    throw asError(signal.reason ?? new Error("Upload aborted."));
-  }
-  return await new Promise<T>((resolve, reject) => {
-    const onAbort = () => {
-      promise.catch(() => undefined);
-      reject(asError(signal.reason ?? new Error("Upload aborted.")));
-    };
-    signal.addEventListener("abort", onAbort, { once: true });
-    promise.then(
-      (value) => {
-        signal.removeEventListener("abort", onAbort);
-        resolve(value);
-      },
-      (error: unknown) => {
-        signal.removeEventListener("abort", onAbort);
-        reject(asError(error));
-      },
-    );
-  });
-}
-
-/**
- * Resolves the MIME type for a fetched external file using response headers or URL extension.
- * @param responseContentType - Normalized `Content-Type` header from the remote server.
- * @param pathname - Final URL pathname.
- * @returns Resolved MIME type.
- */
-function resolveExternalContentType(
-  responseContentType: string | undefined,
-  pathname: string,
-): string {
-  if (
-    responseContentType &&
-    responseContentType !== "application/octet-stream"
-  ) {
-    return responseContentType;
-  }
-  const lookedUp = mimeTypes.lookup(pathname);
-  return lookedUp !== false
-    ? lookedUp
-    : (responseContentType ?? "application/octet-stream");
-}
-
-/**
- * Resolves the file extension for a fetched external file.
- * @param contentType - Resolved MIME type.
- * @param pathname - Final URL pathname.
- * @param explicitExtension - Optional caller-provided extension override.
- * @returns Sanitized file extension without a leading dot.
- */
-function resolveExternalExtension(
-  contentType: string,
-  pathname: string,
-  explicitExtension?: string,
-): string {
-  if (explicitExtension !== undefined) {
-    return resolveUploadExtension(contentType, explicitExtension);
-  }
-  if (contentType !== "application/octet-stream") {
-    const inferred = mimeTypes.extension(contentType);
-    if (inferred !== false && isValidPathSegment(inferred)) {
-      return inferred;
-    }
-  }
-  const urlExt = extname(pathname).replace(/^\.+/, "");
-  return urlExt && isValidPathSegment(urlExt) ? urlExt : "bin";
-}
-
-/**
- * Validates that a signature lifetime in seconds is within the S3 7-day bound.
- * @param expiresIn - Lifetime in seconds.
- * @returns True when `expiresIn` is a safe integer between 1 and 604800.
- */
-function isValidLifetimeSeconds(expiresIn: number): boolean {
-  return (
-    Number.isSafeInteger(expiresIn) &&
-    expiresIn >= 1 &&
-    expiresIn <= MAX_PRESIGNED_LIFETIME
-  );
-}
-
-/**
- * Formats a date as a UTC `YYYY/MM/DD` directory prefix.
- * @param date - Timestamp to format.
- * @returns UTC date path segments.
- */
-function formatUtcDate(date: Date): string {
-  const year = String(date.getUTCFullYear());
-  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
-  const day = String(date.getUTCDate()).padStart(2, "0");
-  return `${year}/${month}/${day}`;
-}
-
-/**
- * Resolves and validates the file extension for server-side uploads.
- * @param contentType - MIME type supplied by the caller.
- * @param explicitExtension - Optional caller-provided extension.
- * @returns Sanitized file extension without a leading dot.
- */
-function resolveUploadExtension(
-  contentType: string,
-  explicitExtension?: string,
-): string {
-  if (typeof contentType !== "string" || !contentType.trim()) {
-    throw new BadRequestException("Storage upload contentType is required");
-  }
-
-  const inferred = mimeTypes.extension(contentType);
-  const normalizedExplicit = explicitExtension?.replace(/^\.+/, "");
-  const extension =
-    explicitExtension !== undefined
-      ? normalizedExplicit
-      : inferred !== false
-        ? inferred
-        : "bin";
-
-  if (!extension || !isValidPathSegment(extension)) {
-    throw new BadRequestException("Invalid file extension");
-  }
-
-  return extension;
-}
-
-/**
- * Returns whether a path segment is non-empty and free of traversal or separators.
- * @param segment - Single path component to validate.
- * @returns True when the segment is safe for a storage path.
- */
-function isValidPathSegment(segment: string): boolean {
-  return (
-    Boolean(segment) &&
-    segment !== "." &&
-    segment !== ".." &&
-    !segment.includes("/") &&
-    !segment.includes("\\")
-  );
 }

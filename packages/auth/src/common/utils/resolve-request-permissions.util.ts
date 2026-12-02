@@ -1,28 +1,15 @@
 import { RequestContext } from "@nest-boot/request-context";
 
-import { resolveApiKeyPermissionCatalog } from "../../api-key/utils/api-key-permissions.util.js";
 import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
+import { resolveApiKeyPermissionCatalog } from "../../api-key/utils/resolve-api-key-permission-catalog.util.js";
 import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
 import { resolveRequestWorkspaceMember } from "../../workspace/utils/resolve-request-workspace-member.util.js";
+import { REQUEST_PERMISSIONS } from "../constants/resolve-request-permissions.constants.js";
 import type { RequestPermissions } from "../interfaces/request-permissions.interface.js";
-import {
-  intersectPermissions,
-  resolveUserPermissions,
-  resolveWorkspaceMemberPermissions,
-} from "./resolve-effective-permissions.util.js";
-
-const REQUEST_PERMISSIONS = Symbol("auth.requestPermissions");
-
-/**
- * Invalidates the shared permission snapshot when the request identity changes.
- * @internal
- */
-export function invalidateRequestPermissions(): void {
-  if (RequestContext.isActive()) {
-    RequestContext.set(REQUEST_PERMISSIONS, null);
-  }
-}
+import { intersectPermissions } from "./intersect-permissions.util.js";
+import { resolveUserPermissions } from "./resolve-user-permissions.util.js";
+import { resolveWorkspaceMemberPermissions } from "./resolve-workspace-member-permissions.util.js";
 
 /**
  * Resolves one credential-limited permission snapshot per request identity.

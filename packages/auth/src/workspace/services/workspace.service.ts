@@ -24,20 +24,18 @@ import {
 
 import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
 import { MODULE_OPTIONS_TOKEN } from "../../auth.module-definition.js";
+import { urlIdentifierSchema } from "../../common/constants/url-identifier.constants.js";
 import { authorize } from "../../common/utils/authorize.util.js";
 import { generateUrlIdentifier } from "../../common/utils/generate-url-identifier.util.js";
 import { getCountAuthorization } from "../../common/utils/get-count-authorization.util.js";
-import { runAuthQuery } from "../../common/utils/run-auth-query.js";
-import { urlIdentifierSchema } from "../../common/utils/url-identifier.util.js";
+import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
 import { AuthContext } from "../../core/auth-context.js";
 import { SELECTED_WORKSPACE } from "../../core/constants/auth.constants.js";
 import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
-import {
-  assertCurrentUser,
-  assertCurrentWorkspace,
-  assertUserSession,
-} from "../../core/utils/assert-current-identity.util.js";
+import { assertCurrentUser } from "../../core/utils/assert-current-user.util.js";
+import { assertCurrentWorkspace } from "../../core/utils/assert-current-workspace.util.js";
+import { assertUserSession } from "../../core/utils/assert-user-session.util.js";
 import { DEFAULT_WORKSPACE_CREATOR_ROLE } from "../constants/workspace.constants.js";
 import { WorkspaceConnection } from "../dtos/workspace.connection.js";
 import { Workspace } from "../entities/workspace.entity.js";

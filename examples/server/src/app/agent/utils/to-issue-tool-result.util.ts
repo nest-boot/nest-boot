@@ -15,7 +15,7 @@ export const issueToolResultSchema = z.object({
   assigneeId: uuidIdSchema.nullable(),
   dueAt: z.iso.datetime({ offset: true }).nullable(),
   archivedAt: z.iso.datetime().nullable(),
-  deletedAt: z.iso.datetime().nullable(),
+  trashedAt: z.iso.datetime().nullable(),
 });
 
 /**
@@ -38,6 +38,6 @@ export function toIssueToolResult(
     assigneeId: issue.assignee?.id ?? null,
     dueAt: issue.dueAt?.toISOString() ?? null,
     archivedAt: issue.archivedAt?.toISOString() ?? null,
-    deletedAt: issue.deletedAt?.toISOString() ?? null,
+    trashedAt: issue.trashedAt?.toISOString() ?? null,
   };
 }

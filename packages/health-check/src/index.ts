@@ -1,8 +1,8 @@
 export * from "./controllers/health-check.controller.js";
 export * from "./health-check.module.js";
+export * from "./health-check.registry.js";
 export * from "./interfaces/health-check-module-options.interface.js";
 export * from "./services/health-check.service.js";
-export * from "./services/health-check-registry.service.js";
 export {
   type CheckGRPCServiceOptions,
   DiskHealthIndicator,

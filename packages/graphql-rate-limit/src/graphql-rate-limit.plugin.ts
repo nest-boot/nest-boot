@@ -1,9 +1,9 @@
 /* eslint-disable @typescript-eslint/require-await */
 
-import {
-  type ApolloServerPlugin,
-  type BaseContext,
-  type GraphQLRequestListener,
+import type {
+  ApolloServerPlugin,
+  BaseContext,
+  GraphQLRequestListener,
 } from "@apollo/server";
 import {
   type FieldComplexityEstimatorArgs,
@@ -13,18 +13,9 @@ import {
 import { Plugin } from "@nestjs/apollo";
 import { Inject } from "@nestjs/common";
 import { ModuleRef } from "@nestjs/core";
-import { collectFields } from "graphql/execution/collectFields.js";
 import {
-  type DocumentNode,
   type FieldNode,
-  getNamedType,
-  getVariableValues,
   GraphQLError,
-  type GraphQLField,
-  type GraphQLSchema,
-  isCompositeType,
-  Kind,
-  type OperationDefinitionNode,
   OperationTypeNode,
   TypeNameMetaFieldDef,
 } from "graphql/index.js";
@@ -43,138 +34,11 @@ import type {
   CostResponse,
   GraphQLRateLimitOptions,
 } from "./interfaces/index.js";
-
-/**
- * Adds one point to the child cost of an object, interface, or union field.
- * @param args - Field metadata and its calculated child cost.
- * @returns The composite field cost, if applicable.
- */
-function compositeFieldEstimator(
-  args: ComplexityEstimatorArgs,
-): number | undefined {
-  if (isCompositeType(getNamedType(args.field.type))) {
-    return 1 + args.childComplexity;
-  }
-}
-
-/**
- * Returns the first cost assigned by the configured estimators.
- * @param estimators - Estimators ordered by priority.
- * @param field - The field and its calculated child cost.
- * @returns The selected field cost, if an estimator supplied one.
- */
-function estimateFieldCost(
-  estimators: ComplexityEstimator[],
-  field: ComplexityEstimatorArgs & FieldComplexityEstimatorArgs,
-): number | undefined {
-  for (const estimator of estimators) {
-    const cost = estimator(field);
-    if (typeof cost === "number" && !Number.isNaN(cost)) {
-      return cost;
-    }
-  }
-}
-
-/**
- * Collects root mutation fields as execution does, one per response key.
- * @param schema - The request schema.
- * @param document - The validated request document.
- * @param operation - The selected mutation.
- * @param variables - The request variables.
- * @returns Root selections that can be identified separately from nested fields.
- */
-function collectMutationSelections(
-  schema: GraphQLSchema,
-  document: DocumentNode,
-  operation: OperationDefinitionNode,
-  variables: Record<string, unknown>,
-): FieldNode[] {
-  const mutationType = schema.getMutationType();
-  if (!mutationType) {
-    return [];
-  }
-
-  // Field collection evaluates @include and @skip. Let the complexity
-  // estimator handle coercion of field arguments, including custom scalars.
-  const directiveVariables = (operation.variableDefinitions ?? []).filter(
-    ({ type }) => {
-      const variableType = type.kind === Kind.NON_NULL_TYPE ? type.type : type;
-      return (
-        variableType.kind === Kind.NAMED_TYPE &&
-        variableType.name.value === "Boolean"
-      );
-    },
-  );
-  const { coerced, errors } = getVariableValues(
-    schema,
-    directiveVariables,
-    variables,
-  );
-  if (errors) {
-    throw errors[0];
-  }
-
-  const fragments = Object.fromEntries(
-    document.definitions.flatMap((definition) =>
-      definition.kind === Kind.FRAGMENT_DEFINITION
-        ? [[definition.name.value, definition] as const]
-        : [],
-    ),
-  );
-  const fields = collectFields(
-    schema,
-    fragments,
-    coerced,
-    mutationType,
-    operation.selectionSet,
-  );
-  return Array.from(fields.values(), ([first, ...rest]) => ({
-    ...first,
-    selectionSet: first.selectionSet && {
-      ...first.selectionSet,
-      selections: [
-        ...first.selectionSet.selections,
-        ...rest.flatMap((node) => node.selectionSet?.selections ?? []),
-      ],
-    },
-  }));
-}
-
-/**
- * Reads the configured cost of executing a root mutation.
- * @param field - The root mutation field definition.
- * @returns The configured base cost or the default of ten points.
- */
-function mutationBaseCost(field: GraphQLField<unknown, unknown>): number {
-  const { mutationComplexity } = field.extensions;
-  return typeof mutationComplexity === "number" ? mutationComplexity : 10;
-}
-
-/**
- * Checks whether an error came from GraphQL variable coercion.
- * @param error - The thrown value to inspect.
- * @returns Whether the error is a variable coercion error.
- */
-function isVariableCoercionError(error: unknown): error is GraphQLError {
-  if (!(error instanceof GraphQLError) || error.nodes?.length !== 1) {
-    return false;
-  }
-
-  const [node] = error.nodes;
-  if (node.kind !== Kind.VARIABLE_DEFINITION) {
-    return false;
-  }
-
-  const variableName = node.variable.name.value;
-  return (
-    error.message.startsWith(`Variable "$${variableName}" has invalid value`) ||
-    error.message.startsWith(
-      `Variable "$${variableName}" got invalid value `,
-    ) ||
-    error.message.startsWith(`Variable "$${variableName}" of required type `) ||
-    error.message.startsWith(`Variable "$${variableName}" of non-null type `)
-  );
-}
+import { collectMutationSelections } from "./utils/collect-mutation-selections.util.js";
+import { compositeFieldEstimator } from "./utils/composite-field-estimator.util.js";
+import { estimateFieldCost } from "./utils/estimate-field-cost.util.js";
+import { isVariableCoercionError } from "./utils/is-variable-coercion-error.util.js";
+import { mutationBaseCost } from "./utils/mutation-base-cost.util.js";
 
 @Plugin()
 export class GraphQLRateLimitPlugin implements ApolloServerPlugin {

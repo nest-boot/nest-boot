@@ -1,6 +1,7 @@
 import {
   EntityManager,
   LockMode,
+  raw,
   UniqueConstraintViolationException,
 } from '@mikro-orm/core';
 import type { SqlEntityManager } from '@mikro-orm/sql';
@@ -47,8 +48,8 @@ export class IssueLabelService {
     const links = issue
       ? (this.em as SqlEntityManager)
           .createQueryBuilder(IssueLabelAssignment)
-          .select('label')
-          .where({ workspace: id, issue: issue.id })
+          .select(raw('label_id'))
+          .where({ workspace: id, issue: { id: issue.id, workspace: id } })
           .toRaw()
       : null;
     return await this.cm.find(
@@ -84,7 +85,8 @@ export class IssueLabelService {
         ...input,
         workspace: current.id,
         createdBy: actor,
-        updatedBy: actor,
+        lastModifiedAt: new Date(),
+        lastModifiedBy: actor,
       });
       em.persist(label);
       return label;
@@ -102,7 +104,11 @@ export class IssueLabelService {
       const label = await this.findForWrite(em, current.id, id);
       return em.assign(
         label,
-        { ...input, updatedBy: getAuditActor(this.authContext) },
+        {
+          ...input,
+          lastModifiedAt: new Date(),
+          lastModifiedBy: getAuditActor(this.authContext),
+        },
         { ignoreUndefined: true },
       );
     });
@@ -142,7 +148,7 @@ export class IssueLabelService {
 
       const links = await em.find(IssueLabelAssignment, {
         workspace: current.id,
-        issue,
+        issue: { id: issue.id, workspace: current.id },
       });
       const linked = new Set(links.map((link) => link.label.id));
       const requested = new Set(ids);

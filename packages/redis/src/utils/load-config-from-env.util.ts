@@ -1,6 +1,6 @@
-import { type RedisOptions } from "ioredis";
+import type { RedisOptions } from "ioredis";
 
-import { parseRedisUrl } from "../connection-options.js";
+import { parseRedisUrl } from "./parse-redis-url.util.js";
 
 /**
  * Loads Redis configuration from environment variables.

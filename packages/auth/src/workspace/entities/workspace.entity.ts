@@ -9,9 +9,9 @@ import {
 import { BaseEntity, SearchableProperty } from "@nest-boot/database";
 import { Field, HideField, ID, ObjectType } from "@nest-boot/graphql";
 
-import { workspaceScopePolicy } from "../../common/policies/workspace-scope.policy.js";
 import { generateUrlIdentifier } from "../../common/utils/generate-url-identifier.util.js";
-import { urlIdentifierCheckExpression } from "../../common/utils/url-identifier.util.js";
+import { urlIdentifierCheckExpression } from "../../common/utils/url-identifier-check-expression.util.js";
+// eslint-disable-next-line library-structure/no-runtime-cycle -- MikroORM resolves both sides of this bidirectional relation through deferred class callbacks.
 import { WorkspaceMember } from "./workspace-member.entity.js";
 
 /** Built-in Workspace entity with authentication persistence and access policies. */
@@ -23,8 +23,20 @@ import { WorkspaceMember } from "./workspace-member.entity.js";
       using: () => "true",
       roles: ["authenticated", "anonymous"],
     },
-    workspaceScopePolicy({ property: "id", command: "update" }),
-    workspaceScopePolicy({ property: "id", command: "delete" }),
+    {
+      command: "update",
+      roles: ["authenticated"],
+      using: ({ id }) =>
+        `"${id}" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid`,
+      check: ({ id }) =>
+        `"${id}" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid`,
+    },
+    {
+      command: "delete",
+      roles: ["authenticated"],
+      using: ({ id }) =>
+        `"${id}" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid`,
+    },
   ],
 })
 @Check<typeof Workspace>({

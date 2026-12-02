@@ -22,10 +22,8 @@ import {
 import type { Count } from "./objects/count.object.js";
 import type { ConnectionCountOptions } from "./types/connection-count-options.type.js";
 import { ConnectionClass } from "./types/index.js";
-import {
-  getConnectionMetadata,
-  getConnectionWhere,
-} from "./utils/connection-filters.js";
+import { getConnectionMetadata } from "./utils/get-connection-metadata.util.js";
+import { getConnectionWhere } from "./utils/get-connection-where.util.js";
 
 const COUNT_LIMIT = 10_000;
 

@@ -13,8 +13,8 @@ import { SystemAccount } from "../../src/api-key/entities/system-account.entity.
 import { SystemApiKey } from "../../src/api-key/objects/system-api-key.object.js";
 import { ApiKeyAuthenticationService } from "../../src/api-key/services/api-key-authentication.service.js";
 import { SystemApiKeyService } from "../../src/api-key/services/system-api-key.service.js";
-import { hashApiKey } from "../../src/api-key/utils/api-key-credential.util.js";
 import { getCurrentApiKey } from "../../src/api-key/utils/get-current-api-key.util.js";
+import { hashApiKey } from "../../src/api-key/utils/hash-api-key.util.js";
 import { getAuthAbility } from "../../src/common/utils/get-auth-ability.util.js";
 import { resolveRequestPermissions } from "../../src/common/utils/resolve-request-permissions.util.js";
 import { AuthMiddleware } from "../../src/core/auth.middleware.js";

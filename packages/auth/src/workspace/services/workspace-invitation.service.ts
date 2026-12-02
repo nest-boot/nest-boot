@@ -22,21 +22,19 @@ import {
 
 import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
 import { MODULE_OPTIONS_TOKEN } from "../../auth.module-definition.js";
+import { assertCanGrantPermissions } from "../../common/utils/assert-can-grant-permissions.util.js";
 import { authorize } from "../../common/utils/authorize.util.js";
 import { can } from "../../common/utils/can.util.js";
-import { assertCanGrantPermissions } from "../../common/utils/permission-grants.util.js";
 import { resolveAuthCatalog } from "../../common/utils/resolve-auth-catalog.util.js";
-import { resolveRolePermissions } from "../../common/utils/resolve-effective-permissions.util.js";
-import { runAuthQuery } from "../../common/utils/run-auth-query.js";
+import { resolveRolePermissions } from "../../common/utils/resolve-role-permissions.util.js";
+import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
 import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
 import type { AuthModuleRoles } from "../../core/types/auth-module-roles.type.js";
-import {
-  assertCurrentUser,
-  assertCurrentWorkspace,
-  assertUserSession,
-} from "../../core/utils/assert-current-identity.util.js";
-import { normalizeAuthRoles } from "../../core/utils/auth-role.util.js";
+import { assertCurrentUser } from "../../core/utils/assert-current-user.util.js";
+import { assertCurrentWorkspace } from "../../core/utils/assert-current-workspace.util.js";
+import { assertUserSession } from "../../core/utils/assert-user-session.util.js";
+import { normalizeAuthRoles } from "../../core/utils/normalize-auth-roles.util.js";
 import { DEFAULT_WORKSPACE_ROLE } from "../constants/workspace.constants.js";
 import { WorkspaceInvitationConnection } from "../dtos/workspace-invitation.connection.js";
 import { Workspace } from "../entities/workspace.entity.js";

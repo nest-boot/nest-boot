@@ -12,7 +12,7 @@ import { getAgentWorkspace } from '../utils/get-agent-workspace.util.js';
 const inputSchema = z.strictObject({
   name: z.string().trim().min(1).max(120).optional(),
   includeArchived: z.boolean().default(false),
-  includeDeleted: z.boolean().default(false),
+  includeTrashed: z.boolean().default(false),
 });
 
 @Can('read', Project)

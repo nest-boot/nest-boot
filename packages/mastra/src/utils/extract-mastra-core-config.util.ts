@@ -5,10 +5,8 @@ import { UNSUPPORTED_SERVER_KEYS } from "../mastra.constants.js";
 import type { MastraModuleOptions } from "../types/mastra-module-options.type.js";
 import { createDefaultMastraObservability } from "./create-default-mastra-observability.util.js";
 import { createDefaultMastraStorage } from "./create-default-mastra-storage.util.js";
-import {
-  normalizeMastraServerOptions,
-  normalizeMastraStudioOptions,
-} from "./normalize-mastra-options.util.js";
+import { normalizeMastraServerOptions } from "./normalize-mastra-server-options.util.js";
+import { normalizeMastraStudioOptions } from "./normalize-mastra-studio-options.util.js";
 import { resolveMastraControllerOptions } from "./resolve-mastra-controller-options.util.js";
 
 /**
