@@ -302,6 +302,7 @@ it("keeps the permanent key when promotion fails and rejects unstaged inputs ins
     const destination =
       "files/2026/12/02/019b7cd3-9dad-71d1-80b4-00c04fd430c8.txt";
     vi.spyOn(storage, PREPARE_FILE_UPLOAD).mockResolvedValueOnce({
+      id: "019b7cd3-9dad-71d1-80b4-00c04fd430c8",
       key: destination,
       size: 5,
       contentType: "text/plain",

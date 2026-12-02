@@ -140,7 +140,7 @@ describeIfS3Configured("FileModule - e2e", () => {
       em,
       new BaseFile(),
       Readable.from(["permanent report"]),
-      { contentType: "text/plain" },
+      { contentType: "text/plain", extension: "report.txt" },
     );
 
     const permanentKey = file.storageKey;
@@ -149,6 +149,7 @@ describeIfS3Configured("FileModule - e2e", () => {
       size: 16,
       status: FileStatus.READY,
     });
+    expect(permanentKey.endsWith(`/${file.id}.report.txt`)).toBe(true);
     expect(permanentKey).toMatch(/^files\/\d{4}\/\d{2}\/\d{2}\/.+\.txt$/);
     const stored = await client.send(
       new GetObjectCommand(object(permanentKey)),

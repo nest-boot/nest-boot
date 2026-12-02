@@ -1022,7 +1022,8 @@ export class FileStorageService {
       (stagedExtension && isValidPathSegment(stagedExtension)
         ? stagedExtension
         : resolveExternalExtension(contentType, fromKey));
-    const toKey = `${PERMANENT_DIRECTORY}/${formatUtcDate(new Date())}/${uuidv7()}.${resolvedExtension}`;
+    const id = uuidv7();
+    const toKey = `${PERMANENT_DIRECTORY}/${formatUtcDate(new Date())}/${id}.${resolvedExtension}`;
     const destination = this.objectKey(toKey);
     const copySource = `${this.bucket}/${encodeStoragePath(source)}`;
     const copyDisposition = resolveSafeContentDisposition(
@@ -1053,6 +1054,7 @@ export class FileStorageService {
       MetadataDirective: "REPLACE",
     });
     return {
+      id,
       key: toKey,
       contentType,
       size: sourceMetadata.ContentLength,

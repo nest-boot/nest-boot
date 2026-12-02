@@ -37,6 +37,7 @@ it("checks conditional create permissions against the inspected file before rese
     );
     const copy = vi.fn(() => Promise.resolve());
     const upload = {
+      id: "019b7cd3-9dad-71d1-80b4-00c04fd430c8",
       key: "files/2026/12/01/019b7cd3-9dad-71d1-80b4-00c04fd430c8.txt",
       size: 5,
       contentType: "text/plain",

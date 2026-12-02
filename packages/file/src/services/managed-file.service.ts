@@ -1,4 +1,4 @@
-import { basename, extname } from "node:path";
+import { basename } from "node:path";
 
 import { EntityManager, LockMode, ref, wrap } from "@mikro-orm/core";
 import { Inject, Injectable } from "@nestjs/common";
@@ -78,10 +78,9 @@ export class ManagedFileService {
       options,
       em.isInTransaction(),
     );
-    const name = basename(upload.key);
-    file.id = basename(name, extname(name));
+    file.id = upload.id;
     file.storageKey = upload.key;
-    file.filename ??= name;
+    file.filename ??= basename(upload.key);
     file.mimeType = upload.contentType;
     file.size = upload.size;
     if (authorizeCreate) {
