@@ -1,0 +1,120 @@
+import type { Ref } from "@mikro-orm/core";
+import {
+  AuthWorkspace,
+  AuthWorkspaceMember,
+  can,
+  type Workspace,
+  WorkspaceMember,
+} from "@nest-boot/auth";
+import {
+  Args,
+  ID,
+  Mutation,
+  Parent,
+  Query,
+  ResolveField,
+  Resolver,
+} from "@nest-boot/graphql";
+import { ParseUUIDPipe } from "@nestjs/common";
+
+import { CreateFileInput } from "../dtos/create-file.input.js";
+import { FileConnection } from "../dtos/file.connection.js";
+import { UpdateFileInput } from "../dtos/update-file.input.js";
+import { WorkspaceFileConnectionArgs } from "../dtos/workspace-file-connection.args.js";
+import { File } from "../entities/file.entity.js";
+import { FileService } from "../services/file.service.js";
+import { requireWorkspace } from "../utils/require-workspace.util.js";
+
+@Resolver(() => File)
+export class FileResolver {
+  constructor(private readonly fileService: FileService) {}
+
+  @Query(() => FileConnection)
+  async files(
+    @AuthWorkspace() workspace: Workspace | null,
+    @Args() args: WorkspaceFileConnectionArgs,
+  ) {
+    return await this.fileService.list(workspace, args);
+  }
+
+  @Query(() => File, { nullable: true })
+  async file(
+    @AuthWorkspace() workspace: Workspace | null,
+    @Args("id", { type: () => ID }, new ParseUUIDPipe())
+    id: string,
+  ) {
+    return await this.fileService.get(workspace, id);
+  }
+
+  @ResolveField(() => String)
+  async url(
+    @Parent() file: File,
+    @AuthWorkspace() workspace: Workspace | null,
+  ) {
+    return await this.fileService.signUrl(requireWorkspace(workspace).id, file);
+  }
+
+  @Mutation(() => File)
+  async createFile(
+    @AuthWorkspace() workspace: Workspace | null,
+    @Args("input") input: CreateFileInput,
+  ) {
+    return await this.fileService.create(workspace, input);
+  }
+
+  @Mutation(() => File)
+  async updateFile(
+    @AuthWorkspace() workspace: Workspace | null,
+    @Args("id", { type: () => ID }, new ParseUUIDPipe())
+    id: string,
+    @Args("input") input: UpdateFileInput,
+  ) {
+    return await this.fileService.update(workspace, id, input);
+  }
+
+  @Mutation(() => ID)
+  async deleteFile(
+    @AuthWorkspace() workspace: Workspace | null,
+    @Args("id", { type: () => ID }, new ParseUUIDPipe())
+    id: string,
+  ) {
+    return await this.fileService.delete(workspace, id);
+  }
+  @ResolveField(() => WorkspaceMember, { nullable: true })
+  async createdBy(
+    @Parent() entity: File,
+    @AuthWorkspace() workspace: Workspace | null,
+    @AuthWorkspaceMember() member: WorkspaceMember | null,
+  ) {
+    return await this.resolveActor(entity.createdBy, workspace, member);
+  }
+
+  @ResolveField(() => WorkspaceMember, { nullable: true })
+  async lastModifiedBy(
+    @Parent() entity: File,
+    @AuthWorkspace() workspace: Workspace | null,
+    @AuthWorkspaceMember() member: WorkspaceMember | null,
+  ) {
+    return await this.resolveActor(entity.lastModifiedBy, workspace, member);
+  }
+
+  private async resolveActor(
+    actor: Ref<WorkspaceMember> | null,
+    workspace: Workspace | null,
+    member: WorkspaceMember | null,
+  ) {
+    if (!actor || !workspace) {
+      return null;
+    }
+    if (actor.id === member?.id) {
+      return member;
+    }
+    if (!can("read", WorkspaceMember)) {
+      return null;
+    }
+    const target = await actor.load({ dataloader: true });
+    return target?.workspaceId === workspace.id && can("read", target)
+      ? target
+      : null;
+  }
+}

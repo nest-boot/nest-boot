@@ -1787,13 +1787,6 @@
       "checks": [],
       "triggers": [
         {
-          "name": "delete_file_references",
-          "timing": "after",
-          "events": ["delete"],
-          "forEach": "row",
-          "body": "delete from public.file_reference\n    where owner_type = tg_table_name\n      and owner_id = old.id\n      and workspace_id = old.workspace_id;\n    return old;"
-        },
-        {
           "name": "set_last_modified_by",
           "timing": "before",
           "events": ["insert", "update"],
@@ -2266,23 +2259,6 @@
           "enumItems": [],
           "mappedType": "uuid"
         },
-        "deleted_at": {
-          "name": "deleted_at",
-          "type": "timestamptz(6)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "unique": false,
-          "length": 6,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "datetime"
-        },
         "filename": {
           "name": "filename",
           "type": "text",
@@ -2385,6 +2361,23 @@
           "enumItems": [],
           "mappedType": "integer"
         },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "'pending'",
+          "comment": null,
+          "collation": null,
+          "enumItems": ["pending", "ready", "deleting"],
+          "mappedType": "enum"
+        },
         "storage_key": {
           "name": "storage_key",
           "type": "text",
@@ -2426,11 +2419,11 @@
           "autoincrement": false,
           "primary": false,
           "nullable": true,
-          "unique": false,
+          "unique": true,
           "length": null,
           "precision": null,
           "scale": null,
-          "default": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
           "comment": null,
           "collation": null,
           "enumItems": [],
@@ -2445,7 +2438,7 @@
           "keyName": "file_id_index",
           "primary": false,
           "unique": false,
-          "where": "(\"workspace_id\" is null or \"deleted_at\" is not null)"
+          "where": "(\"workspace_id\" is null or \"status\" != 'ready')"
         },
         {
           "columnNames": ["id"],
@@ -2470,18 +2463,25 @@
           "keyName": "file_workspace_id_created_at_index",
           "primary": false,
           "unique": false
+        },
+        {
+          "columnNames": ["workspace_id", "id"],
+          "composite": true,
+          "constraint": true,
+          "keyName": "file_workspace_id_id_unique",
+          "primary": false,
+          "unique": true
         }
       ],
-      "checks": [],
-      "triggers": [
+      "checks": [
         {
-          "name": "guard_file_deletion",
-          "timing": "before",
-          "events": ["update"],
-          "forEach": "row",
-          "body": "if new.deleted_at is null then\n        raise exception 'Cannot restore a file pending deletion' using errcode = 'check_violation';\n      end if;\n      if exists (select 1 from public.file_reference where file_id = old.id) then\n        raise exception 'Cannot delete a referenced file' using errcode = 'foreign_key_violation';\n      end if;\n      return new;",
-          "when": "((old.deleted_at IS NULL) <> (new.deleted_at IS NULL))"
-        },
+          "name": "file_status_check",
+          "expression": "\"status\" in ('pending', 'ready', 'deleting')",
+          "definition": "check (\"status\" in ('pending', 'ready', 'deleting'))",
+          "columnName": "status"
+        }
+      ],
+      "triggers": [
         {
           "name": "set_last_modified_by",
           "timing": "before",
@@ -2495,6 +2495,13 @@
           "events": ["update"],
           "forEach": "row",
           "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+        },
+        {
+          "name": "set_workspace",
+          "timing": "before",
+          "events": ["insert"],
+          "forEach": "row",
+          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
         }
       ],
       "foreignKeys": {
@@ -2534,11 +2541,19 @@
           "check": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid"
         },
         {
-          "name": "file_delete_pending_only",
+          "name": "file_delete_worker_only",
           "command": "delete",
           "type": "restrictive",
           "roles": ["authenticated"],
-          "using": "deleted_at is not null"
+          "using": "false"
+        },
+        {
+          "name": "file_update_active_only",
+          "command": "update",
+          "type": "restrictive",
+          "roles": ["authenticated"],
+          "using": "status <> 'deleting'",
+          "check": "true"
         }
       ],
       "rlsEnabled": true
@@ -2598,6 +2613,24 @@
           "enumItems": [],
           "mappedType": "uuid"
         },
+        "owner_comment_id": {
+          "name": "owner_comment_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid",
+          "generated": "(case when owner_type = 'comment' then owner_id else null end) stored"
+        },
         "owner_id": {
           "name": "owner_id",
           "type": "uuid",
@@ -2615,22 +2648,40 @@
           "enumItems": [],
           "mappedType": "uuid"
         },
-        "owner_type": {
-          "name": "owner_type",
-          "type": "varchar(255)",
+        "owner_issue_id": {
+          "name": "owner_issue_id",
+          "type": "uuid",
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
-          "nullable": false,
-          "unique": true,
-          "length": 255,
+          "nullable": true,
+          "unique": false,
+          "length": null,
           "precision": null,
           "scale": null,
           "default": null,
           "comment": null,
           "collation": null,
           "enumItems": [],
-          "mappedType": "string"
+          "mappedType": "uuid",
+          "generated": "(case when owner_type = 'issue' then owner_id else null end) stored"
+        },
+        "owner_type": {
+          "name": "owner_type",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": true,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
         },
         "updated_at": {
           "name": "updated_at",
@@ -2669,6 +2720,22 @@
       },
       "indexes": [
         {
+          "columnNames": ["owner_comment_id"],
+          "composite": false,
+          "constraint": false,
+          "keyName": "file_reference_owner_comment_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": ["owner_issue_id"],
+          "composite": false,
+          "constraint": false,
+          "keyName": "file_reference_owner_issue_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
           "columnNames": ["owner_type", "owner_id", "file_id"],
           "composite": true,
           "constraint": true,
@@ -2703,10 +2770,9 @@
       ],
       "checks": [
         {
-          "name": "file_reference_owner_type_owner_id_check",
-          "expression": "owner_type in ('issue', 'comment')",
-          "definition": "check (owner_type in ('issue', 'comment'))",
-          "columnName": "owner_type"
+          "name": "file_reference_owner_type_check",
+          "expression": "owner_type in ('comment', 'issue')",
+          "definition": "check (owner_type in ('comment', 'issue'))"
         }
       ],
       "triggers": [
@@ -2732,7 +2798,23 @@
           "localTableName": "public.file_reference",
           "referencedColumnNames": ["id"],
           "referencedTableName": "public.file",
-          "deferMode": "deferred"
+          "deleteRule": "cascade"
+        },
+        "file_reference_owner_comment_id_foreign": {
+          "columnNames": ["owner_comment_id"],
+          "constraintName": "file_reference_owner_comment_id_foreign",
+          "localTableName": "public.file_reference",
+          "referencedColumnNames": ["id"],
+          "referencedTableName": "public.comment",
+          "deleteRule": "cascade"
+        },
+        "file_reference_owner_issue_id_foreign": {
+          "columnNames": ["owner_issue_id"],
+          "constraintName": "file_reference_owner_issue_id_foreign",
+          "localTableName": "public.file_reference",
+          "referencedColumnNames": ["id"],
+          "referencedTableName": "public.issue",
+          "deleteRule": "cascade"
         },
         "file_reference_workspace_id_foreign": {
           "columnNames": ["workspace_id"],
@@ -2759,7 +2841,7 @@
           "type": "restrictive",
           "roles": ["authenticated"],
           "using": "true",
-          "check": "exists (\n  select 1 from public.file\n  where file.id = file_reference.file_id\n    and file.deleted_at is null\n    and file.workspace_id = file_reference.workspace_id\n  for share of file\n) and (\n  (owner_type = 'issue' and exists (\n    select 1 from public.issue\n    where issue.id = file_reference.owner_id and issue.workspace_id = file_reference.workspace_id\n  )) or\n  (owner_type = 'comment' and exists (\n    select 1 from public.comment\n    where comment.id = file_reference.owner_id and comment.workspace_id = file_reference.workspace_id\n  ))\n)"
+          "check": "exists (\n          select 1 from public.file\n          where file.id = file_reference.file_id and file.status = 'ready'\n            and file.workspace_id = file_reference.workspace_id\n          for share of file\n        ) and ((owner_type = 'comment' and exists (\n    select 1 from public.\"comment\" as target\n    where target.id = file_reference.owner_id and target.workspace_id = file_reference.workspace_id\n  )) or (owner_type = 'issue' and exists (\n    select 1 from public.\"issue\" as target\n    where target.id = file_reference.owner_id and target.workspace_id = file_reference.workspace_id\n  )))"
         }
       ],
       "rlsEnabled": true
@@ -3186,13 +3268,6 @@
         }
       ],
       "triggers": [
-        {
-          "name": "delete_file_references",
-          "timing": "after",
-          "events": ["delete"],
-          "forEach": "row",
-          "body": "delete from public.file_reference\n    where owner_type = tg_table_name\n      and owner_id = old.id\n      and workspace_id = old.workspace_id;\n    return old;"
-        },
         {
           "name": "set_archived_by",
           "timing": "before",

@@ -1,11 +1,11 @@
 /**
- * Validates class decorators passed to a dynamic storage controller.
+ * Validates class decorators for storage controllers and resolvers.
  * @param decorators - Candidate class decorator array.
- * @param label - Controller label used in error messages.
+ * @param label - Configuration label used in error messages.
  */
 export function assertClassDecorators(
   decorators: ClassDecorator[],
-  label: "download" | "upload",
+  label: "download" | "upload" | "GraphQL",
 ): void {
   if (
     !Array.isArray(decorators) ||

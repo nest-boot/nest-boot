@@ -86,7 +86,7 @@ test("manages labels, comments, and skills in the selected workspace", async ({
   );
 });
 
-test("uploads images and manages unused workspace files", async ({ page }) => {
+test("deletes used and unused workspace files", async ({ page }) => {
   test.skip(
     !process.env.STORAGE_ENDPOINT_URL,
     "Requires an S3-compatible endpoint and its test bucket.",
@@ -120,6 +120,7 @@ test("uploads images and manages unused workspace files", async ({ page }) => {
     page.getByRole("heading", { name: "Attachments" }),
   ).toBeVisible();
 
+  const issueUrl = page.url();
   await page.goto(`/workspaces/${workspace.slug}/files`);
   await expect(page.getByText(/image\/png.*In use/)).toBeVisible();
   await page.getByRole("button", { name: "Upload file" }).click();
@@ -137,6 +138,19 @@ test("uploads images and manages unused workspace files", async ({ page }) => {
     .getByRole("button", { name: "Delete", exact: true })
     .click();
   await expect(unused).toHaveCount(0);
+
+  const used = page.getByRole("listitem").filter({ hasText: "In use" });
+  await used.getByRole("button", { name: "Delete", exact: true }).click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toContainText("Issues and comments that use this file");
+  await dialog.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(used).toHaveCount(0);
+  const missing = page.waitForResponse(
+    (res) => new URL(res.url()).pathname === "/api/downloads/404",
+  );
+  await page.goto(issueUrl);
+  expect((await missing).status()).toBe(404);
+  await expect(embedded).toHaveAttribute("src", "/api/downloads/404");
 });
 
 test("submits a workspace file with the staged upload URL", async ({

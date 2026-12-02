@@ -1,6 +1,6 @@
-import type { Options } from "@mikro-orm/core";
+import type { DatabaseFeatureOptions } from "./database-feature-options.interface.js";
 
 /** Resolves a feature's entities after its configuration dependencies are ready. */
 export interface DatabaseEntityLoader {
-  load(): Options["entities"] | Promise<Options["entities"]>;
+  load(): ReturnType<DatabaseFeatureOptions["useFactory"]>;
 }

@@ -50,7 +50,11 @@ import type { StorageTemporaryFileUploadUrl } from "../interfaces/storage-tempor
 import type { StorageUploadFileFromUrlOptions } from "../interfaces/storage-upload-file-from-url-options.interface.js";
 import type { StorageUploadFileOptions } from "../interfaces/storage-upload-file-options.interface.js";
 import type { StorageUploadLimit } from "../interfaces/storage-upload-limit.interface.js";
-import { RESOLVE_FILE_DOWNLOAD_URL } from "../storage.constants.js";
+import {
+  MISSING_FILE_DOWNLOAD_SEGMENT,
+  RESOLVE_FILE_DOWNLOAD_URL,
+  UPLOAD_MANAGED_FILE,
+} from "../storage.constants.js";
 import { MODULE_OPTIONS_TOKEN } from "../storage.module-definition.js";
 import { DEFAULT_STORAGE_UPLOAD_LIMITS } from "../storage-upload-limits.constants.js";
 import type { StorageFileData } from "../types/storage-file-data.type.js";
@@ -608,6 +612,21 @@ export class StorageService {
     url: string,
     options: StorageUploadFileFromUrlOptions = {},
   ): Promise<string> {
+    return await this[UPLOAD_MANAGED_FILE](url, options);
+  }
+
+  /**
+   * Copies a validated source after the managed file record has been committed.
+   * @param url - Source URL to fetch or promote.
+   * @param options - Upload validation and timeout options.
+   * @param beforeWrite - Callback receiving the validated destination and content type.
+   * @returns Permanent storage key.
+   */
+  async [UPLOAD_MANAGED_FILE](
+    url: string,
+    options: StorageUploadFileFromUrlOptions,
+    beforeWrite?: (key: string, contentType: string) => Promise<void>,
+  ): Promise<string> {
     if (typeof url !== "string" || !url.trim()) {
       throw new BadRequestException("Invalid file source URL");
     }
@@ -640,6 +659,7 @@ export class StorageService {
             options,
             explicitExtension,
             abortSignal,
+            beforeWrite,
           );
         }
 
@@ -685,6 +705,8 @@ export class StorageService {
           );
           const nonEmptyStream = await ensureNonEmptyStream(fetched.stream);
           const key = `${PERMANENT_DIRECTORY}/${formatUtcDate(new Date())}/${uuidv7()}.${extension}`;
+          await beforeWrite?.(key, contentType);
+          abortSignal.throwIfAborted();
           await this.putObjectStream(
             key,
             nonEmptyStream,
@@ -786,6 +808,13 @@ export class StorageService {
     );
     const query = new URLSearchParams({ token });
     return `${this.downloadOrigin}${this.downloadRoutePrefix()}${encodeStoragePath(key)}?${query.toString()}`;
+  }
+
+  /**
+   * @returns Unsigned download URL that responds with an empty HTTP 404.
+   */
+  get missingFileDownloadUrl(): string {
+    return `${this.downloadOrigin}${this.downloadRoutePrefix()}${MISSING_FILE_DOWNLOAD_SEGMENT}`;
   }
 
   /**
@@ -1115,6 +1144,7 @@ export class StorageService {
     > = {},
     explicitExtension?: string,
     abortSignal?: AbortSignal,
+    beforeWrite?: (key: string, contentType: string) => Promise<void>,
   ): Promise<string> {
     const fromKey = sourceMatch.key;
     const source = this.objectKey(fromKey);
@@ -1181,6 +1211,8 @@ export class StorageService {
       sourceMetadata.ContentDisposition,
     );
 
+    await beforeWrite?.(toKey, contentType);
+    abortSignal?.throwIfAborted();
     await this.internalClient.send(
       new CopyObjectCommand({
         Bucket: this.internalClientBucket,

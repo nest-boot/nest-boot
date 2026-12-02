@@ -11,7 +11,6 @@ import { MailerModule } from '@nest-boot/mailer';
 import { MetricsModule } from '@nest-boot/metrics';
 import { QueueModule } from '@nest-boot/queue';
 import { RequestContextModule } from '@nest-boot/request-context';
-import { StorageGraphQLModule } from '@nest-boot/storage-graphql';
 import { Global, Module } from '@nestjs/common';
 
 import { AuthDynamicModule } from './modules/auth.module.js';
@@ -22,10 +21,13 @@ import { LoggerDynamicModule } from './modules/logger.module.js';
 import { MastraDynamicModule } from './modules/mastra.module.js';
 import { ScheduleDynamicModule } from './modules/schedule.module.js';
 import { StorageDynamicModule } from './modules/storage.module.js';
+import { FileMarkdownService } from './services/file-markdown.service.js';
 
 /** 服务端公共基础设施模块。 */
 @Global()
 @Module({
+  providers: [FileMarkdownService],
+  exports: [FileMarkdownService],
   imports: [
     CommandModule,
     RequestContextModule,
@@ -48,7 +50,6 @@ import { StorageDynamicModule } from './modules/storage.module.js';
     JwtModule,
     MastraDynamicModule,
     StorageDynamicModule,
-    StorageGraphQLModule,
   ],
 })
 export class CommonModule {}

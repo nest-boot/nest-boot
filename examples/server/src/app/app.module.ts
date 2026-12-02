@@ -5,7 +5,6 @@ import { APP_GUARD } from '@nestjs/core';
 import { AgentModule } from '@/app/agent/agent.module.js';
 import { CommentModule } from '@/app/comment/comment.module.js';
 import { CommonModule } from '@/app/common/common.module.js';
-import { FileModule } from '@/app/file/file.module.js';
 import { IssueModule } from '@/app/issue/issue.module.js';
 import { IssueLabelModule } from '@/app/issue-label/issue-label.module.js';
 import { ProjectModule } from '@/app/project/project.module.js';
@@ -14,7 +13,6 @@ import { ProjectModule } from '@/app/project/project.module.js';
 @Module({
   imports: [
     CommonModule,
-    FileModule,
     ProjectModule,
     IssueModule,
     IssueLabelModule,

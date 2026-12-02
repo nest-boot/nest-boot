@@ -156,13 +156,7 @@ const permanentKey = await storage.uploadFile(pdfStream, {
 
 ### GraphQL 集成
 
-安装 `@nest-boot/storage-graphql` 并导入 `StorageGraphQLModule`（也可通过
-`StorageGraphQLModule.forRoot({ decorators })` 或 `forRootAsync(...)`
-附加类装饰器）：
-
-```bash
-pnpm add @nest-boot/storage-graphql @nest-boot/graphql
-```
+应用导入 `GraphQLModule` 后，`StorageModule` 会提供以下 mutation。单独注册 `StorageModule` 不会创建 GraphQL HTTP 端点。可在 `forRoot` 或 `forRootAsync` 返回的存储配置中设置 `graphql.decorators`，为上传 resolver 添加类装饰器。
 
 ```graphql
 mutation CreateTemporaryFileUploads($input: [TemporaryFileUploadInput!]!) {

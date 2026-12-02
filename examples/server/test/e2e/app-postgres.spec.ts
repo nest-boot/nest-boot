@@ -4727,7 +4727,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
 
       const fileId = uuidv7();
       await migrationOrm.em.execute(
-        "insert into file (id, workspace_id, filename, mime_type, size, storage_key) values (?, ?, 'note.txt', 'text/plain', 1, ?)",
+        "insert into file (id, workspace_id, status, filename, mime_type, size, storage_key) values (?, ?, 'ready', 'note.txt', 'text/plain', 1, ?)",
         [fileId, workspace.id, fileId],
       );
       const attach = {
@@ -4740,7 +4740,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
         ],
       };
       const mark = {
-        text: 'update file set deleted_at = now() where id = $1',
+        text: "update file set status = 'deleting' where id = $1",
         values: [fileId],
       };
       const referenceFirst = firstWrite === 'reference';
@@ -4764,11 +4764,11 @@ describe('Server application PostgreSQL integration (e2e)', () => {
         );
         await first.query(referenceFirst ? attach : mark);
         await Promise.all([
-          expect(
-            second.query(referenceFirst ? mark : attach),
-          ).rejects.toMatchObject({
-            code: referenceFirst ? '23503' : '42501',
-          }),
+          referenceFirst
+            ? second.query(mark)
+            : expect(second.query(attach)).rejects.toMatchObject({
+                code: '42501',
+              }),
           (async () => {
             await expect
               .poll(async () => {
@@ -4784,20 +4784,21 @@ describe('Server application PostgreSQL integration (e2e)', () => {
             await first.query('commit');
           })(),
         ]);
-        if (!referenceFirst) {
-          await expect(
-            first.query('update file set deleted_at = null where id = $1', [
-              fileId,
-            ]),
-          ).rejects.toMatchObject({ code: '23514' });
-        }
-        const { rows } = await first.query(
-          'select deleted_at is not null as pending, exists (select 1 from file_reference where file_id = $1) as used from file where id = $1',
+        await second.query(referenceFirst ? 'commit' : 'rollback');
+        const restore = await first.query(
+          "update file set status = 'ready' where id = $1",
           [fileId],
         );
-        expect(rows).toEqual([
-          { pending: !referenceFirst, used: referenceFirst },
+        expect(restore.rowCount).toBe(0);
+        const hardDelete = await first.query('delete from file where id = $1', [
+          fileId,
         ]);
+        expect(hardDelete.rowCount).toBe(0);
+        const { rows } = await first.query(
+          "select status = 'deleting' as pending, exists (select 1 from file_reference where file_id = $1) as used from file where id = $1",
+          [fileId],
+        );
+        expect(rows).toEqual([{ pending: true, used: referenceFirst }]);
       } finally {
         await Promise.all([first.end(), second.end()]);
         await migrationOrm.em.execute('delete from workspace where id = ?', [
@@ -4809,6 +4810,83 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       }
     },
   );
+
+  it('retains and eventually removes the destination when an issue write rolls back after copying', async () => {
+    const owner = await createAuthenticatedUser('Pending attachment');
+    const workspace = await createWorkspace(
+      owner,
+      'Failed attachment transaction',
+    );
+    const scope = { cookies: owner.cookies, workspaceId: workspace.id };
+    const [state] = await workspaceStates(scope);
+    const upload = await gql(
+      'mutation { createTemporaryFileUploads(input: [{name: "rollback.png", mimeType: "image/png", fileSize: 1}]) { resourceUrl fields { name value } } }',
+      scope,
+    );
+    expectNoGraphQLErrors(upload);
+    const [staged] = upload.body.data.createTemporaryFileUploads as {
+      resourceUrl: string;
+      fields: { name: string; value: string }[];
+    }[];
+    const path = new URL(staged.resourceUrl).pathname;
+    imageFixtures.set(path, Buffer.from('x'));
+    temporaryImageTokens.set(
+      path,
+      staged.fields.find(
+        (field) => field.name === 'x-amz-meta-storage-upload-token',
+      )?.value ?? '',
+    );
+    const rejected = await gql(
+      'mutation ($input: CreateIssueInput!) { createIssue(input: $input) { id } }',
+      {
+        ...scope,
+        variables: {
+          input: {
+            title: 'Rejected attachment',
+            stateId: state.id,
+            priority: 0,
+            description: `![file](${staged.resourceUrl})`,
+            customFields: [{ key: 'undefined_field', value: 'test' }],
+          },
+        },
+      },
+    );
+    expect(rejected.body.errors).toHaveLength(1);
+    const pending = await migrationOrm.em.execute<
+      { id: string; storage_key: string }[]
+    >(
+      "select id, storage_key from file where workspace_id = ? and status = 'pending'",
+      [workspace.id],
+    );
+    expect(pending).toHaveLength(1);
+    const [file] = pending;
+    expect(imageFixtures.has(`/example-uploads/${file.storage_key}`)).toBe(
+      true,
+    );
+    const hidden = await gql('query ($id:ID!) {file(id:$id){id}}', {
+      ...scope,
+      variables: { id: file.id },
+    });
+    expectNoGraphQLErrors(hidden);
+    expect(hidden.body.data.file).toBeNull();
+    await runRetentionSchedules(['FileRetentionScheduler.purgeDeletedFiles']);
+    expect(imageFixtures.has(`/example-uploads/${file.storage_key}`)).toBe(
+      true,
+    );
+    await migrationOrm.em.execute(
+      "update file set created_at = now() - interval '25 hours' where id = ?",
+      [file.id],
+    );
+    await runRetentionSchedules(['FileRetentionScheduler.purgeDeletedFiles']);
+    expect(imageFixtures.has(`/example-uploads/${file.storage_key}`)).toBe(
+      false,
+    );
+    expect(
+      await migrationOrm.em.execute('select id from file where id = ?', [
+        file.id,
+      ]),
+    ).toEqual([]);
+  });
 
   it('signs issue and comment Markdown on GraphQL reads and stores stable addresses after edits', async () => {
     const owner = await createAuthenticatedUser('Issue image reader');
@@ -4934,14 +5012,6 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       alt: 'Screenshot',
     });
     const deleteMutation = 'mutation ($id: ID!) { deleteFile(id: $id) }';
-    const inUse = await gql(deleteMutation, {
-      ...scope,
-      variables: { id: fileId.toUpperCase() },
-    });
-    expect(inUse.body.errors[0].extensions.code).toBe('CONFLICT');
-    await expect(
-      migrationOrm.em.execute('delete from file where id = ?', [fileId]),
-    ).rejects.toMatchObject({ code: '23503' });
     const notes = Buffer.from('project note');
     const notesPath = new URL(textUpload.resourceUrl).pathname;
     const notesProof = textUpload.fields.find(
@@ -5006,12 +5076,15 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     );
     blockedFileDeletes.add(notesStoragePath);
     try {
-      expectGraphQLError(
-        await gql(deleteMutation, {
-          ...scope,
-          variables: { id: standaloneId },
-        }),
-      );
+      const deletion = await gql(deleteMutation, {
+        ...scope,
+        variables: { id: standaloneId },
+      });
+      expectNoGraphQLErrors(deletion);
+      expect(deletion.body.data.deleteFile).toBe(standaloneId);
+      await expect(
+        runRetentionSchedules(['FileRetentionScheduler.purgeDeletedFiles']),
+      ).rejects.toThrow('Could not clean up deleted files');
     } finally {
       blockedFileDeletes.delete(notesStoragePath);
     }
@@ -5039,7 +5112,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     const notesKey = notesStoragePath.replace('/example-uploads/', '');
     expect(
       await migrationOrm.em.execute(
-        'select 1 from file where storage_key = ? and deleted_at is not null',
+        "select 1 from file where storage_key = ? and status = 'deleting'",
         [notesKey],
       ),
     ).toHaveLength(1);
@@ -5335,35 +5408,35 @@ describe('Server application PostgreSQL integration (e2e)', () => {
         variables: { id: otherFileId },
       }),
     );
-    for (const invalidImage of [signedBody, description]) {
-      const invalid = await gql(createIssueMutation, {
+    const placeholder = '![Screenshot](/api/downloads/404)\n';
+    for (const foreignImage of [signedBody, description]) {
+      const copied = await gql(createIssueMutation, {
         ...otherScope,
         variables: {
           input: {
             title: 'Foreign image',
             stateId: otherState.id,
             priority: 0,
-            description: invalidImage,
+            description: foreignImage,
           },
         },
       });
-      expect(invalid.body.errors[0].extensions.code).toBe('BAD_REQUEST');
+      expectNoGraphQLErrors(copied);
+      expect(copied.body.data.createIssue.description).toBe(placeholder);
     }
-    const saved = await gql(
-      `mutation ($issueId: ID!, $commentId: ID!, $issue: UpdateIssueInput!, $comment: UpdateCommentInput!) {
+    const updateDrafts = `mutation ($issueId: ID!, $commentId: ID!, $issue: UpdateIssueInput!, $comment: UpdateCommentInput!) {
         updateIssue(id: $issueId, input: $issue) { id }
         updateComment(id: $commentId, input: $comment) { id }
-      }`,
-      {
-        ...scope,
-        variables: {
-          issueId,
-          commentId,
-          issue: { description: signedDescription },
-          comment: { body: signedBody },
-        },
+      }`;
+    const saved = await gql(updateDrafts, {
+      ...scope,
+      variables: {
+        issueId,
+        commentId,
+        issue: { description: signedDescription },
+        comment: { body: signedBody },
       },
-    );
+    });
     expectNoGraphQLErrors(saved);
     expect(
       await migrationOrm.em.execute(
@@ -5377,17 +5450,20 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       ]),
     ).toEqual([{ body: description }]);
     expectNoGraphQLErrors(
-      await gql(
-        `mutation ($issueId: ID!, $commentId: ID!) {
-        updateIssue(id: $issueId, input: { description: null }) { id }
-        deleteComment(id: $commentId)
-      }`,
-        { ...scope, variables: { issueId, commentId } },
-      ),
+      await gql(deleteMutation, {
+        ...scope,
+        variables: { id: fileId.toUpperCase() },
+      }),
     );
-    expectNoGraphQLErrors(
-      await gql(deleteMutation, { ...scope, variables: { id: fileId } }),
+    const missingImage = await gql(
+      'query ($issueId: ID!, $commentId: ID!) { issue(id: $issueId) { description files(first: 1) { edges { node { id } } } } comment(id: $commentId) { body files(first: 1) { edges { node { id } } } } }',
+      { ...scope, variables: ownerIds },
     );
+    expectNoGraphQLErrors(missingImage);
+    expect(missingImage.body.data).toEqual({
+      issue: { description: placeholder, files: { edges: [] } },
+      comment: { body: placeholder, files: { edges: [] } },
+    });
     const missingFile = await gql(fileQuery, {
       ...scope,
       variables: { id: fileId },
@@ -5398,6 +5474,34 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       .get(downloadPath)
       .query({ token: sessionToken })
       .expect(302);
+    const remainingReferences = () =>
+      migrationOrm.em.execute(
+        'select id from file_reference where file_id = ?',
+        [fileId],
+      );
+    expect(await remainingReferences()).toHaveLength(2);
+    expect((await fetch(redirect.headers.location)).status).toBe(200);
+
+    const edited = 'Edited while the image was being deleted.\n\n';
+    const savedDrafts = await gql(updateDrafts, {
+      ...scope,
+      variables: {
+        ...ownerIds,
+        issue: { description: edited + signedDescription },
+        comment: { body: edited + signedBody },
+      },
+    });
+    expectNoGraphQLErrors(savedDrafts);
+    expect(
+      await migrationOrm.em.execute(
+        'select i.description, c.body from issue i join comment c on c.issue_id = i.id where i.id = ? and c.id = ?',
+        [issueId, commentId],
+      ),
+    ).toEqual([
+      { description: edited + placeholder, body: edited + placeholder },
+    ]);
+    await runRetentionSchedules(['FileRetentionScheduler.purgeDeletedFiles']);
+    expect(await remainingReferences()).toHaveLength(0);
     expect((await fetch(redirect.headers.location)).status).toBe(404);
 
     const workspaceFile = await gql(
@@ -5439,10 +5543,10 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expect(imageFixtures.has(workspaceFilePath)).toBe(true);
     expect(
       await migrationOrm.em.execute(
-        'select workspace_id, deleted_at from file where storage_key = ?',
+        'select workspace_id, status from file where storage_key = ?',
         [workspaceFileKey],
       ),
-    ).toEqual([{ workspace_id: null, deleted_at: null }]);
+    ).toEqual([{ workspace_id: null, status: 'ready' }]);
     expect(
       await scopedEm.execute('select id from file where storage_key = ?', [
         workspaceFileKey,

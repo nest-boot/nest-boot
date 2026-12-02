@@ -1,16 +1,16 @@
-import type { Options } from "@mikro-orm/core";
 import { Inject, Injectable, type Type } from "@nestjs/common";
 import { DiscoveryService, ModuleRef } from "@nestjs/core";
 
 import { DATABASE_FEATURE_ENTITIES } from "./database-entities.module.js";
 import type { DatabaseEntityLoader } from "./interfaces/database-entity-loader.interface.js";
+import type { DatabaseEntityMapping } from "./interfaces/database-entity-mapping.interface.js";
 
 /** Collects module-local registrations before the root ORM discovers metadata. */
 @Injectable()
 export class DatabaseEntityRegistry {
   private readonly registrations = new Map<
     string,
-    Promise<NonNullable<Options["entities"]>>
+    Promise<DatabaseEntityMapping[]>
   >();
 
   constructor(
@@ -21,11 +21,9 @@ export class DatabaseEntityRegistry {
   /**
    * Resolves each feature factory once per application and connection.
    * @param contextName - Target database connection.
-   * @returns Deduplicated entities contributed by imported feature modules.
+   * @returns Entity mappings contributed by imported feature modules.
    */
-  getEntities(
-    contextName = "default",
-  ): Promise<NonNullable<Options["entities"]>> {
+  getMappings(contextName = "default"): Promise<DatabaseEntityMapping[]> {
     let pending = this.registrations.get(contextName);
     if (!pending) {
       pending = this.collect(contextName);
@@ -34,10 +32,8 @@ export class DatabaseEntityRegistry {
     return pending;
   }
 
-  private async collect(
-    contextName: string,
-  ): Promise<NonNullable<Options["entities"]>> {
-    const entities: NonNullable<Options["entities"]> = [];
+  private async collect(contextName: string): Promise<DatabaseEntityMapping[]> {
+    const mappings: DatabaseEntityMapping[] = [];
     for (const provider of this.discoveryService.getProviders()) {
       if (provider.token !== DATABASE_FEATURE_ENTITIES) {
         continue;
@@ -52,8 +48,11 @@ export class DatabaseEntityRegistry {
       const moduleRef = provider.host?.providers.get(ModuleRef)
         ?.instance as ModuleRef;
       const loader = await moduleRef.create(registration.loader);
-      entities.push(...((await loader.load()) ?? []));
+      const result = await loader.load();
+      if (result) {
+        mappings.push(Array.isArray(result) ? { entities: result } : result);
+      }
     }
-    return [...new Set(entities)];
+    return mappings;
   }
 }

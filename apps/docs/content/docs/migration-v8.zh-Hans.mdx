@@ -105,7 +105,7 @@ exports 只提供 `import` 入口，不再提供 CommonJS `require` 入口。
   `@mikro-orm/sql` 和 `@mikro-orm/sqlite`）导入 SQL 类型与驱动。
 - 将 `@nest-boot/file-upload`、`@nest-boot/staged-upload` 与
   `@nest-boot/staged-upload-graphql` 统一迁移到 `@nest-boot/storage`
-  （`StorageService`）和 `@nest-boot/storage-graphql`（`StorageGraphQLModule`）。
+  （`StorageModule` 和 `StorageService`），其中包含临时上传 mutation。
   上传限制改为在 `StorageModule.forRoot({ upload })` 中配置，服务注入统一改为
   `StorageService`，移除任意 `key` 写入与旧 `persist()` 并改用自动管理固定 `tmp/` 与
   `files/YYYY/MM/DD/` 目录的 `createTemporaryFileUploadUrl()`、

@@ -1,10 +1,8 @@
 import { Can } from '@nest-boot/auth';
 import { BaseTool } from '@nest-boot/mastra';
+import { File, FileService } from '@nest-boot/storage';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-
-import { File } from '@/app/file/entities/file.entity.js';
-import { FileService } from '@/app/file/services/file.service.js';
 
 import { fileToolResultSchema } from '../schemas/file-tool-result.schema.js';
 import { toolPaginationSchema } from '../schemas/tool-pagination.schema.js';

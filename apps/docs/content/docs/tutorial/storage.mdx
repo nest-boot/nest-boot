@@ -157,13 +157,7 @@ Set `upload.enabled: true` to mount `POST /uploads` (customizable via
 
 ### GraphQL Integration
 
-Install `@nest-boot/storage-graphql` and import `StorageGraphQLModule` alongside
-`GraphQLModule` (or call `StorageGraphQLModule.forRoot({ decorators })` /
-`StorageGraphQLModule.forRootAsync(...)` to attach class decorators):
-
-```bash
-pnpm add @nest-boot/storage-graphql @nest-boot/graphql
-```
+Import `GraphQLModule` in the application to expose the upload mutation provided by `StorageModule`. Importing Storage alone does not mount a GraphQL endpoint. Set `graphql.decorators` in the storage options passed to `forRoot` or returned by the `forRootAsync` factory to decorate the upload resolver.
 
 ```graphql
 mutation CreateTemporaryFileUploads($input: [TemporaryFileUploadInput!]!) {

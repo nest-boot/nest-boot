@@ -1,7 +1,10 @@
 export type { StorageFileData } from "../types/storage-file-data.type.js";
+export type { FileReferenceOwner } from "./file-reference-owner.interface.js";
 export type { StorageCreateFileDownloadUrlOptions } from "./storage-create-file-download-url-options.interface.js";
 export * from "./storage-download-options.interface.js";
+export type { StorageEntities } from "./storage-entities.interface.js";
 export type { StorageFileStat } from "./storage-file-stat.interface.js";
+export type { StorageGraphQLOptions } from "./storage-graphql-options.interface.js";
 export * from "./storage-module-options.interface.js";
 export type { StorageReadFileOptions } from "./storage-read-file-options.interface.js";
 export type { StorageReadStreamOptions } from "./storage-read-stream-options.interface.js";

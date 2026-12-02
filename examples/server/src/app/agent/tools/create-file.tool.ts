@@ -1,12 +1,9 @@
 import { Can } from '@nest-boot/auth';
 import { BaseTool } from '@nest-boot/mastra';
+import { CreateFileInput, File, FileService } from '@nest-boot/storage';
 import { toZodSchema } from '@nest-boot/validator';
 import { Injectable } from '@nestjs/common';
 import type { z } from 'zod';
-
-import { CreateFileInput } from '@/app/file/dtos/create-file.input.js';
-import { File } from '@/app/file/entities/file.entity.js';
-import { FileService } from '@/app/file/services/file.service.js';
 
 import { fileToolResultSchema } from '../schemas/file-tool-result.schema.js';
 import { getAgentWorkspace } from '../utils/get-agent-workspace.util.js';

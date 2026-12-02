@@ -126,6 +126,7 @@ function WorkspaceFiles() {
   async function removeFile(file: WorkspaceFile) {
     const confirmed = await alertDialog({
       title: t("delete_title", { filename: file.filename }),
+      description: file.isUsed ? t("delete_in_use_description") : undefined,
       confirmText: t("common:action.delete"),
       cancelText: t("common:action.cancel"),
       variant: "destructive",
@@ -207,7 +208,7 @@ function WorkspaceFiles() {
                       {t("common:action.edit")}
                     </Button>
                   )}
-                  {!node.isUsed && ability.can("delete", "File") && (
+                  {ability.can("delete", "File") && (
                     <Button
                       variant="ghost"
                       disabled={removing}

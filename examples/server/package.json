@@ -65,7 +65,6 @@
     "@nest-boot/request-context": "workspace:^",
     "@nest-boot/schedule": "workspace:^",
     "@nest-boot/storage": "workspace:^",
-    "@nest-boot/storage-graphql": "workspace:^",
     "@nest-boot/validator": "workspace:^",
     "@nestjs/apollo": "^14.2.1",
     "@nestjs/common": "^12.6.2",

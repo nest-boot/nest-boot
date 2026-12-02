@@ -3,7 +3,6 @@ import { Module } from '@nestjs/common';
 
 import { AgentSkillModule } from '@/app/agent-skill/agent-skill.module.js';
 import { CommentModule } from '@/app/comment/comment.module.js';
-import { FileModule } from '@/app/file/file.module.js';
 import { IssueModule } from '@/app/issue/issue.module.js';
 import { IssueLabelModule } from '@/app/issue-label/issue-label.module.js';
 import { ProjectModule } from '@/app/project/project.module.js';
@@ -26,7 +25,6 @@ import { MikroORMMemoryStorage } from './storage/mikro-orm-memory-storage.js';
     DatabaseModule.forFeature([AgentConversation, AgentMessage, AgentMemory]),
     AgentSkillModule,
     CommentModule,
-    FileModule,
     IssueLabelModule,
     IssueModule,
     ProjectModule,
