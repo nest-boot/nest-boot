@@ -247,6 +247,7 @@ export class AppModule {}
 CLI 入口通过 `CommandFactory.run(AppModule)` 加载相同模块，然后执行：
 
 ```bash
+pnpm exec nb database migration init
 pnpm exec nb database migration create --name add-auth
 pnpm exec nb database migration up
 ```

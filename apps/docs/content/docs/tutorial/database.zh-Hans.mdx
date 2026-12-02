@@ -94,6 +94,7 @@ export class CommonModule {}
 请先按 [Command 教程](/docs/tutorial/command) 注册 `CommandModule` 与 CLI 入口。
 
 ```bash
+pnpm exec nb database migration init
 pnpm exec nb database migration create --name add-posts
 pnpm exec nb database migration up
 pnpm exec nb database migration down --to 0
@@ -104,6 +105,7 @@ pnpm exec nb database seeder create DemoSeeder
 pnpm exec nb database seeder run --class DemoSeeder
 ```
 
+`database migration init` 生成 `Migration00000000000000`（支持 `--path`、`--dump` 和 `--schema`），用于初始化集群级 `anonymous` 与 `authenticated` 请求角色、授予 `current_user` 角色成员身份、为迁移角色在目标 schema（含 `migration up --schema` 运行时指定的 schema）下后续创建的表、函数与序列配置 schema `usage` 和默认 `ALL` 权限，且 `down()` 为空实现。首次自动创建角色需要 `CREATEROLE` 权限；若由数据库管理员预先创建角色（并将成员身份授予迁移角色及运行时连接角色），已有角色配置会保持不变。由于表级 `ALL` 权限包含不受 RLS 限制的 `TRUNCATE` 且函数默认可 `EXECUTE`，请勿向请求角色开放任意 SQL 执行，并单独审查 `SECURITY DEFINER` 函数。
 `database migration check` 在需要新迁移时返回退出码 1，否则返回 0。
 `database migration create` 支持 `--blank`、`--initial`、`--name`、`--path` 和 `--dump`。
 `up/down` 支持 `--from`、`--to`、`--only`（逗号分隔名称）与 `--schema`。
