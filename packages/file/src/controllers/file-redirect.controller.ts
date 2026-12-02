@@ -15,16 +15,16 @@ import {
   MISSING_FILE_DOWNLOAD_SEGMENT,
   RESOLVE_FILE_DOWNLOAD_URL,
 } from "../storage.constants.js";
-import { DEFAULT_FILE_PATH } from "../utils/resolve-storage-route-path.util.js";
+import { DEFAULT_FILE_PATH } from "../utils/resolve-download-path.util.js";
 
 /** Validates storage download requests and redirects to S3. */
 @Controller({
   path: DEFAULT_FILE_PATH,
   version: VERSION_NEUTRAL,
 })
-export class FileDownloadController {
+export class FileRedirectController {
   /**
-   * Creates a FileDownloadController instance.
+   * Creates a FileRedirectController instance.
    * @param fileStorageService - Storage service that verifies tokens and signs S3 redirects.
    * @param httpAdapterHost - HTTP adapter for empty responses and redirects.
    */
@@ -43,7 +43,7 @@ export class FileDownloadController {
   @Get("*key")
   @Header("Cache-Control", "no-store")
   @Header("X-Content-Type-Options", "nosniff")
-  async download(
+  async redirect(
     @Param("key") key: string[],
     @Query("token") token: unknown,
     @Res() response: unknown,

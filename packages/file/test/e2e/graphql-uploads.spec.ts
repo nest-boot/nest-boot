@@ -62,6 +62,11 @@ describe("Storage GraphQL uploads", () => {
     app = moduleRef.createNestApplication();
     await app.init();
 
+    await request(app.getHttpServer())
+      .post("/files")
+      .send({ files: [] })
+      .expect(404);
+
     const response = await request(app.getHttpServer())
       .post("/graphql")
       .send({

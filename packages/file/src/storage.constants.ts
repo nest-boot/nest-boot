@@ -1,4 +1,4 @@
-/** Internal symbol used by FileDownloadController to resolve verified redirects. */
+/** Internal symbol used by FileRedirectController to resolve verified redirects. */
 export const RESOLVE_FILE_DOWNLOAD_URL = Symbol("RESOLVE_FILE_DOWNLOAD_URL");
 
 export const MISSING_FILE_DOWNLOAD_SEGMENT = "404";

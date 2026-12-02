@@ -3,16 +3,10 @@ export const DEFAULT_FILE_PATH = "files";
 /**
  * Resolves static route segments before Nest adds its global prefix.
  * @param path - Route path relative to the global prefix.
- * @param defaultPath - Fallback path when `path` is undefined.
- * @param label - Route label included in validation errors.
  * @returns Normalized route path without leading or trailing slashes.
  */
-export function resolveStorageRoutePath(
-  path: string | undefined,
-  defaultPath: string,
-  label: "download" | "upload",
-): string {
-  const normalized = (path ?? defaultPath).replace(/^\/+|\/+$/g, "");
+export function resolveDownloadPath(path: string | undefined): string {
+  const normalized = (path ?? DEFAULT_FILE_PATH).replace(/^\/+|\/+$/g, "");
   const invalid = normalized
     .split("/")
     .some(
@@ -24,7 +18,7 @@ export function resolveStorageRoutePath(
 
   if (invalid) {
     throw new Error(
-      `Storage ${label} path must contain only static URL segments`,
+      "Storage download path must contain only static URL segments",
     );
   }
   return normalized;

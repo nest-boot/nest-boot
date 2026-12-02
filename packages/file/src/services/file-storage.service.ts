@@ -77,15 +77,12 @@ import { normalizeExplicitExtension } from "../utils/normalize-explicit-extensio
 import { normalizeMimeType } from "../utils/normalize-mime-type.util.js";
 import { normalizeStoragePath } from "../utils/normalize-storage-path.util.js";
 import { raceWithAbortSignal } from "../utils/race-with-abort-signal.util.js";
+import { resolveDownloadPath } from "../utils/resolve-download-path.util.js";
 import { resolveExternalContentType } from "../utils/resolve-external-content-type.util.js";
 import { resolveExternalExtension } from "../utils/resolve-external-extension.util.js";
 import { OPTIONAL_JWT_SERVICE_TOKEN } from "../utils/resolve-optional-jwt-service-token.util.js";
 import { resolveS3PrefixBaseUrl } from "../utils/resolve-s-3-prefix-base-url.util.js";
 import { resolveSafeContentDisposition } from "../utils/resolve-safe-content-disposition.util.js";
-import {
-  DEFAULT_FILE_PATH,
-  resolveStorageRoutePath,
-} from "../utils/resolve-storage-route-path.util.js";
 import { resolveUploadExtension } from "../utils/resolve-upload-extension.util.js";
 import { stripInternalUploadMetadata } from "../utils/strip-internal-upload-metadata.util.js";
 import { tokensEqual } from "../utils/tokens-equal.util.js";
@@ -285,11 +282,7 @@ export class FileStorageService {
     const download = options?.download;
     this.downloadOptions =
       download?.enabled === false ? { enabled: false } : (download ?? {});
-    this.downloadPath = resolveStorageRoutePath(
-      this.downloadOptions.path,
-      DEFAULT_FILE_PATH,
-      "download",
-    );
+    this.downloadPath = resolveDownloadPath(this.downloadOptions.path);
     const base = this.downloadOptions.baseURL
       ? new URL(this.downloadOptions.baseURL)
       : undefined;

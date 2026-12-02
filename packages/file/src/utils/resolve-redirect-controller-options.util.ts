@@ -3,10 +3,7 @@ import { type DynamicControllerOptions, Public } from "@nest-boot/common";
 import type { FileJwtService } from "../interfaces/file-jwt-service.interface.js";
 import type { FileModuleOptions } from "../interfaces/file-module-options.interface.js";
 import { assertClassDecorators } from "./assert-class-decorators.util.js";
-import {
-  DEFAULT_FILE_PATH,
-  resolveStorageRoutePath,
-} from "./resolve-storage-route-path.util.js";
+import { resolveDownloadPath } from "./resolve-download-path.util.js";
 
 /**
  * Resolves the dynamic controller configuration for signed downloads.
@@ -14,7 +11,7 @@ import {
  * @param jwt - Optional JWT signer/verifier registered by the host application.
  * @returns Dynamic controller mount options; disables the controller when disabled or without JWT.
  */
-export function resolveDownloadControllerOptions(
+export function resolveRedirectControllerOptions(
   options?: FileModuleOptions,
   jwt?: FileJwtService,
 ): DynamicControllerOptions {
@@ -22,11 +19,7 @@ export function resolveDownloadControllerOptions(
   if (download?.enabled === false) {
     return { enabled: false };
   }
-  const path = resolveStorageRoutePath(
-    download?.path,
-    DEFAULT_FILE_PATH,
-    "download",
-  );
+  const path = resolveDownloadPath(download?.path);
   const decorators = download?.decorators ?? [Public()];
   assertClassDecorators(decorators, "download");
   if (!jwt) {

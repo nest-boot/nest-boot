@@ -12,7 +12,7 @@ export interface FileModuleOptions {
   /** S3 settings. Explicit values take precedence over the corresponding S3_* variables. */
   s3?: FileS3Options;
 
-  /** Upload policies and temporary upload endpoints. */
+  /** Upload policies and temporary upload mutation. */
   upload?: FileUploadOptions;
 
   /** Signed download links and their redirect route. */

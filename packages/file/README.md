@@ -9,7 +9,6 @@ FileModule.forRoot({
   s3: { bucket: "project-files" },
   upload: {
     limits: [{ mimeTypes: ["image/*"], fileSize: 5 * 1024 * 1024 }],
-    rest: { enabled: true },
   },
 });
 ```
@@ -50,6 +49,6 @@ For standalone MikroORM initialization and migrations, include both `entities` a
 
 ## HTTP and GraphQL
 
-GraphQL exposes `createTemporaryFileUploads` for direct uploads and, with workspace Auth configured, queries and mutations for managed files. Temporary forms and signed downloads default to 24 hours. Set `upload.rest.enabled` to serve `POST /files`. Configure that controller with `upload.rest.path` and `upload.rest.decorators`. Use `upload.graphql.decorators` for the temporary upload mutation. With JwtModule registered, downloads use `/files/*` under the global prefix. Missing files resolve to an empty HTTP 404 at `/files/404`.
+GraphQL exposes `createTemporaryFileUploads` for direct uploads and, with workspace Auth configured, queries and mutations for managed files. Temporary forms and signed downloads default to 24 hours. Use `upload.graphql.decorators` for the temporary upload mutation. With JwtModule registered, downloads use `/files/*` under the global prefix. Missing files resolve to an empty HTTP 404 at `/files/404`.
 
 When using multiple object-storage modules in one application, allocate separate bucket prefixes and route paths.

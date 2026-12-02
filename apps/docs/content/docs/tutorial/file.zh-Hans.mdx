@@ -5,7 +5,7 @@ description: "使用 FileModule 管理 S3 上传、数据库文件记录与工�
 
 应用注册 `DatabaseModule` 和来自 `@nest-boot/file` 的 `FileModule`。使用 `FileModule.forFeature([Issue, Comment])` 注册引用文件的实体。启用 GraphQL 时，对象类型还会获得分页的 `files` 字段。
 
-S3 参数放在 `s3` 下，显式设置优先于对应的 `S3_*` 环境变量。`upload.limits` 控制上传类型和大小，`upload.ssrf` 控制外部 URL 的访问范围。临时上传突变的装饰器放在 `upload.graphql.decorators`，需要 REST 上传入口时设置 `upload.rest.enabled`。下载签名和路由通过 `download` 配置。上传和下载的默认入口分别是 `POST /files` 和 `GET /files/*`，两者都跟随 Nest 全局前缀。
+S3 参数放在 `s3` 下，显式设置优先于对应的 `S3_*` 环境变量。`upload.limits` 控制上传类型和大小，`upload.ssrf` 控制外部 URL 的访问范围。临时上传突变的装饰器放在 `upload.graphql.decorators`。下载签名和路由通过 `download` 配置。文件重定向入口默认为 `GET /files/*`，跟随 Nest 全局前缀。
 
 浏览器通过 `createTemporaryFileUploads` 获取上传表单。Node.js 流和 Buffer 使用 `ManagedFileService.uploadFile(em, file, data, options)`。签名临时地址和外部 URL 使用 `uploadFileFromUrl(em, file, url, options)`。两个方法都返回已持久化的 File 实体。
 

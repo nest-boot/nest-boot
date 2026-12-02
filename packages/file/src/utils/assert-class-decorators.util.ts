@@ -5,7 +5,7 @@
  */
 export function assertClassDecorators(
   decorators: ClassDecorator[],
-  label: "download" | "upload" | "GraphQL",
+  label: "download" | "GraphQL",
 ): void {
   if (
     !Array.isArray(decorators) ||

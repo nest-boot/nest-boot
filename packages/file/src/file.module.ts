@@ -7,8 +7,7 @@ import { QueueModule } from "@nest-boot/queue";
 import { type DynamicModule, Global, Module } from "@nestjs/common";
 import { DiscoveryModule, DiscoveryService, ModuleRef } from "@nestjs/core";
 
-import { FileDownloadController } from "./controllers/file-download.controller.js";
-import { FileUploadController } from "./controllers/file-upload.controller.js";
+import { FileRedirectController } from "./controllers/file-redirect.controller.js";
 import {
   ConfigurableModuleClass,
   MODULE_OPTIONS_TOKEN,
@@ -25,10 +24,9 @@ import { FileStorageService } from "./services/file-storage.service.js";
 import { ManagedFileService } from "./services/managed-file.service.js";
 import { FILE_REFERENCE_OWNERS } from "./storage.constants.js";
 import { createFileMapping } from "./utils/create-file-mapping.util.js";
-import { resolveDownloadControllerOptions } from "./utils/resolve-download-controller-options.util.js";
 import { resolveFileGraphQLOptions } from "./utils/resolve-file-graphql-options.util.js";
 import { OPTIONAL_JWT_SERVICE_TOKEN } from "./utils/resolve-optional-jwt-service-token.util.js";
-import { resolveUploadControllerOptions } from "./utils/resolve-upload-controller-options.util.js";
+import { resolveRedirectControllerOptions } from "./utils/resolve-redirect-controller-options.util.js";
 import { FileResolver } from "./workspace/resolvers/file.resolver.js";
 import { FileService } from "./workspace/services/file.service.js";
 import { createFileOwnerResolver } from "./workspace/utils/create-file-owner-resolver.util.js";
@@ -42,17 +40,12 @@ const temporaryUploadResolver = createDynamicResolver(
   },
 );
 
-const downloadController = createDynamicController(FileDownloadController, {
+const redirectController = createDynamicController(FileRedirectController, {
   inject: [
     { token: MODULE_OPTIONS_TOKEN, optional: true },
     { token: OPTIONAL_JWT_SERVICE_TOKEN, optional: true },
   ],
-  useFactory: resolveDownloadControllerOptions,
-});
-
-const uploadController = createDynamicController(FileUploadController, {
-  inject: [{ token: MODULE_OPTIONS_TOKEN, optional: true }],
-  useFactory: resolveUploadControllerOptions,
+  useFactory: resolveRedirectControllerOptions,
 });
 
 /**
@@ -82,7 +75,7 @@ const uploadController = createDynamicController(FileUploadController, {
       },
     }),
   ],
-  controllers: [downloadController.controller, uploadController.controller],
+  controllers: [redirectController.controller],
   providers: [
     FileStorageService,
     ManagedFileService,
@@ -107,8 +100,7 @@ const uploadController = createDynamicController(FileUploadController, {
       useClass: temporaryUploadResolver.resolver,
     },
     temporaryUploadResolver.provider,
-    downloadController.provider,
-    uploadController.provider,
+    redirectController.provider,
   ],
   exports: [FileStorageService, ManagedFileService, FileService],
 })

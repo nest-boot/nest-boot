@@ -1,13 +1,9 @@
 import type { FileGraphQLOptions } from "./file-graphql-options.interface.js";
 import type { FileSsrfOptions } from "./file-ssrf-options.interface.js";
 import type { FileUploadLimit } from "./file-upload-limit.interface.js";
-import type { FileUploadRestOptions } from "./file-upload-rest-options.interface.js";
 
-/** Configures temporary file upload rules and the optional REST upload route. */
+/** Configures temporary file upload rules. */
 export interface FileUploadOptions {
-  /** REST endpoint for temporary upload forms. */
-  rest?: FileUploadRestOptions;
-
   /** GraphQL resolver for the createTemporaryFileUploads mutation. */
   graphql?: FileGraphQLOptions;
 
