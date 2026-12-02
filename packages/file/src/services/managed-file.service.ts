@@ -50,6 +50,7 @@ export class ManagedFileService {
    * @param file - New registered entity with application-specific fields set.
    * @param url - External source or signed temporary URL.
    * @param options - Upload constraints and cancellation signal.
+   * @param authorizeCreate - Checks the resulting file before its permanent key is reserved.
    * @returns The ready file.
    */
   uploadFileFromUrl<T extends File>(
@@ -57,8 +58,9 @@ export class ManagedFileService {
     file: T,
     url: string,
     options: UploadFileFromUrlOptions = {},
+    authorizeCreate?: (file: T) => void,
   ): Promise<T> {
-    return this.create(em, file, url, options);
+    return this.create(em, file, url, options, authorizeCreate);
   }
 
   private async create<T extends File>(
@@ -66,6 +68,7 @@ export class ManagedFileService {
     file: T,
     source: string | { data: FileData; options: UploadFileOptions },
     options: UploadFileFromUrlOptions,
+    authorizeCreate?: (file: T) => void,
   ): Promise<T> {
     if (Object.getPrototypeOf(file) !== this.entities.File.prototype) {
       throw new TypeError("File must use the registered storage entity");
@@ -81,6 +84,10 @@ export class ManagedFileService {
     file.filename ??= name;
     file.mimeType = upload.contentType;
     file.size = upload.size;
+    if (authorizeCreate) {
+      file.status = FileStatus.READY;
+      authorizeCreate(file);
+    }
     file.status = FileStatus.PENDING;
     // A failed copy or owner rollback leaves a committed key for the retention task.
     await em.transactional(

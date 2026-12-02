@@ -9,8 +9,15 @@ import {
 } from "@mikro-orm/core";
 import { Entity, ManyToOne, Property } from "@mikro-orm/decorators/legacy";
 import { MikroORM, PgliteDriver } from "@mikro-orm/pglite";
-import { mixinWorkspace, Workspace } from "@nest-boot/auth";
+import {
+  AuthAbility,
+  AuthContext,
+  mixinWorkspace,
+  User,
+  Workspace,
+} from "@nest-boot/auth";
 import { BaseEntity, DatabaseModule } from "@nest-boot/database";
+import { RequestContext } from "@nest-boot/request-context";
 import { Test } from "@nestjs/testing";
 
 import {
@@ -20,6 +27,7 @@ import {
   File,
   FileModule,
   FileReference,
+  FileService,
   FileStatus,
   FileStorageService,
   ManagedFileService,
@@ -290,5 +298,71 @@ it("keeps the permanent key when promotion fails and rejects unstaged inputs ins
     expect(pending.status).toBe(FileStatus.PENDING);
   } finally {
     await app.close();
+  }
+});
+
+it("checks conditional create permissions against the inspected file before reserving or copying it", async () => {
+  const mapping = createFileMapping();
+  const orm = await MikroORM.init({ dbName: "memory://", ...mapping });
+  try {
+    const em = orm.em.fork();
+    await em.execute("create role authenticated nologin");
+    await em.execute("create role anonymous nologin");
+    await orm.schema.create();
+    const workspace = em.create(Workspace, { name: "Documents" });
+    await em.flush();
+    const storage = new FileStorageService({ bucket: "test" });
+    const managed = new ManagedFileService(storage, { File, FileReference });
+    const service = new FileService(
+      em,
+      new AuthContext(em, {}),
+      storage,
+      managed,
+    );
+    const copy = vi.fn(() => Promise.resolve());
+    const upload = {
+      key: "files/2026/12/01/019b7cd3-9dad-71d1-80b4-00c04fd430c8.txt",
+      size: 5,
+      contentType: "text/plain",
+      copy,
+    };
+    vi.spyOn(storage, PREPARE_FILE_UPLOAD)
+      .mockResolvedValueOnce(upload)
+      .mockResolvedValueOnce(upload);
+    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
+      RequestContext.set(User, new User());
+      RequestContext.set(
+        AuthAbility,
+        new AuthAbility([
+          {
+            action: "create",
+            subject: File,
+            conditions: { mimeType: "image/png" },
+          },
+        ]),
+      );
+      const input = { originalSource: "https://example.com/notes.txt" };
+      await expect(service.create(workspace, input)).rejects.toThrow(
+        "not allowed",
+      );
+      expect(copy).not.toHaveBeenCalled();
+      expect(await em.count(File, {}, { filters: false })).toBe(0);
+      RequestContext.set(
+        AuthAbility,
+        new AuthAbility([
+          {
+            action: "create",
+            subject: File,
+            conditions: { mimeType: "text/plain", status: FileStatus.READY },
+          },
+        ]),
+      );
+      expect((await service.create(workspace, input)).status).toBe(
+        FileStatus.READY,
+      );
+      expect(copy).toHaveBeenCalledOnce();
+    });
+  } finally {
+    await orm.close();
   }
 });

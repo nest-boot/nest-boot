@@ -62,6 +62,7 @@
     "@nest-boot/graphql": "workspace:^",
     "@nest-boot/graphql-connection": "workspace:^",
     "@nest-boot/jwt": "workspace:^",
+    "@nest-boot/request-context": "workspace:^",
     "@nest-boot/schedule": "workspace:^",
     "@nest-boot/tsconfig": "workspace:^",
     "@nest-boot/validator": "workspace:^",

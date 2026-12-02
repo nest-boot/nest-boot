@@ -214,6 +214,7 @@ export class FileService {
       file,
       input.originalSource,
       options,
+      (candidate) => { authorize("create", candidate); },
     );
   }
 
