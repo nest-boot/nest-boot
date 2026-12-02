@@ -132,10 +132,10 @@ describe("DatabaseModule feature entities", () => {
       expect(factory).not.toHaveBeenCalled();
       const registry = app.get(DatabaseEntityRegistry);
       const [first, second] = await Promise.all([
-        registry.getEntities("reporting"),
-        registry.getEntities("reporting"),
+        registry.getMappings("reporting"),
+        registry.getMappings("reporting"),
       ]);
-      expect(first).toEqual([optional]);
+      expect(first).toEqual([{ entities: [optional] }]);
       expect(second).toBe(first);
       expect(factory).toHaveBeenCalledOnce();
     } finally {
@@ -181,6 +181,7 @@ describe("DatabaseModule feature entities", () => {
     const useFactory = vi.fn((enabled: boolean) =>
       enabled ? [optional, core] : [core],
     );
+    const hooks: string[] = [];
     const register = vi.fn();
     class CustomExtension {
       static register(orm: MikroORM): void {
@@ -195,11 +196,23 @@ describe("DatabaseModule feature entities", () => {
           entities: [core],
           entitiesTs: [core],
           extensions: [CustomExtension, CustomExtension],
+          discovery: {
+            afterDiscovered: () => {
+              hooks.push("application");
+            },
+          },
         }),
         DatabaseModule.forFeatureAsync({
           imports: [EnabledOptionsModule],
           inject: [flag],
-          useFactory,
+          useFactory: (enabled: boolean) => ({
+            entities: useFactory(enabled),
+            discovery: {
+              afterDiscovered: () => {
+                hooks.push("feature");
+              },
+            },
+          }),
         }),
         DatabaseModule.forFeatureAsync({
           imports: [DisabledOptionsModule],
@@ -218,6 +231,7 @@ describe("DatabaseModule feature entities", () => {
         expect(orm.config.get(key)).toEqual([core, optional]);
       }
       expect(register).toHaveBeenCalledExactlyOnceWith(orm);
+      expect(hooks).toEqual(["feature", "application"]);
       expect(orm.migrator).toBeDefined();
       expect(orm.seeder).toBeDefined();
     } finally {

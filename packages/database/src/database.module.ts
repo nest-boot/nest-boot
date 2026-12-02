@@ -169,9 +169,25 @@ export class DatabaseModule
           resolvedOptions.entitiesTs = options.entities;
         }
 
-        const contributed = resolvedOptions.autoLoadEntities
-          ? await registry.getEntities(options.contextName)
+        const mappings = resolvedOptions.autoLoadEntities
+          ? await registry.getMappings(options.contextName)
           : [];
+        const contributed = mappings.flatMap((mapping) => mapping.entities);
+        const hooks = mappings.flatMap(
+          ({ discovery }) => discovery?.afterDiscovered ?? [],
+        );
+        if (hooks.length) {
+          const discovery = resolvedOptions.discovery;
+          resolvedOptions.discovery = {
+            ...discovery,
+            async afterDiscovered(metadata, platform) {
+              for (const hook of hooks) {
+                await hook(metadata, platform);
+              }
+              await discovery?.afterDiscovered?.(metadata, platform);
+            },
+          };
+        }
         resolvedOptions.entities = [
           ...new Set([...(resolvedOptions.entities ?? []), ...contributed]),
         ];

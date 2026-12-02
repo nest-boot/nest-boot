@@ -24,7 +24,7 @@ import { DatabaseModule } from "./index.js";
 
 type RootOptionsFactory = (
   options: Parameters<typeof DatabaseModule.forRoot>[0],
-  registry?: { getEntities: () => Promise<never[]> },
+  registry?: { getMappings: () => Promise<never[]> },
 ) => Promise<Record<string, unknown>>;
 
 /**
@@ -40,7 +40,7 @@ function getRootOptionsFactory(): RootOptionsFactory {
 
   return (options) =>
     rootOptions.useFactory(options, {
-      getEntities: () => Promise.resolve([]),
+      getMappings: () => Promise.resolve([]),
     });
 }
 
