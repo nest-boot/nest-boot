@@ -1,4 +1,5 @@
-/** Entity with a UUID primary key that can reference a managed file. */
-export interface FileReferenceOwner {
-  id: string;
-}
+import type { WithWorkspace } from "@nest-boot/auth";
+import type { BaseEntity } from "@nest-boot/database";
+
+/** File reference owner with a non-null workspace relation. */
+export interface FileReferenceOwner extends BaseEntity, WithWorkspace {}

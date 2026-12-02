@@ -1,7 +1,5 @@
 export * from "./dtos/temporary-file-upload.object.js";
 export * from "./dtos/temporary-file-upload-field.object.js";
-export { File as BaseFile } from "./entities/file.entity.js";
-export { FileReference as BaseFileReference } from "./entities/file-reference.entity.js";
 export { FileStatus } from "./enums/file-status.enum.js";
 export * from "./file.module.js";
 export * from "./file-upload-limits.constants.js";

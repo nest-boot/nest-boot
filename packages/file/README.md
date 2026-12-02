@@ -6,7 +6,7 @@ Browser uploads, Node.js streams and external URL imports all start in `tmp/`. C
 
 ## Server-side uploads
 
-`ManagedFileService` accepts the registered File entity with its workspace and other application fields set. Start stream and external URL imports outside business transactions. The slow transfer and source inspection finish before the database write. An already-staged, signed temporary URL can also be promoted inside the transaction that creates its owner.
+`ManagedFileService` accepts a new File with its workspace set. Start stream and external URL imports outside business transactions. The slow transfer and source inspection finish before the database write. An already-staged, signed temporary URL can also be promoted inside the transaction that creates its owner.
 
 ```ts
 import { ref } from "@mikro-orm/core";
@@ -24,9 +24,9 @@ Use `uploadFileFromUrl(em, file, url, options)` for an external HTTP(S) source o
 
 ## Files and references
 
-The default File and FileReference belong to a workspace. Register owners with `FileModule.forFeature([Issue, Comment])`. Owner deletion cascades through database references. GraphQL object owners also receive a paginated `files` field. When saving an owner, call `ManagedFileService.replaceReferences(em, owner, ids)` in its transaction.
+File and FileReference belong to a workspace. Register owners with `FileModule.forFeature([Issue, Comment])`. Owner deletion cascades through database references. GraphQL object owners also receive a paginated `files` field. When saving an owner, call `ManagedFileService.replaceReferences(em, owner, ids)` in its transaction.
 
-For a database without workspace tables, configure `FileModule.forRoot({ entities: { File: BaseFile, FileReference: BaseFileReference } })`. Applications can extend either base class. A workspace file or reference subclass defaults its counterpart to the corresponding workspace entity. The built-in file queries and mutations use the default workspace File class. For standalone MikroORM initialization and migrations, include both `entities` and `discovery` from `createFileMapping(owners, entities)`.
+For standalone MikroORM initialization and migrations, include both `entities` and `discovery` from `createFileMapping(owners)`.
 
 ## HTTP and GraphQL
 

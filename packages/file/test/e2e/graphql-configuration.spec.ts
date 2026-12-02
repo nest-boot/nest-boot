@@ -21,11 +21,7 @@ import { Test } from "@nestjs/testing";
 import request from "supertest";
 
 import {
-  BaseFile,
-  BaseFileReference,
-  File,
   FileModule,
-  FileReference,
   FileService,
   FileStorageService,
 } from "../../src/index.js";
@@ -107,7 +103,7 @@ describe("Storage GraphQL registration", () => {
         .post("/graphql")
         .send({
           query:
-            '{ visible: __type(name: "PublishedNote") { fields { name } } internal: __type(name: "InternalNote") { name } }',
+            '{ visible: __type(name: "PublishedNote") { fields { name } } internal: __type(name: "InternalNote") { name } file: __type(name: "File") { fields { name } } }',
         })
         .expect(200);
       expect(response.body.errors).toBeUndefined();
@@ -115,6 +111,12 @@ describe("Storage GraphQL registration", () => {
         name: "files",
       });
       expect(response.body.data.internal).toBeNull();
+      expect(response.body.data.file.fields).not.toContainEqual({
+        name: "storageKey",
+      });
+      expect(response.body.data.file.fields).not.toContainEqual({
+        name: "status",
+      });
     } finally {
       await app.close();
     }
@@ -135,26 +137,6 @@ describe("Storage GraphQL registration", () => {
     } finally {
       await app.close();
     }
-  });
-
-  class ScopedReference extends FileReference {}
-  class ScopedFile extends File {}
-
-  it.each([
-    { File: ScopedFile, FileReference: BaseFileReference },
-    { File: BaseFile, FileReference: ScopedReference },
-    { File, FileReference: BaseFileReference },
-    { File: BaseFile, FileReference },
-  ])("rejects mixing workspace and unscoped entities", async (entities) => {
-    await expect(
-      Test.createTestingModule({
-        imports: [
-          FileModule.forRootAsync({
-            useFactory: () => ({ ...testStorage, entities }),
-          }),
-        ],
-      }).compile(),
-    ).rejects.toThrow("Workspace and unscoped file entities cannot be mixed");
   });
 
   it("supports direct, forRoot, and forRootAsync registrations with custom decorators and include scoping", async () => {

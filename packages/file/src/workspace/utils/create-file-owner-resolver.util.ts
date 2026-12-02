@@ -3,9 +3,9 @@ import { AuthWorkspace, type Workspace } from "@nest-boot/auth";
 import { Args, Parent, ResolveField, Resolver } from "@nest-boot/graphql";
 import type { FactoryProvider } from "@nestjs/common";
 
+import type { FileReferenceOwner } from "../../interfaces/file-reference-owner.interface.js";
 import { FileConnection } from "../dtos/file.connection.js";
 import { FileConnectionArgs } from "../dtos/file-connection.args.js";
-import type { WorkspaceFileOwner } from "../interfaces/workspace-file-owner.interface.js";
 import { FileService } from "../services/file.service.js";
 
 /**
@@ -14,7 +14,7 @@ import { FileService } from "../services/file.service.js";
  * @returns Provider that exposes the field when workspace files are configured.
  */
 export function createFileOwnerResolver(
-  entity: EntityCtor<WorkspaceFileOwner>,
+  entity: EntityCtor<FileReferenceOwner>,
 ): FactoryProvider {
   @Resolver(() => entity)
   class FileOwnerResolver {
@@ -23,7 +23,7 @@ export function createFileOwnerResolver(
     @ResolveField(() => FileConnection)
     async files(
       @AuthWorkspace() workspace: Workspace | null,
-      @Parent() owner: WorkspaceFileOwner,
+      @Parent() owner: FileReferenceOwner,
       @Args() args: FileConnectionArgs,
     ) {
       return await this.fileService.list(workspace, args, owner);

@@ -1,20 +1,21 @@
 import { type FilterQuery, type Opt, type Ref, t } from "@mikro-orm/core";
 import {
   Entity,
+  Enum,
   Filter,
   Index,
   ManyToOne,
   Property,
+  Unique,
 } from "@mikro-orm/decorators/legacy";
 import { mixinWorkspace, WorkspaceMember } from "@nest-boot/auth";
-import { Field, ID, Int, ObjectType } from "@nest-boot/graphql";
+import { BaseEntity } from "@nest-boot/database";
+import { Field, HideField, ID, Int, ObjectType } from "@nest-boot/graphql";
 
-import { File as BaseFile } from "../../entities/file.entity.js";
 import { FileStatus } from "../../enums/file-status.enum.js";
 
 @ObjectType()
 @Entity({
-  abstract: true,
   triggers: [
     {
       name: "set_last_modified_by",
@@ -56,7 +57,8 @@ import { FileStatus } from "../../enums/file-status.enum.js";
   where: { $or: [{ workspace: null }, { status: { $ne: FileStatus.READY } }] },
 })
 @Index({ properties: ["workspace", "createdAt"] })
-export class File extends mixinWorkspace(BaseFile, {
+@Unique({ properties: ["storageKey"] })
+export class File extends mixinWorkspace(BaseEntity, {
   property: { nullable: true, deleteRule: "set null" },
 }) {
   @Field(() => ID)
@@ -83,16 +85,28 @@ export class File extends mixinWorkspace(BaseFile, {
   lastModifiedAt: Date | null = null;
 
   @Field(() => String)
-  declare filename: string;
+  @Property({ type: t.text })
+  filename!: string;
 
   @Field(() => String)
-  declare mimeType: string;
+  @Property({ type: t.text })
+  mimeType!: string;
 
   @Field(() => Int)
-  declare size: number;
+  @Property({ type: t.integer })
+  size!: number;
 
   @Field(() => String, { nullable: true })
-  declare alt: string | null;
+  @Property({ type: t.text, nullable: true })
+  alt: string | null = null;
+
+  @HideField()
+  @Property({ type: t.text, hidden: true })
+  storageKey!: string;
+
+  @HideField()
+  @Enum({ items: () => FileStatus, default: FileStatus.PENDING })
+  status!: FileStatus;
 
   @Field(() => Boolean)
   @Property({ type: t.boolean, persist: false })
@@ -102,7 +116,8 @@ export class File extends mixinWorkspace(BaseFile, {
     return {
       $or: [
         { workspace: null },
-        BaseFile.purgeCriteria(cutoff) as FilterQuery<File>,
+        { status: FileStatus.DELETING },
+        { status: FileStatus.PENDING, createdAt: { $lt: cutoff } },
       ],
     };
   }

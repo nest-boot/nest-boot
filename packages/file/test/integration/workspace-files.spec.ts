@@ -5,7 +5,6 @@ import { RequestContext } from "@nest-boot/request-context";
 import {
   createFileMapping,
   File,
-  FileReference,
   FileService,
   FileStatus,
   FileStorageService,
@@ -28,7 +27,7 @@ it("checks conditional create permissions against the inspected file before rese
     const workspace = em.create(Workspace, { name: "Documents" });
     await em.flush();
     const storage = new FileStorageService({ bucket: "test" });
-    const managed = new ManagedFileService(storage, { File, FileReference });
+    const managed = new ManagedFileService(storage);
     const service = new FileService(
       em,
       new AuthContext(em, {}),
@@ -110,7 +109,7 @@ it("isolates file queries, edits and signed links across workspaces until retent
       .spyOn(storage, "createFileDownloadUrl")
       .mockResolvedValue("/signed");
     const remove = vi.spyOn(storage, DELETE_FILE_OBJECT).mockResolvedValue();
-    const managed = new ManagedFileService(storage, { File, FileReference });
+    const managed = new ManagedFileService(storage);
     const files = new FileService(
       em,
       new AuthContext(em, {}),

@@ -1,5 +1,4 @@
 import type { FileDownloadOptions } from "./file-download-options.interface.js";
-import type { FileEntities } from "./file-entities.interface.js";
 import type { FileGraphQLOptions } from "./file-graphql-options.interface.js";
 import type { FileSsrfOptions } from "./file-ssrf-options.interface.js";
 import type { FileUploadOptions } from "./file-upload-options.interface.js";
@@ -24,9 +23,6 @@ export interface FileModuleOptions {
 
   /** Configuration for JWT-signed file download links and the redirect route. */
   download?: FileDownloadOptions;
-
-  /** Defaults to workspace File and FileReference. Supply unscoped base classes or subclasses for a custom mapping. */
-  entities?: Partial<FileEntities>;
 
   /** External S3 endpoint used for uploads, presigned URLs, and public URLs. */
   endpointUrl?: string;

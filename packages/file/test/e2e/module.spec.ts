@@ -10,14 +10,15 @@ import {
   ListObjectsV2Command,
   S3Client,
 } from "@aws-sdk/client-s3";
+import { ref } from "@mikro-orm/core";
 import { type EntityManager, MikroORM, PgliteDriver } from "@mikro-orm/pglite";
+import { Workspace } from "@nest-boot/auth";
 import { DatabaseModule } from "@nest-boot/database";
 import { type INestApplication, Injectable, Module } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 
 import {
-  BaseFile,
-  BaseFileReference,
+  File,
   FileModule,
   FileStatus,
   FileStorageService,
@@ -66,7 +67,6 @@ class FeatureModule {}
       entities: [],
     }),
     FileModule.forRoot({
-      entities: { File: BaseFile, FileReference: BaseFileReference },
       bucket: testBucket,
       rootPath: testRoot,
       ssrf: {
@@ -86,6 +86,9 @@ describeIfS3Configured("FileModule - e2e", () => {
   let storage: FileStorageService;
   let files: ManagedFileService;
   let em: EntityManager;
+  let workspace: Workspace;
+  const newFile = () =>
+    Object.assign(new File(), { workspace: ref(workspace) });
   const client = createSetupClient();
   const object = (key: string) => ({
     Bucket: getSetupBucket(),
@@ -104,8 +107,12 @@ describeIfS3Configured("FileModule - e2e", () => {
     storage = app.get(FileStorageService);
     files = app.get(ManagedFileService);
     const orm = app.get(MikroORM);
+    await orm.em.execute("create role authenticated nologin");
+    await orm.em.execute("create role anonymous nologin");
     await orm.schema.create();
     em = orm.em.fork();
+    workspace = em.create(Workspace, { name: "Uploads" });
+    await em.flush();
   }, 60_000);
 
   afterAll(async () => {
@@ -138,13 +145,13 @@ describeIfS3Configured("FileModule - e2e", () => {
   it("persists a File for a server-side stream and copies its contents to S3", async () => {
     const file = await files.uploadFile(
       em,
-      new BaseFile(),
+      newFile(),
       Readable.from(["permanent report"]),
       { contentType: "text/plain", extension: "report.txt" },
     );
 
     const permanentKey = file.storageKey;
-    expect(await em.fork().findOneOrFail(BaseFile, file.id)).toMatchObject({
+    expect(await em.fork().findOneOrFail(File, file.id)).toMatchObject({
       storageKey: permanentKey,
       size: 16,
       status: FileStatus.READY,
@@ -192,12 +199,12 @@ describeIfS3Configured("FileModule - e2e", () => {
 
     const { storageKey: permanentKey } = await files.uploadFileFromUrl(
       em,
-      new BaseFile(),
+      newFile(),
       upload.resourceUrl,
     );
     const { storageKey: secondPermanentKey } = await files.uploadFileFromUrl(
       em,
-      new BaseFile(),
+      newFile(),
       upload.resourceUrl,
     );
     const stagedFieldKey =
@@ -231,7 +238,7 @@ describeIfS3Configured("FileModule - e2e", () => {
       "Invalid or expired temporary file URL",
     );
     await expect(
-      files.uploadFileFromUrl(em, new BaseFile(), unsignedTmpUrl),
+      files.uploadFileFromUrl(em, newFile(), unsignedTmpUrl),
     ).rejects.toThrow("Invalid or expired temporary file URL");
   }, 30_000);
 
@@ -254,7 +261,7 @@ describeIfS3Configured("FileModule - e2e", () => {
 
       const { storageKey: key } = await files.uploadFileFromUrl(
         em,
-        new BaseFile(),
+        newFile(),
         `http://127.0.0.1:${String(address.port)}/avatar.png`,
         { allowedMimeTypes: ["image/*"] },
       );
@@ -269,7 +276,7 @@ describeIfS3Configured("FileModule - e2e", () => {
       await expect(
         files.uploadFileFromUrl(
           em,
-          new BaseFile(),
+          newFile(),
           "http://169.254.169.254/latest/meta-data/",
         ),
       ).rejects.toThrow("disallowed network address");

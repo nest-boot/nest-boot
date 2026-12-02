@@ -13,21 +13,18 @@ import {
   MODULE_OPTIONS_TOKEN,
 } from "./file.module-definition.js";
 import { FileFeatureModule } from "./file-feature.module.js";
-import type { FileEntities } from "./interfaces/file-entities.interface.js";
 import type { FileModuleOptions } from "./interfaces/file-module-options.interface.js";
+import type { FileReferenceOwner } from "./interfaces/file-reference-owner.interface.js";
 import { TemporaryFileUploadResolver } from "./resolvers/temporary-file-upload.resolver.js";
 import { FileRetentionScheduler } from "./schedulers/file-retention.scheduler.js";
 import { FileStorageService } from "./services/file-storage.service.js";
 import { ManagedFileService } from "./services/managed-file.service.js";
-import { FILE_ENTITIES, FILE_REFERENCE_OWNERS } from "./storage.constants.js";
+import { FILE_REFERENCE_OWNERS } from "./storage.constants.js";
 import { createFileMapping } from "./utils/create-file-mapping.util.js";
 import { resolveDownloadControllerOptions } from "./utils/resolve-download-controller-options.util.js";
-import { resolveFileEntities } from "./utils/resolve-file-entities.util.js";
 import { resolveFileGraphQLOptions } from "./utils/resolve-file-graphql-options.util.js";
 import { OPTIONAL_JWT_SERVICE_TOKEN } from "./utils/resolve-optional-jwt-service-token.util.js";
 import { resolveUploadControllerOptions } from "./utils/resolve-upload-controller-options.util.js";
-import { File } from "./workspace/entities/file.entity.js";
-import type { WorkspaceFileOwner } from "./workspace/interfaces/workspace-file-owner.interface.js";
 import { FileResolver } from "./workspace/resolvers/file.resolver.js";
 import { FileService } from "./workspace/services/file.service.js";
 import { createFileOwnerResolver } from "./workspace/utils/create-file-owner-resolver.util.js";
@@ -67,45 +64,29 @@ const uploadController = createDynamicController(FileUploadController, {
   imports: [
     DatabaseModule.forFeatureAsync({
       imports: [DiscoveryModule],
-      inject: [DiscoveryService, FILE_ENTITIES],
-      useFactory: (discovery: DiscoveryService, entities: FileEntities) => {
+      inject: [DiscoveryService],
+      useFactory: (discovery: DiscoveryService) => {
         const owners = discovery
           .getProviders()
           .filter((provider) => provider.token === FILE_REFERENCE_OWNERS)
           .flatMap(
             (provider) =>
-              provider.instance as readonly EntityCtor<WorkspaceFileOwner>[],
+              provider.instance as readonly EntityCtor<FileReferenceOwner>[],
           );
-        return createFileMapping(owners, entities);
+        return createFileMapping(owners);
       },
     }),
   ],
   controllers: [downloadController.controller, uploadController.controller],
   providers: [
-    {
-      provide: FILE_ENTITIES,
-      inject: [{ token: MODULE_OPTIONS_TOKEN, optional: true }],
-      useFactory: (options?: FileModuleOptions) =>
-        resolveFileEntities(options?.entities),
-    },
     FileStorageService,
     ManagedFileService,
     FileRetentionScheduler,
     {
       provide: FileService,
-      inject: [
-        FILE_ENTITIES,
-        ModuleRef,
-        { token: AuthContext, optional: true },
-      ],
-      useFactory: (
-        entities: FileEntities,
-        moduleRef: ModuleRef,
-        authContext?: AuthContext,
-      ) =>
-        authContext && entities.File === File
-          ? moduleRef.create(FileService)
-          : null,
+      inject: [ModuleRef, { token: AuthContext, optional: true }],
+      useFactory: (moduleRef: ModuleRef, authContext?: AuthContext) =>
+        authContext ? moduleRef.create(FileService) : null,
     },
     {
       provide: FileResolver,
@@ -121,7 +102,7 @@ const uploadController = createDynamicController(FileUploadController, {
     downloadController.provider,
     uploadController.provider,
   ],
-  exports: [FileStorageService, ManagedFileService, FileService, FILE_ENTITIES],
+  exports: [FileStorageService, ManagedFileService, FileService],
 })
 export class FileModule extends ConfigurableModuleClass {
   /**
@@ -130,7 +111,7 @@ export class FileModule extends ConfigurableModuleClass {
    * @returns A local registration collected before database discovery.
    */
   static forFeature(
-    owners: readonly EntityCtor<WorkspaceFileOwner>[],
+    owners: readonly EntityCtor<FileReferenceOwner>[],
   ): DynamicModule {
     const entities = [...new Set(owners)];
     const objectTypes = new Set(

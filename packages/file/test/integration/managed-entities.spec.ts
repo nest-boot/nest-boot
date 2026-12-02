@@ -1,13 +1,7 @@
 import { Readable } from "node:stream";
 
-import {
-  type Opt,
-  type Ref,
-  ref,
-  t,
-  UnderscoreNamingStrategy,
-} from "@mikro-orm/core";
-import { Entity, ManyToOne, Property } from "@mikro-orm/decorators/legacy";
+import { ref, UnderscoreNamingStrategy } from "@mikro-orm/core";
+import { Entity } from "@mikro-orm/decorators/legacy";
 import { MikroORM, PgliteDriver } from "@mikro-orm/pglite";
 import {
   AuthAbility,
@@ -21,8 +15,6 @@ import { RequestContext } from "@nest-boot/request-context";
 import { Test } from "@nestjs/testing";
 
 import {
-  BaseFile,
-  BaseFileReference,
   createFileMapping,
   File,
   FileModule,
@@ -40,122 +32,71 @@ import {
 @Entity()
 class Document extends mixinWorkspace(BaseEntity) {}
 
-@Entity()
-class Asset extends BaseFile {
-  @Property({ type: t.string })
-  category: Opt<string> = "media";
-}
-
-@Entity()
-class AssetUsage extends BaseFileReference {
-  @Property({ type: t.text, fieldName: "ResourceKind" })
-  declare ownerType: string;
-
-  @Property({ type: t.uuid, fieldName: "ResourceKey" })
-  declare ownerId: string;
-
-  @ManyToOne(() => BaseFile, { ref: true, fieldName: "AssetKey" })
-  declare file: Ref<BaseFile>;
-
-  @Property({ type: t.string })
-  source: Opt<string> = "document";
-}
-
-it.each([
-  {
-    entities: { File: BaseFile, FileReference: BaseFileReference },
-    label: "unscoped base entities",
-  },
-  { entities: { File: Asset }, label: "custom file" },
-  { entities: { FileReference: AssetUsage }, label: "custom reference" },
-  {
-    entities: { File: Asset, FileReference: AssetUsage },
-    label: "both custom",
-  },
-])(
-  "persists files and cascades references without AuthModule ($label)",
-  async ({ entities }) => {
-    const File = entities.File ?? BaseFile;
-    const FileReference = entities.FileReference ?? BaseFileReference;
-    const app = await Test.createTestingModule({
-      imports: [
-        DatabaseModule.forRoot({
-          driver: PgliteDriver,
-          dbName: "memory://",
-          entities: [Document],
+it("registers workspace files and cascades file references", async () => {
+  const app = await Test.createTestingModule({
+    imports: [
+      DatabaseModule.forRoot({
+        driver: PgliteDriver,
+        dbName: "memory://",
+        entities: [Document],
+      }),
+      FileModule.forRootAsync({
+        useFactory: () => ({
+          bucket: "test",
         }),
-        FileModule.forRootAsync({
-          useFactory: () => ({
-            bucket: "test",
-            entities,
-          }),
-        }),
-        FileModule.forFeature([Document]),
-      ],
-    }).compile();
-    try {
-      const orm = app.get(MikroORM);
-      await orm.em.execute("create role authenticated nologin");
-      await orm.em.execute("create role anonymous nologin");
-      await orm.schema.create();
-      const em = orm.em.fork();
-      const files = app.get(ManagedFileService);
-      const file = Object.assign(new File(), {
-        filename: "photo",
-        storageKey: "photo",
-        mimeType: "image/png",
-        size: 10,
-        status: FileStatus.READY,
-      });
-      const owner = new Document();
-      const workspace = em.create(Workspace, { name: "Documents" });
-      owner.workspace = ref(workspace);
-      em.persist([workspace, file, owner]);
-      await files.replaceReferences(em, owner, [file.id]);
-      await em.flush();
-      em.clear();
-      const usage = await em.findOneOrFail(FileReference, {
-        ownerId: owner.id,
-      });
-      expect(usage.file.id).toBe(file.id);
-      if (entities.File === Asset) {
-        expect(await em.findOneOrFail(Asset, file.id)).toHaveProperty(
-          "category",
-          "media",
-        );
-      }
-      if (entities.FileReference === AssetUsage) {
-        expect(usage).toHaveProperty("source", "document");
-        expect(orm.getMetadata(AssetUsage).properties.file.fieldNames).toEqual([
-          "AssetKey",
-        ]);
-      }
-      const remove = vi
-        .spyOn(app.get(FileStorageService), DELETE_FILE_OBJECT)
-        .mockResolvedValue(undefined);
-      await files.purgeDeletedFiles(em);
-      expect(remove).not.toHaveBeenCalled();
-      await em.nativeUpdate(
-        File,
-        { id: file.id },
-        { status: FileStatus.DELETING },
-      );
-      await files.purgeDeletedFiles(em);
-      expect(remove).toHaveBeenCalledWith("photo");
-      expect(await em.count(FileReference)).toBe(0);
-      expect(await em.count(File, {}, { filters: false })).toBe(0);
-    } finally {
-      await app.close();
-    }
-  },
-);
+      }),
+      FileModule.forFeature([Document]),
+    ],
+  }).compile();
+  try {
+    const orm = app.get(MikroORM);
+    await orm.em.execute("create role authenticated nologin");
+    await orm.em.execute("create role anonymous nologin");
+    await orm.schema.create();
+    const em = orm.em.fork();
+    const files = app.get(ManagedFileService);
+    const file = Object.assign(new File(), {
+      filename: "photo",
+      storageKey: "photo",
+      mimeType: "image/png",
+      size: 10,
+      status: FileStatus.READY,
+    });
+    const owner = new Document();
+    const workspace = em.create(Workspace, { name: "Documents" });
+    file.workspace = ref(workspace);
+    owner.workspace = ref(workspace);
+    em.persist([workspace, file, owner]);
+    await files.replaceReferences(em, owner, [file.id]);
+    await em.flush();
+    em.clear();
+    const usage = await em.findOneOrFail(FileReference, {
+      ownerId: owner.id,
+    });
+    expect(usage.file.id).toBe(file.id);
+    expect(usage.workspace.id).toBe(workspace.id);
+    const remove = vi
+      .spyOn(app.get(FileStorageService), DELETE_FILE_OBJECT)
+      .mockResolvedValue(undefined);
+    await files.purgeDeletedFiles(em);
+    expect(remove).not.toHaveBeenCalled();
+    await em.nativeUpdate(
+      File,
+      { id: file.id },
+      { status: FileStatus.DELETING },
+    );
+    await files.purgeDeletedFiles(em);
+    expect(remove).toHaveBeenCalledWith("photo");
+    expect(await em.count(FileReference)).toBe(0);
+    expect(await em.count(File, {}, { filters: false })).toBe(0);
+  } finally {
+    await app.close();
+  }
+});
 
 it("uses discovered owner, file and reference mappings for foreign keys, usage and workspace policies", async () => {
   @Entity({ schema: "content" })
   class MeetingNote extends mixinWorkspace(BaseEntity) {}
-
-  @Entity()
-  class AssetReference extends FileReference {}
 
   class StorageNamingStrategy extends UnderscoreNamingStrategy {
     override classToTableName(entity: string, table?: string): string {
@@ -187,9 +128,7 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
     }
   }
 
-  const mapping = createFileMapping([MeetingNote], {
-    FileReference: AssetReference,
-  });
+  const mapping = createFileMapping([MeetingNote]);
   const orm = await MikroORM.init({
     dbName: "memory://",
     ...mapping,
@@ -227,7 +166,7 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
           "select set_config('app.auth.workspace.id', ?, true)",
           [workspace.id],
         );
-        const usage = new AssetReference();
+        const usage = new FileReference();
         usage.setOwner(owner);
         usage.workspace = ref(workspace);
         usage.file = ref(file);
@@ -240,7 +179,7 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
       em,
       new AuthContext(em, {}),
       storage,
-      new ManagedFileService(storage, { File, FileReference: AssetReference }),
+      new ManagedFileService(storage),
     );
     await RequestContext.run(new RequestContext({ type: "test" }), async () => {
       RequestContext.set(User, new User());
@@ -263,7 +202,7 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
     ).toBe(true);
     await expect(attach(other)).rejects.toThrow(/row-level security/i);
     await em.nativeDelete(MeetingNote, note.id);
-    expect(await em.count(AssetReference)).toBe(0);
+    expect(await em.count(FileReference)).toBe(0);
     expect(
       (await em.findOneOrFail(File, file.id, { refresh: true })).isUsed,
     ).toBe(false);
@@ -282,19 +221,27 @@ it("keeps the permanent key when promotion fails and rejects unstaged inputs ins
       }),
       FileModule.forRoot({
         bucket: "test",
-        entities: { File: BaseFile, FileReference: BaseFileReference },
       }),
     ],
   }).compile();
   try {
     const orm = app.get(MikroORM);
+    await orm.em.execute("create role authenticated nologin");
+    await orm.em.execute("create role anonymous nologin");
     await orm.schema.create();
     const em = orm.em.fork();
     const files = app.get(ManagedFileService);
     const storage = app.get(FileStorageService);
+    const workspace = em.create(Workspace, { name: "Uploads" });
+    await em.flush();
+    const file = new File();
+    await expect(
+      files.uploadFile(em, file, "bytes", { contentType: "text/plain" }),
+    ).rejects.toThrow("A workspace is required to create a file");
+    file.workspace = ref(workspace);
     await em.transactional(async (tx) => {
       await expect(
-        files.uploadFile(tx, new BaseFile(), Readable.from(["bytes"]), {
+        files.uploadFile(tx, file, Readable.from(["bytes"]), {
           contentType: "text/plain",
         }),
       ).rejects.toThrow("before opening a database transaction");
@@ -309,13 +256,13 @@ it("keeps the permanent key when promotion fails and rejects unstaged inputs ins
       copy: () => Promise.reject(new Error("S3 copy failed")),
     });
     await expect(
-      files.uploadFile(em, new BaseFile(), "bytes", {
+      files.uploadFile(em, file, "bytes", {
         contentType: "text/plain",
       }),
     ).rejects.toThrow("S3 copy failed");
-    expect(await em.count(BaseFile)).toBe(0);
+    expect(await em.count(File)).toBe(0);
     const pending = await em.findOneOrFail(
-      BaseFile,
+      File,
       { storageKey: destination },
       { filters: false },
     );

@@ -1,69 +1,37 @@
 import {
   type EntityClass,
-  EntityMetadata,
-  type EntityProperty,
+  type EntityMetadata,
   EntitySchema,
   MetadataStorage,
   type Platform,
   Utils,
 } from "@mikro-orm/core";
 
-import type { FileEntities } from "../interfaces/file-entities.interface.js";
 import type { FileReferenceOwner } from "../interfaces/file-reference-owner.interface.js";
-import { FileReference as WorkspaceFileReference } from "../workspace/entities/file-reference.entity.js";
+import { File } from "../workspace/entities/file.entity.js";
+import { FileReference } from "../workspace/entities/file-reference.entity.js";
 import { configureWorkspaceFileMapping } from "../workspace/utils/configure-workspace-file-mapping.util.js";
-import { resolveFileEntities } from "./resolve-file-entities.util.js";
 
 /**
  * Creates independent ORM schemas for this registration, with cascading owner and file foreign keys.
  * @param owners - Entity classes registered by feature modules.
- * @param options - Optional replacements for the default entities.
  * @returns ORM entities and their post-discovery mapping for runtime and migration generation.
  */
 export function createFileMapping(
   owners: readonly EntityClass<FileReferenceOwner>[] = [],
-  options?: Partial<FileEntities>,
 ) {
-  const entities = resolveFileEntities(options);
-  const metadata = Object.values(MetadataStorage.getMetadata());
   const ownerClasses = [...new Set(owners)].sort((a, b) =>
     a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
   );
 
-  /**
-   * Materializes the selected base or subclass without mutating global decorator metadata.
-   * @param entity - Entity class selected by the application.
-   * @returns An isolated copy of its mapping for this registration.
-   */
-  function concreteSchema(entity: FileEntities[keyof FileEntities]) {
-    const definition = metadata.find((entry) => entry.class === entity);
-    const concrete: EntityMetadata = new EntityMetadata({
-      ...Utils.copy(definition, false),
-      class: entity,
-      className: entity.name,
-      name: entity.name,
-      abstract: false,
-    });
-    return EntitySchema.fromMetadata(concrete);
+  // Each registration adds its own owner relations to the decorated reference schema.
+  const definition = Object.values(MetadataStorage.getMetadata()).find(
+    (entry) => entry.class === FileReference,
+  );
+  if (!definition) {
+    throw new Error("Missing FileReference entity metadata");
   }
-  const file = concreteSchema(entities.File);
-  const reference = concreteSchema(entities.FileReference);
-  // Retarget the declared relation while preserving its nearest column override.
-  let declaringClass = entities.FileReference;
-  let fileProperty: EntityProperty | undefined = reference.meta.properties.file;
-  while (!fileProperty) {
-    declaringClass = Object.getPrototypeOf(
-      declaringClass,
-    ) as typeof declaringClass;
-    fileProperty = metadata.find((entry) => entry.class === declaringClass)
-      ?.properties.file;
-  }
-  reference.meta.properties.file = {
-    ...Utils.copy(fileProperty, false),
-    entity: () => entities.File,
-    ref: true,
-    deleteRule: "cascade",
-  };
+  const reference = EntitySchema.fromMetadata(Utils.copy(definition, false));
   for (const owner of ownerClasses) {
     reference.addManyToOne(`owner${owner.name}`, owner.name, {
       entity: () => owner,
@@ -75,10 +43,10 @@ export function createFileMapping(
     });
   }
   return {
-    entities: [file, reference],
+    entities: [File, reference],
     discovery: {
       afterDiscovered(storage: MetadataStorage, platform: Platform) {
-        const usage: EntityMetadata = storage.get(entities.FileReference);
+        const usage: EntityMetadata = storage.get(FileReference);
         const ownerTypeColumn = usage.properties.ownerType.fieldNames[0];
         const ownerType = platform.quoteIdentifier(ownerTypeColumn);
         const ownerId = platform.quoteIdentifier(
@@ -103,17 +71,12 @@ export function createFileMapping(
         });
         // Recompute the dirty-checking metadata now that the owner columns are generated.
         usage.sync();
-        if (
-          entities.FileReference === WorkspaceFileReference ||
-          entities.FileReference.prototype instanceof WorkspaceFileReference
-        ) {
-          configureWorkspaceFileMapping(
-            storage.get(entities.File),
-            usage,
-            targets,
-            platform,
-          );
-        }
+        configureWorkspaceFileMapping(
+          storage.get(File),
+          usage,
+          targets,
+          platform,
+        );
       },
     },
   };

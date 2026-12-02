@@ -15,6 +15,7 @@ import {
 } from "@nestjs/common";
 
 import { FileStatus } from "../../enums/file-status.enum.js";
+import type { FileReferenceOwner } from "../../interfaces/file-reference-owner.interface.js";
 import type { UploadFileFromUrlOptions } from "../../interfaces/upload-file-from-url-options.interface.js";
 import { FileStorageService } from "../../services/file-storage.service.js";
 import { ManagedFileService } from "../../services/managed-file.service.js";
@@ -23,8 +24,7 @@ import { FileConnection } from "../dtos/file.connection.js";
 import type { UpdateFileInput } from "../dtos/update-file.input.js";
 import type { WorkspaceFileConnectionArgs } from "../dtos/workspace-file-connection.args.js";
 import { File } from "../entities/file.entity.js";
-import type { FileReference } from "../entities/file-reference.entity.js";
-import type { WorkspaceFileOwner } from "../interfaces/workspace-file-owner.interface.js";
+import { FileReference } from "../entities/file-reference.entity.js";
 import { filenameSchema } from "../schemas/filename.schema.js";
 import { requireWorkspace } from "../utils/require-workspace.util.js";
 
@@ -40,7 +40,7 @@ export class FileService {
   async list(
     workspace: Workspace | null,
     args: WorkspaceFileConnectionArgs,
-    owner?: WorkspaceFileOwner,
+    owner?: FileReferenceOwner,
   ): Promise<ConnectionResult<File>> {
     const { id } = requireWorkspace(workspace);
     const { used, ...connectionArgs } = args;
@@ -53,10 +53,7 @@ export class FileService {
     }
     const references = owner
       ? (this.em as SqlEntityManager)
-          .createQueryBuilder(
-            this.managedFileService.entities
-              .FileReference as typeof FileReference,
-          )
+          .createQueryBuilder(FileReference)
           .select("file")
           .where({
             workspace: id,

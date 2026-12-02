@@ -1,20 +1,19 @@
 import { basename } from "node:path";
 
 import { EntityManager, LockMode, ref, wrap } from "@mikro-orm/core";
-import { Inject, Injectable } from "@nestjs/common";
+import { Injectable } from "@nestjs/common";
 
-import type { File } from "../entities/file.entity.js";
 import { FileStatus } from "../enums/file-status.enum.js";
-import type { FileEntities } from "../interfaces/file-entities.interface.js";
 import type { FileReferenceOwner } from "../interfaces/file-reference-owner.interface.js";
 import type { UploadFileFromUrlOptions } from "../interfaces/upload-file-from-url-options.interface.js";
 import type { UploadFileOptions } from "../interfaces/upload-file-options.interface.js";
 import {
   DELETE_FILE_OBJECT,
-  FILE_ENTITIES,
   PREPARE_FILE_UPLOAD,
 } from "../storage.constants.js";
 import type { FileData } from "../types/file-data.type.js";
+import { File } from "../workspace/entities/file.entity.js";
+import { FileReference } from "../workspace/entities/file-reference.entity.js";
 import { FileStorageService } from "./file-storage.service.js";
 
 const includeInactive = { activeFile: false };
@@ -22,56 +21,53 @@ const includeInactive = { activeFile: false };
 /** Persists managed files and their polymorphic references. */
 @Injectable()
 export class ManagedFileService {
-  constructor(
-    private readonly fileStorageService: FileStorageService,
-    @Inject(FILE_ENTITIES) readonly entities: FileEntities,
-  ) {}
+  constructor(private readonly fileStorageService: FileStorageService) {}
 
   /**
    * Stages server data before opening a transaction and returns its persisted File.
    * @param em - Entity manager outside a business transaction.
-   * @param file - New registered entity with application-specific fields set.
+   * @param file - New file with its workspace set.
    * @param data - File contents, including Node.js streams.
    * @param options - Content type and staging options.
    * @returns The ready file.
    */
-  uploadFile<T extends File>(
+  uploadFile(
     em: EntityManager,
-    file: T,
+    file: File,
     data: FileData,
     options: UploadFileOptions,
-  ): Promise<T> {
+  ): Promise<File> {
     return this.create(em, file, { data, options }, options);
   }
 
   /**
    * Imports an external URL or promotes a signed temporary URL into a tracked File.
    * @param em - Entity manager. An existing transaction can promote a staged URL.
-   * @param file - New registered entity with application-specific fields set.
+   * @param file - New file with its workspace set.
    * @param url - External source or signed temporary URL.
    * @param options - Upload constraints and cancellation signal.
    * @param authorizeCreate - Checks the resulting file before its permanent key is reserved.
    * @returns The ready file.
    */
-  uploadFileFromUrl<T extends File>(
+  uploadFileFromUrl(
     em: EntityManager,
-    file: T,
+    file: File,
     url: string,
     options: UploadFileFromUrlOptions = {},
-    authorizeCreate?: (file: T) => void,
-  ): Promise<T> {
+    authorizeCreate?: (file: File) => void,
+  ): Promise<File> {
     return this.create(em, file, url, options, authorizeCreate);
   }
 
-  private async create<T extends File>(
+  private async create(
     em: EntityManager,
-    file: T,
+    file: File,
     source: string | { data: FileData; options: UploadFileOptions },
     options: UploadFileFromUrlOptions,
-    authorizeCreate?: (file: T) => void,
-  ): Promise<T> {
-    if (Object.getPrototypeOf(file) !== this.entities.File.prototype) {
-      throw new TypeError("File must use the registered storage entity");
+    authorizeCreate?: (file: File) => void,
+  ): Promise<File> {
+    if (!file.workspace) {
+      throw new TypeError("A workspace is required to create a file");
     }
     const upload = await this.fileStorageService[PREPARE_FILE_UPLOAD](
       source,
@@ -97,7 +93,7 @@ export class ManagedFileService {
     );
     const publish = async (tx: EntityManager) => {
       const pending = await tx.findOneOrFail(
-        this.entities.File,
+        File,
         { id: file.id, status: FileStatus.PENDING },
         {
           filters: includeInactive,
@@ -106,7 +102,7 @@ export class ManagedFileService {
       );
       await upload.copy();
       pending.status = FileStatus.READY;
-      return pending as T;
+      return pending;
     };
     return em.isInTransaction()
       ? await publish(em)
@@ -125,7 +121,6 @@ export class ManagedFileService {
     fileIds: readonly string[],
   ): Promise<void> {
     await em.flush();
-    const { File, FileReference } = this.entities;
     const ownerType = wrap(owner, true).__meta.tableName;
     const ownerId = owner.id;
     const current = await em.find(FileReference, {
@@ -151,7 +146,6 @@ export class ManagedFileService {
    * @param em - Entity manager for the operation.
    */
   async purgeDeletedFiles(em: EntityManager): Promise<void> {
-    const { File } = this.entities;
     const where = File.purgeCriteria(new Date(Date.now() - 86_400_000));
     const files = await em.find(File, where, {
       fields: ["id"],
