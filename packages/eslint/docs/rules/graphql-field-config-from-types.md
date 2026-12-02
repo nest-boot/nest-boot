@@ -12,6 +12,8 @@
 
 以 TypeScript 属性类型作为唯一事实来源，自动生成或修正 `@ObjectType()`、`@InputType()`、`@ArgsType()` 类上的 `@Field` 返回类型回调与 `nullable` 配置（含列表元素可空性 `items` / `itemsAndList`），并强制显式声明 `@HideField()` 等排除边界。
 
+对于不暴露到 GraphQL Schema 的内部属性（如敏感凭据或仅服务端使用的持久化字段），须添加 `@HideField()`（或通过 `decorators` 选项配置忽略装饰器）以显式排除检查。
+
 ## Options
 
 <!-- begin auto-generated rule options list -->
