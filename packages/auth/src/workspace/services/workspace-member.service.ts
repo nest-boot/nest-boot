@@ -328,7 +328,6 @@ export class WorkspaceMemberService {
         await this.lockWorkspace(em, workspace);
         const member = em.create(WorkspaceMember, {
           name: name.trim(),
-          type: WorkspaceMemberType.SERVICE_ACCOUNT,
           user: null,
           email: null,
           roles,

@@ -77,7 +77,7 @@ describe("entity metadata", () => {
 });
 
 describe("entity defaults", () => {
-  it("assigns an ID before persistence and leaves timestamps to the database", () => {
+  it("assigns an ID before persistence and leaves generated columns and timestamps to the database", () => {
     const entity = new WorkspaceMember();
     expect(entity.id).toEqual(expect.any(String));
     expect(entity.createdAt).toBeUndefined();
@@ -86,7 +86,39 @@ describe("entity defaults", () => {
     expect(entity.roles).toEqual(["member"]);
     expect(entity.status).toBe("ACTIVE");
     expect(entity.email).toBeNull();
-    expect(entity.type).toBe("USER");
+    expect(entity.type).toBeUndefined();
+  });
+
+  it("declares type as a PostgreSQL generated column with an onCreate initializer and no manual check constraint", () => {
+    const metadata = Object.values(MetadataStorage.getMetadata()).find(
+      (meta) => meta.class === WorkspaceMember,
+    );
+    const typeProp = Object.values(metadata?.properties ?? {}).find(
+      (property) => property.name === "type",
+    );
+    expect(typeof typeProp?.generated).toBe("function");
+    expect(
+      (typeProp?.generated as (columns: Record<string, string>) => string)({
+        user: "user_id",
+      }),
+    ).toBe(
+      `(case when "user_id" is null then 'SERVICE_ACCOUNT' else 'USER' end) stored`,
+    );
+    expect(
+      typeProp?.onCreate?.(
+        Object.assign(new WorkspaceMember(), { user: null }),
+        {} as never,
+      ),
+    ).toBe("SERVICE_ACCOUNT");
+    expect(
+      typeProp?.onCreate?.(
+        Object.assign(new WorkspaceMember(), {
+          user: { id: "user-1" } as WorkspaceMember["user"],
+        }),
+        {} as never,
+      ),
+    ).toBe("USER");
+    expect(metadata?.checks ?? []).toEqual([]);
   });
 
   it("keeps role and permission columns as arrays, independent of GraphQL enums", () => {

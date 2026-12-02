@@ -1250,7 +1250,6 @@ describe("Auth services and native RLS boundaries", () => {
         workspace,
         user: null,
         name: "Service",
-        type: WorkspaceMemberType.SERVICE_ACCOUNT,
         roles: [],
         permissions: [],
       });
@@ -1752,7 +1751,6 @@ describe("Auth services and native RLS boundaries", () => {
                 admin.create(WorkspaceMember, {
                   id: owner.id,
                   workspace: owner,
-                  type: WorkspaceMemberType.SERVICE_ACCOUNT,
                   user: null,
                   name: "Service account",
                 }),
@@ -1852,7 +1850,6 @@ describe("Auth services and native RLS boundaries", () => {
           em.create(WorkspaceMember, {
             workspace,
             name: "Cascade member",
-            type: WorkspaceMemberType.SERVICE_ACCOUNT,
             user: null,
           }),
         ),
@@ -2724,13 +2721,23 @@ describe("Auth services and native RLS boundaries", () => {
       {
         name: "Shared member",
         email: "shared@example.test",
+        type: "USER",
         user: { id: user.id },
       },
     );
+    const [generatedService] = await admin.execute<
+      { id: string; type: string }[]
+    >(
+      "insert into workspace_member (id, workspace_id, name) values (gen_random_uuid(), ?, ?) returning id, type",
+      [workspace.id, "Generated service account"],
+    );
+    expect(generatedService.type).toBe("SERVICE_ACCOUNT");
+    await admin.nativeDelete(WorkspaceMember, generatedService.id);
+
     for (const [sql, params] of [
       [
-        "insert into workspace_member (id, workspace_id, name) values (gen_random_uuid(), ?, ?)",
-        [workspace.id, "Missing user"],
+        "insert into workspace_member (id, workspace_id, name, type) values (gen_random_uuid(), ?, ?, 'USER')",
+        [workspace.id, "Explicit generated column write"],
       ],
       [
         "insert into workspace_member (id, workspace_id, user_id) values (gen_random_uuid(), ?, ?)",
@@ -2738,7 +2745,7 @@ describe("Auth services and native RLS boundaries", () => {
       ],
     ] as const) {
       await expect(admin.execute(sql, [...params])).rejects.toThrow(
-        /not-null constraint|check constraint/i,
+        /not-null constraint|generated column|non-DEFAULT value/i,
       );
     }
     expect(

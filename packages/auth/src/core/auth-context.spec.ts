@@ -658,6 +658,7 @@ describe("unified request abilities", () => {
     const workspace = persistedEntity(new Workspace());
     const member = Object.assign(persistedEntity(new WorkspaceMember()), {
       roles: ["owner"],
+      type: "USER" as const,
       user: ref(User, user),
       workspace: ref(Workspace, workspace),
     });
@@ -818,14 +819,17 @@ describe("unified request abilities", () => {
           WorkspaceApiKey,
         ]) {
           const own = Object.assign(new Entity(), {
+            ...(Entity === WorkspaceMember ? { type: "USER" as const } : {}),
             workspace: ref(Workspace, current.workspace),
             member: ref(WorkspaceMember, current.member),
           });
           const other = Object.assign(new Entity(), {
+            ...(Entity === WorkspaceMember ? { type: "USER" as const } : {}),
             workspace: ref(Workspace, persistedEntity(new Workspace())),
             member: ref(
               WorkspaceMember,
               Object.assign(persistedEntity(new WorkspaceMember()), {
+                type: "USER" as const,
                 workspace: ref(Workspace, persistedEntity(new Workspace())),
               }),
             ),

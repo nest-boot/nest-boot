@@ -6277,11 +6277,12 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": "'USER'",
+          "default": null,
           "comment": null,
           "collation": null,
           "enumItems": ["USER", "SERVICE_ACCOUNT"],
-          "mappedType": "enum"
+          "mappedType": "enum",
+          "generated": "(case when \"user_id\" is null then 'SERVICE_ACCOUNT' else 'USER' end) stored"
         },
         "updated_at": {
           "name": "updated_at",
@@ -6398,11 +6399,6 @@
           "expression": "\"type\" in ('USER', 'SERVICE_ACCOUNT')",
           "definition": "check (\"type\" in ('USER', 'SERVICE_ACCOUNT'))",
           "columnName": "type"
-        },
-        {
-          "name": "workspace_member_type_user_check",
-          "expression": "(\"type\" = 'USER' AND \"user_id\" IS NOT NULL) OR (\"type\" = 'SERVICE_ACCOUNT' AND \"user_id\" IS NULL)",
-          "definition": "check ((\"type\" = 'USER' AND \"user_id\" IS NOT NULL) OR (\"type\" = 'SERVICE_ACCOUNT' AND \"user_id\" IS NULL))"
         }
       ],
       "triggers": [

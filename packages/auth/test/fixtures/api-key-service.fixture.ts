@@ -125,9 +125,13 @@ export function createService(
       vi.fn<() => import("@mikro-orm/core").SessionContext | undefined>(),
     isInTransaction: vi.fn(() => false),
     fork: vi.fn(),
-    create: vi.fn((_entity, data) =>
-      Object.assign(persistedEntity(new _entity()), data),
-    ),
+    create: vi.fn((_entity, data) => {
+      const entity = Object.assign(persistedEntity(new _entity()), data);
+      if (entity instanceof WorkspaceMember && entity.type === undefined) {
+        entity.type = entity.user ? "USER" : "SERVICE_ACCOUNT";
+      }
+      return entity;
+    }),
     findOne: vi.fn(),
     populate: vi.fn().mockImplementation((entity) => Promise.resolve(entity)),
     refreshOrFail: vi.fn((entity) => Promise.resolve(entity)),

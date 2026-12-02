@@ -328,7 +328,7 @@ describe("workspace selection independently of authentication", () => {
     });
     const serviceMember = em.create(WorkspaceMember, {
       name: "Service",
-      type: "SERVICE_ACCOUNT",
+      user: null,
       workspace: workspaces[0],
       roles: ["owner"],
     });
