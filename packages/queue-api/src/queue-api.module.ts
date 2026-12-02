@@ -24,10 +24,7 @@ const jobResolver = createDynamicResolver(JobResolver, {
 /** Authenticated Job APIs using the application's global database and auth configuration. */
 @Global()
 @Module({
-  imports: [
-    QueueModule,
-    DatabaseModule.forFeatureAsync({ useFactory: () => [Job] }),
-  ],
+  imports: [QueueModule, DatabaseModule.forFeature({ entities: [Job] })],
   providers: [
     JobQueue,
     JobProcessor,

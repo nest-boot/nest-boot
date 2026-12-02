@@ -214,26 +214,28 @@ export class AuthModule extends ConfigurableModuleClass {
           inject: [MODULE_OPTIONS_TOKEN],
           useFactory: (options: AuthModuleOptions) => {
             const features = resolveAuthFeatures(options);
-            return [
-              User,
-              Account,
-              Session,
-              Verification,
-              ...(features.apiKey
-                ? [
-                    createBaseApiKeySchema({
-                      user: features.userApiKey,
-                      workspace: features.workspaceApiKey,
-                      system: features.systemApiKey,
-                    }),
-                    ApiKey,
-                  ]
-                : []),
-              ...(features.systemAccount ? [SystemAccount] : []),
-              ...(features.workspace
-                ? [Workspace, WorkspaceMember, WorkspaceInvitation]
-                : []),
-            ];
+            return {
+              entities: [
+                User,
+                Account,
+                Session,
+                Verification,
+                ...(features.apiKey
+                  ? [
+                      createBaseApiKeySchema({
+                        user: features.userApiKey,
+                        workspace: features.workspaceApiKey,
+                        system: features.systemApiKey,
+                      }),
+                      ApiKey,
+                    ]
+                  : []),
+                ...(features.systemAccount ? [SystemAccount] : []),
+                ...(features.workspace
+                  ? [Workspace, WorkspaceMember, WorkspaceInvitation]
+                  : []),
+              ],
+            };
           },
         }),
       ],

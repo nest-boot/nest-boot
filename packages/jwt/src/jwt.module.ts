@@ -20,7 +20,7 @@ const jwksController = createDynamicController(JwksController, {
 /** Signs and verifies application JWTs using database-backed signing keys. */
 @Global()
 @Module({
-  imports: [DatabaseModule.forFeatureAsync({ useFactory: () => [Jwk] })],
+  imports: [DatabaseModule.forFeature({ entities: [Jwk] })],
   controllers: [jwksController.controller],
   providers: [JwtService, jwksController.provider],
   exports: [JwtService],

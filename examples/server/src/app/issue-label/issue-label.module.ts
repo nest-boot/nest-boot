@@ -8,7 +8,11 @@ import { IssueLabelsResolver } from './resolvers/issue-labels.resolver.js';
 import { IssueLabelService } from './services/issue-label.service.js';
 
 @Module({
-  imports: [DatabaseModule.forFeature([IssueLabel, IssueLabelAssignment])],
+  imports: [
+    DatabaseModule.forFeature({
+      entities: [IssueLabel, IssueLabelAssignment],
+    }),
+  ],
   providers: [IssueLabelService, IssueLabelResolver, IssueLabelsResolver],
   exports: [IssueLabelService],
 })

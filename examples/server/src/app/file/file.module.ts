@@ -12,7 +12,11 @@ import { FileService } from './services/file.service.js';
 import { FileMarkdownService } from './services/file-markdown.service.js';
 
 @Module({
-  imports: [DatabaseModule.forFeature([File, FileDeletion, FileReference])],
+  imports: [
+    DatabaseModule.forFeature({
+      entities: [File, FileDeletion, FileReference],
+    }),
+  ],
   providers: [
     FileService,
     FileMarkdownService,

@@ -1,0 +1,379 @@
+import { EntityRepository, EntitySchema, MikroORM, t } from "@mikro-orm/core";
+import { Entity, PrimaryKey, Property } from "@mikro-orm/decorators/legacy";
+import { PgliteDriver } from "@mikro-orm/pglite";
+import { RequestContext } from "@nest-boot/request-context";
+import { Injectable, Module } from "@nestjs/common";
+import { Test } from "@nestjs/testing";
+
+import { DatabaseModule } from "../../src/database.module.js";
+import { DatabaseFeatureRegistry } from "../../src/database-feature.registry.js";
+import { InjectRepository } from "../../src/index.js";
+
+class CoreRecord {
+  id!: number;
+}
+class OptionalRecord {
+  id!: number;
+}
+class SecondaryRecord {
+  id!: number;
+}
+
+const core = new EntitySchema({
+  class: CoreRecord,
+  properties: { id: { type: "integer", primary: true } },
+});
+const optional = new EntitySchema({
+  class: OptionalRecord,
+  properties: { id: { type: "integer", primary: true } },
+});
+const secondary = new EntitySchema({
+  class: SecondaryRecord,
+  properties: { id: { type: "integer", primary: true } },
+});
+
+class ArticleRepository extends EntityRepository<Article> {}
+
+@Entity({ repository: () => ArticleRepository })
+class Article {
+  @PrimaryKey({ type: t.integer })
+  id!: number;
+
+  @Property({ type: t.text })
+  title!: string;
+}
+
+@Injectable()
+class ArticleService {
+  constructor(
+    @InjectRepository(Article)
+    readonly articleRepo: EntityRepository<Article>,
+    readonly articleRepository: ArticleRepository,
+    @InjectRepository(optional)
+    readonly optionalRepo: EntityRepository<OptionalRecord>,
+  ) {}
+}
+
+@Module({
+  imports: [DatabaseModule.forFeature({ entities: [Article, optional] })],
+  providers: [ArticleService],
+  exports: [ArticleService],
+})
+class StaticArticleModule {}
+
+describe("DatabaseModule feature registration", () => {
+  it("registers synchronous features, injects class and schema repositories, and survives app restarts without leaking", async () => {
+    for (const includeArticleModule of [true, false, true]) {
+      const app = await Test.createTestingModule({
+        imports: [
+          DatabaseModule.forRoot({
+            driver: PgliteDriver,
+            dbName: "memory://",
+            entities: [core],
+          }),
+          ...(includeArticleModule ? [StaticArticleModule] : []),
+        ],
+      }).compile();
+
+      try {
+        await app.init();
+        const orm = app.get(MikroORM);
+        expect(orm.getMetadata().has(CoreRecord)).toBe(true);
+        expect(orm.getMetadata().has(Article)).toBe(includeArticleModule);
+        expect(orm.getMetadata().has(OptionalRecord)).toBe(
+          includeArticleModule,
+        );
+
+        if (includeArticleModule) {
+          await orm.schema.create();
+          const service = app.get(ArticleService);
+          expect(service.articleRepository).toBeInstanceOf(ArticleRepository);
+          expect(service.articleRepo).toBe(service.articleRepository);
+          expect(service.optionalRepo).toBeInstanceOf(EntityRepository);
+
+          const em = orm.em.fork();
+          em.persist(em.create(Article, { id: 1, title: "Hello" }));
+          em.persist(em.create(OptionalRecord, { id: 2 }));
+          await em.flush();
+          await RequestContext.run(
+            new RequestContext({ type: "test" }),
+            async () => {
+              expect(await service.articleRepository.count()).toBe(1);
+              expect(await service.optionalRepo.count()).toBe(1);
+            },
+          );
+        }
+      } finally {
+        await app.close();
+      }
+    }
+  });
+
+  it("collects async features before discovery without leaking registrations between applications", async () => {
+    for (const enabled of [true, false, true]) {
+      const flag = Symbol("feature flag");
+      @Module({
+        providers: [{ provide: flag, useValue: enabled }],
+        exports: [flag],
+      })
+      class FeatureOptionsModule {}
+      const useFactory = vi.fn(async (value: boolean) => {
+        await Promise.resolve();
+        return { entities: value ? [optional, core] : [] };
+      });
+      const app = await Test.createTestingModule({
+        imports: [
+          DatabaseModule.forRoot({
+            driver: PgliteDriver,
+            dbName: "memory://",
+            entities: [core],
+          }),
+          DatabaseModule.forFeatureAsync({
+            imports: [FeatureOptionsModule],
+            inject: [flag],
+            useFactory,
+          }),
+        ],
+      }).compile();
+      try {
+        const orm = app.get(MikroORM);
+        expect(orm.getMetadata().has(CoreRecord)).toBe(true);
+        expect(orm.getMetadata().has(OptionalRecord)).toBe(enabled);
+        expect(useFactory).toHaveBeenCalledExactlyOnceWith(enabled);
+        expect(
+          orm.config.get("entities").filter((entity) => entity === core),
+        ).toHaveLength(1);
+        await orm.schema.create();
+      } finally {
+        await app.close();
+      }
+    }
+  });
+
+  it("skips automatic entity loading when autoLoadEntities is false while keeping feature discovery hooks active", async () => {
+    const hooks: string[] = [];
+    const factory = vi.fn(() => ({
+      entities: [optional],
+      discovery: {
+        afterDiscovered: () => {
+          hooks.push("async-feature");
+        },
+      },
+    }));
+    const app = await Test.createTestingModule({
+      imports: [
+        DatabaseModule.forRoot({
+          driver: PgliteDriver,
+          dbName: "memory://",
+          entities: [core],
+          autoLoadEntities: false,
+          discovery: {
+            afterDiscovered: () => {
+              hooks.push("application");
+            },
+          },
+        }),
+        DatabaseModule.forFeature({
+          discovery: {
+            afterDiscovered: () => {
+              hooks.push("sync-hook-only");
+            },
+          },
+        }),
+        DatabaseModule.forFeatureAsync({ useFactory: factory }),
+      ],
+    }).compile();
+    try {
+      const orm = app.get(MikroORM);
+      expect(orm.getMetadata().has(CoreRecord)).toBe(true);
+      expect(orm.getMetadata().has(OptionalRecord)).toBe(false);
+      expect(factory).toHaveBeenCalledOnce();
+      expect(hooks).toEqual(["sync-hook-only", "async-feature", "application"]);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("resolves optional configuration dependencies without instantiating feature services", async () => {
+    const absent = Symbol("absent");
+    const factory = vi.fn((value: unknown) => ({
+      entities: value ? [optional] : [],
+    }));
+    const app = await Test.createTestingModule({
+      imports: [
+        DatabaseModule.forRoot({
+          driver: PgliteDriver,
+          dbName: "memory://",
+          entities: [core],
+        }),
+        DatabaseModule.forFeatureAsync({
+          inject: [{ token: absent, optional: true }],
+          useFactory: factory,
+        }),
+      ],
+    }).compile();
+    try {
+      expect(factory).toHaveBeenCalledExactlyOnceWith(undefined);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("isolates feature registrations by connection and shares concurrent resolutions", async () => {
+    const reportingFactory = vi.fn(async () => {
+      await Promise.resolve();
+      return { entities: [optional] };
+    });
+    const app = await Test.createTestingModule({
+      imports: [
+        DatabaseModule.forRoot({
+          driver: PgliteDriver,
+          dbName: "memory://",
+          entities: [core],
+        }),
+        DatabaseModule.forFeatureAsync({
+          contextName: "reporting",
+          useFactory: reportingFactory,
+        }),
+      ],
+    }).compile();
+    try {
+      const orm = app.get(MikroORM);
+      expect(orm.getMetadata().has(OptionalRecord)).toBe(false);
+      expect(reportingFactory).not.toHaveBeenCalled();
+      const registry = app.get(DatabaseFeatureRegistry);
+      const [first, second] = await Promise.all([
+        registry.resolve("reporting"),
+        registry.resolve("reporting"),
+      ]);
+      expect(first).toEqual([{ entities: [optional] }]);
+      expect(second).toBe(first);
+      expect(reportingFactory).toHaveBeenCalledOnce();
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("preserves multiple importless async features and empty entity lists in the same application", async () => {
+    const firstFactory = vi.fn(() => Promise.resolve({ entities: [optional] }));
+    const secondFactory = vi.fn(() =>
+      Promise.resolve({ entities: [secondary] }),
+    );
+    const emptyFactory = vi.fn(() => Promise.resolve({ entities: [] }));
+    const app = await Test.createTestingModule({
+      imports: [
+        DatabaseModule.forRoot({
+          driver: PgliteDriver,
+          dbName: "memory://",
+          entities: [core],
+        }),
+        DatabaseModule.forFeatureAsync({ useFactory: firstFactory }),
+        DatabaseModule.forFeatureAsync({ useFactory: secondFactory }),
+        DatabaseModule.forFeatureAsync({ useFactory: emptyFactory }),
+      ],
+    }).compile();
+    try {
+      const orm = app.get(MikroORM);
+      expect(orm.getMetadata().has(CoreRecord)).toBe(true);
+      expect(orm.getMetadata().has(OptionalRecord)).toBe(true);
+      expect(orm.getMetadata().has(SecondaryRecord)).toBe(true);
+      expect(firstFactory).toHaveBeenCalledOnce();
+      expect(secondFactory).toHaveBeenCalledOnce();
+      expect(emptyFactory).toHaveBeenCalledOnce();
+      await orm.schema.create();
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("runs sync and async feature afterDiscovered hooks before the application hook and deduplicates entities", async () => {
+    const flag = Symbol("module-local feature flag");
+    @Module({
+      providers: [{ provide: flag, useValue: true }],
+      exports: [flag],
+    })
+    class EnabledOptionsModule {}
+    @Module({
+      providers: [{ provide: flag, useValue: false }],
+      exports: [flag],
+    })
+    class DisabledOptionsModule {}
+    const useFactory = vi.fn((enabled: boolean) =>
+      enabled ? [optional, core] : [core],
+    );
+    const hooks: string[] = [];
+    const register = vi.fn();
+    class CustomExtension {
+      static register(orm: MikroORM): void {
+        register(orm);
+      }
+    }
+    const app = await Test.createTestingModule({
+      imports: [
+        DatabaseModule.forRoot({
+          driver: PgliteDriver,
+          dbName: "memory://",
+          entities: [core],
+          entitiesTs: [core],
+          extensions: [CustomExtension, CustomExtension],
+          discovery: {
+            onMetadata(this: { seen?: boolean }) {
+              this.seen = true;
+            },
+            afterDiscovered(this: { seen?: boolean }) {
+              hooks.push(`application:${String(this.seen)}`);
+            },
+          },
+        }),
+        DatabaseModule.forFeature({
+          entities: [secondary],
+          discovery: {
+            afterDiscovered: () => {
+              hooks.push("sync-feature");
+            },
+          },
+        }),
+        DatabaseModule.forFeatureAsync({
+          imports: [EnabledOptionsModule],
+          inject: [flag],
+          useFactory: (enabled: boolean) => ({
+            entities: useFactory(enabled),
+            discovery: {
+              afterDiscovered: () => {
+                hooks.push("async-feature");
+              },
+            },
+          }),
+        }),
+        DatabaseModule.forFeatureAsync({
+          imports: [DisabledOptionsModule],
+          inject: [flag],
+          useFactory: (enabled: boolean) => ({
+            entities: useFactory(enabled),
+          }),
+        }),
+      ],
+    }).compile();
+    try {
+      const orm = app.get(MikroORM);
+      expect(orm.getMetadata().has(OptionalRecord)).toBe(true);
+      expect(orm.getMetadata().has(SecondaryRecord)).toBe(true);
+      expect(useFactory).toHaveBeenCalledTimes(2);
+      expect(useFactory).toHaveBeenCalledWith(true);
+      expect(useFactory).toHaveBeenCalledWith(false);
+      for (const key of ["entities", "entitiesTs"] as const) {
+        expect(orm.config.get(key)).toEqual([core, secondary, optional]);
+      }
+      expect(register).toHaveBeenCalledExactlyOnceWith(orm);
+      expect(hooks).toEqual([
+        "sync-feature",
+        "async-feature",
+        "application:true",
+      ]);
+      expect(orm.migrator).toBeDefined();
+      expect(orm.seeder).toBeDefined();
+    } finally {
+      await app.close();
+    }
+  });
+});

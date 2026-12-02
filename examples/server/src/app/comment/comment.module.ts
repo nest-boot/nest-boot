@@ -10,7 +10,11 @@ import { IssueCommentsResolver } from './resolvers/issue-comments.resolver.js';
 import { CommentService } from './services/comment.service.js';
 
 @Module({
-  imports: [DatabaseModule.forFeature([Comment]), FileModule, IssueModule],
+  imports: [
+    DatabaseModule.forFeature({ entities: [Comment] }),
+    FileModule,
+    IssueModule,
+  ],
   providers: [CommentService, CommentResolver, IssueCommentsResolver],
   exports: [CommentService],
 })
