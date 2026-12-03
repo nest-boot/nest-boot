@@ -5361,6 +5361,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
         iss: baseUrl,
         aud: 'file-download',
         sub: subject,
+        mimeType: 'image/png',
         key: storagePath.slice('/example-uploads/'.length),
       });
       expect(payload.exp - payload.iat).toBe(86_400);
@@ -5380,6 +5381,12 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       const location = new URL(redirect.headers.location);
       expect(location.origin).toBe(storageBaseUrl);
       expect(location.pathname).toBe(storagePath);
+      expect(location.searchParams.get('response-content-type')).toBe(
+        'image/png',
+      );
+      expect(location.searchParams.get('response-content-disposition')).toBe(
+        'inline',
+      );
       expect(location.searchParams.get('X-Amz-Signature')).toMatch(
         /^[a-f0-9]{64}$/,
       );

@@ -134,7 +134,7 @@ describe("FileStorageService", () => {
       verify: vi.fn<JwtService["verify"]>().mockResolvedValue({
         bucket: "uploads",
         exp,
-        key: "files/2026/01/31/file.txt",
+        key: `files/2026/01/31/${UUID_A}.txt`,
       }),
     } as unknown as JwtService;
     const storage = new FileStorageService({
@@ -166,7 +166,10 @@ describe("FileStorageService", () => {
       contentType: "text/plain",
     });
     await storage[DELETE_FILE_OBJECT](key);
-    await links.resolveRedirectUrl("files/2026/01/31/file.txt", "jwt-token");
+    await links.resolveRedirectUrl(
+      `files/2026/01/31/${UUID_A}.txt`,
+      "jwt-token",
+    );
     const uploadTarget = await storage.createTemporaryFileUploadUrl({
       name: "photo.png",
       fileSize: 64,

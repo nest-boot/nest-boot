@@ -160,6 +160,7 @@ export class FileService {
       file.storageKey,
       {
         subject,
+        mimeType: file.mimeType,
       },
     );
     return `${url}#file=${file.id}`;

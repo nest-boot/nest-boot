@@ -47,7 +47,7 @@ export class FileRedirectController {
   ): Promise<void> {
     const path = key.join("/");
     const { httpAdapter } = this.httpAdapterHost;
-    if (path === MISSING_FILE_DOWNLOAD_SEGMENT && token === undefined) {
+    if (path === MISSING_FILE_DOWNLOAD_SEGMENT) {
       httpAdapter.reply(response, undefined, HttpStatus.NOT_FOUND);
       return;
     }

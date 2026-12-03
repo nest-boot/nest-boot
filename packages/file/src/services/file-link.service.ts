@@ -9,10 +9,7 @@ import {
 } from "@nestjs/common";
 import { ApplicationConfig } from "@nestjs/core";
 
-import {
-  DEFAULT_FILE_URL_EXPIRES_IN,
-  isSafeInlinePreviewMimeType,
-} from "../constants/storage.constants.js";
+import { DEFAULT_FILE_URL_EXPIRES_IN } from "../constants/storage.constants.js";
 import { MODULE_OPTIONS_TOKEN } from "../file.module-definition.js";
 import type { FileDownloadUrlOptions } from "../interfaces/file-download-url-options.interface.js";
 import type { FileJwtService } from "../interfaces/file-jwt-service.interface.js";
@@ -24,9 +21,10 @@ import {
   PRESIGN_FILE_GET,
 } from "../storage.constants.js";
 import { encodeStoragePath } from "../utils/encode-storage-path.util.js";
+import { getFilePreviewHeaders } from "../utils/get-file-preview-headers.util.js";
+import { isPermanentFileKey } from "../utils/is-permanent-file-key.util.js";
 import { isValidLifetimeSeconds } from "../utils/is-valid-lifetime-seconds.util.js";
 import { isValidPathSegment } from "../utils/is-valid-path-segment.util.js";
-import { normalizeMimeType } from "../utils/normalize-mime-type.util.js";
 import { resolveDownloadPath } from "../utils/resolve-download-path.util.js";
 import { FileStorageService } from "./file-storage.service.js";
 
@@ -103,11 +101,14 @@ export class FileLinkService {
         "Storage download expiry must be between 1 and 604800 seconds",
       );
     }
-    const url = this.getFileDownloadUrl(key);
-    if (this.redirectOptions.resolveContentType?.(key) === null) {
+    if (
+      !isPermanentFileKey(key) ||
+      this.redirectOptions.resolveContentType?.(key) === null
+    ) {
       throw new BadRequestException("Invalid storage download key");
     }
 
+    const url = this.getFileDownloadUrl(key);
     const token = await this.jwt.sign(
       {
         bucket: this.fileStorageService.bucket,
@@ -115,6 +116,7 @@ export class FileLinkService {
           ? { rootPath: this.fileStorageService.rootPath }
           : {}),
         key,
+        mimeType: options.mimeType ?? null,
       },
       {
         ...DOWNLOAD_JWT_SCOPE,
@@ -190,7 +192,7 @@ export class FileLinkService {
     if (this.redirectOptions.enabled === false || !this.jwt) {
       throw new NotFoundException();
     }
-    if (typeof token !== "string" || !this.isObjectKey(key)) {
+    if (typeof token !== "string" || !isPermanentFileKey(key)) {
       throw new UnauthorizedException("Invalid file download");
     }
 
@@ -204,24 +206,19 @@ export class FileLinkService {
       throw new UnauthorizedException("Invalid file download");
     }
 
-    const contentType = this.redirectOptions.resolveContentType?.(key);
+    const override = this.redirectOptions.resolveContentType?.(key);
     const signingDate = new Date();
     const expiresIn =
       Math.floor(payload.exp) - Math.floor(signingDate.getTime() / 1000);
-    if (contentType === null || !isValidLifetimeSeconds(expiresIn)) {
+    if (override === null || !isValidLifetimeSeconds(expiresIn)) {
       throw new UnauthorizedException("Invalid file download");
     }
-
-    const inlineSafe =
-      contentType !== undefined &&
-      isSafeInlinePreviewMimeType(normalizeMimeType(contentType));
 
     return await this.fileStorageService[PRESIGN_FILE_GET](key, {
       expiresIn,
       signingDate,
       ResponseCacheControl: "no-store",
-      ...(inlineSafe ? {} : { ResponseContentDisposition: "attachment" }),
-      ResponseContentType: contentType,
+      ...getFilePreviewHeaders(override ?? payload.mimeType),
     });
   }
 

@@ -25,7 +25,6 @@ import { v7 as uuidv7 } from "uuid";
 
 import {
   DEFAULT_FILE_URL_EXPIRES_IN,
-  isSafeInlinePreviewMimeType,
   STORAGE_TOKEN_META_KEY,
   TEMPORARY_DIRECTORY,
 } from "../constants/storage.constants.js";
@@ -56,6 +55,7 @@ import { ensureNonEmptyStream } from "../utils/ensure-non-empty-stream.util.js";
 import { ensureTrailingSlash } from "../utils/ensure-trailing-slash.util.js";
 import { fetchExternalFile } from "../utils/fetch-external-file.util.js";
 import { formatUtcDate } from "../utils/format-utc-date.util.js";
+import { getFilePreviewHeaders } from "../utils/get-file-preview-headers.util.js";
 import { hashTemporaryResourceQuery } from "../utils/hash-temporary-resource-query.util.js";
 import { isS3NotFoundError } from "../utils/is-s-3-not-found-error.util.js";
 import { isTemporaryFileKey } from "../utils/is-temporary-file-key.util.js";
@@ -299,14 +299,12 @@ export class FileStorageService {
       );
     }
 
+    const preview = getFilePreviewHeaders(normalizedMimeType);
     const key = `${TEMPORARY_DIRECTORY}/${uuidv7()}${extension}`;
-    const inlinePreview = isSafeInlinePreviewMimeType(normalizedMimeType);
-    const contentDisposition = inlinePreview ? "inline" : "attachment";
     const resourceUrl = await this[PRESIGN_FILE_GET](key, {
       expiresIn: this.uploadExpiresIn,
       ResponseCacheControl: "no-store",
-      ResponseContentDisposition: contentDisposition,
-      ResponseContentType: normalizedMimeType,
+      ...preview,
     });
     const promotionToken = hashTemporaryResourceQuery(
       new URL(resourceUrl).search,
@@ -321,15 +319,15 @@ export class FileStorageService {
         ["eq", "$key", objectKey],
         ["content-length-range", 1, limit.fileSize],
         ["eq", "$Cache-Control", "no-store"],
-        ["eq", "$Content-Disposition", contentDisposition],
-        ["eq", "$Content-Type", normalizedMimeType],
+        ["eq", "$Content-Disposition", preview.ResponseContentDisposition],
+        ["eq", "$Content-Type", preview.ResponseContentType],
         ["eq", "$success_action_status", "201"],
         ["eq", `$${STORAGE_TOKEN_META_HEADER}`, promotionToken],
       ],
       Fields: {
         "Cache-Control": "no-store",
-        "Content-Disposition": contentDisposition,
-        "Content-Type": normalizedMimeType,
+        "Content-Disposition": preview.ResponseContentDisposition,
+        "Content-Type": preview.ResponseContentType,
         success_action_status: "201",
         [STORAGE_TOKEN_META_HEADER]: promotionToken,
       },

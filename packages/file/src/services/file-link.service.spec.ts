@@ -34,6 +34,11 @@ function createLinks(
   return new FileLinkService(storage, options, config, jwt);
 }
 
+const keyBase = "files/2026/01/31/019b7cd3-9dad-71d1-80b4-00c04fd430c8";
+const pdfKey = `${keyBase}.pdf`;
+const pngKey = `${keyBase}.png`;
+const textKey = `${keyBase}.txt`;
+
 afterEach(() => {
   vi.resetAllMocks();
 });
@@ -63,7 +68,7 @@ describe("FileLinkService", () => {
       verify: vi.fn<JwtService["verify"]>().mockResolvedValue({
         bucket: "uploads",
         rootPath: "tenant",
-        key: "files/2026/01/31/report.pdf",
+        key: pdfKey,
         exp,
       }),
     } as unknown as JwtService;
@@ -80,31 +85,25 @@ describe("FileLinkService", () => {
       jwt,
     );
 
-    const url = await links.createFileDownloadUrl(
-      "files/2026/01/31/report.pdf",
-      { subject: "user:1", expiresIn: 180 },
-    );
+    const url = await links.createFileDownloadUrl(pdfKey, {
+      subject: "user:1",
+      expiresIn: 180,
+    });
     expect(url).toBe(
-      "https://downloads.example.com/gateway/files/files/2026/01/31/report.pdf?token=jwt-token",
+      `https://downloads.example.com/gateway/files/${pdfKey}?token=jwt-token`,
     );
-    expect(links.parseFileDownloadUrl(url)).toBe("files/2026/01/31/report.pdf");
+    expect(links.parseFileDownloadUrl(url)).toBe(pdfKey);
+    expect(links.parseFileDownloadUrl(`/files/${pdfKey}?token=jwt-token`)).toBe(
+      pdfKey,
+    );
     expect(
       links.parseFileDownloadUrl(
-        "/files/files/2026/01/31/report.pdf?token=jwt-token",
-      ),
-    ).toBe("files/2026/01/31/report.pdf");
-    expect(
-      links.parseFileDownloadUrl(
-        "https://downloads.example.com/files/files/2026/01/31/report.pdf",
+        `https://downloads.example.com/files/${pdfKey}`,
       ),
     ).toBeUndefined();
+    expect(links.parseFileDownloadUrl(`/api/files/${pdfKey}`)).toBeUndefined();
     expect(
-      links.parseFileDownloadUrl("/api/files/files/2026/01/31/report.pdf"),
-    ).toBeUndefined();
-    expect(
-      links.parseFileDownloadUrl(
-        "https://other.example.com/files/files/2026/01/31/report.pdf",
-      ),
+      links.parseFileDownloadUrl(`https://other.example.com/files/${pdfKey}`),
     ).toBeUndefined();
     expect(
       links.parseFileDownloadUrl("//evil.example.com/files/a.pdf"),
@@ -116,16 +115,17 @@ describe("FileLinkService", () => {
     expect(links.parseFileDownloadUrl("/files/%E0%A4%A")).toBeUndefined();
     expect(links.parseFileDownloadUrl("/files/a%5Cb.pdf")).toBeUndefined();
 
-    await expect(
-      links.resolveRedirectUrl("files/2026/01/31/report.pdf", "jwt-token"),
-    ).resolves.toBe("https://s3.example.com/signed-get");
+    await expect(links.resolveRedirectUrl(pdfKey, "jwt-token")).resolves.toBe(
+      "https://s3.example.com/signed-get",
+    );
     const downloadGetCommand = getSignedUrlMock.mock.calls[0]?.[1];
     expect(downloadGetCommand).toBeInstanceOf(GetObjectCommand);
     expect(downloadGetCommand?.input).toEqual({
       Bucket: "uploads",
-      Key: "tenant/files/2026/01/31/report.pdf",
+      Key: `tenant/${pdfKey}`,
       ResponseCacheControl: "no-store",
       ResponseContentType: "application/pdf",
+      ResponseContentDisposition: "inline",
     });
   });
 
@@ -165,10 +165,10 @@ describe("FileLinkService", () => {
     );
 
     await expect(
-      links.createFileDownloadUrl("a.png", { subject: "   " }),
+      links.createFileDownloadUrl(pngKey, { subject: "   " }),
     ).rejects.toThrow(BadRequestException);
     await expect(
-      links.createFileDownloadUrl("a.png", {
+      links.createFileDownloadUrl(pngKey, {
         subject: "user:1",
         expiresIn: 0,
       }),
@@ -177,56 +177,82 @@ describe("FileLinkService", () => {
       links.createFileDownloadUrl("", { subject: "user:1" }),
     ).rejects.toThrow(BadRequestException);
     await expect(
-      links.createFileDownloadUrl("blocked.txt", { subject: "user:1" }),
+      links.createFileDownloadUrl(textKey, { subject: "user:1" }),
     ).rejects.toThrow(BadRequestException);
 
-    await expect(links.resolveRedirectUrl("a.png", undefined)).rejects.toThrow(
+    await expect(links.resolveRedirectUrl(pngKey, undefined)).rejects.toThrow(
       UnauthorizedException,
     );
     await expect(links.resolveRedirectUrl("a\\b.png", "token")).rejects.toThrow(
       UnauthorizedException,
     );
 
-    verify.mockResolvedValueOnce({ bucket: "uploads", key: "a.png" });
-    await expect(links.resolveRedirectUrl("a.png", "token")).rejects.toThrow(
+    verify.mockResolvedValueOnce({ bucket: "uploads", key: pngKey });
+    await expect(links.resolveRedirectUrl(pngKey, "token")).rejects.toThrow(
       UnauthorizedException,
     );
 
     verify.mockResolvedValueOnce({
       bucket: "uploads",
-      key: "a.png",
+      key: pngKey,
       exp: Math.floor(Date.now() / 1000) - 1,
     });
-    await expect(links.resolveRedirectUrl("a.png", "token")).rejects.toThrow(
+    await expect(links.resolveRedirectUrl(pngKey, "token")).rejects.toThrow(
       UnauthorizedException,
     );
 
     verify.mockResolvedValueOnce({
       bucket: "uploads",
-      key: "blocked.txt",
+      key: textKey,
       exp: Math.floor(Date.now() / 1000) + 60,
     });
-    await expect(
-      links.resolveRedirectUrl("blocked.txt", "token"),
-    ).rejects.toThrow(UnauthorizedException);
+    await expect(links.resolveRedirectUrl(textKey, "token")).rejects.toThrow(
+      UnauthorizedException,
+    );
 
-    // Forces attachment ResponseContentDisposition for active/non-previewable MIME types
-    getSignedUrlMock.mockResolvedValueOnce("https://s3.example.com/signed-svg");
-    const svgLinks = createLinks({ s3: { bucket: "uploads" } }, undefined, jwt);
-    verify.mockResolvedValueOnce({
-      bucket: "uploads",
-      key: "vector.svg",
-      exp: Math.floor(Date.now() / 1000) + 60,
-    });
-    await expect(
-      svgLinks.resolveRedirectUrl("vector.svg", "token"),
-    ).resolves.toBe("https://s3.example.com/signed-svg");
-    expect(getSignedUrlMock.mock.calls.at(-1)?.[1]?.input).toMatchObject({
-      Key: "vector.svg",
-      ResponseCacheControl: "no-store",
-      ResponseContentDisposition: "attachment",
-    });
+    for (const key of [
+      "404",
+      "tmp/019b7cd3-9dad-71d1-80b4-00c04fd430c8.png",
+      "files/2026/01/31/not-a-file-id.png",
+      "files/2026/01/31/nested/file.png",
+    ]) {
+      await expect(
+        links.createFileDownloadUrl(key, { subject: "user:1" }),
+      ).rejects.toThrow(BadRequestException);
+      await expect(links.resolveRedirectUrl(key, "token")).rejects.toThrow(
+        UnauthorizedException,
+      );
+    }
+    expect(getSignedUrlMock).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ["image/webp", "image/webp", "inline"],
+    ["Video/MP4; codecs=avc1", "video/mp4", "inline"],
+    ["application/pdf", "application/pdf", "inline"],
+    ["image/svg+xml", "image/svg+xml", "attachment"],
+    ["text/html", "text/html", "attachment"],
+    [undefined, "application/octet-stream", "attachment"],
+    ["audio/invalid type", "application/octet-stream", "attachment"],
+  ])(
+    "uses the signed MIME type %s independently of the extension",
+    async (mimeType, contentType, disposition) => {
+      const jwt = {
+        verify: vi.fn().mockResolvedValue({
+          bucket: "uploads",
+          key: pngKey,
+          mimeType,
+          exp: Math.floor(Date.now() / 1000) + 60,
+        }),
+      } as unknown as JwtService;
+      const links = createLinks({ s3: { bucket: "uploads" } }, undefined, jwt);
+      await links.resolveRedirectUrl(pngKey, "token");
+      expect(getSignedUrlMock.mock.calls[0]?.[1]?.input).toMatchObject({
+        ResponseContentType: contentType,
+        ResponseContentDisposition: disposition,
+      });
+    },
+  );
 });
 it("validates redirect options", () => {
   expect(() =>

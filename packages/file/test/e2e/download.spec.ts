@@ -216,12 +216,14 @@ it.each([
     );
     const prefix = registration === "direct" ? "" : "gateway/api";
     const rootPath = registration === "async" ? "tenant-a" : "";
-    const key = "files/2026/11/27/image #? %.png";
+    const key =
+      "files/2026/11/27/019b7cd3-9dad-71d1-80b4-00c04fd430c8.preview #? %.png";
     const exp = Math.floor(Date.now() / 1000) + 75;
     const expectedPayload = {
       bucket: "files",
       ...(rootPath ? { rootPath } : {}),
       key,
+      mimeType: "image/webp",
     };
     const jwt = {
       sign: vi.fn<JwtService["sign"]>().mockResolvedValue("signed-token"),
@@ -282,6 +284,7 @@ it.each([
       expect((await fetch(`${baseAppUrl}${protectedPath}`)).status).toBe(401);
 
       const link = await links.createFileDownloadUrl(key, {
+        mimeType: "image/webp",
         subject: "user:42",
       });
       const effectivePrefix = prefix && !excluded ? `/${prefix}` : "";
@@ -297,7 +300,7 @@ it.each([
       expect(missing.headers.get("location")).toBeNull();
       expect(jwt.verify).not.toHaveBeenCalled();
       expect(getSignedUrlMock).not.toHaveBeenCalled();
-      const path = `${effectivePrefix}/${route}/files/2026/11/27/image%20%23%3F%20%25.png`;
+      const path = `${effectivePrefix}/${route}/files/2026/11/27/019b7cd3-9dad-71d1-80b4-00c04fd430c8.preview%20%23%3F%20%25.png`;
       expect(link).toBe(
         `${registration === "direct" ? "" : options.redirect.baseURL}${path}?token=signed-token`,
       );
@@ -343,7 +346,7 @@ it.each([
       }
       if (excluded) {
         const prefixedUrl = new URL(
-          `/${prefix}/${route}/files/2026/11/27/image%20%23%3F%20%25.png?token=signed-token`,
+          `/${prefix}/${route}/files/2026/11/27/019b7cd3-9dad-71d1-80b4-00c04fd430c8.preview%20%23%3F%20%25.png?token=signed-token`,
           baseAppUrl,
         );
         expect((await fetch(prefixedUrl, { redirect: "manual" })).status).toBe(
@@ -363,11 +366,9 @@ it.each([
         Bucket: "files",
         Key: rootPath ? `${rootPath}/${key}` : key,
         ResponseCacheControl: "no-store",
-        ...(registration === "direct"
-          ? { ResponseContentDisposition: "attachment" }
-          : {}),
+        ResponseContentDisposition: "inline",
         ResponseContentType:
-          registration === "direct" ? undefined : "image/png",
+          registration === "direct" ? "image/webp" : "image/png",
       });
       const signingTime =
         presignOptions?.signingDate instanceof Date
@@ -378,7 +379,7 @@ it.each([
       ).toBe(exp);
 
       const wrongKey = new URL(url);
-      wrongKey.pathname = wrongKey.pathname.replace("image", "other");
+      wrongKey.pathname = wrongKey.pathname.replace(".preview", ".other");
       expect((await fetch(wrongKey, { redirect: "manual" })).status).toBe(401);
 
       jwt.verify.mockResolvedValueOnce({
@@ -397,18 +398,18 @@ it.each([
 
       expect(getSignedUrlMock).toHaveBeenCalledTimes(1);
       if (registration === "direct") {
-        const signed404 = await links.createFileDownloadUrl("404", {
-          subject: "user:42",
-        });
-        jwt.verify.mockResolvedValueOnce({
-          ...expectedPayload,
-          key: "404",
-          exp,
-        });
+        await expect(
+          links.createFileDownloadUrl("404", { subject: "user:42" }),
+        ).rejects.toThrow("Invalid storage download key");
         expect(
-          (await fetch(new URL(signed404, baseAppUrl), { redirect: "manual" }))
-            .status,
-        ).toBe(302);
+          (
+            await fetch(
+              new URL(`${missingPath}?token=signed-token`, baseAppUrl),
+              { redirect: "manual" },
+            )
+          ).status,
+        ).toBe(404);
+        expect(getSignedUrlMock).toHaveBeenCalledTimes(1);
       }
       await expect(
         links.createFileDownloadUrl("nested/../private.png", {

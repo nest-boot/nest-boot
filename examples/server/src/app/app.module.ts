@@ -17,7 +17,6 @@ import { IssueModule } from '@/app/issue/issue.module.js';
 import { IssueLabelModule } from '@/app/issue-label/issue-label.module.js';
 import { AuthDynamicModule } from '@/app/modules/auth.module.js';
 import { DatabaseDynamicModule } from '@/app/modules/database.module.js';
-import { FileDynamicModule } from '@/app/modules/file.module.js';
 import { GraphQLRateLimitDynamicModule } from '@/app/modules/graphql-rate-limit.module.js';
 import { LoggerDynamicModule } from '@/app/modules/logger.module.js';
 import { MastraDynamicModule } from '@/app/modules/mastra.module.js';
@@ -40,7 +39,6 @@ import { WorkflowStateModule } from '@/app/workflow-state/workflow-state.module.
     MetricsModule,
     MastraDynamicModule,
     ScheduleModule,
-    FileDynamicModule,
     WorkflowStateModule,
     ProjectModule,
     IssueModule,

@@ -260,6 +260,7 @@ it("isolates file queries, edits and signed links across workspaces until retent
       expect(await resolver.lastModifiedBy(file, workspace, null)).toBeNull();
       expect(await resolver.url(detached)).toBe(`/signed#file=${file.id}`);
       expect(sign).toHaveBeenCalledWith(file.storageKey, {
+        mimeType: "image/png",
         subject: `user:${user.id}`,
       });
       const where = { id: { $in: [file.id] } };
