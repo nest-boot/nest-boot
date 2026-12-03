@@ -13,14 +13,16 @@ pnpm add @nest-boot/middleware
 
 ## Module Registration
 
+Import `MiddlewareModule` in `AppModule` and in any module that injects `MiddlewareManager`:
+
 ```typescript
 import { MiddlewareModule } from "@nest-boot/middleware";
+import { Module } from "@nestjs/common";
 
-@Global()
 @Module({
   imports: [MiddlewareModule],
 })
-export class CommonModule {}
+export class AppModule {}
 ```
 
 ## Usage
@@ -28,10 +30,13 @@ export class CommonModule {}
 `MiddlewareManager` is typically used internally by other `@nest-boot` modules to register their middleware with proper ordering. You can also use it directly:
 
 ```typescript
-import { MiddlewareManager } from "@nest-boot/middleware";
-import { Injectable, OnModuleInit } from "@nestjs/common";
+import { MiddlewareManager, MiddlewareModule } from "@nest-boot/middleware";
+import { Module, OnModuleInit } from "@nestjs/common";
 
-@Injectable()
+@Module({
+  imports: [MiddlewareModule],
+  providers: [LoggerMiddleware],
+})
 export class MyModule implements OnModuleInit {
   constructor(
     private readonly middlewareManager: MiddlewareManager,

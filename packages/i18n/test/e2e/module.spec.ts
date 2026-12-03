@@ -34,6 +34,7 @@ interface TranslationResponse {
 }
 
 @Module({
+  imports: [I18nModule],
   controllers: [TranslationController],
 })
 class FeatureModule {}

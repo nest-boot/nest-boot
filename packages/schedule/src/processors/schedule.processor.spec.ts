@@ -2,7 +2,7 @@ import type { Provider } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 
 import type { ScheduleModuleOptions } from "../interfaces/schedule-module-options.interface.js";
-import { MODULE_OPTIONS_TOKEN } from "../schedule.module-definition.js";
+import { MODULE_OPTIONS_TOKEN } from "../schedule.constants.js";
 import { ScheduleRegistry } from "../schedule.registry.js";
 import { ScheduleProcessor } from "./schedule.processor.js";
 describe("ScheduleProcessor", () => {

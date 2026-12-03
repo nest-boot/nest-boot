@@ -1,6 +1,6 @@
 # @nest-boot/file
 
-`FileModule` manages files in a MikroORM database and an S3-compatible bucket. Register the application's `DatabaseModule` and configure the bucket through `s3.bucket` or `S3_BUCKET`. Each explicit `s3` setting overrides its corresponding `S3_*` environment variable.
+`FileModule` manages files in a MikroORM database and an S3-compatible bucket. Import `FileModule` in each module that injects `FileService`. Configure `FileModule.forRoot(options)` or `forRootAsync(options)` at most once in the root module. The module uses the shared database and Auth configuration. Set `DATABASE_URL` and `APP_SECRET` (or configure their modules explicitly), and configure the bucket through `s3.bucket` or `S3_BUCKET`. Each explicit `s3` setting overrides its corresponding `S3_*` environment variable.
 
 Browser uploads, Node.js streams and external URL imports all start in `tmp/`. Configure the bucket lifecycle to expire that prefix. Before copying an object to `files/YYYY/MM/DD/`, the module commits a `PENDING` File with its destination key. The copy uses the staged object's ETag. A failed copy or rolled-back owner edit leaves a record for the retention worker to clean up. A successful transaction publishes the File as `READY`.
 
@@ -17,7 +17,7 @@ FileModule.forRoot({
 
 ## Asynchronous GraphQL imports
 
-`createFile(input: { originalSource, filename })` accepts a signed temporary URL or an external HTTP(S) URL and returns a file ID with status `PENDING`. Run the `file` worker with `nb queue start --queue file`. Register ScheduleModule and run the `schedule` worker for recovery and retention. All processes must share a database, bucket and Redis queue prefix. Use `queue.prefix` to isolate file jobs and `queue.connection` to override the Redis connection from `REDIS_URL`.
+`createFile(input: { originalSource, filename })` accepts a signed temporary URL or an external HTTP(S) URL and returns a file ID with status `PENDING`. Run the `file` worker with `nb queue start --queue file`. Run the `schedule` worker for recovery and retention. All processes must share a database, bucket and Redis queue prefix. Use `queue.prefix` to isolate file jobs and `queue.connection` to override the Redis connection from `REDIS_URL`.
 
 Poll `file(id: $id) { status url }` in the same workspace. The worker marks the file `PROCESSING` while staging and copying. A successful copy publishes `READY` and enables the signed URL. Invalid sources and exhausted retries leave a queryable `FAILED` file. Delete it or submit a new import. Only ready files appear in lists and can be attached to other resources.
 

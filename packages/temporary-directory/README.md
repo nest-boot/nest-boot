@@ -19,8 +19,7 @@ pnpm add @nest-boot/temporary-directory @nest-boot/request-context
 
 ## Module Registration
 
-Import the static global module directly. It does not expose `register()` or
-`registerAsync()`.
+Import `TemporaryDirectoryModule` directly in each module whose providers inject `TemporaryDirectoryService`. It does not expose `forRoot()` or `forRootAsync()`.
 
 ```typescript
 import { TemporaryDirectoryModule } from "@nest-boot/temporary-directory";
@@ -28,8 +27,9 @@ import { Module } from "@nestjs/common";
 
 @Module({
   imports: [TemporaryDirectoryModule],
+  providers: [ImageService],
 })
-export class AppModule {}
+export class ImageModule {}
 ```
 
 ## Usage

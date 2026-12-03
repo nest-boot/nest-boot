@@ -111,6 +111,7 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
+    "@nest-boot/common": "workspace:^",
     "dataloader": "^2.2.3",
     "inflection": "^3.0.2",
     "re2js": "^2.10.0",

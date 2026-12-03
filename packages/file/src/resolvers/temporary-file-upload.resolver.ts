@@ -11,7 +11,7 @@ import { FileStorageService } from "../services/file-storage.service.js";
 export class TemporaryFileUploadResolver {
   /**
    * Creates a TemporaryFileUploadResolver instance.
-   * @param fileStorageService - Globally registered storage service.
+   * @param fileStorageService - S3 storage for temporary uploads.
    */
   constructor(private readonly fileStorageService: FileStorageService) {}
 

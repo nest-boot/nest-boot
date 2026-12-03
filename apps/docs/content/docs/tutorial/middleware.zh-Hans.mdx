@@ -13,14 +13,16 @@ pnpm add @nest-boot/middleware
 
 ## 模块注册
 
+在 `AppModule` 以及任何需要注入 `MiddlewareManager` 的模块中导入 `MiddlewareModule`：
+
 ```typescript
 import { MiddlewareModule } from "@nest-boot/middleware";
+import { Module } from "@nestjs/common";
 
-@Global()
 @Module({
   imports: [MiddlewareModule],
 })
-export class CommonModule {}
+export class AppModule {}
 ```
 
 ## 用法
@@ -28,10 +30,13 @@ export class CommonModule {}
 `MiddlewareManager` 通常由其他 `@nest-boot` 模块内部使用来注册有正确顺序的中间件。你也可以直接使用：
 
 ```typescript
-import { MiddlewareManager } from "@nest-boot/middleware";
-import { Injectable, OnModuleInit } from "@nestjs/common";
+import { MiddlewareManager, MiddlewareModule } from "@nest-boot/middleware";
+import { Module, OnModuleInit } from "@nestjs/common";
 
-@Injectable()
+@Module({
+  imports: [MiddlewareModule],
+  providers: [LoggerMiddleware],
+})
 export class MyModule implements OnModuleInit {
   constructor(
     private readonly middlewareManager: MiddlewareManager,

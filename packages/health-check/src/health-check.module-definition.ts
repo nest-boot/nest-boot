@@ -1,4 +1,4 @@
-import { ConfigurableModuleBuilder } from "@nestjs/common";
+import { ConfigurableModuleBuilder } from "@nest-boot/common";
 
 import type { HealthCheckModuleOptions } from "./interfaces/health-check-module-options.interface.js";
 

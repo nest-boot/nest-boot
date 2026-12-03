@@ -1,4 +1,4 @@
-import { ConfigurableModuleBuilder } from "@nestjs/common";
+import { ConfigurableModuleBuilder } from "@nest-boot/common";
 
 import type { LoggerModuleOptions } from "./types/logger-module-options.type.js";
 

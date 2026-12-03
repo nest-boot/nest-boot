@@ -1,6 +1,6 @@
 import { EntityManager } from "@mikro-orm/core";
 import { RequestContext } from "@nest-boot/request-context";
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 
 import { ApiKey } from "../api-key/entities/api-key.entity.js";
 import type { ApiKeyObject } from "../api-key/objects/api-key.object.js";
@@ -26,7 +26,9 @@ import { clearAuthenticationContext } from "./utils/clear-authentication-context
 export class AuthContext {
   constructor(
     private readonly em: EntityManager,
-    @Inject(MODULE_OPTIONS_TOKEN) private readonly options: AuthModuleOptions,
+    @Optional()
+    @Inject(MODULE_OPTIONS_TOKEN)
+    private readonly options: AuthModuleOptions = {},
   ) {}
 
   get user(): User | null {

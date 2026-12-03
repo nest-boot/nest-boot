@@ -247,7 +247,7 @@ const structure: Linter.Config[] = [
   },
   {
     name: "@nest-boot/eslint/app/dynamic-module-registration",
-    files: ["src/app/common/modules/*.module.ts"],
+    files: ["src/app/modules/*.module.ts"],
     rules: {
       "check-file/folder-match-with-fex": "off",
       "check-file/filename-naming-convention": "off",

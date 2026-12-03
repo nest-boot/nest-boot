@@ -6,7 +6,7 @@ import { DatabaseModule } from "@nest-boot/database";
 import { GraphQLModule } from "@nest-boot/graphql";
 import { HashService } from "@nest-boot/hash";
 import { Mailer } from "@nest-boot/mailer";
-import { Global, type INestApplication, Module } from "@nestjs/common";
+import { type INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
@@ -17,26 +17,6 @@ import { AuthGuard } from "../../src/core/auth.guard.js";
 import { User } from "../../src/core/entities/user.entity.js";
 import { Workspace } from "../../src/workspace/entities/workspace.entity.js";
 import { withAuthTestFeatures } from "../fixtures/enabled-auth-features.fixture.js";
-
-@Global()
-@Module({
-  providers: [
-    {
-      provide: HashService,
-      useValue: {
-        hash: (value: string) => Promise.resolve("hashed:" + value),
-        verify: (hash: string, value: string) =>
-          Promise.resolve(hash === "hashed:" + value),
-      },
-    },
-    {
-      provide: Mailer,
-      useValue: { sendMail: () => Promise.resolve(undefined) },
-    },
-  ],
-  exports: [HashService, Mailer],
-})
-class InfrastructureModule {}
 
 interface GraphQLResult {
   data?: Record<string, any>;
@@ -89,7 +69,6 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
   beforeAll(async () => {
     const module = await Test.createTestingModule({
       imports: [
-        InfrastructureModule,
         DatabaseModule.forRoot({
           driver: PgliteDriver,
           dbName: "memory://",
@@ -115,7 +94,19 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
           }),
         ),
       ],
-    }).compile();
+    })
+      .overrideProvider(HashService)
+      .useValue({
+        hash: (value: string) => Promise.resolve("hashed:" + value),
+        verify: (hash: string, value: string) =>
+          Promise.resolve(hash === "hashed:" + value),
+      })
+      .overrideProvider(Mailer)
+      .useValue({
+        close: () => undefined,
+        sendMail: () => Promise.resolve(undefined),
+      })
+      .compile();
     app = module.createNestApplication();
     app.useGlobalGuards(app.get(AuthGuard));
     await app.init();

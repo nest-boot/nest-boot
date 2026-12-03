@@ -21,9 +21,10 @@ import {
   Processor,
   Queue,
   QueueManager,
+  QueueModule,
 } from "@nest-boot/queue";
 import { RequestContext } from "@nest-boot/request-context";
-import { Global, type INestApplication, Module } from "@nestjs/common";
+import { type INestApplication, Module } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { z } from "zod";
 
@@ -82,18 +83,9 @@ class ServerUploadProcessor extends BaseProcessor {
   }
 }
 
-@Global()
 @Module({
-  providers: [
-    ServerUploadQueue,
-    ServerUploadProcessor,
-    {
-      provide: AuthContext,
-      inject: [CoreEntityManager],
-      useFactory: (em: CoreEntityManager) => new AuthContext(em, {}),
-    },
-  ],
-  exports: [AuthContext],
+  imports: [FileModule, QueueModule],
+  providers: [ServerUploadQueue, ServerUploadProcessor],
 })
 class FeatureModule {}
 

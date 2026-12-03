@@ -1,92 +1,55 @@
-import { EntityManager, MikroORM } from "@mikro-orm/core";
 import { MikroOrmModule as BaseDatabaseModule } from "@mikro-orm/nestjs";
-import {
-  RequestContext,
-  RequestContextModule,
-} from "@nest-boot/request-context";
-import {
-  type DynamicModule,
-  Global,
-  Inject,
-  Logger,
-  Module,
-  OnModuleInit,
-  Optional,
-} from "@nestjs/common";
-import { DiscoveryModule } from "@nestjs/core";
+import { type DynamicModule, Inject, Module, Optional } from "@nestjs/common";
 
-import { databaseCommands } from "./commands/index.js";
 import {
+  DATABASE_ASYNC_DRIVER,
   DATABASE_FEATURE_REGISTRATION,
-  MODULE_OPTIONS_TOKEN,
 } from "./database.constants.js";
-import { DatabaseHealthIndicator } from "./database.health-indicator.js";
 import {
   ASYNC_OPTIONS_TYPE,
-  BASE_MODULE_OPTIONS_TOKEN,
   ConfigurableModuleClass,
   OPTIONS_TYPE,
 } from "./database.module-definition.js";
-import { DatabaseFeatureRegistry } from "./database-feature.registry.js";
+import { DatabaseCoreModule } from "./database-core.module.js";
 import { DatabaseFeatureHostModule } from "./database-feature-host.module.js";
-import { DatabaseOptionsHostModule } from "./database-options-host.module.js";
 import type { DatabaseFeatureRegistration } from "./interfaces/database-feature-registration.interface.js";
 import type { DatabaseModuleFeatureAsyncOptions } from "./interfaces/database-module-feature-async-options.interface.js";
 import type { DatabaseModuleFeatureOptions } from "./interfaces/database-module-feature-options.interface.js";
 import type { DatabaseModuleOptions } from "./types/database-module-options.type.js";
 import { createRepositoryProviders } from "./utils/create-repository-providers.util.js";
-import { getDatabaseConfig } from "./utils/get-database-config.util.js";
-import { hasExplicitConnectionTarget } from "./utils/has-explicit-connection-target.util.js";
-import { loadDefaultConfig } from "./utils/load-default-config.util.js";
+import { registerDriverProviders } from "./utils/register-driver-providers.util.js";
 
 /**
  * MikroORM integration module with request-scoped entity manager.
  *
- * Wraps `@mikro-orm/nestjs` with automatic environment-based configuration
- * and request context integration for per-request entity manager forking.
- * Automatic `DATABASE_URL` loading is skipped when an explicit URL or
- * host-style connection target is registered, so ambient connection fields
- * cannot be merged into it.
- * Importing `HealthCheckModule` also registers the existing database connection
- * under the `database` health check key using `DatabaseHealthIndicator`.
+ * Import `DatabaseModule` directly (or register features via `DatabaseModule.forFeature`)
+ * to connect using `DATABASE_URL`, or use `DatabaseModule.forRoot` /
+ * `DatabaseModule.forRootAsync` to override preset options.
  */
-@Global()
 @Module({
-  imports: [RequestContextModule, DiscoveryModule],
-  providers: [
-    DatabaseFeatureRegistry,
-    DatabaseHealthIndicator,
-    ...databaseCommands,
-    {
-      provide: MODULE_OPTIONS_TOKEN,
-      inject: [{ token: BASE_MODULE_OPTIONS_TOKEN, optional: true }],
-      useFactory: (options?: DatabaseModuleOptions) => options ?? {},
-    },
-  ],
-  exports: [
-    MODULE_OPTIONS_TOKEN,
-    DatabaseHealthIndicator,
-    DatabaseFeatureRegistry,
-  ],
+  imports: [DatabaseCoreModule],
+  exports: [DatabaseCoreModule],
 })
-export class DatabaseModule
-  extends ConfigurableModuleClass
-  implements OnModuleInit
-{
+export class DatabaseModule extends ConfigurableModuleClass {
   /**
    * Registers the DatabaseModule with the given options.
    * @param options - MikroORM configuration options
    * @returns Dynamic module configuration
    */
   static override forRoot(options: typeof OPTIONS_TYPE): DynamicModule {
-    const optionsModule = this.createOptionsModule(super.forRoot(options));
+    const dynamicModule = super.forRoot(options);
+    const driverProviders = registerDriverProviders(
+      DatabaseCoreModule,
+      options.driver,
+    );
 
     return {
-      module: DatabaseModule,
-      imports: [
-        optionsModule,
-        this.createRootModule(optionsModule, options.driver),
+      ...dynamicModule,
+      providers: [
+        ...(dynamicModule.providers ?? []),
+        ...driverProviders.providers,
       ],
+      exports: [...(dynamicModule.exports ?? []), ...driverProviders.exports],
     };
   }
 
@@ -96,27 +59,37 @@ export class DatabaseModule
    * @returns Dynamic module configuration
    */
   static override forRootAsync(
-    options: typeof ASYNC_OPTIONS_TYPE,
+    options: typeof ASYNC_OPTIONS_TYPE & {
+      driver?: DatabaseModuleOptions["driver"];
+    },
   ): DynamicModule {
-    const optionsModule = this.createOptionsModule(super.forRootAsync(options));
+    const { driver, ...asyncOptions } = options;
+    const dynamicModule = super.forRootAsync(asyncOptions);
+    const driverProviders = registerDriverProviders(DatabaseCoreModule, driver);
+    const hostModule = dynamicModule.imports?.[0] as DynamicModule | undefined;
 
     return {
-      module: DatabaseModule,
-      imports: [
-        optionsModule,
-        this.createRootModule(optionsModule, options.driverHint),
+      ...dynamicModule,
+      ...(driver && hostModule
+        ? {
+            imports: [
+              {
+                ...hostModule,
+                providers: [
+                  ...(hostModule.providers ?? []),
+                  { provide: DATABASE_ASYNC_DRIVER, useValue: driver },
+                ],
+                exports: [...(hostModule.exports ?? []), DATABASE_ASYNC_DRIVER],
+              },
+              ...(dynamicModule.imports?.slice(1) ?? []),
+            ],
+          }
+        : {}),
+      providers: [
+        ...(dynamicModule.providers ?? []),
+        ...driverProviders.providers,
       ],
-    };
-  }
-
-  private static createOptionsModule(
-    configurableModule: DynamicModule,
-  ): DynamicModule {
-    return {
-      module: DatabaseOptionsHostModule,
-      imports: configurableModule.imports,
-      providers: configurableModule.providers,
-      exports: [BASE_MODULE_OPTIONS_TOKEN],
+      exports: [...(dynamicModule.exports ?? []), ...driverProviders.exports],
     };
   }
 
@@ -127,117 +100,6 @@ export class DatabaseModule
       value: DatabaseFeatureHostModule.name,
     });
     return HostModule;
-  }
-
-  private static createRootModule(
-    optionsModule: DynamicModule,
-    driver?: DatabaseModuleOptions["driver"],
-  ) {
-    return BaseDatabaseModule.forRootAsync({
-      driver,
-      imports: [optionsModule],
-      inject: [BASE_MODULE_OPTIONS_TOKEN, DatabaseFeatureRegistry],
-      useFactory: async (
-        options: DatabaseModuleOptions,
-        registry: DatabaseFeatureRegistry,
-      ) => {
-        const ormOptions = { ...options };
-        delete ormOptions.session;
-        const logger = new Logger("Database");
-        const envOptions = hasExplicitConnectionTarget(options)
-          ? loadDefaultConfig()
-          : await getDatabaseConfig();
-
-        const resolvedOptions = {
-          autoLoadEntities: true,
-          registerRequestContext: false,
-          context: () => {
-            if (RequestContext.isActive()) {
-              return RequestContext.get(EntityManager);
-            }
-          },
-          logger: (msg: string) => {
-            logger.log(msg);
-          },
-          ...envOptions,
-          ...ormOptions,
-          extensions: [
-            ...new Set([
-              ...(envOptions.extensions ?? []),
-              ...(ormOptions.extensions ?? []),
-            ]),
-          ],
-          metadataCache: {
-            ...envOptions.metadataCache,
-            ...ormOptions.metadataCache,
-            enabled:
-              ormOptions.metadataCache?.enabled ??
-              envOptions.metadataCache?.enabled ??
-              false,
-          },
-          schemaGenerator: {
-            ...envOptions.schemaGenerator,
-            ...ormOptions.schemaGenerator,
-            ignoreSchema: ormOptions.schemaGenerator?.ignoreSchema ??
-              envOptions.schemaGenerator?.ignoreSchema ?? ["mastra"],
-          },
-        };
-
-        if (
-          options.entities !== undefined &&
-          options.entitiesTs === undefined
-        ) {
-          resolvedOptions.entitiesTs = options.entities;
-        }
-
-        const features = await registry.resolve(options.contextName);
-        const hooks = features.flatMap(({ discovery }) =>
-          discovery?.afterDiscovered ? [discovery] : [],
-        );
-        if (hooks.length > 0) {
-          const rootDiscovery = resolvedOptions.discovery;
-          resolvedOptions.discovery = {
-            ...rootDiscovery,
-            async afterDiscovered(metadata, platform) {
-              for (const hook of hooks) {
-                await hook.afterDiscovered?.(metadata, platform);
-              }
-              await rootDiscovery?.afterDiscovered?.call(
-                this,
-                metadata,
-                platform,
-              );
-            },
-          };
-        }
-        if (resolvedOptions.autoLoadEntities) {
-          const contributed = features.flatMap(
-            (feature) => feature.entities ?? [],
-          );
-          resolvedOptions.entities = [
-            ...new Set([...(resolvedOptions.entities ?? []), ...contributed]),
-          ];
-          resolvedOptions.entitiesTs = [
-            ...new Set([...(resolvedOptions.entitiesTs ?? []), ...contributed]),
-          ];
-        }
-        return resolvedOptions;
-      },
-    });
-  }
-
-  /**
-   * Creates a new DatabaseModule instance.
-   * @param orm - The MikroORM instance
-   * @param options - Nest Boot configuration, including the session factory
-   */
-  constructor(
-    @Inject(MikroORM)
-    private readonly orm: MikroORM,
-    @Inject(MODULE_OPTIONS_TOKEN)
-    private readonly options: DatabaseModuleOptions = {},
-  ) {
-    super();
   }
 
   /**
@@ -258,6 +120,7 @@ export class DatabaseModule
 
     return {
       module: this.createFeatureHostModule(),
+      imports: [DatabaseModule],
       providers: [
         { provide: DATABASE_FEATURE_REGISTRATION, useValue: registration },
         ...repositoryProviders,
@@ -308,7 +171,7 @@ export class DatabaseModule
 
     return {
       module: this.createFeatureHostModule(),
-      imports: options.imports,
+      imports: [DatabaseModule, ...(options.imports ?? [])],
       providers: [
         { provide: DATABASE_FEATURE_REGISTRATION, useValue: registration },
       ],
@@ -336,19 +199,5 @@ export class DatabaseModule
   ) {
     // eslint-disable-next-line @typescript-eslint/no-confusing-void-expression
     return BaseDatabaseModule.clearStorage(...args);
-  }
-
-  /** Registers the MikroORM entity manager fork middleware in the request context. */
-  onModuleInit(): void {
-    RequestContext.registerMiddleware("database", (ctx, next) => {
-      ctx.set(
-        EntityManager,
-        this.orm.em.fork({
-          useContext: true,
-          ...(this.options.session ? { session: this.options.session() } : {}),
-        }),
-      );
-      return next();
-    });
   }
 }

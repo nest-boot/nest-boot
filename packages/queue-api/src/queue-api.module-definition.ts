@@ -1,4 +1,4 @@
-import { ConfigurableModuleBuilder } from "@nestjs/common";
+import { ConfigurableModuleBuilder } from "@nest-boot/common";
 
 import type { QueueApiModuleOptions } from "./interfaces/queue-api-module-options.interface.js";
 

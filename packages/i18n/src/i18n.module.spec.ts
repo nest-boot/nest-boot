@@ -1,6 +1,6 @@
 import type { MiddlewareManager } from "@nest-boot/middleware";
 import { RequestContextMiddleware } from "@nest-boot/request-context";
-import type { FactoryProvider } from "@nestjs/common";
+import type { DynamicModule, FactoryProvider } from "@nestjs/common";
 import {
   GLOBAL_MODULE_METADATA,
   MODULE_METADATA,
@@ -10,6 +10,7 @@ import { I18N } from "./i18n.constants.js";
 import type { I18nMiddleware } from "./i18n.middleware.js";
 import { I18nModule } from "./i18n.module.js";
 import { MODULE_OPTIONS_TOKEN } from "./i18n.module-definition.js";
+import { I18nCoreModule } from "./i18n-core.module.js";
 import type { I18nModuleOptions } from "./types/i18n-module-options.type.js";
 import { getDefaultI18nInstance } from "./utils/get-default-i18n-instance.util.js";
 
@@ -53,7 +54,7 @@ describe("I18nModule", () => {
     mocks.use.mockClear();
   });
 
-  it("is decorated with @Global() and initializes a fresh i18next instance with defaults", async () => {
+  it("is non-global and initializes a fresh i18next instance with defaults", async () => {
     const options: I18nModuleOptions = {
       lng: "de",
       resources: {
@@ -62,7 +63,9 @@ describe("I18nModule", () => {
     };
     const provider = getI18nProvider();
 
-    expect(Reflect.getMetadata(GLOBAL_MODULE_METADATA, I18nModule)).toBe(true);
+    expect(
+      Reflect.getMetadata(GLOBAL_MODULE_METADATA, I18nModule),
+    ).toBeUndefined();
     const firstInstance = (await provider.useFactory()) as unknown;
     expect(mocks.createInstance).toHaveBeenCalledOnce();
     expect(getDefaultI18nInstance()).toBe(firstInstance);
@@ -99,9 +102,11 @@ describe("I18nModule", () => {
     const defaultModule = I18nModule.forRoot({});
     const syncModule = I18nModule.forRoot(options);
     const asyncModule = I18nModule.forRootAsync({ useFactory });
+    const syncHost = syncModule.imports?.[0] as DynamicModule;
+    const asyncHost = asyncModule.imports?.[0] as DynamicModule;
 
     expect(defaultModule.module).toBe(I18nModule);
-    expect(syncModule.providers).toEqual(
+    expect(syncHost.providers).toEqual(
       expect.arrayContaining([
         {
           provide: MODULE_OPTIONS_TOKEN,
@@ -109,7 +114,7 @@ describe("I18nModule", () => {
         },
       ]),
     );
-    expect(asyncModule.providers).toEqual(
+    expect(asyncHost.providers).toEqual(
       expect.arrayContaining([
         {
           inject: [],
@@ -127,7 +132,10 @@ describe("I18nModule", () => {
     const middlewareManager = { apply } as unknown as MiddlewareManager;
     const i18nMiddleware = {} as I18nMiddleware;
 
-    const moduleInstance = new I18nModule(middlewareManager, i18nMiddleware);
+    const moduleInstance = new I18nCoreModule(
+      middlewareManager,
+      i18nMiddleware,
+    );
     moduleInstance.onApplicationShutdown();
 
     expect(apply).toHaveBeenCalledWith(i18nMiddleware);
@@ -145,7 +153,7 @@ describe("I18nModule", () => {
     const firstInstance = await provider.useFactory();
     const secondInstance = await provider.useFactory();
 
-    const firstModule = new I18nModule(
+    const firstModule = new I18nCoreModule(
       middlewareManager,
       i18nMiddleware,
       firstInstance as never,
@@ -153,7 +161,7 @@ describe("I18nModule", () => {
     firstModule.onApplicationShutdown();
     expect(getDefaultI18nInstance()).toBe(secondInstance);
 
-    const secondModule = new I18nModule(
+    const secondModule = new I18nCoreModule(
       middlewareManager,
       i18nMiddleware,
       secondInstance as never,
@@ -164,13 +172,13 @@ describe("I18nModule", () => {
 });
 
 /**
- * Returns factory provider that initializes i18next on I18nModule.
+ * Returns factory provider that initializes i18next on I18nCoreModule.
  * @returns Factory provider that initializes i18next.
  */
 function getI18nProvider(): FactoryProvider<I18nModuleOptions> {
   const providers = Reflect.getMetadata(
     MODULE_METADATA.PROVIDERS,
-    I18nModule,
+    I18nCoreModule,
   ) as unknown[] | undefined;
   const provider = providers?.find(
     (candidate): candidate is FactoryProvider<I18nModuleOptions> =>

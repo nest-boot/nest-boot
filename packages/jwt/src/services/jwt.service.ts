@@ -1,4 +1,5 @@
 import { EntityManager, type RequiredEntityData } from "@mikro-orm/core";
+import { ConfigService } from "@nest-boot/config";
 import { CryptService } from "@nest-boot/crypt";
 import {
   Inject,
@@ -42,25 +43,23 @@ export class JwtService {
 
   constructor(
     private readonly em: EntityManager,
-    @Optional()
-    @Inject(CryptService)
-    cryptService?: CryptService,
+    cryptService: CryptService,
     @Optional()
     @Inject(MODULE_OPTIONS_TOKEN)
     options: JwtModuleOptions = {},
+    @Optional()
+    configService?: ConfigService,
   ) {
     this.jwks = resolveJwksOptions(options.jwks);
     const issuer =
-      options.issuer ?? process.env.AUTH_URL ?? process.env.APP_URL;
+      options.issuer ??
+      configService?.get<string>("AUTH_URL") ??
+      configService?.get<string>("APP_URL") ??
+      process.env.AUTH_URL ??
+      process.env.APP_URL;
     if (!issuer?.trim()) {
       throw new Error(
         "JWT issuer is required. Set issuer, AUTH_URL, or APP_URL.",
-      );
-    }
-
-    if (!cryptService) {
-      throw new Error(
-        "CryptService is required. Import CryptModule in your application.",
       );
     }
 

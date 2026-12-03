@@ -23,12 +23,13 @@ import { Module } from "@nestjs/common";
 export class AppModule {}
 ```
 
-全局模块读取 `REDIS_URL`，并将其解析为 ioredis 连接选项。普通连接使用 `redis://`，启用 TLS 使用 `rediss://`；凭证包含 URL 保留字符时需进行百分号编码。不适合使用 URL 时请显式传入模块选项。
+`RedisModule` 读取 `REDIS_URL` 并将其解析为 ioredis 连接选项。在 `AppModule` 中最多配置一次根选项（直接导入 `RedisModule`，或调用 `RedisModule.forRoot(options)` / `RedisModule.forRootAsync(options)`），并在需要注入 `Redis` 的功能模块中直接导入 `RedisModule` 以共享同一个客户端单例。普通连接使用 `redis://`，启用 TLS 使用 `rediss://`；凭证包含 URL 保留字符时需进行百分号编码。不适合使用 URL 时请显式传入模块选项。
 
 ### 自定义配置
 
 ```typescript
 import { RedisModule } from "@nest-boot/redis";
+import { Module } from "@nestjs/common";
 
 @Module({
   imports: [
@@ -39,15 +40,16 @@ import { RedisModule } from "@nest-boot/redis";
     }),
   ],
 })
-export class CommonModule {}
+export class AppModule {}
 ```
 
 ## 用法
 
-模块使用 `ioredis` 的 `Redis` 类作为 provider token，因此可以直接按类型注入客户端：
+模块使用 `ioredis` 的 `Redis` 类作为 provider token，导入 `RedisModule` 后即可直接按类型注入客户端：
 
 ```typescript
-import { Injectable } from "@nestjs/common";
+import { RedisModule } from "@nest-boot/redis";
+import { Injectable, Module } from "@nestjs/common";
 import Redis from "ioredis";
 
 @Injectable()
@@ -66,6 +68,12 @@ export class CacheService {
     }
   }
 }
+
+@Module({
+  imports: [RedisModule],
+  providers: [CacheService],
+})
+export class CacheModule {}
 ```
 
 ## 解析连接 URL

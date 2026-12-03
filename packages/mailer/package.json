@@ -25,6 +25,8 @@
     "templates"
   ],
   "dependencies": {
+    "@nest-boot/common": "workspace:^",
+    "@nest-boot/config": "workspace:^",
     "@nest-boot/health-check": "workspace:^"
   },
   "scripts": {

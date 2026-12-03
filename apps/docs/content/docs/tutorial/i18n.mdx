@@ -15,7 +15,7 @@ pnpm add @nest-boot/i18n i18next i18next-fs-backend i18next-http-middleware
 
 ## Basic Usage
 
-`I18nModule` is global. Import `I18nModule` directly to use the defaults, or configure it once in the root module with `forRoot(options)` / `forRootAsync(options)`:
+Import `I18nModule` in `AppModule` to use the defaults, or configure root options at most once with `forRoot(options)` / `forRootAsync(options)`. Import `I18nModule` directly in any feature module whose providers use `@InjectI18n()` to share the singleton i18next instance:
 
 ```typescript
 import { Module } from "@nestjs/common";
@@ -63,8 +63,8 @@ export class GreetingService {
 ### Injecting the i18next Instance
 
 ```typescript
-import { InjectI18n } from "@nest-boot/i18n";
-import { Injectable } from "@nestjs/common";
+import { I18nModule, InjectI18n } from "@nest-boot/i18n";
+import { Injectable, Module } from "@nestjs/common";
 import type { i18n } from "i18next";
 
 @Injectable()
@@ -75,6 +75,12 @@ export class GreetingService {
     return this.i18n.t("welcome", { name: "World" });
   }
 }
+
+@Module({
+  imports: [I18nModule],
+  providers: [GreetingService],
+})
+export class GreetingModule {}
 ```
 
 `InjectI18n()` is a Nest dependency-injection decorator for constructor parameters or properties; it is not a controller route-parameter decorator. For request-specific language selection, use `t()`, which reads the i18next instance stored in an active `RequestContext` by the HTTP middleware. In jobs, CLI commands, or other code without an active context, use the injected instance or create a `RequestContext` first.

@@ -14,7 +14,6 @@ import {
 import { HashService } from "@nest-boot/hash";
 import { Mailer } from "@nest-boot/mailer";
 import { Injectable } from "@nestjs/common";
-import { Global, Module } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import type { GraphQLInputObjectType, GraphQLObjectType } from "graphql";
 
@@ -55,23 +54,6 @@ class FeatureUserResolver {
   }
 }
 
-@Global()
-@Module({
-  providers: [
-    { provide: Mailer, useValue: { sendMail: () => Promise.resolve() } },
-    {
-      provide: HashService,
-      useValue: {
-        hash: (value: string) => Promise.resolve("hashed:" + value),
-        verify: (hash: string, value: string) =>
-          Promise.resolve(hash === "hashed:" + value),
-      },
-    },
-  ],
-  exports: [Mailer, HashService],
-})
-class Infrastructure {}
-
 /**
  * Boots the actual module graph, checks optional schema/models, and exercises a session.
  * @param options - Feature configuration being tested.
@@ -95,7 +77,6 @@ export async function verifyAuthFeatures(
       ApplicationUserApiKeyService,
     ],
     imports: [
-      Infrastructure,
       DatabaseModule.forRoot({
         driver: PgliteDriver,
         dbName: "memory://",
@@ -117,7 +98,16 @@ export async function verifyAuthFeatures(
         },
       }),
     ],
-  }).compile();
+  })
+    .overrideProvider(Mailer)
+    .useValue({ close: () => undefined, sendMail: () => Promise.resolve() })
+    .overrideProvider(HashService)
+    .useValue({
+      hash: (value: string) => Promise.resolve("hashed:" + value),
+      verify: (hash: string, value: string) =>
+        Promise.resolve(hash === "hashed:" + value),
+    })
+    .compile();
   expect(module.get(ApplicationAuthGuard)).toBeInstanceOf(AuthGuard);
   expect(module.get(ApplicationUserApiKeyService)).toBeInstanceOf(
     UserApiKeyService,

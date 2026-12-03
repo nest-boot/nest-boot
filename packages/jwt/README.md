@@ -1,17 +1,18 @@
 # @nest-boot/jwt
 
-Registers a database-backed JWT signer and a public JWKS controller. Both direct
-`JwtModule` imports and `JwtModule.forRoot` / `JwtModule.forRootAsync` require
-`DatabaseModule`, `CryptModule`, and a migration for the `jwk` table:
+Registers a database-backed JWT signer and a public JWKS controller. `JwtModule`
+imports `ConfigModule`, `CryptModule`, and `DatabaseModule` internally and
+contributes its `Jwk` entity automatically; provide database/crypt configuration
+and a migration for the `jwk` table, and import `JwtModule` in `AppModule` and in
+any feature module that injects `JwtService`:
 
 ```ts
-import { CryptModule } from "@nest-boot/crypt";
 import { DatabaseModule } from "@nest-boot/database";
 import { JwtModule } from "@nest-boot/jwt";
 import { Module } from "@nestjs/common";
 
 @Module({
-  imports: [DatabaseModule.forRoot({ entities: [] }), CryptModule, JwtModule],
+  imports: [DatabaseModule.forRoot({ driver: PostgreSqlDriver }), JwtModule],
 })
 export class AppModule {}
 ```

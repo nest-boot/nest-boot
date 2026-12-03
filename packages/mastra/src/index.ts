@@ -18,10 +18,12 @@ export type {
   MastraServerOptions,
   MastraStudioOptions,
 } from "./interfaces/index.js";
-export { DEFAULT_MASTRA_SERVER_PREFIX } from "./mastra.constants.js";
+export {
+  DEFAULT_MASTRA_SERVER_PREFIX,
+  MASTRA_MODULE_OPTIONS,
+} from "./mastra.constants.js";
 export { MastraManager } from "./mastra.manager.js";
 export { MastraModule } from "./mastra.module.js";
-export { MASTRA_MODULE_OPTIONS } from "./mastra.module-definition.js";
 export { BaseStep } from "./steps/base.step.js";
 export { BaseTool } from "./tools/base.tool.js";
 export type {

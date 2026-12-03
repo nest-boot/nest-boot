@@ -45,10 +45,11 @@ export class AppModule {}
 ### 异步注册
 
 ```typescript
+import { ConfigModule, ConfigService } from "@nest-boot/config";
 import { GraphQLModule } from "@nest-boot/graphql";
-import { ConfigService } from "@nestjs/config";
 
 const GraphQLDynamicModule = GraphQLModule.forRootAsync({
+  imports: [ConfigModule],
   inject: [ConfigService],
   useFactory: (configService: ConfigService) => ({
     graphiql: configService.get("NODE_ENV") !== "production",
@@ -230,19 +231,19 @@ export class UserResolver {
 ### 安装
 
 ```bash
-pnpm add @nest-boot/graphql-connection @mikro-orm/core
+pnpm add @nest-boot/graphql-connection @mikro-orm/core zod
 ```
 
-在 `CommonModule`（或根模块）中注册：
+在需要注入 `ConnectionManager` 的功能模块中导入 `GraphQLConnectionModule`（如需覆盖根选项，在 `AppModule` 中配置一次即可）：
 
 ```typescript
 import { GraphQLConnectionModule } from "@nest-boot/graphql-connection";
 
-@Global()
 @Module({
   imports: [GraphQLConnectionModule],
+  providers: [UserResolver],
 })
-export class CommonModule {}
+export class UserModule {}
 ```
 
 ### 定义连接
@@ -442,7 +443,7 @@ import { GraphQLLoggerModule } from "@nest-boot/graphql-logger";
 @Module({
   imports: [GraphQLLoggerModule],
 })
-export class CommonModule {}
+export class AppModule {}
 ```
 
 ## GraphQL 限流
@@ -462,9 +463,9 @@ import { GraphQLRateLimitModule } from "@nest-boot/graphql-rate-limit";
 import { RedisModule } from "@nest-boot/redis";
 
 @Module({
-  imports: [RedisModule.forRoot({}), GraphQLRateLimitModule],
+  imports: [RedisModule, GraphQLRateLimitModule],
 })
-export class CommonModule {}
+export class AppModule {}
 ```
 
 无需动态注册即可直接导入限流模块。默认复用 `RedisModule` 提供的 Redis 实例，连接配置和 `REDIS_URL` 解析统一由 `@nest-boot/redis` 处理。共享连接由 `RedisModule` 负责关闭，限流驱动不会关闭它。
@@ -500,7 +501,7 @@ const driver: GraphQLRateLimitDriver = new MemoryGraphQLRateLimitDriver();
     }),
   ],
 })
-export class CommonModule {}
+export class AppModule {}
 ```
 
 自定义驱动需要继承 `GraphQLRateLimitDriver`，并实现具备原子性的 `update()` 方法。正数 `points` 消耗容量，负数则恢复容量。如果创建驱动需要注入其他依赖，可以使用 `forRootAsync()`。
@@ -572,6 +573,12 @@ const uploadResolver = createDynamicResolver(TemporaryFileUploadResolver, {
     uploadResolver.provider,
   ],
 })
+export class UploadGraphQLCoreModule {}
+
+@Module({
+  imports: [UploadGraphQLCoreModule],
+  exports: [UploadGraphQLCoreModule],
+})
 export class UploadGraphQLModule extends ConfigurableModuleClass {}
 ```
 
@@ -579,7 +586,7 @@ export class UploadGraphQLModule extends ConfigurableModuleClass {}
 
 ## 最佳实践
 
-1. **全局 CommonModule** — 在一个 `@Global()` 的 `CommonModule` 中注册 `GraphQLModule`、`GraphQLConnectionModule` 和配套模块，供所有功能模块共享。
+1. **按需显式导入模块** — 在 `AppModule` 中注册一次 `GraphQLModule`、`GraphQLRateLimitModule` 和 `GraphQLLoggerModule`，并在需要注入 `ConnectionManager` 的功能模块中直接导入 `GraphQLConnectionModule`。
 
 2. **双装饰器** — 在同一个类上使用 `@ObjectType()` + `@Entity()`，确保 GraphQL Schema 和数据库模式始终同步。
 

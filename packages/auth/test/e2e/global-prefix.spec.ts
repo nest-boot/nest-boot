@@ -3,7 +3,7 @@ import { type MikroORM as PgliteORM, PgliteDriver } from "@mikro-orm/pglite";
 import { DatabaseModule } from "@nest-boot/database";
 import { HashService } from "@nest-boot/hash";
 import { Mailer } from "@nest-boot/mailer";
-import { Global, type INestApplication, Module } from "@nestjs/common";
+import { type INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import type { betterAuth } from "better-auth";
 
@@ -11,23 +11,6 @@ import { AuthModule } from "../../src/auth.module.js";
 import { AUTH_TOKEN } from "../../src/core/constants/auth.constants.js";
 import type { AuthModuleOptions } from "../../src/core/interfaces/auth-module-options.interface.js";
 import { AuthService } from "../../src/core/services/auth.service.js";
-
-@Global()
-@Module({
-  providers: [
-    { provide: Mailer, useValue: { sendMail: vi.fn() } },
-    {
-      provide: HashService,
-      useValue: {
-        hash: (value: string) => Promise.resolve(`hashed:${value}`),
-        verify: (hash: string, value: string) =>
-          Promise.resolve(hash === `hashed:${value}`),
-      },
-    },
-  ],
-  exports: [Mailer, HashService],
-})
-class Infrastructure {}
 
 describe("Auth global prefix", () => {
   let app: INestApplication;
@@ -322,7 +305,6 @@ describe("Auth global prefix", () => {
     };
     const module = await Test.createTestingModule({
       imports: [
-        Infrastructure,
         DatabaseModule.forRoot({
           driver: PgliteDriver,
           dbName: "memory://",
@@ -334,7 +316,16 @@ describe("Auth global prefix", () => {
             })
           : AuthModule.forRoot(options),
       ],
-    }).compile();
+    })
+      .overrideProvider(Mailer)
+      .useValue({ close: vi.fn(), sendMail: vi.fn() })
+      .overrideProvider(HashService)
+      .useValue({
+        hash: (value: string) => Promise.resolve(`hashed:${value}`),
+        verify: (hash: string, value: string) =>
+          Promise.resolve(hash === `hashed:${value}`),
+      })
+      .compile();
     app = module.createNestApplication();
     app.useLogger(false);
     await beforePrefix?.(app);

@@ -21,7 +21,7 @@ pnpm add @nest-boot/metrics prom-client
 
 ## Module Registration
 
-`MetricsModule` is global. Import and configure it once, normally in the root application module. Feature modules can then inject `Registry` without importing `MetricsModule` again.
+Configure `MetricsModule` at most once in `AppModule` (via `MetricsModule`, `MetricsModule.forRoot(options)`, or `MetricsModule.forRootAsync(options)`), and import `MetricsModule` directly in any feature module whose providers inject `Registry`. All imports share the same singleton `Registry` instance.
 
 ### Static Registration
 
@@ -61,17 +61,17 @@ export class AppModule {}
 
 ### Asynchronous Registration
 
-Use `forRootAsync()` when configuration comes from another provider. The following example reads the prefix and common labels from `@nestjs/config`:
+Use `forRootAsync()` when configuration comes from another provider. The following example reads the prefix and common labels from `@nest-boot/config`:
 
 ```typescript
+import { ConfigModule, ConfigService } from "@nest-boot/config";
 import { MetricsModule } from "@nest-boot/metrics";
 import { Module } from "@nestjs/common";
-import { ConfigModule, ConfigService } from "@nestjs/config";
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
     MetricsModule.forRootAsync({
+      imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
         prefix: configService.get("METRICS_PREFIX", "api_"),
@@ -172,12 +172,14 @@ export class OrderMetrics implements OnModuleInit {
 }
 ```
 
-Register `OrderMetrics` as a provider in a feature module. Because `MetricsModule` is global, the injected `Registry` is available without another module import:
+Import `MetricsModule` in the feature module and register `OrderMetrics` as a provider. Importing `MetricsModule` directly shares the application's singleton `Registry`:
 
 ```typescript
+import { MetricsModule } from "@nest-boot/metrics";
 import { Module } from "@nestjs/common";
 
 @Module({
+  imports: [MetricsModule],
   providers: [OrderMetrics],
   exports: [OrderMetrics],
 })
@@ -188,6 +190,6 @@ The same approach works with `Gauge`, `Histogram`, and `Summary` from `prom-clie
 
 ## Operational Notes
 
-- Configure `MetricsModule` only once. Re-importing it can create additional registries and default collectors instead of sharing the intended application registry.
+- Call `MetricsModule.forRoot()` or `MetricsModule.forRootAsync()` at most once (in `AppModule`). Importing `MetricsModule` directly across feature modules safely shares the singleton `Registry` and default collector.
 - Choose low-cardinality labels. Do not use unbounded values such as user IDs, request IDs, or raw URLs as metric labels.
 - The endpoint exposes process and application information. Restrict access at the network, ingress, or proxy layer when it should not be public.

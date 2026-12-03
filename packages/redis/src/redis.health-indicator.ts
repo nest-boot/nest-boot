@@ -4,6 +4,7 @@ import {
   HealthIndicatorService,
 } from "@nest-boot/health-check";
 import { Injectable, type OnModuleInit, Optional } from "@nestjs/common";
+import { ModuleRef } from "@nestjs/core";
 import { Redis } from "ioredis";
 
 /** Checks the existing Redis connection and registers it when health checks are enabled. */
@@ -16,15 +17,28 @@ export class RedisHealthIndicator implements OnModuleInit {
    * Creates a Redis health indicator without opening another connection.
    * @param redis - The client provided by RedisModule
    * @param healthCheckRegistry - Optional application health check registry
+   * @param moduleRef - Optional Nest module reference for non-global registry lookup
    */
   constructor(
     private readonly redis: Redis,
     @Optional() private readonly healthCheckRegistry?: HealthCheckRegistry,
+    @Optional() private readonly moduleRef?: ModuleRef,
   ) {}
 
   /** Registers a Redis check when HealthCheckModule is present. */
   onModuleInit(): void {
-    this.healthCheckRegistry?.register(() => this.pingCheck());
+    this.resolveRegistry()?.register(() => this.pingCheck());
+  }
+
+  private resolveRegistry(): HealthCheckRegistry | undefined {
+    if (this.healthCheckRegistry) {
+      return this.healthCheckRegistry;
+    }
+    try {
+      return this.moduleRef?.get(HealthCheckRegistry, { strict: false });
+    } catch {
+      return undefined;
+    }
   }
 
   /**

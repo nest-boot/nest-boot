@@ -263,8 +263,8 @@ pnpm --filter @nest-boot/example-server command queue start --queue file --queue
 ```
 
 For a compiled deployment, run `node dist/cli.js queue start --queue file --queue schedule`.
-Set `SCHEDULE_QUEUE_PREFIX` to a distinct value for each example deployment
-that shares the same Redis database.
+Set `QUEUE_PREFIX` to a distinct
+value for each deployment that shares the same Redis database.
 
 ### Linear reference for archive and trash
 
@@ -303,7 +303,7 @@ recovery period are omitted from lists while they await cleanup.
 
 ## Health checks
 
-`CommonModule` imports `HealthCheckModule`, exposing `GET /api/health` through
+`AppModule` imports `HealthCheckModule`, exposing `GET /api/health` through
 the framework's middleware manager. `DatabaseModule` automatically registers
 the existing ORM connection as `database` using `DatabaseHealthIndicator`.
 The indicator initializes MikroORM's lazy

@@ -11,3 +11,6 @@ export const FILE_REFERENCE_OWNERS = Symbol("FILE_REFERENCE_OWNERS");
 
 /** Internal S3 deletion used by file retention. */
 export const DELETE_FILE_OBJECT = Symbol("DELETE_FILE_OBJECT");
+
+/** Optional signer shared by the file link service and redirect controller. */
+export const FILE_JWT_SERVICE = Symbol("FILE_JWT_SERVICE");

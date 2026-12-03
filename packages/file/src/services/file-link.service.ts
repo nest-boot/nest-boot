@@ -19,6 +19,7 @@ import type { FileJwtService } from "../interfaces/file-jwt-service.interface.js
 import type { FileModuleOptions } from "../interfaces/file-module-options.interface.js";
 import type { FileRedirectOptions } from "../interfaces/file-redirect-options.interface.js";
 import {
+  FILE_JWT_SERVICE,
   MISSING_FILE_DOWNLOAD_SEGMENT,
   PRESIGN_FILE_GET,
 } from "../storage.constants.js";
@@ -27,7 +28,6 @@ import { isValidLifetimeSeconds } from "../utils/is-valid-lifetime-seconds.util.
 import { isValidPathSegment } from "../utils/is-valid-path-segment.util.js";
 import { normalizeMimeType } from "../utils/normalize-mime-type.util.js";
 import { resolveDownloadPath } from "../utils/resolve-download-path.util.js";
-import { OPTIONAL_JWT_SERVICE_TOKEN } from "../utils/resolve-optional-jwt-service-token.util.js";
 import { FileStorageService } from "./file-storage.service.js";
 
 const DOWNLOAD_JWT_SCOPE = {
@@ -50,7 +50,7 @@ export class FileLinkService {
     @Optional()
     private readonly applicationConfig?: ApplicationConfig,
     @Optional()
-    @Inject(OPTIONAL_JWT_SERVICE_TOKEN)
+    @Inject(FILE_JWT_SERVICE)
     private readonly jwt?: FileJwtService,
   ) {
     const redirect = options?.redirect;

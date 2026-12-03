@@ -625,18 +625,18 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
                 },
               }),
           })
-        : {
-            ...MastraModule.forRoot({
+        : (() => {
+            const configured = MastraModule.forRoot({
               server: {
                 prefix: "/api/secured-mastra",
                 decorators,
               },
-            }),
-            imports: [
-              ...(MastraModule.forRoot({}).imports ?? []),
-              MastraSecurityModule,
-            ],
-          };
+            });
+            return {
+              ...configured,
+              imports: [...(configured.imports ?? []), MastraSecurityModule],
+            };
+          })();
 
       const moduleRef = await Test.createTestingModule({
         imports: [mastraModule, SampleFeatureModule],

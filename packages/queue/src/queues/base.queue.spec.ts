@@ -44,20 +44,23 @@ vi.mock("bullmq", async (original) => {
   };
 });
 
-it("uses REDIS_URL by default and supports direct construction", async () => {
-  vi.stubEnv("REDIS_URL", "redis://localhost:6381/2");
+it("supports direct construction with empty default connection or explicit options", async () => {
+  @Queue("email")
+  class EmailQueue extends BaseQueue {}
+  const defaultQueue = new EmailQueue();
+  const customQueue = new EmailQueue({
+    connection: { host: "localhost", port: 6381, db: 2 },
+    prefix: "custom-prefix",
+  });
   try {
-    @Queue("email")
-    class EmailQueue extends BaseQueue {}
-    const queue = new EmailQueue();
-    expect(queue.opts.connection).toMatchObject({
-      host: "localhost",
-      port: 6381,
-      db: 2,
+    expect(defaultQueue.opts.connection).toEqual({});
+    expect(customQueue.opts).toMatchObject({
+      connection: { host: "localhost", port: 6381, db: 2 },
+      prefix: "custom-prefix",
     });
-    await queue.close();
   } finally {
-    vi.unstubAllEnvs();
+    await defaultQueue.close();
+    await customQueue.close();
   }
 });
 

@@ -3,7 +3,7 @@ import { Inject, Optional } from "@nestjs/common";
 import { UnrecoverableError } from "bullmq";
 
 import type { ScheduleModuleOptions } from "../interfaces/schedule-module-options.interface.js";
-import { MODULE_OPTIONS_TOKEN } from "../schedule.module-definition.js";
+import { MODULE_OPTIONS_TOKEN } from "../schedule.constants.js";
 import { ScheduleQueue } from "../schedule.queue.js";
 import { ScheduleRegistry } from "../schedule.registry.js";
 

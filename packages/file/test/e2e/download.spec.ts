@@ -7,7 +7,6 @@ import {
   Controller,
   type ExecutionContext,
   Get,
-  Global,
   Injectable,
   Module,
   type NestInterceptor,
@@ -21,6 +20,7 @@ import type { Observable } from "rxjs";
 
 import { FileModule } from "../../src/index.js";
 import { FileLinkService } from "../../src/services/file-link.service.js";
+import { FileTestModule } from "../fixtures/file-test.module.js";
 
 vi.mock("@aws-sdk/s3-request-presigner", () => ({ getSignedUrl: vi.fn() }));
 const getSignedUrlMock = vi.mocked(getSignedUrl);
@@ -92,7 +92,7 @@ afterEach(() => {
 
 it("keeps storage usable and returns 404 when the app has no JwtModule", async () => {
   const module = await Test.createTestingModule({
-    imports: [FileModule.forRoot({ s3: { bucket: "files" } })],
+    imports: [FileTestModule, FileModule.forRoot({ s3: { bucket: "files" } })],
   }).compile();
   const app = module.createNestApplication();
   try {
@@ -166,7 +166,7 @@ it.each([
     class CustomDownloadModule {}
 
     const module = await Test.createTestingModule({
-      imports: [factory(), CustomDownloadModule],
+      imports: [FileTestModule, factory(), CustomDownloadModule],
     }).compile();
     const app = module.createNestApplication();
     try {
@@ -230,7 +230,6 @@ it.each([
         .mockResolvedValue({ ...expectedPayload, exp }),
     };
 
-    @Global()
     @Module({
       providers: [{ provide: JwtService, useValue: jwt }],
       exports: [JwtService],
@@ -260,7 +259,7 @@ it.each([
       async: FileModule.forRootAsync({ useFactory: () => options }),
     }[registration];
     const module = await Test.createTestingModule({
-      imports: [registeredModule, JwtFixtureModule],
+      imports: [FileTestModule, registeredModule, JwtFixtureModule],
       controllers: [ProtectedController],
       providers: [{ provide: APP_GUARD, useClass: PublicAwareGlobalGuard }],
     }).compile();
@@ -434,6 +433,7 @@ it("rejects invalid download route options during registration", async () => {
   await expect(
     Test.createTestingModule({
       imports: [
+        FileTestModule,
         FileModule.forRoot({
           s3: { bucket: "files" },
           redirect: { path: "/files/:id" },
@@ -445,6 +445,7 @@ it("rejects invalid download route options during registration", async () => {
   await expect(
     Test.createTestingModule({
       imports: [
+        FileTestModule,
         FileModule.forRoot({
           s3: { bucket: "files" },
           redirect: {

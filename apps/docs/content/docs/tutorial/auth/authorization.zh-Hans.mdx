@@ -120,12 +120,11 @@ API Key 编辑器使用服务端对应作用域的默认权限，不根据枚举
 import { AuthGuard } from "@nest-boot/auth";
 import { APP_GUARD } from "@nestjs/core";
 
-@Global()
 @Module({
   imports: [AuthDynamicModule],
   providers: [{ provide: APP_GUARD, useExisting: AuthGuard }],
 })
-export class CommonModule {}
+export class AppModule {}
 ```
 
 不需要认证的路由使用 `@Public()`。如果公开路由同时声明权限装饰器，权限检查仍会执行。

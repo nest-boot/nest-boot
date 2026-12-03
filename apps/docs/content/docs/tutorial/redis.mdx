@@ -23,12 +23,13 @@ import { Module } from "@nestjs/common";
 export class AppModule {}
 ```
 
-The global module reads `REDIS_URL` and parses it into ioredis connection options. Use `redis://` for a plain connection or `rediss://` to enable TLS, and percent-encode credentials containing URL-reserved characters. Use explicit module options when a URL is not suitable.
+`RedisModule` reads `REDIS_URL` and parses it into ioredis connection options. Configure root options at most once in `AppModule` (via `RedisModule`, `RedisModule.forRoot(options)`, or `RedisModule.forRootAsync(options)`), and import `RedisModule` directly in any feature module whose providers inject `Redis` to share the singleton client. Use `redis://` for a plain connection or `rediss://` to enable TLS, and percent-encode credentials containing URL-reserved characters. Use explicit module options when a URL is not suitable.
 
 ### Custom Configuration
 
 ```typescript
 import { RedisModule } from "@nest-boot/redis";
+import { Module } from "@nestjs/common";
 
 @Module({
   imports: [
@@ -39,15 +40,16 @@ import { RedisModule } from "@nest-boot/redis";
     }),
   ],
 })
-export class CommonModule {}
+export class AppModule {}
 ```
 
 ## Usage
 
-The module registers the `ioredis` `Redis` class as its provider token, so inject the client directly by type:
+The module registers the `ioredis` `Redis` class as its provider token, so import `RedisModule` and inject the client directly by type:
 
 ```typescript
-import { Injectable } from "@nestjs/common";
+import { RedisModule } from "@nest-boot/redis";
+import { Injectable, Module } from "@nestjs/common";
 import Redis from "ioredis";
 
 @Injectable()
@@ -66,6 +68,12 @@ export class CacheService {
     }
   }
 }
+
+@Module({
+  imports: [RedisModule],
+  providers: [CacheService],
+})
+export class CacheModule {}
 ```
 
 ## Parsing connection URLs

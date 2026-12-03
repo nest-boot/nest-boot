@@ -1,104 +1,17 @@
 import type { EntityCtor } from "@mikro-orm/core";
-import { AuthContext } from "@nest-boot/auth";
-import { createDynamicController } from "@nest-boot/common";
-import { DatabaseModule } from "@nest-boot/database";
-import { createDynamicResolver, TypeMetadataStorage } from "@nest-boot/graphql";
-import { QueueModule } from "@nest-boot/queue";
-import { type DynamicModule, Global, Module } from "@nestjs/common";
-import { DiscoveryModule, DiscoveryService } from "@nestjs/core";
+import { AuthModule } from "@nest-boot/auth";
+import { TypeMetadataStorage } from "@nest-boot/graphql";
+import { type DynamicModule, Module } from "@nestjs/common";
 
-import { FileRedirectController } from "./controllers/file-redirect.controller.js";
-import {
-  ConfigurableModuleClass,
-  MODULE_OPTIONS_TOKEN,
-} from "./file.module-definition.js";
+import { ConfigurableModuleClass } from "./file.module-definition.js";
+import { FileCoreModule } from "./file-core.module.js";
 import { FileFeatureModule } from "./file-feature.module.js";
-import type { FileModuleOptions } from "./interfaces/file-module-options.interface.js";
 import type { FileReferenceOwner } from "./interfaces/file-reference-owner.interface.js";
-import { FileProcessor } from "./processors/file.processor.js";
-import { FileQueue } from "./queues/file.queue.js";
-import { TemporaryFileUploadResolver } from "./resolvers/temporary-file-upload.resolver.js";
-import { FileRetentionScheduler } from "./schedulers/file-retention.scheduler.js";
-import { FileService } from "./services/file.service.js";
-import { FileLifecycleService } from "./services/file-lifecycle.service.js";
-import { FileLinkService } from "./services/file-link.service.js";
-import { FileStorageService } from "./services/file-storage.service.js";
 import { FILE_REFERENCE_OWNERS } from "./storage.constants.js";
-import { createFileMapping } from "./utils/create-file-mapping.util.js";
-import { OPTIONAL_JWT_SERVICE_TOKEN } from "./utils/resolve-optional-jwt-service-token.util.js";
-import { resolveRedirectControllerOptions } from "./utils/resolve-redirect-controller-options.util.js";
-import { resolveUploadResolverOptions } from "./utils/resolve-upload-resolver-options.util.js";
-import { FileResolver } from "./workspace/resolvers/file.resolver.js";
 import { createFileOwnerResolver } from "./workspace/utils/create-file-owner-resolver.util.js";
 
-const temporaryUploadResolver = createDynamicResolver(
-  TemporaryFileUploadResolver,
-  {
-    inject: [{ token: MODULE_OPTIONS_TOKEN, optional: true }],
-    useFactory: (options?: FileModuleOptions) =>
-      resolveUploadResolverOptions(options?.upload),
-  },
-);
-
-const redirectController = createDynamicController(FileRedirectController, {
-  inject: [
-    { token: MODULE_OPTIONS_TOKEN, optional: true },
-    { token: OPTIONAL_JWT_SERVICE_TOKEN, optional: true },
-  ],
-  useFactory: resolveRedirectControllerOptions,
-});
-
-/**
- * Global module that provides the database-backed {@link FileService}.
- *
- * Import the module directly to read the supported S3 environment variables,
- * or use {@link FileModule.forRoot} and {@link FileModule.forRootAsync}
- * for explicit configuration. The AWS SDK
- * clients remain private implementation details owned by {@link FileStorageService}.
- */
-@Global()
-@Module({
-  imports: [
-    QueueModule,
-    DatabaseModule.forFeatureAsync({
-      imports: [DiscoveryModule],
-      inject: [DiscoveryService],
-      useFactory: (discovery: DiscoveryService) => {
-        const owners = discovery
-          .getProviders()
-          .filter((provider) => provider.token === FILE_REFERENCE_OWNERS)
-          .flatMap(
-            (provider) =>
-              provider.instance as readonly EntityCtor<FileReferenceOwner>[],
-          );
-        return createFileMapping(owners);
-      },
-    }),
-  ],
-  controllers: [redirectController.controller],
-  providers: [
-    FileStorageService,
-    FileLinkService,
-    FileRetentionScheduler,
-    FileQueue,
-    FileProcessor,
-    FileLifecycleService,
-    FileService,
-    {
-      provide: FileResolver,
-      inject: [FileService, { token: AuthContext, optional: true }],
-      useFactory: (files: FileService, auth?: AuthContext) =>
-        auth ? new FileResolver(files) : null,
-    },
-    {
-      provide: TemporaryFileUploadResolver,
-      useClass: temporaryUploadResolver.resolver,
-    },
-    temporaryUploadResolver.provider,
-    redirectController.provider,
-  ],
-  exports: [FileService],
-})
+/** Configure once at the root and import in each module that injects FileService. */
+@Module({ imports: [FileCoreModule], exports: [FileCoreModule] })
 export class FileModule extends ConfigurableModuleClass {
   /**
    * Registers all file reference owners and adds a files field to GraphQL object types.
@@ -114,6 +27,7 @@ export class FileModule extends ConfigurableModuleClass {
     );
     return {
       module: FileFeatureModule,
+      imports: [FileModule, AuthModule],
       providers: [
         { provide: FILE_REFERENCE_OWNERS, useValue: entities },
         ...entities

@@ -34,6 +34,12 @@ export class AccountApplicationService {
     private readonly workspaceApiKeyService: WorkspaceApiKeyService,
   ) {}
 }
+
+@Module({
+  imports: [AuthModule],
+  providers: [AccountApplicationService],
+})
+export class AccountModule {}
 ```
 
 ## 内置实体与 GraphQL
@@ -47,7 +53,7 @@ Auth 内置 `User`、`Account`、`Session`、`Verification`、`Workspace`、
 不再提供认证 `Base*` 类或 `AuthModuleOptions.entities` 替换配置。
 
 `AuthModule` 使用 `DatabaseModule.forFeatureAsync()` 自动注册启用的实体，
-工作区开关仅在 Auth 配置一次。普通业务模块可使用 `DatabaseModule.forFeature()` 注册实体。
+工作区开关仅在 Auth 配置一次。普通业务模块可使用 `DatabaseModule.forFeature({ entities: [...] })` 注册实体（直接注入 `EntityManager` 时同时导入 `DatabaseModule`）。
 `QueueApiModule` 同样会自动注册任务历史实体。
 
 应用的 HTTP、REPL 和 CLI 入口导入相同模块，通过 `nb database` 执行数据库命令，

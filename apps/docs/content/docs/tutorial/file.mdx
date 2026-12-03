@@ -3,7 +3,7 @@ title: "Files"
 description: "Manage S3 uploads and workspace file references with a database-backed FileModule."
 ---
 
-Register `FileModule` from `@nest-boot/file` alongside `DatabaseModule`. Use `FileModule.forFeature([Issue, Comment])` to register owners of file references. With GraphQL enabled, object types also expose a paginated `files` field.
+Import `FileModule` from `@nest-boot/file` in each module that injects `FileService`. Configure the database and Auth once at the application root. Use `FileModule.forFeature([Issue, Comment])` to register owners of file references. With GraphQL enabled, object types also expose a paginated `files` field.
 
 Configure S3 under `s3`. Explicit values override the corresponding `S3_*` environment variables. Upload limits and external URL checks use `upload.limits` and `upload.ssrf`. Use `upload.decorators` for the temporary upload mutation. Configure signed links and their route under `redirect`. The default redirect route is `GET /files/*` under the Nest global prefix.
 

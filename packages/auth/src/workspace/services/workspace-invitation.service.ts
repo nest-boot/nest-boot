@@ -18,6 +18,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from "@nestjs/common";
 
 import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
@@ -55,8 +56,9 @@ export class WorkspaceInvitationService {
   constructor(
     /** MikroORM entity manager used for workspace persistence. */
     protected readonly em: EntityManager,
+    @Optional()
     @Inject(MODULE_OPTIONS_TOKEN)
-    private readonly authOptions: AuthModuleOptions,
+    private readonly authOptions: AuthModuleOptions = {},
   ) {}
 
   /**

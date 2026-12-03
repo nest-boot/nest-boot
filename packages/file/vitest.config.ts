@@ -1,4 +1,12 @@
+import { randomBytes } from "node:crypto";
+
 import { defineConfig } from "vitest/config";
+
+const testEnv = {
+  APP_SECRET: randomBytes(32).toString("base64url"),
+  QUEUE_PREFIX: "nest-boot-file-test",
+  SCHEDULE_QUEUE_PREFIX: "nest-boot-file-test",
+};
 
 export default defineConfig({
   resolve: {
@@ -25,6 +33,7 @@ export default defineConfig({
       {
         test: {
           name: "integration",
+          env: testEnv,
           include: ["test/integration/**/*.spec.ts"],
           testTimeout: 30000,
           hookTimeout: 30000,
@@ -33,6 +42,7 @@ export default defineConfig({
       {
         test: {
           name: "e2e",
+          env: testEnv,
           include: ["test/e2e/**/*.spec.ts"],
           testTimeout: 60000,
           hookTimeout: 30000,

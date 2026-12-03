@@ -15,3 +15,10 @@ export const MODULE_OPTIONS_TOKEN = Symbol("DatabaseModuleOptions");
 export const DATABASE_FEATURE_REGISTRATION = Symbol(
   "DatabaseFeatureRegistration",
 );
+
+export const DATABASE_ASYNC_DRIVER = Symbol("DatabaseAsyncDriver");
+
+export const INITIAL_CORE_METADATA = new WeakMap<
+  object,
+  { providers: unknown[]; exports: unknown[] }
+>();

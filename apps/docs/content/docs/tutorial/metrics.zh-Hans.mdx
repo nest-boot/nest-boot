@@ -20,7 +20,7 @@ pnpm add @nest-boot/metrics prom-client
 
 ## 模块注册
 
-`MetricsModule` 是全局模块。通常只需在应用根模块中导入并配置一次，之后功能模块无需再次导入即可注入 `Registry`。
+在 `AppModule` 中最多配置一次 `MetricsModule`（直接导入 `MetricsModule`，或调用 `MetricsModule.forRoot(options)` / `MetricsModule.forRootAsync(options)`），并在需要注入 `Registry` 的功能模块中直接导入 `MetricsModule`。各模块共享同一个 `Registry` 单例。
 
 ### 静态注册
 
@@ -60,17 +60,17 @@ export class AppModule {}
 
 ### 异步注册
 
-配置来自其他 provider 时使用 `forRootAsync()`。以下示例通过 `@nestjs/config` 读取指标前缀和公共标签：
+配置来自其他 provider 时使用 `forRootAsync()`。以下示例通过 `@nest-boot/config` 读取指标前缀和公共标签：
 
 ```typescript
+import { ConfigModule, ConfigService } from "@nest-boot/config";
 import { MetricsModule } from "@nest-boot/metrics";
 import { Module } from "@nestjs/common";
-import { ConfigModule, ConfigService } from "@nestjs/config";
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
     MetricsModule.forRootAsync({
+      imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
         prefix: configService.get("METRICS_PREFIX", "api_"),
@@ -171,12 +171,14 @@ export class OrderMetrics implements OnModuleInit {
 }
 ```
 
-在功能模块中把 `OrderMetrics` 注册为 provider。由于 `MetricsModule` 是全局模块，无需再次导入就能注入同一个 `Registry`：
+在功能模块中导入 `MetricsModule` 并将 `OrderMetrics` 注册为 provider。直接导入 `MetricsModule` 会共享应用的单例 `Registry`：
 
 ```typescript
+import { MetricsModule } from "@nest-boot/metrics";
 import { Module } from "@nestjs/common";
 
 @Module({
+  imports: [MetricsModule],
   providers: [OrderMetrics],
   exports: [OrderMetrics],
 })
@@ -187,6 +189,6 @@ export class OrdersModule {}
 
 ## 运维注意事项
 
-- 只配置一次 `MetricsModule`。重复导入可能创建额外的 Registry 和默认采集器，而不是共享预期的应用 Registry。
+- `MetricsModule.forRoot()` 或 `MetricsModule.forRootAsync()` 最多只应在 `AppModule` 中调用一次；在各功能模块中直接导入 `MetricsModule` 会安全地共享同一个单例 `Registry` 与默认采集器。
 - 使用低基数标签。不要把用户 ID、请求 ID 或原始 URL 等无界值作为指标标签。
 - 指标端点会暴露进程和应用信息。如果不应公开访问，请在网络、Ingress 或代理层限制访问。

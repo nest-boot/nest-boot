@@ -1,5 +1,5 @@
 import type { EntityCtor } from "@mikro-orm/core";
-import { AuthContext } from "@nest-boot/auth";
+import { WorkspaceService } from "@nest-boot/auth";
 import { Args, Parent, ResolveField, Resolver } from "@nest-boot/graphql";
 import type { FactoryProvider } from "@nestjs/common";
 
@@ -31,8 +31,8 @@ export function createFileOwnerResolver(
 
   return {
     provide: FileOwnerResolver,
-    inject: [FileService, { token: AuthContext, optional: true }],
-    useFactory: (files: FileService, auth?: AuthContext) =>
-      auth ? new FileOwnerResolver(files) : null,
+    inject: [FileService, WorkspaceService],
+    useFactory: (files: FileService, workspaces: WorkspaceService | null) =>
+      workspaces ? new FileOwnerResolver(files) : null,
   };
 }

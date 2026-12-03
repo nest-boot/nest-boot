@@ -24,7 +24,6 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
-  Optional,
   UnauthorizedException,
 } from "@nestjs/common";
 
@@ -49,14 +48,11 @@ export class FileService {
     private readonly fileLinkService: FileLinkService,
     private readonly fileLifecycleService: FileLifecycleService,
     private readonly fileStorageService: FileStorageService,
-    @Optional() private readonly em?: EntityManager,
-    @Optional() private readonly authContext?: AuthContext,
+    private readonly em: EntityManager,
+    private readonly authContext: AuthContext,
   ) {}
 
   async uploadFile(workspace: IdOrEntity<Workspace>, input: UploadFileInput) {
-    if (!this.em) {
-      throw new Error("File uploads require DatabaseModule");
-    }
     const { filename, data, ...options } = input;
     const parsed = filenameSchema.safeParse(filename);
     if (!parsed.success) {
@@ -155,9 +151,6 @@ export class FileService {
     if (file?.status !== FileStatus.READY || !file.storageKey) {
       return null;
     }
-    if (!this.authContext) {
-      throw new UnauthorizedException();
-    }
     const { apiKey, user } = this.authContext;
     const subject = apiKey ? `api-key:${apiKey.id}` : user && `user:${user.id}`;
     if (!subject) {
@@ -186,7 +179,7 @@ export class FileService {
   ) {
     const ability = getAuthAbility();
     ability.authorize("create", File);
-    const workspace = requireWorkspace(this.authContext?.authWorkspace ?? null);
+    const workspace = requireWorkspace(this.authContext.authWorkspace);
     const em = this.authenticatedEm;
 
     const sourceName = basename(
@@ -262,7 +255,7 @@ export class FileService {
   }
 
   private get authenticatedEm(): EntityManager {
-    if (this.em?.getSessionContext()?.role !== "authenticated") {
+    if (this.em.getSessionContext()?.role !== "authenticated") {
       throw new UnauthorizedException();
     }
     return this.em;
@@ -281,7 +274,7 @@ export class FileService {
   }
 
   private get auditActor() {
-    const member = this.authContext?.member;
+    const member = this.authContext.member;
     return member ? ref(member) : null;
   }
 

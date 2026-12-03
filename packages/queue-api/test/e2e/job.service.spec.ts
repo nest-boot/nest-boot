@@ -1,5 +1,5 @@
 import { MikroORM } from "@mikro-orm/postgresql";
-import { AuthGuard } from "@nest-boot/auth";
+import { AuthGuard, AuthModule } from "@nest-boot/auth";
 import { DatabaseModule } from "@nest-boot/database";
 import { BaseQueue, Queue, QueueManager } from "@nest-boot/queue";
 import type { TestingModule } from "@nestjs/testing";
@@ -9,7 +9,7 @@ import { z } from "zod";
 
 import { JobEntity, QueueApiModule } from "../../src/index.js";
 import { JobQueue } from "../../src/queues/job.queue.js";
-import { mockAuthService } from "../auth.fixture.js";
+import { MockAuthModule, mockAuthService } from "../auth.fixture.js";
 import { createRedisFixture } from "../redis.fixture.js";
 
 it("forwards new events in producer-only applications without replaying retained history", async () => {
@@ -32,6 +32,8 @@ it("forwards new events in producer-only applications without replaying retained
       ],
       providers: [ProducerQueue],
     })
+      .overrideModule(AuthModule)
+      .useModule(MockAuthModule)
       .useMocker(mockAuthService)
       .overrideGuard(AuthGuard)
       .useValue({ canActivate: () => true })

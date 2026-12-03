@@ -1,4 +1,10 @@
+import { AuthModule } from '@nest-boot/auth';
+import { ConfigModule } from '@nest-boot/config';
 import { DatabaseModule } from '@nest-boot/database';
+import { FileModule } from '@nest-boot/file';
+import { GraphQLConnectionModule } from '@nest-boot/graphql-connection';
+import { MastraModule } from '@nest-boot/mastra';
+import { RequestContextModule } from '@nest-boot/request-context';
 import { Module } from '@nestjs/common';
 
 import { AgentSkillModule } from '@/app/agent-skill/agent-skill.module.js';
@@ -22,9 +28,16 @@ import { MikroORMMemoryStorage } from './storage/mikro-orm-memory-storage.js';
 
 @Module({
   imports: [
+    DatabaseModule,
     DatabaseModule.forFeature({
       entities: [AgentConversation, AgentMessage, AgentMemory],
     }),
+    AuthModule,
+    ConfigModule,
+    FileModule,
+    GraphQLConnectionModule,
+    MastraModule,
+    RequestContextModule,
     AgentSkillModule,
     CommentModule,
     IssueLabelModule,

@@ -1,5 +1,5 @@
 import { MiddlewareManager, MiddlewareModule } from "@nest-boot/middleware";
-import { Global, Module } from "@nestjs/common";
+import { Module } from "@nestjs/common";
 import { APP_INTERCEPTOR } from "@nestjs/core";
 
 import { RequestContextInterceptor } from "./request-context.interceptor.js";
@@ -13,7 +13,8 @@ import { RequestContextMiddleware } from "./request-context.middleware.js";
  * It stores the request and response objects in the context and makes
  * them available throughout the request lifecycle.
  *
- * The module is global, so it only needs to be imported once in the root module.
+ * Import `RequestContextModule` once in the root module to cover HTTP and GraphQL
+ * requests, and import it in any module that injects `RequestContextMiddleware`.
  * @example
  * ```typescript
  * import { Module } from '@nestjs/common';
@@ -39,7 +40,6 @@ import { RequestContextMiddleware } from "./request-context.middleware.js";
  * }
  * ```
  */
-@Global()
 @Module({
   imports: [MiddlewareModule],
   providers: [

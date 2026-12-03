@@ -5,13 +5,14 @@ import { Test, type TestingModule } from "@nestjs/testing";
 import { FileModule } from "../../src/file.module.js";
 import { FileService } from "../../src/index.js";
 import { FileStorageService } from "../../src/services/file-storage.service.js";
+import { FileTestModule } from "../fixtures/file-test.module.js";
 
 @Injectable()
 class StorageConsumer {
   constructor(readonly fileService: FileService) {}
 }
 
-@Module({ providers: [StorageConsumer] })
+@Module({ imports: [FileModule], providers: [StorageConsumer] })
 class FeatureModule {}
 
 describe("FileModule", () => {
@@ -78,7 +79,7 @@ describe("FileModule", () => {
     expect(() => module.get(S3Client)).toThrow();
   });
 
-  it("supports synchronous registration, globally exports FileStorageService, and keeps clients private", async () => {
+  it("supports synchronous registration, shares FileService with a static import, and keeps clients private", async () => {
     const module = await compile(
       FileModule.forRoot({
         s3: {
@@ -101,7 +102,9 @@ describe("FileModule", () => {
     const consumer = module.get(StorageConsumer);
     const { client, internalClient } = storageClients(storage);
 
-    expect(consumer.fileService).toBe(module.get(FileService));
+    expect(module.get(FileService, { each: true })).toEqual([
+      consumer.fileService,
+    ]);
     expect(client).not.toBe(internalClient);
     expect(client.config.bucketEndpoint).toBe(true);
     expect(internalClient.config.bucketEndpoint).toBe(true);
@@ -210,7 +213,11 @@ describe("FileModule", () => {
     featureModule?: typeof FeatureModule,
   ): Promise<TestingModule> {
     const module = await Test.createTestingModule({
-      imports: [storageModule, ...(featureModule ? [featureModule] : [])],
+      imports: [
+        FileTestModule,
+        storageModule,
+        ...(featureModule ? [featureModule] : []),
+      ],
     }).compile();
     modules.push(module);
     return module;

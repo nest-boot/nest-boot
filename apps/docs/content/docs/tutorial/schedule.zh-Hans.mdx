@@ -14,13 +14,11 @@ pnpm add @nest-boot/schedule @nest-boot/queue bullmq zod
 ## 模块注册
 
 ```typescript
-import { QueueModule } from "@nest-boot/queue";
 import { ScheduleModule } from "@nest-boot/schedule";
 import { Module } from "@nestjs/common";
 
 @Module({
   imports: [
-    QueueModule,
     ScheduleModule.forRoot({
       concurrency: 5,
     }),
@@ -29,9 +27,9 @@ import { Module } from "@nestjs/common";
 export class AppModule {}
 ```
 
-`QueueModule` 在模块树中注册一次，例如放在 `CommonModule` 中。`ScheduleModule` 使用其全局服务，支持 `connection` 和 `concurrency`。定时任务在应用初始化时注册，此时不会创建 worker；运行 `nb queue start --queue schedule` 后才启动消费者。队列名称固定为 `schedule`；不传 `--queue` 时也会启动定时任务队列。不需要消费定时任务时，只选择要启动的业务消费者。队列存储和调度登记使用 Redis 的 `REDIS_URL`，不依赖数据库或迁移。
+在 `AppModule` 中最多配置一次 `ScheduleModule`（直接导入 `ScheduleModule`，或调用 `ScheduleModule.forRoot(options)` / `ScheduleModule.forRootAsync(options)`）。`ScheduleModule` 内部已导入 `QueueModule` 和 `ConfigModule`，因此除非模块需要直接注入 `QueueManager` 或 `QueueHealthIndicator`，否则无需单独导入 `QueueModule`。模块默认通过 `REDIS_URL` 连接 Redis，也支持显式传入 `connection` 和 `concurrency`。定时任务在应用初始化时注册，此时不会创建 worker；运行 `nb queue start --queue schedule` 后才启动消费者。队列名称固定为 `schedule`；不传 `--queue` 时也会启动定时任务队列。不需要消费定时任务时，只选择要启动的业务消费者。队列存储和调度登记不依赖数据库或迁移。
 
-共享 Redis 连接的不同应用应使用不同的 `prefix`；同一应用的副本使用相同 prefix。Worker 和旧 scheduler 清理都只作用于该命名空间的 schedule 队列：
+共享 Redis 连接的不同应用应使用不同的 `prefix`；未显式传入 `options.prefix` 时，`ScheduleModule` 会依次回退读取非空的 `SCHEDULE_QUEUE_PREFIX` 和 `QUEUE_PREFIX` 环境变量。同一应用的副本使用相同 prefix。Worker 和旧 scheduler 清理都只作用于该命名空间的 schedule 队列：
 
 ```ts
 ScheduleModule.forRoot({ prefix: "billing" });

@@ -1,4 +1,4 @@
-import { ConfigurableModuleBuilder } from "@nestjs/common";
+import { ConfigurableModuleBuilder } from "@nest-boot/common";
 
 import type { GraphQLLoggerModuleOptions } from "./interfaces/graphql-logger-module-options.interface.js";
 

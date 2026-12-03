@@ -15,6 +15,7 @@ import {
   LoggerModule,
   type LoggerModuleOptions,
 } from "../../src/index.js";
+import { LoggerCoreModule } from "../../src/logger-core.module.js";
 import { AppModule } from "../src/app.module.js";
 import { CUSTOM_CONTENT_NAME } from "../src/constants.js";
 import { TestService } from "../src/test.service.js";
@@ -264,7 +265,7 @@ describe("LoggerModule - e2e", () => {
     class Worker {}
 
     const output: string[] = [];
-    const loggerModule = new LoggerModule({
+    const loggerModule = new LoggerCoreModule({
       enabled: false,
       stream: createOutputStream(output),
     });

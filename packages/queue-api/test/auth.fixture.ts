@@ -1,5 +1,10 @@
 import type { EntityManager } from "@mikro-orm/core";
 import { AuthContext, UserService, WorkspaceService } from "@nest-boot/auth";
+import { Module } from "@nestjs/common";
+
+/** Empty module replacing AuthModule when tests supply mock auth services. */
+@Module({})
+export class MockAuthModule {}
 
 /**
  * Creates real authorization helpers without starting authentication persistence.

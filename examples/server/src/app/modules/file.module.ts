@@ -12,7 +12,6 @@ const mimeTypes = new Map([
 ]);
 
 export const FileDynamicModule = FileModule.forRoot({
-  queue: { prefix: process.env.SCHEDULE_QUEUE_PREFIX ?? 'nest-boot-example' },
   redirect: {
     resolveContentType: (key) => {
       const match = permanentFilePath.exec(key);

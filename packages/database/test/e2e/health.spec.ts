@@ -38,7 +38,7 @@ describe("Database health HTTP integration", () => {
     };
     const databaseModule = asyncRegistration
       ? DatabaseModule.forRootAsync({
-          driverHint: PgliteDriver,
+          driver: PgliteDriver,
           useFactory: async () => {
             await Promise.resolve();
             return options;

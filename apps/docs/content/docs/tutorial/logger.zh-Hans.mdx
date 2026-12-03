@@ -13,14 +13,16 @@ pnpm add @nest-boot/logger
 
 ## 模块注册
 
+在 `AppModule` 中导入 `LoggerModule`（或通过 `LoggerModule.forRoot(options)` / `LoggerModule.forRootAsync(options)` 最多配置一次根选项），并在需要注入 `Logger` 的功能模块中直接导入 `LoggerModule`：
+
 ```typescript
 import { LoggerModule } from "@nest-boot/logger";
+import { Module } from "@nestjs/common";
 
-@Global()
 @Module({
   imports: [LoggerModule],
 })
-export class CommonModule {}
+export class AppModule {}
 ```
 
 ## 替换默认日志器
@@ -50,8 +52,8 @@ void bootstrap();
 ## 用法
 
 ```typescript
-import { Logger } from "@nest-boot/logger";
-import { Injectable } from "@nestjs/common";
+import { Logger, LoggerModule } from "@nest-boot/logger";
+import { Injectable, Module } from "@nestjs/common";
 
 @Injectable()
 export class UserService {
@@ -67,6 +69,12 @@ export class UserService {
     return user;
   }
 }
+
+@Module({
+  imports: [LoggerModule],
+  providers: [UserService],
+})
+export class UserModule {}
 ```
 
 日志上下文通过 `@Inject(INQUIRER)` 自动设置为注入类的类名（如 `UserService`）。

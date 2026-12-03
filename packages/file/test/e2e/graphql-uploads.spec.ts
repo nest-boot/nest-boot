@@ -4,6 +4,7 @@ import { Test } from "@nestjs/testing";
 import request from "supertest";
 
 import { FileModule } from "../../src/file.module.js";
+import { FileTestModule } from "../fixtures/file-test.module.js";
 
 @Resolver()
 class TestResolver {
@@ -57,7 +58,7 @@ describe("Storage GraphQL uploads", () => {
 
   it("creates temporary file upload URLs through a real GraphQL request", async () => {
     const moduleRef = await Test.createTestingModule({
-      imports: [AppModule],
+      imports: [FileTestModule, AppModule],
     }).compile();
     app = moduleRef.createNestApplication();
     await app.init();

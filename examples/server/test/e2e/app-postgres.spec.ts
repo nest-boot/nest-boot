@@ -59,7 +59,7 @@ const envKeys = [
   'DB_URL',
   'DATABASE_URL',
   'REDIS_URL',
-  'SCHEDULE_QUEUE_PREFIX',
+  'QUEUE_PREFIX',
   'S3_BUCKET',
   'S3_REGION',
   'S3_ACCESS_KEY_ID',
@@ -10425,7 +10425,7 @@ function setTestEnv() {
     process.env.SERVER_E2E_REDIS_URL ??
     process.env.REDIS_URL ??
     'redis://127.0.0.1:36379/0';
-  process.env.SCHEDULE_QUEUE_PREFIX = databaseName;
+  process.env.QUEUE_PREFIX = databaseName;
   process.env.S3_BUCKET = 'example-uploads';
   process.env.S3_REGION = 'us-east-1';
   process.env.APP_URL = 'http://127.0.0.1';

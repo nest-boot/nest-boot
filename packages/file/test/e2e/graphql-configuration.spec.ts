@@ -1,6 +1,6 @@
 import { Entity } from "@mikro-orm/decorators/legacy";
-import { AuthContext, mixinWorkspace } from "@nest-boot/auth";
-import { BaseEntity } from "@nest-boot/database";
+import { AuthModule, mixinWorkspace } from "@nest-boot/auth";
+import { BaseEntity, DatabaseModule } from "@nest-boot/database";
 import {
   GraphQLForbiddenError,
   GraphQLModule,
@@ -12,7 +12,6 @@ import {
 import {
   type CanActivate,
   type ExecutionContext,
-  Global,
   Injectable,
   Module,
   SetMetadata,
@@ -25,6 +24,7 @@ import { FileModule, FileService } from "../../src/index.js";
 import { TemporaryFileUploadResolver } from "../../src/resolvers/temporary-file-upload.resolver.js";
 import { FileStorageService } from "../../src/services/file-storage.service.js";
 import { FILE_REFERENCE_OWNERS } from "../../src/storage.constants.js";
+import { FileTestModule } from "../fixtures/file-test.module.js";
 
 const testStorage = {
   s3: {
@@ -81,17 +81,12 @@ describe("Storage GraphQL registration", () => {
       }
     }
 
-    @Global()
-    @Module({
-      providers: [{ provide: AuthContext, useValue: {} }],
-      exports: [AuthContext],
-    })
-    class TestAuthModule {}
-
     const module = await Test.createTestingModule({
       imports: [
-        TestAuthModule,
+        FileTestModule,
+        AuthModule.forRoot({ workspace: { enabled: true } }),
         FileModule.forRoot(testStorage),
+        DatabaseModule.forFeature({ entities: [InternalNote, PublicNote] }),
         FileModule.forFeature([InternalNote, PublicNote]),
         GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
       ],
@@ -139,6 +134,7 @@ describe("Storage GraphQL registration", () => {
       await expect(
         Test.createTestingModule({
           imports: [
+            FileTestModule,
             FileModule.forRootAsync({
               useFactory: () =>
                 ({ ...testStorage, ...options }) as typeof testStorage,
@@ -151,7 +147,10 @@ describe("Storage GraphQL registration", () => {
 
   it("starts FileModule without a GraphQL HTTP endpoint", async () => {
     const module = await Test.createTestingModule({
-      imports: [FileModule.forRoot({ s3: { bucket: "test-bucket" } })],
+      imports: [
+        FileTestModule,
+        FileModule.forRoot({ s3: { bucket: "test-bucket" } }),
+      ],
     }).compile();
     const app = module.createNestApplication();
     try {
@@ -167,9 +166,9 @@ describe("Storage GraphQL registration", () => {
   });
 
   it("supports direct, forRoot, and forRootAsync registrations with custom decorators and include scoping", async () => {
-    class StorageOwner extends mixinWorkspace(BaseEntity) {}
     const directRef = await Test.createTestingModule({
       imports: [
+        FileTestModule,
         FileModule.forRoot({
           s3: {
             accessKeyId: "access-key",
@@ -180,7 +179,6 @@ describe("Storage GraphQL registration", () => {
             secretAccessKey: "secret-key",
           },
         }),
-        FileModule.forFeature([StorageOwner]),
         GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
       ],
       providers: [
@@ -223,6 +221,7 @@ describe("Storage GraphQL registration", () => {
 
     const decoratedRef = await Test.createTestingModule({
       imports: [
+        FileTestModule,
         GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
         FileModule.forRootAsync({
           useFactory: async () => {
@@ -265,6 +264,7 @@ describe("Storage GraphQL registration", () => {
     vi.stubEnv("S3_BUCKET", "test-bucket");
     const includedRef = await Test.createTestingModule({
       imports: [
+        FileTestModule,
         FeatureImportingBareModule,
         GraphQLModule.forRoot({
           autoSchemaFile: true,
@@ -300,6 +300,7 @@ describe("Storage GraphQL registration", () => {
 
     const configuredIncludedRef = await Test.createTestingModule({
       imports: [
+        FileTestModule,
         FeatureImportingConfiguredModule,
         GraphQLModule.forRoot({
           autoSchemaFile: true,
@@ -333,6 +334,7 @@ describe("Storage GraphQL registration", () => {
     await expect(
       Test.createTestingModule({
         imports: [
+          FileTestModule,
           FileModule.forRoot({
             s3: { bucket: "test-bucket" },
             upload: null as never,
@@ -344,6 +346,7 @@ describe("Storage GraphQL registration", () => {
     await expect(
       Test.createTestingModule({
         imports: [
+          FileTestModule,
           FileModule.forRootAsync({
             useFactory: () => ({
               s3: { bucket: "test-bucket" },

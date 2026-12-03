@@ -39,7 +39,7 @@ describe('Nest module definitions', () => {
       declaration('WorkflowStateModule'),
     ],
     [
-      'app/common/modules/auth.module.ts',
+      'app/modules/auth.module.ts',
       "import { AuthModule } from '@nest-boot/auth'; export const AuthDynamicModule = AuthModule.forRoot({});",
     ],
   ])('allows %s', async (file, code) => {
@@ -49,12 +49,12 @@ describe('Nest module definitions', () => {
 
   it.each([
     [
-      'app/common/modules/auth.module.ts',
+      'app/modules/auth.module.ts',
       declaration('AuthModule'),
       'app-structure/module-definition/location',
     ],
     [
-      'app/common/modules/nested/auth.module.ts',
+      'app/modules/nested/auth.module.ts',
       declaration('AuthModule'),
       'check-file/folder-match-with-fex/noMatch',
     ],

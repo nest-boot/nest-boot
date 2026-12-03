@@ -1,4 +1,8 @@
+import { randomBytes } from 'node:crypto';
+
 import { LockMode } from '@mikro-orm/core';
+import { PgliteDriver } from '@mikro-orm/pglite';
+import { DatabaseModule } from '@nest-boot/database';
 import { type File, FileModule, FileService } from '@nest-boot/file';
 import { ApplicationConfig } from '@nestjs/core';
 import { Test, type TestingModule } from '@nestjs/testing';
@@ -22,8 +26,14 @@ let files: FileService;
 let service: FileMarkdownService;
 
 beforeAll(async () => {
+  vi.stubEnv('APP_SECRET', randomBytes(32).toString('base64url'));
   moduleRef = await Test.createTestingModule({
     imports: [
+      DatabaseModule.forRoot({
+        driver: PgliteDriver,
+        dbName: 'memory://',
+        entities: [],
+      }),
       FileModule.forRoot({ s3: { bucket: 'test', region: 'us-east-1' } }),
     ],
     providers: [FileMarkdownService],
@@ -33,6 +43,7 @@ beforeAll(async () => {
   service = moduleRef.get(FileMarkdownService);
 });
 afterAll(async () => {
+  vi.unstubAllEnvs();
   await moduleRef.close();
 });
 
