@@ -26,6 +26,7 @@ export class CreateFileTool extends BaseTool({
     const resource = await this.fileService.importFile(
       getAgentWorkspace(),
       input,
+      { background: true },
     );
     return fileToolResultSchema.parse(resource);
   }

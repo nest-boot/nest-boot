@@ -8,12 +8,14 @@ import {
   getAuthAbility,
   Workspace,
 } from "@nest-boot/auth";
+import type { IdOrEntity } from "@nest-boot/database";
 import {
   ConnectionManager,
   type ConnectionResult,
   OrderDirection,
 } from "@nest-boot/graphql-connection";
 import {
+  BadRequestException,
   Injectable,
   NotFoundException,
   Optional,
@@ -22,9 +24,8 @@ import {
 
 import { FileStatus } from "../enums/file-status.enum.js";
 import type { FileReferenceOwner } from "../interfaces/file-reference-owner.interface.js";
-import type { UploadFileFromUrlOptions } from "../interfaces/upload-file-from-url-options.interface.js";
-import type { UploadFileOptions } from "../interfaces/upload-file-options.interface.js";
-import type { FileData } from "../types/file-data.type.js";
+import type { UploadFileInput } from "../interfaces/upload-file-input.interface.js";
+import { getWorkspaceId } from "../utils/get-workspace-id.util.js";
 import type { CreateFileInput } from "../workspace/dtos/create-file.input.js";
 import { FileConnection } from "../workspace/dtos/file.connection.js";
 import type { UpdateFileInput } from "../workspace/dtos/update-file.input.js";
@@ -32,7 +33,6 @@ import type { WorkspaceFileConnectionArgs } from "../workspace/dtos/workspace-fi
 import { File } from "../workspace/entities/file.entity.js";
 import { FileReference } from "../workspace/entities/file-reference.entity.js";
 import { filenameSchema } from "../workspace/schemas/filename.schema.js";
-import { requireWorkspace } from "../workspace/utils/require-workspace.util.js";
 import { FileLifecycleService } from "./file-lifecycle.service.js";
 import { FileLinkService } from "./file-link.service.js";
 import { FileStorageService } from "./file-storage.service.js";
@@ -47,28 +47,22 @@ export class FileService {
     @Optional() private readonly authContext?: AuthContext,
   ) {}
 
-  uploadFile(
-    em: EntityManager,
-    file: File,
-    data: FileData,
-    options: UploadFileOptions,
-  ) {
-    return this.fileLifecycleService.uploadFile(em, file, data, options);
-  }
-
-  uploadFileFromUrl(
-    em: EntityManager,
-    file: File,
-    url: string,
-    options?: UploadFileFromUrlOptions,
-    authorizeCreate?: (file: File) => void,
-  ) {
-    return this.fileLifecycleService.uploadFileFromUrl(
-      em,
+  async uploadFile(workspace: IdOrEntity<Workspace>, input: UploadFileInput) {
+    if (!this.em) {
+      throw new Error("File uploads require DatabaseModule");
+    }
+    const { filename, data, ...options } = input;
+    const parsed = filenameSchema.safeParse(filename);
+    if (!parsed.success) {
+      throw new BadRequestException("Invalid filename");
+    }
+    const file = this.newFile(workspace);
+    file.filename = parsed.data;
+    return await this.fileLifecycleService.uploadFile(
+      this.em.fork(),
       file,
-      url,
+      data,
       options,
-      authorizeCreate,
     );
   }
 
@@ -89,11 +83,11 @@ export class FileService {
   }
 
   async list(
-    workspace: Workspace | null,
+    workspace: IdOrEntity<Workspace>,
     args: WorkspaceFileConnectionArgs,
     owner?: FileReferenceOwner,
   ): Promise<ConnectionResult<File>> {
-    const { id } = requireWorkspace(workspace);
+    const id = getWorkspaceId(workspace);
     const { used, ...connectionArgs } = args;
     authorize("read", File);
     if (owner) {
@@ -138,14 +132,14 @@ export class FileService {
     return page;
   }
 
-  async get(workspace: Workspace | null, id: string) {
-    const current = requireWorkspace(workspace);
+  async get(workspace: IdOrEntity<Workspace>, id: string) {
+    const workspaceId = getWorkspaceId(workspace);
     authorize("read", File);
     const file = await this.workspaceEm.findOne(
       File,
       {
         id,
-        workspace: current.id,
+        workspace: workspaceId,
         status: { $ne: FileStatus.DELETING },
       },
       { filters: { activeFile: false } },
@@ -157,7 +151,7 @@ export class FileService {
   }
 
   async findAttachments(
-    workspaceId: string,
+    workspace: IdOrEntity<Workspace>,
     ids: string[],
     em?: EntityManager,
   ) {
@@ -167,7 +161,7 @@ export class FileService {
     authorize("read", File);
     const files = await (em ?? this.workspaceEm).find(
       File,
-      { id: { $in: ids }, workspace: workspaceId },
+      { id: { $in: ids }, workspace: getWorkspaceId(workspace) },
       em ? { lockMode: LockMode.PESSIMISTIC_READ, orderBy: { id: "ASC" } } : {},
     );
     for (const file of files) {
@@ -176,10 +170,13 @@ export class FileService {
     return files;
   }
 
-  async signFileUrl(workspaceId: string, file: File): Promise<string> {
+  async signFileUrl(
+    workspace: IdOrEntity<Workspace>,
+    file: File,
+  ): Promise<string> {
     authorize("read", File);
     if (
-      file.workspace?.id !== workspaceId ||
+      file.workspace?.id !== getWorkspaceId(workspace) ||
       file.status !== FileStatus.READY ||
       !file.storageKey
     ) {
@@ -203,9 +200,25 @@ export class FileService {
     return `${url}#file=${file.id}`;
   }
 
-  async importFile(workspace: Workspace | null, input: CreateFileInput) {
-    const { id } = requireWorkspace(workspace);
-    authorize("create", File);
+  importFile(
+    workspace: IdOrEntity<Workspace>,
+    input: CreateFileInput,
+    options?: { background?: false },
+  ): Promise<File & { storageKey: string }>;
+  importFile(
+    workspace: IdOrEntity<Workspace>,
+    input: CreateFileInput,
+    options: { background?: boolean },
+  ): Promise<File>;
+  async importFile(
+    workspace: IdOrEntity<Workspace>,
+    input: CreateFileInput,
+    options: { background?: boolean } = {},
+  ) {
+    const ability = getAuthAbility();
+    ability.authorize("create", File);
+    const em = this.workspaceEm;
+
     const sourceName = basename(
       URL.parse(input.originalSource)?.pathname ?? "",
     );
@@ -215,32 +228,42 @@ export class FileService {
     } catch {
       // Keep the original path segment when it has invalid percent encoding.
     }
-    const file = new File();
-    file.workspace = ref(Workspace, id);
-    file.createdBy = this.auditActor;
-    file.lastModifiedAt = new Date();
-    file.lastModifiedBy = file.createdBy;
+    const file = this.newFile(workspace);
     file.alt = input.alt ?? null;
     const name =
       input.filename ?? (filename.success ? filename.data : undefined);
-    file.filename = name ?? file.id;
-    return await this.fileLifecycleService.submitImport(
-      this.workspaceEm,
+    if (name !== undefined) {
+      file.filename = name;
+    }
+    if (options.background === true) {
+      file.filename ??= file.id;
+      return await this.fileLifecycleService.submitImport(
+        em,
+        file,
+        input.originalSource,
+        ability,
+      );
+    }
+    return await this.fileLifecycleService.uploadFileFromUrl(
+      em.fork(),
       file,
       input.originalSource,
-      getAuthAbility(),
+      {},
+      (inspected) => {
+        ability.authorize("create", inspected);
+      },
     );
   }
 
   async update(
-    workspace: Workspace | null,
+    workspace: IdOrEntity<Workspace>,
     id: string,
     input: UpdateFileInput,
   ): Promise<File> {
-    const current = requireWorkspace(workspace);
+    const workspaceId = getWorkspaceId(workspace);
     authorize("update", File);
     return await this.workspaceEm.transactional(async (em) => {
-      const file = await this.findForWrite(em, current.id, id);
+      const file = await this.findForWrite(em, workspaceId, id);
       authorize("update", file);
       return em.assign(
         file,
@@ -255,13 +278,13 @@ export class FileService {
     });
   }
 
-  async delete(workspace: Workspace | null, id: string) {
-    const current = requireWorkspace(workspace);
+  async delete(workspace: IdOrEntity<Workspace>, id: string) {
+    const workspaceId = getWorkspaceId(workspace);
     authorize("delete", File);
     return await this.workspaceEm.transactional(async (em) => {
       const file = await em.findOne(
         File,
-        { id, workspace: current.id, status: { $ne: FileStatus.DELETING } },
+        { id, workspace: workspaceId, status: { $ne: FileStatus.DELETING } },
         {
           filters: { activeFile: false },
           lockMode: LockMode.PESSIMISTIC_WRITE,
@@ -282,6 +305,15 @@ export class FileService {
       throw new UnauthorizedException();
     }
     return this.em;
+  }
+
+  private newFile(workspace: IdOrEntity<Workspace>): File {
+    const file = new File();
+    file.workspace = ref(Workspace, getWorkspaceId(workspace));
+    file.createdBy = this.auditActor;
+    file.lastModifiedAt = new Date();
+    file.lastModifiedBy = file.createdBy;
+    return file;
   }
 
   private get auditActor() {

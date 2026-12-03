@@ -7,6 +7,7 @@ import type { FileReferenceOwner } from "../../interfaces/file-reference-owner.i
 import { FileService } from "../../services/file.service.js";
 import { FileConnection } from "../dtos/file.connection.js";
 import { FileConnectionArgs } from "../dtos/file-connection.args.js";
+import { requireWorkspace } from "./require-workspace.util.js";
 
 /**
  * Creates the paginated files field for a registered workspace resource.
@@ -26,7 +27,11 @@ export function createFileOwnerResolver(
       @Parent() owner: FileReferenceOwner,
       @Args() args: FileConnectionArgs,
     ) {
-      return await this.fileService.list(workspace, args, owner);
+      return await this.fileService.list(
+        requireWorkspace(workspace),
+        args,
+        owner,
+      );
     }
   }
 

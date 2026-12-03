@@ -35,7 +35,7 @@ export class FileResolver {
     @AuthWorkspace() workspace: Workspace | null,
     @Args() args: WorkspaceFileConnectionArgs,
   ) {
-    return await this.fileService.list(workspace, args);
+    return await this.fileService.list(requireWorkspace(workspace), args);
   }
 
   @Query(() => File, { nullable: true })
@@ -44,7 +44,7 @@ export class FileResolver {
     @Args("id", { type: () => ID }, new ParseUUIDPipe())
     id: string,
   ) {
-    return await this.fileService.get(workspace, id);
+    return await this.fileService.get(requireWorkspace(workspace), id);
   }
 
   @ResolveField(() => String, { nullable: true })
@@ -56,7 +56,7 @@ export class FileResolver {
       return null;
     }
     return await this.fileService.signFileUrl(
-      requireWorkspace(workspace).id,
+      requireWorkspace(workspace),
       file,
     );
   }
@@ -66,7 +66,11 @@ export class FileResolver {
     @AuthWorkspace() workspace: Workspace | null,
     @Args("input") input: CreateFileInput,
   ) {
-    return await this.fileService.importFile(workspace, input);
+    return await this.fileService.importFile(
+      requireWorkspace(workspace),
+      input,
+      { background: true },
+    );
   }
 
   @Mutation(() => File)
@@ -76,7 +80,11 @@ export class FileResolver {
     id: string,
     @Args("input") input: UpdateFileInput,
   ) {
-    return await this.fileService.update(workspace, id, input);
+    return await this.fileService.update(
+      requireWorkspace(workspace),
+      id,
+      input,
+    );
   }
 
   @Mutation(() => ID)
@@ -85,7 +93,7 @@ export class FileResolver {
     @Args("id", { type: () => ID }, new ParseUUIDPipe())
     id: string,
   ) {
-    return await this.fileService.delete(workspace, id);
+    return await this.fileService.delete(requireWorkspace(workspace), id);
   }
   @ResolveField(() => WorkspaceMember, { nullable: true })
   async createdBy(

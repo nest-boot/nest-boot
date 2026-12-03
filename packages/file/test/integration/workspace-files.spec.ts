@@ -48,9 +48,9 @@ it("checks conditional create permissions against the inspected file before rese
       contentType: "text/plain",
       copy,
     };
-    vi.spyOn(storage, PREPARE_FILE_UPLOAD)
-      .mockResolvedValueOnce(upload)
-      .mockResolvedValueOnce(upload);
+    const prepare = vi
+      .spyOn(storage, PREPARE_FILE_UPLOAD)
+      .mockResolvedValue(upload);
     await RequestContext.run(new RequestContext({ type: "test" }), async () => {
       RequestContext.set(User, new User());
       RequestContext.set(
@@ -67,6 +67,10 @@ it("checks conditional create permissions against the inspected file before rese
       await expect(service.importFile(workspace, input)).rejects.toThrow(
         "not allowed",
       );
+      await expect(
+        service.importFile(workspace.id, input, { background: true }),
+      ).rejects.toThrow("not allowed");
+      expect(queue.enqueue).not.toHaveBeenCalled();
       expect(copy).not.toHaveBeenCalled();
       expect(await em.count(File, {}, { filters: false })).toBe(0);
       RequestContext.set(
@@ -79,11 +83,29 @@ it("checks conditional create permissions against the inspected file before rese
           },
         ]),
       );
-      const file = await service.importFile(workspace, input);
+      const inlineId = new File().id;
+      const inlineKey = `files/2026/12/01/${inlineId}.txt`;
+      prepare.mockResolvedValueOnce({
+        ...upload,
+        id: inlineId,
+        key: inlineKey,
+      });
+      await expect(
+        service.importFile(workspace.id, input),
+      ).resolves.toMatchObject({
+        status: FileStatus.READY,
+        storageKey: inlineKey,
+        workspace: { id: workspace.id },
+      });
+      expect(copy).toHaveBeenCalledOnce();
+      expect(queue.enqueue).not.toHaveBeenCalled();
+      copy.mockClear();
+      const file = await service.importFile(workspace, input, {
+        background: true,
+      });
       expect(file.status).toBe(FileStatus.PENDING);
       expect(copy).not.toHaveBeenCalled();
       expect(queue.enqueue).toHaveBeenCalledWith(file.id);
-      vi.mocked(storage[PREPARE_FILE_UPLOAD]).mockResolvedValue(upload);
       await imports.processImport(em.fork(), file.id, true);
       expect((await em.fork().findOneOrFail(File, file.id)).status).toBe(
         FileStatus.READY,
@@ -147,7 +169,7 @@ it("isolates file queries, edits and signed links across workspaces until retent
         ),
       ).toEqual([file.id]);
       expect((await resolver.files(other, args)).edges).toEqual([]);
-      expect(await resolver.file(other, file.id)).toBeNull();
+      expect(await files.get(other.id, file.id)).toBeNull();
       expect((await resolver.file(workspace, file.id))?.id).toBe(file.id);
       await expect(
         resolver.updateFile(other, file.id, { filename: "new.png" }),

@@ -2,7 +2,7 @@
 "@nest-boot/file": minor
 ---
 
-Add a database-backed FileModule for staged S3 uploads, signed downloads, workspace file queries, cascading owner references and retryable cleanup. Node.js uploads and external URL imports return a File after copying a staged object into permanent storage.
+Add a database-backed FileModule for staged S3 uploads, signed downloads, workspace file queries, cascading owner references and retryable cleanup. Node.js uploads and URL imports accept a workspace ID or entity and return a ready File by default. Pass `{ background: true }` to `importFile` to queue the import and return a pending File.
 
 Migrate applications using `@nest-boot/storage` or `@nest-boot/storage-graphql` to `@nest-boot/file`. The file module requires database migrations for managed files and references. Configure S3 with `S3_*` environment variables. Configure signed links under `redirect` and temporary upload resolver decorators under `upload.decorators`. Clients that previously requested upload forms over REST should call the `createTemporaryFileUploads` mutation and POST their multipart data to the returned S3 URL.
 

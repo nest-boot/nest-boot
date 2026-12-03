@@ -25,21 +25,25 @@ The database stores the import source until completion or deletion. Redis jobs c
 
 ## Server-side uploads
 
-Inject `FileService` in your server or queue processor. Pass the job’s entity manager and a new File with its workspace set. These upload methods run without an HTTP request or Auth context. Start stream and external URL imports outside business transactions. The slow transfer and source inspection finish before the database write. An already-staged, signed temporary URL can also be promoted inside the transaction that creates its owner.
+Workspace arguments accept either a workspace ID or its entity. Inject `FileService` in a trusted server or queue processor to upload a stream or buffer. The method stages the data, creates the File, copies the object and returns the persisted `READY` file.
 
 ```ts
-import { ref } from "@mikro-orm/core";
-import { File } from "@nest-boot/file";
-
-const file = new File();
-file.workspace = ref(workspace);
-file.filename = "report.pdf";
-const saved = await fileService.uploadFile(em, file, pdfStream, {
+const saved = await fileService.uploadFile(workspace, {
+  filename: "report.pdf",
   contentType: "application/pdf",
+  data: pdfStream,
 });
 ```
 
-Use `uploadFileFromUrl(em, file, url, options)` for an external HTTP(S) source or a signed temporary `resourceUrl`. External downloads enforce the configured SSRF, MIME type and size rules. Upload methods return a persisted File. The bucket receives new permanent objects through S3 CopyObject.
+To import an external HTTP(S) URL or a signed temporary URL in an authenticated workspace, use `importFile`. The service checks create permission and applies the configured source, size and MIME type rules.
+
+```ts
+const input = { originalSource: url, filename: "report.pdf" };
+const ready = await fileService.importFile(workspace, input);
+const pending = await fileService.importFile(workspace.id, input, { background: true });
+```
+
+The default call completes the import before returning. The background form persists a `PENDING` file and dispatches it to the file worker.
 
 ## Files and references
 
@@ -51,6 +55,6 @@ For standalone MikroORM initialization and migrations, include both `entities` a
 
 GraphQL exposes `createTemporaryFileUploads` for direct uploads and, with workspace Auth configured, queries and mutations for managed files. Temporary forms and signed downloads default to 24 hours. Use `upload.decorators` for the temporary upload mutation. With JwtModule registered, downloads use `/files/*` under the global prefix. Missing files resolve to an empty HTTP 404 at `/files/404`.
 
-Inject `FileService` for file operations. `importFile` submits a workspace import and returns a pending file. `signFileUrl` checks workspace read access before signing for the current identity. `update` accepts only `filename` and `alt`.
+`signFileUrl` checks workspace read access before signing for the current identity. `update` accepts only `filename` and `alt`.
 
 When using multiple object-storage modules in one application, allocate separate bucket prefixes and route paths.

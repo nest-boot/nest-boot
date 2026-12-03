@@ -7,7 +7,7 @@ description: "使用 FileModule 管理 S3 上传、数据库文件记录与工�
 
 S3 参数放在 `s3` 下，显式设置优先于对应的 `S3_*` 环境变量。`upload.limits` 控制上传类型和大小，`upload.ssrf` 控制外部 URL 的访问范围。临时上传突变的装饰器放在 `upload.decorators`。下载签名和路由通过 `redirect` 配置。文件重定向入口默认为 `GET /files/*`，跟随 Nest 全局前缀。
 
-浏览器通过 `createTemporaryFileUploads` 获取上传表单。Node.js 流和 Buffer 使用 `FileService.uploadFile(em, file, data, options)`。签名临时地址和外部 URL 使用 `uploadFileFromUrl(em, file, url, options)`。两个方法都返回已持久化的 File 实体。
+浏览器通过 `createTemporaryFileUploads` 获取上传表单。Node.js 流和 Buffer 使用 `fileService.uploadFile(workspace, { filename, contentType, data })`。在已认证的上下文中，签名临时地址和外部 URL 使用 `fileService.importFile(workspace, { originalSource })`。两者默认都返回已持久化的 `READY` 文件。`importFile` 的第三个参数传 `{ background: true }` 时，服务返回 `PENDING` 文件，由队列完成导入。工作区参数可传 ID 或实体。
 
 数据先写入 `tmp/`。服务记录正式对象的 key 后，锁定 File 行，在 S3 内复制文件，并在事务提交时将文件标记为可用。为 `tmp/` 配置桶生命周期规则。正式对象删除失败时，定时任务会根据数据库记录重试。
 

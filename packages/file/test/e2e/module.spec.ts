@@ -10,9 +10,9 @@ import {
   ListObjectsV2Command,
   S3Client,
 } from "@aws-sdk/client-s3";
-import { ref } from "@mikro-orm/core";
+import { EntityManager as CoreEntityManager } from "@mikro-orm/core";
 import { type EntityManager, MikroORM, PgliteDriver } from "@mikro-orm/pglite";
-import { AuthAbility, Workspace } from "@nest-boot/auth";
+import { AuthAbility, AuthContext, User, Workspace } from "@nest-boot/auth";
 import { DatabaseModule } from "@nest-boot/database";
 import {
   BaseProcessor,
@@ -22,13 +22,12 @@ import {
   Queue,
   QueueManager,
 } from "@nest-boot/queue";
-import { type INestApplication, Module } from "@nestjs/common";
+import { RequestContext } from "@nest-boot/request-context";
+import { Global, type INestApplication, Module } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { z } from "zod";
 
-import { FileService } from "../../src/index.js";
-import { File, FileModule, FileStatus } from "../../src/index.js";
-import { FileLifecycleService } from "../../src/services/file-lifecycle.service.js";
+import { File, FileModule, FileService, FileStatus } from "../../src/index.js";
 import { FileStorageService } from "../../src/services/file-storage.service.js";
 
 const requiredS3Env = [
@@ -69,29 +68,33 @@ class ServerUploadQueue extends BaseQueue {
 
 @Processor(ServerUploadQueue)
 class ServerUploadProcessor extends BaseProcessor {
-  constructor(
-    private readonly fileService: FileService,
-    private readonly orm: MikroORM,
-  ) {
+  constructor(private readonly fileService: FileService) {
     super();
   }
   async processUpload(job: Job<ServerUploadQueue, "upload">): Promise<string> {
-    const file = new File();
-    file.workspace = ref(Workspace, job.data.workspaceId);
-    const saved = await this.fileService.uploadFile(
-      this.orm.em.fork(),
-      file,
-      Readable.from(["permanent report"]),
-      {
-        contentType: "text/plain",
-        extension: "report.txt",
-      },
-    );
+    const saved = await this.fileService.uploadFile(job.data.workspaceId, {
+      filename: "report.txt",
+      data: Readable.from(["permanent report"]),
+      contentType: "text/plain",
+      extension: "report.txt",
+    });
     return saved.id;
   }
 }
 
-@Module({ providers: [ServerUploadQueue, ServerUploadProcessor] })
+@Global()
+@Module({
+  providers: [
+    ServerUploadQueue,
+    ServerUploadProcessor,
+    {
+      provide: AuthContext,
+      inject: [CoreEntityManager],
+      useFactory: (em: CoreEntityManager) => new AuthContext(em, {}),
+    },
+  ],
+  exports: [AuthContext],
+})
 class FeatureModule {}
 
 @Module({
@@ -122,8 +125,17 @@ describeIfS3Configured("FileModule - e2e", () => {
   let files: FileService;
   let em: EntityManager;
   let workspace: Workspace;
-  const newFile = () =>
-    Object.assign(new File(), { workspace: ref(workspace) });
+  const asFileCreator = <T>(
+    run: () => Promise<T>,
+    ability = new AuthAbility([{ action: "create", subject: File }]),
+  ) =>
+    RequestContext.run(new RequestContext({ type: "test" }), () => {
+      RequestContext.set(User, new User());
+      RequestContext.set(AuthAbility, ability);
+      return run();
+    });
+  const importUrl = (originalSource: string) =>
+    asFileCreator(() => files.importFile(workspace, { originalSource }));
   const client = createSetupClient();
   const object = (key: string) => ({
     Bucket: getSetupBucket(),
@@ -190,6 +202,7 @@ describeIfS3Configured("FileModule - e2e", () => {
       size: 16,
       status: FileStatus.READY,
     });
+    expect(file.filename).toBe("report.txt");
     expect(permanentKey.endsWith(`/${file.id}.report.txt`)).toBe(true);
     expect(permanentKey).toMatch(/^files\/\d{4}\/\d{2}\/\d{2}\/.+\.txt$/);
     const stored = await client.send(
@@ -198,7 +211,7 @@ describeIfS3Configured("FileModule - e2e", () => {
     expect(await stored.Body?.transformToString()).toBe("permanent report");
   }, 30_000);
 
-  it("stages client presigned POST uploads, previews resourceUrl, and promotes via uploadFileFromUrl", async () => {
+  it("stages client presigned POST uploads, previews resourceUrl, and promotes via importFile", async () => {
     const upload = await storage.createTemporaryFileUploadUrl({
       name: "note.txt",
       fileSize: 12,
@@ -231,14 +244,8 @@ describeIfS3Configured("FileModule - e2e", () => {
     );
     await expect(previewResponse.text()).resolves.toBe("hello staged");
 
-    const { storageKey: permanentKey } = await files.uploadFileFromUrl(
-      em,
-      newFile(),
-      upload.resourceUrl,
-    );
-    const { storageKey: secondPermanentKey } = await files.uploadFileFromUrl(
-      em,
-      newFile(),
+    const { storageKey: permanentKey } = await importUrl(upload.resourceUrl);
+    const { storageKey: secondPermanentKey } = await importUrl(
       upload.resourceUrl,
     );
     const stagedFieldKey =
@@ -271,12 +278,12 @@ describeIfS3Configured("FileModule - e2e", () => {
     await expect(storage.isTemporaryFile(unsignedTmpUrl)).rejects.toThrow(
       "Invalid or expired temporary file URL",
     );
-    await expect(
-      files.uploadFileFromUrl(em, newFile(), unsignedTmpUrl),
-    ).rejects.toThrow("Invalid or expired temporary file URL");
+    await expect(importUrl(unsignedTmpUrl)).rejects.toThrow(
+      "Invalid or expired temporary file URL",
+    );
   }, 30_000);
 
-  it("streams external URLs directly into S3 without RequestContext while honoring ssrf.allowedHosts", async () => {
+  it("imports external URLs to READY while honoring ssrf.allowedHosts", async () => {
     const server: Server = createServer((_req, res) => {
       res.writeHead(200, { "content-type": "image/png" });
       res.end("remote-png-data");
@@ -293,11 +300,8 @@ describeIfS3Configured("FileModule - e2e", () => {
         throw new Error("Expected TCP server address");
       }
 
-      const { storageKey: key } = await files.uploadFileFromUrl(
-        em,
-        newFile(),
+      const { storageKey: key } = await importUrl(
         `http://127.0.0.1:${String(address.port)}/avatar.png`,
-        { allowedMimeTypes: ["image/*"] },
       );
 
       expect(key).toMatch(/^files\/\d{4}\/\d{2}\/\d{2}\/.+\.png$/);
@@ -308,11 +312,7 @@ describeIfS3Configured("FileModule - e2e", () => {
       ).resolves.toBe("remote-png-data");
 
       await expect(
-        files.uploadFileFromUrl(
-          em,
-          newFile(),
-          "http://169.254.169.254/latest/meta-data/",
-        ),
+        importUrl("http://169.254.169.254/latest/meta-data/"),
       ).rejects.toThrow("disallowed network address");
     } finally {
       await new Promise<void>((resolve) => {
@@ -338,8 +338,6 @@ describeIfS3Configured("FileModule - e2e", () => {
       if (!addr || typeof addr === "string") {
         throw new Error("Expected a TCP address");
       }
-      const file = newFile();
-      file.filename = "image.png";
       const ability = new AuthAbility([
         {
           action: "create",
@@ -347,14 +345,17 @@ describeIfS3Configured("FileModule - e2e", () => {
           conditions: { mimeType: "image/png" },
         },
       ]);
-      const imported = await app
-        .get(FileLifecycleService)
-        .submitImport(
-          em,
-          file,
-          `http://127.0.0.1:${String(addr.port)}/image.png`,
-          ability,
-        );
+      const imported = await asFileCreator(
+        () =>
+          files.importFile(
+            workspace.id,
+            {
+              originalSource: `http://127.0.0.1:${String(addr.port)}/image.png`,
+            },
+            { background: true },
+          ),
+        ability,
+      );
       expect(imported.status).toBe(FileStatus.PENDING);
       await vi.waitFor(
         async () => {
