@@ -12,10 +12,7 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 import { Upload } from "@aws-sdk/lib-storage";
-import {
-  createPresignedPost,
-  type PresignedPostOptions,
-} from "@aws-sdk/s3-presigned-post";
+import { createPresignedPost } from "@aws-sdk/s3-presigned-post";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import {
   BadRequestException,
@@ -35,16 +32,16 @@ import {
   STORAGE_TOKEN_META_KEY,
   TEMPORARY_DIRECTORY,
 } from "../constants/storage.constants.js";
+import type { TemporaryFileUpload } from "../dtos/temporary-file-upload.object.js";
 import { MODULE_OPTIONS_TOKEN } from "../file.module-definition.js";
 import { DEFAULT_FILE_UPLOAD_LIMITS } from "../file-upload-limits.constants.js";
+import type { TemporaryFileUploadInput } from "../inputs/temporary-file-upload.input.js";
 import type { CompiledSsrfPolicy } from "../interfaces/compiled-ssrf-policy.interface.js";
 import type { FileDownloadUrlOptions } from "../interfaces/file-download-url-options.interface.js";
 import type { FileJwtService } from "../interfaces/file-jwt-service.interface.js";
 import type { FileModuleOptions } from "../interfaces/file-module-options.interface.js";
 import type { FileRedirectOptions } from "../interfaces/file-redirect-options.interface.js";
 import type { FileUploadLimit } from "../interfaces/file-upload-limit.interface.js";
-import type { TemporaryFileUploadRequest } from "../interfaces/temporary-file-upload-request.interface.js";
-import type { TemporaryFileUploadTarget } from "../interfaces/temporary-file-upload-target.interface.js";
 import type { UploadFileFromUrlOptions } from "../interfaces/upload-file-from-url-options.interface.js";
 import type { UploadFileOptions } from "../interfaces/upload-file-options.interface.js";
 import {
@@ -116,12 +113,6 @@ interface InternalPresignGetOptions extends Omit<
 > {
   expiresIn: number;
   signingDate?: Date;
-}
-
-interface InternalPresignPostOptions {
-  conditions: NonNullable<PresignedPostOptions["Conditions"]>;
-  expiresIn: number;
-  fields: Record<string, string>;
 }
 
 interface MatchedTemporarySource {
@@ -329,8 +320,8 @@ export class FileStorageService {
    * @returns Presigned POST URL, temporary `resourceUrl`, and ordered form fields.
    */
   async createTemporaryFileUploadUrl(
-    file: TemporaryFileUploadRequest,
-  ): Promise<TemporaryFileUploadTarget> {
+    file: TemporaryFileUploadInput,
+  ): Promise<TemporaryFileUpload> {
     if (
       typeof file !== "object" ||
       file === null ||
@@ -370,18 +361,22 @@ export class FileStorageService {
     const promotionToken = hashTemporaryResourceQuery(
       new URL(resourceUrl).search,
     );
-    const conditions: InternalPresignPostOptions["conditions"] = [
-      ["content-length-range", 1, limit.fileSize],
-      ["eq", "$Cache-Control", "no-store"],
-      ["eq", "$Content-Disposition", contentDisposition],
-      ["eq", "$Content-Type", normalizedMimeType],
-      ["eq", "$success_action_status", "201"],
-      ["eq", `$${STORAGE_TOKEN_META_HEADER}`, promotionToken],
-    ];
-    const presigned = await this.createPresignedPostUpload(key, {
-      conditions,
-      expiresIn: this.uploadExpiresIn,
-      fields: {
+    const objectKey = this.objectKey(key);
+    const presigned = await createPresignedPost(this.client, {
+      Bucket: this.bucket,
+      Key: objectKey,
+      Expires: this.uploadExpiresIn,
+      Conditions: [
+        ["eq", "$bucket", this.bucket],
+        ["eq", "$key", objectKey],
+        ["content-length-range", 1, limit.fileSize],
+        ["eq", "$Cache-Control", "no-store"],
+        ["eq", "$Content-Disposition", contentDisposition],
+        ["eq", "$Content-Type", normalizedMimeType],
+        ["eq", "$success_action_status", "201"],
+        ["eq", `$${STORAGE_TOKEN_META_HEADER}`, promotionToken],
+      ],
+      Fields: {
         "Cache-Control": "no-store",
         "Content-Disposition": contentDisposition,
         "Content-Type": normalizedMimeType,
@@ -391,7 +386,10 @@ export class FileStorageService {
     });
 
     return {
-      url: presigned.url,
+      url:
+        this.client.config.bucketEndpoint && this.endpointUrl
+          ? ensureTrailingSlash(this.endpointUrl)
+          : presigned.url,
       resourceUrl,
       fields: [
         { name: "key", value: presigned.fields.key },
@@ -602,7 +600,7 @@ export class FileStorageService {
    * Creates an application JWT download link for a file the caller has already authorized.
    * @param key - Canonical object path relative to the storage root.
    * @param options - Authorized subject identity and optional per-link expiry override.
-   * @returns Application download URL pointing to the signed download controller.
+   * @returns Application download URL pointing to the file redirect controller.
    */
   async createFileDownloadUrl(
     key: string,
@@ -646,7 +644,7 @@ export class FileStorageService {
   }
 
   /**
-   * Formats a stable link to the download controller without an access token.
+   * Formats a stable link to the file redirect controller without an access token.
    * @param key - Canonical object key relative to the storage root.
    * @returns The configured download address for storing a file reference.
    */
@@ -1095,28 +1093,6 @@ export class FileStorageService {
         );
       },
     };
-  }
-
-  private async createPresignedPostUpload(
-    key: string,
-    options: InternalPresignPostOptions,
-  ): Promise<{ fields: Record<string, string>; url: string }> {
-    const objectKey = this.objectKey(key);
-    const upload = await createPresignedPost(this.client, {
-      Bucket: this.bucket,
-      Key: objectKey,
-      Conditions: [
-        ["eq", "$bucket", this.bucket],
-        ["eq", "$key", objectKey],
-        ...options.conditions,
-      ],
-      Fields: options.fields,
-      Expires: options.expiresIn,
-    });
-
-    return this.client.config.bucketEndpoint && this.endpointUrl
-      ? { ...upload, url: ensureTrailingSlash(this.endpointUrl) }
-      : upload;
   }
 
   private async presignGetObject(

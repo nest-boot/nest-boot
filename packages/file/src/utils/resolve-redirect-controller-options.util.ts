@@ -15,9 +15,6 @@ export function resolveRedirectControllerOptions(
   options?: FileModuleOptions,
   jwt?: FileJwtService,
 ): DynamicControllerOptions {
-  if (options && "download" in options) {
-    throw new Error("Use redirect instead of download in FileModuleOptions");
-  }
   const redirect = options?.redirect;
   if (
     redirect !== undefined &&

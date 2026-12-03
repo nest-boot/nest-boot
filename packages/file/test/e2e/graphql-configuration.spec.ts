@@ -125,18 +125,13 @@ describe("Storage GraphQL registration", () => {
   });
 
   it.each([
-    [{ download: { enabled: false } }, "Use redirect instead of download"],
-    [
-      { upload: { graphql: { decorators: [AllowUpload()] } } },
-      "Use upload.decorators",
-    ],
     [{ redirect: null }, "File redirect options must be an object"],
     [
       { redirect: { decorators: null } },
       "File redirect decorators must be an array",
     ],
   ] as const)(
-    "rejects invalid access configuration %j during registration",
+    "rejects invalid redirect configuration %j during registration",
     async (options, message) => {
       await expect(
         Test.createTestingModule({

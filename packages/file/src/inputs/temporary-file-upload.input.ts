@@ -1,10 +1,8 @@
 import { Field, InputType, Int } from "@nest-boot/graphql";
 
-import type { TemporaryFileUploadRequest } from "../interfaces/temporary-file-upload-request.interface.js";
-
 /** GraphQL input for requesting a temporary file upload URL. */
 @InputType()
-export class TemporaryFileUploadInput implements TemporaryFileUploadRequest {
+export class TemporaryFileUploadInput {
   /** Original file name including extension. */
   @Field(() => String)
   name!: string;

@@ -2,7 +2,7 @@ import type { FileUploadLimit } from "./interfaces/file-upload-limit.interface.j
 
 const MIB = 1024 * 1024;
 
-/** Maximum number of temporary file upload URLs that can be requested in a single REST or GraphQL batch. */
+/** Maximum number of temporary file upload URLs that can be requested in a single createTemporaryFileUploads mutation. */
 export const MAX_TEMPORARY_FILE_UPLOAD_BATCH_SIZE = 100;
 
 /**

@@ -1,11 +1,10 @@
 import { Field, ObjectType } from "@nest-boot/graphql";
 
-import type { TemporaryFileUploadTarget } from "../interfaces/temporary-file-upload-target.interface.js";
 import { TemporaryFileUploadField } from "./temporary-file-upload-field.object.js";
 
 /** GraphQL object representing a presigned temporary file upload target and its resource URL. */
 @ObjectType()
-export class TemporaryFileUpload implements TemporaryFileUploadTarget {
+export class TemporaryFileUpload {
   /** Presigned POST destination URL. */
   @Field(() => String)
   url!: string;

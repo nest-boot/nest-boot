@@ -18,11 +18,6 @@ export function resolveUploadResolverOptions(
   ) {
     throw new Error("File upload options must be an object");
   }
-  if ("graphql" in options) {
-    throw new Error(
-      "Use upload.decorators instead of upload.graphql in FileModuleOptions",
-    );
-  }
   const { decorators = [] } = options;
 
   assertClassDecorators(decorators, "upload");
