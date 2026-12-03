@@ -186,7 +186,7 @@ export class EmailModule {}
 
 ## 数据库历史和 GraphQL
 
-数据库记录和 GraphQL 查询由可选的 `@nest-boot/queue-api` 提供。安装该包及 Database、GraphQL、GraphQL Connection、Auth peer 依赖。`QueueApiModule` 内部已导入 `QueueModule`、`AuthModule`、`GraphQLConnectionModule`、`RequestContextModule`、`DatabaseModule` 以及 `DatabaseModule.forFeature({ entities: [Job] })`，因此应用只需在 `AppModule` 中按需配置各根模块选项并导入 `QueueApiModule`（也可通过 `QueueApiModule.forRoot({ decorators })` 或 `forRootAsync(...)` 为 `JobResolver` 配置类装饰器；在需要注入 `JobService` 的模块中直接导入 `QueueApiModule`）。它不依赖 schedule；API 入口额外导入 `GraphQLModule`，CLI 入口复用相同的根配置。
+数据库记录和 GraphQL 查询由可选的 `@nest-boot/queue-api` 提供。安装该包及 Database、GraphQL、GraphQL Connection、Auth peer 依赖。`QueueApiModule` 内部已导入 `QueueModule`、`AuthModule`、`GraphQLConnectionModule`、`RequestContextModule` 以及 `DatabaseModule.forFeature({ entities: [Job] })`，因此应用只需在 `AppModule` 中按需配置各根模块选项并导入 `QueueApiModule`（也可通过 `QueueApiModule.forRoot({ decorators })` 或 `forRootAsync(...)` 为 `JobResolver` 配置类装饰器；在需要注入 `JobService` 的模块中直接导入 `QueueApiModule`）。它不依赖 schedule；API 入口额外导入 `GraphQLModule`，CLI 入口复用相同的根配置。
 
 由于 `QueueApiModule` 已通过 `DatabaseModule.forFeature({ entities: [Job] })` 注册实体，无需在 `DatabaseModule.forRoot(...)` 中手动传入 `entities: [JobEntity]`。表、字段和 schema 使用 ORM 默认命名；建表、索引与后续变更走标准应用迁移，Job 表不设置 RLS，由服务层限制查询范围。队列默认读取 `REDIS_URL` 与 `QUEUE_PREFIX`，显式构造函数配置优先。
 

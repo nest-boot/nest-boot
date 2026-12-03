@@ -10,7 +10,6 @@ import { WorkflowStateService } from './services/workflow-state.service.js';
 
 @Module({
   imports: [
-    DatabaseModule,
     DatabaseModule.forFeature({ entities: [WorkflowState] }),
     AuthModule,
     GraphQLConnectionModule,

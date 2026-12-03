@@ -28,7 +28,6 @@ const jobResolver = createDynamicResolver(JobResolver, {
     AuthModule,
     GraphQLConnectionModule,
     RequestContextModule,
-    DatabaseModule,
     DatabaseModule.forFeature({ entities: [Job] }),
   ],
   providers: [

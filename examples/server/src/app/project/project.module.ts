@@ -12,7 +12,6 @@ import { ProjectService } from './services/project.service.js';
 
 @Module({
   imports: [
-    DatabaseModule,
     DatabaseModule.forFeature({ entities: [Project] }),
     CustomFieldModule,
     CustomFieldModule.forFeature([Project]),

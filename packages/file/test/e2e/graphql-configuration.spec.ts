@@ -165,7 +165,7 @@ describe("Storage GraphQL registration", () => {
     }
   });
 
-  it("supports direct, forRoot, and forRootAsync registrations with custom decorators and include scoping", async () => {
+  it("applies the global guard to uploads with default decorators", async () => {
     const directRef = await Test.createTestingModule({
       imports: [
         FileTestModule,
@@ -218,7 +218,9 @@ describe("Storage GraphQL registration", () => {
     } finally {
       await directApp.close();
     }
+  });
 
+  it("applies custom upload decorators from forRootAsync", async () => {
     const decoratedRef = await Test.createTestingModule({
       imports: [
         FileTestModule,
@@ -254,7 +256,9 @@ describe("Storage GraphQL registration", () => {
     } finally {
       await decoratedApp.close();
     }
+  });
 
+  it("includes resolvers from a directly imported FileModule", async () => {
     @Module({
       imports: [FileModule],
       providers: [HealthQueryResolver],
@@ -285,7 +289,9 @@ describe("Storage GraphQL registration", () => {
       await includedApp.close();
       vi.unstubAllEnvs();
     }
+  });
 
+  it("includes resolvers with decorators from a configured FileModule", async () => {
     @Module({
       imports: [
         FileModule.forRoot({
@@ -330,30 +336,24 @@ describe("Storage GraphQL registration", () => {
     } finally {
       await configuredIncludedApp.close();
     }
+  });
 
+  it.each([
+    [
+      "forRoot",
+      () => FileModule.forRoot({ ...testStorage, upload: null as never }),
+    ],
+    [
+      "forRootAsync",
+      () =>
+        FileModule.forRootAsync({
+          useFactory: () => ({ ...testStorage, upload: null as never }),
+        }),
+    ],
+  ] as const)("rejects invalid upload options with %s", async (_, register) => {
     await expect(
       Test.createTestingModule({
-        imports: [
-          FileTestModule,
-          FileModule.forRoot({
-            s3: { bucket: "test-bucket" },
-            upload: null as never,
-          }),
-        ],
-      }).compile(),
-    ).rejects.toThrow("File upload options must be an object");
-
-    await expect(
-      Test.createTestingModule({
-        imports: [
-          FileTestModule,
-          FileModule.forRootAsync({
-            useFactory: () => ({
-              s3: { bucket: "test-bucket" },
-              upload: null as never,
-            }),
-          }),
-        ],
+        imports: [FileTestModule, register()],
       }).compile(),
     ).rejects.toThrow("File upload options must be an object");
   });

@@ -21,6 +21,7 @@ app 预设把 `src/app` 下的一级目录视为业务域，并检查以下约�
 - 跨域导入使用 `@/app/<domain>/.../<file>.js`，同域导入使用相对路径。根 `src/app/app.module.ts` 也使用别名导入各业务域。
 - `src/app` 下禁止 `index.ts`。每个实现文件至多声明一个类或顶层工具函数，名称与文件名对应。
 - 模块类放在 `src/app/<domain>/<domain>.module.ts`，根模块放在 `src/app/app.module.ts`，动态模块注册放在 `src/app/modules/`。
+- 业务模块的 `@Module.exports` 只公开业务能力。需要数据库的模块自行导入 `DatabaseModule` 或注册 feature；业务模块禁止重新导出 `DatabaseModule`。
 - 实现按角色放进对应目录，例如 `entities/`、`services/`、`resolvers/` 和 `dtos/`。入口装饰器也参与文件位置检查，包括方法上的调度装饰器。
 - Mastra 的应用实现分别放在 `workflows/*.workflow.ts`、`steps/*.step.ts`、`agents/*.agent.ts` 和 `tools/*.tool.ts`。类名使用对应后缀，例如 `PublishWorkflow` 放在 `workflows/publish.workflow.ts`。
 - `src/app` 的实现文件禁止运行时循环导入。纯类型导入和重导出不计入循环。
@@ -123,6 +124,7 @@ export default [
 | [database-entity-property-config-from-types](docs/rules/database-entity-property-config-from-types.md)     | enforce @Property and @Enum decorator configuration from TypeScript types and require Opt<T> on initialized properties | ✅  | 🔧  | 💭  |
 | [database-entity-property-definite-assignment](docs/rules/database-entity-property-definite-assignment.md) | require definite assignment assertions on uninitialized entity properties                                              | ✅  | 🔧  |     |
 | [database-entity-property-no-spread](docs/rules/database-entity-property-no-spread.md)                     | require explicit options in entity field decorators                                                                    | ✅  |     |     |
+| [database-no-redundant-module-import](docs/rules/database-no-redundant-module-import.md)                   | disallow the direct DatabaseModule import when a feature registration already provides it                              | ✅  | 🔧  |     |
 | [dependency-injection-parameter-name](docs/rules/dependency-injection-parameter-name.md)                   | require injected constructor parameter names to match their classes                                                    | ✅  |     | 💭  |
 | [graphql-field-config-from-types](docs/rules/graphql-field-config-from-types.md)                           | enforce @Field decorator type and nullable configuration from TypeScript types                                         | ✅  | 🔧  | 💭  |
 | [graphql-field-definite-assignment](docs/rules/graphql-field-definite-assignment.md)                       | require definite assignment assertions on uninitialized GraphQL @Field properties                                      | ✅  | 🔧  |     |

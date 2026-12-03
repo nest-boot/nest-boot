@@ -11,7 +11,6 @@ import { IssueLabelService } from './services/issue-label.service.js';
 
 @Module({
   imports: [
-    DatabaseModule,
     DatabaseModule.forFeature({
       entities: [IssueLabel, IssueLabelAssignment],
     }),

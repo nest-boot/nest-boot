@@ -1,4 +1,4 @@
-import { EntityManager } from "@mikro-orm/core";
+import { EntityManager, MikroORM } from "@mikro-orm/core";
 import * as auth from "@nest-boot/auth";
 import {
   AuthAbility,
@@ -6,7 +6,6 @@ import {
   AuthModule,
   Workspace,
 } from "@nest-boot/auth";
-import { DatabaseModule } from "@nest-boot/database";
 import {
   Args,
   Field,
@@ -59,16 +58,20 @@ function compile(...modules: (typeof CustomFieldModule | DynamicModule)[]) {
   return Test.createTestingModule({
     imports: [GraphQLSchemaBuilderModule, ...modules],
   })
-    .overrideModule(DatabaseModule)
-    .useModule(MockInfrastructureModule)
+    .overrideProvider(MikroORM)
+    .useValue({
+      em: {
+        getConnection: () => ({}),
+        getRepository: vi.fn(),
+        getContext: vi.fn().mockReturnThis(),
+      },
+      close: vi.fn(),
+    })
     .overrideModule(AuthModule)
     .useModule(MockInfrastructureModule)
     .overrideModule(ScheduleModule)
     .useModule(MockInfrastructureModule)
     .useMocker((token) => {
-      if (token === EntityManager) {
-        return { getRepository: vi.fn(), getContext: vi.fn().mockReturnThis() };
-      }
       if (token === AuthContext) {
         return {};
       }

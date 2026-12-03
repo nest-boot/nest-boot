@@ -124,12 +124,12 @@ registered through `forFeature({ entities })`:
 
 ```typescript
 @Module({
-  imports: [DatabaseModule, DatabaseModule.forFeature({ entities: [Post] })],
+  imports: [DatabaseModule.forFeature({ entities: [Post] })],
 })
 export class PostModule {}
 ```
 
-`forFeature()` self-imports `DatabaseModule` for entity registration and exports only the entity repositories; import `DatabaseModule` alongside it when providers in the module inject `EntityManager` directly. Both `forFeature()` and `forFeatureAsync({ imports, inject, useFactory })` accept
+Both feature methods re-export `DatabaseModule`, so providers can inject `EntityManager` directly. The synchronous method also exports the registered repositories. Both `forFeature()` and `forFeatureAsync({ imports, inject, useFactory })` accept
 object options (`{ entities, discovery }`), allowing modules to contribute an
 optional MikroORM `discovery.afterDiscovered` hook that runs before the application's hook.
 `forFeatureAsync()` resolves before ORM initialization, so its factory must depend only on

@@ -339,6 +339,126 @@ export class Book {
     },
   );
 
+  it.each([
+    { installation: "older", exported: "DomainService", shouldFix: false },
+    { installation: "current", exported: "DomainService", shouldFix: true },
+    { installation: "current", exported: "selected", shouldFix: false },
+    {
+      installation: "unexported manifest",
+      exported: "DomainService",
+      shouldFix: false,
+    },
+  ])(
+    "checks $exported against the $installation database installation",
+    async ({ installation, exported, shouldFix }) => {
+      const database = join(
+        fixtureDirectory,
+        "node_modules/@nest-boot/database",
+      );
+      await mkdir(database, { recursive: true });
+      await writeFile(
+        join(database, "package.json"),
+        JSON.stringify({
+          name: "@nest-boot/database",
+          ...(installation === "unexported manifest" && {
+            exports: { ".": "./index.js" },
+          }),
+          ...(installation === "current" && {
+            nestBoot: { featureReexportsDatabaseModule: true },
+          }),
+        }),
+      );
+      await writeFile(
+        join(fixtureDirectory, "domain.service.ts"),
+        "export class DomainService {}",
+      );
+      const code = `import { Module } from "@nestjs/common"; import { DatabaseModule as DB } from "@nest-boot/database"; import { DomainService } from "./domain.service.js"; let selected = DB; @Module({ imports: [DB, DB.forFeature({})], providers: [DomainService], exports: [${exported}] }) class Feature {}`;
+      await writeFile(join(fixtureDirectory, "feature.module.ts"), code);
+      const ruleId = "nest-boot/database-no-redundant-module-import";
+      const eslint = new ESLint({
+        cwd: fixtureDirectory,
+        overrideConfigFile: true,
+        fix: true,
+        overrideConfig: [
+          {
+            files: ["**/*.ts"],
+            languageOptions: {
+              parser: tsParser,
+              parserOptions: {
+                project: "./tsconfig.json",
+                tsconfigRootDir: fixtureDirectory,
+              },
+            },
+            plugins: { "nest-boot": nestBoot },
+            rules: { [ruleId]: "error" },
+          },
+        ],
+      });
+      const [result] = await eslint.lintFiles(["feature.module.ts"]);
+      expect(result.messages).toEqual([]);
+      expect(result.output).toBe(
+        shouldFix
+          ? code.replace("[DB, DB.forFeature", "[DB.forFeature")
+          : undefined,
+      );
+    },
+  );
+
+  it("keeps database re-exports out of domain module APIs", async () => {
+    const ruleId = "app-structure/no-database-module-reexport";
+    const eslint = new ESLint({
+      cwd: fixtureDirectory,
+      overrideConfigFile: true,
+      overrideConfig: [
+        { files: ["**/*.ts"], languageOptions: { parser: tsParser } },
+        ...app.filter(({ rules }) => rules?.[ruleId]),
+      ],
+    });
+    const source =
+      'import * as nest from "@nestjs/common"; import { DatabaseModule as DB } from "@nest-boot/database"; @nest.Module({ imports: [DB], exports: [DB, DB.forFeature({}), IssueService] }) class IssueModule {}';
+    const domain = "src/app/issue/issue.module.ts";
+    for (const [filePath, code, expected] of [
+      [domain, source, 2],
+      [
+        domain,
+        source
+          .replace(
+            "@nest.Module",
+            "const first = [DB]; const shared = [...first]; @nest.Module",
+          )
+          .replace(
+            "DB, DB.forFeature({}), IssueService",
+            "...shared, IssueService",
+          ),
+        1,
+      ],
+      [
+        domain,
+        source
+          .replace(
+            "@nest.Module",
+            "const feature = DB.forFeature({}); @nest.Module",
+          )
+          .replace("DB, DB.forFeature({}), IssueService", "feature"),
+        1,
+      ],
+      [domain, source.replace("@nest-boot/database", "other"), 0],
+      [domain, source.replace("@nestjs/common", "other"), 0],
+      [
+        domain,
+        source.replace("DB, DB.forFeature({}), IssueService", "IssueService"),
+        0,
+      ],
+      ["src/app/app.module.ts", source, 0],
+      ["src/app/modules/database.module.ts", source, 0],
+    ] as const) {
+      const [result] = await eslint.lintText(code, { filePath });
+      expect(
+        result.messages.filter((message) => message.ruleId === ruleId),
+      ).toHaveLength(expected);
+    }
+  });
+
   it("distinguishes Nest module classes from dynamic registrations", async () => {
     const eslint = new ESLint({
       cwd: fixtureDirectory,

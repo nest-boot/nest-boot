@@ -17,10 +17,12 @@ Use `nb database migration`, `nb database schema`, and `nb database seeder` thro
 the CLI entry calling `CommandFactory.run(AppModule)`. Move custom options from
 `mikro-orm.config.ts` into `DatabaseModule.forRoot/forRootAsync`, then remove that file
 and its package.json configuration. Auth and QueueApi register their own entities;
-business modules use `DatabaseModule.forFeature({ entities: [...] })` (and also import `DatabaseModule` when injecting `EntityManager` directly). Direct MikroORM consumers can still
+business modules use `DatabaseModule.forFeature({ entities: [...] })`. Direct MikroORM consumers can still
 explicitly register `entities` and `workspaceEntities`.
 `User.members` is removed to prevent discovery of disabled entities; use WorkspaceMemberService
 for membership queries.
+
+When a feature re-exports `DatabaseModule`, Nest validates that module during test compilation. In tests that previously replaced the entire module using `overrideModule(DatabaseModule)`, override the database provider instead, for example with `overrideProvider(MikroORM).useValue(mockOrm)`. The mock should implement the connection methods used during initialization and shutdown.
 
 ## Upgrade dependencies
 

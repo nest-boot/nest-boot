@@ -46,7 +46,6 @@ const redirectController = createDynamicController(FileRedirectController, {
 @Module({
   imports: [
     ConfigModule,
-    DatabaseModule,
     AuthModule,
     JwtModule,
     QueueModule,
