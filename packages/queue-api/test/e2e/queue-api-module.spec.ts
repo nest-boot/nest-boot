@@ -31,7 +31,11 @@ import { mockAuthService } from "../auth.fixture.js";
 class MockInfrastructureModule {}
 
 const mockOrm = {
-  em: { getRepository: vi.fn(), fork: vi.fn().mockReturnThis() },
+  em: {
+    getConnection: () => ({}),
+    getRepository: vi.fn(),
+    fork: vi.fn().mockReturnThis(),
+  },
   close: vi.fn(),
 };
 

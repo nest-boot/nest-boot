@@ -60,7 +60,11 @@ function compile(...modules: (typeof CustomFieldModule | DynamicModule)[]) {
   })
     .overrideProvider(MikroORM)
     .useValue({
-      em: { getRepository: vi.fn(), getContext: vi.fn().mockReturnThis() },
+      em: {
+        getConnection: () => ({}),
+        getRepository: vi.fn(),
+        getContext: vi.fn().mockReturnThis(),
+      },
       close: vi.fn(),
     })
     .overrideModule(AuthModule)
