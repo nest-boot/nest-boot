@@ -45,10 +45,11 @@ The module auto-configures Apollo Server with sensible defaults:
 ### Async Registration
 
 ```typescript
+import { ConfigModule, ConfigService } from "@nest-boot/config";
 import { GraphQLModule } from "@nest-boot/graphql";
-import { ConfigService } from "@nestjs/config";
 
 const GraphQLDynamicModule = GraphQLModule.forRootAsync({
+  imports: [ConfigModule],
   inject: [ConfigService],
   useFactory: (configService: ConfigService) => ({
     graphiql: configService.get("NODE_ENV") !== "production",
@@ -231,19 +232,19 @@ The `@nest-boot/graphql-connection` module provides cursor-based pagination foll
 ### Installation
 
 ```bash
-pnpm add @nest-boot/graphql-connection @mikro-orm/core
+pnpm add @nest-boot/graphql-connection @mikro-orm/core zod
 ```
 
-Register the module in your `CommonModule` (or root module):
+Import `GraphQLConnectionModule` in each feature module whose resolvers or services inject `ConnectionManager` (and configure root options once in `AppModule` if needed):
 
 ```typescript
 import { GraphQLConnectionModule } from "@nest-boot/graphql-connection";
 
-@Global()
 @Module({
   imports: [GraphQLConnectionModule],
+  providers: [UserResolver],
 })
-export class CommonModule {}
+export class UserModule {}
 ```
 
 ### Defining a Connection
@@ -443,7 +444,7 @@ import { GraphQLLoggerModule } from "@nest-boot/graphql-logger";
 @Module({
   imports: [GraphQLLoggerModule],
 })
-export class CommonModule {}
+export class AppModule {}
 ```
 
 ## GraphQL Rate Limiting
@@ -463,9 +464,9 @@ import { GraphQLRateLimitModule } from "@nest-boot/graphql-rate-limit";
 import { RedisModule } from "@nest-boot/redis";
 
 @Module({
-  imports: [RedisModule.forRoot({}), GraphQLRateLimitModule],
+  imports: [RedisModule, GraphQLRateLimitModule],
 })
-export class CommonModule {}
+export class AppModule {}
 ```
 
 The rate limit module is directly importable without dynamic registration. By default, it reuses the Redis client provided by `RedisModule`; `@nest-boot/redis` handles connection configuration and `REDIS_URL` parsing. `RedisModule` closes the shared connection, and the rate limit driver leaves it open.
@@ -501,7 +502,7 @@ const driver: GraphQLRateLimitDriver = new MemoryGraphQLRateLimitDriver();
     }),
   ],
 })
-export class CommonModule {}
+export class AppModule {}
 ```
 
 Custom drivers extend `GraphQLRateLimitDriver` and implement its atomic `update()` method. Positive `points` consume capacity and negative `points` restore it. `forRootAsync()` can be used when creating a driver requires injected dependencies.
@@ -573,6 +574,12 @@ const uploadResolver = createDynamicResolver(TemporaryFileUploadResolver, {
     uploadResolver.provider,
   ],
 })
+export class UploadGraphQLCoreModule {}
+
+@Module({
+  imports: [UploadGraphQLCoreModule],
+  exports: [UploadGraphQLCoreModule],
+})
 export class UploadGraphQLModule extends ConfigurableModuleClass {}
 ```
 
@@ -580,7 +587,7 @@ Each Nest container receives an isolated runtime resolver subclass so concurrent
 
 ## Best Practices
 
-1. **Global CommonModule** — Register `GraphQLModule`, `GraphQLConnectionModule`, and companion modules in a single `@Global()` `CommonModule` that all feature modules share.
+1. **Explicit Module Imports** — Register `GraphQLModule`, `GraphQLRateLimitModule`, and `GraphQLLoggerModule` once in `AppModule`, and import `GraphQLConnectionModule` directly in each feature module whose resolvers or services inject `ConnectionManager`.
 
 2. **Dual Decorators** — Use `@ObjectType()` + `@Entity()` on the same class so your GraphQL schema and database schema are always in sync.
 

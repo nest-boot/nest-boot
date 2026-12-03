@@ -24,7 +24,7 @@ import { resolveBetterAuthOptions } from "./resolve-better-auth-options.util.js"
  * @internal
  */
 export function createAuthInstance(
-  options: AuthModuleOptions,
+  options: AuthModuleOptions = {},
   orm: MikroORM,
   mailer: Mailer,
   hashService: HashService,

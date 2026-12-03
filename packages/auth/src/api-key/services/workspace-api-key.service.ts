@@ -17,6 +17,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from "@nestjs/common";
 import type { GraphQLResolveInfo } from "graphql";
 
@@ -66,8 +67,9 @@ export class WorkspaceApiKeyService {
   constructor(
     /** MikroORM entity manager used for API-key persistence. */
     protected readonly em: EntityManager,
+    @Optional()
     @Inject(MODULE_OPTIONS_TOKEN)
-    private readonly authOptions: AuthModuleOptions,
+    private readonly authOptions: AuthModuleOptions = {},
     private readonly apiKeyService: ApiKeyService,
     private readonly workspaceMemberService: WorkspaceMemberService,
   ) {}

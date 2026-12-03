@@ -37,9 +37,9 @@ export class EmailQueue extends BaseQueue {
 export type EmailData = z.input<EmailQueue["jobSchemas"]["send"]["data"]>;
 ```
 
-`@Queue()` 可以省略名称：去掉类名末尾的 Queue 后转为 kebab-case，例如 EmailQueue → email、JobQueue → job。`@Queue("email")` 可显式指定名称。没有额外配置时可以省略构造函数。`BaseQueue` 默认读取 `REDIS_URL`，构造函数的 `connection` 优先。`prefix`、`defaultJobOptions` 等配置传给 `super(options)`；名称必须由 `@Queue(name)` 声明，每个具体队列类都需要自己的名称声明。
+`@Queue()` 可以省略名称：去掉类名末尾的 Queue 后转为 kebab-case，例如 EmailQueue → email、JobQueue → job。`@Queue("email")` 可显式指定名称。没有额外配置时可以省略构造函数。`BaseQueue` 默认读取 `REDIS_URL`，构造函数的 `connection` 优先；未在 `super(options)` 中传入 `options.prefix` 时，默认回退读取非空的 `QUEUE_PREFIX` 环境变量。`prefix`、`defaultJobOptions` 等配置传给 `super(options)`；名称必须由 `@Queue(name)` 声明，每个具体队列类都需要自己的名称声明。
 
-在模块树中导入一次全局 `QueueModule`，将队列类注册为普通 provider。队列运行只需 Redis，不依赖数据库、GraphQL、认证或调度模块。
+在 `AppModule` 中导入一次 `QueueModule`，使 `QueueManager` 统一发现应用中的所有单例 `BaseQueue` 和 `BaseProcessor`；仅声明或导出 `BaseQueue` 子类与 `BaseProcessor` 的功能模块无需重复导入 `QueueModule`，只有直接注入 `QueueManager` 或 `QueueHealthIndicator` 的模块才需要显式导入 `QueueModule`。队列运行只需 Redis，不依赖数据库、GraphQL、认证或调度模块。
 
 ```ts
 import { QueueModule } from "@nest-boot/queue";
@@ -56,11 +56,15 @@ export class EmailService {
 }
 
 @Module({
-  imports: [QueueModule],
   providers: [EmailQueue, EmailService],
   exports: [EmailQueue],
 })
 export class EmailModule {}
+
+@Module({
+  imports: [QueueModule, EmailModule],
+})
+export class AppModule {}
 ```
 
 队列类继承 BullMQ 方法，可以添加业务方法。无需 `registerQueue()` 或 `@InjectQueue()`。队列必须是单例，应用内名称唯一；通过导出 provider 复用同一实例。Nest 关闭应用时关闭队列连接。
@@ -134,15 +138,16 @@ pnpm exec nb queue start --queue job
 
 `queue start` 是 `queue` 命令组中唯一的子命令。不指定 `--queue` 时启动所有消费者；指定时仅运行匹配的 Processor，`job` 也遵循同一个过滤规则。需要同时处理业务任务和同步历史时，显式选择两者，例如 `--queue email --queue job`。已注册但没有 Processor 的队列不会匹配；过滤后没有消费者时，命令报错且不创建 Worker。未知名称在创建消费者前报错。HTTP、REPL 和普通命令仍然可以注入队列提交任务。定时任务在应用启动时注册，选中 schedule 后才启动其 Worker。SIGINT、SIGTERM 会先等待正在执行的任务完成再关闭依赖。
 
-程序内可在应用初始化后调用 `await manager.start(["email"])`；所有选中的连接就绪后才开始消费。`worker` getter 此后可用；`manager.waitForStop()` 在消费者循环致命错误时拒绝。
+程序内可在导入 `QueueModule` 并注入 `QueueManager` 后，于应用初始化完成时调用 `await manager.start(["email"])`；所有选中的连接就绪后才开始消费。`worker` getter 此后可用；`manager.waitForStop()` 在消费者循环致命错误时拒绝。
 
 ## 运行配置
 
-通过普通 Nest 依赖注入业务配置，名称保持静态：
+通过普通 Nest 依赖注入业务配置（在提供该队列的模块中导入 `ConfigModule`），名称保持静态：
 
 ```ts
+import { ConfigModule, ConfigService } from "@nest-boot/config";
 import { BaseQueue, Queue } from "@nest-boot/queue";
-import { ConfigService } from "@nestjs/config";
+import { Module } from "@nestjs/common";
 
 @Queue("email")
 export class EmailQueue extends BaseQueue {
@@ -155,6 +160,13 @@ export class EmailQueue extends BaseQueue {
     });
   }
 }
+
+@Module({
+  imports: [ConfigModule],
+  providers: [EmailQueue],
+  exports: [EmailQueue],
+})
+export class EmailModule {}
 ```
 
 异步配置可通过异步工厂 provider 注入，Nest 会等待其完成。测试与自定义工厂也可以直接 `new` 队列实例。
@@ -173,23 +185,32 @@ export class EmailQueue extends BaseQueue {
 
 ## 数据库历史和 GraphQL
 
-数据库记录和 GraphQL 查询由可选的 `@nest-boot/queue-api` 提供。安装该包及 Database、GraphQL、GraphQL Connection、Auth peer 依赖，在应用配置对应的全局模块后导入 QueueApiModule（也可通过 `QueueApiModule.forRoot({ decorators })` 或 `forRootAsync(...)` 为 `JobResolver` 配置类装饰器）。QueueApiModule 直接注入全局 EntityManager，复用已配置的 AuthModule，不重复注册数据库或认证模块；它不依赖 schedule。CLI 使用相同配置。
+数据库记录和 GraphQL 查询由可选的 `@nest-boot/queue-api` 提供。安装该包及 Database、GraphQL、GraphQL Connection、Auth peer 依赖。`QueueApiModule` 内部已导入 `QueueModule`、`AuthModule`、`GraphQLConnectionModule`、`RequestContextModule`、`DatabaseModule` 以及 `DatabaseModule.forFeature({ entities: [Job] })`，因此应用只需在 `AppModule` 中按需配置各根模块选项并导入 `QueueApiModule`（也可通过 `QueueApiModule.forRoot({ decorators })` 或 `forRootAsync(...)` 为 `JobResolver` 配置类装饰器；在需要注入 `JobService` 的模块中直接导入 `QueueApiModule`）。它不依赖 schedule；API 入口额外导入 `GraphQLModule`，CLI 入口复用相同的根配置。
 
-按普通实体方式注册 `JobEntity`，运行时和 MikroORM CLI 使用相同实体列表；表、字段和 schema 使用 ORM 默认命名。建表、索引与后续变更走标准应用迁移；Job 表不设置 RLS，由服务层限制查询范围。
+由于 `QueueApiModule` 已通过 `DatabaseModule.forFeature({ entities: [Job] })` 注册实体，无需在 `DatabaseModule.forRoot(...)` 中手动传入 `entities: [JobEntity]`。表、字段和 schema 使用 ORM 默认命名；建表、索引与后续变更走标准应用迁移，Job 表不设置 RLS，由服务层限制查询范围。队列默认读取 `REDIS_URL` 与 `QUEUE_PREFIX`，显式构造函数配置优先。
 
 ```ts
 import { PostgreSqlDriver } from "@mikro-orm/postgresql";
+import { AuthModule } from "@nest-boot/auth";
 import { DatabaseModule } from "@nest-boot/database";
-import { QueueModule } from "@nest-boot/queue";
-import { JobEntity, QueueApiModule } from "@nest-boot/queue-api";
+import { GraphQLModule } from "@nest-boot/graphql";
+import { QueueApiModule } from "@nest-boot/queue-api";
+import { Module } from "@nestjs/common";
 
-const database = DatabaseModule.forRoot({
-  driver: PostgreSqlDriver,
-  clientUrl: process.env.DATABASE_URL,
-  entities: [JobEntity],
-});
-const queues = QueueModule;
-const jobApi = QueueApiModule;
+@Module({
+  imports: [
+    DatabaseModule.forRoot({
+      driver: PostgreSqlDriver,
+      clientUrl: process.env.DATABASE_URL,
+    }),
+    AuthModule.forRoot({
+      // ...认证配置
+    }),
+    GraphQLModule,
+    QueueApiModule,
+  ],
+})
+export class AppModule {}
 ```
 
 Job 仅保存 `id`、`queue`、`jobId`、`name`、`data`、`status`、`progress`、`returnValue`、`failedReason`、`createdAt`、`startedAt`、`finishedAt`、`lastEventMs`、`lastEventSeq`。三个时间戳使用标准数据库日期字段；锁、调度、依赖和重试配置留在 Redis。

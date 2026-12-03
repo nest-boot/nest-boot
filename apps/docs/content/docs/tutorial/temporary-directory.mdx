@@ -21,8 +21,10 @@ Node.js asynchronous disposable temporary directories.
 
 ## Module Registration
 
-Import `TemporaryDirectoryModule` once in your application. It is a static
-global module, so it does not expose `register()` or `registerAsync()`.
+Import `TemporaryDirectoryModule` in `AppModule` to initialize the
+request-context cleanup lifecycle, and import `TemporaryDirectoryModule` directly
+in any feature module whose providers inject `TemporaryDirectoryService`. It is a
+static module, so it does not expose `forRoot()` or `forRootAsync()`.
 
 ```typescript
 import { TemporaryDirectoryModule } from "@nest-boot/temporary-directory";
@@ -39,12 +41,16 @@ request-context module registration is required for this use case.
 
 ## Basic Usage
 
-Inject `TemporaryDirectoryService` and call `create()` while a request context
-is active:
+Import `TemporaryDirectoryModule` in the feature module, inject
+`TemporaryDirectoryService`, and call `create()` while a request context is
+active:
 
 ```typescript
-import { TemporaryDirectoryService } from "@nest-boot/temporary-directory";
-import { Injectable } from "@nestjs/common";
+import {
+  TemporaryDirectoryModule,
+  TemporaryDirectoryService,
+} from "@nest-boot/temporary-directory";
+import { Injectable, Module } from "@nestjs/common";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -72,6 +78,12 @@ export class DocumentService {
     return await readFile(path);
   }
 }
+
+@Module({
+  imports: [TemporaryDirectoryModule],
+  providers: [DocumentService],
+})
+export class DocumentModule {}
 ```
 
 Each call returns a newly created directory. Multiple calls in one request

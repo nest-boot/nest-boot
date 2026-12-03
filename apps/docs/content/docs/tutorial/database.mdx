@@ -38,11 +38,10 @@ If the original barrel re-exported a driver, retain that driver entry point in t
 import { PostgreSqlDriver } from "@mikro-orm/postgresql";
 import { DatabaseModule } from "@nest-boot/database";
 
-@Global()
 @Module({
   imports: [DatabaseModule.forRoot({ driver: PostgreSqlDriver })],
 })
-export class CommonModule {}
+export class AppModule {}
 ```
 
 The explicit driver lets MikroORM 7 register the driver-specific `EntityManager`
@@ -86,7 +85,7 @@ import { PostgreSqlDriver } from "@mikro-orm/postgresql";
     }),
   ],
 })
-export class CommonModule {}
+export class AppModule {}
 ```
 
 ### Database commands and entity registration
@@ -124,11 +123,13 @@ accept `--seed SeederName`. `database create` creates the configured database.
 registered through `forFeature({ entities })`:
 
 ```typescript
-@Module({ imports: [DatabaseModule.forFeature({ entities: [Post] })] })
+@Module({
+  imports: [DatabaseModule, DatabaseModule.forFeature({ entities: [Post] })],
+})
 export class PostModule {}
 ```
 
-Both `forFeature()` and `forFeatureAsync({ imports, inject, useFactory })` accept
+`forFeature()` self-imports `DatabaseModule` for entity registration and exports only the entity repositories; import `DatabaseModule` alongside it when providers in the module inject `EntityManager` directly. Both `forFeature()` and `forFeatureAsync({ imports, inject, useFactory })` accept
 object options (`{ entities, discovery }`), allowing modules to contribute an
 optional MikroORM `discovery.afterDiscovered` hook that runs before the application's hook.
 `forFeatureAsync()` resolves before ORM initialization, so its factory must depend only on
@@ -185,7 +186,7 @@ for example `await indicator.pingCheck("primary", 1500)`.
 
 ## Request-Scoped Entity Manager
 
-The module automatically forks the entity manager for each request via `RequestContext`, ensuring proper isolation. You can inject `EntityManager` anywhere:
+The module automatically forks the entity manager for each request via `RequestContext`, ensuring proper isolation. Import `DatabaseModule` in any module whose providers inject `EntityManager`:
 
 ```typescript
 import { EntityManager } from "@mikro-orm/postgresql";
@@ -418,9 +419,11 @@ export class CloudProviderAccount {
 String values are automatically encrypted before create and update operations. Load lazy encrypted columns explicitly and decrypt them with `CryptService` (passing the matching `{ context }` when configured). Requires `CryptModule` to be registered:
 
 ```typescript
+import { ConfigModule, ConfigService } from "@nest-boot/config";
 import { CryptModule } from "@nest-boot/crypt";
 
 const CryptDynamicModule = CryptModule.forRootAsync({
+  imports: [ConfigModule],
   inject: [ConfigService],
   useFactory: (configService: ConfigService) => ({
     secret: configService.getOrThrow("CRYPT_SECRET"),

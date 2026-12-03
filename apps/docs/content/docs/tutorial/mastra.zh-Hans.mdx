@@ -15,7 +15,7 @@ pnpm add mastra
 
 ## 模块注册
 
-在公共模块中直接导入 `MastraModule` 即可开箱即用，也可使用 `forRoot` / `forRootAsync` 自定义选项：
+在 `AppModule` 中直接导入 `MastraModule` 即可使用默认配置，也可通过 `forRoot(options)` / `forRootAsync(options)` 最多配置一次根选项；在需要注入 `Mastra`、`MastraManager` 或 `MastraService` 的功能模块中直接导入 `MastraModule`，即可共享同一个单例：
 
 ```typescript
 import { MastraModule } from "@nest-boot/mastra";
@@ -24,7 +24,7 @@ import { Module } from "@nestjs/common";
 @Module({
   imports: [MastraModule],
 })
-export class CommonModule {}
+export class AppModule {}
 ```
 
 默认情况下，`MastraModule` 运行在**无头模式（Headless）**：

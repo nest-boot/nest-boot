@@ -17,7 +17,7 @@ pnpm add @nest-boot/temporary-directory @nest-boot/request-context
 
 ## 模块注册
 
-在应用中导入一次 `TemporaryDirectoryModule`。它是静态全局模块，不提供 `register()` 或 `registerAsync()`。
+在 `AppModule` 中导入 `TemporaryDirectoryModule` 以初始化请求上下文清理生命周期，并在需要注入 `TemporaryDirectoryService` 的功能模块中直接导入 `TemporaryDirectoryModule`。它是静态模块，不提供 `forRoot()` 或 `forRootAsync()`。
 
 ```typescript
 import { TemporaryDirectoryModule } from "@nest-boot/temporary-directory";
@@ -33,11 +33,14 @@ export class AppModule {}
 
 ## 基本用法
 
-注入 `TemporaryDirectoryService`，并在请求上下文处于活动状态时调用 `create()`：
+在功能模块中导入 `TemporaryDirectoryModule`，注入 `TemporaryDirectoryService`，并在请求上下文处于活动状态时调用 `create()`：
 
 ```typescript
-import { TemporaryDirectoryService } from "@nest-boot/temporary-directory";
-import { Injectable } from "@nestjs/common";
+import {
+  TemporaryDirectoryModule,
+  TemporaryDirectoryService,
+} from "@nest-boot/temporary-directory";
+import { Injectable, Module } from "@nestjs/common";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -65,6 +68,12 @@ export class DocumentService {
     return await readFile(path);
   }
 }
+
+@Module({
+  imports: [TemporaryDirectoryModule],
+  providers: [DocumentService],
+})
+export class DocumentModule {}
 ```
 
 每次调用都会返回一个新建的目录。同一请求中的多次调用共享同一个可释放请求根目录，但会获得互不相同的随机子目录。

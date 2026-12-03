@@ -1,4 +1,4 @@
-import { ConfigurableModuleBuilder } from "@nestjs/common";
+import { ConfigurableModuleBuilder } from "@nest-boot/common";
 
 import { DatabaseModuleOptions } from "./types/database-module-options.type.js";
 

@@ -1,3 +1,4 @@
+import type { DynamicModule } from "@nestjs/common";
 import { MODULE_METADATA } from "@nestjs/common/constants";
 
 const { mockRedis, mockRedisInstance } = vi.hoisted(() => {
@@ -24,6 +25,7 @@ vi.mock("./utils/load-config-from-env.util.js", () => ({
 
 import { RedisModule } from "./redis.module.js";
 import { MODULE_OPTIONS_TOKEN } from "./redis.module-definition.js";
+import { RedisCoreModule } from "./redis-core.module.js";
 import { loadConfigFromEnv } from "./utils/load-config-from-env.util.js";
 
 interface RedisProvider {
@@ -46,10 +48,12 @@ describe("RedisModule", () => {
     const asyncModule = RedisModule.forRootAsync({
       useFactory,
     });
+    const syncHost = dynamicModule.imports?.[0] as DynamicModule;
+    const asyncHost = asyncModule.imports?.[0] as DynamicModule;
 
     expect(defaultModule.module).toBe(RedisModule);
     expect(dynamicModule.module).toBe(RedisModule);
-    expect(dynamicModule.providers).toEqual(
+    expect(syncHost.providers).toEqual(
       expect.arrayContaining([
         {
           provide: MODULE_OPTIONS_TOKEN,
@@ -57,7 +61,7 @@ describe("RedisModule", () => {
         },
       ]),
     );
-    expect(asyncModule.providers).toEqual(
+    expect(asyncHost.providers).toEqual(
       expect.arrayContaining([
         {
           inject: [],
@@ -71,7 +75,7 @@ describe("RedisModule", () => {
   it("should create Redis clients from env config merged with options", () => {
     const providers = Reflect.getMetadata(
       MODULE_METADATA.PROVIDERS,
-      RedisModule,
+      RedisCoreModule,
     ) as RedisProvider[];
     const redisProvider = providers.find(
       (provider) => provider.provide === mockRedis,
@@ -91,7 +95,7 @@ describe("RedisModule", () => {
   });
 
   it("should close Redis on application shutdown", async () => {
-    const module = new RedisModule(mockRedisInstance as never);
+    const module = new RedisCoreModule(mockRedisInstance as never);
 
     await module.onApplicationShutdown();
 

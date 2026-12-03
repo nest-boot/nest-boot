@@ -20,7 +20,7 @@ app 预设把 `src/app` 下的一级目录视为业务域，并检查以下约�
 
 - 跨域导入使用 `@/app/<domain>/.../<file>.js`，同域导入使用相对路径。根 `src/app/app.module.ts` 也使用别名导入各业务域。
 - `src/app` 下禁止 `index.ts`。每个实现文件至多声明一个类或顶层工具函数，名称与文件名对应。
-- 模块类放在 `src/app/<domain>/<domain>.module.ts`，根模块放在 `src/app/app.module.ts`，动态模块注册放在 `src/app/common/modules/`。
+- 模块类放在 `src/app/<domain>/<domain>.module.ts`，根模块放在 `src/app/app.module.ts`，动态模块注册放在 `src/app/modules/`。
 - 实现按角色放进对应目录，例如 `entities/`、`services/`、`resolvers/` 和 `dtos/`。入口装饰器也参与文件位置检查，包括方法上的调度装饰器。
 - Mastra 的应用实现分别放在 `workflows/*.workflow.ts`、`steps/*.step.ts`、`agents/*.agent.ts` 和 `tools/*.tool.ts`。类名使用对应后缀，例如 `PublishWorkflow` 放在 `workflows/publish.workflow.ts`。
 - `src/app` 的实现文件禁止运行时循环导入。纯类型导入和重导出不计入循环。
@@ -41,7 +41,7 @@ export default defineConfig([...library]);
 `inputs/` 和 `objects/`。服务、调度器和工具分别放到 `services/`、`schedulers/` 和
 `utils/`。`*.module.ts` 和 `*.module-definition.ts` 及其同置测试放在包的 `src/` 根目录。
 配置定义与同名模块配对，例如 `src/catalog.module-definition.ts` 对应
-`src/catalog.module.ts`。定义文件通过 Nest 的 `ConfigurableModuleBuilder` 配置 `forRoot` 并导出 `ConfigurableModuleClass`。该文件只导出 builder 的构建结果；独立定义的常量存放在同名 `*.constants.ts`。库模块重写 `forRoot` 或 `forRootAsync` 时须继承同名定义文件导出的基类，并调用对应的 `super` 方法。模块文件负责 Nest 模块组装，独立辅助函数提取为 `utils/*.util.ts`。
+`src/catalog.module.ts`（及单例核心模块 `src/catalog-core.module.ts`）。定义文件通过 `@nest-boot/common` 的 `ConfigurableModuleBuilder` 配置 `forRoot` 并导出 `ConfigurableModuleClass`。该文件只导出 builder 的构建结果；独立定义的常量存放在同名 `*.constants.ts`。库模块重写 `forRoot` 或 `forRootAsync` 时须继承同名定义文件导出的基类，并调用对应的 `super` 方法。模块文件负责 Nest 模块组装，独立辅助函数提取为 `utils/*.util.ts`。
 每个实现文件至多定义一个顶层类或函数。普通函数（包括赋值给变量的箭头函数）放在与函数同名的 `utils/*.util.ts`，例如 `formatIssue` 放在 `utils/format-issue.util.ts`。装饰器工厂使用 PascalCase 名称和 `decorators/*.decorator.ts`，例如 `ObjectType` 放在 `decorators/object-type.decorator.ts`。返回构造器的 PascalCase 工厂可使用同名 `*.factory.ts`，Mastra 的基类工厂保留对应的角色后缀。函数重载与实现放在一起，工厂内部可以声明依赖运行时参数的 GraphQL 类型。
 
 服务和入口类的名称须与角色及文件名对应，例如 `IssueResolver` 放在 `resolvers/issue.resolver.ts`。角色目录允许同置测试和用于公开导出的 `index.ts`。服务禁止反向依赖本库的入口类，实体与 DTO 禁止依赖本库的服务或入口类，检查也会追踪重导出。实现文件检查包内运行时导入循环，纯类型导入和重导出可用于双向类型引用。MikroORM 实体的一对一和多对一关联须显式配置 `ref: true`，并用 `Ref<T>` 标注。

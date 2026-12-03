@@ -19,8 +19,11 @@ pnpm add @nest-boot/request-context
 
 ## HTTP Setup
 
-Import `RequestContextModule` once in the root module. The module is global and
-automatically covers HTTP requests.
+Import `RequestContextModule` once in `AppModule`. It registers the HTTP
+middleware and global `APP_INTERCEPTOR`, so `RequestContext.current` and the
+other static helpers work anywhere during a request without extra module
+imports. Import `RequestContextModule` directly in any module whose providers
+inject `RequestContextMiddleware`.
 
 ```typescript
 import { RequestContextModule } from "@nest-boot/request-context";
@@ -339,7 +342,7 @@ initialized values and therefore do not execute the middleware stack again.
 
 ## Recommendations
 
-- Import `RequestContextModule` only once.
+- Import `RequestContextModule` in `AppModule` to cover HTTP and GraphQL requests, and in any module that injects `RequestContextMiddleware`.
 - Prefer class or exported symbol tokens over ad hoc strings.
 - Populate request values early in middleware, guards, or authentication hooks.
 - Use `child()` for isolated nested work and `run()` for new entry points.

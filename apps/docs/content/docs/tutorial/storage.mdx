@@ -3,10 +3,10 @@ title: "Storage"
 description: "Configure S3-compatible storage, unified URL-to-storage saving, and JWT-signed downloads in NestJS."
 ---
 
-`@nest-boot/storage` provides a global `StorageService` for an S3-compatible
-bucket. All uploads and server writes automatically generate keys inside two
-fixed directories (`tmp/` and `files/YYYY/MM/DD/`) beneath an optional
-`rootPath`. Arbitrary-key uploads are not exposed publicly.
+`@nest-boot/storage` provides `StorageService` for an S3-compatible bucket. All
+uploads and server writes automatically generate keys inside two fixed
+directories (`tmp/` and `files/YYYY/MM/DD/`) beneath an optional `rootPath`.
+Arbitrary-key uploads are not exposed publicly.
 
 ## Installation
 
@@ -14,8 +14,7 @@ fixed directories (`tmp/` and `files/YYYY/MM/DD/`) beneath an optional
 pnpm add @nest-boot/storage @aws-sdk/client-s3 @aws-sdk/lib-storage @aws-sdk/s3-presigned-post @aws-sdk/s3-request-presigner
 ```
 
-Install `@nest-boot/jwt` as an optional peer dependency when issuing JWT-signed
-download URLs (`createFileDownloadUrl`):
+Install `@nest-boot/jwt` as an optional peer dependency and register `JwtModule` in `AppModule` when issuing JWT-signed download URLs (`createFileDownloadUrl`):
 
 ```bash
 pnpm add @nest-boot/jwt
@@ -25,8 +24,11 @@ pnpm add @nest-boot/jwt
 
 ### Environment variables
 
-Import `StorageModule` directly to load its configuration from `STORAGE_*`
-environment variables:
+Configure `StorageModule` at most once in `AppModule` (by importing `StorageModule`
+directly to load `STORAGE_*` environment variables, or via
+`StorageModule.forRoot(options)` / `StorageModule.forRootAsync(options)`), and
+import `StorageModule` directly in any feature module whose providers inject
+`StorageService` to share the singleton instance:
 
 ```typescript
 import { StorageModule } from "@nest-boot/storage";
@@ -191,11 +193,12 @@ await storage.deleteFile([tempKey, fileKey]);
 
 ## Signed File Downloads
 
-When `JwtModule` from `@nest-boot/jwt` is registered, `StorageModule` mounts a
-version-neutral download redirect route at `/downloads/*` (defaulting
-`download.decorators` to `[Public()]`). Links are valid for 24 hours from signing
-by default. Set `download.expiresIn` to override this default in seconds, or set
-`expiresIn` when creating an individual link.
+When `JwtModule` from `@nest-boot/jwt` is registered in `AppModule`, `StorageModule`
+mounts a version-neutral download redirect route at `/downloads/*` unless
+`download.enabled: false` is set (defaulting `download.decorators` to
+`[Public()]`). Links are valid for 24 hours from signing by default. Set
+`download.expiresIn` to override this default in seconds, or set `expiresIn`
+when creating an individual link.
 
 ```typescript
 const downloadUrl = await storage.createFileDownloadUrl(fileKey, {

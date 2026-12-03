@@ -1,9 +1,11 @@
 import { REQUEST, RequestContext, RESPONSE } from "@nest-boot/request-context";
+import type { DynamicModule } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 
 import { PINO_LOGGER } from "./logger.constants.js";
 import { LoggerModule } from "./logger.module.js";
 import { MODULE_OPTIONS_TOKEN } from "./logger.module-definition.js";
+import { LoggerCoreModule } from "./logger-core.module.js";
 import type { LoggerModuleOptions } from "./types/logger-module-options.type.js";
 
 const {
@@ -63,9 +65,11 @@ describe("LoggerModule", () => {
     const asyncModule = LoggerModule.forRootAsync({
       useFactory,
     });
+    const syncHost = dynamicModule.imports?.[0] as DynamicModule;
+    const asyncHost = asyncModule.imports?.[0] as DynamicModule;
     expect(defaultModule.module).toBe(LoggerModule);
     expect(dynamicModule.module).toBe(LoggerModule);
-    expect(dynamicModule.providers).toEqual(
+    expect(syncHost.providers).toEqual(
       expect.arrayContaining([
         {
           provide: MODULE_OPTIONS_TOKEN,
@@ -73,7 +77,7 @@ describe("LoggerModule", () => {
         },
       ]),
     );
-    expect(asyncModule.providers).toEqual(
+    expect(asyncHost.providers).toEqual(
       expect.arrayContaining([
         {
           inject: [],
@@ -258,7 +262,7 @@ describe("LoggerModule", () => {
  */
 async function createLoggerModule(options?: LoggerModuleOptions) {
   const providers: Parameters<typeof Test.createTestingModule>[0]["providers"] =
-    [LoggerModule];
+    [LoggerCoreModule];
   if (typeof options !== "undefined") {
     providers?.push({
       provide: MODULE_OPTIONS_TOKEN,
@@ -268,5 +272,5 @@ async function createLoggerModule(options?: LoggerModuleOptions) {
   const moduleRef = await Test.createTestingModule({
     providers,
   }).compile();
-  return moduleRef.get(LoggerModule);
+  return moduleRef.get(LoggerCoreModule);
 }

@@ -377,12 +377,12 @@ export class Book {
         [],
       ],
       [
-        "src/app/common/modules/auth.module.ts",
+        "src/app/modules/auth.module.ts",
         "export const AuthModule = { module: class {} };",
         [],
       ],
       [
-        "src/app/common/modules/auth.module.ts",
+        "src/app/modules/auth.module.ts",
         'import { Module } from "@nestjs/common";\n@Module({}) export class AuthModule {}',
         ["location"],
       ],

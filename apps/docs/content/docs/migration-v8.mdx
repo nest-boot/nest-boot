@@ -17,7 +17,7 @@ Use `nb database migration`, `nb database schema`, and `nb database seeder` thro
 the CLI entry calling `CommandFactory.run(AppModule)`. Move custom options from
 `mikro-orm.config.ts` into `DatabaseModule.forRoot/forRootAsync`, then remove that file
 and its package.json configuration. Auth and QueueApi register their own entities;
-business modules use `DatabaseModule.forFeature()`. Direct MikroORM consumers can still
+business modules use `DatabaseModule.forFeature({ entities: [...] })` (and also import `DatabaseModule` when injecting `EntityManager` directly). Direct MikroORM consumers can still
 explicitly register `entities` and `workspaceEntities`.
 `User.members` is removed to prevent discovery of disabled entities; use WorkspaceMemberService
 for membership queries.
@@ -92,7 +92,7 @@ Replace `@nest-boot/bullmq` with `@nest-boot/queue`. Use `QueueModule`, `@Queue(
 
 Queues use Redis through `REDIS_URL` or explicit `connection` options. Keep `bullmq`; remove `queue:migrate`. `nb queue start` starts consumers, with optional `--queue` selection.
 
-Every registered Queue starts native QueueEvents without database dependencies. To persist records and expose authenticated GraphQL queries, install `@nest-boot/queue-api`, import `QueueApiModule`, and import `JobEntity`, `JobStatus` and `JobService` from that package. Configure the application's global DatabaseModule, GraphQLModule and AuthModule. Register JobEntity as an ordinary entity and use standard application migrations. The extension forwards events to the deduplicated `job` queue and schedules daily cleanup directly through BullMQ; it does not depend on schedule. Job UUIDs are database-generated; bigint last_event_ms and last_event_seq prevent out-of-order overwrites. QueueModule alone needs no EntityManager or API modules. Remove withQueueDatabaseConfig and separate queue schema configuration.
+Every registered Queue starts native QueueEvents without database dependencies. To persist records and expose authenticated GraphQL queries, install `@nest-boot/queue-api`, import `QueueApiModule`, and import `JobEntity`, `JobStatus` and `JobService` from that package. Configure the application's `DatabaseModule`, `GraphQLModule` and `AuthModule` in `AppModule`; `QueueApiModule` imports its required modules and registers `JobEntity` with `DatabaseModule` internally, so applications only generate and run standard migrations. The extension forwards events to the deduplicated `job` queue and schedules daily cleanup directly through BullMQ; it does not depend on schedule. Job UUIDs are database-generated; bigint last_event_ms and last_event_seq prevent out-of-order overwrites. QueueModule alone needs no EntityManager or API modules. Remove withQueueDatabaseConfig and separate queue schema configuration.
 
 Replace the `expose` option with the parameterless `@QueueVisible()` decorator from `@nest-boot/queue-api`. Register each source queue provider in the API application and explicitly mark its concrete class to allow history queries. Unmarked or unregistered queues remain hidden from single-record reads, pagination and counts, while their records still synchronize and clean up. Replace job/jobs with userJob/userJobs and workspaceJob/workspaceJobs, scoped by JobService using trusted auth identity. systemJob/systemJobs require a configured administrator and return only records with neither owner. Remove the Job RLS policy through an ordinary application migration; Job reads no longer switch database scope. Single rows, lists and counts use the same service filter. GraphQL exposes only ID, queue, name, status, numeric progress and timestamps. History IDs are UUIDs; statuses include `PRIORITIZED` and `UNKNOWN`. Drain or migrate PostgreSQL jobs and preserve needed history before switching transports. See the [queue tutorial](/docs/tutorial/queue).
 
@@ -101,13 +101,15 @@ Queue job contracts now live in `readonly jobSchemas`, replacing BaseQueue's Dat
 ## Update related integrations
 
 - Replace `register()` and `registerAsync()` with `forRoot(options)` and `forRootAsync(options)`
-  on global application-wide modules (`CryptModule`, `GraphQLConnectionModule`,
+  on application-wide configurable modules (`ConfigModule`, `CryptModule`, `GraphQLConnectionModule`,
   `HashModule`, `I18nModule`, `LoggerModule`, `MailerModule`, `RedisModule`,
   `MetricsModule`, `HealthCheckModule`, `StorageModule`,
-  and `ViewModule`). `I18nModule` and `ViewModule` are now decorated with
-  `@Global()` directly (supporting direct static imports as well); remove any
-  `isGlobal` option passed during registration. Import the module class directly for default
-  configuration, or pass `{}` when you need a dynamic module with default options.
+  and `ViewModule`), and remove any `isGlobal` option passed during registration.
+  `@Global()` has been removed across all `@nest-boot/*` modules: configure root options
+  at most once in `AppModule` via `forRoot(options)` / `forRootAsync(options)` (or import the
+  module class directly for defaults), and import the module class directly in each feature
+  module that injects its providers to share the singleton instance. Replace `@nestjs/config`
+  imports with `@nest-boot/config` (`ConfigModule`, `ConfigService`, `registerAs`).
 - Upgrade `nodemailer` to `^10.0.16` when using `@nest-boot/mailer`.
   Nodemailer now includes TypeScript declarations; remove `@types/nodemailer`.
 - Replace Apollo Playground configuration with `graphiql`.

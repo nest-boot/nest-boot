@@ -36,7 +36,10 @@ class MailerHealthRegistration implements OnModuleInit {
   }
 }
 
-@Module({ providers: [MailerHealthRegistration] })
+@Module({
+  imports: [HealthCheckModule, MailerModule],
+  providers: [MailerHealthRegistration],
+})
 class FeatureModule {}
 
 describe("Mailer health HTTP integration", () => {

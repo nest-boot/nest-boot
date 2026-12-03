@@ -41,6 +41,8 @@
     "test:debug": "vitest --inspect-brk --no-file-parallelism"
   },
   "dependencies": {
+    "@nest-boot/common": "workspace:^",
+    "@nest-boot/config": "workspace:^",
     "@node-rs/argon2": "^1.8.3"
   },
   "devDependencies": {

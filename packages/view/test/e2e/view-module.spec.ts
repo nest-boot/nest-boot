@@ -9,7 +9,10 @@ class LiquidConsumer {
   constructor(readonly liquid: Liquid) {}
 }
 
-@Module({ providers: [LiquidConsumer] })
+@Module({
+  imports: [ViewModule],
+  providers: [LiquidConsumer],
+})
 class FeatureModule {}
 
 describe("ViewModule", () => {
@@ -85,7 +88,7 @@ describe("ViewModule", () => {
     expect(liquid.options.cache).toBeDefined();
   });
   it.each(["direct", "sync", "async"] as const)(
-    "globally exports Liquid to feature modules (%s registration)",
+    "exports Liquid to feature modules (%s registration)",
     async (mode) => {
       const viewModule =
         mode === "sync"

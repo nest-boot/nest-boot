@@ -40,11 +40,11 @@
     "test:debug": "vitest --inspect-brk --no-file-parallelism"
   },
   "dependencies": {
+    "@nest-boot/common": "workspace:^",
     "inflection": "^3.0.2",
     "lodash-es": "^4.18.1",
     "mikro-orm-filter-query-schema": "^1.6.0",
-    "search-syntax": "^4.0.0",
-    "zod": "^4.3.6"
+    "search-syntax": "^4.0.0"
   },
   "devDependencies": {
     "@mikro-orm/core": "7.2.13",
@@ -73,7 +73,8 @@
     "rxjs": "^7.8.2",
     "typescript": "^6.0.3",
     "vite": "^8.3.8",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.1",
+    "zod": "^4.6.7"
   },
   "peerDependencies": {
     "@mikro-orm/core": "^7.2.13",
@@ -89,7 +90,8 @@
     "graphql": "^16.0.0",
     "ioredis": "^5.3.2",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.0.0"
+    "rxjs": "^7.0.0",
+    "zod": "^4.0.0"
   },
   "publishConfig": {
     "access": "public"

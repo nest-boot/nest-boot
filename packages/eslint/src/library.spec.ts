@@ -85,7 +85,7 @@ describe("library source layout", () => {
   });
 
   const builderImport =
-    'import { ConfigurableModuleBuilder as Builder } from "@nestjs/common";';
+    'import { ConfigurableModuleBuilder as Builder } from "@nest-boot/common";';
   const build = (chain: string) =>
     `export const { ConfigurableModuleClass } = ${chain}.build();`;
   const definition = `${builderImport} ${build('new Builder().setClassMethodName("forRoot").setExtras({})')}`;

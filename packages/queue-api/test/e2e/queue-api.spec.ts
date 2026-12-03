@@ -1,6 +1,6 @@
 import { EntityManager } from "@mikro-orm/core";
 import { MikroORM } from "@mikro-orm/postgresql";
-import { AuthGuard } from "@nest-boot/auth";
+import { AuthGuard, AuthModule } from "@nest-boot/auth";
 import { DatabaseModule } from "@nest-boot/database";
 import {
   BaseProcessor,
@@ -23,7 +23,7 @@ import { z } from "zod";
 import { JobEntity, JobStatus, QueueApiModule } from "../../src/index.js";
 import { JobProcessor } from "../../src/processors/job.processor.js";
 import { JobQueue } from "../../src/queues/job.queue.js";
-import { mockAuthService } from "../auth.fixture.js";
+import { MockAuthModule, mockAuthService } from "../auth.fixture.js";
 import { createRedisFixture } from "../redis.fixture.js";
 
 @Queue("reports")
@@ -75,6 +75,8 @@ describe("Redis QueueEvents and Job history", () => {
         ReportsProcessor,
       ],
     })
+      .overrideModule(AuthModule)
+      .useModule(MockAuthModule)
       .useMocker(mockAuthService)
       .overrideGuard(AuthGuard)
       .useValue({ canActivate: () => true })
@@ -100,6 +102,8 @@ describe("Redis QueueEvents and Job history", () => {
         { provide: ReportsQueue, useFactory: () => new ReportsQueue(options) },
       ],
     })
+      .overrideModule(AuthModule)
+      .useModule(MockAuthModule)
       .useMocker(mockAuthService)
       .overrideGuard(AuthGuard)
       .useValue({ canActivate: () => true })
@@ -349,6 +353,8 @@ describe("Redis QueueEvents and Job history", () => {
     const standalone = await Test.createTestingModule({
       imports: [QueueApiModule, DatabaseModule.forRoot(redis.databaseOptions)],
     })
+      .overrideModule(AuthModule)
+      .useModule(MockAuthModule)
       .useMocker(mockAuthService)
       .overrideGuard(AuthGuard)
       .useValue({ canActivate: () => true })

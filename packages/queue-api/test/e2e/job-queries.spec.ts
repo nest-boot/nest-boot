@@ -1,5 +1,5 @@
 import { MikroORM } from "@mikro-orm/postgresql";
-import { AuthGuard, User } from "@nest-boot/auth";
+import { AuthGuard, AuthModule, User } from "@nest-boot/auth";
 import { DatabaseModule } from "@nest-boot/database";
 import { GraphQLModule, GraphQLSchemaHost } from "@nest-boot/graphql";
 import {
@@ -22,7 +22,7 @@ import {
   QueueVisible,
 } from "../../src/index.js";
 import { JobQueue } from "../../src/queues/job.queue.js";
-import { mockAuthService } from "../auth.fixture.js";
+import { MockAuthModule, mockAuthService } from "../auth.fixture.js";
 import { createRedisFixture } from "../redis.fixture.js";
 
 describe("Job queries over HTTP with Redis and PostgreSQL", () => {
@@ -84,6 +84,8 @@ describe("Job queries over HTTP with Redis and PostgreSQL", () => {
         HiddenReportsProcessor,
       ],
     })
+      .overrideModule(AuthModule)
+      .useModule(MockAuthModule)
       .useMocker(mockAuthService)
       .overrideGuard(AuthGuard)
       .useValue({ canActivate: () => true })

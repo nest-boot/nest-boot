@@ -38,11 +38,10 @@ export * as orm from "./orm-compat.js";
 import { PostgreSqlDriver } from "@mikro-orm/postgresql";
 import { DatabaseModule } from "@nest-boot/database";
 
-@Global()
 @Module({
   imports: [DatabaseModule.forRoot({ driver: PostgreSqlDriver })],
 })
-export class CommonModule {}
+export class AppModule {}
 ```
 
 显式驱动使 MikroORM 7 能够为依赖注入注册驱动专用的 `EntityManager`。
@@ -83,7 +82,7 @@ import { PostgreSqlDriver } from "@mikro-orm/postgresql";
     }),
   ],
 })
-export class CommonModule {}
+export class AppModule {}
 ```
 
 ### 数据库命令与实体注册
@@ -118,11 +117,13 @@ pnpm exec nb database seeder run --class DemoSeeder
 `DatabaseModule` 默认启用 `autoLoadEntities`，收集业务模块通过 `forFeature({ entities })` 注册的实体：
 
 ```typescript
-@Module({ imports: [DatabaseModule.forFeature({ entities: [Post] })] })
+@Module({
+  imports: [DatabaseModule, DatabaseModule.forFeature({ entities: [Post] })],
+})
 export class PostModule {}
 ```
 
-`forFeature()` 与 `forFeatureAsync({ imports, inject, useFactory })` 统一采用对象参数
+`forFeature()` 内部会自动导入 `DatabaseModule` 注册实体并仅导出实体 Repository；若模块内的服务直接注入 `EntityManager`，请同时导入 `DatabaseModule`。`forFeature()` 与 `forFeatureAsync({ imports, inject, useFactory })` 统一采用对象参数
 （`{ entities, discovery }`），允许模块一并注册在应用钩子之前执行的 MikroORM
 `discovery.afterDiscovered` 钩子。`forFeatureAsync()` 在 ORM 初始化前求值，其工厂只能依赖配置服务，
 不应依赖 MikroORM 或 EntityManager。
@@ -173,7 +174,7 @@ export class AppModule {}
 
 ## 请求作用域实体管理器
 
-模块通过 `RequestContext` 自动为每个请求分支实体管理器，确保正确隔离。可以在任何地方注入 `EntityManager`：
+模块通过 `RequestContext` 自动为每个请求分支实体管理器，确保正确隔离。在需要注入 `EntityManager` 的模块中显式导入 `DatabaseModule`：
 
 ```typescript
 import { EntityManager } from "@mikro-orm/postgresql";
@@ -400,9 +401,11 @@ export class CloudProviderAccount {
 字符串值会在创建和更新前自动加密；读取时显式加载该惰性列并通过 `CryptService.decrypt()` 解密（配置了 `context` 时需传入相同的 `{ context }`）。需要注册 `CryptModule`：
 
 ```typescript
+import { ConfigModule, ConfigService } from "@nest-boot/config";
 import { CryptModule } from "@nest-boot/crypt";
 
 const CryptDynamicModule = CryptModule.forRootAsync({
+  imports: [ConfigModule],
   inject: [ConfigService],
   useFactory: (configService: ConfigService) => ({
     secret: configService.getOrThrow("CRYPT_SECRET"),

@@ -1,4 +1,4 @@
-import { ConfigurableModuleBuilder } from "@nestjs/common";
+import { ConfigurableModuleBuilder } from "@nest-boot/common";
 
 import { type AuthModuleOptions } from "./core/interfaces/auth-module-options.interface.js";
 

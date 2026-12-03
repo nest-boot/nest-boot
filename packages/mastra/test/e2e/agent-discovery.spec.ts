@@ -71,10 +71,21 @@ function createRecordingMockModel(recordedToolNames: string[][]) {
  * @returns RequestContext NestJS module class
  */
 function resolveRequestContextModule(): Type {
-  const authImports = Reflect.getMetadata("imports", AuthModule) as
-    | (Type | DynamicModule)[]
-    | undefined;
-  const mod = authImports?.find(
+  const authImports =
+    (Reflect.getMetadata("imports", AuthModule) as
+      | (Type | DynamicModule)[]
+      | undefined) ?? [];
+  const candidates = authImports.flatMap((entry) =>
+    typeof entry === "function"
+      ? [
+          entry,
+          ...((Reflect.getMetadata("imports", entry) as
+            | (Type | DynamicModule)[]
+            | undefined) ?? []),
+        ]
+      : [entry],
+  );
+  const mod = candidates.find(
     (item): item is Type =>
       typeof item === "function" && item.name === "RequestContextModule",
   );

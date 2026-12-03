@@ -153,7 +153,7 @@ describe("standalone JWT module", () => {
   });
 
   it.each(["bare", "forRoot"] as const)(
-    "supports zero-config registration using CryptModule and environment variables (%s)",
+    "supports zero-config registration using auto-imported CryptModule and environment variables (%s)",
     async (mode) => {
       vi.stubEnv("APP_URL", "http://app.example");
 
@@ -168,9 +168,7 @@ describe("standalone JWT module", () => {
             mode === "bare" ? JwtModule : JwtModule.forRoot({}),
           ],
         }).compile(),
-      ).rejects.toThrow(
-        "CryptService is required. Import CryptModule in your application.",
-      );
+      ).rejects.toThrow("Crypt secret is required.");
 
       vi.stubEnv(mode === "bare" ? "CRYPT_SECRET" : "APP_SECRET", secret);
 
@@ -181,7 +179,6 @@ describe("standalone JWT module", () => {
             dbName: "memory://",
             entities: [],
           }),
-          CryptModule,
           mode === "bare" ? JwtModule : JwtModule.forRoot({}),
         ],
         controllers: [ProtectedController],
@@ -623,14 +620,6 @@ describe("standalone JWT module", () => {
       jwt.sign({}, { ...scope, subject: "user:1", expiresIn: 0 }),
     ).rejects.toThrow("JWT expiry must be a positive number of seconds");
 
-    expect(
-      () =>
-        new JwtService(orm.em, undefined, {
-          issuer: "http://auth.example",
-        }),
-    ).toThrow(
-      "CryptService is required. Import CryptModule in your application.",
-    );
     expect(() => resolveJwksOptions({ path: "relative/path" })).toThrow(
       "JWKS path must be a literal absolute path",
     );
@@ -655,6 +644,50 @@ describe("standalone JWT module", () => {
     await rlsFork.transactional(async () => {
       expect((await rlsJwt.getJwks()).keys).toHaveLength(1);
     });
+  });
+
+  it("overrides preset defaults when static JwtModule and JwtModule.forRoot coexist", async () => {
+    vi.stubEnv("APP_URL", "http://default.example");
+    vi.stubEnv("CRYPT_SECRET", secret);
+
+    @Module({
+      imports: [JwtModule],
+    })
+    class ConsumerModule {}
+
+    const module = await Test.createTestingModule({
+      imports: [
+        DatabaseModule.forRoot({
+          driver: PgliteDriver,
+          dbName: "memory://",
+          entities: [],
+        }),
+        ConsumerModule,
+        JwtModule.forRoot({
+          issuer: "http://override.example",
+          jwks: { path: "/custom/jwks.json" },
+        }),
+      ],
+    }).compile();
+
+    app = module.createNestApplication();
+    app.useLogger(false);
+    await app.listen(0, "127.0.0.1");
+    const url = await app.getUrl();
+
+    const orm = app.get<PgliteORM>(MikroORM);
+    await orm.schema.create();
+
+    const jwt = app.get(JwtService);
+    expect(jwt.jwksPath).toBe("/custom/jwks.json");
+
+    const token = await jwt.sign(
+      {},
+      { type: "access+jwt", audience: "api", subject: "user:1", expiresIn: 60 },
+    );
+    expect(decodeJwt(token).iss).toBe("http://override.example");
+    expect((await fetch(`${url}/custom/jwks.json`)).status).toBe(200);
+    expect((await fetch(`${url}/.well-known/jwks.json`)).status).toBe(404);
   });
 
   /**

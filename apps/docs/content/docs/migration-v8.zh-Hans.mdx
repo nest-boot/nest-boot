@@ -16,7 +16,7 @@ ESM 发布，并要求 Node.js 24.21.0 或更高版本。
 CLI 入口通过 `CommandFactory.run(AppModule)` 使用运行时模块配置。将旧
 `mikro-orm.config.ts` 中的定制选项移入 `DatabaseModule.forRoot/forRootAsync`，
 然后删除独立配置文件及 package.json 中的 `mikro-orm` 配置。
-Auth 与 QueueApi 自动注册实体，普通业务模块使用 `DatabaseModule.forFeature()`。
+Auth 与 QueueApi 自动注册实体，普通业务模块使用 `DatabaseModule.forFeature({ entities: [...] })`（直接注入 `EntityManager` 时同时导入 `DatabaseModule`）。
 直接使用 MikroORM 时仍可显式注册导出的 `entities` 和 `workspaceEntities`。
 为避免自动发现可选实体，已移除 `User.members`，请通过 `WorkspaceMemberService` 查询成员关系。
 
@@ -84,7 +84,7 @@ exports 只提供 `import` 入口，不再提供 CommonJS `require` 入口。
 
 队列使用 Redis，配置 `REDIS_URL` 或显式 `connection`。保留 `bullmq` 依赖，移除 `queue:migrate`。`nb queue start` 启动消费者，也可通过 `--queue` 选择队列。
 
-每个已注册 Queue 都启动原生 QueueEvents，不依赖数据库。需要持久化记录和认证保护的 GraphQL 查询时，安装 `@nest-boot/queue-api` 并导入 QueueApiModule，JobEntity、JobStatus 和 JobService 改从该包导入。应用配置全局 DatabaseModule、GraphQLModule 和 AuthModule，将 JobEntity 作为普通实体注册并走标准应用迁移。扩展通过去重的 job 队列同步记录，直接使用 BullMQ 调度每日清理，不依赖 schedule。UUID 由数据库生成，bigint last_event_ms 和 last_event_seq 防止乱序覆盖。仅导入 QueueModule 不再需要 EntityManager 或 API 模块。移除 withQueueDatabaseConfig 和单独的队列 schema 配置。
+每个已注册 Queue 都启动原生 QueueEvents，不依赖数据库。需要持久化记录和认证保护的 GraphQL 查询时，安装 `@nest-boot/queue-api` 并导入 `QueueApiModule`，`JobEntity`、`JobStatus` 和 `JobService` 改从该包导入。在 `AppModule` 中配置 `DatabaseModule`、`GraphQLModule` 和 `AuthModule`；`QueueApiModule` 内部自动导入所需模块并向 `DatabaseModule` 注册 `JobEntity`，应用只需生成并执行标准数据库迁移。扩展通过去重的 job 队列同步记录，直接使用 BullMQ 调度每日清理，不依赖 schedule。UUID 由数据库生成，bigint last_event_ms 和 last_event_seq 防止乱序覆盖。仅导入 QueueModule 不再需要 EntityManager 或 API 模块。移除 withQueueDatabaseConfig 和单独的队列 schema 配置。
 
 使用 `@nest-boot/queue-api` 的无参数 `@QueueVisible()` 装饰器替代 `expose` 参数。API 应用需要注册来源队列 provider，并在具体类上显式标记，才能查询其历史。未标记或未注册的队列不会出现在单条查询、分页和计数中，但仍会同步和清理记录；将 job/jobs 替换为 userJob/userJobs、workspaceJob/workspaceJobs，由 JobService 从可信认证身份注入固定范围。systemJob/systemJobs 仅允许配置的管理员查询两个归属都缺失的记录。通过普通应用迁移移除 Job 的 RLS；Job 查询无需切换数据库上下文，单条、列表和计数共用服务层条件。GraphQL 只公开 ID、队列、名称、状态、数值进度和时间。历史 ID 为 UUID，状态包含 `PRIORITIZED` 和 `UNKNOWN`。从 PostgreSQL 队列切换前先排空或迁移任务，并保存所需历史。详见[队列教程](/docs/tutorial/queue)。
 
@@ -92,12 +92,14 @@ exports 只提供 `import` 入口，不再提供 CommonJS `require` 入口。
 
 ## 更新相关集成
 
-- 全局共享配置模块（`CryptModule`、`GraphQLConnectionModule`、`HashModule`、`I18nModule`、
+- 应用级可配置模块（`ConfigModule`、`CryptModule`、`GraphQLConnectionModule`、`HashModule`、`I18nModule`、
   `LoggerModule`、`MailerModule`、`RedisModule`、`MetricsModule`、`HealthCheckModule`、
   `StorageModule` 与 `ViewModule`）统一将 `register()` /
-  `registerAsync()` 替换为 `forRoot(options)` / `forRootAsync(options)`。`I18nModule` 与 `ViewModule`
-  统一直接在模块类上标注 `@Global()`（同时支持零配置直接静态导入），请移除注册时传入的
-  `isGlobal` 选项。使用默认配置时直接导入模块类。需要使用默认配置的动态模块时，显式传入 `{}`。
+  `registerAsync()` 替换为 `forRoot(options)` / `forRootAsync(options)`，并移除注册时传入的
+  `isGlobal` 选项。所有 `@nest-boot/*` 模块均已移除 `@Global()`：在 `AppModule` 中至多通过
+  `forRoot(options)` / `forRootAsync(options)` 配置一次根选项（默认配置可直接导入模块类），
+  并在需要注入其 Provider 的业务模块中显式导入对应模块类以共享单例实例。将 `@nestjs/config`
+  导入替换为 `@nest-boot/config`（`ConfigModule`、`ConfigService`、`registerAs`）。
 - 使用 `@nest-boot/mailer` 时，将 `nodemailer` 升级到 `^10.0.16`。
   Nodemailer 已自带 TypeScript 类型声明，请移除 `@types/nodemailer`。
 - 将 Apollo Playground 配置替换为 `graphiql`。

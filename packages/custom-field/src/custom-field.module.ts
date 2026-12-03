@@ -1,49 +1,15 @@
-import { DatabaseModule } from "@nest-boot/database";
-import { GraphQLConnectionModule } from "@nest-boot/graphql-connection";
-import { type DynamicModule, Global, Module } from "@nestjs/common";
-import { DiscoveryModule, DiscoveryService } from "@nestjs/core";
+import { type DynamicModule, Module } from "@nestjs/common";
 
-import {
-  CUSTOM_FIELD_FEATURE_OWNERS,
-  CUSTOM_FIELD_OWNERS,
-} from "./custom-field.constants.js";
+import { CUSTOM_FIELD_FEATURE_OWNERS } from "./custom-field.constants.js";
 import { ConfigurableModuleClass } from "./custom-field.module-definition.js";
+import { CustomFieldCoreModule } from "./custom-field-core.module.js";
 import { CustomFieldFeatureModule } from "./custom-field-feature.module.js";
-import { CustomFieldDefinition } from "./entities/custom-field-definition.entity.js";
-import { CustomFieldOwnerResolver } from "./resolvers/custom-field-owner.resolver.js";
-import { CustomFieldRootResolver } from "./resolvers/custom-field-root.resolver.js";
-import { CustomFieldRetentionScheduler } from "./schedulers/custom-field-retention.scheduler.js";
-import { CustomFieldService } from "./services/custom-field.service.js";
-import { CustomFieldRetentionService } from "./services/custom-field-retention.service.js";
 import type { CustomFieldOwnerClass } from "./types/custom-field-owner-class.type.js";
-import { collectCustomFieldOwners } from "./utils/collect-custom-field-owners.util.js";
 import { createCustomFieldResolver } from "./utils/create-custom-field-resolver.util.js";
-import { createCustomFieldRootResolver } from "./utils/create-custom-field-root-resolver.util.js";
 
-@Global()
 @Module({
-  imports: [
-    DiscoveryModule,
-    GraphQLConnectionModule,
-    DatabaseModule.forFeature({ entities: [CustomFieldDefinition] }),
-  ],
-  providers: [
-    {
-      provide: CUSTOM_FIELD_OWNERS,
-      inject: [DiscoveryService],
-      useFactory: collectCustomFieldOwners,
-    },
-    {
-      provide: CustomFieldRootResolver,
-      inject: [CUSTOM_FIELD_OWNERS, CustomFieldService],
-      useFactory: createCustomFieldRootResolver,
-    },
-    CustomFieldOwnerResolver,
-    CustomFieldRetentionScheduler,
-    CustomFieldRetentionService,
-    CustomFieldService,
-  ],
-  exports: [CustomFieldService],
+  imports: [CustomFieldCoreModule],
+  exports: [CustomFieldCoreModule],
 })
 export class CustomFieldModule extends ConfigurableModuleClass {
   /**
@@ -54,6 +20,7 @@ export class CustomFieldModule extends ConfigurableModuleClass {
   static forFeature(owners: readonly CustomFieldOwnerClass[]): DynamicModule {
     return {
       module: CustomFieldFeatureModule,
+      imports: [CustomFieldModule],
       providers: [
         { provide: CUSTOM_FIELD_FEATURE_OWNERS, useValue: owners },
         ...owners.map(createCustomFieldResolver),

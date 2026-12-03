@@ -53,7 +53,17 @@ interface TemporaryFileUploadResponse {
 describe("StorageGraphQLModule - e2e", () => {
   let app: INestApplication;
 
+  beforeEach(() => {
+    vi.stubEnv("APP_URL", "http://storage-graphql.example");
+    vi.stubEnv(
+      "CRYPT_SECRET",
+      "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_",
+    );
+    vi.stubEnv("DATABASE_URL", "memory://");
+  });
+
   afterEach(async () => {
+    vi.unstubAllEnvs();
     await app?.close();
   });
 

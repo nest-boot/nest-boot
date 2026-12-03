@@ -19,12 +19,12 @@ export function featureProvider<Instance, Args extends unknown[]>(
   inject: NonNullable<FactoryProvider["inject"]>,
   factory: (options: AuthModuleOptions, ...args: Args) => Instance,
 ): FactoryProvider<Instance | null> & {
-  useFactory: (options: AuthModuleOptions, ...args: Args) => Instance | null;
+  useFactory: (options?: AuthModuleOptions, ...args: Args) => Instance | null;
 } {
   return {
     provide: token,
-    inject: [MODULE_OPTIONS_TOKEN, ...inject],
-    useFactory: (options: AuthModuleOptions, ...args: Args) =>
+    inject: [{ token: MODULE_OPTIONS_TOKEN, optional: true }, ...inject],
+    useFactory: (options: AuthModuleOptions = {}, ...args: Args) =>
       resolveAuthFeatures(options)[feature] ? factory(options, ...args) : null,
   };
 }

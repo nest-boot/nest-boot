@@ -5,6 +5,7 @@ import {
   Inject,
   Injectable,
   type NestMiddleware,
+  Optional,
   UnauthorizedException,
 } from "@nestjs/common";
 import type { NextFunction, Request, Response } from "express";
@@ -157,8 +158,9 @@ export class AuthMiddleware implements NestMiddleware {
    * @param authContext - Current request authentication context.
    */
   constructor(
+    @Optional()
     @Inject(MODULE_OPTIONS_TOKEN)
-    private readonly options: AuthModuleOptions,
+    private readonly options: AuthModuleOptions = {},
     private readonly sessionService: SessionService,
     private readonly apiKeyAuthenticationService: ApiKeyAuthenticationService,
     private readonly em: EntityManager,

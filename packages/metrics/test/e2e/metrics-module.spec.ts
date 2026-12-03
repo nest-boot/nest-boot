@@ -8,7 +8,10 @@ class MetricsConsumer {
   constructor(readonly registry: Registry) {}
 }
 
-@Module({ providers: [MetricsConsumer] })
+@Module({
+  imports: [MetricsModule],
+  providers: [MetricsConsumer],
+})
 class ConsumerModule {}
 
 describe("MetricsModule", () => {
@@ -58,9 +61,9 @@ describe("MetricsModule", () => {
     await moduleRef.close();
   });
 
-  it("should support static global module registration with default options", async () => {
+  it("should support static module registration with default options", async () => {
     const moduleRef = await Test.createTestingModule({
-      imports: [MetricsModule, ConsumerModule],
+      imports: [ConsumerModule],
     }).compile();
 
     const registry = moduleRef.get(Registry);
@@ -90,8 +93,14 @@ describe("MetricsModule", () => {
       })
       class SharedMetricsModule {}
 
+      @Module({
+        imports: [SharedMetricsModule],
+        providers: [MetricsConsumer],
+      })
+      class ReexportConsumerModule {}
+
       const moduleRef = await Test.createTestingModule({
-        imports: [SharedMetricsModule, ConsumerModule],
+        imports: [ReexportConsumerModule],
       }).compile();
 
       const consumer = moduleRef.get(MetricsConsumer);

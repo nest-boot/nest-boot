@@ -6,13 +6,12 @@ import {
   RequestContext,
   RequestContextModule,
 } from "@nest-boot/request-context";
-import { Global, Module } from "@nestjs/common";
+import { Module } from "@nestjs/common";
 
 import { TemporaryDirectoryService } from "./services/temporary-directory.service.js";
 import { TEMPORARY_DIRECTORY_ROOT } from "./temporary-directory.constants.js";
 
 /** Provides request-context-scoped temporary directories. */
-@Global()
 @Module({
   imports: [RequestContextModule],
   providers: [TemporaryDirectoryService],

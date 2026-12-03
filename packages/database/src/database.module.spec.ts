@@ -1,24 +1,9 @@
 import { DataloaderType, EntityManager, MikroORM } from "@mikro-orm/core";
-import { PostgreSqlDriver } from "@mikro-orm/postgresql";
-
-vi.mock("@mikro-orm/nestjs", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@mikro-orm/nestjs")>();
-  return {
-    ...actual,
-    MikroOrmModule: {
-      clearStorage: vi.fn(),
-      forMiddleware: vi.fn(),
-      forRootAsync: vi.fn(() => ({
-        module: class BaseRootModule {},
-      })),
-    },
-  };
-});
-
 import {
   getRepositoryToken,
   MikroOrmModule as BaseDatabaseModule,
 } from "@mikro-orm/nestjs";
+import { PostgreSqlDriver } from "@mikro-orm/postgresql";
 import { RequestContext } from "@nest-boot/request-context";
 import type { DynamicModule, FactoryProvider } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
@@ -29,45 +14,30 @@ import {
   MODULE_OPTIONS_TOKEN,
 } from "./database.constants.js";
 import { BASE_MODULE_OPTIONS_TOKEN } from "./database.module-definition.js";
+import { DatabaseCoreModule } from "./database-core.module.js";
+import { DatabaseFeatureRegistry } from "./database-feature.registry.js";
 import { DatabaseFeatureHostModule } from "./database-feature-host.module.js";
 import { DatabaseModule } from "./index.js";
 import type { DatabaseModuleFeatureOptions } from "./interfaces/database-module-feature-options.interface.js";
+import { resolveDatabaseOptions } from "./utils/resolve-database-options.util.js";
 
-type RootOptionsFactory = (
+/**
+ * Resolves root database options using a stubbed feature registry.
+ * @param options - Explicit database module options.
+ * @param registry - Optional feature registry double.
+ * @param registry.resolve - Resolver returning registered feature metadata.
+ * @returns Resolved MikroORM options object.
+ */
+function runResolveDatabaseOptions(
   options: Parameters<typeof DatabaseModule.forRoot>[0],
-  registry?: {
-    resolve: (
-      contextName?: string,
-    ) => Promise<Omit<DatabaseModuleFeatureOptions, "contextName">[]>;
+  registry: Pick<DatabaseFeatureRegistry, "resolve"> = {
+    resolve: () =>
+      Promise.resolve(
+        [] as Omit<DatabaseModuleFeatureOptions, "contextName">[],
+      ),
   },
-) => Promise<Record<string, unknown>>;
-
-/**
- * Returns factory that resolves root database options in the fixture.
- * @returns Factory that resolves root database options in the fixture.
- */
-function getRootOptionsFactory(): RootOptionsFactory {
-  const baseModule = vi.mocked(BaseDatabaseModule);
-  DatabaseModule.forRoot({});
-  const [rootOptions] = baseModule.forRootAsync.mock.calls.at(
-    -1,
-  ) as unknown as [{ useFactory: RootOptionsFactory }];
-
-  return (
-    options,
-    registry = {
-      resolve: () => Promise.resolve([]),
-    },
-  ) => rootOptions.useFactory(options, registry);
-}
-
-/**
- * Returns dynamic module that provides the registered options.
- * @param dynamicModule - Configured Nest dynamic module.
- * @returns Dynamic module that provides the registered options.
- */
-function getOptionsModule(dynamicModule: DynamicModule): DynamicModule {
-  return dynamicModule.imports?.[0] as DynamicModule;
+) {
+  return resolveDatabaseOptions(options, registry as DatabaseFeatureRegistry);
 }
 
 describe("DatabaseModule", () => {
@@ -80,9 +50,10 @@ describe("DatabaseModule", () => {
       autoLoadEntities: true,
     };
     const dynamicModule = DatabaseModule.forRoot(options);
+    const hostModule = dynamicModule.imports?.[0] as DynamicModule;
 
     expect(dynamicModule.module).toBe(DatabaseModule);
-    expect(getOptionsModule(dynamicModule).providers).toEqual(
+    expect(hostModule.providers).toEqual(
       expect.arrayContaining([
         {
           provide: BASE_MODULE_OPTIONS_TOKEN,
@@ -99,9 +70,10 @@ describe("DatabaseModule", () => {
     const dynamicModule = DatabaseModule.forRootAsync({
       useFactory,
     });
+    const hostModule = dynamicModule.imports?.[0] as DynamicModule;
 
     expect(dynamicModule.module).toBe(DatabaseModule);
-    expect(getOptionsModule(dynamicModule).providers).toEqual(
+    expect(hostModule.providers).toEqual(
       expect.arrayContaining([
         {
           inject: [],
@@ -120,7 +92,7 @@ describe("DatabaseModule", () => {
       const options = {
         clientUrl: "postgresql://explicit.example/explicit",
       };
-      const config = await getRootOptionsFactory()(options);
+      const config = await runResolveDatabaseOptions(options);
 
       expect(config).toMatchObject({
         clientUrl: "postgresql://explicit.example/explicit",
@@ -146,7 +118,7 @@ describe("DatabaseModule", () => {
 
   it("should use explicit runtime entities for TypeScript discovery", async () => {
     await expect(
-      getRootOptionsFactory()({
+      runResolveDatabaseOptions({
         dbName: "memory://",
         entities: [TestEntity],
       }),
@@ -186,7 +158,7 @@ describe("DatabaseModule", () => {
   ])(
     "should apply metadata cache defaults to $input",
     async ({ input, expected }) => {
-      const config = await getRootOptionsFactory()({
+      const config = await runResolveDatabaseOptions({
         dbName: "memory://",
         metadataCache: input,
       });
@@ -217,7 +189,7 @@ describe("DatabaseModule", () => {
   ])(
     "should apply schema generator defaults to $input",
     async ({ input, expected }) => {
-      const config = await getRootOptionsFactory()({
+      const config = await runResolveDatabaseOptions({
         dbName: "memory://",
         schemaGenerator: input,
       });
@@ -233,7 +205,7 @@ describe("DatabaseModule", () => {
 
     try {
       await expect(
-        getRootOptionsFactory()({
+        runResolveDatabaseOptions({
           debug: true,
           driver: PostgreSqlDriver,
         }),
@@ -279,6 +251,8 @@ describe("DatabaseModule", () => {
       DatabaseFeatureHostModule,
     );
     expect(syncFeature.module).not.toBe(asyncFeature.module);
+    expect(syncFeature.imports).toEqual([DatabaseModule]);
+    expect(asyncFeature.imports).toEqual([DatabaseModule]);
     expect(syncFeature.providers).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ provide: DATABASE_FEATURE_REGISTRATION }),
@@ -295,7 +269,9 @@ describe("DatabaseModule", () => {
   it("should register request context middleware that forks the entity manager", async () => {
     const forkedEm = {} as EntityManager;
     const fork = vi.fn(() => forkedEm);
+    const close = vi.fn();
     const orm = {
+      close,
       em: {
         fork,
       },
@@ -305,7 +281,7 @@ describe("DatabaseModule", () => {
       .mockImplementation(() => undefined);
     const moduleRef = await Test.createTestingModule({
       providers: [
-        DatabaseModule,
+        DatabaseCoreModule,
         { provide: MODULE_OPTIONS_TOKEN, useValue: {} },
         {
           provide: MikroORM,
@@ -313,7 +289,7 @@ describe("DatabaseModule", () => {
         },
       ],
     }).compile();
-    const module = moduleRef.get(DatabaseModule);
+    const module = moduleRef.get(DatabaseCoreModule);
 
     module.onModuleInit();
 
@@ -336,10 +312,15 @@ describe("DatabaseModule", () => {
       useContext: true,
     });
     expect(ctx.set).toHaveBeenCalledWith(EntityManager, forkedEm);
+
+    await moduleRef.close();
   });
 
   it("should provide empty options when base options are missing", () => {
-    const providers = Reflect.getMetadata("providers", DatabaseModule) as any[];
+    const providers = Reflect.getMetadata(
+      "providers",
+      DatabaseCoreModule,
+    ) as any[];
     const optionsProvider = providers.find(
       (provider) => provider.provide === MODULE_OPTIONS_TOKEN,
     );
@@ -356,7 +337,7 @@ describe("DatabaseModule", () => {
 
   it("keeps the session factory out of upstream ORM options", async () => {
     const session = vi.fn(() => ({ role: "anonymous" }));
-    const config = await getRootOptionsFactory()({
+    const config = await runResolveDatabaseOptions({
       dbName: "memory://",
       session,
     });
@@ -373,7 +354,7 @@ describe("DatabaseModule", () => {
         "app.workspace.id": RequestContext.get<string>("workspace") ?? "",
       },
     }));
-    new DatabaseModule(orm, { session }).onModuleInit();
+    new DatabaseCoreModule(orm, { session }).onModuleInit();
     expect(session).not.toHaveBeenCalled();
 
     for (const workspace of ["1", "2"]) {
@@ -394,7 +375,7 @@ describe("DatabaseModule", () => {
 
   it("supports an undefined session result", async () => {
     const fork = vi.fn(() => ({}) as EntityManager);
-    new DatabaseModule({ em: { fork } } as unknown as MikroORM, {
+    new DatabaseCoreModule({ em: { fork } } as unknown as MikroORM, {
       session: () => undefined,
     }).onModuleInit();
     await RequestContext.run(
@@ -407,7 +388,7 @@ describe("DatabaseModule", () => {
   it("stops the request when the session factory fails", async () => {
     const fork = vi.fn();
     const next = vi.fn();
-    new DatabaseModule({ em: { fork } } as unknown as MikroORM, {
+    new DatabaseCoreModule({ em: { fork } } as unknown as MikroORM, {
       session: () => {
         throw new Error("invalid database session");
       },

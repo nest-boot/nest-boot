@@ -1,9 +1,9 @@
 import { handleChatStream } from '@mastra/ai-sdk';
 import { Mastra } from '@mastra/core/mastra';
 import { createSkill } from '@mastra/core/skills';
+import { ConfigService } from '@nest-boot/config';
 import { BaseAgent } from '@nest-boot/mastra';
 import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { createUIMessageStream } from 'ai';
 import { v7 as uuidv7 } from 'uuid';
 

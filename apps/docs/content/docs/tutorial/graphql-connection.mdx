@@ -10,14 +10,14 @@ The `@nest-boot/graphql-connection` module provides cursor-based pagination for 
 Requires MikroORM 7.2 or later. Cursor pagination follows the database platform's native null ordering, including when traversing nullable sort fields in either direction.
 
 ```bash
-npm install @nest-boot/graphql-connection @nest-boot/graphql @nest-boot/database @mikro-orm/core@^7.2.0 @mikro-orm/sql@^7.2.0 @mikro-orm/decorators@^7.2.0
+npm install @nest-boot/graphql-connection @nest-boot/graphql @nest-boot/database @nest-boot/request-context @mikro-orm/core@^7.2.0 @mikro-orm/sql@^7.2.0 @mikro-orm/decorators@^7.2.0 zod
 # or
-pnpm add @nest-boot/graphql-connection @nest-boot/graphql @nest-boot/database @mikro-orm/core@^7.2.0 @mikro-orm/sql@^7.2.0 @mikro-orm/decorators@^7.2.0
+pnpm add @nest-boot/graphql-connection @nest-boot/graphql @nest-boot/database @nest-boot/request-context @mikro-orm/core@^7.2.0 @mikro-orm/sql@^7.2.0 @mikro-orm/decorators@^7.2.0 zod
 ```
 
 ## Basic Usage
 
-Import the global module once so Nest can provide `ConnectionManager`:
+Import `GraphQLConnectionModule` in each feature module whose resolvers or services inject `ConnectionManager`:
 
 ```typescript
 import { GraphQLConnectionModule } from "@nest-boot/graphql-connection";
@@ -25,8 +25,9 @@ import { Module } from "@nestjs/common";
 
 @Module({
   imports: [GraphQLConnectionModule],
+  providers: [UserResolver],
 })
-export class AppModule {}
+export class UserModule {}
 ```
 
 ### Building Connection Types

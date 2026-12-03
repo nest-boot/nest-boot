@@ -197,14 +197,17 @@ describe("MetricsModule HTTP integration", () => {
                 decorators,
               }),
           })
-        : {
-            ...MetricsModule.forRoot({
+        : (() => {
+            const configured = MetricsModule.forRoot({
               prefix: "custom_sync_",
               path: "/internal/metrics",
               decorators,
-            }),
-            imports: [ScrapeAuthModule],
-          };
+            });
+            return {
+              ...configured,
+              imports: [...(configured.imports ?? []), ScrapeAuthModule],
+            };
+          })();
 
       const moduleRef = await Test.createTestingModule({
         imports: [metricsModule],

@@ -10,6 +10,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from "@nestjs/common";
 
 import { SystemAccountService } from "../../admin/services/system-account.service.js";
@@ -41,7 +42,9 @@ import { ApiKeyService } from "./api-key.service.js";
 export class SystemApiKeyService {
   constructor(
     private readonly em: EntityManager,
-    @Inject(MODULE_OPTIONS_TOKEN) private readonly options: AuthModuleOptions,
+    @Optional()
+    @Inject(MODULE_OPTIONS_TOKEN)
+    private readonly options: AuthModuleOptions = {},
     private readonly apiKeyService: ApiKeyService,
     private readonly systemAccountService: SystemAccountService,
   ) {}

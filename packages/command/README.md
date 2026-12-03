@@ -77,7 +77,7 @@ Use `CommandFactory.run(AppModule, { args })` for programmatic command execution
 
 After publication, `npm install -g @nest-boot/command` provides a global `nb` executable. Run it from the application directory; the project still installs this package and its peers and provides its own CLI entry and module registration.
 
-The repository example is runnable with `pnpm --filter @nest-boot/example-server command greet Alice --loud` after configuring its services and applying database migrations.
+The repository example is runnable with `pnpm --filter @nest-boot/example-server command --help` after configuring its services and applying database migrations.
 
 Unit tests live beside the source and run with `pnpm --filter @nest-boot/command test:unit`. CLI e2e tests live under `test/e2e/` and run with `pnpm --filter @nest-boot/command test:e2e` after building the package. `pnpm --filter @nest-boot/command test:cov` runs all projects with V8 subprocess coverage (`autoAttachSubprocess: true`) into `coverage`.
 

@@ -13,7 +13,7 @@ pnpm add @nest-boot/queue @nest-boot/command @nest-boot/request-context bullmq z
 
 ## Define and inject a queue
 
-`@Queue()` derives a fixed Redis name by removing the trailing `Queue` and converting the class name to kebab-case: `EmailQueue` becomes `email`, and `JobQueue` becomes `job`. An explicit `@Queue("email")` overrides the generated name. Pass Redis settings and default job options to `super(options)`. Omit the constructor when the defaults are sufficient. `BaseQueue` reads `REDIS_URL` unless `connection` is supplied explicitly.
+`@Queue()` derives a fixed Redis name by removing the trailing `Queue` and converting the class name to kebab-case: `EmailQueue` becomes `email`, and `JobQueue` becomes `job`. An explicit `@Queue("email")` overrides the generated name. Pass Redis settings and default job options to `super(options)`. Omit the constructor when the defaults are sufficient. `BaseQueue` reads `REDIS_URL` unless `connection` is supplied explicitly, and falls back to the `QUEUE_PREFIX` environment variable (trimmed when non-empty) when `options.prefix` is omitted in `super(options)`.
 
 ```ts
 import { BaseQueue, Queue } from "@nest-boot/queue";
@@ -39,7 +39,7 @@ export class EmailQueue extends BaseQueue {
 export type EmailData = z.input<EmailQueue["jobSchemas"]["send"]["data"]>;
 ```
 
-Import `QueueModule` once in the application module tree and register each queue class as a provider. Its infrastructure providers are global. Redis queue operation does not require database, GraphQL, auth or schedule modules.
+Import `QueueModule` once in `AppModule` so `QueueManager` discovers all singleton `BaseQueue` and `BaseProcessor` providers across the application. Feature modules that only define or export a `BaseQueue` subclass or `BaseProcessor` do not need to import `QueueModule` themselves; import `QueueModule` directly in any module whose providers inject `QueueManager` or `QueueHealthIndicator`. Redis queue operation does not require database, GraphQL, auth or schedule modules.
 
 ```ts
 import { QueueModule } from "@nest-boot/queue";
@@ -56,11 +56,15 @@ export class EmailService {
 }
 
 @Module({
-  imports: [QueueModule],
   providers: [EmailQueue, EmailService],
   exports: [EmailQueue],
 })
 export class EmailModule {}
+
+@Module({
+  imports: [QueueModule, EmailModule],
+})
+export class AppModule {}
 ```
 
 No `registerQueue()` or `@InjectQueue()` is needed. Queue classes inherit BullMQ methods and may add business methods. Keep queue providers singleton and names unique within an application. Every concrete queue class declares its own `@Queue(name)`. Export and reuse the queue provider wherever it is consumed. Nest closes the queue during shutdown.
@@ -131,7 +135,7 @@ pnpm exec nb queue start --queue email --queue report-queue
 
 Omit `--queue` to start all consumers. With `--queue`, only matching Processors run; the same filter applies to `job`. To run business processing and history synchronization together, select both names, for example `--queue email --queue job`. Registered queues without a Processor do not match; if the filter matches no consumers, the command reports an error without creating Workers. Unknown names fail before transports are created. Queue providers remain injectable in HTTP, REPL and ordinary commands. Scheduled handlers register during application startup; the schedule Worker starts when selected. SIGINT and SIGTERM drain active work before closing dependencies. `queue start` is the only command in the `queue` group.
 
-Programmatic applications inject `QueueManager` and call `await manager.start(["email"])` after initialization. Every selected transport becomes ready before consumers run. `manager.waitForStop()` rejects on fatal consumer loop failures.
+Programmatic applications import `QueueModule`, inject `QueueManager`, and call `await manager.start(["email"])` after initialization. Every selected transport becomes ready before consumers run. `manager.waitForStop()` rejects on fatal consumer loop failures.
 
 ### Singleton processors and request context
 
@@ -154,11 +158,12 @@ Do not inject `JOB_REF` into a singleton constructor or capture its context ther
 
 ## Runtime queue configuration
 
-Inject application configuration through normal Nest dependencies and pass the resulting options to `super()`. The name remains fixed in `@Queue(name)`.
+Inject application configuration through normal Nest dependencies (importing `ConfigModule` in the module that provides the queue) and pass the resulting options to `super()`. The name remains fixed in `@Queue(name)`.
 
 ```ts
+import { ConfigModule, ConfigService } from "@nest-boot/config";
 import { BaseQueue, Queue } from "@nest-boot/queue";
-import { ConfigService } from "@nestjs/config";
+import { Module } from "@nestjs/common";
 
 @Queue("email")
 export class EmailQueue extends BaseQueue {
@@ -171,13 +176,20 @@ export class EmailQueue extends BaseQueue {
     });
   }
 }
+
+@Module({
+  imports: [ConfigModule],
+  providers: [EmailQueue],
+  exports: [EmailQueue],
+})
+export class EmailModule {}
 ```
 
 For asynchronous settings, register an asynchronous factory provider and inject its result. Nest waits for it before creating the queue. Queue classes use ordinary Nest construction with no hidden arguments or construction context. Tests and custom factories may also instantiate them directly with `new`.
 
 ## Redis storage and event synchronization
 
-Queues use BullMQ's Redis backend. `BaseQueue` reads `REDIS_URL`; explicit constructor `connection` options override it. The `prefix` option selects the Redis namespace and is inherited by workers and internal event readers. Queue state stays in Redis, and `queue:migrate` is no longer registered. Standard application migrations manage Job history.
+Queues use BullMQ's Redis backend. `BaseQueue` reads `REDIS_URL` unless overridden by `options.connection`, and falls back to `QUEUE_PREFIX` when `options.prefix` is omitted. The resolved `prefix` selects the Redis namespace and is inherited by workers and internal event readers. Queue state stays in Redis, and `queue:migrate` is no longer registered. Standard application migrations manage Job history.
 
 Each registered Queue has a QueueEvents reader, started automatically in HTTP, REPL and producer-only applications. `processor.worker` is a read-only getter available after `QueueManager.start()`, and `queue.queueEvents` is a read-only getter available after application bootstrap. Creation and shutdown are managed internally through Symbol references; processors provide no event subscription wrappers. It reads the queue’s `<prefix>:<queue>:events` stream. Only the optional QueueApiModule forwards snapshots to its `job` queue; QueueModule alone does not submit database snapshots. The source stream ID is passed unchanged from the callback's second argument.
 
@@ -185,24 +197,32 @@ When QueueApiModule is imported, `job` uses BullMQ deduplication with the qualif
 
 ## Database history and GraphQL
 
-Database records and GraphQL queries are optional and provided by `@nest-boot/queue-api`. Install it with its Database, GraphQL, GraphQL Connection and Auth peer dependencies, configure those global modules in the application, then import `QueueApiModule` (or call `QueueApiModule.forRoot({ decorators })` / `QueueApiModule.forRootAsync(...)` to attach class decorators to `JobResolver`). Queue-api does not depend on schedule. Configure the global `DatabaseModule` once in the application and register `JobEntity`. Queue-api injects that global `EntityManager` without importing or registering `DatabaseModule` again. API applications configure `GraphQLModule`; CLI entry points use the same global database configuration.
+Database records and GraphQL queries are optional and provided by `@nest-boot/queue-api`. Install it with its Database, GraphQL, GraphQL Connection and Auth peer dependencies. `QueueApiModule` imports `QueueModule`, `AuthModule`, `GraphQLConnectionModule`, `RequestContextModule`, `DatabaseModule`, and `DatabaseModule.forFeature({ entities: [Job] })` internally, so applications only configure root module options in `AppModule` as needed and import `QueueApiModule` (or call `QueueApiModule.forRoot({ decorators })` / `QueueApiModule.forRootAsync(...)` to attach class decorators to `JobResolver`; import `QueueApiModule` directly in any module whose providers inject `JobService`). Queue-api does not depend on schedule. API applications also import `GraphQLModule`; CLI entry points share the same root configuration.
 
-Register `JobEntity` as a normal entity with `@nest-boot/database`, using the same entity list at runtime and in the MikroORM CLI. Standard application migrations manage the table and its indexes; Job history has no RLS policy. Table names, column names and schema follow ORM defaults. Queues automatically read `REDIS_URL`; an explicit `connection` takes precedence.
+Because `QueueApiModule` registers the `Job` entity via `DatabaseModule.forFeature({ entities: [Job] })`, `DatabaseModule.forRoot(...)` does not need `entities: [JobEntity]`. Standard application migrations manage the `job` table and its indexes; Job history has no RLS policy. Table names, column names and schema follow ORM defaults. Queues automatically read `REDIS_URL` and `QUEUE_PREFIX`; explicit constructor options take precedence.
 
 ```ts
 import { PostgreSqlDriver } from "@mikro-orm/postgresql";
+import { AuthModule } from "@nest-boot/auth";
 import { DatabaseModule } from "@nest-boot/database";
-import { QueueModule } from "@nest-boot/queue";
-import { JobEntity, QueueApiModule } from "@nest-boot/queue-api";
+import { GraphQLModule } from "@nest-boot/graphql";
+import { QueueApiModule } from "@nest-boot/queue-api";
+import { Module } from "@nestjs/common";
 
-const database = DatabaseModule.forRoot({
-  driver: PostgreSqlDriver,
-  clientUrl: process.env.DATABASE_URL,
-  entities: [JobEntity],
-});
-// Import QueueModule in the application; configure individual queues in their constructors.
-const queues = QueueModule;
-const jobApi = QueueApiModule;
+@Module({
+  imports: [
+    DatabaseModule.forRoot({
+      driver: PostgreSqlDriver,
+      clientUrl: process.env.DATABASE_URL,
+    }),
+    AuthModule.forRoot({
+      // ...auth options
+    }),
+    GraphQLModule,
+    QueueApiModule,
+  ],
+})
+export class AppModule {}
 ```
 
 `JobQueue` and `JobProcessor` belong to queue-api and use the standard `@Queue()` / `@Processor(JobQueue)` lifecycle. QueueManager discovers queues once and creates their native event readers. JobService subscribes before readers start and provides history queries and event forwarding. On shutdown, it drains source Workers, closes source readers and flushes pending snapshots, then drains the Job Worker. The sync schema rejects invalid states, timestamps and metadata before enqueueing. The `job` queue participates in normal queue filters and health checks. Without QueueApiModule, no `job` queue is registered and no database snapshots are submitted.

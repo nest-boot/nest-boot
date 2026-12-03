@@ -26,9 +26,7 @@ the Services.
 
 ```typescript
 import { AuthModule } from "@nest-boot/auth";
-import { HashModule } from "@nest-boot/hash";
-import { MailerModule } from "@nest-boot/mailer";
-import { Global, Module } from "@nestjs/common";
+import { Module } from "@nestjs/common";
 
 export const AuthDynamicModule = AuthModule.forRoot({
   emailAndPassword: {
@@ -40,17 +38,16 @@ export const AuthDynamicModule = AuthModule.forRoot({
   },
 });
 
-@Global()
 @Module({
-  imports: [HashModule, MailerModule, AuthDynamicModule],
+  imports: [AuthDynamicModule],
 })
-export class CommonModule {}
+export class AppModule {}
 ```
 
-The module automatically:
+Import `AuthModule` directly in any feature module whose services or resolvers inject auth providers. The module automatically:
 
 - creates the internal Better Auth instance with the MikroORM adapter;
-- hashes credential passwords through the global `HashModule`;
+- hashes credential passwords through `HashModule`;
 - sends built-in verification and password-reset messages through `MailerModule`;
 - mounts authentication endpoints at `/auth`, following the NestJS global prefix;
 - resolves sessions, workspaces, members, and API keys into `RequestContext`;

@@ -5,6 +5,7 @@ import {
   HealthIndicatorService,
 } from "@nest-boot/health-check";
 import { Injectable, type OnModuleInit, Optional } from "@nestjs/common";
+import { ModuleRef } from "@nestjs/core";
 
 /** Checks the existing ORM connection and automatically registers database health. */
 @Injectable()
@@ -16,15 +17,18 @@ export class DatabaseHealthIndicator implements OnModuleInit {
    * Creates the automatically registered database indicator.
    * @param orm - Existing ORM instance
    * @param healthCheckRegistry - Optional application health check registry
+   * @param moduleRef - Optional Nest module reference for non-global registry lookup
    */
   constructor(
     private readonly orm: MikroORM,
     @Optional() private readonly healthCheckRegistry?: HealthCheckRegistry,
+    @Optional() private readonly moduleRef?: ModuleRef,
   ) {}
 
   /** Initializes the existing lazy connection and registers its deferred health check. */
   async onModuleInit(): Promise<void> {
-    if (!this.healthCheckRegistry) {
+    const registry = this.resolveRegistry();
+    if (!registry) {
       return;
     }
 
@@ -33,7 +37,18 @@ export class DatabaseHealthIndicator implements OnModuleInit {
     // probes only report readiness and never initialize or reconnect the ORM.
     await connection.ensureConnection();
 
-    this.healthCheckRegistry.register(() => this.pingCheck());
+    registry.register(() => this.pingCheck());
+  }
+
+  private resolveRegistry(): HealthCheckRegistry | undefined {
+    if (this.healthCheckRegistry) {
+      return this.healthCheckRegistry;
+    }
+    try {
+      return this.moduleRef?.get(HealthCheckRegistry, { strict: false });
+    } catch {
+      return undefined;
+    }
   }
 
   /**

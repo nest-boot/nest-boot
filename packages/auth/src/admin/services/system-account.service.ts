@@ -14,6 +14,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from "@nestjs/common";
 
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
@@ -38,7 +39,9 @@ import { assertSystemAccountAdministrator } from "../utils/assert-system-account
 export class SystemAccountService {
   constructor(
     private readonly em: EntityManager,
-    @Inject(MODULE_OPTIONS_TOKEN) private readonly options: AuthModuleOptions,
+    @Optional()
+    @Inject(MODULE_OPTIONS_TOKEN)
+    private readonly options: AuthModuleOptions = {},
   ) {}
 
   /**

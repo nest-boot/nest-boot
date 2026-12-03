@@ -42,7 +42,7 @@ export class I18nMiddleware implements NestMiddleware {
     @Inject(I18N)
     private readonly i18nInstance: i18n = i18next,
   ) {
-    this.handler = middleware.handle(this.i18nInstance as any, options);
+    this.handler = middleware.handle(this.i18nInstance, options);
   }
 
   /**

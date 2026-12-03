@@ -11,6 +11,7 @@ import type { Request } from "express";
 
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
 import { ApiKeyAuthenticationService } from "../../src/api-key/services/api-key-authentication.service.js";
+import { AuthCoreModule } from "../../src/auth-core.module.js";
 import { mikroOrmAdapter } from "../../src/core/adapters/utils/mikro-orm-adapter.util.js";
 import {
   AUTH_TOKEN,
@@ -22,7 +23,6 @@ import { entities, workspaceEntities } from "../../src/index.js";
 import {
   Account,
   AuthMiddleware,
-  AuthModule,
   type AuthModuleOptions,
   AuthService,
   can,
@@ -297,7 +297,7 @@ describe("Auth services and native RLS boundaries", () => {
       };
       const providers = Reflect.getMetadata(
         "providers",
-        AuthModule,
+        AuthCoreModule,
       ) as FactoryProvider<ResetBackend>[];
       const factory = providers.find(
         (provider) => provider.provide === AUTH_TOKEN,
@@ -423,7 +423,7 @@ describe("Auth services and native RLS boundaries", () => {
       const admin = orm.em.fork();
       const em = orm.em.fork({ session: { role: "anonymous" } });
       const factory = (
-        Reflect.getMetadata("providers", AuthModule) as FactoryProvider[]
+        Reflect.getMetadata("providers", AuthCoreModule) as FactoryProvider[]
       ).find((provider) => provider.provide === AUTH_TOKEN);
       assert(factory);
       const backend = factory.useFactory(

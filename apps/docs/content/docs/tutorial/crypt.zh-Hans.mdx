@@ -16,10 +16,11 @@ pnpm add @nest-boot/crypt
 设置 `CRYPT_SECRET` 或 `APP_SECRET` 后导入 `CryptModule`，也可以显式注册：
 
 ```typescript
+import { ConfigModule, ConfigService } from "@nest-boot/config";
 import { CryptModule } from "@nest-boot/crypt";
-import { ConfigService } from "@nestjs/config";
 
 const CryptDynamicModule = CryptModule.forRootAsync({
+  imports: [ConfigModule],
   inject: [ConfigService],
   useFactory: (configService: ConfigService) => ({
     secret: configService.getOrThrow("CRYPT_SECRET"),
@@ -36,8 +37,8 @@ node --input-type=module -e "import { randomBytes } from 'node:crypto'; console.
 ## 用法
 
 ```typescript
-import { CryptService } from "@nest-boot/crypt";
-import { Injectable } from "@nestjs/common";
+import { CryptModule, CryptService } from "@nest-boot/crypt";
+import { Injectable, Module } from "@nestjs/common";
 
 @Injectable()
 export class SecretService {
@@ -51,6 +52,13 @@ export class SecretService {
     return await this.cryptService.decrypt(encrypted);
   }
 }
+
+@Module({
+  imports: [CryptModule],
+  providers: [SecretService],
+  exports: [SecretService],
+})
+export class SecretModule {}
 ```
 
 两个操作都是异步的。`encrypt()` 返回五段式紧凑 JWE 字符串，`decrypt()` 接收该序列化值。

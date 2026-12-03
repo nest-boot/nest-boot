@@ -20,7 +20,7 @@ export const configurableModule: TSESLint.RuleModule<
     schema: [],
     messages: {
       builder:
-        'Export ConfigurableModuleClass from new ConfigurableModuleBuilder().setClassMethodName("forRoot").build().',
+        'Export ConfigurableModuleClass from new ConfigurableModuleBuilder().setClassMethodName("forRoot").build() imported from "@nest-boot/common".',
       definitionOnly:
         "Keep only the exported builder result in this file. Move independent constants to {{constants}}.",
       base: "Extend ConfigurableModuleClass from {{definition}} to define {{method}}.",
@@ -83,7 +83,7 @@ export const configurableModule: TSESLint.RuleModule<
             importedReferenceName(
               receiver.callee,
               sourceCode,
-              "@nestjs/common",
+              "@nest-boot/common",
             ) === "ConfigurableModuleBuilder"
           ) {
             builderDeclarations.add(node);

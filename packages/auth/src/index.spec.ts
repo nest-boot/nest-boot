@@ -6,6 +6,7 @@ import { WorkspaceApiKey } from "./api-key/objects/workspace-api-key.object.js";
 import { UserApiKeyService } from "./api-key/services/user-api-key.service.js";
 import { WorkspaceApiKeyService } from "./api-key/services/workspace-api-key.service.js";
 import { AuthModule } from "./auth.module.js";
+import { AuthCoreModule } from "./auth-core.module.js";
 import { AuthAbility } from "./common/auth.ability.js";
 import { Can } from "./common/decorators/can.decorator.js";
 import { authorize } from "./common/utils/authorize.util.js";
@@ -174,10 +175,13 @@ describe("public API", () => {
   });
   it("registers and exports AccountService through AuthModule", () => {
     expect(publicApi.AccountService).toBe(AccountService);
-    expect(Reflect.getMetadata("providers", AuthModule)).toContain(
+    expect(Reflect.getMetadata("exports", AuthModule)).toContain(
+      AuthCoreModule,
+    );
+    expect(Reflect.getMetadata("providers", AuthCoreModule)).toContain(
       AccountService,
     );
-    expect(Reflect.getMetadata("exports", AuthModule)).toContain(
+    expect(Reflect.getMetadata("exports", AuthCoreModule)).toContain(
       AccountService,
     );
   });

@@ -1,5 +1,6 @@
 import type { BaseContext, GraphQLRequestContext } from "@apollo/server";
 import { RedisModule } from "@nest-boot/redis";
+import { Module } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { Redis } from "ioredis";
 
@@ -152,5 +153,34 @@ describe("GraphQLRateLimitModule", () => {
 
     expect(moduleRef.get(GraphQLRateLimitDriver)).toBe(customDriver);
     await moduleRef.close();
+  });
+
+  it("ignores private Redis providers in unrelated feature modules", async () => {
+    delete process.env.REDIS_URL;
+    const privateRedis = {
+      defineCommand: vi.fn(),
+      quit: vi.fn(),
+    };
+
+    @Module({
+      providers: [{ provide: Redis, useValue: privateRedis }],
+    })
+    class PrivateRedisFeatureModule {}
+
+    const moduleRef = await Test.createTestingModule({
+      imports: [PrivateRedisFeatureModule, GraphQLRateLimitModule],
+    })
+      .overrideProvider(GraphQLRateLimitPlugin)
+      .useValue({})
+      .compile();
+
+    try {
+      expect(moduleRef.get(GraphQLRateLimitDriver)).toBeInstanceOf(
+        MemoryGraphQLRateLimitDriver,
+      );
+      expect(privateRedis.defineCommand).not.toHaveBeenCalled();
+    } finally {
+      await moduleRef.close();
+    }
   });
 });

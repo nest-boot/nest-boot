@@ -1,6 +1,10 @@
 # @nest-boot/common
 
-Shared NestJS decorators, metadata constants, and dynamic controller helpers used across Nest Boot packages.
+Shared NestJS decorators, metadata constants, configurable module builder, and dynamic controller helpers used across Nest Boot packages.
+
+## `ConfigurableModuleBuilder`
+
+`ConfigurableModuleBuilder` extends Nest's `ConfigurableModuleBuilder` so `forRoot(options)` / `forRootAsync(options)` configures module options at most once per application while direct module imports (`imports: [XxxModule]`) share the same singleton `XxxCoreModule` providers.
 
 ## `@Public()`
 

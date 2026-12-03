@@ -92,6 +92,7 @@
   },
   "dependencies": {
     "@nest-boot/common": "workspace:^",
+    "@nest-boot/config": "workspace:^",
     "jose": "^6.2.12"
   }
 }

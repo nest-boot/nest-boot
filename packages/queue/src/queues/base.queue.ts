@@ -35,8 +35,13 @@ export abstract class BaseQueue
    */
   constructor(options: QueueOptions = {}) {
     const name = getQueueName(new.target);
+    const envPrefix = process.env.QUEUE_PREFIX?.trim();
+    const prefix =
+      options.prefix ??
+      (envPrefix !== undefined && envPrefix !== "" ? envPrefix : undefined);
     super(name, {
       ...options,
+      ...(prefix !== undefined ? { prefix } : {}),
       connection: options.connection ?? getRedisConfig(),
     });
   }

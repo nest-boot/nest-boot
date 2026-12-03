@@ -13,7 +13,7 @@ pnpm add @nest-boot/hash
 
 ## 模块注册
 
-设置 `HASH_SECRET` 或 `APP_SECRET`，然后只导入一次全局模块：
+设置 `HASH_SECRET` 或 `APP_SECRET`，在 `AppModule` 以及需要注入 `HashService` 的功能模块中导入 `HashModule`：
 
 ```typescript
 import { HashModule } from "@nest-boot/hash";
@@ -42,8 +42,8 @@ node --input-type=module -e "import { randomBytes } from 'node:crypto'; console.
 ## 用法
 
 ```typescript
-import { HashService } from "@nest-boot/hash";
-import { Injectable } from "@nestjs/common";
+import { HashModule, HashService } from "@nest-boot/hash";
+import { Injectable, Module } from "@nestjs/common";
 
 @Injectable()
 export class AuthService {
@@ -57,6 +57,12 @@ export class AuthService {
     return this.hashService.verify(hash, password);
   }
 }
+
+@Module({
+  imports: [HashModule],
+  providers: [AuthService],
+})
+export class AuthFeatureModule {}
 ```
 
 `verify()` 始终先接收已存储的哈希，再接收明文值。模块还提供同步的 `hashSync()` 和 `verifySync()`。

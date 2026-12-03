@@ -1,3 +1,4 @@
+export { ConfigurableModuleBuilder } from "./configurable-module.builder.js";
 export * from "./constants/public.constants.js";
 export * from "./decorators/public.decorator.js";
 export * from "./interfaces/dynamic-controller.interface.js";

@@ -37,8 +37,9 @@ SMTP_PASSWORD=password
 SMTP_FROM="Example <no-reply@example.com>"
 ```
 
-Import `MailerModule` once. It is global, so feature modules can inject
-`Mailer` without importing it again.
+Import `MailerModule` in `AppModule`, and import `MailerModule` directly in any
+feature module whose providers inject `Mailer` to share the singleton transport
+instance.
 
 ```typescript
 import { Module } from "@nestjs/common";
@@ -58,8 +59,8 @@ can be overridden by `sendMail({ from })`.
 ## Sending Emails
 
 ```typescript
-import { Injectable } from "@nestjs/common";
-import { Mailer } from "@nest-boot/mailer";
+import { Mailer, MailerModule } from "@nest-boot/mailer";
+import { Injectable, Module } from "@nestjs/common";
 
 @Injectable()
 export class NotificationService {
@@ -73,6 +74,12 @@ export class NotificationService {
     });
   }
 }
+
+@Module({
+  imports: [MailerModule],
+  providers: [NotificationService],
+})
+export class NotificationModule {}
 ```
 
 ## SMTP health checks
