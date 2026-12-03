@@ -313,6 +313,7 @@ jobs:
         # Keep PostgreSQL, PGlite and the compiler fixtures from competing for the runner's CPUs during coverage.
         run: pnpm --filter @nest-boot/example-server test:cov --maxWorkers=1
         env:
+          E2E_SKIP_BUILD: "1"
           SERVER_E2E_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
           SERVER_E2E_REDIS_URL: redis://localhost:6379
           SERVER_E2E_MAILPIT_URL: http://127.0.0.1:38025

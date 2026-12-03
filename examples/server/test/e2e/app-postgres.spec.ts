@@ -269,10 +269,12 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     migrationOrm = await adminOrm(databaseUrl);
     await applyMigrations(migrationOrm);
 
-    await execFileAsync('pnpm', ['build'], {
-      cwd: process.cwd(),
-      env: process.env,
-    });
+    if (!['1', 'true'].includes(process.env.E2E_SKIP_BUILD ?? '')) {
+      await execFileAsync('pnpm', ['build'], {
+        cwd: process.cwd(),
+        env: process.env,
+      });
+    }
 
     const port = await getFreePort();
     process.env.PORT = String(port);

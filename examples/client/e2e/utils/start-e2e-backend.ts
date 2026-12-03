@@ -61,6 +61,7 @@ function createServerEnv(): NodeJS.ProcessEnv {
 
   env.NODE_ENV = "testing";
   env.EXAMPLE_BROWSER_E2E = "true";
+  env.QUEUE_PREFIX = databaseName;
   env.SCHEDULE_QUEUE_PREFIX = databaseName;
   env.S3_BUCKET ??= "default";
   env.S3_REGION ??= "us-east-1";

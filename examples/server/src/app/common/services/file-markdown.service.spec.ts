@@ -26,6 +26,7 @@ let files: FileService;
 let service: FileMarkdownService;
 
 beforeAll(async () => {
+  vi.stubEnv('APP_URL', 'http://localhost');
   vi.stubEnv('APP_SECRET', randomBytes(32).toString('base64url'));
   moduleRef = await Test.createTestingModule({
     imports: [
@@ -44,7 +45,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   vi.unstubAllEnvs();
-  await moduleRef.close();
+  await moduleRef?.close();
 });
 
 beforeEach(() => {
