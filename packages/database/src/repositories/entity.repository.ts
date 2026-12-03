@@ -3,14 +3,13 @@ import {
   type EntityManager,
   type EntityMetadata,
   type FilterQuery,
-  type FindOneOptions,
   type FindOneOrFailOptions,
   type IndexFilterQuery,
   type Loaded,
   type PopulatePath,
   QueryOrder,
   type QueryOrderMap,
-  Reference,
+  type Reference,
   wrap,
 } from "@mikro-orm/core";
 import { SqlEntityRepository } from "@mikro-orm/sql";
@@ -20,6 +19,7 @@ import { upperFirst } from "lodash-es";
 
 import { BaseEntity } from "../entities/base.entity.js";
 import type { ChunkByIdOptions } from "../types/chunk-by-id-options.type.js";
+import type { IdOrEntity } from "../types/id-or-entity.type.js";
 
 /**
  * Generic custom MikroORM SQL repository for {@link BaseEntity} subclasses with
@@ -32,7 +32,10 @@ export class EntityRepository<
   static readonly #uuidPattern =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-  readonly #findOneLoaders = new WeakMap<
+  static readonly #defaultFailHandler = (entityName: string): Error =>
+    new NotFoundException(`${upperFirst(entityName)} not found`);
+
+  readonly #loaders = new WeakMap<
     EntityManager,
     Map<string | undefined, DataLoader<string, Loaded<Entity> | null>>
   >();
@@ -44,33 +47,6 @@ export class EntityRepository<
         this.entityName.prototype instanceof BaseEntity) &&
       (!meta || (meta.primaryKeys.length === 1 && meta.primaryKeys[0] === "id"))
     );
-  }
-
-  #extractUuidId(where: unknown): string | undefined {
-    let rawId: unknown;
-    if (typeof where === "string") {
-      rawId = where;
-    } else if (Reference.isReference(where)) {
-      const unwrapped = where.unwrap();
-      rawId =
-        (
-          wrap(unwrapped, true) as { getPrimaryKey?: () => unknown }
-        )?.getPrimaryKey?.() ?? (unwrapped as Partial<BaseEntity>).id;
-    } else if (where instanceof BaseEntity) {
-      rawId =
-        (
-          wrap(where, true) as { getPrimaryKey?: () => unknown }
-        )?.getPrimaryKey?.() ?? where.id;
-    }
-
-    if (
-      typeof rawId === "string" &&
-      EntityRepository.#uuidPattern.test(rawId)
-    ) {
-      return rawId.toLowerCase();
-    }
-
-    return undefined;
   }
 
   #isIdentityMapHit(
@@ -117,19 +93,19 @@ export class EntityRepository<
     return true;
   }
 
-  #getFindOneLoader(
+  #getDataLoader(
     em: EntityManager,
     schema: string | undefined,
     meta: EntityMetadata<Entity> | undefined,
   ): DataLoader<string, Loaded<Entity> | null> {
-    let loadersBySchema = this.#findOneLoaders.get(em);
+    let loadersBySchema = this.#loaders.get(em);
     const existing = loadersBySchema?.get(schema);
     if (existing) {
       return existing;
     }
     if (!loadersBySchema) {
       loadersBySchema = new Map();
-      this.#findOneLoaders.set(em, loadersBySchema);
+      this.#loaders.set(em, loadersBySchema);
     }
 
     const schemaOptions = schema !== undefined ? { schema } : {};
@@ -179,95 +155,90 @@ export class EntityRepository<
   }
 
   /**
-   * Finds the first entity matching `where`.
-   *
-   * When `options` is omitted and `where` is a UUID `id`, `BaseEntity` instance,
-   * or `Ref<Entity>`, lookups are batched per contextual `EntityManager` via DataLoader.
-   * @param where - Primary key, entity/reference instance, or filter query.
-   * @param options - Optional MikroORM find-one options.
-   * @returns The found entity or `null`.
+   * Loads a single {@link BaseEntity} by its UUID `id` string or entity instance,
+   * batching concurrent lookups per contextual `EntityManager` and `schema` via DataLoader.
+   * @param idOrEntity - The UUID primary key string or entity instance to load.
+   * @returns The loaded entity or `null` if not found or if the input is not a valid UUID.
    */
-  override findOne<
-    Hint extends string = never,
-    Fields extends string = never,
-    Excludes extends string = never,
-    Using extends string = never,
-  >(
-    where: [Using] extends [never]
-      ? FilterQuery<Entity>
-      : IndexFilterQuery<Entity, Using>,
-    options?: FindOneOptions<Entity, Hint, Fields, Excludes> & {
-      using?: Using | Using[];
-    },
-  ): Promise<Loaded<Entity, Hint, Fields, Excludes> | null>;
-  override findOne<
-    Hint extends string = never,
-    Fields extends string = never,
-    Excludes extends string = never,
-  >(
-    where: Reference<Entity>,
-    options?: FindOneOptions<Entity, Hint, Fields, Excludes>,
-  ): Promise<Loaded<Entity, Hint, Fields, Excludes> | null>;
-  override async findOne<
-    Hint extends string = never,
-    Fields extends string = never,
-    Excludes extends string = never,
-    Using extends string = never,
-  >(
-    where:
-      | ([Using] extends [never]
-          ? FilterQuery<Entity>
-          : IndexFilterQuery<Entity, Using>)
-      | Reference<Entity>,
-    options?: FindOneOptions<Entity, Hint, Fields, Excludes> & {
-      using?: Using | Using[];
-    },
-  ): Promise<Loaded<Entity, Hint, Fields, Excludes> | null> {
-    if (
-      options === undefined &&
-      where !== null &&
-      where !== undefined &&
-      typeof this.entityName === "function" &&
-      (this.entityName === BaseEntity ||
-        this.entityName.prototype instanceof BaseEntity)
-    ) {
-      const rootEm = this.getEntityManager();
-      if (
-        (
-          rootEm as { config?: { get?: (key: string) => unknown } }
-        ).config?.get?.("disableIdentityMap")
-      ) {
-        return await super.findOne(where as FilterQuery<Entity>, options);
-      }
-      const em = rootEm.getContext?.() ?? rootEm;
-      if (
-        (em as { config?: { get?: (key: string) => unknown } }).config?.get?.(
-          "disableIdentityMap",
-        )
-      ) {
-        return await super.findOne(where as FilterQuery<Entity>, options);
-      }
-      const meta = em.getMetadata?.().find(this.entityName);
-      if (this.#isBaseEntityTarget(meta)) {
-        const id = this.#extractUuidId(where);
-        if (id !== undefined) {
-          const schema = (em as { schema?: string }).schema;
-          return (await this.#getFindOneLoader(em, schema, meta).load(
-            id,
-          )) as Loaded<Entity, Hint, Fields, Excludes> | null;
-        }
-      }
+  async load(idOrEntity: IdOrEntity<Entity>): Promise<Loaded<Entity> | null> {
+    const rootEm = this.getEntityManager();
+    const em = rootEm.getContext?.() ?? rootEm;
+    const meta = em.getMetadata?.().find(this.entityName);
+    if (!this.#isBaseEntityTarget(meta)) {
+      throw new Error(
+        `load requires a BaseEntity with a single "id" primary key on ${this.getEntityName()}.`,
+      );
     }
 
-    return await super.findOne(where as FilterQuery<Entity>, options);
+    let rawId: unknown;
+    if (typeof idOrEntity === "string") {
+      rawId = idOrEntity;
+    } else if (typeof idOrEntity === "object" && idOrEntity !== null) {
+      this.validateRepositoryType(idOrEntity, "load");
+      rawId =
+        (
+          wrap(idOrEntity, true) as { getPrimaryKey?: () => unknown }
+        )?.getPrimaryKey?.() ?? idOrEntity.id;
+    } else {
+      return null;
+    }
+
+    if (
+      typeof rawId !== "string" ||
+      !EntityRepository.#uuidPattern.test(rawId)
+    ) {
+      return null;
+    }
+
+    const id = rawId.toLowerCase();
+    if (
+      (rootEm as { config?: { get?: (key: string) => unknown } }).config?.get?.(
+        "disableIdentityMap",
+      ) ||
+      (em as { config?: { get?: (key: string) => unknown } }).config?.get?.(
+        "disableIdentityMap",
+      )
+    ) {
+      return await super.findOne({ id } as unknown as FilterQuery<Entity>);
+    }
+
+    const schema = (em as { schema?: string }).schema;
+    return await this.#getDataLoader(em, schema, meta).load(id);
   }
 
   /**
-   * Finds the first entity matching `where`, throwing `NotFoundException` if none exists.
-   * @param where - Primary key, entity/reference instance, or filter query.
+   * Loads a single {@link BaseEntity} by its UUID `id` string or entity instance via {@link load},
+   * throwing `NotFoundException` (or a custom error from `options.failHandler`) when missing.
+   * @param idOrEntity - The UUID primary key string or entity instance to load.
+   * @param options - Optional fail handler override.
+   * @returns The loaded entity.
+   * @throws {NotFoundException} When no matching entity is found and no custom `failHandler` is supplied.
+   */
+  async loadOrFail(
+    idOrEntity: IdOrEntity<Entity>,
+    options?: Pick<FindOneOrFailOptions<Entity>, "failHandler">,
+  ): Promise<Loaded<Entity>> {
+    const entity = await this.load(idOrEntity);
+    if (entity === null) {
+      const where =
+        typeof idOrEntity === "string"
+          ? idOrEntity
+          : ((
+              wrap(idOrEntity, true) as { getPrimaryKey?: () => unknown }
+            )?.getPrimaryKey?.() ?? idOrEntity?.id);
+      const failHandler =
+        options?.failHandler ?? EntityRepository.#defaultFailHandler;
+      throw failHandler(this.getEntityName(), where);
+    }
+    return entity;
+  }
+
+  /**
+   * Finds the first entity matching `where`, throwing NestJS `NotFoundException` by default if none exists.
+   * @param where - Primary key, entity instance, or filter query.
    * @param options - Optional MikroORM find-one-or-fail options.
    * @returns The found entity.
-   * @throws {NotFoundException} When no matching entity is found.
+   * @throws {NotFoundException} When no matching entity is found and no custom `failHandler` is supplied.
    */
   override findOneOrFail<
     Hint extends string = never,
@@ -305,22 +276,9 @@ export class EntityRepository<
       using?: Using | Using[];
     },
   ): Promise<Loaded<Entity, Hint, Fields, Excludes>> {
-    if (options === undefined) {
-      const entity = await this.findOne(where as FilterQuery<Entity>);
-      if (entity === null) {
-        throw new NotFoundException(
-          `${upperFirst(this.getEntityName())} not found`,
-        );
-      }
-      return entity as Loaded<Entity, Hint, Fields, Excludes>;
-    }
-
-    const defaultFailHandler = () =>
-      new NotFoundException(`${upperFirst(this.getEntityName())} not found`);
-
     return await super.findOneOrFail(where as FilterQuery<Entity>, {
       ...options,
-      failHandler: options.failHandler ?? defaultFailHandler,
+      failHandler: options?.failHandler ?? EntityRepository.#defaultFailHandler,
     });
   }
 

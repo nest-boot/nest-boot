@@ -1,4 +1,4 @@
-import { EntityManager, QueryOrder, Reference } from "@mikro-orm/core";
+import { EntityManager, QueryOrder, ValidationError } from "@mikro-orm/core";
 import type { SqlEntityManager } from "@mikro-orm/sql";
 import { NotFoundException } from "@nestjs/common";
 
@@ -12,6 +12,10 @@ const ID_4 = "01945000-0000-7000-8000-000000000004";
 const ID_404 = "01945000-0000-7000-8000-000000000404";
 
 class TestEntity extends BaseEntity {
+  name?: string;
+}
+
+class OtherEntity extends BaseEntity {
   name?: string;
 }
 
@@ -76,14 +80,17 @@ function createEntityManager(primaryKeys?: string[]) {
 }
 
 describe("EntityRepository", () => {
-  it("delegates plain filter queries and non-UUID strings to super.findOne", async () => {
+  it("delegates findOne directly to super.findOne without DataLoader batching", async () => {
     const { em, mocks } = createEntityManager(["id"]);
     const entity = createEntity(ID_1);
     mocks.findOne.mockResolvedValue(entity);
     const repository = new EntityRepository(em, TestEntity);
 
     await expect(repository.findOne({ name: "found" })).resolves.toBe(entity);
-    await expect(repository.findOne("not-a-uuid")).resolves.toBe(entity);
+    await expect(repository.findOne(ID_1)).resolves.toBe(entity);
+    await expect(
+      repository.findOne(ID_1, { populate: ["name"] as never }),
+    ).resolves.toBe(entity);
     expect(mocks.find).not.toHaveBeenCalled();
     expect(mocks.findOne).toHaveBeenNthCalledWith(
       1,
@@ -94,25 +101,66 @@ describe("EntityRepository", () => {
     expect(mocks.findOne).toHaveBeenNthCalledWith(
       2,
       TestEntity,
-      "not-a-uuid",
+      ID_1,
       undefined,
     );
-  });
-
-  it("bypasses DataLoader when findOne options are supplied", async () => {
-    const { em, mocks } = createEntityManager(["id"]);
-    const entity = createEntity(ID_1, { name: "populated" });
-    mocks.findOne.mockResolvedValue(entity);
-    const repository = new EntityRepository(em, TestEntity);
-
-    await expect(
-      repository.findOne(ID_1, { populate: ["name"] as never }),
-    ).resolves.toBe(entity);
-
-    expect(mocks.find).not.toHaveBeenCalled();
-    expect(mocks.findOne).toHaveBeenCalledWith(TestEntity, ID_1, {
+    expect(mocks.findOne).toHaveBeenNthCalledWith(3, TestEntity, ID_1, {
       populate: ["name"],
     });
+  });
+
+  it("delegates findOneOrFail to super.findOneOrFail with a default NotFoundException failHandler", async () => {
+    const { em, mocks } = createEntityManager(["id"]);
+    const repository = new EntityRepository(em, TestEntity);
+
+    const defaultNotFound = new NotFoundException("TestEntity not found");
+    mocks.findOneOrFail.mockRejectedValueOnce(defaultNotFound);
+    await expect(repository.findOneOrFail(ID_404)).rejects.toThrow(
+      defaultNotFound,
+    );
+
+    const passedDefaultOptions = mocks.findOneOrFail.mock.calls[0][2] as {
+      failHandler: (entityName: string, where: unknown) => Error;
+    };
+    const defaultError = passedDefaultOptions.failHandler("testEntity", ID_404);
+    expect(defaultError).toBeInstanceOf(NotFoundException);
+    expect(defaultError.message).toBe("TestEntity not found");
+
+    const customError = new Error("custom");
+    mocks.findOneOrFail.mockRejectedValueOnce(customError);
+    await expect(
+      repository.findOneOrFail(ID_404, { failHandler: () => customError }),
+    ).rejects.toBe(customError);
+
+    mocks.findOneOrFail.mockRejectedValueOnce(defaultNotFound);
+    await expect(
+      repository.findOneOrFail(ID_404, {
+        populate: ["name"] as never,
+        failHandler: undefined,
+      }),
+    ).rejects.toThrow(defaultNotFound);
+
+    const passedFallbackOptions = mocks.findOneOrFail.mock.calls[2][2] as {
+      failHandler: (entityName: string, where: unknown) => Error;
+    };
+    const fallbackError = passedFallbackOptions.failHandler(
+      "testEntity",
+      ID_404,
+    );
+    expect(fallbackError).toBeInstanceOf(NotFoundException);
+    expect(fallbackError.message).toBe("TestEntity not found");
+  });
+
+  it("returns null from load and throws NotFoundException from loadOrFail on non-UUID strings without querying", async () => {
+    const { em, mocks } = createEntityManager(["id"]);
+    const repository = new EntityRepository(em, TestEntity);
+
+    await expect(repository.load("not-a-uuid")).resolves.toBeNull();
+    await expect(repository.loadOrFail("not-a-uuid")).rejects.toThrow(
+      new NotFoundException("TestEntity not found"),
+    );
+    expect(mocks.find).not.toHaveBeenCalled();
+    expect(mocks.findOne).not.toHaveBeenCalled();
   });
 
   it("returns initialized entities from UnitOfWork without querying", async () => {
@@ -124,12 +172,12 @@ describe("EntityRepository", () => {
     getById.mockReturnValue(entity);
     const repository = new EntityRepository(em, TestEntity);
 
-    await expect(repository.findOne(ID_1)).resolves.toBe(entity);
+    await expect(repository.load(ID_1)).resolves.toBe(entity);
     expect(getById).toHaveBeenCalledWith(TestEntity, ID_1);
     expect(mocks.find).not.toHaveBeenCalled();
   });
 
-  it("batches concurrent findOne calls, normalizes UUID casing, and deduplicates repeated IDs", async () => {
+  it("batches concurrent load calls, normalizes UUID casing, and deduplicates repeated IDs", async () => {
     const { em, mocks } = createEntityManager(["id"]);
     mocks.find.mockImplementation((_entityClass, where) =>
       where.id.$in.map((id: string) => createEntity(id)),
@@ -137,10 +185,10 @@ describe("EntityRepository", () => {
     const repository = new EntityRepository(em, TestEntity);
 
     const results = await Promise.all([
-      repository.findOne(ID_1),
-      repository.findOne(ID_2),
-      repository.findOne(ID_1.toUpperCase()),
-      repository.findOne(ID_3),
+      repository.load(ID_1),
+      repository.load(ID_2),
+      repository.load(ID_1.toUpperCase()),
+      repository.load(ID_3),
     ]);
 
     expect(results).toEqual([
@@ -157,7 +205,7 @@ describe("EntityRepository", () => {
     );
   });
 
-  it("delegates non-BaseEntity fallback repositories to super and rejects chunkById", async () => {
+  it("delegates non-BaseEntity fallback findOne to super and rejects load and chunkById", async () => {
     const { em, mocks } = createEntityManager(["id"]);
     const legacy = Object.assign(new LegacyRecord(), { id: 1 });
     mocks.findOne.mockResolvedValue(legacy);
@@ -169,6 +217,9 @@ describe("EntityRepository", () => {
     await expect(repository.findOne(1 as never)).resolves.toBe(legacy);
     expect(mocks.find).not.toHaveBeenCalled();
     expect(mocks.findOne).toHaveBeenCalledWith(LegacyRecord, 1, undefined);
+    await expect(repository.load(ID_1)).rejects.toThrow(
+      'load requires a BaseEntity with a single "id" primary key on LegacyRecord.',
+    );
     await expect(
       repository.chunkById({}, { limit: 1 }, vi.fn()),
     ).rejects.toThrow(
@@ -176,7 +227,7 @@ describe("EntityRepository", () => {
     );
   });
 
-  it("isolates batches per resolved contextual EntityManager", async () => {
+  it("isolates load batches per resolved contextual EntityManager", async () => {
     const root = createEntityManager(["id"]);
     const firstContext = createEntityManager(["id"]);
     const secondContext = createEntityManager(["id"]);
@@ -190,9 +241,9 @@ describe("EntityRepository", () => {
     );
     const repository = new EntityRepository(root.em, TestEntity);
 
-    const firstBatch = [repository.findOne(ID_1), repository.findOne(ID_2)];
+    const firstBatch = [repository.load(ID_1), repository.load(ID_2)];
     currentContext = secondContext.em;
-    const secondBatch = [repository.findOne(ID_3), repository.findOne(ID_4)];
+    const secondBatch = [repository.load(ID_3), repository.load(ID_4)];
 
     await expect(Promise.all([...firstBatch, ...secondBatch])).resolves.toEqual(
       [
@@ -212,49 +263,56 @@ describe("EntityRepository", () => {
     });
   });
 
-  it("resolves BaseEntity instances and Reference wrappers by their UUID id", async () => {
+  it("accepts BaseEntity instances and rejects mismatched entity classes in load", async () => {
     const { em, mocks } = createEntityManager(["id"]);
     const entity = createEntity(ID_3, { name: "resolved" });
-    const wrappedEntity = createEntity(ID_3);
-    Object.defineProperty(wrappedEntity, "__helper", {
-      value: { __meta: { primaryKeys: ["id"] } },
-    });
     mocks.find.mockResolvedValue([entity]);
     const repository = new EntityRepository(em, TestEntity);
 
-    await expect(repository.findOne(createEntity(ID_3))).resolves.toBe(entity);
+    await expect(repository.load(createEntity(ID_3))).resolves.toBe(entity);
     await expect(
-      repository.findOne(new Reference(wrappedEntity)),
+      repository.load(createEntity(ID_3.toUpperCase())),
     ).resolves.toBe(entity);
+
+    const wrongEntity = Object.assign(new OtherEntity(), { id: ID_1 });
+    await expect(repository.load(wrongEntity)).rejects.toThrow(ValidationError);
   });
 
-  it("throws NotFoundException in findOneOrFail and preserves fallback handler when options.failHandler is undefined", async () => {
+  it("falls back to super.findOne when disableIdentityMap is enabled in load", async () => {
+    const { em, mocks } = createEntityManager(["id"]);
+    (mocks as { config?: { get: (key: string) => unknown } }).config = {
+      get: (key: string) => key === "disableIdentityMap",
+    };
+    const entity = createEntity(ID_1, { name: "direct" });
+    mocks.findOne.mockResolvedValue(entity);
+    const repository = new EntityRepository(em, TestEntity);
+
+    await expect(repository.load(ID_1.toUpperCase())).resolves.toBe(entity);
+    expect(mocks.find).not.toHaveBeenCalled();
+    expect(mocks.findOne).toHaveBeenCalledWith(
+      TestEntity,
+      { id: ID_1 },
+      undefined,
+    );
+  });
+
+  it("supports custom failHandler in loadOrFail and keeps NotFoundException fallback when failHandler is undefined", async () => {
     const { em, mocks } = createEntityManager(["id"]);
     mocks.find.mockResolvedValue([]);
     const repository = new EntityRepository(em, TestEntity);
 
-    await expect(repository.findOneOrFail(ID_404)).rejects.toThrow(
+    await expect(repository.loadOrFail(ID_404)).rejects.toThrow(
       new NotFoundException("TestEntity not found"),
     );
 
-    const customError = new Error("custom");
-    mocks.findOneOrFail.mockRejectedValueOnce(customError);
+    const customError = new Error("custom-load-error");
     await expect(
-      repository.findOneOrFail(ID_404, { failHandler: () => customError }),
+      repository.loadOrFail(ID_404, { failHandler: () => customError }),
     ).rejects.toBe(customError);
 
-    mocks.findOneOrFail.mockRejectedValueOnce(customError);
     await expect(
-      repository.findOneOrFail(ID_404, {
-        populate: ["name"] as never,
-        failHandler: undefined,
-      }),
-    ).rejects.toBe(customError);
-
-    const passedOptions = mocks.findOneOrFail.mock.calls[1][2] as {
-      failHandler: () => Error;
-    };
-    expect(passedOptions.failHandler()).toBeInstanceOf(NotFoundException);
+      repository.loadOrFail(ID_404, { failHandler: undefined }),
+    ).rejects.toThrow(new NotFoundException("TestEntity not found"));
   });
 
   it("passes through native count and find methods", async () => {
@@ -326,7 +384,7 @@ describe("EntityRepository", () => {
     mocks.find.mockResolvedValue([createEntity(ID_1)]);
     const repository = new EntityRepository(em, TestEntity);
 
-    await expect(repository.findOne(ID_1)).resolves.toEqual(createEntity(ID_1));
+    await expect(repository.load(ID_1)).resolves.toEqual(createEntity(ID_1));
     expect(mocks.getContext).toHaveBeenCalledWith();
     expect(tryFlush).toHaveBeenCalledWith(TestEntity, {});
   });
@@ -353,8 +411,8 @@ describe("EntityRepository", () => {
     const repository = new EntityRepository(em, TestEntity);
 
     const results = await Promise.all([
-      repository.findOne(ID_1),
-      repository.findOne(ID_2),
+      repository.load(ID_1),
+      repository.load(ID_2),
     ]);
     expect(results).toEqual([null, hydratedEntity]);
     expect(mocks.find).toHaveBeenCalledWith(
@@ -407,11 +465,11 @@ describe("EntityRepository", () => {
     const repository = new EntityRepository(em, TestEntity);
 
     (mocks as { schema?: string }).schema = "tenant_a";
-    const firstLookup = repository.findOne(ID_1);
-    const cachedLookup = repository.findOne(ID_2);
+    const firstLookup = repository.load(ID_1);
+    const cachedLookup = repository.load(ID_2);
     (mocks as { schema?: string }).schema = "tenant_b";
-    const secondLookup = repository.findOne(ID_1);
-    const missInTenantB = repository.findOne(ID_2);
+    const secondLookup = repository.load(ID_1);
+    const missInTenantB = repository.load(ID_2);
 
     await expect(
       Promise.all([firstLookup, cachedLookup, secondLookup, missInTenantB]),

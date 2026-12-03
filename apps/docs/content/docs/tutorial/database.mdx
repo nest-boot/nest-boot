@@ -261,7 +261,7 @@ export class UserService {
   constructor(private readonly userRepository: UserRepository) {}
 
   findById(id: string) {
-    return this.userRepository.findOneOrFail(id);
+    return this.userRepository.loadOrFail(id);
   }
 }
 ```
@@ -278,13 +278,16 @@ than importing repositories directly.
 ### Additional & Overridden Methods
 
 `EntityRepository` inherits all standard MikroORM `SqlEntityRepository` methods (`find`,
-`findAll`, `findAndCount`, `count`, `upsert`, `nativeDelete`, `createQueryBuilder`, etc.),
-and overrides or adds the following methods:
+`findOne`, `findAll`, `findAndCount`, `count`, `upsert`, `nativeDelete`, `createQueryBuilder`,
+etc.) without altering native `findOne` semantics, and adds or overrides the following methods
+(while `@nest-boot/database` also sets MikroORM's default global `findOneOrFailHandler` to throw
+NestJS `NotFoundException` so `em.findOneOrFail()` and `ref.loadOrFail()` behave consistently):
 
 | Method | Description |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `findOne(where, options?)` | Batches single primary key, entity instance, or `Reference` lookups via DataLoader when `options` is omitted |
-| `findOneOrFail(where, options?)` | Same as `findOne` but throws NestJS `NotFoundException` when missing (unless `options.failHandler` is set) |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `load(idOrEntity)` | Batches single `BaseEntity` lookups (`id` string or entity instance) per contextual `EntityManager` via DataLoader; returns `null` for missing or non-UUID IDs |
+| `loadOrFail(idOrEntity, options?)` | Same as `load` but throws NestJS `NotFoundException` when missing (unless `options.failHandler` is set) |
+| `findOneOrFail(where, options?)` | Delegates to native `SqlEntityRepository.findOneOrFail` with a default `failHandler` throwing NestJS `NotFoundException` |
 | `chunkById(where, options, callback)` | Iterate entities in keyset-paginated chunks ordered by primary key (`offset` and `orderBy` excluded) |
 
 ### Soft-delete mixin and RLS policies

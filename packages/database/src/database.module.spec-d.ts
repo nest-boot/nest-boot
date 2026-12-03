@@ -123,5 +123,11 @@ describe("DatabaseModule feature type contracts", () => {
     expectTypeOf<InvalidRepo | undefined>().not.toBeNever();
     expectTypeOf<InvalidIdOrEntity | undefined>().not.toBeNever();
     expectTypeOf<IdOrEntity<TestEntity>>().toEqualTypeOf<string | TestEntity>();
+    expectTypeOf<TestEntityRepository["load"]>()
+      .parameter(0)
+      .toEqualTypeOf<IdOrEntity<TestEntity>>();
+    expectTypeOf<TestEntityRepository["loadOrFail"]>()
+      .parameter(0)
+      .toEqualTypeOf<IdOrEntity<TestEntity>>();
   });
 });

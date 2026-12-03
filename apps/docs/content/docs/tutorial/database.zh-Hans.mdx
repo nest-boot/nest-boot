@@ -233,7 +233,7 @@ export class UserService {
   constructor(private readonly userRepository: UserRepository) {}
 
   findById(id: string) {
-    return this.userRepository.findOneOrFail(id);
+    return this.userRepository.loadOrFail(id);
   }
 }
 ```
@@ -244,12 +244,13 @@ export class UserService {
 
 ### 新增与重写方法
 
-`EntityRepository` 保留 MikroORM `SqlEntityRepository` 的全部标准方法（`find`、`findAll`、`findAndCount`、`count`、`upsert`、`nativeDelete`、`createQueryBuilder` 等），并重写或新增以下方法：
+`EntityRepository` 保留 MikroORM `SqlEntityRepository` 的全部标准方法（`find`、`findOne`、`findAll`、`findAndCount`、`count`、`upsert`、`nativeDelete`、`createQueryBuilder` 等），不改动原生 `findOne` 语义，并新增或重写以下方法（同时 `@nest-boot/database` 将 MikroORM 全局默认 `findOneOrFailHandler` 配置为抛出 NestJS `NotFoundException`，使 `em.findOneOrFail()` 和 `ref.loadOrFail()` 默认同样返回 HTTP 404）：
 
 | 方法 | 描述 |
 | ------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `findOne(where, options?)` | 省略 `options` 且 `where` 为主键值、实体实例或 `Reference` 时按当前 `EntityManager` 批处理查找 |
-| `findOneOrFail(where, options?)` | 行为同 `findOne`，未找到时抛出 NestJS `NotFoundException`（除非传入自定义 `failHandler`） |
+| `load(idOrEntity)` | 按当前上下文 `EntityManager` 与 `schema` 通过 DataLoader 批处理单个 `BaseEntity`（`id` 字符串或实体实例）查找；未找到或非 UUID 时返回 `null` |
+| `loadOrFail(idOrEntity, options?)` | 行为同 `load`，未找到时默认抛出 NestJS `NotFoundException`（可通过 `options.failHandler` 覆盖） |
+| `findOneOrFail(where, options?)` | 委托给原生 `SqlEntityRepository.findOneOrFail`，默认附加抛出 NestJS `NotFoundException` 的 `failHandler` |
 | `chunkById(where, options, callback)` | 按主键顺序分页/游标分块迭代实体，用于大数据集批处理（不支持传入 `offset` 和 `orderBy`） |
 
 ### 软删除 Mixin 与 RLS 策略

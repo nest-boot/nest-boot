@@ -2,7 +2,7 @@ import { EntityManager, EntitySchema, MikroORM, t } from "@mikro-orm/core";
 import { Entity, Property } from "@mikro-orm/decorators/legacy";
 import { PgliteDriver } from "@mikro-orm/pglite";
 import { RequestContext } from "@nest-boot/request-context";
-import { Injectable, Module } from "@nestjs/common";
+import { Injectable, Module, NotFoundException } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 
 import { DatabaseModule } from "../../src/database.module.js";
@@ -110,6 +110,11 @@ describe("DatabaseModule feature registration", () => {
           em.persist(em.create(Article, { title: "Hello" }));
           em.persist(em.create(OptionalRecord, { id: 2 }));
           await em.flush();
+          await expect(
+            orm.em
+              .fork()
+              .findOneOrFail(Article, "01945000-0000-7000-8000-000000000404"),
+          ).rejects.toBeInstanceOf(NotFoundException);
           await RequestContext.run(
             new RequestContext({ type: "test" }),
             async () => {

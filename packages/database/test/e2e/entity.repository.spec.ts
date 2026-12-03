@@ -63,7 +63,7 @@ describe("EntityRepository request context integration", () => {
         ctx.set(EntityManager, em);
 
         const entities = await Promise.all(
-          entityIds.map(async (id) => await repository.findOne(id)),
+          entityIds.map(async (id) => await repository.load(id)),
         );
 
         return {
@@ -158,11 +158,11 @@ describe("EntityRepository request context integration", () => {
         em.clear();
 
         await em.findOneOrFail(TestEntity, created.id, { fields: ["id"] });
-        const hydrated = await repository.findOneOrFail(created.id);
+        const hydrated = await repository.loadOrFail(created.id);
         expect(hydrated.label).toBe("full-label");
 
         em.remove(hydrated);
-        await expect(repository.findOne(created.id)).resolves.toBeNull();
+        await expect(repository.load(created.id)).resolves.toBeNull();
       },
     );
   });
@@ -186,7 +186,7 @@ describe("EntityRepository request context integration", () => {
         TestEntity,
         EntityRepository<TestEntity>
       >(TestEntity);
-      await expect(strictRepo.findOne(SHARED_UUID)).rejects.toThrow(
+      await expect(strictRepo.load(SHARED_UUID)).rejects.toThrow(
         "Using global EntityManager instance methods for context specific actions is disallowed",
       );
     } finally {
@@ -206,16 +206,14 @@ describe("EntityRepository request context integration", () => {
         const canonicalId = created.id;
         em.clear();
 
-        const loaded = await repository.findOneOrFail(
-          canonicalId.toUpperCase(),
-        );
+        const loaded = await repository.loadOrFail(canonicalId.toUpperCase());
         expect(loaded.id).toBe(canonicalId);
         expect(loaded.label).toBe("upper-uuid-test");
       },
     );
   });
 
-  it("isolates batched findOne lookups across schemas on PGlite", async () => {
+  it("isolates batched load lookups across schemas on PGlite", async () => {
     const schemaOrm = await MikroORM.init({
       allowGlobalContext: false,
       context: () => {
@@ -261,11 +259,11 @@ describe("EntityRepository request context integration", () => {
           });
           ctx.set(EntityManager, em);
 
-          const alpha = await scopedRepo.findOneOrFail(SHARED_UUID);
+          const alpha = await scopedRepo.loadOrFail(SHARED_UUID);
           expect(alpha.label).toBe("alpha");
 
           em.schema = "tenant_b";
-          const beta = await scopedRepo.findOneOrFail(SHARED_UUID);
+          const beta = await scopedRepo.loadOrFail(SHARED_UUID);
           expect(beta.label).toBe("beta");
         },
       );

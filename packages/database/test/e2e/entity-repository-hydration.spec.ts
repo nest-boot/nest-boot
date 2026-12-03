@@ -1,4 +1,4 @@
-import { ref, t, wrap } from "@mikro-orm/core";
+import { t, wrap } from "@mikro-orm/core";
 import { Entity, Property } from "@mikro-orm/decorators/legacy";
 import { MikroORM } from "@mikro-orm/pglite";
 import { NotFoundException } from "@nestjs/common";
@@ -44,13 +44,14 @@ describe("EntityRepository reference hydration", () => {
     const repository = new EntityRepository(em, ReferenceItem);
 
     expect(wrap(reference).isInitialized()).toBe(false);
-    const found = await repository.findOne(reference);
+    const found = await repository.load(reference);
     expect(found).toBe(reference);
     expect(found?.name).toBe("First");
     expect(wrap(reference).isInitialized()).toBe(true);
 
-    const refWrapper = ref(ReferenceItem, secondId);
-    const foundFromRef = await repository.findOneOrFail(refWrapper);
+    const secondReference = em.getReference(ReferenceItem, secondId);
+    const foundFromRef = await repository.loadOrFail(secondReference);
+    expect(foundFromRef).toBe(secondReference);
     expect(foundFromRef.name).toBe("Second");
   });
 
@@ -59,7 +60,10 @@ describe("EntityRepository reference hydration", () => {
     em.getReference(ReferenceItem, MISSING_UUID);
     const repository = new EntityRepository(em, ReferenceItem);
 
-    await expect(repository.findOne(MISSING_UUID)).resolves.toBeNull();
+    await expect(repository.load(MISSING_UUID)).resolves.toBeNull();
+    await expect(repository.loadOrFail(MISSING_UUID)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
     await expect(repository.findOneOrFail(MISSING_UUID)).rejects.toBeInstanceOf(
       NotFoundException,
     );
@@ -73,9 +77,9 @@ describe("EntityRepository reference hydration", () => {
     const repository = new EntityRepository(em, ReferenceItem);
 
     const result = await Promise.all([
-      repository.findOne(firstId),
-      repository.findOne(secondId),
-      repository.findOne(MISSING_UUID),
+      repository.load(firstId),
+      repository.load(secondId),
+      repository.load(MISSING_UUID),
     ]);
     expect(result).toEqual([loaded, reference, null]);
     expect(reference.name).toBe("Second");
