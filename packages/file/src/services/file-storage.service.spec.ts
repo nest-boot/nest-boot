@@ -20,10 +20,6 @@ import { DEFAULT_FILE_UPLOAD_LIMITS } from "../file-upload-limits.constants.js";
 import type { FileModuleOptions } from "../interfaces/file-module-options.interface.js";
 import type { UploadFileFromUrlOptions } from "../interfaces/upload-file-from-url-options.interface.js";
 import type { UploadFileOptions } from "../interfaces/upload-file-options.interface.js";
-import {
-  DELETE_FILE_OBJECT,
-  PREPARE_FILE_UPLOAD,
-} from "../storage.constants.js";
 import type { FileData } from "../types/file-data.type.js";
 import { fetchExternalFile } from "../utils/fetch-external-file.util.js";
 import { FileLinkService } from "./file-link.service.js";
@@ -65,7 +61,7 @@ async function copyFromUrl(
   url: string,
   options: UploadFileFromUrlOptions = {},
 ) {
-  const upload = await storage[PREPARE_FILE_UPLOAD](url, options, false);
+  const upload = await storage.prepareUpload({ url, options }, false);
   await upload.copy();
   return upload.key;
 }
@@ -82,11 +78,7 @@ async function copyServerFile(
   data: FileData,
   options: UploadFileOptions,
 ) {
-  const prepared = await storage[PREPARE_FILE_UPLOAD](
-    { data, options },
-    { ...options, allowedMimeTypes: ["*/*"] },
-    false,
-  );
+  const prepared = await storage.prepareUpload({ data, options }, false);
   await prepared.copy();
   return prepared.key;
 }
@@ -165,7 +157,7 @@ describe("FileStorageService", () => {
     const key = await copyServerFile(storage, "content", {
       contentType: "text/plain",
     });
-    await storage[DELETE_FILE_OBJECT](key);
+    await storage.deleteObject(key);
     await links.resolveRedirectUrl(
       `files/2026/01/31/${UUID_A}.txt`,
       "jwt-token",
@@ -282,7 +274,7 @@ describe("FileStorageService", () => {
     ).rejects.toThrow("does not meet the requirements");
   });
 
-  describe("managed tmp/ and files/ upload and uploadFileFromUrl workflows", () => {
+  describe("staging and promoting managed files", () => {
     it.each([
       [`tmp/${UUID_A}.png`, true],
       [`tmp/${UUID_A}`, true],
@@ -760,7 +752,7 @@ describe("FileStorageService", () => {
         "Storage upload allowedMimeTypes must not use negation",
       );
 
-      // Default upload.limits rejects active HTML and opaque binaries on uploadFileFromUrl when allowedMimeTypes is omitted
+      // Default upload.limits rejects active HTML and opaque binaries during import when allowedMimeTypes is omitted
       fetchExternalFileMock.mockResolvedValueOnce({
         contentType: "text/html",
         pathname: "/page.html",
@@ -841,6 +833,7 @@ describe("FileStorageService", () => {
       vi.setSystemTime(new Date("2026-01-31T12:00:00.000Z"));
       const { send, storage } = createStorage({
         s3: { bucket: "uploads", rootPath: "tenant" },
+        upload: { limits: [{ mimeTypes: ["*/*"], fileSize: 1024 }] },
       });
 
       const tempKey = await copyServerFile(storage, "hello", {
@@ -1103,10 +1096,10 @@ describe("FileStorageService", () => {
     );
 
     const storage = new FileStorageService({ s3: { bucket: "test-bucket" } });
-    await expect(storage[DELETE_FILE_OBJECT]("/")).rejects.toThrow(
+    await expect(storage.deleteObject("/")).rejects.toThrow(
       "Storage path must not be empty",
     );
-    await expect(storage[DELETE_FILE_OBJECT]("../private")).rejects.toThrow(
+    await expect(storage.deleteObject("../private")).rejects.toThrow(
       "must not contain '..'",
     );
   });

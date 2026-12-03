@@ -27,10 +27,6 @@ import { FileQueue } from "../../src/queues/file.queue.js";
 import { FileLifecycleService } from "../../src/services/file-lifecycle.service.js";
 import { FileLinkService } from "../../src/services/file-link.service.js";
 import { FileStorageService } from "../../src/services/file-storage.service.js";
-import {
-  DELETE_FILE_OBJECT,
-  PREPARE_FILE_UPLOAD,
-} from "../../src/storage.constants.js";
 
 @Entity()
 class Document extends mixinWorkspace(BaseEntity) {}
@@ -77,7 +73,7 @@ it("registers workspace files and cascades file references", async () => {
     expect(usage.file.id).toBe(file.id);
     expect(usage.workspace.id).toBe(workspace.id);
     const remove = vi
-      .spyOn(app.get(FileStorageService), DELETE_FILE_OBJECT)
+      .spyOn(app.get(FileStorageService), "deleteObject")
       .mockResolvedValue(undefined);
     await files.purgeDeletedFiles(em);
     expect(remove).not.toHaveBeenCalled();
@@ -245,19 +241,23 @@ it("keeps the permanent key when promotion fails and rejects unstaged inputs ins
     await em.flush();
     const file = new File();
     await expect(
-      files.uploadFile(em, file, "bytes", { contentType: "text/plain" }),
+      files.createReadyFile(em, file, {
+        data: "bytes",
+        options: { contentType: "text/plain" },
+      }),
     ).rejects.toThrow("A workspace is required to create a file");
     file.workspace = ref(workspace);
     await em.transactional(async (tx) => {
       await expect(
-        files.uploadFile(tx, file, Readable.from(["bytes"]), {
-          contentType: "text/plain",
+        files.createReadyFile(tx, file, {
+          data: Readable.from(["bytes"]),
+          options: { contentType: "text/plain" },
         }),
       ).rejects.toThrow("before opening a database transaction");
     });
     const destination =
       "files/2026/12/02/019b7cd3-9dad-71d1-80b4-00c04fd430c8.txt";
-    vi.spyOn(storage, PREPARE_FILE_UPLOAD).mockResolvedValueOnce({
+    vi.spyOn(storage, "prepareUpload").mockResolvedValueOnce({
       id: "019b7cd3-9dad-71d1-80b4-00c04fd430c8",
       key: destination,
       size: 5,
@@ -265,8 +265,9 @@ it("keeps the permanent key when promotion fails and rejects unstaged inputs ins
       copy: () => Promise.reject(new Error("S3 copy failed")),
     });
     await expect(
-      files.uploadFile(em, file, "bytes", {
-        contentType: "text/plain",
+      files.createReadyFile(em, file, {
+        data: "bytes",
+        options: { contentType: "text/plain" },
       }),
     ).rejects.toThrow("S3 copy failed");
     expect(await em.count(File)).toBe(0);

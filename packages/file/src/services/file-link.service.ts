@@ -18,7 +18,6 @@ import type { FileRedirectOptions } from "../interfaces/file-redirect-options.in
 import {
   FILE_JWT_SERVICE,
   MISSING_FILE_DOWNLOAD_SEGMENT,
-  PRESIGN_FILE_GET,
 } from "../storage.constants.js";
 import { encodeStoragePath } from "../utils/encode-storage-path.util.js";
 import { getFilePreviewHeaders } from "../utils/get-file-preview-headers.util.js";
@@ -210,7 +209,7 @@ export class FileLinkService {
       throw new UnauthorizedException("Invalid file download");
     }
 
-    return await this.fileStorageService[PRESIGN_FILE_GET](key, {
+    return await this.fileStorageService.presignGetObject(key, {
       expiresIn,
       signingDate,
       ResponseCacheControl: "no-store",

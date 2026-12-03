@@ -60,11 +60,10 @@ export class FileService {
     }
     const file = this.newFile(workspace);
     file.filename = parsed.data;
-    return await this.fileLifecycleService.uploadFile(
+    return await this.fileLifecycleService.createReadyFile(
       this.em.fork(),
       file,
-      data,
-      options,
+      { data, options },
     );
   }
 
@@ -208,11 +207,10 @@ export class FileService {
         ability,
       );
     }
-    return await this.fileLifecycleService.uploadFileFromUrl(
+    return await this.fileLifecycleService.createReadyFile(
       em.fork(),
       file,
-      input.originalSource,
-      {},
+      { url: input.originalSource },
       (inspected) => {
         ability.authorize("create", inspected);
       },

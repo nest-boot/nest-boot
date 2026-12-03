@@ -38,12 +38,8 @@ import type { FileUploadLimit } from "../interfaces/file-upload-limit.interface.
 import type { PreparedFileUpload } from "../interfaces/prepared-file-upload.interface.js";
 import type { UploadFileFromUrlOptions } from "../interfaces/upload-file-from-url-options.interface.js";
 import type { UploadFileOptions } from "../interfaces/upload-file-options.interface.js";
-import {
-  DELETE_FILE_OBJECT,
-  PREPARE_FILE_UPLOAD,
-  PRESIGN_FILE_GET,
-} from "../storage.constants.js";
 import type { FileData } from "../types/file-data.type.js";
+import type { FileUploadSource } from "../types/file-upload-source.type.js";
 import { asError } from "../utils/as-error.util.js";
 import { assertUnexpiredPresignedQuery } from "../utils/assert-unexpired-presigned-query.util.js";
 import { compileSsrfPolicy } from "../utils/compile-ssrf-policy.util.js";
@@ -255,7 +251,7 @@ export class FileStorageService {
    * Removes the object after the retention worker has locked its File record.
    * @param key - Storage key recorded in the pending or deleting File.
    */
-  async [DELETE_FILE_OBJECT](key: string): Promise<void> {
+  async deleteObject(key: string): Promise<void> {
     await this.internalClient.send(
       new DeleteObjectCommand({
         Bucket: this.internalClientBucket,
@@ -301,7 +297,7 @@ export class FileStorageService {
 
     const preview = getFilePreviewHeaders(normalizedMimeType);
     const key = `${TEMPORARY_DIRECTORY}/${uuidv7()}${extension}`;
-    const resourceUrl = await this[PRESIGN_FILE_GET](key, {
+    const resourceUrl = await this.presignGetObject(key, {
       expiresIn: this.uploadExpiresIn,
       ResponseCacheControl: "no-store",
       ...preview,
@@ -375,19 +371,18 @@ export class FileStorageService {
   /**
    * Stages the input and validates the temporary object before the caller locks its File.
    * @param source - Signed temporary URL, external URL, or server-side upload.
-   * @param options - Validation constraints and upload deadline.
    * @param inTransaction - Only already-staged URLs can be promoted in an owner transaction.
    * @param destination - Stable identity of an already accepted import.
    * @param destination.id - File UUID used in the permanent key.
    * @param destination.date - Creation date used for the permanent key prefix across retries.
    * @returns The destination metadata and a conditional copy to run after recording it.
    */
-  async [PREPARE_FILE_UPLOAD](
-    source: string | { data: FileData; options: UploadFileOptions },
-    options: UploadFileFromUrlOptions,
+  async prepareUpload(
+    source: FileUploadSource,
     inTransaction: boolean,
     destination?: { id: string; date: Date },
   ): Promise<PreparedFileUpload> {
+    const options: UploadFileFromUrlOptions = source.options ?? {};
     const explicitExtension =
       options.extension === undefined
         ? undefined
@@ -408,8 +403,8 @@ export class FileStorageService {
         const deadline = Date.now() + timeoutMs;
         let stagedUrl: string | undefined;
         let staged: string | MatchedTemporarySource | undefined;
-        if (typeof source === "string") {
-          staged = await this.matchOwnTemporaryUrl(source, abortSignal);
+        if ("url" in source) {
+          staged = await this.matchOwnTemporaryUrl(source.url, abortSignal);
         }
         if (!staged) {
           if (inTransaction) {
@@ -417,9 +412,9 @@ export class FileStorageService {
               "Stage the file before opening a database transaction",
             );
           }
-          if (typeof source === "string") {
+          if ("url" in source) {
             const temporary = await this.stageExternalFile(
-              source,
+              source.url,
               options,
               abortSignal,
               deadline,
@@ -495,7 +490,7 @@ export class FileStorageService {
       const key = `${TEMPORARY_DIRECTORY}/${uuidv7()}.${extension}`;
       abortSignal.throwIfAborted();
       const resourceUrl = resumable
-        ? await this[PRESIGN_FILE_GET](key, {
+        ? await this.presignGetObject(key, {
             expiresIn: this.uploadExpiresIn,
             ResponseCacheControl: "no-store",
             ResponseContentType: contentType,
@@ -894,7 +889,7 @@ export class FileStorageService {
     };
   }
 
-  async [PRESIGN_FILE_GET](
+  async presignGetObject(
     key: string,
     options: InternalPresignGetOptions,
   ): Promise<string> {

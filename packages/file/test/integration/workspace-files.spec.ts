@@ -12,10 +12,6 @@ import { FileQueue } from "../../src/queues/file.queue.js";
 import { FileLifecycleService } from "../../src/services/file-lifecycle.service.js";
 import { FileLinkService } from "../../src/services/file-link.service.js";
 import { FileStorageService } from "../../src/services/file-storage.service.js";
-import {
-  DELETE_FILE_OBJECT,
-  PREPARE_FILE_UPLOAD,
-} from "../../src/storage.constants.js";
 import { FileResolver } from "../../src/workspace/resolvers/file.resolver.js";
 
 it("checks conditional create permissions against the inspected file before reserving or copying it", async () => {
@@ -60,7 +56,7 @@ it("checks conditional create permissions against the inspected file before rese
       copy,
     };
     const prepare = vi
-      .spyOn(storage, PREPARE_FILE_UPLOAD)
+      .spyOn(storage, "prepareUpload")
       .mockResolvedValue(upload);
     await RequestContext.run(new RequestContext({ type: "test" }), async () => {
       RequestContext.set(User, new User());
@@ -155,7 +151,7 @@ it("isolates file queries, edits and signed links across workspaces until retent
     const sign = vi
       .spyOn(links, "createFileDownloadUrl")
       .mockResolvedValue("/signed");
-    const remove = vi.spyOn(storage, DELETE_FILE_OBJECT).mockResolvedValue();
+    const remove = vi.spyOn(storage, "deleteObject").mockResolvedValue();
     const queue = Object.create(FileQueue.prototype) as FileQueue;
     vi.spyOn(queue, "enqueue").mockResolvedValue(undefined as never);
     const imports = new FileLifecycleService(storage, queue);
@@ -330,7 +326,7 @@ it("recovers a missed dispatch, retries transient failures, and never republishe
       size: 24,
       copy,
     };
-    const prepare = vi.spyOn(storage, PREPARE_FILE_UPLOAD);
+    const prepare = vi.spyOn(storage, "prepareUpload");
     // Advancing the clock lets the outbox scan pick up the committed but undispatched row.
     vi.spyOn(Date, "now").mockReturnValueOnce(Date.now() + 120_000);
     enqueue.mockResolvedValue({ getState: async () => "waiting" } as Awaited<

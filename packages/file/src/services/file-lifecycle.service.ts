@@ -7,14 +7,8 @@ import { UnrecoverableError } from "bullmq";
 
 import { FileStatus } from "../enums/file-status.enum.js";
 import type { PreparedFileUpload } from "../interfaces/prepared-file-upload.interface.js";
-import type { UploadFileFromUrlOptions } from "../interfaces/upload-file-from-url-options.interface.js";
-import type { UploadFileOptions } from "../interfaces/upload-file-options.interface.js";
 import { FileQueue } from "../queues/file.queue.js";
-import {
-  DELETE_FILE_OBJECT,
-  PREPARE_FILE_UPLOAD,
-} from "../storage.constants.js";
-import type { FileData } from "../types/file-data.type.js";
+import type { FileUploadSource } from "../types/file-upload-source.type.js";
 import { File } from "../workspace/entities/file.entity.js";
 import { FileStorageService } from "./file-storage.service.js";
 
@@ -34,54 +28,24 @@ export class FileLifecycleService {
   ) {}
 
   /**
-   * Stages server data before opening a transaction and returns its persisted File.
-   * @param em - Entity manager outside a business transaction.
+   * Stages the source, reserves its key and publishes the file before returning.
+   * @param em - An existing transaction can promote an already-staged URL.
    * @param file - New file with its workspace set.
-   * @param data - File contents, including Node.js streams.
-   * @param options - Content type and staging options.
-   * @returns The ready file.
+   * @param source - Server data or a URL to import.
+   * @param authorizeCreate - Checks the inspected file before reserving its key.
+   * @returns The ready file with its permanent storage key.
    */
-  uploadFile(
+  async createReadyFile(
     em: EntityManager,
     file: File,
-    data: FileData,
-    options: UploadFileOptions,
-  ): Promise<File & { storageKey: string }> {
-    return this.upload(em, file, { data, options }, options);
-  }
-
-  /**
-   * Imports an external URL or promotes a signed temporary URL into a tracked File.
-   * @param em - Entity manager. An existing transaction can promote a staged URL.
-   * @param file - New file with its workspace set.
-   * @param url - External source or signed temporary URL.
-   * @param options - Upload constraints and cancellation signal.
-   * @param authorizeCreate - Checks the resulting file before its permanent key is reserved.
-   * @returns The ready file.
-   */
-  uploadFileFromUrl(
-    em: EntityManager,
-    file: File,
-    url: string,
-    options: UploadFileFromUrlOptions = {},
-    authorizeCreate?: (file: File) => void,
-  ): Promise<File & { storageKey: string }> {
-    return this.upload(em, file, url, options, authorizeCreate);
-  }
-
-  private async upload(
-    em: EntityManager,
-    file: File,
-    source: string | { data: FileData; options: UploadFileOptions },
-    options: UploadFileFromUrlOptions,
+    source: FileUploadSource,
     authorizeCreate?: (file: File) => void,
   ): Promise<File & { storageKey: string }> {
     if (!file.workspace) {
       throw new TypeError("A workspace is required to create a file");
     }
-    const upload = await this.fileStorageService[PREPARE_FILE_UPLOAD](
+    const upload = await this.fileStorageService.prepareUpload(
       source,
-      options,
       em.isInTransaction(),
     );
     file.id = upload.id;
@@ -125,9 +89,8 @@ export class FileLifecycleService {
     let originalSource = url;
     // Conditional grants must be checked against inspected bytes in the caller's authorization context.
     if (!ability.canUnrestricted("create", File)) {
-      const upload = await this.fileStorageService[PREPARE_FILE_UPLOAD](
-        url,
-        {},
+      const upload = await this.fileStorageService.prepareUpload(
+        { url },
         false,
         { id: file.id, date: file.createdAt },
       );
@@ -174,9 +137,8 @@ export class FileLifecycleService {
       if (!file?.originalSource) {
         return;
       }
-      const upload = await this.fileStorageService[PREPARE_FILE_UPLOAD](
-        file.originalSource,
-        {},
+      const upload = await this.fileStorageService.prepareUpload(
+        { url: file.originalSource },
         false,
         { id, date: file.createdAt },
       );
@@ -292,9 +254,7 @@ export class FileLifecycleService {
             );
             if (file) {
               if (file.storageKey) {
-                await this.fileStorageService[DELETE_FILE_OBJECT](
-                  file.storageKey,
-                );
+                await this.fileStorageService.deleteObject(file.storageKey);
               }
               em.remove(file);
             }
