@@ -253,6 +253,28 @@ export class UserService {
 | `findOneOrFail(where, options?)` | 委托给原生 `SqlEntityRepository.findOneOrFail`，默认附加抛出 NestJS `NotFoundException` 的 `failHandler` |
 | `chunkById(where, options, callback)` | 按主键顺序分页/游标分块迭代实体，用于大数据集批处理（不支持传入 `offset` 和 `orderBy`） |
 
+### 按非主键唯一列批量加载（`mixinLoad`）
+
+对于当前上下文中唯一的非 `id` 标量列，可通过 `mixinLoad(base, property)`（支持嵌套叠加多个属性）在 `EntityRepository<Entity>` 上生成按请求作用域 DataLoader 批处理的 `loadBy{Property}` 与 `loadBy{Property}OrFail` 方法：
+
+```typescript
+import { EntityRepository, mixinLoad, Repository } from "@nest-boot/database";
+
+import { User } from "./user.entity.js";
+
+@Repository(User)
+export class UserRepository extends mixinLoad(
+  mixinLoad(EntityRepository<User>, "email"),
+  "username",
+) {}
+
+// 在服务中调用：
+// await this.userRepository.loadByEmail("alice@example.com");
+// await this.userRepository.loadByUsernameOrFail("alice");
+```
+
+生成的加载器会在查询前执行 `tryFlush`，将同一 tick 内的并发查询按 `(EntityManager, schema)` 隔离并合并为单次 `$in` 查询；若同一键值匹配到多条记录则会抛出异常。
+
 ### 软删除 Mixin 与 RLS 策略
 
 对于 PostgreSQL 和 PGlite，`mixinSoftDelete(BaseEntity)` 会为实体注入带索引的可空
