@@ -59,7 +59,7 @@ for development and preview. The production frontend needs the same forwarding
 rule at its public entry point.
 `FileModule` verifies the JWT and redirects to a presigned S3 URL that expires with
 the JWT. Both responses use `Cache-Control: no-store`. The S3 endpoint must
-be reachable by the client. The public keys are available at `/.well-known/jwks.json` on the `AUTH_URL` origin.
+be reachable by the client. The NestJS backend serves the public keys at `/.well-known/jwks.json`. The JWT issuer defaults to `APP_URL`.
 Saving either field restores permanent references for available images. Keep the URL
 fragment when editing Markdown so the server can resolve the file in the workspace.
 When a valid file ID is missing from that workspace (including an image deleted

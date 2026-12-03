@@ -26,8 +26,7 @@ JwtModule.forRoot({
 });
 ```
 
-The issuer defaults to `AUTH_URL`, then `APP_URL`. Set `issuer` to override this
-value. Signing private keys are encrypted at rest via `CryptService` using the
+The issuer defaults to `APP_URL`. Set `issuer` to override this value. Signing private keys are encrypted at rest via `CryptService` using the
 `"jwt"` HKDF context. Every application instance must share the same issuer and
 `CryptModule` secret.
 
