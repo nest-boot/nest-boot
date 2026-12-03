@@ -1,13 +1,12 @@
 import { defineConfig, globalIgnores } from "@eslint/config-helpers";
 import js from "@eslint/js";
-import type { ESLint, Linter } from "eslint";
+import type { Linter } from "eslint";
 import prettierConfig from "eslint-config-prettier";
 import jsdoc from "eslint-plugin-jsdoc";
 import simpleImportSort from "eslint-plugin-simple-import-sort";
 import tsEslint from "typescript-eslint";
 
 import nestBoot from "./index.js";
-import { testFileLayout } from "./structure/test-file-layout.js";
 
 const typescriptFiles = ["**/*.{ts,tsx,mts,cts}"];
 
@@ -16,20 +15,6 @@ const typescriptTestFiles = [
   "**/test/**/*.{ts,tsx,mts,cts}",
   "**/*.{spec,spec-d}.{ts,tsx,mts,cts}",
 ];
-
-const jsxTestLayoutFiles = [
-  "**/*.{spec,spec-d,test,e2e-spec,test-d,type-test}.jsx",
-];
-
-const testLayoutFiles = [
-  "**/*.{spec,spec-d,test,e2e-spec,test-d,type-test}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
-];
-
-const testLayoutPlugin: ESLint.Plugin = {
-  rules: {
-    "file-layout": testFileLayout,
-  } as unknown as NonNullable<ESLint.Plugin["rules"]>,
-};
 
 /**
  * Shared recommended ESLint flat configuration preset with JavaScript, TypeScript,
@@ -119,8 +104,8 @@ const recommended: Linter.Config[] = defineConfig([
     },
   },
   {
-    name: "@nest-boot/eslint/recommended/jsx-tests",
-    files: jsxTestLayoutFiles,
+    name: "@nest-boot/eslint/recommended/jsx",
+    files: ["**/*.jsx"],
     languageOptions: {
       parserOptions: {
         ecmaFeatures: { jsx: true },
@@ -128,13 +113,13 @@ const recommended: Linter.Config[] = defineConfig([
     },
   },
   {
-    name: "@nest-boot/eslint/recommended/test-layout",
-    files: testLayoutFiles,
+    name: "@nest-boot/eslint/recommended/javascript-test-layout",
+    files: ["**/*.{js,jsx,mjs,cjs}"],
     plugins: {
-      "test-layout": testLayoutPlugin,
+      "nest-boot": nestBoot,
     },
     rules: {
-      "test-layout/file-layout": "error",
+      "nest-boot/test-layout": "error",
     },
   },
 

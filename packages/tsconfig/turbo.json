@@ -1,0 +1,14 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "lint": {
+      "dependsOn": ["@nest-boot/eslint#build"],
+      "cache": false
+    },
+    "lint:fix": {
+      "dependsOn": ["@nest-boot/eslint#build"],
+      "cache": false
+    }
+  }
+}

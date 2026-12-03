@@ -49,10 +49,11 @@ export default defineConfig([...library]);
 
 应用和库都要求 schema 文件放在 `schemas/` 中，文件名为 `*.schema.ts`。同目录的单元测试和类型测试分别命名为 `*.schema.spec.ts` 和 `*.schema.spec-d.ts`。
 
-通用项目可直接使用 `@nest-boot/eslint/recommended`；`@nest-boot/eslint/app`、`@nest-boot/eslint/library` 与 `@nest-boot/eslint/eslint-plugin` 均继承该推荐预设，统一校验以下测试文件布局约定：
+通用项目可直接使用 `@nest-boot/eslint/recommended`；`@nest-boot/eslint/app`、`@nest-boot/eslint/library` 与 `@nest-boot/eslint/eslint-plugin` 均继承该推荐预设。通过 `nest-boot/test-layout` 规则统一校验测试文件布局约定（详见 [测试文件布局规则](docs/rules/test-layout.md)）：
 
 - 禁止使用 `*.test.*`、`*.e2e-spec.*`、`*.test-d.*` 和 `*.type-test.*`，统一使用 `*.spec.*` 与 `*.spec-d.*`。
-- `test/` 目录下的测试和类型测试必须放在 `test/integration/` 或 `test/e2e/` 中（`test/` 下的其他测试辅助与 fixture 文件不受限制）。
+- 顶层调用 Vitest 测试接口的文件须命名为 `*.spec.*`，调用 `expectTypeOf` / `assertType` 的非测试文件须命名为 `*.spec-d.*`。
+- `test/` 目录下的测试和类型测试必须放在 `test/integration/` 或 `test/e2e/` 中（可通过 `testDirectories` 选项自定义，`test/` 下的其他辅助与 fixture 文件不受限制）。
 - `test/` 之外的就近 `*.spec.*` 与 `*.spec-d.*` 文件必须与同目录下的实现文件（`.ts`、`.tsx`、`.mts`、`.cts`、`.js`、`.jsx`、`.mjs`、`.cjs` 或 `.json`）共享文件名 stem。
 
 ESLint 插件包使用 `@nest-boot/eslint/eslint-plugin`。
@@ -137,6 +138,7 @@ export default [
 | [graphql-field-definite-assignment](docs/rules/graphql-field-definite-assignment.md)                       | require definite assignment assertions on uninitialized GraphQL @Field properties                                      | ✅  | 🔧  |     |
 | [graphql-no-direct-nestjs-import](docs/rules/graphql-no-direct-nestjs-import.md)                           | require importing GraphQL symbols through the Nest Boot public entry point                                             | ✅  |     |     |
 | [queue-processor-name](docs/rules/queue-processor-name.md)                                                 | require a processor class name to match its declared queue class                                                       | ✅  |     | 💭  |
+| [test-layout](docs/rules/test-layout.md)                                                                   | enforce test and type-test file naming, test/ directory placement, and adjacent implementation stems                   | ✅  |     |     |
 
 <!-- end auto-generated rules list -->
 

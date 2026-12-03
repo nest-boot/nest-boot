@@ -1023,6 +1023,10 @@ export function identity<T>(value: T): T {
           join(fixtureDirectory, "src/foo.test-d.ts"),
           "export type WrongTypeSuffix = string;\n",
         ),
+        writeFile(
+          join(fixtureDirectory, "src/misnamed.ts"),
+          'import { describe } from "vitest";\ndescribe("misnamed", () => {});\n',
+        ),
       ]);
 
       const eslint = new ESLint({
@@ -1047,11 +1051,12 @@ export function identity<T>(value: T): T {
         join(fixtureDirectory, "src/foo.test.ts"),
         join(fixtureDirectory, "test/e2e/foo.e2e-spec.ts"),
         join(fixtureDirectory, "src/foo.test-d.ts"),
+        join(fixtureDirectory, "src/misnamed.ts"),
       ]);
       for (const result of invalidResults) {
         expect(result.messages, result.filePath).toContainEqual(
           expect.objectContaining({
-            ruleId: "test-layout/file-layout",
+            ruleId: "nest-boot/test-layout",
             severity: 2,
           }),
         );

@@ -23,6 +23,7 @@ describe("@nest-boot/eslint public plugin API", () => {
       "graphql-field-definite-assignment",
       "graphql-no-direct-nestjs-import",
       "queue-processor-name",
+      "test-layout",
     ]);
     expect(Object.keys(nestBoot.configs)).toEqual(["recommended"]);
     expect(nestBoot.configs.recommended).toHaveLength(1);
@@ -56,6 +57,7 @@ describe("@nest-boot/eslint public plugin API", () => {
       "nest-boot/graphql-field-definite-assignment": "error",
       "nest-boot/graphql-no-direct-nestjs-import": "error",
       "nest-boot/queue-processor-name": "error",
+      "nest-boot/test-layout": "error",
     });
   });
 });

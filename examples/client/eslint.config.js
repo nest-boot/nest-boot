@@ -4,9 +4,14 @@ import { defineConfig } from "eslint/config";
 import cardStructure from "./eslint/card-structure.mjs";
 import testLayout from "./eslint/test-layout.mjs";
 
-const tsParser = tanstackConfig.find(
-  (entry) => entry.languageOptions?.parser,
-)?.languageOptions?.parser;
+const tsParser = tanstackConfig.find((entry) => entry.languageOptions?.parser)
+  ?.languageOptions?.parser;
+
+const clientPlugin = {
+  rules: {
+    "test-layout": testLayout,
+  },
+};
 
 export default defineConfig([
   {
@@ -38,10 +43,10 @@ export default defineConfig([
       "**/*.{spec,spec-d,test,e2e-spec,test-d,type-test}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
     ],
     plugins: {
-      "client-test-layout": { rules: { "file-layout": testLayout } },
+      client: clientPlugin,
     },
     rules: {
-      "client-test-layout/file-layout": "error",
+      "client/test-layout": "error",
     },
   },
   {
@@ -53,6 +58,15 @@ export default defineConfig([
     ],
     extends: [
       ...tanstackConfig,
+      {
+        files: ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
+        plugins: {
+          client: clientPlugin,
+        },
+        rules: {
+          "client/test-layout": "error",
+        },
+      },
       {
         files: ["**/*.{js,ts,tsx}"],
         languageOptions: {
@@ -108,12 +122,16 @@ export default defineConfig([
           "no-restricted-imports": [
             "error",
             {
-              paths: ["button", "input", "textarea", "select", "radio-group"].map(
-                (component) => ({
-                  name: `@/components/ui/${component}`,
-                  message: `Use @/components/thread-ui/${component} in application code.`,
-                }),
-              ),
+              paths: [
+                "button",
+                "input",
+                "textarea",
+                "select",
+                "radio-group",
+              ].map((component) => ({
+                name: `@/components/ui/${component}`,
+                message: `Use @/components/thread-ui/${component} in application code.`,
+              })),
             },
           ],
         },

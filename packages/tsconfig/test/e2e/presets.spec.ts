@@ -8,12 +8,19 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+
 import ts from "typescript";
 
 const packageRoot = resolve(import.meta.dirname, "../..");
 
 const temporaryProjects: string[] = [];
 
+/**
+ * Creates a temporary project extending `preset` and parses its compiler configuration.
+ * @param preset - Relative path to the tsconfig preset file under `packages/tsconfig`.
+ * @param configName - Compiler configuration filename inside the temporary project.
+ * @returns Parsed TypeScript command line configuration.
+ */
 function resolveConfig(
   preset: string,
   configName = "tsconfig.json",
@@ -41,6 +48,11 @@ function resolveConfig(
   return parseConfig(configPath);
 }
 
+/**
+ * Reads and parses a `tsconfig.json` file with strict diagnostic assertions.
+ * @param configPath - Absolute path to the tsconfig file.
+ * @returns Parsed TypeScript command line configuration.
+ */
 function parseConfig(configPath: string): ts.ParsedCommandLine {
   const diagnostics: ts.Diagnostic[] = [];
   const parsed = ts.getParsedCommandLineOfConfigFile(
@@ -59,6 +71,10 @@ function parseConfig(configPath: string): ts.ParsedCommandLine {
   return parsed;
 }
 
+/**
+ * Returns the most recently created temporary project root directory.
+ * @returns Absolute path of the active temporary project directory.
+ */
 function currentProjectRoot(): string {
   const projectRoot = temporaryProjects.at(-1);
   if (!projectRoot) {

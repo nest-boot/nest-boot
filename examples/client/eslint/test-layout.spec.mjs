@@ -7,36 +7,54 @@ import rule from "./test-layout.mjs";
 
 const testConfig = [
   {
-    files: ["**/*.{spec,spec-d,test,e2e-spec,test-d,type-test}.{js,jsx,mjs,cjs}"],
+    files: ["**/*.{js,jsx,mjs,cjs}"],
     languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
-    plugins: { "client-test-layout": { rules: { "file-layout": rule } } },
-    rules: { "client-test-layout/file-layout": "error" },
+    plugins: { client: { rules: { "test-layout": rule } } },
+    rules: { "client/test-layout": "error" },
   },
 ];
 
-describe("client test-layout rule", () => {
+describe("client/test-layout rule", () => {
   const createTempDir = () => mkdtempSync(join(tmpdir(), "client-layout-"));
 
-  it("accepts co-located unit specs, test/integration, test/e2e, and Playwright e2e specs", () => {
+  it("accepts co-located unit specs, test/integration, test/e2e, Playwright e2e specs, and helpers", () => {
     const cwd = createTempDir();
     try {
       mkdirSync(join(cwd, "src/components"), { recursive: true });
       mkdirSync(join(cwd, "eslint"), { recursive: true });
       mkdirSync(join(cwd, "test/integration"), { recursive: true });
-      mkdirSync(join(cwd, "e2e"), { recursive: true });
+      mkdirSync(join(cwd, "e2e/utils"), { recursive: true });
       writeFileSync(join(cwd, "package.json"), "{}");
-      writeFileSync(join(cwd, "src/components/button.jsx"), "export default null;");
-      writeFileSync(join(cwd, "eslint/card-structure.mjs"), "export default {};");
+      writeFileSync(
+        join(cwd, "src/components/button.jsx"),
+        "export default null;",
+      );
+      writeFileSync(
+        join(cwd, "eslint/card-structure.mjs"),
+        "export default {};",
+      );
 
       const linter = new Linter({ cwd });
-      for (const relPath of [
-        "src/components/button.spec.jsx",
-        "eslint/card-structure.spec.mjs",
-        "test/integration/form.spec.jsx",
-        "e2e/auth.spec.mjs",
+      for (const [relPath, source] of [
+        ["src/components/button.spec.jsx", "export const ok = true;"],
+        ["eslint/card-structure.spec.mjs", "export const ok = true;"],
+        ["test/integration/form.spec.jsx", "export const ok = true;"],
+        [
+          "test/integration/setup.js",
+          'import { afterEach } from "vitest"; afterEach(() => {});',
+        ],
+        [
+          "e2e/utils/unique.js",
+          'import { test } from "@playwright/test"; export function unique(p) { return p + test.info().parallelIndex; }',
+        ],
+        [
+          "src/components/helper.js",
+          "function test() { return 1; } test(); export const helper = true;",
+        ],
+        ["e2e/auth.spec.mjs", "export const ok = true;"],
       ]) {
         expect(
-          linter.verify("export const ok = true;", testConfig, {
+          linter.verify(source, testConfig, {
             filename: join(cwd, relPath),
           }),
           relPath,
@@ -48,17 +66,40 @@ describe("client test-layout rule", () => {
   });
 
   it.each([
-    ["test/root.spec.jsx", "testDirectory"],
-    ["test/root.spec-d.js", "typeTestDirectory"],
-    ["src/orphan.spec.jsx", "missingUnitImplementation"],
-    ["src/orphan.spec-d.js", "missingTypeTestImplementation"],
-    ["src/foo.test.jsx", "testSuffix"],
-    ["e2e/auth.test.mjs", "testSuffix"],
-    ["e2e/auth.spec-d.js", "missingTypeTestImplementation"],
-    ["test/e2e/foo.e2e-spec.mjs", "e2eSpecSuffix"],
-    ["src/foo.test-d.js", "typeTestSuffix"],
-    ["src/foo.type-test.js", "typeTestSuffix"],
-  ])("rejects %s with %s", (relPath, messageId) => {
+    ["test/root.spec.jsx", "export const x = 1;", "testDirectory"],
+    ["test/root.spec-d.js", "export const x = 1;", "typeTestDirectory"],
+    ["src/orphan.spec.jsx", "export const x = 1;", "missingUnitImplementation"],
+    [
+      "src/orphan.spec-d.js",
+      "export const x = 1;",
+      "missingTypeTestImplementation",
+    ],
+    ["src/foo.test.jsx", "export const x = 1;", "testSuffix"],
+    ["e2e/auth.test.mjs", "export const x = 1;", "testSuffix"],
+    [
+      "e2e/auth.spec-d.js",
+      "export const x = 1;",
+      "missingTypeTestImplementation",
+    ],
+    ["test/e2e/foo.e2e-spec.mjs", "export const x = 1;", "e2eSpecSuffix"],
+    ["src/foo.test-d.js", "export const x = 1;", "typeTestSuffix"],
+    ["src/foo.type-test.js", "export const x = 1;", "typeTestSuffix"],
+    [
+      "src/misnamed.js",
+      'import { describe } from "vitest"; describe("x", () => {});',
+      "missingSpecSuffix",
+    ],
+    [
+      "e2e/misnamed.mjs",
+      'import { test } from "@playwright/test"; test("x", async () => {});',
+      "missingSpecSuffix",
+    ],
+    [
+      "src/type-only.js",
+      'import { expectTypeOf } from "vitest"; expectTypeOf(1);',
+      "missingTypeTestSuffix",
+    ],
+  ])("rejects %s with %s", (relPath, source, messageId) => {
     const cwd = createTempDir();
     try {
       mkdirSync(join(cwd, "src"), { recursive: true });
@@ -68,12 +109,12 @@ describe("client test-layout rule", () => {
 
       const linter = new Linter({ cwd });
       expect(
-        linter.verify("export const x = 1;", testConfig, {
+        linter.verify(source, testConfig, {
           filename: join(cwd, relPath),
         }),
       ).toEqual([
         expect.objectContaining({
-          ruleId: "client-test-layout/file-layout",
+          ruleId: "client/test-layout",
           messageId,
         }),
       ]);
