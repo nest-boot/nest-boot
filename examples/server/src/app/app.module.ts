@@ -3,7 +3,6 @@ import { CommandModule } from '@nest-boot/command';
 import { ConfigModule } from '@nest-boot/config';
 import { GraphQLModule } from '@nest-boot/graphql';
 import { GraphQLLoggerModule } from '@nest-boot/graphql-logger';
-import { HealthCheckModule } from '@nest-boot/health-check';
 import { MetricsModule } from '@nest-boot/metrics';
 import { ScheduleModule } from '@nest-boot/schedule';
 import { Module } from '@nestjs/common';
@@ -33,7 +32,6 @@ import { WorkflowStateModule } from '@/app/workflow-state/workflow-state.module.
     GraphQLModule,
     GraphQLLoggerModule,
     GraphQLRateLimitDynamicModule,
-    HealthCheckModule,
     MetricsModule,
     MastraDynamicModule,
     ScheduleModule,

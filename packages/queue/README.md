@@ -92,15 +92,17 @@ The framework creates and closes these transports. Import native classes from
 
 ## Health checks
 
-Import `HealthCheckModule` to register a check for each discovered queue. Provider
+`QueueModule` automatically mounts `HealthCheckModule` and registers a check for
+each discovered queue by default (`healthCheck: true`). Provider
 aliases share one check. Keys use `queue.<name>`, for example `queue.email`.
 Checks use the existing connection, require readiness and read pause state within
 1000 ms. A paused queue is healthy with `paused: true`; connection errors, closing
 queues and timeouts report `down`. Repeated probes share a pending read for the
 same queue. Checks do not measure Worker availability or job throughput.
 
-Without HealthCheckModule, no checks or health endpoint are added. The exported
-QueueHealthIndicator also supports explicit `check(key, queue, timeout)` calls.
+Pass `{ healthCheck: false }` to `QueueModule.forRoot` / `forRootAsync` to skip
+registering queue health checks, or `HealthCheckModule.forRoot({ enabled: false })`
+to disable the `/health` endpoint globally.
 
 See the [queue tutorial](https://github.com/nest-boot/nest-boot/blob/main/apps/docs/content/docs/tutorial/queue.mdx)
 for configuration, request context and typed API examples.

@@ -4,15 +4,18 @@ import type { HealthCheckModuleOptions } from "../interfaces/health-check-module
 import type { ResolvedHealthCheckOptions } from "../types/resolved-health-check-options.type.js";
 
 /**
- * Resolves health check endpoint routing and decorator options with defaults.
+ * Resolves health check endpoint routing, enablement, and decorator options with defaults.
  * @param options - Optional user-supplied health check module options.
  * @returns Validated health check controller options.
  */
 export function resolveHealthCheckOptions(
   options: HealthCheckModuleOptions = {},
 ): ResolvedHealthCheckOptions {
-  const { path = "/health", decorators = [Public()] } = options;
+  const { enabled = true, path = "/health", decorators = [Public()] } = options;
 
+  if (typeof enabled !== "boolean") {
+    throw new Error("Health check enabled option must be a boolean");
+  }
   if (typeof path !== "string" || !path.trim() || path.trim() !== path) {
     throw new Error("Health check path must be a non-empty trimmed string");
   }
@@ -25,5 +28,5 @@ export function resolveHealthCheckOptions(
     );
   }
 
-  return { path, decorators };
+  return { enabled, path, decorators };
 }

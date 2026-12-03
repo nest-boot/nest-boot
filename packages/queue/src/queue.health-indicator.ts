@@ -22,19 +22,17 @@ export class QueueHealthIndicator implements OnApplicationBootstrap {
   /**
    * Creates a queue health indicator without creating queues or Redis connections.
    * @param queueManager - Manager of validated queue instances
-   * @param healthCheckRegistry - Optional application health check registry
    * @param moduleRef - Optional Nest module reference for non-global registry lookup
    */
   constructor(
     private readonly queueManager: QueueManager,
-    @Optional() private readonly healthCheckRegistry?: HealthCheckRegistry,
     @Optional() private readonly moduleRef?: ModuleRef,
   ) {}
 
   /** Registers one check per queue instance after application modules initialize. */
   onApplicationBootstrap(): void {
     const registry = this.resolveRegistry();
-    if (!registry) {
+    if (!registry?.enabled) {
       return;
     }
     for (const queue of this.queueManager.getQueues()) {
@@ -43,9 +41,6 @@ export class QueueHealthIndicator implements OnApplicationBootstrap {
   }
 
   private resolveRegistry(): HealthCheckRegistry | undefined {
-    if (this.healthCheckRegistry) {
-      return this.healthCheckRegistry;
-    }
     try {
       return this.moduleRef?.get(HealthCheckRegistry, { strict: false });
     } catch {
@@ -84,8 +79,9 @@ export class QueueHealthIndicator implements OnApplicationBootstrap {
             .finally(() => this.pendingReads.delete(queue));
           this.pendingReads.set(queue, read);
         }
-        return { paused: await read };
+        return await read;
       })
+      .withSuccessData((paused) => ({ paused }))
       .withTimeout(timeout);
   }
 }

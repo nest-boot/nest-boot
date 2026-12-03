@@ -134,27 +134,18 @@ Auth、Jwt、QueueApi 与 CustomField 会自动注册自身实体，应用无需
 
 ## 健康检查
 
-同时导入 `HealthCheckModule` 和 `DatabaseModule.forRoot()` 或
-`DatabaseModule.forRootAsync()` 后，数据库模块会使用 `DatabaseHealthIndicator`，
-自动将现有 ORM 连接注册为 `database` 指示器。该类调用 MikroORM 的
-`checkConnection()`，并使用 Terminus 的 `HealthIndicatorService` 处理结果与超时，
-无需创建其他 ORM 实例或编写控制器。
-
-```bash
-pnpm add @nest-boot/health-check
-```
+`DatabaseModule` 默认（`healthCheck: true`）自动挂载 `HealthCheckModule` 并将现有 ORM
+连接注册为 `database` 指示器。内部调用 MikroORM 的 `checkConnection()`，并使用
+`@nest-boot/health-check` 的 `HealthIndicatorService` 处理结果与超时，无需创建其他 ORM 实例或在
+`AppModule` 中手动导入 `HealthCheckModule`。
 
 ```typescript
 import { PostgreSqlDriver } from "@mikro-orm/postgresql";
 import { DatabaseModule } from "@nest-boot/database";
-import { HealthCheckModule } from "@nest-boot/health-check";
 import { Module } from "@nestjs/common";
 
 @Module({
-  imports: [
-    DatabaseModule.forRoot({ driver: PostgreSqlDriver }),
-    HealthCheckModule,
-  ],
+  imports: [DatabaseModule.forRoot({ driver: PostgreSqlDriver })],
 })
 export class AppModule {}
 ```
@@ -164,13 +155,13 @@ export class AppModule {}
 返回 HTTP 503。尚未完成的自动探测会在多次请求间复用，待数据库操作结束后
 重新探测，因此连接恢复无需重启应用。
 
-未导入 `HealthCheckModule` 时，不注册自动数据库探测。MikroORM 7 默认延迟连接，
-因此启用健康检查后，指示器会在应用启动生命周期中初始化现有连接。
-运行中的探测不会主动初始化或重新连接已关闭的连接：连接恢复前会保持异常状态。
+MikroORM 7 默认延迟连接，因此模块启动阶段不会提前建立连接；健康指示器仅在首次执行
+`/health` 探测时按需初始化一次连接（冷启动数据库尚未可达时返回 HTTP 503，待恢复后自动就绪），
+且在连接关闭后绝不会主动重新连接。
 
-需要手动检查时，可以从 `@nest-boot/database` 导入并注入 `DatabaseHealthIndicator`，
-调用 `pingCheck(key = "database", timeout = 1000)`，例如
-`await indicator.pingCheck("primary", 1500)`。
+如需关闭数据库健康探针，可在 `DatabaseModule.forRoot` / `forRootAsync` 中传入
+`healthCheck: false`；如需修改健康检查路径、装饰器或全局禁用 `/health` 端点，可在
+`AppModule` 中调用 `HealthCheckModule.forRoot({ enabled: false })`。
 
 ## 请求作用域实体管理器
 

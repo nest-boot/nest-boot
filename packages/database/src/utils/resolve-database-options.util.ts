@@ -24,6 +24,7 @@ export async function resolveDatabaseOptions(
 ): Promise<MikroOrmModuleOptions> {
   const ormOptions = { ...options };
   delete ormOptions.session;
+  delete ormOptions.healthCheck;
   const logger = new Logger("Database");
   const envOptions = hasExplicitConnectionTarget(options)
     ? loadDefaultConfig()

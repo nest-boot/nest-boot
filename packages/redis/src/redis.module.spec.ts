@@ -85,6 +85,7 @@ describe("RedisModule", () => {
     expect(
       redisProvider?.useFactory({
         db: 1,
+        healthCheck: false,
       }),
     ).toBe(mockRedisInstance);
     expect(loadConfigFromEnv).toHaveBeenCalledTimes(1);

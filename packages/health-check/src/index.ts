@@ -1,32 +1,13 @@
 export * from "./controllers/health-check.controller.js";
 export * from "./health-check.module.js";
 export * from "./health-check.registry.js";
+export * from "./health-check-attempt.js";
+export * from "./health-indicator-session.js";
 export * from "./interfaces/health-check-module-options.interface.js";
+export * from "./interfaces/health-check-result.interface.js";
 export * from "./services/health-check.service.js";
-export {
-  type CheckGRPCServiceOptions,
-  DiskHealthIndicator,
-  type DiskHealthIndicatorOptions,
-  GRPCHealthIndicator,
-  HealthCheck,
-  type HealthCheckResult,
-  type HealthIndicatorFunction,
-  type HealthIndicatorResult,
-  HealthIndicatorService,
-  type HealthServiceCheck,
-  // eslint-disable-next-line @typescript-eslint/no-deprecated -- Preserve Terminus v12 re-export compatibility.
-  HttpHealthIndicator,
-  MemoryHealthIndicator,
-  MicroserviceHealthIndicator,
-  type MicroserviceHealthIndicatorOptions,
-  MikroOrmHealthIndicator,
-  type MikroOrmPingCheckSettings,
-  MongooseHealthIndicator,
-  type MongoosePingCheckSettings,
-  type PrismaClientPingCheckSettings,
-  PrismaHealthIndicator,
-  SequelizeHealthIndicator,
-  type SequelizePingCheckSettings,
-  TypeOrmHealthIndicator,
-  type TypeOrmPingCheckSettings,
-} from "@nestjs/terminus";
+export * from "./services/health-indicator.service.js";
+export * from "./types/health-check-status.type.js";
+export * from "./types/health-indicator-function.type.js";
+export * from "./types/health-indicator-result.type.js";
+export * from "./types/health-indicator-status.type.js";
