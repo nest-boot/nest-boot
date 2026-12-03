@@ -3,6 +3,7 @@ import { MikroORM } from '@mikro-orm/postgresql';
 import { TsMorphMetadataProvider } from '@mikro-orm/reflection';
 import { entities as authEntities, workspaceEntities } from '@nest-boot/auth';
 import { CustomFieldDefinition } from '@nest-boot/custom-field';
+import { createFileMapping } from '@nest-boot/file';
 import { Jwk } from '@nest-boot/jwt';
 import { v7 as uuidv7 } from 'uuid';
 
@@ -11,9 +12,6 @@ import { AgentMemory } from '../../src/app/agent/entities/agent-memory.entity.js
 import { AgentMessage } from '../../src/app/agent/entities/agent-message.entity.js';
 import { AgentSkill } from '../../src/app/agent-skill/entities/agent-skill.entity.js';
 import { Comment } from '../../src/app/comment/entities/comment.entity.js';
-import { File } from '../../src/app/file/entities/file.entity.js';
-import { FileDeletion } from '../../src/app/file/entities/file-deletion.entity.js';
-import { FileReference } from '../../src/app/file/entities/file-reference.entity.js';
 import { Issue } from '../../src/app/issue/entities/issue.entity.js';
 import { IssueSequence } from '../../src/app/issue/entities/issue-sequence.entity.js';
 import { IssueLabel } from '../../src/app/issue-label/entities/issue-label.entity.js';
@@ -26,7 +24,9 @@ import { createDatabaseFixture } from '../postgres.fixture.js';
 
 it('builds the current example schema from ordered migrations and can roll back and rebuild it', async () => {
   const fixture = await createDatabaseFixture();
+  const storage = createFileMapping([Issue, Comment]);
   const options = {
+    discovery: storage.discovery,
     clientUrl: fixture.connectionString,
     entities: [
       ...authEntities,
@@ -38,9 +38,7 @@ it('builds the current example schema from ordered migrations and can roll back 
       AgentMessage,
       AgentSkill,
       Comment,
-      File,
-      FileDeletion,
-      FileReference,
+      ...storage.entities,
       Issue,
       IssueLabelAssignment,
       IssueLabel,
@@ -226,7 +224,6 @@ it('builds the current example schema from ordered migrations and can roll back 
       'comment',
       'custom_field_definition',
       'file',
-      'file_deletion',
       'file_reference',
       'issue',
       'issue_label',

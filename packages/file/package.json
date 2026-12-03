@@ -1,0 +1,133 @@
+{
+  "name": "@nest-boot/file",
+  "version": "8.0.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nest-boot/nest-boot.git",
+    "directory": "packages/file"
+  },
+  "description": "Database-backed file management with S3 staging, workspace references, and GraphQL.",
+  "author": {
+    "name": "Xudong Huang",
+    "email": "me@huangxudong.com",
+    "url": "https://www.huangxudong.com/"
+  },
+  "homepage": "",
+  "license": "MIT",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "directories": {
+    "lib": "dist"
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.tsbuildinfo"
+  ],
+  "scripts": {
+    "prebuild": "pnpm run clean",
+    "build": "tsc -p tsconfig.build.json",
+    "clean": "tsc -b --clean tsconfig.build.json && rm -rf dist",
+    "dev": "tsc -w -p tsconfig.build.json",
+    "lint": "eslint \"{src,test}/**/*.ts\"",
+    "lint:fix": "eslint \"{src,test}/**/*.ts\" --fix",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "test:e2e": "vitest run --project e2e",
+    "test:cov": "vitest run --coverage",
+    "test:watch": "vitest",
+    "test:debug": "vitest --inspect-brk --no-file-parallelism"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1123.0",
+    "@aws-sdk/lib-storage": "^3.1123.0",
+    "@aws-sdk/s3-presigned-post": "^3.1123.0",
+    "@aws-sdk/s3-request-presigner": "^3.1123.0",
+    "@nest-boot/common": "workspace:^",
+    "@nest-boot/config": "workspace:^",
+    "@nest-boot/jwt": "workspace:^",
+    "bytes": "^3.1.2",
+    "mime-types": "^2.1.35",
+    "picomatch": "^4.0.7",
+    "uuid": "^11.1.1"
+  },
+  "devDependencies": {
+    "@apollo/server": "^5.5.1",
+    "@as-integrations/express5": "^1.1.2",
+    "@mikro-orm/core": "7.2.13",
+    "@mikro-orm/decorators": "7.2.13",
+    "@mikro-orm/pglite": "7.2.13",
+    "@mikro-orm/sql": "7.2.13",
+    "@nest-boot/auth": "workspace:^",
+    "@nest-boot/database": "workspace:^",
+    "@nest-boot/eslint": "workspace:^",
+    "@nest-boot/graphql": "workspace:^",
+    "@nest-boot/graphql-connection": "workspace:^",
+    "@nest-boot/queue": "workspace:^",
+    "@nest-boot/request-context": "workspace:^",
+    "@nest-boot/schedule": "workspace:^",
+    "@nest-boot/tsconfig": "workspace:^",
+    "@nest-boot/validator": "workspace:^",
+    "@nestjs/apollo": "^14.2.1",
+    "@nestjs/common": "^12.6.2",
+    "@nestjs/core": "^12.6.2",
+    "@nestjs/graphql": "^14.2.1",
+    "@nestjs/platform-express": "^12.6.2",
+    "@nestjs/testing": "^12.6.2",
+    "@types/bytes": "^3.1.7",
+    "@types/mime-types": "^2.1.4",
+    "@types/node": "^24.0.0",
+    "@types/picomatch": "^4.0.3",
+    "@types/supertest": "^7.2.1",
+    "@vitest/coverage-v8": "^5.1.2",
+    "bullmq": "^6.3.12",
+    "eslint": "^9.39.3",
+    "express": "^5.3.0",
+    "graphql": "^16.11.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "supertest": "^7.2.2",
+    "typescript": "^6.0.3",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.2",
+    "zod": "^4.3.6"
+  },
+  "peerDependencies": {
+    "@mikro-orm/core": "^7.0.0",
+    "@mikro-orm/decorators": "^7.0.0",
+    "@mikro-orm/sql": "^7.2.0",
+    "@nest-boot/auth": "workspace:^",
+    "@nest-boot/database": "workspace:^",
+    "@nest-boot/graphql": "workspace:^",
+    "@nest-boot/graphql-connection": "workspace:^",
+    "@nest-boot/queue": "workspace:^",
+    "@nest-boot/schedule": "workspace:^",
+    "@nest-boot/validator": "workspace:^",
+    "@nestjs/common": "^12.6.0",
+    "@nestjs/core": "^12.6.0",
+    "bullmq": "^6.3.12",
+    "reflect-metadata": "^0.2.2",
+    "zod": "^4.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "lint-staged": {
+    "*.ts": [
+      "prettier --write",
+      "eslint --fix"
+    ]
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=24.21.0"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  }
+}

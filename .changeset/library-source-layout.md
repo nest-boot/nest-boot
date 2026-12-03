@@ -20,8 +20,6 @@
 "@nest-boot/queue-api": patch
 "@nest-boot/request-context": patch
 "@nest-boot/schedule": patch
-"@nest-boot/storage": patch
-"@nest-boot/storage-graphql": patch
 "@nest-boot/temporary-directory": patch
 "@nest-boot/validator": patch
 "@nest-boot/view": patch

@@ -1,0 +1,360 @@
+import { Entity } from "@mikro-orm/decorators/legacy";
+import { AuthModule, mixinWorkspace } from "@nest-boot/auth";
+import { BaseEntity, DatabaseModule } from "@nest-boot/database";
+import {
+  GraphQLForbiddenError,
+  GraphQLModule,
+  GraphQLSchemaHost,
+  ObjectType,
+  Query,
+  Resolver,
+} from "@nest-boot/graphql";
+import {
+  type CanActivate,
+  type ExecutionContext,
+  Injectable,
+  Module,
+  SetMetadata,
+} from "@nestjs/common";
+import { APP_GUARD, Reflector } from "@nestjs/core";
+import { Test } from "@nestjs/testing";
+import request from "supertest";
+
+import { FileModule, FileService } from "../../src/index.js";
+import { TemporaryFileUploadResolver } from "../../src/resolvers/temporary-file-upload.resolver.js";
+import { FileStorageService } from "../../src/services/file-storage.service.js";
+import { FILE_REFERENCE_OWNERS } from "../../src/storage.constants.js";
+import { FileTestModule } from "../fixtures/file-test.module.js";
+
+const testStorage = {
+  s3: {
+    bucket: "test-bucket",
+    region: "us-east-1",
+    accessKeyId: "access-key",
+    secretAccessKey: "secret-key",
+  },
+};
+
+const ALLOW_UPLOAD_KEY = "test:allowUpload";
+const AllowUpload = () => SetMetadata(ALLOW_UPLOAD_KEY, true);
+
+@Injectable()
+class UploadMetaGuard implements CanActivate {
+  constructor(private readonly reflector: Reflector) {}
+
+  canActivate(context: ExecutionContext): boolean {
+    if (
+      this.reflector.getAllAndOverride<boolean>(ALLOW_UPLOAD_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ])
+    ) {
+      return true;
+    }
+    throw new GraphQLForbiddenError("Upload guard blocked");
+  }
+}
+
+@AllowUpload()
+@Resolver()
+class HealthQueryResolver {
+  @Query(() => String)
+  ok(): string {
+    return "ok";
+  }
+}
+
+describe("Storage GraphQL registration", () => {
+  it("registers both reference owners and exposes files only on the GraphQL object", async () => {
+    @Entity()
+    class InternalNote extends mixinWorkspace(BaseEntity) {}
+
+    @ObjectType("PublishedNote")
+    @Entity()
+    class PublicNote extends mixinWorkspace(BaseEntity) {}
+
+    @Resolver()
+    class NoteResolver {
+      @Query(() => PublicNote)
+      note() {
+        return new PublicNote();
+      }
+    }
+
+    const module = await Test.createTestingModule({
+      imports: [
+        FileTestModule,
+        AuthModule.forRoot({ workspace: { enabled: true } }),
+        FileModule.forRoot(testStorage),
+        DatabaseModule.forFeature({ entities: [InternalNote, PublicNote] }),
+        FileModule.forFeature([InternalNote, PublicNote]),
+        GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
+      ],
+      providers: [NoteResolver],
+    }).compile();
+    const app = module.createNestApplication();
+    try {
+      await app.init();
+      expect(module.get(FILE_REFERENCE_OWNERS)).toEqual([
+        InternalNote,
+        PublicNote,
+      ]);
+      const response = await request(app.getHttpServer())
+        .post("/graphql")
+        .send({
+          query:
+            '{ visible: __type(name: "PublishedNote") { fields { name } } internal: __type(name: "InternalNote") { name } file: __type(name: "File") { fields { name } } }',
+        })
+        .expect(200);
+      expect(response.body.errors).toBeUndefined();
+      expect(response.body.data.visible.fields).toContainEqual({
+        name: "files",
+      });
+      expect(response.body.data.internal).toBeNull();
+      expect(response.body.data.file.fields).not.toContainEqual({
+        name: "storageKey",
+      });
+      expect(response.body.data.file.fields).toContainEqual({
+        name: "status",
+      });
+    } finally {
+      await app.close();
+    }
+  });
+
+  it.each([
+    [{ redirect: null }, "File redirect options must be an object"],
+    [
+      { redirect: { decorators: null } },
+      "File redirect decorators must be an array",
+    ],
+  ] as const)(
+    "rejects invalid redirect configuration %j during registration",
+    async (options, message) => {
+      await expect(
+        Test.createTestingModule({
+          imports: [
+            FileTestModule,
+            FileModule.forRootAsync({
+              useFactory: () =>
+                ({ ...testStorage, ...options }) as typeof testStorage,
+            }),
+          ],
+        }).compile(),
+      ).rejects.toThrow(message);
+    },
+  );
+
+  it("starts FileModule without a GraphQL HTTP endpoint", async () => {
+    const module = await Test.createTestingModule({
+      imports: [
+        FileTestModule,
+        FileModule.forRoot({ s3: { bucket: "test-bucket" } }),
+      ],
+    }).compile();
+    const app = module.createNestApplication();
+    try {
+      await app.init();
+      expect(app.get(FileService)).toBeInstanceOf(FileService);
+      await request(app.getHttpServer())
+        .post("/graphql")
+        .send({ query: "{ __typename }" })
+        .expect(404);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("supports direct, forRoot, and forRootAsync registrations with custom decorators and include scoping", async () => {
+    const directRef = await Test.createTestingModule({
+      imports: [
+        FileTestModule,
+        FileModule.forRoot({
+          s3: {
+            accessKeyId: "access-key",
+            bucket: "test-bucket",
+            endpointUrl: "http://localhost:9000",
+            forcePathStyle: true,
+            region: "us-east-1",
+            secretAccessKey: "secret-key",
+          },
+        }),
+        GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
+      ],
+      providers: [
+        HealthQueryResolver,
+        { provide: APP_GUARD, useClass: UploadMetaGuard },
+      ],
+    }).compile();
+    const directApp = directRef.createNestApplication();
+    directApp.useLogger(false);
+    try {
+      await directApp.init();
+      expect(directRef.get(FileStorageService)).toBeInstanceOf(
+        FileStorageService,
+      );
+      expect(directRef.get(TemporaryFileUploadResolver)).toBeInstanceOf(
+        TemporaryFileUploadResolver,
+      );
+      expect(
+        directRef.get(GraphQLSchemaHost).schema.getMutationType()?.getFields()
+          .createTemporaryFileUploads,
+      ).toBeDefined();
+
+      // Standalone uploads have no workspace file queries or mutations.
+      const schema = directRef.get(GraphQLSchemaHost).schema;
+      expect(schema.getQueryType()?.getFields().files).toBeUndefined();
+      expect(schema.getMutationType()?.getFields().createFile).toBeUndefined();
+
+      // Default decorators=[] respects global APP_GUARD.
+      const blocked = await request(directApp.getHttpServer())
+        .post("/graphql")
+        .send({
+          query:
+            'mutation { createTemporaryFileUploads(input: [{ name: "a.png", fileSize: 10, mimeType: "image/png" }]) { url } }',
+        })
+        .expect(200);
+      expect(blocked.body.errors?.[0]?.message).toBe("Upload guard blocked");
+    } finally {
+      await directApp.close();
+    }
+
+    const decoratedRef = await Test.createTestingModule({
+      imports: [
+        FileTestModule,
+        GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
+        FileModule.forRootAsync({
+          useFactory: async () => {
+            await new Promise<void>((resolve) => setImmediate(resolve));
+            return {
+              ...testStorage,
+              upload: { decorators: [AllowUpload()] },
+            };
+          },
+        }),
+      ],
+      providers: [
+        HealthQueryResolver,
+        { provide: APP_GUARD, useClass: UploadMetaGuard },
+      ],
+    }).compile();
+    const decoratedApp = decoratedRef.createNestApplication();
+    decoratedApp.useLogger(false);
+    try {
+      await decoratedApp.init();
+      const allowed = await request(decoratedApp.getHttpServer())
+        .post("/graphql")
+        .send({
+          query:
+            'mutation { createTemporaryFileUploads(input: [{ name: "a.png", fileSize: 10, mimeType: "image/png" }]) { url } }',
+        })
+        .expect(200);
+      expect(allowed.body.errors).toBeUndefined();
+      expect(allowed.body.data?.createTemporaryFileUploads).toHaveLength(1);
+    } finally {
+      await decoratedApp.close();
+    }
+
+    @Module({
+      imports: [FileModule],
+      providers: [HealthQueryResolver],
+    })
+    class FeatureImportingBareModule {}
+
+    vi.stubEnv("S3_BUCKET", "test-bucket");
+    const includedRef = await Test.createTestingModule({
+      imports: [
+        FileTestModule,
+        FeatureImportingBareModule,
+        GraphQLModule.forRoot({
+          autoSchemaFile: true,
+          graphiql: false,
+          include: [FeatureImportingBareModule, FileModule],
+        }),
+      ],
+    }).compile();
+    const includedApp = includedRef.createNestApplication();
+    includedApp.useLogger(false);
+    try {
+      await includedApp.init();
+      expect(
+        includedRef.get(GraphQLSchemaHost).schema.getMutationType()?.getFields()
+          .createTemporaryFileUploads,
+      ).toBeDefined();
+    } finally {
+      await includedApp.close();
+      vi.unstubAllEnvs();
+    }
+
+    @Module({
+      imports: [
+        FileModule.forRoot({
+          ...testStorage,
+          upload: { decorators: [AllowUpload()] },
+        }),
+      ],
+      providers: [HealthQueryResolver],
+      exports: [FileModule],
+    })
+    class FeatureImportingConfiguredModule {}
+
+    const configuredIncludedRef = await Test.createTestingModule({
+      imports: [
+        FileTestModule,
+        FeatureImportingConfiguredModule,
+        GraphQLModule.forRoot({
+          autoSchemaFile: true,
+          graphiql: false,
+          include: [FeatureImportingConfiguredModule, FileModule],
+        }),
+      ],
+      providers: [{ provide: APP_GUARD, useClass: UploadMetaGuard }],
+    }).compile();
+    const configuredIncludedApp = configuredIncludedRef.createNestApplication();
+    configuredIncludedApp.useLogger(false);
+    try {
+      await configuredIncludedApp.init();
+      const allowedIncluded = await request(
+        configuredIncludedApp.getHttpServer(),
+      )
+        .post("/graphql")
+        .send({
+          query:
+            'mutation { createTemporaryFileUploads(input: [{ name: "a.png", fileSize: 10, mimeType: "image/png" }]) { url } }',
+        })
+        .expect(200);
+      expect(allowedIncluded.body.errors).toBeUndefined();
+      expect(
+        allowedIncluded.body.data?.createTemporaryFileUploads,
+      ).toHaveLength(1);
+    } finally {
+      await configuredIncludedApp.close();
+    }
+
+    await expect(
+      Test.createTestingModule({
+        imports: [
+          FileTestModule,
+          FileModule.forRoot({
+            s3: { bucket: "test-bucket" },
+            upload: null as never,
+          }),
+        ],
+      }).compile(),
+    ).rejects.toThrow("File upload options must be an object");
+
+    await expect(
+      Test.createTestingModule({
+        imports: [
+          FileTestModule,
+          FileModule.forRootAsync({
+            useFactory: () => ({
+              s3: { bucket: "test-bucket" },
+              upload: null as never,
+            }),
+          }),
+        ],
+      }).compile(),
+    ).rejects.toThrow("File upload options must be an object");
+  });
+});

@@ -15,7 +15,7 @@ import { Select } from "@/components/thread-ui/select";
 import { FieldSet } from "@/components/ui/field";
 import { useAbility } from "@/contexts/ability-context";
 import { graphql } from "@/gql";
-import { useTemporaryFileUpload } from "@/lib/upload-temporary-file";
+import { useCreateFile } from "../components/use-create-file";
 import { ConnectionNavigation } from "../components/connection-navigation";
 import {
   formValue,
@@ -43,13 +43,6 @@ const filesQuery = graphql(`
         hasNextPage
         endCursor
       }
-    }
-  }
-`);
-const createFile = graphql(`
-  mutation SaveWorkspaceFile($input: CreateFileInput!) {
-    createFile(input: $input) {
-      id
     }
   }
 `);
@@ -126,6 +119,7 @@ function WorkspaceFiles() {
   async function removeFile(file: WorkspaceFile) {
     const confirmed = await alertDialog({
       title: t("delete_title", { filename: file.filename }),
+      description: file.isUsed ? t("delete_in_use_description") : undefined,
       confirmText: t("common:action.delete"),
       cancelText: t("common:action.cancel"),
       variant: "destructive",
@@ -190,15 +184,18 @@ function WorkspaceFiles() {
                 <div className="min-w-0 space-y-1">
                   <a
                     className="wrap-anywhere underline"
-                    href={node.url}
+                    href={node.url ?? undefined}
                     target="_blank"
                     rel="noreferrer"
                   >
                     {node.filename}
                   </a>
                   <p className="text-muted-foreground text-sm">
-                    {node.mimeType} · {sizeFormat.format(node.size / 1000)} ·{" "}
-                    {node.isUsed ? t("in_use") : t("unused")}
+                    {node.mimeType} ·{" "}
+                    {node.size == null
+                      ? null
+                      : sizeFormat.format(node.size / 1000)}{" "}
+                    · {node.isUsed ? t("in_use") : t("unused")}
                   </p>
                 </div>
                 <div className="flex gap-1">
@@ -207,7 +204,7 @@ function WorkspaceFiles() {
                       {t("common:action.edit")}
                     </Button>
                   )}
-                  {!node.isUsed && ability.can("delete", "File") && (
+                  {ability.can("delete", "File") && (
                     <Button
                       variant="ghost"
                       disabled={removing}
@@ -243,8 +240,7 @@ function FileForm({
   const { t } = useTranslation(["file", "common"]);
   const workspace = useSelectedWorkspaceContext();
   const context = workspaceRequest(workspace.slug);
-  const upload = useTemporaryFileUpload();
-  const [create] = useMutation(createFile, { context });
+  const { createFile, pendingFile } = useCreateFile();
   const [update] = useMutation(updateFile, { context });
   const { pending, failed, submit } = useFormRequest();
 
@@ -259,16 +255,13 @@ function FileForm({
             await update({
               variables: { id: file.id, input: { filename, alt } },
             });
+          } else if (pendingFile) {
+            await createFile();
           } else {
             const source = data.get("file");
             if (!(source instanceof File) || !source.name)
               throw new Error("No file selected");
-            const originalSource = await upload(source);
-            await create({
-              variables: {
-                input: { originalSource, filename: source.name, alt },
-              },
-            });
+            await createFile(source, alt);
           }
           await saved();
         })
@@ -283,17 +276,32 @@ function FileForm({
             required
           />
         ) : (
-          <Input name="file" label={t("select_file")} type="file" required />
+          <Input
+            name="file"
+            label={t("select_file")}
+            type="file"
+            required
+            disabled={!!pendingFile}
+          />
         )}
         <Input
           name="alt"
           label={t("alt_text")}
           defaultValue={file?.alt ?? ""}
+          disabled={!!pendingFile}
         />
-        {failed && <p role="alert">{t("save_failed")}</p>}
+        {failed && (
+          <p role="alert">
+            {pendingFile ? t("import_accepted") : t("save_failed")}
+          </p>
+        )}
         <div className="flex gap-2">
           <Button type="submit">
-            {pending ? t("common:action.saving") : t("common:action.save")}
+            {pending
+              ? t("common:action.saving")
+              : pendingFile
+                ? t("check_status")
+                : t("common:action.save")}
           </Button>
           <Button type="button" variant="outline" onClick={close}>
             {t("common:action.cancel")}

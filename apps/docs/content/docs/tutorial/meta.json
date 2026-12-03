@@ -20,7 +20,7 @@
     "mailer",
     "mastra",
     "metrics",
-    "storage",
+    "file",
     "validator",
     "view"
   ]

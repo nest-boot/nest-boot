@@ -5,6 +5,7 @@ import {
   can,
   type Workspace,
 } from '@nest-boot/auth';
+import { File } from '@nest-boot/file';
 import {
   Args,
   ID,
@@ -16,9 +17,8 @@ import {
 } from '@nest-boot/graphql';
 
 import { UuidIdPipe } from '@/app/common/pipes/uuid-id-pipe.js';
+import { FileMarkdownService } from '@/app/common/services/file-markdown.service.js';
 import { mixinAuditResolver } from '@/app/common/utils/mixin-audit-resolver.util.js';
-import { File } from '@/app/file/entities/file.entity.js';
-import { FileMarkdownService } from '@/app/file/services/file-markdown.service.js';
 import { Issue } from '@/app/issue/entities/issue.entity.js';
 
 import { CreateCommentInput } from '../dtos/create-comment.input.js';
@@ -43,7 +43,7 @@ export class CommentResolver extends mixinAuditResolver() {
     return workspace?.id === comment.workspace.id &&
       can('read', Comment) &&
       can('read', File)
-      ? await this.fileMarkdownService.sign(workspace.id, comment.body)
+      ? await this.fileMarkdownService.sign(comment.body)
       : comment.body;
   }
 

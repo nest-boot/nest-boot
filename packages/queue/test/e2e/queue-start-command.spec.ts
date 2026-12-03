@@ -14,7 +14,7 @@ beforeEach(async () => {
   fixture = await createRedisFixture();
   reports = new BullmqQueue("reports", fixture.options);
   emails = new BullmqQueue("emails", fixture.options);
-}, 20_000);
+});
 
 afterEach(async () => {
   for (const child of children.splice(0)) {

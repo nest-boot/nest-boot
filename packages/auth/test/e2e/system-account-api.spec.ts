@@ -160,7 +160,7 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
     });
     await orm.em.fork().persist(workspace).flush();
     workspaceId = workspace.id;
-  }, 30000);
+  });
   afterAll(async () => {
     await app?.close();
   });

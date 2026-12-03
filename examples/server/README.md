@@ -41,28 +41,31 @@ Call `createFile(input: { originalSource: resourceUrl, filename })` to create a
 workspace file, or supply a supported external HTTP(S) file URL as `originalSource`.
 Use `files(first: ...)` and `file(id: ...)` to browse the workspace file library.
 Select `File.isUsed` to check for references, or pass `used: false` to list unused files.
-`updateFile` changes the filename or alternative text. `deleteFile`
-removes a file after its Markdown references have been cleared.
-The schedule worker retries storage cleanup after an interrupted or failed deletion and removes files from deleted workspaces.
-Include `![Screenshot](resourceUrl)` in the `description` passed to
-`createIssue` or `updateIssue` to promote a temporary upload automatically.
-Use the `File.url` returned by GraphQL or `![Screenshot](file:<id>)` to reuse an
-existing workspace image. Comment bodies support the same references.
+`updateFile` changes the filename or alternative text. `deleteFile` sets the file status to `deleting` and returns the file ID once the transaction commits. Deleted files immediately disappear from file lists and attachments. Markdown serves missing images at `/api/files/404`.
+Request roles can only update active files. Deleting a workspace sets its files’ workspace foreign keys to null. The hourly queue worker deletes marked and orphaned files from S3, along with pending uploads abandoned for 24 hours. After S3 confirms deletion, the worker deletes the file row and PostgreSQL cascades the deletion to its references. Failed cleanup is retried. Previously issued download links can still serve the object until they expire or cleanup succeeds.
+Wait for `file(id) { status url }` to return `READY`, then insert its signed URL into the Issue description or Comment body.
+Saving Markdown verifies the workspace file and records its unsigned download address and file reference in the same transaction.
+The example uses the default workspace-scoped `File` and `FileReference` entities from `@nest-boot/file`.
+`FileModule.forFeature` registers Issue and Comment in their respective domain modules.
 Use `Issue.files(first: ...)` or `Comment.files(first: ...)` to page through
 the files referenced by that resource's Markdown.
 
 The file ID is the UUIDv7 in the permanent Storage key
-`files/YYYY/MM/DD/<id>.<ext>`. The database stores this ID in Markdown. GraphQL resolves
+`files/YYYY/MM/DD/<id>.<ext>`. Markdown stores the download address without its query or fragment. GraphQL resolves
 `File.url`, `Issue.description` and `Comment.body` with 24-hour JWT download URLs at
-`/api/downloads/*?token=…` for authorized images in the selected workspace.
+`/api/files/*?token=…` for authorized images in the selected workspace.
 The links are relative to the frontend origin. Vite proxies `/api` to NestJS
 for development and preview. The production frontend needs the same forwarding
 rule at its public entry point.
-`StorageModule` verifies the JWT and redirects to a presigned S3 URL that expires with
+`FileModule` verifies the JWT and redirects to a presigned S3 URL that expires with
 the JWT. Both responses use `Cache-Control: no-store`. The S3 endpoint must
-be reachable by the client. The public keys are available at `/.well-known/jwks.json` on the `AUTH_URL` origin.
-Saving either field restores the permanent references in Markdown. Keep the URL
+be reachable by the client. The NestJS backend serves the public keys at `/.well-known/jwks.json`. The JWT issuer defaults to `APP_URL`.
+Saving either field restores permanent references for available images. Keep the URL
 fragment when editing Markdown so the server can resolve the file in the workspace.
+When a valid file ID is missing from that workspace (including an image deleted
+while an editor was open), the server saves the missing-file URL in its place,
+preserves the image's alternative text, and creates no file reference. Invalid
+IDs and mismatched storage keys for existing files still fail validation.
 The server saves the Markdown and its `file_reference` records in the same
 transaction. Each reference has an `owner_type` and an `owner_id`. Hard-deleting
 an issue or comment removes its references, including comments deleted with their
@@ -252,15 +255,15 @@ who archived or trashed the issue. Projects also expose `trashedBy`.
 Restoring a resource clears its lifecycle timestamps and actor references.
 Removing an acting member clears their references and retains the timestamps.
 
-Run the schedule worker alongside the API to purge expired records hourly.
+Run the file and schedule workers alongside the API to import files, dispatch outstanding imports and purge expired records.
 It uses the Redis connection configured in `REDIS_URL`.
 
 ```bash
-pnpm --filter @nest-boot/example-server command queue start --queue schedule
+pnpm --filter @nest-boot/example-server command queue start --queue file --queue schedule
 ```
 
-For a compiled deployment, run `node dist/cli.js queue start --queue schedule`.
-Set `SCHEDULE_QUEUE_PREFIX` (or `QUEUE_PREFIX` for all queues) to a distinct
+For a compiled deployment, run `node dist/cli.js queue start --queue file --queue schedule`.
+Set `QUEUE_PREFIX` to a distinct
 value for each deployment that shares the same Redis database.
 
 ### Linear reference for archive and trash
@@ -367,7 +370,7 @@ row in the same transaction as the insert. The displayed number starts at
 The example has two migrations:
 
 1. `Migration00000000000000`: generated by `database migration init` to create request roles and schema grants, and set default privileges for future public tables, functions and sequences.
-2. `Migration20261124033228_ProjectManagementSchema`: generated by MikroORM from the current Auth, WorkflowState, Issue, IssueSequence, Project, CustomFieldDefinition, AgentConversation, AgentMessage, AgentMemory, AgentSkill, IssueLabel, IssueLabelAssignment, Comment, File, FileDeletion and FileReference entities. It creates tables, indexes, foreign-key cascades, check constraints, RLS policies, and file cleanup triggers.
+2. `Migration20261124033228_ProjectManagementSchema`: generated by MikroORM from the current Auth, WorkflowState, Issue, IssueSequence, Project, CustomFieldDefinition, AgentConversation, AgentMessage, AgentMemory, AgentSkill, IssueLabel, IssueLabelAssignment, Comment, File and FileReference entities. It creates tables, indexes, foreign-key cascades, check constraints, RLS policies, and generated foreign keys for polymorphic file owners.
 
 `database migration create` generates subsequent schema changes from metadata and the
 committed snapshot. Handwritten SQL should remain in dedicated migrations.

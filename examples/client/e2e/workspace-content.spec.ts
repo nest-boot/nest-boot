@@ -86,9 +86,9 @@ test("manages labels, comments, and skills in the selected workspace", async ({
   );
 });
 
-test("uploads images and manages unused workspace files", async ({ page }) => {
+test("deletes used and unused workspace files", async ({ page }) => {
   test.skip(
-    !process.env.STORAGE_ENDPOINT_URL,
+    !process.env.S3_ENDPOINT_URL,
     "Requires an S3-compatible endpoint and its test bucket.",
   );
   const image = Buffer.from(
@@ -104,14 +104,14 @@ test("uploads images and manages unused workspace files", async ({ page }) => {
   await page.getByLabel("Title", { exact: true }).fill("Image checklist");
   await page.getByLabel("Insert image").setInputFiles(png);
   await expect(page.getByLabel("Description", { exact: true })).toHaveValue(
-    /!\[checklist\.png\]/,
+    /!\[checklist\.png\]\(<\/api\/files\/.+\?token=.+>\)/,
   );
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await page.getByRole("link", { name: "Image checklist" }).click();
   const embedded = page.getByRole("img", { name: png.name });
   await expect(embedded).toHaveAttribute(
     "src",
-    /^\/api\/downloads\/.*\?token=.*#file=/,
+    /^\/api\/files\/.*\?token=.*#file=/,
   );
   await expect
     .poll(() => embedded.evaluate((img: HTMLImageElement) => img.naturalWidth))
@@ -120,6 +120,7 @@ test("uploads images and manages unused workspace files", async ({ page }) => {
     page.getByRole("heading", { name: "Attachments" }),
   ).toBeVisible();
 
+  const issueUrl = page.url();
   await page.goto(`/workspaces/${workspace.slug}/files`);
   await expect(page.getByText(/image\/png.*In use/)).toBeVisible();
   await page.getByRole("button", { name: "Upload file" }).click();
@@ -137,6 +138,19 @@ test("uploads images and manages unused workspace files", async ({ page }) => {
     .getByRole("button", { name: "Delete", exact: true })
     .click();
   await expect(unused).toHaveCount(0);
+
+  const used = page.getByRole("listitem").filter({ hasText: "In use" });
+  await used.getByRole("button", { name: "Delete", exact: true }).click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toContainText("Issues and comments that use this file");
+  await dialog.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(used).toHaveCount(0);
+  const missing = page.waitForResponse(
+    (res) => new URL(res.url()).pathname === "/api/files/404",
+  );
+  await page.goto(issueUrl);
+  expect((await missing).status()).toBe(404);
+  await expect(embedded).toHaveAttribute("src", "/api/files/404");
 });
 
 test("submits a workspace file with the staged upload URL", async ({
@@ -160,9 +174,13 @@ test("submits a workspace file with the staged upload URL", async ({
           },
         },
       });
-    } else if (operation === "SaveWorkspaceFile") {
+    } else if (operation === "CreateWorkspaceFile") {
       await route.fulfill({
         json: { data: { createFile: { id: "test-file" } } },
+      });
+    } else if (operation === "FileImportStatus") {
+      await route.fulfill({
+        json: { data: { file: { status: "READY", url: resourceUrl } } },
       });
     } else await route.continue();
   });
@@ -175,7 +193,7 @@ test("submits a workspace file with the staged upload URL", async ({
     (r) =>
       r.method() === "POST" &&
       r.url().endsWith("/api/graphql") &&
-      r.postDataJSON()?.operationName === "SaveWorkspaceFile",
+      r.postDataJSON()?.operationName === "CreateWorkspaceFile",
   );
   await page.getByRole("button", { name: "Save", exact: true }).click();
   expect((await request).postDataJSON().variables.input).toEqual({
@@ -183,4 +201,5 @@ test("submits a workspace file with the staged upload URL", async ({
     filename: "sample.txt",
     alt: null,
   });
+  await expect(page.getByLabel("Select file")).toHaveCount(0);
 });

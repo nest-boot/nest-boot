@@ -40,6 +40,7 @@ let createDatabasePromise: Promise<void> | undefined;
 let creatorSession: { backendStart: string; pid: number } | undefined;
 let databaseMayExist = false;
 let migrationProcess: ChildProcess | undefined;
+let fileWorker: ChildProcess | undefined;
 let serverProcess: ChildProcess | undefined;
 let shuttingDown = false;
 
@@ -60,9 +61,10 @@ function createServerEnv(): NodeJS.ProcessEnv {
 
   env.NODE_ENV = "testing";
   env.EXAMPLE_BROWSER_E2E = "true";
+  env.QUEUE_PREFIX = databaseName;
   env.SCHEDULE_QUEUE_PREFIX = databaseName;
-  env.STORAGE_BUCKET ??= "default";
-  env.STORAGE_REGION ??= "us-east-1";
+  env.S3_BUCKET ??= "default";
+  env.S3_REGION ??= "us-east-1";
   env.DATABASE_URL = databaseUrl;
   env.MIKRO_ORM_MIGRATIONS_SNAPSHOT_ON_MIGRATE = "false";
   env.REDIS_URL =
@@ -467,7 +469,7 @@ async function cleanup(exitCode: number): Promise<void> {
   }
   shuttingDown = true;
 
-  for (const child of [migrationProcess, serverProcess]) {
+  for (const child of [migrationProcess, serverProcess, fileWorker]) {
     await stopChildProcess(child);
   }
 
@@ -493,6 +495,19 @@ async function start(): Promise<void> {
   if (shuttingDown) {
     return;
   }
+
+  fileWorker = spawn(
+    process.execPath,
+    ["dist/cli.js", "queue", "start", "--queue", "file"],
+    {
+      cwd: serverRoot,
+      env: serverEnv,
+      stdio: ["ignore", "inherit", "inherit"],
+    },
+  );
+  fileWorker.once("exit", () => {
+    if (!shuttingDown) void cleanup(1);
+  });
 
   const serverReadyForExit = new Promise<never>((_, rejectServer) => {
     const child = spawn(process.execPath, ["dist/main.js"], {

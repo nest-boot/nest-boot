@@ -24,8 +24,6 @@
 "@nest-boot/redis": minor
 "@nest-boot/request-context": minor
 "@nest-boot/schedule": minor
-"@nest-boot/storage": minor
-"@nest-boot/storage-graphql": minor
 "@nest-boot/temporary-directory": minor
 "@nest-boot/view": minor
 ---

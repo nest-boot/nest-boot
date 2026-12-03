@@ -1,0 +1,18 @@
+export * from "./dtos/temporary-file-upload.object.js";
+export * from "./dtos/temporary-file-upload-field.object.js";
+export { FileStatus } from "./enums/file-status.enum.js";
+export * from "./file.module.js";
+export * from "./file-upload-limits.constants.js";
+export * from "./inputs/temporary-file-upload.input.js";
+export * from "./interfaces/index.js";
+export * from "./resolvers/temporary-file-upload.resolver.js";
+export { FileService } from "./services/file.service.js";
+export { createFileMapping } from "./utils/create-file-mapping.util.js";
+export { replaceFileReferences } from "./utils/replace-file-references.util.js";
+export { CreateFileInput } from "./workspace/dtos/create-file.input.js";
+export { FileConnection } from "./workspace/dtos/file.connection.js";
+export { FileConnectionArgs } from "./workspace/dtos/file-connection.args.js";
+export { UpdateFileInput } from "./workspace/dtos/update-file.input.js";
+export { WorkspaceFileConnectionArgs } from "./workspace/dtos/workspace-file-connection.args.js";
+export { File } from "./workspace/entities/file.entity.js";
+export { FileReference } from "./workspace/entities/file-reference.entity.js";

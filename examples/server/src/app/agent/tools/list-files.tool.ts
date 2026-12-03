@@ -1,14 +1,11 @@
 import { Can } from '@nest-boot/auth';
+import { File, FileService } from '@nest-boot/file';
 import { BaseTool } from '@nest-boot/mastra';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 
-import { File } from '@/app/file/entities/file.entity.js';
-import { FileService } from '@/app/file/services/file.service.js';
-
 import { fileToolResultSchema } from '../schemas/file-tool-result.schema.js';
 import { toolPaginationSchema } from '../schemas/tool-pagination.schema.js';
-import { getAgentWorkspace } from '../utils/get-agent-workspace.util.js';
 
 const inputSchema = toolPaginationSchema.extend({
   used: z.boolean().optional(),
@@ -30,8 +27,7 @@ export class ListFilesTool extends BaseTool({
   }
 
   async execute(input: z.output<typeof inputSchema>) {
-    const workspace = getAgentWorkspace();
-    const page = await this.fileService.list(workspace, input);
+    const page = await this.fileService.listFiles(input);
     return {
       files: page.edges.map(({ node }) => fileToolResultSchema.parse(node)),
       nextCursor: page.pageInfo.hasNextPage

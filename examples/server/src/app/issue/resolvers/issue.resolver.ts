@@ -6,6 +6,7 @@ import {
   type Workspace,
   WorkspaceMember,
 } from '@nest-boot/auth';
+import { File } from '@nest-boot/file';
 import {
   Args,
   ID,
@@ -18,12 +19,11 @@ import {
 import { Count } from '@nest-boot/graphql-connection';
 
 import { UuidIdPipe } from '@/app/common/pipes/uuid-id-pipe.js';
+import { FileMarkdownService } from '@/app/common/services/file-markdown.service.js';
 import { mixinArchiveResolver } from '@/app/common/utils/mixin-archive-resolver.util.js';
 import { mixinAuditResolver } from '@/app/common/utils/mixin-audit-resolver.util.js';
 import { mixinTrashResolver } from '@/app/common/utils/mixin-trash-resolver.util.js';
 import { resolveWorkspaceMemberActor } from '@/app/common/utils/resolve-workspace-member-actor.util.js';
-import { File } from '@/app/file/entities/file.entity.js';
-import { FileMarkdownService } from '@/app/file/services/file-markdown.service.js';
 import { Project } from '@/app/project/entities/project.entity.js';
 import { WorkflowState } from '@/app/workflow-state/entities/workflow-state.entity.js';
 
@@ -66,7 +66,7 @@ export class IssueResolver extends mixinTrashResolver(
       workspace?.id === issue.workspace.id &&
       can('read', Issue) &&
       can('read', File)
-      ? await this.fileMarkdownService.sign(workspace.id, description)
+      ? await this.fileMarkdownService.sign(description)
       : description;
   }
 

@@ -5,6 +5,7 @@ export default defineConfig({
     tsconfigPaths: true,
   },
   test: {
+    hookTimeout: 60_000,
     globals: true,
     root: "./",
     passWithNoTests: true,
@@ -24,7 +25,6 @@ export default defineConfig({
           name: "integration",
           include: ["test/integration/**/*.spec.ts"],
           testTimeout: 30000,
-          hookTimeout: 30000,
         },
       },
       {
@@ -32,7 +32,6 @@ export default defineConfig({
           name: "e2e",
           include: ["test/e2e/**/*.spec.ts"],
           testTimeout: 30000,
-          hookTimeout: 30000,
         },
       },
     ],

@@ -1,6 +1,7 @@
 import { AuthModule } from '@nest-boot/auth';
 import { ConfigModule } from '@nest-boot/config';
 import { DatabaseModule } from '@nest-boot/database';
+import { FileModule } from '@nest-boot/file';
 import { GraphQLConnectionModule } from '@nest-boot/graphql-connection';
 import { MastraModule } from '@nest-boot/mastra';
 import { RequestContextModule } from '@nest-boot/request-context';
@@ -8,7 +9,6 @@ import { Module } from '@nestjs/common';
 
 import { AgentSkillModule } from '@/app/agent-skill/agent-skill.module.js';
 import { CommentModule } from '@/app/comment/comment.module.js';
-import { FileModule } from '@/app/file/file.module.js';
 import { IssueModule } from '@/app/issue/issue.module.js';
 import { IssueLabelModule } from '@/app/issue-label/issue-label.module.js';
 import { ProjectModule } from '@/app/project/project.module.js';
@@ -34,12 +34,12 @@ import { MikroORMMemoryStorage } from './storage/mikro-orm-memory-storage.js';
     }),
     AuthModule,
     ConfigModule,
+    FileModule,
     GraphQLConnectionModule,
     MastraModule,
     RequestContextModule,
     AgentSkillModule,
     CommentModule,
-    FileModule,
     IssueLabelModule,
     IssueModule,
     ProjectModule,

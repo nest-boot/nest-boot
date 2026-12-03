@@ -220,7 +220,7 @@ describe("scoped Job GraphQL API", () => {
       });
     });
     await app.listen(0, "127.0.0.1");
-  }, 30000);
+  });
 
   afterAll(async () => {
     await app?.close();

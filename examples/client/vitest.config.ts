@@ -11,6 +11,7 @@ export default defineConfig({
     tsconfigPaths: true,
   },
   test: {
+    hookTimeout: 60_000,
     passWithNoTests: true,
     coverage: {
       include: ["src/**/*.{ts,tsx}"],
@@ -49,7 +50,6 @@ export default defineConfig({
           setupFiles: ["./test/integration/setup.ts"],
           fileParallelism: false,
           testTimeout: 30_000,
-          hookTimeout: 30_000,
           browser: {
             enabled: true,
             headless: true,

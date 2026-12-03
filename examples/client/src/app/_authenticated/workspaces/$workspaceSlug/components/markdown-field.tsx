@@ -3,7 +3,8 @@ import { useTranslation } from "react-i18next";
 
 import { Input } from "@/components/thread-ui/input";
 import { Textarea } from "@/components/thread-ui/textarea";
-import { useTemporaryFileUpload } from "@/lib/upload-temporary-file";
+import { Button } from "@/components/thread-ui/button";
+import { useCreateFile } from "./use-create-file";
 import { Markdown } from "./markdown";
 
 const imageTypes = [
@@ -31,21 +32,21 @@ export function MarkdownField({
   onUploading: (uploading: boolean) => void;
 }) {
   const { t } = useTranslation("file");
-  const upload = useTemporaryFileUpload();
+  const { createFile, pendingFile, dismiss } = useCreateFile();
   const [value, setValue] = useState(initialValue);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState(false);
 
-  async function addImage(file: File) {
+  async function addImage(file?: File) {
     if (uploading || !canUpload) return;
     setError(false);
     setUploading(true);
     onUploading(true);
     try {
-      if (!imageTypes.includes(file.type))
+      if (file && !imageTypes.includes(file.type))
         throw new Error("Unsupported image type");
-      const url = await upload(file);
-      const alt = file.name.replace(/[[\]\\\r\n]/g, " ");
+      const { url, filename } = await createFile(file);
+      const alt = filename.replace(/[[\]\\\r\n]/g, " ");
       const next = `${value}${value ? "\n\n" : ""}![${alt}](<${url}>)`;
       if (next.length > maxLength) throw new Error("Markdown is too long");
       setValue(next);
@@ -73,7 +74,7 @@ export function MarkdownField({
           label={t("insert_image")}
           type="file"
           accept={imageTypes.join(",")}
-          disabled={uploading}
+          disabled={uploading || !!pendingFile}
           onChange={(event) => {
             const file = event.currentTarget.files?.[0];
             event.currentTarget.value = "";
@@ -82,7 +83,28 @@ export function MarkdownField({
         />
       )}
       {uploading && <p role="status">{t("uploading")}</p>}
-      {error && <p role="alert">{t("upload_failed")}</p>}
+      {error && (
+        <p role="alert">
+          {pendingFile ? t("import_accepted") : t("upload_failed")}
+        </p>
+      )}
+      {canUpload && pendingFile && !uploading && (
+        <div className="flex gap-2">
+          <Button type="button" onClick={() => void addImage()}>
+            {t("check_status")}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              dismiss();
+              setError(false);
+            }}
+          >
+            {t("common:action.cancel")}
+          </Button>
+        </div>
+      )}
       {value && (
         <details className="space-y-2 rounded-md border p-3">
           <summary className="cursor-pointer text-sm">

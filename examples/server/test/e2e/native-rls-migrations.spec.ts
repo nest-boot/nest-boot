@@ -15,6 +15,7 @@ import {
 } from '@nest-boot/auth';
 import { CustomFieldDefinition } from '@nest-boot/custom-field';
 import { BaseEntity, getDatabaseConfig } from '@nest-boot/database';
+import { createFileMapping, File, FileReference } from '@nest-boot/file';
 import { Jwk } from '@nest-boot/jwt';
 
 import { AgentConversation } from '../../src/app/agent/entities/agent-conversation.entity.js';
@@ -22,9 +23,6 @@ import { AgentMemory } from '../../src/app/agent/entities/agent-memory.entity.js
 import { AgentMessage } from '../../src/app/agent/entities/agent-message.entity.js';
 import { AgentSkill } from '../../src/app/agent-skill/entities/agent-skill.entity.js';
 import { Comment } from '../../src/app/comment/entities/comment.entity.js';
-import { File } from '../../src/app/file/entities/file.entity.js';
-import { FileDeletion } from '../../src/app/file/entities/file-deletion.entity.js';
-import { FileReference } from '../../src/app/file/entities/file-reference.entity.js';
 import { Issue } from '../../src/app/issue/entities/issue.entity.js';
 import { IssueSequence } from '../../src/app/issue/entities/issue-sequence.entity.js';
 import { IssueLabel } from '../../src/app/issue-label/entities/issue-label.entity.js';
@@ -56,7 +54,6 @@ describe('example native RLS migrations with PGlite', () => {
       instance.getMetadata(AgentSkill),
       instance.getMetadata(Comment),
       instance.getMetadata(File),
-      instance.getMetadata(FileDeletion),
       instance.getMetadata(FileReference),
       instance.getMetadata(IssueLabelAssignment),
       instance.getMetadata(IssueLabel),
@@ -67,9 +64,11 @@ describe('example native RLS migrations with PGlite', () => {
   beforeAll(async () => {
     vi.stubEnv('DATABASE_URL', 'memory://');
     const { metadataCache } = await getDatabaseConfig();
+    const storage = createFileMapping([Issue, Comment]);
     const initialize = () =>
       MikroORM.init({
         dbName: 'memory://',
+        discovery: storage.discovery,
         metadataProvider: TsMorphMetadataProvider,
         metadataCache,
         entities: [
@@ -86,9 +85,7 @@ describe('example native RLS migrations with PGlite', () => {
           AgentMessage,
           AgentSkill,
           Comment,
-          File,
-          FileDeletion,
-          FileReference,
+          ...storage.entities,
           IssueLabelAssignment,
           IssueLabel,
         ],
@@ -113,7 +110,7 @@ describe('example native RLS migrations with PGlite', () => {
     }
     orm = await initialize();
     await orm.migrator.up();
-  }, 120_000);
+  });
 
   afterAll(async () => {
     try {
@@ -287,8 +284,6 @@ describe('example native RLS migrations with PGlite', () => {
       'comment_all_policy',
       'custom_field_definition_all_policy',
       'file_all_policy',
-      'file_deletion_delete_policy',
-      'file_deletion_select_policy',
       'file_reference_all_policy',
       'issue_all_policy',
       'issue_label_all_policy',

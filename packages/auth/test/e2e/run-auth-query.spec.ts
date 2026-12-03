@@ -67,7 +67,7 @@ describe("runAuthQuery with native RLS", () => {
       .execute(
         "grant usage, select on all sequences in schema public to auth_query_reader",
       );
-  }, 30_000);
+  });
 
   beforeEach(async () => {
     const em = orm.em.fork();

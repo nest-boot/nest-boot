@@ -103,7 +103,7 @@ Queue job contracts now live in `readonly jobSchemas`, replacing BaseQueue's Dat
 - Replace `register()` and `registerAsync()` with `forRoot(options)` and `forRootAsync(options)`
   on application-wide configurable modules (`ConfigModule`, `CryptModule`, `GraphQLConnectionModule`,
   `HashModule`, `I18nModule`, `LoggerModule`, `MailerModule`, `RedisModule`,
-  `MetricsModule`, `HealthCheckModule`, `StorageModule`,
+  `MetricsModule`, `HealthCheckModule`,
   and `ViewModule`), and remove any `isGlobal` option passed during registration.
   `@Global()` has been removed across all `@nest-boot/*` modules: configure root options
   at most once in `AppModule` via `forRoot(options)` / `forRootAsync(options)` (or import the
@@ -118,18 +118,14 @@ Queue job contracts now live in `readonly jobSchemas`, replacing BaseQueue's Dat
 - When using MikroORM, upgrade to version 7.2 and import SQL types and drivers
   from the supported package entry points such as `@mikro-orm/sql` and
   `@mikro-orm/sqlite`.
-- Replace `@nest-boot/file-upload`, `@nest-boot/staged-upload`, and
-  `@nest-boot/staged-upload-graphql` with unified `@nest-boot/storage`
-  (`StorageService`) and `@nest-boot/storage-graphql` (`StorageGraphQLModule`).
-  Configure upload limits under `StorageModule.forRoot({ upload })`, inject
-  `StorageService` instead of `Storage` or `StagedUploadService`, replace
-  arbitrary-key writes and `persist()` with `createTemporaryFileUploadUrl()`,
-  `uploadFileFromUrl()`, `uploadTemporaryFile()`, and `uploadFile()` (which manage
-  fixed `tmp/` and `files/YYYY/MM/DD/` keys automatically), and update GraphQL
-  clients to call `createTemporaryFileUploads`. Drain pending legacy staged
-  uploads before deployment (or have clients request a fresh upload form),
-  because `uploadFileFromUrl()` requires the signed `resourceUrl` returned by
-  `createTemporaryFileUploadUrl()` and rejects unsigned S3 POST `Location` URLs.
+- Migrate from `@nest-boot/storage`, `@nest-boot/storage-graphql`, or the older
+  staged upload packages to [`@nest-boot/file`](/docs/tutorial/file). Register
+  `FileModule` with the application's `DatabaseModule` and apply the migration for
+  `File` and `FileReference`. Move bucket settings to `s3` or the corresponding
+  `S3_*` environment variables. Use `FileService` for server uploads.
+  Browser clients call `createTemporaryFileUploads`, submit the S3 form, and pass
+  the signed `resourceUrl` to `createFile` as `originalSource`. Have clients
+  request a fresh form for pending uploads when switching endpoints.
 - Remove `@nest-boot/row-level-security`. Use the upstream PostgreSQL or PGlite
   driver, `@Entity({ policies })`, and `em.setSessionContext()` instead of the
   custom drivers, decorators, runtime state, and `AuthTransactionContext`.

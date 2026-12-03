@@ -15,9 +15,12 @@
   "alt_text": "Alternative text",
   "save_failed": "Could not save the file. Check the file and try again.",
   "delete_title": "Delete {{filename}}?",
-  "delete_failed": "Could not delete the file. Check whether it is still in use.",
+  "delete_in_use_description": "Issues and comments that use this file will lose access to it.",
+  "delete_failed": "Could not delete the file.",
   "insert_image": "Insert image",
   "markdown_preview": "Markdown preview",
   "uploading": "Uploading image…",
-  "upload_failed": "Could not insert the image. Check the file and the length of the text."
+  "upload_failed": "Could not insert the image. Check the file and the length of the text.",
+  "import_accepted": "The import was accepted. You can check its status again.",
+  "check_status": "Check status"
 }

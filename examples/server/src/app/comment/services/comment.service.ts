@@ -1,5 +1,6 @@
 import { EntityManager } from '@mikro-orm/core';
 import { AuthContext, authorize, type Workspace } from '@nest-boot/auth';
+import { replaceFileReferences } from '@nest-boot/file';
 import {
   ConnectionManager,
   OrderDirection,
@@ -10,10 +11,9 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
+import { FileMarkdownService } from '@/app/common/services/file-markdown.service.js';
 import { getAuditActor } from '@/app/common/utils/get-audit-actor.util.js';
 import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
-import { FileService } from '@/app/file/services/file.service.js';
-import { FileMarkdownService } from '@/app/file/services/file-markdown.service.js';
 import type { Issue } from '@/app/issue/entities/issue.entity.js';
 import { requireWritableIssue } from '@/app/issue/utils/require-writable-issue.util.js';
 
@@ -30,7 +30,6 @@ export class CommentService {
     private readonly authContext: AuthContext,
     private readonly cm: ConnectionManager,
     private readonly fileMarkdownService: FileMarkdownService,
-    private readonly fileService: FileService,
   ) {}
 
   async list(
@@ -69,28 +68,26 @@ export class CommentService {
       );
     }
 
-    return await this.fileService.withUploads(async (em, uploadedKeys) => {
-      const issue = await requireWritableIssue(em, current.id, input.issueId);
-      const content = await this.fileMarkdownService.persist(
-        em,
-        current.id,
-        input.body,
-        uploadedKeys,
-      );
-      const comment = em.create(Comment, {
-        issue,
-        workspace: current.id,
-        body: content.markdown,
-        createdBy: actor,
-        lastModifiedAt: new Date(),
-        lastModifiedBy: actor,
-      });
-      em.persist(comment);
-      if (content.fileIds.length) {
-        await this.fileService.replaceReferences(em, comment, content.fileIds);
-      }
-      return comment;
-    });
+    return await this.em.transactional(
+      async (em) => {
+        const issue = await requireWritableIssue(em, current.id, input.issueId);
+        const content = await this.fileMarkdownService.persist(input.body);
+        const comment = em.create(Comment, {
+          issue,
+          workspace: current.id,
+          body: content.markdown,
+          createdBy: actor,
+          lastModifiedAt: new Date(),
+          lastModifiedBy: actor,
+        });
+        em.persist(comment);
+        if (content.fileIds.length) {
+          await replaceFileReferences(em, comment, content.fileIds);
+        }
+        return comment;
+      },
+      { clear: true },
+    );
   }
 
   async update(
@@ -100,37 +97,35 @@ export class CommentService {
   ): Promise<Comment> {
     const current = requireWorkspace(workspace);
     authorize('update', Comment);
-    return await this.fileService.withUploads(async (em, uploadedKeys) => {
-      const comment = await this.findForWrite(em, current.id, id);
-      const memberId = this.authContext.member?.id;
-      if (!memberId || comment.createdBy?.id !== memberId) {
-        throw new ForbiddenException('Only the comment author can edit it');
-      }
-      const { body, ...fields } = input;
-      const content =
-        body === undefined
-          ? undefined
-          : await this.fileMarkdownService.persist(
-              em,
-              current.id,
-              body,
-              uploadedKeys,
-            );
-      em.assign(
-        comment,
-        {
-          ...fields,
-          body: content?.markdown,
-          lastModifiedAt: new Date(),
-          lastModifiedBy: getAuditActor(this.authContext),
-        },
-        { ignoreUndefined: true },
-      );
-      if (content) {
-        await this.fileService.replaceReferences(em, comment, content.fileIds);
-      }
-      return comment;
-    });
+    return await this.em.transactional(
+      async (em) => {
+        const comment = await this.findForWrite(em, current.id, id);
+        const memberId = this.authContext.member?.id;
+        if (!memberId || comment.createdBy?.id !== memberId) {
+          throw new ForbiddenException('Only the comment author can edit it');
+        }
+        const { body, ...fields } = input;
+        const content =
+          body === undefined
+            ? undefined
+            : await this.fileMarkdownService.persist(body);
+        em.assign(
+          comment,
+          {
+            ...fields,
+            body: content?.markdown,
+            lastModifiedAt: new Date(),
+            lastModifiedBy: getAuditActor(this.authContext),
+          },
+          { ignoreUndefined: true },
+        );
+        if (content) {
+          await replaceFileReferences(em, comment, content.fileIds);
+        }
+        return comment;
+      },
+      { clear: true },
+    );
   }
 
   async delete(workspace: Workspace | null, id: string) {

@@ -722,10 +722,11 @@ type File {
   isUsed: Boolean!
   lastModifiedAt: DateTime
   lastModifiedBy: WorkspaceMember
-  mimeType: String!
-  size: Int!
+  mimeType: String
+  size: Int
+  status: FileStatus!
   updatedAt: DateTime!
-  url: String!
+  url: String
 }
 
 type FileConnection {
@@ -767,6 +768,14 @@ enum FileOrderField {
   CREATED_AT
   FILENAME
   ID
+}
+
+enum FileStatus {
+  DELETING
+  FAILED
+  PENDING
+  PROCESSING
+  READY
 }
 
 interface HasCustomFields {

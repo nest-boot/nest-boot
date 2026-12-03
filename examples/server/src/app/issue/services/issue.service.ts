@@ -16,6 +16,7 @@ import {
 } from '@nest-boot/auth';
 import { CustomFieldService } from '@nest-boot/custom-field';
 import { generatePositions } from '@nest-boot/database';
+import { replaceFileReferences } from '@nest-boot/file';
 import { ConnectionManager } from '@nest-boot/graphql-connection';
 import {
   BadRequestException,
@@ -26,13 +27,12 @@ import {
 import { v7 as uuidv7 } from 'uuid';
 
 import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
+import { FileMarkdownService } from '@/app/common/services/file-markdown.service.js';
 import { getAuditActor } from '@/app/common/utils/get-audit-actor.util.js';
 import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
 import { retryOnDeadlock } from '@/app/common/utils/retry-on-deadlock.util.js';
 import { trashCutoff } from '@/app/common/utils/trash-cutoff.util.js';
 import { trashVisibility } from '@/app/common/utils/trash-visibility.util.js';
-import { FileService } from '@/app/file/services/file.service.js';
-import { FileMarkdownService } from '@/app/file/services/file-markdown.service.js';
 import { IssueLabel } from '@/app/issue-label/entities/issue-label.entity.js';
 import { IssueLabelAssignment } from '@/app/issue-label/entities/issue-label-assignment.entity.js';
 import { Project } from '@/app/project/entities/project.entity.js';
@@ -56,7 +56,6 @@ export class IssueService {
     private readonly authContext: AuthContext,
     private readonly cm: ConnectionManager,
     private readonly fileMarkdownService: FileMarkdownService,
-    private readonly fileService: FileService,
   ) {}
 
   async listIssues(workspace: Workspace | null, args: IssueConnectionArgs) {
@@ -182,61 +181,59 @@ export class IssueService {
   async createIssue(workspace: Workspace | null, input: CreateIssueInput) {
     const { id } = requireWorkspace(workspace);
     authorize('create', Issue);
-    return await this.fileService.withUploads(async (em, uploadedKeys) => {
-      const {
-        stateId,
-        projectId,
-        assigneeId,
-        description,
-        customFields,
-        ...fields
-      } = input;
-      const state = await this.findState(em, id, stateId);
-      const project = await this.findProject(em, id, projectId);
-      const assignee = await this.findAssignee(em, id, assigneeId);
-      const content =
-        description == null
-          ? { markdown: description, fileIds: [] }
-          : await this.fileMarkdownService.persist(
-              em,
-              id,
-              description,
-              uploadedKeys,
-            );
-      // Incrementing the sequence also acquires the workspace's issue ordering lock.
-      const number = await this.nextNumber(em, id);
-      const first = await em.findOne(
-        Issue,
-        { workspace: id },
-        { fields: ['position'], orderBy: { position: 'asc' } },
-      );
-      const position = generateInitialIssuePosition(first?.position);
-      const actor = getAuditActor(this.authContext);
-      const issue = em.create(Issue, {
-        createdBy: actor,
-        lastModifiedAt: new Date(),
-        lastModifiedBy: actor,
-        ...fields,
-        description: content.markdown,
-        workspace: id,
-        state,
-        project,
-        assignee,
-        number,
-        position,
-      });
-      await this.customFieldService.applyValueChanges(
-        em,
-        issue,
-        'create',
-        customFields ?? [],
-      );
-      em.persist(issue);
-      if (content.fileIds.length) {
-        await this.fileService.replaceReferences(em, issue, content.fileIds);
-      }
-      return issue;
-    });
+    return await this.em.transactional(
+      async (em) => {
+        const {
+          stateId,
+          projectId,
+          assigneeId,
+          description,
+          customFields,
+          ...fields
+        } = input;
+        const state = await this.findState(em, id, stateId);
+        const project = await this.findProject(em, id, projectId);
+        const assignee = await this.findAssignee(em, id, assigneeId);
+        const content =
+          description == null
+            ? { markdown: description, fileIds: [] }
+            : await this.fileMarkdownService.persist(description);
+        // Incrementing the sequence also acquires the workspace's issue ordering lock.
+        const number = await this.nextNumber(em, id);
+        const first = await em.findOne(
+          Issue,
+          { workspace: id },
+          { fields: ['position'], orderBy: { position: 'asc' } },
+        );
+        const position = generateInitialIssuePosition(first?.position);
+        const actor = getAuditActor(this.authContext);
+        const issue = em.create(Issue, {
+          createdBy: actor,
+          lastModifiedAt: new Date(),
+          lastModifiedBy: actor,
+          ...fields,
+          description: content.markdown,
+          workspace: id,
+          state,
+          project,
+          assignee,
+          number,
+          position,
+        });
+        await this.customFieldService.applyValueChanges(
+          em,
+          issue,
+          'create',
+          customFields ?? [],
+        );
+        em.persist(issue);
+        if (content.fileIds.length) {
+          await replaceFileReferences(em, issue, content.fileIds);
+        }
+        return issue;
+      },
+      { clear: true },
+    );
   }
 
   async updateIssue(
@@ -247,76 +244,74 @@ export class IssueService {
     const current = requireWorkspace(workspace);
     authorize('update', Issue);
     return await retryOnDeadlock(() =>
-      this.fileService.withUploads(async (em, uploadedKeys) => {
-        const issue = await this.findIssue(
-          current.id,
-          id,
-          em,
-          LockMode.PESSIMISTIC_WRITE,
-        );
-        authorize('update', issue);
-        if (issue.archivedAt || issue.trashedAt) {
-          throw new ConflictException('Restore this issue before editing it');
-        }
-        const {
-          stateId,
-          projectId,
-          assigneeId,
-          description,
-          customFields,
-          ...fields
-        } = input;
-        const state =
-          stateId === undefined
-            ? issue.state
-            : await this.findState(em, current.id, stateId);
-        const project =
-          projectId === undefined || projectId === (issue.project?.id ?? null)
-            ? issue.project
-            : await this.findProject(em, current.id, projectId);
-        const assignee =
-          assigneeId === undefined ||
-          assigneeId === (issue.assignee?.id ?? null)
-            ? issue.assignee
-            : await this.findAssignee(em, current.id, assigneeId);
-        if (customFields?.length) {
-          await this.customFieldService.applyValueChanges(
+      this.em.transactional(
+        async (em) => {
+          const issue = await this.findIssue(
+            current.id,
+            id,
             em,
-            issue,
-            'update',
-            customFields,
+            LockMode.PESSIMISTIC_WRITE,
           );
-        }
-        const content =
-          description == null
-            ? {
-                markdown: description,
-                fileIds: description === null ? [] : undefined,
-              }
-            : await this.fileMarkdownService.persist(
-                em,
-                current.id,
-                description,
-                uploadedKeys,
-              );
-        em.assign(
-          issue,
-          {
-            ...fields,
-            description: content.markdown,
-            state,
-            project,
-            assignee,
-            lastModifiedAt: new Date(),
-            lastModifiedBy: getAuditActor(this.authContext),
-          },
-          { ignoreUndefined: true },
-        );
-        if (content.fileIds !== undefined) {
-          await this.fileService.replaceReferences(em, issue, content.fileIds);
-        }
-        return issue;
-      }),
+          authorize('update', issue);
+          if (issue.archivedAt || issue.trashedAt) {
+            throw new ConflictException('Restore this issue before editing it');
+          }
+          const {
+            stateId,
+            projectId,
+            assigneeId,
+            description,
+            customFields,
+            ...fields
+          } = input;
+          const state =
+            stateId === undefined
+              ? issue.state
+              : await this.findState(em, current.id, stateId);
+          const project =
+            projectId === undefined || projectId === (issue.project?.id ?? null)
+              ? issue.project
+              : await this.findProject(em, current.id, projectId);
+          const assignee =
+            assigneeId === undefined ||
+            assigneeId === (issue.assignee?.id ?? null)
+              ? issue.assignee
+              : await this.findAssignee(em, current.id, assigneeId);
+          if (customFields?.length) {
+            await this.customFieldService.applyValueChanges(
+              em,
+              issue,
+              'update',
+              customFields,
+            );
+          }
+          const content =
+            description == null
+              ? {
+                  markdown: description,
+                  fileIds: description === null ? [] : undefined,
+                }
+              : await this.fileMarkdownService.persist(description);
+          em.assign(
+            issue,
+            {
+              ...fields,
+              description: content.markdown,
+              state,
+              project,
+              assignee,
+              lastModifiedAt: new Date(),
+              lastModifiedBy: getAuditActor(this.authContext),
+            },
+            { ignoreUndefined: true },
+          );
+          if (content.fileIds !== undefined) {
+            await replaceFileReferences(em, issue, content.fileIds);
+          }
+          return issue;
+        },
+        { clear: true },
+      ),
     );
   }
 

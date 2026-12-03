@@ -113,7 +113,7 @@ describe("Redis QueueEvents and Job history", () => {
     await producer.init();
     sync = new BullmqQueue("job", redis.options);
     await app.get(QueueManager).start();
-  }, 30000);
+  });
   afterAll(async () => {
     await producer?.close();
     await app?.close();

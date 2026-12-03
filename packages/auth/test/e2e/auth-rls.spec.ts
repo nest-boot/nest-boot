@@ -78,7 +78,7 @@ describe("Auth services and native RLS boundaries", () => {
       name: "Workspace boundary fixture",
       slug: "workspace-boundary-fixture",
     });
-  }, 30000);
+  });
   afterAll(async () => {
     await orm?.close();
   });
