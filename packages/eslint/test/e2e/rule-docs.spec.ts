@@ -8,6 +8,7 @@ import nestBoot from "../../src/index.js";
 import { rules } from "../../src/rules/index.js";
 
 const packageRoot = path.resolve(import.meta.dirname, "../..");
+const linter = new TSESLint.Linter();
 
 /**
  * Extracts fenced TypeScript code blocks grouped under `### Incorrect` and `### Correct` headings.
@@ -53,11 +54,6 @@ function extractDocExamples(markdown: string): {
 describe("rule documentation examples", () => {
   for (const [ruleName, ruleModule] of Object.entries(rules)) {
     const docPath = path.join(packageRoot, "docs/rules", `${ruleName}.md`);
-    const projectRoot =
-      ruleName === "database-no-redundant-module-import"
-        ? path.resolve(packageRoot, "../database")
-        : packageRoot;
-    const linter = new TSESLint.Linter({ cwd: projectRoot });
     const ruleId = `nest-boot/${ruleName}`;
     const config: TSESLint.FlatConfig.ConfigArray = [
       {
@@ -70,7 +66,7 @@ describe("rule documentation examples", () => {
               allowDefaultProject: ["doc-example.ts"],
               defaultProject: "tsconfig.json",
             },
-            tsconfigRootDir: projectRoot,
+            tsconfigRootDir: packageRoot,
           },
         },
         plugins: { "nest-boot": nestBoot },
@@ -81,7 +77,7 @@ describe("rule documentation examples", () => {
     describe(`docs/rules/${ruleName}.md`, () => {
       const markdown = readFileSync(docPath, "utf8");
       const { valid, invalid } = extractDocExamples(markdown);
-      const filename = path.join(projectRoot, "doc-example.ts");
+      const filename = path.join(packageRoot, "doc-example.ts");
 
       it("contains both Correct and Incorrect TypeScript examples", () => {
         expect(valid.length).toBeGreaterThan(0);

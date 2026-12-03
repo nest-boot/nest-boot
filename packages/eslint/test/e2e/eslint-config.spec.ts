@@ -340,34 +340,11 @@ export class Book {
   );
 
   it.each([
-    { installation: "older", exported: "DomainService", shouldFix: false },
-    { installation: "current", exported: "DomainService", shouldFix: true },
-    { installation: "current", exported: "selected", shouldFix: false },
-    {
-      installation: "unexported manifest",
-      exported: "DomainService",
-      shouldFix: false,
-    },
+    { exported: "DomainService", shouldFix: true },
+    { exported: "selected", shouldFix: false },
   ])(
-    "checks $exported against the $installation database installation",
-    async ({ installation, exported, shouldFix }) => {
-      const database = join(
-        fixtureDirectory,
-        "node_modules/@nest-boot/database",
-      );
-      await mkdir(database, { recursive: true });
-      await writeFile(
-        join(database, "package.json"),
-        JSON.stringify({
-          name: "@nest-boot/database",
-          ...(installation === "unexported manifest" && {
-            exports: { ".": "./index.js" },
-          }),
-          ...(installation === "current" && {
-            nestBoot: { featureReexportsDatabaseModule: true },
-          }),
-        }),
-      );
+    "checks whether the $exported export needs the direct database import",
+    async ({ exported, shouldFix }) => {
       await writeFile(
         join(fixtureDirectory, "domain.service.ts"),
         "export class DomainService {}",
