@@ -53,7 +53,7 @@ For standalone MikroORM initialization and migrations, include both `entities` a
 
 ## HTTP and GraphQL
 
-GraphQL exposes `createTemporaryFileUploads` for direct uploads and, with workspace Auth configured, queries and mutations for managed files. Temporary forms and signed downloads default to 24 hours. Use `upload.decorators` for the temporary upload mutation. With JwtModule registered, downloads use `/files/*` under the global prefix. Signed links carry the recorded file MIME type. The redirect accepts permanent file keys and applies the same inline preview policy as temporary uploads. Missing MIME types fall back to an `application/octet-stream` attachment. Use `redirect.resolveContentType` to override the type or deny a key. Missing files resolve to an empty HTTP 404 at `/files/404`.
+GraphQL exposes `createTemporaryFileUploads` for direct uploads and, with workspace Auth configured, queries and mutations for managed files. Temporary forms and signed downloads default to 24 hours. Use `upload.decorators` for the temporary upload mutation. With JwtModule registered, downloads use `/files/*` under the global prefix. Signed links carry the recorded file MIME type. The redirect accepts permanent file keys and applies the same inline preview policy as temporary uploads. Missing MIME types fall back to an `application/octet-stream` attachment. Missing files resolve to an empty HTTP 404 at `/files/404`.
 
 `listFiles(args, where?)` accepts an additional MikroORM filter. For example, `fileService.listFiles({ first: ids.length }, { id: { $in: ids } })` returns a connection for 1–100 file UUIDs. PostgreSQL RLS scopes the results to the authenticated database session.
 

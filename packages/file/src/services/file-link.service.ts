@@ -101,10 +101,7 @@ export class FileLinkService {
         "Storage download expiry must be between 1 and 604800 seconds",
       );
     }
-    if (
-      !isPermanentFileKey(key) ||
-      this.redirectOptions.resolveContentType?.(key) === null
-    ) {
+    if (!isPermanentFileKey(key)) {
       throw new BadRequestException("Invalid storage download key");
     }
 
@@ -206,11 +203,10 @@ export class FileLinkService {
       throw new UnauthorizedException("Invalid file download");
     }
 
-    const override = this.redirectOptions.resolveContentType?.(key);
     const signingDate = new Date();
     const expiresIn =
       Math.floor(payload.exp) - Math.floor(signingDate.getTime() / 1000);
-    if (override === null || !isValidLifetimeSeconds(expiresIn)) {
+    if (!isValidLifetimeSeconds(expiresIn)) {
       throw new UnauthorizedException("Invalid file download");
     }
 
@@ -218,7 +214,7 @@ export class FileLinkService {
       expiresIn,
       signingDate,
       ResponseCacheControl: "no-store",
-      ...getFilePreviewHeaders(override ?? payload.mimeType),
+      ...getFilePreviewHeaders(payload.mimeType),
     });
   }
 

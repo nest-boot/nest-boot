@@ -19,7 +19,4 @@ export interface FileRedirectOptions {
    * Nest enhancers (`@UseGuards`, `@UseInterceptors`, `@UsePipes`, `@UseFilters`).
    */
   decorators?: ClassDecorator[];
-
-  /** Overrides the response content type. Return null to disallow an object key. */
-  resolveContentType?: (key: string) => string | null;
 }

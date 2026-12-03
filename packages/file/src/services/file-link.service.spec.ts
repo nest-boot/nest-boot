@@ -37,7 +37,6 @@ function createLinks(
 const keyBase = "files/2026/01/31/019b7cd3-9dad-71d1-80b4-00c04fd430c8";
 const pdfKey = `${keyBase}.pdf`;
 const pngKey = `${keyBase}.png`;
-const textKey = `${keyBase}.txt`;
 
 afterEach(() => {
   vi.resetAllMocks();
@@ -69,17 +68,14 @@ describe("FileLinkService", () => {
         bucket: "uploads",
         rootPath: "tenant",
         key: pdfKey,
+        mimeType: "application/pdf",
         exp,
       }),
     } as unknown as JwtService;
     const links = createLinks(
       {
         s3: { bucket: "uploads", rootPath: "tenant" },
-        redirect: {
-          baseURL: "https://downloads.example.com/gateway/",
-          resolveContentType: (key) =>
-            key.endsWith(".pdf") ? "application/pdf" : null,
-        },
+        redirect: { baseURL: "https://downloads.example.com/gateway/" },
       },
       config,
       jwt,
@@ -87,6 +83,7 @@ describe("FileLinkService", () => {
 
     const url = await links.createFileDownloadUrl(pdfKey, {
       subject: "user:1",
+      mimeType: "application/pdf",
       expiresIn: 180,
     });
     expect(url).toBe(
@@ -152,17 +149,7 @@ describe("FileLinkService", () => {
       sign: vi.fn<JwtService["sign"]>(),
       verify,
     } as unknown as JwtService;
-    const links = createLinks(
-      {
-        s3: { bucket: "uploads" },
-        redirect: {
-          resolveContentType: (key) =>
-            key.endsWith(".png") ? "image/png" : null,
-        },
-      },
-      undefined,
-      jwt,
-    );
+    const links = createLinks({ s3: { bucket: "uploads" } }, undefined, jwt);
 
     await expect(
       links.createFileDownloadUrl(pngKey, { subject: "   " }),
@@ -175,9 +162,6 @@ describe("FileLinkService", () => {
     ).rejects.toThrow(BadRequestException);
     await expect(
       links.createFileDownloadUrl("", { subject: "user:1" }),
-    ).rejects.toThrow(BadRequestException);
-    await expect(
-      links.createFileDownloadUrl(textKey, { subject: "user:1" }),
     ).rejects.toThrow(BadRequestException);
 
     await expect(links.resolveRedirectUrl(pngKey, undefined)).rejects.toThrow(
@@ -198,15 +182,6 @@ describe("FileLinkService", () => {
       exp: Math.floor(Date.now() / 1000) - 1,
     });
     await expect(links.resolveRedirectUrl(pngKey, "token")).rejects.toThrow(
-      UnauthorizedException,
-    );
-
-    verify.mockResolvedValueOnce({
-      bucket: "uploads",
-      key: textKey,
-      exp: Math.floor(Date.now() / 1000) + 60,
-    });
-    await expect(links.resolveRedirectUrl(textKey, "token")).rejects.toThrow(
       UnauthorizedException,
     );
 

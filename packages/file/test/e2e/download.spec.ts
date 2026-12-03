@@ -251,8 +251,6 @@ it.each([
               ],
             }
           : {}),
-        resolveContentType: (candidate: string) =>
-          candidate.endsWith(".png") ? "image/png" : null,
       },
     };
     const registeredModule = {
@@ -367,8 +365,7 @@ it.each([
         Key: rootPath ? `${rootPath}/${key}` : key,
         ResponseCacheControl: "no-store",
         ResponseContentDisposition: "inline",
-        ResponseContentType:
-          registration === "direct" ? "image/webp" : "image/png",
+        ResponseContentType: "image/webp",
       });
       const signingTime =
         presignOptions?.signingDate instanceof Date
@@ -416,13 +413,6 @@ it.each([
           subject: "user:42",
         }),
       ).rejects.toThrow("Invalid storage download key");
-      if (registration !== "direct") {
-        await expect(
-          links.createFileDownloadUrl("nested/unsupported.txt", {
-            subject: "user:42",
-          }),
-        ).rejects.toThrow("Invalid storage download key");
-      }
     } finally {
       await app.close();
       vi.unstubAllEnvs();
