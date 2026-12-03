@@ -790,6 +790,7 @@ describe("GraphQL connection and official SQL driver integration", () => {
             driver,
             dbName: "connection_manager_di_test",
             entities: [BookSchema],
+            healthCheck: false,
           }),
           GraphQLConnectionModule,
         ],

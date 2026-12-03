@@ -57,6 +57,34 @@ describe("DatabaseHealthIndicator", () => {
     expect(connection.checkConnection).toHaveBeenCalledOnce();
   });
 
+  it("awaits PGlite waitReady during startup initialization", async () => {
+    const registry = new HealthCheckRegistry();
+    let ready = false;
+    const waitReady = Promise.resolve().then(() => {
+      ready = true;
+    });
+    class PgliteConnection {
+      ensureConnection = vi.fn(() => Promise.resolve());
+      getNativeClient = vi.fn(() => Promise.resolve({ waitReady }));
+      checkConnection = vi.fn<MikroORM["checkConnection"]>(() =>
+        Promise.resolve({ ok: true }),
+      );
+    }
+    const connection = new PgliteConnection();
+    const orm = {
+      em: { getConnection: () => connection },
+      checkConnection: connection.checkConnection,
+    } as unknown as MikroORM;
+    const indicator = new DatabaseHealthIndicator(orm, registry);
+
+    await indicator.onModuleInit();
+
+    expect(connection.ensureConnection).toHaveBeenCalledOnce();
+    expect(connection.getNativeClient).toHaveBeenCalledOnce();
+    expect(ready).toBe(true);
+    expect(registry.healthIndicators).toHaveLength(1);
+  });
+
   it("does not enable health checks without HealthCheckModule", async () => {
     const { connection, indicator, ping } = setup();
     await indicator.onModuleInit();

@@ -29,6 +29,7 @@ import { DatabaseHealthIndicator } from "./database.health-indicator.js";
 import { BASE_MODULE_OPTIONS_TOKEN } from "./database.module-definition.js";
 import { DatabaseFeatureRegistry } from "./database-feature.registry.js";
 import type { DatabaseModuleOptions } from "./types/database-module-options.type.js";
+import { closeDatabaseConnection } from "./utils/close-database-connection.util.js";
 import { resetDriverProviders } from "./utils/reset-driver-providers.util.js";
 import { resolveDatabaseOptions } from "./utils/resolve-database-options.util.js";
 
@@ -136,7 +137,7 @@ export class DatabaseCoreModule implements OnModuleInit, OnApplicationShutdown {
 
   /** Closes the MikroORM connection and resets registration storage on shutdown. */
   async onApplicationShutdown(): Promise<void> {
-    await this.orm.close();
+    await closeDatabaseConnection(this.orm);
     BaseDatabaseModule.clearStorage();
     CONTEXT_NAMES.length = 0;
     resetDriverProviders(DatabaseCoreModule);

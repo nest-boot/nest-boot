@@ -309,6 +309,7 @@ describe("Auth global prefix", () => {
           driver: PgliteDriver,
           dbName: "memory://",
           entities: [],
+          healthCheck: false,
         }),
         async
           ? AuthModule.forRootAsync({

@@ -36,6 +36,12 @@ export class DatabaseHealthIndicator implements OnModuleInit {
     // MikroORM 7 connects lazily. Initialize once during application startup;
     // probes only report readiness and never initialize or reconnect the ORM.
     await connection.ensureConnection();
+    if (connection.constructor.name === "PgliteConnection") {
+      const client = (await connection.getNativeClient()) as
+        | { waitReady?: Promise<unknown> }
+        | undefined;
+      await client?.waitReady;
+    }
 
     registry.register(() => this.pingCheck());
   }

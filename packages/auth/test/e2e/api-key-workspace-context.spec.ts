@@ -350,7 +350,7 @@ describe("workspace selection independently of authentication", () => {
         personalKey,
       ])
       .flush();
-  });
+  }, 60_000);
 
   afterEach(async () => {
     await orm.em.fork().nativeDelete(WorkspaceResource, {});
