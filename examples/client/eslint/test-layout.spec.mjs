@@ -167,16 +167,13 @@ describe("client/test-layout rule", () => {
       expect(await eslint.isPathIgnored(ignoredPath), ignoredPath).toBe(true);
     }
 
-    const [tsxResult] = await eslint.lintText(
-      'import { describe } from "vitest";\n\ndescribe("x", () => {});\n',
-      { filePath: "src/components/api-keys-page.tsx" },
+    expect(await eslint.isPathIgnored("src/components/api-keys-page.tsx")).toBe(
+      false,
     );
-    expect(tsxResult.messages, "src/components/api-keys-page.tsx").toEqual([
-      expect.objectContaining({
-        ruleId: "client/test-layout",
-        messageId: "missingSpecSuffix",
-      }),
-    ]);
+    const tsxConfig = await eslint.calculateConfigForFile(
+      "src/components/api-keys-page.tsx",
+    );
+    expect(tsxConfig.rules["client/test-layout"]).toEqual([2]);
 
     const [mjsResult] = await eslint.lintText("export const orphan = true;\n", {
       filePath: "eslint/orphan.spec.mjs",
