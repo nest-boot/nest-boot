@@ -5358,7 +5358,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       });
       const payload = JSON.parse(Buffer.from(claims, 'base64url').toString());
       expect(payload).toMatchObject({
-        iss: baseUrl,
+        iss: process.env.APP_URL,
         aud: 'file-download',
         sub: subject,
         mimeType: 'image/png',
