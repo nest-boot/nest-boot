@@ -1,4 +1,5 @@
 import { HealthCheckRegistry } from "@nest-boot/health-check";
+import type { ModuleRef } from "@nestjs/core";
 import type { Redis } from "ioredis";
 
 import { RedisHealthIndicator } from "./redis.health-indicator.js";
@@ -16,7 +17,7 @@ describe("RedisHealthIndicator", () => {
     };
     const indicator = new RedisHealthIndicator(
       client as unknown as Redis,
-      registry,
+      registry ? ({ get: () => registry } as unknown as ModuleRef) : undefined,
     );
     return { client, indicator };
   }
@@ -79,9 +80,11 @@ describe("RedisHealthIndicator", () => {
     });
     client.ping.mockReturnValueOnce(pending);
     try {
-      expect(await indicator.pingCheck("redis", 10)).toMatchObject({
-        redis: { status: "down", message: "timeout of 10ms exceeded" },
+      const result = await indicator.pingCheck("redis", 10);
+      expect(result).toMatchObject({
+        redis: { status: "down" },
       });
+      expect("message" in result.redis).toBe(false);
     } finally {
       resolvePing("PONG");
     }

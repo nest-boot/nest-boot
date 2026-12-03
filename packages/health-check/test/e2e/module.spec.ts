@@ -3,6 +3,8 @@ import { IS_PUBLIC_KEY } from "@nest-boot/common";
 import {
   HealthCheckModule,
   HealthCheckRegistry,
+  HealthCheckService,
+  HealthIndicatorService,
 } from "@nest-boot/health-check";
 import {
   type CallHandler,
@@ -440,6 +442,93 @@ describe("HealthCheckModule HTTP integration", () => {
 
     await request(app.getHttpServer()).get("/health").expect(401);
     expect(check).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])(
+    "unmounts /health and disables registry while keeping HealthCheckService injectable when enabled: false (async: %s)",
+    async (asyncRegistration) => {
+      const healthModule = asyncRegistration
+        ? HealthCheckModule.forRootAsync({
+            useFactory: async () => {
+              await Promise.resolve();
+              return { enabled: false };
+            },
+          })
+        : HealthCheckModule.forRoot({ enabled: false });
+      const app = await createApp({ healthModule });
+
+      expect(app.get(HealthCheckRegistry).enabled).toBe(false);
+      expect(app.get(HealthCheckRegistry).healthIndicators).toEqual([]);
+      expect(await app.get(HealthCheckService).check()).toEqual({
+        status: "ok",
+        info: {},
+        error: {},
+        details: {},
+      });
+      await request(app.getHttpServer()).get("/health").expect(404);
+    },
+  );
+
+  it("supports NestJS Custom Health Indicators injecting HealthIndicatorService", async () => {
+    @Injectable()
+    class DogHealthIndicator implements OnModuleInit {
+      badboys = 0;
+
+      constructor(
+        private readonly healthIndicatorService: HealthIndicatorService,
+        private readonly healthCheckRegistry: HealthCheckRegistry,
+      ) {}
+
+      onModuleInit(): void {
+        this.healthCheckRegistry.register(() => this.isHealthy("dog"));
+      }
+
+      isHealthy(key: string) {
+        const indicator = this.healthIndicatorService.check(key);
+        if (this.badboys > 0) {
+          return indicator.down({ badboys: this.badboys });
+        }
+        return indicator.up({ badboys: 0 });
+      }
+    }
+
+    @Module({
+      imports: [HealthCheckModule],
+      providers: [DogHealthIndicator],
+      exports: [DogHealthIndicator],
+    })
+    class DogModule {}
+
+    const moduleRef = await Test.createTestingModule({
+      imports: [HealthCheckModule, DogModule],
+    })
+      .setLogger({ log: vi.fn(), warn: vi.fn(), error: vi.fn() })
+      .compile();
+    const app = moduleRef.createNestApplication();
+    apps.push(app);
+    await app.init();
+
+    const dog = app.get(DogHealthIndicator);
+    const healthy = await request(app.getHttpServer())
+      .get("/health")
+      .expect(200);
+    expect(healthy.body).toEqual({
+      status: "ok",
+      info: { dog: { status: "up", badboys: 0 } },
+      error: {},
+      details: { dog: { status: "up", badboys: 0 } },
+    });
+
+    dog.badboys = 2;
+    const unhealthy = await request(app.getHttpServer())
+      .get("/health")
+      .expect(503);
+    expect(unhealthy.body).toEqual({
+      status: "error",
+      info: {},
+      error: { dog: { status: "down", badboys: 2 } },
+      details: { dog: { status: "down", badboys: 2 } },
+    });
   });
 
   /**

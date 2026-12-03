@@ -6,12 +6,8 @@ import type { INestApplication } from "@nestjs/common";
 import { ModuleRef } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 
-import {
-  BaseQueue,
-  Queue,
-  QueueHealthIndicator,
-  QueueModule,
-} from "../../src/index.js";
+import { BaseQueue, Queue, QueueModule } from "../../src/index.js";
+import { QueueHealthIndicator } from "../../src/queue.health-indicator.js";
 import { createRedisFixture } from "../redis.fixture.js";
 
 describe("Queue health HTTP integration", () => {
@@ -57,8 +53,11 @@ describe("Queue health HTTP integration", () => {
           }
         : queue,
     );
+    const queueModule = enabled
+      ? QueueModule
+      : QueueModule.forRoot({ healthCheck: false });
     const module = await Test.createTestingModule({
-      imports: [QueueModule, ...(enabled ? [HealthCheckModule] : [])],
+      imports: [queueModule],
       providers: [
         ...queues,
         { provide: "QUEUE_ALIAS", useExisting: EmailQueue },
@@ -87,15 +86,17 @@ describe("Queue health HTTP integration", () => {
   }
 
   it.each([false, true])(
-    "discovers and deduplicates queue providers only when enabled: %s",
+    "discovers and deduplicates queue providers only when healthCheck is enabled: %s",
     async (enabled) => {
       const { read } = await createApp(enabled);
       expect(read).not.toHaveBeenCalled();
-      expect(app.get(QueueHealthIndicator)).toBeInstanceOf(
-        QueueHealthIndicator,
-      );
       if (enabled) {
-        expect(app.get(HealthCheckRegistry).healthIndicators).toHaveLength(2);
+        expect(app.get(QueueHealthIndicator, { strict: false })).toBeInstanceOf(
+          QueueHealthIndicator,
+        );
+        expect(
+          app.get(HealthCheckRegistry, { strict: false }).healthIndicators,
+        ).toHaveLength(2);
         expect(await health()).toMatchObject({
           status: 200,
           body: {
@@ -107,11 +108,35 @@ describe("Queue health HTTP integration", () => {
         });
         expect(read).toHaveBeenCalledOnce();
       } else {
+        expect(app.get(QueueHealthIndicator, { strict: false })).toBeNull();
         expect((await health()).status).toBe(404);
         expect(read).not.toHaveBeenCalled();
       }
     },
   );
+
+  it("unmounts /health when HealthCheckModule.forRoot({ enabled: false }) overrides auto-registration", async () => {
+    fixture = await createRedisFixture();
+    const connection = fixture.connection;
+    @Queue("disabled-probe")
+    class DisabledProbeQueue extends BaseQueue {
+      constructor() {
+        super({ connection, prefix: fixture.prefix });
+      }
+    }
+    const module = await Test.createTestingModule({
+      imports: [HealthCheckModule.forRoot({ enabled: false }), QueueModule],
+      providers: [DisabledProbeQueue],
+    })
+      .setLogger({ log: vi.fn(), warn: vi.fn(), error: vi.fn() })
+      .compile();
+    app = module.createNestApplication();
+    await app.get(DisabledProbeQueue).waitUntilReady();
+    await app.listen(0, "127.0.0.1");
+
+    expect(app.get(HealthCheckRegistry).healthIndicators).toEqual([]);
+    expect((await health()).status).toBe(404);
+  });
 
   it("reports pause and resume without marking a queue unhealthy or creating jobs", async () => {
     const { email, upload } = await createApp();
@@ -150,14 +175,16 @@ describe("Queue health HTTP integration", () => {
     "discovers queues with %s provider registration",
     async (registration) => {
       await createApp(true, registration);
-      expect(app.get(HealthCheckRegistry).healthIndicators).toHaveLength(2);
+      expect(
+        app.get(HealthCheckRegistry, { strict: false }).healthIndicators,
+      ).toHaveLength(2);
       expect((await health()).status).toBe(200);
     },
   );
 
   it("bounds stalled reads, shares each pending command, and recovers", async () => {
     const { email, read } = await createApp();
-    const indicator = app.get(QueueHealthIndicator);
+    const indicator = app.get(QueueHealthIndicator, { strict: false });
     let release!: (value: boolean) => void;
     const pending = new Promise<boolean>((resolve) => {
       release = resolve;

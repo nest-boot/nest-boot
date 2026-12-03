@@ -26,8 +26,7 @@
   ],
   "dependencies": {
     "@nest-boot/common": "workspace:^",
-    "@nest-boot/config": "workspace:^",
-    "@nest-boot/health-check": "workspace:^"
+    "@nest-boot/config": "workspace:^"
   },
   "scripts": {
     "prebuild": "pnpm run clean",

@@ -1,5 +1,8 @@
 /** Configuration options for {@link HealthCheckModule}. */
 export interface HealthCheckModuleOptions {
+  /** Whether to expose the health check endpoint and run indicators, defaulting to `true`. */
+  enabled?: boolean;
+
   /** HTTP route path, defaulting to `"/health"`. */
   path?: string;
 

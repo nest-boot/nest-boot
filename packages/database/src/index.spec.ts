@@ -1,6 +1,5 @@
 import { InjectRepository } from "@mikro-orm/nestjs";
 
-import { DatabaseHealthIndicator } from "./database.health-indicator.js";
 import { DatabaseModule } from "./database.module.js";
 import { SearchableProperty } from "./decorators/searchable-property.decorator.js";
 import * as publicApi from "./index.js";
@@ -21,12 +20,12 @@ describe("public API", () => {
     expect(publicApi.onFullTextUpdate).toBe(onFullTextUpdate);
     expect(publicApi.tokenizer).toBe(tokenizer);
     expect(publicApi.whenChanged).toBe(whenChanged);
-    expect(publicApi.DatabaseHealthIndicator).toBe(DatabaseHealthIndicator);
     expect(publicApi.InjectRepository).toBe(InjectRepository);
     expect(publicApi.getDatabaseConfig).toBe(getDatabaseConfig);
     expect(publicApi.mixinPosition).toBe(mixinPosition);
     expect(publicApi.mixinSoftDelete).toBe(mixinSoftDelete);
     expect(publicApi.mixinTenant).toBe(mixinTenant);
+    expect(publicApi).not.toHaveProperty("DatabaseHealthIndicator");
     expect(publicApi).not.toHaveProperty("loadConfigFromEnv");
     expect(publicApi).not.toHaveProperty("MikroOrmModule");
     expect(publicApi).not.toHaveProperty("DatabaseFeatureHostModule");

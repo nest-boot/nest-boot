@@ -26,7 +26,7 @@ describe.skipIf(!databaseUrl)("database create with health checks", () => {
     {
       name: "default database initialization",
       options: {},
-      existsAtBootstrap: true,
+      existsAtBootstrap: false,
     },
     {
       name: "automatic database creation disabled",

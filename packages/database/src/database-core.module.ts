@@ -5,7 +5,9 @@ import {
   MikroOrmModule as BaseDatabaseModule,
   type MikroOrmModuleOptions,
 } from "@mikro-orm/nestjs";
+import { ConditionalModule } from "@nest-boot/common";
 import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { HealthCheckModule } from "@nest-boot/health-check";
 import {
   RequestContext,
   RequestContextModule,
@@ -16,7 +18,7 @@ import {
   type OnApplicationShutdown,
   type OnModuleInit,
 } from "@nestjs/common";
-import { DiscoveryModule } from "@nestjs/core";
+import { DiscoveryModule, ModuleRef } from "@nestjs/core";
 
 import { databaseCommands } from "./commands/index.js";
 import {
@@ -27,15 +29,37 @@ import { DatabaseHealthIndicator } from "./database.health-indicator.js";
 import { BASE_MODULE_OPTIONS_TOKEN } from "./database.module-definition.js";
 import { DatabaseFeatureRegistry } from "./database-feature.registry.js";
 import type { DatabaseModuleOptions } from "./types/database-module-options.type.js";
+import { closeDatabaseConnection } from "./utils/close-database-connection.util.js";
 import { resetDriverProviders } from "./utils/reset-driver-providers.util.js";
 import { resolveDatabaseOptions } from "./utils/resolve-database-options.util.js";
+import { trackPgliteOwnership } from "./utils/track-pglite-ownership.util.js";
 
 /** Internal singleton core module owning the MikroORM connection and request context fork. */
 @Module({
-  imports: [ConfigModule, RequestContextModule, DiscoveryModule],
+  imports: [
+    ConfigModule,
+    RequestContextModule,
+    DiscoveryModule,
+    ConditionalModule.registerWhen(() => HealthCheckModule, {
+      inject: [{ token: BASE_MODULE_OPTIONS_TOKEN, optional: true }],
+      useFactory: (options?: DatabaseModuleOptions) =>
+        options?.healthCheck !== false,
+    }),
+  ],
   providers: [
     DatabaseFeatureRegistry,
-    DatabaseHealthIndicator,
+    {
+      provide: DatabaseHealthIndicator,
+      inject: [MikroORM, MODULE_OPTIONS_TOKEN, ModuleRef],
+      useFactory: (
+        orm: MikroORM,
+        options: DatabaseModuleOptions,
+        moduleRef: ModuleRef,
+      ): DatabaseHealthIndicator | null =>
+        options.healthCheck === false
+          ? null
+          : new DatabaseHealthIndicator(orm, moduleRef),
+    },
     ...databaseCommands,
     {
       provide: MODULE_OPTIONS_TOKEN,
@@ -68,7 +92,9 @@ import { resolveDatabaseOptions } from "./utils/resolve-database-options.util.js
         delete initOptions.autoLoadEntities;
         delete initOptions.registerRequestContext;
         delete initOptions.forRoutesPath;
-        return await MikroORM.init(initOptions as Partial<Options>);
+        const orm = await MikroORM.init(initOptions as Partial<Options>);
+        trackPgliteOwnership(orm);
+        return orm;
       },
     },
     {
@@ -82,7 +108,6 @@ import { resolveDatabaseOptions } from "./utils/resolve-database-options.util.js
     MIKRO_ORM_MODULE_OPTIONS,
     MikroORM,
     EntityManager,
-    DatabaseHealthIndicator,
     DatabaseFeatureRegistry,
   ],
 })
@@ -115,7 +140,7 @@ export class DatabaseCoreModule implements OnModuleInit, OnApplicationShutdown {
 
   /** Closes the MikroORM connection and resets registration storage on shutdown. */
   async onApplicationShutdown(): Promise<void> {
-    await this.orm.close();
+    await closeDatabaseConnection(this.orm);
     BaseDatabaseModule.clearStorage();
     CONTEXT_NAMES.length = 0;
     resetDriverProviders(DatabaseCoreModule);

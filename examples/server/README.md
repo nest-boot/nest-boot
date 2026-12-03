@@ -303,15 +303,14 @@ recovery period are omitted from lists while they await cleanup.
 
 ## Health checks
 
-`AppModule` imports `HealthCheckModule`, exposing `GET /api/health` through
-the framework's middleware manager. `DatabaseModule` automatically registers
-the existing ORM connection as `database` using `DatabaseHealthIndicator`.
-The indicator initializes MikroORM's lazy
+`DatabaseModule` and `ScheduleModule` (via `QueueModule`) automatically mount
+`HealthCheckModule` and expose `GET /api/health` without requiring a manual
+`HealthCheckModule` import in `AppModule`. `DatabaseModule` registers the
+existing ORM connection as `database` and initializes MikroORM's lazy
 connection during startup. Runtime probes report a closed connection as unhealthy
 until the application restores it; the example needs no custom indicator code.
 Healthy checks return HTTP 200; a failed or timed-out check returns HTTP 503.
-The middleware responds before the global auth guard, so the health endpoint
-does not require a login.
+The endpoint is marked `@Public()`, so the health probe does not require a login.
 
 ## GraphQL logging, rate limiting, and metrics
 
