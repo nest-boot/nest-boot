@@ -40,6 +40,10 @@
     "test:debug": "vitest --inspect-brk --no-file-parallelism"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1123.0",
+    "@aws-sdk/lib-storage": "^3.1123.0",
+    "@aws-sdk/s3-presigned-post": "^3.1123.0",
+    "@aws-sdk/s3-request-presigner": "^3.1123.0",
     "@nest-boot/common": "workspace:^",
     "@nest-boot/config": "workspace:^",
     "mime-types": "^2.1.35",
@@ -49,10 +53,6 @@
   "devDependencies": {
     "@apollo/server": "^5.5.1",
     "@as-integrations/express5": "^1.1.2",
-    "@aws-sdk/client-s3": "^3.1123.0",
-    "@aws-sdk/lib-storage": "^3.1123.0",
-    "@aws-sdk/s3-presigned-post": "^3.1123.0",
-    "@aws-sdk/s3-request-presigner": "^3.1123.0",
     "@mikro-orm/core": "7.2.13",
     "@mikro-orm/decorators": "7.2.13",
     "@mikro-orm/pglite": "7.2.13",
@@ -92,12 +92,6 @@
     "zod": "^4.3.6"
   },
   "peerDependencies": {
-    "@apollo/server": "^5.5.1",
-    "@as-integrations/express5": "^1.0.0",
-    "@aws-sdk/client-s3": "^3.1123.0",
-    "@aws-sdk/lib-storage": "^3.1123.0",
-    "@aws-sdk/s3-presigned-post": "^3.1123.0",
-    "@aws-sdk/s3-request-presigner": "^3.1123.0",
     "@mikro-orm/core": "^7.0.0",
     "@mikro-orm/decorators": "^7.0.0",
     "@mikro-orm/sql": "^7.2.0",
@@ -109,15 +103,10 @@
     "@nest-boot/queue": "workspace:^",
     "@nest-boot/schedule": "workspace:^",
     "@nest-boot/validator": "workspace:^",
-    "@nestjs/apollo": "^14.2.0",
     "@nestjs/common": "^12.6.0",
     "@nestjs/core": "^12.6.0",
-    "@nestjs/graphql": "^14.2.0",
     "bullmq": "^6.3.12",
-    "express": "^5.3.0",
-    "graphql": "^16.0.0",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.0.0",
     "zod": "^4.0.0"
   },
   "peerDependenciesMeta": {
