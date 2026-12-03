@@ -135,6 +135,30 @@ describe("registered health checks", () => {
     });
   });
 
+  it("preserves failed indicators whose keys match Object.prototype properties", async () => {
+    const indicatorService = new HealthIndicatorService();
+    registry.register(
+      () => indicatorService.check("constructor").down("broken constructor"),
+      () => indicatorService.check("toString").up(),
+      () => indicatorService.check("__proto__").down("broken proto"),
+    );
+
+    const error = await service.check().catch((err: unknown) => err);
+    expect(error).toBeInstanceOf(ServiceUnavailableException);
+    const response = (error as ServiceUnavailableException).getResponse() as {
+      status: string;
+      info: Record<string, unknown>;
+      error: Record<string, unknown>;
+      details: Record<string, unknown>;
+    };
+    expect(response.status).toBe("error");
+    expect(Object.hasOwn(response.info, "toString")).toBe(true);
+    expect(Object.hasOwn(response.error, "constructor")).toBe(true);
+    expect(Object.hasOwn(response.error, "__proto__")).toBe(true);
+    expect(Object.hasOwn(response.details, "constructor")).toBe(true);
+    expect(Object.hasOwn(response.details, "__proto__")).toBe(true);
+  });
+
   it("reports shutting_down with ServiceUnavailableException after beforeApplicationShutdown", async () => {
     registry.register(() => ({ database: { status: "up" } }));
     service.beforeApplicationShutdown();

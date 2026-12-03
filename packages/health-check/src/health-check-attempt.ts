@@ -8,6 +8,12 @@ import { runWithTimeout } from "./utils/run-with-timeout.util.js";
 
 const RESERVED_KEYS = ["status", "responseTime", "cachedResponse"] as const;
 
+type NonFunctionObject<TData> = TData extends
+  | readonly unknown[]
+  | ((...args: never[]) => unknown)
+  ? never
+  : TData;
+
 /**
  * Fluent builder that executes a health indicator check with optional timeout,
  * caching, degradation thresholds, and structured metadata.
@@ -27,12 +33,8 @@ export class HealthCheckAttempt<
   #degradedAfterMs?: number;
   #degradeFailure = false;
   #staticData: Record<string, unknown> = {};
-  #successDataFns?: ((
-    result: unknown,
-  ) => Record<string, unknown> | PromiseLike<Record<string, unknown>>)[];
-  #failureDataFns: ((
-    error: unknown,
-  ) => Record<string, unknown> | PromiseLike<Record<string, unknown>>)[] = [];
+  #successDataFns?: ((result: unknown) => object | PromiseLike<object>)[];
+  #failureDataFns: ((error: unknown) => object | PromiseLike<object>)[] = [];
 
   /**
    * Creates a health check attempt builder.
@@ -98,7 +100,7 @@ export class HealthCheckAttempt<
    * @param data - Static key-value metadata (excluding reserved keys).
    * @returns This attempt builder for chaining.
    */
-  withData(data: Record<string, unknown>): this {
+  withData<TData extends object>(data: TData & NonFunctionObject<TData>): this {
     this.#staticData = {
       ...this.#staticData,
       ...this.#sanitizeData(data),
@@ -111,16 +113,17 @@ export class HealthCheckAttempt<
    * @param data - Static object or mapper receiving the probe return value.
    * @returns This attempt builder for chaining.
    */
-  withSuccessData(
+  withSuccessData<TData extends object = Record<string, unknown>>(
     data:
-      | Record<string, unknown>
-      | ((
-          result: TResult,
-        ) => Record<string, unknown> | PromiseLike<Record<string, unknown>>),
+      | (TData & NonFunctionObject<TData>)
+      | ((result: TResult) => TData | PromiseLike<TData>),
   ): this {
     const fn =
       typeof data === "function"
-        ? (result: unknown) => data(result as TResult)
+        ? (result: unknown) =>
+            (data as (value: TResult) => object | PromiseLike<object>)(
+              result as TResult,
+            )
         : () => data;
     this.#successDataFns = [...(this.#successDataFns ?? []), fn];
     return this;
@@ -131,14 +134,15 @@ export class HealthCheckAttempt<
    * @param data - Static object or mapper receiving the thrown error.
    * @returns This attempt builder for chaining.
    */
-  withFailureData(
+  withFailureData<TData extends object = Record<string, unknown>>(
     data:
-      | Record<string, unknown>
-      | ((
-          error: unknown,
-        ) => Record<string, unknown> | PromiseLike<Record<string, unknown>>),
+      | (TData & NonFunctionObject<TData>)
+      | ((error: unknown) => TData | PromiseLike<TData>),
   ): this {
-    const fn = typeof data === "function" ? data : () => data;
+    const fn =
+      typeof data === "function"
+        ? (data as (error: unknown) => object | PromiseLike<object>)
+        : () => data;
     this.#failureDataFns = [...this.#failureDataFns, fn];
     return this;
   }
@@ -237,11 +241,19 @@ export class HealthCheckAttempt<
         responseTime: Math.round(performance.now() - start),
       };
     } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      this.#logger.warn(
-        `Health indicator "${this.#key}" check failed: ${reason}`,
-      );
       const failureData = await this.#resolveFailureData(error, start);
+      const sanitizedMessage =
+        typeof failureData.message === "string" &&
+        failureData.message.length > 0
+          ? failureData.message
+          : Object.keys(failureData).length > 0
+            ? JSON.stringify(failureData)
+            : undefined;
+      this.#logger.warn(
+        sanitizedMessage
+          ? `Health indicator "${this.#key}" check failed: ${sanitizedMessage}`
+          : `Health indicator "${this.#key}" check failed`,
+      );
       return {
         status: "down",
         data: failureData,
@@ -334,8 +346,8 @@ export class HealthCheckAttempt<
       Object.entries(rawDetail).filter(([, value]) => value !== undefined),
     ) as { status: HealthIndicatorStatus } & Record<string, unknown>;
 
-    return {
-      [this.#key]: detail,
-    } as HealthIndicatorResult<TKey>;
+    return Object.fromEntries([
+      [this.#key, detail],
+    ]) as HealthIndicatorResult<TKey>;
   }
 }

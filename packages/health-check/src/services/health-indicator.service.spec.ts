@@ -1,7 +1,16 @@
+import { Logger } from "@nestjs/common";
+
+import type { HealthIndicatorFunction } from "../types/health-indicator-function.type.js";
 import { HealthIndicatorService } from "./health-indicator.service.js";
+
+interface ProbeMetadata {
+  indexed: number;
+  region: string;
+}
 
 describe("HealthIndicatorService", () => {
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.useRealTimers();
   });
 
@@ -30,6 +39,19 @@ describe("HealthIndicatorService", () => {
     expect(dog.degraded("elevated latency")).toEqual({
       dog: { status: "degraded", message: "elevated latency" },
     });
+
+    const typedMeta: ProbeMetadata = { indexed: 10, region: "eu-west-1" };
+    const typedCheck: HealthIndicatorFunction = () => dog.up(typedMeta);
+    expect(dog.up(typedMeta)).toEqual({
+      dog: { status: "up", indexed: 10, region: "eu-west-1" },
+    });
+    expect(dog.down(typedMeta)).toEqual({
+      dog: { status: "down", indexed: 10, region: "eu-west-1" },
+    });
+    expect(dog.degraded(typedMeta)).toEqual({
+      dog: { status: "degraded", indexed: 10, region: "eu-west-1" },
+    });
+    expect(typeof typedCheck).toBe("function");
   });
 
   it("rejects reserved status key in manual session payloads", () => {
@@ -75,9 +97,29 @@ describe("HealthIndicatorService", () => {
     expect(result.search.responseTime).not.toBe(999);
     expect("ignored" in result.search).toBe(false);
     expect("cachedResponse" in result.search).toBe(false);
+
+    const staticMeta: ProbeMetadata = { indexed: 1, region: "ap-east-1" };
+    const typedAttemptResult = await service
+      .check("typed")
+      .attempt(() => 7)
+      .withData(staticMeta)
+      .withSuccessData(
+        (count): ProbeMetadata => ({ indexed: count, region: "ap-east-1" }),
+      )
+      .withFailureData(
+        (): ProbeMetadata => ({ indexed: 0, region: "ap-east-1" }),
+      );
+    expect(typedAttemptResult.typed).toMatchObject({
+      status: "up",
+      indexed: 7,
+      region: "ap-east-1",
+    });
   });
 
-  it("omits raw exception messages from public responses while logging them and honoring withFailureData()", async () => {
+  it("redacts raw exception messages from both public responses and logs unless sanitized via withFailureData()", async () => {
+    const warnSpy = vi
+      .spyOn(Logger.prototype, "warn")
+      .mockImplementation(() => undefined);
     const service = new HealthIndicatorService();
 
     const defaultFailure = await service.check("db").attempt(() => {
@@ -88,11 +130,14 @@ describe("HealthIndicatorService", () => {
       responseTime: expect.any(Number) as number,
     });
     expect("message" in defaultFailure.db).toBe(false);
+    expect(warnSpy).toHaveBeenLastCalledWith(
+      'Health indicator "db" check failed',
+    );
 
     const fromError = await service
       .check("smtp")
       .attempt(() => {
-        throw new Error("ECONNREFUSED");
+        throw new Error("smtp://secret-pass@mail.internal:587 ECONNREFUSED");
       })
       .withFailureData(() => ({ retryable: true, message: "SMTP unavailable" }))
       .withFailureData(() => {
@@ -105,6 +150,23 @@ describe("HealthIndicatorService", () => {
       message: "SMTP unavailable",
       retryable: true,
     });
+    expect(warnSpy).toHaveBeenLastCalledWith(
+      'Health indicator "smtp" check failed: SMTP unavailable',
+    );
+
+    const structuredOnly = await service
+      .check("cache")
+      .attempt(() => {
+        throw new Error("redis://:secret@cache.internal:6379 ETIMEDOUT");
+      })
+      .withFailureData(() => ({ code: "CACHE_DOWN" }));
+    expect(structuredOnly.cache).toMatchObject({
+      status: "down",
+      code: "CACHE_DOWN",
+    });
+    expect(warnSpy).toHaveBeenLastCalledWith(
+      'Health indicator "cache" check failed: {"code":"CACHE_DOWN"}',
+    );
 
     const fromString = await service.check("legacy").attempt(() => {
       // eslint-disable-next-line @typescript-eslint/only-throw-error -- Exercise non-Error throw formatting.
@@ -114,6 +176,9 @@ describe("HealthIndicatorService", () => {
       status: "down",
       responseTime: expect.any(Number) as number,
     });
+    expect(warnSpy).toHaveBeenLastCalledWith(
+      'Health indicator "legacy" check failed',
+    );
   });
 
   it("enforces withTimeout() in milliseconds and unit strings and aborts the signal", async () => {

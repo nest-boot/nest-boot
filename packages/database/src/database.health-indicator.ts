@@ -12,6 +12,8 @@ import {
 } from "@nestjs/common";
 import { ModuleRef } from "@nestjs/core";
 
+import { closeDatabaseConnection } from "./utils/close-database-connection.util.js";
+
 /** Checks the ORM connection on demand and automatically registers database health. */
 @Injectable()
 export class DatabaseHealthIndicator
@@ -21,6 +23,9 @@ export class DatabaseHealthIndicator
   private pendingProbe?: Promise<void>;
   private initialized = false;
   private shuttingDown = false;
+  private internalLifecycleDepth = 0;
+  private externalCloseSeq = 0;
+  private originalClose?: (...args: unknown[]) => Promise<unknown>;
 
   /**
    * Creates the automatically registered database indicator.
@@ -39,6 +44,25 @@ export class DatabaseHealthIndicator
       return;
     }
 
+    const driver = (
+      this.orm as unknown as {
+        driver?: {
+          reconnect?: (...args: unknown[]) => Promise<unknown>;
+        };
+      }
+    ).driver;
+    if (driver && typeof driver.reconnect === "function") {
+      const originalReconnect = driver.reconnect.bind(driver);
+      driver.reconnect = async (...args: unknown[]) => {
+        this.internalLifecycleDepth += 1;
+        try {
+          return await originalReconnect(...args);
+        } finally {
+          this.internalLifecycleDepth -= 1;
+        }
+      };
+    }
+
     const connection = this.orm.em.getConnection() as unknown as {
       connected?: boolean;
       close?: (...args: unknown[]) => Promise<unknown>;
@@ -48,8 +72,12 @@ export class DatabaseHealthIndicator
     }
     if (typeof connection.close === "function") {
       const originalClose = connection.close.bind(connection);
+      this.originalClose = originalClose;
       connection.close = async (...args: unknown[]) => {
-        this.initialized = true;
+        if (this.internalLifecycleDepth === 0) {
+          this.externalCloseSeq += 1;
+          this.initialized = true;
+        }
         return await originalClose(...args);
       };
     }
@@ -60,6 +88,7 @@ export class DatabaseHealthIndicator
   /** Marks the indicator as shutting down so late probes do not initialize connections. */
   beforeApplicationShutdown(): void {
     this.shuttingDown = true;
+    this.initialized = true;
   }
 
   private resolveRegistry(): HealthCheckRegistry | undefined {
@@ -109,20 +138,92 @@ export class DatabaseHealthIndicator
       if (connection.connected) {
         this.initialized = true;
       } else {
-        await connection.ensureConnection();
-        if (connection.constructor.name === "PgliteConnection") {
-          const client = (await connection.getNativeClient?.()) as
-            | { waitReady?: Promise<unknown> }
-            | undefined;
-          await client?.waitReady;
-        }
-        this.initialized = true;
+        await this.initializeConnection(connection);
       }
+    }
+
+    if (this.shuttingDown) {
+      throw new Error("Database connection is shutting down");
     }
 
     const result = await this.orm.checkConnection();
     if (!result.ok) {
       throw new Error(result.reason);
+    }
+  }
+
+  private async initializeConnection(connection: {
+    connected?: boolean;
+    ensureConnection: () => Promise<void>;
+    getNativeClient?: () => Promise<unknown>;
+  }): Promise<void> {
+    const closeSeqAtStart = this.externalCloseSeq;
+    const config = (
+      this.orm as unknown as {
+        config?: {
+          get?: (key: string) => unknown;
+          set?: (key: string, value: unknown) => void;
+          getExtension?: (name: string) => unknown;
+        };
+      }
+    ).config;
+    const configuredDbName = config?.get?.("dbName");
+
+    try {
+      await connection.ensureConnection();
+      if (this.shuttingDown || this.externalCloseSeq !== closeSeqAtStart) {
+        throw new Error("Database connection was closed during initialization");
+      }
+
+      if (connection.constructor.name === "PgliteConnection") {
+        const client = (await connection.getNativeClient?.()) as
+          | { waitReady?: Promise<unknown> }
+          | undefined;
+        await client?.waitReady;
+        if (this.shuttingDown || this.externalCloseSeq !== closeSeqAtStart) {
+          throw new Error(
+            "Database connection was closed during initialization",
+          );
+        }
+      }
+
+      this.initialized = true;
+    } catch (error) {
+      if (
+        configuredDbName !== undefined &&
+        config?.get?.("dbName") !== configuredDbName
+      ) {
+        config?.set?.("dbName", configuredDbName);
+      }
+      const schemaGenerator = config?.getExtension?.(
+        "@mikro-orm/schema-generator",
+      ) as { lastEnsuredDatabase?: unknown } | undefined;
+      if (
+        configuredDbName !== undefined &&
+        schemaGenerator?.lastEnsuredDatabase === configuredDbName
+      ) {
+        schemaGenerator.lastEnsuredDatabase = undefined;
+      }
+
+      await this.disposePartialConnection();
+      throw error;
+    }
+  }
+
+  private async disposePartialConnection(): Promise<void> {
+    this.internalLifecycleDepth += 1;
+    try {
+      if (
+        typeof (this.orm as unknown as { close?: unknown }).close === "function"
+      ) {
+        await closeDatabaseConnection(this.orm);
+      } else {
+        await this.originalClose?.(true);
+      }
+    } catch {
+      // Ignore cleanup failures so the primary initialization error is preserved.
+    } finally {
+      this.internalLifecycleDepth -= 1;
     }
   }
 }

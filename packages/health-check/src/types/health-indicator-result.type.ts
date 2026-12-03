@@ -4,5 +4,5 @@ import type { HealthIndicatorStatus } from "./health-indicator-status.type.js";
 export type HealthIndicatorResult<
   TKey extends string = string,
   TStatus extends HealthIndicatorStatus = HealthIndicatorStatus,
-  TData extends Record<string, unknown> = Record<string, unknown>,
-> = Record<TKey, { status: TStatus } & TData>;
+  TData extends object = Record<string, unknown>,
+> = Record<TKey, { status: TStatus } & { [K in keyof TData]: TData[K] }>;

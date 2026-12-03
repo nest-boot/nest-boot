@@ -47,9 +47,7 @@ export class HealthCheckService implements BeforeApplicationShutdown {
     healthIndicators: HealthIndicatorFunction[] = this.healthCheckRegistry
       ?.healthIndicators ?? [],
   ): Promise<HealthCheckResult> {
-    const info: HealthIndicatorResult = {};
-    const error: HealthIndicatorResult = {};
-    const details: HealthIndicatorResult = {};
+    const detailMap = new Map<string, HealthIndicatorResult[string]>();
     let hasDegraded = false;
     let hasError = false;
 
@@ -64,27 +62,33 @@ export class HealthCheckService implements BeforeApplicationShutdown {
         throw entry.reason;
       }
       for (const [key, value] of Object.entries(entry.value)) {
-        const existing = details[key];
+        const existing = detailMap.get(key);
         if (
           !existing ||
           STATUS_SEVERITY[value.status] >= STATUS_SEVERITY[existing.status]
         ) {
-          details[key] = value;
+          detailMap.set(key, value);
         }
       }
     }
 
-    for (const [key, value] of Object.entries(details)) {
+    const infoEntries: [string, HealthIndicatorResult[string]][] = [];
+    const errorEntries: [string, HealthIndicatorResult[string]][] = [];
+    for (const [key, value] of detailMap) {
       if (value.status === "down") {
-        error[key] = value;
+        errorEntries.push([key, value]);
         hasError = true;
       } else {
-        info[key] = value;
+        infoEntries.push([key, value]);
         if (value.status === "degraded") {
           hasDegraded = true;
         }
       }
     }
+
+    const info: HealthIndicatorResult = Object.fromEntries(infoEntries);
+    const error: HealthIndicatorResult = Object.fromEntries(errorEntries);
+    const details: HealthIndicatorResult = Object.fromEntries(detailMap);
 
     const status: HealthCheckStatus = this.#isShuttingDown
       ? "shutting_down"

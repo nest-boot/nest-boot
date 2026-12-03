@@ -1,6 +1,7 @@
 import type { MikroORM } from "@mikro-orm/core";
 
 import { closeDatabaseConnection } from "./close-database-connection.util.js";
+import { trackPgliteOwnership } from "./track-pglite-ownership.util.js";
 
 describe("closeDatabaseConnection", () => {
   it("closes unqueried ORM-owned PGlite clients after orm.close()", async () => {
@@ -30,24 +31,70 @@ describe("closeDatabaseConnection", () => {
     expect(client.close).toHaveBeenCalledOnce();
   });
 
-  it("does not close PGlite clients supplied via driverOptions.pglite or already closed by Kysely", async () => {
+  it("does not close or await waitReady on caller-owned PGlite clients from object or factory driverOptions", async () => {
+    const neverReady = new Promise<void>(() => undefined);
     const userClient = {
-      waitReady: Promise.resolve(),
+      waitReady: neverReady,
       closed: false,
       close: vi.fn(() => Promise.resolve()),
     };
     class PgliteConnection {
       connected = true;
       getNativeClient = vi.fn(() => Promise.resolve(userClient));
+      createKyselyDialect = vi.fn((overrides?: unknown) => overrides);
     }
+    const directConnection = new PgliteConnection();
     const userOrm = {
-      em: { getConnection: () => new PgliteConnection() },
+      em: { getConnection: () => directConnection },
       config: { get: vi.fn(() => ({ pglite: userClient })) },
       close: vi.fn(() => Promise.resolve()),
     } as unknown as MikroORM;
 
     await closeDatabaseConnection(userOrm);
+    expect(directConnection.getNativeClient).not.toHaveBeenCalled();
     expect(userClient.close).not.toHaveBeenCalled();
+
+    const factoryConnection = new PgliteConnection();
+    const factoryOrm = {
+      em: { getConnection: () => factoryConnection },
+      config: { get: vi.fn(() => () => ({ pglite: userClient })) },
+      close: vi.fn(() => Promise.resolve()),
+    } as unknown as MikroORM;
+    trackPgliteOwnership(factoryOrm);
+    factoryConnection.createKyselyDialect({ pglite: userClient });
+
+    await closeDatabaseConnection(factoryOrm);
+    expect(factoryConnection.getNativeClient).not.toHaveBeenCalled();
+    expect(userClient.close).not.toHaveBeenCalled();
+
+    const ownedFactoryClient = {
+      waitReady: Promise.resolve(),
+      closed: false,
+      close: vi.fn(async () => {
+        await Promise.resolve();
+        ownedFactoryClient.closed = true;
+      }),
+    };
+    class OwnedFactoryPgliteConnection {
+      connected = true;
+      getNativeClient = vi.fn(() => Promise.resolve(ownedFactoryClient));
+      createKyselyDialect = vi.fn((overrides?: unknown) => overrides);
+    }
+    Object.defineProperty(OwnedFactoryPgliteConnection, "name", {
+      value: "PgliteConnection",
+    });
+    const ownedFactoryConnection = new OwnedFactoryPgliteConnection();
+    const ownedFactoryOrm = {
+      em: { getConnection: () => ownedFactoryConnection },
+      config: { get: vi.fn(() => () => ({ dataDir: "memory://" })) },
+      close: vi.fn(() => Promise.resolve()),
+    } as unknown as MikroORM;
+    trackPgliteOwnership(ownedFactoryOrm);
+    ownedFactoryConnection.createKyselyDialect({ dataDir: "memory://" });
+
+    await closeDatabaseConnection(ownedFactoryOrm);
+    expect(ownedFactoryConnection.getNativeClient).toHaveBeenCalledOnce();
+    expect(ownedFactoryClient.close).toHaveBeenCalledOnce();
 
     const closedClient = {
       waitReady: Promise.resolve(),

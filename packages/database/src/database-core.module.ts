@@ -32,6 +32,7 @@ import type { DatabaseModuleOptions } from "./types/database-module-options.type
 import { closeDatabaseConnection } from "./utils/close-database-connection.util.js";
 import { resetDriverProviders } from "./utils/reset-driver-providers.util.js";
 import { resolveDatabaseOptions } from "./utils/resolve-database-options.util.js";
+import { trackPgliteOwnership } from "./utils/track-pglite-ownership.util.js";
 
 /** Internal singleton core module owning the MikroORM connection and request context fork. */
 @Module({
@@ -91,7 +92,9 @@ import { resolveDatabaseOptions } from "./utils/resolve-database-options.util.js
         delete initOptions.autoLoadEntities;
         delete initOptions.registerRequestContext;
         delete initOptions.forRoutesPath;
-        return await MikroORM.init(initOptions as Partial<Options>);
+        const orm = await MikroORM.init(initOptions as Partial<Options>);
+        trackPgliteOwnership(orm);
+        return orm;
       },
     },
     {

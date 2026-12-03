@@ -138,6 +138,142 @@ describe("DatabaseHealthIndicator", () => {
     expect(connection.checkConnection).toHaveBeenCalledOnce();
   });
 
+  it("restores target dbName and retries initialization after auto-create fails on management database", async () => {
+    const registry = new HealthCheckRegistry();
+    const state = { dbName: "app_db", connected: false };
+    const schemaGenerator = { lastEnsuredDatabase: undefined as unknown };
+    const connection = {
+      get connected() {
+        return state.connected;
+      },
+      set connected(value: boolean) {
+        state.connected = value;
+      },
+      ensureConnection: vi.fn<() => Promise<void>>(),
+      close: vi.fn(async () => {
+        await Promise.resolve();
+        state.connected = false;
+      }),
+      checkConnection: vi.fn<MikroORM["checkConnection"]>(() =>
+        Promise.resolve(
+          state.connected
+            ? { ok: true }
+            : { ok: false, reason: "Connection not established" },
+        ),
+      ),
+    };
+    const driver = {
+      reconnect: vi.fn(async () => {
+        await connection.close();
+        connection.connected = true;
+      }),
+    };
+    let shouldFailCreate = true;
+    connection.ensureConnection.mockImplementation(async () => {
+      schemaGenerator.lastEnsuredDatabase = state.dbName;
+      state.dbName = "postgres";
+      await driver.reconnect();
+      if (shouldFailCreate) {
+        throw new Error("permission denied to create database");
+      }
+      state.dbName = "app_db";
+      await driver.reconnect();
+    });
+    const orm = {
+      driver,
+      config: {
+        get: (key: string) => (key === "dbName" ? state.dbName : undefined),
+        set: (key: string, value: unknown) => {
+          if (key === "dbName" && typeof value === "string") {
+            state.dbName = value;
+          }
+        },
+        getExtension: (name: string) =>
+          name === "@mikro-orm/schema-generator" ? schemaGenerator : undefined,
+      },
+      em: { getConnection: () => connection },
+      close: vi.fn(async () => {
+        await connection.close();
+      }),
+      checkConnection: connection.checkConnection,
+    } as unknown as MikroORM;
+
+    const indicator = new DatabaseHealthIndicator(orm, {
+      get: () => registry,
+    } as unknown as ModuleRef);
+    indicator.onModuleInit();
+
+    expect(await check(registry)).toMatchObject({
+      database: { status: "down" },
+    });
+    expect(state.dbName).toBe("app_db");
+    expect(schemaGenerator.lastEnsuredDatabase).toBeUndefined();
+    expect(connection.connected).toBe(false);
+
+    // Still failing: must NOT report 200 against the management database.
+    expect(await check(registry)).toMatchObject({
+      database: { status: "down" },
+    });
+    expect(state.dbName).toBe("app_db");
+    expect(connection.connected).toBe(false);
+
+    shouldFailCreate = false;
+    expect(await check(registry)).toMatchObject({
+      database: { status: "up" },
+    });
+    expect(state.dbName).toBe("app_db");
+    expect(connection.connected).toBe(true);
+  });
+
+  it("disposes a late-initialized client and skips checkConnection when closed during pending first probe", async () => {
+    const registry = new HealthCheckRegistry();
+    const { connection, indicator, ping } = setup(registry);
+    const closeSpy = connection.close;
+    indicator.onModuleInit();
+
+    const pingCheck =
+      DatabaseHealthIndicator.prototype.pingCheck.bind(indicator);
+    ping.mockImplementation((key) => pingCheck(key, 10));
+
+    let resolveInit!: () => void;
+    const pendingInit = new Promise<void>((resolve) => {
+      resolveInit = () => {
+        connection.connected = true;
+        resolve();
+      };
+    });
+    connection.ensureConnection.mockReturnValueOnce(pendingInit);
+
+    // First probe times out while ensureConnection is still pending.
+    expect(await check(registry)).toMatchObject({
+      database: { status: "down" },
+    });
+    expect(connection.ensureConnection).toHaveBeenCalledOnce();
+
+    // Shutdown/close happens before ensureConnection settles.
+    await connection.close();
+    expect(closeSpy).toHaveBeenCalledOnce();
+
+    // Late async client creation finishes after close().
+    resolveInit();
+    await vi.waitFor(() => {
+      expect(closeSpy).toHaveBeenCalledTimes(2);
+    });
+    expect(connection.connected).toBe(false);
+    expect(connection.checkConnection).not.toHaveBeenCalled();
+
+    // Subsequent probes stay down without re-running ensureConnection.
+    ping.mockRestore();
+    connection.checkConnection.mockResolvedValue({
+      ok: false,
+      reason: "Connection not established",
+    });
+    expect(await check(registry)).toMatchObject({
+      database: { status: "down" },
+    });
+    expect(connection.ensureConnection).toHaveBeenCalledOnce();
+  });
+
   it("does not reconnect a closed connection after initialization or explicit close()", async () => {
     const registry = new HealthCheckRegistry();
     const { connection, indicator } = setup(registry);

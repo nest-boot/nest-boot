@@ -3,7 +3,13 @@ import type { AttemptCacheEntry } from "./interfaces/attempt-cache-entry.interfa
 import type { HealthIndicatorResult } from "./types/health-indicator-result.type.js";
 import type { HealthIndicatorStatus } from "./types/health-indicator-status.type.js";
 
-type WithoutReservedStatus<TData> = {
+type NonArrayObject<TData> = TData extends
+  | readonly unknown[]
+  | ((...args: never[]) => unknown)
+  ? never
+  : TData;
+
+type WithoutReservedStatus<TData extends object> = NonArrayObject<TData> & {
   [TKey in keyof TData]: TKey extends "status" ? never : TData[TKey];
 };
 
@@ -31,15 +37,13 @@ export class HealthIndicatorSession<TKey extends Readonly<string> = string> {
    * @returns Health indicator result with status `up`.
    */
   up(): HealthIndicatorResult<TKey, "up">;
-  up<TData extends Record<string, unknown>>(
+  up<TData extends object>(
     data: TData & WithoutReservedStatus<TData>,
   ): HealthIndicatorResult<TKey, "up", TData>;
   up<TMessage extends string>(
     data: TMessage,
   ): HealthIndicatorResult<TKey, "up", { message: TMessage }>;
-  up(
-    data?: Record<string, unknown> | string,
-  ): HealthIndicatorResult<TKey, "up"> {
+  up(data?: object | string): HealthIndicatorResult<TKey, "up"> {
     return this.#compose("up", data);
   }
 
@@ -49,15 +53,13 @@ export class HealthIndicatorSession<TKey extends Readonly<string> = string> {
    * @returns Health indicator result with status `down`.
    */
   down(): HealthIndicatorResult<TKey, "down">;
-  down<TData extends Record<string, unknown>>(
+  down<TData extends object>(
     data: TData & WithoutReservedStatus<TData>,
   ): HealthIndicatorResult<TKey, "down", TData>;
   down<TMessage extends string>(
     data: TMessage,
   ): HealthIndicatorResult<TKey, "down", { message: TMessage }>;
-  down(
-    data?: Record<string, unknown> | string,
-  ): HealthIndicatorResult<TKey, "down"> {
+  down(data?: object | string): HealthIndicatorResult<TKey, "down"> {
     return this.#compose("down", data);
   }
 
@@ -67,15 +69,13 @@ export class HealthIndicatorSession<TKey extends Readonly<string> = string> {
    * @returns Health indicator result with status `degraded`.
    */
   degraded(): HealthIndicatorResult<TKey, "degraded">;
-  degraded<TData extends Record<string, unknown>>(
+  degraded<TData extends object>(
     data: TData & WithoutReservedStatus<TData>,
   ): HealthIndicatorResult<TKey, "degraded", TData>;
   degraded<TMessage extends string>(
     data: TMessage,
   ): HealthIndicatorResult<TKey, "degraded", { message: TMessage }>;
-  degraded(
-    data?: Record<string, unknown> | string,
-  ): HealthIndicatorResult<TKey, "degraded"> {
+  degraded(data?: object | string): HealthIndicatorResult<TKey, "degraded"> {
     return this.#compose("degraded", data);
   }
 
@@ -96,23 +96,27 @@ export class HealthIndicatorSession<TKey extends Readonly<string> = string> {
 
   #compose<TStatus extends HealthIndicatorStatus>(
     status: TStatus,
-    data?: Record<string, unknown> | string,
+    data?: object | string,
   ): HealthIndicatorResult<TKey, TStatus> {
     let additionalData: Record<string, unknown> = {};
     if (typeof data === "string") {
       additionalData = { message: data };
-    } else if (typeof data === "object" && data !== null) {
-      additionalData = data;
+    } else if (
+      typeof data === "object" &&
+      data !== null &&
+      !Array.isArray(data)
+    ) {
+      additionalData = data as Record<string, unknown>;
     }
 
-    if ("status" in additionalData) {
+    if (Object.hasOwn(additionalData, "status")) {
       throw new Error(
         '"status" is a reserved key and cannot be used in additional data',
       );
     }
 
-    return {
-      [this.#key]: { ...additionalData, status },
-    } as HealthIndicatorResult<TKey, TStatus>;
+    return Object.fromEntries([
+      [this.#key, { ...additionalData, status }],
+    ]) as HealthIndicatorResult<TKey, TStatus>;
   }
 }

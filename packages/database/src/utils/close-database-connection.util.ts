@@ -1,12 +1,15 @@
 import type { MikroORM } from "@mikro-orm/core";
 
+import { PGLITE_OWNERSHIP } from "../database.constants.js";
+
 /**
- * Closes the MikroORM connection and releases unqueried PGlite instances.
+ * Closes the MikroORM connection and releases unqueried ORM-owned PGlite instances.
  * @param orm - MikroORM instance owned by the module.
  */
 export async function closeDatabaseConnection(orm: MikroORM): Promise<void> {
   const connection = orm.em.getConnection() as unknown as {
     connected?: boolean;
+    options?: { driverOptions?: unknown };
     getNativeClient?: () => Promise<unknown>;
   };
   let ownedPgliteClient:
@@ -21,23 +24,32 @@ export async function closeDatabaseConnection(orm: MikroORM): Promise<void> {
     connection.constructor.name === "PgliteConnection" &&
     connection.connected
   ) {
-    const driverOptions = orm.config.get("driverOptions") as unknown;
-    const userOwnsPglite =
-      typeof driverOptions === "object" &&
-      driverOptions !== null &&
-      "pglite" in driverOptions &&
-      driverOptions.pglite !== undefined;
+    const trackedOwnership = PGLITE_OWNERSHIP.get(connection);
+    let ormOwnsPglite: boolean;
+    if (trackedOwnership !== undefined) {
+      ormOwnsPglite = trackedOwnership;
+    } else {
+      const driverOptions =
+        connection.options?.driverOptions ?? orm.config.get("driverOptions");
+      const callerSupplied =
+        typeof driverOptions === "function" ||
+        (typeof driverOptions === "object" &&
+          driverOptions !== null &&
+          (("pglite" in driverOptions && driverOptions.pglite !== undefined) ||
+            "createDriver" in driverOptions ||
+            "destroy" in driverOptions));
+      ormOwnsPglite = !callerSupplied;
+    }
 
-    try {
-      const client = (await connection.getNativeClient?.()) as
-        | typeof ownedPgliteClient
-        | undefined;
-      await client?.waitReady;
-      if (!userOwnsPglite) {
-        ownedPgliteClient = client;
+    if (ormOwnsPglite) {
+      try {
+        ownedPgliteClient = (await connection.getNativeClient?.()) as
+          | typeof ownedPgliteClient
+          | undefined;
+        await ownedPgliteClient?.waitReady;
+      } catch {
+        // Ignore startup initialization errors so shutdown cleanup still proceeds.
       }
-    } catch {
-      // Ignore startup initialization errors so shutdown cleanup still proceeds.
     }
   }
 

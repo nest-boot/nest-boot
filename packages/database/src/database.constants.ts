@@ -22,3 +22,5 @@ export const INITIAL_CORE_METADATA = new WeakMap<
   object,
   { providers: unknown[]; exports: unknown[] }
 >();
+
+export const PGLITE_OWNERSHIP = new WeakMap<object, boolean>();
