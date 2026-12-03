@@ -280,7 +280,10 @@ const structure: Linter.Config[] = [
     files: ["src/app/*/*.module.ts"],
     ignores: ["src/app/modules/**"],
     plugins: { "app-structure": appStructure },
-    rules: { "app-structure/no-database-module-reexport": "error" },
+    rules: {
+      "app-structure/no-database-module-reexport": "error",
+      "app-structure/no-repository-export": "error",
+    },
   },
   {
     name: "@nest-boot/eslint/app/dynamic-module-registration",

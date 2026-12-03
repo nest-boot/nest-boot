@@ -574,6 +574,155 @@ export class CatalogModule {}
     );
   });
 
+  it("enforces prefer-repository and no-repository-export across typed domain files", async () => {
+    const domainDir = join(fixtureDirectory, "src/app/billing");
+    await mkdir(join(domainDir, "entities"), { recursive: true });
+    await mkdir(join(domainDir, "repositories"), { recursive: true });
+    await mkdir(join(domainDir, "services"), { recursive: true });
+    await mkdir(join(fixtureDirectory, "test/e2e"), { recursive: true });
+
+    const invoiceEntity = join(domainDir, "entities/invoice.entity.ts");
+    const logEntity = join(domainDir, "entities/billing-log.entity.ts");
+    const invoiceRepo = join(domainDir, "repositories/invoice.repository.ts");
+    const serviceFile = join(domainDir, "services/billing.service.ts");
+    const moduleFile = join(domainDir, "billing.module.ts");
+    const e2eTestFile = join(fixtureDirectory, "test/e2e/billing.spec.ts");
+    await writeFile(
+      join(fixtureDirectory, "tsconfig.json"),
+      JSON.stringify({
+        compilerOptions: {
+          module: "NodeNext",
+          moduleResolution: "NodeNext",
+        },
+        include: ["src/**/*.ts", "test/**/*.ts"],
+      }),
+    );
+
+    await Promise.all([
+      writeFile(
+        e2eTestFile,
+        `import { EntityManager } from "@mikro-orm/core";
+import { Invoice } from "../../src/app/billing/entities/invoice.entity.js";
+
+export function verifyInvoice(em: EntityManager) {
+  return em.findOne(Invoice, {});
+}
+`,
+      ),
+      writeFile(
+        invoiceEntity,
+        `import { Entity } from "@mikro-orm/decorators/legacy";
+import { BaseEntity } from "@nest-boot/database";
+
+@Entity()
+export class Invoice extends BaseEntity {}
+`,
+      ),
+      writeFile(
+        logEntity,
+        `import { Entity } from "@mikro-orm/decorators/legacy";
+import { BaseEntity } from "@nest-boot/database";
+
+@Entity()
+export class BillingLog extends BaseEntity {}
+`,
+      ),
+      writeFile(
+        invoiceRepo,
+        `import { EntityManager } from "@mikro-orm/core";
+import { EntityRepository, Repository } from "@nest-boot/database";
+import { Invoice } from "../entities/invoice.entity.js";
+
+@Repository(Invoice)
+export class InvoiceRepository extends EntityRepository<Invoice> {
+  listAll(em: EntityManager) {
+    return em.find(Invoice, {});
+  }
+}
+`,
+      ),
+      writeFile(
+        serviceFile,
+        `import { EntityManager } from "@mikro-orm/core";
+import { Injectable } from "@nestjs/common";
+import { BillingLog } from "../entities/billing-log.entity.js";
+import { Invoice } from "../entities/invoice.entity.js";
+
+@Injectable()
+export class BillingService {
+  constructor(private readonly em: EntityManager) {}
+
+  findInvoice(id: string) {
+    return this.em.findOne(Invoice, { id });
+  }
+
+  findLogs() {
+    return this.em.find(BillingLog, {});
+  }
+}
+`,
+      ),
+      writeFile(
+        moduleFile,
+        `import { DatabaseModule } from "@nest-boot/database";
+import { Module } from "@nestjs/common";
+import { InvoiceRepository } from "./repositories/invoice.repository.js";
+import { BillingService } from "./services/billing.service.js";
+
+@Module({
+  imports: [DatabaseModule.forFeature({ repositories: [InvoiceRepository] })],
+  providers: [BillingService],
+  exports: [BillingService, InvoiceRepository],
+})
+export class BillingModule {}
+`,
+      ),
+    ]);
+
+    const eslint = new ESLint({
+      cwd: fixtureDirectory,
+      overrideConfig: [...app],
+      overrideConfigFile: true,
+    });
+
+    const results = await eslint.lintFiles([
+      invoiceRepo,
+      serviceFile,
+      moduleFile,
+      e2eTestFile,
+    ]);
+
+    const repoResult = results.find((r) => r.filePath === invoiceRepo);
+    expect(
+      repoResult?.messages.filter(
+        ({ ruleId }) => ruleId === "nest-boot/database-prefer-repository",
+      ),
+    ).toEqual([]);
+
+    const e2eResult = results.find((r) => r.filePath === e2eTestFile);
+    expect(
+      e2eResult?.messages.filter(
+        ({ ruleId }) => ruleId === "nest-boot/database-prefer-repository",
+      ),
+    ).toEqual([]);
+
+    const serviceResult = results.find((r) => r.filePath === serviceFile);
+    expect(
+      serviceResult?.messages
+        .filter(
+          ({ ruleId }) => ruleId === "nest-boot/database-prefer-repository",
+        )
+        .map(({ messageId }) => messageId),
+    ).toEqual(["preferRepository"]);
+
+    const moduleResult = results.find((r) => r.filePath === moduleFile);
+    expect(
+      moduleResult?.messages
+        .filter(({ ruleId }) => ruleId === "app-structure/no-repository-export")
+        .map(({ messageId }) => messageId),
+    ).toEqual(["noRepositoryExport"]);
+  });
+
   it.each([
     { exported: "DomainService", shouldFix: true },
     { exported: "selected", shouldFix: false },
@@ -663,6 +812,56 @@ export class CatalogModule {}
       ],
       ["src/app/app.module.ts", source, 0],
       ["src/app/modules/database.module.ts", source, 0],
+    ] as const) {
+      const [result] = await eslint.lintText(code, { filePath });
+      expect(
+        result.messages.filter((message) => message.ruleId === ruleId),
+      ).toHaveLength(expected);
+    }
+  });
+
+  it("keeps repository providers out of domain module exports", async () => {
+    const ruleId = "app-structure/no-repository-export";
+    const eslint = new ESLint({
+      cwd: fixtureDirectory,
+      overrideConfigFile: true,
+      overrideConfig: [
+        { files: ["**/*.ts"], languageOptions: { parser: tsParser } },
+        ...app.filter(({ rules }) => rules?.[ruleId]),
+      ],
+    });
+    const domain = "src/app/issue/issue.module.ts";
+    for (const [filePath, code, expected] of [
+      [
+        domain,
+        'import { Module } from "@nestjs/common"; import { IssueRepository } from "./repositories/issue.repository.js"; import { IssueService } from "./services/issue.service.js"; @Module({ exports: [IssueRepository, IssueService] }) class IssueModule {}',
+        1,
+      ],
+      [
+        domain,
+        'import { Module } from "@nestjs/common"; import { EntityRepository, Repository } from "@nest-boot/database"; class Issue {} @Repository(Issue) class CustomRepo extends EntityRepository<Issue> {} const shared = [CustomRepo]; @Module({ exports: [...shared] }) class IssueModule {}',
+        1,
+      ],
+      [
+        domain,
+        'import { Module } from "@nestjs/common"; import * as repos from "./issue.repository.js"; @Module({ exports: [{ provide: "TOKEN", useClass: repos.CustomAlias }] }) class IssueModule {}',
+        1,
+      ],
+      [
+        domain,
+        'import { Module } from "@nestjs/common"; import { IssueService } from "./services/issue.service.js"; @Module({ exports: [IssueService] }) class IssueModule {}',
+        0,
+      ],
+      [
+        "src/app/app.module.ts",
+        'import { Module } from "@nestjs/common"; import { IssueRepository } from "./issue/repositories/issue.repository.js"; @Module({ exports: [IssueRepository] }) class AppModule {}',
+        0,
+      ],
+      [
+        "src/app/modules/database.module.ts",
+        'import { Module } from "@nestjs/common"; import { IssueRepository } from "../issue/repositories/issue.repository.js"; @Module({ exports: [IssueRepository] }) class DatabaseModule {}',
+        0,
+      ],
     ] as const) {
       const [result] = await eslint.lintText(code, { filePath });
       expect(

@@ -274,11 +274,14 @@ To keep injection uniform across services, `@nest-boot/eslint` enforces
 `getRepositoryToken()`, `em.getRepository()`, and `em.repo()`),
 `nest-boot/database-repository-definition` (requiring `@Repository(Entity)` on
 `EntityRepository` subclasses matching `${Entity}Repository` without `@Injectable()` or
-`@Entity({ repository })`), and `nest-boot/database-repository-registration` (disallowing
+`@Entity({ repository })`), `nest-boot/database-repository-registration` (disallowing
 repository classes in `@Module({ providers })` or duplicate `entities` alongside
-`repositories`), while application and library structure presets require concrete entities in
-`*.entity.ts` to extend `BaseEntity` and route entrypoints through services rather than
-importing repositories directly.
+`repositories`), and `nest-boot/database-prefer-repository` (requiring services to query
+repository-backed entities through their `@Repository(Entity)` or domain service rather than
+`em.find*` / `em.createQueryBuilder` directly), while application and library structure
+presets require concrete entities in `*.entity.ts` to extend `BaseEntity`, forbid domain
+modules from exporting `*Repository` providers, and route entrypoints through services rather
+than importing repositories directly.
 
 ### Additional & Overridden Methods
 

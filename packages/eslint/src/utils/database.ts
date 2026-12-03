@@ -13,6 +13,7 @@ import {
 } from "ts-api-utils";
 import * as ts from "typescript";
 
+import { resolveConstExpression } from "../structure/resolve-const-expression.js";
 import {
   findEnclosingPackage,
   getImportedName,
@@ -27,6 +28,12 @@ export const ENTITY_DECORATOR_MODULES = [
   "@mikro-orm/core",
   "@mikro-orm/decorators/legacy",
   "@mikro-orm/decorators/es",
+] as const;
+
+/** Package specifiers exporting MikroORM `@Repository` decorators. */
+export const REPOSITORY_DECORATOR_MODULES = [
+  DATABASE_MODULE,
+  ...ENTITY_DECORATOR_MODULES,
 ] as const;
 
 /** Class AST node union supported by database lint rules. */
@@ -603,4 +610,191 @@ export function findObjectProperty(
     }
   }
   return undefined;
+}
+
+/**
+ * Resolves the `Scope.Variable` for a simple identifier expression.
+ * @param expr - AST expression.
+ * @param source - ESLint source code for scope lookup.
+ * @returns Bound variable, or null.
+ */
+export function resolveIdentifierVariable(
+  expr: TSESTree.Expression,
+  source: Readonly<SourceCode>,
+): Scope.Variable | null {
+  return ASTUtils.isIdentifier(expr)
+    ? ASTUtils.findVariable(source.getScope(expr), expr)
+    : null;
+}
+
+/**
+ * Checks whether a property declaration belongs to a MikroORM EntityManager class or interface.
+ * @param declaration - TypeScript declaration node for the invoked method.
+ * @returns True when declared on a `@mikro-orm/*` `*EntityManager` type.
+ */
+export function isMikroOrmEntityManagerMethod(
+  declaration: ts.Declaration,
+): boolean {
+  const parent = declaration.parent;
+  if (!ts.isClassLike(parent) && !ts.isInterfaceDeclaration(parent)) {
+    return false;
+  }
+  if (!parent.name?.text.endsWith("EntityManager")) {
+    return false;
+  }
+  const pkg = findEnclosingPackage(declaration.getSourceFile().fileName);
+  return Boolean(pkg?.name.startsWith("@mikro-orm/"));
+}
+
+/**
+ * Checks whether a TypeScript AST decorator on a class refers to `@Repository`.
+ * @param decorator - TypeScript decorator node.
+ * @param sourceFile - Source file containing the decorated class.
+ * @param checker - TypeScript type checker.
+ * @param modules - Allowed package specifier(s) exporting `@Repository`.
+ * @returns Matching decorator call expression, or null.
+ */
+export function findTsRepositoryDecoratorCall(
+  decorator: ts.Decorator,
+  sourceFile: ts.SourceFile,
+  checker: ts.TypeChecker,
+  modules: string | readonly string[] = DATABASE_MODULE,
+): ts.CallExpression | null {
+  if (!ts.isCallExpression(decorator.expression)) {
+    return null;
+  }
+  const moduleList = typeof modules === "string" ? [modules] : modules;
+  const callee = decorator.expression.expression;
+  const symbol = checker.getSymbolAtLocation(callee);
+  if (symbol) {
+    const resolved = isSymbolFlagSet(symbol, ts.SymbolFlags.Alias)
+      ? checker.getAliasedSymbol(symbol)
+      : symbol;
+    if (
+      moduleList.some(
+        (mod) => getSymbolOriginName(resolved, mod) === "Repository",
+      )
+    ) {
+      return decorator.expression;
+    }
+  }
+
+  for (const statement of sourceFile.statements) {
+    if (
+      !ts.isImportDeclaration(statement) ||
+      !ts.isStringLiteral(statement.moduleSpecifier) ||
+      !moduleList.includes(statement.moduleSpecifier.text)
+    ) {
+      continue;
+    }
+    const bindings = statement.importClause?.namedBindings;
+    if (!bindings) {
+      continue;
+    }
+    if (
+      ts.isNamedImports(bindings) &&
+      ts.isIdentifier(callee) &&
+      bindings.elements.some(
+        (element) =>
+          (element.propertyName ?? element.name).text === "Repository" &&
+          element.name.text === callee.text,
+      )
+    ) {
+      return decorator.expression;
+    }
+    if (
+      ts.isNamespaceImport(bindings) &&
+      ts.isPropertyAccessExpression(callee) &&
+      ts.isIdentifier(callee.expression) &&
+      callee.expression.text === bindings.name.text &&
+      callee.name.text === "Repository"
+    ) {
+      return decorator.expression;
+    }
+  }
+  return null;
+}
+
+/**
+ * Checks whether an expression references an `EntityRepository` or `@Repository`-decorated class.
+ * @param expr - Provider or class reference expression.
+ * @param source - ESLint source code for the current file.
+ * @param filename - Current file path.
+ * @param services - Optional TypeScript parser services.
+ * @param modules - Allowed package specifier(s) exporting `EntityRepository` / `Repository`.
+ * @returns True when `expr` resolves to a repository class or `EntityRepository`.
+ */
+export function isRepositoryClassReference(
+  expr: TSESTree.Expression,
+  source: Readonly<SourceCode>,
+  filename: string,
+  services: OptionalParserServices,
+  modules: string | readonly string[] = DATABASE_MODULE,
+): boolean {
+  const resolved = resolveConstExpression(expr, source);
+  if (
+    isBoundImportedSymbol(
+      source,
+      resolved,
+      modules,
+      "EntityRepository",
+      filename,
+    )
+  ) {
+    return true;
+  }
+
+  const variable = resolveIdentifierVariable(resolved, source);
+  for (const def of variable?.defs ?? []) {
+    if (def.type !== Scope.DefinitionType.ClassName) {
+      continue;
+    }
+    if (
+      findImportedCallDecorator(
+        def.node,
+        source,
+        modules,
+        "Repository",
+        filename,
+      ) ||
+      extendsDatabaseClass(
+        def.node.superClass,
+        source,
+        filename,
+        services,
+        "EntityRepository",
+      )
+    ) {
+      return true;
+    }
+  }
+
+  if (services) {
+    const tsNode = services.esTreeNodeToTSNodeMap.get(resolved);
+    const exprType = services.checker.getTypeAtLocation(tsNode);
+    if (
+      typeInheritsDatabaseClass(exprType, services.checker, "EntityRepository")
+    ) {
+      return true;
+    }
+    const classSym = resolveCanonicalClassSymbol(resolved, services);
+    const classDecl = classSym?.getDeclarations()?.find(ts.isClassDeclaration);
+    if (classDecl) {
+      const declSource = classDecl.getSourceFile();
+      const hasRepoDecorator = (ts.getDecorators(classDecl) ?? []).some(
+        (dec) =>
+          findTsRepositoryDecoratorCall(
+            dec,
+            declSource,
+            services.checker,
+            modules,
+          ) !== null,
+      );
+      if (hasRepoDecorator) {
+        return true;
+      }
+    }
+  }
+
+  return false;
 }

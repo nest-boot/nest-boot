@@ -7,6 +7,7 @@ import { ScheduleModule } from '@nest-boot/schedule';
 import { Module } from '@nestjs/common';
 
 import { CommonModule } from '@/app/common/common.module.js';
+import { ProjectModule } from '@/app/project/project.module.js';
 import { WorkflowStateModule } from '@/app/workflow-state/workflow-state.module.js';
 
 import { Issue } from './entities/issue.entity.js';
@@ -29,6 +30,7 @@ import { IssueService } from './services/issue.service.js';
     AuthModule,
     CommonModule,
     GraphQLConnectionModule,
+    ProjectModule,
     ScheduleModule,
     WorkflowStateModule,
   ],

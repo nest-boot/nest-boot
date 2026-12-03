@@ -19,7 +19,7 @@ import {
 import { getAuditActor } from '@/app/common/utils/get-audit-actor.util.js';
 import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
 import { Issue } from '@/app/issue/entities/issue.entity.js';
-import { requireWritableIssue } from '@/app/issue/utils/require-writable-issue.util.js';
+import { IssueService } from '@/app/issue/services/issue.service.js';
 
 import type { CreateLabelInput } from '../dtos/create-label.input.js';
 import { IssueLabelConnection } from '../dtos/issue-label.connection.js';
@@ -39,6 +39,7 @@ export class IssueLabelService {
     private readonly issueLabelAssignmentRepository: IssueLabelAssignmentRepository,
     private readonly authContext: AuthContext,
     private readonly cm: ConnectionManager,
+    private readonly issueService: IssueService,
   ) {}
 
   async list(
@@ -107,7 +108,7 @@ export class IssueLabelService {
     const current = requireWorkspace(workspace);
     authorize('update', IssueLabel);
     return await this.save(async (em) => {
-      const label = await this.findForWrite(em, current.id, id);
+      const label = await this.findForWrite(current.id, id);
       return em.assign(
         label,
         {
@@ -124,7 +125,7 @@ export class IssueLabelService {
     const current = requireWorkspace(workspace);
     authorize('delete', IssueLabel);
     return await this.em.transactional(async (em) => {
-      const label = await this.findForWrite(em, current.id, id);
+      const label = await this.findForWrite(current.id, id);
       em.remove(label);
       return label.id;
     });
@@ -140,9 +141,11 @@ export class IssueLabelService {
     const ids = [...new Set(input.labelIds)];
 
     return await this.em.transactional(async (em) => {
-      const issue = await requireWritableIssue(em, current.id, input.issueId);
-      const labels = await em.find(
-        IssueLabel,
+      const issue = await this.issueService.requireWritableIssue(
+        current.id,
+        input.issueId,
+      );
+      const labels = await this.issueLabelRepository.find(
         { id: { $in: ids }, workspace: current.id },
         { lockMode: LockMode.PESSIMISTIC_READ, orderBy: { id: 'ASC' } },
       );
@@ -152,7 +155,7 @@ export class IssueLabelService {
         );
       }
 
-      const links = await em.find(IssueLabelAssignment, {
+      const links = await this.issueLabelAssignmentRepository.find({
         workspace: current.id,
         issue: { id: issue.id, workspace: current.id },
       });
@@ -178,13 +181,8 @@ export class IssueLabelService {
     });
   }
 
-  private async findForWrite(
-    em: EntityManager,
-    workspaceId: string,
-    id: string,
-  ) {
-    const label = await em.findOne(
-      IssueLabel,
+  private async findForWrite(workspaceId: string, id: string) {
+    const label = await this.issueLabelRepository.findOne(
       { id, workspace: workspaceId },
       { lockMode: LockMode.PESSIMISTIC_WRITE },
     );

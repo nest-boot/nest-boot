@@ -119,7 +119,7 @@ export class AgentSkillService {
     const { shared, ...fields } = input;
 
     return await this.save(async (em) => {
-      const skill = await this.findForWrite(em, currentWorkspace.id, id);
+      const skill = await this.findForWrite(currentWorkspace.id, id);
       if (!skill.member) {
         authorize('update', currentWorkspace);
       }
@@ -139,7 +139,7 @@ export class AgentSkillService {
     const currentWorkspace = requireWorkspace(workspace);
     authorize('delete', AgentSkill);
     return await this.em.transactional(async (em) => {
-      const skill = await this.findForWrite(em, currentWorkspace.id, id);
+      const skill = await this.findForWrite(currentWorkspace.id, id);
       if (!skill.member) {
         authorize('update', currentWorkspace);
       }
@@ -170,13 +170,8 @@ export class AgentSkillService {
     };
   }
 
-  private async findForWrite(
-    em: EntityManager,
-    workspaceId: string,
-    id: string,
-  ) {
-    const skill = await em.findOne(
-      AgentSkill,
+  private async findForWrite(workspaceId: string, id: string) {
+    const skill = await this.agentSkillRepository.findOne(
       { ...this.visibleIn(workspaceId), id },
       { lockMode: LockMode.PESSIMISTIC_WRITE },
     );

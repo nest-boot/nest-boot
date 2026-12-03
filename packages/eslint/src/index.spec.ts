@@ -19,6 +19,7 @@ describe("@nest-boot/eslint public plugin API", () => {
       "database-entity-property-no-spread",
       "database-no-redundant-module-import",
       "database-no-repository-lookup",
+      "database-prefer-repository",
       "database-repository-definition",
       "database-repository-registration",
       "dependency-injection-parameter-name",
@@ -47,6 +48,7 @@ describe("@nest-boot/eslint public plugin API", () => {
       "nest-boot/database-entity-property-no-spread": "error",
       "nest-boot/database-no-redundant-module-import": "error",
       "nest-boot/database-no-repository-lookup": "error",
+      "nest-boot/database-prefer-repository": "error",
       "nest-boot/database-repository-definition": "error",
       "nest-boot/database-repository-registration": "error",
       "nest-boot/dependency-injection-parameter-name": [

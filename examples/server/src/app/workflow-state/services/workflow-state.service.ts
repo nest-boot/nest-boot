@@ -149,6 +149,20 @@ export class WorkflowStateService {
     });
   }
 
+  async requireInWorkspace(
+    workspaceId: string,
+    id: string,
+  ): Promise<WorkflowState> {
+    const state = await this.workflowStateRepository.findOne({
+      workspace: workspaceId,
+      id,
+    });
+    if (!state) {
+      throw new BadRequestException('State does not belong to this workspace');
+    }
+    return state;
+  }
+
   private requireAvailableName(states: WorkflowState[], name: string): void {
     if (
       states.some((state) => state.name.toLowerCase() === name.toLowerCase())

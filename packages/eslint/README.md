@@ -21,11 +21,11 @@ app 预设把 `src/app` 下的一级目录视为业务域，并检查以下约�
 - 跨域导入使用 `@/app/<domain>/.../<file>.js`，同域导入使用相对路径。根 `src/app/app.module.ts` 也使用别名导入各业务域。
 - `src/app` 下禁止 `index.ts`。每个实现文件至多声明一个类或顶层工具函数，名称与文件名对应。
 - 模块类放在 `src/app/<domain>/<domain>.module.ts`，根模块放在 `src/app/app.module.ts`，动态模块注册放在 `src/app/modules/`。
-- 业务模块的 `@Module.exports` 只公开业务能力。需要数据库的模块自行导入 `DatabaseModule` 或注册 feature；业务模块禁止重新导出 `DatabaseModule`。
+- 业务模块的 `@Module.exports` 只公开业务能力。需要数据库的模块自行导入 `DatabaseModule` 或注册 feature；业务模块禁止重新导出 `DatabaseModule`，也禁止导出 `*Repository`。
 - 实现按角色放进对应目录，例如 `entities/`、`repositories/`、`services/`、`resolvers/` 和 `dtos/`。入口装饰器也参与文件位置检查，包括方法上的调度装饰器。
 - Mastra 的应用实现分别放在 `workflows/*.workflow.ts`、`steps/*.step.ts`、`agents/*.agent.ts` 和 `tools/*.tool.ts`。类名使用对应后缀，例如 `PublishWorkflow` 放在 `workflows/publish.workflow.ts`。
 - `src/app` 的实现文件禁止运行时循环导入。纯类型导入和重导出不计入循环。
-- Controller、resolver、processor、command 和 scheduler 通过 Service 访问数据库，禁止直接导入或注入 Repository。调度入口放在 `schedulers/*.scheduler.ts`，由 Scheduler 注入 Service。Service 禁止反向依赖这些入口。数据访问层放在 `repositories/*.repository.ts`，须继承 `@nest-boot/database` 的 `EntityRepository` 并标注 `@Repository(Entity)`（命名与实体对齐，禁止 `@Injectable()`），通过 `DatabaseModule.forFeature({ repositories })` 注册（禁止直接放进 `@Module({ providers })`）；禁止依赖 Service 或入口，并禁止使用 `@InjectRepository`、`getRepositoryToken` 或 `em.getRepository()`。实体类放在 `entities/*.entity.ts` 且须继承 `BaseEntity`，禁止反向依赖 Repository、Service 或入口。
+- Controller、resolver、processor、command 和 scheduler 通过 Service 访问数据库，禁止直接导入或注入 Repository。调度入口放在 `schedulers/*.scheduler.ts`，由 Scheduler 注入 Service。Service 禁止反向依赖这些入口。数据访问层放在 `repositories/*.repository.ts`，须继承 `@nest-boot/database` 的 `EntityRepository` 并标注 `@Repository(Entity)`（命名与实体对齐，禁止 `@Injectable()`），通过 `DatabaseModule.forFeature({ repositories })` 注册（禁止直接放进 `@Module({ providers })`）；禁止依赖 Service 或入口，并禁止使用 `@InjectRepository`、`getRepositoryToken` 或 `em.getRepository()`。对于已定义自定义仓储类的实体，业务代码禁止直接通过 `EntityManager` 调用 `find`、`findOne`、`count`、`insert`、`upsert`、`createQueryBuilder` 等查询/写入方法，应注入对应仓储或调用所属域 Service。实体类放在 `entities/*.entity.ts` 且须继承 `BaseEntity`，禁止反向依赖 Repository、Service 或入口。
 
 可复用库使用 `@nest-boot/eslint/library`（与 `@nest-boot/tsconfig/library.json` 对齐）：
 
@@ -134,6 +134,7 @@ export default [
 | [database-entity-property-no-spread](docs/rules/database-entity-property-no-spread.md)                     | require explicit options in entity field decorators                                                                                                | ✅  |     |     |
 | [database-no-redundant-module-import](docs/rules/database-no-redundant-module-import.md)                   | disallow the direct DatabaseModule import when a feature registration already provides it                                                          | ✅  | 🔧  |     |
 | [database-no-repository-lookup](docs/rules/database-no-repository-lookup.md)                               | disallow @InjectRepository, getRepositoryToken, and EntityManager.getRepository() in favor of custom repository classes                            | ✅  |     | 💭  |
+| [database-prefer-repository](docs/rules/database-prefer-repository.md)                                     | disallow direct EntityManager queries on entities that have a @Repository class                                                                    | ✅  |     | 💭  |
 | [database-repository-definition](docs/rules/database-repository-definition.md)                             | enforce @Repository(Entity), EntityRepository inheritance, and naming conventions on custom repository classes                                     | ✅  |     | 💭  |
 | [database-repository-registration](docs/rules/database-repository-registration.md)                         | disallow registering EntityRepository classes in @Module providers and remove redundant entities covered by DatabaseModule.forFeature repositories | ✅  | 🔧  | 💭  |
 | [dependency-injection-parameter-name](docs/rules/dependency-injection-parameter-name.md)                   | require injected constructor parameter names to match their classes                                                                                | ✅  |     | 💭  |

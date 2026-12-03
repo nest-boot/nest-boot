@@ -34,9 +34,10 @@ import { retryOnDeadlock } from '@/app/common/utils/retry-on-deadlock.util.js';
 import { trashCutoff } from '@/app/common/utils/trash-cutoff.util.js';
 import { trashVisibility } from '@/app/common/utils/trash-visibility.util.js';
 import { IssueLabel } from '@/app/issue-label/entities/issue-label.entity.js';
-import { IssueLabelAssignment } from '@/app/issue-label/entities/issue-label-assignment.entity.js';
-import { Project } from '@/app/project/entities/project.entity.js';
-import { WorkflowState } from '@/app/workflow-state/entities/workflow-state.entity.js';
+import type { Project } from '@/app/project/entities/project.entity.js';
+import { ProjectService } from '@/app/project/services/project.service.js';
+import type { WorkflowState } from '@/app/workflow-state/entities/workflow-state.entity.js';
+import { WorkflowStateService } from '@/app/workflow-state/services/workflow-state.service.js';
 
 import type { CreateIssueInput } from '../dtos/create-issue.input.js';
 import { IssueConnection } from '../dtos/issue.connection.js';
@@ -59,6 +60,8 @@ export class IssueService {
     private readonly authContext: AuthContext,
     private readonly cm: ConnectionManager,
     private readonly fileMarkdownService: FileMarkdownService,
+    private readonly projectService: ProjectService,
+    private readonly workflowStateService: WorkflowStateService,
   ) {}
 
   async listIssues(workspace: Workspace | null, args: IssueConnectionArgs) {
@@ -145,15 +148,12 @@ export class IssueService {
         throw new BadRequestException('Invalid label ID');
       }
       authorize('read', IssueLabel);
-      const issueIds = (this.em as SqlEntityManager)
-        .createQueryBuilder(IssueLabelAssignment)
-        .select(raw('issue_id'))
-        .where({
-          workspace: workspaceId,
-          label: { id: labelId, workspace: workspaceId },
-        })
-        .toRaw();
-      where.id = { $in: issueIds };
+      where.id = {
+        $in: raw(
+          'select issue_id from issue_label where workspace_id = ? and label_id = ?',
+          [workspaceId, labelId],
+        ),
+      };
     }
     return where;
   }
@@ -194,8 +194,14 @@ export class IssueService {
           customFields,
           ...fields
         } = input;
-        const state = await this.findState(em, id, stateId);
-        const project = await this.findProject(em, id, projectId);
+        const state = await this.workflowStateService.requireInWorkspace(
+          id,
+          stateId,
+        );
+        const project = await this.projectService.requireAssignable(
+          id,
+          projectId,
+        );
         const assignee = await this.findAssignee(em, id, assigneeId);
         const content =
           description == null
@@ -203,8 +209,7 @@ export class IssueService {
             : await this.fileMarkdownService.persist(description);
         // Incrementing the sequence also acquires the workspace's issue ordering lock.
         const number = await this.nextNumber(em, id);
-        const first = await em.findOne(
-          Issue,
+        const first = await this.issueRepository.findOne(
           { workspace: id },
           { fields: ['position'], orderBy: { position: 'asc' } },
         );
@@ -252,7 +257,6 @@ export class IssueService {
           const issue = await this.findIssue(
             current.id,
             id,
-            em,
             LockMode.PESSIMISTIC_WRITE,
           );
           authorize('update', issue);
@@ -270,11 +274,17 @@ export class IssueService {
           const state =
             stateId === undefined
               ? issue.state
-              : await this.findState(em, current.id, stateId);
+              : await this.workflowStateService.requireInWorkspace(
+                  current.id,
+                  stateId,
+                );
           const project =
             projectId === undefined || projectId === (issue.project?.id ?? null)
               ? issue.project
-              : await this.findProject(em, current.id, projectId);
+              : await this.projectService.requireAssignable(
+                  current.id,
+                  projectId,
+                );
           const assignee =
             assigneeId === undefined ||
             assigneeId === (issue.assignee?.id ?? null)
@@ -329,7 +339,7 @@ export class IssueService {
     if (!anchorId || (beforeId != null && afterId != null) || anchorId === id) {
       throw new BadRequestException('Provide one other issue as a move anchor');
     }
-    return await this.em.transactional(async (em) => {
+    return await this.em.transactional(async () => {
       const sequence = await this.issueSequenceRepository.findOne(
         { workspace: workspaceId },
         { lockMode: LockMode.PESSIMISTIC_WRITE },
@@ -340,14 +350,12 @@ export class IssueService {
       const issue = await this.findIssue(
         workspaceId,
         id,
-        em,
         LockMode.PESSIMISTIC_WRITE,
       );
       if (issue.archivedAt || issue.trashedAt) {
         throw new ConflictException('Restore this issue before moving it');
       }
-      const anchor = await em.findOne(
-        Issue,
+      const anchor = await this.issueRepository.findOne(
         {
           id: anchorId,
           workspace: workspaceId,
@@ -362,8 +370,7 @@ export class IssueService {
         );
       }
       const before = beforeId != null;
-      const neighbor = await em.findOne(
-        Issue,
+      const neighbor = await this.issueRepository.findOne(
         {
           workspace: workspaceId,
           position: before
@@ -391,11 +398,10 @@ export class IssueService {
   async archiveIssue(workspace: Workspace | null, id: string) {
     const current = requireWorkspace(workspace);
     authorize('update', Issue);
-    return await this.em.transactional(async (em) => {
+    return await this.em.transactional(async () => {
       const issue = await this.findIssue(
         current.id,
         id,
-        em,
         LockMode.PESSIMISTIC_WRITE,
       );
       if (issue.trashedAt) {
@@ -415,11 +421,10 @@ export class IssueService {
   async unarchiveIssue(workspace: Workspace | null, id: string) {
     const current = requireWorkspace(workspace);
     authorize('update', Issue);
-    return await this.em.transactional(async (em) => {
+    return await this.em.transactional(async () => {
       const issue = await this.findIssue(
         current.id,
         id,
-        em,
         LockMode.PESSIMISTIC_WRITE,
       );
       if (issue.trashedAt && issue.trashedAt <= trashCutoff()) {
@@ -451,7 +456,6 @@ export class IssueService {
       const issue = await this.findIssue(
         current.id,
         id,
-        em,
         LockMode.PESSIMISTIC_WRITE,
       );
       if (permanentlyDelete) {
@@ -473,6 +477,20 @@ export class IssueService {
     });
   }
 
+  async requireWritableIssue(workspaceId: string, id: string): Promise<Issue> {
+    const issue = await this.issueRepository.findOne(
+      { id, workspace: workspaceId },
+      { lockMode: LockMode.PESSIMISTIC_WRITE },
+    );
+    if (!issue) {
+      throw new NotFoundException('Issue not found');
+    }
+    if (issue.archivedAt || issue.trashedAt) {
+      throw new ConflictException('Restore this issue before editing it');
+    }
+    return issue;
+  }
+
   private async nextNumber(em: EntityManager, workspaceId: string) {
     const { last_number } = await (em as SqlEntityManager).execute<{
       last_number: number;
@@ -486,25 +504,6 @@ export class IssueService {
       'get',
     );
     return last_number;
-  }
-
-  private async findProject(
-    em: EntityManager,
-    workspaceId: string,
-    id: string | null | undefined,
-  ) {
-    if (id == null) {
-      return null;
-    }
-    const project = await em.findOne(
-      Project,
-      { id, workspace: workspaceId, trashedAt: null, archivedAt: null },
-      { lockMode: LockMode.PESSIMISTIC_READ },
-    );
-    if (!project) {
-      throw new BadRequestException('Project is unavailable in this workspace');
-    }
-    return project;
   }
 
   private async findAssignee(
@@ -533,41 +532,19 @@ export class IssueService {
     return assignee;
   }
 
-  private async findState(em: EntityManager, workspaceId: string, id: string) {
-    const state = await em.findOne(WorkflowState, {
-      workspace: workspaceId,
-      id,
-    });
-    if (!state) {
-      throw new BadRequestException('State does not belong to this workspace');
-    }
-    return state;
-  }
-
   private async findIssue(
     workspaceId: string,
     id: string,
-    em?: EntityManager,
     lockMode?: LockMode,
   ): Promise<Issue> {
-    const issue = await (em
-      ? em.findOne(
-          Issue,
-          { id, workspace: workspaceId },
-          {
-            populate: ['state', 'project'],
-            strategy: LoadStrategy.SELECT_IN,
-            lockMode,
-          },
-        )
-      : this.issueRepository.findOne(
-          { id, workspace: workspaceId },
-          {
-            populate: ['state', 'project'],
-            strategy: LoadStrategy.SELECT_IN,
-            lockMode,
-          },
-        ));
+    const issue = await this.issueRepository.findOne(
+      { id, workspace: workspaceId },
+      {
+        populate: ['state', 'project'],
+        strategy: LoadStrategy.SELECT_IN,
+        lockMode,
+      },
+    );
     if (!issue) {
       throw new NotFoundException('Issue not found');
     }

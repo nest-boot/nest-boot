@@ -5,57 +5,19 @@ import {
   type TSESTree,
 } from "@typescript-eslint/utils";
 import { Scope } from "@typescript-eslint/utils/ts-eslint";
-import {
-  intersectionConstituents,
-  isIntersectionType,
-  isSymbolFlagSet,
-  isTypeFlagSet,
-  unionConstituents,
-} from "ts-api-utils";
+import { isSymbolFlagSet, isTypeFlagSet } from "ts-api-utils";
 import * as ts from "typescript";
 
 import { createRule } from "../utils/createRule.js";
 import {
-  findEnclosingPackage,
-  getImportedName,
-  getSymbolOriginName,
-} from "../utils/imports.js";
+  collectLeafTypes,
+  isMikroOrmEntityManagerMethod,
+} from "../utils/database.js";
+import { getImportedName, getSymbolOriginName } from "../utils/imports.js";
 
 const targetModules = ["@mikro-orm/nestjs", "@nest-boot/database"] as const;
 const forbiddenSymbols = new Set(["InjectRepository", "getRepositoryToken"]);
 const forbiddenMethods = new Set(["getRepository", "repo"]);
-
-/**
- * Collects leaf constituent types across nested unions and intersections.
- * @param type - TypeScript type to flatten.
- * @returns Leaf constituent types.
- */
-function collectLeafTypes(type: ts.Type): ts.Type[] {
-  if (type.isUnion()) {
-    return unionConstituents(type).flatMap(collectLeafTypes);
-  }
-  if (isIntersectionType(type)) {
-    return intersectionConstituents(type).flatMap(collectLeafTypes);
-  }
-  return [type];
-}
-
-/**
- * Checks whether a property declaration belongs to a MikroORM EntityManager class or interface.
- * @param declaration - TypeScript declaration node for the invoked method.
- * @returns True when declared on a `@mikro-orm/*` `*EntityManager` type.
- */
-function isMikroOrmEntityManagerMethod(declaration: ts.Declaration): boolean {
-  const parent = declaration.parent;
-  if (!ts.isClassLike(parent) && !ts.isInterfaceDeclaration(parent)) {
-    return false;
-  }
-  if (!parent.name?.text.endsWith("EntityManager")) {
-    return false;
-  }
-  const pkg = findEnclosingPackage(declaration.getSourceFile().fileName);
-  return Boolean(pkg?.name.startsWith("@mikro-orm/"));
-}
 
 /**
  * Extracts the string name of an identifier or string literal node.

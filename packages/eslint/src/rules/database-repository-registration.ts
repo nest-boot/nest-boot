@@ -4,7 +4,7 @@ import {
   type TSESLint,
   type TSESTree,
 } from "@typescript-eslint/utils";
-import { Scope, type SourceCode } from "@typescript-eslint/utils/ts-eslint";
+import { Scope } from "@typescript-eslint/utils/ts-eslint";
 import { isSymbolFlagSet } from "ts-api-utils";
 import * as ts from "typescript";
 
@@ -13,85 +13,22 @@ import { createRule } from "../utils/createRule.js";
 import {
   collectLeafTypes,
   DATABASE_MODULE,
-  extendsDatabaseClass,
   findImportedCallDecorator,
   findObjectProperty,
+  findTsRepositoryDecoratorCall,
   getOptionalParserServices,
   isBoundImportedSymbol,
+  isRepositoryClassReference,
   resolveCanonicalClassSymbol,
+  resolveIdentifierVariable,
   resolveReferencedClassName,
-  typeInheritsDatabaseClass,
 } from "../utils/database.js";
-import { getSymbolOriginName } from "../utils/imports.js";
 
 interface ResolvedTargetEntity {
   repositoryName: string;
   entityName: string | null;
   entitySymbol: ts.Symbol | null;
   entityVariable: Scope.Variable | null;
-}
-
-/**
- * Checks whether a TypeScript AST decorator on an external class refers to `@Repository`
- * from `@nest-boot/database`.
- * @param decorator - TypeScript decorator node.
- * @param sourceFile - Source file containing the decorated class.
- * @param checker - TypeScript type checker.
- * @returns Matching decorator call expression, or null.
- */
-function findTsRepositoryDecoratorCall(
-  decorator: ts.Decorator,
-  sourceFile: ts.SourceFile,
-  checker: ts.TypeChecker,
-): ts.CallExpression | null {
-  if (!ts.isCallExpression(decorator.expression)) {
-    return null;
-  }
-  const callee = decorator.expression.expression;
-  const symbol = checker.getSymbolAtLocation(callee);
-  if (symbol) {
-    const resolved = isSymbolFlagSet(symbol, ts.SymbolFlags.Alias)
-      ? checker.getAliasedSymbol(symbol)
-      : symbol;
-    if (getSymbolOriginName(resolved, DATABASE_MODULE) === "Repository") {
-      return decorator.expression;
-    }
-  }
-
-  for (const statement of sourceFile.statements) {
-    if (
-      !ts.isImportDeclaration(statement) ||
-      !ts.isStringLiteral(statement.moduleSpecifier) ||
-      statement.moduleSpecifier.text !== DATABASE_MODULE
-    ) {
-      continue;
-    }
-    const bindings = statement.importClause?.namedBindings;
-    if (!bindings) {
-      continue;
-    }
-    if (
-      ts.isNamedImports(bindings) &&
-      ts.isIdentifier(callee) &&
-      bindings.elements.some(
-        (element) =>
-          (element.propertyName ?? element.name).text === "Repository" &&
-          element.name.text === callee.text,
-      )
-    ) {
-      return decorator.expression;
-    }
-    if (
-      ts.isNamespaceImport(bindings) &&
-      ts.isPropertyAccessExpression(callee) &&
-      ts.isIdentifier(callee.expression) &&
-      callee.expression.text === bindings.name.text &&
-      callee.name.text === "Repository"
-    ) {
-      return decorator.expression;
-    }
-  }
-  return null;
 }
 
 /**
@@ -129,21 +66,6 @@ function extractEntitySymbolFromLoadMethod(
   return null;
 }
 
-/**
- * Resolves the `Scope.Variable` for a simple identifier reference.
- * @param expr - AST expression.
- * @param source - ESLint source code for scope lookup.
- * @returns Bound variable, or null.
- */
-function resolveIdentifierVariable(
-  expr: TSESTree.Expression,
-  source: Readonly<SourceCode>,
-): Scope.Variable | null {
-  return ASTUtils.isIdentifier(expr)
-    ? ASTUtils.findVariable(source.getScope(expr), expr)
-    : null;
-}
-
 export default createRule<[], "noProviderRegistration" | "redundantEntity">({
   name: "database-repository-registration",
   meta: {
@@ -167,79 +89,8 @@ export default createRule<[], "noProviderRegistration" | "redundantEntity">({
     const source = context.sourceCode;
     const services = getOptionalParserServices(source);
 
-    const isRepositoryTarget = (expr: TSESTree.Expression): boolean => {
-      const resolved = resolveConstExpression(expr, source);
-      if (
-        isBoundImportedSymbol(
-          source,
-          resolved,
-          DATABASE_MODULE,
-          "EntityRepository",
-          context.filename,
-        )
-      ) {
-        return true;
-      }
-
-      const variable = resolveIdentifierVariable(resolved, source);
-      for (const def of variable?.defs ?? []) {
-        if (def.type !== Scope.DefinitionType.ClassName) {
-          continue;
-        }
-        if (
-          findImportedCallDecorator(
-            def.node,
-            source,
-            DATABASE_MODULE,
-            "Repository",
-            context.filename,
-          ) ||
-          extendsDatabaseClass(
-            def.node.superClass,
-            source,
-            context.filename,
-            services,
-            "EntityRepository",
-          )
-        ) {
-          return true;
-        }
-      }
-
-      if (services) {
-        const tsNode = services.esTreeNodeToTSNodeMap.get(resolved);
-        const exprType = services.checker.getTypeAtLocation(tsNode);
-        if (
-          typeInheritsDatabaseClass(
-            exprType,
-            services.checker,
-            "EntityRepository",
-          )
-        ) {
-          return true;
-        }
-        const classSym = resolveCanonicalClassSymbol(resolved, services);
-        const classDecl = classSym
-          ?.getDeclarations()
-          ?.find(ts.isClassDeclaration);
-        if (classDecl) {
-          const declSource = classDecl.getSourceFile();
-          const hasRepoDecorator = (ts.getDecorators(classDecl) ?? []).some(
-            (dec) =>
-              findTsRepositoryDecoratorCall(
-                dec,
-                declSource,
-                services.checker,
-              ) !== null,
-          );
-          if (hasRepoDecorator) {
-            return true;
-          }
-        }
-      }
-
-      return false;
-    };
+    const isRepositoryTarget = (expr: TSESTree.Expression): boolean =>
+      isRepositoryClassReference(expr, source, context.filename, services);
 
     const resolveTargetEntityFromRepository = (
       expr: TSESTree.Expression,

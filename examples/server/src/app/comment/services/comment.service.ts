@@ -15,7 +15,7 @@ import { FileMarkdownService } from '@/app/common/services/file-markdown.service
 import { getAuditActor } from '@/app/common/utils/get-audit-actor.util.js';
 import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
 import type { Issue } from '@/app/issue/entities/issue.entity.js';
-import { requireWritableIssue } from '@/app/issue/utils/require-writable-issue.util.js';
+import { IssueService } from '@/app/issue/services/issue.service.js';
 
 import { CommentConnection } from '../dtos/comment.connection.js';
 import type { CommentConnectionArgs } from '../dtos/comment-connection.args.js';
@@ -32,6 +32,7 @@ export class CommentService {
     private readonly authContext: AuthContext,
     private readonly cm: ConnectionManager,
     private readonly fileMarkdownService: FileMarkdownService,
+    private readonly issueService: IssueService,
   ) {}
 
   async list(
@@ -72,7 +73,10 @@ export class CommentService {
 
     return await this.em.transactional(
       async (em) => {
-        const issue = await requireWritableIssue(em, current.id, input.issueId);
+        const issue = await this.issueService.requireWritableIssue(
+          current.id,
+          input.issueId,
+        );
         const content = await this.fileMarkdownService.persist(input.body);
         const comment = em.create(Comment, {
           issue,
@@ -101,7 +105,7 @@ export class CommentService {
     authorize('update', Comment);
     return await this.em.transactional(
       async (em) => {
-        const comment = await this.findForWrite(em, current.id, id);
+        const comment = await this.findForWrite(current.id, id);
         const memberId = this.authContext.member?.id;
         if (!memberId || comment.createdBy?.id !== memberId) {
           throw new ForbiddenException('Only the comment author can edit it');
@@ -134,7 +138,7 @@ export class CommentService {
     const current = requireWorkspace(workspace);
     authorize('delete', Comment);
     return await this.em.transactional(async (em) => {
-      const comment = await this.findForWrite(em, current.id, id);
+      const comment = await this.findForWrite(current.id, id);
       const memberId = this.authContext.member?.id;
       if (!memberId || comment.createdBy?.id !== memberId) {
         authorize('update', current);
@@ -144,18 +148,21 @@ export class CommentService {
     });
   }
 
-  private async findForWrite(
-    em: EntityManager,
-    workspaceId: string,
-    id: string,
-  ) {
+  private async findForWrite(workspaceId: string, id: string) {
     const where = { id, workspace: workspaceId };
-    const candidate = await em.findOne(Comment, where, { fields: ['issue'] });
+    const candidate = await this.commentRepository.findOne(where, {
+      fields: ['issue'],
+    });
     if (!candidate) {
       throw new NotFoundException('Comment not found');
     }
-    await requireWritableIssue(em, workspaceId, candidate.issue.id);
-    const comment = await em.findOne(Comment, where, { refresh: true });
+    await this.issueService.requireWritableIssue(
+      workspaceId,
+      candidate.issue.id,
+    );
+    const comment = await this.commentRepository.findOne(where, {
+      refresh: true,
+    });
     if (!comment) {
       throw new NotFoundException('Comment not found');
     }

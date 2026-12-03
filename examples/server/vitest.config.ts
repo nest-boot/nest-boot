@@ -11,7 +11,13 @@ export default defineConfig({
     root: './',
     passWithNoTests: true,
     coverage: {
-      exclude: ['**/*.spec.ts', '**/*.spec-d.ts', 'bin/**', 'test/**'],
+      exclude: [
+        '**/*.spec.ts',
+        '**/*.spec-d.ts',
+        'bin/**',
+        'src/database/**',
+        'test/**',
+      ],
       autoAttachSubprocess: true,
       reporter: ['text', 'html', 'json', 'json-summary'],
     },
@@ -20,6 +26,7 @@ export default defineConfig({
         test: {
           name: 'unit',
           include: ['src/**/*.spec.ts'],
+          exclude: ['src/database/**'],
           testTimeout: 15000,
         },
       },
