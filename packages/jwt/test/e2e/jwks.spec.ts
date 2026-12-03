@@ -457,7 +457,7 @@ describe("standalone JWT module", () => {
         firstSigner.sign({}, claims),
         firstSigner.sign({}, otherType),
       ]);
-      expect(decodeJwt(reused).iss).toBe("http://auth.example");
+      expect(decodeJwt(reused).iss).toBe("http://app.example");
       expect(decodeProtectedHeader(reused).kid).toBe(oldHeader.kid);
       expect(decodeProtectedHeader(other).kid).toBe(oldHeader.kid);
       await expect(firstSigner.verify(other, scope)).rejects.toThrow(
@@ -483,21 +483,16 @@ describe("standalone JWT module", () => {
       expect(firstKey.expiresAt.getTime()).toBe(start + 10_000);
       expect(await orm.em.fork().count(Jwk)).toBe(1);
 
-      vi.stubEnv("AUTH_URL", undefined);
-      const fallback = new JwtService(orm.em, crypt, rotatedOptions);
       const explicit = new JwtService(orm.em, crypt, {
         ...rotatedOptions,
         issuer: "https://explicit.example",
       });
-      expect(decodeJwt(await fallback.sign({}, claims)).iss).toBe(
-        "http://app.example",
-      );
       expect(decodeJwt(await explicit.sign({}, claims)).iss).toBe(
         "https://explicit.example",
       );
       vi.stubEnv("APP_URL", undefined);
       expect(() => new JwtService(orm.em, crypt, rotatedOptions)).toThrow(
-        "JWT issuer is required",
+        "JWT issuer is required. Set issuer or APP_URL.",
       );
 
       // Simulate clock advancing past key expiry while decrypting the selected key so sign() re-acquires a fresh ES512 key.

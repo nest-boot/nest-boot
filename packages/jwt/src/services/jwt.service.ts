@@ -53,14 +53,10 @@ export class JwtService {
     this.jwks = resolveJwksOptions(options.jwks);
     const issuer =
       options.issuer ??
-      configService?.get<string>("AUTH_URL") ??
       configService?.get<string>("APP_URL") ??
-      process.env.AUTH_URL ??
       process.env.APP_URL;
     if (!issuer?.trim()) {
-      throw new Error(
-        "JWT issuer is required. Set issuer, AUTH_URL, or APP_URL.",
-      );
+      throw new Error("JWT issuer is required. Set issuer or APP_URL.");
     }
 
     this.issuer = issuer;
