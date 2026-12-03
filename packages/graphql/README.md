@@ -17,7 +17,7 @@ return withDynamicResolver(super.forRootAsync(options), UploadResolver, {
 });
 ```
 
-When declaring a static `@Module()` directly on a `ConfigurableModuleBuilder` subclass so applications can either import the module directly (`imports: [UploadGraphQLModule]`) or call `forRoot(options)` / `forRootAsync(options)`, use `createDynamicResolver` with an optional `MODULE_OPTIONS_TOKEN`:
+When declaring a static `@Module()` on a `@nest-boot/common` `ConfigurableModuleBuilder` subclass so applications can either import the module directly (`imports: [UploadGraphQLModule]`) or call `forRoot(options)` / `forRootAsync(options)` once at the application root, place `createDynamicResolver` on a singleton `UploadGraphQLCoreModule`:
 
 ```ts
 import { createDynamicResolver } from "@nest-boot/graphql";
@@ -35,6 +35,12 @@ const uploadResolver = createDynamicResolver(UploadResolver, {
     { provide: UploadResolver, useClass: uploadResolver.resolver },
     uploadResolver.provider,
   ],
+})
+export class UploadGraphQLCoreModule {}
+
+@Module({
+  imports: [UploadGraphQLCoreModule],
+  exports: [UploadGraphQLCoreModule],
 })
 export class UploadGraphQLModule extends ConfigurableModuleClass {}
 ```

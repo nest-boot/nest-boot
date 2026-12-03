@@ -41,6 +41,8 @@
   },
   "dependencies": {
     "@isaacs/ttlcache": "^2.1.5",
+    "@nest-boot/common": "workspace:^",
+    "@nest-boot/config": "workspace:^",
     "graphql-query-complexity": "^2.0.0"
   },
   "devDependencies": {

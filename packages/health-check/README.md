@@ -19,11 +19,14 @@ HealthCheckModule.forRoot({
 });
 ```
 
-Register functions through `HealthCheckRegistry.register(...indicators)`, usually in a feature provider's `onModuleInit`. Each function returns a Terminus health indicator result, synchronously or asynchronously. Registration appends to the existing list and does not execute the functions.
+Register functions through `HealthCheckRegistry.register(...indicators)`, usually in a feature provider's `onModuleInit` (with `HealthCheckModule` imported in that feature module). Each function returns a Terminus health indicator result, synchronously or asynchronously. Registration appends to the existing list and does not execute the functions.
 
 ```ts
-import { HealthCheckRegistry } from "@nest-boot/health-check";
-import { Injectable, type OnModuleInit } from "@nestjs/common";
+import {
+  HealthCheckModule,
+  HealthCheckRegistry,
+} from "@nest-boot/health-check";
+import { Injectable, Module, type OnModuleInit } from "@nestjs/common";
 
 @Injectable()
 export class FeatureHealth implements OnModuleInit {
@@ -38,6 +41,12 @@ export class FeatureHealth implements OnModuleInit {
     }));
   }
 }
+
+@Module({
+  imports: [HealthCheckModule],
+  providers: [FeatureHealth],
+})
+export class FeatureModule {}
 ```
 
 `GET /health` reads the current registry on every request and preserves Terminus's result and exceptions: healthy checks return HTTP 200, and unhealthy checks return HTTP 503. With no registered indicators, Terminus returns an empty healthy result. `HealthCheckService.check()` remains available for programmatic checks. Responses always include `Cache-Control: no-cache, no-store, must-revalidate`.

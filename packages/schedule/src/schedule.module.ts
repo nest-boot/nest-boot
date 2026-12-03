@@ -1,13 +1,7 @@
-import { Global, Logger, Module } from "@nestjs/common";
-import { DiscoveryModule } from "@nestjs/core";
+import { Module } from "@nestjs/common";
 
-import { ScheduleProcessor } from "./processors/schedule.processor.js";
-import {
-  ConfigurableModuleClass,
-  MODULE_OPTIONS_TOKEN,
-} from "./schedule.module-definition.js";
-import { ScheduleQueue } from "./schedule.queue.js";
-import { ScheduleRegistry } from "./schedule.registry.js";
+import { ConfigurableModuleClass } from "./schedule.module-definition.js";
+import { ScheduleCoreModule } from "./schedule-core.module.js";
 
 /**
  * Job scheduling module powered by BullMQ.
@@ -15,16 +9,8 @@ import { ScheduleRegistry } from "./schedule.registry.js";
  * Provides cron-like job scheduling using BullMQ queues.
  * Supports decorator-based schedule registration and configurable concurrency.
  */
-@Global()
 @Module({
-  imports: [DiscoveryModule],
-  providers: [
-    Logger,
-    ScheduleRegistry,
-    ScheduleProcessor,
-    ScheduleQueue,
-    { provide: MODULE_OPTIONS_TOKEN, useValue: {} },
-  ],
-  exports: [MODULE_OPTIONS_TOKEN],
+  imports: [ScheduleCoreModule],
+  exports: [ScheduleCoreModule],
 })
 export class ScheduleModule extends ConfigurableModuleClass {}

@@ -11,7 +11,10 @@ class MailerConsumer {
   constructor(readonly mailer: Mailer) {}
 }
 
-@Module({ providers: [MailerConsumer] })
+@Module({
+  imports: [MailerModule],
+  providers: [MailerConsumer],
+})
 class FeatureModule {}
 
 describe("MailerModule", () => {

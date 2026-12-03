@@ -1,4 +1,5 @@
 import { MikroORM } from "@mikro-orm/core";
+import { ConfigService } from "@nest-boot/config";
 import { Args, Resolver } from "@nest-boot/graphql";
 import { HashService } from "@nest-boot/hash";
 import { Mailer } from "@nest-boot/mailer";
@@ -7,7 +8,7 @@ import {
   RequestContext,
   RequestContextMiddleware,
 } from "@nest-boot/request-context";
-import type { OnModuleInit } from "@nestjs/common";
+import type { DynamicModule, OnModuleInit } from "@nestjs/common";
 import { MODULE_METADATA } from "@nestjs/common/constants";
 import { ApplicationConfig } from "@nestjs/core";
 // eslint-disable-next-line nest-boot/graphql-no-direct-nestjs-import -- Compare the public decorators with Nest's originals.
@@ -21,6 +22,7 @@ import { WorkspaceApiKeyResolver } from "./api-key/resolvers/workspace-api-key.r
 import { WorkspaceApiKeyService } from "./api-key/services/workspace-api-key.service.js";
 import { AuthModule } from "./auth.module.js";
 import { MODULE_OPTIONS_TOKEN } from "./auth.module-definition.js";
+import { AuthCoreModule } from "./auth-core.module.js";
 import { CAN_METADATA } from "./common/constants/permission.constants.js";
 import { AuthGuard } from "./core/auth.guard.js";
 import { AuthMiddleware } from "./core/auth.middleware.js";
@@ -154,7 +156,7 @@ function setGithubEnv() {
 function getAuthProvider() {
   const providers = Reflect.getMetadata(
     MODULE_METADATA.PROVIDERS,
-    AuthModule,
+    AuthCoreModule,
   ) as any[];
   return providers.find((provider) => provider.provide === AUTH_TOKEN);
 }
@@ -211,7 +213,7 @@ async function createAuthModule(
 ) {
   const moduleRef = await Test.createTestingModule({
     providers: [
-      AuthModule,
+      AuthCoreModule,
       {
         provide: AUTH_TOKEN,
         useValue: auth,
@@ -232,7 +234,7 @@ async function createAuthModule(
     ],
   }).compile();
   return {
-    authModule: moduleRef.get(AuthModule),
+    authModule: moduleRef.get(AuthCoreModule),
     authHandlerMiddleware: moduleRef.get(AuthHandlerMiddleware),
   };
 }
@@ -273,11 +275,11 @@ describe("AuthModule", () => {
   it("provides and exports the combined auth guard", () => {
     const providers = Reflect.getMetadata(
       MODULE_METADATA.PROVIDERS,
-      AuthModule,
+      AuthCoreModule,
     ) as unknown[];
     const exports = Reflect.getMetadata(
       MODULE_METADATA.EXPORTS,
-      AuthModule,
+      AuthCoreModule,
     ) as unknown[];
     expect(providers).toContain(AuthGuard);
     expect(providers).toContain(AuthHandlerMiddleware);
@@ -300,9 +302,9 @@ describe("AuthModule", () => {
     expect(providers).toContainEqual(
       expect.objectContaining({ provide: WorkspaceInvitationService }),
     );
-    expect((AuthModule.forRoot({}).imports?.[0] as any).exports).toContain(
-      MODULE_OPTIONS_TOKEN,
-    );
+    expect(
+      (AuthModule.forRoot({}).imports?.[0] as DynamicModule).exports,
+    ).toContain(MODULE_OPTIONS_TOKEN);
     expect(exports).toContain(UserService);
     expect(exports).toContain(WorkspaceApiKeyService);
     expect(exports).toContain(AuthGuard);
@@ -401,8 +403,9 @@ describe("AuthModule", () => {
   it("should register synchronous options", () => {
     const options = { workspace: { enabled: true }, entities, secret };
     const dynamicModule = AuthModule.forRoot(options);
+    const hostModule = dynamicModule.imports?.[0] as DynamicModule;
     expect(dynamicModule.module).toBe(AuthModule);
-    expect((dynamicModule.imports?.[0] as any).providers).toEqual(
+    expect(hostModule.providers).toEqual(
       expect.arrayContaining([
         {
           provide: MODULE_OPTIONS_TOKEN,
@@ -428,9 +431,8 @@ describe("AuthModule", () => {
     const dynamicModule = AuthModule.forRootAsync({
       useFactory,
     });
-    const optionsProvider = (
-      (dynamicModule.imports?.[0] as any).providers as any[]
-    )?.find(
+    const hostModule = dynamicModule.imports?.[0] as DynamicModule;
+    const optionsProvider = (hostModule.providers as any[])?.find(
       (provider) =>
         typeof provider === "object" &&
         provider !== null &&
@@ -502,13 +504,14 @@ describe("AuthModule", () => {
     expect(mockBetterAuth.mock.calls[0]?.[0]).not.toHaveProperty("account");
     expect(mockBetterAuth.mock.calls[0]?.[0]).not.toHaveProperty("entities");
     expect(authProvider.inject).toEqual([
-      MODULE_OPTIONS_TOKEN,
+      { token: MODULE_OPTIONS_TOKEN, optional: true },
       MikroORM,
       Mailer,
       HashService,
       UserDeletionService,
       AuthContext,
       ApplicationConfig,
+      ConfigService,
     ]);
   });
   it("initializes one backend after the host configures its global prefix", async () => {
@@ -1972,7 +1975,7 @@ describe("GraphQL registration metadata", () => {
     it("registers all root APIs in AuthModule", () => {
       expect(AuthModule).toHaveProperty("forRoot");
       expect(
-        Reflect.getMetadata("providers", AuthModule).map(
+        Reflect.getMetadata("providers", AuthCoreModule).map(
           (provider: any) => provider.provide ?? provider,
         ),
       ).toEqual(

@@ -1,4 +1,4 @@
-import { ConfigurableModuleBuilder } from "@nestjs/common";
+import { ConfigurableModuleBuilder } from "@nest-boot/common";
 
 import type { StorageGraphQLModuleOptions } from "./interfaces/storage-graphql-module-options.interface.js";
 

@@ -10,7 +10,10 @@ class StorageConsumer {
   constructor(readonly storageService: StorageService) {}
 }
 
-@Module({ providers: [StorageConsumer] })
+@Module({
+  imports: [StorageModule],
+  providers: [StorageConsumer],
+})
 class FeatureModule {}
 
 describe("StorageModule", () => {
@@ -77,7 +80,7 @@ describe("StorageModule", () => {
     expect(() => module.get(S3Client)).toThrow();
   });
 
-  it("supports synchronous registration, globally exports StorageService, and keeps clients private", async () => {
+  it("supports synchronous registration, exports StorageService, and keeps clients private", async () => {
     const module = await compile(
       StorageModule.forRoot({
         accessKeyId: "registered-access-key",

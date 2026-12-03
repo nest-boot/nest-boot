@@ -26,8 +26,10 @@ import {
 import { ApplicationConfig } from "@nestjs/core";
 import type { Request, Response } from "express";
 
-import { DEFAULT_MASTRA_SERVER_PREFIX } from "../mastra.constants.js";
-import { MASTRA_MODULE_OPTIONS } from "../mastra.module-definition.js";
+import {
+  DEFAULT_MASTRA_SERVER_PREFIX,
+  MASTRA_MODULE_OPTIONS,
+} from "../mastra.constants.js";
 import type { MastraModuleOptions } from "../types/mastra-module-options.type.js";
 import { getMastraRoutePath } from "../utils/get-mastra-route-path.util.js";
 import { normalizeMastraServerOptions } from "../utils/normalize-mastra-server-options.util.js";

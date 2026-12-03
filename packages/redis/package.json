@@ -24,6 +24,8 @@
     "!dist/**/*.tsbuildinfo"
   ],
   "dependencies": {
+    "@nest-boot/common": "workspace:^",
+    "@nest-boot/config": "workspace:^",
     "@nest-boot/health-check": "workspace:^"
   },
   "scripts": {
@@ -46,7 +48,6 @@
     "@nest-boot/eslint": "workspace:^",
     "@nest-boot/tsconfig": "workspace:^",
     "@nestjs/common": "^12.6.2",
-    "@nestjs/config": "^12.1.1",
     "@nestjs/core": "^12.6.2",
     "@nestjs/platform-express": "^12.6.2",
     "@nestjs/testing": "^12.6.2",
@@ -62,7 +63,6 @@
   },
   "peerDependencies": {
     "@nestjs/common": "^12.0.0",
-    "@nestjs/config": "^12.0.0",
     "@nestjs/core": "^12.0.0",
     "ioredis": "^5.0.0",
     "reflect-metadata": "^0.2.2",

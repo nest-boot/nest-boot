@@ -1,6 +1,6 @@
 # @nest-boot/storage
 
-`StorageModule` provides a unified global `StorageService` for S3-compatible object storage in NestJS applications.
+`StorageModule` provides a unified `StorageService` for S3-compatible object storage in NestJS applications. Import `StorageModule` in any feature module whose providers inject `StorageService` (and configure root options once in `AppModule` via `StorageModule.forRoot` / `forRootAsync` when needed).
 
 ## Fixed directory layout & unified `uploadFileFromUrl`
 
@@ -20,4 +20,4 @@ Use `await storage.isTemporaryFile(keyOrUrl)` to recognize a storage-relative te
 
 ## Signed downloads
 
-When `JwtModule` from `@nest-boot/jwt` is registered, `StorageModule` mounts `/downloads/*` (with `download.decorators` defaulting to `[Public()]`) and signs download links via `createFileDownloadUrl(key, { subject })`. Links are valid for 24 hours from signing by default. Set `download.expiresIn` to override the lifetime in seconds.
+When `JwtModule` from `@nest-boot/jwt` is registered in the application, `StorageModule` mounts `/downloads/*` unless `download.enabled` is `false` (with `download.decorators` defaulting to `[Public()]`) and signs download links via `createFileDownloadUrl(key, { subject })`. Links are valid for 24 hours from signing by default. Set `download.expiresIn` to override the lifetime in seconds.

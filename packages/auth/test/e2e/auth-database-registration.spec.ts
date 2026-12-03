@@ -3,7 +3,6 @@ import { type MikroORM as PgliteORM, PgliteDriver } from "@mikro-orm/pglite";
 import { DatabaseModule } from "@nest-boot/database";
 import { HashService } from "@nest-boot/hash";
 import { Mailer } from "@nest-boot/mailer";
-import { Global, Module } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
@@ -12,16 +11,6 @@ import { entities } from "../../src/core/auth-entities.js";
 import { workspaceEntities } from "../../src/core/auth-entities.js";
 import { User } from "../../src/core/entities/user.entity.js";
 import { withAuthTestFeatures } from "../fixtures/enabled-auth-features.fixture.js";
-
-@Global()
-@Module({
-  providers: [
-    { provide: HashService, useValue: { hash: vi.fn(), verify: vi.fn() } },
-    { provide: Mailer, useValue: { sendMail: vi.fn() } },
-  ],
-  exports: [HashService, Mailer],
-})
-class AuthInfrastructureModule {}
 
 it.each([false, true])(
   "registers every concrete auth entity without a CLI config (async: %s)",
@@ -36,7 +25,6 @@ it.each([false, true])(
     const factory = vi.fn(() => Promise.resolve(withAuthTestFeatures(options)));
     const app = await Test.createTestingModule({
       imports: [
-        AuthInfrastructureModule,
         DatabaseModule.forRoot({
           driver: PgliteDriver,
           dbName: "memory://",
@@ -46,7 +34,12 @@ it.each([false, true])(
           ? AuthModule.forRootAsync({ useFactory: factory })
           : AuthModule.forRoot(withAuthTestFeatures(options)),
       ],
-    }).compile();
+    })
+      .overrideProvider(HashService)
+      .useValue({ hash: vi.fn(), verify: vi.fn() })
+      .overrideProvider(Mailer)
+      .useValue({ close: vi.fn(), sendMail: vi.fn() })
+      .compile();
     try {
       const orm = app.get<PgliteORM>(MikroORM);
       for (const entity of [...entities, ...workspaceEntities]) {

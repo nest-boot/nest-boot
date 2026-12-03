@@ -1,48 +1,22 @@
-import { createDynamicController } from "@nest-boot/common";
-import { type DynamicModule, Global, Module } from "@nestjs/common";
+import { type DynamicModule, Module } from "@nestjs/common";
 
-import { StorageDownloadController } from "./controllers/storage-download.controller.js";
-import { StorageUploadController } from "./controllers/storage-upload.controller.js";
-import { StorageService } from "./services/storage.service.js";
 import {
   ASYNC_OPTIONS_TYPE,
   ConfigurableModuleClass,
-  MODULE_OPTIONS_TOKEN,
 } from "./storage.module-definition.js";
-import { resolveDownloadControllerOptions } from "./utils/resolve-download-controller-options.util.js";
-import { OPTIONAL_JWT_SERVICE_TOKEN } from "./utils/resolve-optional-jwt-service-token.util.js";
-import { resolveUploadControllerOptions } from "./utils/resolve-upload-controller-options.util.js";
-
-const downloadController = createDynamicController(StorageDownloadController, {
-  inject: [
-    { token: MODULE_OPTIONS_TOKEN, optional: true },
-    { token: OPTIONAL_JWT_SERVICE_TOKEN, optional: true },
-  ],
-  useFactory: resolveDownloadControllerOptions,
-});
-
-const uploadController = createDynamicController(StorageUploadController, {
-  inject: [{ token: MODULE_OPTIONS_TOKEN, optional: true }],
-  useFactory: resolveUploadControllerOptions,
-});
+import { StorageCoreModule } from "./storage-core.module.js";
 
 /**
- * Global module that provides an S3-backed {@link StorageService}.
+ * Module that provides an S3-backed {@link StorageService}.
  *
  * Import the module directly to read the supported S3 environment variables,
  * or use {@link StorageModule.forRoot} and {@link StorageModule.forRootAsync}
  * for explicit configuration. Exports only {@link StorageService}; the AWS SDK
  * clients remain private implementation details owned by {@link StorageService}.
  */
-@Global()
 @Module({
-  controllers: [downloadController.controller, uploadController.controller],
-  providers: [
-    StorageService,
-    downloadController.provider,
-    uploadController.provider,
-  ],
-  exports: [StorageService],
+  imports: [StorageCoreModule],
+  exports: [StorageCoreModule],
 })
 export class StorageModule extends ConfigurableModuleClass {
   /**

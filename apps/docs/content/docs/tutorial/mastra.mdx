@@ -15,7 +15,7 @@ pnpm add mastra
 
 ## Module Registration
 
-Import `MastraModule` directly for zero-config defaults, or customize via `forRoot` / `forRootAsync`:
+Import `MastraModule` in `AppModule` for zero-config defaults, or configure root options at most once via `forRoot(options)` / `forRootAsync(options)`. Import `MastraModule` directly in any feature module whose providers inject `Mastra`, `MastraManager`, or `MastraService` to share the singleton instance:
 
 ```typescript
 import { MastraModule } from "@nest-boot/mastra";
@@ -24,7 +24,7 @@ import { Module } from "@nestjs/common";
 @Module({
   imports: [MastraModule],
 })
-export class CommonModule {}
+export class AppModule {}
 ```
 
 By default, `MastraModule` runs in **headless mode**:

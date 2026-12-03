@@ -11,6 +11,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from "@nestjs/common";
 
 import { MODULE_OPTIONS_TOKEN } from "../../auth.module-definition.js";
@@ -53,8 +54,9 @@ export class UserApiKeyService {
   constructor(
     /** MikroORM entity manager used for API-key persistence. */
     protected readonly em: EntityManager,
+    @Optional()
     @Inject(MODULE_OPTIONS_TOKEN)
-    private readonly authOptions: AuthModuleOptions,
+    private readonly authOptions: AuthModuleOptions = {},
     private readonly apiKeyService: ApiKeyService,
   ) {}
 

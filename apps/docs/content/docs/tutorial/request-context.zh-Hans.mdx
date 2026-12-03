@@ -15,7 +15,7 @@ pnpm add @nest-boot/request-context
 
 ## HTTP 配置
 
-在根模块中导入一次 `RequestContextModule`。该模块是全局模块，会自动覆盖 HTTP 请求。
+在 `AppModule` 中导入一次 `RequestContextModule`，即可自动注册 HTTP 中间件与全局 `APP_INTERCEPTOR`；请求处理期间在任何位置都可以直接使用 `RequestContext.current` 等静态方法，无需额外导入模块。如果模块中的 Provider 需要注入 `RequestContextMiddleware`，则在该模块中直接导入 `RequestContextModule`。
 
 ```typescript
 import { RequestContextModule } from "@nest-boot/request-context";
@@ -285,7 +285,7 @@ RequestContext.registerMiddleware(
 
 ## 使用建议
 
-- `RequestContextModule` 只需导入一次。
+- 在 `AppModule` 中导入 `RequestContextModule` 以覆盖 HTTP 与 GraphQL 请求，并在需要注入 `RequestContextMiddleware` 的模块中导入它。
 - 优先使用类或导出的 Symbol Token，避免临时字符串。
 - 在中间件、守卫或认证钩子中尽早填充请求数据。
 - 使用 `child()` 隔离嵌套工作，使用 `run()` 创建新的入口上下文。

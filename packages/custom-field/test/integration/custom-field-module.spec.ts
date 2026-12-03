@@ -1,6 +1,12 @@
 import { EntityManager } from "@mikro-orm/core";
 import * as auth from "@nest-boot/auth";
-import { AuthAbility, AuthContext, Workspace } from "@nest-boot/auth";
+import {
+  AuthAbility,
+  AuthContext,
+  AuthModule,
+  Workspace,
+} from "@nest-boot/auth";
+import { DatabaseModule } from "@nest-boot/database";
 import {
   Args,
   Field,
@@ -12,7 +18,8 @@ import {
   ObjectType,
   Resolver,
 } from "@nest-boot/graphql";
-import type { DynamicModule } from "@nestjs/common";
+import { ScheduleModule } from "@nest-boot/schedule";
+import { type DynamicModule, Module } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import {
   getNamedType,
@@ -41,18 +48,23 @@ class Owner implements CustomFieldOwner {
 class Issue extends Owner {}
 class Project extends Owner {}
 
+@Module({})
+class MockInfrastructureModule {}
+
 /**
- * @param root - Static or dynamic root module under test.
- * @param features - Domain registrations in this application.
+ * @param modules - Static or dynamic modules under test.
  * @returns A compiled application container.
  */
-function compile(
-  root: typeof CustomFieldModule | DynamicModule,
-  ...features: DynamicModule[]
-) {
+function compile(...modules: (typeof CustomFieldModule | DynamicModule)[]) {
   return Test.createTestingModule({
-    imports: [GraphQLSchemaBuilderModule, root, ...features],
+    imports: [GraphQLSchemaBuilderModule, ...modules],
   })
+    .overrideModule(DatabaseModule)
+    .useModule(MockInfrastructureModule)
+    .overrideModule(AuthModule)
+    .useModule(MockInfrastructureModule)
+    .overrideModule(ScheduleModule)
+    .useModule(MockInfrastructureModule)
     .useMocker((token) => {
       if (token === EntityManager) {
         return { getRepository: vi.fn(), getContext: vi.fn().mockReturnThis() };
@@ -65,12 +77,13 @@ function compile(
 }
 
 it.each([
+  ["feature-only registration", undefined],
   ["static import", CustomFieldModule],
   ["forRoot", CustomFieldModule.forRoot({})],
   ["forRootAsync", CustomFieldModule.forRootAsync({ useFactory: () => ({}) })],
 ] as const)("collects both feature modules with %s", async (_, root) => {
   const app = await compile(
-    root,
+    ...(root ? [root] : []),
     CustomFieldModule.forFeature([Issue]),
     CustomFieldModule.forFeature([Project]),
   );

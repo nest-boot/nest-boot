@@ -1,5 +1,8 @@
+import { AuthModule } from '@nest-boot/auth';
 import { CustomFieldModule } from '@nest-boot/custom-field';
 import { DatabaseModule } from '@nest-boot/database';
+import { GraphQLConnectionModule } from '@nest-boot/graphql-connection';
+import { ScheduleModule } from '@nest-boot/schedule';
 import { Module } from '@nestjs/common';
 
 import { Project } from './entities/project.entity.js';
@@ -9,8 +12,13 @@ import { ProjectService } from './services/project.service.js';
 
 @Module({
   imports: [
+    DatabaseModule,
     DatabaseModule.forFeature({ entities: [Project] }),
+    CustomFieldModule,
     CustomFieldModule.forFeature([Project]),
+    AuthModule,
+    GraphQLConnectionModule,
+    ScheduleModule,
   ],
   providers: [ProjectService, ProjectResolver, ProjectRetentionScheduler],
   exports: [ProjectService],

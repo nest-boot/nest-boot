@@ -17,6 +17,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from "@nestjs/common";
 
 import type { BanUserOptions } from "../../admin/interfaces/ban-user-options.interface.js";
@@ -82,8 +83,9 @@ export class UserService {
   constructor(
     /** MikroORM entity manager used for authentication persistence. */
     private readonly em: EntityManager,
+    @Optional()
     @Inject(MODULE_OPTIONS_TOKEN)
-    private readonly options: AuthModuleOptions,
+    private readonly options: AuthModuleOptions = {},
     private readonly hashService: HashService,
     @Inject(UserDeletionService)
     private readonly userDeletionService: {

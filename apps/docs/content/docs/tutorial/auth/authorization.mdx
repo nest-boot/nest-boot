@@ -128,12 +128,11 @@ session or API key and evaluates route permissions with the same guard.
 import { AuthGuard } from "@nest-boot/auth";
 import { APP_GUARD } from "@nestjs/core";
 
-@Global()
 @Module({
   imports: [AuthDynamicModule],
   providers: [{ provide: APP_GUARD, useExisting: AuthGuard }],
 })
-export class CommonModule {}
+export class AppModule {}
 ```
 
 Use `@Public()` for routes that do not require authentication. If a public route

@@ -4,7 +4,7 @@ import { DatabaseModule } from "@nest-boot/database";
 import { GraphQLModule, Query, Resolver } from "@nest-boot/graphql";
 import { HashService } from "@nest-boot/hash";
 import { Mailer } from "@nest-boot/mailer";
-import { Global, type INestApplication, Module } from "@nestjs/common";
+import { type INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
@@ -52,23 +52,6 @@ class PermissionProbeResolver {
   }
 }
 
-@Global()
-@Module({
-  providers: [
-    { provide: Mailer, useValue: { sendMail: () => Promise.resolve() } },
-    {
-      provide: HashService,
-      useValue: {
-        hash: (value: string) => Promise.resolve("hashed:" + value),
-        verify: (hash: string, value: string) =>
-          Promise.resolve(hash === "hashed:" + value),
-      },
-    },
-  ],
-  exports: [Mailer, HashService],
-})
-class Infrastructure {}
-
 interface Result {
   data: Record<string, unknown> | null;
   errors?: { message: string }[];
@@ -103,7 +86,6 @@ describe("permission output after catalog removal", () => {
     const module = await Test.createTestingModule({
       providers: [PermissionProbeResolver],
       imports: [
-        Infrastructure,
         DatabaseModule.forRoot({
           driver: PgliteDriver,
           dbName: "memory://",
@@ -133,7 +115,16 @@ describe("permission output after catalog removal", () => {
           },
         }),
       ],
-    }).compile();
+    })
+      .overrideProvider(Mailer)
+      .useValue({ close: () => undefined, sendMail: () => Promise.resolve() })
+      .overrideProvider(HashService)
+      .useValue({
+        hash: (value: string) => Promise.resolve("hashed:" + value),
+        verify: (hash: string, value: string) =>
+          Promise.resolve(hash === "hashed:" + value),
+      })
+      .compile();
     app = module.createNestApplication();
     app.useGlobalGuards(app.get(AuthGuard));
     await app.init();

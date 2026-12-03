@@ -39,7 +39,10 @@ class StorageConsumer {
   constructor(readonly storageService: StorageService) {}
 }
 
-@Module({ providers: [StorageConsumer] })
+@Module({
+  imports: [StorageModule],
+  providers: [StorageConsumer],
+})
 class FeatureModule {}
 
 @Module({
@@ -85,7 +88,7 @@ describeIfS3Configured("StorageModule - e2e", () => {
     await app.close();
   }, 60_000);
 
-  it("provides the same global StorageService to feature modules", () => {
+  it("provides the same singleton StorageService to feature modules", () => {
     const consumer = app.get(StorageConsumer);
 
     expect(consumer.storageService).toBe(storage);

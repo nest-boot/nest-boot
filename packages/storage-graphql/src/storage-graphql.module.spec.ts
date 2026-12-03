@@ -15,15 +15,20 @@ vi.mock("@nest-boot/graphql", () => {
   };
 });
 
+import { StorageModule } from "@nest-boot/storage";
 import { MODULE_METADATA } from "@nestjs/common/constants.js";
 
 import { StorageGraphQLModule } from "./storage-graphql.module.js";
+import { StorageGraphQLCoreModule } from "./storage-graphql-core.module.js";
 
 describe("StorageGraphQLModule", () => {
-  it("does not import the configurable core StorageModule", () => {
+  it("delegates to StorageGraphQLCoreModule which strongly imports StorageModule", () => {
     expect(
       Reflect.getMetadata(MODULE_METADATA.IMPORTS, StorageGraphQLModule),
-    ).toBeUndefined();
+    ).toEqual([StorageGraphQLCoreModule]);
+    expect(
+      Reflect.getMetadata(MODULE_METADATA.IMPORTS, StorageGraphQLCoreModule),
+    ).toEqual([StorageModule]);
   });
 
   it("exposes forRoot and forRootAsync static registration methods preserving module identity", () => {

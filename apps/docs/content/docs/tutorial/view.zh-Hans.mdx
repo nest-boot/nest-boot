@@ -15,7 +15,7 @@ pnpm add @nest-boot/view liquidjs
 
 ## 静态模块
 
-`ViewModule` 是全局模块。在根模块导入一次即可使用默认配置，功能模块无需重复导入即可直接注入 `Liquid`：
+在 `AppModule` 中导入 `ViewModule` 使用默认配置（或通过 `forRoot()` / `forRootAsync()` 最多配置一次根选项），并在需要注入 `Liquid` 的功能模块中直接导入 `ViewModule` 以共享同一个单例：
 
 ```typescript
 import { ViewModule } from "@nest-boot/view";
@@ -81,13 +81,14 @@ export class AppModule {}
 配置依赖其他 Provider 时使用 `forRootAsync()`：
 
 ```typescript
+import { ConfigModule, ConfigService } from "@nest-boot/config";
 import { ViewModule } from "@nest-boot/view";
-import { ConfigService } from "@nestjs/config";
 import { Module } from "@nestjs/common";
 
 @Module({
   imports: [
     ViewModule.forRootAsync({
+      imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
         root: [config.getOrThrow<string>("VIEW_ROOT")],
@@ -103,10 +104,11 @@ export class AppModule {}
 
 ## 渲染模板
 
-直接注入 LiquidJS 的 `Liquid` 类。模块会向消费者导出同一个配置完成的实例：
+在功能模块中导入 `ViewModule` 并直接注入 LiquidJS 的 `Liquid` 类。模块会向消费者导出同一个配置完成的实例：
 
 ```typescript
-import { Injectable } from "@nestjs/common";
+import { ViewModule } from "@nest-boot/view";
+import { Injectable, Module } from "@nestjs/common";
 import { Liquid } from "liquidjs";
 
 @Injectable()
@@ -123,6 +125,12 @@ export class EmailService {
     });
   }
 }
+
+@Module({
+  imports: [ViewModule],
+  providers: [EmailService],
+})
+export class EmailModule {}
 ```
 
 使用默认 `extname` 时，`renderFile("emails/welcome")` 会解析 `views/emails/welcome.liquid`。内联模板和引擎扩展可以直接使用 LiquidJS 的 `parseAndRender()`、`registerFilter()`、`registerTag()` 和 `plugin()` 等 API。

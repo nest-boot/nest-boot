@@ -1,5 +1,6 @@
 import { EntityManager } from "@mikro-orm/core";
-import { AuthGuard, WorkspaceService } from "@nest-boot/auth";
+import { AuthGuard, AuthModule, WorkspaceService } from "@nest-boot/auth";
+import { DatabaseModule } from "@nest-boot/database";
 import {
   GraphQLForbiddenError,
   GraphQLModule,
@@ -13,6 +14,7 @@ import {
   SetMetadata,
   UseGuards,
 } from "@nestjs/common";
+import { MODULE_METADATA } from "@nestjs/common/constants.js";
 import { Reflector } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 import { isEnumType } from "graphql";
@@ -20,9 +22,13 @@ import request from "supertest";
 
 import { JobProcessor } from "../../src/processors/job.processor.js";
 import { QueueApiModule } from "../../src/queue-api.module.js";
+import { QueueApiCoreModule } from "../../src/queue-api-core.module.js";
 import { JobResolver } from "../../src/resolvers/job.resolver.js";
 import { JobService } from "../../src/services/job.service.js";
 import { mockAuthService } from "../auth.fixture.js";
+
+@Module({})
+class MockInfrastructureModule {}
 
 vi.mock("bullmq", async (original) => {
   const actual = await original<typeof import("bullmq")>();
@@ -59,6 +65,10 @@ it.each([true, false])(
         ? []
         : [{ provide: WorkspaceService, useValue: null }],
     })
+      .overrideModule(DatabaseModule)
+      .useModule(MockInfrastructureModule)
+      .overrideModule(AuthModule)
+      .useModule(MockInfrastructureModule)
       .overrideGuard(AuthGuard)
       .useValue({ canActivate: () => true })
       .useMocker((token) =>
@@ -74,10 +84,10 @@ it.each([true, false])(
       expect(module.get(JobService)).toBeInstanceOf(JobService);
       expect(module.get(JobResolver)).toBeInstanceOf(JobResolver);
       expect(
-        module.select(QueueApiModule).get(JobService, { strict: true }),
+        module.select(QueueApiModule).get(JobService, { strict: false }),
       ).toBeInstanceOf(JobService);
       expect(
-        module.select(QueueApiModule).get(JobResolver, { strict: true }),
+        module.select(QueueApiModule).get(JobResolver, { strict: false }),
       ).toBeInstanceOf(JobResolver);
       expect(module.get(JobProcessor)).toBeInstanceOf(JobProcessor);
       if (!workspaceEnabled) {
@@ -176,6 +186,10 @@ it("supports forRoot and forRootAsync custom decorators and dynamic guard overri
       ReExportedQueueApiModule,
     ],
   })
+    .overrideModule(DatabaseModule)
+    .useModule(MockInfrastructureModule)
+    .overrideModule(AuthModule)
+    .useModule(MockInfrastructureModule)
     .overrideGuard(AuthGuard)
     .useValue({ canActivate: () => true })
     .useMocker((token) =>
@@ -229,6 +243,10 @@ it("supports forRoot and forRootAsync custom decorators and dynamic guard overri
       }),
     ],
   })
+    .overrideModule(DatabaseModule)
+    .useModule(MockInfrastructureModule)
+    .overrideModule(AuthModule)
+    .useModule(MockInfrastructureModule)
     .overrideGuard(AuthGuard)
     .useValue({ canActivate: () => true })
     .overrideGuard(UnconstructedDynamicQueueGuard)
@@ -269,6 +287,10 @@ it("supports forRoot and forRootAsync custom decorators and dynamic guard overri
     Test.createTestingModule({
       imports: [QueueApiModule.forRoot(null as never)],
     })
+      .overrideModule(DatabaseModule)
+      .useModule(MockInfrastructureModule)
+      .overrideModule(AuthModule)
+      .useModule(MockInfrastructureModule)
       .useMocker((token) =>
         token === EntityManager
           ? { getRepository: vi.fn() }
@@ -284,6 +306,10 @@ it("supports forRoot and forRootAsync custom decorators and dynamic guard overri
         }),
       ],
     })
+      .overrideModule(DatabaseModule)
+      .useModule(MockInfrastructureModule)
+      .overrideModule(AuthModule)
+      .useModule(MockInfrastructureModule)
       .useMocker((token) =>
         token === EntityManager
           ? { getRepository: vi.fn() }
@@ -293,8 +319,11 @@ it("supports forRoot and forRootAsync custom decorators and dynamic guard overri
   ).rejects.toThrow("Queue API options must be an object");
 });
 
-it("requires the application's global EntityManager", async () => {
-  await expect(
-    Test.createTestingModule({ imports: [QueueApiModule] }).compile(),
-  ).rejects.toThrow("EntityManager");
+it("strongly imports DatabaseModule and AuthModule in QueueApiCoreModule", () => {
+  expect(Reflect.getMetadata(MODULE_METADATA.IMPORTS, QueueApiModule)).toEqual([
+    QueueApiCoreModule,
+  ]);
+  expect(
+    Reflect.getMetadata(MODULE_METADATA.IMPORTS, QueueApiCoreModule),
+  ).toEqual(expect.arrayContaining([DatabaseModule, AuthModule]));
 });

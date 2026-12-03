@@ -93,6 +93,8 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
+    "@nest-boot/common": "workspace:^",
+    "@nest-boot/config": "workspace:^",
     "@nest-boot/health-check": "workspace:^",
     "@nest-boot/redis": "workspace:^",
     "lodash-es": "^4.18.1"

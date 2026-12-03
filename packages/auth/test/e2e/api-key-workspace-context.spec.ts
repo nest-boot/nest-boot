@@ -12,10 +12,8 @@ import {
   Controller,
   ForbiddenException,
   Get,
-  Global,
   type INestApplication,
   Inject,
-  Module,
   Post,
 } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
@@ -149,23 +147,6 @@ class WorkspaceResourceController {
   }
 }
 
-@Global()
-@Module({
-  providers: [
-    {
-      provide: HashService,
-      useValue: {
-        hash: (value: string) => Promise.resolve("hashed:" + value),
-        verify: (hash: string, value: string) =>
-          Promise.resolve(hash === "hashed:" + value),
-      },
-    },
-    { provide: Mailer, useValue: { sendMail: () => Promise.resolve() } },
-  ],
-  exports: [HashService, Mailer],
-})
-class InfrastructureModule {}
-
 describe("workspace selection independently of authentication", () => {
   let app: INestApplication;
   let orm: MikroORM;
@@ -215,7 +196,6 @@ describe("workspace selection independently of authentication", () => {
   beforeAll(async () => {
     const module = await Test.createTestingModule({
       imports: [
-        InfrastructureModule,
         DatabaseModule.forRoot({
           driver: PgliteDriver,
           dbName: "memory://",
@@ -255,7 +235,16 @@ describe("workspace selection independently of authentication", () => {
         ),
       ],
       controllers: [WorkspaceResourceController],
-    }).compile();
+    })
+      .overrideProvider(HashService)
+      .useValue({
+        hash: (value: string) => Promise.resolve("hashed:" + value),
+        verify: (hash: string, value: string) =>
+          Promise.resolve(hash === "hashed:" + value),
+      })
+      .overrideProvider(Mailer)
+      .useValue({ close: () => undefined, sendMail: () => Promise.resolve() })
+      .compile();
     app = module.createNestApplication();
     app.useGlobalGuards(app.get(AuthGuard));
     await app.init();

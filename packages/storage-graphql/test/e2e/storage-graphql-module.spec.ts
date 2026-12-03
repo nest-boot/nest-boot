@@ -50,6 +50,10 @@ class HealthQueryResolver {
 }
 
 describe("StorageGraphQLModule", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it("supports direct, forRoot, and forRootAsync registrations with custom decorators and include scoping", async () => {
     const directRef = await Test.createTestingModule({
       imports: [
@@ -80,7 +84,7 @@ describe("StorageGraphQLModule", () => {
       expect(
         directRef
           .select(StorageGraphQLModule)
-          .get(TemporaryFileUploadResolver, { strict: true }),
+          .get(TemporaryFileUploadResolver, { strict: false }),
       ).toBeInstanceOf(TemporaryFileUploadResolver);
       expect(
         directRef.get(GraphQLSchemaHost).schema.getMutationType()?.getFields()
@@ -146,10 +150,11 @@ describe("StorageGraphQLModule", () => {
     })
     class FeatureImportingBareModule {}
 
+    vi.stubEnv("STORAGE_BUCKET", "test-bucket");
+
     const includedRef = await Test.createTestingModule({
       imports: [
         FeatureImportingBareModule,
-        StorageModule.forRoot({ bucket: "test-bucket" }),
         GraphQLModule.forRoot({
           autoSchemaFile: true,
           graphiql: false,

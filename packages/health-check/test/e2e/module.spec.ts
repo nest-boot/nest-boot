@@ -55,7 +55,11 @@ class FeatureChecks implements OnModuleInit {
   }
 }
 
-@Module({ providers: [FeatureChecks], exports: [FeatureChecks] })
+@Module({
+  imports: [HealthCheckModule],
+  providers: [FeatureChecks],
+  exports: [FeatureChecks],
+})
 class FeatureModule {}
 
 @Controller("private")
@@ -272,16 +276,16 @@ describe("HealthCheckModule HTTP integration", () => {
                 decorators,
               }),
           })
-        : {
-            ...HealthCheckModule.forRoot({
+        : (() => {
+            const configured = HealthCheckModule.forRoot({
               path: "/readyz",
               decorators,
-            }),
-            imports: [
-              ...(HealthCheckModule.forRoot({}).imports ?? []),
-              ProbeSecurityModule,
-            ],
-          };
+            });
+            return {
+              ...configured,
+              imports: [...(configured.imports ?? []), ProbeSecurityModule],
+            };
+          })();
       const app = await createApp({ healthModule });
 
       await request(app.getHttpServer()).get("/health").expect(404);

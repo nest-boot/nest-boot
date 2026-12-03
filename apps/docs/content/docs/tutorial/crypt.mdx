@@ -16,10 +16,11 @@ pnpm add @nest-boot/crypt
 Set `CRYPT_SECRET` or `APP_SECRET` and import `CryptModule`, or register it explicitly:
 
 ```typescript
+import { ConfigModule, ConfigService } from "@nest-boot/config";
 import { CryptModule } from "@nest-boot/crypt";
-import { ConfigService } from "@nestjs/config";
 
 const CryptDynamicModule = CryptModule.forRootAsync({
+  imports: [ConfigModule],
   inject: [ConfigService],
   useFactory: (configService: ConfigService) => ({
     secret: configService.getOrThrow("CRYPT_SECRET"),
@@ -36,8 +37,8 @@ node --input-type=module -e "import { randomBytes } from 'node:crypto'; console.
 ## Usage
 
 ```typescript
-import { CryptService } from "@nest-boot/crypt";
-import { Injectable } from "@nestjs/common";
+import { CryptModule, CryptService } from "@nest-boot/crypt";
+import { Injectable, Module } from "@nestjs/common";
 
 @Injectable()
 export class SecretService {
@@ -51,6 +52,13 @@ export class SecretService {
     return await this.cryptService.decrypt(encrypted);
   }
 }
+
+@Module({
+  imports: [CryptModule],
+  providers: [SecretService],
+  exports: [SecretService],
+})
+export class SecretModule {}
 ```
 
 Both operations are asynchronous. `encrypt()` returns a five-part compact JWE string, and `decrypt()` accepts that serialized value.

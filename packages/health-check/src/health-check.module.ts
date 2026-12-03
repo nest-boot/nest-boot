@@ -1,36 +1,14 @@
-import { createDynamicController } from "@nest-boot/common";
-import { Global, Module } from "@nestjs/common";
-import { TerminusModule } from "@nestjs/terminus";
+import { Module } from "@nestjs/common";
 
-import { HealthCheckController } from "./controllers/health-check.controller.js";
-import {
-  ConfigurableModuleClass,
-  MODULE_OPTIONS_TOKEN,
-} from "./health-check.module-definition.js";
-import { HealthCheckRegistry } from "./health-check.registry.js";
-import type { HealthCheckModuleOptions } from "./interfaces/health-check-module-options.interface.js";
-import { HealthCheckService } from "./services/health-check.service.js";
-import { resolveHealthCheckOptions } from "./utils/resolve-health-check-options.util.js";
-
-const healthCheckController = createDynamicController(HealthCheckController, {
-  inject: [{ token: MODULE_OPTIONS_TOKEN, optional: true }],
-  useFactory: (options?: HealthCheckModuleOptions) =>
-    resolveHealthCheckOptions(options),
-});
+import { ConfigurableModuleClass } from "./health-check.module-definition.js";
+import { HealthCheckCoreModule } from "./health-check-core.module.js";
 
 /**
  * Provides a shared health check registry, service, and dynamic `GET /health`
  * controller marked with `@Public()` by default.
  */
-@Global()
 @Module({
-  imports: [TerminusModule],
-  controllers: [healthCheckController.controller],
-  providers: [
-    HealthCheckService,
-    HealthCheckRegistry,
-    healthCheckController.provider,
-  ],
-  exports: [HealthCheckService, HealthCheckRegistry],
+  imports: [HealthCheckCoreModule],
+  exports: [HealthCheckCoreModule],
 })
 export class HealthCheckModule extends ConfigurableModuleClass {}

@@ -1,6 +1,7 @@
 {
   "title": "教程",
   "pages": [
+    "config",
     "hash",
     "crypt",
     "database",
@@ -9,9 +10,11 @@
     "request-context",
     "temporary-directory",
     "auth",
+    "command",
     "queue",
     "schedule",
     "graphql",
+    "graphql-connection",
     "i18n",
     "logger",
     "mailer",

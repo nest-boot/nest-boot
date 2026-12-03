@@ -6,12 +6,14 @@ and processing; the database stores asynchronous history snapshots.
 
 ## Setup and visibility
 
-Configure the application's global DatabaseModule, GraphQLModule and AuthModule,
-then import QueueApiModule (or call `QueueApiModule.forRoot({ decorators })` /
+Configure the application's `DatabaseModule`, `GraphQLModule` and `AuthModule` in
+`AppModule`, then import `QueueApiModule` (or call `QueueApiModule.forRoot({ decorators })` /
 `QueueApiModule.forRootAsync(...)` to attach additional class decorators to
-`JobResolver`). It reuses those configured modules, imports QueueModule
-and does not depend on `@nest-boot/schedule`. Register JobEntity in both runtime
-and MikroORM CLI entity lists and create its table through application migrations.
+`JobResolver`). `QueueApiModule` imports `QueueModule`, `AuthModule`,
+`GraphQLConnectionModule`, `RequestContextModule`, and `DatabaseModule` internally,
+registers `JobEntity` with `DatabaseModule` automatically, and does not depend on
+`@nest-boot/schedule`. Create the `job` table through standard application migrations,
+and import `QueueApiModule` in any module that injects `JobService`.
 The application generates UUIDv7 IDs; `(queue, jobId)` identifies the source Redis job.
 
 Register queue providers in the API application and mark each visible queue:

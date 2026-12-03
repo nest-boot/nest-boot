@@ -1,11 +1,11 @@
-import { type DynamicModule, Global, Module } from "@nestjs/common";
+import { type DynamicModule, Module } from "@nestjs/common";
 
 import {
   ASYNC_OPTIONS_TYPE,
   ConfigurableModuleClass,
   OPTIONS_TYPE,
 } from "./graphql-logger.module-definition.js";
-import { GraphQLLoggerPlugin } from "./graphql-logger.plugin.js";
+import { GraphQLLoggerCoreModule } from "./graphql-logger-core.module.js";
 
 /**
  * GraphQL request logging module.
@@ -13,9 +13,9 @@ import { GraphQLLoggerPlugin } from "./graphql-logger.plugin.js";
  * Provides an Apollo Server plugin that logs GraphQL operations
  * including query details, variables, and execution timing.
  */
-@Global()
 @Module({
-  providers: [GraphQLLoggerPlugin],
+  imports: [GraphQLLoggerCoreModule],
+  exports: [GraphQLLoggerCoreModule],
 })
 export class GraphQLLoggerModule extends ConfigurableModuleClass {
   /**

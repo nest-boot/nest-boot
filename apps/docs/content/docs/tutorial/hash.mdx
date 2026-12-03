@@ -13,7 +13,7 @@ pnpm add @nest-boot/hash
 
 ## Module Registration
 
-Set `HASH_SECRET` or `APP_SECRET`, then import the global module once:
+Set `HASH_SECRET` or `APP_SECRET`, then import `HashModule` in `AppModule` and in any feature module that injects `HashService`:
 
 ```typescript
 import { HashModule } from "@nest-boot/hash";
@@ -42,8 +42,8 @@ node --input-type=module -e "import { randomBytes } from 'node:crypto'; console.
 ## Usage
 
 ```typescript
-import { HashService } from "@nest-boot/hash";
-import { Injectable } from "@nestjs/common";
+import { HashModule, HashService } from "@nest-boot/hash";
+import { Injectable, Module } from "@nestjs/common";
 
 @Injectable()
 export class AuthService {
@@ -57,6 +57,12 @@ export class AuthService {
     return this.hashService.verify(hash, password);
   }
 }
+
+@Module({
+  imports: [HashModule],
+  providers: [AuthService],
+})
+export class AuthFeatureModule {}
 ```
 
 `verify()` always receives the stored hash first and the plaintext value second. Synchronous `hashSync()` and `verifySync()` variants are also available.

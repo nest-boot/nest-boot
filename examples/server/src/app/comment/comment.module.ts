@@ -1,4 +1,6 @@
+import { AuthModule } from '@nest-boot/auth';
 import { DatabaseModule } from '@nest-boot/database';
+import { GraphQLConnectionModule } from '@nest-boot/graphql-connection';
 import { Module } from '@nestjs/common';
 
 import { FileModule } from '@/app/file/file.module.js';
@@ -11,7 +13,10 @@ import { CommentService } from './services/comment.service.js';
 
 @Module({
   imports: [
+    DatabaseModule,
     DatabaseModule.forFeature({ entities: [Comment] }),
+    AuthModule,
+    GraphQLConnectionModule,
     FileModule,
     IssueModule,
   ],

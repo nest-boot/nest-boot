@@ -7,7 +7,6 @@ import {
   Controller,
   type ExecutionContext,
   Get,
-  Global,
   Injectable,
   Module,
   type NestInterceptor,
@@ -226,7 +225,6 @@ it.each([
         .mockResolvedValue({ ...expectedPayload, exp }),
     };
 
-    @Global()
     @Module({
       providers: [{ provide: JwtService, useValue: jwt }],
       exports: [JwtService],

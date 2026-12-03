@@ -1,6 +1,7 @@
 {
   "title": "Tutorials",
   "pages": [
+    "config",
     "hash",
     "crypt",
     "database",

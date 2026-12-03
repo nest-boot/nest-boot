@@ -1,12 +1,11 @@
-import { Global, MiddlewareConsumer, Module, NestModule } from "@nestjs/common";
+import { MiddlewareConsumer, Module, NestModule } from "@nestjs/common";
 
 import { MiddlewareManager } from "./middleware.manager.js";
 
 /**
- * Global module that provides the {@link MiddlewareManager} for registering
+ * Module that provides the {@link MiddlewareManager} for registering
  * and configuring middleware with dependency ordering support.
  */
-@Global()
 @Module({
   providers: [MiddlewareManager],
   exports: [MiddlewareManager],

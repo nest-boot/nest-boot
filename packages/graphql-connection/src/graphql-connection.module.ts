@@ -1,33 +1,22 @@
-import { type DynamicModule, Global, Module } from "@nestjs/common";
+import { type DynamicModule, Module } from "@nestjs/common";
 
-import { ConnectionManager } from "./connection.manager.js";
 import {
   ASYNC_OPTIONS_TYPE,
   ConfigurableModuleClass,
 } from "./graphql-connection.module-definition.js";
+import { GraphQLConnectionCoreModule } from "./graphql-connection-core.module.js";
 
 /**
  * NestJS module that provides GraphQL connection-based pagination functionality.
  *
- * This module is global and provides the {@link ConnectionManager} service for
+ * Provides the {@link ConnectionManager} service for
  * executing paginated queries following the Relay connection specification.
- * @example Basic usage
- * ```typescript
- * import { Module } from "@nestjs/common";
- * import { GraphQLConnectionModule } from "@nest-boot/graphql-connection";
- *
- * @Module({
- *   imports: [GraphQLConnectionModule],
- * })
- * export class AppModule {}
- * ```
  * @see {@link ConnectionManager} for executing paginated queries
  * @see {@link ConnectionBuilder} for building connection types
  */
-@Global()
 @Module({
-  providers: [ConnectionManager],
-  exports: [ConnectionManager],
+  imports: [GraphQLConnectionCoreModule],
+  exports: [GraphQLConnectionCoreModule],
 })
 export class GraphQLConnectionModule extends ConfigurableModuleClass {
   /**

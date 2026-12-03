@@ -1,5 +1,8 @@
+import { AuthModule } from '@nest-boot/auth';
 import { CustomFieldModule } from '@nest-boot/custom-field';
 import { DatabaseModule } from '@nest-boot/database';
+import { GraphQLConnectionModule } from '@nest-boot/graphql-connection';
+import { ScheduleModule } from '@nest-boot/schedule';
 import { Module } from '@nestjs/common';
 
 import { FileModule } from '@/app/file/file.module.js';
@@ -15,8 +18,13 @@ import { IssueService } from './services/issue.service.js';
 
 @Module({
   imports: [
+    DatabaseModule,
     DatabaseModule.forFeature({ entities: [Issue, IssueSequence] }),
+    CustomFieldModule,
     CustomFieldModule.forFeature([Issue]),
+    AuthModule,
+    GraphQLConnectionModule,
+    ScheduleModule,
     WorkflowStateModule,
     FileModule,
   ],

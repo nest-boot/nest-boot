@@ -6,7 +6,7 @@ import { DatabaseModule } from "@nest-boot/database";
 import { GraphQLModule, GraphQLSchemaHost } from "@nest-boot/graphql";
 import { HashService } from "@nest-boot/hash";
 import { Mailer } from "@nest-boot/mailer";
-import { Global, Module } from "@nestjs/common";
+import { Module } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import type { betterAuth } from "better-auth";
 import type { GraphQLEnumType, GraphQLObjectType } from "graphql";
@@ -41,27 +41,6 @@ export async function verifyAuthBootstrap(
     emailAndPassword: { requireEmailVerification: false },
     middleware: { register: false },
   });
-  @Global()
-  @Module({
-    providers: [
-      {
-        provide: HashService,
-        useValue: {
-          hash: vi.fn(
-            async (value: string) => await Promise.resolve("hashed:" + value),
-          ),
-          verify: vi.fn(
-            async (hash: string, value: string) =>
-              await Promise.resolve(hash === "hashed:" + value),
-          ),
-        },
-      },
-      { provide: Mailer, useValue: { sendMail: vi.fn() } },
-    ],
-    exports: [HashService, Mailer],
-  })
-  class InfrastructureModule {}
-
   const optionsToken = Symbol("auth options");
   @Module({
     providers: [{ provide: optionsToken, useValue: options }],
@@ -73,7 +52,6 @@ export async function verifyAuthBootstrap(
   );
   const moduleRef = await Test.createTestingModule({
     imports: [
-      InfrastructureModule,
       DatabaseModule.forRoot({
         driver: PgliteDriver,
         dbName: "memory://",
@@ -88,7 +66,20 @@ export async function verifyAuthBootstrap(
           })
         : AuthModule.forRoot(withAuthTestFeatures(options)),
     ],
-  }).compile();
+  })
+    .overrideProvider(HashService)
+    .useValue({
+      hash: vi.fn(
+        async (value: string) => await Promise.resolve("hashed:" + value),
+      ),
+      verify: vi.fn(
+        async (hash: string, value: string) =>
+          await Promise.resolve(hash === "hashed:" + value),
+      ),
+    })
+    .overrideProvider(Mailer)
+    .useValue({ close: vi.fn(), sendMail: vi.fn() })
+    .compile();
   const orm = moduleRef.get<PgliteORM>(MikroORM);
   const app = moduleRef.createNestApplication();
   try {

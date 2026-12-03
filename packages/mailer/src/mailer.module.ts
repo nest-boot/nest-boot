@@ -1,51 +1,24 @@
-import {
-  type DynamicModule,
-  Global,
-  Inject,
-  Module,
-  type OnApplicationShutdown,
-  type Provider,
-} from "@nestjs/common";
-import { createTransport } from "nodemailer";
-import Mailer from "nodemailer/lib/mailer/index.js";
+import { type DynamicModule, Module } from "@nestjs/common";
 
-import { MailerHealthIndicator } from "./mailer.health-indicator.js";
 import {
   ASYNC_OPTIONS_TYPE,
   ConfigurableModuleClass,
-  MODULE_OPTIONS_TOKEN,
 } from "./mailer.module-definition.js";
-import type { MailerModuleOptions } from "./types/mailer-module-options.type.js";
-import { loadMailerDefaultsFromEnv } from "./utils/load-mailer-defaults-from-env.util.js";
-import { loadMailerOptionsFromEnv } from "./utils/load-mailer-options-from-env.util.js";
-
-const mailerProvider: Provider<Mailer> = {
-  provide: Mailer,
-  inject: [{ token: MODULE_OPTIONS_TOKEN, optional: true }],
-  useFactory: (options?: MailerModuleOptions) =>
-    createTransport(
-      loadMailerOptionsFromEnv(options),
-      loadMailerDefaultsFromEnv(),
-    ),
-};
+import { MailerCoreModule } from "./mailer-core.module.js";
 
 /**
- * Global email sending module powered by Nodemailer.
+ * Email sending module powered by Nodemailer.
  *
  * Import the module directly to configure SMTP from environment variables, or
  * use {@link MailerModule.forRoot} and {@link MailerModule.forRootAsync} for
  * explicit Nodemailer transport options.
  * Closes the transport when the Nest application shuts down.
  */
-@Global()
 @Module({
-  providers: [mailerProvider, MailerHealthIndicator],
-  exports: [mailerProvider, MailerHealthIndicator],
+  imports: [MailerCoreModule],
+  exports: [MailerCoreModule],
 })
-export class MailerModule
-  extends ConfigurableModuleClass
-  implements OnApplicationShutdown
-{
+export class MailerModule extends ConfigurableModuleClass {
   /**
    * Registers the MailerModule asynchronously with factory functions.
    * @param options - Async configuration options
@@ -55,18 +28,5 @@ export class MailerModule
     options: typeof ASYNC_OPTIONS_TYPE,
   ): DynamicModule {
     return super.forRootAsync(options);
-  }
-
-  /**
-   * Creates the module that owns the configured mail transport.
-   * @param mailer - Nodemailer transport provided by this module.
-   */
-  constructor(@Inject(Mailer) private readonly mailer: Mailer) {
-    super();
-  }
-
-  /** Closes the transport and releases pooled SMTP connections on shutdown. */
-  onApplicationShutdown(): void {
-    this.mailer.close();
   }
 }

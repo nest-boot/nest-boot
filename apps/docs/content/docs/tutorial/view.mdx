@@ -15,7 +15,7 @@ pnpm add @nest-boot/view liquidjs
 
 ## Static Module
 
-`ViewModule` is global. Import it once in the root module to use the defaults, then inject `Liquid` in any feature module without importing `ViewModule` again:
+Import `ViewModule` in `AppModule` to use the defaults (or configure root options at most once with `forRoot()` / `forRootAsync()`), and import `ViewModule` directly in any feature module whose providers inject `Liquid` to share the singleton instance:
 
 ```typescript
 import { ViewModule } from "@nest-boot/view";
@@ -81,13 +81,14 @@ export class AppModule {}
 Use `forRootAsync()` when options depend on another provider:
 
 ```typescript
+import { ConfigModule, ConfigService } from "@nest-boot/config";
 import { ViewModule } from "@nest-boot/view";
-import { ConfigService } from "@nestjs/config";
 import { Module } from "@nestjs/common";
 
 @Module({
   imports: [
     ViewModule.forRootAsync({
+      imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
         root: [config.getOrThrow<string>("VIEW_ROOT")],
@@ -103,10 +104,11 @@ The factory can return the options directly or return a promise.
 
 ## Rendering Templates
 
-Inject the LiquidJS `Liquid` class directly. The module exports the same configured instance to consumers:
+Import `ViewModule` and inject the LiquidJS `Liquid` class directly. The module exports the same configured instance to consumers:
 
 ```typescript
-import { Injectable } from "@nestjs/common";
+import { ViewModule } from "@nest-boot/view";
+import { Injectable, Module } from "@nestjs/common";
 import { Liquid } from "liquidjs";
 
 @Injectable()
@@ -123,6 +125,12 @@ export class EmailService {
     });
   }
 }
+
+@Module({
+  imports: [ViewModule],
+  providers: [EmailService],
+})
+export class EmailModule {}
 ```
 
 With the default `extname`, `renderFile("emails/welcome")` resolves `views/emails/welcome.liquid`. Use LiquidJS APIs such as `parseAndRender()`, `registerFilter()`, `registerTag()`, and `plugin()` for inline templates and engine customization.

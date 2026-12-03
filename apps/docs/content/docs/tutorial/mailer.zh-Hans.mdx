@@ -36,8 +36,7 @@ SMTP_PASSWORD=password
 SMTP_FROM="Example <no-reply@example.com>"
 ```
 
-只需导入一次 `MailerModule`。该模块是全局模块，功能模块无需重复导入即可注入
-`Mailer`。
+在 `AppModule` 中导入 `MailerModule`（或通过 `forRoot` / `forRootAsync` 最多配置一次根选项），并在需要注入 `Mailer` 的功能模块中直接导入 `MailerModule` 以共享同一个 transport 单例。
 
 ```typescript
 import { Module } from "@nestjs/common";
@@ -58,8 +57,8 @@ export class AppModule {}
 `MailerModule` 将配置好的 Nodemailer transport 以 `Mailer` 类令牌导出。请从 `@nest-boot/mailer` 注入该令牌：
 
 ```typescript
-import { Mailer } from "@nest-boot/mailer";
-import { Injectable } from "@nestjs/common";
+import { Mailer, MailerModule } from "@nest-boot/mailer";
+import { Injectable, Module } from "@nestjs/common";
 
 @Injectable()
 export class NotificationService {
@@ -73,6 +72,12 @@ export class NotificationService {
     });
   }
 }
+
+@Module({
+  imports: [MailerModule],
+  providers: [NotificationService],
+})
+export class NotificationModule {}
 ```
 
 ## SMTP 健康检查

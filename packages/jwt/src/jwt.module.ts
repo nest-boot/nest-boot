@@ -1,28 +1,11 @@
-import { createDynamicController } from "@nest-boot/common";
-import { DatabaseModule } from "@nest-boot/database";
-import { Global, Module } from "@nestjs/common";
+import { Module } from "@nestjs/common";
 
-import { JwksController } from "./controllers/jwks.controller.js";
-import { Jwk } from "./entities/jwk.entity.js";
-import type { JwtModuleOptions } from "./interfaces/jwt-module-options.interface.js";
-import {
-  ConfigurableModuleClass,
-  MODULE_OPTIONS_TOKEN,
-} from "./jwt.module-definition.js";
-import { JwtService } from "./services/jwt.service.js";
-import { resolveJwksOptions } from "./utils/resolve-jwks-options.util.js";
-
-const jwksController = createDynamicController(JwksController, {
-  inject: [{ token: MODULE_OPTIONS_TOKEN, optional: true }],
-  useFactory: (options?: JwtModuleOptions) => resolveJwksOptions(options?.jwks),
-});
+import { ConfigurableModuleClass } from "./jwt.module-definition.js";
+import { JwtCoreModule } from "./jwt-core.module.js";
 
 /** Signs and verifies application JWTs using database-backed signing keys. */
-@Global()
 @Module({
-  imports: [DatabaseModule.forFeature({ entities: [Jwk] })],
-  controllers: [jwksController.controller],
-  providers: [JwtService, jwksController.provider],
-  exports: [JwtService],
+  imports: [JwtCoreModule],
+  exports: [JwtCoreModule],
 })
 export class JwtModule extends ConfigurableModuleClass {}
