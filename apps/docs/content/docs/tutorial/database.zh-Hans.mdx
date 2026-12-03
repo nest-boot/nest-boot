@@ -74,7 +74,7 @@ import { PostgreSqlDriver } from "@mikro-orm/postgresql";
 @Module({
   imports: [
     DatabaseModule.forRootAsync({
-      driverHint: PostgreSqlDriver,
+      driver: PostgreSqlDriver,
       useFactory: async () => ({
         ...(await getDatabaseConfig()),
         debug: true,

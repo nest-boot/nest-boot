@@ -57,7 +57,7 @@ describe("native RLS with PGlite", () => {
     module = await Test.createTestingModule({
       imports: [
         DatabaseModule.forRootAsync({
-          driverHint: PgliteDriver,
+          driver: PgliteDriver,
           useFactory: () => ({
             driver: PgliteDriver,
             dbName: "memory://",

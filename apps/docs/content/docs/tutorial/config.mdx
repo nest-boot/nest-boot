@@ -65,11 +65,7 @@ export class AppModule {}
 Use `registerAs()` and `ConfigModule.forFeature()` to register typed configuration slices per feature module. `ConfigModule.forFeature()` imports `ConfigModule` internally, loads environment files before evaluating the factory, and exports both `ConfigService` and the namespace token:
 
 ```typescript
-import {
-  ConfigModule,
-  type ConfigType,
-  registerAs,
-} from "@nest-boot/config";
+import { ConfigModule, type ConfigType, registerAs } from "@nest-boot/config";
 import { Inject, Injectable, Module } from "@nestjs/common";
 
 export const billingConfig = registerAs("billing", () => ({
@@ -89,4 +85,27 @@ export class BillingService {
   providers: [BillingService],
 })
 export class BillingModule {}
+```
+
+## Conditional Module Registration
+
+Use `ConditionalModule.registerWhen()` from `@nest-boot/common` to conditionally mount self-contained modules (such as metrics, health checks, or background workers) based on `ConfigService` or any static provider:
+
+```typescript
+import { ConditionalModule } from "@nest-boot/common";
+import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { MetricsModule } from "@nest-boot/metrics";
+import { Module } from "@nestjs/common";
+
+@Module({
+  imports: [
+    ConditionalModule.registerWhen(() => MetricsModule, {
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) =>
+        configService.get("METRICS_ENABLED") === "true",
+    }),
+  ],
+})
+export class AppModule {}
 ```

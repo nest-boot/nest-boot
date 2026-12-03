@@ -39,7 +39,7 @@ export class EmailQueue extends BaseQueue {
 export type EmailData = z.input<EmailQueue["jobSchemas"]["send"]["data"]>;
 ```
 
-Import `QueueModule` once in `AppModule` so `QueueManager` discovers all singleton `BaseQueue` and `BaseProcessor` providers across the application. Feature modules that only define or export a `BaseQueue` subclass or `BaseProcessor` do not need to import `QueueModule` themselves; import `QueueModule` directly in any module whose providers inject `QueueManager` or `QueueHealthIndicator`. Redis queue operation does not require database, GraphQL, auth or schedule modules.
+Import `QueueModule` (or configure root defaults once in `AppModule` via `QueueModule.forRoot(options)` / `QueueModule.forRootAsync(options)`) in modules that declare `BaseQueue` subclasses or inject `QueueManager` / `QueueHealthIndicator`. `QueueModule` resolves `REDIS_URL` and `QUEUE_PREFIX` through `ConfigService` into `QueueModuleOptions`, while per-queue `super(options)` settings override root defaults. Redis queue operation does not require database, GraphQL, auth or schedule modules.
 
 ```ts
 import { QueueModule } from "@nest-boot/queue";
@@ -56,13 +56,14 @@ export class EmailService {
 }
 
 @Module({
+  imports: [QueueModule],
   providers: [EmailQueue, EmailService],
   exports: [EmailQueue],
 })
 export class EmailModule {}
 
 @Module({
-  imports: [QueueModule, EmailModule],
+  imports: [EmailModule],
 })
 export class AppModule {}
 ```

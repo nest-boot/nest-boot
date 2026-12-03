@@ -14,11 +14,13 @@ import { loadDefaultConfig } from "./load-default-config.util.js";
  * explicit root options, and registered feature entities/discovery hooks.
  * @param options - Explicit database module options (defaults to `{}`).
  * @param registry - Feature registry collecting `forFeature` and `forFeatureAsync` entries.
+ * @param asyncDriver - Optional top-level `driver` from `DatabaseModule.forRootAsync` used as fallback when no driver is resolved.
  * @returns Resolved MikroORM options object.
  */
 export async function resolveDatabaseOptions(
   options: DatabaseModuleOptions,
   registry: DatabaseFeatureRegistry,
+  asyncDriver?: DatabaseModuleOptions["driver"],
 ): Promise<MikroOrmModuleOptions> {
   const ormOptions = { ...options };
   delete ormOptions.session;
@@ -38,6 +40,7 @@ export async function resolveDatabaseOptions(
     logger: (msg: string) => {
       logger.log(msg);
     },
+    ...(asyncDriver ? { driver: asyncDriver } : {}),
     ...envOptions,
     ...ormOptions,
     extensions: [

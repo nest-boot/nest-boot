@@ -18,19 +18,6 @@ export class ScheduleQueue extends BaseQueue {
   constructor(@Inject(MODULE_OPTIONS_TOKEN) options: ScheduleModuleOptions) {
     const queueOptions = { ...options };
     delete queueOptions.concurrency;
-    const schedulePrefix = process.env.SCHEDULE_QUEUE_PREFIX?.trim();
-    const queuePrefix = process.env.QUEUE_PREFIX?.trim();
-    const prefix =
-      queueOptions.prefix ??
-      (schedulePrefix !== undefined && schedulePrefix !== ""
-        ? schedulePrefix
-        : undefined) ??
-      (queuePrefix !== undefined && queuePrefix !== ""
-        ? queuePrefix
-        : undefined);
-    if (prefix !== undefined) {
-      queueOptions.prefix = prefix;
-    }
     super(queueOptions);
   }
 }

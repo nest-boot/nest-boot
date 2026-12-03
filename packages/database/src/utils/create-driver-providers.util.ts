@@ -5,7 +5,7 @@ import type { DatabaseModuleOptions } from "../types/database-module-options.typ
 
 /**
  * Builds alias providers for driver-specific `MikroORM` and `EntityManager` tokens
- * when `driver` or `driverHint` is supplied to `DatabaseModule.forRoot` / `forRootAsync`.
+ * when `driver` is supplied to `DatabaseModule.forRoot` / `forRootAsync`.
  * @param driver - MikroORM database driver constructor, when specified.
  * @returns Driver-specific alias providers and exported tokens.
  */

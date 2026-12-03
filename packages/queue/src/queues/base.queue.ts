@@ -1,4 +1,4 @@
-import type { OnApplicationShutdown } from "@nestjs/common";
+import { Inject, type OnApplicationShutdown, Optional } from "@nestjs/common";
 import {
   type JobType,
   Queue as BullmqQueue,
@@ -9,40 +9,77 @@ import {
 import { ZodObject } from "zod";
 
 import type { JobSchema } from "../interfaces/job-schema.interface.js";
-import { QUEUE_EVENTS_REF } from "../queue.constants.js";
+import { QUEUE_EVENTS_REF, QUEUE_OPTIONS_BINDER } from "../queue.constants.js";
 import type { Job } from "../types/job.type.js";
 import type { JobSchemas } from "../types/job-schemas.type.js";
 import type { QueueAddArgs } from "../types/queue-add-args.type.js";
 import type { QueueBulkJob } from "../types/queue-bulk-job.type.js";
+import type { QueueModuleOptions } from "../types/queue-module-options.type.js";
 import type { QueueOptions } from "../types/queue-options.type.js";
 import type { QueueSchedulerArgs } from "../types/queue-scheduler-args.type.js";
 import { assertUniqueProcessMethods } from "../utils/assert-unique-process-methods.util.js";
 import { getQueueName } from "../utils/get-queue-name.util.js";
-import { getRedisConfig } from "../utils/get-redis-config.util.js";
 
 /** Redis queue with inferred job contracts, constructor options and managed shutdown. */
 export abstract class BaseQueue
   extends BullmqQueue
   implements OnApplicationShutdown
 {
+  private static readonly pendingModuleOptions = new WeakMap<
+    abstract new (...args: never[]) => unknown,
+    QueueModuleOptions[]
+  >();
+
+  /**
+   * Queues resolved root module options for the next instantiation of `target`.
+   * @param target - Concrete queue constructor being instantiated.
+   * @param moduleOptions - Resolved `QueueModuleOptions` from `QueueCoreModule`.
+   * @internal
+   */
+  static [QUEUE_OPTIONS_BINDER](
+    target: abstract new (...args: never[]) => unknown,
+    moduleOptions: QueueModuleOptions,
+  ): void {
+    const pending = BaseQueue.pendingModuleOptions.get(target);
+    if (pending) {
+      pending.push(moduleOptions);
+    } else {
+      BaseQueue.pendingModuleOptions.set(target, [moduleOptions]);
+    }
+  }
+
   readonly jobSchemas?: JobSchemas;
   /** @internal */
   [QUEUE_EVENTS_REF]?: BullmqQueueEvents;
 
+  /** @internal */
+  @Optional()
+  @Inject(QUEUE_OPTIONS_BINDER)
+  protected readonly [QUEUE_OPTIONS_BINDER]?: true;
+
   /**
-   * Creates a named queue; connection defaults to REDIS_URL.
-   * @param options - Redis settings and default job options.
+   * Creates a named queue inheriting defaults from `QueueModuleOptions`.
+   * @param options - Per-queue Redis settings and default job options.
    */
   constructor(options: QueueOptions = {}) {
     const name = getQueueName(new.target);
-    const envPrefix = process.env.QUEUE_PREFIX?.trim();
-    const prefix =
-      options.prefix ??
-      (envPrefix !== undefined && envPrefix !== "" ? envPrefix : undefined);
+    const pending = BaseQueue.pendingModuleOptions.get(new.target);
+    const moduleOptions = pending?.shift();
+    if (pending?.length === 0) {
+      BaseQueue.pendingModuleOptions.delete(new.target);
+    }
+    const defaultJobOptions =
+      moduleOptions?.defaultJobOptions || options.defaultJobOptions
+        ? {
+            ...moduleOptions?.defaultJobOptions,
+            ...options.defaultJobOptions,
+          }
+        : undefined;
     super(name, {
+      ...moduleOptions,
       ...options,
-      ...(prefix !== undefined ? { prefix } : {}),
-      connection: options.connection ?? getRedisConfig(),
+      ...(defaultJobOptions !== undefined ? { defaultJobOptions } : {}),
+      connection: options.connection ?? moduleOptions?.connection ?? {},
     });
   }
 

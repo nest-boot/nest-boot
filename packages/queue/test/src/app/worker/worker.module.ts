@@ -1,3 +1,4 @@
+import { QueueModule } from "@nest-boot/queue";
 import { Module } from "@nestjs/common";
 
 import { EmailsProcessor } from "./emails.processor.js";
@@ -7,6 +8,7 @@ import { ReportsProcessor } from "./reports.processor.js";
 import { ReportsQueue } from "./reports.queue.js";
 
 @Module({
+  imports: [QueueModule],
   providers: [
     ReportsQueue,
     EmailsQueue,

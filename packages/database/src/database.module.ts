@@ -1,7 +1,10 @@
 import { MikroOrmModule as BaseDatabaseModule } from "@mikro-orm/nestjs";
 import { type DynamicModule, Inject, Module, Optional } from "@nestjs/common";
 
-import { DATABASE_FEATURE_REGISTRATION } from "./database.constants.js";
+import {
+  DATABASE_ASYNC_DRIVER,
+  DATABASE_FEATURE_REGISTRATION,
+} from "./database.constants.js";
 import {
   ASYNC_OPTIONS_TYPE,
   ConfigurableModuleClass,
@@ -12,6 +15,7 @@ import { DatabaseFeatureHostModule } from "./database-feature-host.module.js";
 import type { DatabaseFeatureRegistration } from "./interfaces/database-feature-registration.interface.js";
 import type { DatabaseModuleFeatureAsyncOptions } from "./interfaces/database-module-feature-async-options.interface.js";
 import type { DatabaseModuleFeatureOptions } from "./interfaces/database-module-feature-options.interface.js";
+import type { DatabaseModuleOptions } from "./types/database-module-options.type.js";
 import { createRepositoryProviders } from "./utils/create-repository-providers.util.js";
 import { registerDriverProviders } from "./utils/register-driver-providers.util.js";
 
@@ -55,16 +59,32 @@ export class DatabaseModule extends ConfigurableModuleClass {
    * @returns Dynamic module configuration
    */
   static override forRootAsync(
-    options: typeof ASYNC_OPTIONS_TYPE,
+    options: typeof ASYNC_OPTIONS_TYPE & {
+      driver?: DatabaseModuleOptions["driver"];
+    },
   ): DynamicModule {
-    const dynamicModule = super.forRootAsync(options);
-    const driverProviders = registerDriverProviders(
-      DatabaseCoreModule,
-      options.driverHint,
-    );
+    const { driver, ...asyncOptions } = options;
+    const dynamicModule = super.forRootAsync(asyncOptions);
+    const driverProviders = registerDriverProviders(DatabaseCoreModule, driver);
+    const hostModule = dynamicModule.imports?.[0] as DynamicModule | undefined;
 
     return {
       ...dynamicModule,
+      ...(driver && hostModule
+        ? {
+            imports: [
+              {
+                ...hostModule,
+                providers: [
+                  ...(hostModule.providers ?? []),
+                  { provide: DATABASE_ASYNC_DRIVER, useValue: driver },
+                ],
+                exports: [...(hostModule.exports ?? []), DATABASE_ASYNC_DRIVER],
+              },
+              ...(dynamicModule.imports?.slice(1) ?? []),
+            ],
+          }
+        : {}),
       providers: [
         ...(dynamicModule.providers ?? []),
         ...driverProviders.providers,

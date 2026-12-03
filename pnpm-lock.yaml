@@ -2318,6 +2318,9 @@ importers:
 
   packages/queue:
     dependencies:
+      '@nest-boot/common':
+        specifier: workspace:^
+        version: link:../common
       '@nest-boot/config':
         specifier: workspace:^
         version: link:../config

@@ -1,16 +1,11 @@
-import { ConfigModule } from "@nest-boot/config";
-import { RequestContextModule } from "@nest-boot/request-context";
 import { Module } from "@nestjs/common";
-import { DiscoveryModule } from "@nestjs/core";
 
-import { QueueStartCommand } from "./commands/queue-start.command.js";
-import { QueueHealthIndicator } from "./queue.health-indicator.js";
-import { QueueManager } from "./queue.manager.js";
+import { ConfigurableModuleClass } from "./queue.module-definition.js";
+import { QueueCoreModule } from "./queue-core.module.js";
 
 /** Redis queues, event readers and explicitly started Workers. */
 @Module({
-  imports: [ConfigModule, DiscoveryModule, RequestContextModule],
-  providers: [QueueManager, QueueHealthIndicator, QueueStartCommand],
-  exports: [QueueManager, QueueHealthIndicator],
+  imports: [QueueCoreModule],
+  exports: [QueueCoreModule],
 })
-export class QueueModule {}
+export class QueueModule extends ConfigurableModuleClass {}

@@ -65,11 +65,7 @@ export class AppModule {}
 使用 `registerAs()` 与 `ConfigModule.forFeature()` 在功能模块中按需注册类型化配置。`ConfigModule.forFeature()` 内部会自动导入 `ConfigModule`，在加载环境变量文件后再执行工厂函数，并同时导出 `ConfigService` 与命名空间 Token：
 
 ```typescript
-import {
-  ConfigModule,
-  type ConfigType,
-  registerAs,
-} from "@nest-boot/config";
+import { ConfigModule, type ConfigType, registerAs } from "@nest-boot/config";
 import { Inject, Injectable, Module } from "@nestjs/common";
 
 export const billingConfig = registerAs("billing", () => ({
@@ -89,4 +85,27 @@ export class BillingService {
   providers: [BillingService],
 })
 export class BillingModule {}
+```
+
+## 条件注册模块
+
+通过 `@nest-boot/common` 的 `ConditionalModule.registerWhen()`，可以基于 `ConfigService` 或任意静态 Provider 按条件挂载自包含模块（例如监控指标、健康检查或后台任务模块）：
+
+```typescript
+import { ConditionalModule } from "@nest-boot/common";
+import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { MetricsModule } from "@nest-boot/metrics";
+import { Module } from "@nestjs/common";
+
+@Module({
+  imports: [
+    ConditionalModule.registerWhen(() => MetricsModule, {
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) =>
+        configService.get("METRICS_ENABLED") === "true",
+    }),
+  ],
+})
+export class AppModule {}
 ```

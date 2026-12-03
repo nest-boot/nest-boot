@@ -5,7 +5,7 @@ import { createSessionContext } from '@/app/common/utils/create-session-context.
 import { WorkspaceStatesSubscriber } from '@/app/workflow-state/subscribers/workspace-states-subscriber.js';
 
 export const DatabaseDynamicModule = DatabaseModule.forRootAsync({
-  driverHint: PostgreSqlDriver,
+  driver: PostgreSqlDriver,
   useFactory: () => ({
     // Feature modules register their entities through DatabaseModule.forFeature.
     entities: [],

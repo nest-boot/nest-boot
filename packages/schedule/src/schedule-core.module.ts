@@ -24,7 +24,27 @@ import { ScheduleRegistry } from "./schedule.registry.js";
         { token: BASE_MODULE_OPTIONS_TOKEN, optional: true },
         ConfigService,
       ],
-      useFactory: (options?: ScheduleModuleOptions) => options ?? {},
+      useFactory: (
+        options: ScheduleModuleOptions | undefined,
+        configService: ConfigService,
+      ): ScheduleModuleOptions => {
+        const schedulePrefix = configService
+          .get<string>("SCHEDULE_QUEUE_PREFIX")
+          ?.trim();
+        const queuePrefix = configService.get<string>("QUEUE_PREFIX")?.trim();
+        const prefix =
+          options?.prefix ??
+          (schedulePrefix !== undefined && schedulePrefix !== ""
+            ? schedulePrefix
+            : undefined) ??
+          (queuePrefix !== undefined && queuePrefix !== ""
+            ? queuePrefix
+            : undefined);
+        return {
+          ...options,
+          ...(prefix !== undefined ? { prefix } : {}),
+        };
+      },
     },
   ],
   exports: [MODULE_OPTIONS_TOKEN],

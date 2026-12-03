@@ -1,6 +1,7 @@
 import type { Provider, Type } from "@nestjs/common";
 import { MODULE_METADATA } from "@nestjs/common/constants.js";
 
+import { INITIAL_CORE_METADATA } from "../database.constants.js";
 import type { DatabaseModuleOptions } from "../types/database-module-options.type.js";
 import { createDriverProviders } from "./create-driver-providers.util.js";
 
@@ -28,6 +29,13 @@ export function registerDriverProviders(
     MODULE_METADATA.EXPORTS,
     coreModule,
   ) ?? []) as unknown[];
+
+  if (!INITIAL_CORE_METADATA.has(coreModule)) {
+    INITIAL_CORE_METADATA.set(coreModule, {
+      providers: [...currentProviders],
+      exports: [...currentExports],
+    });
+  }
 
   const existingTokens = new Set<unknown>(
     currentProviders.map((provider) =>

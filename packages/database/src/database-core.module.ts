@@ -5,10 +5,6 @@ import {
   MikroOrmModule as BaseDatabaseModule,
   type MikroOrmModuleOptions,
 } from "@mikro-orm/nestjs";
-import {
-  EntityManager as SqlEntityManager,
-  MikroORM as SqlMikroORM,
-} from "@mikro-orm/sql";
 import { ConfigModule, ConfigService } from "@nest-boot/config";
 import {
   RequestContext,
@@ -23,11 +19,15 @@ import {
 import { DiscoveryModule } from "@nestjs/core";
 
 import { databaseCommands } from "./commands/index.js";
-import { MODULE_OPTIONS_TOKEN } from "./database.constants.js";
+import {
+  DATABASE_ASYNC_DRIVER,
+  MODULE_OPTIONS_TOKEN,
+} from "./database.constants.js";
 import { DatabaseHealthIndicator } from "./database.health-indicator.js";
 import { BASE_MODULE_OPTIONS_TOKEN } from "./database.module-definition.js";
 import { DatabaseFeatureRegistry } from "./database-feature.registry.js";
 import type { DatabaseModuleOptions } from "./types/database-module-options.type.js";
+import { resetDriverProviders } from "./utils/reset-driver-providers.util.js";
 import { resolveDatabaseOptions } from "./utils/resolve-database-options.util.js";
 
 /** Internal singleton core module owning the MikroORM connection and request context fork. */
@@ -44,8 +44,18 @@ import { resolveDatabaseOptions } from "./utils/resolve-database-options.util.js
     },
     {
       provide: MIKRO_ORM_MODULE_OPTIONS,
-      inject: [MODULE_OPTIONS_TOKEN, DatabaseFeatureRegistry, ConfigService],
-      useFactory: resolveDatabaseOptions,
+      inject: [
+        MODULE_OPTIONS_TOKEN,
+        DatabaseFeatureRegistry,
+        ConfigService,
+        { token: DATABASE_ASYNC_DRIVER, optional: true },
+      ],
+      useFactory: (
+        options: DatabaseModuleOptions,
+        registry: DatabaseFeatureRegistry,
+        _configService: ConfigService,
+        asyncDriver?: DatabaseModuleOptions["driver"],
+      ) => resolveDatabaseOptions(options, registry, asyncDriver),
     },
     {
       provide: MikroORM,
@@ -66,24 +76,12 @@ import { resolveDatabaseOptions } from "./utils/resolve-database-options.util.js
       inject: [MikroORM],
       useFactory: (orm: MikroORM) => orm.em,
     },
-    {
-      provide: SqlMikroORM,
-      inject: [MikroORM],
-      useFactory: (orm: MikroORM) => orm,
-    },
-    {
-      provide: SqlEntityManager,
-      inject: [EntityManager],
-      useFactory: (em: EntityManager) => em,
-    },
   ],
   exports: [
     MODULE_OPTIONS_TOKEN,
     MIKRO_ORM_MODULE_OPTIONS,
     MikroORM,
     EntityManager,
-    SqlMikroORM,
-    SqlEntityManager,
     DatabaseHealthIndicator,
     DatabaseFeatureRegistry,
   ],
@@ -120,5 +118,6 @@ export class DatabaseCoreModule implements OnModuleInit, OnApplicationShutdown {
     await this.orm.close();
     BaseDatabaseModule.clearStorage();
     CONTEXT_NAMES.length = 0;
+    resetDriverProviders(DatabaseCoreModule);
   }
 }

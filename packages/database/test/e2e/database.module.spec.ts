@@ -110,7 +110,7 @@ describe("DatabaseModule driver integration", () => {
     const moduleRef = await Test.createTestingModule({
       imports: [
         DatabaseModule.forRootAsync({
-          driverHint: PgliteDriver,
+          driver: PgliteDriver,
           useFactory: async () => {
             await Promise.resolve();
             return {
@@ -134,6 +134,45 @@ describe("DatabaseModule driver integration", () => {
       );
     } finally {
       await moduleRef.close();
+    }
+  });
+
+  it("uses top-level driver as the runtime fallback in forRootAsync when useFactory omits driver", async () => {
+    const previousDatabaseUrl = process.env.DATABASE_URL;
+    delete process.env.DATABASE_URL;
+
+    let moduleRef:
+      | Awaited<
+          ReturnType<ReturnType<typeof Test.createTestingModule>["compile"]>
+        >
+      | undefined;
+
+    try {
+      moduleRef = await Test.createTestingModule({
+        imports: [
+          DatabaseModule.forRootAsync({
+            driver: PgliteDriver,
+            useFactory: async () => {
+              await Promise.resolve();
+              return {
+                dbName: "memory://",
+                entities: [TestEntity],
+              };
+            },
+          }),
+        ],
+      }).compile();
+
+      await moduleRef.init();
+      const orm = moduleRef.get(MikroORM);
+      expect(moduleRef.get(PgliteEntityManager)).toBe(orm.em);
+    } finally {
+      if (previousDatabaseUrl === undefined) {
+        delete process.env.DATABASE_URL;
+      } else {
+        process.env.DATABASE_URL = previousDatabaseUrl;
+      }
+      await moduleRef?.close();
     }
   });
 

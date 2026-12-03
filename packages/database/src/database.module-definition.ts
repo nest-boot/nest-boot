@@ -9,7 +9,4 @@ export const {
   ASYNC_OPTIONS_TYPE,
 } = new ConfigurableModuleBuilder<DatabaseModuleOptions>()
   .setClassMethodName("forRoot")
-  .setExtras<{
-    driverHint?: DatabaseModuleOptions["driver"];
-  }>({ driverHint: undefined })
   .build();

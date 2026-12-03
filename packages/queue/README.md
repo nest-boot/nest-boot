@@ -42,11 +42,11 @@ export class EmailModule {}
 ```
 
 `@Queue()` removes the trailing `Queue` and converts the class name to kebab-case;
-`EmailQueue` becomes `email`. Use `@Queue("name")` to choose a static name. Pass
-Redis connection settings and default job options to `super(options)`. Explicit
-`connection` options override `REDIS_URL`, and `options.prefix` defaults to
-`QUEUE_PREFIX` when set (otherwise BullMQ's default `"bull"` prefix). Worker settings belong in the
-Processor constructor, for example `super({ concurrency: 5 })`.
+`EmailQueue` becomes `email`. Use `@Queue("name")` to choose a static name.
+`QueueModule` resolves default `REDIS_URL` and `QUEUE_PREFIX` through `ConfigService`
+into `QueueModuleOptions` (and supports root overrides via `QueueModule.forRoot(options)` /
+`QueueModule.forRootAsync(options)`), while per-queue `super(options)` overrides root defaults.
+Worker settings belong in the Processor constructor, for example `super({ concurrency: 5 })`.
 
 Keep providers singleton and queue names unique. Export and reuse the same queue
 provider across modules. Each handler gets an independent `RequestContext`; do

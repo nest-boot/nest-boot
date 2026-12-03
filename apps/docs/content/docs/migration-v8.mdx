@@ -109,7 +109,9 @@ Queue job contracts now live in `readonly jobSchemas`, replacing BaseQueue's Dat
   at most once in `AppModule` via `forRoot(options)` / `forRootAsync(options)` (or import the
   module class directly for defaults), and import the module class directly in each feature
   module that injects its providers to share the singleton instance. Replace `@nestjs/config`
-  imports with `@nest-boot/config` (`ConfigModule`, `ConfigService`, `registerAs`).
+  imports with `@nest-boot/config` (`ConfigModule`, `ConfigService`, `registerAs`), replace
+  `ConditionalModule.registerWhen()` with `ConditionalModule` from `@nest-boot/common`, and
+  rename `driverHint` to `driver` in `DatabaseModule.forRootAsync()`.
 - Upgrade `nodemailer` to `^10.0.16` when using `@nest-boot/mailer`.
   Nodemailer now includes TypeScript declarations; remove `@types/nodemailer`.
 - Replace Apollo Playground configuration with `graphiql`.
