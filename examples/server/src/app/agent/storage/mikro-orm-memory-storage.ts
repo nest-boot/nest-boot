@@ -20,9 +20,9 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
-import { AgentConversation } from '../entities/agent-conversation.entity.js';
+import type { AgentConversation } from '../entities/agent-conversation.entity.js';
 import type { AgentMemory } from '../entities/agent-memory.entity.js';
-import { AgentMessage } from '../entities/agent-message.entity.js';
+import type { AgentMessage } from '../entities/agent-message.entity.js';
 import { AgentConversationRepository } from '../repositories/agent-conversation.repository.js';
 import { AgentMemoryRepository } from '../repositories/agent-memory.repository.js';
 import { AgentMessageRepository } from '../repositories/agent-message.repository.js';
@@ -83,14 +83,14 @@ export class MikroORMMemoryStorage extends MemoryStorage {
 
   override async saveThread({ thread }: { thread: StorageThreadType }) {
     const scope = await this.scope(thread.resourceId);
-    return await this.em.transactional(async (em) => {
+    return await this.em.transactional(async () => {
       const existing = await this.agentConversationRepository.findOne(
         { ...scope, id: thread.id },
         { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
       );
       const saved =
         existing ??
-        em.create(AgentConversation, {
+        this.agentConversationRepository.create({
           ...scope,
           id: thread.id,
           createdAt: thread.createdAt,
@@ -235,7 +235,7 @@ export class MikroORMMemoryStorage extends MemoryStorage {
 
   override async saveMessages({ messages }: { messages: MastraDBMessage[] }) {
     const scope = await this.scope();
-    return await this.em.transactional(async (em) => {
+    return await this.em.transactional(async () => {
       const grouped = new Map<string, MastraDBMessage[]>();
       for (const message of messages) {
         this.assertResourceId(scope.resourceId, message.resourceId);
@@ -266,7 +266,7 @@ export class MikroORMMemoryStorage extends MemoryStorage {
         for (const { id, createdAt, content, role, type } of batch) {
           const row =
             byId.get(id) ??
-            em.create(AgentMessage, {
+            this.agentMessageRepository.create({
               id,
               workspace: conversation.workspace,
               conversation,

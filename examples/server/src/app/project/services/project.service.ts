@@ -94,7 +94,7 @@ export class ProjectService {
     return await this.em.transactional(async (em) => {
       const actor = getAuditActor(this.authContext);
       const { customFields, ...fields } = input;
-      const project = em.create(Project, {
+      const project = this.projectRepository.create({
         ...fields,
         workspace: workspaceId,
         createdBy: actor,
@@ -138,7 +138,7 @@ export class ProjectService {
               customFields,
             );
           }
-          return em.assign(
+          return this.projectRepository.assign(
             project,
             {
               ...fields,

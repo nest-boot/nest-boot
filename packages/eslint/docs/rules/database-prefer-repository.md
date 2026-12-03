@@ -1,6 +1,6 @@
 # nest-boot/database-prefer-repository
 
-📝 Disallow direct EntityManager queries on entities that have a @Repository class.
+📝 Disallow calling EntityManager methods directly for entities that have a @Repository class when the repository provides the method.
 
 💼 This rule is enabled in the ✅ `recommended` config.
 
@@ -8,7 +8,7 @@
 
 <!-- end auto-generated rule header -->
 
-当实体已经定义了 `@Repository(Entity)` 仓储类时，禁止在服务或工具中通过 `EntityManager` 直接调用 `find`、`findOne`、`count`、`insert`、`upsert`、`nativeDelete`、`createQueryBuilder` 等查询/写入方法，应注入对应仓储类（或调用所属域 Service）；未单独定义仓储类的实体仍可直接使用 `EntityManager`，`*.repository.ts`、仓储类内部与测试文件也会跳过检查。
+当实体已经定义了 `@Repository(Entity)` 仓储类时，禁止在服务或工具中通过 `EntityManager` 直接调用仓储层已提供的方法（包括 `find*`、`count*`、`create`、`assign`、`getReference`、`populate`、`canPopulate`、`map`、`merge`、`insert*`、`upsert*`、`nativeUpdate`、`nativeDelete`、`createQueryBuilder`、`qb`），应注入对应仓储类（或调用所属域 Service）；`persist`、`remove`、`flush`、`transactional` 等仅存在于 `EntityManager` 的工作单元方法仍直接通过 `EntityManager` 调用；未单独定义仓储类的实体、`*.repository.ts`、仓储类与 `EventSubscriber` 实现类内部及测试文件也会跳过检查。
 
 ## Examples
 
@@ -32,6 +32,12 @@ export class UserService {
 
   findById(id: string) {
     return this.em.findOne(User, { id });
+  }
+
+  createUser(id: string) {
+    const user = this.em.create(User, { id });
+    this.em.persist(user);
+    return user;
   }
 }
 ```
@@ -64,6 +70,12 @@ export class UserService {
 
   findById(id: string) {
     return this.userRepository.findOne({ id });
+  }
+
+  createUser(id: string) {
+    const user = this.userRepository.create({ id });
+    this.em.persist(user);
+    return user;
   }
 
   recordAudit(log: AuditLog) {

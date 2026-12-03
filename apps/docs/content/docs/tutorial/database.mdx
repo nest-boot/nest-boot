@@ -276,12 +276,15 @@ To keep injection uniform across services, `@nest-boot/eslint` enforces
 `EntityRepository` subclasses matching `${Entity}Repository` without `@Injectable()` or
 `@Entity({ repository })`), `nest-boot/database-repository-registration` (disallowing
 repository classes in `@Module({ providers })` or duplicate `entities` alongside
-`repositories`), and `nest-boot/database-prefer-repository` (requiring services to query
-repository-backed entities through their `@Repository(Entity)` or domain service rather than
-`em.find*` / `em.createQueryBuilder` directly), while application and library structure
-presets require concrete entities in `*.entity.ts` to extend `BaseEntity`, forbid domain
-modules from exporting `*Repository` providers, and route entrypoints through services rather
-than importing repositories directly.
+`repositories`), and `nest-boot/database-prefer-repository` (requiring services to call methods provided by
+`@Repository(Entity)`—including `find*`, `count*`, `create`, `assign`, `getReference`,
+`populate`, `canPopulate`, `map`, `merge`, `insert*`, `upsert*`, `nativeUpdate`,
+`nativeDelete`, `createQueryBuilder`, and `qb`—through the repository or owning domain service
+rather than `EntityManager` directly, while keeping `EntityManager`-only unit-of-work methods
+such as `persist`, `remove`, `flush`, and `transactional`), while application and library
+structure presets require concrete entities in `*.entity.ts` to extend `BaseEntity`, forbid
+domain modules from exporting `*Repository` providers, and route entrypoints through services
+rather than importing repositories directly.
 
 ### Additional & Overridden Methods
 

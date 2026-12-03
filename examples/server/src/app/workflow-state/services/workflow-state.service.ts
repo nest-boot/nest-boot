@@ -67,7 +67,7 @@ export class WorkflowStateService {
         states,
         nextCategory === -1 ? states.length : nextCategory,
       );
-      const state = em.create(WorkflowState, {
+      const state = this.workflowStateRepository.create({
         ...input,
         workspace: workspaceId,
         position,
@@ -82,7 +82,7 @@ export class WorkflowStateService {
     id: string,
     input: UpdateWorkflowStateInput,
   ): Promise<WorkflowState> {
-    return await this.editWorkflow(workspace, (em, states) => {
+    return await this.editWorkflow(workspace, (_em, states) => {
       const state = states.find((item) => item.id === id);
       if (!state) {
         throw new NotFoundException('Workflow state not found');
@@ -93,7 +93,9 @@ export class WorkflowStateService {
           input.name,
         );
       }
-      return em.assign(state, input, { ignoreUndefined: true });
+      return this.workflowStateRepository.assign(state, input, {
+        ignoreUndefined: true,
+      });
     });
   }
 

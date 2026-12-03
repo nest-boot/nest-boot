@@ -215,7 +215,7 @@ export class IssueService {
         );
         const position = generateInitialIssuePosition(first?.position);
         const actor = getAuditActor(this.authContext);
-        const issue = em.create(Issue, {
+        const issue = this.issueRepository.create({
           createdBy: actor,
           lastModifiedAt: new Date(),
           lastModifiedBy: actor,
@@ -305,7 +305,7 @@ export class IssueService {
                   fileIds: description === null ? [] : undefined,
                 }
               : await this.fileMarkdownService.persist(description);
-          em.assign(
+          this.issueRepository.assign(
             issue,
             {
               ...fields,

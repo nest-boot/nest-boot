@@ -96,7 +96,7 @@ export class AgentSkillService {
     return await this.save((em) => {
       const member = this.resolveMember(currentWorkspace, shared);
       const actor = getAuditActor(this.authContext);
-      const skill = em.create(AgentSkill, {
+      const skill = this.agentSkillRepository.create({
         ...fields,
         member,
         workspace: currentWorkspace,
@@ -118,12 +118,12 @@ export class AgentSkillService {
     authorize('update', AgentSkill);
     const { shared, ...fields } = input;
 
-    return await this.save(async (em) => {
+    return await this.save(async () => {
       const skill = await this.findForWrite(currentWorkspace.id, id);
       if (!skill.member) {
         authorize('update', currentWorkspace);
       }
-      return em.assign(skill, {
+      return this.agentSkillRepository.assign(skill, {
         ...fields,
         member:
           shared === undefined

@@ -5,8 +5,8 @@ import { RuleTester } from "@typescript-eslint/rule-tester";
 import rule from "./database-prefer-repository.js";
 
 const header = `
-  import { EntityManager } from "@mikro-orm/core";
-  import { Entity } from "@mikro-orm/decorators/legacy";
+  import { EntityManager, type EventSubscriber, type FlushEventArgs, type Loaded, LockMode, type Ref, type Selected } from "@mikro-orm/core";
+  import { Entity, ManyToOne } from "@mikro-orm/decorators/legacy";
   import type { SqlEntityManager } from "@mikro-orm/sql";
   import { BaseEntity, EntityRepository, Repository } from "@nest-boot/database";
 `;
@@ -14,8 +14,14 @@ const header = `
 const setup = `
   ${header}
   @Entity()
+  class Organization extends BaseEntity {
+    id!: string;
+  }
+  @Entity()
   class User extends BaseEntity {
     id!: string;
+    @ManyToOne(() => Organization, { nullable: true })
+    organization?: Organization | null;
   }
   @Entity()
   class AuditLog extends BaseEntity {
@@ -44,22 +50,40 @@ typedRuleTester.run("database-prefer-repository", rule, {
       ${setup}
       class AuditService {
         constructor(private readonly em: EntityManager) {}
-        list() {
+        async manage(log: AuditLog) {
+          const created = this.em.create(AuditLog, { id: "1" });
+          this.em.assign(created, { id: "2" });
+          this.em.getReference(AuditLog, "1");
+          await this.em.populate([log], []);
           return this.em.find(AuditLog, {});
         }
       }
     `,
-    // Non-query persistence methods remain allowed on EntityManager even for repository-backed entities.
+    // EntityManager-only UoW lifecycle methods remain allowed even for repository-backed entities.
     `
       ${setup}
       class UserService {
-        constructor(private readonly em: EntityManager) {}
-        create(user: User) {
-          const created = this.em.create(User, { id: "1" });
-          this.em.assign(created, { id: "2" });
+        constructor(
+          private readonly em: EntityManager,
+          private readonly userRepository: UserRepository,
+        ) {}
+        async save(user: User) {
+          const created = this.userRepository.create({ id: "1" });
+          this.userRepository.assign(created, { id: "2" });
           this.em.persist(created);
           this.em.remove(user);
-          return this.em.getReference(User, "1");
+          await this.em.lock(user, LockMode.PESSIMISTIC_WRITE);
+          await this.em.refresh(user);
+          await this.em.flush();
+        }
+      }
+    `,
+    // Direct EntityManager calls inside @mikro-orm EventSubscriber implementations are allowed.
+    `
+      ${setup}
+      class UserSubscriber implements EventSubscriber {
+        onFlush({ em }: FlushEventArgs): void {
+          em.create(User, { id: "1" });
         }
       }
     `,
@@ -340,6 +364,168 @@ typedRuleTester.run("database-prefer-repository", rule, {
           messageId: "preferRepository",
           data: {
             method: "findOne",
+            entityName: "User",
+            repositoryName: "UserRepository",
+          },
+        },
+      ],
+    },
+    {
+      code: `
+        ${setup}
+        class UserService {
+          constructor(private readonly em: EntityManager) {}
+          async mutations(
+            user: User,
+            selectedUser: Selected<User, never, "id">,
+            loadedUser: Loaded<User, "organization">,
+            partialUser: Partial<User>,
+            userRef: Ref<User>,
+          ) {
+            this.em.create(User, { id: "1" });
+            this.em.getReference(User, "1");
+            this.em.map(User, { id: "1" });
+            this.em.canPopulate(User, "organization");
+            this.em.merge(User, { id: "1" });
+            this.em.merge(user);
+            this.em.assign(user, { id: "2" });
+            this.em.assign(selectedUser, { id: "3" });
+            this.em.assign(loadedUser, { id: "4" });
+            this.em.assign(partialUser, { id: "5" });
+            await this.em.populate(user, ["organization"]);
+            await this.em.populate([user], ["organization"]);
+            await this.em.insert(user);
+            await this.em.insertMany([user]);
+            await this.em.upsert(user);
+            await this.em.upsertMany([userRef]);
+          }
+        }
+      `,
+      errors: [
+        {
+          messageId: "preferRepository",
+          data: {
+            method: "create",
+            entityName: "User",
+            repositoryName: "UserRepository",
+          },
+        },
+        {
+          messageId: "preferRepository",
+          data: {
+            method: "getReference",
+            entityName: "User",
+            repositoryName: "UserRepository",
+          },
+        },
+        {
+          messageId: "preferRepository",
+          data: {
+            method: "map",
+            entityName: "User",
+            repositoryName: "UserRepository",
+          },
+        },
+        {
+          messageId: "preferRepository",
+          data: {
+            method: "canPopulate",
+            entityName: "User",
+            repositoryName: "UserRepository",
+          },
+        },
+        {
+          messageId: "preferRepository",
+          data: {
+            method: "merge",
+            entityName: "User",
+            repositoryName: "UserRepository",
+          },
+        },
+        {
+          messageId: "preferRepository",
+          data: {
+            method: "merge",
+            entityName: "User",
+            repositoryName: "UserRepository",
+          },
+        },
+        {
+          messageId: "preferRepository",
+          data: {
+            method: "assign",
+            entityName: "User",
+            repositoryName: "UserRepository",
+          },
+        },
+        {
+          messageId: "preferRepository",
+          data: {
+            method: "assign",
+            entityName: "User",
+            repositoryName: "UserRepository",
+          },
+        },
+        {
+          messageId: "preferRepository",
+          data: {
+            method: "assign",
+            entityName: "User",
+            repositoryName: "UserRepository",
+          },
+        },
+        {
+          messageId: "preferRepository",
+          data: {
+            method: "assign",
+            entityName: "User",
+            repositoryName: "UserRepository",
+          },
+        },
+        {
+          messageId: "preferRepository",
+          data: {
+            method: "populate",
+            entityName: "User",
+            repositoryName: "UserRepository",
+          },
+        },
+        {
+          messageId: "preferRepository",
+          data: {
+            method: "populate",
+            entityName: "User",
+            repositoryName: "UserRepository",
+          },
+        },
+        {
+          messageId: "preferRepository",
+          data: {
+            method: "insert",
+            entityName: "User",
+            repositoryName: "UserRepository",
+          },
+        },
+        {
+          messageId: "preferRepository",
+          data: {
+            method: "insertMany",
+            entityName: "User",
+            repositoryName: "UserRepository",
+          },
+        },
+        {
+          messageId: "preferRepository",
+          data: {
+            method: "upsert",
+            entityName: "User",
+            repositoryName: "UserRepository",
+          },
+        },
+        {
+          messageId: "preferRepository",
+          data: {
+            method: "upsertMany",
             entityName: "User",
             repositoryName: "UserRepository",
           },

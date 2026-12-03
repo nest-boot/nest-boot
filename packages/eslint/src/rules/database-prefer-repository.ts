@@ -15,13 +15,15 @@ import {
   findImportedCallDecorator,
   findTsRepositoryDecoratorCall,
   getOptionalParserServices,
+  isBoundImportedSymbol,
   isMikroOrmEntityManagerMethod,
   REPOSITORY_DECORATOR_MODULES,
   resolveReferencedClassName,
   typeInheritsDatabaseClass,
 } from "../utils/database.js";
+import { findEnclosingPackage } from "../utils/imports.js";
 
-const EM_ENTITY_QUERY_METHODS = new Set([
+const EM_CONSTRUCTOR_ENTITY_METHODS = new Set([
   "find",
   "findOne",
   "findOneOrFail",
@@ -31,16 +33,43 @@ const EM_ENTITY_QUERY_METHODS = new Set([
   "stream",
   "count",
   "countBy",
+  "nativeUpdate",
+  "nativeDelete",
+  "map",
+  "getReference",
+  "canPopulate",
+  "create",
+  "createQueryBuilder",
+  "qb",
+]);
+
+const EM_DUAL_ENTITY_METHODS = new Set([
   "insert",
   "insertMany",
   "upsert",
   "upsertMany",
+  "merge",
   "nativeInsert",
   "nativeInsertMany",
-  "nativeUpdate",
-  "nativeDelete",
-  "createQueryBuilder",
-  "qb",
+]);
+
+const EM_INSTANCE_ENTITY_METHODS = new Set(["assign", "populate"]);
+
+const ALL_RESTRICTED_EM_METHODS = new Set([
+  ...EM_CONSTRUCTOR_ENTITY_METHODS,
+  ...EM_DUAL_ENTITY_METHODS,
+  ...EM_INSTANCE_ENTITY_METHODS,
+]);
+
+const WRAPPER_TYPE_NAMES = new Set([
+  "Array",
+  "ReadonlyArray",
+  "Set",
+  "ReadonlySet",
+  "Iterable",
+  "Reference",
+  "LoadedReference",
+  "Ref",
 ]);
 
 const programRepositoryMapCache = new WeakMap<
@@ -51,7 +80,7 @@ const programRepositoryMapCache = new WeakMap<
 /**
  * Checks whether a file path is a unit/integration/E2E/type test or `.repository.*` file.
  * @param filename - Normalized ESLint file path.
- * @returns True when direct EntityManager queries should be ignored.
+ * @returns True when direct EntityManager access should be ignored.
  */
 function isIgnoredTargetFile(filename: string): boolean {
   const normalized = filename.replaceAll("\\", "/");
@@ -62,8 +91,17 @@ function isIgnoredTargetFile(filename: string): boolean {
 }
 
 /**
+ * Checks whether a TypeScript type represents an object type.
+ * @param type - TypeScript type to test.
+ * @returns True when `type` carries `ts.TypeFlags.Object`.
+ */
+function isObjectType(type: ts.Type): type is ts.ObjectType {
+  return isTypeFlagSet(type, ts.TypeFlags.Object);
+}
+
+/**
  * Resolves the canonical entity `ts.Symbol` from a constructor expression in `@Repository(Entity)`
- * or `em.find*(Entity, ...)`.
+ * or `em.<method>(Entity, ...)`.
  * @param node - TypeScript AST node representing an entity constructor expression.
  * @param checker - TypeScript type checker.
  * @returns Canonical entity class symbol when constructable, or null.
@@ -114,6 +152,129 @@ function resolveConstructableEntitySymbol(
   ) {
     return locSym;
   }
+  return null;
+}
+
+/**
+ * Resolves a repository-backed entity `ts.Symbol` from an entity instance, MikroORM wrapper
+ * (`Loaded`, `Selected`, `Partial`, `Ref`), or collection (`Entity[]`, `Set<Entity>`) type.
+ * @param type - Argument TypeScript type.
+ * @param checker - TypeScript type checker.
+ * @param repositoryByEntity - Repository lookup keyed by entity symbol.
+ * @param contextNode - Call argument node for symbol type lookup.
+ * @param visited - Visited types preventing recursive cycles.
+ * @returns Matching repository-backed entity symbol, or null.
+ */
+function resolveEntityInstanceOrCollectionSymbol(
+  type: ts.Type,
+  checker: ts.TypeChecker,
+  repositoryByEntity: ReadonlyMap<ts.Symbol, string>,
+  contextNode: ts.Node,
+  visited = new Set<ts.Type>(),
+): ts.Symbol | null {
+  if (visited.has(type)) {
+    return null;
+  }
+  visited.add(type);
+
+  for (const leaf of collectLeafTypes(type)) {
+    if (
+      isTypeFlagSet(
+        leaf,
+        ts.TypeFlags.Any |
+          ts.TypeFlags.Unknown |
+          ts.TypeFlags.Null |
+          ts.TypeFlags.Undefined |
+          ts.TypeFlags.Void |
+          ts.TypeFlags.Never,
+      )
+    ) {
+      continue;
+    }
+
+    const sym = leaf.getSymbol();
+    if (sym) {
+      const target = isSymbolFlagSet(sym, ts.SymbolFlags.Alias)
+        ? checker.getAliasedSymbol(sym)
+        : sym;
+      if (repositoryByEntity.has(target)) {
+        return target;
+      }
+    }
+
+    if (checker.isArrayType(leaf) || checker.isTupleType(leaf)) {
+      for (const argType of checker.getTypeArguments(
+        leaf as ts.TypeReference,
+      )) {
+        const match = resolveEntityInstanceOrCollectionSymbol(
+          argType,
+          checker,
+          repositoryByEntity,
+          contextNode,
+          visited,
+        );
+        if (match) {
+          return match;
+        }
+      }
+    }
+
+    if (leaf.aliasTypeArguments?.length) {
+      const match = resolveEntityInstanceOrCollectionSymbol(
+        leaf.aliasTypeArguments[0],
+        checker,
+        repositoryByEntity,
+        contextNode,
+        visited,
+      );
+      if (match) {
+        return match;
+      }
+    }
+
+    if (
+      sym &&
+      WRAPPER_TYPE_NAMES.has(sym.name) &&
+      isObjectType(leaf) &&
+      (leaf.objectFlags & ts.ObjectFlags.Reference) !== 0
+    ) {
+      for (const argType of checker.getTypeArguments(
+        leaf as ts.TypeReference,
+      )) {
+        const match = resolveEntityInstanceOrCollectionSymbol(
+          argType,
+          checker,
+          repositoryByEntity,
+          contextNode,
+          visited,
+        );
+        if (match) {
+          return match;
+        }
+      }
+    }
+
+    for (const prop of leaf.getProperties()) {
+      if (
+        !prop.name.includes("__loadedType") &&
+        !prop.name.includes("__selectedType")
+      ) {
+        continue;
+      }
+      const propType = checker.getTypeOfSymbolAtLocation(prop, contextNode);
+      const match = resolveEntityInstanceOrCollectionSymbol(
+        propType,
+        checker,
+        repositoryByEntity,
+        contextNode,
+        visited,
+      );
+      if (match) {
+        return match;
+      }
+    }
+  }
+
   return null;
 }
 
@@ -181,14 +342,62 @@ function getProgramRepositoryMap(
 }
 
 /**
- * Checks whether `node` resides inside an `EntityRepository` subclass or `@Repository`-decorated class.
+ * Checks whether a class implements MikroORM's `EventSubscriber` interface.
+ * @param classNode - Class AST node.
+ * @param source - ESLint source code.
+ * @param filename - Current file path.
+ * @param services - Non-null TypeScript parser services.
+ * @returns True when implementing `@mikro-orm/*` `EventSubscriber`.
+ */
+function implementsMikroOrmSubscriber(
+  classNode: ClassLikeNode,
+  source: Readonly<TSESLint.SourceCode>,
+  filename: string,
+  services: NonNullable<ReturnType<typeof getOptionalParserServices>>,
+): boolean {
+  for (const clause of classNode.implements ?? []) {
+    if (
+      isBoundImportedSymbol(
+        source,
+        clause.expression,
+        "@mikro-orm/core",
+        "EventSubscriber",
+        filename,
+      )
+    ) {
+      return true;
+    }
+    const tsExpr = services.esTreeNodeToTSNodeMap.get(clause.expression);
+    let sym = services.checker.getSymbolAtLocation(tsExpr);
+    if (sym && isSymbolFlagSet(sym, ts.SymbolFlags.Alias)) {
+      sym = services.checker.getAliasedSymbol(sym);
+    }
+    if (
+      sym?.name === "EventSubscriber" &&
+      sym
+        .getDeclarations()
+        ?.some((decl) =>
+          findEnclosingPackage(decl.getSourceFile().fileName)?.name.startsWith(
+            "@mikro-orm/",
+          ),
+        )
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Checks whether `node` resides inside an `EntityRepository` subclass, `@Repository`-decorated
+ * class, or MikroORM `EventSubscriber` class.
  * @param node - Call expression AST node.
  * @param source - ESLint source code.
  * @param filename - Current file path.
  * @param services - Non-null TypeScript parser services.
- * @returns True when enclosed by a repository class definition.
+ * @returns True when enclosed by a repository or event subscriber class definition.
  */
-function isInsideRepositoryClass(
+function isInsideRepositoryOrSubscriberClass(
   node: TSESTree.CallExpression,
   source: Readonly<TSESLint.SourceCode>,
   filename: string,
@@ -213,7 +422,8 @@ function isInsideRepositoryClass(
         REPOSITORY_DECORATOR_MODULES,
         "Repository",
         filename,
-      )
+      ) ||
+      implementsMikroOrmSubscriber(classNode, source, filename, services)
     ) {
       return true;
     }
@@ -246,14 +456,14 @@ export default createRule<[], "preferRepository">({
     type: "problem",
     docs: {
       description:
-        "disallow direct EntityManager queries on entities that have a @Repository class",
+        "disallow calling EntityManager methods directly for entities that have a @Repository class when the repository provides the method",
       recommended: true,
       requiresTypeChecking: true,
     },
     schema: [],
     messages: {
       preferRepository:
-        'Use repository "{{repositoryName}}" (or its domain service) instead of calling "EntityManager.{{method}}({{entityName}}, ...)" directly.',
+        'Use repository "{{repositoryName}}" (or its domain service) instead of calling "EntityManager.{{method}}" for "{{entityName}}" directly.',
     },
   },
   create(context) {
@@ -287,14 +497,21 @@ export default createRule<[], "preferRepository">({
           node.callee,
           source.getScope(node.callee),
         );
-        if (!method || !EM_ENTITY_QUERY_METHODS.has(method)) {
+        if (!method || !ALL_RESTRICTED_EM_METHODS.has(method)) {
           return;
         }
         const arg0 = node.arguments.at(0);
         if (!arg0 || arg0.type === AST_NODE_TYPES.SpreadElement) {
           return;
         }
-        if (isInsideRepositoryClass(node, source, context.filename, services)) {
+        if (
+          isInsideRepositoryOrSubscriberClass(
+            node,
+            source,
+            context.filename,
+            services,
+          )
+        ) {
           return;
         }
 
@@ -329,11 +546,51 @@ export default createRule<[], "preferRepository">({
         }
 
         const tsArg0 = services.esTreeNodeToTSNodeMap.get(arg0);
-        const entitySym = resolveConstructableEntitySymbol(
-          tsArg0,
-          services.checker,
-        );
-        if (!entitySym) {
+        const arg0Type = services.checker.getTypeAtLocation(tsArg0);
+
+        let entitySym: ts.Symbol | null = null;
+        let entityName: string | null = null;
+
+        if (EM_CONSTRUCTOR_ENTITY_METHODS.has(method)) {
+          entitySym = resolveConstructableEntitySymbol(
+            tsArg0,
+            services.checker,
+          );
+          if (entitySym) {
+            entityName =
+              resolveReferencedClassName(arg0, source, services) ??
+              entitySym.name;
+          }
+        } else if (EM_DUAL_ENTITY_METHODS.has(method)) {
+          const ctorSym = resolveConstructableEntitySymbol(
+            tsArg0,
+            services.checker,
+          );
+          if (ctorSym) {
+            entitySym = ctorSym;
+            entityName =
+              resolveReferencedClassName(arg0, source, services) ??
+              ctorSym.name;
+          } else {
+            entitySym = resolveEntityInstanceOrCollectionSymbol(
+              arg0Type,
+              services.checker,
+              repositoryByEntity,
+              tsArg0,
+            );
+            entityName = entitySym?.name ?? null;
+          }
+        } else if (EM_INSTANCE_ENTITY_METHODS.has(method)) {
+          entitySym = resolveEntityInstanceOrCollectionSymbol(
+            arg0Type,
+            services.checker,
+            repositoryByEntity,
+            tsArg0,
+          );
+          entityName = entitySym?.name ?? null;
+        }
+
+        if (!entitySym || !entityName) {
           return;
         }
         const repositoryName = repositoryByEntity.get(entitySym);
@@ -346,9 +603,7 @@ export default createRule<[], "preferRepository">({
           messageId: "preferRepository",
           data: {
             method,
-            entityName:
-              resolveReferencedClassName(arg0, source, services) ??
-              entitySym.name,
+            entityName,
             repositoryName,
           },
         });

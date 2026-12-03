@@ -240,7 +240,7 @@ export class UserService {
 
 > 所有 Repository 方法均委托给当前上下文的 `EntityManager` 执行，因此在 `em.transactional(...)` 事务中调用会自动使用对应的事务分支。
 
-为统一规范，`@nest-boot/eslint` 通过 `nest-boot/database-no-repository-lookup` 禁止使用 `@InjectRepository()`、`getRepositoryToken()`、`em.getRepository()` 和 `em.repo()`，通过 `nest-boot/database-repository-definition` 约束仓储类继承 `EntityRepository`、标注 `@Repository(Entity)`、保持 `${Entity}Repository` 命名并禁止 `@Injectable()` 与 `@Entity({ repository })`，通过 `nest-boot/database-repository-registration` 禁止将仓储放入 `@Module({ providers })` 并清理同一 `forFeature()` 中与 `repositories` 重复的 `entities`，并通过 `nest-boot/database-prefer-repository` 约束对已定义仓储类的实体改由对应仓储或所属域 Service 发起查询（禁止直接调用 `em.find*`、`em.createQueryBuilder` 等）；同时 `app` 与 `library` 结构预设要求实体继承 `BaseEntity`、禁止业务模块导出 `*Repository`，并要求入口层通过服务访问数据库。
+为统一规范，`@nest-boot/eslint` 通过 `nest-boot/database-no-repository-lookup` 禁止使用 `@InjectRepository()`、`getRepositoryToken()`、`em.getRepository()` 和 `em.repo()`，通过 `nest-boot/database-repository-definition` 约束仓储类继承 `EntityRepository`、标注 `@Repository(Entity)`、保持 `${Entity}Repository` 命名并禁止 `@Injectable()` 与 `@Entity({ repository })`，通过 `nest-boot/database-repository-registration` 禁止将仓储放入 `@Module({ providers })` 并清理同一 `forFeature()` 中与 `repositories` 重复的 `entities`，并通过 `nest-boot/database-prefer-repository` 约束对已定义仓储类的实体改由对应仓储或所属域 Service 调用仓储已提供的方法（禁止直接经由 `EntityManager` 调用 `find*`、`count*`、`create`、`assign`、`getReference`、`populate`、`canPopulate`、`map`、`merge`、`insert*`、`upsert*`、`nativeUpdate`、`nativeDelete`、`createQueryBuilder` 与 `qb`，仅工作单元特有的 `persist`、`remove`、`flush` 与 `transactional` 等保留在 `EntityManager`）；同时 `app` 与 `library` 结构预设要求实体继承 `BaseEntity`、禁止业务模块导出 `*Repository`，并要求入口层通过服务访问数据库。
 
 ### 新增与重写方法
 

@@ -78,7 +78,7 @@ export class CommentService {
           input.issueId,
         );
         const content = await this.fileMarkdownService.persist(input.body);
-        const comment = em.create(Comment, {
+        const comment = this.commentRepository.create({
           issue,
           workspace: current.id,
           body: content.markdown,
@@ -115,7 +115,7 @@ export class CommentService {
           body === undefined
             ? undefined
             : await this.fileMarkdownService.persist(body);
-        em.assign(
+        this.commentRepository.assign(
           comment,
           {
             ...fields,

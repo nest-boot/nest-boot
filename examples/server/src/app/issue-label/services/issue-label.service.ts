@@ -27,7 +27,6 @@ import type { IssueLabelConnectionArgs } from '../dtos/issue-label-connection.ar
 import type { SetIssueLabelsInput } from '../dtos/set-issue-labels.input.js';
 import type { UpdateLabelInput } from '../dtos/update-label.input.js';
 import { IssueLabel } from '../entities/issue-label.entity.js';
-import { IssueLabelAssignment } from '../entities/issue-label-assignment.entity.js';
 import { IssueLabelRepository } from '../repositories/issue-label.repository.js';
 import { IssueLabelAssignmentRepository } from '../repositories/issue-label-assignment.repository.js';
 
@@ -88,7 +87,7 @@ export class IssueLabelService {
     authorize('create', IssueLabel);
     return await this.save((em) => {
       const actor = getAuditActor(this.authContext);
-      const label = em.create(IssueLabel, {
+      const label = this.issueLabelRepository.create({
         ...input,
         workspace: current.id,
         createdBy: actor,
@@ -107,9 +106,9 @@ export class IssueLabelService {
   ): Promise<IssueLabel> {
     const current = requireWorkspace(workspace);
     authorize('update', IssueLabel);
-    return await this.save(async (em) => {
+    return await this.save(async () => {
       const label = await this.findForWrite(current.id, id);
-      return em.assign(
+      return this.issueLabelRepository.assign(
         label,
         {
           ...input,
@@ -169,7 +168,7 @@ export class IssueLabelService {
       for (const label of labels) {
         if (!linked.has(label.id)) {
           em.persist(
-            em.create(IssueLabelAssignment, {
+            this.issueLabelAssignmentRepository.create({
               workspace: current.id,
               issue,
               label,
