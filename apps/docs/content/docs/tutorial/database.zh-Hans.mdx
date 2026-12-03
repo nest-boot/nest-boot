@@ -118,12 +118,12 @@ pnpm exec nb database seeder run --class DemoSeeder
 
 ```typescript
 @Module({
-  imports: [DatabaseModule, DatabaseModule.forFeature({ entities: [Post] })],
+  imports: [DatabaseModule.forFeature({ entities: [Post] })],
 })
 export class PostModule {}
 ```
 
-`forFeature()` 内部会自动导入 `DatabaseModule` 注册实体并仅导出实体 Repository；若模块内的服务直接注入 `EntityManager`，请同时导入 `DatabaseModule`。`forFeature()` 与 `forFeatureAsync({ imports, inject, useFactory })` 统一采用对象参数
+两种注册方式都会重新导出 `DatabaseModule`，模块内的服务可以直接注入 `EntityManager`。`forFeature()` 还会导出已注册实体的 Repository。`forFeature()` 与 `forFeatureAsync({ imports, inject, useFactory })` 统一采用对象参数
 （`{ entities, discovery }`），允许模块一并注册在应用钩子之前执行的 MikroORM
 `discovery.afterDiscovered` 钩子。`forFeatureAsync()` 在 ORM 初始化前求值，其工厂只能依赖配置服务，
 不应依赖 MikroORM 或 EntityManager。

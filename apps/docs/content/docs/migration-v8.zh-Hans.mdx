@@ -16,7 +16,7 @@ ESM 发布，并要求 Node.js 24.21.0 或更高版本。
 CLI 入口通过 `CommandFactory.run(AppModule)` 使用运行时模块配置。将旧
 `mikro-orm.config.ts` 中的定制选项移入 `DatabaseModule.forRoot/forRootAsync`，
 然后删除独立配置文件及 package.json 中的 `mikro-orm` 配置。
-Auth 与 QueueApi 自动注册实体，普通业务模块使用 `DatabaseModule.forFeature({ entities: [...] })`（直接注入 `EntityManager` 时同时导入 `DatabaseModule`）。
+Auth 与 QueueApi 自动注册实体，普通业务模块使用 `DatabaseModule.forFeature({ entities: [...] })`。
 直接使用 MikroORM 时仍可显式注册导出的 `entities` 和 `workspaceEntities`。
 为避免自动发现可选实体，已移除 `User.members`，请通过 `WorkspaceMemberService` 查询成员关系。
 

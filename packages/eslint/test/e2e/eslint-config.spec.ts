@@ -339,6 +339,48 @@ export class Book {
     },
   );
 
+  it("keeps database re-exports out of domain module APIs", async () => {
+    const ruleId = "app-structure/no-database-module-reexport";
+    const eslint = new ESLint({
+      cwd: fixtureDirectory,
+      overrideConfigFile: true,
+      overrideConfig: [
+        { files: ["**/*.ts"], languageOptions: { parser: tsParser } },
+        ...app.filter(({ rules }) => rules?.[ruleId]),
+      ],
+    });
+    const source =
+      'import * as nest from "@nestjs/common"; import { DatabaseModule as DB } from "@nest-boot/database"; @nest.Module({ imports: [DB], exports: [DB, DB.forFeature({}), IssueService] }) class IssueModule {}';
+    const domain = "src/app/issue/issue.module.ts";
+    for (const [filePath, code, expected] of [
+      [domain, source, 2],
+      [
+        domain,
+        source
+          .replace(
+            "@nest.Module",
+            "const feature = DB.forFeature({}); @nest.Module",
+          )
+          .replace("DB, DB.forFeature({}), IssueService", "feature"),
+        1,
+      ],
+      [domain, source.replace("@nest-boot/database", "other"), 0],
+      [domain, source.replace("@nestjs/common", "other"), 0],
+      [
+        domain,
+        source.replace("DB, DB.forFeature({}), IssueService", "IssueService"),
+        0,
+      ],
+      ["src/app/app.module.ts", source, 0],
+      ["src/app/modules/database.module.ts", source, 0],
+    ] as const) {
+      const [result] = await eslint.lintText(code, { filePath });
+      expect(
+        result.messages.filter((message) => message.ruleId === ruleId),
+      ).toHaveLength(expected);
+    }
+  });
+
   it("distinguishes Nest module classes from dynamic registrations", async () => {
     const eslint = new ESLint({
       cwd: fixtureDirectory,

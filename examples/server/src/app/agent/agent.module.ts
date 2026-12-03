@@ -28,7 +28,6 @@ import { MikroORMMemoryStorage } from './storage/mikro-orm-memory-storage.js';
 
 @Module({
   imports: [
-    DatabaseModule,
     DatabaseModule.forFeature({
       entities: [AgentConversation, AgentMessage, AgentMemory],
     }),

@@ -21,7 +21,6 @@ const jwksController = createDynamicController(JwksController, {
   imports: [
     ConfigModule,
     CryptModule,
-    DatabaseModule,
     DatabaseModule.forFeature({ entities: [Jwk] }),
   ],
   controllers: [jwksController.controller],

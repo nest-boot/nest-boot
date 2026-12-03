@@ -11,7 +11,6 @@ import { AgentSkillService } from './services/agent-skill.service.js';
 
 @Module({
   imports: [
-    DatabaseModule,
     DatabaseModule.forFeature({ entities: [AgentSkill] }),
     AuthModule,
     GraphQLConnectionModule,

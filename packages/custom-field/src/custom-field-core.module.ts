@@ -22,7 +22,6 @@ import { createCustomFieldRootResolver } from "./utils/create-custom-field-root-
     AuthModule,
     GraphQLConnectionModule,
     ScheduleModule,
-    DatabaseModule,
     DatabaseModule.forFeature({ entities: [CustomFieldDefinition] }),
   ],
   providers: [

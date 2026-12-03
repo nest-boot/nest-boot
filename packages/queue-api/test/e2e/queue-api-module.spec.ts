@@ -1,4 +1,4 @@
-import { EntityManager } from "@mikro-orm/core";
+import { MikroORM } from "@mikro-orm/core";
 import { AuthGuard, AuthModule, WorkspaceService } from "@nest-boot/auth";
 import { DatabaseModule } from "@nest-boot/database";
 import {
@@ -29,6 +29,11 @@ import { mockAuthService } from "../auth.fixture.js";
 
 @Module({})
 class MockInfrastructureModule {}
+
+const mockOrm = {
+  em: { getRepository: vi.fn(), fork: vi.fn().mockReturnThis() },
+  close: vi.fn(),
+};
 
 vi.mock("bullmq", async (original) => {
   const actual = await original<typeof import("bullmq")>();
@@ -65,17 +70,13 @@ it.each([true, false])(
         ? []
         : [{ provide: WorkspaceService, useValue: null }],
     })
-      .overrideModule(DatabaseModule)
-      .useModule(MockInfrastructureModule)
+      .overrideProvider(MikroORM)
+      .useValue(mockOrm)
       .overrideModule(AuthModule)
       .useModule(MockInfrastructureModule)
       .overrideGuard(AuthGuard)
       .useValue({ canActivate: () => true })
-      .useMocker((token) =>
-        token === EntityManager
-          ? { getRepository: vi.fn() }
-          : mockAuthService(token),
-      )
+      .useMocker(mockAuthService)
       .compile();
     const app = module.createNestApplication();
     app.useLogger(false);
@@ -186,17 +187,13 @@ it("supports forRoot and forRootAsync custom decorators and dynamic guard overri
       ReExportedQueueApiModule,
     ],
   })
-    .overrideModule(DatabaseModule)
-    .useModule(MockInfrastructureModule)
+    .overrideProvider(MikroORM)
+    .useValue(mockOrm)
     .overrideModule(AuthModule)
     .useModule(MockInfrastructureModule)
     .overrideGuard(AuthGuard)
     .useValue({ canActivate: () => true })
-    .useMocker((token) =>
-      token === EntityManager
-        ? { getRepository: vi.fn() }
-        : mockAuthService(token),
-    )
+    .useMocker(mockAuthService)
     .compile();
   const decoratedApp = decoratedModule.createNestApplication();
   decoratedApp.useLogger(false);
@@ -243,8 +240,8 @@ it("supports forRoot and forRootAsync custom decorators and dynamic guard overri
       }),
     ],
   })
-    .overrideModule(DatabaseModule)
-    .useModule(MockInfrastructureModule)
+    .overrideProvider(MikroORM)
+    .useValue(mockOrm)
     .overrideModule(AuthModule)
     .useModule(MockInfrastructureModule)
     .overrideGuard(AuthGuard)
@@ -256,11 +253,7 @@ it("supports forRoot and forRootAsync custom decorators and dynamic guard overri
         return true;
       },
     })
-    .useMocker((token) =>
-      token === EntityManager
-        ? { getRepository: vi.fn() }
-        : mockAuthService(token),
-    )
+    .useMocker(mockAuthService)
     .compile();
   const overriddenDynamicGuardApp =
     overriddenDynamicGuardModule.createNestApplication();
@@ -287,15 +280,11 @@ it("supports forRoot and forRootAsync custom decorators and dynamic guard overri
     Test.createTestingModule({
       imports: [QueueApiModule.forRoot(null as never)],
     })
-      .overrideModule(DatabaseModule)
-      .useModule(MockInfrastructureModule)
+      .overrideProvider(MikroORM)
+      .useValue(mockOrm)
       .overrideModule(AuthModule)
       .useModule(MockInfrastructureModule)
-      .useMocker((token) =>
-        token === EntityManager
-          ? { getRepository: vi.fn() }
-          : mockAuthService(token),
-      )
+      .useMocker(mockAuthService)
       .compile(),
   ).rejects.toThrow("Queue API options must be an object");
   await expect(
@@ -306,24 +295,27 @@ it("supports forRoot and forRootAsync custom decorators and dynamic guard overri
         }),
       ],
     })
-      .overrideModule(DatabaseModule)
-      .useModule(MockInfrastructureModule)
+      .overrideProvider(MikroORM)
+      .useValue(mockOrm)
       .overrideModule(AuthModule)
       .useModule(MockInfrastructureModule)
-      .useMocker((token) =>
-        token === EntityManager
-          ? { getRepository: vi.fn() }
-          : mockAuthService(token),
-      )
+      .useMocker(mockAuthService)
       .compile(),
   ).rejects.toThrow("Queue API options must be an object");
 });
 
-it("strongly imports DatabaseModule and AuthModule in QueueApiCoreModule", () => {
+it("imports the database feature and AuthModule in QueueApiCoreModule", () => {
   expect(Reflect.getMetadata(MODULE_METADATA.IMPORTS, QueueApiModule)).toEqual([
     QueueApiCoreModule,
   ]);
   expect(
     Reflect.getMetadata(MODULE_METADATA.IMPORTS, QueueApiCoreModule),
-  ).toEqual(expect.arrayContaining([DatabaseModule, AuthModule]));
+  ).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        exports: expect.arrayContaining([DatabaseModule]),
+      }),
+      AuthModule,
+    ]),
+  );
 });

@@ -1,4 +1,10 @@
-import { EntityRepository, EntitySchema, MikroORM, t } from "@mikro-orm/core";
+import {
+  EntityManager,
+  EntityRepository,
+  EntitySchema,
+  MikroORM,
+  t,
+} from "@mikro-orm/core";
 import { Entity, PrimaryKey, Property } from "@mikro-orm/decorators/legacy";
 import { PgliteDriver } from "@mikro-orm/pglite";
 import { RequestContext } from "@nest-boot/request-context";
@@ -46,6 +52,7 @@ class Article {
 @Injectable()
 class ArticleService {
   constructor(
+    readonly em: EntityManager,
     @InjectRepository(Article)
     readonly articleRepo: EntityRepository<Article>,
     readonly articleRepository: ArticleRepository,
@@ -87,6 +94,7 @@ describe("DatabaseModule feature registration", () => {
         if (includeArticleModule) {
           await orm.schema.create();
           const service = app.get(ArticleService);
+          expect(service.em).toBe(orm.em);
           expect(service.articleRepository).toBeInstanceOf(ArticleRepository);
           expect(service.articleRepo).toBe(service.articleRepository);
           expect(service.optionalRepo).toBeInstanceOf(EntityRepository);
@@ -121,6 +129,18 @@ describe("DatabaseModule feature registration", () => {
         await Promise.resolve();
         return { entities: value ? [optional, core] : [] };
       });
+      @Module({
+        imports: [
+          DatabaseModule.forFeatureAsync({
+            imports: [FeatureOptionsModule],
+            inject: [flag],
+            useFactory,
+          }),
+        ],
+      })
+      class AsyncFeatureModule {
+        constructor(readonly em: EntityManager) {}
+      }
       const app = await Test.createTestingModule({
         imports: [
           DatabaseModule.forRoot({
@@ -128,16 +148,13 @@ describe("DatabaseModule feature registration", () => {
             dbName: "memory://",
             entities: [core],
           }),
-          DatabaseModule.forFeatureAsync({
-            imports: [FeatureOptionsModule],
-            inject: [flag],
-            useFactory,
-          }),
+          AsyncFeatureModule,
         ],
       }).compile();
       try {
         const orm = app.get(MikroORM);
         expect(orm.getMetadata().has(CoreRecord)).toBe(true);
+        expect(app.get(AsyncFeatureModule).em).toBe(orm.em);
         expect(orm.getMetadata().has(OptionalRecord)).toBe(enabled);
         expect(useFactory).toHaveBeenCalledExactlyOnceWith(enabled);
         expect(

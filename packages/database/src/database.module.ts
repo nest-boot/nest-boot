@@ -105,7 +105,7 @@ export class DatabaseModule extends ConfigurableModuleClass {
   /**
    * Registers synchronous feature entities, optional discovery hooks, and entity repositories.
    * @param options - Synchronous feature registration options.
-   * @returns Dynamic module contributing the feature and exporting its repositories.
+   * @returns Dynamic module exporting DatabaseModule and the registered repositories.
    */
   static forFeature(options: DatabaseModuleFeatureOptions): DynamicModule {
     const { contextName, ...feature } = options;
@@ -125,14 +125,14 @@ export class DatabaseModule extends ConfigurableModuleClass {
         { provide: DATABASE_FEATURE_REGISTRATION, useValue: registration },
         ...repositoryProviders,
       ],
-      exports: repositoryProviders,
+      exports: [DatabaseModule, ...repositoryProviders],
     };
   }
 
   /**
    * Registers feature entities and optional discovery hooks from asynchronous configuration before ORM initialization.
    * @param options - Asynchronous feature registration options.
-   * @returns Dynamic module contributing the deferred feature registration.
+   * @returns Dynamic module exporting DatabaseModule after registering the feature.
    */
   static forFeatureAsync(
     options: DatabaseModuleFeatureAsyncOptions,
@@ -175,6 +175,7 @@ export class DatabaseModule extends ConfigurableModuleClass {
       providers: [
         { provide: DATABASE_FEATURE_REGISTRATION, useValue: registration },
       ],
+      exports: [DatabaseModule],
     };
   }
 

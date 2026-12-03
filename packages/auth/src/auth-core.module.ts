@@ -67,7 +67,6 @@ import { workspaceProviders } from "./workspace/workspace.providers.js";
     HashModule,
     MailerModule,
     GraphQLConnectionModule,
-    DatabaseModule,
     DatabaseModule.forFeatureAsync({
       inject: [{ token: MODULE_OPTIONS_TOKEN, optional: true }],
       useFactory: (options: AuthModuleOptions = {}) => {

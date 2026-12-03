@@ -6,12 +6,14 @@ import { toOneRelationReference } from "../structure/to-one-relation-reference.j
 import { classDefinition } from "./class-definition.js";
 import { dependencies } from "./dependencies.js";
 import { moduleDefinition } from "./module-definition.js";
+import { noDatabaseModuleReexport } from "./no-database-module-reexport.js";
 
 export const appStructure: ESLint.Plugin = {
   rules: {
     "class-definition": classDefinition,
     dependencies,
     "module-definition": moduleDefinition,
+    "no-database-module-reexport": noDatabaseModuleReexport,
     "no-runtime-cycle": noRuntimeCycle,
     "reexported-dependencies": createLayerDependencyRule("app"),
     "to-one-relation-reference": toOneRelationReference,
