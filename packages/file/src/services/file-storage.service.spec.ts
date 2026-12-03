@@ -202,7 +202,7 @@ describe("FileStorageService", () => {
   });
 
   it("enforces 1 GB, maxFileSize, and allowedMimeTypes constraints when promoting temporary URLs", async () => {
-    const maxCopySize = 1_000_000_000;
+    const maxCopySize = 1_073_741_824;
     const signedQuery = freshAmzSignedQuery("valid");
     const validMeta = stagedTokenMetadata(signedQuery);
     const { send, storage } = createStorage({
@@ -421,7 +421,7 @@ describe("FileStorageService", () => {
       });
       await expect(
         defaultStorage.createTemporaryFileUploadUrl({
-          fileSize: 20 * 1024 * 1024,
+          fileSize: 1_073_741_824,
           mimeType: "application/pdf",
           name: "guide.pdf",
         }),
@@ -448,7 +448,7 @@ describe("FileStorageService", () => {
       ).rejects.toThrow("The uploaded file does not meet the requirements");
       await expect(
         defaultStorage.createTemporaryFileUploadUrl({
-          fileSize: 11 * 1024 * 1024,
+          fileSize: 1_073_741_825,
           mimeType: "image/png",
           name: "huge.png",
         }),
@@ -459,7 +459,7 @@ describe("FileStorageService", () => {
         s3: { bucket: "uploads" },
         upload: {
           limits: [
-            { fileSize: 1024, mimeTypes: ["image/png"] },
+            { fileSize: "1KB", mimeTypes: ["image/png"] },
             ...DEFAULT_FILE_UPLOAD_LIMITS,
           ],
         },
@@ -480,8 +480,18 @@ describe("FileStorageService", () => {
       ).resolves.toMatchObject({ url: "https://bucket.s3.local/uploads" });
     });
 
+    it("rejects an unknown size unit instead of accepting the numeric prefix", () => {
+      expect(
+        () =>
+          new FileStorageService({
+            s3: { bucket: "uploads" },
+            upload: { limits: [{ mimeTypes: ["image/*"], fileSize: "5MBB" }] },
+          }),
+      ).toThrow("File size must be a positive byte count");
+    });
+
     it("enforces the 1 GB boundary before issuing a temporary upload form or fetching a URL", async () => {
-      const limit = { mimeTypes: ["video/*"], fileSize: 1_000_000_000 };
+      const limit = { mimeTypes: ["video/*"], fileSize: 1_073_741_824 };
       const s3 = { bucket: "uploads" };
       expect(
         () =>
@@ -1131,9 +1141,7 @@ describe("FileStorageService", () => {
           s3: { bucket: "test-bucket" },
           upload: { limits: [{ fileSize: 0, mimeTypes: ["image/*"] }] },
         }),
-    ).toThrow(
-      "Storage upload limit fileSize must be an integer between 1 byte and 1 GB",
-    );
+    ).toThrow("File size must be a positive byte count");
     expect(
       () =>
         new FileStorageService({

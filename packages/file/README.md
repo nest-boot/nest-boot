@@ -8,12 +8,12 @@ Browser uploads, Node.js streams and external URL imports all start in `tmp/`. C
 FileModule.forRoot({
   s3: { bucket: "project-files" },
   upload: {
-    limits: [{ mimeTypes: ["image/*"], fileSize: 5 * 1024 * 1024 }],
+    limits: [{ mimeTypes: ["image/*"], fileSize: "5MB" }],
   },
 });
 ```
 
-Each file can be at most 1 GB (1,000,000,000 bytes). Set smaller per-MIME limits with `upload.limits`.
+All allowed MIME types default to `"1GB"` (1,073,741,824 bytes), the maximum per file. Set smaller limits in `upload.limits` using integer byte counts or size strings such as `"5MB"`.
 
 `upload.expiresIn` controls the temporary form and preview link lifetime in seconds. `upload.timeout` sets the server-side upload timeout in milliseconds. `upload.ssrf` configures external URL fetches. Set `redirect.expiresIn` independently for signed file links. Both lifetimes default to 86,400 seconds. Use `redirect.path` to change the route for those links or `redirect.enabled: false` to disable signing and the route.
 

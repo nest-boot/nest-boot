@@ -10,4 +10,4 @@ Migrate applications using `@nest-boot/storage` or `@nest-boot/storage-graphql` 
 
 GraphQL `createFile` returns a pending file ID. Run the file queue worker and poll `file(id) { status url }` for the signed URL.
 
-The maximum size per file is 1 GB (1,000,000,000 bytes). Per-MIME upload limits can be set below this ceiling.
+All allowed MIME types default to `"1GB"` (1,073,741,824 bytes), the maximum per file. Set smaller limits in `upload.limits` using integer byte counts or size strings such as `"5MB"`.

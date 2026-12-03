@@ -47,6 +47,7 @@
     "@nest-boot/common": "workspace:^",
     "@nest-boot/config": "workspace:^",
     "@nest-boot/jwt": "workspace:^",
+    "bytes": "^3.1.2",
     "mime-types": "^2.1.35",
     "picomatch": "^4.0.7",
     "uuid": "^11.1.1"
@@ -74,6 +75,7 @@
     "@nestjs/graphql": "^14.2.1",
     "@nestjs/platform-express": "^12.6.2",
     "@nestjs/testing": "^12.6.2",
+    "@types/bytes": "^3.1.7",
     "@types/mime-types": "^2.1.4",
     "@types/node": "^24.0.0",
     "@types/picomatch": "^4.0.3",

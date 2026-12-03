@@ -5,6 +5,7 @@ import {
   ServiceUnavailableException,
 } from "@nestjs/common";
 
+import { MAX_FILE_SIZE } from "../file-upload-limits.constants.js";
 import type { FetchExternalFileOptions } from "../interfaces/fetch-external-file-options.interface.js";
 import type { FetchedExternalFile } from "../interfaces/fetched-external-file.interface.js";
 import { compileSsrfPolicy } from "./compile-ssrf-policy.util.js";
@@ -17,8 +18,6 @@ import { parseExternalHttpUrl } from "./parse-external-http-url.util.js";
 import { resolveContentDecoder } from "./resolve-content-decoder.util.js";
 import { resolveTargetAddress } from "./resolve-target-address.util.js";
 import { sendPinnedGetRequest } from "./send-pinned-get-request.util.js";
-
-const DEFAULT_MAX_FILE_SIZE = 100 * 1024 * 1024;
 
 const DEFAULT_TIMEOUT_MS = 30_000;
 
@@ -34,7 +33,7 @@ export async function fetchExternalFile(
   rawUrl: string,
   options: FetchExternalFileOptions = {},
 ): Promise<FetchedExternalFile> {
-  const maxFileSize = options.maxFileSize ?? DEFAULT_MAX_FILE_SIZE;
+  const maxFileSize = options.maxFileSize ?? MAX_FILE_SIZE;
   const timeoutMs = options.timeout ?? DEFAULT_TIMEOUT_MS;
   if (!Number.isSafeInteger(maxFileSize) || maxFileSize < 1) {
     throw new BadRequestException(

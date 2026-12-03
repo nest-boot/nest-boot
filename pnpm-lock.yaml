@@ -1403,6 +1403,9 @@ importers:
       '@nest-boot/jwt':
         specifier: workspace:^
         version: link:../jwt
+      bytes:
+        specifier: ^3.1.2
+        version: 3.1.2
       mime-types:
         specifier: ^2.1.35
         version: 2.1.35
@@ -1479,6 +1482,9 @@ importers:
       '@nestjs/testing':
         specifier: ^12.6.2
         version: 12.6.2
+      '@types/bytes':
+        specifier: ^3.1.7
+        version: 3.1.7
       '@types/mime-types':
         specifier: ^2.1.4
         version: 2.1.4
@@ -6818,6 +6824,9 @@ packages:
 
   '@types/body-parser@1.19.5':
     resolution: {integrity: sha512-fB3Zu92ucau0iQ0JMCFQE7b/dv8Ot07NI3KaZIkIUNXq82k4eBAqUaneXfleGY9JWskeS9y+u0nXMyspcuQrCg==}
+
+  '@types/bytes@3.1.7':
+    resolution: {integrity: sha512-r8MhI3qNTjcnHvIG20+z+qMZnqGsHTMxfJUssNidIiecInEyGE3DZ90V0SKZwGSMSMCbNd+i3w+J+tCCIBpZug==}
 
   '@types/chai@5.2.3':
     resolution: {integrity: sha512-Mw558oeA9fFbv65/y4mHtXDs9bPnFMZAL/jxdPFUpOHHIXX91mcgEHbS5Lahr+pwZFR8A7GQleRWeI6cGFC2UA==}
@@ -17218,6 +17227,8 @@ snapshots:
     dependencies:
       '@types/connect': 3.4.38
       '@types/node': 24.19.0
+
+  '@types/bytes@3.1.7': {}
 
   '@types/chai@5.2.3':
     dependencies:

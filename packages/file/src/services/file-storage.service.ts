@@ -66,6 +66,7 @@ import { normalizeBucketEndpointUrl } from "../utils/normalize-bucket-endpoint-u
 import { normalizeExplicitExtension } from "../utils/normalize-explicit-extension.util.js";
 import { normalizeMimeType } from "../utils/normalize-mime-type.util.js";
 import { normalizeStoragePath } from "../utils/normalize-storage-path.util.js";
+import { parseFileSize } from "../utils/parse-file-size.util.js";
 import { raceWithAbortSignal } from "../utils/race-with-abort-signal.util.js";
 import { resolveExternalContentType } from "../utils/resolve-external-content-type.util.js";
 import { resolveExternalExtension } from "../utils/resolve-external-extension.util.js";
@@ -75,8 +76,6 @@ import { resolveUploadExtension } from "../utils/resolve-upload-extension.util.j
 import { stripInternalUploadMetadata } from "../utils/strip-internal-upload-metadata.util.js";
 import { tokensEqual } from "../utils/tokens-equal.util.js";
 import { uploadBody } from "../utils/upload-body.util.js";
-
-const DEFAULT_EXTERNAL_MAX_FILE_SIZE = 100 * 1024 * 1024;
 
 const DEFAULT_UPLOAD_TIMEOUT_MS = 30_000;
 
@@ -204,11 +203,8 @@ export class FileStorageService {
     }
     this.uploadLimits = (configuredLimits as readonly FileUploadLimit[]).map(
       (limit) => {
-        if (
-          !Number.isInteger(limit.fileSize) ||
-          limit.fileSize < 1 ||
-          limit.fileSize > MAX_FILE_SIZE
-        ) {
+        const fileSize = parseFileSize(limit.fileSize);
+        if (fileSize > MAX_FILE_SIZE) {
           throw new Error(
             "Storage upload limit fileSize must be an integer between 1 byte and 1 GB",
           );
@@ -234,7 +230,7 @@ export class FileStorageService {
           );
         }
         return {
-          fileSize: limit.fileSize,
+          fileSize,
           matchesMimeType:
             patterns.length > 0
               ? picomatch(patterns, { nocase: true, nonegate: true })
@@ -766,11 +762,7 @@ export class FileStorageService {
       if (!matchesOverride) {
         throw new BadRequestException(errorMessage);
       }
-      return (
-        constraints.maxFileSize ??
-        matchedRule?.fileSize ??
-        DEFAULT_EXTERNAL_MAX_FILE_SIZE
-      );
+      return constraints.maxFileSize ?? matchedRule?.fileSize ?? MAX_FILE_SIZE;
     }
 
     if (!matchedRule) {

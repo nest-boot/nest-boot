@@ -4,7 +4,7 @@ import type { FileSsrfOptions } from "./file-ssrf-options.interface.js";
 
 /** Options for {@link fetchExternalFile}. */
 export interface FetchExternalFileOptions {
-  /** Maximum response body size in bytes. Defaults to 100 MiB. */
+  /** Maximum response body size in bytes. Defaults to 1 GiB. */
   maxFileSize?: number;
   /** Total fetch deadline in milliseconds covering DNS, redirects, and body streaming. Defaults to 30,000 ms. */
   timeout?: number;
