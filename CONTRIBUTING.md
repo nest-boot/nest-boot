@@ -71,7 +71,7 @@ Do not run both test commands unless useful. Not every package defines every tar
 - Import local implementations from `src` in package tests. Consumer tests should import a workspace package by its public name. Declare fixture dependencies in its package manifest when a consumer would otherwise introduce a workspace cycle.
 - Each package defines `unit`, `integration`, and `e2e` projects in `vitest.config.ts`, and the root `vitest.config.ts` composes them as nested Vitest projects. Run all Vitest projects through `test`, unit tests through `test:unit`, integration tests through `test:integration`, E2E tests through `test:e2e`, and combined coverage across all projects through `test:cov`. Build affected packages before E2E tests; CLI subprocesses and some package suites exercise compiled outputs. Vitest's V8 coverage uses `autoAttachSubprocess: true` so CLI child-process coverage is collected into the same `coverage` report.
 
-`pnpm test:layout` checks packages and examples, matches unit `*.spec.*` and co-located `*.spec-d.*` filenames to adjacent implementations (including TSX and JavaScript files), verifies that non-unit tests under `test/` live in `test/integration/` or `test/e2e/`, and recognizes the configured Playwright test directory separately.
+`pnpm lint` enforces these test layout rules through `@nest-boot/eslint` (and `examples/client`'s ESLint configuration for the client), matching unit `*.spec.*` and co-located `*.spec-d.*` filenames to adjacent implementations (including TSX and JavaScript files) and verifying that non-unit tests under `test/` live in `test/integration/` or `test/e2e/`.
 
 ## Match pull request CI
 

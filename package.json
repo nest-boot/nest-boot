@@ -33,8 +33,7 @@
     "lint:fix": "turbo run lint:fix",
     "changeset": "changeset",
     "release:status": "changeset status",
-    "release:version": "changeset version && pnpm install --lockfile-only",
-    "test:layout": "node scripts/check-test-layout.mjs"
+    "release:version": "changeset version && pnpm install --lockfile-only"
   },
   "devDependencies": {
     "@changesets/cli": "^3.0.3",

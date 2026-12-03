@@ -7,6 +7,7 @@ import nestBoot from "@nest-boot/eslint";
 import app from "@nest-boot/eslint/app";
 import eslintPlugin from "@nest-boot/eslint/eslint-plugin";
 import library from "@nest-boot/eslint/library";
+import recommended from "@nest-boot/eslint/recommended";
 import tsParser from "@typescript-eslint/parser";
 import { ESLint } from "eslint";
 
@@ -754,6 +755,7 @@ export class Book {
   });
 
   describe.each([
+    ["@nest-boot/eslint/recommended", recommended],
     ["@nest-boot/eslint/app", app],
     ["@nest-boot/eslint/library", library],
     ["@nest-boot/eslint/eslint-plugin", eslintPlugin],
@@ -960,6 +962,105 @@ export function identity<T>(value: T): T {
           expect.objectContaining({ ruleId, severity: 2 }),
         ]),
       );
+    });
+
+    it("enforces test file layout conventions", async () => {
+      await Promise.all(
+        ["src/utils", "test/integration", "test/e2e"].map(async (directory) => {
+          await mkdir(join(fixtureDirectory, directory), { recursive: true });
+        }),
+      );
+      await Promise.all([
+        writeFile(
+          join(fixtureDirectory, "tsconfig.json"),
+          JSON.stringify({
+            compilerOptions: {
+              module: "NodeNext",
+              moduleResolution: "NodeNext",
+              strict: true,
+              target: "ES2023",
+            },
+            include: ["src/**/*.ts", "test/**/*.ts"],
+          }),
+        ),
+        writeFile(
+          join(fixtureDirectory, "src/utils/foo.util.ts"),
+          "export function foo(): number {\n  return 1;\n}\n",
+        ),
+        writeFile(
+          join(fixtureDirectory, "src/utils/foo.util.spec.ts"),
+          "export const validUnit = true;\n",
+        ),
+        writeFile(
+          join(fixtureDirectory, "src/utils/foo.util.spec-d.ts"),
+          "export type ValidType = string;\n",
+        ),
+        writeFile(
+          join(fixtureDirectory, "test/integration/bar.spec.ts"),
+          "export const validIntegration = true;\n",
+        ),
+        writeFile(
+          join(fixtureDirectory, "test/e2e/baz.spec.ts"),
+          "export const validE2e = true;\n",
+        ),
+        writeFile(
+          join(fixtureDirectory, "test/foo.spec.ts"),
+          "export const invalidTestDir = true;\n",
+        ),
+        writeFile(
+          join(fixtureDirectory, "src/orphan.spec.ts"),
+          "export const orphanSpec = true;\n",
+        ),
+        writeFile(
+          join(fixtureDirectory, "src/foo.test.ts"),
+          "export const wrongSuffix = true;\n",
+        ),
+        writeFile(
+          join(fixtureDirectory, "test/e2e/foo.e2e-spec.ts"),
+          "export const wrongE2eSuffix = true;\n",
+        ),
+        writeFile(
+          join(fixtureDirectory, "src/foo.test-d.ts"),
+          "export type WrongTypeSuffix = string;\n",
+        ),
+        writeFile(
+          join(fixtureDirectory, "src/misnamed.ts"),
+          'import { describe } from "vitest";\ndescribe("misnamed", () => {});\n',
+        ),
+      ]);
+
+      const eslint = new ESLint({
+        cwd: fixtureDirectory,
+        overrideConfig: preset,
+        overrideConfigFile: true,
+      });
+
+      const validResults = await eslint.lintFiles([
+        join(fixtureDirectory, "src/utils/foo.util.spec.ts"),
+        join(fixtureDirectory, "src/utils/foo.util.spec-d.ts"),
+        join(fixtureDirectory, "test/integration/bar.spec.ts"),
+        join(fixtureDirectory, "test/e2e/baz.spec.ts"),
+      ]);
+      for (const result of validResults) {
+        expect(result.messages, result.filePath).toEqual([]);
+      }
+
+      const invalidResults = await eslint.lintFiles([
+        join(fixtureDirectory, "test/foo.spec.ts"),
+        join(fixtureDirectory, "src/orphan.spec.ts"),
+        join(fixtureDirectory, "src/foo.test.ts"),
+        join(fixtureDirectory, "test/e2e/foo.e2e-spec.ts"),
+        join(fixtureDirectory, "src/foo.test-d.ts"),
+        join(fixtureDirectory, "src/misnamed.ts"),
+      ]);
+      for (const result of invalidResults) {
+        expect(result.messages, result.filePath).toContainEqual(
+          expect.objectContaining({
+            ruleId: "nest-boot/test-layout",
+            severity: 2,
+          }),
+        );
+      }
     });
   });
 

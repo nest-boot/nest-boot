@@ -6,6 +6,7 @@ import { TSESLint } from "@typescript-eslint/utils";
 
 import nestBoot from "../../src/index.js";
 import { rules } from "../../src/rules/index.js";
+import type { PluginDocs } from "../../src/utils/createRule.js";
 
 const packageRoot = path.resolve(import.meta.dirname, "../..");
 const linter = new TSESLint.Linter();
@@ -51,33 +52,59 @@ function extractDocExamples(markdown: string): {
   return { valid, invalid };
 }
 
-describe("rule documentation examples", () => {
-  for (const [ruleName, ruleModule] of Object.entries(rules)) {
-    const docPath = path.join(packageRoot, "docs/rules", `${ruleName}.md`);
-    const ruleId = `nest-boot/${ruleName}`;
-    const config: TSESLint.FlatConfig.ConfigArray = [
+/**
+ * Resolves the virtual filename and flat configuration for a rule documentation snippet.
+ * @param code - Snippets optionally prefixed with `// File: <relative-path>`.
+ * @param ruleId - Fully qualified rule ID under test.
+ * @param ruleModule - ESLint rule module referenced by `ruleId`.
+ * @returns Filename and flat configuration array for `Linter.verify`.
+ */
+function resolveExampleTarget(
+  code: string,
+  ruleId: string,
+  ruleModule: TSESLint.RuleModule<string, readonly unknown[], PluginDocs>,
+): { filename: string; config: TSESLint.FlatConfig.ConfigArray } {
+  const fileDirectiveMatch = /^\/\/ File:\s*(\S+)/.exec(code);
+  const relativeFilename = fileDirectiveMatch?.[1] ?? "doc-example.ts";
+  const requiresTypeChecking =
+    !fileDirectiveMatch ||
+    (ruleModule.meta.docs?.requiresTypeChecking ?? false);
+
+  return {
+    filename: path.join(packageRoot, relativeFilename),
+    config: [
       {
-        files: ["**/*.ts"],
+        files: ["**/*.{ts,mts,cts,tsx}"],
         languageOptions: {
           parser: tsParser,
-          parserOptions: {
-            disallowAutomaticSingleRunInference: true,
-            projectService: {
-              allowDefaultProject: ["doc-example.ts"],
-              defaultProject: "tsconfig.json",
-            },
-            tsconfigRootDir: packageRoot,
-          },
+          ...(requiresTypeChecking
+            ? {
+                parserOptions: {
+                  disallowAutomaticSingleRunInference: true,
+                  projectService: {
+                    allowDefaultProject: [relativeFilename],
+                    defaultProject: "tsconfig.json",
+                  },
+                  tsconfigRootDir: packageRoot,
+                },
+              }
+            : {}),
         },
         plugins: { "nest-boot": nestBoot },
         rules: { [ruleId]: "error" },
       },
-    ];
+    ],
+  };
+}
+
+describe("rule documentation examples", () => {
+  for (const [ruleName, ruleModule] of Object.entries(rules)) {
+    const docPath = path.join(packageRoot, "docs/rules", `${ruleName}.md`);
+    const ruleId = `nest-boot/${ruleName}`;
 
     describe(`docs/rules/${ruleName}.md`, () => {
       const markdown = readFileSync(docPath, "utf8");
       const { valid, invalid } = extractDocExamples(markdown);
-      const filename = path.join(packageRoot, "doc-example.ts");
 
       it("contains both Correct and Incorrect TypeScript examples", () => {
         expect(valid.length).toBeGreaterThan(0);
@@ -85,6 +112,11 @@ describe("rule documentation examples", () => {
       });
 
       it.each(valid)("accepts Correct example %#", (code) => {
+        const { filename, config } = resolveExampleTarget(
+          code,
+          ruleId,
+          ruleModule,
+        );
         const messages = linter.verify(code, config, { filename });
         expect(messages).toEqual([]);
       });
@@ -92,6 +124,11 @@ describe("rule documentation examples", () => {
       it.each(invalid)(
         "reports (and converges autofixes for) Incorrect example %#",
         (code) => {
+          const { filename, config } = resolveExampleTarget(
+            code,
+            ruleId,
+            ruleModule,
+          );
           const messages = linter.verify(code, config, { filename });
           expect(messages.length).toBeGreaterThan(0);
           expect(messages.every((msg) => msg.ruleId === ruleId)).toBe(true);
