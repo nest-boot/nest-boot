@@ -17,7 +17,7 @@ Use `nb database migration`, `nb database schema`, and `nb database seeder` thro
 the CLI entry calling `CommandFactory.run(AppModule)`. Move custom options from
 `mikro-orm.config.ts` into `DatabaseModule.forRoot/forRootAsync`, then remove that file
 and its package.json configuration. Auth and QueueApi register their own entities;
-business modules define custom `EntityRepository` subclasses decorated with `@Repository(Entity)` and register them via `DatabaseModule.forFeature({ repositories: [...] })` (which also re-exports `DatabaseModule`, replacing `EntityService`, `@InjectRepository`, and `getRepositoryToken`). Direct MikroORM consumers can still
+business modules extend `BaseEntity` on their entities, define custom `EntityRepository` subclasses decorated with `@Repository(Entity)`, and register them via `DatabaseModule.forFeature({ repositories: [...] })` (which also re-exports `DatabaseModule`, replacing `EntityService`, `IdEntity`, `@InjectRepository`, and `getRepositoryToken`; `IdOrEntity` now constrains `BaseEntity`). Direct MikroORM consumers can still
 explicitly register `entities` and `workspaceEntities`.
 `User.members` is removed to prevent discovery of disabled entities; use WorkspaceMemberService
 for membership queries.

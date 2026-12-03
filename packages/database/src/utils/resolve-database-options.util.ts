@@ -6,13 +6,13 @@ import { Logger } from "@nestjs/common";
 import type { DatabaseFeatureRegistry } from "../database-feature.registry.js";
 import type { DatabaseModuleOptions } from "../types/database-module-options.type.js";
 import type { EntityRepositoryConstructor } from "../types/entity-repository-constructor.type.js";
+import type { RepositoryEntity } from "../types/repository-entity.type.js";
 import { collectRepositoryEntities } from "./collect-repository-entities.util.js";
 import { getDatabaseConfig } from "./get-database-config.util.js";
 import { getRepositoryEntity } from "./get-repository-entity.util.js";
 import { hasExplicitConnectionTarget } from "./has-explicit-connection-target.util.js";
 import { loadDefaultConfig } from "./load-default-config.util.js";
 import { registerRepositoryBinding } from "./register-repository-binding.util.js";
-import { resolveRepositoryEntityKey } from "./resolve-repository-entity-key.util.js";
 
 /**
  * Resolves effective MikroORM configuration by combining environment defaults,
@@ -90,7 +90,7 @@ export async function resolveDatabaseOptions(
       ...rootDiscovery,
       async afterDiscovered(metadata, platform) {
         const expectedBindings = new Map<
-          unknown,
+          RepositoryEntity,
           EntityRepositoryConstructor
         >();
         for (const repository of repositories) {
@@ -98,10 +98,7 @@ export async function resolveDatabaseOptions(
           if (!entity) {
             continue;
           }
-          const metaKey = resolveRepositoryEntityKey(entity);
-          const meta = metadata.has(metaKey)
-            ? metadata.find(entity)
-            : undefined;
+          const meta = metadata.has(entity) ? metadata.find(entity) : undefined;
           if (meta) {
             const existing = meta.repository?.() as
               | EntityRepositoryConstructor
@@ -114,26 +111,18 @@ export async function resolveDatabaseOptions(
               );
             }
             meta.repository = () => repository;
-            expectedBindings.set(
-              meta.root?.class ?? meta.class ?? entity,
-              repository,
-            );
+            expectedBindings.set(entity, repository);
           }
         }
         for (const hook of hooks) {
           await hook.afterDiscovered?.(metadata, platform);
         }
         await rootDiscovery?.afterDiscovered?.call(this, metadata, platform);
-        for (const [entityKey, repository] of expectedBindings) {
-          const metaKey = resolveRepositoryEntityKey(
-            entityKey as Parameters<typeof resolveRepositoryEntityKey>[0],
-          );
-          if (!metadata.has(metaKey)) {
+        for (const [entity, repository] of expectedBindings) {
+          if (!metadata.has(entity)) {
             continue;
           }
-          const meta = metadata.find(
-            entityKey as Parameters<typeof metadata.find>[0],
-          );
+          const meta = metadata.find(entity);
           const finalRepository = meta?.repository?.();
           if (finalRepository !== repository) {
             throw new Error(

@@ -2,8 +2,10 @@ import { EntityManager, EntitySchema, MetadataStorage } from "@mikro-orm/core";
 import { getEntityManagerToken } from "@mikro-orm/nestjs";
 import type { Provider } from "@nestjs/common";
 
+import { BaseEntity } from "../entities/base.entity.js";
 import type { DatabaseModuleOptions } from "../types/database-module-options.type.js";
 import type { EntityRepositoryConstructor } from "../types/entity-repository-constructor.type.js";
+import type { RepositoryEntity } from "../types/repository-entity.type.js";
 import { collectRepositoryEntities } from "./collect-repository-entities.util.js";
 import { getRepositoryEntity } from "./get-repository-entity.util.js";
 import { registerRepositoryBinding } from "./register-repository-binding.util.js";
@@ -57,10 +59,13 @@ export function createRepositoryProviders(
     const repository = meta?.repository;
     if (repository) {
       const repositoryClass = repository() as EntityRepositoryConstructor;
-      if (typeof entity === "function" || EntitySchema.is(entity)) {
+      if (
+        typeof entity === "function" &&
+        (entity === BaseEntity || entity.prototype instanceof BaseEntity)
+      ) {
         registerRepositoryBinding(
           entitiesToRepositories,
-          entity,
+          entity as RepositoryEntity,
           repositoryClass,
         );
       }

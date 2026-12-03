@@ -1,5 +1,5 @@
 import { EntityManager, EntitySchema, MikroORM, t } from "@mikro-orm/core";
-import { Entity, PrimaryKey, Property } from "@mikro-orm/decorators/legacy";
+import { Entity, Property } from "@mikro-orm/decorators/legacy";
 import { PgliteDriver } from "@mikro-orm/pglite";
 import { RequestContext } from "@nest-boot/request-context";
 import { Injectable, Module } from "@nestjs/common";
@@ -7,7 +7,7 @@ import { Test } from "@nestjs/testing";
 
 import { DatabaseModule } from "../../src/database.module.js";
 import { DatabaseFeatureRegistry } from "../../src/database-feature.registry.js";
-import { EntityRepository, Repository } from "../../src/index.js";
+import { BaseEntity, EntityRepository, Repository } from "../../src/index.js";
 
 class CoreRecord {
   id!: number;
@@ -33,10 +33,7 @@ const secondary = new EntitySchema({
 });
 
 @Entity()
-class Article {
-  @PrimaryKey({ type: t.integer })
-  id!: number;
-
+class Article extends BaseEntity {
   @Property({ type: t.text })
   title!: string;
 }
@@ -49,10 +46,7 @@ class ArticleRepository extends EntityRepository<Article> {
 }
 
 @Entity()
-class IsolatedRecord {
-  @PrimaryKey({ type: t.integer })
-  id!: number;
-}
+class IsolatedRecord extends BaseEntity {}
 
 @Repository(IsolatedRecord)
 class IsolatedRecordRepository extends EntityRepository<IsolatedRecord> {}
@@ -113,7 +107,7 @@ describe("DatabaseModule feature registration", () => {
           expect(optionalRepo).toBeInstanceOf(EntityRepository);
 
           const em = orm.em.fork();
-          em.persist(em.create(Article, { id: 1, title: "Hello" }));
+          em.persist(em.create(Article, { title: "Hello" }));
           em.persist(em.create(OptionalRecord, { id: 2 }));
           await em.flush();
           await RequestContext.run(

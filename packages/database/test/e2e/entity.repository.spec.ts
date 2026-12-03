@@ -1,18 +1,18 @@
 import "reflect-metadata";
 
 import { EntityCaseNamingStrategy, EntityManager, t } from "@mikro-orm/core";
-import { Entity, PrimaryKey, Property } from "@mikro-orm/decorators/legacy";
+import { Entity, Property } from "@mikro-orm/decorators/legacy";
 import { MikroORM } from "@mikro-orm/pglite";
 import { RequestContext } from "@nest-boot/request-context";
 
+import { BaseEntity } from "../../src/entities/base.entity.js";
 import { EntityRepository } from "../../src/repositories/entity.repository.js";
 import { TestEntity } from "../entities/test.entity.js";
 
-@Entity({ schema: "*" })
-class ScopedTenantEntity {
-  @PrimaryKey({ type: t.integer })
-  id!: number;
+const SHARED_UUID = "01945000-0000-7000-8000-000000000001";
 
+@Entity({ schema: "*" })
+class ScopedTenantEntity extends BaseEntity {
   @Property({ type: t.text })
   label!: string;
 }
@@ -186,7 +186,7 @@ describe("EntityRepository request context integration", () => {
         TestEntity,
         EntityRepository<TestEntity>
       >(TestEntity);
-      await expect(strictRepo.findOne("missing-id")).rejects.toThrow(
+      await expect(strictRepo.findOne(SHARED_UUID)).rejects.toThrow(
         "Using global EntityManager instance methods for context specific actions is disallowed",
       );
     } finally {
@@ -231,10 +231,20 @@ describe("EntityRepository request context integration", () => {
       await schemaOrm.schema.execute(`
         create schema if not exists tenant_a;
         create schema if not exists tenant_b;
-        create table tenant_a.scoped_tenant_entity (id int primary key, label text not null);
-        create table tenant_b.scoped_tenant_entity (id int primary key, label text not null);
-        insert into tenant_a.scoped_tenant_entity (id, label) values (1, 'alpha');
-        insert into tenant_b.scoped_tenant_entity (id, label) values (1, 'beta');
+        create table tenant_a.scoped_tenant_entity (
+          id uuid primary key,
+          created_at timestamptz(3) not null default statement_timestamp(),
+          updated_at timestamptz(3) not null default statement_timestamp(),
+          label text not null
+        );
+        create table tenant_b.scoped_tenant_entity (
+          id uuid primary key,
+          created_at timestamptz(3) not null default statement_timestamp(),
+          updated_at timestamptz(3) not null default statement_timestamp(),
+          label text not null
+        );
+        insert into tenant_a.scoped_tenant_entity (id, label) values ('${SHARED_UUID}', 'alpha');
+        insert into tenant_b.scoped_tenant_entity (id, label) values ('${SHARED_UUID}', 'beta');
       `);
       // eslint-disable-next-line nest-boot/database-no-repository-lookup -- Standalone E2E repository without Nest DI container.
       const scopedRepo = schemaOrm.em.getRepository<
@@ -251,11 +261,11 @@ describe("EntityRepository request context integration", () => {
           });
           ctx.set(EntityManager, em);
 
-          const alpha = await scopedRepo.findOneOrFail(1);
+          const alpha = await scopedRepo.findOneOrFail(SHARED_UUID);
           expect(alpha.label).toBe("alpha");
 
           em.schema = "tenant_b";
-          const beta = await scopedRepo.findOneOrFail(1);
+          const beta = await scopedRepo.findOneOrFail(SHARED_UUID);
           expect(beta.label).toBe("beta");
         },
       );

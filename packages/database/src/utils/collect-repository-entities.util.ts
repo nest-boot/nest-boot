@@ -13,11 +13,11 @@ import { registerRepositoryBinding } from "./register-repository-binding.util.js
 export function collectRepositoryEntities(
   repositories: readonly EntityRepositoryConstructor[],
 ): {
-  entitiesToRepositories: Map<unknown, EntityRepositoryConstructor>;
+  entitiesToRepositories: Map<RepositoryEntity, EntityRepositoryConstructor>;
   repositoryEntities: RepositoryEntity[];
 } {
   const entitiesToRepositories = new Map<
-    unknown,
+    RepositoryEntity,
     EntityRepositoryConstructor
   >();
   const repositoryEntities: RepositoryEntity[] = [];

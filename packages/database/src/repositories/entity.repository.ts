@@ -8,7 +8,6 @@ import {
   type IndexFilterQuery,
   type Loaded,
   type PopulatePath,
-  type Primary,
   QueryOrder,
   type QueryOrderMap,
   Reference,
@@ -17,186 +16,61 @@ import {
 import { SqlEntityRepository } from "@mikro-orm/sql";
 import { NotFoundException } from "@nestjs/common";
 import DataLoader from "dataloader";
-import { isPlainObject, upperFirst } from "lodash-es";
+import { upperFirst } from "lodash-es";
 
+import { BaseEntity } from "../entities/base.entity.js";
 import type { ChunkByIdOptions } from "../types/chunk-by-id-options.type.js";
 
 /**
- * Generic custom MikroORM SQL repository with contextual DataLoader batching for
- * single-entity primary-key lookups and keyset-paginated chunk iteration.
- * @template Entity - The entity type managed by this repository.
+ * Generic custom MikroORM SQL repository for {@link BaseEntity} subclasses with
+ * contextual DataLoader batching for UUID `id` lookups and keyset-paginated chunk iteration.
+ * @template Entity - The `BaseEntity` subclass managed by this repository.
  */
 export class EntityRepository<
-  Entity extends object,
+  Entity extends BaseEntity = BaseEntity,
 > extends SqlEntityRepository<Entity> {
+  static readonly #uuidPattern =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
   readonly #findOneLoaders = new WeakMap<
     EntityManager,
-    Map<string | undefined, DataLoader<Primary<Entity>, Loaded<Entity> | null>>
+    Map<string | undefined, DataLoader<string, Loaded<Entity> | null>>
   >();
 
-  #extractPrimaryKey(value: unknown, pkProp: string): unknown {
-    if (value === null || value === undefined || typeof value !== "object") {
-      return value;
+  #isBaseEntityTarget(meta: EntityMetadata<Entity> | undefined): boolean {
+    return (
+      typeof this.entityName === "function" &&
+      (this.entityName === BaseEntity ||
+        this.entityName.prototype instanceof BaseEntity) &&
+      (!meta || (meta.primaryKeys.length === 1 && meta.primaryKeys[0] === "id"))
+    );
+  }
+
+  #extractUuidId(where: unknown): string | undefined {
+    let rawId: unknown;
+    if (typeof where === "string") {
+      rawId = where;
+    } else if (Reference.isReference(where)) {
+      const unwrapped = where.unwrap();
+      rawId =
+        (
+          wrap(unwrapped, true) as { getPrimaryKey?: () => unknown }
+        )?.getPrimaryKey?.() ?? (unwrapped as Partial<BaseEntity>).id;
+    } else if (where instanceof BaseEntity) {
+      rawId =
+        (
+          wrap(where, true) as { getPrimaryKey?: () => unknown }
+        )?.getPrimaryKey?.() ?? where.id;
     }
-    const helper = wrap(value, true) as {
-      getPrimaryKey?: () => unknown;
-    };
-    const pk = helper?.getPrimaryKey?.();
-    if (pk !== undefined && pk !== null) {
-      return pk;
+
+    if (
+      typeof rawId === "string" &&
+      EntityRepository.#uuidPattern.test(rawId)
+    ) {
+      return rawId.toLowerCase();
     }
-    if (pkProp in value) {
-      return (value as Record<string, unknown>)[pkProp];
-    }
+
     return undefined;
-  }
-
-  #getPrimaryKeyProperty(
-    meta: EntityMetadata<Entity> | undefined,
-    pkProp: string,
-  ) {
-    return (
-      meta?.properties as
-        | Record<
-            string,
-            | {
-                type?: string;
-                runtimeType?: string;
-                collation?: string;
-                columnTypes?: string[];
-                customType?: {
-                  name?: string;
-                  convertToDatabaseValue?: (
-                    value: unknown,
-                    platform: unknown,
-                    context?: object,
-                  ) => unknown;
-                  convertToJSValue?: (
-                    value: unknown,
-                    platform: unknown,
-                    context?: object,
-                  ) => unknown;
-                };
-              }
-            | undefined
-          >
-        | undefined
-    )?.[pkProp];
-  }
-
-  #isUuidProperty(meta: EntityMetadata<Entity> | undefined, pkProp: string) {
-    const prop = this.#getPrimaryKeyProperty(meta, pkProp);
-    return (
-      prop?.type === "uuid" ||
-      prop?.customType?.name === "UuidType" ||
-      Boolean(prop?.columnTypes?.some((ct) => /^uuid$/i.test(ct)))
-    );
-  }
-
-  #canBatchPrimaryKey(
-    meta: EntityMetadata<Entity> | undefined,
-    pkProp: string,
-    id: unknown,
-  ): boolean {
-    const prop = this.#getPrimaryKeyProperty(meta, pkProp);
-    if (!prop) {
-      return true;
-    }
-    if (prop.collation || prop.columnTypes?.some((ct) => /citext/i.test(ct))) {
-      return false;
-    }
-    if (
-      this.#isUuidProperty(meta, pkProp) &&
-      (typeof id !== "string" ||
-        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-          id,
-        ))
-    ) {
-      return false;
-    }
-    return true;
-  }
-
-  #normalizePrimaryKey(
-    em: EntityManager,
-    meta: EntityMetadata<Entity> | undefined,
-    pkProp: string,
-    value: unknown,
-  ): unknown {
-    const prop = this.#getPrimaryKeyProperty(meta, pkProp);
-    if (!prop) {
-      return value;
-    }
-    if (typeof value === "string" && this.#isUuidProperty(meta, pkProp)) {
-      return value.toLowerCase();
-    }
-    if (
-      prop.customType?.convertToDatabaseValue &&
-      prop.customType?.convertToJSValue
-    ) {
-      try {
-        const platform = (
-          em as { getPlatform?: () => unknown }
-        ).getPlatform?.();
-        const dbVal = prop.customType.convertToDatabaseValue(value, platform, {
-          key: pkProp,
-          mode: "query",
-        });
-        const jsVal = prop.customType.convertToJSValue(dbVal, platform, {
-          key: pkProp,
-          mode: "hydration",
-        });
-        if (
-          typeof jsVal === "string" ||
-          typeof jsVal === "number" ||
-          typeof jsVal === "bigint"
-        ) {
-          return jsVal;
-        }
-      } catch {
-        return value;
-      }
-      return value;
-    }
-    if (
-      typeof value === "string" &&
-      prop.runtimeType === "number" &&
-      value.trim() !== ""
-    ) {
-      const parsed = Number(value);
-      if (Number.isFinite(parsed)) {
-        return parsed;
-      }
-    }
-    if (
-      (typeof value === "string" || typeof value === "number") &&
-      prop.runtimeType === "bigint"
-    ) {
-      try {
-        return BigInt(value);
-      } catch {
-        return value;
-      }
-    }
-    return value;
-  }
-
-  #extractCursorKey(
-    entity: unknown,
-    pkProp: string,
-  ): number | string | bigint | Date {
-    const extractedId = this.#extractPrimaryKey(entity, pkProp);
-    if (
-      typeof extractedId === "string" ||
-      typeof extractedId === "number" ||
-      typeof extractedId === "bigint" ||
-      (extractedId instanceof Date && !Number.isNaN(extractedId.getTime()))
-    ) {
-      return extractedId;
-    }
-    throw new Error(
-      `chunkById requires a comparable scalar primary key ("${pkProp}") on ${this.getEntityName()}.`,
-    );
   }
 
   #isIdentityMapHit(
@@ -246,9 +120,8 @@ export class EntityRepository<
   #getFindOneLoader(
     em: EntityManager,
     schema: string | undefined,
-    pkProp: string,
     meta: EntityMetadata<Entity> | undefined,
-  ): DataLoader<Primary<Entity>, Loaded<Entity> | null> {
+  ): DataLoader<string, Loaded<Entity> | null> {
     let loadersBySchema = this.#findOneLoaders.get(em);
     const existing = loadersBySchema?.get(schema);
     if (existing) {
@@ -260,8 +133,8 @@ export class EntityRepository<
     }
 
     const schemaOptions = schema !== undefined ? { schema } : {};
-    const loader = new DataLoader<Primary<Entity>, Loaded<Entity> | null>(
-      async (ids: readonly Primary<Entity>[]) => {
+    const loader = new DataLoader<string, Loaded<Entity> | null>(
+      async (ids: readonly string[]) => {
         await (
           em as {
             tryFlush?: (entityName: unknown, options: object) => Promise<void>;
@@ -269,14 +142,14 @@ export class EntityRepository<
         ).tryFlush?.(this.entityName, schemaOptions);
 
         const uow = em.getUnitOfWork?.();
-        const entitiesById = new Map<unknown, Loaded<Entity>>();
-        const idsToFetch: Primary<Entity>[] = [];
+        const entitiesById = new Map<string, Loaded<Entity>>();
+        const idsToFetch: string[] = [];
 
         for (const id of ids) {
           const entity =
             schema !== undefined
-              ? uow?.getById<Entity>(this.entityName, id, schema)
-              : uow?.getById<Entity>(this.entityName, id);
+              ? uow?.getById<Entity>(this.entityName, id as never, schema)
+              : uow?.getById<Entity>(this.entityName, id as never);
           if (this.#isIdentityMapHit(em, meta, uow, entity, schemaOptions)) {
             entitiesById.set(id, entity as Loaded<Entity>);
           } else {
@@ -288,17 +161,11 @@ export class EntityRepository<
         if (uniqueIdsToFetch.length > 0) {
           const entitiesFromDb = await em.find(
             this.entityName,
-            { [pkProp]: { $in: uniqueIdsToFetch } } as FilterQuery<Entity>,
+            { id: { $in: uniqueIdsToFetch } } as unknown as FilterQuery<Entity>,
             { ...schemaOptions, limit: uniqueIdsToFetch.length },
           );
           for (const entity of entitiesFromDb) {
-            const pk = this.#normalizePrimaryKey(
-              em,
-              meta,
-              pkProp,
-              this.#extractPrimaryKey(entity, pkProp),
-            );
-            entitiesById.set(pk, entity);
+            entitiesById.set(entity.id.toLowerCase(), entity);
           }
         }
 
@@ -314,7 +181,7 @@ export class EntityRepository<
   /**
    * Finds the first entity matching `where`.
    *
-   * When `options` is omitted and `where` is a single primary key, entity instance,
+   * When `options` is omitted and `where` is a UUID `id`, `BaseEntity` instance,
    * or `Ref<Entity>`, lookups are batched per contextual `EntityManager` via DataLoader.
    * @param where - Primary key, entity/reference instance, or filter query.
    * @param options - Optional MikroORM find-one options.
@@ -360,8 +227,9 @@ export class EntityRepository<
       options === undefined &&
       where !== null &&
       where !== undefined &&
-      !isPlainObject(where) &&
-      !Array.isArray(where)
+      typeof this.entityName === "function" &&
+      (this.entityName === BaseEntity ||
+        this.entityName.prototype instanceof BaseEntity)
     ) {
       const rootEm = this.getEntityManager();
       if (
@@ -380,40 +248,13 @@ export class EntityRepository<
         return await super.findOne(where as FilterQuery<Entity>, options);
       }
       const meta = em.getMetadata?.().find(this.entityName);
-      if (!meta || meta.primaryKeys.length === 1) {
-        const pkProp = meta?.primaryKeys[0] ?? "id";
-        let id: unknown;
-
-        if (Reference.isReference(where)) {
-          id = this.#extractPrimaryKey(where.unwrap(), pkProp);
-        } else if (
-          typeof where === "object" &&
-          !(where instanceof Date) &&
-          !ArrayBuffer.isView(where) &&
-          !(where instanceof RegExp)
-        ) {
-          id = this.#extractPrimaryKey(where, pkProp);
-        } else if (typeof where !== "object") {
-          id = where;
-        }
-
-        if (
-          this.#canBatchPrimaryKey(meta, pkProp, id) &&
-          (typeof id === "string" ||
-            typeof id === "number" ||
-            typeof id === "bigint")
-        ) {
-          const normalizedId = this.#normalizePrimaryKey(em, meta, pkProp, id);
-          if (
-            typeof normalizedId === "string" ||
-            typeof normalizedId === "number" ||
-            typeof normalizedId === "bigint"
-          ) {
-            const schema = (em as { schema?: string }).schema;
-            return (await this.#getFindOneLoader(em, schema, pkProp, meta).load(
-              normalizedId as Primary<Entity>,
-            )) as Loaded<Entity, Hint, Fields, Excludes> | null;
-          }
+      if (this.#isBaseEntityTarget(meta)) {
+        const id = this.#extractUuidId(where);
+        if (id !== undefined) {
+          const schema = (em as { schema?: string }).schema;
+          return (await this.#getFindOneLoader(em, schema, meta).load(
+            id,
+          )) as Loaded<Entity, Hint, Fields, Excludes> | null;
         }
       }
     }
@@ -484,7 +325,7 @@ export class EntityRepository<
   }
 
   /**
-   * Iterates over entities in ascending primary-key chunks for batch processing.
+   * Iterates over {@link BaseEntity} records in ascending `id` chunks for batch processing.
    * @param where - Filter query narrowing the rows to scan.
    * @param options - Find options (`limit` controls chunk size).
    * @param callback - Async callback invoked for each non-empty chunk.
@@ -510,13 +351,13 @@ export class EntityRepository<
     const rootEm = this.getEntityManager();
     const em = rootEm.getContext?.() ?? rootEm;
     const meta = em.getMetadata?.().find(this.entityName);
-    if (meta && meta.primaryKeys.length !== 1) {
+    if (!this.#isBaseEntityTarget(meta)) {
       throw new Error(
-        `chunkById requires a single primary key on ${this.getEntityName()}.`,
+        `chunkById requires a BaseEntity with a single "id" primary key on ${this.getEntityName()}.`,
       );
     }
-    const pkProp = meta?.primaryKeys[0] ?? "id";
-    let lastId: number | string | bigint | Date | undefined;
+
+    let lastId: string | undefined;
     let count = 0;
 
     do {
@@ -524,15 +365,13 @@ export class EntityRepository<
         {
           $and: [
             where,
-            ...(typeof lastId !== "undefined"
-              ? [{ [pkProp]: { $gt: lastId } }]
-              : []),
+            ...(lastId !== undefined ? [{ id: { $gt: lastId } }] : []),
           ],
         } as unknown as FilterQuery<Entity>,
         {
           ...options,
           orderBy: {
-            [pkProp]: QueryOrder.ASC,
+            id: QueryOrder.ASC,
           } as unknown as QueryOrderMap<Entity>,
         } as any,
       );
@@ -542,7 +381,13 @@ export class EntityRepository<
         break;
       }
 
-      lastId = this.#extractCursorKey(entities[count - 1], pkProp);
+      const nextId = (entities[count - 1] as { id?: unknown } | undefined)?.id;
+      if (typeof nextId !== "string" || nextId.length === 0) {
+        throw new Error(
+          `chunkById requires a string "id" primary key on ${this.getEntityName()}.`,
+        );
+      }
+      lastId = nextId;
 
       await callback(entities);
     } while (options.limit !== undefined && count === options.limit);

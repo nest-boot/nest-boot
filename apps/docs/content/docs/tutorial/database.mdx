@@ -212,10 +212,11 @@ roles and updating the session after authentication, before starting transaction
 
 ## EntityRepository
 
-`EntityRepository<Entity>` extends MikroORM's `SqlEntityRepository<Entity>` with
-per-request DataLoader batching for single-entity primary-key lookups and keyset-paginated
-chunk iteration. Because `@nest-boot/database` sets MikroORM's `entityRepository` option to
-`EntityRepository`, custom repositories work alongside `@Repository(Entity)` and
+`EntityRepository<Entity>` extends MikroORM's `SqlEntityRepository<Entity>` (with
+`Entity extends BaseEntity`) and adds per-request DataLoader batching for UUID `id`
+lookups and keyset-paginated chunk iteration. Because `@nest-boot/database` sets
+MikroORM's `entityRepository` option to `EntityRepository`, custom repositories work
+alongside `@Repository(Entity)` (which also requires `BaseEntity` subclasses) and
 `DatabaseModule.forFeature({ repositories })` without needing
 `@Entity({ repository: () => UserRepository })` on the entity:
 

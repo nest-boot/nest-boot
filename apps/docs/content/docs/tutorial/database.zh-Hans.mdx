@@ -190,7 +190,7 @@ export class UserService {
 
 ## EntityRepository
 
-`EntityRepository<Entity>` 继承自 MikroORM 的 `SqlEntityRepository<Entity>`，为单个主键值查找补充了请求作用域 DataLoader 批处理与基于主键游标的分块遍历能力。由于 `@nest-boot/database` 已将 MikroORM 全局 `entityRepository` 默认配置为 `EntityRepository`，配合 `@Repository(Entity)` 与 `DatabaseModule.forFeature({ repositories })` 即可完成绑定，无需在实体装饰器中配置 `@Entity({ repository: () => UserRepository })`：
+`EntityRepository<Entity>` 继承自 MikroORM 的 `SqlEntityRepository<Entity>`（要求 `Entity extends BaseEntity`），为 UUID `id` 主键查找补充了请求作用域 DataLoader 批处理与基于 `id` 游标的分块遍历能力。由于 `@nest-boot/database` 已将 MikroORM 全局 `entityRepository` 默认配置为 `EntityRepository`，配合 `@Repository(Entity)`（同样要求传入 `BaseEntity` 子类）与 `DatabaseModule.forFeature({ repositories })` 即可完成绑定，无需在实体装饰器中配置 `@Entity({ repository: () => UserRepository })`：
 
 ```typescript
 // user.repository.ts

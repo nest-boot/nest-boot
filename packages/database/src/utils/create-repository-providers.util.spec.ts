@@ -1,25 +1,18 @@
-import {
-  EntityManager,
-  EntityRepository as MikroOrmEntityRepository,
-  EntitySchema,
-  t,
-} from "@mikro-orm/core";
-import { Entity, PrimaryKey } from "@mikro-orm/decorators/legacy";
+import { EntityManager, EntitySchema } from "@mikro-orm/core";
+import { Entity } from "@mikro-orm/decorators/legacy";
 import { getEntityManagerToken } from "@mikro-orm/nestjs";
 import type { FactoryProvider } from "@nestjs/common";
 
 import { TestEntity } from "../../test/entities/test.entity.js";
 import { Repository } from "../decorators/repository.decorator.js";
+import { BaseEntity } from "../entities/base.entity.js";
 import { EntityRepository } from "../repositories/entity.repository.js";
 import { createRepositoryProviders } from "./create-repository-providers.util.js";
 
-class CustomItemRepository extends MikroOrmEntityRepository<CustomItem> {}
+class CustomItemRepository extends EntityRepository<CustomItem> {}
 
 @Entity({ repository: () => CustomItemRepository })
-class CustomItem {
-  @PrimaryKey({ type: t.integer })
-  id!: number;
-}
+class CustomItem extends BaseEntity {}
 
 class SchemaItem {
   id!: number;
@@ -33,19 +26,15 @@ const schemaItem = new EntitySchema({
 @Repository(TestEntity)
 class TestEntityRepository extends EntityRepository<TestEntity> {}
 
-@Repository(schemaItem)
-class SchemaItemRepository extends EntityRepository<SchemaItem> {}
-
 describe("createRepositoryProviders", () => {
   it("registers decorator-bound and entity-bound custom repositories while skipping entities without one", () => {
     const providers = createRepositoryProviders(
       ["dist/**/*.entity.js", CustomItem, schemaItem],
-      [TestEntityRepository, SchemaItemRepository],
+      [TestEntityRepository],
     ) as FactoryProvider[];
 
     expect(providers.map((provider) => provider.provide)).toEqual([
       TestEntityRepository,
-      SchemaItemRepository,
       CustomItemRepository,
     ]);
     const repo = {};
@@ -55,8 +44,7 @@ describe("createRepositoryProviders", () => {
       expect(provider.useFactory({ getRepository })).toBe(repo);
     }
     expect(getRepository).toHaveBeenNthCalledWith(1, TestEntity);
-    expect(getRepository).toHaveBeenNthCalledWith(2, schemaItem);
-    expect(getRepository).toHaveBeenNthCalledWith(3, CustomItem);
+    expect(getRepository).toHaveBeenNthCalledWith(2, CustomItem);
   });
 
   it("deduplicates repositories present in both repositories and entity metadata", () => {

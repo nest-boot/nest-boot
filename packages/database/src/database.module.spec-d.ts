@@ -7,6 +7,7 @@ import { Repository } from "./decorators/repository.decorator.js";
 import type { DatabaseModuleFeatureAsyncOptions } from "./interfaces/database-module-feature-async-options.interface.js";
 import type { DatabaseModuleFeatureOptions } from "./interfaces/database-module-feature-options.interface.js";
 import { EntityRepository } from "./repositories/entity.repository.js";
+import type { IdOrEntity } from "./types/id-or-entity.type.js";
 
 @Repository(TestEntity)
 class TestEntityRepository extends EntityRepository<TestEntity> {}
@@ -105,5 +106,22 @@ describe("DatabaseModule feature type contracts", () => {
       // @ts-expect-error legacy entity array return value is no longer supported
       useFactory: () => [TestEntity],
     });
+  });
+
+  it("requires BaseEntity subclasses for EntityRepository, @Repository, and IdOrEntity", () => {
+    class PlainEntity {
+      id!: string;
+    }
+
+    // @ts-expect-error EntityRepository requires a BaseEntity subclass
+    type InvalidRepo = EntityRepository<PlainEntity>;
+    // @ts-expect-error IdOrEntity requires a BaseEntity subclass
+    type InvalidIdOrEntity = IdOrEntity<PlainEntity>;
+    // @ts-expect-error @Repository requires a BaseEntity subclass
+    Repository(PlainEntity);
+
+    expectTypeOf<InvalidRepo | undefined>().not.toBeNever();
+    expectTypeOf<InvalidIdOrEntity | undefined>().not.toBeNever();
+    expectTypeOf<IdOrEntity<TestEntity>>().toEqualTypeOf<string | TestEntity>();
   });
 });

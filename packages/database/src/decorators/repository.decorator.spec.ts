@@ -1,17 +1,15 @@
-import { EntitySchema, t } from "@mikro-orm/core";
-import { Entity, PrimaryKey } from "@mikro-orm/decorators/legacy";
+import { EntitySchema } from "@mikro-orm/core";
+import { Entity } from "@mikro-orm/decorators/legacy";
 
+import { BaseEntity } from "../entities/base.entity.js";
 import { EntityRepository } from "../repositories/entity.repository.js";
 import { getRepositoryEntity } from "../utils/get-repository-entity.util.js";
 import { Repository } from "./repository.decorator.js";
 
 describe("Repository decorator", () => {
-  it("records the target entity without mutating global class entity metadata", () => {
+  it("records the target BaseEntity without mutating global class entity metadata", () => {
     @Entity()
-    class Account {
-      @PrimaryKey({ type: t.integer })
-      id!: number;
-    }
+    class Account extends BaseEntity {}
 
     @Repository(Account)
     class AccountRepository extends EntityRepository<Account> {}
@@ -29,22 +27,27 @@ describe("Repository decorator", () => {
     expect(meta?.repository).toBeUndefined();
   });
 
-  it("records the target entity without mutating shared EntitySchema metadata", () => {
-    class Session {
-      id!: number;
+  it("rejects classes that do not extend BaseEntity and EntitySchema targets", () => {
+    class PlainRecord {
+      id!: string;
     }
 
-    const sessionSchema = new EntitySchema({
-      class: Session,
+    const schema = new EntitySchema({
+      class: PlainRecord,
       properties: {
-        id: { type: "integer", primary: true },
+        id: { type: "uuid", primary: true },
       },
     });
 
-    @Repository(sessionSchema)
-    class SessionRepository extends EntityRepository<Session> {}
-
-    expect(getRepositoryEntity(SessionRepository)).toBe(sessionSchema);
-    expect(sessionSchema.meta.repository).toBeUndefined();
+    expect(() => Repository(PlainRecord as never)).toThrow(
+      new TypeError(
+        "Repository requires an entity class extending BaseEntity.",
+      ),
+    );
+    expect(() => Repository(schema as never)).toThrow(
+      new TypeError(
+        "Repository requires an entity class extending BaseEntity.",
+      ),
+    );
   });
 });
