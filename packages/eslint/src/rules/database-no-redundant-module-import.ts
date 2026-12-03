@@ -1,6 +1,3 @@
-import { createRequire } from "node:module";
-import path from "node:path";
-
 import {
   AST_NODE_TYPES,
   ASTUtils,
@@ -115,25 +112,6 @@ export default createRule({
           }
         }
         if (!imports?.elements.some(isFeature)) {
-          return;
-        }
-        // Resolve from the consumer so a mixed-version workspace can lint each package safely.
-        if (
-          !imports.elements.some((entry) => entry && isDatabaseModule(entry))
-        ) {
-          return;
-        }
-        try {
-          const require = createRequire(
-            path.resolve(context.cwd, context.physicalFilename),
-          );
-          const manifest = require("@nest-boot/database/package.json") as {
-            nestBoot?: { featureReexportsDatabaseModule?: boolean };
-          };
-          if (manifest.nestBoot?.featureReexportsDatabaseModule !== true) {
-            return;
-          }
-        } catch {
           return;
         }
         for (const entry of imports.elements) {

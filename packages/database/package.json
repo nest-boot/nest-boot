@@ -16,9 +16,6 @@
   "license": "MIT",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
-  "nestBoot": {
-    "featureReexportsDatabaseModule": true
-  },
   "directories": {
     "lib": "dist"
   },
