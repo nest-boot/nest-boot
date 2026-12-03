@@ -9,3 +9,5 @@ Add a database-backed FileModule for staged S3 uploads, signed downloads, worksp
 Migrate applications using `@nest-boot/storage` or `@nest-boot/storage-graphql` to `@nest-boot/file`. The file module requires database migrations for managed files and references. Configure S3 with `S3_*` environment variables. Configure signed links under `redirect` and temporary upload resolver decorators under `upload.decorators`. Clients that previously requested upload forms over REST should call the `createTemporaryFileUploads` mutation and POST their multipart data to the returned S3 URL.
 
 GraphQL `createFile` returns a pending file ID. Run the file queue worker and poll `file(id) { status url }` for the signed URL.
+
+The maximum size per file is 1 GB (1,000,000,000 bytes). Per-MIME upload limits can be set below this ceiling.

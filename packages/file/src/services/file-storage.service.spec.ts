@@ -201,8 +201,8 @@ describe("FileStorageService", () => {
     );
   });
 
-  it("enforces 5 GB, maxFileSize, and allowedMimeTypes constraints when promoting temporary URLs", async () => {
-    const maxCopySize = 5 * 1024 * 1024 * 1024;
+  it("enforces 1 GB, maxFileSize, and allowedMimeTypes constraints when promoting temporary URLs", async () => {
+    const maxCopySize = 1_000_000_000;
     const signedQuery = freshAmzSignedQuery("valid");
     const validMeta = stagedTokenMetadata(signedQuery);
     const { send, storage } = createStorage({
@@ -251,7 +251,7 @@ describe("FileStorageService", () => {
         storage,
         `http://s3.local:9000/test-bucket/tmp/${UUID_B}.bin${signedQuery}`,
       ),
-    ).rejects.toThrow("exceeds the 5 GB limit");
+    ).rejects.toThrow("exceeds the 1 GB limit");
     await expect(
       copyFromUrl(
         storage,
@@ -478,6 +478,69 @@ describe("FileStorageService", () => {
           name: "avatar.jpg",
         }),
       ).resolves.toMatchObject({ url: "https://bucket.s3.local/uploads" });
+    });
+
+    it("enforces the 1 GB boundary before issuing a temporary upload form or fetching a URL", async () => {
+      const limit = { mimeTypes: ["video/*"], fileSize: 1_000_000_000 };
+      const s3 = { bucket: "uploads" };
+      expect(
+        () =>
+          new FileStorageService({
+            s3,
+            upload: { limits: [{ ...limit, fileSize: limit.fileSize + 1 }] },
+          }),
+      ).toThrow("1 GB");
+      const { storage } = createStorage({ s3, upload: { limits: [limit] } });
+      const input = {
+        name: "video.mp4",
+        mimeType: "video/mp4",
+        fileSize: limit.fileSize,
+      };
+      getSignedUrlMock.mockResolvedValue(
+        "https://example.com/tmp/video.mp4?signature=1",
+      );
+      createPresignedPostMock.mockResolvedValue({
+        url: "https://example.com",
+        fields: {},
+      });
+      await storage.createTemporaryFileUploadUrl(input);
+      expect(
+        createPresignedPostMock.mock.calls[0]?.[1].Conditions,
+      ).toContainEqual(["content-length-range", 1, limit.fileSize]);
+      await expect(
+        storage.createTemporaryFileUploadUrl({
+          ...input,
+          fileSize: limit.fileSize + 1,
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(createPresignedPostMock).toHaveBeenCalledTimes(1);
+      await expect(
+        copyFromUrl(storage, "https://example.com/video.mp4", {
+          maxFileSize: limit.fileSize + 1,
+        }),
+      ).rejects.toThrow("1 GB");
+      expect(fetchExternalFileMock).not.toHaveBeenCalled();
+    });
+
+    it("stops oversized server buffers and streams during staging", async () => {
+      const { storage, send } = createStorage({
+        s3: { bucket: "uploads" },
+        upload: { limits: [{ mimeTypes: ["text/plain"], fileSize: 4 }] },
+      });
+      for (const data of [
+        Buffer.from("12345"),
+        Readable.from(["é", "é", "x"]),
+      ]) {
+        await expect(
+          copyServerFile(storage, data, { contentType: "text/plain" }),
+        ).rejects.toThrow("File exceeds maximum size");
+      }
+      expect(send).not.toHaveBeenCalled();
+      await expect(
+        copyServerFile(storage, Readable.from(["é", "é"]), {
+          contentType: "text/plain",
+        }),
+      ).resolves.toMatch(/\.txt$/);
     });
 
     it("rejects malformed temporary upload requests", async () => {
@@ -766,7 +829,7 @@ describe("FileStorageService", () => {
           maxFileSize: 0,
         }),
       ).rejects.toThrow(
-        "Storage upload maxFileSize must be a positive integer",
+        "Storage upload maxFileSize must be an integer between 1 byte and 1 GB",
       );
 
       fetchExternalFileMock.mockResolvedValueOnce({
@@ -997,7 +1060,7 @@ describe("FileStorageService", () => {
       const multiPartBody = Buffer.alloc(6 * 1024 * 1024, 1);
       const lateMpuAssertion = expect(
         copyServerFile(storage, multiPartBody, {
-          contentType: "application/octet-stream",
+          contentType: "text/plain",
           timeout: 100,
         }),
       ).rejects.toThrow("Storage upload timed out after 100ms");
@@ -1068,7 +1131,9 @@ describe("FileStorageService", () => {
           s3: { bucket: "test-bucket" },
           upload: { limits: [{ fileSize: 0, mimeTypes: ["image/*"] }] },
         }),
-    ).toThrow("Storage upload limit fileSize must be a positive integer");
+    ).toThrow(
+      "Storage upload limit fileSize must be an integer between 1 byte and 1 GB",
+    );
     expect(
       () =>
         new FileStorageService({

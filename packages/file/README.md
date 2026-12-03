@@ -13,6 +13,8 @@ FileModule.forRoot({
 });
 ```
 
+Each file can be at most 1 GB (1,000,000,000 bytes). Set smaller per-MIME limits with `upload.limits`.
+
 `upload.expiresIn` controls the temporary form and preview link lifetime in seconds. `upload.timeout` sets the server-side upload timeout in milliseconds. `upload.ssrf` configures external URL fetches. Set `redirect.expiresIn` independently for signed file links. Both lifetimes default to 86,400 seconds. Use `redirect.path` to change the route for those links or `redirect.enabled: false` to disable signing and the route.
 
 ## Asynchronous GraphQL imports

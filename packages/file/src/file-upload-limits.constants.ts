@@ -2,6 +2,9 @@ import type { FileUploadLimit } from "./interfaces/file-upload-limit.interface.j
 
 const MIB = 1024 * 1024;
 
+/** Absolute maximum size of a managed file, in bytes (1 GB). */
+export const MAX_FILE_SIZE = 1_000_000_000;
+
 /** Maximum number of temporary file upload URLs that can be requested in a single createTemporaryFileUploads mutation. */
 export const MAX_TEMPORARY_FILE_UPLOAD_BATCH_SIZE = 100;
 

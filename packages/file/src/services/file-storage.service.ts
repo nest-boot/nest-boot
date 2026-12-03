@@ -30,7 +30,10 @@ import {
 } from "../constants/storage.constants.js";
 import type { TemporaryFileUpload } from "../dtos/temporary-file-upload.object.js";
 import { MODULE_OPTIONS_TOKEN } from "../file.module-definition.js";
-import { DEFAULT_FILE_UPLOAD_LIMITS } from "../file-upload-limits.constants.js";
+import {
+  DEFAULT_FILE_UPLOAD_LIMITS,
+  MAX_FILE_SIZE,
+} from "../file-upload-limits.constants.js";
 import type { TemporaryFileUploadInput } from "../inputs/temporary-file-upload.input.js";
 import type { CompiledSsrfPolicy } from "../interfaces/compiled-ssrf-policy.interface.js";
 import type { FileModuleOptions } from "../interfaces/file-module-options.interface.js";
@@ -76,8 +79,6 @@ import { uploadBody } from "../utils/upload-body.util.js";
 const DEFAULT_EXTERNAL_MAX_FILE_SIZE = 100 * 1024 * 1024;
 
 const DEFAULT_UPLOAD_TIMEOUT_MS = 30_000;
-
-const MAX_SINGLE_COPY_SIZE = 5 * 1024 * 1024 * 1024;
 
 const PERMANENT_DIRECTORY = "files";
 
@@ -203,9 +204,13 @@ export class FileStorageService {
     }
     this.uploadLimits = (configuredLimits as readonly FileUploadLimit[]).map(
       (limit) => {
-        if (!Number.isSafeInteger(limit.fileSize) || limit.fileSize < 1) {
+        if (
+          !Number.isInteger(limit.fileSize) ||
+          limit.fileSize < 1 ||
+          limit.fileSize > MAX_FILE_SIZE
+        ) {
           throw new Error(
-            "Storage upload limit fileSize must be a positive integer",
+            "Storage upload limit fileSize must be an integer between 1 byte and 1 GB",
           );
         }
         const rawPatterns: readonly unknown[] = Array.isArray(limit.mimeTypes)
@@ -389,10 +394,12 @@ export class FileStorageService {
         : normalizeExplicitExtension(options.extension);
     if (
       options.maxFileSize !== undefined &&
-      (!Number.isSafeInteger(options.maxFileSize) || options.maxFileSize < 1)
+      (!Number.isInteger(options.maxFileSize) ||
+        options.maxFileSize < 1 ||
+        options.maxFileSize > MAX_FILE_SIZE)
     ) {
       throw new BadRequestException(
-        "Storage upload maxFileSize must be a positive integer",
+        "Storage upload maxFileSize must be an integer between 1 byte and 1 GB",
       );
     }
 
@@ -535,17 +542,12 @@ export class FileStorageService {
     const resolvedExtension = resolveUploadExtension(contentType, extension);
     const key = `${TEMPORARY_DIRECTORY}/${uuidv7()}.${resolvedExtension}`;
 
-    await this.writeObject(key, data, contentType, writeOptions);
-    return key;
-  }
-
-  private async writeObject(
-    key: string,
-    data: FileData,
-    contentType: string,
-    options: Omit<UploadFileOptions, "contentType" | "extension">,
-  ): Promise<void> {
-    const { signal, timeout, ...restOptions } = options;
+    const maxBytes = this.resolveUploadSourceLimits(
+      resolveExternalContentType(normalizeMimeType(contentType), key),
+      {},
+      "The uploaded file does not meet the requirements",
+    );
+    const { signal, timeout, ...restOptions } = writeOptions;
     await this.withUploadTimeout(signal, timeout, async (abortSignal) => {
       await this.putObjectStream(
         key,
@@ -553,8 +555,10 @@ export class FileStorageService {
         contentType,
         restOptions,
         abortSignal,
+        maxBytes,
       );
     });
+    return key;
   }
 
   private async putObjectStream(
@@ -566,6 +570,7 @@ export class FileStorageService {
       "contentType" | "extension" | "signal" | "timeout"
     >,
     signal?: AbortSignal,
+    maxBytes?: number,
   ): Promise<void> {
     const {
       encoding,
@@ -575,7 +580,7 @@ export class FileStorageService {
       ...putObjectOptions
     } = options;
     const objectKey = this.objectKey(key);
-    const body = uploadBody(data, encoding);
+    const body = uploadBody(data, encoding, maxBytes);
     if (body instanceof Readable && body.errored) {
       throw asError(body.errored);
     }
@@ -814,10 +819,8 @@ export class FileStorageService {
       throw new Error(`S3 did not return a content length for ${fromKey}`);
     }
 
-    if (sourceMetadata.ContentLength > MAX_SINGLE_COPY_SIZE) {
-      throw new RangeError(
-        `Storage copy source exceeds the 5 GB limit: ${fromKey}`,
-      );
+    if (sourceMetadata.ContentLength > MAX_FILE_SIZE) {
+      throw new BadRequestException("File exceeds the 1 GB limit");
     }
 
     const contentType = resolveExternalContentType(
