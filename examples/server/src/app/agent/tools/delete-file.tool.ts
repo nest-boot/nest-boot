@@ -6,8 +6,6 @@ import { z } from 'zod';
 
 import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 
-import { getAgentWorkspace } from '../utils/get-agent-workspace.util.js';
-
 const inputSchema = z.strictObject({ id: uuidIdSchema });
 
 @Can('delete', File)
@@ -22,7 +20,7 @@ export class DeleteFileTool extends BaseTool({
   }
 
   async execute(input: z.output<typeof inputSchema>) {
-    const id = await this.fileService.delete(getAgentWorkspace(), input.id);
+    const id = await this.fileService.deleteFile(input.id);
     return { id };
   }
 }

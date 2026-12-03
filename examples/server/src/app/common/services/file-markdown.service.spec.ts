@@ -42,20 +42,22 @@ beforeEach(() => {
   vi.spyOn(files, 'isTemporaryFile').mockImplementation(
     async (url) => url === resourceUrl || url === temporaryKey,
   );
-  vi.spyOn(files, 'list').mockImplementation(async (scope, _args, where) => {
-    const ids: unknown = get(where, 'id.$in');
-    const found =
-      scope === workspaceId && Array.isArray(ids) && ids.includes(file.id);
-    return {
-      edges: found ? [{ node: file, cursor: file.id }] : [],
-      pageInfo: {
-        hasNextPage: false,
-        hasPreviousPage: false,
-        startCursor: found ? file.id : null,
-        endCursor: found ? file.id : null,
-      },
-    };
-  });
+  vi.spyOn(files, 'listFiles').mockImplementation(
+    async (scope, _args, where) => {
+      const ids: unknown = get(where, 'id.$in');
+      const found =
+        scope === workspaceId && Array.isArray(ids) && ids.includes(file.id);
+      return {
+        edges: found ? [{ node: file, cursor: file.id }] : [],
+        pageInfo: {
+          hasNextPage: false,
+          hasPreviousPage: false,
+          startCursor: found ? file.id : null,
+          endCursor: found ? file.id : null,
+        },
+      };
+    },
+  );
   vi.spyOn(files, 'signFileUrl').mockResolvedValue(signedUrl);
 });
 
@@ -72,7 +74,7 @@ it('stores the unsigned download address for inline and reference images', async
     '[ordinary]: https://example.org/document',
   ].join('\n\n');
   const saved = await service.persist(em, workspaceId, description);
-  expect(files.list).toHaveBeenCalledExactlyOnceWith(
+  expect(files.listFiles).toHaveBeenCalledExactlyOnceWith(
     workspaceId,
     { first: 1, orderBy: { field: 'id', direction: 'ASC' } },
     { id: { $in: [file.id] } },
@@ -150,7 +152,7 @@ it('keeps available images and replaces missing ones without linking them', asyn
 
 it('propagates lookup errors instead of replacing images', async () => {
   const error = new Error('Database unavailable');
-  vi.mocked(files.list).mockRejectedValueOnce(error);
+  vi.mocked(files.listFiles).mockRejectedValueOnce(error);
   await expect(
     service.persist(em, workspaceId, `![Image](${signedUrl})`),
   ).rejects.toBe(error);
@@ -186,7 +188,7 @@ it('looks up every distinct Markdown file across connection pages in stable lock
     .join('\n\n');
   const saved = await service.persist(em, workspaceId, body);
   expect(saved.fileIds).toEqual([file.id]);
-  const calls = vi.mocked(files.list).mock.calls;
+  const calls = vi.mocked(files.listFiles).mock.calls;
   expect(calls.map(([, args]) => args.first)).toEqual([100, 1]);
   expect(calls.map(([, , where]) => where)).toEqual([
     { id: { $in: ids.slice(0, 100) } },

@@ -106,7 +106,7 @@ export class FileMarkdownService {
     const byId = new Map<string, File>();
     // Lock in ID order across batches when synchronizing references.
     for (const batch of chunk(ids.sort(), 100)) {
-      const page = await this.fileService.list(
+      const page = await this.fileService.listFiles(
         workspaceId,
         {
           first: batch.length,

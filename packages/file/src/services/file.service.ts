@@ -89,7 +89,7 @@ export class FileService {
     return this.fileStorageService.isTemporaryFile(keyOrUrl);
   }
 
-  async list(
+  async listFiles(
     workspace: IdOrEntity<Workspace>,
     args: WorkspaceFileConnectionArgs,
     where: FilterQuery<File> = {},
@@ -146,19 +146,12 @@ export class FileService {
   }
 
   async getFile(fileIdOrEntity: IdOrEntity<File>): Promise<File | null> {
-    const workspace = requireWorkspace(this.authContext?.authWorkspace ?? null);
-    const id =
-      typeof fileIdOrEntity === "string" ? fileIdOrEntity : fileIdOrEntity.id;
+    const where = this.fileWhere(fileIdOrEntity);
     authorize("read", File);
-    const file = await this.workspaceEm.findOne(
-      File,
-      {
-        id,
-        workspace: workspace.id,
-        status: { $ne: FileStatus.DELETING },
-      },
-      { filters: { activeFile: false }, refresh: true },
-    );
+    const file = await this.workspaceEm.findOne(File, where, {
+      filters: { activeFile: false },
+      refresh: true,
+    });
     if (file) {
       authorize("read", file);
     }
@@ -250,49 +243,40 @@ export class FileService {
     );
   }
 
-  async update(
-    workspace: IdOrEntity<Workspace>,
-    id: string,
+  async updateFile(
+    fileIdOrEntity: IdOrEntity<File>,
     input: UpdateFileInput,
   ): Promise<File> {
-    const workspaceId = getWorkspaceId(workspace);
     authorize("update", File);
-    return await this.workspaceEm.transactional(async (em) => {
-      const file = await this.findForWrite(em, workspaceId, id);
-      authorize("update", file);
-      return em.assign(
-        file,
-        {
-          filename: input.filename,
-          alt: input.alt,
-          lastModifiedAt: new Date(),
-          lastModifiedBy: this.auditActor,
-        },
-        { ignoreUndefined: true },
-      );
-    });
+    return await this.workspaceEm.transactional(
+      async (em) => {
+        const file = await this.lockFileForWrite(em, fileIdOrEntity, "update");
+        return em.assign(
+          file,
+          {
+            filename: input.filename,
+            alt: input.alt,
+            lastModifiedAt: new Date(),
+            lastModifiedBy: this.auditActor,
+          },
+          { ignoreUndefined: true },
+        );
+      },
+      { clear: true },
+    );
   }
 
-  async delete(workspace: IdOrEntity<Workspace>, id: string) {
-    const workspaceId = getWorkspaceId(workspace);
+  async deleteFile(fileIdOrEntity: IdOrEntity<File>): Promise<string> {
     authorize("delete", File);
-    return await this.workspaceEm.transactional(async (em) => {
-      const file = await em.findOne(
-        File,
-        { id, workspace: workspaceId, status: { $ne: FileStatus.DELETING } },
-        {
-          filters: { activeFile: false },
-          lockMode: LockMode.PESSIMISTIC_WRITE,
-        },
-      );
-      if (!file) {
-        throw new NotFoundException("File not found");
-      }
-      authorize("delete", file);
-      file.status = FileStatus.DELETING;
-      file.originalSource = null;
-      return file.id;
-    });
+    return await this.workspaceEm.transactional(
+      async (em) => {
+        const file = await this.lockFileForWrite(em, fileIdOrEntity, "delete");
+        file.status = FileStatus.DELETING;
+        file.originalSource = null;
+        return file.id;
+      },
+      { clear: true },
+    );
   }
 
   private get workspaceEm(): EntityManager {
@@ -316,19 +300,28 @@ export class FileService {
     return member ? ref(member) : null;
   }
 
-  private async findForWrite(
+  private fileWhere(fileIdOrEntity: IdOrEntity<File>) {
+    return {
+      id:
+        typeof fileIdOrEntity === "string" ? fileIdOrEntity : fileIdOrEntity.id,
+      workspace: requireWorkspace(this.authContext?.authWorkspace ?? null).id,
+      status: { $ne: FileStatus.DELETING },
+    };
+  }
+
+  private async lockFileForWrite(
     em: EntityManager,
-    workspaceId: string,
-    id: string,
+    fileIdOrEntity: IdOrEntity<File>,
+    action: "update" | "delete",
   ) {
-    const file = await em.findOne(
-      File,
-      { id, workspace: workspaceId },
-      { lockMode: LockMode.PESSIMISTIC_WRITE },
-    );
+    const file = await em.findOne(File, this.fileWhere(fileIdOrEntity), {
+      filters: { activeFile: action === "update" },
+      lockMode: LockMode.PESSIMISTIC_WRITE,
+    });
     if (!file) {
       throw new NotFoundException("File not found");
     }
+    authorize(action, file);
     return file;
   }
 }

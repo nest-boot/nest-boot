@@ -35,7 +35,7 @@ export class FileResolver {
     @AuthWorkspace() workspace: Workspace | null,
     @Args() args: WorkspaceFileConnectionArgs,
   ) {
-    return await this.fileService.list(requireWorkspace(workspace), args);
+    return await this.fileService.listFiles(requireWorkspace(workspace), args);
   }
 
   @Query(() => File, { nullable: true })
@@ -74,25 +74,19 @@ export class FileResolver {
 
   @Mutation(() => File)
   async updateFile(
-    @AuthWorkspace() workspace: Workspace | null,
     @Args("id", { type: () => ID }, new ParseUUIDPipe())
     id: string,
     @Args("input") input: UpdateFileInput,
   ) {
-    return await this.fileService.update(
-      requireWorkspace(workspace),
-      id,
-      input,
-    );
+    return await this.fileService.updateFile(id, input);
   }
 
   @Mutation(() => ID)
   async deleteFile(
-    @AuthWorkspace() workspace: Workspace | null,
     @Args("id", { type: () => ID }, new ParseUUIDPipe())
     id: string,
   ) {
-    return await this.fileService.delete(requireWorkspace(workspace), id);
+    return await this.fileService.deleteFile(id);
   }
   @ResolveField(() => WorkspaceMember, { nullable: true })
   async createdBy(

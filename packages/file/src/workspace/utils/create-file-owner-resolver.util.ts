@@ -27,7 +27,7 @@ export function createFileOwnerResolver(
       @Parent() owner: FileReferenceOwner,
       @Args() args: FileConnectionArgs,
     ) {
-      return await this.fileService.list(
+      return await this.fileService.listFiles(
         requireWorkspace(workspace),
         args,
         undefined,

@@ -29,7 +29,7 @@ export class ListFilesTool extends BaseTool({
 
   async execute(input: z.output<typeof inputSchema>) {
     const workspace = getAgentWorkspace();
-    const page = await this.fileService.list(workspace, input);
+    const page = await this.fileService.listFiles(workspace, input);
     return {
       files: page.edges.map(({ node }) => fileToolResultSchema.parse(node)),
       nextCursor: page.pageInfo.hasNextPage

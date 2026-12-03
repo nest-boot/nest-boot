@@ -154,10 +154,10 @@ it("isolates file queries, edits and signed links across workspaces until retent
     await RequestContext.run(new RequestContext({ type: "test" }), async () => {
       const user = new User();
       RequestContext.set(User, user);
-      RequestContext.set(
-        AuthAbility,
-        new AuthAbility([{ action: "manage", subject: File }]),
-      );
+      const manageFiles = new AuthAbility([
+        { action: "manage", subject: File },
+      ]);
+      RequestContext.set(AuthAbility, manageFiles);
       const args = { first: 5, used: false };
       expect(
         (await resolver.files(workspace, args)).edges.map(
@@ -168,15 +168,43 @@ it("isolates file queries, edits and signed links across workspaces until retent
       await expect(files.getFile(file)).rejects.toThrow(
         "An authenticated workspace is required",
       );
+      await expect(files.updateFile(file, { alt: "hidden" })).rejects.toThrow(
+        "An authenticated workspace is required",
+      );
+      await expect(files.deleteFile(file.id)).rejects.toThrow(
+        "An authenticated workspace is required",
+      );
       authWorkspace.mockReturnValue(other);
       expect(await files.getFile(file.id)).toBeNull();
       expect(await files.getFile(file)).toBeNull();
+      for (const target of [file.id, file]) {
+        await expect(
+          files.updateFile(target, { filename: "new.png" }),
+        ).rejects.toThrow("File not found");
+        await expect(files.deleteFile(target)).rejects.toThrow(
+          "File not found",
+        );
+      }
       authWorkspace.mockReturnValue(workspace);
+      const detached = await em.fork().findOneOrFail(File, file.id);
+      detached.filename = "permitted.png";
+      RequestContext.set(
+        AuthAbility,
+        new AuthAbility([
+          {
+            action: "manage",
+            subject: File,
+            conditions: { filename: detached.filename },
+          },
+        ]),
+      );
+      await expect(
+        files.updateFile(detached, { alt: "hidden" }),
+      ).rejects.toThrow("not allowed");
+      await expect(files.deleteFile(detached)).rejects.toThrow("not allowed");
+      RequestContext.set(AuthAbility, manageFiles);
       expect((await files.getFile(file))?.id).toBe(file.id);
       expect((await resolver.file(file.id))?.id).toBe(file.id);
-      await expect(
-        resolver.updateFile(other, file.id, { filename: "new.png" }),
-      ).rejects.toThrow("File not found");
       const edits = {
         filename: "new.png",
         alt: "Preview",
@@ -185,7 +213,7 @@ it("isolates file queries, edits and signed links across workspaces until retent
         status: FileStatus.DELETING,
         size: 0,
       };
-      await files.update(workspace, file.id, edits);
+      await files.updateFile(file, edits);
       const updated = await em.fork().findOneOrFail(File, file.id);
       expect(updated).toMatchObject({
         filename: "new.png",
@@ -195,7 +223,7 @@ it("isolates file queries, edits and signed links across workspaces until retent
         size: 10,
       });
       expect(updated.workspace?.id).toBe(workspace.id);
-      await resolver.updateFile(workspace, file.id, { alt: null });
+      await resolver.updateFile(file.id, { alt: null });
       expect(await em.fork().findOneOrFail(File, file.id)).toMatchObject({
         filename: "new.png",
         alt: null,
@@ -212,18 +240,25 @@ it("isolates file queries, edits and signed links across workspaces until retent
       });
       const where = { id: { $in: [file.id] } };
       expect(
-        (await files.list(workspace, args, { id: { $in: [] } })).edges,
+        (await files.listFiles(workspace, args, { id: { $in: [] } })).edges,
       ).toEqual([]);
-      expect((await files.list(other.id, args, where)).edges).toEqual([]);
+      expect((await files.listFiles(other.id, args, where)).edges).toEqual([]);
       expect(
-        (await files.list(workspace.id, args, where)).edges.map(
+        (await files.listFiles(workspace.id, args, where)).edges.map(
           ({ node }) => node.id,
         ),
       ).toEqual([file.id]);
       expect(
-        (await files.list(other.id, args, { workspace: workspace.id })).edges,
+        (await files.listFiles(other.id, args, { workspace: workspace.id }))
+          .edges,
       ).toEqual([]);
-      expect(await resolver.deleteFile(workspace, file.id)).toBe(file.id);
+      expect(await files.deleteFile(file)).toBe(file.id);
+      await expect(resolver.deleteFile(file.id)).rejects.toThrow(
+        "File not found",
+      );
+      await expect(files.updateFile(file, { alt: "stale" })).rejects.toThrow(
+        "File not found",
+      );
       expect(await resolver.file(file.id)).toBeNull();
       expect(await files.getFile(file)).toBeNull();
       expect(remove).not.toHaveBeenCalled();
