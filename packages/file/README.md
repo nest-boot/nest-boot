@@ -25,7 +25,7 @@ The database stores the import source until completion or deletion. Redis jobs c
 
 ## Server-side uploads
 
-`ManagedFileService` accepts a new File with its workspace set. Start stream and external URL imports outside business transactions. The slow transfer and source inspection finish before the database write. An already-staged, signed temporary URL can also be promoted inside the transaction that creates its owner.
+`FileLifecycleService` accepts a new File with its workspace set. Start stream and external URL imports outside business transactions. The slow transfer and source inspection finish before the database write. An already-staged, signed temporary URL can also be promoted inside the transaction that creates its owner.
 
 ```ts
 import { ref } from "@mikro-orm/core";
@@ -34,7 +34,7 @@ import { File } from "@nest-boot/file";
 const file = new File();
 file.workspace = ref(workspace);
 file.filename = "report.pdf";
-const saved = await managedFileService.uploadFile(em, file, pdfStream, {
+const saved = await fileLifecycleService.uploadFile(em, file, pdfStream, {
   contentType: "application/pdf",
 });
 ```
@@ -43,7 +43,7 @@ Use `uploadFileFromUrl(em, file, url, options)` for an external HTTP(S) source o
 
 ## Files and references
 
-File and FileReference belong to a workspace. Register owners with `FileModule.forFeature([Issue, Comment])`. Owner deletion cascades through database references. GraphQL object owners also receive a paginated `files` field. When saving an owner, call `ManagedFileService.replaceReferences(em, owner, ids)` in its transaction.
+File and FileReference belong to a workspace. Register owners with `FileModule.forFeature([Issue, Comment])`. Owner deletion cascades through database references. GraphQL object owners also receive a paginated `files` field. When saving an owner, call `replaceFileReferences(em, owner, ids)` in its transaction.
 
 For standalone MikroORM initialization and migrations, include both `entities` and `discovery` from `createFileMapping(owners)`.
 

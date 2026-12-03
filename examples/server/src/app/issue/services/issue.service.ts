@@ -16,7 +16,7 @@ import {
 } from '@nest-boot/auth';
 import { CustomFieldService } from '@nest-boot/custom-field';
 import { generatePositions } from '@nest-boot/database';
-import { ManagedFileService } from '@nest-boot/file';
+import { replaceFileReferences } from '@nest-boot/file';
 import { ConnectionManager } from '@nest-boot/graphql-connection';
 import {
   BadRequestException,
@@ -56,7 +56,6 @@ export class IssueService {
     private readonly authContext: AuthContext,
     private readonly cm: ConnectionManager,
     private readonly fileMarkdownService: FileMarkdownService,
-    private readonly managedFileService: ManagedFileService,
   ) {}
 
   async listIssues(workspace: Workspace | null, args: IssueConnectionArgs) {
@@ -229,11 +228,7 @@ export class IssueService {
         );
         em.persist(issue);
         if (content.fileIds.length) {
-          await this.managedFileService.replaceReferences(
-            em,
-            issue,
-            content.fileIds,
-          );
+          await replaceFileReferences(em, issue, content.fileIds);
         }
         return issue;
       },
@@ -315,11 +310,7 @@ export class IssueService {
             { ignoreUndefined: true },
           );
           if (content.fileIds !== undefined) {
-            await this.managedFileService.replaceReferences(
-              em,
-              issue,
-              content.fileIds,
-            );
+            await replaceFileReferences(em, issue, content.fileIds);
           }
           return issue;
         },

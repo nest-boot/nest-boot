@@ -21,7 +21,7 @@ import {
 
 import { FileStatus } from "../../enums/file-status.enum.js";
 import type { FileReferenceOwner } from "../../interfaces/file-reference-owner.interface.js";
-import { FileImportService } from "../../services/file-import.service.js";
+import { FileLifecycleService } from "../../services/file-lifecycle.service.js";
 import { FileLinkService } from "../../services/file-link.service.js";
 import type { CreateFileInput } from "../dtos/create-file.input.js";
 import { FileConnection } from "../dtos/file.connection.js";
@@ -38,7 +38,7 @@ export class FileService {
     private readonly em: EntityManager,
     private readonly authContext: AuthContext,
     private readonly fileLinkService: FileLinkService,
-    private readonly fileImportService: FileImportService,
+    private readonly fileLifecycleService: FileLifecycleService,
   ) {}
 
   async list(
@@ -172,7 +172,7 @@ export class FileService {
     const name =
       input.filename ?? (filename.success ? filename.data : undefined);
     file.filename = name ?? file.id;
-    return await this.fileImportService.submit(
+    return await this.fileLifecycleService.submitImport(
       this.em,
       file,
       input.originalSource,

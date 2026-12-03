@@ -19,10 +19,9 @@ import { FileProcessor } from "./processors/file.processor.js";
 import { FileQueue } from "./queues/file.queue.js";
 import { TemporaryFileUploadResolver } from "./resolvers/temporary-file-upload.resolver.js";
 import { FileRetentionScheduler } from "./schedulers/file-retention.scheduler.js";
-import { FileImportService } from "./services/file-import.service.js";
+import { FileLifecycleService } from "./services/file-lifecycle.service.js";
 import { FileLinkService } from "./services/file-link.service.js";
 import { FileStorageService } from "./services/file-storage.service.js";
-import { ManagedFileService } from "./services/managed-file.service.js";
 import { FILE_REFERENCE_OWNERS } from "./storage.constants.js";
 import { createFileMapping } from "./utils/create-file-mapping.util.js";
 import { OPTIONAL_JWT_SERVICE_TOKEN } from "./utils/resolve-optional-jwt-service-token.util.js";
@@ -80,11 +79,10 @@ const redirectController = createDynamicController(FileRedirectController, {
   providers: [
     FileStorageService,
     FileLinkService,
-    ManagedFileService,
     FileRetentionScheduler,
     FileQueue,
     FileProcessor,
-    FileImportService,
+    FileLifecycleService,
     {
       provide: FileService,
       inject: [ModuleRef, { token: AuthContext, optional: true }],
@@ -107,7 +105,7 @@ const redirectController = createDynamicController(FileRedirectController, {
   exports: [
     FileLinkService,
     FileStorageService,
-    ManagedFileService,
+    FileLifecycleService,
     FileService,
   ],
 })

@@ -2,14 +2,12 @@ import { EntityManager } from "@mikro-orm/core";
 import { Cron } from "@nest-boot/schedule";
 import { Injectable, Optional } from "@nestjs/common";
 
-import { FileImportService } from "../services/file-import.service.js";
-import { ManagedFileService } from "../services/managed-file.service.js";
+import { FileLifecycleService } from "../services/file-lifecycle.service.js";
 
 @Injectable()
 export class FileRetentionScheduler {
   constructor(
-    private readonly managedFileService: ManagedFileService,
-    private readonly fileImportService: FileImportService,
+    private readonly fileLifecycleService: FileLifecycleService,
     @Optional() private readonly em?: EntityManager,
   ) {}
 
@@ -22,7 +20,7 @@ export class FileRetentionScheduler {
     if (!this.em) {
       throw new Error("File imports require DatabaseModule");
     }
-    await this.fileImportService.reconcile(this.em);
+    await this.fileLifecycleService.reconcileImports(this.em);
   }
 
   @Cron("0 * * * *", {
@@ -35,6 +33,6 @@ export class FileRetentionScheduler {
     if (!this.em) {
       throw new Error("File retention requires DatabaseModule");
     }
-    await this.managedFileService.purgeDeletedFiles(this.em);
+    await this.fileLifecycleService.purgeDeletedFiles(this.em);
   }
 }

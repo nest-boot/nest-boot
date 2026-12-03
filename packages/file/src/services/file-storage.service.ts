@@ -36,6 +36,7 @@ import type { TemporaryFileUploadInput } from "../inputs/temporary-file-upload.i
 import type { CompiledSsrfPolicy } from "../interfaces/compiled-ssrf-policy.interface.js";
 import type { FileModuleOptions } from "../interfaces/file-module-options.interface.js";
 import type { FileUploadLimit } from "../interfaces/file-upload-limit.interface.js";
+import type { PreparedFileUpload } from "../interfaces/prepared-file-upload.interface.js";
 import type { UploadFileFromUrlOptions } from "../interfaces/upload-file-from-url-options.interface.js";
 import type { UploadFileOptions } from "../interfaces/upload-file-options.interface.js";
 import {
@@ -388,7 +389,7 @@ export class FileStorageService {
     options: UploadFileFromUrlOptions,
     inTransaction: boolean,
     destination?: { id: string; date: Date },
-  ) {
+  ): Promise<PreparedFileUpload> {
     const explicitExtension =
       options.extension === undefined
         ? undefined

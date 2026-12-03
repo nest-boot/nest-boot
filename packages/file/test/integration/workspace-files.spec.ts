@@ -5,14 +5,13 @@ import { RequestContext } from "@nest-boot/request-context";
 import {
   createFileMapping,
   File,
+  FileLifecycleService,
   FileLinkService,
   FileService,
   FileStatus,
   FileStorageService,
-  ManagedFileService,
 } from "../../src/index.js";
 import { FileQueue } from "../../src/queues/file.queue.js";
-import { FileImportService } from "../../src/services/file-import.service.js";
 import {
   DELETE_FILE_OBJECT,
   PREPARE_FILE_UPLOAD,
@@ -33,7 +32,7 @@ it("checks conditional create permissions against the inspected file before rese
 
     const queue = Object.create(FileQueue.prototype) as FileQueue;
     vi.spyOn(queue, "enqueue").mockResolvedValue(undefined as never);
-    const imports = new FileImportService(storage, queue);
+    const imports = new FileLifecycleService(storage, queue);
     const service = new FileService(
       em,
       new AuthContext(em, {}),
@@ -84,7 +83,7 @@ it("checks conditional create permissions against the inspected file before rese
       expect(copy).not.toHaveBeenCalled();
       expect(queue.enqueue).toHaveBeenCalledWith(file.id);
       vi.mocked(storage[PREPARE_FILE_UPLOAD]).mockResolvedValue(upload);
-      await imports.process(em.fork(), file.id, true);
+      await imports.processImport(em.fork(), file.id, true);
       expect((await em.fork().findOneOrFail(File, file.id)).status).toBe(
         FileStatus.READY,
       );
@@ -122,10 +121,9 @@ it("isolates file queries, edits and signed links across workspaces until retent
       .spyOn(links, "createFileDownloadUrl")
       .mockResolvedValue("/signed");
     const remove = vi.spyOn(storage, DELETE_FILE_OBJECT).mockResolvedValue();
-    const managed = new ManagedFileService(storage);
     const queue = Object.create(FileQueue.prototype) as FileQueue;
     vi.spyOn(queue, "enqueue").mockResolvedValue(undefined as never);
-    const imports = new FileImportService(storage, queue);
+    const imports = new FileLifecycleService(storage, queue);
     const files = new FileService(em, new AuthContext(em, {}), links, imports);
     const resolver = new FileResolver(files);
     await RequestContext.run(new RequestContext({ type: "test" }), async () => {
@@ -170,7 +168,7 @@ it("isolates file queries, edits and signed links across workspaces until retent
       expect(await resolver.deleteFile(workspace, file.id)).toBe(file.id);
       expect(await resolver.file(workspace, file.id)).toBeNull();
       expect(remove).not.toHaveBeenCalled();
-      await managed.purgeDeletedFiles(em);
+      await imports.purgeDeletedFiles(em);
       expect(remove).toHaveBeenCalledExactlyOnceWith(file.storageKey);
       expect(await em.count(File, {}, { filters: false })).toBe(0);
     });
@@ -196,7 +194,7 @@ it("recovers a missed dispatch, retries transient failures, and never republishe
     const enqueue = vi
       .spyOn(queue, "enqueue")
       .mockRejectedValueOnce(new Error("Redis unavailable"));
-    const imports = new FileImportService(storage, queue);
+    const imports = new FileLifecycleService(storage, queue);
     const ability = new AuthAbility([{ action: "manage", subject: File }]);
     const newFile = () =>
       em.create(
@@ -205,7 +203,7 @@ it("recovers a missed dispatch, retries transient failures, and never republishe
         { persist: false },
       );
     const url = "https://example.com/photo.png";
-    const file = await imports.submit(em, newFile(), url, ability);
+    const file = await imports.submitImport(em, newFile(), url, ability);
     expect(file.status).toBe(FileStatus.PENDING);
     const read = (id: string) =>
       em.fork().findOneOrFail(File, id, { filters: false });
@@ -224,36 +222,36 @@ it("recovers a missed dispatch, retries transient failures, and never republishe
     enqueue.mockResolvedValue({ getState: async () => "waiting" } as Awaited<
       ReturnType<FileQueue["enqueue"]>
     >);
-    await imports.reconcile(em.fork());
+    await imports.reconcileImports(em.fork());
     expect(enqueue).toHaveBeenNthCalledWith(2, file.id);
     prepare.mockResolvedValue(upload);
     copy.mockRejectedValueOnce(new Error("S3 unavailable"));
-    await expect(imports.process(em.fork(), file.id, false)).rejects.toThrow(
-      "File import attempt failed",
-    );
+    await expect(
+      imports.processImport(em.fork(), file.id, false),
+    ).rejects.toThrow("File import attempt failed");
     expect(await read(file.id)).toMatchObject({
       status: FileStatus.PROCESSING,
       storageKey: upload.key,
       originalSource: url,
     });
-    await imports.process(em.fork(), file.id, true);
-    await imports.process(em.fork(), file.id, true);
+    await imports.processImport(em.fork(), file.id, true);
+    await imports.processImport(em.fork(), file.id, true);
     expect(copy).toHaveBeenCalledTimes(2);
     expect(await read(file.id)).toMatchObject({
       status: FileStatus.READY,
       originalSource: null,
     });
 
-    const failed = await imports.submit(em, newFile(), url, ability);
+    const failed = await imports.submitImport(em, newFile(), url, ability);
     prepare.mockRejectedValueOnce(new Error("Remote server unavailable"));
-    await expect(imports.process(em.fork(), failed.id, true)).rejects.toThrow(
-      "File import failed",
-    );
+    await expect(
+      imports.processImport(em.fork(), failed.id, true),
+    ).rejects.toThrow("File import failed");
     expect(await read(failed.id)).toMatchObject({
       status: FileStatus.FAILED,
       originalSource: null,
     });
-    const deleting = await imports.submit(em, newFile(), url, ability);
+    const deleting = await imports.submitImport(em, newFile(), url, ability);
     prepare.mockImplementationOnce(async () => {
       await em
         .fork()
@@ -265,7 +263,7 @@ it("recovers a missed dispatch, retries transient failures, and never republishe
         );
       return upload;
     });
-    await imports.process(em.fork(), deleting.id, true);
+    await imports.processImport(em.fork(), deleting.id, true);
     expect(copy).toHaveBeenCalledTimes(2);
     expect((await read(deleting.id)).status).toBe(FileStatus.DELETING);
   } finally {

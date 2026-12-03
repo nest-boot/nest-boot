@@ -20,12 +20,11 @@ import { Test } from "@nestjs/testing";
 
 import {
   File,
+  FileLifecycleService,
   FileModule,
   FileStatus,
   FileStorageService,
-  ManagedFileService,
 } from "../../src/index.js";
-import { FileImportService } from "../../src/services/file-import.service.js";
 
 const requiredS3Env = [
   "S3_ACCESS_KEY_ID",
@@ -86,7 +85,7 @@ class AppModule {}
 describeIfS3Configured("FileModule - e2e", () => {
   let app: INestApplication;
   let storage: FileStorageService;
-  let files: ManagedFileService;
+  let files: FileLifecycleService;
   let em: EntityManager;
   let workspace: Workspace;
   const newFile = () =>
@@ -107,7 +106,7 @@ describeIfS3Configured("FileModule - e2e", () => {
     app = module.createNestApplication();
     await app.init();
     storage = app.get(FileStorageService);
-    files = app.get(ManagedFileService);
+    files = app.get(FileLifecycleService);
     const orm = app.get(MikroORM);
     await orm.em.execute("create role authenticated nologin");
     await orm.em.execute("create role anonymous nologin");
@@ -316,14 +315,12 @@ describeIfS3Configured("FileModule - e2e", () => {
         },
       ]);
       await app.get(QueueManager).start(["file"]);
-      const imported = await app
-        .get(FileImportService)
-        .submit(
-          em,
-          file,
-          `http://127.0.0.1:${String(addr.port)}/image.png`,
-          ability,
-        );
+      const imported = await files.submitImport(
+        em,
+        file,
+        `http://127.0.0.1:${String(addr.port)}/image.png`,
+        ability,
+      );
       expect(imported.status).toBe(FileStatus.PENDING);
       await vi.waitFor(
         async () => {

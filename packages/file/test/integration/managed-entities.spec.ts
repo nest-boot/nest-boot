@@ -17,16 +17,16 @@ import { Test } from "@nestjs/testing";
 import {
   createFileMapping,
   File,
+  FileLifecycleService,
   FileLinkService,
   FileModule,
   FileReference,
   FileService,
   FileStatus,
   FileStorageService,
-  ManagedFileService,
+  replaceFileReferences,
 } from "../../src/index.js";
 import { FileQueue } from "../../src/queues/file.queue.js";
-import { FileImportService } from "../../src/services/file-import.service.js";
 import {
   DELETE_FILE_OBJECT,
   PREPARE_FILE_UPLOAD,
@@ -55,7 +55,7 @@ it("registers workspace files and cascades file references", async () => {
     await orm.em.execute("create role anonymous nologin");
     await orm.schema.create();
     const em = orm.em.fork();
-    const files = app.get(ManagedFileService);
+    const files = app.get(FileLifecycleService);
     const file = Object.assign(new File(), {
       filename: "photo",
       storageKey: "photo",
@@ -68,7 +68,7 @@ it("registers workspace files and cascades file references", async () => {
     file.workspace = ref(workspace);
     owner.workspace = ref(workspace);
     em.persist([workspace, file, owner]);
-    await files.replaceReferences(em, owner, [file.id]);
+    await replaceFileReferences(em, owner, [file.id]);
     await em.flush();
     em.clear();
     const usage = await em.findOneOrFail(FileReference, {
@@ -180,7 +180,7 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
       em,
       new AuthContext(em, {}),
       new FileLinkService(storage),
-      new FileImportService(
+      new FileLifecycleService(
         storage,
         Object.create(FileQueue.prototype) as FileQueue,
       ),
@@ -232,7 +232,7 @@ it("keeps the permanent key when promotion fails and rejects unstaged inputs ins
     await orm.em.execute("create role anonymous nologin");
     await orm.schema.create();
     const em = orm.em.fork();
-    const files = app.get(ManagedFileService);
+    const files = app.get(FileLifecycleService);
     const storage = app.get(FileStorageService);
     const workspace = em.create(Workspace, { name: "Uploads" });
     await em.flush();

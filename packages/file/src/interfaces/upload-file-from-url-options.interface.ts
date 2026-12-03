@@ -1,4 +1,4 @@
-/** Options for {@link ManagedFileService.uploadFileFromUrl}. */
+/** Options for {@link FileLifecycleService.uploadFileFromUrl}. */
 export interface UploadFileFromUrlOptions {
   /** Allowed MIME type glob patterns (via picomatch) overriding `upload.limits` for this call. */
   allowedMimeTypes?: readonly string[];

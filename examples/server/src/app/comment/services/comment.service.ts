@@ -1,6 +1,6 @@
 import { EntityManager } from '@mikro-orm/core';
 import { AuthContext, authorize, type Workspace } from '@nest-boot/auth';
-import { ManagedFileService } from '@nest-boot/file';
+import { replaceFileReferences } from '@nest-boot/file';
 import {
   ConnectionManager,
   OrderDirection,
@@ -30,7 +30,6 @@ export class CommentService {
     private readonly authContext: AuthContext,
     private readonly cm: ConnectionManager,
     private readonly fileMarkdownService: FileMarkdownService,
-    private readonly managedFileService: ManagedFileService,
   ) {}
 
   async list(
@@ -87,11 +86,7 @@ export class CommentService {
         });
         em.persist(comment);
         if (content.fileIds.length) {
-          await this.managedFileService.replaceReferences(
-            em,
-            comment,
-            content.fileIds,
-          );
+          await replaceFileReferences(em, comment, content.fileIds);
         }
         return comment;
       },
@@ -129,11 +124,7 @@ export class CommentService {
           { ignoreUndefined: true },
         );
         if (content) {
-          await this.managedFileService.replaceReferences(
-            em,
-            comment,
-            content.fileIds,
-          );
+          await replaceFileReferences(em, comment, content.fileIds);
         }
         return comment;
       },

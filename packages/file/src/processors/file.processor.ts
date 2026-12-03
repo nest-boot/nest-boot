@@ -3,12 +3,12 @@ import { BaseProcessor, type Job, Processor } from "@nest-boot/queue";
 import { Optional } from "@nestjs/common";
 
 import { FileQueue } from "../queues/file.queue.js";
-import { FileImportService } from "../services/file-import.service.js";
+import { FileLifecycleService } from "../services/file-lifecycle.service.js";
 
 @Processor(FileQueue)
 export class FileProcessor extends BaseProcessor {
   constructor(
-    private readonly fileImportService: FileImportService,
+    private readonly fileLifecycleService: FileLifecycleService,
     @Optional() private readonly em?: EntityManager,
   ) {
     super();
@@ -18,7 +18,7 @@ export class FileProcessor extends BaseProcessor {
     if (!this.em) {
       throw new Error("File imports require DatabaseModule");
     }
-    await this.fileImportService.process(
+    await this.fileLifecycleService.processImport(
       this.em.fork(),
       job.data.id,
       job.attemptsMade + 1 >= (job.opts.attempts ?? 1),

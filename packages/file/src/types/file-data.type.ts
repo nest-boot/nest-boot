@@ -1,4 +1,4 @@
-/** Data accepted by {@link ManagedFileService.uploadFile}. */
+/** Data accepted by {@link FileLifecycleService.uploadFile}. */
 export type FileData =
   | string
   | NodeJS.ArrayBufferView
