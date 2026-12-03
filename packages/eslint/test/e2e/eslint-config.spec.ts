@@ -339,34 +339,70 @@ export class Book {
     },
   );
 
-  it("preserves direct database imports with an older installed database package", async () => {
-    const database = join(fixtureDirectory, "node_modules/@nest-boot/database");
-    await mkdir(database, { recursive: true });
-    await writeFile(
-      join(database, "package.json"),
-      JSON.stringify({ name: "@nest-boot/database", version: "8.4.0" }),
-    );
-    const ruleId = "nest-boot/database-no-redundant-module-import";
-    const eslint = new ESLint({
-      cwd: fixtureDirectory,
-      overrideConfigFile: true,
-      fix: true,
-      overrideConfig: [
-        {
-          files: ["**/*.ts"],
-          languageOptions: { parser: tsParser },
-          plugins: { "nest-boot": nestBoot },
-          rules: { [ruleId]: "error" },
-        },
-      ],
-    });
-    const [result] = await eslint.lintText(
-      'import { Module } from "@nestjs/common"; import { DatabaseModule as DB } from "@nest-boot/database"; @Module({imports: [DB, DB.forFeature({})]}) class Feature {}',
-      { filePath: "feature.module.ts" },
-    );
-    expect(result.messages).toEqual([]);
-    expect(result.output).toBeUndefined();
-  });
+  it.each([
+    { installation: "older", exported: "DomainService", shouldFix: false },
+    { installation: "current", exported: "DomainService", shouldFix: true },
+    { installation: "current", exported: "selected", shouldFix: false },
+    {
+      installation: "unexported manifest",
+      exported: "DomainService",
+      shouldFix: false,
+    },
+  ])(
+    "checks $exported against the $installation database installation",
+    async ({ installation, exported, shouldFix }) => {
+      const database = join(
+        fixtureDirectory,
+        "node_modules/@nest-boot/database",
+      );
+      await mkdir(database, { recursive: true });
+      await writeFile(
+        join(database, "package.json"),
+        JSON.stringify({
+          name: "@nest-boot/database",
+          ...(installation === "unexported manifest" && {
+            exports: { ".": "./index.js" },
+          }),
+          ...(installation === "current" && {
+            nestBoot: { featureReexportsDatabaseModule: true },
+          }),
+        }),
+      );
+      await writeFile(
+        join(fixtureDirectory, "domain.service.ts"),
+        "export class DomainService {}",
+      );
+      const code = `import { Module } from "@nestjs/common"; import { DatabaseModule as DB } from "@nest-boot/database"; import { DomainService } from "./domain.service.js"; let selected = DB; @Module({ imports: [DB, DB.forFeature({})], providers: [DomainService], exports: [${exported}] }) class Feature {}`;
+      await writeFile(join(fixtureDirectory, "feature.module.ts"), code);
+      const ruleId = "nest-boot/database-no-redundant-module-import";
+      const eslint = new ESLint({
+        cwd: fixtureDirectory,
+        overrideConfigFile: true,
+        fix: true,
+        overrideConfig: [
+          {
+            files: ["**/*.ts"],
+            languageOptions: {
+              parser: tsParser,
+              parserOptions: {
+                project: "./tsconfig.json",
+                tsconfigRootDir: fixtureDirectory,
+              },
+            },
+            plugins: { "nest-boot": nestBoot },
+            rules: { [ruleId]: "error" },
+          },
+        ],
+      });
+      const [result] = await eslint.lintFiles(["feature.module.ts"]);
+      expect(result.messages).toEqual([]);
+      expect(result.output).toBe(
+        shouldFix
+          ? code.replace("[DB, DB.forFeature", "[DB.forFeature")
+          : undefined,
+      );
+    },
+  );
 
   it("keeps database re-exports out of domain module APIs", async () => {
     const ruleId = "app-structure/no-database-module-reexport";
