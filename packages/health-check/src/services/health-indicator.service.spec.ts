@@ -131,6 +131,18 @@ describe("HealthIndicatorService", () => {
     });
   });
 
+  it("ignores raw attempt() return values unless withSuccessData() is used", async () => {
+    const service = new HealthIndicatorService();
+    const implicit = await service
+      .check("db")
+      .attempt(() => ({ secretRow: "sensitive" }));
+
+    expect(implicit.db).toEqual({
+      status: "up",
+      responseTime: expect.any(Number) as number,
+    });
+  });
+
   it("supports degradedAfter() and degradedOnFailure()", async () => {
     const service = new HealthIndicatorService();
 
@@ -144,6 +156,7 @@ describe("HealthIndicatorService", () => {
             }, 15);
           }),
       )
+      .withSuccessData((res) => ({ ok: res.ok }))
       .degradedAfter(5);
 
     expect(slow.slow).toMatchObject({
@@ -172,18 +185,24 @@ describe("HealthIndicatorService", () => {
       release = resolve;
     });
 
-    const createAttempt = () =>
+    const createAttempt = (key = "catalog", ttl = "200ms") =>
       service
-        .check("catalog")
+        .check(key)
         .attempt(async () => {
           calls += 1;
           await gate;
           return { call: calls };
         })
-        .cacheFor("200ms");
+        .withSuccessData((res) => ({ call: res.call }))
+        .cacheFor(ttl);
 
-    const first = createAttempt().execute();
-    const concurrent = createAttempt().execute();
+    const first = createAttempt("catalog", "5ms").execute();
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 15);
+    });
+    // Even after the nominal 5ms TTL elapsed while `first` is still in flight,
+    // a concurrent caller shares the pending run instead of starting a second probe.
+    const concurrent = createAttempt("catalog", "200ms").execute();
     release();
 
     const [firstResult, concurrentResult] = await Promise.all([
@@ -194,11 +213,18 @@ describe("HealthIndicatorService", () => {
     expect(firstResult.catalog.cachedResponse).toBeUndefined();
     expect(concurrentResult.catalog.cachedResponse).toBeUndefined();
 
-    const cachedHit = await createAttempt();
-    expect(calls).toBe(1);
-    expect(cachedHit.catalog).toMatchObject({
+    // Wait for `catalog`'s 5ms settled TTL to expire, then run another key to trigger eviction.
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 15);
+    });
+    const otherHit = await createAttempt("other", "200ms");
+    expect(otherHit.other).toMatchObject({ status: "up", call: 2 });
+
+    const cachedOtherHit = await createAttempt("other", "200ms");
+    expect(calls).toBe(2);
+    expect(cachedOtherHit.other).toMatchObject({
       status: "up",
-      call: 1,
+      call: 2,
       cachedResponse: true,
     });
   });

@@ -149,21 +149,32 @@ export class HealthCheckAttempt<
       return this.#toResult(await this.#run());
     }
 
+    const now = Date.now();
     const existing = this.#cache.get(this.#key);
-    if (existing && existing.expiresAt > Date.now()) {
+    if (existing && (!existing.settled || existing.expiresAt > now)) {
       const cached = existing.settled;
       return this.#toResult(await existing.promise, cached);
     }
 
+    for (const [key, candidate] of this.#cache) {
+      if (candidate.settled && candidate.expiresAt <= now) {
+        this.#cache.delete(key);
+      }
+    }
+
+    const ttlMs = this.#cacheTtlMs;
     const entry: AttemptCacheEntry = {
       promise: this.#run(),
-      expiresAt: Date.now() + this.#cacheTtlMs,
+      expiresAt: now + ttlMs,
       settled: false,
     };
     this.#cache.set(this.#key, entry);
     const value = await entry.promise;
-    entry.expiresAt = Date.now() + this.#cacheTtlMs;
+    entry.expiresAt = Date.now() + ttlMs;
     entry.settled = true;
+    if (ttlMs === 0 && this.#cache.get(this.#key) === entry) {
+      this.#cache.delete(this.#key);
+    }
     return this.#toResult(value, false);
   }
 
@@ -236,15 +247,15 @@ export class HealthCheckAttempt<
   }
 
   async #resolveSuccessData(raw: unknown): Promise<Record<string, unknown>> {
-    if (this.#successDataFns) {
-      let merged: Record<string, unknown> = {};
-      for (const fn of this.#successDataFns) {
-        const value = await fn(raw);
-        merged = { ...merged, ...this.#sanitizeData(value) };
-      }
-      return merged;
+    if (!this.#successDataFns) {
+      return {};
     }
-    return this.#sanitizeData(raw);
+    let merged: Record<string, unknown> = {};
+    for (const fn of this.#successDataFns) {
+      const value = await fn(raw);
+      merged = { ...merged, ...this.#sanitizeData(value) };
+    }
+    return merged;
   }
 
   async #resolveFailureData(

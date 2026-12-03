@@ -79,8 +79,9 @@ export class QueueHealthIndicator implements OnApplicationBootstrap {
             .finally(() => this.pendingReads.delete(queue));
           this.pendingReads.set(queue, read);
         }
-        return { paused: await read };
+        return await read;
       })
+      .withSuccessData((paused) => ({ paused }))
       .withTimeout(timeout);
   }
 }

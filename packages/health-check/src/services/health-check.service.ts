@@ -11,6 +11,13 @@ import type { HealthCheckResult } from "../interfaces/health-check-result.interf
 import type { HealthCheckStatus } from "../types/health-check-status.type.js";
 import type { HealthIndicatorFunction } from "../types/health-indicator-function.type.js";
 import type { HealthIndicatorResult } from "../types/health-indicator-result.type.js";
+import type { HealthIndicatorStatus } from "../types/health-indicator-status.type.js";
+
+const STATUS_SEVERITY: Record<HealthIndicatorStatus, number> = {
+  up: 0,
+  degraded: 1,
+  down: 2,
+};
 
 /** Executes registered or supplied health indicators and aggregates their results. */
 @Injectable()
@@ -57,15 +64,24 @@ export class HealthCheckService implements BeforeApplicationShutdown {
         throw entry.reason;
       }
       for (const [key, value] of Object.entries(entry.value)) {
-        details[key] = value;
-        if (value.status === "up" || value.status === "degraded") {
-          info[key] = value;
-          if (value.status === "degraded") {
-            hasDegraded = true;
-          }
-        } else if (value.status === "down") {
-          error[key] = value;
-          hasError = true;
+        const existing = details[key];
+        if (
+          !existing ||
+          STATUS_SEVERITY[value.status] >= STATUS_SEVERITY[existing.status]
+        ) {
+          details[key] = value;
+        }
+      }
+    }
+
+    for (const [key, value] of Object.entries(details)) {
+      if (value.status === "down") {
+        error[key] = value;
+        hasError = true;
+      } else {
+        info[key] = value;
+        if (value.status === "degraded") {
+          hasDegraded = true;
         }
       }
     }

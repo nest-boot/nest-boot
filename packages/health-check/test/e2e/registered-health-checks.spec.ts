@@ -56,7 +56,8 @@ describe("registered health checks", () => {
     };
     const third: HealthIndicatorFunction = indicatorService
       .check("storage")
-      .attempt(() => ({ bucket: "assets" }));
+      .attempt(() => ({ bucket: "assets" }))
+      .withSuccessData((res) => ({ bucket: res.bucket }));
 
     registry.register(first);
     registry.register(second, third);
@@ -115,6 +116,22 @@ describe("registered health checks", () => {
         cache: { status: "up" },
         database: { status: "down", message: "unavailable" },
       },
+    });
+  });
+
+  it("preserves failed status in details and omits info entry when duplicate keys collide", async () => {
+    registry.register(
+      () => ({ redis: { status: "down", message: "primary down" } }),
+      () => ({ redis: { status: "up" } }),
+    );
+
+    const error = await service.check().catch((err: unknown) => err);
+    expect(error).toBeInstanceOf(ServiceUnavailableException);
+    expect((error as ServiceUnavailableException).getResponse()).toEqual({
+      status: "error",
+      info: {},
+      error: { redis: { status: "down", message: "primary down" } },
+      details: { redis: { status: "down", message: "primary down" } },
     });
   });
 
