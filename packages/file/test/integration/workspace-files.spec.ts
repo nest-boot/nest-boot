@@ -9,6 +9,7 @@ import {
   FileStatus,
 } from "../../src/index.js";
 import { FileQueue } from "../../src/queues/file.queue.js";
+import { FileRetentionScheduler } from "../../src/schedulers/file-retention.scheduler.js";
 import { FileLifecycleService } from "../../src/services/file-lifecycle.service.js";
 import { FileLinkService } from "../../src/services/file-link.service.js";
 import { FileStorageService } from "../../src/services/file-storage.service.js";
@@ -281,7 +282,7 @@ it("isolates file queries, edits and signed links across workspaces until retent
       expect(await resolver.file(file.id)).toBeNull();
       expect(await files.getFile(file)).toBeNull();
       expect(remove).not.toHaveBeenCalled();
-      await imports.purgeDeletedFiles(em);
+      await new FileRetentionScheduler(imports, em).purgeDeletedFiles();
       expect(remove).toHaveBeenCalledExactlyOnceWith(file.storageKey);
       expect(await em.count(File, {}, { filters: false })).toBe(0);
     });
@@ -335,7 +336,8 @@ it("recovers a missed dispatch, retries transient failures, and never republishe
     enqueue.mockResolvedValue({ getState: async () => "waiting" } as Awaited<
       ReturnType<FileQueue["enqueue"]>
     >);
-    await imports.reconcileImports(em.fork());
+    const scheduler = new FileRetentionScheduler(imports, em.fork());
+    await scheduler.dispatchFileImports();
     expect(enqueue).toHaveBeenNthCalledWith(2, file.id);
     prepare.mockResolvedValue(upload);
     copy.mockRejectedValueOnce(new Error("S3 unavailable"));
@@ -379,6 +381,17 @@ it("recovers a missed dispatch, retries transient failures, and never republishe
     await imports.processImport(em.fork(), deleting.id, true);
     expect(copy).toHaveBeenCalledTimes(2);
     expect((await read(deleting.id)).status).toBe(FileStatus.DELETING);
+
+    const interrupted = await imports.submitImport(em, newFile(), url, ability);
+    enqueue.mockResolvedValueOnce({ getState: async () => "failed" } as Awaited<
+      ReturnType<FileQueue["enqueue"]>
+    >);
+    vi.spyOn(Date, "now").mockReturnValueOnce(Date.now() + 120_000);
+    await scheduler.dispatchFileImports();
+    expect(await read(interrupted.id)).toMatchObject({
+      status: FileStatus.FAILED,
+      originalSource: null,
+    });
   } finally {
     await orm.close();
   }
