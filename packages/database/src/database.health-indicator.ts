@@ -16,12 +16,10 @@ export class DatabaseHealthIndicator implements OnModuleInit {
   /**
    * Creates the automatically registered database indicator.
    * @param orm - Existing ORM instance
-   * @param healthCheckRegistry - Optional application health check registry
    * @param moduleRef - Optional Nest module reference for non-global registry lookup
    */
   constructor(
     private readonly orm: MikroORM,
-    @Optional() private readonly healthCheckRegistry?: HealthCheckRegistry,
     @Optional() private readonly moduleRef?: ModuleRef,
   ) {}
 
@@ -47,9 +45,6 @@ export class DatabaseHealthIndicator implements OnModuleInit {
   }
 
   private resolveRegistry(): HealthCheckRegistry | undefined {
-    if (this.healthCheckRegistry) {
-      return this.healthCheckRegistry;
-    }
     try {
       return this.moduleRef?.get(HealthCheckRegistry, { strict: false });
     } catch {

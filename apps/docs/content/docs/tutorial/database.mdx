@@ -145,9 +145,9 @@ with the HTTP entry.
 
 `DatabaseModule` automatically mounts `HealthCheckModule` and registers the
 existing ORM connection under the `database` key (`healthCheck: true` by default).
-It calls MikroORM's `checkConnection()` and uses Terminus's `HealthIndicatorService`
-for results and timeouts without creating another ORM instance or requiring
-a manual `HealthCheckModule` import in `AppModule`.
+It calls MikroORM's `checkConnection()` and uses `HealthIndicatorService`
+from `@nest-boot/health-check` for results and timeouts without creating
+another ORM instance or requiring a manual `HealthCheckModule` import in `AppModule`.
 
 ```typescript
 import { PostgreSqlDriver } from "@mikro-orm/postgresql";

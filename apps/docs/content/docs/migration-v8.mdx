@@ -115,8 +115,11 @@ Queue job contracts now live in `readonly jobSchemas`, replacing BaseQueue's Dat
 - `DatabaseModule`, `RedisModule`, and `QueueModule` now automatically mount `HealthCheckModule`
   and register internal health indicators by default (`healthCheck: true`), so `AppModule` only
   needs `HealthCheckModule.forRoot(options)` / `forRootAsync(options)` when customizing `path`,
-  `decorators`, or `enabled: false`. `DatabaseHealthIndicator`, `RedisHealthIndicator`,
-  `QueueHealthIndicator`, and `MailerHealthIndicator` are no longer publicly exported.
+  `decorators`, or `enabled: false`. `@nest-boot/health-check` now provides a built-in
+  `HealthIndicatorService` without depending on `@nestjs/terminus` (remove `@nestjs/terminus`
+  unless your application uses its standalone indicators directly). `DatabaseHealthIndicator`,
+  `RedisHealthIndicator`, `QueueHealthIndicator`, and `MailerHealthIndicator` are no longer
+  publicly exported.
 - Upgrade `nodemailer` to `^10.0.16` when using `@nest-boot/mailer`.
   Nodemailer now includes TypeScript declarations; remove `@types/nodemailer`.
 - Replace Apollo Playground configuration with `graphiql`.

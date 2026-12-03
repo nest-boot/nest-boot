@@ -47,7 +47,7 @@ import { loadConfigFromEnv } from "./utils/load-config-from-env.util.js";
       ): RedisHealthIndicator | null =>
         options?.healthCheck === false
           ? null
-          : new RedisHealthIndicator(redis, undefined, moduleRef),
+          : new RedisHealthIndicator(redis, moduleRef),
     },
   ],
   exports: [Redis],

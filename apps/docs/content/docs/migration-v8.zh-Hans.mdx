@@ -105,6 +105,8 @@ exports 只提供 `import` 入口，不再提供 CommonJS `require` 入口。
 - `DatabaseModule`、`RedisModule` 与 `QueueModule` 默认（`healthCheck: true`）自动按条件挂载
   `HealthCheckModule` 并注册内部健康探针，`AppModule` 仅在自定义 `path`、`decorators` 或全局设置
   `enabled: false` 时才需调用 `HealthCheckModule.forRoot(options)` / `forRootAsync(options)`。
+  `@nest-boot/health-check` 现内置 `HealthIndicatorService`，不再依赖 `@nestjs/terminus`
+  （除非业务代码直接使用 Terminus 内置指示器，否则可移除 `@nestjs/terminus` 依赖）。
   `DatabaseHealthIndicator`、`RedisHealthIndicator`、`QueueHealthIndicator` 与
   `MailerHealthIndicator` 不再对外公开导出。
 - 使用 `@nest-boot/mailer` 时，将 `nodemailer` 升级到 `^10.0.16`。

@@ -135,9 +135,9 @@ Auth、Jwt、QueueApi 与 CustomField 会自动注册自身实体，应用无需
 ## 健康检查
 
 `DatabaseModule` 默认（`healthCheck: true`）自动挂载 `HealthCheckModule` 并将现有 ORM
-连接注册为 `database` 指示器。内部调用 MikroORM 的 `checkConnection()`，并使用 Terminus
-的 `HealthIndicatorService` 处理结果与超时，无需创建其他 ORM 实例或在 `AppModule` 中手动导入
-`HealthCheckModule`。
+连接注册为 `database` 指示器。内部调用 MikroORM 的 `checkConnection()`，并使用
+`@nest-boot/health-check` 的 `HealthIndicatorService` 处理结果与超时，无需创建其他 ORM 实例或在
+`AppModule` 中手动导入 `HealthCheckModule`。
 
 ```typescript
 import { PostgreSqlDriver } from "@mikro-orm/postgresql";

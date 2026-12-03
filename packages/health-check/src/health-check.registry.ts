@@ -1,5 +1,6 @@
 import { Injectable, Optional } from "@nestjs/common";
-import type { HealthIndicatorFunction } from "@nestjs/terminus";
+
+import type { HealthIndicatorFunction } from "./types/health-indicator-function.type.js";
 
 /** Collects health indicators registered by application modules. */
 @Injectable()

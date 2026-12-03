@@ -1,31 +1,99 @@
-import { Injectable } from "@nestjs/common";
 import {
-  type HealthCheckResult,
-  HealthCheckService as TerminusHealthCheckService,
-} from "@nestjs/terminus";
+  type BeforeApplicationShutdown,
+  Injectable,
+  Logger,
+  Optional,
+  ServiceUnavailableException,
+} from "@nestjs/common";
 
 import { HealthCheckRegistry } from "../health-check.registry.js";
+import type { HealthCheckResult } from "../interfaces/health-check-result.interface.js";
+import type { HealthCheckStatus } from "../types/health-check-status.type.js";
+import type { HealthIndicatorFunction } from "../types/health-indicator-function.type.js";
+import type { HealthIndicatorResult } from "../types/health-indicator-result.type.js";
 
-/** Executes all registered health indicators using Terminus. */
+/** Executes registered or supplied health indicators and aggregates their results. */
 @Injectable()
-export class HealthCheckService {
+export class HealthCheckService implements BeforeApplicationShutdown {
+  readonly #logger = new Logger(HealthCheckService.name);
+  #isShuttingDown = false;
+
   /**
    * Creates the application health check service.
-   * @param terminusHealthCheckService - Terminus check executor
-   * @param healthCheckRegistry - Shared registry of application checks
+   * @param healthCheckRegistry - Optional shared registry of application checks
    */
   constructor(
-    private readonly terminusHealthCheckService: TerminusHealthCheckService,
-    private readonly healthCheckRegistry: HealthCheckRegistry,
+    @Optional() private readonly healthCheckRegistry?: HealthCheckRegistry,
   ) {}
 
+  /** Marks the application as shutting down so subsequent probes return HTTP 503. */
+  beforeApplicationShutdown(): void {
+    this.#isShuttingDown = true;
+  }
+
   /**
-   * Runs registered checks and returns Terminus's aggregated result.
-   * @returns The health check result; unhealthy checks reject with Terminus's exception
+   * Runs `healthIndicators` (defaulting to the shared `HealthCheckRegistry`) and returns the aggregated result.
+   * @param healthIndicators - Indicator callbacks to execute
+   * @returns Aggregated health check result; unhealthy or shutting-down states throw `ServiceUnavailableException`
    */
-  check(): Promise<HealthCheckResult> {
-    return this.terminusHealthCheckService.check(
-      this.healthCheckRegistry.healthIndicators,
+  async check(
+    healthIndicators: HealthIndicatorFunction[] = this.healthCheckRegistry
+      ?.healthIndicators ?? [],
+  ): Promise<HealthCheckResult> {
+    const info: HealthIndicatorResult = {};
+    const error: HealthIndicatorResult = {};
+    const details: HealthIndicatorResult = {};
+    let hasDegraded = false;
+    let hasError = false;
+
+    const settled = await Promise.allSettled(
+      healthIndicators.map(async (indicator) =>
+        typeof indicator === "function" ? await indicator() : await indicator,
+      ),
     );
+
+    for (const entry of settled) {
+      if (entry.status === "rejected") {
+        throw entry.reason;
+      }
+      for (const [key, value] of Object.entries(entry.value)) {
+        details[key] = value;
+        if (value.status === "up" || value.status === "degraded") {
+          info[key] = value;
+          if (value.status === "degraded") {
+            hasDegraded = true;
+          }
+        } else if (value.status === "down") {
+          error[key] = value;
+          hasError = true;
+        }
+      }
+    }
+
+    const status: HealthCheckStatus = this.#isShuttingDown
+      ? "shutting_down"
+      : hasError
+        ? "error"
+        : hasDegraded
+          ? "degraded"
+          : "ok";
+
+    const result: HealthCheckResult = {
+      status,
+      info,
+      error,
+      details,
+    };
+
+    if (status === "error") {
+      this.#logger.error(`Health Check has failed! ${JSON.stringify(details)}`);
+      throw new ServiceUnavailableException(result);
+    }
+
+    if (status === "shutting_down") {
+      throw new ServiceUnavailableException(result);
+    }
+
+    return result;
   }
 }

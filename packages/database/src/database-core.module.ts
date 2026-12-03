@@ -57,7 +57,7 @@ import { resolveDatabaseOptions } from "./utils/resolve-database-options.util.js
       ): DatabaseHealthIndicator | null =>
         options.healthCheck === false
           ? null
-          : new DatabaseHealthIndicator(orm, undefined, moduleRef),
+          : new DatabaseHealthIndicator(orm, moduleRef),
     },
     ...databaseCommands,
     {

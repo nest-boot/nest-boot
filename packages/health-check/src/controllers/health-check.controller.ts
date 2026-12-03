@@ -6,8 +6,8 @@ import {
   VERSION_NEUTRAL,
 } from "@nestjs/common";
 import { HttpAdapterHost } from "@nestjs/core";
-import type { HealthCheckResult } from "@nestjs/terminus";
 
+import type { HealthCheckResult } from "../interfaces/health-check-result.interface.js";
 import { HealthCheckService } from "../services/health-check.service.js";
 
 const CACHE_KEY_METADATA = "cache_module:cache_key";
@@ -26,9 +26,9 @@ export class HealthCheckController {
   ) {}
 
   /**
-   * Executes registered health checks and returns Terminus's aggregated result.
+   * Executes registered health checks and returns the aggregated result.
    * @param response - Response managed by the active HTTP adapter
-   * @returns Aggregated Terminus health check result
+   * @returns Aggregated health check result
    */
   @Get()
   // Bypass @nestjs/cache-manager global CacheInterceptor so every probe runs live.

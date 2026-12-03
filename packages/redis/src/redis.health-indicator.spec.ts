@@ -1,4 +1,5 @@
 import { HealthCheckRegistry } from "@nest-boot/health-check";
+import type { ModuleRef } from "@nestjs/core";
 import type { Redis } from "ioredis";
 
 import { RedisHealthIndicator } from "./redis.health-indicator.js";
@@ -16,7 +17,7 @@ describe("RedisHealthIndicator", () => {
     };
     const indicator = new RedisHealthIndicator(
       client as unknown as Redis,
-      registry,
+      registry ? ({ get: () => registry } as unknown as ModuleRef) : undefined,
     );
     return { client, indicator };
   }

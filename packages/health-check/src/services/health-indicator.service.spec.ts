@@ -1,0 +1,230 @@
+import { HealthIndicatorService } from "./health-indicator.service.js";
+
+describe("HealthIndicatorService", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("supports up(), down(), and degraded() with empty, object, and string payloads", () => {
+    const service = new HealthIndicatorService();
+    const dog = service.check("dog");
+
+    expect(dog.up()).toEqual({ dog: { status: "up" } });
+    expect(dog.up({ healthyDogs: 3 })).toEqual({
+      dog: { status: "up", healthyDogs: 3 },
+    });
+    expect(dog.up("all good")).toEqual({
+      dog: { status: "up", message: "all good" },
+    });
+
+    expect(dog.down({ badboys: 2 })).toEqual({
+      dog: { status: "down", badboys: 2 },
+    });
+    expect(dog.down("database unreachable")).toEqual({
+      dog: { status: "down", message: "database unreachable" },
+    });
+
+    expect(dog.degraded({ latencyMs: 420 })).toEqual({
+      dog: { status: "degraded", latencyMs: 420 },
+    });
+    expect(dog.degraded("elevated latency")).toEqual({
+      dog: { status: "degraded", message: "elevated latency" },
+    });
+  });
+
+  it("rejects reserved status key in manual session payloads", () => {
+    const service = new HealthIndicatorService();
+    const indicator = service.check("custom");
+
+    expect(() =>
+      indicator.up({ status: "down" } as unknown as Record<string, never>),
+    ).toThrow(
+      '"status" is a reserved key and cannot be used in additional data',
+    );
+  });
+
+  it("executes attempt() with data builders, strips reserved keys, and omits undefined fields", async () => {
+    const service = new HealthIndicatorService();
+
+    const attempt = service
+      .check("search")
+      .attempt(async () => {
+        await Promise.resolve();
+        return { count: 5 };
+      })
+      .withData({ region: "us-east-1", ignored: undefined, status: "down" })
+      .withSuccessData((res) => ({
+        indexed: res.count,
+        responseTime: 999,
+        cachedResponse: false,
+      }));
+
+    expect(Object.prototype.toString.call(attempt)).toBe(
+      "[object HealthCheckAttempt]",
+    );
+
+    const settledSpy = vi.fn();
+    const result = await attempt.finally(settledSpy);
+    expect(settledSpy).toHaveBeenCalledOnce();
+    expect(result.search).toMatchObject({
+      status: "up",
+      region: "us-east-1",
+      indexed: 5,
+    });
+    expect(typeof result.search.responseTime).toBe("number");
+    expect(result.search.responseTime).not.toBe(999);
+    expect("ignored" in result.search).toBe(false);
+    expect("cachedResponse" in result.search).toBe(false);
+  });
+
+  it("captures errors, supports non-Error rejections, and runs withFailureData() safely", async () => {
+    const service = new HealthIndicatorService();
+
+    const fromError = await service
+      .check("smtp")
+      .attempt(() => {
+        throw new Error("ECONNREFUSED");
+      })
+      .withFailureData(() => ({ retryable: true }))
+      .withFailureData(() => {
+        throw new Error("secondary mapper failure");
+      })
+      .catch(() => ({ smtp: { status: "up" as const } }));
+
+    expect(fromError.smtp).toMatchObject({
+      status: "down",
+      message: "ECONNREFUSED",
+      retryable: true,
+    });
+
+    const fromString = await service.check("legacy").attempt(() => {
+      // eslint-disable-next-line @typescript-eslint/only-throw-error -- Exercise non-Error throw formatting.
+      throw "string failure";
+    });
+    expect(fromString.legacy).toMatchObject({
+      status: "down",
+      message: "string failure",
+    });
+  });
+
+  it("enforces withTimeout() in milliseconds and unit strings and aborts the signal", async () => {
+    const service = new HealthIndicatorService();
+    let aborted = false;
+
+    const result = await service
+      .check("upstream")
+      .attempt(
+        ({ signal }) =>
+          new Promise<void>((resolve) => {
+            signal.addEventListener("abort", () => {
+              aborted = true;
+              resolve();
+            });
+          }),
+      )
+      .withTimeout("15ms");
+
+    expect(aborted).toBe(true);
+    expect(result.upstream).toMatchObject({
+      status: "down",
+      message: "timeout of 15ms exceeded",
+    });
+  });
+
+  it("supports degradedAfter() and degradedOnFailure()", async () => {
+    const service = new HealthIndicatorService();
+
+    const slow = await service
+      .check("slow")
+      .attempt(
+        () =>
+          new Promise<{ ok: boolean }>((resolve) => {
+            setTimeout(() => {
+              resolve({ ok: true });
+            }, 15);
+          }),
+      )
+      .degradedAfter(5);
+
+    expect(slow.slow).toMatchObject({
+      status: "degraded",
+      ok: true,
+    });
+
+    const nonCritical = await service
+      .check("recommendations")
+      .attempt(() => {
+        throw new Error("upstream unavailable");
+      })
+      .degradedOnFailure();
+
+    expect(nonCritical.recommendations).toMatchObject({
+      status: "degraded",
+      message: "upstream unavailable",
+    });
+  });
+
+  it("caches outcomes for cacheFor() TTL and shares concurrent in-flight runs", async () => {
+    const service = new HealthIndicatorService();
+    let calls = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+
+    const createAttempt = () =>
+      service
+        .check("catalog")
+        .attempt(async () => {
+          calls += 1;
+          await gate;
+          return { call: calls };
+        })
+        .cacheFor("200ms");
+
+    const first = createAttempt().execute();
+    const concurrent = createAttempt().execute();
+    release();
+
+    const [firstResult, concurrentResult] = await Promise.all([
+      first,
+      concurrent,
+    ]);
+    expect(calls).toBe(1);
+    expect(firstResult.catalog.cachedResponse).toBeUndefined();
+    expect(concurrentResult.catalog.cachedResponse).toBeUndefined();
+
+    const cachedHit = await createAttempt();
+    expect(calls).toBe(1);
+    expect(cachedHit.catalog).toMatchObject({
+      status: "up",
+      call: 1,
+      cachedResponse: true,
+    });
+  });
+
+  it("validates duration arguments on withTimeout() and cacheFor()", () => {
+    const service = new HealthIndicatorService();
+
+    expect(() =>
+      service
+        .check("bad")
+        .attempt(() => undefined)
+        .withTimeout("10years"),
+    ).toThrow('Timeout: Invalid duration "10years"');
+
+    expect(() =>
+      service
+        .check("bad")
+        .attempt(() => undefined)
+        .withTimeout(-1),
+    ).toThrow("Timeout must be a whole number");
+
+    expect(() =>
+      service
+        .check("bad")
+        .attempt(() => undefined)
+        .cacheFor(-5),
+    ).toThrow("Cache TTL must be 0 or more milliseconds");
+  });
+});

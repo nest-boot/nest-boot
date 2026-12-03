@@ -46,7 +46,7 @@ import { resolveQueueOptions } from "./utils/resolve-queue-options.util.js";
       ): QueueHealthIndicator | null =>
         options?.healthCheck === false
           ? null
-          : new QueueHealthIndicator(queueManager, undefined, moduleRef),
+          : new QueueHealthIndicator(queueManager, moduleRef),
     },
     QueueStartCommand,
     {

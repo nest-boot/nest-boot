@@ -1,5 +1,6 @@
 import type { MikroORM } from "@mikro-orm/core";
 import { HealthCheckRegistry } from "@nest-boot/health-check";
+import type { ModuleRef } from "@nestjs/core";
 
 import { DatabaseHealthIndicator } from "./database.health-indicator.js";
 
@@ -20,7 +21,10 @@ describe("DatabaseHealthIndicator", () => {
       em: { getConnection: () => connection },
       checkConnection: connection.checkConnection,
     } as unknown as MikroORM;
-    const indicator = new DatabaseHealthIndicator(orm, registry);
+    const indicator = new DatabaseHealthIndicator(
+      orm,
+      registry ? ({ get: () => registry } as unknown as ModuleRef) : undefined,
+    );
     const ping = vi.spyOn(indicator, "pingCheck");
     return { connection, indicator, ping };
   }
@@ -75,7 +79,10 @@ describe("DatabaseHealthIndicator", () => {
       em: { getConnection: () => connection },
       checkConnection: connection.checkConnection,
     } as unknown as MikroORM;
-    const indicator = new DatabaseHealthIndicator(orm, registry);
+    const indicator = new DatabaseHealthIndicator(
+      orm,
+      registry ? ({ get: () => registry } as unknown as ModuleRef) : undefined,
+    );
 
     await indicator.onModuleInit();
 
