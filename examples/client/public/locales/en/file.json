@@ -20,5 +20,7 @@
   "insert_image": "Insert image",
   "markdown_preview": "Markdown preview",
   "uploading": "Uploading image…",
-  "upload_failed": "Could not insert the image. Check the file and the length of the text."
+  "upload_failed": "Could not insert the image. Check the file and the length of the text.",
+  "import_accepted": "The import was accepted. You can check its status again.",
+  "check_status": "Check status"
 }

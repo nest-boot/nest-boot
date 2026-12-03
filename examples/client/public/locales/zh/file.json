@@ -20,5 +20,7 @@
   "insert_image": "插入图片",
   "markdown_preview": "Markdown 预览",
   "uploading": "正在上传图片…",
-  "upload_failed": "无法插入图片，请检查文件和文本长度。"
+  "upload_failed": "无法插入图片，请检查文件和文本长度。",
+  "import_accepted": "文件导入已受理，可再次检查状态。",
+  "check_status": "检查状态"
 }

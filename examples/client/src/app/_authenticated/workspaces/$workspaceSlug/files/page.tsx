@@ -15,7 +15,6 @@ import { Select } from "@/components/thread-ui/select";
 import { FieldSet } from "@/components/ui/field";
 import { useAbility } from "@/contexts/ability-context";
 import { graphql } from "@/gql";
-import { useTemporaryFileUpload } from "@/lib/upload-temporary-file";
 import { useCreateFile } from "../components/use-create-file";
 import { ConnectionNavigation } from "../components/connection-navigation";
 import {
@@ -241,8 +240,7 @@ function FileForm({
   const { t } = useTranslation(["file", "common"]);
   const workspace = useSelectedWorkspaceContext();
   const context = workspaceRequest(workspace.slug);
-  const upload = useTemporaryFileUpload();
-  const create = useCreateFile();
+  const { createFile, pendingFile } = useCreateFile();
   const [update] = useMutation(updateFile, { context });
   const { pending, failed, submit } = useFormRequest();
 
@@ -257,12 +255,13 @@ function FileForm({
             await update({
               variables: { id: file.id, input: { filename, alt } },
             });
+          } else if (pendingFile) {
+            await createFile();
           } else {
             const source = data.get("file");
             if (!(source instanceof File) || !source.name)
               throw new Error("No file selected");
-            const originalSource = await upload(source);
-            await create({ originalSource, filename: source.name, alt });
+            await createFile(source, alt);
           }
           await saved();
         })
@@ -277,17 +276,32 @@ function FileForm({
             required
           />
         ) : (
-          <Input name="file" label={t("select_file")} type="file" required />
+          <Input
+            name="file"
+            label={t("select_file")}
+            type="file"
+            required
+            disabled={!!pendingFile}
+          />
         )}
         <Input
           name="alt"
           label={t("alt_text")}
           defaultValue={file?.alt ?? ""}
+          disabled={!!pendingFile}
         />
-        {failed && <p role="alert">{t("save_failed")}</p>}
+        {failed && (
+          <p role="alert">
+            {pendingFile ? t("import_accepted") : t("save_failed")}
+          </p>
+        )}
         <div className="flex gap-2">
           <Button type="submit">
-            {pending ? t("common:action.saving") : t("common:action.save")}
+            {pending
+              ? t("common:action.saving")
+              : pendingFile
+                ? t("check_status")
+                : t("common:action.save")}
           </Button>
           <Button type="button" variant="outline" onClick={close}>
             {t("common:action.cancel")}

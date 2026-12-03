@@ -13,7 +13,7 @@ const inputSchema = toZodSchema(CreateFileInput).strict();
 @Injectable()
 export class CreateFileTool extends BaseTool({
   description:
-    'Create a file in the current workspace. Import from a user-provided HTTPS source.',
+    'Queue a file import from a user-provided HTTPS source. Use getFile with the returned ID to check its status.',
   inputSchema,
   outputSchema: fileToolResultSchema,
 }) {
