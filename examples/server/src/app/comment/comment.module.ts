@@ -8,13 +8,14 @@ import { CommonModule } from '@/app/common/common.module.js';
 import { IssueModule } from '@/app/issue/issue.module.js';
 
 import { Comment } from './entities/comment.entity.js';
+import { CommentRepository } from './repositories/comment.repository.js';
 import { CommentResolver } from './resolvers/comment.resolver.js';
 import { IssueCommentsResolver } from './resolvers/issue-comments.resolver.js';
 import { CommentService } from './services/comment.service.js';
 
 @Module({
   imports: [
-    DatabaseModule.forFeature({ entities: [Comment] }),
+    DatabaseModule.forFeature({ repositories: [CommentRepository] }),
     FileModule.forFeature([Comment]),
     AuthModule,
     CommonModule,

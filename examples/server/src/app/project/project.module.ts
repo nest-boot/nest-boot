@@ -6,13 +6,14 @@ import { ScheduleModule } from '@nest-boot/schedule';
 import { Module } from '@nestjs/common';
 
 import { Project } from './entities/project.entity.js';
+import { ProjectRepository } from './repositories/project.repository.js';
 import { ProjectResolver } from './resolvers/project.resolver.js';
 import { ProjectRetentionScheduler } from './schedulers/project-retention.scheduler.js';
 import { ProjectService } from './services/project.service.js';
 
 @Module({
   imports: [
-    DatabaseModule.forFeature({ entities: [Project] }),
+    DatabaseModule.forFeature({ repositories: [ProjectRepository] }),
     CustomFieldModule,
     CustomFieldModule.forFeature([Project]),
     AuthModule,

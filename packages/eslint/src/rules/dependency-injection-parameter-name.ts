@@ -31,7 +31,6 @@ const injectionDecorators = new Set([
   "Inject",
   "InjectEntityManager",
   "InjectMikroORM",
-  "InjectRepository",
 ]);
 
 export default createRule<
@@ -133,9 +132,8 @@ export default createRule<
             expression.callee,
           );
           return (
-            name === "InjectRepository" ||
-            ((name === "InjectEntityManager" || name === "InjectMikroORM") &&
-              expression.arguments.length > 0)
+            (name === "InjectEntityManager" || name === "InjectMikroORM") &&
+            expression.arguments.length > 0
           );
         });
         if (hasContextualOrmToken) {

@@ -16,7 +16,9 @@ import type { DatabaseFeatureRegistration } from "./interfaces/database-feature-
 import type { DatabaseModuleFeatureAsyncOptions } from "./interfaces/database-module-feature-async-options.interface.js";
 import type { DatabaseModuleFeatureOptions } from "./interfaces/database-module-feature-options.interface.js";
 import type { DatabaseModuleOptions } from "./types/database-module-options.type.js";
+import type { EntityRepositoryConstructor } from "./types/entity-repository-constructor.type.js";
 import { createRepositoryProviders } from "./utils/create-repository-providers.util.js";
+import { getRepositoryEntity } from "./utils/get-repository-entity.util.js";
 import { registerDriverProviders } from "./utils/register-driver-providers.util.js";
 
 /**
@@ -102,6 +104,20 @@ export class DatabaseModule extends ConfigurableModuleClass {
     return HostModule;
   }
 
+  private static inferRepositoryEntities(
+    repositories: readonly EntityRepositoryConstructor[],
+  ) {
+    return repositories.map((repository) => {
+      const entity = getRepositoryEntity(repository);
+      if (!entity) {
+        throw new Error(
+          `Repository "${repository.name}" must be decorated with @Repository(Entity).`,
+        );
+      }
+      return entity;
+    });
+  }
+
   /**
    * Registers synchronous feature entities, optional discovery hooks, and entity repositories.
    * @param options - Synchronous feature registration options.
@@ -109,13 +125,23 @@ export class DatabaseModule extends ConfigurableModuleClass {
    */
   static forFeature(options: DatabaseModuleFeatureOptions): DynamicModule {
     const { contextName, ...feature } = options;
+    const repositories = feature.repositories ?? [];
+    const inferredEntities = this.inferRepositoryEntities(repositories);
+    const entities = [
+      ...new Set([...(feature.entities ?? []), ...inferredEntities]),
+    ];
     const repositoryProviders = createRepositoryProviders(
-      feature.entities ?? [],
+      entities,
+      repositories,
       contextName,
     );
     const registration: DatabaseFeatureRegistration = {
       contextName: contextName ?? "default",
-      resolve: () => feature,
+      resolve: () => ({
+        ...feature,
+        entities,
+        repositories,
+      }),
     };
 
     return {
@@ -132,7 +158,7 @@ export class DatabaseModule extends ConfigurableModuleClass {
   /**
    * Registers feature entities and optional discovery hooks from asynchronous configuration before ORM initialization.
    * @param options - Asynchronous feature registration options.
-   * @returns Dynamic module exporting DatabaseModule after registering the feature.
+   * @returns Dynamic module exporting DatabaseModule and the statically registered repositories.
    */
   static forFeatureAsync(
     options: DatabaseModuleFeatureAsyncOptions,
@@ -163,10 +189,38 @@ export class DatabaseModule extends ConfigurableModuleClass {
       }
     }
 
+    const repositories = options.repositories ?? [];
+    const inferredEntities = this.inferRepositoryEntities(repositories);
+    const repositoryProviders = createRepositoryProviders(
+      inferredEntities,
+      repositories,
+      options.contextName,
+    );
     const registration: DatabaseFeatureRegistration = {
       contextName: options.contextName ?? "default",
-      resolve: async (moduleRef) =>
-        await (await moduleRef.create(FeatureFactoryHost)).create(),
+      resolve: async (moduleRef) => {
+        const resolved = await (
+          await moduleRef.create(FeatureFactoryHost)
+        ).create();
+        if (
+          "repositories" in resolved &&
+          (resolved as { repositories?: unknown }).repositories !== undefined
+        ) {
+          throw new Error(
+            "DatabaseModule.forFeatureAsync() does not support returning repositories from useFactory; declare repositories at the top level of forFeatureAsync({ repositories }).",
+          );
+        }
+        if (repositories.length === 0) {
+          return resolved;
+        }
+        return {
+          ...resolved,
+          entities: [
+            ...new Set([...(resolved.entities ?? []), ...inferredEntities]),
+          ],
+          repositories,
+        };
+      },
     };
 
     return {
@@ -174,8 +228,9 @@ export class DatabaseModule extends ConfigurableModuleClass {
       imports: [DatabaseModule, ...(options.imports ?? [])],
       providers: [
         { provide: DATABASE_FEATURE_REGISTRATION, useValue: registration },
+        ...repositoryProviders,
       ],
-      exports: [DatabaseModule],
+      exports: [DatabaseModule, ...repositoryProviders],
     };
   }
 

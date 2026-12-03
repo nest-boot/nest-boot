@@ -43,6 +43,9 @@ export function classRole(
   ) {
     return "entity";
   }
+  if (decorated("@nest-boot/database", "Repository")) {
+    return "repository";
+  }
   if (decorated(graphql, "InputType")) {
     return "input";
   }
@@ -108,6 +111,9 @@ export function classRole(
     (fileRole === "service" || decorated("@nestjs/common", "Injectable"))
   ) {
     return "service";
+  }
+  if (name.endsWith("Repository") && fileRole === "repository") {
+    return "repository";
   }
   // Subclasses can extend an application-specific Mastra provider.
   if (Object.hasOwn(mastraDirectories, fileRole)) {

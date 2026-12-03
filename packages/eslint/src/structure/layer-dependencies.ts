@@ -27,16 +27,19 @@ type Dependency =
  */
 export function createLayerDependencyRule(
   preset: "app" | "library",
-): TSESLint.RuleModule<"service" | "model"> {
+): TSESLint.RuleModule<"entry" | "service" | "repository" | "model"> {
   return {
     meta: {
       type: "problem",
       schema: [],
       messages: {
+        entry: "Access the database through a service.",
         service:
           "A service cannot depend on a controller, resolver, command, processor or scheduler.",
+        repository:
+          "A repository cannot depend on a service or a controller, resolver, command, processor or scheduler.",
         model:
-          "An entity or DTO cannot depend on a service or a controller, resolver, command, processor or scheduler.",
+          "An entity or DTO cannot depend on a repository, service or a controller, resolver, command, processor or scheduler.",
       },
     },
     create(context) {
@@ -45,7 +48,17 @@ export function createLayerDependencyRule(
         preset === "app" ? "src/app" : "src",
       );
       const sourcePrefix = sourceRoot.split(sep).join("/") + "/";
-      const isModel = !context.filename.endsWith(".service.ts");
+      const currentRole = context.filename.split(".").at(-2) ?? "";
+      const isEntry = preset === "app" && entryRoles.has(currentRole);
+      const isService = currentRole === "service";
+      const isRepository = currentRole === "repository";
+      const currentMessageId = isEntry
+        ? "entry"
+        : isService
+          ? "service"
+          : isRepository
+            ? "repository"
+            : "model";
       const { program, esTreeNodeToTSNodeMap } =
         ESLintUtils.getParserServices(context);
       const checker = program.getTypeChecker();
@@ -63,9 +76,22 @@ export function createLayerDependencyRule(
               .fileName.split(sep)
               .join("/");
             const role = filename.split(".").at(-2) ?? "";
+            if (!filename.startsWith(sourcePrefix)) {
+              return false;
+            }
+            if (isEntry) {
+              return role === "repository";
+            }
+            if (isService) {
+              return entryRoles.has(role);
+            }
+            if (isRepository) {
+              return role === "service" || entryRoles.has(role);
+            }
             return (
-              filename.startsWith(sourcePrefix) &&
-              (entryRoles.has(role) || (isModel && role === "service"))
+              role === "repository" ||
+              role === "service" ||
+              entryRoles.has(role)
             );
           }) ?? false
         );
@@ -183,7 +209,7 @@ export function createLayerDependencyRule(
         if (restricted) {
           context.report({
             node: source,
-            messageId: isModel ? "model" : "service",
+            messageId: currentMessageId,
           });
         }
       }

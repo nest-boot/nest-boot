@@ -7,6 +7,7 @@ import { PgliteDriver } from "@mikro-orm/pglite";
 import { PostgreSqlDriver } from "@mikro-orm/postgresql";
 import { TsMorphMetadataProvider } from "@mikro-orm/reflection";
 
+import { EntityRepository } from "../repositories/entity.repository.js";
 import { getDatabaseConfig } from "./get-database-config.util.js";
 
 const ORIGINAL_ENV = process.env;
@@ -67,6 +68,7 @@ describe("getDatabaseConfig", () => {
       driver: PostgreSqlDriver,
       entities: ["dist/**/*.entity.js"],
       entitiesTs: ["src/**/*.entity.ts"],
+      entityRepository: EntityRepository,
       host: "localhost",
       metadataCache: { enabled: false },
       schemaGenerator: {

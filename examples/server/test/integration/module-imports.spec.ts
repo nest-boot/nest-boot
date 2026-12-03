@@ -93,6 +93,7 @@ describe('domain file locations', () => {
     ['processor', 'processors'],
     ['command', 'commands'],
     ['scheduler', 'schedulers'],
+    ['repository', 'repositories'],
     ['service', 'services'],
     ['entity', 'entities'],
     ['enum', 'enums'],
@@ -151,6 +152,7 @@ describe('domain file locations', () => {
     'processors',
     'commands',
     'schedulers',
+    'repositories',
     'services',
     'entities',
     'enums',
@@ -189,6 +191,10 @@ describe('application layers', () => {
   it.each([
     [
       'src/app/issue/entities/issue.entity.ts',
+      "import { IssueRepository } from '../repositories/issue.repository.js';",
+    ],
+    [
+      'src/app/issue/entities/issue.entity.ts',
       "import { IssueService } from '../services/issue.service.js';",
     ],
     [
@@ -208,6 +214,32 @@ describe('application layers', () => {
     },
   );
 
+  it.each([
+    [
+      'src/app/issue/resolvers/issue.resolver.ts',
+      "import { IssueRepository } from '../repositories/issue.repository.js';",
+      'Access the database through a service.',
+    ],
+    [
+      'src/app/issue/repositories/issue.repository.ts',
+      "import { IssueService } from '../services/issue.service.js';",
+      'A repository cannot import',
+    ],
+    [
+      'src/app/issue/repositories/issue.repository.ts',
+      "import type { IssueResolver } from '../resolvers/issue.resolver.js';",
+      'A repository cannot import',
+    ],
+  ])('enforces layer direction in %s', async (filePath, source, message) => {
+    const [result] = await lint.lintText(source, { filePath });
+    expect(result.messages).toContainEqual(
+      expect.objectContaining({
+        ruleId: 'app-structure/dependencies',
+        message: expect.stringContaining(message),
+      }),
+    );
+  });
+
   it('allows an entity to reference a model from another domain', async () => {
     const [result] = await lint.lintText(
       "import { Project } from '@/app/project/entities/project.entity.js';",
@@ -220,6 +252,10 @@ describe('application layers', () => {
     ["import { EntityManager as Manager } from '@mikro-orm/core';", true],
     ["import type { SqlEntityRepository } from '@mikro-orm/sql';", true],
     ["import { InjectRepository } from '@nest-boot/database';", true],
+    [
+      "import { EntityRepository, Repository } from '@nest-boot/database';",
+      true,
+    ],
     [
       "import { ConnectionManager } from '@nest-boot/graphql-connection';",
       true,

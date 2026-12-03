@@ -1,6 +1,6 @@
 ---
 title: "数据库"
-description: "MikroORM 集成，支持请求作用域实体管理器、EntityService 基类和加密/哈希属性。"
+description: "MikroORM 集成，支持请求作用域实体管理器、EntityRepository 自定义仓库与加密/哈希属性。"
 ---
 
 `@nest-boot/database` 模块封装 [`@mikro-orm/nestjs`](https://mikro-orm.io/docs/usage-with-nestjs)，提供基于环境变量的自动配置和请求上下文集成，支持每个请求独立的实体管理器分支。配套模块提供[加密属性](#加密属性)和[哈希属性](#哈希属性)。
@@ -114,17 +114,17 @@ pnpm exec nb database seeder run --class DemoSeeder
 删除并重建 schema；`database migration fresh` 删除 schema 后重新应用所有迁移。
 两种 fresh 命令均支持 `--seed SeederName`。`database create` 创建配置的数据库。
 
-`DatabaseModule` 默认启用 `autoLoadEntities`，收集业务模块通过 `forFeature({ entities })` 注册的实体：
+`DatabaseModule` 默认启用 `autoLoadEntities`，并将 MikroORM 的 `entityRepository`
+选项配置为 `EntityRepository`。业务模块通过 `forFeature({ repositories })` 注册各实体对应的自定义 Repository：模块会自动从 `@Repository(Entity)` 推导实体并加入 `autoLoadEntities`、将 Repository 类绑定到对应实体元数据（无需在 `@Entity()` 中手写 `repository: () => ...`），并导出这些 Repository 类以便服务直接按类型注入：
 
 ```typescript
 @Module({
-  imports: [DatabaseModule.forFeature({ entities: [Post] })],
+  imports: [DatabaseModule.forFeature({ repositories: [PostRepository] })],
 })
 export class PostModule {}
 ```
 
-两种注册方式都会重新导出 `DatabaseModule`，模块内的服务可以直接注入 `EntityManager`。`forFeature()` 还会导出已注册实体的 Repository。`forFeature()` 与 `forFeatureAsync({ imports, inject, useFactory })` 统一采用对象参数
-（`{ entities, discovery }`），允许模块一并注册在应用钩子之前执行的 MikroORM
+同步和异步的特性注册都会导出 `DatabaseModule` 和已注册的 Repository。业务模块只需导入一次，即可同时注入 Repository 和 `EntityManager`。`forFeature()` 接受 `{ repositories, entities, discovery }`，而 `forFeatureAsync({ repositories, imports, inject, useFactory })` 支持顶层静态声明 `repositories` 并由工厂返回 `{ entities, discovery }`，允许模块一并注册在应用钩子之前执行的 MikroORM
 `discovery.afterDiscovered` 钩子。`forFeatureAsync()` 在 ORM 初始化前求值，其工厂只能依赖配置服务，
 不应依赖 MikroORM 或 EntityManager。
 Auth、Jwt、QueueApi 与 CustomField 会自动注册自身实体，应用无需手动导入它们的实体数组。
@@ -165,7 +165,7 @@ MikroORM 7 默认延迟连接，因此模块启动阶段不会提前建立连接
 
 ## 请求作用域实体管理器
 
-模块通过 `RequestContext` 自动为每个请求分支实体管理器，确保正确隔离。在需要注入 `EntityManager` 的模块中显式导入 `DatabaseModule`：
+模块通过 `RequestContext` 自动为每个请求分支实体管理器，确保正确隔离。仅需注入 `EntityManager` 时，直接导入 `DatabaseModule`：
 
 ```typescript
 import { EntityManager } from "@mikro-orm/postgresql";
@@ -188,58 +188,71 @@ export class UserService {
 在 `RequestContext` 内、认证之前执行，`forRoot()` 和 `forRootAsync()` 均支持。
 默认不配置工厂。应用负责创建和授权数据库角色，并在认证后、业务事务开始前更新 session。
 
-## EntityService
+## EntityRepository
 
-`EntityService` 是通用的 CRUD 基类，内置 DataLoader 批处理，自动防止 N+1 查询：
+`EntityRepository<Entity>` 继承自 MikroORM 的 `SqlEntityRepository<Entity>`，为单个主键值查找补充了请求作用域 DataLoader 批处理与基于主键游标的分块遍历能力。由于 `@nest-boot/database` 已将 MikroORM 全局 `entityRepository` 默认配置为 `EntityRepository`，配合 `@Repository(Entity)` 与 `DatabaseModule.forFeature({ repositories })` 即可完成绑定，无需在实体装饰器中配置 `@Entity({ repository: () => UserRepository })`：
 
 ```typescript
-import { EntityManager, FilterQuery } from "@mikro-orm/postgresql";
-import { EntityService } from "@nest-boot/database";
-import { Injectable } from "@nestjs/common";
+// user.repository.ts
+import { EntityRepository, Repository } from "@nest-boot/database";
 
 import { User } from "./user.entity.js";
 
-@Injectable()
-export class UserService extends EntityService<User> {
-  constructor(protected readonly em: EntityManager) {
-    super(User, em);
+@Repository(User)
+export class UserRepository extends EntityRepository<User> {
+  findActiveUsers() {
+    return this.find({ isActive: true });
   }
 }
 ```
 
-### 可用方法
-
-| 方法                                  | 描述                                                    |
-| ------------------------------------- | ------------------------------------------------------- |
-| `create(data)`                        | 创建并持久化新实体                                      |
-| `findOne(idOrEntity)`                 | 按 ID、实体引用或过滤查询查找（通过 DataLoader 批处理） |
-| `findOneOrFail(idOrEntity)`           | 同 `findOne`，未找到时抛出 `NotFoundException`          |
-| `findAll(where, options?)`            | 查找所有匹配过滤条件的实体                              |
-| `count(where, options?)`              | 统计匹配的实体数量                                      |
-| `update(idOrEntity, data)`            | 更新实体                                                |
-| `remove(idOrEntity, softDelete?)`     | 删除实体（支持软删除）                                  |
-| `chunkById(where, options, callback)` | 按块迭代实体，用于批量处理                              |
-
-### 软删除
-
-配置 `softDeleteKey` 后 `EntityService` 支持软删除：
+在模块中注册并在服务中直接注入 `UserRepository`：
 
 ```typescript
+// user.module.ts
+import { DatabaseModule } from "@nest-boot/database";
+import { Module } from "@nestjs/common";
+
+import { UserRepository } from "./user.repository.js";
+import { UserService } from "./user.service.js";
+
+@Module({
+  imports: [DatabaseModule.forFeature({ repositories: [UserRepository] })],
+  providers: [UserService],
+  exports: [UserService],
+})
+export class UserModule {}
+
+// user.service.ts
+import { Injectable } from "@nestjs/common";
+
+import { UserRepository } from "./user.repository.js";
+
 @Injectable()
-export class FileService extends EntityService<File> {
-  constructor(protected readonly em: EntityManager) {
-    super(File, em, { softDeleteKey: "deletedAt" });
+export class UserService {
+  constructor(private readonly userRepository: UserRepository) {}
+
+  findById(id: string) {
+    return this.userRepository.findOneOrFail(id);
   }
 }
-
-// 软删除（设置 deletedAt = new Date()）
-await this.fileService.remove(fileId);
-
-// 硬删除
-await this.fileService.remove(fileId, false);
 ```
 
-#### 软删除 Mixin 与 RLS 策略
+> 所有 Repository 方法均委托给当前上下文的 `EntityManager` 执行，因此在 `em.transactional(...)` 事务中调用会自动使用对应的事务分支。
+
+为统一注入规范，`@nest-boot/eslint` 通过 `nest-boot/database-no-repository-lookup` 禁止使用 `@InjectRepository()`、`getRepositoryToken()`、`em.getRepository()` 和 `em.repo()`；同时在应用分层规则中要求 resolver、controller、scheduler 等入口层通过服务访问数据库，不得直接导入 Repository。
+
+### 新增与重写方法
+
+`EntityRepository` 保留 MikroORM `SqlEntityRepository` 的全部标准方法（`find`、`findAll`、`findAndCount`、`count`、`upsert`、`nativeDelete`、`createQueryBuilder` 等），并重写或新增以下方法：
+
+| 方法 | 描述 |
+| ------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `findOne(where, options?)` | 省略 `options` 且 `where` 为主键值、实体实例或 `Reference` 时按当前 `EntityManager` 批处理查找 |
+| `findOneOrFail(where, options?)` | 行为同 `findOne`，未找到时抛出 NestJS `NotFoundException`（除非传入自定义 `failHandler`） |
+| `chunkById(where, options, callback)` | 按主键顺序分页/游标分块迭代实体，用于大数据集批处理（不支持传入 `offset` 和 `orderBy`） |
+
+### 软删除 Mixin 与 RLS 策略
 
 对于 PostgreSQL 和 PGlite，`mixinSoftDelete(BaseEntity)` 会为实体注入带索引的可空
 `deletedAt` 属性及限制型数据库 RLS 策略，可基于 `BaseEntity`（或其他 `BaseEntity`
@@ -277,7 +290,7 @@ export class Article extends mixinSoftDelete(BaseEntity) {
 批量处理大数据集：
 
 ```typescript
-await this.userService.chunkById(
+await this.userRepository.chunkById(
   { isActive: true },
   { limit: 100 },
   async (users) => {
@@ -435,6 +448,6 @@ export class User {
 
 1. **环境配置** — 运行时和 CLI 都使用 `getDatabaseConfig()` 保持配置同步。
 
-2. **EntityService 作为基类** — 所有领域服务都继承 `EntityService`，开箱即获得 CRUD + DataLoader 批处理。
+2. **每个实体一个 Repository** — 为每个领域实体编写继承 `EntityRepository<Entity>` 并标注 `@Repository(Entity)` 的仓库类，通过 `DatabaseModule.forFeature({ repositories: [...] })` 注册并在服务中直接注入。
 
-3. **软删除** — 对支持软删除的实体在 `EntityService` 中配置 `softDeleteKey`。
+3. **软删除 Mixin** — 对需要软删除的实体组合 `mixinSoftDelete(BaseEntity)`；特权删除场景保持默认 RLS 策略，回收站场景显式传入 `{ policies: false }`。

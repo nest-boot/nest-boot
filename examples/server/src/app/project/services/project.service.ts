@@ -24,11 +24,13 @@ import type { ProjectConnectionArgs } from '../dtos/project-connection.args.js';
 import type { ProjectCountArgs } from '../dtos/project-count.args.js';
 import type { UpdateProjectInput } from '../dtos/update-project.input.js';
 import { Project } from '../entities/project.entity.js';
+import { ProjectRepository } from '../repositories/project.repository.js';
 
 @Injectable()
 export class ProjectService {
   constructor(
     private readonly em: EntityManager,
+    private readonly projectRepository: ProjectRepository,
     private readonly customFieldService: CustomFieldService,
     private readonly authContext: AuthContext,
     private readonly cm: ConnectionManager,
@@ -78,7 +80,7 @@ export class ProjectService {
   async get(workspace: Workspace | null, id: string) {
     const { id: workspaceId } = requireWorkspace(workspace);
     authorize('read', Project);
-    return await this.em.findOne(Project, {
+    return await this.projectRepository.findOne({
       id,
       workspace: workspaceId,
       $or: [{ trashedAt: null }, { trashedAt: { $gt: trashCutoff() } }],
@@ -210,8 +212,7 @@ export class ProjectService {
 
   async purgeDeletedProjects(): Promise<void> {
     await this.em.transactional(async (em) => {
-      const projects = await em.find(
-        Project,
+      const projects = await this.projectRepository.find(
         { trashedAt: { $lte: trashCutoff() } },
         { fields: ['id'], lockMode: LockMode.PESSIMISTIC_WRITE },
       );
@@ -225,7 +226,7 @@ export class ProjectService {
         [`{${ids.join(',')}}`],
         'run',
       );
-      await em.nativeDelete(Project, { id: { $in: ids } });
+      await this.projectRepository.nativeDelete({ id: { $in: ids } });
     });
   }
 

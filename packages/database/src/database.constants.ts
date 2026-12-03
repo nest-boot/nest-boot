@@ -18,6 +18,8 @@ export const DATABASE_FEATURE_REGISTRATION = Symbol(
 
 export const DATABASE_ASYNC_DRIVER = Symbol("DatabaseAsyncDriver");
 
+export const REPOSITORY_ENTITY_METADATA = Symbol("RepositoryEntity");
+
 export const INITIAL_CORE_METADATA = new WeakMap<
   object,
   { providers: unknown[]; exports: unknown[] }

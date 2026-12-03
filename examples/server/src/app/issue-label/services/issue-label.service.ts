@@ -4,7 +4,6 @@ import {
   raw,
   UniqueConstraintViolationException,
 } from '@mikro-orm/core';
-import type { SqlEntityManager } from '@mikro-orm/sql';
 import { AuthContext, authorize, type Workspace } from '@nest-boot/auth';
 import {
   ConnectionManager,
@@ -29,11 +28,15 @@ import type { SetIssueLabelsInput } from '../dtos/set-issue-labels.input.js';
 import type { UpdateLabelInput } from '../dtos/update-label.input.js';
 import { IssueLabel } from '../entities/issue-label.entity.js';
 import { IssueLabelAssignment } from '../entities/issue-label-assignment.entity.js';
+import { IssueLabelRepository } from '../repositories/issue-label.repository.js';
+import { IssueLabelAssignmentRepository } from '../repositories/issue-label-assignment.repository.js';
 
 @Injectable()
 export class IssueLabelService {
   constructor(
     private readonly em: EntityManager,
+    private readonly issueLabelRepository: IssueLabelRepository,
+    private readonly issueLabelAssignmentRepository: IssueLabelAssignmentRepository,
     private readonly authContext: AuthContext,
     private readonly cm: ConnectionManager,
   ) {}
@@ -46,8 +49,8 @@ export class IssueLabelService {
     const { id } = requireWorkspace(workspace);
     authorize('read', IssueLabel);
     const links = issue
-      ? (this.em as SqlEntityManager)
-          .createQueryBuilder(IssueLabelAssignment)
+      ? this.issueLabelAssignmentRepository
+          .createQueryBuilder()
           .select(raw('label_id'))
           .where({ workspace: id, issue: { id: issue.id, workspace: id } })
           .toRaw()
@@ -73,7 +76,10 @@ export class IssueLabelService {
   async get(workspace: Workspace | null, id: string) {
     const current = requireWorkspace(workspace);
     authorize('read', IssueLabel);
-    return await this.em.findOne(IssueLabel, { id, workspace: current.id });
+    return await this.issueLabelRepository.findOne({
+      id,
+      workspace: current.id,
+    });
   }
 
   async create(workspace: Workspace | null, input: CreateLabelInput) {

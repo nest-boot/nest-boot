@@ -45,13 +45,16 @@ import type { IssueCountArgs } from '../dtos/issue-count.args.js';
 import type { MoveIssueInput } from '../dtos/move-issue.input.js';
 import type { UpdateIssueInput } from '../dtos/update-issue.input.js';
 import { Issue } from '../entities/issue.entity.js';
-import { IssueSequence } from '../entities/issue-sequence.entity.js';
+import { IssueRepository } from '../repositories/issue.repository.js';
+import { IssueSequenceRepository } from '../repositories/issue-sequence.repository.js';
 import { generateInitialIssuePosition } from '../utils/generate-initial-issue-position.util.js';
 
 @Injectable()
 export class IssueService {
   constructor(
     private readonly em: EntityManager,
+    private readonly issueRepository: IssueRepository,
+    private readonly issueSequenceRepository: IssueSequenceRepository,
     private readonly customFieldService: CustomFieldService,
     private readonly authContext: AuthContext,
     private readonly cm: ConnectionManager,
@@ -327,8 +330,7 @@ export class IssueService {
       throw new BadRequestException('Provide one other issue as a move anchor');
     }
     return await this.em.transactional(async (em) => {
-      const sequence = await em.findOne(
-        IssueSequence,
+      const sequence = await this.issueSequenceRepository.findOne(
         { workspace: workspaceId },
         { lockMode: LockMode.PESSIMISTIC_WRITE },
       );
@@ -466,7 +468,7 @@ export class IssueService {
   }
 
   async purgeDeletedIssues(): Promise<void> {
-    await this.em.nativeDelete(Issue, {
+    await this.issueRepository.nativeDelete({
       trashedAt: { $lte: trashCutoff() },
     });
   }
@@ -545,18 +547,27 @@ export class IssueService {
   private async findIssue(
     workspaceId: string,
     id: string,
-    em = this.em,
+    em?: EntityManager,
     lockMode?: LockMode,
   ): Promise<Issue> {
-    const issue = await em.findOne(
-      Issue,
-      { id, workspace: workspaceId },
-      {
-        populate: ['state', 'project'],
-        strategy: LoadStrategy.SELECT_IN,
-        lockMode,
-      },
-    );
+    const issue = await (em
+      ? em.findOne(
+          Issue,
+          { id, workspace: workspaceId },
+          {
+            populate: ['state', 'project'],
+            strategy: LoadStrategy.SELECT_IN,
+            lockMode,
+          },
+        )
+      : this.issueRepository.findOne(
+          { id, workspace: workspaceId },
+          {
+            populate: ['state', 'project'],
+            strategy: LoadStrategy.SELECT_IN,
+            lockMode,
+          },
+        ));
     if (!issue) {
       throw new NotFoundException('Issue not found');
     }

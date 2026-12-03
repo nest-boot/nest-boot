@@ -16,6 +16,7 @@ const directories = {
   ...entryDirectories,
   ...mastraDirectories,
   service: "services",
+  repository: "repositories",
   entity: "entities",
   enum: "enums",
   util: "utils",
@@ -38,6 +39,7 @@ const modelDirectories = {
     ),
   ),
   services: "service",
+  repositories: "repository",
   entities: "{entity,entity-schema}",
   connections: "connection-definition",
   utils: "util",
@@ -138,7 +140,7 @@ const structure: Linter.Config[] = [
   },
   {
     files: [
-      "src/**/*.{service,entity,entity-schema,dto,input,object,connection,args}.ts",
+      "src/**/*.{repository,service,entity,entity-schema,dto,input,object,connection,args}.ts",
     ],
     rules: { "library-structure/layer-dependencies": "error" },
   },

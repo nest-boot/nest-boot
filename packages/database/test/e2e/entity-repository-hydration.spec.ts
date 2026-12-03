@@ -1,8 +1,8 @@
-import { EntitySchema, wrap } from "@mikro-orm/core";
+import { EntitySchema, ref, wrap } from "@mikro-orm/core";
 import { MikroORM } from "@mikro-orm/pglite";
 import { NotFoundException } from "@nestjs/common";
 
-import { EntityService } from "../../src/services/entity.service.js";
+import { EntityRepository } from "../../src/repositories/entity.repository.js";
 
 class ReferenceItem {
   id!: number;
@@ -17,11 +17,15 @@ const schema = new EntitySchema({
   },
 });
 
-describe("EntityService reference hydration", () => {
+describe("EntityRepository reference hydration", () => {
   let orm: MikroORM;
 
   beforeAll(async () => {
-    orm = await MikroORM.init({ entities: [schema], dbName: "memory://" });
+    orm = await MikroORM.init({
+      entities: [schema],
+      entityRepository: EntityRepository,
+      dbName: "memory://",
+    });
     await orm.schema.create();
     await orm.em.fork().insertMany(ReferenceItem, [
       { id: 1, name: "First" },
@@ -36,22 +40,26 @@ describe("EntityService reference hydration", () => {
   it("hydrates an identity-map reference instead of returning only its ID", async () => {
     const em = orm.em.fork();
     const reference = em.getReference(ReferenceItem, 1);
-    const service = new EntityService(ReferenceItem, em);
+    const repository = new EntityRepository(em, ReferenceItem);
 
     expect(wrap(reference).isInitialized()).toBe(false);
-    const found = await service.findOne(reference);
+    const found = await repository.findOne(reference);
     expect(found).toBe(reference);
     expect(found?.name).toBe("First");
     expect(wrap(reference).isInitialized()).toBe(true);
+
+    const refWrapper = ref(ReferenceItem, 2);
+    const foundFromRef = await repository.findOneOrFail(refWrapper);
+    expect(foundFromRef.name).toBe("Second");
   });
 
   it("does not treat a reference to a missing row as an existing entity", async () => {
     const em = orm.em.fork();
     em.getReference(ReferenceItem, 404);
-    const service = new EntityService(ReferenceItem, em);
+    const repository = new EntityRepository(em, ReferenceItem);
 
-    await expect(service.findOne(404)).resolves.toBeNull();
-    await expect(service.findOneOrFail(404)).rejects.toBeInstanceOf(
+    await expect(repository.findOne(404)).resolves.toBeNull();
+    await expect(repository.findOneOrFail(404)).rejects.toBeInstanceOf(
       NotFoundException,
     );
   });
@@ -61,12 +69,12 @@ describe("EntityService reference hydration", () => {
     const loaded = await em.findOneOrFail(ReferenceItem, 1);
     const reference = em.getReference(ReferenceItem, 2);
     const find = vi.spyOn(em, "find");
-    const service = new EntityService(ReferenceItem, em);
+    const repository = new EntityRepository(em, ReferenceItem);
 
     const result = await Promise.all([
-      service.findOne(1),
-      service.findOne(2),
-      service.findOne(404),
+      repository.findOne(1),
+      repository.findOne(2),
+      repository.findOne(404),
     ]);
     expect(result).toEqual([loaded, reference, null]);
     expect(reference.name).toBe("Second");

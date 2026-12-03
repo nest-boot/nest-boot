@@ -21,6 +21,7 @@ import { WorkflowStateConnection } from '../dtos/workflow-state.connection.js';
 import type { WorkflowStateConnectionArgs } from '../dtos/workflow-state-connection.args.js';
 import { WorkflowState } from '../entities/workflow-state.entity.js';
 import { WorkflowStateType } from '../enums/workflow-state-type.enum.js';
+import { WorkflowStateRepository } from '../repositories/workflow-state.repository.js';
 
 const stateTypes = Object.values(WorkflowStateType);
 
@@ -29,6 +30,7 @@ export class WorkflowStateService {
   constructor(
     private readonly cm: ConnectionManager,
     private readonly em: EntityManager,
+    private readonly workflowStateRepository: WorkflowStateRepository,
   ) {}
 
   async list(
@@ -139,8 +141,7 @@ export class WorkflowStateService {
       await em.findOneOrFail(Workspace, current.id, {
         lockMode: LockMode.PESSIMISTIC_WRITE,
       });
-      const states = await em.find(
-        WorkflowState,
+      const states = await this.workflowStateRepository.find(
         { workspace: current.id },
         { orderBy: { position: 'asc', id: 'asc' } },
       );

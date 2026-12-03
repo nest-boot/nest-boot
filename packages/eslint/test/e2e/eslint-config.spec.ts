@@ -48,8 +48,11 @@ describe("eslint config consumer integration", () => {
       [
         catalog,
         `${catalog}/services`,
+        `${catalog}/repositories`,
         orders,
         `${orders}/dtos`,
+        `${orders}/controllers`,
+        `${orders}/repositories`,
         `${orders}/schedulers`,
         "scripts",
         scope,
@@ -98,6 +101,12 @@ describe("eslint config consumer integration", () => {
           'import { catalogId } from "@/app/catalog/type-reexport.js";\n\nexport type OrderId = typeof catalogId;\n',
         [`${catalog}/services/catalog.service.ts`]:
           "export class CatalogService {}\n",
+        [`${catalog}/repositories/catalog.repository.ts`]:
+          "export class CatalogRepository {}\n",
+        [`${orders}/repositories/order.repository.ts`]:
+          'import { CatalogService } from "@/app/catalog/services/catalog.service.js";\n\nexport class OrderRepository { readonly catalog?: CatalogService; }\n',
+        [`${orders}/controllers/order.controller.ts`]:
+          'import { CatalogRepository } from "@/app/catalog/repositories/catalog.repository.js";\n\nexport class OrderController { constructor(readonly catalogRepository: CatalogRepository) {} }\n',
         [`${orders}/reader.ts`]:
           'export { CatalogService as CatalogReader } from "@/app/catalog/services/catalog.service.js";\n',
         [`${orders}/dtos/order.dto.ts`]:
@@ -160,6 +169,13 @@ describe("eslint config consumer integration", () => {
       [`${catalog}/type-reexport.ts`]: [],
       [`${orders}/type-reexport.ts`]: [],
       [`${catalog}/services/catalog.service.ts`]: [],
+      [`${catalog}/repositories/catalog.repository.ts`]: [],
+      [`${orders}/repositories/order.repository.ts`]: [
+        "app-structure/dependencies",
+      ],
+      [`${orders}/controllers/order.controller.ts`]: [
+        "app-structure/dependencies",
+      ],
       [`${orders}/reader.ts`]: [],
       [`${orders}/dtos/order.dto.ts`]: [
         "app-structure/reexported-dependencies",
@@ -182,6 +198,9 @@ describe("eslint config consumer integration", () => {
       "library-structure/layer-dependencies",
     ];
     expectedLibrary[`${orders}/dtos/direct.dto.ts`] = [
+      "library-structure/layer-dependencies",
+    ];
+    expectedLibrary[`${orders}/repositories/order.repository.ts`] = [
       "library-structure/layer-dependencies",
     ];
     for (const domain of [catalog, orders]) {
@@ -216,15 +235,33 @@ describe("eslint config consumer integration", () => {
           'export { left } from "@/app/catalog/left.js"; export const right = 2;',
         [`${catalog}/services/catalog.service.ts`]:
           "export class CatalogService {}",
+        [`${catalog}/repositories/catalog.repository.ts`]:
+          "export class CatalogRepository {}",
         [`${catalog}/safe.ts`]: "export interface Safe {}",
         [`${catalog}/mixed.ts`]:
-          'export { CatalogService } from "./services/catalog.service.js"; export type { Safe } from "./safe.js"; export * as loop from "./barrel.js";',
+          'export { CatalogRepository } from "./repositories/catalog.repository.js"; export { CatalogService } from "./services/catalog.service.js"; export type { Safe } from "./safe.js"; export * as loop from "./barrel.js";',
         [`${catalog}/barrel.ts`]: 'export * as entries from "./mixed.js";',
         [`${orders}/entities/order.entity-schema.ts`]: [
           'import { entries } from "@/app/catalog/barrel.js";',
           "void import(`@/app/catalog/services/catalog.service.js`);",
           "void import(`@/app/catalog/barrel.js`);",
           "void import(`@/app/catalog/safe.js`);",
+        ].join("\n"),
+        [`${orders}/controllers/order.controller.ts`]: [
+          'import { entries } from "@/app/catalog/barrel.js";',
+          'import { CatalogRepository } from "@/app/catalog/repositories/catalog.repository.js";',
+          "export class OrderController {",
+          "  readonly direct?: CatalogRepository;",
+          "  readonly indirect?: typeof entries.CatalogRepository;",
+          "}",
+        ].join("\n"),
+        [`${orders}/repositories/order.repository.ts`]: [
+          'import { entries } from "@/app/catalog/barrel.js";',
+          'import { CatalogService } from "@/app/catalog/services/catalog.service.js";',
+          "export class OrderRepository {",
+          "  readonly direct?: CatalogService;",
+          "  readonly indirect?: typeof entries.CatalogService;",
+          "}",
         ].join("\n"),
         [`${orders}/dtos/order.dto.ts`]: [
           'import { entries } from "@/app/catalog/barrel.js";',
@@ -274,6 +311,30 @@ describe("eslint config consumer integration", () => {
           )
           .map(({ line }) => line),
       ).toEqual([1, 2, 3]);
+      if (namespace === "app-structure") {
+        const [controller] = await eslint.lintFiles([
+          join(project, orders, "controllers/order.controller.ts"),
+        ]);
+        expect(
+          controller?.messages
+            .filter(
+              ({ ruleId }) =>
+                ruleId === layerRule || ruleId === "app-structure/dependencies",
+            )
+            .map(({ line }) => line),
+        ).toEqual([1, 2]);
+      }
+      const [repository] = await eslint.lintFiles([
+        join(project, orders, "repositories/order.repository.ts"),
+      ]);
+      expect(
+        repository?.messages
+          .filter(
+            ({ ruleId }) =>
+              ruleId === layerRule || ruleId === "app-structure/dependencies",
+          )
+          .map(({ line }) => line),
+      ).toEqual([1, 2]);
     },
   );
 

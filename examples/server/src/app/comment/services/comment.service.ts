@@ -22,11 +22,13 @@ import type { CommentConnectionArgs } from '../dtos/comment-connection.args.js';
 import type { CreateCommentInput } from '../dtos/create-comment.input.js';
 import type { UpdateCommentInput } from '../dtos/update-comment.input.js';
 import { Comment } from '../entities/comment.entity.js';
+import { CommentRepository } from '../repositories/comment.repository.js';
 
 @Injectable()
 export class CommentService {
   constructor(
     private readonly em: EntityManager,
+    private readonly commentRepository: CommentRepository,
     private readonly authContext: AuthContext,
     private readonly cm: ConnectionManager,
     private readonly fileMarkdownService: FileMarkdownService,
@@ -55,7 +57,7 @@ export class CommentService {
   async get(workspace: Workspace | null, id: string) {
     const current = requireWorkspace(workspace);
     authorize('read', Comment);
-    return await this.em.findOne(Comment, { id, workspace: current.id });
+    return await this.commentRepository.findOne({ id, workspace: current.id });
   }
 
   async create(workspace: Workspace | null, input: CreateCommentInput) {

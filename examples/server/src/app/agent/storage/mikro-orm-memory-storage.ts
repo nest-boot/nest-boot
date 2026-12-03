@@ -23,6 +23,9 @@ import {
 import { AgentConversation } from '../entities/agent-conversation.entity.js';
 import { AgentMemory } from '../entities/agent-memory.entity.js';
 import { AgentMessage } from '../entities/agent-message.entity.js';
+import { AgentConversationRepository } from '../repositories/agent-conversation.repository.js';
+import { AgentMemoryRepository } from '../repositories/agent-memory.repository.js';
+import { AgentMessageRepository } from '../repositories/agent-message.repository.js';
 import { getAgentMemoryOwner } from '../utils/get-agent-memory-owner.util.js';
 
 @Injectable()
@@ -30,13 +33,18 @@ export class MikroORMMemoryStorage extends MemoryStorage {
   override readonly supportsPartialThreadUpdate = true;
   override readonly supportsAtomicWorkingMemoryMerge = true;
 
-  constructor(private readonly em: EntityManager) {
+  constructor(
+    private readonly em: EntityManager,
+    private readonly agentConversationRepository: AgentConversationRepository,
+    private readonly agentMemoryRepository: AgentMemoryRepository,
+    private readonly agentMessageRepository: AgentMessageRepository,
+  ) {
     super();
   }
 
   async findResourceScope() {
     const owner = getAgentMemoryOwner();
-    const memory = await this.em.findOne(AgentMemory, owner, {
+    const memory = await this.agentMemoryRepository.findOne(owner, {
       fields: ['id'],
     });
     return { workspace: owner.workspace, resourceId: memory?.id };
@@ -47,10 +55,13 @@ export class MikroORMMemoryStorage extends MemoryStorage {
     if (resourceId) {
       return resourceId;
     }
-    const memory = await this.em.upsert(AgentMemory, getAgentMemoryOwner(), {
-      onConflictFields: ['workspace', 'ownerKey'],
-      onConflictAction: 'ignore',
-    });
+    const memory = await this.agentMemoryRepository.upsert(
+      getAgentMemoryOwner(),
+      {
+        onConflictFields: ['workspace', 'ownerKey'],
+        onConflictAction: 'ignore',
+      },
+    );
     return memory.id;
   }
 
@@ -63,7 +74,7 @@ export class MikroORMMemoryStorage extends MemoryStorage {
       return null;
     }
     this.assertResourceId(scope.resourceId, resourceId);
-    const thread = await this.em.findOne(AgentConversation, {
+    const thread = await this.agentConversationRepository.findOne({
       ...scope,
       id: threadId,
     });
@@ -116,7 +127,7 @@ export class MikroORMMemoryStorage extends MemoryStorage {
   }
 
   override async deleteThread({ threadId }: { threadId: string }) {
-    await this.em.nativeDelete(AgentConversation, {
+    await this.agentConversationRepository.nativeDelete({
       ...(await this.scope()),
       id: threadId,
     });
@@ -139,14 +150,11 @@ export class MikroORMMemoryStorage extends MemoryStorage {
         )]: [],
       }),
     };
-    const [threads, total] = await this.em.findAndCount(
-      AgentConversation,
-      where,
-      {
+    const [threads, total] =
+      await this.agentConversationRepository.findAndCount(where, {
         orderBy: { [field]: direction, id: direction },
         ...(perPage !== false && { limit: perPage, offset: page * perPage }),
-      },
-    );
+      });
     return {
       threads: threads.map((thread) => thread.toThread()),
       total,
@@ -200,8 +208,8 @@ export class MikroORMMemoryStorage extends MemoryStorage {
     };
     const [rows, total] =
       includeTotal && perPage !== false
-        ? await this.em.findAndCount(AgentMessage, where, options)
-        : [await this.em.find(AgentMessage, where, options), undefined];
+        ? await this.agentMessageRepository.findAndCount(where, options)
+        : [await this.agentMessageRepository.find(where, options), undefined];
     return {
       messages: (perPage === false ? rows : rows.slice(0, perPage)).map((row) =>
         row.toMessage(scope.resourceId),
@@ -219,7 +227,7 @@ export class MikroORMMemoryStorage extends MemoryStorage {
 
   override async listMessagesById({ messageIds }: { messageIds: string[] }) {
     const scope = await this.scope();
-    const rows = await this.em.find(AgentMessage, {
+    const rows = await this.agentMessageRepository.find({
       id: { $in: messageIds },
       workspace: scope.workspace,
       conversation: scope,
@@ -336,7 +344,7 @@ export class MikroORMMemoryStorage extends MemoryStorage {
 
   override async deleteMessages(messageIds: string[]) {
     const scope = await this.scope();
-    await this.em.nativeDelete(AgentMessage, {
+    await this.agentMessageRepository.nativeDelete({
       id: { $in: messageIds },
       workspace: scope.workspace,
       conversation: scope,
@@ -344,7 +352,7 @@ export class MikroORMMemoryStorage extends MemoryStorage {
   }
 
   override async getResourceById({ resourceId }: { resourceId: string }) {
-    const memory = await this.em.findOne(AgentMemory, {
+    const memory = await this.agentMemoryRepository.findOne({
       ...getAgentMemoryOwner(),
       id: resourceId,
     });

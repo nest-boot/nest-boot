@@ -18,6 +18,7 @@ import {
 const providerDirectories = {
   ...entryDirectories,
   ...mastraDirectories,
+  repository: "repositories",
   service: "services",
 };
 
