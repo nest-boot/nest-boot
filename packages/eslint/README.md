@@ -49,7 +49,13 @@ export default defineConfig([...library]);
 
 应用和库都要求 schema 文件放在 `schemas/` 中，文件名为 `*.schema.ts`。同目录的单元测试和类型测试分别命名为 `*.schema.spec.ts` 和 `*.schema.spec-d.ts`。
 
-应用和库共用 TypeScript 测试约定。ESLint 插件包使用 `@nest-boot/eslint/eslint-plugin`。
+通用项目可直接使用 `@nest-boot/eslint/recommended`；`@nest-boot/eslint/app`、`@nest-boot/eslint/library` 与 `@nest-boot/eslint/eslint-plugin` 均继承该推荐预设，统一校验以下测试文件布局约定：
+
+- 禁止使用 `*.test.*`、`*.e2e-spec.*`、`*.test-d.*` 和 `*.type-test.*`，统一使用 `*.spec.*` 与 `*.spec-d.*`。
+- `test/` 目录下的测试和类型测试必须放在 `test/integration/` 或 `test/e2e/` 中（`test/` 下的其他测试辅助与 fixture 文件不受限制）。
+- `test/` 之外的就近 `*.spec.*` 与 `*.spec-d.*` 文件必须与同目录下的实现文件（`.ts`、`.tsx`、`.mts`、`.cts`、`.js`、`.jsx`、`.mjs`、`.cjs` 或 `.json`）共享文件名 stem。
+
+ESLint 插件包使用 `@nest-boot/eslint/eslint-plugin`。
 
 应用和库预设都要求依赖注入的构造器参数使用类名对应的小驼峰名称。常见缩写和项目别名可通过 [依赖注入参数命名规则](docs/rules/dependency-injection-parameter-name.md) 配置。
 
@@ -103,12 +109,13 @@ export default [
 
 ## Exports & Configs
 
-| 入口                                                 | 说明                                                                                                    |
-| :--------------------------------------------------- | :------------------------------------------------------------------------------------------------------ |
-| `@nest-boot/eslint/app`                              | 业务应用完整预设（通用规则 + `nestBoot.configs.recommended` + 应用目录结构和导入边界规则）              |
-| `@nest-boot/eslint/library`                          | 可复用库完整预设（基础规则、推荐规则和库目录结构）                                                      |
-| `@nest-boot/eslint/eslint-plugin`                    | ESLint 插件完整预设（通用规则 + `nestBoot.configs.recommended` + 规则编写与元数据检查）                 |
-| `@nest-boot/eslint` (`nestBoot.configs.recommended`) | 标准 ESLint 插件推荐预设（仅注册 `nest-boot` 插件并启用全部领域规则，不覆盖外部规则与 `parserOptions`） |
+| 入口                                                 | 说明                                                                                                                     |
+| :--------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------- |
+| `@nest-boot/eslint/recommended`                      | 共享完整推荐预设（通用规则、测试布局检查与 `nestBoot.configs.recommended`，被 `app`、`library` 和 `eslint-plugin` 继承） |
+| `@nest-boot/eslint/app`                              | 业务应用完整预设（继承 `@nest-boot/eslint/recommended` + 应用目录结构和导入边界规则）                                    |
+| `@nest-boot/eslint/library`                          | 可复用库完整预设（继承 `@nest-boot/eslint/recommended` + 库目录结构和声明约束规则）                                      |
+| `@nest-boot/eslint/eslint-plugin`                    | ESLint 插件完整预设（继承 `@nest-boot/eslint/recommended` + 规则编写与元数据检查）                                       |
+| `@nest-boot/eslint` (`nestBoot.configs.recommended`) | 标准 ESLint 插件推荐预设（仅注册 `nest-boot` 插件并启用全部领域规则，不覆盖外部规则与 `parserOptions`）                  |
 
 ## Rules
 

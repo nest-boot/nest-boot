@@ -5,18 +5,13 @@ import { join } from "node:path";
 import tsParser from "@typescript-eslint/parser";
 import { Linter } from "eslint";
 
-import base from "./base.js";
-import nestBoot from "./index.js";
 import library from "./library.js";
 import structure from "./library-structure-config.js";
+import recommended from "./recommended.js";
 
 describe("@nest-boot/eslint/library", () => {
-  it("combines base, recommended and library structure presets in order", () => {
-    expect(library).toEqual([
-      ...base,
-      ...nestBoot.configs.recommended,
-      ...structure,
-    ]);
+  it("inherits recommended and adds library structure rules in order", () => {
+    expect(library).toEqual([...recommended, ...structure]);
   });
 });
 
