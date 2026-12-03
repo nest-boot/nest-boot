@@ -120,7 +120,7 @@ describe("mixinLoad integration", () => {
     expect(second.find).toHaveBeenCalledTimes(2);
   });
 
-  it("flushes pending in-transaction changes before batch loading and throws NotFoundException when missing", async () => {
+  it("reflects pending in-transaction changes under FlushMode.AUTO and throws NotFoundException when missing", async () => {
     await RequestContext.run(
       new RequestContext({ type: "test" }),
       async (ctx) => {

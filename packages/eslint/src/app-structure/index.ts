@@ -1,5 +1,6 @@
 import type { ESLint } from "eslint";
 
+import { entityBaseClass } from "../structure/entity-base-class.js";
 import { createLayerDependencyRule } from "../structure/layer-dependencies.js";
 import { noRuntimeCycle } from "../structure/no-runtime-cycle.js";
 import { toOneRelationReference } from "../structure/to-one-relation-reference.js";
@@ -12,6 +13,7 @@ export const appStructure: ESLint.Plugin = {
   rules: {
     "class-definition": classDefinition,
     dependencies,
+    "entity-base-class": entityBaseClass,
     "module-definition": moduleDefinition,
     "no-database-module-reexport": noDatabaseModuleReexport,
     "no-runtime-cycle": noRuntimeCycle,

@@ -44,7 +44,6 @@ function createEntityManager(
 ) {
   const getContext = vi.fn();
   const removeStack = new Set<unknown>();
-  const tryFlush = vi.fn().mockResolvedValue(undefined);
   const properties = Object.fromEntries(
     mappedProperties.map((name) => [name, { name }]),
   );
@@ -61,7 +60,6 @@ function createEntityManager(
     getUnitOfWork: vi.fn(() => ({
       getRemoveStack: () => removeStack,
     })),
-    tryFlush,
   };
   getContext.mockImplementation(() => em);
 
@@ -69,7 +67,6 @@ function createEntityManager(
     em: em as unknown as SqlEntityManager,
     findMetadata,
     removeStack,
-    tryFlush,
     mocks: em,
   };
 }
@@ -148,7 +145,7 @@ describe("mixinLoad", () => {
   });
 
   it("batches concurrent calls, deduplicates repeated scalar and Date keys, and omits limit", async () => {
-    const { em, mocks, tryFlush } = createEntityManager();
+    const { em, mocks } = createEntityManager();
     const ts = new Date("2026-12-03T12:00:00.000Z");
     const u1 = createUser(ID_1, { email: "a@example.com", verifiedAt: ts });
     const u2 = createUser(ID_2, { email: "b@example.com" });
@@ -170,7 +167,6 @@ describe("mixinLoad", () => {
 
     expect(byEmail).toEqual([u1, u2, u1, null]);
     expect(mocks.getContext).toHaveBeenCalledTimes(4);
-    expect(tryFlush).toHaveBeenCalledWith(TestUser, {});
     expect(mocks.find).toHaveBeenCalledExactlyOnceWith(
       TestUser,
       {
@@ -251,12 +247,6 @@ describe("mixinLoad", () => {
       null,
       tenantBUser,
     ]);
-    expect(ctxA.tryFlush).toHaveBeenCalledWith(TestUser, {
-      schema: "tenant_a",
-    });
-    expect(ctxB.tryFlush).toHaveBeenCalledWith(TestUser, {
-      schema: "tenant_b",
-    });
     expect(ctxA.mocks.find).toHaveBeenCalledWith(
       TestUser,
       { email: { $in: ["shared@example.com", "removed@example.com"] } },

@@ -46,7 +46,6 @@ function createEntityManager(primaryKeys?: string[]) {
   const getContext = vi.fn();
   const getById = vi.fn();
   const removeStack = new Set<unknown>();
-  const tryFlush = vi.fn().mockResolvedValue(undefined);
   const shouldRefresh = vi.fn((_meta: unknown, _target: unknown) => false);
   const findMetadata = vi.fn(() =>
     primaryKeys ? { primaryKeys, relations: [] } : undefined,
@@ -64,7 +63,6 @@ function createEntityManager(primaryKeys?: string[]) {
       getRemoveStack: () => removeStack,
     })),
     shouldRefresh,
-    tryFlush,
   };
   getContext.mockImplementation(() => em);
 
@@ -74,7 +72,6 @@ function createEntityManager(primaryKeys?: string[]) {
     getById,
     removeStack,
     shouldRefresh,
-    tryFlush,
     mocks: em,
   };
 }
@@ -379,14 +376,13 @@ describe("EntityRepository", () => {
     expect(uninvokedCallback).not.toHaveBeenCalled();
   });
 
-  it("validates EntityManager context and runs tryFlush before reading identity map", async () => {
-    const { em, mocks, tryFlush } = createEntityManager(["id"]);
+  it("validates EntityManager context before reading identity map", async () => {
+    const { em, mocks } = createEntityManager(["id"]);
     mocks.find.mockResolvedValue([createEntity(ID_1)]);
     const repository = new EntityRepository(em, TestEntity);
 
     await expect(repository.load(ID_1)).resolves.toEqual(createEntity(ID_1));
     expect(mocks.getContext).toHaveBeenCalledWith();
-    expect(tryFlush).toHaveBeenCalledWith(TestEntity, {});
   });
 
   it("skips entities queued for removal or requiring refresh in UnitOfWork", async () => {
@@ -407,7 +403,7 @@ describe("EntityRepository", () => {
     shouldRefresh.mockImplementation(
       (_meta, target) => target === partialEntity,
     );
-    mocks.find.mockResolvedValue([hydratedEntity]);
+    mocks.find.mockResolvedValue([queuedRemoval, hydratedEntity]);
     const repository = new EntityRepository(em, TestEntity);
 
     const results = await Promise.all([
@@ -443,10 +439,8 @@ describe("EntityRepository", () => {
     ).rejects.toThrow("chunkById limit must be a positive integer.");
   });
 
-  it("scopes identity-map checks, flushes, and batches to the captured em.schema", async () => {
-    const { em, getById, mocks, shouldRefresh, tryFlush } = createEntityManager(
-      ["id"],
-    );
+  it("scopes identity-map checks and batches to the captured em.schema", async () => {
+    const { em, getById, mocks, shouldRefresh } = createEntityManager(["id"]);
     const tenantAEntity = createEntity(ID_1, { name: "tenant-a" });
     const tenantBEntity = createEntity(ID_1, { name: "tenant-b" });
     const tenantBEntity2 = createEntity(ID_2, { name: "tenant-b-2" });
@@ -480,8 +474,6 @@ describe("EntityRepository", () => {
       tenantBEntity2,
     ]);
 
-    expect(tryFlush).toHaveBeenCalledWith(TestEntity, { schema: "tenant_a" });
-    expect(tryFlush).toHaveBeenCalledWith(TestEntity, { schema: "tenant_b" });
     expect(getById).toHaveBeenCalledWith(TestEntity, ID_2, "tenant_a");
     expect(getById).toHaveBeenCalledWith(TestEntity, ID_2, "tenant_b");
     expect(shouldRefresh).toHaveBeenCalledWith(

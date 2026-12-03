@@ -402,6 +402,179 @@ export class Book {
   );
 
   it.each([
+    ["app-structure", app],
+    ["library-structure", library],
+  ] as const)(
+    "requires BaseEntity inheritance in %s entity files",
+    async (namespace, preset) => {
+      const directory = join(fixtureDirectory, "src/app/catalog/entities");
+      await mkdir(directory, { recursive: true });
+      await writeFile(
+        join(fixtureDirectory, "tsconfig.json"),
+        JSON.stringify({ include: ["src/**/*.ts"] }),
+      );
+      const file = join(directory, "catalog-item.entity.ts");
+      await writeFile(
+        file,
+        `import { Entity } from "@mikro-orm/decorators/legacy";
+import { BaseEntity } from "@nest-boot/database";
+
+const mixinWorkspace = <TBase>(base: TBase) => base;
+class PlainParent {}
+
+@Entity()
+export class ValidDirect extends BaseEntity {}
+
+@Entity()
+export class ValidMixin extends mixinWorkspace(BaseEntity) {}
+
+@Entity()
+export abstract class AbstractStandalone {}
+
+@Entity({ abstract: true })
+export class ConfiguredAbstract {}
+
+export class PlainHelper {}
+
+@Entity()
+export class MissingBase {}
+
+@Entity()
+export class NonBaseParent extends PlainParent {}
+`,
+      );
+      const eslint = new ESLint({
+        cwd: fixtureDirectory,
+        overrideConfig: [...preset],
+        overrideConfigFile: true,
+      });
+
+      const [result] = await eslint.lintFiles([file]);
+      expect(
+        result?.messages
+          .filter(({ ruleId }) => ruleId === `${namespace}/entity-base-class`)
+          .map(({ messageId, line }) => ({ messageId, line })),
+      ).toEqual([
+        { messageId: "missingBaseEntity", line: 22 },
+        { messageId: "missingBaseEntity", line: 25 },
+      ]);
+    },
+  );
+
+  it("enforces cross-file repository definition and registration rules via app preset", async () => {
+    const domainDir = join(fixtureDirectory, "src/app/catalog");
+    await mkdir(join(domainDir, "entities"), { recursive: true });
+    await mkdir(join(domainDir, "repositories"), { recursive: true });
+    await writeFile(
+      join(fixtureDirectory, "tsconfig.json"),
+      JSON.stringify({
+        compilerOptions: {
+          module: "NodeNext",
+          moduleResolution: "NodeNext",
+        },
+        include: ["src/**/*.ts"],
+      }),
+    );
+
+    const entityFile = join(domainDir, "entities/item.entity.ts");
+    const validRepoFile = join(domainDir, "repositories/item.repository.ts");
+    const badRepoFile = join(
+      domainDir,
+      "repositories/wrong-item.repository.ts",
+    );
+    const moduleFile = join(domainDir, "catalog.module.ts");
+
+    await Promise.all([
+      writeFile(
+        entityFile,
+        `import { Entity } from "@mikro-orm/decorators/legacy";
+import { BaseEntity } from "@nest-boot/database";
+
+@Entity()
+export class Item extends BaseEntity {}
+`,
+      ),
+      writeFile(
+        validRepoFile,
+        `import { EntityRepository, Repository } from "@nest-boot/database";
+import { Item } from "../entities/item.entity.js";
+
+@Repository(Item)
+export class ItemRepository extends EntityRepository<Item> {}
+`,
+      ),
+      writeFile(
+        badRepoFile,
+        `import { EntityRepository, Repository } from "@nest-boot/database";
+import { Injectable } from "@nestjs/common";
+import { Item } from "../entities/item.entity.js";
+
+@Injectable()
+@Repository(Item)
+export class WrongItemRepository extends EntityRepository<Item> {}
+`,
+      ),
+      writeFile(
+        moduleFile,
+        `import { Module } from "@nestjs/common";
+import { DatabaseModule } from "@nest-boot/database";
+import { Item } from "./entities/item.entity.js";
+import { ItemRepository } from "./repositories/item.repository.js";
+
+@Module({
+  imports: [
+    DatabaseModule.forFeature({
+      entities: [Item],
+      repositories: [ItemRepository],
+    }),
+  ],
+  providers: [ItemRepository],
+})
+export class CatalogModule {}
+`,
+      ),
+    ]);
+
+    const eslint = new ESLint({
+      cwd: fixtureDirectory,
+      overrideConfig: [...app],
+      overrideConfigFile: true,
+      fix: true,
+    });
+
+    const results = await eslint.lintFiles([
+      validRepoFile,
+      badRepoFile,
+      moduleFile,
+    ]);
+
+    const validRepoResult = results.find((r) => r.filePath === validRepoFile);
+    expect(validRepoResult?.messages).toEqual([]);
+
+    const badRepoResult = results.find((r) => r.filePath === badRepoFile);
+    expect(
+      badRepoResult?.messages
+        .filter(
+          ({ ruleId }) => ruleId === "nest-boot/database-repository-definition",
+        )
+        .map(({ messageId }) => messageId),
+    ).toEqual(["noInjectable", "repositoryName"]);
+
+    const moduleResult = results.find((r) => r.filePath === moduleFile);
+    expect(
+      moduleResult?.messages
+        .filter(
+          ({ ruleId }) =>
+            ruleId === "nest-boot/database-repository-registration",
+        )
+        .map(({ messageId }) => messageId),
+    ).toEqual(["noProviderRegistration"]);
+    expect(moduleResult?.output).toContain(
+      "DatabaseModule.forFeature({\n      repositories: [ItemRepository],\n    })",
+    );
+  });
+
+  it.each([
     { exported: "DomainService", shouldFix: true },
     { exported: "selected", shouldFix: false },
   ])(

@@ -25,7 +25,7 @@ app 预设把 `src/app` 下的一级目录视为业务域，并检查以下约�
 - 实现按角色放进对应目录，例如 `entities/`、`repositories/`、`services/`、`resolvers/` 和 `dtos/`。入口装饰器也参与文件位置检查，包括方法上的调度装饰器。
 - Mastra 的应用实现分别放在 `workflows/*.workflow.ts`、`steps/*.step.ts`、`agents/*.agent.ts` 和 `tools/*.tool.ts`。类名使用对应后缀，例如 `PublishWorkflow` 放在 `workflows/publish.workflow.ts`。
 - `src/app` 的实现文件禁止运行时循环导入。纯类型导入和重导出不计入循环。
-- Controller、resolver、processor、command 和 scheduler 通过 Service 访问数据库，禁止直接导入或注入 Repository。调度入口放在 `schedulers/*.scheduler.ts`，由 Scheduler 注入 Service。Service 禁止反向依赖这些入口。数据访问层放在 `repositories/*.repository.ts`，禁止依赖 Service 或入口，并禁止使用 `@InjectRepository`、`getRepositoryToken` 或 `em.getRepository()`。实体和 DTO 可以引用模型，禁止依赖 Repository、Service 或入口。
+- Controller、resolver、processor、command 和 scheduler 通过 Service 访问数据库，禁止直接导入或注入 Repository。调度入口放在 `schedulers/*.scheduler.ts`，由 Scheduler 注入 Service。Service 禁止反向依赖这些入口。数据访问层放在 `repositories/*.repository.ts`，须继承 `@nest-boot/database` 的 `EntityRepository` 并标注 `@Repository(Entity)`（命名与实体对齐，禁止 `@Injectable()`），通过 `DatabaseModule.forFeature({ repositories })` 注册（禁止直接放进 `@Module({ providers })`）；禁止依赖 Service 或入口，并禁止使用 `@InjectRepository`、`getRepositoryToken` 或 `em.getRepository()`。实体类放在 `entities/*.entity.ts` 且须继承 `BaseEntity`，禁止反向依赖 Repository、Service 或入口。
 
 可复用库使用 `@nest-boot/eslint/library`（与 `@nest-boot/tsconfig/library.json` 对齐）：
 
@@ -45,7 +45,7 @@ export default defineConfig([...library]);
 `src/catalog.module.ts`（及单例核心模块 `src/catalog-core.module.ts`）。定义文件通过 `@nest-boot/common` 的 `ConfigurableModuleBuilder` 配置 `forRoot` 并导出 `ConfigurableModuleClass`。该文件只导出 builder 的构建结果；独立定义的常量存放在同名 `*.constants.ts`。库模块重写 `forRoot` 或 `forRootAsync` 时须继承同名定义文件导出的基类，并调用对应的 `super` 方法。模块文件负责 Nest 模块组装，独立辅助函数提取为 `utils/*.util.ts`。
 每个实现文件至多定义一个顶层类或函数。普通函数（包括赋值给变量的箭头函数）放在与函数同名的 `utils/*.util.ts`，例如 `formatIssue` 放在 `utils/format-issue.util.ts`。装饰器工厂使用 PascalCase 名称和 `decorators/*.decorator.ts`，例如 `ObjectType` 放在 `decorators/object-type.decorator.ts`。返回构造器的 PascalCase 工厂可使用同名 `*.factory.ts`，Mastra 的基类工厂保留对应的角色后缀。函数重载与实现放在一起，工厂内部可以声明依赖运行时参数的 GraphQL 类型。
 
-服务、仓储和入口类的名称须与角色及文件名对应，例如 `IssueResolver` 放在 `resolvers/issue.resolver.ts`。角色目录允许同置测试和用于公开导出的 `index.ts`。服务禁止反向依赖本库的入口类，仓储禁止依赖本库的服务或入口类，实体与 DTO 禁止依赖本库的仓储、服务或入口类，检查也会追踪重导出。实现文件检查包内运行时导入循环，纯类型导入和重导出可用于双向类型引用。MikroORM 实体的一对一和多对一关联须显式配置 `ref: true`，并用 `Ref<T>` 标注。
+服务、仓储和入口类的名称须与角色及文件名对应，例如 `IssueResolver` 放在 `resolvers/issue.resolver.ts`。`repositories/*.repository.ts` 中的仓储须继承 `EntityRepository` 并使用 `@Repository(Entity)` 绑定对应实体；`entities/*.entity.ts` 中的实体类须继承 `BaseEntity`（或其 Mixin），禁止使用 `@Entity({ repository })`。角色目录允许同置测试和用于公开导出的 `index.ts`。服务禁止反向依赖本库的入口类，仓储禁止依赖本库的服务或入口类，实体与 DTO 禁止依赖本库的仓储、服务或入口类，检查也会追踪重导出。实现文件检查包内运行时导入循环，纯类型导入和重导出可用于双向类型引用。MikroORM 实体的一对一和多对一关联须显式配置 `ref: true`，并用 `Ref<T>` 标注。
 
 应用和库都要求 schema 文件放在 `schemas/` 中，文件名为 `*.schema.ts`。同目录的单元测试和类型测试分别命名为 `*.schema.spec.ts` 和 `*.schema.spec-d.ts`。
 
@@ -127,19 +127,21 @@ export default [
 🔧 Automatically fixable by the [`--fix` CLI option](https://eslint.org/docs/user-guide/command-line-interface#--fix).\
 💭 Requires [type information](https://typescript-eslint.io/linting/typed-linting).
 
-| Name                                                                                                       | Description                                                                                                             | 💼  | 🔧  | 💭  |
-| :--------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------- | :-- | :-- | :-- |
-| [database-entity-property-config-from-types](docs/rules/database-entity-property-config-from-types.md)     | enforce @Property and @Enum decorator configuration from TypeScript types and require Opt<T> on initialized properties  | ✅  | 🔧  | 💭  |
-| [database-entity-property-definite-assignment](docs/rules/database-entity-property-definite-assignment.md) | require definite assignment assertions on uninitialized entity properties                                               | ✅  | 🔧  |     |
-| [database-entity-property-no-spread](docs/rules/database-entity-property-no-spread.md)                     | require explicit options in entity field decorators                                                                     | ✅  |     |     |
-| [database-no-redundant-module-import](docs/rules/database-no-redundant-module-import.md)                   | disallow the direct DatabaseModule import when a feature registration already provides it                               | ✅  | 🔧  |     |
-| [database-no-repository-lookup](docs/rules/database-no-repository-lookup.md)                               | disallow @InjectRepository, getRepositoryToken, and EntityManager.getRepository() in favor of custom repository classes | ✅  |     | 💭  |
-| [dependency-injection-parameter-name](docs/rules/dependency-injection-parameter-name.md)                   | require injected constructor parameter names to match their classes                                                     | ✅  |     | 💭  |
-| [graphql-field-config-from-types](docs/rules/graphql-field-config-from-types.md)                           | enforce @Field decorator type and nullable configuration from TypeScript types                                          | ✅  | 🔧  | 💭  |
-| [graphql-field-definite-assignment](docs/rules/graphql-field-definite-assignment.md)                       | require definite assignment assertions on uninitialized GraphQL @Field properties                                       | ✅  | 🔧  |     |
-| [graphql-no-direct-nestjs-import](docs/rules/graphql-no-direct-nestjs-import.md)                           | require importing GraphQL symbols through the Nest Boot public entry point                                              | ✅  |     |     |
-| [queue-processor-name](docs/rules/queue-processor-name.md)                                                 | require a processor class name to match its declared queue class                                                        | ✅  |     | 💭  |
-| [test-layout](docs/rules/test-layout.md)                                                                   | enforce test and type-test file naming, test/ directory placement, and adjacent implementation stems                    | ✅  |     |     |
+| Name                                                                                                       | Description                                                                                                                                        | 💼  | 🔧  | 💭  |
+| :--------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------- | :-- | :-- | :-- |
+| [database-entity-property-config-from-types](docs/rules/database-entity-property-config-from-types.md)     | enforce @Property and @Enum decorator configuration from TypeScript types and require Opt<T> on initialized properties                             | ✅  | 🔧  | 💭  |
+| [database-entity-property-definite-assignment](docs/rules/database-entity-property-definite-assignment.md) | require definite assignment assertions on uninitialized entity properties                                                                          | ✅  | 🔧  |     |
+| [database-entity-property-no-spread](docs/rules/database-entity-property-no-spread.md)                     | require explicit options in entity field decorators                                                                                                | ✅  |     |     |
+| [database-no-redundant-module-import](docs/rules/database-no-redundant-module-import.md)                   | disallow the direct DatabaseModule import when a feature registration already provides it                                                          | ✅  | 🔧  |     |
+| [database-no-repository-lookup](docs/rules/database-no-repository-lookup.md)                               | disallow @InjectRepository, getRepositoryToken, and EntityManager.getRepository() in favor of custom repository classes                            | ✅  |     | 💭  |
+| [database-repository-definition](docs/rules/database-repository-definition.md)                             | enforce @Repository(Entity), EntityRepository inheritance, and naming conventions on custom repository classes                                     | ✅  |     | 💭  |
+| [database-repository-registration](docs/rules/database-repository-registration.md)                         | disallow registering EntityRepository classes in @Module providers and remove redundant entities covered by DatabaseModule.forFeature repositories | ✅  | 🔧  | 💭  |
+| [dependency-injection-parameter-name](docs/rules/dependency-injection-parameter-name.md)                   | require injected constructor parameter names to match their classes                                                                                | ✅  |     | 💭  |
+| [graphql-field-config-from-types](docs/rules/graphql-field-config-from-types.md)                           | enforce @Field decorator type and nullable configuration from TypeScript types                                                                     | ✅  | 🔧  | 💭  |
+| [graphql-field-definite-assignment](docs/rules/graphql-field-definite-assignment.md)                       | require definite assignment assertions on uninitialized GraphQL @Field properties                                                                  | ✅  | 🔧  |     |
+| [graphql-no-direct-nestjs-import](docs/rules/graphql-no-direct-nestjs-import.md)                           | require importing GraphQL symbols through the Nest Boot public entry point                                                                         | ✅  |     |     |
+| [queue-processor-name](docs/rules/queue-processor-name.md)                                                 | require a processor class name to match its declared queue class                                                                                   | ✅  |     | 💭  |
+| [test-layout](docs/rules/test-layout.md)                                                                   | enforce test and type-test file naming, test/ directory placement, and adjacent implementation stems                                               | ✅  |     |     |
 
 <!-- end auto-generated rules list -->
 

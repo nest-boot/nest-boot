@@ -146,7 +146,7 @@ describe("EntityRepository request context integration", () => {
     expect(second.find).toHaveBeenCalledTimes(1);
   });
 
-  it("refreshes partially loaded entities and flushes removals before batched lookup", async () => {
+  it("refreshes partially loaded entities and excludes pending removals from batched lookup", async () => {
     await RequestContext.run(
       new RequestContext({ type: "test" }),
       async (ctx) => {

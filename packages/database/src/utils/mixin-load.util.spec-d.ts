@@ -30,14 +30,17 @@ class User extends BaseEntity {
   }
 }
 
-class SingleRepo extends mixinLoad(EntityRepository<User>, "email") {}
+abstract class SingleRepo extends mixinLoad(EntityRepository<User>, "email") {}
 
-class ChainedRepo extends mixinLoad(
+abstract class ChainedRepo extends mixinLoad(
   mixinLoad(mixinLoad(EntityRepository<User>, "email"), "username"),
   "code",
 ) {}
 
-class HashRepo extends mixinLoad(EntityRepository<User>, "apiKeyHash") {}
+abstract class HashRepo extends mixinLoad(
+  EntityRepository<User>,
+  "apiKeyHash",
+) {}
 
 describe("mixinLoad type contracts", () => {
   it("adds typed loadBy{Property} and loadBy{Property}OrFail methods while supporting nested chaining", () => {

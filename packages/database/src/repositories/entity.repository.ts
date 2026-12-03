@@ -111,12 +111,6 @@ export class EntityRepository<
     const schemaOptions = schema !== undefined ? { schema } : {};
     const loader = new DataLoader<string, Loaded<Entity> | null>(
       async (ids: readonly string[]) => {
-        await (
-          em as {
-            tryFlush?: (entityName: unknown, options: object) => Promise<void>;
-          }
-        ).tryFlush?.(this.entityName, schemaOptions);
-
         const uow = em.getUnitOfWork?.();
         const entitiesById = new Map<string, Loaded<Entity>>();
         const idsToFetch: string[] = [];
@@ -140,7 +134,11 @@ export class EntityRepository<
             { id: { $in: uniqueIdsToFetch } } as unknown as FilterQuery<Entity>,
             { ...schemaOptions, limit: uniqueIdsToFetch.length },
           );
+          const removeStack = em.getUnitOfWork?.()?.getRemoveStack?.();
           for (const entity of entitiesFromDb) {
+            if (removeStack?.has(entity)) {
+              continue;
+            }
             entitiesById.set(entity.id.toLowerCase(), entity);
           }
         }

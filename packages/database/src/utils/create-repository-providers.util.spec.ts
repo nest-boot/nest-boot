@@ -9,8 +9,10 @@ import { BaseEntity } from "../entities/base.entity.js";
 import { EntityRepository } from "../repositories/entity.repository.js";
 import { createRepositoryProviders } from "./create-repository-providers.util.js";
 
+// eslint-disable-next-line nest-boot/database-repository-definition -- Test fixture verifying legacy @Entity({ repository }) compatibility.
 class CustomItemRepository extends EntityRepository<CustomItem> {}
 
+// eslint-disable-next-line nest-boot/database-repository-definition -- Test fixture verifying runtime compatibility with @Entity({ repository }) option.
 @Entity({ repository: () => CustomItemRepository })
 class CustomItem extends BaseEntity {}
 
@@ -60,6 +62,7 @@ describe("createRepositoryProviders", () => {
 
   it("rejects distinct repository classes registered for the same entity", () => {
     @Repository(TestEntity)
+    // eslint-disable-next-line nest-boot/database-repository-definition -- Intentional duplicate repository name testing entity conflict rejection.
     class DuplicateTestEntityRepository extends EntityRepository<TestEntity> {}
 
     expect(() =>
@@ -74,6 +77,7 @@ describe("createRepositoryProviders", () => {
 
   it("rejects conflicting @Entity repository metadata and @Repository registrations", () => {
     @Repository(CustomItem)
+    // eslint-disable-next-line nest-boot/database-repository-definition -- Intentional alternate repository name testing @Entity vs @Repository conflict detection.
     class ConflictingCustomItemRepository extends EntityRepository<CustomItem> {}
 
     expect(() =>
@@ -87,6 +91,7 @@ describe("createRepositoryProviders", () => {
   });
 
   it("throws when a repository class is missing @Repository", () => {
+    // eslint-disable-next-line nest-boot/database-repository-definition -- Intentional undecorated EntityRepository subclass testing runtime error guard.
     class UndecoratedRepository extends EntityRepository<TestEntity> {}
 
     expect(() =>

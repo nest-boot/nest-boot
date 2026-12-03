@@ -216,6 +216,7 @@ const structure: Linter.Config[] = [
     files: ["src/app/**/*.entity.ts"],
     rules: {
       "no-restricted-syntax": ["error", obsoleteCommonImport, misplacedEnum],
+      "app-structure/entity-base-class": "error",
       "app-structure/to-one-relation-reference": "error",
     },
   },

@@ -240,7 +240,7 @@ export class UserService {
 
 > 所有 Repository 方法均委托给当前上下文的 `EntityManager` 执行，因此在 `em.transactional(...)` 事务中调用会自动使用对应的事务分支。
 
-为统一注入规范，`@nest-boot/eslint` 通过 `nest-boot/database-no-repository-lookup` 禁止使用 `@InjectRepository()`、`getRepositoryToken()`、`em.getRepository()` 和 `em.repo()`；同时在应用分层规则中要求 resolver、controller、scheduler 等入口层通过服务访问数据库，不得直接导入 Repository。
+为统一规范，`@nest-boot/eslint` 通过 `nest-boot/database-no-repository-lookup` 禁止使用 `@InjectRepository()`、`getRepositoryToken()`、`em.getRepository()` 和 `em.repo()`，通过 `nest-boot/database-repository-definition` 约束仓储类继承 `EntityRepository`、标注 `@Repository(Entity)`、保持 `${Entity}Repository` 命名并禁止 `@Injectable()` 与 `@Entity({ repository })`，通过 `nest-boot/database-repository-registration` 禁止将仓储放入 `@Module({ providers })` 并清理同一 `forFeature()` 中与 `repositories` 重复的 `entities`；同时 `app` 与 `library` 结构预设要求实体继承 `BaseEntity`，并要求入口层通过服务访问数据库。
 
 ### 新增与重写方法
 
@@ -273,7 +273,7 @@ export class UserRepository extends mixinLoad(
 // await this.userRepository.loadByUsernameOrFail("alice");
 ```
 
-生成的加载器会在查询前执行 `tryFlush`，将同一 tick 内的并发查询按 `(EntityManager, schema)` 隔离并合并为单次 `$in` 查询；若同一键值匹配到多条记录则会抛出异常。
+生成的加载器会将同一 tick 内的并发查询按 `(EntityManager, schema)` 隔离并合并为单次 `$in` 查询（遵循 MikroORM 当前配置的 `FlushMode`）；若同一键值匹配到多条记录则会抛出异常。
 
 ### 软删除 Mixin 与 RLS 策略
 

@@ -117,15 +117,6 @@ export function mixinLoad<
       const schemaOptions = schema !== undefined ? { schema } : {};
       const loader = new DataLoader<LoadableScalar, Loaded<BaseEntity> | null>(
         async (values: readonly LoadableScalar[]) => {
-          await (
-            em as {
-              tryFlush?: (
-                entityName: unknown,
-                options: object,
-              ) => Promise<void>;
-            }
-          ).tryFlush?.(this.entityName, schemaOptions);
-
           const uniqueByKey = new Map<
             string | number | bigint | boolean,
             LoadableScalar
@@ -144,7 +135,6 @@ export function mixinLoad<
           >();
 
           if (uniqueValues.length > 0) {
-            const removeStack = em.getUnitOfWork?.()?.getRemoveStack?.();
             const entitiesFromDb = await em.find(
               this.entityName,
               {
@@ -152,6 +142,7 @@ export function mixinLoad<
               },
               schemaOptions,
             );
+            const removeStack = em.getUnitOfWork?.()?.getRemoveStack?.();
             for (const entity of entitiesFromDb) {
               if (removeStack?.has(entity)) {
                 continue;

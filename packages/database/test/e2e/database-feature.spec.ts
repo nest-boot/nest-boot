@@ -461,6 +461,7 @@ describe("DatabaseModule feature registration", () => {
 
   it("rejects conflicting @Repository registrations targeting the same entity across features", async () => {
     @Repository(Article)
+    // eslint-disable-next-line nest-boot/database-repository-definition -- Intentional alternate repository name testing cross-feature conflict rejection.
     class AlternateArticleRepository extends EntityRepository<Article> {}
 
     await expect(
@@ -485,6 +486,7 @@ describe("DatabaseModule feature registration", () => {
 
   it("rejects startup when a discovery hook overwrites a registered @Repository binding", async () => {
     @Repository(Article)
+    // eslint-disable-next-line nest-boot/database-repository-definition -- Intentional overriding repository name testing discovery overwrite guard.
     class OverridingArticleRepository extends EntityRepository<Article> {}
 
     await expect(

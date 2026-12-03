@@ -271,9 +271,14 @@ export class UserService {
 
 To keep injection uniform across services, `@nest-boot/eslint` enforces
 `nest-boot/database-no-repository-lookup` (disallowing `@InjectRepository()`,
-`getRepositoryToken()`, `em.getRepository()`, and `em.repo()`), and application layer
-rules require entrypoints such as resolvers and controllers to go through services rather
-than importing repositories directly.
+`getRepositoryToken()`, `em.getRepository()`, and `em.repo()`),
+`nest-boot/database-repository-definition` (requiring `@Repository(Entity)` on
+`EntityRepository` subclasses matching `${Entity}Repository` without `@Injectable()` or
+`@Entity({ repository })`), and `nest-boot/database-repository-registration` (disallowing
+repository classes in `@Module({ providers })` or duplicate `entities` alongside
+`repositories`), while application and library structure presets require concrete entities in
+`*.entity.ts` to extend `BaseEntity` and route entrypoints through services rather than
+importing repositories directly.
 
 ### Additional & Overridden Methods
 
@@ -313,9 +318,10 @@ export class UserRepository extends mixinLoad(
 // await this.userRepository.loadByUsernameOrFail("alice");
 ```
 
-Each generated loader flushes pending unit-of-work changes, batches concurrent lookups into a
-single `$in` query scoped to the active contextual `EntityManager` and `schema`, and throws
-an error if a non-unique column returns multiple rows for the same value.
+Each generated loader batches concurrent lookups into a single `$in` query scoped to the active
+contextual `EntityManager` and `schema`, relying on MikroORM's configured `FlushMode` in
+`em.find()`, and throws an error if a non-unique column returns multiple rows for the same
+value.
 
 ### Soft-delete mixin and RLS policies
 
