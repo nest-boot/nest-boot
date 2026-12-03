@@ -36,7 +36,7 @@ const implementationExtensions = [
   ".json",
 ] as const;
 
-const suiteOrTestNames = new Set(["describe", "it", "test", "suite", "bench"]);
+const suiteOrTestNames = new Set(["describe", "it", "test", "suite"]);
 
 const testModifiers = new Set([
   "only",
@@ -141,7 +141,7 @@ function resolveTestProjectRoot(cwd: string, physicalFilename: string): string {
  * Determines whether a call expression registers a Vitest suite or test case.
  * @param source - ESLint source code helper for scope and import lookup.
  * @param call - Call expression AST node to inspect.
- * @returns `true` when calling a Vitest suite, test, or bench registration API.
+ * @returns `true` when calling a Vitest suite or test registration API.
  */
 function isTestRegistrationCall(
   source: Readonly<SourceCode>,
@@ -159,6 +159,13 @@ function isTestRegistrationCall(
       target.callee.type === AST_NODE_TYPES.MemberExpression
     ) {
       target = target.callee;
+      continue;
+    }
+    if (
+      target.type === AST_NODE_TYPES.TaggedTemplateExpression &&
+      target.tag.type === AST_NODE_TYPES.MemberExpression
+    ) {
+      target = target.tag;
       continue;
     }
     if (
@@ -301,7 +308,10 @@ export default createRule<[TestLayoutOptions], TestLayoutMessageId>({
       };
     }
 
-    if (/\.d\.[cm]?ts$/.test(entryName)) {
+    if (
+      /\.d\.[cm]?ts$/.test(entryName) ||
+      /\.(?:bench|benchmark)\.[cm]?[jt]sx?$/.test(entryName)
+    ) {
       return {};
     }
 

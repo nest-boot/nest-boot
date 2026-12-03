@@ -146,7 +146,19 @@ describe("nest-boot/test-layout", () => {
         ],
         [
           "test/fixtures/non-vitest.ts",
-          'import { test } from "other-pkg"; test(); import { it } from "vitest"; it.extend({}); it["only"]; function localDescribe() {} localDescribe(); const expectTypeOf = () => {}; expectTypeOf(); const make = () => () => {}; make()();',
+          'import { test } from "other-pkg"; test(); import { it } from "vitest"; it.extend({}); it["only"]; const helperArrow = () => { it("x", () => {}); }; function localDescribe() {} localDescribe(); const expectTypeOf = () => {}; expectTypeOf(); const make = () => () => {}; make()(); const tag = () => () => {}; tag`raw`();',
+        ],
+        [
+          "src/perf.bench.ts",
+          'import { bench, describe } from "vitest"; describe("perf", () => { bench("fast", () => {}); });',
+        ],
+        [
+          "src/perf.benchmark.ts",
+          'import { bench } from "vitest"; bench("fast", () => {});',
+        ],
+        [
+          "src/bench-only.ts",
+          'import { bench } from "vitest"; bench("fast", () => {});',
         ],
       ] as const;
 
@@ -376,6 +388,11 @@ describe("nest-boot/test-layout", () => {
     [
       "src/foo.ts",
       'import { test } from "vitest"; test.skipIf(false)("x", () => {});',
+      "missingSpecSuffix",
+    ],
+    [
+      "src/foo.ts",
+      'import { test } from "vitest"; test.each`a\n${1}`("x", () => {});',
       "missingSpecSuffix",
     ],
     [

@@ -1,7 +1,6 @@
 import { statSync } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 
-const configExtensions = ["ts", "mts", "cts", "js", "mjs", "cjs"];
 const implementationExtensions = [
   ".ts",
   ".tsx",
@@ -15,7 +14,7 @@ const implementationExtensions = [
 ];
 
 const testPackages = new Set(["vitest", "@playwright/test"]);
-const suiteOrTestNames = new Set(["describe", "it", "test", "suite", "bench"]);
+const suiteOrTestNames = new Set(["describe", "it", "test", "suite"]);
 const typeAssertionNames = new Set(["expectTypeOf", "assertType"]);
 const testModifiers = new Set([
   "only",
@@ -29,6 +28,10 @@ const testModifiers = new Set([
   "for",
   "skipIf",
   "runIf",
+  "describe",
+  "parallel",
+  "serial",
+  "fixme",
 ]);
 
 function isRegularFile(filePath) {
@@ -41,59 +44,19 @@ function hasAdjacentImplementation(stem) {
   );
 }
 
-function hasProjectRootMarker(directory) {
-  if (isRegularFile(join(directory, "package.json"))) {
-    return true;
-  }
-
-  return configExtensions.some((extension) =>
-    isRegularFile(join(directory, `playwright.config.${extension}`)),
-  );
-}
-
-function resolveClientProjectRoot(cwd, physicalFilename) {
-  const resolvedCwd = resolve(cwd);
-  const chain = [];
+function findPackageRoot(cwd, physicalFilename) {
   let current = dirname(physicalFilename);
 
   for (;;) {
-    chain.push(current);
+    if (isRegularFile(join(current, "package.json"))) {
+      return current;
+    }
     const parent = dirname(current);
     if (parent === current) {
-      break;
+      return resolve(cwd);
     }
     current = parent;
   }
-
-  const cwdIndex = chain.indexOf(resolvedCwd);
-
-  for (const [index, candidate] of chain.entries()) {
-    if (!hasProjectRootMarker(candidate)) {
-      continue;
-    }
-
-    const shadowedByOuterTest = chain.slice(index + 1).some((outer, offset) => {
-      const outerIndex = index + 1 + offset;
-      const isOuterRoot =
-        outerIndex === cwdIndex || hasProjectRootMarker(outer);
-      if (!isOuterRoot) {
-        return false;
-      }
-      const relPosix = relative(outer, candidate).split(sep).join("/");
-      return (
-        relPosix === "test" ||
-        relPosix.startsWith("test/") ||
-        relPosix === "e2e" ||
-        relPosix.startsWith("e2e/")
-      );
-    });
-
-    if (!shadowedByOuterTest) {
-      return candidate;
-    }
-  }
-
-  return resolvedCwd;
 }
 
 function resolveScopeVariable(source, identifier) {
@@ -161,6 +124,13 @@ function isTestRegistrationCall(source, call) {
       target.callee.type === "MemberExpression"
     ) {
       target = target.callee;
+      continue;
+    }
+    if (
+      target.type === "TaggedTemplateExpression" &&
+      target.tag.type === "MemberExpression"
+    ) {
+      target = target.tag;
       continue;
     }
     if (
@@ -238,10 +208,7 @@ export default {
     if (isTypeTest || isSpec) {
       return {
         Program(node) {
-          const projectRoot = resolveClientProjectRoot(
-            context.cwd,
-            physicalFilename,
-          );
+          const projectRoot = findPackageRoot(context.cwd, physicalFilename);
           const relPosix = relative(projectRoot, physicalFilename)
             .split(sep)
             .join("/");
@@ -279,7 +246,10 @@ export default {
       };
     }
 
-    if (/\.d\.[cm]?ts$/.test(entryName)) {
+    if (
+      /\.d\.[cm]?ts$/.test(entryName) ||
+      /\.(?:bench|benchmark)\.[cm]?[jt]sx?$/.test(entryName)
+    ) {
       return {};
     }
 

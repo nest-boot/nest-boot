@@ -9,7 +9,7 @@
 统一约束测试文件的后缀命名、分层目录和就近共置约定：
 
 - 禁止使用 `*.test.*`、`*.e2e-spec.*`、`*.test-d.*` 和 `*.type-test.*`，统一使用 `*.spec.*`（运行时测试）与 `*.spec-d.*`（类型测试）。
-- 顶层调用 Vitest 测试注册接口（`describe`、`it`、`test`、`suite`、`bench`）的文件必须命名为 `*.spec.*`；调用 `expectTypeOf` 或 `assertType` 的非测试后缀文件必须命名为 `*.spec-d.*`。
+- 顶层调用 Vitest 测试注册接口（`describe`、`it`、`test`、`suite`）的文件必须命名为 `*.spec.*`；调用 `expectTypeOf` 或 `assertType` 的非测试后缀文件必须命名为 `*.spec-d.*`。
 - 位于 `test/` 目录下的 `*.spec.*` 与 `*.spec-d.*` 文件必须存放在 `test/integration/` 或 `test/e2e/`（可通过 `testDirectories` 选项自定义）中；`test/` 下的辅助工具与 fixture 文件不受此限制。
 - 位于 `test/` 目录之外的 `*.spec.*` 与 `*.spec-d.*` 文件必须与同目录下的实现文件（`.ts`、`.tsx`、`.mts`、`.cts`、`.js`、`.jsx`、`.mjs`、`.cjs` 或 `.json`）共享文件名 stem。
 

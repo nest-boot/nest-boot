@@ -11,19 +11,13 @@ import recommended from "./recommended.js";
 describe("@nest-boot/eslint/app", () => {
   it("inherits recommended with migration ignores and app structure configurations in order", () => {
     expect(app).toEqual([
-      {
-        ignores: [
-          "src/database/migrations/**",
-          "!src/database/migrations/**/",
-          "!src/database/migrations/**/*.{spec,spec-d,test,e2e-spec,test-d,type-test}.*",
-        ],
-      },
+      { ignores: ["src/database/migrations/**"] },
       ...recommended,
       ...structure,
     ]);
   });
 
-  it("ignores migration files while still enforcing test layout inside migrations/", async () => {
+  it("ignores migration files while enforcing test-layout on app sources", async () => {
     const cwd = mkdtempSync(join(tmpdir(), "nest-boot-app-"));
     try {
       mkdirSync(join(cwd, "src/database/migrations"), { recursive: true });
@@ -37,7 +31,7 @@ describe("@nest-boot/eslint/app", () => {
         "const unused = 1;\n",
       );
       writeFileSync(
-        join(cwd, "src/database/migrations/orphan.spec.ts"),
+        join(cwd, "src/orphan.spec.ts"),
         "export const orphan = true;\n",
       );
 
@@ -50,9 +44,7 @@ describe("@nest-boot/eslint/app", () => {
       expect(
         await eslint.isPathIgnored("src/database/migrations/Migration1.ts"),
       ).toBe(true);
-      expect(
-        await eslint.isPathIgnored("src/database/migrations/orphan.spec.ts"),
-      ).toBe(false);
+      expect(await eslint.isPathIgnored("src/orphan.spec.ts")).toBe(false);
 
       const [result] = await eslint.lintFiles(["."]);
       expect(result?.messages).toEqual([

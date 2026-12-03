@@ -1,8 +1,9 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { Linter } from "eslint";
+import { dirname, join, resolve } from "node:path";
+import { ESLint, Linter } from "eslint";
 import { describe, expect, it } from "vitest";
+import clientConfig from "../eslint.config.js";
 import rule from "./test-layout.mjs";
 
 const testConfig = [
@@ -17,12 +18,13 @@ const testConfig = [
 describe("client/test-layout rule", () => {
   const createTempDir = () => mkdtempSync(join(tmpdir(), "client-layout-"));
 
-  it("accepts co-located unit specs, test/integration, test/e2e, Playwright e2e specs, and helpers", () => {
+  it("accepts co-located unit specs, test/integration, test/e2e, Playwright e2e specs, benchmarks, and helpers", () => {
     const cwd = createTempDir();
     try {
       mkdirSync(join(cwd, "src/components"), { recursive: true });
       mkdirSync(join(cwd, "eslint"), { recursive: true });
       mkdirSync(join(cwd, "test/integration"), { recursive: true });
+      mkdirSync(join(cwd, "test/fixtures"), { recursive: true });
       mkdirSync(join(cwd, "e2e/utils"), { recursive: true });
       writeFileSync(join(cwd, "package.json"), "{}");
       writeFileSync(
@@ -44,12 +46,28 @@ describe("client/test-layout rule", () => {
           'import { afterEach } from "vitest"; afterEach(() => {});',
         ],
         [
+          "test/fixtures/helper.js",
+          'import { it } from "vitest"; export function customIt(name, fn) { it(name, fn); }',
+        ],
+        [
           "e2e/utils/unique.js",
           'import { test } from "@playwright/test"; export function unique(p) { return p + test.info().parallelIndex; }',
         ],
         [
           "src/components/helper.js",
           "function test() { return 1; } test(); export const helper = true;",
+        ],
+        [
+          "src/perf.bench.js",
+          'import { bench, describe } from "vitest"; describe("perf", () => { bench("fast", () => {}); });',
+        ],
+        [
+          "src/perf.benchmark.js",
+          'import { bench } from "vitest"; bench("fast", () => {});',
+        ],
+        [
+          "src/bench-only.js",
+          'import { bench } from "vitest"; bench("fast", () => {});',
         ],
         ["e2e/auth.spec.mjs", "export const ok = true;"],
       ]) {
@@ -95,6 +113,16 @@ describe("client/test-layout rule", () => {
       "missingSpecSuffix",
     ],
     [
+      "e2e/suite-only.mjs",
+      'import { test } from "@playwright/test"; test.describe("auth", () => { test("login", async () => {}); });',
+      "missingSpecSuffix",
+    ],
+    [
+      "src/table-each.js",
+      'import { describe } from "vitest"; describe.each`a\n${1}`("x", () => {});',
+      "missingSpecSuffix",
+    ],
+    [
       "src/type-only.js",
       'import { expectTypeOf } from "vitest"; expectTypeOf(1);',
       "missingTypeTestSuffix",
@@ -121,5 +149,43 @@ describe("client/test-layout rule", () => {
     } finally {
       rmSync(cwd, { recursive: true, force: true });
     }
+  });
+
+  it("enforces test-layout in clientConfig while ignoring generated/vendor directories", async () => {
+    const clientRoot = resolve(dirname(import.meta.filename), "..");
+    const eslint = new ESLint({
+      cwd: clientRoot,
+      overrideConfigFile: true,
+      overrideConfig: clientConfig,
+    });
+
+    for (const ignoredPath of [
+      "src/gql/graphql.ts",
+      "src/components/ui/button.tsx",
+      "dist/index.js",
+    ]) {
+      expect(await eslint.isPathIgnored(ignoredPath), ignoredPath).toBe(true);
+    }
+
+    const [tsxResult] = await eslint.lintText(
+      'import { describe } from "vitest";\n\ndescribe("x", () => {});\n',
+      { filePath: "src/components/api-keys-page.tsx" },
+    );
+    expect(tsxResult.messages, "src/components/api-keys-page.tsx").toEqual([
+      expect.objectContaining({
+        ruleId: "client/test-layout",
+        messageId: "missingSpecSuffix",
+      }),
+    ]);
+
+    const [mjsResult] = await eslint.lintText("export const orphan = true;\n", {
+      filePath: "eslint/orphan.spec.mjs",
+    });
+    expect(mjsResult.messages, "eslint/orphan.spec.mjs").toEqual([
+      expect.objectContaining({
+        ruleId: "client/test-layout",
+        messageId: "missingUnitImplementation",
+      }),
+    ]);
   });
 });
