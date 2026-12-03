@@ -30,7 +30,8 @@ export function createFileOwnerResolver(
       return await this.fileService.list(
         requireWorkspace(workspace),
         args,
-        owner,
+        undefined,
+        { owner },
       );
     }
   }

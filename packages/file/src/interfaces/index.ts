@@ -1,4 +1,5 @@
 export type { FileData } from "../types/file-data.type.js";
+export type { FileListOptions } from "./file-list-options.interface.js";
 export * from "./file-module-options.interface.js";
 export * from "./file-redirect-options.interface.js";
 export type { FileReferenceOwner } from "./file-reference-owner.interface.js";

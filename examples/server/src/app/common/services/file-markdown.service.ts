@@ -1,6 +1,8 @@
-import type { EntityManager } from '@mikro-orm/core';
-import { FileService } from '@nest-boot/file';
+import { type EntityManager, LockMode } from '@mikro-orm/core';
+import { type File, FileService } from '@nest-boot/file';
+import { OrderDirection } from '@nest-boot/graphql-connection';
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { chunk } from 'lodash-es';
 import { remark } from 'remark';
 import remarkGfm from 'remark-gfm';
 import { visit } from 'unist-util-visit';
@@ -101,8 +103,22 @@ export class FileMarkdownService {
       references.set(url, { id: id.data.toLowerCase(), key });
     }
     const ids = [...new Set(Array.from(references.values(), ({ id }) => id))];
-    const files = await this.fileService.findAttachments(workspaceId, ids, em);
-    const byId = new Map(files.map((file) => [file.id, file]));
+    const byId = new Map<string, File>();
+    // Lock in ID order across batches when synchronizing references.
+    for (const batch of chunk(ids.sort(), 100)) {
+      const page = await this.fileService.list(
+        workspaceId,
+        {
+          first: batch.length,
+          orderBy: { field: 'id', direction: OrderDirection.ASC },
+        },
+        { id: { $in: batch } },
+        em ? { em, lockMode: LockMode.PESSIMISTIC_READ } : undefined,
+      );
+      for (const { node } of page.edges) {
+        byId.set(node.id, node);
+      }
+    }
     return new Map(
       Array.from(references, ([url, { id, key }]) => {
         const file = byId.get(id);

@@ -1,6 +1,12 @@
 import { basename } from "node:path";
 
-import { EntityManager, LockMode, ref, wrap } from "@mikro-orm/core";
+import {
+  EntityManager,
+  type FilterQuery,
+  LockMode,
+  ref,
+  wrap,
+} from "@mikro-orm/core";
 import type { SqlEntityManager } from "@mikro-orm/sql";
 import {
   AuthContext,
@@ -23,7 +29,7 @@ import {
 } from "@nestjs/common";
 
 import { FileStatus } from "../enums/file-status.enum.js";
-import type { FileReferenceOwner } from "../interfaces/file-reference-owner.interface.js";
+import type { FileListOptions } from "../interfaces/file-list-options.interface.js";
 import type { UploadFileInput } from "../interfaces/upload-file-input.interface.js";
 import { getWorkspaceId } from "../utils/get-workspace-id.util.js";
 import type { CreateFileInput } from "../workspace/dtos/create-file.input.js";
@@ -86,7 +92,8 @@ export class FileService {
   async list(
     workspace: IdOrEntity<Workspace>,
     args: WorkspaceFileConnectionArgs,
-    owner?: FileReferenceOwner,
+    where: FilterQuery<File> = {},
+    { owner, em, lockMode }: FileListOptions = {},
   ): Promise<ConnectionResult<File>> {
     const id = getWorkspaceId(workspace);
     const { used, ...connectionArgs } = args;
@@ -97,8 +104,9 @@ export class FileService {
       }
       authorize("read", owner);
     }
+    const manager = (em ?? this.workspaceEm) as SqlEntityManager;
     const references = owner
-      ? (this.workspaceEm as SqlEntityManager)
+      ? manager
           .createQueryBuilder(FileReference)
           .select("file")
           .where({
@@ -108,9 +116,7 @@ export class FileService {
           })
           .toRaw()
       : undefined;
-    const page = await new ConnectionManager(
-      this.workspaceEm as SqlEntityManager,
-    ).find(
+    const page = await new ConnectionManager(manager).find(
       FileConnection,
       {
         ...connectionArgs,
@@ -120,10 +126,16 @@ export class FileService {
         },
       },
       {
+        lockMode,
         where: {
-          workspace: id,
-          ...(used == null ? {} : { isUsed: used }),
-          ...(references && { id: { $in: references } }),
+          $and: [
+            where,
+            {
+              workspace: id,
+              ...(used == null ? {} : { isUsed: used }),
+              ...(references && { id: { $in: references } }),
+            },
+          ],
         },
       },
     );
@@ -151,26 +163,6 @@ export class FileService {
       authorize("read", file);
     }
     return file;
-  }
-
-  async findAttachments(
-    workspace: IdOrEntity<Workspace>,
-    ids: string[],
-    em?: EntityManager,
-  ) {
-    if (!ids.length) {
-      return [];
-    }
-    authorize("read", File);
-    const files = await (em ?? this.workspaceEm).find(
-      File,
-      { id: { $in: ids }, workspace: getWorkspaceId(workspace) },
-      em ? { lockMode: LockMode.PESSIMISTIC_READ, orderBy: { id: "ASC" } } : {},
-    );
-    for (const file of files) {
-      authorize("read", file);
-    }
-    return files;
   }
 
   async signFileUrl(

@@ -194,13 +194,13 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
       );
       const args = { first: 5, used: true };
       expect(
-        (await files.list(workspace, args, note)).edges.map(
-          ({ node }) => node.id,
-        ),
+        (
+          await files.list(workspace, args, { id: file.id }, { owner: note })
+        ).edges.map(({ node }) => node.id),
       ).toEqual([file.id]);
-      await expect(files.list(workspace, args, other)).rejects.toThrow(
-        "File owner not found",
-      );
+      await expect(
+        files.list(workspace, args, undefined, { owner: other }),
+      ).rejects.toThrow("File owner not found");
     });
     expect(
       (await em.findOneOrFail(File, file.id, { refresh: true })).isUsed,

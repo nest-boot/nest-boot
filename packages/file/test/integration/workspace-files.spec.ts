@@ -210,12 +210,19 @@ it("isolates file queries, edits and signed links across workspaces until retent
       expect(sign).toHaveBeenCalledWith(file.storageKey, {
         subject: `user:${user.id}`,
       });
-      expect(await files.findAttachments(other.id, [file.id])).toEqual([]);
+      const where = { id: { $in: [file.id] } };
       expect(
-        (await files.findAttachments(workspace.id, [file.id])).map(
-          ({ id }) => id,
+        (await files.list(workspace, args, { id: { $in: [] } })).edges,
+      ).toEqual([]);
+      expect((await files.list(other.id, args, where)).edges).toEqual([]);
+      expect(
+        (await files.list(workspace.id, args, where)).edges.map(
+          ({ node }) => node.id,
         ),
       ).toEqual([file.id]);
+      expect(
+        (await files.list(other.id, args, { workspace: workspace.id })).edges,
+      ).toEqual([]);
       expect(await resolver.deleteFile(workspace, file.id)).toBe(file.id);
       expect(await resolver.file(file.id)).toBeNull();
       expect(await files.getFile(file)).toBeNull();
