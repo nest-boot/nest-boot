@@ -14,17 +14,22 @@ import { ref } from "@mikro-orm/core";
 import { type EntityManager, MikroORM, PgliteDriver } from "@mikro-orm/pglite";
 import { AuthAbility, Workspace } from "@nest-boot/auth";
 import { DatabaseModule } from "@nest-boot/database";
-import { QueueManager } from "@nest-boot/queue";
-import { type INestApplication, Injectable, Module } from "@nestjs/common";
-import { Test } from "@nestjs/testing";
-
 import {
-  File,
-  FileLifecycleService,
-  FileModule,
-  FileStatus,
-  FileStorageService,
-} from "../../src/index.js";
+  BaseProcessor,
+  BaseQueue,
+  type Job,
+  Processor,
+  Queue,
+  QueueManager,
+} from "@nest-boot/queue";
+import { type INestApplication, Module } from "@nestjs/common";
+import { Test } from "@nestjs/testing";
+import { z } from "zod";
+
+import { FileService } from "../../src/index.js";
+import { File, FileModule, FileStatus } from "../../src/index.js";
+import { FileLifecycleService } from "../../src/services/file-lifecycle.service.js";
+import { FileStorageService } from "../../src/services/file-storage.service.js";
 
 const requiredS3Env = [
   "S3_ACCESS_KEY_ID",
@@ -52,12 +57,41 @@ function getS3Bucket(): string {
   return bucket;
 }
 
-@Injectable()
-class StorageConsumer {
-  constructor(readonly fileStorageService: FileStorageService) {}
+@Queue("server-upload")
+class ServerUploadQueue extends BaseQueue {
+  readonly jobSchemas = {
+    upload: { data: z.object({ workspaceId: z.uuid() }), result: z.uuid() },
+  };
+  constructor() {
+    super({ prefix: testRoot });
+  }
 }
 
-@Module({ providers: [StorageConsumer] })
+@Processor(ServerUploadQueue)
+class ServerUploadProcessor extends BaseProcessor {
+  constructor(
+    private readonly fileService: FileService,
+    private readonly orm: MikroORM,
+  ) {
+    super();
+  }
+  async processUpload(job: Job<ServerUploadQueue, "upload">): Promise<string> {
+    const file = new File();
+    file.workspace = ref(Workspace, job.data.workspaceId);
+    const saved = await this.fileService.uploadFile(
+      this.orm.em.fork(),
+      file,
+      Readable.from(["permanent report"]),
+      {
+        contentType: "text/plain",
+        extension: "report.txt",
+      },
+    );
+    return saved.id;
+  }
+}
+
+@Module({ providers: [ServerUploadQueue, ServerUploadProcessor] })
 class FeatureModule {}
 
 @Module({
@@ -85,7 +119,7 @@ class AppModule {}
 describeIfS3Configured("FileModule - e2e", () => {
   let app: INestApplication;
   let storage: FileStorageService;
-  let files: FileLifecycleService;
+  let files: FileService;
   let em: EntityManager;
   let workspace: Workspace;
   const newFile = () =>
@@ -106,7 +140,7 @@ describeIfS3Configured("FileModule - e2e", () => {
     app = module.createNestApplication();
     await app.init();
     storage = app.get(FileStorageService);
-    files = app.get(FileLifecycleService);
+    files = app.get(FileService);
     const orm = app.get(MikroORM);
     await orm.em.execute("create role authenticated nologin");
     await orm.em.execute("create role anonymous nologin");
@@ -114,6 +148,7 @@ describeIfS3Configured("FileModule - e2e", () => {
     em = orm.em.fork();
     workspace = em.create(Workspace, { name: "Uploads" });
     await em.flush();
+    await app.get(QueueManager).start(["server-upload", "file"]);
   }, 60_000);
 
   afterAll(async () => {
@@ -136,22 +171,20 @@ describeIfS3Configured("FileModule - e2e", () => {
     await app.close();
   }, 60_000);
 
-  it("provides the same global FileStorageService to feature modules", () => {
-    const consumer = app.get(StorageConsumer);
-
-    expect(consumer.fileStorageService).toBe(storage);
-    expect(() => app.get(S3Client)).toThrow();
-  });
-
-  it("persists a File for a server-side stream and copies its contents to S3", async () => {
-    const file = await files.uploadFile(
-      em,
-      newFile(),
-      Readable.from(["permanent report"]),
-      { contentType: "text/plain", extension: "report.txt" },
+  it("uploads from an application queue through FileService without an Auth request", async () => {
+    const queue = app.get(ServerUploadQueue);
+    const job = await queue.add(
+      "upload",
+      { workspaceId: workspace.id },
+      { removeOnComplete: true, removeOnFail: true },
     );
-
+    const id = await job.waitUntilFinished(queue.queueEvents, 15_000);
+    const file = await em.fork().findOneOrFail(File, id);
     const permanentKey = file.storageKey;
+    if (!permanentKey) {
+      throw new Error("Expected a permanent S3 key");
+    }
+    await expect(files.signFileUrl(workspace.id, file)).rejects.toThrow();
     expect(await em.fork().findOneOrFail(File, file.id)).toMatchObject({
       storageKey: permanentKey,
       size: 16,
@@ -314,13 +347,14 @@ describeIfS3Configured("FileModule - e2e", () => {
           conditions: { mimeType: "image/png" },
         },
       ]);
-      await app.get(QueueManager).start(["file"]);
-      const imported = await files.submitImport(
-        em,
-        file,
-        `http://127.0.0.1:${String(addr.port)}/image.png`,
-        ability,
-      );
+      const imported = await app
+        .get(FileLifecycleService)
+        .submitImport(
+          em,
+          file,
+          `http://127.0.0.1:${String(addr.port)}/image.png`,
+          ability,
+        );
       expect(imported.status).toBe(FileStatus.PENDING);
       await vi.waitFor(
         async () => {

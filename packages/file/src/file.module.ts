@@ -5,7 +5,7 @@ import { DatabaseModule } from "@nest-boot/database";
 import { createDynamicResolver, TypeMetadataStorage } from "@nest-boot/graphql";
 import { QueueModule } from "@nest-boot/queue";
 import { type DynamicModule, Global, Module } from "@nestjs/common";
-import { DiscoveryModule, DiscoveryService, ModuleRef } from "@nestjs/core";
+import { DiscoveryModule, DiscoveryService } from "@nestjs/core";
 
 import { FileRedirectController } from "./controllers/file-redirect.controller.js";
 import {
@@ -19,6 +19,7 @@ import { FileProcessor } from "./processors/file.processor.js";
 import { FileQueue } from "./queues/file.queue.js";
 import { TemporaryFileUploadResolver } from "./resolvers/temporary-file-upload.resolver.js";
 import { FileRetentionScheduler } from "./schedulers/file-retention.scheduler.js";
+import { FileService } from "./services/file.service.js";
 import { FileLifecycleService } from "./services/file-lifecycle.service.js";
 import { FileLinkService } from "./services/file-link.service.js";
 import { FileStorageService } from "./services/file-storage.service.js";
@@ -28,7 +29,6 @@ import { OPTIONAL_JWT_SERVICE_TOKEN } from "./utils/resolve-optional-jwt-service
 import { resolveRedirectControllerOptions } from "./utils/resolve-redirect-controller-options.util.js";
 import { resolveUploadResolverOptions } from "./utils/resolve-upload-resolver-options.util.js";
 import { FileResolver } from "./workspace/resolvers/file.resolver.js";
-import { FileService } from "./workspace/services/file.service.js";
 import { createFileOwnerResolver } from "./workspace/utils/create-file-owner-resolver.util.js";
 
 const temporaryUploadResolver = createDynamicResolver(
@@ -49,7 +49,7 @@ const redirectController = createDynamicController(FileRedirectController, {
 });
 
 /**
- * Global module that provides an S3-backed {@link FileStorageService}.
+ * Global module that provides the database-backed {@link FileService}.
  *
  * Import the module directly to read the supported S3 environment variables,
  * or use {@link FileModule.forRoot} and {@link FileModule.forRootAsync}
@@ -83,17 +83,12 @@ const redirectController = createDynamicController(FileRedirectController, {
     FileQueue,
     FileProcessor,
     FileLifecycleService,
-    {
-      provide: FileService,
-      inject: [ModuleRef, { token: AuthContext, optional: true }],
-      useFactory: (moduleRef: ModuleRef, authContext?: AuthContext) =>
-        authContext ? moduleRef.create(FileService) : null,
-    },
+    FileService,
     {
       provide: FileResolver,
-      inject: [FileService],
-      useFactory: (files: FileService | null) =>
-        files && new FileResolver(files),
+      inject: [FileService, { token: AuthContext, optional: true }],
+      useFactory: (files: FileService, auth?: AuthContext) =>
+        auth ? new FileResolver(files) : null,
     },
     {
       provide: TemporaryFileUploadResolver,
@@ -102,12 +97,7 @@ const redirectController = createDynamicController(FileRedirectController, {
     temporaryUploadResolver.provider,
     redirectController.provider,
   ],
-  exports: [
-    FileLinkService,
-    FileStorageService,
-    FileLifecycleService,
-    FileService,
-  ],
+  exports: [FileService],
 })
 export class FileModule extends ConfigurableModuleClass {
   /**

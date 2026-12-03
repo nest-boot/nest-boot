@@ -19,7 +19,8 @@ import { APP_GUARD, Reflector } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 import type { Observable } from "rxjs";
 
-import { FileLinkService, FileModule } from "../../src/index.js";
+import { FileModule } from "../../src/index.js";
+import { FileLinkService } from "../../src/services/file-link.service.js";
 
 vi.mock("@aws-sdk/s3-request-presigner", () => ({ getSignedUrl: vi.fn() }));
 const getSignedUrlMock = vi.mocked(getSignedUrl);

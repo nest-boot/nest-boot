@@ -118,7 +118,7 @@ Queue job contracts now live in `readonly jobSchemas`, replacing BaseQueue's Dat
   staged upload packages to [`@nest-boot/file`](/docs/tutorial/file). Register
   `FileModule` with the application's `DatabaseModule` and apply the migration for
   `File` and `FileReference`. Move bucket settings to `s3` or the corresponding
-  `S3_*` environment variables. Use `FileLifecycleService` for server uploads.
+  `S3_*` environment variables. Use `FileService` for server uploads.
   Browser clients call `createTemporaryFileUploads`, submit the S3 form, and pass
   the signed `resourceUrl` to `createFile` as `originalSource`. Have clients
   request a fresh form for pending uploads when switching endpoints.

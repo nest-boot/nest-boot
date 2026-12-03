@@ -1,19 +1,10 @@
 import type { EntityManager } from '@mikro-orm/core';
-import {
-  type File,
-  FileLinkService,
-  type FileService,
-  FileStorageService,
-} from '@nest-boot/file';
+import { type File,FileModule, FileService } from '@nest-boot/file';
 import { ApplicationConfig } from '@nestjs/core';
+import { Test, type TestingModule } from '@nestjs/testing';
 
 import { FileMarkdownService } from './file-markdown.service.js';
 
-const config = new ApplicationConfig();
-config.setGlobalPrefix('api');
-const storage = new FileStorageService({
-  s3: { bucket: 'test', region: 'us-east-1' },
-});
 const workspaceId = '101';
 const storageKey = 'files/2026/11/26/6636648d-0c03-405c-aca4-bdef0dd88af9.png';
 const file = {
@@ -27,24 +18,33 @@ const downloadUrl = `/api/files/${storageKey}?token=test`;
 const signedUrl = `${downloadUrl}#file=${file.id}`;
 const reference = `/api/files/${storageKey}`;
 const em = {} as EntityManager;
-const files = {
-  findAttachments: vi.fn<FileService['findAttachments']>(),
-  signUrl: vi.fn<FileService['signUrl']>(),
-};
-const service = new FileMarkdownService(
-  storage,
-  new FileLinkService(storage, undefined, config),
-  files as unknown as FileService,
-);
+let moduleRef: TestingModule;
+let files: FileService;
+let service: FileMarkdownService;
+
+beforeAll(async () => {
+  moduleRef = await Test.createTestingModule({
+    imports: [
+      FileModule.forRoot({ s3: { bucket: 'test', region: 'us-east-1' } }),
+    ],
+    providers: [FileMarkdownService],
+  }).compile();
+  moduleRef.get(ApplicationConfig).setGlobalPrefix('api');
+  files = moduleRef.get(FileService);
+  service = moduleRef.get(FileMarkdownService);
+});
+afterAll(async () => {
+  await moduleRef.close();
+});
 
 beforeEach(() => {
-  vi.spyOn(storage, 'isTemporaryFile').mockImplementation(
+  vi.spyOn(files, 'isTemporaryFile').mockImplementation(
     async (url) => url === resourceUrl || url === temporaryKey,
   );
-  files.findAttachments.mockImplementation(async (scope, ids) =>
+  vi.spyOn(files, 'findAttachments').mockImplementation(async (scope, ids) =>
     scope === workspaceId && ids.includes(file.id) ? [file] : [],
   );
-  files.signUrl.mockResolvedValue(signedUrl);
+  vi.spyOn(files, 'signFileUrl').mockResolvedValue(signedUrl);
 });
 
 afterEach(() => {
@@ -100,7 +100,7 @@ it('signs and restores references without promoting the existing file again', as
   const saved = `![Inline](${reference})\n\n![Second](${reference})\n`;
   const signed = await service.sign(workspaceId, saved);
   expect(signed).toContain(signedUrl);
-  expect(files.signUrl).toHaveBeenCalledExactlyOnceWith(workspaceId, file);
+  expect(files.signFileUrl).toHaveBeenCalledExactlyOnceWith(workspaceId, file);
   await expect(service.persist(em, workspaceId, signed)).resolves.toEqual({
     markdown: saved,
     fileIds: [file.id],
@@ -115,7 +115,7 @@ it('renders a missing image and saves the edited Markdown without a file referen
     markdown: edited,
     fileIds: [],
   });
-  expect(files.signUrl).not.toHaveBeenCalled();
+  expect(files.signFileUrl).not.toHaveBeenCalled();
 });
 
 it('keeps available images and replaces missing ones without linking them', async () => {
@@ -132,7 +132,7 @@ it('keeps available images and replaces missing ones without linking them', asyn
 
 it('propagates lookup errors instead of replacing images', async () => {
   const error = new Error('Database unavailable');
-  files.findAttachments.mockRejectedValueOnce(error);
+  vi.mocked(files.findAttachments).mockRejectedValueOnce(error);
   await expect(
     service.persist(em, workspaceId, `![Image](${signedUrl})`),
   ).rejects.toBe(error);

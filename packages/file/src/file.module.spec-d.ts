@@ -21,3 +21,9 @@ expectTypeOf(ScopedResource).toExtend<Owner>();
 expectTypeOf(BaseEntity).not.toExtend<Owner>();
 expectTypeOf(PlainScopedResource).not.toExtend<Owner>();
 expectTypeOf(NullableResource).not.toExtend<Owner>();
+
+type PublicServices = Extract<
+  keyof typeof import("./index.js"),
+  `${string}Service`
+>;
+expectTypeOf<PublicServices>().toEqualTypeOf<"FileService">();

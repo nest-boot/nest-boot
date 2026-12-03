@@ -23,7 +23,10 @@ export class CreateFileTool extends BaseTool({
   }
 
   async execute(input: z.output<typeof inputSchema>) {
-    const resource = await this.fileService.create(getAgentWorkspace(), input);
+    const resource = await this.fileService.importFile(
+      getAgentWorkspace(),
+      input,
+    );
     return fileToolResultSchema.parse(resource);
   }
 }

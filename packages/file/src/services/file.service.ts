@@ -16,30 +16,77 @@ import {
 import {
   Injectable,
   NotFoundException,
+  Optional,
   UnauthorizedException,
 } from "@nestjs/common";
 
-import { FileStatus } from "../../enums/file-status.enum.js";
-import type { FileReferenceOwner } from "../../interfaces/file-reference-owner.interface.js";
-import { FileLifecycleService } from "../../services/file-lifecycle.service.js";
-import { FileLinkService } from "../../services/file-link.service.js";
-import type { CreateFileInput } from "../dtos/create-file.input.js";
-import { FileConnection } from "../dtos/file.connection.js";
-import type { UpdateFileInput } from "../dtos/update-file.input.js";
-import type { WorkspaceFileConnectionArgs } from "../dtos/workspace-file-connection.args.js";
-import { File } from "../entities/file.entity.js";
-import { FileReference } from "../entities/file-reference.entity.js";
-import { filenameSchema } from "../schemas/filename.schema.js";
-import { requireWorkspace } from "../utils/require-workspace.util.js";
+import { FileStatus } from "../enums/file-status.enum.js";
+import type { FileReferenceOwner } from "../interfaces/file-reference-owner.interface.js";
+import type { UploadFileFromUrlOptions } from "../interfaces/upload-file-from-url-options.interface.js";
+import type { UploadFileOptions } from "../interfaces/upload-file-options.interface.js";
+import type { FileData } from "../types/file-data.type.js";
+import type { CreateFileInput } from "../workspace/dtos/create-file.input.js";
+import { FileConnection } from "../workspace/dtos/file.connection.js";
+import type { UpdateFileInput } from "../workspace/dtos/update-file.input.js";
+import type { WorkspaceFileConnectionArgs } from "../workspace/dtos/workspace-file-connection.args.js";
+import { File } from "../workspace/entities/file.entity.js";
+import { FileReference } from "../workspace/entities/file-reference.entity.js";
+import { filenameSchema } from "../workspace/schemas/filename.schema.js";
+import { requireWorkspace } from "../workspace/utils/require-workspace.util.js";
+import { FileLifecycleService } from "./file-lifecycle.service.js";
+import { FileLinkService } from "./file-link.service.js";
+import { FileStorageService } from "./file-storage.service.js";
 
 @Injectable()
 export class FileService {
   constructor(
-    private readonly em: EntityManager,
-    private readonly authContext: AuthContext,
     private readonly fileLinkService: FileLinkService,
     private readonly fileLifecycleService: FileLifecycleService,
+    private readonly fileStorageService: FileStorageService,
+    @Optional() private readonly em?: EntityManager,
+    @Optional() private readonly authContext?: AuthContext,
   ) {}
+
+  uploadFile(
+    em: EntityManager,
+    file: File,
+    data: FileData,
+    options: UploadFileOptions,
+  ) {
+    return this.fileLifecycleService.uploadFile(em, file, data, options);
+  }
+
+  uploadFileFromUrl(
+    em: EntityManager,
+    file: File,
+    url: string,
+    options?: UploadFileFromUrlOptions,
+    authorizeCreate?: (file: File) => void,
+  ) {
+    return this.fileLifecycleService.uploadFileFromUrl(
+      em,
+      file,
+      url,
+      options,
+      authorizeCreate,
+    );
+  }
+
+  getFileUrl(key: string): string {
+    return this.fileLinkService.getFileDownloadUrl(key);
+  }
+
+  parseFileUrl(url: string): string | undefined {
+    return this.fileLinkService.parseFileDownloadUrl(url);
+  }
+
+  get missingFileUrl(): string {
+    return this.fileLinkService.missingFileDownloadUrl;
+  }
+
+  isTemporaryFile(keyOrUrl: string): Promise<boolean> {
+    return this.fileStorageService.isTemporaryFile(keyOrUrl);
+  }
 
   async list(
     workspace: Workspace | null,
@@ -56,7 +103,7 @@ export class FileService {
       authorize("read", owner);
     }
     const references = owner
-      ? (this.em as SqlEntityManager)
+      ? (this.workspaceEm as SqlEntityManager)
           .createQueryBuilder(FileReference)
           .select("file")
           .where({
@@ -66,7 +113,9 @@ export class FileService {
           })
           .toRaw()
       : undefined;
-    const page = await new ConnectionManager(this.em as SqlEntityManager).find(
+    const page = await new ConnectionManager(
+      this.workspaceEm as SqlEntityManager,
+    ).find(
       FileConnection,
       {
         ...connectionArgs,
@@ -92,7 +141,7 @@ export class FileService {
   async get(workspace: Workspace | null, id: string) {
     const current = requireWorkspace(workspace);
     authorize("read", File);
-    const file = await this.em.findOne(
+    const file = await this.workspaceEm.findOne(
       File,
       {
         id,
@@ -116,7 +165,7 @@ export class FileService {
       return [];
     }
     authorize("read", File);
-    const files = await (em ?? this.em).find(
+    const files = await (em ?? this.workspaceEm).find(
       File,
       { id: { $in: ids }, workspace: workspaceId },
       em ? { lockMode: LockMode.PESSIMISTIC_READ, orderBy: { id: "ASC" } } : {},
@@ -127,7 +176,7 @@ export class FileService {
     return files;
   }
 
-  async signUrl(workspaceId: string, file: File): Promise<string> {
+  async signFileUrl(workspaceId: string, file: File): Promise<string> {
     authorize("read", File);
     if (
       file.workspace?.id !== workspaceId ||
@@ -137,6 +186,9 @@ export class FileService {
       throw new NotFoundException("File not found");
     }
     authorize("read", file);
+    if (!this.authContext) {
+      throw new UnauthorizedException();
+    }
     const { apiKey, user } = this.authContext;
     const subject = apiKey ? `api-key:${apiKey.id}` : user && `user:${user.id}`;
     if (!subject) {
@@ -151,7 +203,7 @@ export class FileService {
     return `${url}#file=${file.id}`;
   }
 
-  async create(workspace: Workspace | null, input: CreateFileInput) {
+  async importFile(workspace: Workspace | null, input: CreateFileInput) {
     const { id } = requireWorkspace(workspace);
     authorize("create", File);
     const sourceName = basename(
@@ -173,7 +225,7 @@ export class FileService {
       input.filename ?? (filename.success ? filename.data : undefined);
     file.filename = name ?? file.id;
     return await this.fileLifecycleService.submitImport(
-      this.em,
+      this.workspaceEm,
       file,
       input.originalSource,
       getAuthAbility(),
@@ -187,13 +239,14 @@ export class FileService {
   ): Promise<File> {
     const current = requireWorkspace(workspace);
     authorize("update", File);
-    return await this.em.transactional(async (em) => {
+    return await this.workspaceEm.transactional(async (em) => {
       const file = await this.findForWrite(em, current.id, id);
       authorize("update", file);
       return em.assign(
         file,
         {
-          ...input,
+          filename: input.filename,
+          alt: input.alt,
           lastModifiedAt: new Date(),
           lastModifiedBy: this.auditActor,
         },
@@ -205,7 +258,7 @@ export class FileService {
   async delete(workspace: Workspace | null, id: string) {
     const current = requireWorkspace(workspace);
     authorize("delete", File);
-    return await this.em.transactional(async (em) => {
+    return await this.workspaceEm.transactional(async (em) => {
       const file = await em.findOne(
         File,
         { id, workspace: current.id, status: { $ne: FileStatus.DELETING } },
@@ -224,8 +277,15 @@ export class FileService {
     });
   }
 
+  private get workspaceEm(): EntityManager {
+    if (!this.authContext || !this.em) {
+      throw new UnauthorizedException();
+    }
+    return this.em;
+  }
+
   private get auditActor() {
-    const member = this.authContext.member;
+    const member = this.authContext?.member;
     return member ? ref(member) : null;
   }
 

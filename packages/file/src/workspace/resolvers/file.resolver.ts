@@ -18,12 +18,12 @@ import {
 import { ParseUUIDPipe } from "@nestjs/common";
 
 import { FileStatus } from "../../enums/file-status.enum.js";
+import { FileService } from "../../services/file.service.js";
 import { CreateFileInput } from "../dtos/create-file.input.js";
 import { FileConnection } from "../dtos/file.connection.js";
 import { UpdateFileInput } from "../dtos/update-file.input.js";
 import { WorkspaceFileConnectionArgs } from "../dtos/workspace-file-connection.args.js";
 import { File } from "../entities/file.entity.js";
-import { FileService } from "../services/file.service.js";
 import { requireWorkspace } from "../utils/require-workspace.util.js";
 
 @Resolver(() => File)
@@ -55,7 +55,10 @@ export class FileResolver {
     if (file.status !== FileStatus.READY) {
       return null;
     }
-    return await this.fileService.signUrl(requireWorkspace(workspace).id, file);
+    return await this.fileService.signFileUrl(
+      requireWorkspace(workspace).id,
+      file,
+    );
   }
 
   @Mutation(() => File)
@@ -63,7 +66,7 @@ export class FileResolver {
     @AuthWorkspace() workspace: Workspace | null,
     @Args("input") input: CreateFileInput,
   ) {
-    return await this.fileService.create(workspace, input);
+    return await this.fileService.importFile(workspace, input);
   }
 
   @Mutation(() => File)

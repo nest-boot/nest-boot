@@ -1,5 +1,5 @@
 import { Entity } from "@mikro-orm/decorators/legacy";
-import { mixinWorkspace } from "@nest-boot/auth";
+import { AuthContext, mixinWorkspace } from "@nest-boot/auth";
 import { BaseEntity } from "@nest-boot/database";
 import {
   GraphQLForbiddenError,
@@ -12,6 +12,7 @@ import {
 import {
   type CanActivate,
   type ExecutionContext,
+  Global,
   Injectable,
   Module,
   SetMetadata,
@@ -20,12 +21,9 @@ import { APP_GUARD, Reflector } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 import request from "supertest";
 
-import {
-  FileModule,
-  FileService,
-  FileStorageService,
-} from "../../src/index.js";
+import { FileModule, FileService } from "../../src/index.js";
 import { TemporaryFileUploadResolver } from "../../src/resolvers/temporary-file-upload.resolver.js";
+import { FileStorageService } from "../../src/services/file-storage.service.js";
 import { FILE_REFERENCE_OWNERS } from "../../src/storage.constants.js";
 
 const testStorage = {
@@ -83,17 +81,22 @@ describe("Storage GraphQL registration", () => {
       }
     }
 
+    @Global()
+    @Module({
+      providers: [{ provide: AuthContext, useValue: {} }],
+      exports: [AuthContext],
+    })
+    class TestAuthModule {}
+
     const module = await Test.createTestingModule({
       imports: [
+        TestAuthModule,
         FileModule.forRoot(testStorage),
         FileModule.forFeature([InternalNote, PublicNote]),
         GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
       ],
       providers: [NoteResolver],
-    })
-      .overrideProvider(FileService)
-      .useValue({})
-      .compile();
+    }).compile();
     const app = module.createNestApplication();
     try {
       await app.init();
@@ -153,7 +156,7 @@ describe("Storage GraphQL registration", () => {
     const app = module.createNestApplication();
     try {
       await app.init();
-      expect(app.get(FileStorageService)).toBeInstanceOf(FileStorageService);
+      expect(app.get(FileService)).toBeInstanceOf(FileService);
       await request(app.getHttpServer())
         .post("/graphql")
         .send({ query: "{ __typename }" })

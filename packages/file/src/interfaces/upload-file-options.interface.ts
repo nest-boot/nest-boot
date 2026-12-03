@@ -1,6 +1,6 @@
 import type { PutObjectCommandInput } from "@aws-sdk/client-s3";
 
-/** Options for {@link FileLifecycleService.uploadFile}. */
+/** Options for {@link FileService.uploadFile}. */
 export interface UploadFileOptions extends Omit<
   PutObjectCommandInput,
   "Body" | "Bucket" | "ContentType" | "Key"

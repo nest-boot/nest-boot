@@ -3,11 +3,12 @@ import { Injectable, Module } from "@nestjs/common";
 import { Test, type TestingModule } from "@nestjs/testing";
 
 import { FileModule } from "../../src/file.module.js";
+import { FileService } from "../../src/index.js";
 import { FileStorageService } from "../../src/services/file-storage.service.js";
 
 @Injectable()
 class StorageConsumer {
-  constructor(readonly fileStorageService: FileStorageService) {}
+  constructor(readonly fileService: FileService) {}
 }
 
 @Module({ providers: [StorageConsumer] })
@@ -100,7 +101,7 @@ describe("FileModule", () => {
     const consumer = module.get(StorageConsumer);
     const { client, internalClient } = storageClients(storage);
 
-    expect(consumer.fileStorageService).toBe(storage);
+    expect(consumer.fileService).toBe(module.get(FileService));
     expect(client).not.toBe(internalClient);
     expect(client.config.bucketEndpoint).toBe(true);
     expect(internalClient.config.bucketEndpoint).toBe(true);

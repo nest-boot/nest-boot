@@ -17,16 +17,16 @@ import { Test } from "@nestjs/testing";
 import {
   createFileMapping,
   File,
-  FileLifecycleService,
-  FileLinkService,
   FileModule,
   FileReference,
   FileService,
   FileStatus,
-  FileStorageService,
   replaceFileReferences,
 } from "../../src/index.js";
 import { FileQueue } from "../../src/queues/file.queue.js";
+import { FileLifecycleService } from "../../src/services/file-lifecycle.service.js";
+import { FileLinkService } from "../../src/services/file-link.service.js";
+import { FileStorageService } from "../../src/services/file-storage.service.js";
 import {
   DELETE_FILE_OBJECT,
   PREPARE_FILE_UPLOAD,
@@ -177,13 +177,14 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
     await attach(note);
     const storage = new FileStorageService({ s3: { bucket: "test" } });
     const files = new FileService(
-      em,
-      new AuthContext(em, {}),
       new FileLinkService(storage),
       new FileLifecycleService(
         storage,
         Object.create(FileQueue.prototype) as FileQueue,
       ),
+      storage,
+      em,
+      new AuthContext(em, {}),
     );
     await RequestContext.run(new RequestContext({ type: "test" }), async () => {
       RequestContext.set(User, new User());

@@ -5,13 +5,13 @@ import { RequestContext } from "@nest-boot/request-context";
 import {
   createFileMapping,
   File,
-  FileLifecycleService,
-  FileLinkService,
   FileService,
   FileStatus,
-  FileStorageService,
 } from "../../src/index.js";
 import { FileQueue } from "../../src/queues/file.queue.js";
+import { FileLifecycleService } from "../../src/services/file-lifecycle.service.js";
+import { FileLinkService } from "../../src/services/file-link.service.js";
+import { FileStorageService } from "../../src/services/file-storage.service.js";
 import {
   DELETE_FILE_OBJECT,
   PREPARE_FILE_UPLOAD,
@@ -34,10 +34,11 @@ it("checks conditional create permissions against the inspected file before rese
     vi.spyOn(queue, "enqueue").mockResolvedValue(undefined as never);
     const imports = new FileLifecycleService(storage, queue);
     const service = new FileService(
-      em,
-      new AuthContext(em, {}),
       new FileLinkService(storage),
       imports,
+      storage,
+      em,
+      new AuthContext(em, {}),
     );
     const copy = vi.fn(() => Promise.resolve());
     const upload = {
@@ -63,7 +64,7 @@ it("checks conditional create permissions against the inspected file before rese
         ]),
       );
       const input = { originalSource: "https://example.com/notes.txt" };
-      await expect(service.create(workspace, input)).rejects.toThrow(
+      await expect(service.importFile(workspace, input)).rejects.toThrow(
         "not allowed",
       );
       expect(copy).not.toHaveBeenCalled();
@@ -78,7 +79,7 @@ it("checks conditional create permissions against the inspected file before rese
           },
         ]),
       );
-      const file = await service.create(workspace, input);
+      const file = await service.importFile(workspace, input);
       expect(file.status).toBe(FileStatus.PENDING);
       expect(copy).not.toHaveBeenCalled();
       expect(queue.enqueue).toHaveBeenCalledWith(file.id);
@@ -124,7 +125,13 @@ it("isolates file queries, edits and signed links across workspaces until retent
     const queue = Object.create(FileQueue.prototype) as FileQueue;
     vi.spyOn(queue, "enqueue").mockResolvedValue(undefined as never);
     const imports = new FileLifecycleService(storage, queue);
-    const files = new FileService(em, new AuthContext(em, {}), links, imports);
+    const files = new FileService(
+      links,
+      imports,
+      storage,
+      em,
+      new AuthContext(em, {}),
+    );
     const resolver = new FileResolver(files);
     await RequestContext.run(new RequestContext({ type: "test" }), async () => {
       const user = new User();
@@ -145,10 +152,29 @@ it("isolates file queries, edits and signed links across workspaces until retent
       await expect(
         resolver.updateFile(other, file.id, { filename: "new.png" }),
       ).rejects.toThrow("File not found");
-      expect(
-        (await resolver.updateFile(workspace, file.id, { filename: "new.png" }))
-          .filename,
-      ).toBe("new.png");
+      const edits = {
+        filename: "new.png",
+        alt: "Preview",
+        storageKey: "other.png",
+        workspace: other,
+        status: FileStatus.DELETING,
+        size: 0,
+      };
+      await files.update(workspace, file.id, edits);
+      const updated = await em.fork().findOneOrFail(File, file.id);
+      expect(updated).toMatchObject({
+        filename: "new.png",
+        alt: "Preview",
+        storageKey: "files/image.png",
+        status: FileStatus.READY,
+        size: 10,
+      });
+      expect(updated.workspace?.id).toBe(workspace.id);
+      await resolver.updateFile(workspace, file.id, { alt: null });
+      expect(await em.fork().findOneOrFail(File, file.id)).toMatchObject({
+        filename: "new.png",
+        alt: null,
+      });
       expect(await resolver.createdBy(file, workspace, null)).toBeNull();
       expect(await resolver.lastModifiedBy(file, workspace, null)).toBeNull();
       await expect(resolver.url(file, other)).rejects.toThrow("File not found");
