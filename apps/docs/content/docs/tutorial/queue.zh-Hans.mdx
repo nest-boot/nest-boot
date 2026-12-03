@@ -39,7 +39,7 @@ export type EmailData = z.input<EmailQueue["jobSchemas"]["send"]["data"]>;
 
 `@Queue()` 可以省略名称：去掉类名末尾的 Queue 后转为 kebab-case，例如 EmailQueue → email、JobQueue → job。`@Queue("email")` 可显式指定名称。没有额外配置时可以省略构造函数。`QueueModule` 通过 `ConfigService` 默认读取 `REDIS_URL` 与非空的 `QUEUE_PREFIX` 生成 `QueueModuleOptions`（也可在 `AppModule` 中通过 `QueueModule.forRoot(options)` / `QueueModule.forRootAsync(options)` 覆盖全局默认配置），具体队列在 `super(options)` 中传入的 `connection`、`prefix`、`defaultJobOptions` 等选项会覆盖模块默认配置；名称必须由 `@Queue(name)` 声明，每个具体队列类都需要自己的名称声明。
 
-在声明 `BaseQueue` 子类或需要注入 `QueueManager` / `QueueHealthIndicator` 的模块中导入 `QueueModule`（`QueueManager` 会自动发现应用内所有单例 `BaseQueue` 和 `BaseProcessor`）。队列运行只需 Redis，不依赖数据库、GraphQL、认证或调度模块。
+在声明 `BaseQueue` 子类或需要注入 `QueueManager` 的模块中导入 `QueueModule`（`QueueManager` 会自动发现应用内所有单例 `BaseQueue` 和 `BaseProcessor`，且默认 `healthCheck: true` 会自动挂载 `HealthCheckModule` 并注册 `queue.<name>` 探针）。队列运行只需 Redis，不依赖数据库、GraphQL、认证或调度模块。
 
 ```ts
 import { QueueModule } from "@nest-boot/queue";

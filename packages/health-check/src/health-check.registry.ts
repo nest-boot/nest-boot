@@ -1,10 +1,21 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Optional } from "@nestjs/common";
 import type { HealthIndicatorFunction } from "@nestjs/terminus";
 
 /** Collects health indicators registered by application modules. */
 @Injectable()
 export class HealthCheckRegistry {
+  /** Whether health check registration and endpoint execution are active. */
+  readonly enabled: boolean;
+
   #healthIndicators: HealthIndicatorFunction[] = [];
+
+  /**
+   * Creates a health check registry.
+   * @param enabled - Whether registered indicators should be retained and executed
+   */
+  constructor(@Optional() enabled?: boolean) {
+    this.enabled = enabled ?? true;
+  }
 
   /**
    * Registered indicators, in registration order.
@@ -15,10 +26,13 @@ export class HealthCheckRegistry {
   }
 
   /**
-   * Appends health indicators to the shared registry.
+   * Appends health indicators to the shared registry when health checks are enabled.
    * @param healthIndicators - Checks to execute on each health check request
    */
   register(...healthIndicators: HealthIndicatorFunction[]): void {
+    if (!this.enabled) {
+      return;
+    }
     this.#healthIndicators.push(...healthIndicators);
   }
 }

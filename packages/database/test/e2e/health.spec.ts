@@ -8,7 +8,8 @@ import {
 import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 
-import { DatabaseHealthIndicator, DatabaseModule } from "../../src/index.js";
+import { DatabaseHealthIndicator } from "../../src/database.health-indicator.js";
+import { DatabaseModule } from "../../src/index.js";
 import { TestEntity } from "../entities/test.entity.js";
 
 describe("Database health HTTP integration", () => {
@@ -35,6 +36,7 @@ describe("Database health HTTP integration", () => {
       dbName: "memory://",
       entities: [TestEntity],
       metadataProvider: ReflectMetadataProvider,
+      ...(enabled ? {} : { healthCheck: false }),
     };
     const databaseModule = asyncRegistration
       ? DatabaseModule.forRootAsync({
@@ -46,7 +48,7 @@ describe("Database health HTTP integration", () => {
         })
       : DatabaseModule.forRoot(options);
     const module = await Test.createTestingModule({
-      imports: [databaseModule, ...(enabled ? [HealthCheckModule] : [])],
+      imports: [databaseModule],
     })
       .setLogger({ log: vi.fn(), warn: vi.fn(), error: vi.fn() })
       .compile();
@@ -77,21 +79,24 @@ describe("Database health HTTP integration", () => {
   }
 
   it.each([false, true])(
-    "registers only when health checks are enabled: %s",
+    "mounts HealthCheckModule and registers the indicator only when healthCheck is enabled: %s",
     async (enabled) => {
       const { probe } = await createApp(enabled);
-      expect(app.get(DatabaseHealthIndicator)).toBeInstanceOf(
-        DatabaseHealthIndicator,
-      );
       expect(probe).not.toHaveBeenCalled();
       if (enabled) {
-        expect(app.get(HealthCheckRegistry).healthIndicators).toHaveLength(1);
+        expect(
+          app.get(DatabaseHealthIndicator, { strict: false }),
+        ).toBeInstanceOf(DatabaseHealthIndicator);
+        expect(
+          app.get(HealthCheckRegistry, { strict: false }).healthIndicators,
+        ).toHaveLength(1);
         expect(await health()).toMatchObject({
           status: 200,
           body: { details: { database: { status: "up" } } },
         });
         expect(probe).toHaveBeenCalledOnce();
       } else {
+        expect(app.get(DatabaseHealthIndicator, { strict: false })).toBeNull();
         expect((await health()).status).toBe(404);
         expect(probe).not.toHaveBeenCalled();
       }
@@ -100,9 +105,35 @@ describe("Database health HTTP integration", () => {
     15_000,
   );
 
+  it("skips connection warm-up and unmounts /health when HealthCheckModule is globally disabled", async () => {
+    const module = await Test.createTestingModule({
+      imports: [
+        HealthCheckModule.forRoot({ enabled: false }),
+        DatabaseModule.forRoot({
+          driver: PgliteDriver,
+          dbName: "memory://",
+          entities: [TestEntity],
+          metadataProvider: ReflectMetadataProvider,
+        }),
+      ],
+    })
+      .setLogger({ log: vi.fn(), warn: vi.fn(), error: vi.fn() })
+      .compile();
+    app = module.createNestApplication();
+    const orm = app.get<MikroORM<PgliteDriver>>(MikroORM);
+    const connection = orm.em.getConnection();
+    const ensureSpy = vi.spyOn(connection, "ensureConnection");
+    await app.listen(0, "127.0.0.1");
+
+    expect(ensureSpy).not.toHaveBeenCalled();
+    expect((await health()).status).toBe(404);
+  });
+
   it("registers the asynchronously configured ORM connection", async () => {
     const { probe } = await createApp(true, true);
-    expect(app.get(HealthCheckRegistry).healthIndicators).toHaveLength(1);
+    expect(
+      app.get(HealthCheckRegistry, { strict: false }).healthIndicators,
+    ).toHaveLength(1);
     expect((await health()).status).toBe(200);
     expect(probe).toHaveBeenCalledOnce();
   });
@@ -149,7 +180,7 @@ describe("Database health HTTP integration", () => {
 
   it("supports custom result keys and timeouts", async () => {
     await createApp();
-    const indicator = app.get(DatabaseHealthIndicator);
+    const indicator = app.get(DatabaseHealthIndicator, { strict: false });
     expect(await indicator.pingCheck("primary", 1000)).toMatchObject({
       primary: { status: "up" },
     });

@@ -1,4 +1,3 @@
-export { DatabaseHealthIndicator } from "./database.health-indicator.js";
 export { DatabaseModule } from "./database.module.js";
 export { SearchableProperty } from "./decorators/searchable-property.decorator.js";
 export { TenantManyToOne } from "./decorators/tenant-many-to-one.decorator.js";

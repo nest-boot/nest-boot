@@ -38,6 +38,13 @@ describe("registered health checks", () => {
     });
   });
 
+  it("ignores registered indicators when the registry is disabled", () => {
+    const disabled = new HealthCheckRegistry(false);
+    disabled.register(() => ({ cache: { status: "up" } }));
+    expect(disabled.enabled).toBe(false);
+    expect(disabled.healthIndicators).toEqual([]);
+  });
+
   it("aggregates synchronous and asynchronous indicators from multiple registrations", async () => {
     const first: HealthIndicatorFunction = () => ({
       database: { status: "up", connection: "primary" },

@@ -28,7 +28,7 @@ export class DatabaseHealthIndicator implements OnModuleInit {
   /** Initializes the existing lazy connection and registers its deferred health check. */
   async onModuleInit(): Promise<void> {
     const registry = this.resolveRegistry();
-    if (!registry) {
+    if (!registry?.enabled) {
       return;
     }
 

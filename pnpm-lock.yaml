@@ -513,9 +513,6 @@ importers:
       '@nest-boot/hash':
         specifier: workspace:^
         version: link:../../packages/hash
-      '@nest-boot/health-check':
-        specifier: workspace:^
-        version: link:../../packages/health-check
       '@nest-boot/jwt':
         specifier: workspace:^
         version: link:../../packages/jwt
@@ -2229,9 +2226,6 @@ importers:
       '@nest-boot/config':
         specifier: workspace:^
         version: link:../config
-      '@nest-boot/health-check':
-        specifier: workspace:^
-        version: link:../health-check
     devDependencies:
       '@nest-boot/eslint':
         specifier: workspace:^

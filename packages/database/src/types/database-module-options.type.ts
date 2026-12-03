@@ -12,4 +12,10 @@ export type DatabaseModuleOptions = Omit<
    * Return undefined to leave the fork without an explicit session override.
    */
   session?: () => ForkOptions["session"];
+
+  /**
+   * Whether to register the database health indicator and mount `HealthCheckModule`,
+   * defaulting to `true`.
+   */
+  healthCheck?: boolean;
 };

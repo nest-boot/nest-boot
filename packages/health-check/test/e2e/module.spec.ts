@@ -25,7 +25,13 @@ import {
   UseInterceptors,
   VersioningType,
 } from "@nestjs/common";
-import { APP_GUARD, APP_INTERCEPTOR, Reflector } from "@nestjs/core";
+import {
+  APP_GUARD,
+  APP_INTERCEPTOR,
+  ModulesContainer,
+  Reflector,
+} from "@nestjs/core";
+import { TerminusModule } from "@nestjs/terminus";
 import { Test } from "@nestjs/testing";
 import { type Observable, of, tap } from "rxjs";
 import request from "supertest";
@@ -440,6 +446,51 @@ describe("HealthCheckModule HTTP integration", () => {
 
     await request(app.getHttpServer()).get("/health").expect(401);
     expect(check).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])(
+    "unmounts /health and skips loading TerminusModule when enabled: false (async: %s)",
+    async (asyncRegistration) => {
+      const healthModule = asyncRegistration
+        ? HealthCheckModule.forRootAsync({
+            useFactory: async () => {
+              await Promise.resolve();
+              return { enabled: false };
+            },
+          })
+        : HealthCheckModule.forRoot({ enabled: false });
+      const app = await createApp({ healthModule });
+      const modulesContainer = app.get(ModulesContainer);
+      const hasTerminus = [...modulesContainer.values()].some(
+        (candidate) => candidate.metatype === TerminusModule,
+      );
+
+      expect(hasTerminus).toBe(false);
+      expect(app.get(HealthCheckRegistry).enabled).toBe(false);
+      expect(app.get(HealthCheckRegistry).healthIndicators).toEqual([]);
+      await request(app.getHttpServer()).get("/health").expect(404);
+    },
+  );
+
+  it("coexists when the application also imports bare TerminusModule after HealthCheckModule", async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [HealthCheckModule, FeatureModule, TerminusModule],
+    })
+      .setLogger({ log: vi.fn(), warn: vi.fn(), error: vi.fn() })
+      .compile();
+    const app = moduleRef.createNestApplication();
+    apps.push(app);
+    await app.init();
+
+    const response = await request(app.getHttpServer())
+      .get("/health")
+      .expect(200);
+    expect(response.body).toEqual({
+      status: "ok",
+      info: { feature: { status: "up" } },
+      error: {},
+      details: { feature: { status: "up" } },
+    });
   });
 
   /**

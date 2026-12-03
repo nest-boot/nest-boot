@@ -5,7 +5,9 @@ import {
   MikroOrmModule as BaseDatabaseModule,
   type MikroOrmModuleOptions,
 } from "@mikro-orm/nestjs";
+import { ConditionalModule } from "@nest-boot/common";
 import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { HealthCheckModule } from "@nest-boot/health-check";
 import {
   RequestContext,
   RequestContextModule,
@@ -16,7 +18,7 @@ import {
   type OnApplicationShutdown,
   type OnModuleInit,
 } from "@nestjs/common";
-import { DiscoveryModule } from "@nestjs/core";
+import { DiscoveryModule, ModuleRef } from "@nestjs/core";
 
 import { databaseCommands } from "./commands/index.js";
 import {
@@ -32,10 +34,30 @@ import { resolveDatabaseOptions } from "./utils/resolve-database-options.util.js
 
 /** Internal singleton core module owning the MikroORM connection and request context fork. */
 @Module({
-  imports: [ConfigModule, RequestContextModule, DiscoveryModule],
+  imports: [
+    ConfigModule,
+    RequestContextModule,
+    DiscoveryModule,
+    ConditionalModule.registerWhen(() => HealthCheckModule, {
+      inject: [{ token: BASE_MODULE_OPTIONS_TOKEN, optional: true }],
+      useFactory: (options?: DatabaseModuleOptions) =>
+        options?.healthCheck !== false,
+    }),
+  ],
   providers: [
     DatabaseFeatureRegistry,
-    DatabaseHealthIndicator,
+    {
+      provide: DatabaseHealthIndicator,
+      inject: [MikroORM, MODULE_OPTIONS_TOKEN, ModuleRef],
+      useFactory: (
+        orm: MikroORM,
+        options: DatabaseModuleOptions,
+        moduleRef: ModuleRef,
+      ): DatabaseHealthIndicator | null =>
+        options.healthCheck === false
+          ? null
+          : new DatabaseHealthIndicator(orm, undefined, moduleRef),
+    },
     ...databaseCommands,
     {
       provide: MODULE_OPTIONS_TOKEN,
@@ -82,7 +104,6 @@ import { resolveDatabaseOptions } from "./utils/resolve-database-options.util.js
     MIKRO_ORM_MODULE_OPTIONS,
     MikroORM,
     EntityManager,
-    DatabaseHealthIndicator,
     DatabaseFeatureRegistry,
   ],
 })

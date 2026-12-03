@@ -1,24 +1,27 @@
 import type { ConfigService } from "@nest-boot/config";
 
 import type { QueueModuleOptions } from "../types/queue-module-options.type.js";
+import type { QueueOptions } from "../types/queue-options.type.js";
 import { getRedisConfig } from "./get-redis-config.util.js";
 
 /**
  * Resolves effective root queue options from explicit `QueueModule` options and `ConfigService`.
  * @param options - Explicit root queue options, if provided.
  * @param configService - Nest Boot ConfigService instance.
- * @returns Resolved root queue options.
+ * @returns Resolved root queue options with module-only flags stripped.
  */
 export function resolveQueueOptions(
   options: QueueModuleOptions | undefined,
   configService: ConfigService,
-): QueueModuleOptions {
+): QueueOptions {
+  const queueOptions = { ...options };
+  delete queueOptions.healthCheck;
   const envPrefix = configService.get<string>("QUEUE_PREFIX")?.trim();
   const prefix =
     options?.prefix ??
     (envPrefix !== undefined && envPrefix !== "" ? envPrefix : undefined);
   return {
-    ...options,
+    ...queueOptions,
     ...(prefix !== undefined ? { prefix } : {}),
     connection: options?.connection ?? getRedisConfig(configService),
   };
