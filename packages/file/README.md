@@ -1,6 +1,6 @@
 # @nest-boot/file
 
-`FileModule` manages files in a MikroORM database and an S3-compatible bucket. Import `FileModule` in each module that injects `FileService`. Configure `FileModule.forRoot(options)` or `forRootAsync(options)` at most once in the root module. The module uses the shared database and Auth configuration. Set `DATABASE_URL` and `APP_SECRET` (or configure their modules explicitly), and configure the bucket through `s3.bucket` or `S3_BUCKET`. Each explicit `s3` setting overrides its corresponding `S3_*` environment variable.
+`FileModule` manages files in a MikroORM database and an S3-compatible bucket. Import `FileModule` in each module that injects `FileService`. Configure `FileModule.forRoot(options)` or `forRootAsync(options)` at most once in the root module. The module imports JwtModule and uses the shared database and Auth configuration. Set the JWT issuer with `AUTH_URL` or `APP_URL`, or configure `JwtModule.forRoot({ issuer })` at the application root. Set `DATABASE_URL` and `APP_SECRET` (or configure their modules explicitly), and configure the bucket through `s3.bucket` or `S3_BUCKET`. Each explicit `s3` setting overrides its corresponding `S3_*` environment variable.
 
 Browser uploads, Node.js streams and external URL imports all start in `tmp/`. Configure the bucket lifecycle to expire that prefix. Before copying an object to `files/YYYY/MM/DD/`, the module commits a `PENDING` File with its destination key. The copy uses the staged object's ETag. A failed copy or rolled-back owner edit leaves a record for the retention worker to clean up. A successful transaction publishes the File as `READY`.
 
@@ -53,7 +53,7 @@ For standalone MikroORM initialization and migrations, include both `entities` a
 
 ## HTTP and GraphQL
 
-GraphQL exposes `createTemporaryFileUploads` for direct uploads and, with workspace Auth configured, queries and mutations for managed files. Temporary forms and signed downloads default to 24 hours. Use `upload.decorators` for the temporary upload mutation. With JwtModule registered, downloads use `/files/*` under the global prefix. Signed links carry the recorded file MIME type. The redirect accepts permanent file keys and applies the same inline preview policy as temporary uploads. Missing MIME types fall back to an `application/octet-stream` attachment. Missing files resolve to an empty HTTP 404 at `/files/404`.
+GraphQL exposes `createTemporaryFileUploads` for direct uploads and, with workspace Auth configured, queries and mutations for managed files. Temporary forms and signed downloads default to 24 hours. Use `upload.decorators` for the temporary upload mutation. Downloads use `/files/*` under the global prefix. Signed links carry the recorded file MIME type. The redirect accepts permanent file keys and applies the same inline preview policy as temporary uploads. Missing MIME types fall back to an `application/octet-stream` attachment. Missing files resolve to an empty HTTP 404 at `/files/404`.
 
 `listFiles(args, where?)` accepts an additional MikroORM filter. For example, `fileService.listFiles({ first: ids.length }, { id: { $in: ids } })` returns a connection for 1–100 file UUIDs. PostgreSQL RLS scopes the results to the authenticated database session.
 

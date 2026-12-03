@@ -26,12 +26,12 @@ const getSignedUrlMock = vi.mocked(getSignedUrl);
 function createLinks(
   options: FileModuleOptions,
   config?: ApplicationConfig,
-  jwt?: JwtService,
+  jwt: Pick<JwtService, "sign" | "verify"> = { sign: vi.fn(), verify: vi.fn() },
 ) {
   const storage = new FileStorageService({
     s3: { rootPath: "", bucketEndpoint: false, ...options.s3 },
   });
-  return new FileLinkService(storage, options, config, jwt);
+  return new FileLinkService(storage, jwt, options, config);
 }
 
 const keyBase = "files/2026/01/31/019b7cd3-9dad-71d1-80b4-00c04fd430c8";
@@ -71,7 +71,7 @@ describe("FileLinkService", () => {
         mimeType: "application/pdf",
         exp,
       }),
-    } as unknown as JwtService;
+    };
     const links = createLinks(
       {
         s3: { bucket: "uploads", rootPath: "tenant" },
@@ -139,16 +139,11 @@ describe("FileLinkService", () => {
       NotFoundException,
     );
 
-    const withoutJwt = createLinks({ s3: { bucket: "uploads" } });
-    await expect(
-      withoutJwt.createFileDownloadUrl("a.txt", { subject: "user:1" }),
-    ).rejects.toThrow("Storage download links require JwtModule");
-
     const verify = vi.fn<JwtService["verify"]>();
     const jwt = {
       sign: vi.fn<JwtService["sign"]>(),
       verify,
-    } as unknown as JwtService;
+    };
     const links = createLinks({ s3: { bucket: "uploads" } }, undefined, jwt);
 
     await expect(
@@ -213,13 +208,14 @@ describe("FileLinkService", () => {
     "uses the signed MIME type %s independently of the extension",
     async (mimeType, contentType, disposition) => {
       const jwt = {
+        sign: vi.fn(),
         verify: vi.fn().mockResolvedValue({
           bucket: "uploads",
           key: pngKey,
           mimeType,
           exp: Math.floor(Date.now() / 1000) + 60,
         }),
-      } as unknown as JwtService;
+      };
       const links = createLinks({ s3: { bucket: "uploads" } }, undefined, jwt);
       await links.resolveRedirectUrl(pngKey, "token");
       expect(getSignedUrlMock.mock.calls[0]?.[1]?.input).toMatchObject({

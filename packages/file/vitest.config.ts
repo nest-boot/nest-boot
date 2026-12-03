@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { defineConfig } from "vitest/config";
 
 const testEnv = {
+  APP_URL: "http://localhost",
   APP_SECRET: randomBytes(32).toString("base64url"),
   QUEUE_PREFIX: "nest-boot-file-test",
   SCHEDULE_QUEUE_PREFIX: "nest-boot-file-test",

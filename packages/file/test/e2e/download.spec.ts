@@ -1,5 +1,6 @@
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { MikroORM } from "@mikro-orm/pglite";
 import { IS_PUBLIC_KEY, Public } from "@nest-boot/common";
 import { JwtService } from "@nest-boot/jwt";
 import {
@@ -90,47 +91,36 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-it("keeps storage usable and returns 404 when the app has no JwtModule", async () => {
+it("signs and redirects a file link with the JWT module imported by FileModule", async () => {
   const module = await Test.createTestingModule({
     imports: [FileTestModule, FileModule.forRoot({ s3: { bucket: "files" } })],
   }).compile();
   const app = module.createNestApplication();
   try {
     await app.listen(0, "127.0.0.1");
-    const response = await fetch(`${await app.getUrl()}/files/files/file.txt`);
-    expect(response.status).toBe(404);
-    await expect(
-      app
-        .get(FileLinkService)
-        .createFileDownloadUrl("files/file.txt", { subject: "user:42" }),
-    ).rejects.toThrow("Storage download links require JwtModule");
+    const orm = app.get(MikroORM);
+    await orm.em.execute("create role authenticated nologin");
+    await orm.em.execute("create role anonymous nologin");
+    await orm.schema.create();
+    await orm.em.execute("grant select on jwk to anonymous");
+    const key = "files/2026/11/27/019b7cd3-9dad-71d1-80b4-00c04fd430c8.png";
+    const link = await app.get(FileLinkService).createFileDownloadUrl(key, {
+      subject: "user:42",
+      mimeType: "image/png",
+    });
+    const target = "https://files.example.com/signed-get";
+    getSignedUrlMock.mockResolvedValueOnce(target);
+    const response = await fetch(new URL(link, await app.getUrl()), {
+      redirect: "manual",
+    });
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe(target);
   } finally {
     await app.close();
   }
 });
 
 it.each([
-  {
-    label: "without JwtModule (direct)",
-    factory: () => {
-      vi.stubEnv("S3_BUCKET", "files");
-      return FileModule;
-    },
-    expectedError: "Storage download links require JwtModule",
-  },
-  {
-    label: "without JwtModule (sync)",
-    factory: () => FileModule.forRoot({ s3: { bucket: "files" } }),
-    expectedError: "Storage download links require JwtModule",
-  },
-  {
-    label: "without JwtModule (async)",
-    factory: () =>
-      FileModule.forRootAsync({
-        useFactory: () => ({ s3: { bucket: "files" } }),
-      }),
-    expectedError: "Storage download links require JwtModule",
-  },
   {
     label: "when explicitly disabled (sync)",
     factory: () =>
@@ -232,12 +222,6 @@ it.each([
         .mockResolvedValue({ ...expectedPayload, exp }),
     };
 
-    @Module({
-      providers: [{ provide: JwtService, useValue: jwt }],
-      exports: [JwtService],
-    })
-    class JwtFixtureModule {}
-
     const options = {
       s3: { bucket: "files", ...(rootPath ? { rootPath } : {}) },
       redirect: {
@@ -259,10 +243,13 @@ it.each([
       async: FileModule.forRootAsync({ useFactory: () => options }),
     }[registration];
     const module = await Test.createTestingModule({
-      imports: [FileTestModule, registeredModule, JwtFixtureModule],
+      imports: [FileTestModule, registeredModule],
       controllers: [ProtectedController],
       providers: [{ provide: APP_GUARD, useClass: PublicAwareGlobalGuard }],
-    }).compile();
+    })
+      .overrideProvider(JwtService)
+      .useValue(jwt)
+      .compile();
     const app = module.createNestApplication();
     try {
       const links = app.get(FileLinkService);

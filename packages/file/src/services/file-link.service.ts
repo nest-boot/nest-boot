@@ -1,3 +1,4 @@
+import { JwtService } from "@nest-boot/jwt";
 import {
   BadRequestException,
   Inject,
@@ -12,13 +13,9 @@ import { ApplicationConfig } from "@nestjs/core";
 import { DEFAULT_FILE_URL_EXPIRES_IN } from "../constants/storage.constants.js";
 import { MODULE_OPTIONS_TOKEN } from "../file.module-definition.js";
 import type { FileDownloadUrlOptions } from "../interfaces/file-download-url-options.interface.js";
-import type { FileJwtService } from "../interfaces/file-jwt-service.interface.js";
 import type { FileModuleOptions } from "../interfaces/file-module-options.interface.js";
 import type { FileRedirectOptions } from "../interfaces/file-redirect-options.interface.js";
-import {
-  FILE_JWT_SERVICE,
-  MISSING_FILE_DOWNLOAD_SEGMENT,
-} from "../storage.constants.js";
+import { MISSING_FILE_DOWNLOAD_SEGMENT } from "../storage.constants.js";
 import { encodeStoragePath } from "../utils/encode-storage-path.util.js";
 import { getFilePreviewHeaders } from "../utils/get-file-preview-headers.util.js";
 import { isPermanentFileKey } from "../utils/is-permanent-file-key.util.js";
@@ -43,12 +40,11 @@ export class FileLinkService {
 
   constructor(
     private readonly fileStorageService: FileStorageService,
+    @Inject(JwtService)
+    private readonly jwtService: Pick<JwtService, "sign" | "verify">,
     @Optional() @Inject(MODULE_OPTIONS_TOKEN) options?: FileModuleOptions,
     @Optional()
     private readonly applicationConfig?: ApplicationConfig,
-    @Optional()
-    @Inject(FILE_JWT_SERVICE)
-    private readonly jwt?: FileJwtService,
   ) {
     const redirect = options?.redirect;
     this.redirectOptions =
@@ -87,9 +83,6 @@ export class FileLinkService {
     if (this.redirectOptions.enabled === false) {
       throw new Error("Storage downloads are disabled");
     }
-    if (!this.jwt) {
-      throw new Error("Storage download links require JwtModule");
-    }
     if (typeof options.subject !== "string" || !options.subject.trim()) {
       throw new BadRequestException("Storage download subject is required");
     }
@@ -105,7 +98,7 @@ export class FileLinkService {
     }
 
     const url = this.getFileDownloadUrl(key);
-    const token = await this.jwt.sign(
+    const token = await this.jwtService.sign(
       {
         bucket: this.fileStorageService.bucket,
         ...(this.fileStorageService.rootPath
@@ -185,14 +178,14 @@ export class FileLinkService {
    * @internal
    */
   async resolveRedirectUrl(key: string, token: unknown): Promise<string> {
-    if (this.redirectOptions.enabled === false || !this.jwt) {
+    if (this.redirectOptions.enabled === false) {
       throw new NotFoundException();
     }
     if (typeof token !== "string" || !isPermanentFileKey(key)) {
       throw new UnauthorizedException("Invalid file download");
     }
 
-    const payload = await this.jwt.verify(token, DOWNLOAD_JWT_SCOPE);
+    const payload = await this.jwtService.verify(token, DOWNLOAD_JWT_SCOPE);
     if (
       payload.bucket !== this.fileStorageService.bucket ||
       (payload.rootPath ?? "") !== this.fileStorageService.rootPath ||

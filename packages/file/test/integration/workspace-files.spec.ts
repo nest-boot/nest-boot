@@ -41,7 +41,7 @@ it("checks conditional create permissions against the inspected file before rese
     const authContext = new AuthContext(requestEm, {});
     const authWorkspace = vi.spyOn(authContext, "authWorkspace", "get");
     const service = new FileService(
-      new FileLinkService(storage),
+      new FileLinkService(storage, { sign: vi.fn(), verify: vi.fn() }),
       imports,
       storage,
       requestEm,
@@ -147,7 +147,10 @@ it("isolates file queries, edits and signed links across workspaces until retent
     });
     await em.flush();
     const storage = new FileStorageService({ s3: { bucket: "test" } });
-    const links = new FileLinkService(storage);
+    const links = new FileLinkService(storage, {
+      sign: vi.fn(),
+      verify: vi.fn(),
+    });
     const sign = vi
       .spyOn(links, "createFileDownloadUrl")
       .mockResolvedValue("/signed");

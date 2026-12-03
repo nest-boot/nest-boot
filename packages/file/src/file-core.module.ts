@@ -4,20 +4,14 @@ import { createDynamicController } from "@nest-boot/common";
 import { ConfigModule, ConfigService } from "@nest-boot/config";
 import { DatabaseModule } from "@nest-boot/database";
 import { createDynamicResolver } from "@nest-boot/graphql";
+import { JwtModule } from "@nest-boot/jwt";
 import { QueueModule } from "@nest-boot/queue";
 import { ScheduleModule } from "@nest-boot/schedule";
 import { Module } from "@nestjs/common";
-import {
-  DiscoveryModule,
-  DiscoveryService,
-  ModuleRef,
-  ModulesContainer,
-} from "@nestjs/core";
-import { STATIC_CONTEXT } from "@nestjs/core/injector/constants.js";
+import { DiscoveryModule, DiscoveryService } from "@nestjs/core";
 
 import { FileRedirectController } from "./controllers/file-redirect.controller.js";
 import { MODULE_OPTIONS_TOKEN } from "./file.module-definition.js";
-import type { FileJwtService } from "./interfaces/file-jwt-service.interface.js";
 import type { FileModuleOptions } from "./interfaces/file-module-options.interface.js";
 import type { FileReferenceOwner } from "./interfaces/file-reference-owner.interface.js";
 import { FileProcessor } from "./processors/file.processor.js";
@@ -28,12 +22,8 @@ import { FileService } from "./services/file.service.js";
 import { FileLifecycleService } from "./services/file-lifecycle.service.js";
 import { FileLinkService } from "./services/file-link.service.js";
 import { FileStorageService } from "./services/file-storage.service.js";
-import {
-  FILE_JWT_SERVICE,
-  FILE_REFERENCE_OWNERS,
-} from "./storage.constants.js";
+import { FILE_REFERENCE_OWNERS } from "./storage.constants.js";
 import { createFileMapping } from "./utils/create-file-mapping.util.js";
-import { OPTIONAL_JWT_SERVICE_TOKEN } from "./utils/resolve-optional-jwt-service-token.util.js";
 import { resolveRedirectControllerOptions } from "./utils/resolve-redirect-controller-options.util.js";
 import { resolveUploadResolverOptions } from "./utils/resolve-upload-resolver-options.util.js";
 import { FileResolver } from "./workspace/resolvers/file.resolver.js";
@@ -48,7 +38,7 @@ const temporaryUploadResolver = createDynamicResolver(
 );
 
 const redirectController = createDynamicController(FileRedirectController, {
-  inject: [{ token: MODULE_OPTIONS_TOKEN, optional: true }, FILE_JWT_SERVICE],
+  inject: [{ token: MODULE_OPTIONS_TOKEN, optional: true }],
   useFactory: resolveRedirectControllerOptions,
 });
 
@@ -58,6 +48,7 @@ const redirectController = createDynamicController(FileRedirectController, {
     ConfigModule,
     DatabaseModule,
     AuthModule,
+    JwtModule,
     QueueModule,
     ScheduleModule,
     DatabaseModule.forFeatureAsync({
@@ -77,54 +68,6 @@ const redirectController = createDynamicController(FileRedirectController, {
   ],
   controllers: [redirectController.controller],
   providers: [
-    {
-      provide: FILE_JWT_SERVICE,
-      inject: [
-        ModulesContainer,
-        { token: MODULE_OPTIONS_TOKEN, optional: true },
-        { token: OPTIONAL_JWT_SERVICE_TOKEN, optional: true },
-      ],
-      useFactory: async (
-        modulesContainer: ModulesContainer,
-        options?: FileModuleOptions,
-        localJwt?: FileJwtService,
-      ): Promise<FileJwtService | undefined> => {
-        if (options?.redirect?.enabled === false) {
-          return undefined;
-        }
-        if (localJwt) {
-          return localJwt;
-        }
-        await Promise.resolve();
-        for (const candidate of modulesContainer.values()) {
-          if (!candidate.exports.has(OPTIONAL_JWT_SERVICE_TOKEN)) {
-            continue;
-          }
-          const wrapper = candidate.providers.get(OPTIONAL_JWT_SERVICE_TOKEN);
-          if (!wrapper) {
-            continue;
-          }
-          const host = wrapper.getInstanceByContextId(STATIC_CONTEXT) as {
-            donePromise?: Promise<unknown>;
-            isPending?: boolean;
-          };
-          if (host.isPending && host.donePromise) {
-            await host.donePromise;
-          }
-          const candidateModuleRef = candidate.providers.get(ModuleRef)
-            ?.instance as ModuleRef | undefined;
-          if (candidateModuleRef) {
-            return candidateModuleRef.get<FileJwtService>(
-              OPTIONAL_JWT_SERVICE_TOKEN,
-              {
-                strict: true,
-              },
-            );
-          }
-        }
-        return undefined;
-      },
-    },
     {
       provide: FileStorageService,
       inject: [{ token: MODULE_OPTIONS_TOKEN, optional: true }, ConfigService],

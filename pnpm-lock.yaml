@@ -1400,6 +1400,9 @@ importers:
       '@nest-boot/config':
         specifier: workspace:^
         version: link:../config
+      '@nest-boot/jwt':
+        specifier: workspace:^
+        version: link:../jwt
       mime-types:
         specifier: ^2.1.35
         version: 2.1.35
@@ -1443,9 +1446,6 @@ importers:
       '@nest-boot/graphql-connection':
         specifier: workspace:^
         version: link:../graphql-connection
-      '@nest-boot/jwt':
-        specifier: workspace:^
-        version: link:../jwt
       '@nest-boot/queue':
         specifier: workspace:^
         version: link:../queue

@@ -128,7 +128,7 @@ describe("FileStorageService", () => {
         exp,
         key: `files/2026/01/31/${UUID_A}.txt`,
       }),
-    } as unknown as JwtService;
+    };
     const storage = new FileStorageService({
       s3: {
         bucket: "uploads",
@@ -139,7 +139,7 @@ describe("FileStorageService", () => {
         region: "us-east-1",
       },
     });
-    const links = new FileLinkService(storage, undefined, undefined, jwt);
+    const links = new FileLinkService(storage, jwt);
     const { internalClient } = storageClients(storage);
     const send = vi.fn((command: unknown) =>
       Promise.resolve(

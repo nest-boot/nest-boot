@@ -179,7 +179,7 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
       },
     });
     const files = new FileService(
-      new FileLinkService(storage),
+      new FileLinkService(storage, { sign: vi.fn(), verify: vi.fn() }),
       new FileLifecycleService(
         storage,
         Object.create(FileQueue.prototype) as FileQueue,
