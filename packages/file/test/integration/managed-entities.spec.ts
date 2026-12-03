@@ -176,6 +176,12 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
     }
     await attach(note);
     const storage = new FileStorageService({ s3: { bucket: "test" } });
+    const requestEm = em.fork({
+      session: {
+        role: "authenticated",
+        variables: { "app.auth.workspace.id": workspace.id },
+      },
+    });
     const files = new FileService(
       new FileLinkService(storage),
       new FileLifecycleService(
@@ -183,8 +189,8 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
         Object.create(FileQueue.prototype) as FileQueue,
       ),
       storage,
-      em,
-      new AuthContext(em, {}),
+      requestEm,
+      new AuthContext(requestEm, {}),
     );
     await RequestContext.run(new RequestContext({ type: "test" }), async () => {
       RequestContext.set(User, new User());
@@ -195,17 +201,12 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
       const args = { first: 5, used: true };
       expect(
         (
-          await files.listFiles(
-            workspace,
-            args,
-            { id: file.id },
-            { owner: note },
-          )
+          await files.listFiles(args, { id: file.id }, { owner: note })
         ).edges.map(({ node }) => node.id),
       ).toEqual([file.id]);
-      await expect(
-        files.listFiles(workspace, args, undefined, { owner: other }),
-      ).rejects.toThrow("File owner not found");
+      expect(
+        (await files.listFiles(args, undefined, { owner: other })).edges,
+      ).toEqual([]);
     });
     expect(
       (await em.findOneOrFail(File, file.id, { refresh: true })).isUsed,

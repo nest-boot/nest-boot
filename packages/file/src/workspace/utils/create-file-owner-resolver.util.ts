@@ -1,5 +1,5 @@
 import type { EntityCtor } from "@mikro-orm/core";
-import { AuthContext, AuthWorkspace, type Workspace } from "@nest-boot/auth";
+import { AuthContext } from "@nest-boot/auth";
 import { Args, Parent, ResolveField, Resolver } from "@nest-boot/graphql";
 import type { FactoryProvider } from "@nestjs/common";
 
@@ -7,7 +7,6 @@ import type { FileReferenceOwner } from "../../interfaces/file-reference-owner.i
 import { FileService } from "../../services/file.service.js";
 import { FileConnection } from "../dtos/file.connection.js";
 import { FileConnectionArgs } from "../dtos/file-connection.args.js";
-import { requireWorkspace } from "./require-workspace.util.js";
 
 /**
  * Creates the paginated files field for a registered workspace resource.
@@ -23,16 +22,10 @@ export function createFileOwnerResolver(
 
     @ResolveField(() => FileConnection)
     async files(
-      @AuthWorkspace() workspace: Workspace | null,
       @Parent() owner: FileReferenceOwner,
       @Args() args: FileConnectionArgs,
     ) {
-      return await this.fileService.listFiles(
-        requireWorkspace(workspace),
-        args,
-        undefined,
-        { owner },
-      );
+      return await this.fileService.listFiles(args, undefined, { owner });
     }
   }
 

@@ -71,11 +71,7 @@ export class CommentService {
     return await this.em.transactional(
       async (em) => {
         const issue = await requireWritableIssue(em, current.id, input.issueId);
-        const content = await this.fileMarkdownService.persist(
-          em,
-          current.id,
-          input.body,
-        );
+        const content = await this.fileMarkdownService.persist(input.body);
         const comment = em.create(Comment, {
           issue,
           workspace: current.id,
@@ -112,7 +108,7 @@ export class CommentService {
         const content =
           body === undefined
             ? undefined
-            : await this.fileMarkdownService.persist(em, current.id, body);
+            : await this.fileMarkdownService.persist(body);
         em.assign(
           comment,
           {

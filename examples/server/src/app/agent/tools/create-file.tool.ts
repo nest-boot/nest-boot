@@ -6,7 +6,6 @@ import { Injectable } from '@nestjs/common';
 import type { z } from 'zod';
 
 import { fileToolResultSchema } from '../schemas/file-tool-result.schema.js';
-import { getAgentWorkspace } from '../utils/get-agent-workspace.util.js';
 
 const inputSchema = toZodSchema(CreateFileInput).strict();
 
@@ -23,11 +22,9 @@ export class CreateFileTool extends BaseTool({
   }
 
   async execute(input: z.output<typeof inputSchema>) {
-    const resource = await this.fileService.importFile(
-      getAgentWorkspace(),
-      input,
-      { background: true },
-    );
+    const resource = await this.fileService.importFile(input, {
+      background: true,
+    });
     return fileToolResultSchema.parse(resource);
   }
 }

@@ -197,7 +197,7 @@ export class IssueService {
         const content =
           description == null
             ? { markdown: description, fileIds: [] }
-            : await this.fileMarkdownService.persist(em, id, description);
+            : await this.fileMarkdownService.persist(description);
         // Incrementing the sequence also acquires the workspace's issue ordering lock.
         const number = await this.nextNumber(em, id);
         const first = await em.findOne(
@@ -291,11 +291,7 @@ export class IssueService {
                   markdown: description,
                   fileIds: description === null ? [] : undefined,
                 }
-              : await this.fileMarkdownService.persist(
-                  em,
-                  current.id,
-                  description,
-                );
+              : await this.fileMarkdownService.persist(description);
           em.assign(
             issue,
             {

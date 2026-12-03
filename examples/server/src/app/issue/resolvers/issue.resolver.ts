@@ -66,7 +66,7 @@ export class IssueResolver extends mixinTrashResolver(
       workspace?.id === issue.workspace.id &&
       can('read', Issue) &&
       can('read', File)
-      ? await this.fileMarkdownService.sign(workspace.id, description)
+      ? await this.fileMarkdownService.sign(description)
       : description;
   }
 

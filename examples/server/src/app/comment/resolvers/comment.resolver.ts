@@ -43,7 +43,7 @@ export class CommentResolver extends mixinAuditResolver() {
     return workspace?.id === comment.workspace.id &&
       can('read', Comment) &&
       can('read', File)
-      ? await this.fileMarkdownService.sign(workspace.id, comment.body)
+      ? await this.fileMarkdownService.sign(comment.body)
       : comment.body;
   }
 

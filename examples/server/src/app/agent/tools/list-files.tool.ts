@@ -6,7 +6,6 @@ import { z } from 'zod';
 
 import { fileToolResultSchema } from '../schemas/file-tool-result.schema.js';
 import { toolPaginationSchema } from '../schemas/tool-pagination.schema.js';
-import { getAgentWorkspace } from '../utils/get-agent-workspace.util.js';
 
 const inputSchema = toolPaginationSchema.extend({
   used: z.boolean().optional(),
@@ -28,8 +27,7 @@ export class ListFilesTool extends BaseTool({
   }
 
   async execute(input: z.output<typeof inputSchema>) {
-    const workspace = getAgentWorkspace();
-    const page = await this.fileService.listFiles(workspace, input);
+    const page = await this.fileService.listFiles(input);
     return {
       files: page.edges.map(({ node }) => fileToolResultSchema.parse(node)),
       nextCursor: page.pageInfo.hasNextPage

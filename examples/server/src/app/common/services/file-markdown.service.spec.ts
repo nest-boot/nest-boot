@@ -1,4 +1,4 @@
-import { type EntityManager, LockMode } from '@mikro-orm/core';
+import { LockMode } from '@mikro-orm/core';
 import { type File, FileModule, FileService } from '@nest-boot/file';
 import { ApplicationConfig } from '@nestjs/core';
 import { Test, type TestingModule } from '@nestjs/testing';
@@ -6,7 +6,6 @@ import { get } from 'lodash-es';
 
 import { FileMarkdownService } from './file-markdown.service.js';
 
-const workspaceId = '101';
 const storageKey = 'files/2026/11/26/6636648d-0c03-405c-aca4-bdef0dd88af9.png';
 const file = {
   id: '6636648d-0c03-405c-aca4-bdef0dd88af9',
@@ -18,7 +17,6 @@ const resourceUrl = `https://storage.example.test/bucket/${temporaryKey}?respons
 const downloadUrl = `/api/files/${storageKey}?token=test`;
 const signedUrl = `${downloadUrl}#file=${file.id}`;
 const reference = `/api/files/${storageKey}`;
-const em = {} as EntityManager;
 let moduleRef: TestingModule;
 let files: FileService;
 let service: FileMarkdownService;
@@ -42,22 +40,19 @@ beforeEach(() => {
   vi.spyOn(files, 'isTemporaryFile').mockImplementation(
     async (url) => url === resourceUrl || url === temporaryKey,
   );
-  vi.spyOn(files, 'listFiles').mockImplementation(
-    async (scope, _args, where) => {
-      const ids: unknown = get(where, 'id.$in');
-      const found =
-        scope === workspaceId && Array.isArray(ids) && ids.includes(file.id);
-      return {
-        edges: found ? [{ node: file, cursor: file.id }] : [],
-        pageInfo: {
-          hasNextPage: false,
-          hasPreviousPage: false,
-          startCursor: found ? file.id : null,
-          endCursor: found ? file.id : null,
-        },
-      };
-    },
-  );
+  vi.spyOn(files, 'listFiles').mockImplementation(async (_args, where) => {
+    const ids: unknown = get(where, 'id.$in');
+    const found = Array.isArray(ids) && ids.includes(file.id);
+    return {
+      edges: found ? [{ node: file, cursor: file.id }] : [],
+      pageInfo: {
+        hasNextPage: false,
+        hasPreviousPage: false,
+        startCursor: found ? file.id : null,
+        endCursor: found ? file.id : null,
+      },
+    };
+  });
   vi.spyOn(files, 'signFileUrl').mockResolvedValue(signedUrl);
 });
 
@@ -73,12 +68,11 @@ it('stores the unsigned download address for inline and reference images', async
     `[image]: ${signedUrl}`,
     '[ordinary]: https://example.org/document',
   ].join('\n\n');
-  const saved = await service.persist(em, workspaceId, description);
+  const saved = await service.persist(description);
   expect(files.listFiles).toHaveBeenCalledExactlyOnceWith(
-    workspaceId,
     { first: 1, orderBy: { field: 'id', direction: 'ASC' } },
     { id: { $in: [file.id] } },
-    { em, lockMode: LockMode.PESSIMISTIC_READ },
+    { lockMode: LockMode.PESSIMISTIC_READ },
   );
   expect(saved.fileIds).toEqual([file.id]);
   expect(saved.markdown).toContain(`![Inline](${reference} "title")`);
@@ -93,7 +87,7 @@ it('normalizes absolute app links and preserves images on other origins', async 
   try {
     const external = `https://external.example.test${reference}`;
     const body = `![App](https://app.example.test${downloadUrl})\n\n![External](${external})\n`;
-    const saved = await service.persist(em, workspaceId, body);
+    const saved = await service.persist(body);
     expect(saved.markdown).toBe(
       `![App](${reference})\n\n![External](${external})\n`,
     );
@@ -105,37 +99,38 @@ it('normalizes absolute app links and preserves images on other origins', async 
 
 it('rejects temporary files and normalizes previously stored file IDs on edit', async () => {
   for (const url of [resourceUrl, temporaryKey]) {
-    await expect(
-      service.persist(em, workspaceId, `![Image](${url})`),
-    ).rejects.toThrow('Create the file');
+    await expect(service.persist(`![Image](${url})`)).rejects.toThrow(
+      'Create the file',
+    );
   }
   const old = `![Image](file:${file.id})`;
-  expect(await service.sign(workspaceId, old)).toContain(signedUrl);
-  expect((await service.persist(em, workspaceId, old)).markdown.trim()).toBe(
+  expect(await service.sign(old)).toContain(signedUrl);
+  expect((await service.persist(old)).markdown.trim()).toBe(
     `![Image](${reference})`,
   );
 });
 
 it('signs and restores references without promoting the existing file again', async () => {
   const saved = `![Inline](${reference})\n\n![Second](${reference})\n`;
-  const signed = await service.sign(workspaceId, saved);
+  const signed = await service.sign(saved);
   expect(signed).toContain(signedUrl);
-  expect(files.signFileUrl).toHaveBeenCalledExactlyOnceWith(workspaceId, file);
-  await expect(service.persist(em, workspaceId, signed)).resolves.toEqual({
+  expect(files.signFileUrl).toHaveBeenCalledExactlyOnceWith(file);
+  await expect(service.persist(signed)).resolves.toEqual({
     markdown: saved,
     fileIds: [file.id],
   });
 });
 
 it('renders a missing image and saves the edited Markdown without a file reference', async () => {
-  const signed = await service.sign('202', `![Screenshot](${reference})`);
+  vi.mocked(files.signFileUrl).mockResolvedValueOnce(null);
+  const signed = await service.sign(`![Screenshot](${reference})`);
   expect(signed.trim()).toBe('![Screenshot](/api/files/404)');
   const edited = `Updated description\n\n${signed}`;
-  await expect(service.persist(em, '202', edited)).resolves.toEqual({
+  await expect(service.persist(edited)).resolves.toEqual({
     markdown: edited,
     fileIds: [],
   });
-  expect(files.signFileUrl).not.toHaveBeenCalled();
+  expect(files.signFileUrl).toHaveBeenCalledOnce();
 });
 
 it('keeps available images and replaces missing ones without linking them', async () => {
@@ -144,7 +139,7 @@ it('keeps available images and replaces missing ones without linking them', asyn
     '1f04bf47-4633-44a4-9c73-c8fa35befa64',
   );
   const text = `![Available](${signedUrl})\n\n![Missing](${missing} "Caption")\n`;
-  await expect(service.persist(em, workspaceId, text)).resolves.toEqual({
+  await expect(service.persist(text)).resolves.toEqual({
     markdown: `![Available](${reference})\n\n![Missing](/api/files/404 "Caption")\n`,
     fileIds: [file.id],
   });
@@ -153,26 +148,20 @@ it('keeps available images and replaces missing ones without linking them', asyn
 it('propagates lookup errors instead of replacing images', async () => {
   const error = new Error('Database unavailable');
   vi.mocked(files.listFiles).mockRejectedValueOnce(error);
-  await expect(
-    service.persist(em, workspaceId, `![Image](${signedUrl})`),
-  ).rejects.toBe(error);
+  await expect(service.persist(`![Image](${signedUrl})`)).rejects.toBe(error);
 });
 
 it('rejects invalid file IDs and mismatched storage keys', async () => {
   await expect(
-    service.persist(
-      em,
-      workspaceId,
-      `![Image](${signedUrl.replace('.png', '.jpg')})`,
-    ),
+    service.persist(`![Image](${signedUrl.replace('.png', '.jpg')})`),
   ).rejects.toThrow('Image file is unavailable in this workspace');
   for (const invalid of [
     'file:not-a-uuid',
     '/api/files/files/not-a-uuid.png',
   ]) {
-    await expect(
-      service.persist(em, workspaceId, `![Image](${invalid})`),
-    ).rejects.toThrow('Invalid image file reference');
+    await expect(service.persist(`![Image](${invalid})`)).rejects.toThrow(
+      'Invalid image file reference',
+    );
   }
 });
 
@@ -186,11 +175,11 @@ it('looks up every distinct Markdown file across connection pages in stable lock
     .toReversed()
     .map((id) => `![](file:${id})`)
     .join('\n\n');
-  const saved = await service.persist(em, workspaceId, body);
+  const saved = await service.persist(body);
   expect(saved.fileIds).toEqual([file.id]);
   const calls = vi.mocked(files.listFiles).mock.calls;
-  expect(calls.map(([, args]) => args.first)).toEqual([100, 1]);
-  expect(calls.map(([, , where]) => where)).toEqual([
+  expect(calls.map(([args]) => args.first)).toEqual([100, 1]);
+  expect(calls.map(([, where]) => where)).toEqual([
     { id: { $in: ids.slice(0, 100) } },
     { id: { $in: ids.slice(100) } },
   ]);

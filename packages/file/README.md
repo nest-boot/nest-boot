@@ -25,7 +25,7 @@ The database stores the import source until completion or deletion. Redis jobs c
 
 ## Server-side uploads
 
-Workspace arguments accept either a workspace ID or its entity. Inject `FileService` in a trusted server or queue processor to upload a stream or buffer. The method stages the data, creates the File, copies the object and returns the persisted `READY` file.
+`uploadFile` accepts either a workspace ID or its entity. Inject `FileService` in a trusted server or queue processor to upload a stream or buffer. The method stages the data, creates the File, copies the object and returns the persisted `READY` file.
 
 ```ts
 const saved = await fileService.uploadFile(workspace, {
@@ -39,8 +39,8 @@ To import an external HTTP(S) URL or a signed temporary URL in an authenticated 
 
 ```ts
 const input = { originalSource: url, filename: "report.pdf" };
-const ready = await fileService.importFile(workspace, input);
-const pending = await fileService.importFile(workspace.id, input, { background: true });
+const ready = await fileService.importFile(input);
+const pending = await fileService.importFile(input, { background: true });
 ```
 
 The default call completes the import before returning. The background form persists a `PENDING` file and dispatches it to the file worker.
@@ -55,8 +55,8 @@ For standalone MikroORM initialization and migrations, include both `entities` a
 
 GraphQL exposes `createTemporaryFileUploads` for direct uploads and, with workspace Auth configured, queries and mutations for managed files. Temporary forms and signed downloads default to 24 hours. Use `upload.decorators` for the temporary upload mutation. With JwtModule registered, downloads use `/files/*` under the global prefix. Missing files resolve to an empty HTTP 404 at `/files/404`.
 
-`listFiles(workspace, args, where?)` accepts an additional MikroORM filter. For example, `fileService.listFiles(workspace, { first: ids.length }, { id: { $in: ids } })` returns a connection for 1–100 file UUIDs. The filter is combined with the workspace scope and the existing file visibility rules.
+`listFiles(args, where?)` accepts an additional MikroORM filter. For example, `fileService.listFiles({ first: ids.length }, { id: { $in: ids } })` returns a connection for 1–100 file UUIDs. PostgreSQL RLS scopes the results to the authenticated database session.
 
-`getFile(fileIdOrEntity)` loads the file in the authenticated workspace and checks read access. It returns `null` for missing files, files from another workspace and files pending deletion. `signFileUrl` checks workspace read access before signing for the current identity. `updateFile(fileIdOrEntity, input)` accepts only `filename` and `alt` for a ready file. `deleteFile(fileIdOrEntity)` marks the file for cleanup and returns its ID. Both lock the database record in the authenticated workspace and check the caller’s permission on that record.
+`getFile(fileIdOrEntity)` loads the file in the authenticated workspace and checks read access. It returns `null` for missing files, files from another workspace and files pending deletion. `signFileUrl(fileIdOrEntity)` reloads the file under RLS before signing for the current identity. It returns `null` if the file is invisible or unavailable for download. `updateFile(fileIdOrEntity, input)` accepts only `filename` and `alt` for a ready file. `deleteFile(fileIdOrEntity)` marks the file for cleanup and returns its ID. Both lock the database record in the authenticated workspace and check the caller’s permission on that record.
 
 When using multiple object-storage modules in one application, allocate separate bucket prefixes and route paths.

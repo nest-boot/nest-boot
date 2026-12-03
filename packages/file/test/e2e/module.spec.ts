@@ -130,12 +130,21 @@ describeIfS3Configured("FileModule - e2e", () => {
     ability = new AuthAbility([{ action: "create", subject: File }]),
   ) =>
     RequestContext.run(new RequestContext({ type: "test" }), () => {
+      RequestContext.set(
+        CoreEntityManager,
+        em.fork({
+          session: {
+            role: "authenticated",
+            variables: { "app.auth.workspace.id": workspace.id },
+          },
+        }),
+      );
       RequestContext.set(User, new User());
       RequestContext.set(AuthAbility, ability);
       return run();
     });
   const importUrl = (originalSource: string) =>
-    asFileCreator(() => files.importFile(workspace, { originalSource }));
+    asFileCreator(() => files.importFile({ originalSource }));
   const client = createSetupClient();
   const object = (key: string) => ({
     Bucket: getSetupBucket(),
@@ -157,6 +166,12 @@ describeIfS3Configured("FileModule - e2e", () => {
     await orm.em.execute("create role authenticated nologin");
     await orm.em.execute("create role anonymous nologin");
     await orm.schema.create();
+    await orm.em.execute(
+      "grant select, insert, update on all tables in schema public to authenticated",
+    );
+    vi.spyOn(app.get(AuthContext), "authWorkspace", "get").mockImplementation(
+      () => workspace,
+    );
     em = orm.em.fork();
     workspace = em.create(Workspace, { name: "Uploads" });
     await em.flush();
@@ -196,7 +211,7 @@ describeIfS3Configured("FileModule - e2e", () => {
     if (!permanentKey) {
       throw new Error("Expected a permanent S3 key");
     }
-    await expect(files.signFileUrl(workspace.id, file)).rejects.toThrow();
+    await expect(files.signFileUrl(file)).rejects.toThrow();
     expect(await em.fork().findOneOrFail(File, file.id)).toMatchObject({
       storageKey: permanentKey,
       size: 16,
@@ -348,7 +363,6 @@ describeIfS3Configured("FileModule - e2e", () => {
       const imported = await asFileCreator(
         () =>
           files.importFile(
-            workspace.id,
             {
               originalSource: `http://127.0.0.1:${String(addr.port)}/image.png`,
             },

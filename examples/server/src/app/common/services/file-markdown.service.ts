@@ -1,4 +1,4 @@
-import { type EntityManager, LockMode } from '@mikro-orm/core';
+import { LockMode } from '@mikro-orm/core';
 import { type File, FileService } from '@nest-boot/file';
 import { OrderDirection } from '@nest-boot/graphql-connection';
 import { BadRequestException, Injectable } from '@nestjs/common';
@@ -23,13 +23,11 @@ export class FileMarkdownService {
   constructor(private readonly fileService: FileService) {}
 
   async persist(
-    em: EntityManager,
-    workspaceId: string,
     value: string,
   ): Promise<{ markdown: string; fileIds: string[] }> {
     const fileIds = new Set<string>();
     const saved = await this.rewriteMarkdownImages(value, async (urls) => {
-      const files = await this.resolveImages(workspaceId, urls, em);
+      const files = await this.resolveImages(urls, true);
       const replacements = new Map<string, string>();
       for (const [url, file] of files) {
         if (file) {
@@ -52,31 +50,23 @@ export class FileMarkdownService {
     return { markdown: saved, fileIds: [...fileIds] };
   }
 
-  async sign(workspaceId: string, value: string): Promise<string> {
+  async sign(value: string): Promise<string> {
     return await this.rewriteMarkdownImages(value, async (urls) => {
-      const files = await this.resolveImages(workspaceId, urls);
+      const files = await this.resolveImages(urls);
       return new Map(
         await Promise.all(
-          Array.from(
-            files,
-            async ([url, file]) =>
-              [
-                url,
-                file?.storageKey
-                  ? await this.fileService.signFileUrl(workspaceId, file)
-                  : this.fileService.missingFileUrl,
-              ] as const,
-          ),
+          Array.from(files, async ([url, file]) => {
+            const signed = file
+              ? await this.fileService.signFileUrl(file)
+              : null;
+            return [url, signed ?? this.fileService.missingFileUrl] as const;
+          }),
         ),
       );
     });
   }
 
-  private async resolveImages(
-    workspaceId: string,
-    urls: string[],
-    em?: EntityManager,
-  ) {
+  private async resolveImages(urls: string[], forSave = false) {
     const references = new Map<string, { id: string; key?: string }>();
     for (const url of urls) {
       if (url === this.fileService.missingFileUrl) {
@@ -86,7 +76,7 @@ export class FileMarkdownService {
       const legacy = url.startsWith('file:');
       const key = this.fileService.parseFileUrl(url);
       if (!legacy && !(key && this.isManagedUrl(url, key))) {
-        if (em && (await this.fileService.isTemporaryFile(url))) {
+        if (forSave && (await this.fileService.isTemporaryFile(url))) {
           throw new BadRequestException(
             'Create the file before referencing it in Markdown',
           );
@@ -107,13 +97,12 @@ export class FileMarkdownService {
     // Lock in ID order across batches when synchronizing references.
     for (const batch of chunk(ids.sort(), 100)) {
       const page = await this.fileService.listFiles(
-        workspaceId,
         {
           first: batch.length,
           orderBy: { field: 'id', direction: OrderDirection.ASC },
         },
         { id: { $in: batch } },
-        em ? { em, lockMode: LockMode.PESSIMISTIC_READ } : undefined,
+        forSave ? { lockMode: LockMode.PESSIMISTIC_READ } : undefined,
       );
       for (const { node } of page.edges) {
         byId.set(node.id, node);

@@ -7,7 +7,7 @@ Register `FileModule` from `@nest-boot/file` alongside `DatabaseModule`. Use `Fi
 
 Configure S3 under `s3`. Explicit values override the corresponding `S3_*` environment variables. Upload limits and external URL checks use `upload.limits` and `upload.ssrf`. Use `upload.decorators` for the temporary upload mutation. Configure signed links and their route under `redirect`. The default redirect route is `GET /files/*` under the Nest global prefix.
 
-Browser uploads use `createTemporaryFileUploads`. For Node.js streams and buffers, call `fileService.uploadFile(workspace, { filename, contentType, data })`. For signed temporary URLs or external URLs, call `fileService.importFile(workspace, { originalSource })` in an authenticated context. Both return a persisted `READY` file. Pass `{ background: true }` as the third argument to `importFile` to return a `PENDING` file and process it in the queue. The workspace can be its ID or entity.
+Browser uploads use `createTemporaryFileUploads`. For Node.js streams and buffers, call `fileService.uploadFile(workspace, { filename, contentType, data })`. For signed temporary URLs or external URLs, call `fileService.importFile({ originalSource })` in an authenticated context. Both return a persisted `READY` file. Pass `{ background: true }` as the second argument to `importFile` to return a `PENDING` file and process it in the queue. For server uploads, pass the workspace ID or entity.
 
 Uploads go to `tmp/` before acquiring a File row lock. The service records the permanent key, copies the staged object within S3 and marks the File ready. Configure a bucket lifecycle rule for `tmp/`. The retention worker retries failed deletions using the recorded key.
 

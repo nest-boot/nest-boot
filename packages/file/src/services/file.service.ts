@@ -31,7 +31,6 @@ import {
 import { FileStatus } from "../enums/file-status.enum.js";
 import type { FileListOptions } from "../interfaces/file-list-options.interface.js";
 import type { UploadFileInput } from "../interfaces/upload-file-input.interface.js";
-import { getWorkspaceId } from "../utils/get-workspace-id.util.js";
 import type { CreateFileInput } from "../workspace/dtos/create-file.input.js";
 import { FileConnection } from "../workspace/dtos/file.connection.js";
 import type { UpdateFileInput } from "../workspace/dtos/update-file.input.js";
@@ -90,27 +89,21 @@ export class FileService {
   }
 
   async listFiles(
-    workspace: IdOrEntity<Workspace>,
     args: WorkspaceFileConnectionArgs,
     where: FilterQuery<File> = {},
-    { owner, em, lockMode }: FileListOptions = {},
+    { owner, lockMode }: FileListOptions = {},
   ): Promise<ConnectionResult<File>> {
-    const id = getWorkspaceId(workspace);
     const { used, ...connectionArgs } = args;
     authorize("read", File);
     if (owner) {
-      if (owner.workspace.id !== id) {
-        throw new NotFoundException("File owner not found");
-      }
       authorize("read", owner);
     }
-    const manager = (em ?? this.workspaceEm) as SqlEntityManager;
+    const manager = this.authenticatedEm as SqlEntityManager;
     const references = owner
       ? manager
           .createQueryBuilder(FileReference)
           .select("file")
           .where({
-            workspace: id,
             ownerType: wrap(owner, true).__meta.tableName,
             ownerId: owner.id,
           })
@@ -131,7 +124,6 @@ export class FileService {
           $and: [
             where,
             {
-              workspace: id,
               ...(used == null ? {} : { isUsed: used }),
               ...(references && { id: { $in: references } }),
             },
@@ -148,7 +140,7 @@ export class FileService {
   async getFile(fileIdOrEntity: IdOrEntity<File>): Promise<File | null> {
     const where = this.fileWhere(fileIdOrEntity);
     authorize("read", File);
-    const file = await this.workspaceEm.findOne(File, where, {
+    const file = await this.authenticatedEm.findOne(File, where, {
       filters: { activeFile: false },
       refresh: true,
     });
@@ -158,19 +150,11 @@ export class FileService {
     return file;
   }
 
-  async signFileUrl(
-    workspace: IdOrEntity<Workspace>,
-    file: File,
-  ): Promise<string> {
-    authorize("read", File);
-    if (
-      file.workspace?.id !== getWorkspaceId(workspace) ||
-      file.status !== FileStatus.READY ||
-      !file.storageKey
-    ) {
-      throw new NotFoundException("File not found");
+  async signFileUrl(fileIdOrEntity: IdOrEntity<File>): Promise<string | null> {
+    const file = await this.getFile(fileIdOrEntity);
+    if (file?.status !== FileStatus.READY || !file.storageKey) {
+      return null;
     }
-    authorize("read", file);
     if (!this.authContext) {
       throw new UnauthorizedException();
     }
@@ -189,23 +173,21 @@ export class FileService {
   }
 
   importFile(
-    workspace: IdOrEntity<Workspace>,
     input: CreateFileInput,
     options?: { background?: false },
   ): Promise<File & { storageKey: string }>;
   importFile(
-    workspace: IdOrEntity<Workspace>,
     input: CreateFileInput,
     options: { background?: boolean },
   ): Promise<File>;
   async importFile(
-    workspace: IdOrEntity<Workspace>,
     input: CreateFileInput,
     options: { background?: boolean } = {},
   ) {
     const ability = getAuthAbility();
     ability.authorize("create", File);
-    const em = this.workspaceEm;
+    const workspace = requireWorkspace(this.authContext?.authWorkspace ?? null);
+    const em = this.authenticatedEm;
 
     const sourceName = basename(
       URL.parse(input.originalSource)?.pathname ?? "",
@@ -248,7 +230,7 @@ export class FileService {
     input: UpdateFileInput,
   ): Promise<File> {
     authorize("update", File);
-    return await this.workspaceEm.transactional(
+    return await this.authenticatedEm.transactional(
       async (em) => {
         const file = await this.lockFileForWrite(em, fileIdOrEntity, "update");
         return em.assign(
@@ -268,7 +250,7 @@ export class FileService {
 
   async deleteFile(fileIdOrEntity: IdOrEntity<File>): Promise<string> {
     authorize("delete", File);
-    return await this.workspaceEm.transactional(
+    return await this.authenticatedEm.transactional(
       async (em) => {
         const file = await this.lockFileForWrite(em, fileIdOrEntity, "delete");
         file.status = FileStatus.DELETING;
@@ -279,8 +261,8 @@ export class FileService {
     );
   }
 
-  private get workspaceEm(): EntityManager {
-    if (!this.authContext || !this.em) {
+  private get authenticatedEm(): EntityManager {
+    if (this.em?.getSessionContext()?.role !== "authenticated") {
       throw new UnauthorizedException();
     }
     return this.em;
@@ -288,7 +270,10 @@ export class FileService {
 
   private newFile(workspace: IdOrEntity<Workspace>): File {
     const file = new File();
-    file.workspace = ref(Workspace, getWorkspaceId(workspace));
+    file.workspace = ref(
+      Workspace,
+      typeof workspace === "string" ? workspace : workspace.id,
+    );
     file.createdBy = this.auditActor;
     file.lastModifiedAt = new Date();
     file.lastModifiedBy = file.createdBy;
@@ -304,7 +289,6 @@ export class FileService {
     return {
       id:
         typeof fileIdOrEntity === "string" ? fileIdOrEntity : fileIdOrEntity.id,
-      workspace: requireWorkspace(this.authContext?.authWorkspace ?? null).id,
       status: { $ne: FileStatus.DELETING },
     };
   }

@@ -24,18 +24,14 @@ import { FileConnection } from "../dtos/file.connection.js";
 import { UpdateFileInput } from "../dtos/update-file.input.js";
 import { WorkspaceFileConnectionArgs } from "../dtos/workspace-file-connection.args.js";
 import { File } from "../entities/file.entity.js";
-import { requireWorkspace } from "../utils/require-workspace.util.js";
 
 @Resolver(() => File)
 export class FileResolver {
   constructor(private readonly fileService: FileService) {}
 
   @Query(() => FileConnection)
-  async files(
-    @AuthWorkspace() workspace: Workspace | null,
-    @Args() args: WorkspaceFileConnectionArgs,
-  ) {
-    return await this.fileService.listFiles(requireWorkspace(workspace), args);
+  async files(@Args() args: WorkspaceFileConnectionArgs) {
+    return await this.fileService.listFiles(args);
   }
 
   @Query(() => File, { nullable: true })
@@ -47,29 +43,16 @@ export class FileResolver {
   }
 
   @ResolveField(() => String, { nullable: true })
-  async url(
-    @Parent() file: File,
-    @AuthWorkspace() workspace: Workspace | null,
-  ) {
+  async url(@Parent() file: File) {
     if (file.status !== FileStatus.READY) {
       return null;
     }
-    return await this.fileService.signFileUrl(
-      requireWorkspace(workspace),
-      file,
-    );
+    return await this.fileService.signFileUrl(file);
   }
 
   @Mutation(() => File)
-  async createFile(
-    @AuthWorkspace() workspace: Workspace | null,
-    @Args("input") input: CreateFileInput,
-  ) {
-    return await this.fileService.importFile(
-      requireWorkspace(workspace),
-      input,
-      { background: true },
-    );
+  async createFile(@Args("input") input: CreateFileInput) {
+    return await this.fileService.importFile(input, { background: true });
   }
 
   @Mutation(() => File)
