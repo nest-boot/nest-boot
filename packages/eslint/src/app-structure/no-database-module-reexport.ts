@@ -43,8 +43,23 @@ export const noDatabaseModuleReexport: TSESLint.RuleModule<"reexport"> = {
           if (exported.type !== AST_NODE_TYPES.ArrayExpression) {
             continue;
           }
-          for (const entry of exported.elements) {
-            if (!entry || entry.type === AST_NODE_TYPES.SpreadElement) {
+          const entries = [...exported.elements];
+          const visited = new Set([exported]);
+          for (const entry of entries) {
+            if (entry?.type === AST_NODE_TYPES.SpreadElement) {
+              const array = resolveConstExpression(entry.argument, sourceCode);
+              if (
+                array.type === AST_NODE_TYPES.ArrayExpression &&
+                !visited.has(array)
+              ) {
+                visited.add(array);
+                for (const element of array.elements) {
+                  entries.push(element);
+                }
+              }
+              continue;
+            }
+            if (!entry) {
               continue;
             }
             const value = resolveConstExpression(entry, sourceCode);

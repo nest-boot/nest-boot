@@ -1,15 +1,20 @@
+import path from "node:path";
+
 import { RuleTester } from "@typescript-eslint/rule-tester";
 
 import rule from "./database-no-redundant-module-import.js";
 
 const bindings =
-  'import { Module } from "@nestjs/common"; import { DatabaseModule as DB } from "@nest-boot/database"; ';
+  'import { Module } from "@nestjs/common"; import { DatabaseModule as DB } from "@nest-boot/database"; class Other {} ';
 const moduleWith = (metadata: string) =>
   bindings + "@Module({" + metadata + "}) class Feature {}";
+const databaseRoot = path.resolve(import.meta.dirname, "../../../database");
 const both = "imports: [DB, DB.forFeature({})]";
 const errors = [{ messageId: "redundant" as const }];
 
-new RuleTester().run("database-no-redundant-module-import", rule, {
+new RuleTester({
+  languageOptions: { parserOptions: { tsconfigRootDir: databaseRoot } },
+}).run("database-no-redundant-module-import", rule, {
   valid: [
     "@Module({imports: [DatabaseModule, DatabaseModule.forFeature({})]}) class Feature {}",
     moduleWith("imports: [DB]"),
@@ -18,6 +23,14 @@ new RuleTester().run("database-no-redundant-module-import", rule, {
     moduleWith("imports: [DB, Other.forFeature({})]"),
     moduleWith("providers: [DB, DB.forFeature({})]"),
     moduleWith(both + ", exports: [DB]"),
+    moduleWith(both + ", exports: [infra.db]").replace(
+      "@Module",
+      "const infra = { db: DB }; @Module",
+    ),
+    moduleWith(both + ", exports: [exported]").replace(
+      "@Module",
+      "let exported = DB; @Module",
+    ),
     moduleWith(both + ", exports: [exported]").replace(
       "@Module(",
       "const exported = DB; @Module(",

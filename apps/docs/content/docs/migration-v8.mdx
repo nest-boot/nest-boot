@@ -22,6 +22,8 @@ explicitly register `entities` and `workspaceEntities`.
 `User.members` is removed to prevent discovery of disabled entities; use WorkspaceMemberService
 for membership queries.
 
+When a feature re-exports `DatabaseModule`, Nest validates that module during test compilation. In tests that previously replaced the entire module using `overrideModule(DatabaseModule)`, override the database provider instead, for example with `overrideProvider(MikroORM).useValue(mockOrm)`. The mock should implement the connection methods used during initialization and shutdown.
+
 ## Upgrade dependencies
 
 Upgrade Nest Boot and NestJS packages together:

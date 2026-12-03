@@ -10,6 +10,8 @@
 
 当同一个 `@Module` 已在 `imports` 中调用 `DatabaseModule.forFeature()` 或 `forFeatureAsync()` 时，移除重复的 `DatabaseModule`。如果该模块还在 `exports` 中重新导出 `DatabaseModule`，则保留直接导入。`app` 预设另有一条规则，禁止业务模块在 `@Module.exports` 中公开数据库模块。修改模块的公开接口需要手动处理。
 
+规则会从被检查文件的位置读取已安装的数据库包声明，只在该版本支持重新导出时提示修复。
+
 ## Examples
 
 ### Incorrect

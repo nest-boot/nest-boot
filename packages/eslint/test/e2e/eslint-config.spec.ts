@@ -339,6 +339,35 @@ export class Book {
     },
   );
 
+  it("preserves direct database imports with an older installed database package", async () => {
+    const database = join(fixtureDirectory, "node_modules/@nest-boot/database");
+    await mkdir(database, { recursive: true });
+    await writeFile(
+      join(database, "package.json"),
+      JSON.stringify({ name: "@nest-boot/database", version: "8.4.0" }),
+    );
+    const ruleId = "nest-boot/database-no-redundant-module-import";
+    const eslint = new ESLint({
+      cwd: fixtureDirectory,
+      overrideConfigFile: true,
+      fix: true,
+      overrideConfig: [
+        {
+          files: ["**/*.ts"],
+          languageOptions: { parser: tsParser },
+          plugins: { "nest-boot": nestBoot },
+          rules: { [ruleId]: "error" },
+        },
+      ],
+    });
+    const [result] = await eslint.lintText(
+      'import { Module } from "@nestjs/common"; import { DatabaseModule as DB } from "@nest-boot/database"; @Module({imports: [DB, DB.forFeature({})]}) class Feature {}',
+      { filePath: "feature.module.ts" },
+    );
+    expect(result.messages).toEqual([]);
+    expect(result.output).toBeUndefined();
+  });
+
   it("keeps database re-exports out of domain module APIs", async () => {
     const ruleId = "app-structure/no-database-module-reexport";
     const eslint = new ESLint({
@@ -354,6 +383,19 @@ export class Book {
     const domain = "src/app/issue/issue.module.ts";
     for (const [filePath, code, expected] of [
       [domain, source, 2],
+      [
+        domain,
+        source
+          .replace(
+            "@nest.Module",
+            "const first = [DB]; const shared = [...first]; @nest.Module",
+          )
+          .replace(
+            "DB, DB.forFeature({}), IssueService",
+            "...shared, IssueService",
+          ),
+        1,
+      ],
       [
         domain,
         source

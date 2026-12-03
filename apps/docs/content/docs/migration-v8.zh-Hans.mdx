@@ -20,6 +20,8 @@ Auth 与 QueueApi 自动注册实体，普通业务模块使用 `DatabaseModule.
 直接使用 MikroORM 时仍可显式注册导出的 `entities` 和 `workspaceEntities`。
 为避免自动发现可选实体，已移除 `User.members`，请通过 `WorkspaceMemberService` 查询成员关系。
 
+Feature 会重新导出 `DatabaseModule`，Nest 在编译测试模块时会校验此导出。原先使用 `overrideModule(DatabaseModule)` 替换整个模块的测试，应改为替换数据库提供者，例如 `overrideProvider(MikroORM).useValue(mockOrm)`。测试替身需要实现初始化和关闭时用到的连接方法。
+
 ## 升级依赖
 
 同时升级 Nest Boot 与 NestJS 包：
