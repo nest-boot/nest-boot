@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import {
   ConfigurableModuleBuilder as NestConfigurableModuleBuilder,
   type ConfigurableModuleBuilderOptions as NestConfigurableModuleBuilderOptions,
@@ -169,8 +171,7 @@ export class ConfigurableModuleBuilder<
     const registrationGuardToken = Symbol(
       "CONFIGURABLE_MODULE_REGISTRATION_GUARD",
     );
-    const registrationSeqToken = Symbol("CONFIGURABLE_MODULE_REGISTRATION_SEQ");
-    let registrationSeq = 0;
+    const registrationIdToken = Symbol("CONFIGURABLE_MODULE_REGISTRATION_ID");
     const methodName = this.methodKey;
     const asyncMethodName = `${methodName}Async`;
     const userTransform = this.userTransform;
@@ -189,10 +190,9 @@ export class ConfigurableModuleBuilder<
           throw new Error("Configurable module options token is uninitialized");
         }
 
-        registrationSeq += 1;
         const registrationIdProvider: Provider = {
-          provide: registrationSeqToken,
-          useValue: registrationSeq,
+          provide: registrationIdToken,
+          useValue: randomUUID(),
         };
 
         const isTargetGlobal = Boolean(
