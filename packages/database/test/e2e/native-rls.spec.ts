@@ -84,7 +84,7 @@ describe("native RLS with PGlite", () => {
       { id: 1, workspace: "one", value: "One" },
       { id: 2, workspace: "two", value: "Two" },
     ]);
-  }, 30_000);
+  });
 
   afterAll(async () => {
     if (orm) {

@@ -168,7 +168,7 @@ describeIfS3Configured("FileModule - e2e", () => {
     workspace = em.create(Workspace, { name: "Uploads" });
     await em.flush();
     await app.get(QueueManager).start(["server-upload", "file"]);
-  }, 60_000);
+  });
 
   afterAll(async () => {
     const { Contents } = await client.send(

@@ -137,7 +137,7 @@ describe("mixinTenant database behavior", () => {
     await orm.em.execute(
       `insert into mixin_tenant_no_fk (id, org_id, title) values ('${itemA}', '${tenantA}', 'OrgA1'), ('${itemB}', '${tenantB}', 'OrgB1')`,
     );
-  }, 15000);
+  });
 
   afterAll(async () => {
     await orm?.close();

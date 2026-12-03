@@ -110,7 +110,7 @@ describe('example native RLS migrations with PGlite', () => {
     }
     orm = await initialize();
     await orm.migrator.up();
-  }, 120_000);
+  });
 
   afterAll(async () => {
     try {

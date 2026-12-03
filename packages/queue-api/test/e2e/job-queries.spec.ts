@@ -143,7 +143,7 @@ describe("Job queries over HTTP with Redis and PostgreSQL", () => {
       }
       hiddenId = hidden.id;
     });
-  }, 30000);
+  });
   afterAll(async () => {
     await app?.close();
     await fixture?.close();

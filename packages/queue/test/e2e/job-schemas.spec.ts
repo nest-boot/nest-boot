@@ -118,7 +118,7 @@ describe("Redis job schema contracts", () => {
     await app.init();
     raw = new BullmqQueue("typed", fixture.options);
     await app.get(QueueManager).start();
-  }, 30000);
+  });
 
   afterAll(async () => {
     await app?.close();

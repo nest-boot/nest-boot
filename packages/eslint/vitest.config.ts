@@ -6,6 +6,7 @@ export default defineConfig({
     alias: [{ find: /^graphql$/, replacement: "graphql/index.js" }],
   },
   test: {
+    hookTimeout: 60_000,
     globals: true,
     root: "./",
     passWithNoTests: true,
@@ -36,7 +37,6 @@ export default defineConfig({
           include: ["test/integration/**/*.spec.ts"],
           setupFiles: ["./test/setup.ts"],
           testTimeout: 30000,
-          hookTimeout: 30000,
         },
       },
       {
@@ -45,7 +45,6 @@ export default defineConfig({
           include: ["test/e2e/**/*.spec.ts"],
           setupFiles: ["./test/setup.ts"],
           testTimeout: 60000,
-          hookTimeout: 30000,
         },
       },
     ],

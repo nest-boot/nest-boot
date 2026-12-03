@@ -210,7 +210,7 @@ describe("permission output after catalog removal", () => {
         systemKey,
       ])
       .flush();
-  }, 30000);
+  });
 
   afterAll(async () => {
     await app?.close();

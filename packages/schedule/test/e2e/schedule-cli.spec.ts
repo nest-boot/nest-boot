@@ -10,7 +10,7 @@ const children: ChildProcessWithoutNullStreams[] = [];
 
 beforeEach(async () => {
   fixture = await createRedisFixture();
-}, 20_000);
+});
 
 afterEach(async () => {
   for (const child of children.splice(0)) {

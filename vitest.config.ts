@@ -2,6 +2,7 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
+    hookTimeout: 60_000,
     passWithNoTests: true,
     coverage: {
       include: ["packages/*/src/**/*.ts", "packages/*/dist/**/*.js"],

@@ -64,7 +64,7 @@ describe("mixinSoftDelete database behavior", () => {
     await orm.em.execute(
       `insert into mixin_soft_delete_trash (id, name, deleted_at) values ('${activeId}', 'Active', null), ('${deletedId}', 'Deleted', now())`,
     );
-  }, 15000);
+  });
 
   afterAll(async () => {
     await orm?.close();
