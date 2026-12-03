@@ -1,5 +1,5 @@
-/** Internal symbol used by FileRedirectController to resolve verified redirects. */
-export const RESOLVE_FILE_DOWNLOAD_URL = Symbol("RESOLVE_FILE_DOWNLOAD_URL");
+/** Internal S3 GET signer used by temporary uploads and verified file links. */
+export const PRESIGN_FILE_GET = Symbol("PRESIGN_FILE_GET");
 
 export const MISSING_FILE_DOWNLOAD_SEGMENT = "404";
 

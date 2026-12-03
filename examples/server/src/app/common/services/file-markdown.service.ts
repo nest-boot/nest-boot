@@ -1,5 +1,9 @@
 import type { EntityManager } from '@mikro-orm/core';
-import { FileService, FileStorageService } from '@nest-boot/file';
+import {
+  FileLinkService,
+  FileService,
+  FileStorageService,
+} from '@nest-boot/file';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { remark } from 'remark';
 import remarkGfm from 'remark-gfm';
@@ -20,6 +24,7 @@ const imageTypes = new Set([
 export class FileMarkdownService {
   constructor(
     private readonly fileStorageService: FileStorageService,
+    private readonly fileLinkService: FileLinkService,
     private readonly fileService: FileService,
   ) {}
 
@@ -39,8 +44,8 @@ export class FileMarkdownService {
         replacements.set(
           url,
           file?.storageKey
-            ? this.fileStorageService.getFileDownloadUrl(file.storageKey)
-            : this.fileStorageService.missingFileDownloadUrl,
+            ? this.fileLinkService.getFileDownloadUrl(file.storageKey)
+            : this.fileLinkService.missingFileDownloadUrl,
         );
       }
       return replacements;
@@ -65,7 +70,7 @@ export class FileMarkdownService {
                 url,
                 file?.storageKey
                   ? await this.fileService.signUrl(workspaceId, file)
-                  : this.fileStorageService.missingFileDownloadUrl,
+                  : this.fileLinkService.missingFileDownloadUrl,
               ] as const,
           ),
         ),
@@ -80,12 +85,12 @@ export class FileMarkdownService {
   ) {
     const references = new Map<string, { id: string; key?: string }>();
     for (const url of urls) {
-      if (url === this.fileStorageService.missingFileDownloadUrl) {
+      if (url === this.fileLinkService.missingFileDownloadUrl) {
         continue;
       }
       // Previously stored Markdown used file:<uuid>. The next edit normalizes it.
       const legacy = url.startsWith('file:');
-      const key = this.fileStorageService.parseFileDownloadUrl(url);
+      const key = this.fileLinkService.parseFileDownloadUrl(url);
       if (!legacy && !(key && this.isManagedUrl(url, key))) {
         if (em && (await this.fileStorageService.isTemporaryFile(url))) {
           throw new BadRequestException(
@@ -128,7 +133,7 @@ export class FileMarkdownService {
     if (url.startsWith('/')) {
       return true;
     }
-    const canonical = this.fileStorageService.getFileDownloadUrl(key);
+    const canonical = this.fileLinkService.getFileDownloadUrl(key);
     const origin = process.env.APP_URL ?? 'http://localhost:3000';
     return URL.parse(url)?.origin === URL.parse(canonical, origin)?.origin;
   }

@@ -1,4 +1,4 @@
-/** Options for {@link FileStorageService.createFileDownloadUrl}. */
+/** Options for {@link FileLinkService.createFileDownloadUrl}. */
 export interface FileDownloadUrlOptions {
   /** Identity for which the caller authorized the download (written to JWT `sub`). */
   subject: string;

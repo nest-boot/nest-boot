@@ -22,7 +22,7 @@ import {
 import { FileStatus } from "../../enums/file-status.enum.js";
 import type { FileReferenceOwner } from "../../interfaces/file-reference-owner.interface.js";
 import { FileImportService } from "../../services/file-import.service.js";
-import { FileStorageService } from "../../services/file-storage.service.js";
+import { FileLinkService } from "../../services/file-link.service.js";
 import type { CreateFileInput } from "../dtos/create-file.input.js";
 import { FileConnection } from "../dtos/file.connection.js";
 import type { UpdateFileInput } from "../dtos/update-file.input.js";
@@ -37,7 +37,7 @@ export class FileService {
   constructor(
     private readonly em: EntityManager,
     private readonly authContext: AuthContext,
-    private readonly fileStorageService: FileStorageService,
+    private readonly fileLinkService: FileLinkService,
     private readonly fileImportService: FileImportService,
   ) {}
 
@@ -142,7 +142,7 @@ export class FileService {
     if (!subject) {
       throw new UnauthorizedException();
     }
-    const url = await this.fileStorageService.createFileDownloadUrl(
+    const url = await this.fileLinkService.createFileDownloadUrl(
       file.storageKey,
       {
         subject,

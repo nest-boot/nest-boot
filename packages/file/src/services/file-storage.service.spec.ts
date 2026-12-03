@@ -14,13 +14,7 @@ import {
 import { createPresignedPost } from "@aws-sdk/s3-presigned-post";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import type { JwtService } from "@nest-boot/jwt";
-import {
-  BadRequestException,
-  NotFoundException,
-  RequestMethod,
-  UnauthorizedException,
-} from "@nestjs/common";
-import { ApplicationConfig } from "@nestjs/core";
+import { BadRequestException } from "@nestjs/common";
 
 import { DEFAULT_FILE_UPLOAD_LIMITS } from "../file-upload-limits.constants.js";
 import type { FileModuleOptions } from "../interfaces/file-module-options.interface.js";
@@ -29,10 +23,10 @@ import type { UploadFileOptions } from "../interfaces/upload-file-options.interf
 import {
   DELETE_FILE_OBJECT,
   PREPARE_FILE_UPLOAD,
-  RESOLVE_FILE_DOWNLOAD_URL,
 } from "../storage.constants.js";
 import type { FileData } from "../types/file-data.type.js";
 import { fetchExternalFile } from "../utils/fetch-external-file.util.js";
+import { FileLinkService } from "./file-link.service.js";
 import { FileStorageService } from "./file-storage.service.js";
 vi.mock("@aws-sdk/s3-presigned-post", () => ({
   createPresignedPost: vi.fn(),
@@ -143,20 +137,17 @@ describe("FileStorageService", () => {
         key: "files/2026/01/31/file.txt",
       }),
     } as unknown as JwtService;
-    const storage = new FileStorageService(
-      {
-        s3: {
-          bucket: "uploads",
-          bucketEndpoint: true,
-          endpointUrl: "https://uploads.public.example.com/assets/",
-          internalBucketEndpoint: true,
-          internalEndpointUrl: "https://uploads.internal.example.com/storage/",
-          region: "us-east-1",
-        },
+    const storage = new FileStorageService({
+      s3: {
+        bucket: "uploads",
+        bucketEndpoint: true,
+        endpointUrl: "https://uploads.public.example.com/assets/",
+        internalBucketEndpoint: true,
+        internalEndpointUrl: "https://uploads.internal.example.com/storage/",
+        region: "us-east-1",
       },
-      undefined,
-      jwt,
-    );
+    });
+    const links = new FileLinkService(storage, undefined, undefined, jwt);
     const { internalClient } = storageClients(storage);
     const send = vi.fn((command: unknown) =>
       Promise.resolve(
@@ -175,10 +166,7 @@ describe("FileStorageService", () => {
       contentType: "text/plain",
     });
     await storage[DELETE_FILE_OBJECT](key);
-    await storage[RESOLVE_FILE_DOWNLOAD_URL](
-      "files/2026/01/31/file.txt",
-      "jwt-token",
-    );
+    await links.resolveRedirectUrl("files/2026/01/31/file.txt", "jwt-token");
     const uploadTarget = await storage.createTemporaryFileUploadUrl({
       name: "photo.png",
       fileSize: 64,
@@ -1041,211 +1029,7 @@ describe("FileStorageService", () => {
     });
   });
 
-  describe("signed file download links", () => {
-    it("signs, parses, and exchanges download URLs while honoring global prefix exclusions", async () => {
-      getSignedUrlMock.mockResolvedValueOnce(
-        "https://s3.example.com/signed-get",
-      );
-      const config = new ApplicationConfig();
-      config.setGlobalPrefix("api");
-      config.setGlobalPrefixOptions({
-        exclude: [
-          {
-            path: "/files/*key",
-            pathRegex: /^\/files\/.+$/,
-            requestMethod: RequestMethod.POST,
-          },
-          {
-            path: "/files/*key",
-            pathRegex: /^\/files\/.+$/,
-            requestMethod: RequestMethod.GET,
-          },
-        ],
-      });
-      const exp = Math.floor(Date.now() / 1000) + 90;
-      const jwt = {
-        sign: vi.fn<JwtService["sign"]>().mockResolvedValue("jwt-token"),
-        verify: vi.fn<JwtService["verify"]>().mockResolvedValue({
-          bucket: "uploads",
-          rootPath: "tenant",
-          key: "files/2026/01/31/report.pdf",
-          exp,
-        }),
-      } as unknown as JwtService;
-      const storage = new FileStorageService(
-        {
-          s3: { bucket: "uploads", rootPath: "tenant" },
-          redirect: {
-            baseURL: "https://downloads.example.com/gateway/",
-            resolveContentType: (key) =>
-              key.endsWith(".pdf") ? "application/pdf" : null,
-          },
-        },
-        config,
-        jwt,
-      );
-
-      const url = await storage.createFileDownloadUrl(
-        "files/2026/01/31/report.pdf",
-        { subject: "user:1", expiresIn: 180 },
-      );
-      expect(url).toBe(
-        "https://downloads.example.com/gateway/files/files/2026/01/31/report.pdf?token=jwt-token",
-      );
-      expect(storage.parseFileDownloadUrl(url)).toBe(
-        "files/2026/01/31/report.pdf",
-      );
-      expect(
-        storage.parseFileDownloadUrl(
-          "/files/files/2026/01/31/report.pdf?token=jwt-token",
-        ),
-      ).toBe("files/2026/01/31/report.pdf");
-      expect(
-        storage.parseFileDownloadUrl(
-          "https://downloads.example.com/files/files/2026/01/31/report.pdf",
-        ),
-      ).toBeUndefined();
-      expect(
-        storage.parseFileDownloadUrl("/api/files/files/2026/01/31/report.pdf"),
-      ).toBeUndefined();
-      expect(
-        storage.parseFileDownloadUrl(
-          "https://other.example.com/files/files/2026/01/31/report.pdf",
-        ),
-      ).toBeUndefined();
-      expect(
-        storage.parseFileDownloadUrl("//evil.example.com/files/a.pdf"),
-      ).toBeUndefined();
-      expect(
-        storage.parseFileDownloadUrl("ftp://downloads.example.com/files/a.pdf"),
-      ).toBeUndefined();
-      expect(storage.parseFileDownloadUrl("not a url")).toBeUndefined();
-      expect(storage.parseFileDownloadUrl("/files/%E0%A4%A")).toBeUndefined();
-      expect(storage.parseFileDownloadUrl("/files/a%5Cb.pdf")).toBeUndefined();
-
-      await expect(
-        storage[RESOLVE_FILE_DOWNLOAD_URL](
-          "files/2026/01/31/report.pdf",
-          "jwt-token",
-        ),
-      ).resolves.toBe("https://s3.example.com/signed-get");
-      const downloadGetCommand = getSignedUrlMock.mock.calls[0]?.[1];
-      expect(downloadGetCommand).toBeInstanceOf(GetObjectCommand);
-      expect(downloadGetCommand?.input).toEqual({
-        Bucket: "uploads",
-        Key: "tenant/files/2026/01/31/report.pdf",
-        ResponseCacheControl: "no-store",
-        ResponseContentType: "application/pdf",
-      });
-    });
-
-    it("rejects disabled, malformed, expired, and disallowed download operations", async () => {
-      const disabled = new FileStorageService({
-        s3: { bucket: "uploads" },
-        redirect: { enabled: false },
-      });
-      expect(disabled.parseFileDownloadUrl("/files/a.txt")).toBeUndefined();
-      await expect(
-        disabled.createFileDownloadUrl("a.txt", { subject: "user:1" }),
-      ).rejects.toThrow("Storage downloads are disabled");
-      await expect(
-        disabled[RESOLVE_FILE_DOWNLOAD_URL]("a.txt", "token"),
-      ).rejects.toThrow(NotFoundException);
-
-      const withoutJwt = new FileStorageService({ s3: { bucket: "uploads" } });
-      await expect(
-        withoutJwt.createFileDownloadUrl("a.txt", { subject: "user:1" }),
-      ).rejects.toThrow("Storage download links require JwtModule");
-
-      const verify = vi.fn<JwtService["verify"]>();
-      const jwt = {
-        sign: vi.fn<JwtService["sign"]>(),
-        verify,
-      } as unknown as JwtService;
-      const storage = new FileStorageService(
-        {
-          s3: { bucket: "uploads" },
-          redirect: {
-            resolveContentType: (key) =>
-              key.endsWith(".png") ? "image/png" : null,
-          },
-        },
-        undefined,
-        jwt,
-      );
-
-      await expect(
-        storage.createFileDownloadUrl("a.png", { subject: "   " }),
-      ).rejects.toThrow(BadRequestException);
-      await expect(
-        storage.createFileDownloadUrl("a.png", {
-          subject: "user:1",
-          expiresIn: 0,
-        }),
-      ).rejects.toThrow(BadRequestException);
-      await expect(
-        storage.createFileDownloadUrl("", { subject: "user:1" }),
-      ).rejects.toThrow(BadRequestException);
-      await expect(
-        storage.createFileDownloadUrl("blocked.txt", { subject: "user:1" }),
-      ).rejects.toThrow(BadRequestException);
-
-      await expect(
-        storage[RESOLVE_FILE_DOWNLOAD_URL]("a.png", undefined),
-      ).rejects.toThrow(UnauthorizedException);
-      await expect(
-        storage[RESOLVE_FILE_DOWNLOAD_URL]("a\\b.png", "token"),
-      ).rejects.toThrow(UnauthorizedException);
-
-      verify.mockResolvedValueOnce({ bucket: "uploads", key: "a.png" });
-      await expect(
-        storage[RESOLVE_FILE_DOWNLOAD_URL]("a.png", "token"),
-      ).rejects.toThrow(UnauthorizedException);
-
-      verify.mockResolvedValueOnce({
-        bucket: "uploads",
-        key: "a.png",
-        exp: Math.floor(Date.now() / 1000) - 1,
-      });
-      await expect(
-        storage[RESOLVE_FILE_DOWNLOAD_URL]("a.png", "token"),
-      ).rejects.toThrow(UnauthorizedException);
-
-      verify.mockResolvedValueOnce({
-        bucket: "uploads",
-        key: "blocked.txt",
-        exp: Math.floor(Date.now() / 1000) + 60,
-      });
-      await expect(
-        storage[RESOLVE_FILE_DOWNLOAD_URL]("blocked.txt", "token"),
-      ).rejects.toThrow(UnauthorizedException);
-
-      // Forces attachment ResponseContentDisposition for active/non-previewable MIME types
-      getSignedUrlMock.mockResolvedValueOnce(
-        "https://s3.example.com/signed-svg",
-      );
-      const svgStorage = new FileStorageService(
-        { s3: { bucket: "uploads" } },
-        undefined,
-        jwt,
-      );
-      verify.mockResolvedValueOnce({
-        bucket: "uploads",
-        key: "vector.svg",
-        exp: Math.floor(Date.now() / 1000) + 60,
-      });
-      await expect(
-        svgStorage[RESOLVE_FILE_DOWNLOAD_URL]("vector.svg", "token"),
-      ).resolves.toBe("https://s3.example.com/signed-svg");
-      expect(getSignedUrlMock.mock.calls.at(-1)?.[1]?.input).toMatchObject({
-        Key: "vector.svg",
-        ResponseCacheControl: "no-store",
-        ResponseContentDisposition: "attachment",
-      });
-    });
-  });
-
-  it("validates storage, upload, and download options in constructor", async () => {
+  it("validates storage and upload options in constructor", async () => {
     expect(() => new FileStorageService({})).toThrow(
       "Storage bucket is required",
     );
@@ -1305,27 +1089,6 @@ describe("FileStorageService", () => {
           },
         }),
     ).toThrow("Storage upload limit mimeTypes must not use negation");
-    expect(
-      () =>
-        new FileStorageService({
-          s3: { bucket: "test-bucket" },
-          redirect: { baseURL: "ftp://files.example.com" },
-        }),
-    ).toThrow("File redirect baseURL must use HTTP or HTTPS");
-    expect(
-      () =>
-        new FileStorageService({
-          s3: { bucket: "test-bucket" },
-          redirect: { baseURL: "https://files.example.com/prefix?bad=1" },
-        }),
-    ).toThrow("File redirect baseURL must not include query or hash");
-    expect(
-      () =>
-        new FileStorageService({
-          s3: { bucket: "test-bucket" },
-          redirect: { expiresIn: 604_801 },
-        }),
-    ).toThrow("File redirect expiresIn must be between 1 and 604800 seconds");
     expect(
       () =>
         new FileStorageService({

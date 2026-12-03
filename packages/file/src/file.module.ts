@@ -20,6 +20,7 @@ import { FileQueue } from "./queues/file.queue.js";
 import { TemporaryFileUploadResolver } from "./resolvers/temporary-file-upload.resolver.js";
 import { FileRetentionScheduler } from "./schedulers/file-retention.scheduler.js";
 import { FileImportService } from "./services/file-import.service.js";
+import { FileLinkService } from "./services/file-link.service.js";
 import { FileStorageService } from "./services/file-storage.service.js";
 import { ManagedFileService } from "./services/managed-file.service.js";
 import { FILE_REFERENCE_OWNERS } from "./storage.constants.js";
@@ -78,6 +79,7 @@ const redirectController = createDynamicController(FileRedirectController, {
   controllers: [redirectController.controller],
   providers: [
     FileStorageService,
+    FileLinkService,
     ManagedFileService,
     FileRetentionScheduler,
     FileQueue,
@@ -102,7 +104,12 @@ const redirectController = createDynamicController(FileRedirectController, {
     temporaryUploadResolver.provider,
     redirectController.provider,
   ],
-  exports: [FileStorageService, ManagedFileService, FileService],
+  exports: [
+    FileLinkService,
+    FileStorageService,
+    ManagedFileService,
+    FileService,
+  ],
 })
 export class FileModule extends ConfigurableModuleClass {
   /**

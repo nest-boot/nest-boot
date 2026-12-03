@@ -19,7 +19,7 @@ import { APP_GUARD, Reflector } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 import type { Observable } from "rxjs";
 
-import { FileModule, FileStorageService } from "../../src/index.js";
+import { FileLinkService, FileModule } from "../../src/index.js";
 
 vi.mock("@aws-sdk/s3-request-presigner", () => ({ getSignedUrl: vi.fn() }));
 const getSignedUrlMock = vi.mocked(getSignedUrl);
@@ -100,7 +100,7 @@ it("keeps storage usable and returns 404 when the app has no JwtModule", async (
     expect(response.status).toBe(404);
     await expect(
       app
-        .get(FileStorageService)
+        .get(FileLinkService)
         .createFileDownloadUrl("files/file.txt", { subject: "user:42" }),
     ).rejects.toThrow("Storage download links require JwtModule");
   } finally {
@@ -177,7 +177,7 @@ it.each([
       await expect(response.json()).resolves.toEqual({ custom: true });
       await expect(
         app
-          .get(FileStorageService)
+          .get(FileLinkService)
           .createFileDownloadUrl("files/file.txt", { subject: "user:42" }),
       ).rejects.toThrow(expectedError);
     } finally {
@@ -265,7 +265,7 @@ it.each([
     }).compile();
     const app = module.createNestApplication();
     try {
-      const storage = app.get(FileStorageService);
+      const links = app.get(FileLinkService);
       app.enableVersioning({
         type: VersioningType.URI,
         defaultVersion: "1",
@@ -281,12 +281,12 @@ it.each([
       const protectedPath = `${prefix ? `/${prefix}` : ""}/v1/protected`;
       expect((await fetch(`${baseAppUrl}${protectedPath}`)).status).toBe(401);
 
-      const link = await storage.createFileDownloadUrl(key, {
+      const link = await links.createFileDownloadUrl(key, {
         subject: "user:42",
       });
       const effectivePrefix = prefix && !excluded ? `/${prefix}` : "";
       const missingPath = `${effectivePrefix}/${route}/404`;
-      expect(storage.missingFileDownloadUrl).toBe(
+      expect(links.missingFileDownloadUrl).toBe(
         `${registration === "direct" ? "" : options.redirect.baseURL}${missingPath}`,
       );
       const missing = await fetch(new URL(missingPath, baseAppUrl), {
@@ -301,19 +301,19 @@ it.each([
       expect(link).toBe(
         `${registration === "direct" ? "" : options.redirect.baseURL}${path}?token=signed-token`,
       );
-      expect(storage.parseFileDownloadUrl(link)).toBe(key);
-      expect(storage.parseFileDownloadUrl(`${path}?token=signed-token`)).toBe(
+      expect(links.parseFileDownloadUrl(link)).toBe(key);
+      expect(links.parseFileDownloadUrl(`${path}?token=signed-token`)).toBe(
         key,
       );
       if (registration === "direct") {
         expect(
-          storage.parseFileDownloadUrl(
+          links.parseFileDownloadUrl(
             `https://api.example.com${path}?token=signed-token`,
           ),
         ).toBe(key);
       } else {
         expect(
-          storage.parseFileDownloadUrl(
+          links.parseFileDownloadUrl(
             `https://other.example.com${path}?token=signed-token`,
           ),
         ).toBeUndefined();
@@ -338,7 +338,7 @@ it.each([
         );
         expect((await fetch(defaultRoute)).status).toBe(404);
         expect(
-          storage.parseFileDownloadUrl(defaultRoute.pathname),
+          links.parseFileDownloadUrl(defaultRoute.pathname),
         ).toBeUndefined();
       }
       if (excluded) {
@@ -397,7 +397,7 @@ it.each([
 
       expect(getSignedUrlMock).toHaveBeenCalledTimes(1);
       if (registration === "direct") {
-        const signed404 = await storage.createFileDownloadUrl("404", {
+        const signed404 = await links.createFileDownloadUrl("404", {
           subject: "user:42",
         });
         jwt.verify.mockResolvedValueOnce({
@@ -411,13 +411,13 @@ it.each([
         ).toBe(302);
       }
       await expect(
-        storage.createFileDownloadUrl("nested/../private.png", {
+        links.createFileDownloadUrl("nested/../private.png", {
           subject: "user:42",
         }),
       ).rejects.toThrow("Invalid storage download key");
       if (registration !== "direct") {
         await expect(
-          storage.createFileDownloadUrl("nested/unsupported.txt", {
+          links.createFileDownloadUrl("nested/unsupported.txt", {
             subject: "user:42",
           }),
         ).rejects.toThrow("Invalid storage download key");

@@ -1,6 +1,7 @@
 import type { EntityManager } from '@mikro-orm/core';
 import {
   type File,
+  FileLinkService,
   type FileService,
   FileStorageService,
 } from '@nest-boot/file';
@@ -10,21 +11,21 @@ import { FileMarkdownService } from './file-markdown.service.js';
 
 const config = new ApplicationConfig();
 config.setGlobalPrefix('api');
-const storage = new FileStorageService(
-  { s3: { bucket: 'test', region: 'us-east-1' } },
-  config,
-);
+const storage = new FileStorageService({
+  s3: { bucket: 'test', region: 'us-east-1' },
+});
 const workspaceId = '101';
+const storageKey = 'files/2026/11/26/6636648d-0c03-405c-aca4-bdef0dd88af9.png';
 const file = {
   id: '6636648d-0c03-405c-aca4-bdef0dd88af9',
-  storageKey: 'files/2026/11/26/6636648d-0c03-405c-aca4-bdef0dd88af9.png',
+  storageKey,
   mimeType: 'image/png',
 } as File;
 const temporaryKey = 'tmp/6636648d-0c03-405c-aca4-bdef0dd88af9.png';
 const resourceUrl = `https://storage.example.test/bucket/${temporaryKey}?response-content-type=image%2Fpng`;
-const downloadUrl = `/api/files/${file.storageKey}?token=test`;
+const downloadUrl = `/api/files/${storageKey}?token=test`;
 const signedUrl = `${downloadUrl}#file=${file.id}`;
-const reference = `/api/files/${file.storageKey}`;
+const reference = `/api/files/${storageKey}`;
 const em = {} as EntityManager;
 const files = {
   findAttachments: vi.fn<FileService['findAttachments']>(),
@@ -32,6 +33,7 @@ const files = {
 };
 const service = new FileMarkdownService(
   storage,
+  new FileLinkService(storage, undefined, config),
   files as unknown as FileService,
 );
 

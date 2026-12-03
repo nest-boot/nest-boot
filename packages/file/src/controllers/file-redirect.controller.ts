@@ -10,11 +10,8 @@ import {
 } from "@nestjs/common";
 import { HttpAdapterHost } from "@nestjs/core";
 
-import { FileStorageService } from "../services/file-storage.service.js";
-import {
-  MISSING_FILE_DOWNLOAD_SEGMENT,
-  RESOLVE_FILE_DOWNLOAD_URL,
-} from "../storage.constants.js";
+import { FileLinkService } from "../services/file-link.service.js";
+import { MISSING_FILE_DOWNLOAD_SEGMENT } from "../storage.constants.js";
 import { DEFAULT_FILE_PATH } from "../utils/resolve-download-path.util.js";
 
 /** Validates storage download requests and redirects to S3. */
@@ -25,11 +22,11 @@ import { DEFAULT_FILE_PATH } from "../utils/resolve-download-path.util.js";
 export class FileRedirectController {
   /**
    * Creates a FileRedirectController instance.
-   * @param fileStorageService - Storage service that verifies tokens and signs S3 redirects.
+   * @param fileLinkService - Service that verifies file links and resolves the redirect target.
    * @param httpAdapterHost - HTTP adapter for empty responses and redirects.
    */
   constructor(
-    private readonly fileStorageService: FileStorageService,
+    private readonly fileLinkService: FileLinkService,
     private readonly httpAdapterHost: HttpAdapterHost,
   ) {}
 
@@ -55,10 +52,7 @@ export class FileRedirectController {
       return;
     }
 
-    const url = await this.fileStorageService[RESOLVE_FILE_DOWNLOAD_URL](
-      path,
-      token,
-    );
+    const url = await this.fileLinkService.resolveRedirectUrl(path, token);
     httpAdapter.redirect(response, HttpStatus.FOUND, url);
   }
 }

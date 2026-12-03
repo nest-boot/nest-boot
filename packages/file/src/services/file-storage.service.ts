@@ -18,16 +18,13 @@ import {
   BadRequestException,
   Inject,
   Injectable,
-  NotFoundException,
   Optional,
-  RequestMethod,
-  UnauthorizedException,
 } from "@nestjs/common";
-import { ApplicationConfig } from "@nestjs/core";
 import picomatch from "picomatch";
 import { v7 as uuidv7 } from "uuid";
 
 import {
+  DEFAULT_FILE_URL_EXPIRES_IN,
   isSafeInlinePreviewMimeType,
   STORAGE_TOKEN_META_KEY,
   TEMPORARY_DIRECTORY,
@@ -37,18 +34,14 @@ import { MODULE_OPTIONS_TOKEN } from "../file.module-definition.js";
 import { DEFAULT_FILE_UPLOAD_LIMITS } from "../file-upload-limits.constants.js";
 import type { TemporaryFileUploadInput } from "../inputs/temporary-file-upload.input.js";
 import type { CompiledSsrfPolicy } from "../interfaces/compiled-ssrf-policy.interface.js";
-import type { FileDownloadUrlOptions } from "../interfaces/file-download-url-options.interface.js";
-import type { FileJwtService } from "../interfaces/file-jwt-service.interface.js";
 import type { FileModuleOptions } from "../interfaces/file-module-options.interface.js";
-import type { FileRedirectOptions } from "../interfaces/file-redirect-options.interface.js";
 import type { FileUploadLimit } from "../interfaces/file-upload-limit.interface.js";
 import type { UploadFileFromUrlOptions } from "../interfaces/upload-file-from-url-options.interface.js";
 import type { UploadFileOptions } from "../interfaces/upload-file-options.interface.js";
 import {
   DELETE_FILE_OBJECT,
-  MISSING_FILE_DOWNLOAD_SEGMENT,
   PREPARE_FILE_UPLOAD,
-  RESOLVE_FILE_DOWNLOAD_URL,
+  PRESIGN_FILE_GET,
 } from "../storage.constants.js";
 import type { FileData } from "../types/file-data.type.js";
 import { asError } from "../utils/as-error.util.js";
@@ -74,23 +67,14 @@ import { normalizeExplicitExtension } from "../utils/normalize-explicit-extensio
 import { normalizeMimeType } from "../utils/normalize-mime-type.util.js";
 import { normalizeStoragePath } from "../utils/normalize-storage-path.util.js";
 import { raceWithAbortSignal } from "../utils/race-with-abort-signal.util.js";
-import { resolveDownloadPath } from "../utils/resolve-download-path.util.js";
 import { resolveExternalContentType } from "../utils/resolve-external-content-type.util.js";
 import { resolveExternalExtension } from "../utils/resolve-external-extension.util.js";
-import { OPTIONAL_JWT_SERVICE_TOKEN } from "../utils/resolve-optional-jwt-service-token.util.js";
 import { resolveS3PrefixBaseUrl } from "../utils/resolve-s-3-prefix-base-url.util.js";
 import { resolveSafeContentDisposition } from "../utils/resolve-safe-content-disposition.util.js";
 import { resolveUploadExtension } from "../utils/resolve-upload-extension.util.js";
 import { stripInternalUploadMetadata } from "../utils/strip-internal-upload-metadata.util.js";
 import { tokensEqual } from "../utils/tokens-equal.util.js";
 import { uploadBody } from "../utils/upload-body.util.js";
-
-const DOWNLOAD_JWT_SCOPE = {
-  type: "file-download+jwt",
-  audience: "file-download",
-} as const;
-
-const DEFAULT_EXPIRES_IN = 24 * 60 * 60;
 
 const DEFAULT_EXTERNAL_MAX_FILE_SIZE = 100 * 1024 * 1024;
 
@@ -123,7 +107,7 @@ interface MatchedTemporarySource {
 /**
  * Unified S3-compatible object storage service enforcing a fixed `tmp/` and
  * `files/YYYY/MM/DD/` layout, zero-bandwidth temporary URL promotion, SSRF-safe
- * external URL uploading, and JWT-signed downloads.
+ * and external URL imports.
  */
 @Injectable()
 export class FileStorageService {
@@ -132,11 +116,6 @@ export class FileStorageService {
 
   private readonly client: S3Client;
   private readonly clientBucket: string;
-  private readonly downloadBasePath: string;
-  private readonly downloadExpiresIn: number;
-  private readonly redirectOptions: FileRedirectOptions;
-  private readonly downloadOrigin: string;
-  private readonly downloadPath: string;
   private readonly endpointUrl?: string;
   private readonly internalClient: S3Client;
   private readonly internalClientBucket: string;
@@ -148,19 +127,12 @@ export class FileStorageService {
 
   /**
    * Creates a FileStorageService instance.
-   * @param options - Storage, upload, and download configuration options.
-   * @param applicationConfig - Optional Nest application configuration for global route prefixes.
-   * @param jwt - Optional JWT service used to sign and verify file download tokens.
+   * @param options - S3 and upload configuration options.
    */
   constructor(
     @Optional()
     @Inject(MODULE_OPTIONS_TOKEN)
     options?: FileModuleOptions,
-    @Optional()
-    private readonly applicationConfig?: ApplicationConfig,
-    @Optional()
-    @Inject(OPTIONAL_JWT_SERVICE_TOKEN)
-    private readonly jwt?: FileJwtService,
   ) {
     const s3 = loadS3OptionsFromEnv(options?.s3);
     if (!s3.bucket?.trim()) {
@@ -218,7 +190,7 @@ export class FileStorageService {
           );
 
     const upload = options?.upload;
-    this.uploadExpiresIn = upload?.expiresIn ?? DEFAULT_EXPIRES_IN;
+    this.uploadExpiresIn = upload?.expiresIn ?? DEFAULT_FILE_URL_EXPIRES_IN;
     if (!isValidLifetimeSeconds(this.uploadExpiresIn)) {
       throw new Error(
         "Storage upload expiry must be between 1 and 604800 seconds",
@@ -269,29 +241,6 @@ export class FileStorageService {
       },
     );
     this.ssrfPolicy = compileSsrfPolicy(upload?.ssrf);
-
-    const redirect = options?.redirect;
-    this.redirectOptions =
-      redirect?.enabled === false ? { enabled: false } : (redirect ?? {});
-    this.downloadPath = resolveDownloadPath(this.redirectOptions.path);
-    const base = this.redirectOptions.baseURL
-      ? new URL(this.redirectOptions.baseURL)
-      : undefined;
-    if (base && base.protocol !== "http:" && base.protocol !== "https:") {
-      throw new Error("File redirect baseURL must use HTTP or HTTPS");
-    }
-    if (base && (base.search || base.hash)) {
-      throw new Error("File redirect baseURL must not include query or hash");
-    }
-    this.downloadOrigin = base?.origin ?? "";
-    this.downloadBasePath = base ? base.pathname.replace(/\/+$/, "") : "";
-    this.downloadExpiresIn =
-      this.redirectOptions.expiresIn ?? DEFAULT_EXPIRES_IN;
-    if (!isValidLifetimeSeconds(this.downloadExpiresIn)) {
-      throw new Error(
-        "File redirect expiresIn must be between 1 and 604800 seconds",
-      );
-    }
   }
 
   /** Releases resources held by the AWS SDK clients. */
@@ -352,7 +301,7 @@ export class FileStorageService {
     const key = `${TEMPORARY_DIRECTORY}/${uuidv7()}${extension}`;
     const inlinePreview = isSafeInlinePreviewMimeType(normalizedMimeType);
     const contentDisposition = inlinePreview ? "inline" : "attachment";
-    const resourceUrl = await this.presignGetObject(key, {
+    const resourceUrl = await this[PRESIGN_FILE_GET](key, {
       expiresIn: this.uploadExpiresIn,
       ResponseCacheControl: "no-store",
       ResponseContentDisposition: contentDisposition,
@@ -547,7 +496,7 @@ export class FileStorageService {
       const key = `${TEMPORARY_DIRECTORY}/${uuidv7()}.${extension}`;
       abortSignal.throwIfAborted();
       const resourceUrl = resumable
-        ? await this.presignGetObject(key, {
+        ? await this[PRESIGN_FILE_GET](key, {
             expiresIn: this.uploadExpiresIn,
             ResponseCacheControl: "no-store",
             ResponseContentType: contentType,
@@ -594,155 +543,6 @@ export class FileStorageService {
 
     await this.writeObject(key, data, contentType, writeOptions);
     return key;
-  }
-
-  /**
-   * Creates an application JWT download link for a file the caller has already authorized.
-   * @param key - Canonical object path relative to the storage root.
-   * @param options - Authorized subject identity and optional per-link expiry override.
-   * @returns Application download URL pointing to the file redirect controller.
-   */
-  async createFileDownloadUrl(
-    key: string,
-    options: FileDownloadUrlOptions,
-  ): Promise<string> {
-    if (this.redirectOptions.enabled === false) {
-      throw new Error("Storage downloads are disabled");
-    }
-    if (!this.jwt) {
-      throw new Error("Storage download links require JwtModule");
-    }
-    if (typeof options.subject !== "string" || !options.subject.trim()) {
-      throw new BadRequestException("Storage download subject is required");
-    }
-
-    const expiresIn = options.expiresIn ?? this.downloadExpiresIn;
-    if (!isValidLifetimeSeconds(expiresIn)) {
-      throw new BadRequestException(
-        "Storage download expiry must be between 1 and 604800 seconds",
-      );
-    }
-    const url = this.getFileDownloadUrl(key);
-    if (this.redirectOptions.resolveContentType?.(key) === null) {
-      throw new BadRequestException("Invalid storage download key");
-    }
-
-    const token = await this.jwt.sign(
-      {
-        bucket: this.bucket,
-        ...(this.rootPath ? { rootPath: this.rootPath } : {}),
-        key,
-      },
-      {
-        ...DOWNLOAD_JWT_SCOPE,
-        subject: options.subject,
-        expiresIn,
-      },
-    );
-    const query = new URLSearchParams({ token });
-    return `${url}?${query.toString()}`;
-  }
-
-  /**
-   * Formats a stable link to the file redirect controller without an access token.
-   * @param key - Canonical object key relative to the storage root.
-   * @returns The configured download address for storing a file reference.
-   */
-  getFileDownloadUrl(key: string): string {
-    if (!this.isObjectKey(key)) {
-      throw new BadRequestException("Invalid storage download key");
-    }
-    return `${this.downloadOrigin}${this.downloadRoutePrefix()}${encodeStoragePath(key)}`;
-  }
-
-  /**
-   * @returns Unsigned download URL that responds with an empty HTTP 404.
-   */
-  get missingFileDownloadUrl(): string {
-    return this.getFileDownloadUrl(MISSING_FILE_DOWNLOAD_SEGMENT);
-  }
-
-  /**
-   * Extracts the canonical storage-relative key from an application file download URL.
-   * @param url - An absolute HTTP(S) or root-relative download link.
-   * @returns Decoded storage key when the link matches the download route, otherwise `undefined`.
-   */
-  parseFileDownloadUrl(url: string): string | undefined {
-    if (this.redirectOptions.enabled === false) {
-      return undefined;
-    }
-    const pathname = this.extractDownloadPathname(url);
-    if (!pathname) {
-      return undefined;
-    }
-    const publicRoute = this.downloadRoutePrefix();
-    const appRoute = this.appDownloadRoutePrefix();
-    const matchedRoute = pathname.startsWith(publicRoute)
-      ? publicRoute
-      : url.startsWith("/") &&
-          !url.startsWith("//") &&
-          pathname.startsWith(appRoute)
-        ? appRoute
-        : undefined;
-    if (!matchedRoute) {
-      return undefined;
-    }
-
-    try {
-      const key = decodeURIComponent(pathname.slice(matchedRoute.length));
-      return this.isObjectKey(key) ? key : undefined;
-    } catch {
-      return undefined;
-    }
-  }
-
-  /**
-   * Exchanges a verified download token for an S3 presigned URL with the matching deadline.
-   * @param key - Object path requested by the client.
-   * @param token - Download token from the query string.
-   * @returns S3 presigned GET URL with the remaining token lifetime.
-   * @internal
-   */
-  async [RESOLVE_FILE_DOWNLOAD_URL](
-    key: string,
-    token: unknown,
-  ): Promise<string> {
-    if (this.redirectOptions.enabled === false || !this.jwt) {
-      throw new NotFoundException();
-    }
-    if (typeof token !== "string" || !this.isObjectKey(key)) {
-      throw new UnauthorizedException("Invalid file download");
-    }
-
-    const payload = await this.jwt.verify(token, DOWNLOAD_JWT_SCOPE);
-    if (
-      payload.bucket !== this.bucket ||
-      (payload.rootPath ?? "") !== this.rootPath ||
-      payload.key !== key ||
-      payload.exp === undefined
-    ) {
-      throw new UnauthorizedException("Invalid file download");
-    }
-
-    const contentType = this.redirectOptions.resolveContentType?.(key);
-    const signingDate = new Date();
-    const expiresIn =
-      Math.floor(payload.exp) - Math.floor(signingDate.getTime() / 1000);
-    if (contentType === null || !isValidLifetimeSeconds(expiresIn)) {
-      throw new UnauthorizedException("Invalid file download");
-    }
-
-    const inlineSafe =
-      contentType !== undefined &&
-      isSafeInlinePreviewMimeType(normalizeMimeType(contentType));
-
-    return await this.presignGetObject(key, {
-      expiresIn,
-      signingDate,
-      ResponseCacheControl: "no-store",
-      ...(inlineSafe ? {} : { ResponseContentDisposition: "attachment" }),
-      ResponseContentType: contentType,
-    });
   }
 
   private async writeObject(
@@ -1095,7 +895,7 @@ export class FileStorageService {
     };
   }
 
-  private async presignGetObject(
+  async [PRESIGN_FILE_GET](
     key: string,
     options: InternalPresignGetOptions,
   ): Promise<string> {
@@ -1199,53 +999,6 @@ export class FileStorageService {
     }
 
     return undefined;
-  }
-
-  private extractDownloadPathname(url: string): string | undefined {
-    if (url.startsWith("/") && !url.startsWith("//")) {
-      return url.split(/[?#]/, 1)[0];
-    }
-    try {
-      const parsed = new URL(url);
-      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-        return undefined;
-      }
-      if (this.downloadOrigin && parsed.origin !== this.downloadOrigin) {
-        return undefined;
-      }
-      return parsed.pathname;
-    } catch {
-      return undefined;
-    }
-  }
-
-  private downloadRoutePrefix(): string {
-    return `${this.downloadBasePath}${this.appDownloadRoutePrefix()}`;
-  }
-
-  private appDownloadRoutePrefix(): string {
-    const prefix =
-      this.applicationConfig?.getGlobalPrefix().replace(/^\/+|\/+$/g, "") ?? "";
-    const routePath = `/${this.downloadPath}/*key`;
-    const excluded = this.applicationConfig
-      ?.getGlobalPrefixOptions()
-      .exclude?.some(
-        (route) =>
-          (route.requestMethod === RequestMethod.ALL ||
-            route.requestMethod === RequestMethod.GET) &&
-          route.pathRegex.test(routePath),
-      );
-    return prefix && !excluded
-      ? `/${prefix}/${this.downloadPath}/`
-      : `/${this.downloadPath}/`;
-  }
-
-  private isObjectKey(key: string): boolean {
-    return (
-      Boolean(key) &&
-      !key.includes("\\") &&
-      key.split("/").every((segment) => isValidPathSegment(segment))
-    );
   }
 
   private objectKey(path: string): string {

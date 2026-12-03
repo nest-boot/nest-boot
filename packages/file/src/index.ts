@@ -6,6 +6,7 @@ export * from "./file-upload-limits.constants.js";
 export * from "./inputs/temporary-file-upload.input.js";
 export * from "./interfaces/index.js";
 export * from "./resolvers/temporary-file-upload.resolver.js";
+export { FileLinkService } from "./services/file-link.service.js";
 export { FileStorageService } from "./services/file-storage.service.js";
 export { ManagedFileService } from "./services/managed-file.service.js";
 export { createFileMapping } from "./utils/create-file-mapping.util.js";

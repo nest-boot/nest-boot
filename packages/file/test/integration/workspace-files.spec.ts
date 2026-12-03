@@ -5,6 +5,7 @@ import { RequestContext } from "@nest-boot/request-context";
 import {
   createFileMapping,
   File,
+  FileLinkService,
   FileService,
   FileStatus,
   FileStorageService,
@@ -36,7 +37,7 @@ it("checks conditional create permissions against the inspected file before rese
     const service = new FileService(
       em,
       new AuthContext(em, {}),
-      storage,
+      new FileLinkService(storage),
       imports,
     );
     const copy = vi.fn(() => Promise.resolve());
@@ -116,20 +117,16 @@ it("isolates file queries, edits and signed links across workspaces until retent
     });
     await em.flush();
     const storage = new FileStorageService({ s3: { bucket: "test" } });
+    const links = new FileLinkService(storage);
     const sign = vi
-      .spyOn(storage, "createFileDownloadUrl")
+      .spyOn(links, "createFileDownloadUrl")
       .mockResolvedValue("/signed");
     const remove = vi.spyOn(storage, DELETE_FILE_OBJECT).mockResolvedValue();
     const managed = new ManagedFileService(storage);
     const queue = Object.create(FileQueue.prototype) as FileQueue;
     vi.spyOn(queue, "enqueue").mockResolvedValue(undefined as never);
     const imports = new FileImportService(storage, queue);
-    const files = new FileService(
-      em,
-      new AuthContext(em, {}),
-      storage,
-      imports,
-    );
+    const files = new FileService(em, new AuthContext(em, {}), links, imports);
     const resolver = new FileResolver(files);
     await RequestContext.run(new RequestContext({ type: "test" }), async () => {
       const user = new User();

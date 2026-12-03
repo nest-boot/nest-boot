@@ -17,6 +17,7 @@ import { Test } from "@nestjs/testing";
 import {
   createFileMapping,
   File,
+  FileLinkService,
   FileModule,
   FileReference,
   FileService,
@@ -178,7 +179,7 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
     const files = new FileService(
       em,
       new AuthContext(em, {}),
-      storage,
+      new FileLinkService(storage),
       new FileImportService(
         storage,
         Object.create(FileQueue.prototype) as FileQueue,
