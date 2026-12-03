@@ -7,7 +7,6 @@ import { z } from 'zod';
 import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 
 import { fileToolResultSchema } from '../schemas/file-tool-result.schema.js';
-import { getAgentWorkspace } from '../utils/get-agent-workspace.util.js';
 
 const inputSchema = z.strictObject({ id: uuidIdSchema });
 
@@ -23,7 +22,7 @@ export class GetFileTool extends BaseTool({
   }
 
   async execute(input: z.output<typeof inputSchema>) {
-    const resource = await this.fileService.get(getAgentWorkspace(), input.id);
+    const resource = await this.fileService.getFile(input.id);
     if (!resource) {
       return null;
     }

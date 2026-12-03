@@ -55,6 +55,6 @@ For standalone MikroORM initialization and migrations, include both `entities` a
 
 GraphQL exposes `createTemporaryFileUploads` for direct uploads and, with workspace Auth configured, queries and mutations for managed files. Temporary forms and signed downloads default to 24 hours. Use `upload.decorators` for the temporary upload mutation. With JwtModule registered, downloads use `/files/*` under the global prefix. Missing files resolve to an empty HTTP 404 at `/files/404`.
 
-`signFileUrl` checks workspace read access before signing for the current identity. `update` accepts only `filename` and `alt`.
+`getFile(fileIdOrEntity)` loads the file in the authenticated workspace and checks read access. It returns `null` for missing files, files from another workspace and files pending deletion. `signFileUrl` checks workspace read access before signing for the current identity. `update` accepts only `filename` and `alt`.
 
 When using multiple object-storage modules in one application, allocate separate bucket prefixes and route paths.

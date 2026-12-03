@@ -33,6 +33,7 @@ import type { WorkspaceFileConnectionArgs } from "../workspace/dtos/workspace-fi
 import { File } from "../workspace/entities/file.entity.js";
 import { FileReference } from "../workspace/entities/file-reference.entity.js";
 import { filenameSchema } from "../workspace/schemas/filename.schema.js";
+import { requireWorkspace } from "../workspace/utils/require-workspace.util.js";
 import { FileLifecycleService } from "./file-lifecycle.service.js";
 import { FileLinkService } from "./file-link.service.js";
 import { FileStorageService } from "./file-storage.service.js";
@@ -132,17 +133,19 @@ export class FileService {
     return page;
   }
 
-  async get(workspace: IdOrEntity<Workspace>, id: string) {
-    const workspaceId = getWorkspaceId(workspace);
+  async getFile(fileIdOrEntity: IdOrEntity<File>): Promise<File | null> {
+    const workspace = requireWorkspace(this.authContext?.authWorkspace ?? null);
+    const id =
+      typeof fileIdOrEntity === "string" ? fileIdOrEntity : fileIdOrEntity.id;
     authorize("read", File);
     const file = await this.workspaceEm.findOne(
       File,
       {
         id,
-        workspace: workspaceId,
+        workspace: workspace.id,
         status: { $ne: FileStatus.DELETING },
       },
-      { filters: { activeFile: false } },
+      { filters: { activeFile: false }, refresh: true },
     );
     if (file) {
       authorize("read", file);

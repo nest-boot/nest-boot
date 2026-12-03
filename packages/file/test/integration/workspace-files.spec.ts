@@ -147,13 +147,9 @@ it("isolates file queries, edits and signed links across workspaces until retent
     const queue = Object.create(FileQueue.prototype) as FileQueue;
     vi.spyOn(queue, "enqueue").mockResolvedValue(undefined as never);
     const imports = new FileLifecycleService(storage, queue);
-    const files = new FileService(
-      links,
-      imports,
-      storage,
-      em,
-      new AuthContext(em, {}),
-    );
+    const authContext = new AuthContext(em, {});
+    const authWorkspace = vi.spyOn(authContext, "authWorkspace", "get");
+    const files = new FileService(links, imports, storage, em, authContext);
     const resolver = new FileResolver(files);
     await RequestContext.run(new RequestContext({ type: "test" }), async () => {
       const user = new User();
@@ -169,8 +165,15 @@ it("isolates file queries, edits and signed links across workspaces until retent
         ),
       ).toEqual([file.id]);
       expect((await resolver.files(other, args)).edges).toEqual([]);
-      expect(await files.get(other.id, file.id)).toBeNull();
-      expect((await resolver.file(workspace, file.id))?.id).toBe(file.id);
+      await expect(files.getFile(file)).rejects.toThrow(
+        "An authenticated workspace is required",
+      );
+      authWorkspace.mockReturnValue(other);
+      expect(await files.getFile(file.id)).toBeNull();
+      expect(await files.getFile(file)).toBeNull();
+      authWorkspace.mockReturnValue(workspace);
+      expect((await files.getFile(file))?.id).toBe(file.id);
+      expect((await resolver.file(file.id))?.id).toBe(file.id);
       await expect(
         resolver.updateFile(other, file.id, { filename: "new.png" }),
       ).rejects.toThrow("File not found");
@@ -214,7 +217,8 @@ it("isolates file queries, edits and signed links across workspaces until retent
         ),
       ).toEqual([file.id]);
       expect(await resolver.deleteFile(workspace, file.id)).toBe(file.id);
-      expect(await resolver.file(workspace, file.id)).toBeNull();
+      expect(await resolver.file(file.id)).toBeNull();
+      expect(await files.getFile(file)).toBeNull();
       expect(remove).not.toHaveBeenCalled();
       await imports.purgeDeletedFiles(em);
       expect(remove).toHaveBeenCalledExactlyOnceWith(file.storageKey);

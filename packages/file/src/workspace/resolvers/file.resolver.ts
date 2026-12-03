@@ -40,11 +40,10 @@ export class FileResolver {
 
   @Query(() => File, { nullable: true })
   async file(
-    @AuthWorkspace() workspace: Workspace | null,
     @Args("id", { type: () => ID }, new ParseUUIDPipe())
     id: string,
   ) {
-    return await this.fileService.get(requireWorkspace(workspace), id);
+    return await this.fileService.getFile(id);
   }
 
   @ResolveField(() => String, { nullable: true })
