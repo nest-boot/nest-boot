@@ -1,3 +1,5 @@
+import { Logger } from "@nestjs/common";
+
 import type { AttemptCacheEntry } from "./interfaces/attempt-cache-entry.interface.js";
 import type { HealthIndicatorResult } from "./types/health-indicator-result.type.js";
 import type { HealthIndicatorStatus } from "./types/health-indicator-status.type.js";
@@ -16,6 +18,7 @@ export class HealthCheckAttempt<
 > implements PromiseLike<HealthIndicatorResult<TKey>> {
   readonly [Symbol.toStringTag] = "HealthCheckAttempt";
 
+  readonly #logger = new Logger("HealthIndicatorService");
   readonly #key: TKey;
   readonly #fn: (options: { signal: AbortSignal }) => unknown;
   readonly #cache: Map<string, AttemptCacheEntry>;
@@ -234,13 +237,14 @@ export class HealthCheckAttempt<
         responseTime: Math.round(performance.now() - start),
       };
     } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      this.#logger.warn(
+        `Health indicator "${this.#key}" check failed: ${reason}`,
+      );
       const failureData = await this.#resolveFailureData(error, start);
       return {
         status: "down",
-        data: {
-          message: error instanceof Error ? error.message : String(error),
-          ...failureData,
-        },
+        data: failureData,
         responseTime: Math.round(performance.now() - start),
       };
     }

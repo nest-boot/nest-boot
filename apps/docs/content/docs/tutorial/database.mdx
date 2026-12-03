@@ -166,10 +166,10 @@ default 1,000 ms timeout. Pending automatic probes are shared across requests
 until the database operation settles. Subsequent requests perform a new probe,
 so connection recovery is reported without restarting the application.
 
-MikroORM 7 connects lazily, so the indicator initializes its existing connection
-once during application startup when health checks are enabled. Probes do not
-initialize or reconnect a closed connection: they report it as unhealthy until
-the application restores it.
+MikroORM 7 connects lazily, so module startup never opens a connection eagerly;
+instead, the indicator initializes the lazy connection once on the first health
+probe (returning HTTP 503 until the database becomes reachable) and never
+reconnects a connection that has been closed.
 
 Pass `healthCheck: false` to `DatabaseModule.forRoot` / `forRootAsync` to disable
 the database health indicator, or configure `HealthCheckModule.forRoot({ enabled: false })`

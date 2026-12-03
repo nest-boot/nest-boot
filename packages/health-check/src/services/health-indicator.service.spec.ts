@@ -77,15 +77,24 @@ describe("HealthIndicatorService", () => {
     expect("cachedResponse" in result.search).toBe(false);
   });
 
-  it("captures errors, supports non-Error rejections, and runs withFailureData() safely", async () => {
+  it("omits raw exception messages from public responses while logging them and honoring withFailureData()", async () => {
     const service = new HealthIndicatorService();
+
+    const defaultFailure = await service.check("db").attempt(() => {
+      throw new Error("postgres://secret@internal-host:5432/app ECONNREFUSED");
+    });
+    expect(defaultFailure.db).toEqual({
+      status: "down",
+      responseTime: expect.any(Number) as number,
+    });
+    expect("message" in defaultFailure.db).toBe(false);
 
     const fromError = await service
       .check("smtp")
       .attempt(() => {
         throw new Error("ECONNREFUSED");
       })
-      .withFailureData(() => ({ retryable: true }))
+      .withFailureData(() => ({ retryable: true, message: "SMTP unavailable" }))
       .withFailureData(() => {
         throw new Error("secondary mapper failure");
       })
@@ -93,7 +102,7 @@ describe("HealthIndicatorService", () => {
 
     expect(fromError.smtp).toMatchObject({
       status: "down",
-      message: "ECONNREFUSED",
+      message: "SMTP unavailable",
       retryable: true,
     });
 
@@ -101,9 +110,9 @@ describe("HealthIndicatorService", () => {
       // eslint-disable-next-line @typescript-eslint/only-throw-error -- Exercise non-Error throw formatting.
       throw "string failure";
     });
-    expect(fromString.legacy).toMatchObject({
+    expect(fromString.legacy).toEqual({
       status: "down",
-      message: "string failure",
+      responseTime: expect.any(Number) as number,
     });
   });
 
@@ -125,20 +134,8 @@ describe("HealthIndicatorService", () => {
       .withTimeout("15ms");
 
     expect(aborted).toBe(true);
-    expect(result.upstream).toMatchObject({
+    expect(result.upstream).toEqual({
       status: "down",
-      message: "timeout of 15ms exceeded",
-    });
-  });
-
-  it("ignores raw attempt() return values unless withSuccessData() is used", async () => {
-    const service = new HealthIndicatorService();
-    const implicit = await service
-      .check("db")
-      .attempt(() => ({ secretRow: "sensitive" }));
-
-    expect(implicit.db).toEqual({
-      status: "up",
       responseTime: expect.any(Number) as number,
     });
   });
@@ -171,9 +168,21 @@ describe("HealthIndicatorService", () => {
       })
       .degradedOnFailure();
 
-    expect(nonCritical.recommendations).toMatchObject({
+    expect(nonCritical.recommendations).toEqual({
       status: "degraded",
-      message: "upstream unavailable",
+      responseTime: expect.any(Number) as number,
+    });
+  });
+
+  it("ignores raw attempt() return values unless withSuccessData() is used", async () => {
+    const service = new HealthIndicatorService();
+    const implicit = await service
+      .check("db")
+      .attempt(() => ({ secretRow: "sensitive" }));
+
+    expect(implicit.db).toEqual({
+      status: "up",
+      responseTime: expect.any(Number) as number,
     });
   });
 

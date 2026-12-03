@@ -138,8 +138,10 @@ describe("Database health HTTP integration", () => {
     expect(probe).toHaveBeenCalledOnce();
   });
 
-  it("initializes a lazy connection during startup and stays down after close until the application reconnects", async () => {
+  it("keeps lazy connection uninitialized at startup, initializes once on first probe, and stays down after close until reconnected", async () => {
     const { orm, connection } = await createApp(true, false, false);
+    expect(await connection.isConnected()).toBe(false);
+    expect((await health()).status).toBe(200);
     expect(await connection.isConnected()).toBe(true);
     await orm.close(true);
     const connect = vi.spyOn(connection, "connect");
@@ -202,17 +204,22 @@ describe("Database health HTTP integration", () => {
       });
     try {
       for (let attempt = 0; attempt < 2; attempt++) {
-        expect(await health()).toMatchObject({
+        const res = await health();
+        expect(res).toMatchObject({
           status: 503,
           body: {
             error: {
               database: {
                 status: "down",
-                message: "timeout of 1000ms exceeded",
               },
             },
           },
         });
+        expect(
+          "message" in
+            (res.body as { error: { database: Record<string, unknown> } }).error
+              .database,
+        ).toBe(false);
       }
       expect(probe).toHaveBeenCalledOnce();
       expect(querySpy).toHaveBeenCalledOnce();

@@ -80,9 +80,11 @@ describe("RedisHealthIndicator", () => {
     });
     client.ping.mockReturnValueOnce(pending);
     try {
-      expect(await indicator.pingCheck("redis", 10)).toMatchObject({
-        redis: { status: "down", message: "timeout of 10ms exceeded" },
+      const result = await indicator.pingCheck("redis", 10);
+      expect(result).toMatchObject({
+        redis: { status: "down" },
       });
+      expect("message" in result.redis).toBe(false);
     } finally {
       resolvePing("PONG");
     }

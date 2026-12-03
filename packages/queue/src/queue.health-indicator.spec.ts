@@ -59,9 +59,11 @@ describe("QueueHealthIndicator", () => {
       queue: { status: "down" },
     });
     queue.closing = Promise.resolve();
-    expect(await indicator.check("queue", queue)).toMatchObject({
-      queue: { status: "down", message: "Queue is closing" },
+    const closingResult = await indicator.check("queue", queue);
+    expect(closingResult).toMatchObject({
+      queue: { status: "down" },
     });
+    expect("message" in closingResult.queue).toBe(false);
     expect(isPaused).not.toHaveBeenCalled();
   });
 
@@ -73,9 +75,11 @@ describe("QueueHealthIndicator", () => {
     const { queue, isPaused } = createQueue("email", pending);
     const indicator = createIndicator();
     try {
-      expect(await indicator.check("queue", queue, 10)).toMatchObject({
-        queue: { status: "down", message: "timeout of 10ms exceeded" },
+      const timedOut = await indicator.check("queue", queue, 10);
+      expect(timedOut).toMatchObject({
+        queue: { status: "down" },
       });
+      expect("message" in timedOut.queue).toBe(false);
     } finally {
       resolveReady();
     }
