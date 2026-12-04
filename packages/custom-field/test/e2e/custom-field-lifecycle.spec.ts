@@ -84,7 +84,7 @@ async function fixture() {
   const workspace = em.create(Workspace, { name: "Test workspace" });
   const issue = em.create(Issue, { workspace });
   await em.flush();
-  const context = new AuthContext(em, {});
+  const context = new AuthContext({});
   const selectedWorkspace = vi
     .spyOn(context, "workspace", "get")
     .mockReturnValue(workspace);

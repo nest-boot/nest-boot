@@ -326,7 +326,8 @@ acceptance/rejection contexts move to `WorkspaceInvitationService`. Ordinary
 member/invitation reads and writes keep request RLS.
 `can()` and `authorize()` evaluate the request-scoped
 `AuthAbility` directly.
-The injected `AuthContext` owns current-request identity and authorization/RLS synchronization, while
+The read-only `AuthContext` exposes current-request identity and ability views, while
+internal `AuthContextManager` synchronizes request identity, abilities, and RLS, and
 `UserDeletionService` coordinates atomic deletion across auth-owned entities.
 The impersonator relation checks User profile authorization in SessionService;
 permission to read a session alone does not reveal its impersonator's profile.
@@ -459,7 +460,7 @@ retain their separate authorized privileged flows.
 
 ## Infrastructure-owned execution contexts
 
-Services use Nest constructor injection. Shared `ApiKeyService` owns native credential persistence; the scoped key services retain ownership and permission checks. `AuthContext` owns the current request identity and its ability/RLS projections. Identity checks are ordinary utilities called by the relevant services.
+Services use Nest constructor injection. Shared `ApiKeyService` owns native credential persistence; the scoped key services retain ownership and permission checks. `AuthContext` exposes read-only current request identity and ability views while internal `AuthContextManager` synchronizes ability/RLS projections. Identity checks are ordinary utilities called by the relevant services.
 
 Credential lookup, user/workspace creation, invitation acceptance/rejection, impersonation and session administration explicitly call `runAuthQuery` where an isolated database role is required. Ordinary queries and management writes retain request RLS. No service methods are replaced at runtime, and providers do not construct a new service for each call. Factories remain only for optional feature registration and the Better Auth integration. An active scoped transaction cannot be detached or silently bypassed.
 
@@ -854,11 +855,12 @@ cookies; session cookie creation remains in `SessionService`. Services explicitl
 `runAuthQuery` where authentication persistence needs an isolated database scope.
 Nest providers no longer replace service methods or reconstruct services per call.
 
-`AuthContext` is an injected provider for request identity, Ability and database-scope
-updates. It reads request state from `RequestContext`, so the singleton holds no
-user-specific state. Domain services validate ownership and persist changes before
-publishing their identity effects; shared credential writes live in the injected
-`ApiKeyService`. Pure permission builders and identity assertions remain functions.
+`AuthContext` is a read-only injected provider for current-request identity and Ability views,
+backed by `RequestContext` so the singleton holds no user-specific state. Internal
+`AuthContextManager` handles request identity, Ability, and database-scope synchronization.
+Domain services validate ownership and persist changes before publishing their identity
+effects; shared credential writes live in the injected `ApiKeyService`. Pure permission
+builders and identity assertions remain functions.
 
 ## Independent system accounts and shared credential storage
 

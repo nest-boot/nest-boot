@@ -21,6 +21,7 @@ import { ApiKey } from "../../api-key/entities/api-key.entity.js";
 import { SystemAccount } from "../../api-key/entities/system-account.entity.js";
 import { resolveApiKeyPermissionCatalog } from "../../api-key/utils/resolve-api-key-permission-catalog.util.js";
 import { MODULE_OPTIONS_TOKEN } from "../../auth.module-definition.js";
+import { PostAuthorize } from "../../common/decorators/post-authorize.decorator.js";
 import { assertCanGrantPermissions } from "../../common/utils/assert-can-grant-permissions.util.js";
 import { authorize } from "../../common/utils/authorize.util.js";
 import { canGrantPermissions } from "../../common/utils/can-grant-permissions.util.js";
@@ -68,15 +69,13 @@ export class SystemAccountService {
    * @param id - Identifier of the target record.
    * @returns Authorized system account, or null when it is unavailable.
    */
+  @PostAuthorize("read")
   async getSystemAccount(id: string): Promise<SystemAccount | null> {
     this.assertAccess("read");
-    return await runAuthQuery(this.em, async (em) => {
-      const account = await em.findOne(SystemAccount, { id });
-      if (account) {
-        authorize("read", account);
-      }
-      return account;
-    });
+    return await runAuthQuery(
+      this.em,
+      async (em) => await em.findOne(SystemAccount, { id }),
+    );
   }
 
   /**

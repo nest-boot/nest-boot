@@ -186,7 +186,7 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
       ),
       storage,
       requestEm,
-      new AuthContext(requestEm, {}),
+      new AuthContext({}),
     );
     await RequestContext.run(
       async () => {

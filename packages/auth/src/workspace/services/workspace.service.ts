@@ -32,7 +32,7 @@ import { authorize } from "../../common/utils/authorize.util.js";
 import { generateUrlIdentifier } from "../../common/utils/generate-url-identifier.util.js";
 import { getCountAuthorization } from "../../common/utils/get-count-authorization.util.js";
 import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
-import { AuthContext } from "../../core/auth-context.js";
+import { AuthContextManager } from "../../core/auth-context.manager.js";
 import { SELECTED_WORKSPACE } from "../../core/constants/auth.constants.js";
 import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
@@ -54,7 +54,7 @@ export class WorkspaceService {
    * Creates a workspace domain service.
    * @param em - Entity manager used for persistence.
    * @param authOptions - Authentication module configuration.
-   * @param authContext - Current request authentication context.
+   * @param authContextManager - Internal authentication context manager.
    */
   constructor(
     /** MikroORM entity manager used for workspace persistence. */
@@ -62,7 +62,7 @@ export class WorkspaceService {
     @Optional()
     @Inject(MODULE_OPTIONS_TOKEN)
     private readonly authOptions: AuthModuleOptions = {},
-    private readonly authContext: AuthContext,
+    private readonly authContextManager: AuthContextManager,
   ) {}
 
   /**
@@ -172,7 +172,7 @@ export class WorkspaceService {
       RequestContext.isActive() &&
       RequestContext.get<Workspace | null>(SELECTED_WORKSPACE)?.id === id
     ) {
-      this.authContext.update({ selectedWorkspace: workspace });
+      this.authContextManager.update({ selectedWorkspace: workspace });
     }
     return workspace;
   }
@@ -207,7 +207,7 @@ export class WorkspaceService {
       RequestContext.isActive() &&
       RequestContext.get<Workspace | null>(SELECTED_WORKSPACE)?.id === id
     ) {
-      this.authContext.clearWorkspace();
+      this.authContextManager.clearWorkspace();
     }
     return workspace;
   }
@@ -284,9 +284,9 @@ export class WorkspaceService {
    * @param user - Authenticated user making the request.
    * @returns Whether a workspace already uses the slug.
    */
+  @PreAuthorize("create", Workspace)
   async slugExists(slug: string, user: User): Promise<boolean> {
     assertCurrentUser(user);
-    authorize("create", Workspace);
     const parsed = urlIdentifierSchema.safeParse(slug);
     if (!parsed.success) {
       throw new BadRequestException("Invalid workspace slug");
@@ -342,6 +342,7 @@ export class WorkspaceService {
    * @param where - Conditions to translate into a database filter.
    * @returns Accessible workspace, or null if it is unavailable.
    */
+  @PostAuthorize("read")
   async findOne(where: FilterQuery<Workspace>): Promise<Workspace | null> {
     const current = RequestContext.isActive()
       ? RequestContext.get<Workspace | null>(SELECTED_WORKSPACE)
@@ -351,13 +352,9 @@ export class WorkspaceService {
     }
     assertCurrentWorkspace(current);
     authorize("read", current);
-    const workspace = await this.em.findOne(Workspace, {
+    return await this.em.findOne(Workspace, {
       $and: [where, { id: current.id }],
     });
-    if (workspace) {
-      authorize("read", workspace);
-    }
-    return workspace;
   }
 
   /**
@@ -366,13 +363,13 @@ export class WorkspaceService {
    * @param input - Requested field values for the operation.
    * @returns Persisted workspace.
    */
+  @PreAuthorize("create", Workspace)
   async createWorkspace(
     user: User,
     input: CreateWorkspaceOptions,
   ): Promise<Workspace> {
+    assertCurrentUser(user);
     return await runAuthQuery(this.em, async (em) => {
-      assertCurrentUser(user);
-      authorize("create", Workspace);
       const parsed = urlIdentifierSchema.optional().safeParse(input.slug);
       if (!parsed.success) {
         throw new BadRequestException("Invalid workspace slug");
@@ -411,14 +408,12 @@ export class WorkspaceService {
     });
   }
 
-  private async resolveWorkspaceForAction(
+  private async resolveWorkspace(
     workspace: Workspace | string,
-    action: string,
   ): Promise<Workspace> {
     if (typeof workspace !== "string") {
       return workspace;
     }
-    authorize(action, Workspace);
     const entity = await this.em.findOne(
       Workspace,
       { id: workspace },
@@ -436,11 +431,12 @@ export class WorkspaceService {
    * @param input - Requested field values for the operation.
    * @returns Workspace after the requested changes.
    */
+  @PreAuthorize("update", Workspace)
   async updateWorkspace(
     workspace: Workspace | string,
     input: UpdateWorkspaceOptions,
   ): Promise<Workspace> {
-    workspace = await this.resolveWorkspaceForAction(workspace, "update");
+    workspace = await this.resolveWorkspace(workspace);
     assertCurrentWorkspace(workspace);
     authorize("update", workspace);
     input = this.normalizeWorkspaceChanges(input);
@@ -490,7 +486,7 @@ export class WorkspaceService {
       throw error;
     }
     if (RequestContext.isActive()) {
-      this.authContext.update({ selectedWorkspace: workspace });
+      this.authContextManager.update({ selectedWorkspace: workspace });
     }
     return workspace;
   }
@@ -513,8 +509,9 @@ export class WorkspaceService {
    * @param workspace - The workspace that scopes this operation.
    * @returns Metadata of the deleted workspace.
    */
+  @PreAuthorize("delete", Workspace)
   async deleteWorkspace(workspace: Workspace | string): Promise<Workspace> {
-    workspace = await this.resolveWorkspaceForAction(workspace, "delete");
+    workspace = await this.resolveWorkspace(workspace);
     assertCurrentWorkspace(workspace);
     authorize("delete", workspace);
 
@@ -536,7 +533,7 @@ export class WorkspaceService {
       },
       { clear: true },
     );
-    this.authContext.clearWorkspace();
+    this.authContextManager.clearWorkspace();
     return workspace;
   }
 

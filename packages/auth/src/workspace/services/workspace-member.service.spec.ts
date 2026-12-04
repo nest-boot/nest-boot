@@ -24,6 +24,7 @@ import { assertCanGrantPermissions } from "../../common/utils/assert-can-grant-p
 import { can } from "../../common/utils/can.util.js";
 import { canGrantPermissions } from "../../common/utils/can-grant-permissions.util.js";
 import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
+import { AuthContext } from "../../core/auth-context.js";
 import { SELECTED_WORKSPACE } from "../../core/constants/auth.constants.js";
 import { Session } from "../../core/entities/session.entity.js";
 import { User } from "../../core/entities/user.entity.js";
@@ -478,10 +479,10 @@ describe("WorkspaceMemberService", () => {
               ),
             );
           }
-          const context = createTestAuthContext(em, {
-            workspace: { enabled: true },
-          });
-          context.initialize({});
+          const contextOptions = { workspace: { enabled: true } };
+          const contextManager = createTestAuthContext(em, contextOptions);
+          const context = new AuthContext(contextOptions);
+          contextManager.initialize({});
           expect(context.workspace).toBe(workspace);
           await workspaceMemberService.updateWorkspaceMember(member, {
             status: "DISABLED",

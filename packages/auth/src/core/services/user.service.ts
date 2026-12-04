@@ -39,7 +39,7 @@ import { resolveAuthCatalog } from "../../common/utils/resolve-auth-catalog.util
 import { resolveRolePermissions } from "../../common/utils/resolve-role-permissions.util.js";
 import { resolveUserPermissions } from "../../common/utils/resolve-user-permissions.util.js";
 import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
-import { AuthContext } from "../auth-context.js";
+import { AuthContextManager } from "../auth-context.manager.js";
 import {
   DEFAULT_USER_ADMIN_ROLES,
   DEFAULT_USER_ROLE,
@@ -80,7 +80,7 @@ export class UserService {
    * @param hashService - Service for hashing and verifying passwords.
    * @param userDeletionService - Service that deletes users and their related records.
    * @param userDeletionService.deleteUser - Callback that deletes the user and related records.
-   * @param authContext - Current request authentication context.
+   * @param authContextManager - Internal authentication context manager.
    */
   constructor(
     /** MikroORM entity manager used for authentication persistence. */
@@ -96,7 +96,7 @@ export class UserService {
         beforeDelete?: () => Promise<void>,
       ): Promise<User | null>;
     },
-    private readonly authContext: AuthContext,
+    private readonly authContextManager: AuthContextManager,
   ) {}
 
   /**
@@ -115,15 +115,14 @@ export class UserService {
    * @param input - Requested field values for the operation.
    * @returns Persisted user.
    */
+  @PreAuthorize("create", User)
+  @PreAuthorize(
+    ({ ability }, input: CreateUserOptions) =>
+      (input.roles === undefined || ability.can("set-roles", User)) &&
+      (input.permissions === undefined || ability.can("set-permissions", User)),
+  )
   async createUser(input: CreateUserOptions): Promise<User> {
     return await runAuthQuery(this.em, async (em) => {
-      authorize("create", User);
-      if (input.roles !== undefined) {
-        authorize("set-roles", User);
-      }
-      if (input.permissions !== undefined) {
-        authorize("set-permissions", User);
-      }
       this.assertPasswordLength(input.password);
       const permissions = this.normalizePermissions(input.permissions ?? []);
       const roles = this.normalizeRoles(input.roles ?? [this.defaultRole]);
@@ -203,11 +202,12 @@ export class UserService {
    * @param input - Requested field values for the operation.
    * @returns User after the requested profile changes.
    */
+  @PreAuthorize("update", User)
   async updateUser(
     user: User | string,
     input: UpdateUserOptions,
   ): Promise<User> {
-    user = await this.resolveUserForAction(user, "update");
+    user = await this.resolveUser(user);
     authorize("update", user);
     const data = this.createUserUpdateData(input);
     if (input.email !== undefined || input.emailVerified !== undefined) {
@@ -237,11 +237,12 @@ export class UserService {
    * @param permissions - Permission names to apply.
    * @returns User after replacing direct permissions.
    */
+  @PreAuthorize("set-permissions", User)
   async setUserPermissions(
     user: User | string,
     permissions: string[],
   ): Promise<User> {
-    user = await this.resolveUserForAction(user, "set-permissions");
+    user = await this.resolveUser(user);
     authorize("set-permissions", user);
     const normalized = this.normalizePermissions(permissions);
     assertCanGrantPermissions(this.options, "user", normalized);
@@ -264,11 +265,12 @@ export class UserService {
    * @param roleNames - Role names to validate.
    * @returns User after replacing assigned roles.
    */
+  @PreAuthorize("set-roles", User)
   async setUserRoles(
     user: User | string,
     roleNames: string | readonly string[],
   ): Promise<User> {
-    user = await this.resolveUserForAction(user, "set-roles");
+    user = await this.resolveUser(user);
     authorize("set-roles", user);
     const roles = this.normalizeRoles(roleNames);
     assertCanGrantPermissions(
@@ -301,15 +303,13 @@ export class UserService {
     return this.isCurrentUser(user) || session?.impersonatedBy?.id === user.id;
   }
 
-  private async resolveUserForAction(
+  private async resolveUser(
     user: User | string,
-    action: string,
     em: EntityManager = this.em,
   ): Promise<User> {
     if (typeof user !== "string") {
       return user;
     }
-    authorize(action, User);
     const entity = await em.findOne(User, { id: user }, { refresh: true });
     if (!entity) {
       throw new NotFoundException("User not found");
@@ -391,12 +391,13 @@ export class UserService {
    * @param input - Requested field values for the operation.
    * @returns Banned user.
    */
+  @PreAuthorize("ban", User)
   async banUser(
     target: User | string,
     input: BanUserOptions = {},
   ): Promise<User> {
     return await runAuthQuery(this.em, async (em) => {
-      const user = await this.resolveUserForAction(target, "ban", em);
+      const user = await this.resolveUser(target, em);
       authorize("ban", user);
       this.assertIdentityRevocationCanCommit(user);
       const banExpiresAt =
@@ -450,7 +451,7 @@ export class UserService {
         throw error;
       }
       if (this.affectsCurrentAuthentication(user)) {
-        this.authContext.clear();
+        this.authContextManager.clear();
       }
       return user;
     });
@@ -461,8 +462,9 @@ export class UserService {
    * @param user - The user whose account is being accessed.
    * @returns User after clearing the ban.
    */
+  @PreAuthorize("ban", User)
   async unbanUser(user: User | string): Promise<User> {
-    user = await this.resolveUserForAction(user, "ban");
+    user = await this.resolveUser(user);
     authorize("ban", user);
     this.assertAuthorizationCanCommit(user);
     const previous = {
@@ -490,14 +492,15 @@ export class UserService {
    * @param input - Requested field values for the operation.
    * @returns Impersonation session and the user it represents.
    */
+  @PreAuthorize("impersonate", User)
   async impersonateUser(
     administrator: User,
     target: User | string,
     input: ImpersonationOptions = {},
   ): Promise<AuthenticatedSession> {
+    assertCurrentUser(administrator);
     return await runAuthQuery(this.em, async (em) => {
-      assertCurrentUser(administrator);
-      const user = await this.resolveUserForAction(target, "impersonate", em);
+      const user = await this.resolveUser(target, em);
       authorize("impersonate", user);
       if (this.isAdmin(user)) {
         authorize("impersonate-admin", user);
@@ -567,11 +570,11 @@ export class UserService {
       );
       // A missing administrator has already cascaded deletion to this session.
       if (result === null) {
-        this.authContext.clear();
+        this.authContextManager.clear();
       }
       // Publish the committed revocation even when restoration returns an error.
       if (result === "banned-administrator") {
-        this.authContext.clear();
+        this.authContextManager.clear();
         throw new RevokedAuthenticationException(
           "Banned administrators cannot restore their session",
         );
@@ -585,8 +588,9 @@ export class UserService {
    * @param user - The user whose account is being accessed.
    * @returns Metadata of the deleted user.
    */
+  @PreAuthorize("delete", User)
   async deleteUser(user: User | string): Promise<User> {
-    user = await this.resolveUserForAction(user, "delete");
+    user = await this.resolveUser(user);
     authorize("delete", user);
     this.assertIdentityRevocationCanCommit(user);
     const deleted = await this.userDeletionService.deleteUser(String(user.id));
@@ -594,7 +598,7 @@ export class UserService {
       throw new NotFoundException("User not found");
     }
     if (this.affectsCurrentAuthentication(user)) {
-      this.authContext.clear();
+      this.authContextManager.clear();
     }
     return user;
   }
@@ -604,12 +608,13 @@ export class UserService {
    * @param target - User entity or identifier to authorize.
    * @param newPassword - New plaintext password to validate and store.
    */
+  @PreAuthorize("set-password", User)
   async setUserPassword(
     target: User | string,
     newPassword: string,
   ): Promise<void> {
     await runAuthQuery(this.em, async (em) => {
-      const user = await this.resolveUserForAction(target, "set-password", em);
+      const user = await this.resolveUser(target, em);
       authorize("set-password", user);
       this.assertPasswordLength(newPassword);
       const password = await this.hashPassword(newPassword);
@@ -761,10 +766,10 @@ export class UserService {
   }
 
   private syncCurrentUser(user: User): void {
-    if (this.authContext.user?.id !== user.id) {
+    if (!this.isCurrentUser(user)) {
       return;
     }
-    this.authContext.update({ user });
+    this.authContextManager.update({ user });
   }
 
   private assertAuthorizationCanCommit(user: User): void {

@@ -4,11 +4,7 @@ import { DatabaseModule } from "@nest-boot/database";
 import { GraphQLConnectionModule } from "@nest-boot/graphql-connection";
 import { HashModule, HashService } from "@nest-boot/hash";
 import { Mailer, MailerModule } from "@nest-boot/mailer";
-import {
-  type MiddlewareConfigurator,
-  MiddlewareManager,
-  MiddlewareModule,
-} from "@nest-boot/middleware";
+import { MiddlewareManager, MiddlewareModule } from "@nest-boot/middleware";
 import {
   RequestContextMiddleware,
   RequestContextModule,
@@ -31,6 +27,7 @@ import { MODULE_OPTIONS_TOKEN } from "./auth.module-definition.js";
 import { AuthGuard } from "./core/auth.guard.js";
 import { AuthMiddleware } from "./core/auth.middleware.js";
 import { AuthContext } from "./core/auth-context.js";
+import { AuthContextManager } from "./core/auth-context.manager.js";
 import { AuthEnumRegistry } from "./core/auth-enum-registry.js";
 import { AuthHandlerMiddleware } from "./core/auth-handler.middleware.js";
 import { authServiceProviders } from "./core/auth-service.providers.js";
@@ -111,6 +108,7 @@ import { workspaceProviders } from "./workspace/workspace.providers.js";
     ...apiKeyProviders,
     ...workspaceProviders,
     AuthContext,
+    AuthContextManager,
     ApiKeyService,
     AccountService,
     ApiKeyUsageInterceptor,
@@ -131,7 +129,7 @@ import { workspaceProviders } from "./workspace/workspace.providers.js";
         Mailer,
         HashService,
         UserDeletionService,
-        AuthContext,
+        AuthContextManager,
         ApplicationConfig,
         ConfigService,
       ],
@@ -181,16 +179,10 @@ export class AuthCoreModule {
       .disableGlobalExcludeRoutes()
       .forRoutes(basePath);
 
-    if (this.options.middleware?.register !== false) {
-      this.configureRequestMiddleware(
-        this.middlewareManager
-          .apply(this.authMiddleware)
-          .dependencies(RequestContextMiddleware),
-      );
-    }
-  }
+    const proxy = this.middlewareManager
+      .apply(this.authMiddleware)
+      .dependencies(RequestContextMiddleware);
 
-  private configureRequestMiddleware(proxy: MiddlewareConfigurator): void {
     if (this.options.middleware?.excludeRoutes) {
       proxy.exclude(...this.options.middleware.excludeRoutes);
     }

@@ -30,6 +30,7 @@ import { AuthContext } from "../../src/core/auth-context.js";
 import { AuthSession } from "../../src/core/decorators/auth-session.decorator.js";
 import { Session } from "../../src/core/entities/session.entity.js";
 import { User } from "../../src/core/entities/user.entity.js";
+import { clearAuthenticationContext } from "../../src/core/utils/clear-authentication-context.util.js";
 import { AuthWorkspace } from "../../src/workspace/decorators/auth-workspace.decorator.js";
 import { Workspace } from "../../src/workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../src/workspace/entities/workspace-member.entity.js";
@@ -126,7 +127,7 @@ class WorkspaceResourceController {
 
   @Post("clear-authentication")
   async clearAuthentication() {
-    this.authContext.clear();
+    clearAuthenticationContext();
     return {
       identity: await this.identity(),
       resources: await this.publicResources(),

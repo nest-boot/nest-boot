@@ -15,6 +15,7 @@ import { can } from "./common/utils/can.util.js";
 import { getAuthAbility } from "./common/utils/get-auth-ability.util.js";
 import { AuthGuard } from "./core/auth.guard.js";
 import { AuthMiddleware } from "./core/auth.middleware.js";
+import { AuthContext } from "./core/auth-context.js";
 import { Account } from "./core/entities/account.entity.js";
 import { Session } from "./core/entities/session.entity.js";
 import { User } from "./core/entities/user.entity.js";
@@ -267,6 +268,18 @@ describe("public API", () => {
     expect(publicApi.WorkspaceApiKeyService).toBe(WorkspaceApiKeyService);
     expect(publicApi.AuthGuard).toBe(AuthGuard);
     expect(publicApi.AuthMiddleware).toBe(AuthMiddleware);
+    expect(publicApi.AuthContext).toBe(AuthContext);
+    expect(publicApi).not.toHaveProperty("AuthContextManager");
+    for (const internalMethod of [
+      "initialize",
+      "update",
+      "refresh",
+      "clear",
+      "clearWorkspace",
+      "clearMember",
+    ]) {
+      expect(AuthContext.prototype).not.toHaveProperty(internalMethod);
+    }
     expect(publicApi.AuthModule).toBe(AuthModule);
     expect(publicApi.AuthService).toBe(AuthService);
     expect(publicApi).not.toHaveProperty("PRE_AUTHORIZE_METADATA");

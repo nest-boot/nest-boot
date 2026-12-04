@@ -39,7 +39,6 @@ export async function verifyAuthBootstrap(
     baseURL: "http://localhost:3000",
     workspace,
     emailAndPassword: { requireEmailVerification: false },
-    middleware: { register: false },
   });
   const optionsToken = Symbol("auth options");
   @Module({

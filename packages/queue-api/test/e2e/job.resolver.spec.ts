@@ -1,9 +1,11 @@
 import { EntityManager } from "@mikro-orm/core";
 import { MikroORM } from "@mikro-orm/postgresql";
 import {
-  AuthContext,
+  ApiKey,
+  AuthAbility,
   AuthGuard,
   type AuthModuleOptions,
+  SELECTED_WORKSPACE,
   Session,
   User,
   UserApiKey,
@@ -13,8 +15,6 @@ import {
   WorkspaceMemberStatus,
   WorkspaceService,
 } from "@nest-boot/auth";
-import { SELECTED_WORKSPACE } from "@nest-boot/auth";
-import { ApiKey } from "@nest-boot/auth";
 import { GraphQLModule } from "@nest-boot/graphql";
 import { BaseQueue, Queue, type QueueManager } from "@nest-boot/queue";
 import { RequestContext } from "@nest-boot/request-context";
@@ -135,15 +135,18 @@ describe("scoped Job GraphQL API", () => {
         ],
       );
     }
-    const authContext = new AuthContext(orm.em, authOptions);
     const users = new UserService(
       orm.em,
       authOptions,
       {} as ConstructorParameters<typeof UserService>[2],
       { deleteUser: () => Promise.resolve(null) },
-      authContext,
+      undefined as unknown as ConstructorParameters<typeof UserService>[4],
     );
-    const workspaces = new WorkspaceService(orm.em, authOptions, authContext);
+    const workspaces = new WorkspaceService(
+      orm.em,
+      authOptions,
+      undefined as unknown as ConstructorParameters<typeof WorkspaceService>[2],
+    );
     manager.getQueues.mockReturnValue(
       registeredQueues.map(([target, name]) =>
         Object.assign(Object.create(target.prototype) as BaseQueue, { name }),
@@ -175,6 +178,7 @@ describe("scoped Job GraphQL API", () => {
     app.use((req: Request, _res: Response, next: NextFunction) => {
       const context = new RequestContext({ type: "http" });
       context.set(EntityManager, orm.em.fork());
+      let ability = new AuthAbility([]);
       if (req.header("x-test-authenticated") === "true") {
         context.set(Session, new Session());
         const userId = req.header("x-test-user") ?? "101";
@@ -190,17 +194,25 @@ describe("scoped Job GraphQL API", () => {
           const workspace = Object.assign(new Workspace(), { id: workspaceId });
           context.set(SELECTED_WORKSPACE, workspace);
           if (req.header("x-test-member") !== "false") {
+            const status =
+              req.header("x-test-member-status") === "DISABLED"
+                ? WorkspaceMemberStatus.DISABLED
+                : WorkspaceMemberStatus.ACTIVE;
             context.set(
               WorkspaceMember,
               Object.assign(new WorkspaceMember(), {
                 id: "301",
                 user,
                 workspace,
-                status:
-                  req.header("x-test-member-status") ??
-                  WorkspaceMemberStatus.ACTIVE,
+                status,
               }),
             );
+            if (status === WorkspaceMemberStatus.ACTIVE) {
+              context.set(Workspace, workspace);
+              ability = new AuthAbility([
+                { action: "read", subject: Workspace },
+              ]);
+            }
           }
         }
         if (req.header("x-test-api-key") === "true") {
@@ -214,8 +226,8 @@ describe("scoped Job GraphQL API", () => {
           );
         }
       }
+      context.set(AuthAbility, ability);
       void RequestContext.run(() => {
-        authContext.refresh();
         next();
       }, context);
     });

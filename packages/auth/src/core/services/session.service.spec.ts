@@ -18,7 +18,7 @@ import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceInvitation } from "../../workspace/entities/workspace-invitation.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
-import { AuthContext } from "../auth-context.js";
+import { AuthContextManager } from "../auth-context.manager.js";
 import { AUTH_TOKEN } from "../constants/auth.constants.js";
 import { SessionConnection } from "../dtos/session.connection.js";
 import { Session } from "../entities/session.entity.js";
@@ -97,7 +97,7 @@ async function createService(
     providers: [
       SessionService,
       {
-        provide: AuthContext,
+        provide: AuthContextManager,
         inject: [EntityManager],
         useFactory: (manager: EntityManager) => createTestAuthContext(manager),
       },

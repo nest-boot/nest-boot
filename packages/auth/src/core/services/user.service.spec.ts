@@ -455,34 +455,44 @@ describe("UserService", () => {
   it.each(["roles", "permissions"] as const)(
     "checks initial %s with its own grant-setting action",
     async (field) => {
+      const action = `set-${field}`;
+      const otherAction = field === "roles" ? "set-permissions" : "set-roles";
       for (const denyInstance of [false, true]) {
         const { service, authorization, em } = createService();
-        const action = `set-${field}`;
-        vi.mocked(authorization.authorize).mockImplementation(
-          (operation, target) => {
-            if (
-              operation === action &&
-              (denyInstance ? target !== User : target === User)
-            ) {
-              throw new ForbiddenException();
-            }
+        authorization.authorize.mockRestore();
+        const ability = new AuthAbility(
+          denyInstance
+            ? [
+                { action: "create", subject: User },
+                { action, subject: User },
+                {
+                  action,
+                  subject: User,
+                  inverted: true,
+                  conditions: { email: "alice@example.com" },
+                },
+              ]
+            : [{ action: "create", subject: User }],
+        );
+        const canSpy = vi.spyOn(ability, "can");
+        await RequestContext.run(
+          async () => {
+            RequestContext.set(AuthAbility, ability);
+            await expect(
+              service.createUser({
+                email: "alice@example.com",
+                name: "Alice",
+                password: "password",
+                ...(field === "roles"
+                  ? { roles: ["user"] }
+                  : { permissions: ["user:read"] }),
+              }),
+            ).rejects.toThrow(ForbiddenException);
           },
+          { type: "test" },
         );
-        await expect(
-          service.createUser({
-            email: "alice@example.com",
-            name: "Alice",
-            password: "password",
-            ...(field === "roles"
-              ? { roles: ["user"] }
-              : { permissions: ["user:read"] }),
-          }),
-        ).rejects.toThrow(ForbiddenException);
-        expect(authorization.authorize).toHaveBeenCalledWith(action, User);
-        expect(authorization.authorize).not.toHaveBeenCalledWith(
-          field === "roles" ? "set-permissions" : "set-roles",
-          User,
-        );
+        expect(canSpy).toHaveBeenCalledWith(action, User);
+        expect(canSpy).not.toHaveBeenCalledWith(otherAction, User);
         expect(em.persist).not.toHaveBeenCalled();
       }
     },
@@ -893,10 +903,15 @@ describe("UserService", () => {
     expect(authorization.authorize).toHaveBeenNthCalledWith(
       1,
       "impersonate",
-      target,
+      User,
     );
     expect(authorization.authorize).toHaveBeenNthCalledWith(
       2,
+      "impersonate",
+      target,
+    );
+    expect(authorization.authorize).toHaveBeenNthCalledWith(
+      3,
       "impersonate-admin",
       target,
     );

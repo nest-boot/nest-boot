@@ -9,6 +9,7 @@ import { ApiKeyService } from "../../src/api-key/services/api-key.service.js";
 import { UserApiKeyService } from "../../src/api-key/services/user-api-key.service.js";
 import { toApiKeyView } from "../../src/api-key/utils/to-api-key-view.util.js";
 import { AuthContext } from "../../src/core/auth-context.js";
+import { AuthContextManager } from "../../src/core/auth-context.manager.js";
 import { User } from "../../src/core/entities/user.entity.js";
 import { entities, workspaceEntities } from "../../src/index.js";
 import { withAuthTestFeatures } from "../fixtures/enabled-auth-features.fixture.js";
@@ -18,6 +19,7 @@ const options = withAuthTestFeatures({ workspace: { enabled: true } });
 describe("Auth request identity and persistence boundaries", () => {
   let orm: MikroORM;
   let context: AuthContext;
+  let manager: AuthContextManager;
   let keys: UserApiKeyService;
   beforeAll(async () => {
     const { metadataProvider } = await getDatabaseConfig();
@@ -41,11 +43,12 @@ describe("Auth request identity and persistence boundaries", () => {
       "alter default privileges in schema public grant all on tables to anonymous, authenticated",
     );
     await orm.schema.create();
-    context = new AuthContext(orm.em, options);
+    context = new AuthContext(options);
+    manager = new AuthContextManager(orm.em, options);
     keys = new UserApiKeyService(
       orm.em,
       options,
-      new ApiKeyService(orm.em, context),
+      new ApiKeyService(orm.em, manager),
     );
   });
   afterAll(async () => {
@@ -80,7 +83,7 @@ describe("Auth request identity and persistence boundaries", () => {
     await RequestContext.run(
       async () => {
         RequestContext.set(EntityManager, em);
-        context.initialize({ user, apiKey: toApiKeyView(key) });
+        manager.initialize({ user, apiKey: toApiKeyView(key) });
         await run({ em, key, user });
       },
       { type: "test" },
@@ -234,12 +237,12 @@ describe("Auth request identity and persistence boundaries", () => {
       RequestContext.run(
         async () => {
           RequestContext.set(EntityManager, first);
-          context.initialize({
+          manager.initialize({
             user: Object.assign(new User(), { id: "first", roles: ["admin"] }),
           });
           await otherReady;
           expect(context.user?.id).toBe("first");
-          context.clear();
+          manager.clear();
           markFirstCleared();
           expect(first.getSessionContext()?.role).toBe("anonymous");
         },
@@ -248,7 +251,7 @@ describe("Auth request identity and persistence boundaries", () => {
       RequestContext.run(
         async () => {
           RequestContext.set(EntityManager, second);
-          context.initialize({
+          manager.initialize({
             user: Object.assign(new User(), { id: "second", roles: ["admin"] }),
           });
           markOtherReady();

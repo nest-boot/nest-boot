@@ -4,7 +4,7 @@ import type { Mailer } from "@nest-boot/mailer";
 import type { ApplicationConfig } from "@nestjs/core";
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 
-import { AuthContext } from "../auth-context.js";
+import { AuthContextManager } from "../auth-context.manager.js";
 import type { AuthModuleOptions } from "../interfaces/auth-module-options.interface.js";
 import type { UserDeletionService } from "../services/user-deletion.service.js";
 import { assertAuthBaseURL } from "./assert-auth-base-url.util.js";
@@ -29,7 +29,7 @@ export function createAuthInstance(
   mailer: Mailer,
   hashService: HashService,
   userDeletionService: UserDeletionService,
-  authContext: AuthContext,
+  authContext: AuthContextManager,
   applicationConfig?: ApplicationConfig,
 ): ReturnType<typeof betterAuth> {
   const config = resolveBetterAuthOptions(

@@ -25,7 +25,7 @@ import { MODULE_OPTIONS_TOKEN } from "./auth.module-definition.js";
 import { AuthCoreModule } from "./auth-core.module.js";
 import { AuthGuard } from "./core/auth.guard.js";
 import { AuthMiddleware } from "./core/auth.middleware.js";
-import { AuthContext } from "./core/auth-context.js";
+import { AuthContextManager } from "./core/auth-context.manager.js";
 import { AuthHandlerMiddleware } from "./core/auth-handler.middleware.js";
 import { AUTH_TOKEN } from "./core/constants/auth.constants.js";
 import {
@@ -508,7 +508,7 @@ describe("AuthModule", () => {
       Mailer,
       HashService,
       UserDeletionService,
-      AuthContext,
+      AuthContextManager,
       ApplicationConfig,
       ConfigService,
     ]);
@@ -1213,7 +1213,7 @@ describe("AuthModule", () => {
           },
         },
         entities,
-        middleware: { register: false },
+        middleware: { excludeRoutes: ["/public"] },
         secondaryStorage: { get: vi.fn() },
         secret,
         unexpectedOption: "must-not-pass-through",
@@ -1249,7 +1249,7 @@ describe("AuthModule", () => {
             },
           },
           entities,
-          middleware: { register: false },
+          middleware: { excludeRoutes: ["/public"] },
           secondaryStorage: { get: vi.fn() },
           secret,
           unexpectedOption: "must-not-pass-through",
@@ -1923,7 +1923,7 @@ describe("AuthModule", () => {
     expect(middlewareProxy.exclude).toHaveBeenCalledWith("/public");
     expect(middlewareProxy.forRoutes).toHaveBeenCalledWith("/private");
   });
-  it("should use defaults and skip auth middleware registration when disabled", async () => {
+  it("should use defaults and always register auth middleware on all routes", async () => {
     const auth = {
       api: {},
     };
@@ -1935,16 +1935,16 @@ describe("AuthModule", () => {
       auth,
       {
         entities,
-        middleware: {
-          register: false,
-        },
       },
       middlewareManager,
       authMiddleware,
     );
     expect(middlewareManager.globalExclude).toHaveBeenCalledWith("/auth");
     expect(authProxy.forRoutes).toHaveBeenCalledWith("/auth");
-    expect(middlewareProxy.dependencies).not.toHaveBeenCalled();
+    expect(middlewareProxy.dependencies).toHaveBeenCalledWith(
+      RequestContextMiddleware,
+    );
+    expect(middlewareProxy.forRoutes).toHaveBeenCalledWith("*");
   });
 });
 

@@ -23,6 +23,8 @@ import {
 
 import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
 import { MODULE_OPTIONS_TOKEN } from "../../auth.module-definition.js";
+import { PostAuthorize } from "../../common/decorators/post-authorize.decorator.js";
+import { PreAuthorize } from "../../common/decorators/pre-authorize.decorator.js";
 import { assertCanGrantPermissions } from "../../common/utils/assert-can-grant-permissions.util.js";
 import { authorize } from "../../common/utils/authorize.util.js";
 import { can } from "../../common/utils/can.util.js";
@@ -69,6 +71,7 @@ export class WorkspaceInvitationService {
    * @param request - Incoming HTTP request.
    * @returns Persisted invitation.
    */
+  @PreAuthorize("write", WorkspaceInvitation)
   async createWorkspaceInvitation(
     workspace: Workspace,
     inviter: User,
@@ -77,7 +80,6 @@ export class WorkspaceInvitationService {
   ): Promise<WorkspaceInvitation> {
     assertCurrentWorkspace(workspace);
     assertCurrentUser(inviter);
-    authorize("write", WorkspaceInvitation);
     const email = input.email.trim().toLowerCase();
     const roles = this.normalizeGrantedRoles(input.roles ?? [this.defaultRole]);
     const expiresIn = input.expiresIn ?? 60 * 60 * 48;
@@ -229,15 +231,15 @@ export class WorkspaceInvitationService {
    * @returns Identifier of the user with the invitation email, or null.
    * @internal
    */
+  @PreAuthorize("write", WorkspaceInvitation)
   async getUserIdForWorkspaceInvitation(
     workspace: Workspace,
     inviter: User,
     email: string,
   ): Promise<string | null> {
+    assertCurrentWorkspace(workspace);
+    assertCurrentUser(inviter);
     return await readInvitationIdentity(this.em, async (em) => {
-      assertCurrentWorkspace(workspace);
-      assertCurrentUser(inviter);
-      authorize("write", WorkspaceInvitation);
       const user = await em.findOne(
         User,
         { email: email.trim().toLowerCase() },
@@ -377,20 +379,17 @@ export class WorkspaceInvitationService {
    * @param workspace - The workspace that scopes this operation.
    * @returns Accessible invitation in the workspace, or null.
    */
+  @PreAuthorize("read", WorkspaceInvitation)
+  @PostAuthorize("read")
   async getWorkspaceInvitationByWorkspace(
     id: string,
     workspace: Workspace,
   ): Promise<WorkspaceInvitation | null> {
     assertCurrentWorkspace(workspace);
-    authorize("read", WorkspaceInvitation);
-    const invitation = await this.em.findOne(WorkspaceInvitation, {
+    return await this.em.findOne(WorkspaceInvitation, {
       id,
       workspace,
     });
-    if (invitation) {
-      authorize("read", invitation);
-    }
-    return invitation;
   }
 
   /**
@@ -399,12 +398,12 @@ export class WorkspaceInvitationService {
    * @param args - Pagination, filtering, and ordering arguments.
    * @returns Paginated invitations belonging to the workspace.
    */
+  @PreAuthorize("read", WorkspaceInvitation)
   async getWorkspaceInvitationConnectionByWorkspace(
     workspace: Workspace,
     args: ConnectionArgsInterface<WorkspaceInvitation>,
   ): Promise<ConnectionResult<WorkspaceInvitation>> {
     assertCurrentWorkspace(workspace);
-    authorize("read", WorkspaceInvitation);
     const connection = await new ConnectionManager(
       this.em as SqlEntityManager,
     ).find<WorkspaceInvitation>(WorkspaceInvitationConnection, args, {
@@ -526,10 +525,10 @@ export class WorkspaceInvitationService {
    * @param invitation - WorkspaceInvitation being inspected or changed.
    * @returns Canceled invitation.
    */
+  @PreAuthorize("write", WorkspaceInvitation)
   async cancelWorkspaceInvitation(
     invitation: WorkspaceInvitation | string,
   ): Promise<WorkspaceInvitation> {
-    authorize("write", WorkspaceInvitation);
     invitation = await this.resolveWorkspaceInvitationForAction(invitation);
     const workspace = this.unwrapWorkspaceInvitationWorkspace(invitation);
     assertCurrentWorkspace(workspace);

@@ -642,6 +642,7 @@ describe("WorkspaceService and cross-domain coordination", () => {
     const { em, workspaceService, authorization } = createWorkspaceServices();
     vi.mocked(authorization.authorize)
       .mockImplementationOnce(() => undefined)
+      .mockImplementationOnce(() => undefined)
       .mockImplementationOnce(() => {
         throw new ForbiddenException();
       });

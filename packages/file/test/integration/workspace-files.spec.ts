@@ -39,7 +39,7 @@ it("checks conditional create permissions against the inspected file before rese
         variables: { "app.auth.workspace.id": workspace.id },
       },
     });
-    const authContext = new AuthContext(requestEm, {});
+    const authContext = new AuthContext({});
     const authWorkspace = vi.spyOn(authContext, "workspace", "get");
     const service = new FileService(
       new FileLinkService(storage, { sign: vi.fn(), verify: vi.fn() }),
@@ -177,7 +177,7 @@ it("isolates file queries, edits and signed links across workspaces until retent
       imports,
       storage,
       requestEm,
-      new AuthContext(requestEm, {}),
+      new AuthContext({}),
     );
     const resolver = new FileResolver(files);
     await RequestContext.run(

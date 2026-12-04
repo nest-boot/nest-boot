@@ -7,7 +7,7 @@ import type { ApiKeyObject } from "../../src/api-key/objects/api-key.object.js";
 import { ApiKeyService } from "../../src/api-key/services/api-key.service.js";
 import { AuthAbility } from "../../src/common/auth.ability.js";
 import { invalidateRequestPermissions } from "../../src/common/utils/invalidate-request-permissions.util.js";
-import { AuthContext } from "../../src/core/auth-context.js";
+import { AuthContextManager } from "../../src/core/auth-context.manager.js";
 import { SELECTED_WORKSPACE } from "../../src/core/constants/auth.constants.js";
 import { Session } from "../../src/core/entities/session.entity.js";
 import { User } from "../../src/core/entities/user.entity.js";
@@ -25,12 +25,12 @@ import { WorkspaceMember } from "../../src/workspace/entities/workspace-member.e
 export function createTestAuthContext(
   em?: unknown,
   options: unknown = {},
-): AuthContext {
+): AuthContextManager {
   const manager = (em ?? {
     getSessionContext: vi.fn(),
     setSessionContext: vi.fn(),
   }) as EntityManager;
-  return new AuthContext(manager, options as AuthModuleOptions);
+  return new AuthContextManager(manager, options as AuthModuleOptions);
 }
 /**
  * Constructs shared credential persistence with its real context dependency.

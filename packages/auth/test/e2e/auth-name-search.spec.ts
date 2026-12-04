@@ -18,7 +18,7 @@ import { SystemApiKeyService } from "../../src/api-key/services/system-api-key.s
 import { UserApiKeyService } from "../../src/api-key/services/user-api-key.service.js";
 import { WorkspaceApiKeyService } from "../../src/api-key/services/workspace-api-key.service.js";
 import { mikroOrmAdapter } from "../../src/core/adapters/utils/mikro-orm-adapter.util.js";
-import { AuthContext } from "../../src/core/auth-context.js";
+import { AuthContextManager } from "../../src/core/auth-context.manager.js";
 import { UserConnection } from "../../src/core/dtos/user.connection.js";
 import { Session } from "../../src/core/entities/session.entity.js";
 import { User } from "../../src/core/entities/user.entity.js";
@@ -233,7 +233,7 @@ describe("Auth name search through real connection queries", () => {
               }
             },
           });
-          const context = new AuthContext(orm.em, options);
+          const context = new AuthContextManager(orm.em, options);
           context.initialize({
             user,
             selectedWorkspace: workspace,

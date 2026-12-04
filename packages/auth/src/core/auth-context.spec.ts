@@ -24,6 +24,7 @@ import { serializeAbilityRules } from "../common/utils/serialize-ability-rules.u
 import { Workspace } from "../workspace/entities/workspace.entity.js";
 import { WorkspaceInvitation } from "../workspace/entities/workspace-invitation.entity.js";
 import { WorkspaceMember } from "../workspace/entities/workspace-member.entity.js";
+import { AuthContext } from "./auth-context.js";
 import { SELECTED_WORKSPACE } from "./constants/auth.constants.js";
 import { Session } from "./entities/session.entity.js";
 import { User } from "./entities/user.entity.js";
@@ -354,8 +355,7 @@ describe("AuthContext", () => {
           ]),
         ).toBe(true);
         expect(
-          createTestAuthContext(undefined, withAuthTestFeatures(options))
-            .ability,
+          new AuthContext(withAuthTestFeatures(options)).ability,
         ).toBeInstanceOf(AuthAbility);
         expect(resolveRequestPermissions(withAuthTestFeatures(options))).toBe(
           first,
@@ -585,10 +585,8 @@ describe("AuthContext", () => {
     const em = manager();
     stageIdentity({ user: persistedEntity(new User()) });
     expect(
-      createTestAuthContext(
-        undefined,
-        withAuthTestFeatures({ workspace: { enabled: true } }),
-      ).ability,
+      new AuthContext(withAuthTestFeatures({ workspace: { enabled: true } }))
+        .ability,
     ).toBeNull();
     createTestAuthContext(
       undefined,
@@ -858,17 +856,20 @@ describe("unified request abilities", () => {
           const current = identity();
           const configure = vi.fn();
           stageIdentity(current);
-          const authContext = createTestAuthContext(
-            undefined,
-            withAuthTestFeatures({
-              workspace: { enabled: true },
-              buildAbility: configure,
-            }),
-          );
-          authContext.refresh();
+          const options = withAuthTestFeatures({
+            workspace: { enabled: true },
+            buildAbility: configure,
+          });
+          const authContextManager = createTestAuthContext(undefined, options);
+          const authContext = new AuthContext(options);
+          authContextManager.refresh();
           const ability = authContext.ability;
           assert(ability);
           expect(authContext.ability).toBe(ability);
+          expect(authContext.user).toBe(current.user);
+          expect(authContext.workspace).toBe(current.workspace);
+          expect(authContext.selectedWorkspace).toBe(current.workspace);
+          expect(authContext.member).toBe(current.member);
           expect(configure).toHaveBeenCalledOnce();
           expect(configure.mock.calls[0][0]).toMatchObject(current);
           expect(configure.mock.calls[0][0].userPermissions).toContain(

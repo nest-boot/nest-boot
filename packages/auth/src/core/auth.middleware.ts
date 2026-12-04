@@ -18,7 +18,8 @@ import { urlIdentifierSchema } from "../common/constants/url-identifier.constant
 import { runAuthQuery } from "../common/utils/run-auth-query.util.js";
 import { Workspace } from "../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../workspace/entities/workspace-member.entity.js";
-import { AuthContext } from "./auth-context.js";
+import { AuthContextManager } from "./auth-context.manager.js";
+import { SELECTED_WORKSPACE } from "./constants/auth.constants.js";
 import { Session } from "./entities/session.entity.js";
 import { User } from "./entities/user.entity.js";
 import type { AuthContextPatch } from "./interfaces/auth-context-patch.interface.js";
@@ -39,7 +40,7 @@ export class AuthMiddleware implements NestMiddleware {
 
   /** Clears the current credential after a successful sign-out. */
   clearAuthentication(): void {
-    this.authContext.clear();
+    this.authContextManager.clear();
   }
 
   /**
@@ -64,10 +65,10 @@ export class AuthMiddleware implements NestMiddleware {
         { refresh: true },
       );
       if (!session) {
-        this.authContext.clear();
+        this.authContextManager.clear();
       }
     } catch (error) {
-      this.authContext.clear();
+      this.authContextManager.clear();
       throw error;
     }
   }
@@ -92,9 +93,9 @@ export class AuthMiddleware implements NestMiddleware {
           "The current user is no longer available",
         );
       }
-      this.authContext.update({ user });
+      this.authContextManager.update({ user });
     } catch (error) {
-      this.authContext.clear();
+      this.authContextManager.clear();
       throw error;
     }
   }
@@ -124,9 +125,11 @@ export class AuthMiddleware implements NestMiddleware {
       throw new UnauthorizedException("The new session is not valid");
     }
     try {
-      const workspace = this.authContext.selectedWorkspace;
+      const workspace = RequestContext.isActive()
+        ? (RequestContext.get<Workspace>(SELECTED_WORKSPACE) ?? null)
+        : null;
       const member = await this.findWorkspaceMember(data.user, workspace);
-      this.authContext.initialize({
+      this.authContextManager.initialize({
         apiKey: null,
         user: data.user,
         session: data.session,
@@ -134,7 +137,7 @@ export class AuthMiddleware implements NestMiddleware {
         member,
       });
     } catch (error) {
-      this.authContext.clear();
+      this.authContextManager.clear();
       throw error;
     }
     return data.user;
@@ -155,7 +158,7 @@ export class AuthMiddleware implements NestMiddleware {
    * @param sessionService - Service for session queries and revocation.
    * @param apiKeyAuthenticationService - Service for validating or managing API keys.
    * @param em - Entity manager used for persistence.
-   * @param authContext - Current request authentication context.
+   * @param authContextManager - Internal authentication context manager.
    */
   constructor(
     @Optional()
@@ -164,7 +167,7 @@ export class AuthMiddleware implements NestMiddleware {
     private readonly sessionService: SessionService,
     private readonly apiKeyAuthenticationService: ApiKeyAuthenticationService,
     private readonly em: EntityManager,
-    private readonly authContext: AuthContext,
+    private readonly authContextManager: AuthContextManager,
   ) {}
 
   /**
@@ -175,11 +178,11 @@ export class AuthMiddleware implements NestMiddleware {
    */
   async use(req: Request, _res: Response, next: NextFunction) {
     try {
-      this.authContext.initialize(await this.resolveIdentity(req));
+      this.authContextManager.initialize(await this.resolveIdentity(req));
       next();
     } catch (error) {
       try {
-        this.authContext.clear();
+        this.authContextManager.clear();
       } catch {
         /* Preserve the original authentication failure. */
       }

@@ -20,7 +20,6 @@ it.each([false, true])(
       secret:
         "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_",
       baseURL: "http://localhost:3000",
-      middleware: { register: false },
     };
     const factory = vi.fn(() => Promise.resolve(withAuthTestFeatures(options)));
     const app = await Test.createTestingModule({

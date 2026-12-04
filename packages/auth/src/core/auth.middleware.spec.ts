@@ -37,7 +37,7 @@ import {
   WorkspaceMember as WorkspaceMemberEntity,
 } from "../workspace/entities/workspace-member.entity.js";
 import { AuthMiddleware } from "./auth.middleware.js";
-import { AuthContext } from "./auth-context.js";
+import { AuthContextManager } from "./auth-context.manager.js";
 import { SELECTED_WORKSPACE } from "./constants/auth.constants.js";
 import {
   Account as AccountEntity,
@@ -122,7 +122,7 @@ async function createMiddleware(
   const moduleRef = await Test.createTestingModule({
     providers: [
       AuthMiddleware,
-      AuthContext,
+      AuthContextManager,
       {
         provide: MODULE_OPTIONS_TOKEN,
         useValue: withAuthTestFeatures({

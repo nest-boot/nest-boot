@@ -152,7 +152,6 @@ export * from "./core/interfaces/auth-access-token.interface.js";
 export * from "./core/interfaces/auth-account.interface.js";
 export * from "./core/interfaces/auth-account-info.interface.js";
 export * from "./core/interfaces/auth-change-email-confirmation-data.interface.js";
-export * from "./core/interfaces/auth-context-patch.interface.js";
 export * from "./core/interfaces/auth-delete-account-verification-data.interface.js";
 export * from "./core/interfaces/auth-email-verification-data.interface.js";
 export * from "./core/interfaces/auth-module-account-linking-options.interface.js";
