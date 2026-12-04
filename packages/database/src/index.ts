@@ -1,11 +1,11 @@
 export { DatabaseModule } from "./database.module.js";
+export { Repository } from "./decorators/repository.decorator.js";
 export { SearchableProperty } from "./decorators/searchable-property.decorator.js";
 export { TenantManyToOne } from "./decorators/tenant-many-to-one.decorator.js";
 export { BaseEntity } from "./entities/base.entity.js";
 export type { DatabaseModuleFeatureAsyncOptions } from "./interfaces/database-module-feature-async-options.interface.js";
 export type { DatabaseModuleFeatureOptions } from "./interfaces/database-module-feature-options.interface.js";
 export type { DriverConfig } from "./interfaces/driver-config.interface.js";
-export type { EntityServiceOptions } from "./interfaces/entity-service-options.interface.js";
 export type { HostConfig } from "./interfaces/host-config.interface.js";
 export type { DatabaseModuleOptions } from "./interfaces/index.js";
 export * from "./interfaces/index.js";
@@ -19,13 +19,14 @@ export type { UrlConfig } from "./interfaces/url-config.interface.js";
 export { type WithPosition } from "./interfaces/with-position.interface.js";
 export { type WithSoftDelete } from "./interfaces/with-soft-delete.interface.js";
 export * from "./property-types/index.js";
-export * from "./services/entity.service.js";
+export { EntityRepository } from "./repositories/entity.repository.js";
 export type { DatabaseDriverConstructor } from "./types/database-driver-constructor.type.js";
 export * from "./types/index.js";
 export type { MixinTenantPropertyOptions } from "./types/mixin-tenant-property-options.type.js";
 export type { TenantReferentialAction } from "./types/tenant-referential-action.type.js";
 export { generatePositions } from "./utils/generate-positions.util.js";
 export { getDatabaseConfig } from "./utils/get-database-config.util.js";
+export { mixinLoadBy } from "./utils/mixin-load-by.util.js";
 export { mixinPosition } from "./utils/mixin-position.util.js";
 export { mixinSoftDelete } from "./utils/mixin-soft-delete.util.js";
 export { mixinTenant } from "./utils/mixin-tenant.util.js";
@@ -45,11 +46,9 @@ export {
   CONTEXT_NAMES,
   getEntityManagerToken,
   getMikroORMToken,
-  getRepositoryToken,
   InjectEntityManager,
   InjectMikroORM,
   InjectMikroORMs,
-  InjectRepository,
   logger,
   MIKRO_ORM_MODULE_OPTIONS,
   MikroOrmMiddleware,

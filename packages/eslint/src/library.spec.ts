@@ -44,6 +44,10 @@ describe("library source layout", () => {
     ],
     ["src/catalog.module.spec-d.ts", "export {};"],
     ["src/domain/enums/status.enum.ts", "export enum Status { Open }"],
+    [
+      "src/domain/repositories/catalog.repository.ts",
+      "export class CatalogRepository {}",
+    ],
     ["src/domain/types/row-id.type.ts", "export type RowId = string"],
     ["src/domain/interfaces/record.interface.ts", "export interface Record {}"],
     [
@@ -224,6 +228,16 @@ describe("library source layout", () => {
     [
       "src/domain/services/wrong.service.ts",
       "export class CatalogService {}",
+      "library-structure/declarations",
+    ],
+    [
+      "src/domain/repositories/wrong.repository.ts",
+      "export class CatalogRepository {}",
+      "library-structure/declarations",
+    ],
+    [
+      "src/repositories/wrong.ts",
+      'import { Repository } from "@nest-boot/database"; @Repository(Catalog) export class CatalogRepository {}',
       "library-structure/declarations",
     ],
     [

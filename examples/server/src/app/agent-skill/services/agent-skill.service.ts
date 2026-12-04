@@ -25,11 +25,13 @@ import type { AgentSkillConnectionArgs } from '../dtos/agent-skill-connection.ar
 import type { CreateAgentSkillInput } from '../dtos/create-agent-skill.input.js';
 import type { UpdateAgentSkillInput } from '../dtos/update-agent-skill.input.js';
 import { AgentSkill } from '../entities/agent-skill.entity.js';
+import { AgentSkillRepository } from '../repositories/agent-skill.repository.js';
 
 @Injectable()
 export class AgentSkillService {
   constructor(
     private readonly em: EntityManager,
+    private readonly agentSkillRepository: AgentSkillRepository,
     private readonly cm: ConnectionManager,
     private readonly authContext: AuthContext,
   ) {}
@@ -57,7 +59,7 @@ export class AgentSkillService {
   async get(workspace: Workspace | null, id: string) {
     const { id: workspaceId } = requireWorkspace(workspace);
     authorize('read', AgentSkill);
-    return await this.em.findOne(AgentSkill, {
+    return await this.agentSkillRepository.findOne({
       ...this.visibleIn(workspaceId),
       id,
     });
@@ -69,8 +71,7 @@ export class AgentSkillService {
       return [];
     }
 
-    const visible = await this.em.find(
-      AgentSkill,
+    const visible = await this.agentSkillRepository.find(
       this.visibleIn(workspace.id),
       {
         orderBy: { name: 'ASC' },
@@ -95,7 +96,7 @@ export class AgentSkillService {
     return await this.save((em) => {
       const member = this.resolveMember(currentWorkspace, shared);
       const actor = getAuditActor(this.authContext);
-      const skill = em.create(AgentSkill, {
+      const skill = this.agentSkillRepository.create({
         ...fields,
         member,
         workspace: currentWorkspace,
@@ -117,12 +118,12 @@ export class AgentSkillService {
     authorize('update', AgentSkill);
     const { shared, ...fields } = input;
 
-    return await this.save(async (em) => {
-      const skill = await this.findForWrite(em, currentWorkspace.id, id);
+    return await this.save(async () => {
+      const skill = await this.findForWrite(currentWorkspace.id, id);
       if (!skill.member) {
         authorize('update', currentWorkspace);
       }
-      return em.assign(skill, {
+      return this.agentSkillRepository.assign(skill, {
         ...fields,
         member:
           shared === undefined
@@ -138,7 +139,7 @@ export class AgentSkillService {
     const currentWorkspace = requireWorkspace(workspace);
     authorize('delete', AgentSkill);
     return await this.em.transactional(async (em) => {
-      const skill = await this.findForWrite(em, currentWorkspace.id, id);
+      const skill = await this.findForWrite(currentWorkspace.id, id);
       if (!skill.member) {
         authorize('update', currentWorkspace);
       }
@@ -169,13 +170,8 @@ export class AgentSkillService {
     };
   }
 
-  private async findForWrite(
-    em: EntityManager,
-    workspaceId: string,
-    id: string,
-  ) {
-    const skill = await em.findOne(
-      AgentSkill,
+  private async findForWrite(workspaceId: string, id: string) {
+    const skill = await this.agentSkillRepository.findOne(
       { ...this.visibleIn(workspaceId), id },
       { lockMode: LockMode.PESSIMISTIC_WRITE },
     );

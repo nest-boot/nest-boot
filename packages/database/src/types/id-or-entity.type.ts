@@ -1,4 +1,4 @@
-import type { IdEntity } from "../interfaces/id-entity.interface.js";
+import type { BaseEntity } from "../entities/base.entity.js";
 
-/** Accepts either an entity's ID value or the entity instance itself. */
-export type IdOrEntity<Entity extends IdEntity> = Entity["id"] | Entity;
+/** Accepts either a BaseEntity ID string or the entity instance itself. */
+export type IdOrEntity<Entity extends BaseEntity> = string | Entity;

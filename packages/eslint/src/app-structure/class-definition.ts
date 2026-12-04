@@ -40,6 +40,7 @@ const roles = new Map<
   ["entity", { directory: "entities", suffix: "" }],
   ["input", { directory: "dtos", suffix: "Input" }],
   ["object", { directory: "dtos", suffix: "" }],
+  ["repository", { directory: "repositories", suffix: "Repository" }],
   ["service", { directory: "services", suffix: "Service" }],
 ]);
 

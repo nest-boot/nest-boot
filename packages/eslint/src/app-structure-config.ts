@@ -11,6 +11,7 @@ import {
 const appFiles = ["src/app/**/*.ts"];
 const testFiles = ["**/*.spec.ts", "**/*.spec-d.ts"];
 const models = "{entities,dtos}/**";
+const repositoryFiles = "**/*.repository.ts";
 const serviceFiles = "**/*.service.ts";
 
 // Each role directory accepts its implementation and colocated spec files.
@@ -20,6 +21,7 @@ const roleSuffixes = {
       ([role, directory]) => [directory, role],
     ),
   ),
+  repositories: "repository",
   services: "service",
   entities: "entity",
   enums: "enum",
@@ -135,6 +137,17 @@ const structure: Linter.Config[] = [
               message: "Use a relative import within the same app module.",
             },
             {
+              from: { element: { fileInternalPath: entryFiles } },
+              disallow: {
+                to: {
+                  element: {
+                    fileInternalPath: repositoryFiles,
+                  },
+                },
+              },
+              message: "Access the database through a service.",
+            },
+            {
               from: { element: { fileInternalPath: serviceFiles } },
               disallow: {
                 to: {
@@ -147,8 +160,7 @@ const structure: Linter.Config[] = [
                 "A service cannot import a controller, resolver, processor, command or scheduler.",
             },
             {
-              // Entities and DTOs may share models and types across domains.
-              from: { element: { fileInternalPath: models } },
+              from: { element: { fileInternalPath: repositoryFiles } },
               disallow: {
                 to: {
                   element: {
@@ -157,7 +169,24 @@ const structure: Linter.Config[] = [
                 },
               },
               message:
-                "An entity or DTO cannot import a service or an application entry.",
+                "A repository cannot import a service, controller, resolver, processor, command or scheduler.",
+            },
+            {
+              // Entities and DTOs may share models and types across domains.
+              from: { element: { fileInternalPath: models } },
+              disallow: {
+                to: {
+                  element: {
+                    fileInternalPath: [
+                      repositoryFiles,
+                      serviceFiles,
+                      entryFiles,
+                    ],
+                  },
+                },
+              },
+              message:
+                "An entity or DTO cannot import a repository, service or an application entry.",
             },
           ],
         },
@@ -187,6 +216,7 @@ const structure: Linter.Config[] = [
     files: ["src/app/**/*.entity.ts"],
     rules: {
       "no-restricted-syntax": ["error", obsoleteCommonImport, misplacedEnum],
+      "app-structure/entity-base-class": "error",
       "app-structure/to-one-relation-reference": "error",
     },
   },
@@ -215,7 +245,7 @@ const structure: Linter.Config[] = [
             {
               group: ["@mikro-orm/*", "@nest-boot/database"],
               importNamePattern:
-                "^(?:[A-Za-z]*(?:EntityManager|EntityRepository|MikroORM)|Inject(?:EntityManager|Repository|MikroORMs?)|get(?:EntityManager|Repository|MikroORM)Token)$",
+                "^(?:[A-Za-z]*(?:EntityManager|EntityRepository|MikroORM)|Repository|Inject(?:EntityManager|Repository|MikroORMs?)|get(?:EntityManager|Repository|MikroORM)Token)$",
               message: "Access the database through a service.",
             },
           ],
@@ -250,7 +280,10 @@ const structure: Linter.Config[] = [
     files: ["src/app/*/*.module.ts"],
     ignores: ["src/app/modules/**"],
     plugins: { "app-structure": appStructure },
-    rules: { "app-structure/no-database-module-reexport": "error" },
+    rules: {
+      "app-structure/no-database-module-reexport": "error",
+      "app-structure/no-repository-export": "error",
+    },
   },
   {
     name: "@nest-boot/eslint/app/dynamic-module-registration",
@@ -272,8 +305,30 @@ const structure: Linter.Config[] = [
   },
   {
     name: "@nest-boot/eslint/app/reexported-dependencies",
-    files: [`src/app/${serviceFiles}`, `src/app/*/${models}/*.ts`],
+    files: [
+      `src/app/${entryFiles}`,
+      `src/app/${serviceFiles}`,
+      `src/app/${repositoryFiles}`,
+      `src/app/*/${models}/*.ts`,
+    ],
     rules: { "app-structure/reexported-dependencies": "error" },
+  },
+  {
+    name: "@nest-boot/eslint/app/no-database-tests",
+    files: [
+      "src/database/**/*.{spec,spec-d,test,test-d,type-test,e2e-spec}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+    ],
+    rules: {
+      "nest-boot/test-layout": "off",
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "Program",
+          message:
+            "Tests in src/database/ are disallowed; test database behavior through domain services or test/e2e/ instead.",
+        },
+      ],
+    },
   },
 ];
 

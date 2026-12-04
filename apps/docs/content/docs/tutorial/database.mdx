@@ -1,6 +1,6 @@
 ---
 title: "Database"
-description: "MikroORM integration with request-scoped entity manager, EntityService base class, and encrypted/hashed properties."
+description: "MikroORM integration with request-scoped entity manager, EntityRepository custom repositories, and encrypted/hashed properties."
 ---
 
 The `@nest-boot/database` module wraps [`@mikro-orm/nestjs`](https://mikro-orm.io/docs/usage-with-nestjs) with automatic environment-based configuration and request context integration for per-request entity manager forking. Companion modules provide [encrypted properties](#encrypted-properties) and [hashed properties](#hashed-properties).
@@ -119,19 +119,27 @@ Schema updates also support `--safe` and `--no-drop-tables`.
 `database migration fresh` drops it and reapplies all migrations. Both fresh commands
 accept `--seed SeederName`. `database create` creates the configured database.
 
-`DatabaseModule` enables `autoLoadEntities` by default and collects business entities
-registered through `forFeature({ entities })`:
+`DatabaseModule` enables `autoLoadEntities` and sets MikroORM's `entityRepository`
+option to `EntityRepository` by default. Feature modules register per-entity custom
+repositories with `forFeature({ repositories })`, which infers entities from
+`@Repository(Entity)`, registers those entities with `autoLoadEntities`, binds each
+repository class without needing `@Entity({ repository: () => ... })`, and exports
+the repositories for direct constructor injection in services:
 
 ```typescript
 @Module({
-  imports: [DatabaseModule.forFeature({ entities: [Post] })],
+  imports: [DatabaseModule.forFeature({ repositories: [PostRepository] })],
 })
 export class PostModule {}
 ```
 
-Both feature methods re-export `DatabaseModule`, so providers can inject `EntityManager` directly. The synchronous method also exports the registered repositories. Both `forFeature()` and `forFeatureAsync({ imports, inject, useFactory })` accept
-object options (`{ entities, discovery }`), allowing modules to contribute an
-optional MikroORM `discovery.afterDiscovered` hook that runs before the application's hook.
+Both feature registration methods export `DatabaseModule` and the registered repositories.
+A service can inject its repositories and `EntityManager` through the same feature import.
+`forFeature()` accepts `{ repositories, entities, discovery }`,
+while `forFeatureAsync({ repositories, imports, inject, useFactory })` accepts static
+top-level `repositories` alongside a factory returning `{ entities, discovery }`, allowing
+modules to contribute an optional MikroORM `discovery.afterDiscovered` hook that runs before
+the application's hook.
 `forFeatureAsync()` resolves before ORM initialization, so its factory must depend only on
 configuration services, not MikroORM or EntityManager.
 Auth, Jwt, QueueApi, and CustomField automatically contribute their entities; applications
@@ -177,7 +185,7 @@ the database health indicator, or configure `HealthCheckModule.forRoot({ enabled
 
 ## Request-Scoped Entity Manager
 
-The module automatically forks the entity manager for each request via `RequestContext`, ensuring proper isolation. Import `DatabaseModule` in any module whose providers inject `EntityManager`:
+The module automatically forks the entity manager for each request via `RequestContext`, ensuring proper isolation. Import `DatabaseModule` directly when a module only needs `EntityManager`:
 
 ```typescript
 import { EntityManager } from "@mikro-orm/postgresql";
@@ -202,58 +210,126 @@ authentication, and is supported by both `forRoot()` and `forRootAsync()`.
 The default is no factory. Applications are responsible for provisioning database
 roles and updating the session after authentication, before starting transactions.
 
-## EntityService
+## EntityRepository
 
-`EntityService` is a generic CRUD base class with DataLoader batching for automatic N+1 prevention:
+`EntityRepository<Entity>` extends MikroORM's `SqlEntityRepository<Entity>` (with
+`Entity extends BaseEntity`) and adds per-request DataLoader batching for UUID `id`
+lookups and keyset-paginated chunk iteration. Because `@nest-boot/database` sets
+MikroORM's `entityRepository` option to `EntityRepository`, custom repositories work
+alongside `@Repository(Entity)` (which also requires `BaseEntity` subclasses) and
+`DatabaseModule.forFeature({ repositories })` without needing
+`@Entity({ repository: () => UserRepository })` on the entity:
 
 ```typescript
-import { EntityManager, FilterQuery } from "@mikro-orm/postgresql";
-import { EntityService } from "@nest-boot/database";
-import { Injectable } from "@nestjs/common";
+// user.repository.ts
+import { EntityRepository, Repository } from "@nest-boot/database";
 
 import { User } from "./user.entity.js";
 
-@Injectable()
-export class UserService extends EntityService<User> {
-  constructor(protected readonly em: EntityManager) {
-    super(User, em);
+@Repository(User)
+export class UserRepository extends EntityRepository<User> {
+  findActiveUsers() {
+    return this.find({ isActive: true });
   }
 }
 ```
 
-### Available Methods
-
-| Method                                | Description                                                            |
-| ------------------------------------- | ---------------------------------------------------------------------- |
-| `create(data)`                        | Create and persist a new entity                                        |
-| `findOne(idOrEntity)`                 | Find by ID, entity reference, or filter query (batched via DataLoader) |
-| `findOneOrFail(idOrEntity)`           | Same as `findOne` but throws `NotFoundException`                       |
-| `findAll(where, options?)`            | Find all entities matching a filter                                    |
-| `count(where, options?)`              | Count matching entities                                                |
-| `update(idOrEntity, data)`            | Update an entity                                                       |
-| `remove(idOrEntity, softDelete?)`     | Remove an entity (supports soft-delete)                                |
-| `chunkById(where, options, callback)` | Iterate entities in chunks for batch processing                        |
-
-### Soft Delete
-
-`EntityService` supports soft delete when configured with a `softDeleteKey`:
+Register the repository in its feature module and inject it directly into services:
 
 ```typescript
+// user.module.ts
+import { DatabaseModule } from "@nest-boot/database";
+import { Module } from "@nestjs/common";
+
+import { UserRepository } from "./user.repository.js";
+import { UserService } from "./user.service.js";
+
+@Module({
+  imports: [DatabaseModule.forFeature({ repositories: [UserRepository] })],
+  providers: [UserService],
+  exports: [UserService],
+})
+export class UserModule {}
+
+// user.service.ts
+import { Injectable } from "@nestjs/common";
+
+import { UserRepository } from "./user.repository.js";
+
 @Injectable()
-export class FileService extends EntityService<File> {
-  constructor(protected readonly em: EntityManager) {
-    super(File, em, { softDeleteKey: "deletedAt" });
+export class UserService {
+  constructor(private readonly userRepository: UserRepository) {}
+
+  findById(id: string) {
+    return this.userRepository.loadOrFail(id);
   }
 }
-
-// Soft delete (sets deletedAt = new Date())
-await this.fileService.remove(fileId);
-
-// Hard delete
-await this.fileService.remove(fileId, false);
 ```
 
-#### Soft-delete mixin and RLS policies
+> All repository methods resolve against MikroORM's contextual `EntityManager`, so calls
+> inside `em.transactional(...)` automatically participate in the active transaction fork.
+
+To keep injection uniform across services, `@nest-boot/eslint` enforces
+`nest-boot/database-no-repository-lookup` (disallowing `@InjectRepository()`,
+`getRepositoryToken()`, `em.getRepository()`, and `em.repo()`),
+`nest-boot/database-repository-definition` (requiring `@Repository(Entity)` on
+`EntityRepository` subclasses matching `${Entity}Repository` without `@Injectable()` or
+`@Entity({ repository })`), `nest-boot/database-repository-registration` (disallowing
+repository classes in `@Module({ providers })` or duplicate `entities` alongside
+`repositories`), and `nest-boot/database-prefer-repository` (requiring services to call methods provided by
+`@Repository(Entity)`—including `find*`, `count*`, `create`, `assign`, `getReference`,
+`populate`, `canPopulate`, `map`, `merge`, `insert*`, `upsert*`, `nativeUpdate`,
+`nativeDelete`, `createQueryBuilder`, and `qb`—through the repository or owning domain service
+rather than `EntityManager` directly, while keeping `EntityManager`-only unit-of-work methods
+such as `persist`, `remove`, `flush`, and `transactional`), while application and library
+structure presets require concrete entities in `*.entity.ts` to extend `BaseEntity`, forbid
+domain modules from exporting `*Repository` providers, and route entrypoints through services
+rather than importing repositories directly.
+
+### Additional & Overridden Methods
+
+`EntityRepository` inherits all standard MikroORM `SqlEntityRepository` methods (`find`,
+`findOne`, `findAll`, `findAndCount`, `count`, `upsert`, `nativeDelete`, `createQueryBuilder`,
+etc.) without altering native `findOne` semantics, and adds or overrides the following methods
+(while `@nest-boot/database` also sets MikroORM's default global `findOneOrFailHandler` to throw
+NestJS `NotFoundException` so `em.findOneOrFail()` and `ref.loadOrFail()` behave consistently):
+
+| Method | Description |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `load(idOrEntity)` | Batches single `BaseEntity` lookups (`id` string or entity instance) per contextual `EntityManager` via DataLoader; returns `null` for missing or non-UUID IDs |
+| `loadOrFail(idOrEntity, options?)` | Same as `load` but throws NestJS `NotFoundException` when missing (unless `options.failHandler` is set) |
+| `findOneOrFail(where, options?)` | Delegates to native `SqlEntityRepository.findOneOrFail` with a default `failHandler` throwing NestJS `NotFoundException` |
+| `chunkById(where, options, callback)` | Iterate entities in keyset-paginated chunks ordered by primary key (`offset` and `orderBy` excluded) |
+
+### Loading by Unique Columns (`mixinLoadBy`)
+
+For scalar non-`id` columns that are unique in the active query context, compose
+`mixinLoadBy(base, property)` onto `EntityRepository<Entity>` (nest calls to expose multiple
+columns) to generate contextual DataLoader-batched `loadBy{Property}` and
+`loadBy{Property}OrFail` methods:
+
+```typescript
+import { EntityRepository, mixinLoadBy, Repository } from "@nest-boot/database";
+
+import { User } from "./user.entity.js";
+
+@Repository(User)
+export class UserRepository extends mixinLoadBy(
+  mixinLoadBy(EntityRepository<User>, "email"),
+  "username",
+) {}
+
+// Usage in service:
+// await this.userRepository.loadByEmail("alice@example.com");
+// await this.userRepository.loadByUsernameOrFail("alice");
+```
+
+Each generated loader batches concurrent lookups into a single `$in` query scoped to the active
+contextual `EntityManager` and `schema`, relying on MikroORM's configured `FlushMode` in
+`em.find()`, and throws an error if a non-unique column returns multiple rows for the same
+value.
+
+### Soft-delete mixin and RLS policies
 
 For PostgreSQL and PGlite, `mixinSoftDelete(BaseEntity)` adds an indexed nullable
 `deletedAt` property along with restrictive database-level RLS policies. Compose it on
@@ -284,18 +360,17 @@ Create `app_reader` and grant its table privileges separately in a migration.
 By default, `mixinSoftDelete()` attaches restrictive policies that hide soft-deleted
 rows, require inserts and updates to keep `deletedAt` null, and deny physical
 deletion. Direct soft deletion and restoration are therefore blocked for RLS-scoped
-roles (including through `EntityService.remove()`), and should run through a
-privileged path. For user-facing trash/recycle-bin workflows where authenticated
-sessions manage soft deletion directly, pass `{ policies: false }` (and optional
-`decorators` such as GraphQL `Field()`). Keep metadata caching disabled when using
-policy callbacks.
+roles and should run through a privileged path. For user-facing trash/recycle-bin workflows
+where authenticated sessions manage soft deletion directly, pass `{ policies: false }`
+(and optional `decorators` such as GraphQL `Field()`). Keep metadata caching disabled when
+using policy callbacks.
 
 ### Chunk Processing
 
 Process large datasets in batches:
 
 ```typescript
-await this.userService.chunkById(
+await this.userRepository.chunkById(
   { isActive: true },
   { limit: 100 },
   async (users) => {
@@ -453,6 +528,6 @@ Values are automatically hashed before create and update operations. The decorat
 
 1. **Environment Config** — Use `getDatabaseConfig()` for both runtime and CLI configuration to keep them in sync.
 
-2. **EntityService as Base** — Extend `EntityService` for all domain services to get CRUD + DataLoader batching out of the box.
+2. **Repository per Entity** — Create a `@Repository(Entity)` subclass extending `EntityRepository<Entity>` for each domain entity, register it with `DatabaseModule.forFeature({ repositories: [...] })`, and inject the repository class directly in services.
 
-3. **Soft Delete** — Configure `softDeleteKey` in `EntityService` for entities that support soft delete.
+3. **Soft Delete Mixin** — Compose `mixinSoftDelete(BaseEntity)` for soft-deleted entities, using the default restrictive RLS policies for privileged paths or `{ policies: false }` for user-facing trash workflows.

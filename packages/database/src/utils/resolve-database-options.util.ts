@@ -5,9 +5,14 @@ import { Logger } from "@nestjs/common";
 
 import type { DatabaseFeatureRegistry } from "../database-feature.registry.js";
 import type { DatabaseModuleOptions } from "../types/database-module-options.type.js";
+import type { EntityRepositoryConstructor } from "../types/entity-repository-constructor.type.js";
+import type { RepositoryEntity } from "../types/repository-entity.type.js";
+import { collectRepositoryEntities } from "./collect-repository-entities.util.js";
 import { getDatabaseConfig } from "./get-database-config.util.js";
+import { getRepositoryEntity } from "./get-repository-entity.util.js";
 import { hasExplicitConnectionTarget } from "./has-explicit-connection-target.util.js";
 import { loadDefaultConfig } from "./load-default-config.util.js";
+import { registerRepositoryBinding } from "./register-repository-binding.util.js";
 
 /**
  * Resolves effective MikroORM configuration by combining environment defaults,
@@ -71,23 +76,68 @@ export async function resolveDatabaseOptions(
   }
 
   const features = await registry.resolve(options.contextName);
+  const repositories = features.flatMap(
+    (feature) => feature.repositories ?? [],
+  );
+  const { entitiesToRepositories, repositoryEntities } =
+    collectRepositoryEntities(repositories);
   const hooks = features.flatMap(({ discovery }) =>
     discovery?.afterDiscovered ? [discovery] : [],
   );
-  if (hooks.length > 0) {
+  if (hooks.length > 0 || repositories.length > 0) {
     const rootDiscovery = resolvedOptions.discovery;
     resolvedOptions.discovery = {
       ...rootDiscovery,
       async afterDiscovered(metadata, platform) {
+        const expectedBindings = new Map<
+          RepositoryEntity,
+          EntityRepositoryConstructor
+        >();
+        for (const repository of repositories) {
+          const entity = getRepositoryEntity(repository);
+          if (!entity) {
+            continue;
+          }
+          const meta = metadata.has(entity) ? metadata.find(entity) : undefined;
+          if (meta) {
+            const existing = meta.repository?.() as
+              | EntityRepositoryConstructor
+              | undefined;
+            if (existing && existing !== repository) {
+              registerRepositoryBinding(
+                entitiesToRepositories,
+                entity,
+                existing,
+              );
+            }
+            meta.repository = () => repository;
+            expectedBindings.set(entity, repository);
+          }
+        }
         for (const hook of hooks) {
           await hook.afterDiscovered?.(metadata, platform);
         }
         await rootDiscovery?.afterDiscovered?.call(this, metadata, platform);
+        for (const [entity, repository] of expectedBindings) {
+          if (!metadata.has(entity)) {
+            continue;
+          }
+          const meta = metadata.find(entity);
+          const finalRepository = meta?.repository?.();
+          if (finalRepository !== repository) {
+            throw new Error(
+              `Repository binding for entity "${meta?.className ?? repository.name}" was overwritten with "${finalRepository?.name ?? "default"}" instead of "${repository.name}".`,
+            );
+          }
+        }
       },
     };
   }
   if (resolvedOptions.autoLoadEntities) {
-    const contributed = features.flatMap((feature) => feature.entities ?? []);
+    const contributed = [
+      ...features.flatMap((feature) => feature.entities ?? []),
+      ...repositoryEntities,
+    ];
     resolvedOptions.entities = [
       ...new Set([...(resolvedOptions.entities ?? []), ...contributed]),
     ];

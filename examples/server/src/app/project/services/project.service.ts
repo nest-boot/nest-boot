@@ -7,6 +7,7 @@ import {
   OrderDirection,
 } from '@nest-boot/graphql-connection';
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -24,11 +25,13 @@ import type { ProjectConnectionArgs } from '../dtos/project-connection.args.js';
 import type { ProjectCountArgs } from '../dtos/project-count.args.js';
 import type { UpdateProjectInput } from '../dtos/update-project.input.js';
 import { Project } from '../entities/project.entity.js';
+import { ProjectRepository } from '../repositories/project.repository.js';
 
 @Injectable()
 export class ProjectService {
   constructor(
     private readonly em: EntityManager,
+    private readonly projectRepository: ProjectRepository,
     private readonly customFieldService: CustomFieldService,
     private readonly authContext: AuthContext,
     private readonly cm: ConnectionManager,
@@ -78,7 +81,7 @@ export class ProjectService {
   async get(workspace: Workspace | null, id: string) {
     const { id: workspaceId } = requireWorkspace(workspace);
     authorize('read', Project);
-    return await this.em.findOne(Project, {
+    return await this.projectRepository.findOne({
       id,
       workspace: workspaceId,
       $or: [{ trashedAt: null }, { trashedAt: { $gt: trashCutoff() } }],
@@ -91,7 +94,7 @@ export class ProjectService {
     return await this.em.transactional(async (em) => {
       const actor = getAuditActor(this.authContext);
       const { customFields, ...fields } = input;
-      const project = em.create(Project, {
+      const project = this.projectRepository.create({
         ...fields,
         workspace: workspaceId,
         createdBy: actor,
@@ -119,7 +122,7 @@ export class ProjectService {
     return await retryOnDeadlock(() =>
       this.em.transactional(
         async (em) => {
-          const project = await this.findForWrite(em, workspaceId, id);
+          const project = await this.findForWrite(workspaceId, id);
           authorize('update', project);
           if (project.archivedAt || project.trashedAt) {
             throw new ConflictException(
@@ -135,7 +138,7 @@ export class ProjectService {
               customFields,
             );
           }
-          return em.assign(
+          return this.projectRepository.assign(
             project,
             {
               ...fields,
@@ -153,8 +156,8 @@ export class ProjectService {
   async archiveProject(workspace: Workspace | null, id: string) {
     const { id: workspaceId } = requireWorkspace(workspace);
     authorize('update', Project);
-    return await this.em.transactional(async (em) => {
-      const project = await this.findForWrite(em, workspaceId, id);
+    return await this.em.transactional(async () => {
+      const project = await this.findForWrite(workspaceId, id);
       if (project.trashedAt) {
         throw new ConflictException('Restore this project before archiving it');
       }
@@ -172,8 +175,8 @@ export class ProjectService {
   async deleteProject(workspace: Workspace | null, id: string) {
     const { id: workspaceId } = requireWorkspace(workspace);
     authorize('delete', Project);
-    return await this.em.transactional(async (em) => {
-      const project = await this.findForWrite(em, workspaceId, id);
+    return await this.em.transactional(async () => {
+      const project = await this.findForWrite(workspaceId, id);
       if (!project.trashedAt) {
         const actor = getAuditActor(this.authContext);
         project.trashedAt = new Date();
@@ -190,8 +193,8 @@ export class ProjectService {
     if (!can('update', Project) && !can('delete', Project)) {
       authorize('update', Project);
     }
-    return await this.em.transactional(async (em) => {
-      const project = await this.findForWrite(em, workspaceId, id);
+    return await this.em.transactional(async () => {
+      const project = await this.findForWrite(workspaceId, id);
       authorize(project.trashedAt ? 'delete' : 'update', Project);
       if (project.trashedAt && project.trashedAt <= trashCutoff()) {
         throw new ConflictException('The project recovery period has expired');
@@ -210,8 +213,7 @@ export class ProjectService {
 
   async purgeDeletedProjects(): Promise<void> {
     await this.em.transactional(async (em) => {
-      const projects = await em.find(
-        Project,
+      const projects = await this.projectRepository.find(
         { trashedAt: { $lte: trashCutoff() } },
         { fields: ['id'], lockMode: LockMode.PESSIMISTIC_WRITE },
       );
@@ -225,17 +227,29 @@ export class ProjectService {
         [`{${ids.join(',')}}`],
         'run',
       );
-      await em.nativeDelete(Project, { id: { $in: ids } });
+      await this.projectRepository.nativeDelete({ id: { $in: ids } });
     });
   }
 
-  private async findForWrite(
-    em: EntityManager,
+  async requireAssignable(
     workspaceId: string,
-    id: string,
-  ) {
-    const project = await em.findOne(
-      Project,
+    id: string | null | undefined,
+  ): Promise<Project | null> {
+    if (id == null) {
+      return null;
+    }
+    const project = await this.projectRepository.findOne(
+      { id, workspace: workspaceId, trashedAt: null, archivedAt: null },
+      { lockMode: LockMode.PESSIMISTIC_READ },
+    );
+    if (!project) {
+      throw new BadRequestException('Project is unavailable in this workspace');
+    }
+    return project;
+  }
+
+  private async findForWrite(workspaceId: string, id: string) {
+    const project = await this.projectRepository.findOne(
       { id, workspace: workspaceId },
       { lockMode: LockMode.PESSIMISTIC_WRITE },
     );

@@ -4,6 +4,7 @@ import checkFile from "eslint-plugin-check-file";
 import { configurableModule } from "./library-structure/configurable-module.js";
 import { libraryDeclarations } from "./library-structure/declarations.js";
 import { moduleDefinitionSibling } from "./library-structure/module-definition-sibling.js";
+import { entityBaseClass } from "./structure/entity-base-class.js";
 import { createLayerDependencyRule } from "./structure/layer-dependencies.js";
 import { noRuntimeCycle } from "./structure/no-runtime-cycle.js";
 import {
@@ -16,6 +17,7 @@ const directories = {
   ...entryDirectories,
   ...mastraDirectories,
   service: "services",
+  repository: "repositories",
   entity: "entities",
   enum: "enums",
   util: "utils",
@@ -38,6 +40,7 @@ const modelDirectories = {
     ),
   ),
   services: "service",
+  repositories: "repository",
   entities: "{entity,entity-schema}",
   connections: "connection-definition",
   utils: "util",
@@ -122,6 +125,7 @@ const structure: Linter.Config[] = [
       "library-structure": {
         rules: {
           declarations: libraryDeclarations,
+          "entity-base-class": entityBaseClass,
           "layer-dependencies": createLayerDependencyRule("library"),
           "to-one-relation-reference": toOneRelationReference,
           "no-runtime-cycle": noRuntimeCycle,
@@ -138,13 +142,16 @@ const structure: Linter.Config[] = [
   },
   {
     files: [
-      "src/**/*.{service,entity,entity-schema,dto,input,object,connection,args}.ts",
+      "src/**/*.{repository,service,entity,entity-schema,dto,input,object,connection,args}.ts",
     ],
     rules: { "library-structure/layer-dependencies": "error" },
   },
   {
     files: ["src/**/*.entity.ts"],
-    rules: { "library-structure/to-one-relation-reference": "error" },
+    rules: {
+      "library-structure/entity-base-class": "error",
+      "library-structure/to-one-relation-reference": "error",
+    },
   },
 ];
 

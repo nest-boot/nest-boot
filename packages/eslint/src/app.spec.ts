@@ -1,7 +1,8 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
+import tsParser from "@typescript-eslint/parser";
 import { ESLint } from "eslint";
 
 import app from "./app.js";
@@ -53,6 +54,223 @@ describe("@nest-boot/eslint/app", () => {
           messageId: "missingUnitImplementation",
         }),
       ]);
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+
+  it("disallows test files under src/database/", async () => {
+    const cwd = mkdtempSync(join(tmpdir(), "nest-boot-app-dbtests-"));
+    try {
+      mkdirSync(join(cwd, "src/database"), { recursive: true });
+      writeFileSync(join(cwd, "package.json"), "{}");
+      writeFileSync(
+        join(cwd, "tsconfig.json"),
+        JSON.stringify({ include: ["src/**/*.ts"] }),
+      );
+      writeFileSync(
+        join(cwd, "src/database/seed.spec.ts"),
+        "export const seedSpec = true;\n",
+      );
+      writeFileSync(
+        join(cwd, "src/database/seed.test.ts"),
+        "export const seedTest = true;\n",
+      );
+
+      const eslint = new ESLint({
+        cwd,
+        overrideConfigFile: true,
+        overrideConfig: app,
+      });
+
+      const results = await eslint.lintFiles([
+        "src/database/seed.spec.ts",
+        "src/database/seed.test.ts",
+      ]);
+
+      for (const result of results) {
+        expect(result.messages).toEqual([
+          expect.objectContaining({
+            ruleId: "no-restricted-syntax",
+            message:
+              "Tests in src/database/ are disallowed; test database behavior through domain services or test/e2e/ instead.",
+          }),
+        ]);
+      }
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+
+  it("enforces app-structure/no-repository-export and module export resolution", async () => {
+    const packageRoot = resolve(import.meta.dirname, "..");
+    const cwd = mkdtempSync(join(packageRoot, ".eslint-app-unit-"));
+    try {
+      mkdirSync(join(cwd, "node_modules/@nest-boot/database"), {
+        recursive: true,
+      });
+      mkdirSync(join(cwd, "node_modules/@nestjs/common"), {
+        recursive: true,
+      });
+      mkdirSync(join(cwd, "src/app/issue/entities"), { recursive: true });
+      mkdirSync(join(cwd, "src/app/issue/repositories"), { recursive: true });
+      mkdirSync(join(cwd, "src/app/issue/services"), { recursive: true });
+
+      writeFileSync(
+        join(cwd, "package.json"),
+        JSON.stringify({ private: true, type: "module" }),
+      );
+      writeFileSync(
+        join(cwd, "tsconfig.json"),
+        JSON.stringify({
+          compilerOptions: {
+            module: "NodeNext",
+            moduleResolution: "NodeNext",
+            experimentalDecorators: true,
+          },
+          include: ["src/**/*.ts"],
+        }),
+      );
+      writeFileSync(
+        join(cwd, "node_modules/@nest-boot/database/package.json"),
+        JSON.stringify({ name: "@nest-boot/database", types: "./index.d.ts" }),
+      );
+      writeFileSync(
+        join(cwd, "node_modules/@nest-boot/database/index.d.ts"),
+        [
+          "export class BaseEntity {}",
+          "export class EntityRepository<T extends object = BaseEntity> { _t?: T; }",
+          "export function Repository(entity: unknown): ClassDecorator { return () => {}; }",
+        ].join("\n"),
+      );
+      writeFileSync(
+        join(cwd, "node_modules/@nestjs/common/package.json"),
+        JSON.stringify({ name: "@nestjs/common", types: "./index.d.ts" }),
+      );
+      writeFileSync(
+        join(cwd, "node_modules/@nestjs/common/index.d.ts"),
+        "export function Module(_metadata?: unknown): ClassDecorator { return () => {}; }\n",
+      );
+
+      writeFileSync(
+        join(cwd, "src/app/issue/entities/issue.entity.ts"),
+        'import { BaseEntity } from "@nest-boot/database";\nexport class Issue extends BaseEntity {}\n',
+      );
+      writeFileSync(
+        join(cwd, "src/app/issue/repositories/issue.repository.ts"),
+        [
+          'import { EntityRepository, Repository } from "@nest-boot/database";',
+          'import { Issue } from "../entities/issue.entity.js";',
+          "@Repository(Issue)",
+          "export class IssueRepository extends EntityRepository<Issue> {}",
+          "export default IssueRepository;",
+        ].join("\n"),
+      );
+      writeFileSync(
+        join(cwd, "src/app/issue/services/issue.service.ts"),
+        "export class IssueService {}\n",
+      );
+
+      const cases = [
+        [
+          "src/app/issue/issue.module.ts",
+          [
+            'import { Module } from "@nestjs/common";',
+            'import { IssueRepository } from "./repositories/issue.repository.js";',
+            'import { IssueService } from "./services/issue.service.js";',
+            "@Module({ exports: [IssueRepository, IssueService] })",
+            "export class IssueModule {}",
+          ].join("\n"),
+          ["IssueRepository"],
+        ],
+        [
+          "src/app/issue/unresolved.module.ts",
+          [
+            'import { Module } from "@nestjs/common";',
+            'import DefaultRepo from "./repositories/missing.repository.js";',
+            'import * as repos from "./repositories/missing-ns.repository.js";',
+            'import { "CustomRepository" as AliasedRepo } from "./missing.js";',
+            'import { helper } from "./other.js";',
+            "const badExport = 123;",
+            "@Module()",
+            "export class BareModule {}",
+            "@Module({ exports: badExport })",
+            "export class NonArrayModule {}",
+            "@Module({ exports: [, helper] })",
+            "export class SparseModule {}",
+            "@Module({ exports: [DefaultRepo, repos.Other, AliasedRepo] })",
+            "export class UnresolvedModule {}",
+          ].join("\n"),
+          ["DefaultRepo", "Other", "CustomRepository"],
+        ],
+        [
+          "src/app/issue/provider-obj.module.ts",
+          [
+            'import { Module } from "@nestjs/common";',
+            'import { IssueRepository } from "./repositories/issue.repository.js";',
+            'import { IssueService } from "./services/issue.service.js";',
+            "@Module({",
+            "  exports: [",
+            "    { provide: IssueRepository, useValue: {} },",
+            '    { provide: "U", useClass: IssueRepository },',
+            '    { provide: "E", useExisting: IssueRepository },',
+            '    { provide: "S", useClass: IssueService },',
+            '    { provide: "V", useValue: {} },',
+            "  ],",
+            "})",
+            "export class ProviderObjModule {}",
+          ].join("\n"),
+          ["IssueRepository", "IssueRepository", "IssueRepository"],
+        ],
+        [
+          "src/app/issue/local-spread.module.ts",
+          [
+            'import { Module } from "@nestjs/common";',
+            'import { BaseEntity, EntityRepository, Repository } from "@nest-boot/database";',
+            "class LocalEntity extends BaseEntity {}",
+            "@Repository(LocalEntity)",
+            "class LocalRepo extends EntityRepository<LocalEntity> {}",
+            "const shared = [LocalRepo];",
+            "@Module({ exports: [...shared] })",
+            "export class LocalSpreadModule {}",
+          ].join("\n"),
+          ["LocalRepo"],
+        ],
+      ] as const;
+
+      for (const [relativePath, code] of cases) {
+        writeFileSync(join(cwd, relativePath), code);
+      }
+
+      const ruleId = "app-structure/no-repository-export";
+      const eslint = new ESLint({
+        cwd,
+        overrideConfigFile: true,
+        overrideConfig: [
+          {
+            files: ["**/*.ts"],
+            languageOptions: {
+              parser: tsParser,
+              parserOptions: { projectService: true },
+            },
+          },
+          ...app.filter(({ rules }) => rules?.[ruleId]),
+        ],
+      });
+
+      const results = await eslint.lintFiles(
+        cases.map(([relativePath]) => relativePath),
+      );
+
+      for (const [caseIndex, [, , expectedRepos]] of cases.entries()) {
+        const result = results[caseIndex];
+        const repoMessages =
+          result?.messages.filter((message) => message.ruleId === ruleId) ?? [];
+        expect(repoMessages).toHaveLength(expectedRepos.length);
+        for (const [index, repoName] of expectedRepos.entries()) {
+          expect(repoMessages[index]?.message).toContain(`"${repoName}"`);
+        }
+      }
     } finally {
       rmSync(cwd, { recursive: true, force: true });
     }

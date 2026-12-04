@@ -5,6 +5,10 @@ import databaseEntityPropertyConfigFromTypes from "./database-entity-property-co
 import databaseEntityPropertyDefiniteAssignment from "./database-entity-property-definite-assignment.js";
 import databaseEntityPropertyNoSpread from "./database-entity-property-no-spread.js";
 import databaseNoRedundantModuleImport from "./database-no-redundant-module-import.js";
+import databaseNoRepositoryLookup from "./database-no-repository-lookup.js";
+import databasePreferRepository from "./database-prefer-repository.js";
+import databaseRepositoryDefinition from "./database-repository-definition.js";
+import databaseRepositoryRegistration from "./database-repository-registration.js";
 import dependencyInjectionParameterName from "./dependency-injection-parameter-name.js";
 import graphqlFieldConfigFromTypes from "./graphql-field-config-from-types.js";
 import graphqlFieldDefiniteAssignment from "./graphql-field-definite-assignment.js";
@@ -23,6 +27,10 @@ export const rules: Record<
     databaseEntityPropertyDefiniteAssignment,
   "database-entity-property-no-spread": databaseEntityPropertyNoSpread,
   "database-no-redundant-module-import": databaseNoRedundantModuleImport,
+  "database-no-repository-lookup": databaseNoRepositoryLookup,
+  "database-prefer-repository": databasePreferRepository,
+  "database-repository-definition": databaseRepositoryDefinition,
+  "database-repository-registration": databaseRepositoryRegistration,
   "dependency-injection-parameter-name": dependencyInjectionParameterName,
   "graphql-field-config-from-types": graphqlFieldConfigFromTypes,
   "graphql-field-definite-assignment": graphqlFieldDefiniteAssignment,

@@ -155,15 +155,18 @@ describe('GraphQL input definitions', () => {
 describe('application class definitions', () => {
   const entity =
     "import { Entity as Stored } from '@mikro-orm/decorators/legacy';";
+  const db = "import { Repository } from '@nest-boot/database';";
   const gql = "import * as gql from '@nest-boot/graphql';";
   const resolver =
     gql + '@gql.Resolver() export class ProjectIssuesResolver {}';
+  const repository = db + '@Repository(Issue) export class IssueRepository {}';
   const service = 'export class IssueService {}';
   const object = gql + '@gql.ObjectType() export class IssueSummary {}';
   const storedIssue =
     entity + gql + '@Stored() @gql.ObjectType() export class Issue {}';
 
   it.each([
+    ['repositories/issue.repository.ts', repository],
     ['services/issue.service.ts', service],
     ['entities/issue.entity.ts', storedIssue],
     [
@@ -212,6 +215,16 @@ describe('application class definitions', () => {
       gql +
         '@gql.ArgsType() export class WorkflowStateArgs extends definition.ConnectionArgs {}',
       'ending in ConnectionArgs',
+    ],
+    [
+      'repositories/other.repository.ts',
+      repository,
+      'repositories/issue.repository.ts',
+    ],
+    [
+      'repositories/issue.repository.ts',
+      'export class Unrelated {}',
+      'IssueRepository',
     ],
     ['services/other.service.ts', service, 'services/issue.service.ts'],
     ['services/issue.service.ts', 'export class Unrelated {}', 'IssueService'],

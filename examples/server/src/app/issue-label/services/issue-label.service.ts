@@ -4,7 +4,6 @@ import {
   raw,
   UniqueConstraintViolationException,
 } from '@mikro-orm/core';
-import type { SqlEntityManager } from '@mikro-orm/sql';
 import { AuthContext, authorize, type Workspace } from '@nest-boot/auth';
 import {
   ConnectionManager,
@@ -20,7 +19,7 @@ import {
 import { getAuditActor } from '@/app/common/utils/get-audit-actor.util.js';
 import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
 import { Issue } from '@/app/issue/entities/issue.entity.js';
-import { requireWritableIssue } from '@/app/issue/utils/require-writable-issue.util.js';
+import { IssueService } from '@/app/issue/services/issue.service.js';
 
 import type { CreateLabelInput } from '../dtos/create-label.input.js';
 import { IssueLabelConnection } from '../dtos/issue-label.connection.js';
@@ -28,14 +27,18 @@ import type { IssueLabelConnectionArgs } from '../dtos/issue-label-connection.ar
 import type { SetIssueLabelsInput } from '../dtos/set-issue-labels.input.js';
 import type { UpdateLabelInput } from '../dtos/update-label.input.js';
 import { IssueLabel } from '../entities/issue-label.entity.js';
-import { IssueLabelAssignment } from '../entities/issue-label-assignment.entity.js';
+import { IssueLabelRepository } from '../repositories/issue-label.repository.js';
+import { IssueLabelAssignmentRepository } from '../repositories/issue-label-assignment.repository.js';
 
 @Injectable()
 export class IssueLabelService {
   constructor(
     private readonly em: EntityManager,
+    private readonly issueLabelRepository: IssueLabelRepository,
+    private readonly issueLabelAssignmentRepository: IssueLabelAssignmentRepository,
     private readonly authContext: AuthContext,
     private readonly cm: ConnectionManager,
+    private readonly issueService: IssueService,
   ) {}
 
   async list(
@@ -46,8 +49,8 @@ export class IssueLabelService {
     const { id } = requireWorkspace(workspace);
     authorize('read', IssueLabel);
     const links = issue
-      ? (this.em as SqlEntityManager)
-          .createQueryBuilder(IssueLabelAssignment)
+      ? this.issueLabelAssignmentRepository
+          .createQueryBuilder()
           .select(raw('label_id'))
           .where({ workspace: id, issue: { id: issue.id, workspace: id } })
           .toRaw()
@@ -73,7 +76,10 @@ export class IssueLabelService {
   async get(workspace: Workspace | null, id: string) {
     const current = requireWorkspace(workspace);
     authorize('read', IssueLabel);
-    return await this.em.findOne(IssueLabel, { id, workspace: current.id });
+    return await this.issueLabelRepository.findOne({
+      id,
+      workspace: current.id,
+    });
   }
 
   async create(workspace: Workspace | null, input: CreateLabelInput) {
@@ -81,7 +87,7 @@ export class IssueLabelService {
     authorize('create', IssueLabel);
     return await this.save((em) => {
       const actor = getAuditActor(this.authContext);
-      const label = em.create(IssueLabel, {
+      const label = this.issueLabelRepository.create({
         ...input,
         workspace: current.id,
         createdBy: actor,
@@ -100,9 +106,9 @@ export class IssueLabelService {
   ): Promise<IssueLabel> {
     const current = requireWorkspace(workspace);
     authorize('update', IssueLabel);
-    return await this.save(async (em) => {
-      const label = await this.findForWrite(em, current.id, id);
-      return em.assign(
+    return await this.save(async () => {
+      const label = await this.findForWrite(current.id, id);
+      return this.issueLabelRepository.assign(
         label,
         {
           ...input,
@@ -118,7 +124,7 @@ export class IssueLabelService {
     const current = requireWorkspace(workspace);
     authorize('delete', IssueLabel);
     return await this.em.transactional(async (em) => {
-      const label = await this.findForWrite(em, current.id, id);
+      const label = await this.findForWrite(current.id, id);
       em.remove(label);
       return label.id;
     });
@@ -134,9 +140,11 @@ export class IssueLabelService {
     const ids = [...new Set(input.labelIds)];
 
     return await this.em.transactional(async (em) => {
-      const issue = await requireWritableIssue(em, current.id, input.issueId);
-      const labels = await em.find(
-        IssueLabel,
+      const issue = await this.issueService.requireWritableIssue(
+        current.id,
+        input.issueId,
+      );
+      const labels = await this.issueLabelRepository.find(
         { id: { $in: ids }, workspace: current.id },
         { lockMode: LockMode.PESSIMISTIC_READ, orderBy: { id: 'ASC' } },
       );
@@ -146,7 +154,7 @@ export class IssueLabelService {
         );
       }
 
-      const links = await em.find(IssueLabelAssignment, {
+      const links = await this.issueLabelAssignmentRepository.find({
         workspace: current.id,
         issue: { id: issue.id, workspace: current.id },
       });
@@ -160,7 +168,7 @@ export class IssueLabelService {
       for (const label of labels) {
         if (!linked.has(label.id)) {
           em.persist(
-            em.create(IssueLabelAssignment, {
+            this.issueLabelAssignmentRepository.create({
               workspace: current.id,
               issue,
               label,
@@ -172,13 +180,8 @@ export class IssueLabelService {
     });
   }
 
-  private async findForWrite(
-    em: EntityManager,
-    workspaceId: string,
-    id: string,
-  ) {
-    const label = await em.findOne(
-      IssueLabel,
+  private async findForWrite(workspaceId: string, id: string) {
+    const label = await this.issueLabelRepository.findOne(
       { id, workspace: workspaceId },
       { lockMode: LockMode.PESSIMISTIC_WRITE },
     );

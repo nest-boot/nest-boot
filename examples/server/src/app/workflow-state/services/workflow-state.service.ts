@@ -21,6 +21,7 @@ import { WorkflowStateConnection } from '../dtos/workflow-state.connection.js';
 import type { WorkflowStateConnectionArgs } from '../dtos/workflow-state-connection.args.js';
 import { WorkflowState } from '../entities/workflow-state.entity.js';
 import { WorkflowStateType } from '../enums/workflow-state-type.enum.js';
+import { WorkflowStateRepository } from '../repositories/workflow-state.repository.js';
 
 const stateTypes = Object.values(WorkflowStateType);
 
@@ -29,6 +30,7 @@ export class WorkflowStateService {
   constructor(
     private readonly cm: ConnectionManager,
     private readonly em: EntityManager,
+    private readonly workflowStateRepository: WorkflowStateRepository,
   ) {}
 
   async list(
@@ -65,7 +67,7 @@ export class WorkflowStateService {
         states,
         nextCategory === -1 ? states.length : nextCategory,
       );
-      const state = em.create(WorkflowState, {
+      const state = this.workflowStateRepository.create({
         ...input,
         workspace: workspaceId,
         position,
@@ -80,7 +82,7 @@ export class WorkflowStateService {
     id: string,
     input: UpdateWorkflowStateInput,
   ): Promise<WorkflowState> {
-    return await this.editWorkflow(workspace, (em, states) => {
+    return await this.editWorkflow(workspace, (_em, states) => {
       const state = states.find((item) => item.id === id);
       if (!state) {
         throw new NotFoundException('Workflow state not found');
@@ -91,7 +93,9 @@ export class WorkflowStateService {
           input.name,
         );
       }
-      return em.assign(state, input, { ignoreUndefined: true });
+      return this.workflowStateRepository.assign(state, input, {
+        ignoreUndefined: true,
+      });
     });
   }
 
@@ -139,13 +143,26 @@ export class WorkflowStateService {
       await em.findOneOrFail(Workspace, current.id, {
         lockMode: LockMode.PESSIMISTIC_WRITE,
       });
-      const states = await em.find(
-        WorkflowState,
+      const states = await this.workflowStateRepository.find(
         { workspace: current.id },
         { orderBy: { position: 'asc', id: 'asc' } },
       );
       return edit(em, states, current.id);
     });
+  }
+
+  async requireInWorkspace(
+    workspaceId: string,
+    id: string,
+  ): Promise<WorkflowState> {
+    const state = await this.workflowStateRepository.findOne({
+      workspace: workspaceId,
+      id,
+    });
+    if (!state) {
+      throw new BadRequestException('State does not belong to this workspace');
+    }
+    return state;
   }
 
   private requireAvailableName(states: WorkflowState[], name: string): void {

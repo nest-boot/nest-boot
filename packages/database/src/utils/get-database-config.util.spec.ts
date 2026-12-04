@@ -6,7 +6,9 @@ import { Configuration, DataloaderType, type Options } from "@mikro-orm/core";
 import { PgliteDriver } from "@mikro-orm/pglite";
 import { PostgreSqlDriver } from "@mikro-orm/postgresql";
 import { TsMorphMetadataProvider } from "@mikro-orm/reflection";
+import { NotFoundException } from "@nestjs/common";
 
+import { EntityRepository } from "../repositories/entity.repository.js";
 import { getDatabaseConfig } from "./get-database-config.util.js";
 
 const ORIGINAL_ENV = process.env;
@@ -67,6 +69,7 @@ describe("getDatabaseConfig", () => {
       driver: PostgreSqlDriver,
       entities: ["dist/**/*.entity.js"],
       entitiesTs: ["src/**/*.entity.ts"],
+      entityRepository: EntityRepository,
       host: "localhost",
       metadataCache: { enabled: false },
       schemaGenerator: {
@@ -91,6 +94,14 @@ describe("getDatabaseConfig", () => {
     expect((config as Options).seeder?.fileName?.("CustomSeeder")).toBe(
       "CustomSeeder",
     );
+    expect((config as Options).findOneOrFailHandler).toEqual(
+      expect.any(Function),
+    );
+    const notFoundError = (config as Options).findOneOrFailHandler?.("user", {
+      id: "1",
+    });
+    expect(notFoundError).toBeInstanceOf(NotFoundException);
+    expect(notFoundError?.message).toBe("User not found");
   });
 
   it("should load PostgreSQL query options", async () => {

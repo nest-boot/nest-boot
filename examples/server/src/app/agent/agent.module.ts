@@ -16,9 +16,9 @@ import { WorkflowStateModule } from '@/app/workflow-state/workflow-state.module.
 
 import { WorkspaceAgent } from './agents/workspace.agent.js';
 import { AgentController } from './controllers/agent.controller.js';
-import { AgentConversation } from './entities/agent-conversation.entity.js';
-import { AgentMemory } from './entities/agent-memory.entity.js';
-import { AgentMessage } from './entities/agent-message.entity.js';
+import { AgentConversationRepository } from './repositories/agent-conversation.repository.js';
+import { AgentMemoryRepository } from './repositories/agent-memory.repository.js';
+import { AgentMessageRepository } from './repositories/agent-message.repository.js';
 import { AgentConversationResolver } from './resolvers/agent-conversation.resolver.js';
 import { AgentMessageResolver } from './resolvers/agent-message.resolver.js';
 import { AgentConversationService } from './services/agent-conversation.service.js';
@@ -29,7 +29,11 @@ import { MikroORMMemoryStorage } from './storage/mikro-orm-memory-storage.js';
 @Module({
   imports: [
     DatabaseModule.forFeature({
-      entities: [AgentConversation, AgentMessage, AgentMemory],
+      repositories: [
+        AgentConversationRepository,
+        AgentMessageRepository,
+        AgentMemoryRepository,
+      ],
     }),
     AuthModule,
     ConfigModule,

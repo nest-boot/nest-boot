@@ -48,8 +48,11 @@ describe("eslint config consumer integration", () => {
       [
         catalog,
         `${catalog}/services`,
+        `${catalog}/repositories`,
         orders,
         `${orders}/dtos`,
+        `${orders}/controllers`,
+        `${orders}/repositories`,
         `${orders}/schedulers`,
         "scripts",
         scope,
@@ -98,6 +101,12 @@ describe("eslint config consumer integration", () => {
           'import { catalogId } from "@/app/catalog/type-reexport.js";\n\nexport type OrderId = typeof catalogId;\n',
         [`${catalog}/services/catalog.service.ts`]:
           "export class CatalogService {}\n",
+        [`${catalog}/repositories/catalog.repository.ts`]:
+          "export class CatalogRepository {}\n",
+        [`${orders}/repositories/order.repository.ts`]:
+          'import { CatalogService } from "@/app/catalog/services/catalog.service.js";\n\nexport class OrderRepository { readonly catalog?: CatalogService; }\n',
+        [`${orders}/controllers/order.controller.ts`]:
+          'import { CatalogRepository } from "@/app/catalog/repositories/catalog.repository.js";\n\nexport class OrderController { constructor(readonly catalogRepository: CatalogRepository) {} }\n',
         [`${orders}/reader.ts`]:
           'export { CatalogService as CatalogReader } from "@/app/catalog/services/catalog.service.js";\n',
         [`${orders}/dtos/order.dto.ts`]:
@@ -160,6 +169,13 @@ describe("eslint config consumer integration", () => {
       [`${catalog}/type-reexport.ts`]: [],
       [`${orders}/type-reexport.ts`]: [],
       [`${catalog}/services/catalog.service.ts`]: [],
+      [`${catalog}/repositories/catalog.repository.ts`]: [],
+      [`${orders}/repositories/order.repository.ts`]: [
+        "app-structure/dependencies",
+      ],
+      [`${orders}/controllers/order.controller.ts`]: [
+        "app-structure/dependencies",
+      ],
       [`${orders}/reader.ts`]: [],
       [`${orders}/dtos/order.dto.ts`]: [
         "app-structure/reexported-dependencies",
@@ -182,6 +198,9 @@ describe("eslint config consumer integration", () => {
       "library-structure/layer-dependencies",
     ];
     expectedLibrary[`${orders}/dtos/direct.dto.ts`] = [
+      "library-structure/layer-dependencies",
+    ];
+    expectedLibrary[`${orders}/repositories/order.repository.ts`] = [
       "library-structure/layer-dependencies",
     ];
     for (const domain of [catalog, orders]) {
@@ -216,15 +235,33 @@ describe("eslint config consumer integration", () => {
           'export { left } from "@/app/catalog/left.js"; export const right = 2;',
         [`${catalog}/services/catalog.service.ts`]:
           "export class CatalogService {}",
+        [`${catalog}/repositories/catalog.repository.ts`]:
+          "export class CatalogRepository {}",
         [`${catalog}/safe.ts`]: "export interface Safe {}",
         [`${catalog}/mixed.ts`]:
-          'export { CatalogService } from "./services/catalog.service.js"; export type { Safe } from "./safe.js"; export * as loop from "./barrel.js";',
+          'export { CatalogRepository } from "./repositories/catalog.repository.js"; export { CatalogService } from "./services/catalog.service.js"; export type { Safe } from "./safe.js"; export * as loop from "./barrel.js";',
         [`${catalog}/barrel.ts`]: 'export * as entries from "./mixed.js";',
         [`${orders}/entities/order.entity-schema.ts`]: [
           'import { entries } from "@/app/catalog/barrel.js";',
           "void import(`@/app/catalog/services/catalog.service.js`);",
           "void import(`@/app/catalog/barrel.js`);",
           "void import(`@/app/catalog/safe.js`);",
+        ].join("\n"),
+        [`${orders}/controllers/order.controller.ts`]: [
+          'import { entries } from "@/app/catalog/barrel.js";',
+          'import { CatalogRepository } from "@/app/catalog/repositories/catalog.repository.js";',
+          "export class OrderController {",
+          "  readonly direct?: CatalogRepository;",
+          "  readonly indirect?: typeof entries.CatalogRepository;",
+          "}",
+        ].join("\n"),
+        [`${orders}/repositories/order.repository.ts`]: [
+          'import { entries } from "@/app/catalog/barrel.js";',
+          'import { CatalogService } from "@/app/catalog/services/catalog.service.js";',
+          "export class OrderRepository {",
+          "  readonly direct?: CatalogService;",
+          "  readonly indirect?: typeof entries.CatalogService;",
+          "}",
         ].join("\n"),
         [`${orders}/dtos/order.dto.ts`]: [
           'import { entries } from "@/app/catalog/barrel.js";',
@@ -274,6 +311,30 @@ describe("eslint config consumer integration", () => {
           )
           .map(({ line }) => line),
       ).toEqual([1, 2, 3]);
+      if (namespace === "app-structure") {
+        const [controller] = await eslint.lintFiles([
+          join(project, orders, "controllers/order.controller.ts"),
+        ]);
+        expect(
+          controller?.messages
+            .filter(
+              ({ ruleId }) =>
+                ruleId === layerRule || ruleId === "app-structure/dependencies",
+            )
+            .map(({ line }) => line),
+        ).toEqual([1, 2]);
+      }
+      const [repository] = await eslint.lintFiles([
+        join(project, orders, "repositories/order.repository.ts"),
+      ]);
+      expect(
+        repository?.messages
+          .filter(
+            ({ ruleId }) =>
+              ruleId === layerRule || ruleId === "app-structure/dependencies",
+          )
+          .map(({ line }) => line),
+      ).toEqual([1, 2]);
     },
   );
 
@@ -339,6 +400,328 @@ export class Book {
       ).toEqual(["options", "options", "type"]);
     },
   );
+
+  it.each([
+    ["app-structure", app],
+    ["library-structure", library],
+  ] as const)(
+    "requires BaseEntity inheritance in %s entity files",
+    async (namespace, preset) => {
+      const directory = join(fixtureDirectory, "src/app/catalog/entities");
+      await mkdir(directory, { recursive: true });
+      await writeFile(
+        join(fixtureDirectory, "tsconfig.json"),
+        JSON.stringify({ include: ["src/**/*.ts"] }),
+      );
+      const file = join(directory, "catalog-item.entity.ts");
+      await writeFile(
+        file,
+        `import { Entity } from "@mikro-orm/decorators/legacy";
+import { BaseEntity } from "@nest-boot/database";
+
+const mixinWorkspace = <TBase>(base: TBase) => base;
+class PlainParent {}
+
+@Entity()
+export class ValidDirect extends BaseEntity {}
+
+@Entity()
+export class ValidMixin extends mixinWorkspace(BaseEntity) {}
+
+@Entity()
+export abstract class AbstractStandalone {}
+
+@Entity({ abstract: true })
+export class ConfiguredAbstract {}
+
+export class PlainHelper {}
+
+@Entity()
+export class MissingBase {}
+
+@Entity()
+export class NonBaseParent extends PlainParent {}
+`,
+      );
+      const eslint = new ESLint({
+        cwd: fixtureDirectory,
+        overrideConfig: [...preset],
+        overrideConfigFile: true,
+      });
+
+      const [result] = await eslint.lintFiles([file]);
+      expect(
+        result?.messages
+          .filter(({ ruleId }) => ruleId === `${namespace}/entity-base-class`)
+          .map(({ messageId, line }) => ({ messageId, line })),
+      ).toEqual([
+        { messageId: "missingBaseEntity", line: 22 },
+        { messageId: "missingBaseEntity", line: 25 },
+      ]);
+    },
+  );
+
+  it("enforces cross-file repository definition and registration rules via app preset", async () => {
+    const domainDir = join(fixtureDirectory, "src/app/catalog");
+    await mkdir(join(domainDir, "entities"), { recursive: true });
+    await mkdir(join(domainDir, "repositories"), { recursive: true });
+    await writeFile(
+      join(fixtureDirectory, "tsconfig.json"),
+      JSON.stringify({
+        compilerOptions: {
+          module: "NodeNext",
+          moduleResolution: "NodeNext",
+        },
+        include: ["src/**/*.ts"],
+      }),
+    );
+
+    const entityFile = join(domainDir, "entities/item.entity.ts");
+    const validRepoFile = join(domainDir, "repositories/item.repository.ts");
+    const badRepoFile = join(
+      domainDir,
+      "repositories/wrong-item.repository.ts",
+    );
+    const moduleFile = join(domainDir, "catalog.module.ts");
+
+    await Promise.all([
+      writeFile(
+        entityFile,
+        `import { Entity } from "@mikro-orm/decorators/legacy";
+import { BaseEntity } from "@nest-boot/database";
+
+@Entity()
+export class Item extends BaseEntity {}
+`,
+      ),
+      writeFile(
+        validRepoFile,
+        `import { EntityRepository, Repository } from "@nest-boot/database";
+import { Item } from "../entities/item.entity.js";
+
+@Repository(Item)
+export class ItemRepository extends EntityRepository<Item> {}
+`,
+      ),
+      writeFile(
+        badRepoFile,
+        `import { EntityRepository, Repository } from "@nest-boot/database";
+import { Injectable } from "@nestjs/common";
+import { Item } from "../entities/item.entity.js";
+
+@Injectable()
+@Repository(Item)
+export class WrongItemRepository extends EntityRepository<Item> {}
+`,
+      ),
+      writeFile(
+        moduleFile,
+        `import { Module } from "@nestjs/common";
+import { DatabaseModule } from "@nest-boot/database";
+import { Item } from "./entities/item.entity.js";
+import { ItemRepository } from "./repositories/item.repository.js";
+
+@Module({
+  imports: [
+    DatabaseModule.forFeature({
+      entities: [Item],
+      repositories: [ItemRepository],
+    }),
+  ],
+  providers: [ItemRepository],
+})
+export class CatalogModule {}
+`,
+      ),
+    ]);
+
+    const eslint = new ESLint({
+      cwd: fixtureDirectory,
+      overrideConfig: [...app],
+      overrideConfigFile: true,
+      fix: true,
+    });
+
+    const results = await eslint.lintFiles([
+      validRepoFile,
+      badRepoFile,
+      moduleFile,
+    ]);
+
+    const validRepoResult = results.find((r) => r.filePath === validRepoFile);
+    expect(validRepoResult?.messages).toEqual([]);
+
+    const badRepoResult = results.find((r) => r.filePath === badRepoFile);
+    expect(
+      badRepoResult?.messages
+        .filter(
+          ({ ruleId }) => ruleId === "nest-boot/database-repository-definition",
+        )
+        .map(({ messageId }) => messageId),
+    ).toEqual(["noInjectable", "repositoryName"]);
+
+    const moduleResult = results.find((r) => r.filePath === moduleFile);
+    expect(
+      moduleResult?.messages
+        .filter(
+          ({ ruleId }) =>
+            ruleId === "nest-boot/database-repository-registration",
+        )
+        .map(({ messageId }) => messageId),
+    ).toEqual(["noProviderRegistration"]);
+    expect(moduleResult?.output).toContain(
+      "DatabaseModule.forFeature({\n      repositories: [ItemRepository],\n    })",
+    );
+  });
+
+  it("enforces prefer-repository and no-repository-export across typed domain files", async () => {
+    const domainDir = join(fixtureDirectory, "src/app/billing");
+    await mkdir(join(domainDir, "entities"), { recursive: true });
+    await mkdir(join(domainDir, "repositories"), { recursive: true });
+    await mkdir(join(domainDir, "services"), { recursive: true });
+    await mkdir(join(fixtureDirectory, "test/e2e"), { recursive: true });
+
+    const invoiceEntity = join(domainDir, "entities/invoice.entity.ts");
+    const logEntity = join(domainDir, "entities/billing-log.entity.ts");
+    const invoiceRepo = join(domainDir, "repositories/invoice.repository.ts");
+    const serviceFile = join(domainDir, "services/billing.service.ts");
+    const moduleFile = join(domainDir, "billing.module.ts");
+    const e2eTestFile = join(fixtureDirectory, "test/e2e/billing.spec.ts");
+    await writeFile(
+      join(fixtureDirectory, "tsconfig.json"),
+      JSON.stringify({
+        compilerOptions: {
+          module: "NodeNext",
+          moduleResolution: "NodeNext",
+        },
+        include: ["src/**/*.ts", "test/**/*.ts"],
+      }),
+    );
+
+    await Promise.all([
+      writeFile(
+        e2eTestFile,
+        `import { EntityManager } from "@mikro-orm/core";
+import { Invoice } from "../../src/app/billing/entities/invoice.entity.js";
+
+export function verifyInvoice(em: EntityManager) {
+  return em.findOne(Invoice, {});
+}
+`,
+      ),
+      writeFile(
+        invoiceEntity,
+        `import { Entity } from "@mikro-orm/decorators/legacy";
+import { BaseEntity } from "@nest-boot/database";
+
+@Entity()
+export class Invoice extends BaseEntity {}
+`,
+      ),
+      writeFile(
+        logEntity,
+        `import { Entity } from "@mikro-orm/decorators/legacy";
+import { BaseEntity } from "@nest-boot/database";
+
+@Entity()
+export class BillingLog extends BaseEntity {}
+`,
+      ),
+      writeFile(
+        invoiceRepo,
+        `import { EntityManager } from "@mikro-orm/core";
+import { EntityRepository, Repository } from "@nest-boot/database";
+import { Invoice } from "../entities/invoice.entity.js";
+
+@Repository(Invoice)
+export class InvoiceRepository extends EntityRepository<Invoice> {
+  listAll(em: EntityManager) {
+    return em.find(Invoice, {});
+  }
+}
+`,
+      ),
+      writeFile(
+        serviceFile,
+        `import { EntityManager } from "@mikro-orm/core";
+import { Injectable } from "@nestjs/common";
+import { BillingLog } from "../entities/billing-log.entity.js";
+import { Invoice } from "../entities/invoice.entity.js";
+
+@Injectable()
+export class BillingService {
+  constructor(private readonly em: EntityManager) {}
+
+  findInvoice(id: string) {
+    return this.em.findOne(Invoice, { id });
+  }
+
+  findLogs() {
+    return this.em.find(BillingLog, {});
+  }
+}
+`,
+      ),
+      writeFile(
+        moduleFile,
+        `import { DatabaseModule } from "@nest-boot/database";
+import { Module } from "@nestjs/common";
+import { InvoiceRepository } from "./repositories/invoice.repository.js";
+import { BillingService } from "./services/billing.service.js";
+
+@Module({
+  imports: [DatabaseModule.forFeature({ repositories: [InvoiceRepository] })],
+  providers: [BillingService],
+  exports: [BillingService, InvoiceRepository],
+})
+export class BillingModule {}
+`,
+      ),
+    ]);
+
+    const eslint = new ESLint({
+      cwd: fixtureDirectory,
+      overrideConfig: [...app],
+      overrideConfigFile: true,
+    });
+
+    const results = await eslint.lintFiles([
+      invoiceRepo,
+      serviceFile,
+      moduleFile,
+      e2eTestFile,
+    ]);
+
+    const repoResult = results.find((r) => r.filePath === invoiceRepo);
+    expect(
+      repoResult?.messages.filter(
+        ({ ruleId }) => ruleId === "nest-boot/database-prefer-repository",
+      ),
+    ).toEqual([]);
+
+    const e2eResult = results.find((r) => r.filePath === e2eTestFile);
+    expect(
+      e2eResult?.messages.filter(
+        ({ ruleId }) => ruleId === "nest-boot/database-prefer-repository",
+      ),
+    ).toEqual([]);
+
+    const serviceResult = results.find((r) => r.filePath === serviceFile);
+    expect(
+      serviceResult?.messages
+        .filter(
+          ({ ruleId }) => ruleId === "nest-boot/database-prefer-repository",
+        )
+        .map(({ messageId }) => messageId),
+    ).toEqual(["preferRepository"]);
+
+    const moduleResult = results.find((r) => r.filePath === moduleFile);
+    expect(
+      moduleResult?.messages
+        .filter(({ ruleId }) => ruleId === "app-structure/no-repository-export")
+        .map(({ messageId }) => messageId),
+    ).toEqual(["noRepositoryExport"]);
+  });
 
   it.each([
     { exported: "DomainService", shouldFix: true },
@@ -429,6 +812,56 @@ export class Book {
       ],
       ["src/app/app.module.ts", source, 0],
       ["src/app/modules/database.module.ts", source, 0],
+    ] as const) {
+      const [result] = await eslint.lintText(code, { filePath });
+      expect(
+        result.messages.filter((message) => message.ruleId === ruleId),
+      ).toHaveLength(expected);
+    }
+  });
+
+  it("keeps repository providers out of domain module exports", async () => {
+    const ruleId = "app-structure/no-repository-export";
+    const eslint = new ESLint({
+      cwd: fixtureDirectory,
+      overrideConfigFile: true,
+      overrideConfig: [
+        { files: ["**/*.ts"], languageOptions: { parser: tsParser } },
+        ...app.filter(({ rules }) => rules?.[ruleId]),
+      ],
+    });
+    const domain = "src/app/issue/issue.module.ts";
+    for (const [filePath, code, expected] of [
+      [
+        domain,
+        'import { Module } from "@nestjs/common"; import { IssueRepository } from "./repositories/issue.repository.js"; import { IssueService } from "./services/issue.service.js"; @Module({ exports: [IssueRepository, IssueService] }) class IssueModule {}',
+        1,
+      ],
+      [
+        domain,
+        'import { Module } from "@nestjs/common"; import { EntityRepository, Repository } from "@nest-boot/database"; class Issue {} @Repository(Issue) class CustomRepo extends EntityRepository<Issue> {} const shared = [CustomRepo]; @Module({ exports: [...shared] }) class IssueModule {}',
+        1,
+      ],
+      [
+        domain,
+        'import { Module } from "@nestjs/common"; import * as repos from "./issue.repository.js"; @Module({ exports: [{ provide: "TOKEN", useClass: repos.CustomAlias }] }) class IssueModule {}',
+        1,
+      ],
+      [
+        domain,
+        'import { Module } from "@nestjs/common"; import { IssueService } from "./services/issue.service.js"; @Module({ exports: [IssueService] }) class IssueModule {}',
+        0,
+      ],
+      [
+        "src/app/app.module.ts",
+        'import { Module } from "@nestjs/common"; import { IssueRepository } from "./issue/repositories/issue.repository.js"; @Module({ exports: [IssueRepository] }) class AppModule {}',
+        0,
+      ],
+      [
+        "src/app/modules/database.module.ts",
+        'import { Module } from "@nestjs/common"; import { IssueRepository } from "../issue/repositories/issue.repository.js"; @Module({ exports: [IssueRepository] }) class DatabaseModule {}',
+        0,
+      ],
     ] as const) {
       const [result] = await eslint.lintText(code, { filePath });
       expect(

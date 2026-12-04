@@ -2,7 +2,10 @@ import { DataloaderType } from "@mikro-orm/core";
 import { Migrator } from "@mikro-orm/migrations";
 import { TsMorphMetadataProvider } from "@mikro-orm/reflection";
 import { SeedManager } from "@mikro-orm/seeder";
+import { NotFoundException } from "@nestjs/common";
+import { upperFirst } from "lodash-es";
 
+import { EntityRepository } from "../repositories/entity.repository.js";
 import type { DatabaseModuleOptions } from "../types/database-module-options.type.js";
 
 /**
@@ -15,6 +18,9 @@ export function loadDefaultConfig() {
     colors: false,
     debug: false,
     dataloader: DataloaderType.ALL,
+    entityRepository: EntityRepository,
+    findOneOrFailHandler: (entityName: string) =>
+      new NotFoundException(`${upperFirst(entityName)} not found`),
     timezone: "UTC",
     metadataProvider: TsMorphMetadataProvider,
     metadataCache: { enabled: false },

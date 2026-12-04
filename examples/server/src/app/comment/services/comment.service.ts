@@ -15,21 +15,24 @@ import { FileMarkdownService } from '@/app/common/services/file-markdown.service
 import { getAuditActor } from '@/app/common/utils/get-audit-actor.util.js';
 import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
 import type { Issue } from '@/app/issue/entities/issue.entity.js';
-import { requireWritableIssue } from '@/app/issue/utils/require-writable-issue.util.js';
+import { IssueService } from '@/app/issue/services/issue.service.js';
 
 import { CommentConnection } from '../dtos/comment.connection.js';
 import type { CommentConnectionArgs } from '../dtos/comment-connection.args.js';
 import type { CreateCommentInput } from '../dtos/create-comment.input.js';
 import type { UpdateCommentInput } from '../dtos/update-comment.input.js';
 import { Comment } from '../entities/comment.entity.js';
+import { CommentRepository } from '../repositories/comment.repository.js';
 
 @Injectable()
 export class CommentService {
   constructor(
     private readonly em: EntityManager,
+    private readonly commentRepository: CommentRepository,
     private readonly authContext: AuthContext,
     private readonly cm: ConnectionManager,
     private readonly fileMarkdownService: FileMarkdownService,
+    private readonly issueService: IssueService,
   ) {}
 
   async list(
@@ -55,7 +58,7 @@ export class CommentService {
   async get(workspace: Workspace | null, id: string) {
     const current = requireWorkspace(workspace);
     authorize('read', Comment);
-    return await this.em.findOne(Comment, { id, workspace: current.id });
+    return await this.commentRepository.findOne({ id, workspace: current.id });
   }
 
   async create(workspace: Workspace | null, input: CreateCommentInput) {
@@ -70,9 +73,12 @@ export class CommentService {
 
     return await this.em.transactional(
       async (em) => {
-        const issue = await requireWritableIssue(em, current.id, input.issueId);
+        const issue = await this.issueService.requireWritableIssue(
+          current.id,
+          input.issueId,
+        );
         const content = await this.fileMarkdownService.persist(input.body);
-        const comment = em.create(Comment, {
+        const comment = this.commentRepository.create({
           issue,
           workspace: current.id,
           body: content.markdown,
@@ -99,7 +105,7 @@ export class CommentService {
     authorize('update', Comment);
     return await this.em.transactional(
       async (em) => {
-        const comment = await this.findForWrite(em, current.id, id);
+        const comment = await this.findForWrite(current.id, id);
         const memberId = this.authContext.member?.id;
         if (!memberId || comment.createdBy?.id !== memberId) {
           throw new ForbiddenException('Only the comment author can edit it');
@@ -109,7 +115,7 @@ export class CommentService {
           body === undefined
             ? undefined
             : await this.fileMarkdownService.persist(body);
-        em.assign(
+        this.commentRepository.assign(
           comment,
           {
             ...fields,
@@ -132,7 +138,7 @@ export class CommentService {
     const current = requireWorkspace(workspace);
     authorize('delete', Comment);
     return await this.em.transactional(async (em) => {
-      const comment = await this.findForWrite(em, current.id, id);
+      const comment = await this.findForWrite(current.id, id);
       const memberId = this.authContext.member?.id;
       if (!memberId || comment.createdBy?.id !== memberId) {
         authorize('update', current);
@@ -142,18 +148,21 @@ export class CommentService {
     });
   }
 
-  private async findForWrite(
-    em: EntityManager,
-    workspaceId: string,
-    id: string,
-  ) {
+  private async findForWrite(workspaceId: string, id: string) {
     const where = { id, workspace: workspaceId };
-    const candidate = await em.findOne(Comment, where, { fields: ['issue'] });
+    const candidate = await this.commentRepository.findOne(where, {
+      fields: ['issue'],
+    });
     if (!candidate) {
       throw new NotFoundException('Comment not found');
     }
-    await requireWritableIssue(em, workspaceId, candidate.issue.id);
-    const comment = await em.findOne(Comment, where, { refresh: true });
+    await this.issueService.requireWritableIssue(
+      workspaceId,
+      candidate.issue.id,
+    );
+    const comment = await this.commentRepository.findOne(where, {
+      refresh: true,
+    });
     if (!comment) {
       throw new NotFoundException('Comment not found');
     }

@@ -1,8 +1,5 @@
 import { DataloaderType, EntityManager, MikroORM } from "@mikro-orm/core";
-import {
-  getRepositoryToken,
-  MikroOrmModule as BaseDatabaseModule,
-} from "@mikro-orm/nestjs";
+import { MikroOrmModule as BaseDatabaseModule } from "@mikro-orm/nestjs";
 import { PostgreSqlDriver } from "@mikro-orm/postgresql";
 import { RequestContext } from "@nest-boot/request-context";
 import type { DynamicModule, FactoryProvider } from "@nestjs/common";
@@ -17,7 +14,7 @@ import { BASE_MODULE_OPTIONS_TOKEN } from "./database.module-definition.js";
 import { DatabaseCoreModule } from "./database-core.module.js";
 import { DatabaseFeatureRegistry } from "./database-feature.registry.js";
 import { DatabaseFeatureHostModule } from "./database-feature-host.module.js";
-import { DatabaseModule } from "./index.js";
+import { DatabaseModule, EntityRepository, Repository } from "./index.js";
 import type { DatabaseModuleFeatureOptions } from "./interfaces/database-module-feature-options.interface.js";
 import { resolveDatabaseOptions } from "./utils/resolve-database-options.util.js";
 
@@ -102,6 +99,7 @@ describe("DatabaseModule", () => {
       expect(config).not.toHaveProperty("dbName");
       expect(config).toMatchObject({
         dataloader: DataloaderType.ALL,
+        entityRepository: EntityRepository,
         metadataCache: { enabled: false },
         schemaGenerator: { ignoreSchema: ["mastra"] },
         entities: ["dist/**/*.entity.js"],
@@ -239,8 +237,14 @@ describe("DatabaseModule", () => {
       .spyOn(BaseDatabaseModule, "clearStorage")
       .mockReturnValue();
 
-    const syncFeature = DatabaseModule.forFeature({ entities: [TestEntity] });
+    @Repository(TestEntity)
+    class TestEntityRepository extends EntityRepository<TestEntity> {}
+
+    const syncFeature = DatabaseModule.forFeature({
+      repositories: [TestEntityRepository],
+    });
     const asyncFeature = DatabaseModule.forFeatureAsync({
+      repositories: [TestEntityRepository],
       useFactory: () => ({ entities: [TestEntity] }),
     });
 
@@ -257,7 +261,22 @@ describe("DatabaseModule", () => {
       expect.arrayContaining([
         expect.objectContaining({ provide: DATABASE_FEATURE_REGISTRATION }),
         expect.objectContaining({
-          provide: getRepositoryToken(TestEntity),
+          provide: TestEntityRepository,
+        }) as FactoryProvider,
+      ]),
+    );
+    expect(asyncFeature.providers).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ provide: DATABASE_FEATURE_REGISTRATION }),
+        expect.objectContaining({
+          provide: TestEntityRepository,
+        }) as FactoryProvider,
+      ]),
+    );
+    expect(asyncFeature.exports).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          provide: TestEntityRepository,
         }) as FactoryProvider,
       ]),
     );

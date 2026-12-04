@@ -1,19 +1,17 @@
+import { EntityManager, EntitySchema, MikroORM, t } from "@mikro-orm/core";
 import {
-  EntityManager,
-  EntityRepository,
-  EntitySchema,
-  MikroORM,
-  t,
-} from "@mikro-orm/core";
-import { Entity, PrimaryKey, Property } from "@mikro-orm/decorators/legacy";
+  Entity,
+  Property,
+  ReflectMetadataProvider,
+} from "@mikro-orm/decorators/legacy";
 import { PgliteDriver } from "@mikro-orm/pglite";
 import { RequestContext } from "@nest-boot/request-context";
-import { Injectable, Module } from "@nestjs/common";
+import { Injectable, Module, NotFoundException } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 
 import { DatabaseModule } from "../../src/database.module.js";
 import { DatabaseFeatureRegistry } from "../../src/database-feature.registry.js";
-import { InjectRepository } from "../../src/index.js";
+import { BaseEntity, EntityRepository, Repository } from "../../src/index.js";
 
 class CoreRecord {
   id!: number;
@@ -38,38 +36,47 @@ const secondary = new EntitySchema({
   properties: { id: { type: "integer", primary: true } },
 });
 
-class ArticleRepository extends EntityRepository<Article> {}
-
-@Entity({ repository: () => ArticleRepository })
-class Article {
-  @PrimaryKey({ type: t.integer })
-  id!: number;
-
+@Entity()
+class Article extends BaseEntity {
   @Property({ type: t.text })
   title!: string;
 }
+
+@Repository(Article)
+class ArticleRepository extends EntityRepository<Article> {
+  findByTitle(title: string) {
+    return this.find({ title });
+  }
+}
+
+@Entity()
+class IsolatedRecord extends BaseEntity {}
+
+@Repository(IsolatedRecord)
+class IsolatedRecordRepository extends EntityRepository<IsolatedRecord> {}
 
 @Injectable()
 class ArticleService {
   constructor(
     readonly em: EntityManager,
-    @InjectRepository(Article)
-    readonly articleRepo: EntityRepository<Article>,
     readonly articleRepository: ArticleRepository,
-    @InjectRepository(optional)
-    readonly optionalRepo: EntityRepository<OptionalRecord>,
   ) {}
 }
 
 @Module({
-  imports: [DatabaseModule.forFeature({ entities: [Article, optional] })],
+  imports: [
+    DatabaseModule.forFeature({
+      entities: [optional],
+      repositories: [ArticleRepository],
+    }),
+  ],
   providers: [ArticleService],
   exports: [ArticleService],
 })
 class StaticArticleModule {}
 
 describe("DatabaseModule feature registration", () => {
-  it("registers synchronous features, injects class and schema repositories, and survives app restarts without leaking", async () => {
+  it("registers synchronous features, injects custom repositories and generic repositories, and survives app restarts without leaking", async () => {
     for (const includeArticleModule of [true, false, true]) {
       const app = await Test.createTestingModule({
         imports: [
@@ -96,18 +103,30 @@ describe("DatabaseModule feature registration", () => {
           const service = app.get(ArticleService);
           expect(service.em).toBe(orm.em);
           expect(service.articleRepository).toBeInstanceOf(ArticleRepository);
-          expect(service.articleRepo).toBe(service.articleRepository);
-          expect(service.optionalRepo).toBeInstanceOf(EntityRepository);
+          expect(service.articleRepository).toBeInstanceOf(EntityRepository);
+          // eslint-disable-next-line nest-boot/database-no-repository-lookup -- Verify generic custom repository and custom repository wiring via MikroORM.
+          expect(orm.em.getRepository(Article)).toBe(service.articleRepository);
+          // eslint-disable-next-line nest-boot/database-no-repository-lookup -- Verify generic custom repository fallback for EntitySchema without a dedicated repository.
+          const optionalRepo = orm.em.getRepository(optional);
+          expect(optionalRepo).toBeInstanceOf(EntityRepository);
 
           const em = orm.em.fork();
-          em.persist(em.create(Article, { id: 1, title: "Hello" }));
+          em.persist(em.create(Article, { title: "Hello" }));
           em.persist(em.create(OptionalRecord, { id: 2 }));
           await em.flush();
+          await expect(
+            orm.em
+              .fork()
+              .findOneOrFail(Article, "01945000-0000-7000-8000-000000000404"),
+          ).rejects.toBeInstanceOf(NotFoundException);
           await RequestContext.run(
             new RequestContext({ type: "test" }),
             async () => {
               expect(await service.articleRepository.count()).toBe(1);
-              expect(await service.optionalRepo.count()).toBe(1);
+              expect(
+                await service.articleRepository.findByTitle("Hello"),
+              ).toHaveLength(1);
+              expect(await optionalRepo.count()).toBe(1);
             },
           );
         }
@@ -118,6 +137,7 @@ describe("DatabaseModule feature registration", () => {
   });
 
   it("collects async features before discovery without leaking registrations between applications", async () => {
+    let createdSchema = false;
     for (const enabled of [true, false, true]) {
       const flag = Symbol("feature flag");
       @Module({
@@ -134,33 +154,39 @@ describe("DatabaseModule feature registration", () => {
           DatabaseModule.forFeatureAsync({
             imports: [FeatureOptionsModule],
             inject: [flag],
+            repositories: [ArticleRepository],
             useFactory,
           }),
         ],
+        providers: [ArticleService],
       })
-      class AsyncFeatureModule {
-        constructor(readonly em: EntityManager) {}
-      }
+      class AsyncArticleModule {}
       const app = await Test.createTestingModule({
         imports: [
           DatabaseModule.forRoot({
             driver: PgliteDriver,
             dbName: "memory://",
+            metadataProvider: ReflectMetadataProvider,
             entities: [core],
           }),
-          AsyncFeatureModule,
+          AsyncArticleModule,
         ],
       }).compile();
       try {
         const orm = app.get(MikroORM);
         expect(orm.getMetadata().has(CoreRecord)).toBe(true);
-        expect(app.get(AsyncFeatureModule).em).toBe(orm.em);
         expect(orm.getMetadata().has(OptionalRecord)).toBe(enabled);
+        const service = app.get(ArticleService);
+        expect(service.em).toBe(orm.em);
+        expect(service.articleRepository).toBeInstanceOf(ArticleRepository);
         expect(useFactory).toHaveBeenCalledExactlyOnceWith(enabled);
         expect(
           orm.config.get("entities").filter((entity) => entity === core),
         ).toHaveLength(1);
-        await orm.schema.create();
+        if (!createdSchema) {
+          await orm.schema.create();
+          createdSchema = true;
+        }
       } finally {
         await app.close();
       }
@@ -392,5 +418,183 @@ describe("DatabaseModule feature registration", () => {
     } finally {
       await app.close();
     }
+  });
+
+  it("does not leak @Repository bindings into separate ORM instances without repository registration", async () => {
+    const repoApp = await Test.createTestingModule({
+      imports: [
+        DatabaseModule.forRoot({
+          driver: PgliteDriver,
+          dbName: "memory://",
+          metadataProvider: ReflectMetadataProvider,
+          entities: [],
+        }),
+        DatabaseModule.forFeature({
+          repositories: [IsolatedRecordRepository],
+        }),
+      ],
+    }).compile();
+
+    try {
+      const repoOrm = repoApp.get(MikroORM);
+      expect(repoApp.get(IsolatedRecordRepository)).toBeInstanceOf(
+        IsolatedRecordRepository,
+      );
+      // eslint-disable-next-line nest-boot/database-no-repository-lookup -- Verify registered repository binds only inside its ORM instance.
+      expect(repoOrm.em.getRepository(IsolatedRecord)).toBeInstanceOf(
+        IsolatedRecordRepository,
+      );
+    } finally {
+      await repoApp.close();
+    }
+
+    const plainApp = await Test.createTestingModule({
+      imports: [
+        DatabaseModule.forRoot({
+          driver: PgliteDriver,
+          dbName: "memory://",
+          metadataProvider: ReflectMetadataProvider,
+          entities: [IsolatedRecord],
+        }),
+      ],
+    }).compile();
+
+    try {
+      const plainOrm = plainApp.get(MikroORM);
+      // eslint-disable-next-line nest-boot/database-no-repository-lookup -- Verify plain ORM instance without repository registration falls back to generic EntityRepository.
+      const fallbackRepo = plainOrm.em.getRepository(IsolatedRecord);
+      expect(fallbackRepo).toBeInstanceOf(EntityRepository);
+      expect(fallbackRepo).not.toBeInstanceOf(IsolatedRecordRepository);
+    } finally {
+      await plainApp.close();
+    }
+  });
+
+  it("rejects conflicting @Repository registrations targeting the same entity across features", async () => {
+    @Repository(Article)
+    // eslint-disable-next-line nest-boot/database-repository-definition -- Intentional alternate repository name testing cross-feature conflict rejection.
+    class AlternateArticleRepository extends EntityRepository<Article> {}
+
+    await expect(
+      Test.createTestingModule({
+        imports: [
+          DatabaseModule.forRoot({
+            driver: PgliteDriver,
+            dbName: "memory://",
+            entities: [],
+          }),
+          DatabaseModule.forFeature({ repositories: [ArticleRepository] }),
+          DatabaseModule.forFeatureAsync({
+            repositories: [AlternateArticleRepository],
+            useFactory: () => ({}),
+          }),
+        ],
+      }).compile(),
+    ).rejects.toThrow(
+      'Multiple repositories registered for entity "Article": "ArticleRepository" and "AlternateArticleRepository".',
+    );
+  });
+
+  it("rejects startup when a discovery hook overwrites a registered @Repository binding", async () => {
+    @Repository(Article)
+    // eslint-disable-next-line nest-boot/database-repository-definition -- Intentional overriding repository name testing discovery overwrite guard.
+    class OverridingArticleRepository extends EntityRepository<Article> {}
+
+    await expect(
+      Test.createTestingModule({
+        imports: [
+          DatabaseModule.forRoot({
+            driver: PgliteDriver,
+            dbName: "memory://",
+            metadataProvider: ReflectMetadataProvider,
+            entities: [],
+          }),
+          DatabaseModule.forFeature({
+            repositories: [ArticleRepository],
+            discovery: {
+              afterDiscovered(metadata) {
+                if (metadata.has(Article)) {
+                  metadata.get(Article).repository = () =>
+                    OverridingArticleRepository;
+                }
+              },
+            },
+          }),
+        ],
+      }).compile(),
+    ).rejects.toThrow(
+      'Repository binding for entity "Article" was overwritten with "OverridingArticleRepository" instead of "ArticleRepository".',
+    );
+  });
+
+  it("honors a custom global findOneOrFailHandler configured on DatabaseModule.forRoot()", async () => {
+    class CustomEntityNotFoundError extends Error {
+      constructor(entityName: string) {
+        super(`Custom missing: ${entityName}`);
+      }
+    }
+
+    const app = await Test.createTestingModule({
+      imports: [
+        DatabaseModule.forRoot({
+          driver: PgliteDriver,
+          dbName: "memory://",
+          metadataProvider: ReflectMetadataProvider,
+          findOneOrFailHandler: (entityName) =>
+            new CustomEntityNotFoundError(entityName),
+          entities: [],
+        }),
+        StaticArticleModule,
+      ],
+    }).compile();
+
+    try {
+      await app.init();
+      const orm = app.get(MikroORM);
+      await orm.schema.create();
+      const { articleRepository } = app.get(ArticleService);
+
+      await RequestContext.run(
+        new RequestContext({ type: "test" }),
+        async (ctx) => {
+          ctx.set(EntityManager, orm.em.fork({ useContext: true }));
+          await expect(
+            articleRepository.findOneOrFail(
+              "01945000-0000-7000-8000-000000000404",
+            ),
+          ).rejects.toThrow(new CustomEntityNotFoundError("Article"));
+          await expect(
+            articleRepository.loadOrFail(
+              "01945000-0000-7000-8000-000000000404",
+            ),
+          ).rejects.toThrow(new CustomEntityNotFoundError("Article"));
+        },
+      );
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("rejects forFeatureAsync factories that return repositories at runtime", async () => {
+    await expect(
+      Test.createTestingModule({
+        imports: [
+          DatabaseModule.forRoot({
+            driver: PgliteDriver,
+            dbName: "memory://",
+            entities: [core],
+          }),
+          DatabaseModule.forFeatureAsync({
+            useFactory: () =>
+              ({
+                entities: [Article],
+                repositories: [ArticleRepository],
+              }) as never,
+          }),
+        ],
+      }).compile(),
+    ).rejects.toThrow(
+      "DatabaseModule.forFeatureAsync() does not support returning repositories from useFactory",
+    );
   });
 });
