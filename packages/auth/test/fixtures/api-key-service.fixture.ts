@@ -91,12 +91,15 @@ export function apiKeyTest(
   callback: () => void | Promise<void>,
 ): void {
   baseIt(name, async () => {
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      RequestContext.set(User, createTestUser());
-      RequestContext.set(SELECTED_WORKSPACE, createTestWorkspace());
-      RequestContext.set(WorkspaceMember, createTestWorkspaceMember());
-      await callback();
-    });
+    await RequestContext.run(
+      async () => {
+        RequestContext.set(User, createTestUser());
+        RequestContext.set(SELECTED_WORKSPACE, createTestWorkspace());
+        RequestContext.set(WorkspaceMember, createTestWorkspaceMember());
+        await callback();
+      },
+      { type: "test" },
+    );
   });
 }
 

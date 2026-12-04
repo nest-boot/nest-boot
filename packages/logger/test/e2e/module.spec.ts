@@ -82,13 +82,13 @@ describe("LoggerModule - e2e", () => {
       secret: "outside-secret",
     });
     await RequestContext.run(
-      new RequestContext({ id: "queue-context", type: "queue" }),
       () => {
         logger.log("inside queue context", {
           account: { id: "queue-account", secret: "account-secret" },
           secret: "queue-secret",
         });
       },
+      { id: "queue-context", type: "queue" },
     );
 
     const records = parseRecords(output);
@@ -163,10 +163,7 @@ describe("LoggerModule - e2e", () => {
         );
       };
       if (mode === "request") {
-        await RequestContext.run(
-          new RequestContext({ type: "queue" }),
-          logErrors,
-        );
+        await RequestContext.run(logErrors, { type: "queue" });
       } else {
         logErrors();
       }
@@ -254,9 +251,12 @@ describe("LoggerModule - e2e", () => {
     });
 
     logger.log("outside request context");
-    await RequestContext.run(new RequestContext({ type: "queue" }), () => {
-      logger.log("inside queue context");
-    });
+    await RequestContext.run(
+      () => {
+        logger.log("inside queue context");
+      },
+      { type: "queue" },
+    );
 
     expect(output).toEqual([]);
   });
@@ -271,9 +271,12 @@ describe("LoggerModule - e2e", () => {
     });
     loggerModule.onModuleInit();
 
-    await RequestContext.run(new RequestContext({ type: "queue" }), () => {
-      new Logger(new Worker()).log("directly constructed logger");
-    });
+    await RequestContext.run(
+      () => {
+        new Logger(new Worker()).log("directly constructed logger");
+      },
+      { type: "queue" },
+    );
 
     expect(output).toEqual([]);
   });
@@ -293,9 +296,12 @@ describe("LoggerModule - e2e", () => {
     );
 
     logger.log("outside request context");
-    await RequestContext.run(new RequestContext({ type: "queue" }), () => {
-      logger.log("inside queue context");
-    });
+    await RequestContext.run(
+      () => {
+        logger.log("inside queue context");
+      },
+      { type: "queue" },
+    );
 
     expect(useFactory).toHaveBeenCalledTimes(1);
     expect(output).toEqual([]);

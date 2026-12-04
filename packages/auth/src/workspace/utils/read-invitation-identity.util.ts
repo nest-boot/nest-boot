@@ -47,10 +47,8 @@ export async function readInvitationIdentity<T>(
       );
       return result;
     });
-  return RequestContext.isActive()
-    ? await RequestContext.child(run)
-    : await RequestContext.run(
-        new RequestContext({ type: "invitation-identity" }),
-        run,
-      );
+  return await RequestContext.run(
+    run,
+    RequestContext.isActive() ? undefined : { type: "invitation-identity" },
+  );
 }

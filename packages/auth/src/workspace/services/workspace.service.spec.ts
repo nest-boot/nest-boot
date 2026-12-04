@@ -39,7 +39,6 @@ describe("WorkspaceService and cross-domain coordination", () => {
       const workspace = createTestWorkspace();
       em.isInTransaction.mockReturnValue(true);
       await RequestContext.run(
-        new RequestContext({ type: "test" }),
         async () => {
           RequestContext.set(SELECTED_WORKSPACE, workspace);
           await expect(
@@ -59,6 +58,7 @@ describe("WorkspaceService and cross-domain coordination", () => {
             workspace,
           );
         },
+        { type: "test" },
       );
     },
   );
@@ -74,7 +74,6 @@ describe("WorkspaceService and cross-domain coordination", () => {
       em.isInTransaction.mockReturnValue(true);
       em.findOne.mockResolvedValue(target);
       await RequestContext.run(
-        new RequestContext({ type: "test" }),
         async () => {
           RequestContext.set(SELECTED_WORKSPACE, current);
           await expect(
@@ -88,6 +87,7 @@ describe("WorkspaceService and cross-domain coordination", () => {
             current,
           );
         },
+        { type: "test" },
       );
     },
   );
@@ -113,7 +113,6 @@ describe("WorkspaceService and cross-domain coordination", () => {
         ),
       );
       await RequestContext.run(
-        new RequestContext({ type: "test" }),
         async () => {
           const ability = new AuthAbility([
             { action: "delete", subject: Workspace },
@@ -153,6 +152,7 @@ describe("WorkspaceService and cross-domain coordination", () => {
             RequestContext.get(AuthAbility)?.can("delete", Workspace),
           ).toBe(false);
         },
+        { type: "test" },
       );
     },
   );
@@ -333,57 +333,63 @@ describe("WorkspaceService and cross-domain coordination", () => {
     await expect(
       workspaceService.getUserWorkspace("missing", user),
     ).resolves.toBeNull();
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      RequestContext.set(SELECTED_WORKSPACE, workspace);
-      RequestContext.set<ApiKeyObject | null>(
-        ApiKey,
-        new UserApiKey(new ApiKey()),
-      );
-      em.findOne.mockResolvedValueOnce(workspace);
-      vi.mocked(authorization.assertUserSession).mockClear();
-      await expect(
-        workspaceService.getUserWorkspaceBySlug("acme", user),
-      ).resolves.toBe(workspace);
-      expect(em.findOne).toHaveBeenLastCalledWith(Workspace, {
-        $and: [{ slug: "acme" }, { id: workspace.id }],
-      });
-      expect(authorization.assertUserSession).not.toHaveBeenCalled();
-    });
+    await RequestContext.run(
+      async () => {
+        RequestContext.set(SELECTED_WORKSPACE, workspace);
+        RequestContext.set<ApiKeyObject | null>(
+          ApiKey,
+          new UserApiKey(new ApiKey()),
+        );
+        em.findOne.mockResolvedValueOnce(workspace);
+        vi.mocked(authorization.assertUserSession).mockClear();
+        await expect(
+          workspaceService.getUserWorkspaceBySlug("acme", user),
+        ).resolves.toBe(workspace);
+        expect(em.findOne).toHaveBeenLastCalledWith(Workspace, {
+          $and: [{ slug: "acme" }, { id: workspace.id }],
+        });
+        expect(authorization.assertUserSession).not.toHaveBeenCalled();
+      },
+      { type: "test" },
+    );
   });
   it("validates the current workspace and membership inside the service", async () => {
     const { workspaceService, workspaceMemberService } =
       createWorkspaceServices();
     expect(workspaceService.getCurrentWorkspace()).toBeNull();
     expect(workspaceMemberService.getCurrentWorkspaceMember()).toBeNull();
-    await RequestContext.run(new RequestContext({ type: "test" }), () => {
-      const workspace = createTestWorkspace();
-      const user = createTestUser();
-      RequestContext.set(SELECTED_WORKSPACE, workspace);
-      RequestContext.set(User, user);
-      expect(() => workspaceService.getCurrentWorkspace()).toThrow(
-        ForbiddenException,
-      );
-      const apiKey = new WorkspaceApiKey(new ApiKey());
-      RequestContext.set<ApiKeyObject | null>(ApiKey, apiKey);
-      expect(() => workspaceService.getCurrentWorkspace()).toThrow(
-        "The API key owner is not a member of this workspace",
-      );
-      expect(() => workspaceMemberService.getCurrentWorkspaceMember()).toThrow(
-        ForbiddenException,
-      );
-      const member = Object.assign(createTestWorkspaceMember(), { user });
-      Object.assign(apiKey, { member });
-      RequestContext.set(WorkspaceMember, member);
-      expect(workspaceMemberService.getCurrentWorkspaceMember()).toBe(member);
-      expect(workspaceService.getCurrentWorkspace()).toBe(workspace);
-      member.status = "DISABLED";
-      expect(() => workspaceMemberService.getCurrentWorkspaceMember()).toThrow(
-        ForbiddenException,
-      );
-      expect(() => workspaceService.getCurrentWorkspace()).toThrow(
-        ForbiddenException,
-      );
-    });
+    await RequestContext.run(
+      () => {
+        const workspace = createTestWorkspace();
+        const user = createTestUser();
+        RequestContext.set(SELECTED_WORKSPACE, workspace);
+        RequestContext.set(User, user);
+        expect(() => workspaceService.getCurrentWorkspace()).toThrow(
+          ForbiddenException,
+        );
+        const apiKey = new WorkspaceApiKey(new ApiKey());
+        RequestContext.set<ApiKeyObject | null>(ApiKey, apiKey);
+        expect(() => workspaceService.getCurrentWorkspace()).toThrow(
+          "The API key owner is not a member of this workspace",
+        );
+        expect(() =>
+          workspaceMemberService.getCurrentWorkspaceMember(),
+        ).toThrow(ForbiddenException);
+        const member = Object.assign(createTestWorkspaceMember(), { user });
+        Object.assign(apiKey, { member });
+        RequestContext.set(WorkspaceMember, member);
+        expect(workspaceMemberService.getCurrentWorkspaceMember()).toBe(member);
+        expect(workspaceService.getCurrentWorkspace()).toBe(workspace);
+        member.status = "DISABLED";
+        expect(() =>
+          workspaceMemberService.getCurrentWorkspaceMember(),
+        ).toThrow(ForbiddenException);
+        expect(() => workspaceService.getCurrentWorkspace()).toThrow(
+          ForbiddenException,
+        );
+      },
+      { type: "test" },
+    );
   });
   it.each(["member", "invitation", "delete"] as const)(
     "rechecks deleted workspace state under a row lock before %s",
@@ -645,7 +651,6 @@ describe("WorkspaceService and cross-domain coordination", () => {
       const { em, workspaceService } = createWorkspaceServices();
       const workspace = createTestWorkspace();
       await RequestContext.run(
-        new RequestContext({ type: "test" }),
         async () => {
           const sessionContext = mockRlsContext(em);
           const user = createTestUser();
@@ -710,6 +715,7 @@ describe("WorkspaceService and cross-domain coordination", () => {
             id: workspace.id,
           });
         },
+        { type: "test" },
       );
       expect(em.nativeUpdate).not.toHaveBeenCalled();
     },
@@ -717,43 +723,49 @@ describe("WorkspaceService and cross-domain coordination", () => {
   it("rejects deletion in an outer transaction and leaves the scope unchanged after a failed commit", async () => {
     const { em, workspaceService } = createWorkspaceServices();
     const workspace = createTestWorkspace();
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      RequestContext.set(SELECTED_WORKSPACE, workspace);
-      const key = new WorkspaceApiKey(new ApiKey());
-      RequestContext.set<ApiKeyObject | null>(ApiKey, key);
-      em.transactional.mockImplementationOnce(async (callback) => {
-        await callback(em);
-        throw new Error("Commit failed");
-      });
-      await expect(workspaceService.deleteWorkspace(workspace)).rejects.toThrow(
-        "Commit failed",
-      );
-      expect(RequestContext.get<Workspace | null>(SELECTED_WORKSPACE)).toBe(
-        workspace,
-      );
-      expect(RequestContext.get(ApiKey)).toBe(key);
-      expect(em.setSessionContext).not.toHaveBeenCalled();
-    });
+    await RequestContext.run(
+      async () => {
+        RequestContext.set(SELECTED_WORKSPACE, workspace);
+        const key = new WorkspaceApiKey(new ApiKey());
+        RequestContext.set<ApiKeyObject | null>(ApiKey, key);
+        em.transactional.mockImplementationOnce(async (callback) => {
+          await callback(em);
+          throw new Error("Commit failed");
+        });
+        await expect(
+          workspaceService.deleteWorkspace(workspace),
+        ).rejects.toThrow("Commit failed");
+        expect(RequestContext.get<Workspace | null>(SELECTED_WORKSPACE)).toBe(
+          workspace,
+        );
+        expect(RequestContext.get(ApiKey)).toBe(key);
+        expect(em.setSessionContext).not.toHaveBeenCalled();
+      },
+      { type: "test" },
+    );
   });
   it("does not clear workspace authorization when the scoped delete affects no row", async () => {
     const { em, workspaceService } = createWorkspaceServices();
     const workspace = createTestWorkspace();
     const member = createTestWorkspaceMember();
     em.nativeDelete.mockResolvedValueOnce(0);
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      const session = mockRlsContext(em);
-      RequestContext.set(SELECTED_WORKSPACE, workspace);
-      RequestContext.set(WorkspaceMember, member);
-      await expect(workspaceService.deleteWorkspace(workspace)).rejects.toThrow(
-        "Workspace not found",
-      );
-      expect(RequestContext.get<Workspace | null>(SELECTED_WORKSPACE)).toBe(
-        workspace,
-      );
-      expect(RequestContext.get(WorkspaceMember)).toBe(member);
-      expect(em.getSessionContext()).toBe(session);
-      expect(em.setSessionContext).not.toHaveBeenCalled();
-    });
+    await RequestContext.run(
+      async () => {
+        const session = mockRlsContext(em);
+        RequestContext.set(SELECTED_WORKSPACE, workspace);
+        RequestContext.set(WorkspaceMember, member);
+        await expect(
+          workspaceService.deleteWorkspace(workspace),
+        ).rejects.toThrow("Workspace not found");
+        expect(RequestContext.get<Workspace | null>(SELECTED_WORKSPACE)).toBe(
+          workspace,
+        );
+        expect(RequestContext.get(WorkspaceMember)).toBe(member);
+        expect(em.getSessionContext()).toBe(session);
+        expect(em.setSessionContext).not.toHaveBeenCalled();
+      },
+      { type: "test" },
+    );
   });
   it("finds workspaces and memberships through the public lookup APIs", async () => {
     const { em, workspaceService, workspaceMemberService } =
@@ -763,12 +775,15 @@ describe("WorkspaceService and cross-domain coordination", () => {
     const member = Object.assign(createTestWorkspaceMember(), { workspace });
     em.findOne.mockResolvedValueOnce(workspace).mockResolvedValueOnce(member);
     em.find.mockResolvedValue([member]);
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      RequestContext.set(SELECTED_WORKSPACE, workspace);
-      await expect(
-        workspaceService.findOne({ id: workspace.id }),
-      ).resolves.toBe(workspace);
-    });
+    await RequestContext.run(
+      async () => {
+        RequestContext.set(SELECTED_WORKSPACE, workspace);
+        await expect(
+          workspaceService.findOne({ id: workspace.id }),
+        ).resolves.toBe(workspace);
+      },
+      { type: "test" },
+    );
     await expect(
       workspaceMemberService.getWorkspaceMemberByUser(workspace, user),
     ).resolves.toBe(member);
@@ -864,15 +879,18 @@ describe("WorkspaceService and cross-domain coordination", () => {
     const { workspaceService, em } = createWorkspaceServices();
     const workspace = createTestWorkspace();
     em.isInTransaction.mockReturnValue(true);
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      RequestContext.set(SELECTED_WORKSPACE, workspace);
-      await expect(
-        workspaceService.updateWorkspace(workspace, { name: "Locked" }),
-      ).rejects.toThrow("outside an active transaction");
-      expect(workspace.name).toBe("Acme");
-      expect(em.assign).not.toHaveBeenCalled();
-      expect(em.flush).not.toHaveBeenCalled();
-    });
+    await RequestContext.run(
+      async () => {
+        RequestContext.set(SELECTED_WORKSPACE, workspace);
+        await expect(
+          workspaceService.updateWorkspace(workspace, { name: "Locked" }),
+        ).rejects.toThrow("outside an active transaction");
+        expect(workspace.name).toBe("Acme");
+        expect(em.assign).not.toHaveBeenCalled();
+        expect(em.flush).not.toHaveBeenCalled();
+      },
+      { type: "test" },
+    );
   });
 });
 

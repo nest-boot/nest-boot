@@ -379,7 +379,7 @@ describe("DatabaseModule", () => {
     for (const workspace of ["1", "2"]) {
       const ctx = new RequestContext({ type: "test" });
       ctx.set("workspace", workspace);
-      await RequestContext.run(ctx, () => {
+      await RequestContext.run(() => {
         expect(fork).toHaveBeenLastCalledWith({
           useContext: true,
           session: {
@@ -387,7 +387,7 @@ describe("DatabaseModule", () => {
             variables: { "app.workspace.id": workspace },
           },
         });
-      });
+      }, ctx);
     }
     expect(session).toHaveBeenCalledTimes(2);
   });
@@ -397,10 +397,7 @@ describe("DatabaseModule", () => {
     new DatabaseCoreModule({ em: { fork } } as unknown as MikroORM, {
       session: () => undefined,
     }).onModuleInit();
-    await RequestContext.run(
-      new RequestContext({ type: "test" }),
-      () => undefined,
-    );
+    await RequestContext.run(() => undefined, { type: "test" });
     expect(fork).toHaveBeenCalledWith({ useContext: true, session: undefined });
   });
 
@@ -412,9 +409,9 @@ describe("DatabaseModule", () => {
         throw new Error("invalid database session");
       },
     }).onModuleInit();
-    await expect(
-      RequestContext.run(new RequestContext({ type: "test" }), next),
-    ).rejects.toThrow("invalid database session");
+    await expect(RequestContext.run(next, { type: "test" })).rejects.toThrow(
+      "invalid database session",
+    );
     expect(fork).not.toHaveBeenCalled();
     expect(next).not.toHaveBeenCalled();
   });

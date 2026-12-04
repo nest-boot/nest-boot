@@ -23,26 +23,29 @@ describe("authenticated workspace scope", () => {
     "anonymous",
     "unselected",
   ])("requires verified membership rather than selection alone (%s)", (state) =>
-    RequestContext.run(new RequestContext({ type: "test" }), () => {
-      const user = persistedEntity(new User());
-      const workspace = persistedEntity(new Workspace());
-      const member = Object.assign(persistedEntity(new WorkspaceMember()), {
-        user: state === "wrong-user" ? persistedEntity(new User()) : user,
-        workspace:
-          state === "wrong-workspace"
-            ? persistedEntity(new Workspace())
-            : workspace,
-        status: state === "disabled" ? "DISABLED" : "ACTIVE",
-      });
-      stageIdentity({
-        user: state === "anonymous" ? null : user,
-        workspace: state === "unselected" ? null : workspace,
-        member,
-      });
-      expect(resolveAuthWorkspace({ workspace: { enabled: true } })).toBe(
-        state === "active" ? workspace : null,
-      );
-    }),
+    RequestContext.run(
+      () => {
+        const user = persistedEntity(new User());
+        const workspace = persistedEntity(new Workspace());
+        const member = Object.assign(persistedEntity(new WorkspaceMember()), {
+          user: state === "wrong-user" ? persistedEntity(new User()) : user,
+          workspace:
+            state === "wrong-workspace"
+              ? persistedEntity(new Workspace())
+              : workspace,
+          status: state === "disabled" ? "DISABLED" : "ACTIVE",
+        });
+        stageIdentity({
+          user: state === "anonymous" ? null : user,
+          workspace: state === "unselected" ? null : workspace,
+          member,
+        });
+        expect(resolveAuthWorkspace({ workspace: { enabled: true } })).toBe(
+          state === "active" ? workspace : null,
+        );
+      },
+      { type: "test" },
+    ),
   );
 
   it.each([
@@ -53,34 +56,37 @@ describe("authenticated workspace scope", () => {
     "configuration-ceiling",
     "disabled-feature",
   ])("applies effective system grant ceilings (%s)", (state) =>
-    RequestContext.run(new RequestContext({ type: "test" }), () => {
-      const workspace = persistedEntity(new Workspace());
-      const grants =
-        state === "user-only" ? ["user:read"] : ["workspace:read-any"];
-      const account = Object.assign(persistedEntity(new SystemAccount()), {
-        permissions: state === "empty-account" ? [] : grants,
-      });
-      const key = Object.assign(
-        new SystemApiKey(persistedEntity(new ApiKey())),
-        {
-          owner: { id: account.id, unwrap: () => account },
-          permissions: state === "empty-key" ? [] : grants,
-        },
-      );
-      const options = withAuthTestFeatures({
-        workspace: { enabled: state !== "disabled-feature" },
-        ...(state === "configuration-ceiling"
-          ? {
-              apiKey: {
-                system: { allowedPermissions: ["user:read" as const] },
-              },
-            }
-          : {}),
-      });
-      stageIdentity({ apiKey: key, user: null, member: null, workspace });
-      expect(resolveAuthWorkspace(options)).toBe(
-        state === "workspace-grant" ? workspace : null,
-      );
-    }),
+    RequestContext.run(
+      () => {
+        const workspace = persistedEntity(new Workspace());
+        const grants =
+          state === "user-only" ? ["user:read"] : ["workspace:read-any"];
+        const account = Object.assign(persistedEntity(new SystemAccount()), {
+          permissions: state === "empty-account" ? [] : grants,
+        });
+        const key = Object.assign(
+          new SystemApiKey(persistedEntity(new ApiKey())),
+          {
+            owner: { id: account.id, unwrap: () => account },
+            permissions: state === "empty-key" ? [] : grants,
+          },
+        );
+        const options = withAuthTestFeatures({
+          workspace: { enabled: state !== "disabled-feature" },
+          ...(state === "configuration-ceiling"
+            ? {
+                apiKey: {
+                  system: { allowedPermissions: ["user:read" as const] },
+                },
+              }
+            : {}),
+        });
+        stageIdentity({ apiKey: key, user: null, member: null, workspace });
+        expect(resolveAuthWorkspace(options)).toBe(
+          state === "workspace-grant" ? workspace : null,
+        );
+      },
+      { type: "test" },
+    ),
   );
 });

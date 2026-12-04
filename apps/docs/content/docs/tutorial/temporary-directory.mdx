@@ -158,10 +158,13 @@ inside a context after Nest has initialized `TemporaryDirectoryModule`:
 ```typescript
 import { RequestContext } from "@nest-boot/request-context";
 
-await RequestContext.run(new RequestContext({ type: "job" }), async () => {
-  const directory = await temporaryDirectoryService.create("import");
-  await processImport(directory);
-});
+await RequestContext.run(
+  async () => {
+    const directory = await temporaryDirectoryService.create("import");
+    await processImport(directory);
+  },
+  { type: "job" },
+);
 ```
 
 The directory remains available for the awaited callback and is removed when

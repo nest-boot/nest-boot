@@ -55,27 +55,30 @@ describe("auth service execution boundaries", () => {
         workspace: { enabled: true },
       }),
     );
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      RequestContext.set(EntityManager, em);
-      await expect(service.validate("credential")).resolves.toMatchObject({
-        apiKey,
-        ownerType: "user",
-        user,
-      });
-      await service.recordUsage(apiKey);
-      expect(isolated.clearSessionContext).toHaveBeenCalledOnce();
-      expect(isolated.findOne).toHaveBeenCalledTimes(2);
-      expect(em.findOne).not.toHaveBeenCalled();
-      expect(isolated.nativeUpdate).not.toHaveBeenCalled();
-      expect(em.nativeUpdate).toHaveBeenCalledExactlyOnceWith(
-        ApiKey,
-        { id: apiKey.id, ownerType: "user" },
-        { lastUsedAt: expect.any(Date), updatedAt: expect.any(Date) },
-      );
-      expect(RequestContext.get(EntityManager)).toBe(em);
-      expect(em.getSessionContext()).toBe(session);
-      expect(em.setSessionContext).not.toHaveBeenCalled();
-    });
+    await RequestContext.run(
+      async () => {
+        RequestContext.set(EntityManager, em);
+        await expect(service.validate("credential")).resolves.toMatchObject({
+          apiKey,
+          ownerType: "user",
+          user,
+        });
+        await service.recordUsage(apiKey);
+        expect(isolated.clearSessionContext).toHaveBeenCalledOnce();
+        expect(isolated.findOne).toHaveBeenCalledTimes(2);
+        expect(em.findOne).not.toHaveBeenCalled();
+        expect(isolated.nativeUpdate).not.toHaveBeenCalled();
+        expect(em.nativeUpdate).toHaveBeenCalledExactlyOnceWith(
+          ApiKey,
+          { id: apiKey.id, ownerType: "user" },
+          { lastUsedAt: expect.any(Date), updatedAt: expect.any(Date) },
+        );
+        expect(RequestContext.get(EntityManager)).toBe(em);
+        expect(em.getSessionContext()).toBe(session);
+        expect(em.setSessionContext).not.toHaveBeenCalled();
+      },
+      { type: "test" },
+    );
   });
 
   it.each(["missing", "banned", "failure"] as const)(
@@ -111,7 +114,6 @@ describe("auth service execution boundaries", () => {
       const type = UserService;
       const service = await createProvider(type, em, {});
       await RequestContext.run(
-        new RequestContext({ type: "test" }),
         async () => {
           RequestContext.set(EntityManager, em);
           RequestContext.set(User, user);
@@ -157,6 +159,7 @@ describe("auth service execution boundaries", () => {
             });
           }
         },
+        { type: "test" },
       );
     },
   );
@@ -182,7 +185,6 @@ describe("auth service execution boundaries", () => {
         workspace: { enabled: true },
       });
       await RequestContext.run(
-        new RequestContext({ type: "test" }),
         async () => {
           RequestContext.set(EntityManager, em);
           RequestContext.set(WorkspaceMember, member);
@@ -217,6 +219,7 @@ describe("auth service execution boundaries", () => {
             );
           }
         },
+        { type: "test" },
       );
     },
   );
@@ -251,7 +254,6 @@ describe("auth service execution boundaries", () => {
         workspace: { enabled: true },
       });
       await RequestContext.run(
-        new RequestContext({ type: "test" }),
         async () => {
           RequestContext.set(EntityManager, current);
           const result = service.getUserIdForWorkspaceInvitation(
@@ -266,6 +268,7 @@ describe("auth service execution boundaries", () => {
           }
           expect(RequestContext.get(EntityManager)).toBe(current);
         },
+        { type: "test" },
       );
       expect(current.fork).toHaveBeenCalledWith({
         useContext: false,

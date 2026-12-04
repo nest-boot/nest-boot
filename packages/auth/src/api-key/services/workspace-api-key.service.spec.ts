@@ -1540,7 +1540,7 @@ describe("API-key management", () => {
           user: ref(User, createTestUser()),
           permissions: ["workspace:update"],
         });
-        await RequestContext.child(async () => {
+        await RequestContext.run(async () => {
           RequestContext.set<ApiKeyObject | null>(ApiKey, authenticatingKey);
           await expect(
             service.createWorkspaceApiKey(workspace, {

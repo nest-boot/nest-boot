@@ -4,7 +4,7 @@ import { Writable } from "node:stream";
 
 import { RequestContext } from "@nest-boot/request-context";
 import { Inject, Injectable, Module, Scope } from "@nestjs/common";
-import { NestFactory, REQUEST as NEST_REQUEST } from "@nestjs/core";
+import { ModuleRef, NestFactory, REQUEST as NEST_REQUEST } from "@nestjs/core";
 import { Builtins, UsageError } from "clipanion";
 
 import {
@@ -496,7 +496,7 @@ it("reports unexpected provider lookup failures and still closes the application
   const app = await NestFactory.createApplicationContext(AppModule, {
     logger: false,
   });
-  const lookup = vi.spyOn(app, "get");
+  const lookup = vi.spyOn(app.get(ModuleRef), "get");
   const bootstrap = vi
     .spyOn(NestFactory, "createApplicationContext")
     .mockResolvedValue(app);

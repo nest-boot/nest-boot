@@ -120,38 +120,44 @@ describe("resolveApiKeyRelation", () => {
   });
 
   it("retains self-profile access without exposing another identity", async () => {
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      const user = persistedEntity(new User());
-      const member = persistedEntity(new WorkspaceMember());
-      const other = persistedEntity(new User());
-      RequestContext.set(User, user);
-      RequestContext.set(WorkspaceMember, member);
-      authorization.can.mockReturnValue(false);
-      const read = vi.fn();
-      const key = Object.assign(new UserApiKey(persistedEntity(new ApiKey())), {
-        user: ref(User, user),
-      });
-      const workspaceKey = Object.assign(
-        new WorkspaceApiKey(persistedEntity(new ApiKey())),
-        {
-          member: ref(WorkspaceMember, member),
-        },
-      );
-      await expect(
-        resolveApiKeyRelation(key, key.user, User, read),
-      ).resolves.toBe(user);
-      await expect(
-        resolveApiKeyRelation(
-          workspaceKey,
-          workspaceKey.member,
-          WorkspaceMember,
-          read,
-        ),
-      ).resolves.toBe(member);
-      await expect(
-        resolveApiKeyRelation(key, ref(User, other), User, read),
-      ).resolves.toBeNull();
-      expect(read).not.toHaveBeenCalled();
-    });
+    await RequestContext.run(
+      async () => {
+        const user = persistedEntity(new User());
+        const member = persistedEntity(new WorkspaceMember());
+        const other = persistedEntity(new User());
+        RequestContext.set(User, user);
+        RequestContext.set(WorkspaceMember, member);
+        authorization.can.mockReturnValue(false);
+        const read = vi.fn();
+        const key = Object.assign(
+          new UserApiKey(persistedEntity(new ApiKey())),
+          {
+            user: ref(User, user),
+          },
+        );
+        const workspaceKey = Object.assign(
+          new WorkspaceApiKey(persistedEntity(new ApiKey())),
+          {
+            member: ref(WorkspaceMember, member),
+          },
+        );
+        await expect(
+          resolveApiKeyRelation(key, key.user, User, read),
+        ).resolves.toBe(user);
+        await expect(
+          resolveApiKeyRelation(
+            workspaceKey,
+            workspaceKey.member,
+            WorkspaceMember,
+            read,
+          ),
+        ).resolves.toBe(member);
+        await expect(
+          resolveApiKeyRelation(key, ref(User, other), User, read),
+        ).resolves.toBeNull();
+        expect(read).not.toHaveBeenCalled();
+      },
+      { type: "test" },
+    );
   });
 });

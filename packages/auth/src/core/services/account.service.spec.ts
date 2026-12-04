@@ -31,20 +31,23 @@ describe("AccountService", () => {
       .spyOn(ConnectionManager.prototype, "find")
       .mockResolvedValue(result as never);
     const args = { first: 10, after: "cursor" };
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      RequestContext.set(User, user);
-      const connection = await service.getAccountConnectionByUser(user, args);
-      for (const key of [
-        "password",
-        "accessToken",
-        "refreshToken",
-        "idToken",
-      ]) {
-        expect(connection.edges[0].node).not.toHaveProperty(key);
-        expect(Reflect.get(account, key)).toBeTruthy();
-      }
-      expect(connection.pageInfo).toBe(result.pageInfo);
-    });
+    await RequestContext.run(
+      async () => {
+        RequestContext.set(User, user);
+        const connection = await service.getAccountConnectionByUser(user, args);
+        for (const key of [
+          "password",
+          "accessToken",
+          "refreshToken",
+          "idToken",
+        ]) {
+          expect(connection.edges[0].node).not.toHaveProperty(key);
+          expect(Reflect.get(account, key)).toBeTruthy();
+        }
+        expect(connection.pageInfo).toBe(result.pageInfo);
+      },
+      { type: "test" },
+    );
     expect(find).toHaveBeenCalledWith(AccountConnection, args, {
       where: { user: "self" },
       exclude: ["password", "accessToken", "refreshToken", "idToken"],
@@ -68,7 +71,6 @@ describe("AccountService", () => {
         await check();
       } else {
         await RequestContext.run(
-          new RequestContext({ type: "test" }),
           async () => {
             if (identity !== "anonymous") {
               RequestContext.set(
@@ -86,6 +88,7 @@ describe("AccountService", () => {
             }
             await check();
           },
+          { type: "test" },
         );
       }
       expect(find).not.toHaveBeenCalled();

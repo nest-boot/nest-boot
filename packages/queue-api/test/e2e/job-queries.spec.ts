@@ -97,9 +97,9 @@ describe("Job queries over HTTP with Redis and PostgreSQL", () => {
     app.use((_req: unknown, _res: unknown, next: () => void) => {
       const context = new RequestContext({ type: "http" });
       context.set(User, Object.assign(new User(), { id: "alice" }));
-      void RequestContext.run(context, () => {
+      void RequestContext.run(() => {
         next();
-      });
+      }, context);
     });
     await app.listen(0, "127.0.0.1");
     await app.get(QueueManager).start();

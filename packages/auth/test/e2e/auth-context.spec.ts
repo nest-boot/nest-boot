@@ -77,11 +77,14 @@ describe("Auth request identity and persistence boundaries", () => {
       permissions: ["user-api-key:write", "user:read"],
     });
     await em.persist([user, key]).flush();
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      RequestContext.set(EntityManager, em);
-      context.initialize({ user, apiKey: toApiKeyView(key) });
-      await run({ em, key, user });
-    });
+    await RequestContext.run(
+      async () => {
+        RequestContext.set(EntityManager, em);
+        context.initialize({ user, apiKey: toApiKeyView(key) });
+        await run({ em, key, user });
+      },
+      { type: "test" },
+    );
   }
 
   /**
@@ -228,30 +231,36 @@ describe("Auth request identity and persistence boundaries", () => {
     const first = orm.em.fork();
     const second = orm.em.fork();
     await Promise.all([
-      RequestContext.run(new RequestContext({ type: "test" }), async () => {
-        RequestContext.set(EntityManager, first);
-        context.initialize({
-          user: Object.assign(new User(), { id: "first", roles: ["admin"] }),
-        });
-        await otherReady;
-        expect(context.user?.id).toBe("first");
-        context.clear();
-        markFirstCleared();
-        expect(first.getSessionContext()?.role).toBe("anonymous");
-      }),
-      RequestContext.run(new RequestContext({ type: "test" }), async () => {
-        RequestContext.set(EntityManager, second);
-        context.initialize({
-          user: Object.assign(new User(), { id: "second", roles: ["admin"] }),
-        });
-        markOtherReady();
-        await firstCleared;
-        expect(context.user?.id).toBe("second");
-        expect(second.getSessionContext()?.role).toBe("authenticated");
-        expect(
-          second.getSessionContext()?.variables?.["app.auth.user.id"],
-        ).toBe("second");
-      }),
+      RequestContext.run(
+        async () => {
+          RequestContext.set(EntityManager, first);
+          context.initialize({
+            user: Object.assign(new User(), { id: "first", roles: ["admin"] }),
+          });
+          await otherReady;
+          expect(context.user?.id).toBe("first");
+          context.clear();
+          markFirstCleared();
+          expect(first.getSessionContext()?.role).toBe("anonymous");
+        },
+        { type: "test" },
+      ),
+      RequestContext.run(
+        async () => {
+          RequestContext.set(EntityManager, second);
+          context.initialize({
+            user: Object.assign(new User(), { id: "second", roles: ["admin"] }),
+          });
+          markOtherReady();
+          await firstCleared;
+          expect(context.user?.id).toBe("second");
+          expect(second.getSessionContext()?.role).toBe("authenticated");
+          expect(
+            second.getSessionContext()?.variables?.["app.auth.user.id"],
+          ).toBe("second");
+        },
+        { type: "test" },
+      ),
     ]);
   });
 });

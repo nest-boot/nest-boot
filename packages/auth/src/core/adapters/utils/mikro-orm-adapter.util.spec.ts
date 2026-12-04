@@ -738,15 +738,18 @@ describe("mikroOrmAdapter", () => {
       return Promise.resolve();
     });
     const adapter = createAdapter(orm);
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      const sessionContext = mockRlsContext(em);
-      await adapter.update({
-        model: "user",
-        update: { name: "New" },
-        where: [makeWhere("id", "eq", "user-1")],
-      });
-      expect(em.getSessionContext()).toEqual(sessionContext);
-    });
+    await RequestContext.run(
+      async () => {
+        const sessionContext = mockRlsContext(em);
+        await adapter.update({
+          model: "user",
+          update: { name: "New" },
+          where: [makeWhere("id", "eq", "user-1")],
+        });
+        expect(em.getSessionContext()).toEqual(sessionContext);
+      },
+      { type: "test" },
+    );
   });
   it("should return null when update cannot find an entity", async () => {
     const { em, orm } = createOrm();

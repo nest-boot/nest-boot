@@ -78,7 +78,6 @@ describe("WorkspaceMemberService", () => {
       const { workspaceMemberService, em } = createWorkspaceServices();
       const workspace = createTestWorkspace();
       await RequestContext.run(
-        new RequestContext({ type: "test" }),
         async () => {
           restoreAuthorization();
           RequestContext.set(User, createTestUser());
@@ -109,33 +108,37 @@ describe("WorkspaceMemberService", () => {
             type: { $in: [type] },
           });
         },
+        { type: "test" },
       );
     },
   );
   it("rejects service account creation with only ordinary member write permission", async () => {
     const { workspaceMemberService, em } = createWorkspaceServices();
     const workspace = createTestWorkspace();
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      restoreAuthorization();
-      RequestContext.set(User, createTestUser());
-      RequestContext.set(SELECTED_WORKSPACE, workspace);
-      RequestContext.set(
-        AuthAbility,
-        createAuthAbility(
-          {
-            user: createTestUser(),
-            member: null,
-            workspace,
-            userPermissions: [],
-            workspacePermissions: ["workspace-member:write"],
-          },
-          withAuthTestFeatures({ workspace: { enabled: true } }),
-        ),
-      );
-      await expect(
-        workspaceMemberService.addWorkspaceServiceAccount(workspace, "CI"),
-      ).rejects.toThrow(ForbiddenException);
-    });
+    await RequestContext.run(
+      async () => {
+        restoreAuthorization();
+        RequestContext.set(User, createTestUser());
+        RequestContext.set(SELECTED_WORKSPACE, workspace);
+        RequestContext.set(
+          AuthAbility,
+          createAuthAbility(
+            {
+              user: createTestUser(),
+              member: null,
+              workspace,
+              userPermissions: [],
+              workspacePermissions: ["workspace-member:write"],
+            },
+            withAuthTestFeatures({ workspace: { enabled: true } }),
+          ),
+        );
+        await expect(
+          workspaceMemberService.addWorkspaceServiceAccount(workspace, "CI"),
+        ).rejects.toThrow(ForbiddenException);
+      },
+      { type: "test" },
+    );
     expect(em.transactional).not.toHaveBeenCalled();
     expect(em.persist).not.toHaveBeenCalled();
   });
@@ -152,7 +155,6 @@ describe("WorkspaceMemberService", () => {
         type,
       });
       await RequestContext.run(
-        new RequestContext({ type: "test" }),
         async () => {
           restoreAuthorization();
           RequestContext.set(User, createTestUser());
@@ -179,6 +181,7 @@ describe("WorkspaceMemberService", () => {
             workspaceMemberService.removeWorkspaceMember(target),
           ).rejects.toThrow(ForbiddenException);
         },
+        { type: "test" },
       );
       expect(em.transactional).not.toHaveBeenCalled();
       expect(em.remove).not.toHaveBeenCalled();
@@ -222,7 +225,6 @@ describe("WorkspaceMemberService", () => {
       };
       em.findOne.mockResolvedValue(locked);
       await RequestContext.run(
-        new RequestContext({ type: "test" }),
         async () => {
           const ability = new AuthAbility([
             { action: "delete", subject: Workspace },
@@ -258,6 +260,7 @@ describe("WorkspaceMemberService", () => {
           ).toBe(false);
           expect(em.setSessionContext).not.toHaveBeenCalled();
         },
+        { type: "test" },
       );
     },
   );
@@ -273,7 +276,6 @@ describe("WorkspaceMemberService", () => {
       });
       em.findOne.mockResolvedValue(member);
       await RequestContext.run(
-        new RequestContext({ type: "test" }),
         async () => {
           restoreAuthorization();
           RequestContext.set(User, createTestUser());
@@ -303,6 +305,7 @@ describe("WorkspaceMemberService", () => {
             ),
           ).rejects.toThrow("You are not allowed to write this resource");
         },
+        { type: "test" },
       );
       expect(member.status).toBe("ACTIVE");
       expect(member.name).toBe("Original");
@@ -318,36 +321,39 @@ describe("WorkspaceMemberService", () => {
     const other = Object.assign(createTestWorkspaceMember(), {
       id: "other-member",
     });
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      restoreAuthorization();
-      RequestContext.set(User, createTestUser());
-      const workspace = createTestWorkspace();
-      const ability = createAuthAbility(
-        {
-          user: createTestUser(),
-          workspace,
-          member: current,
-          userPermissions: [],
-          workspacePermissions: ["workspace-member:write"],
-        },
-        withAuthTestFeatures({ workspace: { enabled: true } }),
-      );
-      RequestContext.set(WorkspaceMember, current);
-      RequestContext.set(SELECTED_WORKSPACE, workspace);
-      RequestContext.set(AuthAbility, ability);
-      em.findOne.mockResolvedValue(current);
-      await workspaceMemberService.updateWorkspaceMember(current, {
-        name: "Updated",
-      });
-      expect(current.name).toBe("Updated");
-      RequestContext.set(AuthAbility, ability);
-      em.findOne.mockResolvedValue(other);
-      await workspaceMemberService.updateWorkspaceMember(other, {
-        status: "DISABLED",
-      });
-      expect(other.status).toBe("DISABLED");
-      expect(current.status).toBe("ACTIVE");
-    });
+    await RequestContext.run(
+      async () => {
+        restoreAuthorization();
+        RequestContext.set(User, createTestUser());
+        const workspace = createTestWorkspace();
+        const ability = createAuthAbility(
+          {
+            user: createTestUser(),
+            workspace,
+            member: current,
+            userPermissions: [],
+            workspacePermissions: ["workspace-member:write"],
+          },
+          withAuthTestFeatures({ workspace: { enabled: true } }),
+        );
+        RequestContext.set(WorkspaceMember, current);
+        RequestContext.set(SELECTED_WORKSPACE, workspace);
+        RequestContext.set(AuthAbility, ability);
+        em.findOne.mockResolvedValue(current);
+        await workspaceMemberService.updateWorkspaceMember(current, {
+          name: "Updated",
+        });
+        expect(current.name).toBe("Updated");
+        RequestContext.set(AuthAbility, ability);
+        em.findOne.mockResolvedValue(other);
+        await workspaceMemberService.updateWorkspaceMember(other, {
+          status: "DISABLED",
+        });
+        expect(other.status).toBe("DISABLED");
+        expect(current.status).toBe("ACTIVE");
+      },
+      { type: "test" },
+    );
   });
   it("resolves a member ID with write permission and updates only the locked row", async () => {
     const { workspaceMemberService, em, authorization } =
@@ -430,7 +436,6 @@ describe("WorkspaceMemberService", () => {
         }),
       );
       await RequestContext.run(
-        new RequestContext({ type: "test" }),
         async () => {
           if (present) {
             RequestContext.set(WorkspaceMember, createTestWorkspaceMember());
@@ -439,6 +444,7 @@ describe("WorkspaceMemberService", () => {
             service.leaveWorkspace(undefined as unknown as WorkspaceMember),
           ).rejects.toThrow(ForbiddenException);
         },
+        { type: "test" },
       );
       expect(em.transactional).not.toHaveBeenCalled();
       expect(em.remove).not.toHaveBeenCalled();
@@ -458,7 +464,6 @@ describe("WorkspaceMemberService", () => {
       });
       em.findOne.mockResolvedValue(member);
       await RequestContext.run(
-        new RequestContext({ type: "test" }),
         async () => {
           RequestContext.set(User, user);
           RequestContext.set(SELECTED_WORKSPACE, workspace);
@@ -496,6 +501,7 @@ describe("WorkspaceMemberService", () => {
             },
           });
         },
+        { type: "test" },
       );
     },
   );
@@ -518,28 +524,31 @@ describe("WorkspaceMemberService", () => {
       }),
     );
     em.findOne.mockResolvedValue(lockedWorkspaceMember);
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      RequestContext.set(SELECTED_WORKSPACE, workspace);
-      RequestContext.set(WorkspaceMember, member);
-      const user = createTestUser();
-      member.user = user as never;
-      RequestContext.set(User, user);
-      RequestContext.set(AuthAbility, new AuthAbility());
-      expect(can("read", workspace)).toBe(false);
-      await expect(service.leaveWorkspace(member)).resolves.toBe(
-        lockedWorkspaceMember,
-      );
-      expect(RequestContext.get(WorkspaceMember)).toBeUndefined();
-      expect(RequestContext.get<Workspace | null>(SELECTED_WORKSPACE)).toBe(
-        workspace,
-      );
-      expect(can("delete", workspace)).toBe(false);
-      expect(em.setSessionContext).toHaveBeenCalledWith(
-        expect.objectContaining({
-          variables: expect.objectContaining({ "app.auth.workspace.id": "" }),
-        }),
-      );
-    });
+    await RequestContext.run(
+      async () => {
+        RequestContext.set(SELECTED_WORKSPACE, workspace);
+        RequestContext.set(WorkspaceMember, member);
+        const user = createTestUser();
+        member.user = user as never;
+        RequestContext.set(User, user);
+        RequestContext.set(AuthAbility, new AuthAbility());
+        expect(can("read", workspace)).toBe(false);
+        await expect(service.leaveWorkspace(member)).resolves.toBe(
+          lockedWorkspaceMember,
+        );
+        expect(RequestContext.get(WorkspaceMember)).toBeUndefined();
+        expect(RequestContext.get<Workspace | null>(SELECTED_WORKSPACE)).toBe(
+          workspace,
+        );
+        expect(can("delete", workspace)).toBe(false);
+        expect(em.setSessionContext).toHaveBeenCalledWith(
+          expect.objectContaining({
+            variables: expect.objectContaining({ "app.auth.workspace.id": "" }),
+          }),
+        );
+      },
+      { type: "test" },
+    );
     expect(em.findOne).toHaveBeenCalledWith(
       WorkspaceMember,
       { id: member.id, workspace },
@@ -567,7 +576,6 @@ describe("WorkspaceMemberService", () => {
         }),
       );
       await RequestContext.run(
-        new RequestContext({ type: "test" }),
         async () => {
           RequestContext.set(
             SELECTED_WORKSPACE,
@@ -589,6 +597,7 @@ describe("WorkspaceMemberService", () => {
             ForbiddenException,
           );
         },
+        { type: "test" },
       );
       expect(em.findOne).not.toHaveBeenCalled();
       expect(em.remove).not.toHaveBeenCalled();
@@ -610,16 +619,19 @@ describe("WorkspaceMemberService", () => {
       }),
     );
     em.findOne.mockResolvedValue(null);
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      RequestContext.set(SELECTED_WORKSPACE, workspace);
-      RequestContext.set(WorkspaceMember, member);
-      const user = createTestUser();
-      member.user = user as never;
-      RequestContext.set(User, user);
-      await expect(service.leaveWorkspace(member)).rejects.toThrow(
-        "Workspace member not found",
-      );
-    });
+    await RequestContext.run(
+      async () => {
+        RequestContext.set(SELECTED_WORKSPACE, workspace);
+        RequestContext.set(WorkspaceMember, member);
+        const user = createTestUser();
+        member.user = user as never;
+        RequestContext.set(User, user);
+        await expect(service.leaveWorkspace(member)).rejects.toThrow(
+          "Workspace member not found",
+        );
+      },
+      { type: "test" },
+    );
     expect(em.remove).not.toHaveBeenCalled();
     expect(em.fork).not.toHaveBeenCalled();
     expect(em.getSessionContext()).toEqual(session);
@@ -633,7 +645,6 @@ describe("WorkspaceMemberService", () => {
       });
       em.findOne.mockResolvedValue(member);
       await RequestContext.run(
-        new RequestContext({ type: "test" }),
         async () => {
           const user = createTestUser();
           member.user = user as never;
@@ -648,6 +659,7 @@ describe("WorkspaceMemberService", () => {
                 : workspaceMemberService.leaveWorkspace(member);
           await expect(result).resolves.toBe(member);
         },
+        { type: "test" },
       );
       expect(em.flush).toHaveBeenCalledOnce();
     },
@@ -693,33 +705,38 @@ describe("WorkspaceMemberService", () => {
       user: { id: user.id },
     });
     em.findOne.mockResolvedValueOnce(member).mockResolvedValueOnce(user);
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      RequestContext.set(User, user);
-      await expect(
-        workspaceMemberService.getWorkspaceMemberUser(member),
-      ).resolves.toBe(user);
-      expect(em.findOne).toHaveBeenCalledWith(
-        WorkspaceMember,
-        { id: member.id, workspace: member.workspace, user: user.id },
-        { refresh: true },
-      );
-      expect(authorization.assertCurrentWorkspace).not.toHaveBeenCalled();
-      expect(authorization.authorize).not.toHaveBeenCalled();
-      RequestContext.set<ApiKeyObject | null>(
-        ApiKey,
-        new WorkspaceApiKey(persistedEntity(new ApiKey())),
-      );
-      RequestContext.set(
-        User,
-        Object.assign(createTestUser(), { id: "other" }),
-      );
-      vi.mocked(authorization.assertCurrentWorkspace).mockImplementation(() => {
-        throw new ForbiddenException();
-      });
-      await expect(
-        workspaceMemberService.getWorkspaceMemberUser(member),
-      ).rejects.toThrow(ForbiddenException);
-    });
+    await RequestContext.run(
+      async () => {
+        RequestContext.set(User, user);
+        await expect(
+          workspaceMemberService.getWorkspaceMemberUser(member),
+        ).resolves.toBe(user);
+        expect(em.findOne).toHaveBeenCalledWith(
+          WorkspaceMember,
+          { id: member.id, workspace: member.workspace, user: user.id },
+          { refresh: true },
+        );
+        expect(authorization.assertCurrentWorkspace).not.toHaveBeenCalled();
+        expect(authorization.authorize).not.toHaveBeenCalled();
+        RequestContext.set<ApiKeyObject | null>(
+          ApiKey,
+          new WorkspaceApiKey(persistedEntity(new ApiKey())),
+        );
+        RequestContext.set(
+          User,
+          Object.assign(createTestUser(), { id: "other" }),
+        );
+        vi.mocked(authorization.assertCurrentWorkspace).mockImplementation(
+          () => {
+            throw new ForbiddenException();
+          },
+        );
+        await expect(
+          workspaceMemberService.getWorkspaceMemberUser(member),
+        ).rejects.toThrow(ForbiddenException);
+      },
+      { type: "test" },
+    );
   });
   it("returns null for absent member users and rows hidden by RLS", async () => {
     const { workspaceMemberService, em } = createWorkspaceServices();
@@ -737,12 +754,15 @@ describe("WorkspaceMemberService", () => {
     const { workspaceMemberService, em } = createWorkspaceServices();
     const context = mockRlsContext(em);
     em.findOne.mockResolvedValue(null);
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      RequestContext.set(SELECTED_WORKSPACE, createTestWorkspace());
-      await expect(
-        workspaceMemberService.getWorkspaceMember("hidden"),
-      ).resolves.toBeNull();
-    });
+    await RequestContext.run(
+      async () => {
+        RequestContext.set(SELECTED_WORKSPACE, createTestWorkspace());
+        await expect(
+          workspaceMemberService.getWorkspaceMember("hidden"),
+        ).resolves.toBeNull();
+      },
+      { type: "test" },
+    );
     expect(em.fork).not.toHaveBeenCalled();
     expect(em.getSessionContext()).toEqual(context);
   });
@@ -779,11 +799,14 @@ describe("WorkspaceMemberService", () => {
   });
   it("rejects member reads without a selected workspace before querying", async () => {
     const { workspaceMemberService, em } = createWorkspaceServices();
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      await expect(
-        workspaceMemberService.getWorkspaceMember("member-1"),
-      ).rejects.toThrow(ForbiddenException);
-    });
+    await RequestContext.run(
+      async () => {
+        await expect(
+          workspaceMemberService.getWorkspaceMember("member-1"),
+        ).rejects.toThrow(ForbiddenException);
+      },
+      { type: "test" },
+    );
     expect(em.findOne).not.toHaveBeenCalled();
   });
   it("checks workspace read ability before querying a member", async () => {
@@ -792,12 +815,15 @@ describe("WorkspaceMemberService", () => {
     vi.mocked(authorization.authorize).mockImplementation(() => {
       throw new ForbiddenException();
     });
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      RequestContext.set(SELECTED_WORKSPACE, createTestWorkspace());
-      await expect(
-        workspaceMemberService.getWorkspaceMember("member-1"),
-      ).rejects.toThrow(ForbiddenException);
-    });
+    await RequestContext.run(
+      async () => {
+        RequestContext.set(SELECTED_WORKSPACE, createTestWorkspace());
+        await expect(
+          workspaceMemberService.getWorkspaceMember("member-1"),
+        ).rejects.toThrow(ForbiddenException);
+      },
+      { type: "test" },
+    );
     expect(em.findOne).not.toHaveBeenCalled();
   });
   it("does not reuse a previous request's workspace for member reads", async () => {
@@ -805,7 +831,6 @@ describe("WorkspaceMemberService", () => {
     for (const id of ["workspace-1", "workspace-2"]) {
       const workspace = Object.assign(createTestWorkspace(), { id });
       await RequestContext.run(
-        new RequestContext({ type: "test" }),
         async () => {
           RequestContext.set(SELECTED_WORKSPACE, workspace);
           await workspaceMemberService.getWorkspaceMember("member-1");
@@ -814,22 +839,26 @@ describe("WorkspaceMemberService", () => {
             workspace,
           });
         },
+        { type: "test" },
       );
     }
   });
   it("enforces self-removal rules without a resolver", async () => {
     const { workspaceMemberService, em } = createWorkspaceServices();
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      const actor = Object.assign(createTestWorkspaceMember(), {
-        id: "actor",
-        roles: ["admin"],
-      });
-      RequestContext.set(WorkspaceMember, actor);
-      await expect(
-        workspaceMemberService.removeWorkspaceMember(actor),
-      ).rejects.toThrow("You are not allowed to remove yourself");
-      expect(em.flush).not.toHaveBeenCalled();
-    });
+    await RequestContext.run(
+      async () => {
+        const actor = Object.assign(createTestWorkspaceMember(), {
+          id: "actor",
+          roles: ["admin"],
+        });
+        RequestContext.set(WorkspaceMember, actor);
+        await expect(
+          workspaceMemberService.removeWorkspaceMember(actor),
+        ).rejects.toThrow("You are not allowed to remove yourself");
+        expect(em.flush).not.toHaveBeenCalled();
+      },
+      { type: "test" },
+    );
   });
   it("assigns and replaces the configured creator role through ordinary role updates", async () => {
     const { workspaceMemberService, em } = createWorkspaceServices({
@@ -853,18 +882,21 @@ describe("WorkspaceMemberService", () => {
     });
     const target = createTestWorkspaceMember();
     em.findOne.mockResolvedValue(target);
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      RequestContext.set(
-        WorkspaceMember,
-        Object.assign(createTestWorkspaceMember(), {
-          id: "actor",
-          roles: ["admin"],
-        }),
-      );
-      await expect(
-        workspaceMemberService.setWorkspaceMemberPermissions(target, []),
-      ).resolves.toBe(target);
-    });
+    await RequestContext.run(
+      async () => {
+        RequestContext.set(
+          WorkspaceMember,
+          Object.assign(createTestWorkspaceMember(), {
+            id: "actor",
+            roles: ["admin"],
+          }),
+        );
+        await expect(
+          workspaceMemberService.setWorkspaceMemberPermissions(target, []),
+        ).resolves.toBe(target);
+      },
+      { type: "test" },
+    );
   });
   it("cancels pending invitations in the same transaction when adding a member", async () => {
     const { em, workspaceMemberService } = createWorkspaceServices();
@@ -1449,12 +1481,15 @@ describe("WorkspaceMemberService", () => {
     const workspace = createTestWorkspace();
     const member = createTestWorkspaceMember();
     em.findOne.mockResolvedValue(member);
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      RequestContext.set(SELECTED_WORKSPACE, workspace);
-      await expect(
-        workspaceMemberService.getWorkspaceMember(member.id),
-      ).resolves.toBe(member);
-    });
+    await RequestContext.run(
+      async () => {
+        RequestContext.set(SELECTED_WORKSPACE, workspace);
+        await expect(
+          workspaceMemberService.getWorkspaceMember(member.id),
+        ).resolves.toBe(member);
+      },
+      { type: "test" },
+    );
     expect(authorization.assertCurrentWorkspace).toHaveBeenCalledWith(
       workspace,
     );
@@ -1498,14 +1533,17 @@ describe("WorkspaceMemberService", () => {
     await expect(
       workspaceMemberService.removeWorkspaceMember(staleWorkspaceMember),
     ).rejects.toThrow(ForbiddenException);
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      const user = createTestUser();
-      staleWorkspaceMember.user = user as never;
-      RequestContext.set(User, user);
-      await expect(
-        workspaceMemberService.leaveWorkspace(staleWorkspaceMember),
-      ).rejects.toThrow(ForbiddenException);
-    });
+    await RequestContext.run(
+      async () => {
+        const user = createTestUser();
+        staleWorkspaceMember.user = user as never;
+        RequestContext.set(User, user);
+        await expect(
+          workspaceMemberService.leaveWorkspace(staleWorkspaceMember),
+        ).rejects.toThrow(ForbiddenException);
+      },
+      { type: "test" },
+    );
     expect(em.findOne).toHaveBeenCalledWith(
       WorkspaceMember,
       { id: staleWorkspaceMember.id, workspace },
@@ -1555,17 +1593,20 @@ describe("WorkspaceMemberService", () => {
       { workspace: { enabled: true } },
       createTestAuthContext(em, { workspace: { enabled: true } }),
     );
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      RequestContext.set(SELECTED_WORKSPACE, workspace);
-      RequestContext.set(WorkspaceMember, member);
-      const user = createTestUser();
-      member.user = user as never;
-      RequestContext.set(User, user);
-      await expect(service.leaveWorkspace(member)).rejects.toThrow(
-        "outside an active transaction",
-      );
-      expect(RequestContext.get(WorkspaceMember)).toBe(member);
-    });
+    await RequestContext.run(
+      async () => {
+        RequestContext.set(SELECTED_WORKSPACE, workspace);
+        RequestContext.set(WorkspaceMember, member);
+        const user = createTestUser();
+        member.user = user as never;
+        RequestContext.set(User, user);
+        await expect(service.leaveWorkspace(member)).rejects.toThrow(
+          "outside an active transaction",
+        );
+        expect(RequestContext.get(WorkspaceMember)).toBe(member);
+      },
+      { type: "test" },
+    );
     expect(em.transactional).not.toHaveBeenCalled();
     expect(em.remove).not.toHaveBeenCalled();
   });
@@ -1627,100 +1668,103 @@ describe("permission management", () => {
           createTestAuthContext(em, options),
         );
         const workspace = createTestWorkspace();
-        await RequestContext.run(new RequestContext({ type: "test" }), () => {
-          const user = createTestUser();
-          RequestContext.set(User, user);
-          RequestContext.set(SELECTED_WORKSPACE, workspace);
-          if (key !== "workspace") {
-            RequestContext.set(
-              WorkspaceMember,
-              Object.assign(createTestWorkspaceMember(), {
-                user: ref(User, user),
-                roles: [role],
-                permissions: direct,
-              }),
-            );
-          }
-          if (key) {
-            RequestContext.set<ApiKeyObject | null>(
-              ApiKey,
-              Object.assign(
-                key === "user"
-                  ? new UserApiKey(persistedEntity(new ApiKey()))
-                  : new WorkspaceApiKey(persistedEntity(new ApiKey())),
-                {
-                  user: key === "user" ? ref(User, user) : null,
-                  permissions:
-                    key === "user"
-                      ? ["workspace-member:write"]
-                      : ["workspace-member:write", "workspace:update"],
-                },
-              ),
-            );
-          }
-          RequestContext.set(
-            AuthAbility,
-            new AuthAbility([
-              { action: "write", subject: WorkspaceInvitation },
-            ]),
-          );
-          expect(service.listRoles()).toEqual(
-            ["owner", "admin", "member", "founder", "custom"].map((role) => ({
-              role,
-              grantable: expected.includes(role),
-            })),
-          );
-          for (const { role } of service
-            .listRoles()
-            .filter(({ grantable }) => grantable)) {
-            const grants =
-              role in DEFAULT_WORKSPACE_ROLES
-                ? DEFAULT_WORKSPACE_ROLES[
-                    role as keyof typeof DEFAULT_WORKSPACE_ROLES
-                  ]
-                : options.workspace.roles[
-                    role as keyof typeof options.workspace.roles
-                  ];
-            expect(() => {
-              assertCanGrantPermissions(
-                withAuthTestFeatures(options),
-                "workspace",
-                grants,
+        await RequestContext.run(
+          () => {
+            const user = createTestUser();
+            RequestContext.set(User, user);
+            RequestContext.set(SELECTED_WORKSPACE, workspace);
+            if (key !== "workspace") {
+              RequestContext.set(
+                WorkspaceMember,
+                Object.assign(createTestWorkspaceMember(), {
+                  user: ref(User, user),
+                  roles: [role],
+                  permissions: direct,
+                }),
               );
-            }).not.toThrow();
-          }
-          RequestContext.set(AuthAbility, new AuthAbility());
-          expect(() => service.listRoles()).toThrow(ForbiddenException);
-          RequestContext.set(
-            AuthAbility,
-            new AuthAbility([{ action: "read", subject: WorkspaceMember }]),
-          );
-          expect(service.listRoles().every(({ grantable }) => !grantable)).toBe(
-            true,
-          );
-          expect(service.listPermissions()).toEqual(
-            DEFAULT_WORKSPACE_PERMISSIONS.map((permission) => ({
-              permission,
-              grantable: false,
-            })),
-          );
-          RequestContext.set(
-            AuthAbility,
-            new AuthAbility([
-              { action: "set-permissions", subject: WorkspaceMember },
-            ]),
-          );
-          expect(service.listPermissions()).toEqual(
-            DEFAULT_WORKSPACE_PERMISSIONS.map((permission) => ({
-              permission,
-              grantable: canGrantPermissions(
-                withAuthTestFeatures(options),
-                "workspace",
-                [permission],
-              ),
-            })),
-          );
-        });
+            }
+            if (key) {
+              RequestContext.set<ApiKeyObject | null>(
+                ApiKey,
+                Object.assign(
+                  key === "user"
+                    ? new UserApiKey(persistedEntity(new ApiKey()))
+                    : new WorkspaceApiKey(persistedEntity(new ApiKey())),
+                  {
+                    user: key === "user" ? ref(User, user) : null,
+                    permissions:
+                      key === "user"
+                        ? ["workspace-member:write"]
+                        : ["workspace-member:write", "workspace:update"],
+                  },
+                ),
+              );
+            }
+            RequestContext.set(
+              AuthAbility,
+              new AuthAbility([
+                { action: "write", subject: WorkspaceInvitation },
+              ]),
+            );
+            expect(service.listRoles()).toEqual(
+              ["owner", "admin", "member", "founder", "custom"].map((role) => ({
+                role,
+                grantable: expected.includes(role),
+              })),
+            );
+            for (const { role } of service
+              .listRoles()
+              .filter(({ grantable }) => grantable)) {
+              const grants =
+                role in DEFAULT_WORKSPACE_ROLES
+                  ? DEFAULT_WORKSPACE_ROLES[
+                      role as keyof typeof DEFAULT_WORKSPACE_ROLES
+                    ]
+                  : options.workspace.roles[
+                      role as keyof typeof options.workspace.roles
+                    ];
+              expect(() => {
+                assertCanGrantPermissions(
+                  withAuthTestFeatures(options),
+                  "workspace",
+                  grants,
+                );
+              }).not.toThrow();
+            }
+            RequestContext.set(AuthAbility, new AuthAbility());
+            expect(() => service.listRoles()).toThrow(ForbiddenException);
+            RequestContext.set(
+              AuthAbility,
+              new AuthAbility([{ action: "read", subject: WorkspaceMember }]),
+            );
+            expect(
+              service.listRoles().every(({ grantable }) => !grantable),
+            ).toBe(true);
+            expect(service.listPermissions()).toEqual(
+              DEFAULT_WORKSPACE_PERMISSIONS.map((permission) => ({
+                permission,
+                grantable: false,
+              })),
+            );
+            RequestContext.set(
+              AuthAbility,
+              new AuthAbility([
+                { action: "set-permissions", subject: WorkspaceMember },
+              ]),
+            );
+            expect(service.listPermissions()).toEqual(
+              DEFAULT_WORKSPACE_PERMISSIONS.map((permission) => ({
+                permission,
+                grantable: canGrantPermissions(
+                  withAuthTestFeatures(options),
+                  "workspace",
+                  [permission],
+                ),
+              })),
+            );
+          },
+          { type: "test" },
+        );
       },
     );
 
@@ -1805,7 +1849,6 @@ describe("permission management", () => {
         });
 
         await RequestContext.run(
-          new RequestContext({ type: "test" }),
           async () => {
             RequestContext.set(User, user);
             RequestContext.set(SELECTED_WORKSPACE, workspace);
@@ -1855,6 +1898,7 @@ describe("permission management", () => {
             }
             expect(em.fork).not.toHaveBeenCalled();
           },
+          { type: "test" },
         );
       },
     );

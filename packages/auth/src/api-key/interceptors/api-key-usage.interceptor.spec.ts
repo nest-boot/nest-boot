@@ -18,21 +18,24 @@ describe("ApiKeyUsageInterceptor", () => {
       captureUsage: vi.fn(() => recordUsage),
       recordUsage,
     } as unknown as Mocked<ApiKeyAuthenticationService>;
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      RequestContext.set<ApiKeyObject | null>(ApiKey, apiKey);
-      const stream = new ApiKeyUsageInterceptor(service).intercept(
-        {} as ExecutionContext,
-        {
-          handle: () =>
-            defer(() => {
-              RequestContext.delete(ApiKey);
-              return of("new identity");
-            }),
-        },
-      );
-      await expect(lastValueFrom(stream)).resolves.toBe("new identity");
-      expect(recordUsage).toHaveBeenCalledOnce();
-    });
+    await RequestContext.run(
+      async () => {
+        RequestContext.set<ApiKeyObject | null>(ApiKey, apiKey);
+        const stream = new ApiKeyUsageInterceptor(service).intercept(
+          {} as ExecutionContext,
+          {
+            handle: () =>
+              defer(() => {
+                RequestContext.delete(ApiKey);
+                return of("new identity");
+              }),
+          },
+        );
+        await expect(lastValueFrom(stream)).resolves.toBe("new identity");
+        expect(recordUsage).toHaveBeenCalledOnce();
+      },
+      { type: "test" },
+    );
   });
 
   it("records usage only after a successful API-key request", async () => {

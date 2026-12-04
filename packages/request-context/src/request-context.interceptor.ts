@@ -13,7 +13,6 @@ import {
   RESPONSE as CTX_RESPONSE_TOKEN,
 } from "./request-context.constants.js";
 import { RequestContext } from "./request-context.js";
-import { createNestDependencyResolver } from "./utils/create-nest-dependency-resolver.util.js";
 
 /**
  * NestJS interceptor that creates request context for HTTP and GraphQL requests.
@@ -84,10 +83,8 @@ export class RequestContextInterceptor implements NestInterceptor {
     }
 
     const ctx = new RequestContext({
-      dependencyResolver: this.moduleRef
-        ? createNestDependencyResolver(this.moduleRef)
-        : undefined,
       id: request?.get?.("x-request-id"),
+      moduleRef: this.moduleRef,
       type: "http",
     });
 
@@ -138,7 +135,7 @@ export class RequestContextInterceptor implements NestInterceptor {
       subscriber.add(sourceSubscription);
       subscriber.add(resolveTermination);
 
-      void RequestContext.run(ctx, async () => {
+      void RequestContext.run(async () => {
         if (subscriber.closed) {
           return;
         }
@@ -153,7 +150,7 @@ export class RequestContextInterceptor implements NestInterceptor {
         }
 
         await termination;
-      }).then(
+      }, ctx).then(
         () => {
           if (!subscriber.closed) {
             subscriber.complete();

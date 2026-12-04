@@ -165,7 +165,7 @@ describe("Auth services and native RLS boundaries", () => {
       },
     });
     try {
-      await RequestContext.run(context, async () => {
+      await RequestContext.run(async () => {
         RequestContext.set(EntityManager, em);
         await middleware.use(request as Request, {} as never, (error) => {
           if (error) {
@@ -238,7 +238,7 @@ describe("Auth services and native RLS boundaries", () => {
             .name,
         ).toBe("First user");
         expect(request.headers.cookie).toBe(cookie);
-      });
+      }, context);
     } finally {
       await admin.nativeDelete(User, { id: [firstUser.id, second.user.id] });
     }
@@ -348,7 +348,6 @@ describe("Auth services and native RLS boundaries", () => {
           sessions,
         );
         await RequestContext.run(
-          new RequestContext({ type: "test" }),
           async () => {
             stageIdentity({ user, session });
             createTestAuthContext(
@@ -389,6 +388,7 @@ describe("Auth services and native RLS boundaries", () => {
               ).rejects.toThrow("another user");
             }
           },
+          { type: "test" },
         );
       } finally {
         await admin.nativeDelete(User, signedUp.user.id);
@@ -496,7 +496,6 @@ describe("Auth services and native RLS boundaries", () => {
           sessions,
         );
         await RequestContext.run(
-          new RequestContext({ type: "http" }),
           async () => {
             RequestContext.set(REQUEST, { headers: { cookie } });
             stageIdentity({ user, session });
@@ -539,6 +538,7 @@ describe("Auth services and native RLS boundaries", () => {
               ).rejects.toThrow("another user");
             }
           },
+          { type: "http" },
         );
       } finally {
         await admin.nativeDelete(User, signup.user.id);
@@ -994,7 +994,7 @@ describe("Auth services and native RLS boundaries", () => {
       } as unknown as Request;
       const context = new RequestContext({ type: "http" });
       context.set(REQUEST, request);
-      return await RequestContext.run(context, async () => {
+      return await RequestContext.run(async () => {
         const next = vi.fn();
         await middleware.use(request, {} as never, next);
         expect(next).toHaveBeenCalledExactlyOnceWith();
@@ -1006,7 +1006,7 @@ describe("Auth services and native RLS boundaries", () => {
           nullif(current_setting('app.user.permissions', true), '') as user_permissions,
           nullif(current_setting('app.workspace.permissions', true), '') as workspace_permissions`);
         return values;
-      });
+      }, context);
     };
     try {
       expect(await readContext(true)).toEqual({
@@ -1182,7 +1182,7 @@ describe("Auth services and native RLS boundaries", () => {
       } as unknown as Request;
       const context = new RequestContext({ type: "http" });
       context.set(REQUEST, request);
-      await RequestContext.run(context, async () => {
+      await RequestContext.run(async () => {
         const next = vi.fn();
         await middleware.use(request, {} as never, next);
         expect(next).toHaveBeenCalledExactlyOnceWith();
@@ -1223,7 +1223,7 @@ describe("Auth services and native RLS boundaries", () => {
             ).toBe(1);
           }
         }
-      });
+      }, context);
     },
   );
 
@@ -1277,7 +1277,6 @@ describe("Auth services and native RLS boundaries", () => {
         new WorkspaceInvitationService(em, options),
       );
       await RequestContext.run(
-        new RequestContext({ type: "test" }),
         async () => {
           RequestContext.set(EntityManager, em);
           stageIdentity({ user, workspace, member: actor });
@@ -1314,6 +1313,7 @@ describe("Auth services and native RLS boundaries", () => {
             resolver.membersCount(workspace, { filter }),
           ).resolves.toEqual({ count: 0, precision: CountPrecision.EXACT });
         },
+        { type: "test" },
       );
       await admin.nativeDelete(Workspace, workspace.id);
       await admin.nativeDelete(User, user.id);
@@ -1365,7 +1365,6 @@ describe("Auth services and native RLS boundaries", () => {
         },
       });
       await RequestContext.run(
-        new RequestContext({ type: "test" }),
         async () => {
           RequestContext.set(EntityManager, em);
           stageIdentity({ user, workspace, member: actor });
@@ -1483,6 +1482,7 @@ describe("Auth services and native RLS boundaries", () => {
           ).toBe(0);
           vi.restoreAllMocks();
         },
+        { type: "test" },
       );
       await admin.nativeDelete(Workspace, workspace.id);
       await admin.nativeDelete(User, user.id);
@@ -1529,68 +1529,71 @@ describe("Auth services and native RLS boundaries", () => {
         },
       },
     });
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      RequestContext.set(EntityManager, em);
-      stageIdentity({
-        user,
-        member: actor,
-        workspace,
-        apiKey: limited,
-      });
-      createTestAuthContext(
-        undefined,
-        withAuthTestFeatures({ workspace: { enabled: true } }),
-      ).getAbility();
-      const service = new WorkspaceApiKeyService(
-        em,
-        withAuthTestFeatures({
-          workspace: { enabled: true },
-        }),
-        createTestApiKeyService(
+    await RequestContext.run(
+      async () => {
+        RequestContext.set(EntityManager, em);
+        stageIdentity({
+          user,
+          member: actor,
+          workspace,
+          apiKey: limited,
+        });
+        createTestAuthContext(
+          undefined,
+          withAuthTestFeatures({ workspace: { enabled: true } }),
+        ).getAbility();
+        const service = new WorkspaceApiKeyService(
           em,
           withAuthTestFeatures({
             workspace: { enabled: true },
           }),
-        ),
-        new WorkspaceMemberService(
-          em,
-          withAuthTestFeatures({
-            workspace: { enabled: true },
-          }),
-          createTestAuthContext(
+          createTestApiKeyService(
             em,
             withAuthTestFeatures({
               workspace: { enabled: true },
             }),
           ),
-        ),
-      );
-      const page = await service.getWorkspaceApiKeyConnection(workspace, {
-        first: 10,
-      });
-      expect(page.edges.map(({ node }) => node.id)).toEqual([limited.id]);
-      expect(page.edges.length).toBe(1);
-      expect(
-        await service.getWorkspaceApiKey(inherited.id, workspace),
-      ).toBeNull();
-      await expect(
-        service.updateWorkspaceApiKey(inherited.id, {
-          permissions: ["workspace-api-key:read"],
-        }),
-      ).rejects.toThrow("Unrestricted API keys");
-      await expect(service.deleteWorkspaceApiKey(inherited.id)).rejects.toThrow(
-        "Unrestricted API keys",
-      );
-      stageIdentity({ apiKey: inherited });
-      createTestAuthContext(
-        undefined,
-        withAuthTestFeatures({ workspace: { enabled: true } }),
-      ).getAbility();
-      const fullPage = await service.getWorkspaceApiKeyConnection(workspace, {
-        first: 10,
-      });
-      expect(fullPage.edges.length).toBe(2);
-    });
+          new WorkspaceMemberService(
+            em,
+            withAuthTestFeatures({
+              workspace: { enabled: true },
+            }),
+            createTestAuthContext(
+              em,
+              withAuthTestFeatures({
+                workspace: { enabled: true },
+              }),
+            ),
+          ),
+        );
+        const page = await service.getWorkspaceApiKeyConnection(workspace, {
+          first: 10,
+        });
+        expect(page.edges.map(({ node }) => node.id)).toEqual([limited.id]);
+        expect(page.edges.length).toBe(1);
+        expect(
+          await service.getWorkspaceApiKey(inherited.id, workspace),
+        ).toBeNull();
+        await expect(
+          service.updateWorkspaceApiKey(inherited.id, {
+            permissions: ["workspace-api-key:read"],
+          }),
+        ).rejects.toThrow("Unrestricted API keys");
+        await expect(
+          service.deleteWorkspaceApiKey(inherited.id),
+        ).rejects.toThrow("Unrestricted API keys");
+        stageIdentity({ apiKey: inherited });
+        createTestAuthContext(
+          undefined,
+          withAuthTestFeatures({ workspace: { enabled: true } }),
+        ).getAbility();
+        const fullPage = await service.getWorkspaceApiKeyConnection(workspace, {
+          first: 10,
+        });
+        expect(fullPage.edges.length).toBe(2);
+      },
+      { type: "test" },
+    );
     await admin.nativeDelete(Workspace, workspace.id);
     await admin.nativeDelete(User, user.id);
   });
@@ -1644,7 +1647,7 @@ describe("Auth services and native RLS boundaries", () => {
       }),
     );
 
-    await RequestContext.run(context, async () => {
+    await RequestContext.run(async () => {
       createTestAuthContext(
         undefined,
         withAuthTestFeatures({ workspace: { enabled: true } }),
@@ -1673,7 +1676,7 @@ describe("Auth services and native RLS boundaries", () => {
       }
       expect(RequestContext.get(EntityManager)).toBe(scoped);
       expect(scoped.getSessionContext()).toEqual(session);
-    });
+    }, context);
     expect(
       (await orm.em.fork().findOneOrFail(Workspace, workspace.id)).name,
     ).toBe(originalName);
@@ -2152,7 +2155,6 @@ describe("Auth services and native RLS boundaries", () => {
         ),
       ).toBe(0);
       await RequestContext.run(
-        new RequestContext({ type: "test" }),
         async () => {
           stageIdentity({ user });
           const service = invitationServiceFor(em);
@@ -2190,6 +2192,7 @@ describe("Auth services and native RLS boundaries", () => {
             em.getSessionContext()?.variables?.["app.auth.workspace.id"],
           ).toBe("");
         },
+        { type: "test" },
       );
     });
 
@@ -2199,7 +2202,7 @@ describe("Auth services and native RLS boundaries", () => {
       pendingUser.name = "Unrelated pending change";
       const context = new RequestContext({ type: "test" });
       context.set(EntityManager, em);
-      const workspace = await RequestContext.run(context, async () => {
+      const workspace = await RequestContext.run(async () => {
         stageIdentity({ user: pendingUser });
         createTestAuthContext(
           undefined,
@@ -2214,7 +2217,7 @@ describe("Auth services and native RLS boundaries", () => {
         );
         expect(RequestContext.get(EntityManager)).toBe(em);
         return result;
-      });
+      }, context);
       const admin = orm.em.fork();
       const owner = await admin.findOneOrFail(WorkspaceMember, {
         user: user.id,
@@ -2239,7 +2242,6 @@ describe("Auth services and native RLS boundaries", () => {
         email: "missing@example.test",
       });
       await RequestContext.run(
-        new RequestContext({ type: "test" }),
         async () => {
           stageIdentity({ user: missingUser });
           createTestAuthContext(
@@ -2253,6 +2255,7 @@ describe("Auth services and native RLS boundaries", () => {
             }),
           ).rejects.toThrow(/foreign key/i);
         },
+        { type: "test" },
       );
       expect(await orm.em.fork().count(Workspace, { name })).toBe(0);
     });
@@ -2433,7 +2436,7 @@ describe("Auth services and native RLS boundaries", () => {
       } as unknown as Request;
       const context = new RequestContext({ type: "http" });
       context.set(REQUEST, request);
-      await RequestContext.run(context, async () => {
+      await RequestContext.run(async () => {
         const next = vi.fn();
         await middleware.use(request, {} as never, next);
         expect(next).toHaveBeenCalledExactlyOnceWith();
@@ -2448,7 +2451,7 @@ describe("Auth services and native RLS boundaries", () => {
             name: "WorkspaceMember profile",
           }),
         ).rejects.toThrow(/row.level security/i);
-      });
+      }, context);
     });
 
     it("permanently deletes through the authorized service with scoped RLS and foreign-key cascades", async () => {
@@ -2472,7 +2475,6 @@ describe("Auth services and native RLS boundaries", () => {
       await admin.persist([workspace, owner, invitation]).flush();
       const em = scoped(workspace.id);
       const result = await RequestContext.run(
-        new RequestContext({ type: "test" }),
         async () => {
           stageIdentity({ user, workspace, member: owner });
           createTestAuthContext(
@@ -2481,6 +2483,7 @@ describe("Auth services and native RLS boundaries", () => {
           ).getAbility();
           return await workspaceServiceFor(em).deleteWorkspace(workspace);
         },
+        { type: "test" },
       );
       expect(result.id).toBe(workspace.id);
       expect(await admin.count(Workspace, workspace.id)).toBe(0);
@@ -2581,37 +2584,46 @@ describe("Auth services and native RLS boundaries", () => {
       {} as never,
       createTestAuthContext(scoped(viewer.id), withAuthTestFeatures(options)),
     );
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      viewer.roles = ["user"];
-      viewer.permissions = ["account-admin:view", "user:read"];
-      RequestContext.set(User, viewer);
-      createTestAuthContext(undefined, withAuthTestFeatures(options)).refresh();
-      expect(await service.getUser(target.id)).toMatchObject({
-        email: target.email,
-      });
-      expect(await service.getUserByEmail(target.email)).toMatchObject({
-        id: target.id,
-      });
-      expect(
-        (
-          await service.getUserConnection({
-            first: 10,
-            filter: { id: target.id },
-          })
-        ).edges.map(({ node }) => node.id),
-      ).toContain(target.id);
-      // Class-level grants must not bypass conditional profile authorization.
-      await expect(service.getUser(viewer.id)).rejects.toThrow("not allowed");
-      await expect(service.getUserByEmail(viewer.email)).rejects.toThrow(
-        "not allowed",
-      );
-      viewer.permissions = [];
-      createTestAuthContext(undefined, withAuthTestFeatures(options)).refresh();
-      await expect(service.getUser(target.id)).rejects.toThrow("not allowed");
-      await expect(service.getUserConnection({ first: 10 })).rejects.toThrow(
-        "not allowed",
-      );
-    });
+    await RequestContext.run(
+      async () => {
+        viewer.roles = ["user"];
+        viewer.permissions = ["account-admin:view", "user:read"];
+        RequestContext.set(User, viewer);
+        createTestAuthContext(
+          undefined,
+          withAuthTestFeatures(options),
+        ).refresh();
+        expect(await service.getUser(target.id)).toMatchObject({
+          email: target.email,
+        });
+        expect(await service.getUserByEmail(target.email)).toMatchObject({
+          id: target.id,
+        });
+        expect(
+          (
+            await service.getUserConnection({
+              first: 10,
+              filter: { id: target.id },
+            })
+          ).edges.map(({ node }) => node.id),
+        ).toContain(target.id);
+        // Class-level grants must not bypass conditional profile authorization.
+        await expect(service.getUser(viewer.id)).rejects.toThrow("not allowed");
+        await expect(service.getUserByEmail(viewer.email)).rejects.toThrow(
+          "not allowed",
+        );
+        viewer.permissions = [];
+        createTestAuthContext(
+          undefined,
+          withAuthTestFeatures(options),
+        ).refresh();
+        await expect(service.getUser(target.id)).rejects.toThrow("not allowed");
+        await expect(service.getUserConnection({ first: 10 })).rejects.toThrow(
+          "not allowed",
+        );
+      },
+      { type: "test" },
+    );
   });
 
   it("authorizes User writes and cross-user Session reads through built-in grants in Services", async () => {
@@ -2657,7 +2669,6 @@ describe("Auth services and native RLS boundaries", () => {
     const sessions = new SessionService({}, em, createTestAuthContext(em, {}));
     try {
       await RequestContext.run(
-        new RequestContext({ type: "test" }),
         async () => {
           RequestContext.set(User, actor);
           const authorize = () => {
@@ -2696,6 +2707,7 @@ describe("Auth services and native RLS boundaries", () => {
             "app.auth.user.id": actor.id,
           });
         },
+        { type: "test" },
       );
     } finally {
       await admin.nativeDelete(User, { id: [actor.id, target.id] });

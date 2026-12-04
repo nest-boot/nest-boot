@@ -90,7 +90,6 @@ describe("atomic API key and service-account creation", () => {
     options: AuthModuleOptions = baseOptions,
   ) {
     return await RequestContext.run(
-      new RequestContext({ type: "test" }),
       async () => {
         const em = orm.em.fork();
         RequestContext.set(EntityManager, em);
@@ -118,6 +117,7 @@ describe("atomic API key and service-account creation", () => {
           em,
         });
       },
+      { type: "test" },
     );
   }
   /**

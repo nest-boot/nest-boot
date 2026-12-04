@@ -188,22 +188,25 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
       requestEm,
       new AuthContext(requestEm, {}),
     );
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      RequestContext.set(User, new User());
-      RequestContext.set(
-        AuthAbility,
-        new AuthAbility([{ action: "read", subject: [File, MeetingNote] }]),
-      );
-      const args = { first: 5, used: true };
-      expect(
-        (
-          await files.listFiles(args, { id: file.id }, { owner: note })
-        ).edges.map(({ node }) => node.id),
-      ).toEqual([file.id]);
-      expect(
-        (await files.listFiles(args, undefined, { owner: other })).edges,
-      ).toEqual([]);
-    });
+    await RequestContext.run(
+      async () => {
+        RequestContext.set(User, new User());
+        RequestContext.set(
+          AuthAbility,
+          new AuthAbility([{ action: "read", subject: [File, MeetingNote] }]),
+        );
+        const args = { first: 5, used: true };
+        expect(
+          (
+            await files.listFiles(args, { id: file.id }, { owner: note })
+          ).edges.map(({ node }) => node.id),
+        ).toEqual([file.id]);
+        expect(
+          (await files.listFiles(args, undefined, { owner: other })).edges,
+        ).toEqual([]);
+      },
+      { type: "test" },
+    );
     expect(
       (await em.findOneOrFail(File, file.id, { refresh: true })).isUsed,
     ).toBe(true);

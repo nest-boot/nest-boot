@@ -1,4 +1,10 @@
-import { runInNewContext } from "vm";
+import "reflect-metadata";
+
+import { runInNewContext } from "node:vm";
+
+import type { ModuleRef } from "@nestjs/core";
+import { InvalidClassScopeException } from "@nestjs/core/errors/exceptions/invalid-class-scope.exception";
+import { UnknownElementException } from "@nestjs/core/errors/exceptions/unknown-element.exception";
 
 import { RequestContext } from "./request-context.js";
 
@@ -41,7 +47,7 @@ describe("RequestContext", () => {
       const context = new RequestContext({ type: "test" });
       const provider = new ApplicationProvider();
 
-      await RequestContext.run(context, () => {
+      await RequestContext.run(() => {
         RequestContext.alias(BaseProvider, ApplicationProvider);
         RequestContext.set(BaseProvider, provider);
 
@@ -51,7 +57,7 @@ describe("RequestContext", () => {
         RequestContext.unalias(BaseProvider);
 
         expect(RequestContext.get(BaseProvider)).toBeUndefined();
-      });
+      }, context);
     });
 
     it("inherits aliases and allows child target overrides", () => {
@@ -226,19 +232,24 @@ describe("RequestContext", () => {
 
     it("resolves dependencies through the canonical token", () => {
       const provider = new ApplicationProvider();
-      const dependencyResolver = vi.fn((token) =>
+      const getProvider = vi.fn((token: unknown) =>
         token === ApplicationProvider ? provider : undefined,
       );
+      const moduleRef = {
+        get: getProvider,
+      } as unknown as ModuleRef;
       const context = new RequestContext({
-        dependencyResolver,
+        moduleRef,
         type: "test",
       });
 
       context.alias(BaseProvider, ApplicationProvider);
 
       expect(context.get(BaseProvider)).toBe(provider);
-      expect(dependencyResolver).toHaveBeenCalledTimes(1);
-      expect(dependencyResolver).toHaveBeenCalledWith(ApplicationProvider);
+      expect(getProvider).toHaveBeenCalledTimes(1);
+      expect(getProvider).toHaveBeenCalledWith(ApplicationProvider, {
+        strict: false,
+      });
     });
 
     it("uses an aliased value with getOrSet without overwriting it", () => {
@@ -280,12 +291,12 @@ describe("RequestContext", () => {
         functionProvider,
       );
 
-      await RequestContext.run(context, () => {
+      await RequestContext.run(() => {
         RequestContext.set(AbstractProvider, abstractProvider);
         expect(
           RequestContext.getOrSet(functionValueToken, functionProvider),
         ).toBe(functionProvider);
-      });
+      }, context);
     });
 
     it("cancels a local alias and allows it to be registered again", () => {
@@ -333,9 +344,12 @@ describe("RequestContext", () => {
   });
 
   it("preserves a local explicit null value before dependency resolution", () => {
-    const dependencyResolver = vi.fn(() => new Provider());
+    const getProvider = vi.fn(() => new Provider());
+    const moduleRef = {
+      get: getProvider,
+    } as unknown as ModuleRef;
     const context = new RequestContext({
-      dependencyResolver,
+      moduleRef,
       type: "test",
     });
 
@@ -343,14 +357,17 @@ describe("RequestContext", () => {
 
     expect(context.get<Provider | null>(Provider)).toBeNull();
     expect(context.getOrThrow<Provider | null>(Provider)).toBeNull();
-    expect(dependencyResolver).not.toHaveBeenCalled();
+    expect(getProvider).not.toHaveBeenCalled();
   });
 
   it("preserves a parent explicit null value before dependency resolution", () => {
-    const dependencyResolver = vi.fn(() => new Provider());
+    const getProvider = vi.fn(() => new Provider());
+    const moduleRef = {
+      get: getProvider,
+    } as unknown as ModuleRef;
     const parent = new RequestContext({ type: "test" });
     const child = new RequestContext({
-      dependencyResolver,
+      moduleRef,
       parent,
       type: "test",
     });
@@ -359,7 +376,7 @@ describe("RequestContext", () => {
 
     expect(child.get<Provider | null>(Provider)).toBeNull();
     expect(child.getOrThrow<Provider | null>(Provider)).toBeNull();
-    expect(dependencyResolver).not.toHaveBeenCalled();
+    expect(getProvider).not.toHaveBeenCalled();
   });
 
   it("rejects undefined values in set and getOrSet", async () => {
@@ -377,7 +394,7 @@ describe("RequestContext", () => {
       context.getOrSet(Provider, undefined as never);
     }).toThrow(TypeError);
 
-    await RequestContext.run(context, () => {
+    await RequestContext.run(() => {
       expect(() => {
         RequestContext.set(Provider, undefined as never);
       }).toThrow(TypeError);
@@ -385,7 +402,7 @@ describe("RequestContext", () => {
       expect(() => {
         RequestContext.getOrSet(Provider, undefined as never);
       }).toThrow(TypeError);
-    });
+    }, context);
   });
 
   describe("getOrThrow", () => {
@@ -394,11 +411,14 @@ describe("RequestContext", () => {
 
     it("returns stored, inherited, aliased, and dependency-resolved values", async () => {
       const resolved = new Provider();
-      const dependencyResolver = vi.fn((token) =>
+      const getProvider = vi.fn((token: unknown) =>
         token === Provider ? resolved : undefined,
       );
+      const moduleRef = {
+        get: getProvider,
+      } as unknown as ModuleRef;
       const parent = new RequestContext({
-        dependencyResolver,
+        moduleRef,
         type: "test",
       });
       const child = new RequestContext({ parent, type: "test" });
@@ -419,11 +439,11 @@ describe("RequestContext", () => {
       expect(child.getOrThrow(BaseProvider)).toBe(appProvider);
       expect(child.getOrThrow(Provider)).toBe(resolved);
 
-      await RequestContext.run(child, () => {
+      await RequestContext.run(() => {
         expect(RequestContext.getOrThrow<number>("count")).toBe(0);
         expect(RequestContext.getOrThrow(BaseProvider)).toBe(appProvider);
         expect(RequestContext.getOrThrow(Provider)).toBe(resolved);
-      });
+      }, child);
     });
 
     it.each([
@@ -472,14 +492,14 @@ describe("RequestContext", () => {
       expect(context.getOrThrow<number>("present", errorFactory)).toBe(42);
       expect(errorFactory).not.toHaveBeenCalled();
 
-      await RequestContext.run(context, () => {
+      await RequestContext.run(() => {
         expect(() => RequestContext.getOrThrow("missing", customError)).toThrow(
           customError,
         );
         expect(() =>
           RequestContext.getOrThrow("missing", errorFactory),
         ).toThrow(factoryError);
-      });
+      }, context);
     });
 
     it("preserves custom errors created in another JavaScript realm", async () => {
@@ -497,14 +517,14 @@ describe("RequestContext", () => {
         expect(caught).toBe(crossRealmError);
       }
 
-      await RequestContext.run(context, () => {
+      await RequestContext.run(() => {
         try {
           RequestContext.getOrThrow("missing", crossRealmError);
           expect.unreachable("Expected RequestContext.getOrThrow to throw");
         } catch (caught) {
           expect(caught).toBe(crossRealmError);
         }
-      });
+      }, context);
     });
 
     it("throws when called statically without an active context", () => {
@@ -535,10 +555,10 @@ describe("RequestContext", () => {
       expect(context.getOrSet(Provider, second)).toBe(second);
       expect(context.get(Provider)).toBe(second);
 
-      await RequestContext.run(context, () => {
+      await RequestContext.run(() => {
         RequestContext.delete(Provider);
         expect(RequestContext.get(Provider)).toBeUndefined();
-      });
+      }, context);
     });
 
     it("shadows parent values on delete and restores inheritance on reset", async () => {
@@ -566,38 +586,44 @@ describe("RequestContext", () => {
       child.set(Provider, childProvider);
       expect(child.get(Provider)).toBe(childProvider);
 
-      await RequestContext.run(child, () => {
+      await RequestContext.run(() => {
         RequestContext.reset(Provider);
         expect(RequestContext.get(Provider)).toBe(parentProvider);
-      });
+      }, child);
     });
 
     it("shadows dependency resolution on delete and restores it on reset", () => {
       const resolved = new Provider();
-      const dependencyResolver = vi.fn(() => resolved);
+      const getProvider = vi.fn(() => resolved);
+      const moduleRef = {
+        get: getProvider,
+      } as unknown as ModuleRef;
       const context = new RequestContext({
-        dependencyResolver,
+        moduleRef,
         type: "test",
       });
 
       context.delete(Provider);
 
       expect(context.get(Provider)).toBeUndefined();
-      expect(dependencyResolver).not.toHaveBeenCalled();
+      expect(getProvider).not.toHaveBeenCalled();
 
       context.reset(Provider);
 
       expect(context.get(Provider)).toBe(resolved);
-      expect(dependencyResolver).toHaveBeenCalledTimes(1);
+      expect(getProvider).toHaveBeenCalledTimes(1);
     });
 
-    it("propagates parent deletion to child contexts even when child has a dependency resolver", () => {
+    it("propagates parent deletion to child contexts even when child has a moduleRef", () => {
       const resolved = new Provider();
       const childProvider = new Provider();
-      const dependencyResolver = vi.fn(() => resolved);
+      const getProvider = vi.fn(() => resolved);
+      const moduleRef = {
+        get: getProvider,
+      } as unknown as ModuleRef;
       const parent = new RequestContext({ type: "test" });
       const child = new RequestContext({
-        dependencyResolver,
+        moduleRef,
         parent,
         type: "test",
       });
@@ -605,14 +631,14 @@ describe("RequestContext", () => {
       parent.delete(Provider);
 
       expect(child.get(Provider)).toBeUndefined();
-      expect(dependencyResolver).not.toHaveBeenCalled();
+      expect(getProvider).not.toHaveBeenCalled();
 
       child.set(Provider, childProvider);
       expect(child.get(Provider)).toBe(childProvider);
 
       child.reset(Provider);
       expect(child.get(Provider)).toBeUndefined();
-      expect(dependencyResolver).not.toHaveBeenCalled();
+      expect(getProvider).not.toHaveBeenCalled();
     });
 
     it("resolves token aliases for delete and reset", () => {
@@ -657,28 +683,299 @@ describe("RequestContext", () => {
 
   it("inherits dependency resolution through a parent context", () => {
     const provider = new Provider();
-    const dependencyResolver = vi.fn(() => provider);
+    const getProvider = vi.fn(() => provider);
+    const moduleRef = {
+      get: getProvider,
+    } as unknown as ModuleRef;
     const parent = new RequestContext({
-      dependencyResolver,
+      moduleRef,
       type: "test",
     });
-    const child = new RequestContext({ parent, type: "test" });
+    const child = new RequestContext({ parent });
 
     expect(child.get(Provider)).toBe(provider);
-    expect(dependencyResolver).toHaveBeenCalledWith(Provider);
+    expect(getProvider).toHaveBeenCalledWith(Provider, { strict: false });
   });
 
-  it("uses its own dependency resolver after an empty parent context", () => {
+  it("uses its own moduleRef after an empty parent context", () => {
     const provider = new Provider();
-    const dependencyResolver = vi.fn(() => provider);
+    const getProvider = vi.fn(() => provider);
+    const moduleRef = {
+      get: getProvider,
+    } as unknown as ModuleRef;
     const parent = new RequestContext({ type: "test" });
     const child = new RequestContext({
-      dependencyResolver,
+      moduleRef,
       parent,
-      type: "test",
     });
 
     expect(child.get(Provider)).toBe(provider);
-    expect(dependencyResolver).toHaveBeenCalledWith(Provider);
+    expect(getProvider).toHaveBeenCalledWith(Provider, { strict: false });
+  });
+
+  it("prefers child moduleRef over parent moduleRef and falls back when child cannot resolve", () => {
+    class FallbackProvider {}
+
+    const parentProvider = new Provider();
+    const childProvider = new Provider();
+    const fallbackProvider = new FallbackProvider();
+    const parentGet = vi.fn((token: unknown) => {
+      if (token === Provider) {
+        return parentProvider;
+      }
+      if (token === FallbackProvider) {
+        return fallbackProvider;
+      }
+      throw new UnknownElementException(String(token));
+    });
+    const childGet = vi.fn((token: unknown) => {
+      if (token === Provider) {
+        return childProvider;
+      }
+      throw new UnknownElementException(String(token));
+    });
+    const parent = new RequestContext({
+      moduleRef: { get: parentGet } as unknown as ModuleRef,
+      type: "test",
+    });
+    const child = new RequestContext({
+      moduleRef: { get: childGet } as unknown as ModuleRef,
+      parent,
+    });
+
+    expect(child.get(Provider)).toBe(childProvider);
+    expect(parentGet).not.toHaveBeenCalled();
+
+    expect(child.get(FallbackProvider)).toBe(fallbackProvider);
+    expect(childGet).toHaveBeenCalledWith(FallbackProvider, { strict: false });
+    expect(parentGet).toHaveBeenCalledWith(FallbackProvider, { strict: false });
+  });
+
+  it.each([
+    new UnknownElementException(Provider.name),
+    new InvalidClassScopeException(Provider),
+  ])("returns undefined for an unavailable Nest provider", (error) => {
+    const moduleRef = {
+      get: vi.fn(() => {
+        throw error;
+      }),
+    } as unknown as ModuleRef;
+    const context = new RequestContext({ moduleRef, type: "test" });
+
+    expect(context.get(Provider)).toBeUndefined();
+  });
+
+  it("rethrows unexpected Nest provider resolution errors", () => {
+    const error = new Error("provider initialization failed");
+    const moduleRef = {
+      get: vi.fn(() => {
+        throw error;
+      }),
+    } as unknown as ModuleRef;
+    const context = new RequestContext({ moduleRef, type: "test" });
+
+    expect(() => context.get(Provider)).toThrow(error);
+  });
+
+  describe("run", () => {
+    it("throws when called without a parent context and without a type", async () => {
+      await expect(RequestContext.run(() => undefined)).rejects.toThrow(
+        "Request context type is required without a parent context",
+      );
+      expect(
+        () => new RequestContext({} as unknown as { type: string }),
+      ).toThrow("Request context type is required without a parent context");
+    });
+
+    it("inherits from the active context by default and skips middlewares", async () => {
+      const middleware = vi.fn();
+      RequestContext.registerMiddleware("run-inherit-test", (_ctx, next) => {
+        middleware();
+        return next();
+      });
+
+      try {
+        await RequestContext.run(
+          async (parent) => {
+            parent.set("shared", "from-parent");
+            parent.set("overridden", "parent-value");
+
+            expect(middleware).toHaveBeenCalledTimes(1);
+
+            await RequestContext.run((child) => {
+              expect(child).not.toBe(parent);
+              expect(child.parent).toBe(parent);
+              expect(child.id).toBe(parent.id);
+              expect(child.type).toBe(parent.type);
+              expect(RequestContext.current()).toBe(child);
+              expect(RequestContext.get("shared")).toBe("from-parent");
+
+              RequestContext.set("overridden", "child-value");
+              RequestContext.set("child-only", "isolated");
+
+              expect(RequestContext.get("overridden")).toBe("child-value");
+              expect(RequestContext.get("child-only")).toBe("isolated");
+            });
+
+            expect(middleware).toHaveBeenCalledTimes(1);
+            expect(RequestContext.current()).toBe(parent);
+            expect(RequestContext.get("overridden")).toBe("parent-value");
+            expect(RequestContext.get("child-only")).toBeUndefined();
+          },
+          { id: "root-id", type: "http" },
+        );
+      } finally {
+        RequestContext.registerMiddleware("run-inherit-test", (_ctx, next) =>
+          next(),
+        );
+      }
+    });
+
+    it("allows child contexts to override type and id while still inheriting values", async () => {
+      await RequestContext.run(
+        async (parent) => {
+          parent.set("shared", "from-parent");
+
+          await RequestContext.run(
+            (child) => {
+              expect(child.parent).toBe(parent);
+              expect(child.type).toBe("sub-task");
+              expect(child.id).toBe("child-id");
+              expect(child.get("shared")).toBe("from-parent");
+            },
+            { id: "child-id", type: "sub-task" },
+          );
+        },
+        { id: "root-id", type: "http" },
+      );
+    });
+
+    it("detaches into a new root context and runs middlewares when parent is null", async () => {
+      const seenTypes: string[] = [];
+      RequestContext.registerMiddleware(
+        "run-detach-test",
+        async (ctx, next) => {
+          seenTypes.push(ctx.type);
+          return await next();
+        },
+      );
+
+      try {
+        await RequestContext.run(
+          async (outer) => {
+            outer.set("outer-only", "secret");
+
+            await RequestContext.run(
+              (detached) => {
+                expect(detached.parent).toBeUndefined();
+                expect(detached.id).not.toBe(outer.id);
+                expect(detached.type).toBe("job");
+                expect(detached.get("outer-only")).toBeUndefined();
+              },
+              { parent: null, type: "job" },
+            );
+          },
+          { type: "http" },
+        );
+
+        expect(seenTypes).toEqual(["http", "job"]);
+      } finally {
+        RequestContext.registerMiddleware("run-detach-test", (_ctx, next) =>
+          next(),
+        );
+      }
+    });
+
+    it("inherits from a custom parent context when explicitly provided", async () => {
+      const middleware = vi.fn();
+      RequestContext.registerMiddleware(
+        "run-custom-parent-test",
+        (_ctx, next) => {
+          middleware();
+          return next();
+        },
+      );
+
+      try {
+        const customParent = new RequestContext({
+          id: "custom-parent-id",
+          type: "queue",
+        });
+        customParent.set("source", "custom-parent");
+
+        await RequestContext.run(
+          (child) => {
+            expect(child.parent).toBe(customParent);
+            expect(child.id).toBe("custom-parent-id");
+            expect(child.type).toBe("queue");
+            expect(child.get("source")).toBe("custom-parent");
+          },
+          { parent: customParent },
+        );
+
+        expect(middleware).not.toHaveBeenCalled();
+      } finally {
+        RequestContext.registerMiddleware(
+          "run-custom-parent-test",
+          (_ctx, next) => next(),
+        );
+      }
+    });
+
+    it("runs an explicit RequestContext instance directly and skips middlewares when it has a parent", async () => {
+      const seenIds: string[] = [];
+      RequestContext.registerMiddleware(
+        "run-instance-test",
+        async (ctx, next) => {
+          seenIds.push(ctx.id);
+          return await next();
+        },
+      );
+
+      try {
+        const root = new RequestContext({ id: "explicit-root", type: "job" });
+        root.set("preset", "before-middleware");
+
+        await RequestContext.run(async (ctx) => {
+          expect(ctx).toBe(root);
+          expect(ctx.get("preset")).toBe("before-middleware");
+
+          const child = new RequestContext({ parent: root });
+          await RequestContext.run((childCtx) => {
+            expect(childCtx).toBe(child);
+            expect(childCtx.id).toBe("explicit-root");
+            expect(childCtx.type).toBe("job");
+            expect(childCtx.get("preset")).toBe("before-middleware");
+          }, child);
+        }, root);
+
+        expect(seenIds).toEqual(["explicit-root"]);
+      } finally {
+        RequestContext.registerMiddleware("run-instance-test", (_ctx, next) =>
+          next(),
+        );
+      }
+    });
+
+    it("rolls back middleware registration when a circular dependency is detected", () => {
+      RequestContext.registerMiddleware("cycle-a", (_ctx, next) => next(), [
+        "cycle-b",
+      ]);
+
+      try {
+        expect(() => {
+          RequestContext.registerMiddleware("cycle-b", (_ctx, next) => next(), [
+            "cycle-a",
+          ]);
+        }).toThrow("Circular dependency detected:");
+
+        expect(() => {
+          RequestContext.registerMiddleware("cycle-b", (_ctx, next) => next());
+        }).not.toThrow();
+      } finally {
+        RequestContext.registerMiddleware("cycle-a", (_ctx, next) => next());
+        RequestContext.registerMiddleware("cycle-b", (_ctx, next) => next());
+      }
+    });
   });
 });

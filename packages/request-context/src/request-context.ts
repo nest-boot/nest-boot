@@ -1,9 +1,15 @@
-import { AsyncLocalStorage } from "async_hooks";
-import { randomUUID } from "crypto";
+import "@nestjs/core";
 
-import type { RequestContextCreateOptions } from "./interfaces/request-context-create-options.interface.js";
-import type { RequestContextDependencyResolver } from "./types/request-context-dependency-resolver.type.js";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { randomUUID } from "node:crypto";
+
+import type { ModuleRef } from "@nestjs/core";
+import { InvalidClassScopeException } from "@nestjs/core/errors/exceptions/invalid-class-scope.exception";
+import { UnknownElementException } from "@nestjs/core/errors/exceptions/unknown-element.exception";
+
+import type { RequestContextCreateOptions } from "./types/request-context-create-options.type.js";
 import type { RequestContextMiddlewareType } from "./types/request-context-middleware-type.type.js";
+import type { RequestContextRunOptions } from "./types/request-context-run-options.type.js";
 import type { RequestContextToken } from "./types/request-context-token.type.js";
 
 /**
@@ -56,16 +62,16 @@ type NonUndefined<T> = 0 extends 1 & T
  * @example Running code in a new context
  * ```typescript
  * await RequestContext.run(
- *   new RequestContext({ type: 'job' }),
  *   async (ctx) => {
  *     ctx.set('jobId', 'abc123');
  *     await processJob();
- *   }
+ *   },
+ *   { type: 'job' },
  * );
  * ```
  * @example Creating a child context
  * ```typescript
- * await RequestContext.child(async (childCtx) => {
+ * await RequestContext.run(async (childCtx) => {
  *   // Child context inherits values from parent
  *   // but can have its own values that don't affect parent
  *   childCtx.set('tempValue', 'only in child');
@@ -96,16 +102,16 @@ export class RequestContext {
   readonly parent?: RequestContext;
 
   /**
-   * Application dependency resolver used after contextual lookup.
+   * Nest module reference used after contextual lookup to resolve singleton providers.
    * @internal
    */
-  private readonly dependencyResolver?: RequestContextDependencyResolver;
+  private readonly moduleRef?: ModuleRef;
 
   /**
    * Internal storage map for context values.
    * @internal
    */
-  private readonly container = new Map();
+  private readonly container = new Map<RequestContextToken, unknown>();
 
   /**
    * Token aliases registered directly on this context.
@@ -129,19 +135,16 @@ export class RequestContext {
   private static readonly storage = new AsyncLocalStorage<RequestContext>();
 
   /**
-   * Registered middleware map keyed by name.
+   * Registered middlewares and their declared dependencies keyed by name.
    * @internal
    */
   private static readonly middlewares = new Map<
     string,
-    RequestContextMiddlewareType
+    {
+      dependencies: string[];
+      middleware: RequestContextMiddlewareType;
+    }
   >();
-
-  /**
-   * Dependency graph for middleware ordering.
-   * @internal
-   */
-  private static readonly middlewareDependencies = new Map<string, string[]>();
 
   /**
    * Topologically-sorted middleware execution stack.
@@ -151,13 +154,22 @@ export class RequestContext {
 
   /**
    * Creates a new RequestContext instance.
-   * @param options - Options for creating the request context (id, type, parent)
+   * @param options - Options for creating the request context (id, type, parent, moduleRef)
+   * @throws {Error} if no `type` is provided and no `parent` context is supplied
    */
   constructor(options: RequestContextCreateOptions) {
-    this.id = options.id ?? randomUUID();
-    this.type = options.type;
+    const type = options.type ?? options.parent?.type;
+
+    if (typeof type === "undefined") {
+      throw new Error(
+        "Request context type is required without a parent context",
+      );
+    }
+
+    this.id = options.id ?? options.parent?.id ?? randomUUID();
+    this.type = type;
     this.parent = options.parent;
-    this.dependencyResolver = options.dependencyResolver;
+    this.moduleRef = options.moduleRef;
 
     if (this.parent) {
       for (const [aliasToken, targetToken] of this.parent.aliases) {
@@ -169,7 +181,7 @@ export class RequestContext {
   /**
    * Gets a value from the context by its token.
    * Alias tokens are resolved to their final canonical token. If no value is
-   * found in this context, the parent context and dependency resolver are used.
+   * found in this context, the parent context and Nest `moduleRef` are used.
    * @template T - The expected type of the value
    * @param token - The key to look up (string, symbol, function, or class)
    * @returns The value if found, otherwise undefined
@@ -266,29 +278,31 @@ export class RequestContext {
   }
 
   /**
-   * Resolves a dependency through parent resolvers before the local resolver.
+   * Resolves a singleton provider through this context's `moduleRef` before falling back to parents.
    * @param token - Token used to identify the requested value.
-   * @returns Value resolved by the configured dependency resolver, if available.
+   * @returns Provider resolved from the Nest module reference, if available.
    */
   private resolveDependency(token: RequestContextToken): unknown {
-    const parentValue = this.parent?.resolveDependency(token);
+    if (typeof this.moduleRef !== "undefined") {
+      try {
+        const value: unknown = this.moduleRef.get(token, {
+          strict: false,
+        });
 
-    if (typeof parentValue !== "undefined") {
-      return parentValue;
+        if (typeof value !== "undefined") {
+          return value;
+        }
+      } catch (error) {
+        if (
+          !(error instanceof UnknownElementException) &&
+          !(error instanceof InvalidClassScopeException)
+        ) {
+          throw error;
+        }
+      }
     }
 
-    return this.dependencyResolver?.(token);
-  }
-
-  /**
-   * Gets the effective alias target for a token in this context hierarchy.
-   * @param aliasToken - Alias whose target should be resolved.
-   * @returns Target token of the alias, or undefined when the alias is unknown.
-   */
-  private getAliasTarget(
-    aliasToken: RequestContextToken,
-  ): RequestContextToken | undefined {
-    return this.aliases.get(aliasToken);
+    return this.parent?.resolveDependency(token);
   }
 
   /**
@@ -297,17 +311,16 @@ export class RequestContext {
    * @returns Final token after following the alias chain.
    */
   private resolveToken(aliasToken: RequestContextToken): RequestContextToken {
+    let targetToken = this.aliases.get(aliasToken);
+
+    if (typeof targetToken === "undefined") {
+      return aliasToken;
+    }
+
     const path = [aliasToken];
     const seen = new Map<RequestContextToken, number>([[aliasToken, 0]]);
-    let token = aliasToken;
 
     while (true) {
-      const targetToken = this.getAliasTarget(token);
-
-      if (typeof targetToken === "undefined") {
-        return token;
-      }
-
       path.push(targetToken);
 
       const cycleStart = seen.get(targetToken);
@@ -322,7 +335,14 @@ export class RequestContext {
       }
 
       seen.set(targetToken, path.length - 1);
-      token = targetToken;
+
+      const nextToken = this.aliases.get(targetToken);
+
+      if (typeof nextToken === "undefined") {
+        return targetToken;
+      }
+
+      targetToken = nextToken;
     }
   }
 
@@ -373,7 +393,7 @@ export class RequestContext {
 
   /**
    * Marks a token as deleted in this context, shadowing any value from parent
-   * contexts or dependency resolvers so subsequent lookups return `undefined`.
+   * contexts or Nest `moduleRef` so subsequent lookups return `undefined`.
    * Alias tokens are resolved to their final canonical token before deletion.
    * @param token - The token to delete from this context
    * @example
@@ -389,12 +409,12 @@ export class RequestContext {
 
   /**
    * Removes any local override or deletion for a token in this context,
-   * restoring fallback lookup through parent contexts and dependency resolvers.
+   * restoring fallback lookup through parent contexts and Nest `moduleRef`.
    * Alias tokens are resolved to their final canonical token before reset.
    * @param token - The token to reset in this context
    * @example
    * ```typescript
-   * await RequestContext.child((childCtx) => {
+   * await RequestContext.run((childCtx) => {
    *   childCtx.delete(User);
    *   childCtx.reset(User); // falls back to parent User again
    * });
@@ -546,16 +566,12 @@ export class RequestContext {
     key: RequestContextToken<T>,
     value: T & DefinedRequestContextValue,
   ): void {
-    const ctx = this.current();
-
-    if (typeof key !== "undefined") {
-      ctx.set(key, value);
-    }
+    this.current().set(key, value);
   }
 
   /**
    * Marks a token as deleted in the current context, shadowing any value from
-   * parent contexts or dependency resolvers so subsequent lookups return `undefined`.
+   * parent contexts or Nest `moduleRef` so subsequent lookups return `undefined`.
    * @param key - The token to delete from the current context
    * @throws {Error} if no request context is active
    * @example
@@ -569,7 +585,7 @@ export class RequestContext {
 
   /**
    * Removes any local override or deletion for a token in the current context,
-   * restoring fallback lookup through parent contexts and dependency resolvers.
+   * restoring fallback lookup through parent contexts and Nest `moduleRef`.
    * @param key - The token to reset in the current context
    * @throws {Error} if no request context is active
    * @example
@@ -683,79 +699,68 @@ export class RequestContext {
 
   /**
    * Runs a callback within a request context.
-   * All registered middlewares are executed before the callback.
+   *
+   * - Passing a `RequestContext` instance runs that context directly.
+   * - Passing options or omitting the second argument inherits from the active
+   *   context by default (`parent: undefined`), detaches into a fresh root
+   *   context when `parent: null`, or uses a custom parent when `parent` is a
+   *   `RequestContext` instance.
+   * - Registered middlewares execute for root contexts (`ctx.parent === undefined`)
+   *   and are skipped for child contexts (`ctx.parent !== undefined`).
    * @template T - The return type of the callback
-   * @param ctx - The request context to run within
    * @param callback - The function to execute within the context
+   * @param contextOrOptions - Existing RequestContext instance or options for creating one
    * @returns A promise resolving to the callback's return value
-   * @example
+   * @throws {Error} if no parent context is resolved and no `type` is provided
+   * @example Running in a new root context
    * ```typescript
    * const result = await RequestContext.run(
-   *   new RequestContext({ type: 'job' }),
    *   async (ctx) => {
    *     ctx.set('jobId', 'abc123');
    *     return await processJob();
-   *   }
+   *   },
+   *   { type: 'job' },
    * );
+   * ```
+   * @example Inheriting from the active context
+   * ```typescript
+   * await RequestContext.run(async (childCtx) => {
+   *   childCtx.set('tempData', 'child only');
+   * });
    * ```
    */
   static async run<T>(
-    ctx: RequestContext,
     callback: (ctx: RequestContext) => T | Promise<T>,
+    contextOrOptions?: RequestContext | RequestContextRunOptions,
   ): Promise<T> {
+    const ctx =
+      contextOrOptions instanceof RequestContext
+        ? contextOrOptions
+        : new RequestContext({
+            id: contextOrOptions?.id,
+            moduleRef: contextOrOptions?.moduleRef,
+            parent:
+              contextOrOptions?.parent === null
+                ? undefined
+                : (contextOrOptions?.parent ?? this.storage.getStore()),
+            type: contextOrOptions?.type,
+          } as RequestContextCreateOptions);
+
+    if (ctx.parent) {
+      return await this.storage.run(ctx, () => callback(ctx));
+    }
+
+    const stack = this.middlewaresStack;
     let i = 0;
 
     const next = async (): Promise<T> => {
-      const middleware = this.middlewaresStack[i++];
+      const middleware = stack[i++];
       return typeof middleware === "undefined"
         ? await callback(ctx)
         : await middleware<T>(ctx, next);
     };
 
     return await this.storage.run(ctx, next);
-  }
-
-  /**
-   * Creates and runs a child context that inherits from the current context.
-   * Child contexts can read values from parent contexts but modifications
-   * are isolated to the child.
-   * @template T - The return type of the callback
-   * @param callback - The function to execute within the child context
-   * @returns A promise resolving to the callback's return value
-   * @throws {Error} if no request context is active
-   * @example
-   * ```typescript
-   * // In parent context
-   * RequestContext.set('userId', 123);
-   *
-   * await RequestContext.child(async (childCtx) => {
-   *   // Can read parent values
-   *   const userId = childCtx.get('userId'); // 123
-   *
-   *   // Child-only values don't affect parent
-   *   childCtx.set('tempData', 'child only');
-   * });
-   *
-   * // Parent context unchanged
-   * RequestContext.get('tempData'); // undefined
-   * ```
-   */
-  static async child<T>(
-    callback: (ctx: RequestContext) => T | Promise<T>,
-  ): Promise<T> {
-    const parent = this.storage.getStore();
-
-    if (typeof parent === "undefined") {
-      throw new Error("Request context is not active");
-    }
-
-    const ctx = new RequestContext({
-      id: parent.id,
-      type: parent.type,
-      parent,
-    });
-
-    return await this.storage.run(ctx, () => callback(ctx));
   }
 
   /**
@@ -791,16 +796,31 @@ export class RequestContext {
     middleware: RequestContextMiddlewareType,
     dependencies?: string[],
   ): void {
-    this.middlewares.set(name, middleware);
-    this.middlewareDependencies.set(name, dependencies ?? []);
-    this.generateMiddlewaresStack();
+    const previous = this.middlewares.get(name);
+
+    this.middlewares.set(name, {
+      dependencies: dependencies ?? [],
+      middleware,
+    });
+
+    try {
+      this.generateMiddlewaresStack();
+    } catch (error) {
+      if (typeof previous !== "undefined") {
+        this.middlewares.set(name, previous);
+      } else {
+        this.middlewares.delete(name);
+      }
+
+      throw error;
+    }
   }
 
   /**
    * Resolves middleware dependencies via topological sort.
-   * @param name - Name used to identify the resource.
-   * @param resolved - Dependency value resolved for the token.
-   * @param seen - Tokens already visited while resolving aliases.
+   * @param name - Middleware name currently being resolved.
+   * @param resolved - Middlewares whose dependencies have already been resolved.
+   * @param seen - Middlewares currently on the active DFS recursion stack.
    * @internal
    */
   private static resolveDependencies(
@@ -813,13 +833,14 @@ export class RequestContext {
     }
     seen.add(name);
 
-    const deps = this.middlewareDependencies.get(name) ?? [];
+    const deps = this.middlewares.get(name)?.dependencies ?? [];
     for (const dep of deps) {
       if (!resolved.has(dep)) {
         this.resolveDependencies(dep, resolved, seen);
       }
     }
 
+    seen.delete(name);
     resolved.add(name);
   }
 
@@ -838,7 +859,7 @@ export class RequestContext {
     }
 
     this.middlewaresStack = Array.from(resolved)
-      .map((name) => this.middlewares.get(name))
+      .map((name) => this.middlewares.get(name)?.middleware)
       .filter((middleware) => typeof middleware !== "undefined");
   }
 }

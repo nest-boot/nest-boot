@@ -594,7 +594,7 @@ describe("API-key management", () => {
           user: ref(User, user),
           permissions: ["user:read"],
         });
-        await RequestContext.child(async () => {
+        await RequestContext.run(async () => {
           RequestContext.set<ApiKeyObject | null>(ApiKey, authenticatingKey);
           await expect(
             service.createUserApiKey(user, {
@@ -686,7 +686,7 @@ describe("API-key management", () => {
           permissions: ["user:delete"],
         });
         em.findOne.mockResolvedValue(target);
-        await RequestContext.child(async () => {
+        await RequestContext.run(async () => {
           RequestContext.set<ApiKeyObject | null>(
             ApiKey,
             Object.assign(new ApiKey(), {

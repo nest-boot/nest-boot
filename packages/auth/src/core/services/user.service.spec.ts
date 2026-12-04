@@ -64,31 +64,36 @@ describe("UserService", () => {
       user: ref(User, user),
       lastUsedAt: null,
     });
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      RequestContext.set(User, user);
-      RequestContext.set<ApiKeyObject | null>(ApiKey, key);
-      em.nativeUpdate.mockRejectedValueOnce(new Error("Usage write failed"));
-      await expect(service.banUser(user)).rejects.toThrow("Usage write failed");
-      expect(user.banned).toBe(false);
-      expect(key.lastUsedAt).toBeNull();
-      expect(RequestContext.get(ApiKey)).toBe(key);
-      em.nativeUpdate.mockImplementationOnce(() => {
+    await RequestContext.run(
+      async () => {
+        RequestContext.set(User, user);
+        RequestContext.set<ApiKeyObject | null>(ApiKey, key);
+        em.nativeUpdate.mockRejectedValueOnce(new Error("Usage write failed"));
+        await expect(service.banUser(user)).rejects.toThrow(
+          "Usage write failed",
+        );
+        expect(user.banned).toBe(false);
+        expect(key.lastUsedAt).toBeNull();
         expect(RequestContext.get(ApiKey)).toBe(key);
-        return Promise.resolve(1);
-      });
-      await service.banUser(user);
-      expect(em.nativeUpdate).toHaveBeenLastCalledWith(
-        ApiKey,
-        { id: key.id },
-        {
-          lastUsedAt: expect.any(Date),
-          updatedAt: expect.any(Date),
-        },
-      );
-      expect(user.banned).toBe(true);
-      expect(RequestContext.get(ApiKey)).toBeUndefined();
-      expect(RequestContext.get(User)).toBeUndefined();
-    });
+        em.nativeUpdate.mockImplementationOnce(() => {
+          expect(RequestContext.get(ApiKey)).toBe(key);
+          return Promise.resolve(1);
+        });
+        await service.banUser(user);
+        expect(em.nativeUpdate).toHaveBeenLastCalledWith(
+          ApiKey,
+          { id: key.id },
+          {
+            lastUsedAt: expect.any(Date),
+            updatedAt: expect.any(Date),
+          },
+        );
+        expect(user.banned).toBe(true);
+        expect(RequestContext.get(ApiKey)).toBeUndefined();
+        expect(RequestContext.get(User)).toBeUndefined();
+      },
+      { type: "test" },
+    );
   });
   it("finishes password hashing before acquiring a transaction", async () => {
     const { service, em, hash } = createService();
@@ -133,7 +138,6 @@ describe("UserService", () => {
         impersonatedBy: target === "impersonator" ? user : null,
       });
       await RequestContext.run(
-        new RequestContext({ type: "test" }),
         async () => {
           RequestContext.set(User, current);
           RequestContext.set(Session, session);
@@ -150,6 +154,7 @@ describe("UserService", () => {
           expect(RequestContext.get(User)).toBeUndefined();
           expect(RequestContext.get(Session)).toBeUndefined();
         },
+        { type: "test" },
       );
     },
   );
@@ -177,7 +182,6 @@ describe("UserService", () => {
         "app.auth.workspace_member.id": "",
       };
       await RequestContext.run(
-        new RequestContext({ type: "test" }),
         async () => {
           const ability = new AuthAbility([
             { action: "delete", subject: User },
@@ -203,6 +207,7 @@ describe("UserService", () => {
           );
           expect(em.setSessionContext).not.toHaveBeenCalled();
         },
+        { type: "test" },
       );
     },
   );
@@ -237,7 +242,6 @@ describe("UserService", () => {
           : Object.assign(persistedEntity(new User()), current);
       em.findOne.mockResolvedValue(stored);
       await RequestContext.run(
-        new RequestContext({ type: "test" }),
         async () => {
           const ability = new AuthAbility([
             { action: "delete", subject: User },
@@ -268,6 +272,7 @@ describe("UserService", () => {
             false,
           );
         },
+        { type: "test" },
       );
     },
   );
@@ -279,15 +284,18 @@ describe("UserService", () => {
       emailVerified: true,
     });
     em.isInTransaction.mockReturnValue(true);
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      const ability = new AuthAbility([{ action: "update", subject: User }]);
-      RequestContext.set(User, current);
-      RequestContext.set(AuthAbility, ability);
-      await service.updateUser(other, { emailVerified: false });
-      expect(other.emailVerified).toBe(false);
-      expect(RequestContext.get(User)).toBe(current);
-      expect(RequestContext.get(AuthAbility)).toBe(ability);
-    });
+    await RequestContext.run(
+      async () => {
+        const ability = new AuthAbility([{ action: "update", subject: User }]);
+        RequestContext.set(User, current);
+        RequestContext.set(AuthAbility, ability);
+        await service.updateUser(other, { emailVerified: false });
+        expect(other.emailVerified).toBe(false);
+        expect(RequestContext.get(User)).toBe(current);
+        expect(RequestContext.get(AuthAbility)).toBe(ability);
+      },
+      { type: "test" },
+    );
   });
   it("refreshes ban-dependent abilities only after an own unban commits", async () => {
     const { em, options, userDeletionService } = createService(true, {
@@ -319,24 +327,29 @@ describe("UserService", () => {
       permissions: [],
       ...previous,
     });
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      const ability = new AuthAbility([{ action: "delete", subject: User }]);
-      RequestContext.set(User, user);
-      RequestContext.set(AuthAbility, ability);
-      em.flush.mockRejectedValueOnce(new Error("Commit failed"));
-      await expect(service.unbanUser(user)).rejects.toThrow("Commit failed");
-      expect.soft(user).toMatchObject(previous);
-      expect(RequestContext.get(AuthAbility)).toBe(ability);
-      await service.unbanUser(user);
-      expect(user).toMatchObject({
-        banned: false,
-        banReason: null,
-        banExpiresAt: null,
-      });
-      expect(RequestContext.get(AuthAbility)?.can("delete", User)).toBe(false);
-      expect(em.fork).not.toHaveBeenCalled();
-      expect(em.getSessionContext()).toEqual(session);
-    });
+    await RequestContext.run(
+      async () => {
+        const ability = new AuthAbility([{ action: "delete", subject: User }]);
+        RequestContext.set(User, user);
+        RequestContext.set(AuthAbility, ability);
+        em.flush.mockRejectedValueOnce(new Error("Commit failed"));
+        await expect(service.unbanUser(user)).rejects.toThrow("Commit failed");
+        expect.soft(user).toMatchObject(previous);
+        expect(RequestContext.get(AuthAbility)).toBe(ability);
+        await service.unbanUser(user);
+        expect(user).toMatchObject({
+          banned: false,
+          banReason: null,
+          banExpiresAt: null,
+        });
+        expect(RequestContext.get(AuthAbility)?.can("delete", User)).toBe(
+          false,
+        );
+        expect(em.fork).not.toHaveBeenCalled();
+        expect(em.getSessionContext()).toEqual(session);
+      },
+      { type: "test" },
+    );
   });
   it("does not expose unmapped data in create-user options", () => {
     expectTypeOf<
@@ -1061,7 +1074,6 @@ describe("UserService", () => {
       });
       em.isInTransaction.mockReturnValue(true);
       await RequestContext.run(
-        new RequestContext({ type: "test" }),
         async () => {
           RequestContext.set(User, user);
           const result =
@@ -1079,6 +1091,7 @@ describe("UserService", () => {
           expect(user.banned).toBe(true);
           expect(em.flush).not.toHaveBeenCalled();
         },
+        { type: "test" },
       );
     },
   );

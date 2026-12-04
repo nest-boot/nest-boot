@@ -218,7 +218,6 @@ describe("Auth name search through real connection queries", () => {
         "grant select, insert, update, delete on all tables in schema public to authenticated, anonymous",
       );
       await RequestContext.run(
-        new RequestContext({ type: "test" }),
         async () => {
           const em = orm.em.fork();
           RequestContext.set(EntityManager, em);
@@ -308,6 +307,7 @@ describe("Auth name search through real connection queries", () => {
           }
           expect((await find("Release")).edges.length).toBe(1);
         },
+        { type: "test" },
       );
     },
   );

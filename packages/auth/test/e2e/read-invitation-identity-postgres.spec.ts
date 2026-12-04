@@ -78,7 +78,6 @@ describe.runIf(/^postgres(?:ql)?:/i.test(process.env.DATABASE_URL ?? ""))(
           session: { role, variables: { "app.auth.workspace.id": "one" } },
         });
         await RequestContext.run(
-          new RequestContext({ type: "test" }),
           async () => {
             RequestContext.set(EntityManager, em);
             await em.transactional(async (transaction) => {
@@ -143,6 +142,7 @@ describe.runIf(/^postgres(?:ql)?:/i.test(process.env.DATABASE_URL ?? ""))(
               ).toEqual([]);
             });
           },
+          { type: "test" },
         );
       },
     );

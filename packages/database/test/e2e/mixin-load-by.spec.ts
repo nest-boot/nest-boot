@@ -92,7 +92,6 @@ describe("mixinLoadBy integration", () => {
   it("batches concurrent loadBy{Property} lookups within a request and isolates concurrent requests", async () => {
     const runLookup = async (emails: string[], codes: string[]) =>
       await RequestContext.run(
-        new RequestContext({ type: "test" }),
         async (ctx) => {
           const em = orm.em.fork({ useContext: true });
           const find = vi.spyOn(em, "find");
@@ -109,6 +108,7 @@ describe("mixinLoadBy integration", () => {
             codes: codeMatches.map((item) => item.code),
           };
         },
+        { type: "test" },
       );
 
     const [first, second] = await Promise.all([
@@ -133,7 +133,6 @@ describe("mixinLoadBy integration", () => {
 
   it("reflects pending in-transaction changes under FlushMode.AUTO and throws NotFoundException when missing", async () => {
     await RequestContext.run(
-      new RequestContext({ type: "test" }),
       async (ctx) => {
         const em = orm.em.fork({ useContext: true });
         ctx.set(EntityManager, em);
@@ -167,12 +166,12 @@ describe("mixinLoadBy integration", () => {
           repository.loadByCodeOrFail("MISSING-CODE"),
         ).rejects.toBeInstanceOf(NotFoundException);
       },
+      { type: "test" },
     );
   });
 
   it("populates lazy lookup columns in both fresh and preloaded EntityManager contexts", async () => {
     await RequestContext.run(
-      new RequestContext({ type: "test" }),
       async (ctx) => {
         const em = orm.em.fork({ useContext: true });
         ctx.set(EntityManager, em);
@@ -181,10 +180,10 @@ describe("mixinLoadBy integration", () => {
         expect(loaded.email).toBe("alice@example.com");
         expect(loaded.secretToken).toBe("S-1");
       },
+      { type: "test" },
     );
 
     await RequestContext.run(
-      new RequestContext({ type: "test" }),
       async (ctx) => {
         const em = orm.em.fork({ useContext: true });
         ctx.set(EntityManager, em);
@@ -196,6 +195,7 @@ describe("mixinLoadBy integration", () => {
         expect(populated).toBe(preloaded);
         expect(populated.secretToken).toBe("S-2");
       },
+      { type: "test" },
     );
   });
 });

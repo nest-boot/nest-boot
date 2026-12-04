@@ -56,7 +56,6 @@ describe("EntityRepository request context integration", () => {
    */
   async function loadInRequest(entityIds: string[]) {
     return await RequestContext.run(
-      new RequestContext({ type: "test" }),
       async (ctx) => {
         const em = orm.em.fork({ useContext: true });
         const find = vi.spyOn(em, "find");
@@ -71,6 +70,7 @@ describe("EntityRepository request context integration", () => {
           ids: entities.map((entity) => entity?.id),
         };
       },
+      { type: "test" },
     );
   }
 
@@ -148,7 +148,6 @@ describe("EntityRepository request context integration", () => {
 
   it("refreshes partially loaded entities and excludes pending removals from batched lookup", async () => {
     await RequestContext.run(
-      new RequestContext({ type: "test" }),
       async (ctx) => {
         const em = orm.em.fork({ useContext: true });
         ctx.set(EntityManager, em);
@@ -164,6 +163,7 @@ describe("EntityRepository request context integration", () => {
         em.remove(hydrated);
         await expect(repository.load(created.id)).resolves.toBeNull();
       },
+      { type: "test" },
     );
   });
 
@@ -196,7 +196,6 @@ describe("EntityRepository request context integration", () => {
 
   it("matches uppercase UUID inputs on cold identity map in PostgreSQL/PGlite", async () => {
     await RequestContext.run(
-      new RequestContext({ type: "test" }),
       async (ctx) => {
         const em = orm.em.fork({ useContext: true });
         ctx.set(EntityManager, em);
@@ -210,6 +209,7 @@ describe("EntityRepository request context integration", () => {
         expect(loaded.id).toBe(canonicalId);
         expect(loaded.label).toBe("upper-uuid-test");
       },
+      { type: "test" },
     );
   });
 
@@ -251,7 +251,6 @@ describe("EntityRepository request context integration", () => {
       >(ScopedTenantEntity);
 
       await RequestContext.run(
-        new RequestContext({ type: "test" }),
         async (ctx) => {
           const em = schemaOrm.em.fork({
             useContext: true,
@@ -266,6 +265,7 @@ describe("EntityRepository request context integration", () => {
           const beta = await scopedRepo.loadOrFail(SHARED_UUID);
           expect(beta.label).toBe("beta");
         },
+        { type: "test" },
       );
     } finally {
       await schemaOrm.close(true);

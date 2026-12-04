@@ -13,7 +13,7 @@ describe('createSessionContext', () => {
     async (headers) => {
       const context = new RequestContext({ type: 'http' });
       context.set(REQUEST, { headers });
-      await RequestContext.run(context, () => {
+      await RequestContext.run(() => {
         expect(createSessionContext()).toEqual({
           role: 'anonymous',
           variables: {
@@ -23,13 +23,16 @@ describe('createSessionContext', () => {
             'app.selected.workspace.id': '',
           },
         });
-      });
+      }, context);
     },
   );
 
   it('does not read HTTP headers in background jobs', async () => {
-    await RequestContext.run(new RequestContext({ type: 'job' }), () => {
-      expect(createSessionContext()).toBeUndefined();
-    });
+    await RequestContext.run(
+      () => {
+        expect(createSessionContext()).toBeUndefined();
+      },
+      { type: 'job' },
+    );
   });
 });

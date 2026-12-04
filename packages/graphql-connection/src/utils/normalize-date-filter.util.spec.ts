@@ -37,12 +37,15 @@ function withTimezoneOffset<T>(
   timezoneOffset: string | string[] | undefined,
   action: () => T,
 ): Promise<T> {
-  return RequestContext.run(new RequestContext({ type: "http" }), () => {
-    RequestContext.set(REQUEST, {
-      headers: { "x-timezone-offset": timezoneOffset },
-    });
-    return action();
-  });
+  return RequestContext.run(
+    () => {
+      RequestContext.set(REQUEST, {
+        headers: { "x-timezone-offset": timezoneOffset },
+      });
+      return action();
+    },
+    { type: "http" },
+  );
 }
 
 describe("connection date-only filters", () => {

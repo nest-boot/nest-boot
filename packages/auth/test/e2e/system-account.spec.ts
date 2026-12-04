@@ -111,31 +111,34 @@ describe("independent system accounts with real persistence and authentication",
     ) => Promise<T>,
     user = administrator,
   ) =>
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      const em = orm.em.fork({
-        session: {
-          role: "authenticated",
-          variables: { "app.auth.user.id": user.id },
-        },
-      });
-      RequestContext.set(EntityManager, em);
-      RequestContext.set(User, user);
-      RequestContext.set(Session, Object.assign(new Session(), { user }));
-      createTestAuthContext(
-        undefined,
-        withAuthTestFeatures(options),
-      ).getAbility();
-      return await callback(
-        new SystemAccountService(em, withAuthTestFeatures(options)),
-        new SystemApiKeyService(
-          em,
+    await RequestContext.run(
+      async () => {
+        const em = orm.em.fork({
+          session: {
+            role: "authenticated",
+            variables: { "app.auth.user.id": user.id },
+          },
+        });
+        RequestContext.set(EntityManager, em);
+        RequestContext.set(User, user);
+        RequestContext.set(Session, Object.assign(new Session(), { user }));
+        createTestAuthContext(
+          undefined,
           withAuthTestFeatures(options),
-          createTestApiKeyService(em, withAuthTestFeatures(options)),
+        ).getAbility();
+        return await callback(
           new SystemAccountService(em, withAuthTestFeatures(options)),
-        ),
-        em,
-      );
-    });
+          new SystemApiKeyService(
+            em,
+            withAuthTestFeatures(options),
+            createTestApiKeyService(em, withAuthTestFeatures(options)),
+            new SystemAccountService(em, withAuthTestFeatures(options)),
+          ),
+          em,
+        );
+      },
+      { type: "test" },
+    );
 
   const issue = async (permissions = ["user:read", "workspace:read-any"]) =>
     await asAdministrator(async (accounts, keys) => {
@@ -156,44 +159,47 @@ describe("independent system accounts with real persistence and authentication",
     plaintext: string,
     callback: (em: EntityManager) => T | Promise<T>,
   ) =>
-    await RequestContext.run(new RequestContext({ type: "http" }), async () => {
-      const em = orm.em.fork();
-      RequestContext.set(EntityManager, em);
-      RequestContext.set(REQUEST, {
-        headers: {
-          authorization: `Bearer ${plaintext}`,
-          "x-workspace": otherWorkspace.id,
-        },
-      } as unknown as Request);
-      const middleware = new AuthMiddleware(
-        withAuthTestFeatures(options),
-        {
-          getCurrentAuthenticatedSession: () => Promise.resolve(null),
-        } as unknown as SessionService,
-        new ApiKeyAuthenticationService(
-          orm.em.fork(),
+    await RequestContext.run(
+      async () => {
+        const em = orm.em.fork();
+        RequestContext.set(EntityManager, em);
+        RequestContext.set(REQUEST, {
+          headers: {
+            authorization: `Bearer ${plaintext}`,
+            "x-workspace": otherWorkspace.id,
+          },
+        } as unknown as Request);
+        const middleware = new AuthMiddleware(
           withAuthTestFeatures(options),
-        ),
-        em,
-        createTestAuthContext(em, withAuthTestFeatures(options)),
-      );
-      let error: unknown;
-      const request = RequestContext.get<Request>(REQUEST);
-      assert(request);
-      await middleware.use(request, {} as never, (failure?: unknown) => {
-        error = failure;
-      });
-      if (error) {
-        throw error instanceof Error
-          ? error
-          : new Error("Authentication failed", { cause: error });
-      }
-      createTestAuthContext(
-        undefined,
-        withAuthTestFeatures(options),
-      ).getAbility();
-      return await callback(em);
-    });
+          {
+            getCurrentAuthenticatedSession: () => Promise.resolve(null),
+          } as unknown as SessionService,
+          new ApiKeyAuthenticationService(
+            orm.em.fork(),
+            withAuthTestFeatures(options),
+          ),
+          em,
+          createTestAuthContext(em, withAuthTestFeatures(options)),
+        );
+        let error: unknown;
+        const request = RequestContext.get<Request>(REQUEST);
+        assert(request);
+        await middleware.use(request, {} as never, (failure?: unknown) => {
+          error = failure;
+        });
+        if (error) {
+          throw error instanceof Error
+            ? error
+            : new Error("Authentication failed", { cause: error });
+        }
+        createTestAuthContext(
+          undefined,
+          withAuthTestFeatures(options),
+        ).getAbility();
+        return await callback(em);
+      },
+      { type: "http" },
+    );
 
   it("stores all three owner kinds in one table and rejects duplicate credentials across kinds", async () => {
     const { account, entity, apiKey } = await issue();

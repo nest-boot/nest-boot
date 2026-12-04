@@ -108,8 +108,9 @@ describe("native RLS with PGlite", () => {
   ) {
     const context = new RequestContext({ type: "test" });
     context.set("workspace", workspace);
-    return await RequestContext.run(context, () =>
-      callback(orm.em.getContext()),
+    return await RequestContext.run(
+      () => callback(orm.em.getContext()),
+      context,
     );
   }
 

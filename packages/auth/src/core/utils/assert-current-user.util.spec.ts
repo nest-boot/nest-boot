@@ -34,7 +34,6 @@ describe("identity assertions", () => {
           invoke(target);
         }).toThrow(ForbiddenException);
         await RequestContext.run(
-          new RequestContext({ type: "test" }),
           (context) => {
             expect(() => {
               invoke(target);
@@ -50,6 +49,7 @@ describe("identity assertions", () => {
               invoke(Object.assign(new Entity(), { id: "two", token: "two" }));
             }).toThrow(ForbiddenException);
           },
+          { type: "test" },
         );
       },
     );
@@ -64,20 +64,23 @@ describe("identity assertions", () => {
     it.each([UserApiKey, WorkspaceApiKey])(
       "keeps self-service unavailable to %s",
       async (Key) => {
-        await RequestContext.run(new RequestContext({ type: "test" }), () => {
-          const user = persistedEntity(new User());
-          stageIdentity({ user });
-          expect(() => {
-            assertUserSession(user);
-          }).not.toThrow();
-          expect(() => {
-            assertUserSession(persistedEntity(new User()));
-          }).toThrow(ForbiddenException);
-          stageIdentity({ apiKey: new Key() });
-          expect(() => {
-            assertUserSession(user);
-          }).toThrow("requires a user session");
-        });
+        await RequestContext.run(
+          () => {
+            const user = persistedEntity(new User());
+            stageIdentity({ user });
+            expect(() => {
+              assertUserSession(user);
+            }).not.toThrow();
+            expect(() => {
+              assertUserSession(persistedEntity(new User()));
+            }).toThrow(ForbiddenException);
+            stageIdentity({ apiKey: new Key() });
+            expect(() => {
+              assertUserSession(user);
+            }).toThrow("requires a user session");
+          },
+          { type: "test" },
+        );
       },
     );
   });
