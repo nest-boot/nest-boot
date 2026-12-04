@@ -86,8 +86,8 @@ describe("UserService", () => {
         },
       );
       expect(user.banned).toBe(true);
-      expect(RequestContext.get(ApiKey)).toBeNull();
-      expect(RequestContext.get(User)).toBeNull();
+      expect(RequestContext.get(ApiKey)).toBeUndefined();
+      expect(RequestContext.get(User)).toBeUndefined();
     });
   });
   it("finishes password hashing before acquiring a transaction", async () => {
@@ -147,8 +147,8 @@ describe("UserService", () => {
           expect(RequestContext.get(Session)).toBe(session);
           await service.banUser(user);
           expect(user.banned).toBe(true);
-          expect(RequestContext.get(User)).toBeNull();
-          expect(RequestContext.get(Session)).toBeNull();
+          expect(RequestContext.get(User)).toBeUndefined();
+          expect(RequestContext.get(Session)).toBeUndefined();
         },
       );
     },

@@ -17,11 +17,11 @@ export function clearAuthenticationContext(): void {
   if (!RequestContext.isActive()) {
     return;
   }
-  RequestContext.set(User, null);
-  RequestContext.set(Session, null);
-  RequestContext.set(ApiKey, null);
-  RequestContext.set(Workspace, null);
-  RequestContext.set(WorkspaceMember, null);
+  RequestContext.delete(User);
+  RequestContext.delete(Session);
+  RequestContext.delete(ApiKey);
+  RequestContext.delete(Workspace);
+  RequestContext.delete(WorkspaceMember);
   invalidateRequestPermissions();
   // Revocation drops all prepared grants. Anonymous public handlers use @Public
   // and explicit public RLS policies; can()/authorize() require a credential.

@@ -529,7 +529,7 @@ describe("WorkspaceMemberService", () => {
       await expect(service.leaveWorkspace(member)).resolves.toBe(
         lockedWorkspaceMember,
       );
-      expect(RequestContext.get(WorkspaceMember)).toBeNull();
+      expect(RequestContext.get(WorkspaceMember)).toBeUndefined();
       expect(RequestContext.get<Workspace | null>(SELECTED_WORKSPACE)).toBe(
         workspace,
       );
@@ -1893,10 +1893,10 @@ describe("conditional authorization", () => {
           ]),
         );
         expect(() => read()).toThrow(ForbiddenException);
-        RequestContext.set(AuthAbility, null);
+        RequestContext.delete(AuthAbility);
         expect(() => read()).toThrow(ForbiddenException);
-        RequestContext.set(WorkspaceMember, null);
-        RequestContext.set(SELECTED_WORKSPACE, null);
+        RequestContext.delete(WorkspaceMember);
+        RequestContext.delete(SELECTED_WORKSPACE);
         expect(read()).toBeNull();
       });
     });

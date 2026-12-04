@@ -140,7 +140,7 @@ describe("auth service execution boundaries", () => {
             expect(em.setSessionContext).not.toHaveBeenCalled();
           } else {
             for (const token of [User, Session, WorkspaceMember]) {
-              expect(RequestContext.get(token)).toBeNull();
+              expect(RequestContext.get(token)).toBeUndefined();
             }
             expect(RequestContext.get(AuthAbility)?.can("update", User)).toBe(
               false,
@@ -197,10 +197,10 @@ describe("auth service execution boundaries", () => {
           expect(RequestContext.get(EntityManager)).toBe(em);
           expect(em.fork).not.toHaveBeenCalled();
           expect(RequestContext.get(WorkspaceMember)).toBe(
-            failure ? member : null,
+            failure ? member : undefined,
           );
-          expect(RequestContext.get<Workspace | null>(SELECTED_WORKSPACE)).toBe(
-            failure ? workspace : null,
+          expect(RequestContext.get<Workspace>(SELECTED_WORKSPACE)).toBe(
+            failure ? workspace : undefined,
           );
           expect(
             RequestContext.get(AuthAbility)?.can("delete", Workspace),

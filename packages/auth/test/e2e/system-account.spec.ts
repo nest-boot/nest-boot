@@ -239,8 +239,8 @@ describe("independent system accounts with real persistence and authentication",
   it("selects a workspace without a user or member and retains platform grant boundaries", async () => {
     const issued = await issue();
     await withKey(issued.apiKey, async (em) => {
-      expect(RequestContext.get(User)).toBeNull();
-      expect(RequestContext.get(WorkspaceMember)).toBeNull();
+      expect(RequestContext.get(User)).toBeUndefined();
+      expect(RequestContext.get(WorkspaceMember)).toBeUndefined();
       expect(RequestContext.get<Workspace | null>(SELECTED_WORKSPACE)?.id).toBe(
         otherWorkspace.id,
       );
@@ -884,7 +884,7 @@ describe("independent system accounts with real persistence and authentication",
           }),
         ).getSystemApiKeyPermissions(),
       ).rejects.toThrow("Administration is disabled");
-      RequestContext.set(Session, null);
+      RequestContext.delete(Session);
       await expect(
         accounts.createSystemAccount({ name: "No session" }),
       ).rejects.toThrow(/administrator session/i);

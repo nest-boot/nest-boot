@@ -674,13 +674,13 @@ describe("WorkspaceService and cross-domain coordination", () => {
             workspaceService.deleteWorkspace(workspace),
           ).resolves.toBe(workspace);
           expect(
-            RequestContext.get<Workspace | null>(SELECTED_WORKSPACE),
-          ).toBeNull();
-          expect(RequestContext.get(WorkspaceMember)).toBeNull();
+            RequestContext.get<Workspace>(SELECTED_WORKSPACE),
+          ).toBeUndefined();
+          expect(RequestContext.get(WorkspaceMember)).toBeUndefined();
           if (kind === "member-key") {
-            expect(RequestContext.get(ApiKey)).toBeNull();
-            expect(RequestContext.get(User)).toBeNull();
-            expect(RequestContext.get(Session)).toBeNull();
+            expect(RequestContext.get(ApiKey)).toBeUndefined();
+            expect(RequestContext.get(User)).toBeUndefined();
+            expect(RequestContext.get(Session)).toBeUndefined();
             expect(RequestContext.get(AuthAbility)?.rules).toEqual([]);
             expect(em.setSessionContext).toHaveBeenCalledWith({
               role: "anonymous",
@@ -977,10 +977,10 @@ describe("conditional authorization", () => {
           ]),
         );
         expect(() => read()).toThrow(ForbiddenException);
-        RequestContext.set(AuthAbility, null);
+        RequestContext.delete(AuthAbility);
         expect(() => read()).toThrow(ForbiddenException);
-        RequestContext.set(WorkspaceMember, null);
-        RequestContext.set(SELECTED_WORKSPACE, null);
+        RequestContext.delete(WorkspaceMember);
+        RequestContext.delete(SELECTED_WORKSPACE);
         expect(read()).toBeNull();
       });
     });

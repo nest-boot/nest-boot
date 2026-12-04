@@ -189,9 +189,7 @@ describe("AuthMiddleware", () => {
     const next = vi.fn();
     await runInRequestContext(request, async () => {
       await middleware.use(request, {} as never, next);
-      expect(
-        RequestContext.get<Workspace | null>(SELECTED_WORKSPACE),
-      ).toBeNull();
+      expect(RequestContext.get<Workspace>(SELECTED_WORKSPACE)).toBeUndefined();
     });
     expect(next).toHaveBeenCalledExactlyOnceWith();
     expect(findOne).not.toHaveBeenCalled();
@@ -228,9 +226,7 @@ describe("AuthMiddleware", () => {
     await runInRequestContext(empty, async () => {
       const next = vi.fn();
       await enabled.use(empty, {} as never, next);
-      expect(
-        RequestContext.get<Workspace | null>(SELECTED_WORKSPACE),
-      ).toBeNull();
+      expect(RequestContext.get<Workspace>(SELECTED_WORKSPACE)).toBeUndefined();
       expect(next).toHaveBeenCalledExactlyOnceWith();
     });
     expect(findOne).not.toHaveBeenCalled();
@@ -269,11 +265,11 @@ describe("AuthMiddleware", () => {
       await runInRequestContext(request, async () => {
         await middleware.use(request, {} as never, next);
         expect(next).toHaveBeenCalledExactlyOnceWith();
-        expect(RequestContext.get<Workspace | null>(SELECTED_WORKSPACE)).toBe(
-          workspace,
+        expect(RequestContext.get<Workspace>(SELECTED_WORKSPACE)).toBe(
+          workspace ?? undefined,
         );
-        expect(RequestContext.get(User)).toBeNull();
-        expect(RequestContext.get(WorkspaceMember)).toBeNull();
+        expect(RequestContext.get(User)).toBeUndefined();
+        expect(RequestContext.get(WorkspaceMember)).toBeUndefined();
         expect(em.setSessionContext).toHaveBeenCalledWith({
           role: "authenticated",
           variables: {
@@ -340,8 +336,8 @@ describe("AuthMiddleware", () => {
             expect(RequestContext.get(AuthAbility)).toBe(ability);
             expect(em.setSessionContext).not.toHaveBeenCalled();
           } else {
-            expect(RequestContext.get(SessionEntity)).toBeNull();
-            expect(RequestContext.get(UserEntity)).toBeNull();
+            expect(RequestContext.get(SessionEntity)).toBeUndefined();
+            expect(RequestContext.get(UserEntity)).toBeUndefined();
             expect(
               RequestContext.get<Workspace | null>(SELECTED_WORKSPACE),
             ).toBeInstanceOf(WorkspaceEntity);
@@ -404,8 +400,8 @@ describe("AuthMiddleware", () => {
       await expect(
         middleware.authenticateSession("replacement"),
       ).rejects.toThrow("Invalid rules");
-      expect(RequestContext.get(BaseUser)).toBeNull();
-      expect(RequestContext.get(BaseSession)).toBeNull();
+      expect(RequestContext.get(BaseUser)).toBeUndefined();
+      expect(RequestContext.get(BaseSession)).toBeUndefined();
       expect(RequestContext.get(AuthAbility)?.rules).toEqual([]);
       expect(em.setSessionContext).toHaveBeenLastCalledWith({
         role: "anonymous",
@@ -472,9 +468,9 @@ describe("AuthMiddleware", () => {
       );
       middleware.clearAuthentication();
       for (const token of [UserEntity, SessionEntity, WorkspaceMemberEntity]) {
-        expect(RequestContext.get(token)).toBeNull();
+        expect(RequestContext.get(token)).toBeUndefined();
       }
-      expect(RequestContext.get(ApiKeyRecord)).toBeNull();
+      expect(RequestContext.get(ApiKeyRecord)).toBeUndefined();
       expect(RequestContext.get(AuthAbility)?.can("read", UserEntity)).toBe(
         false,
       );
@@ -709,8 +705,8 @@ describe("AuthMiddleware", () => {
       await expect(middleware.refreshCurrentUser()).rejects.toThrow(
         "no longer available",
       );
-      expect(RequestContext.get(BaseUser)).toBeNull();
-      expect(RequestContext.get(ApiKeyRecord)).toBeNull();
+      expect(RequestContext.get(BaseUser)).toBeUndefined();
+      expect(RequestContext.get(ApiKeyRecord)).toBeUndefined();
       expect(em.setSessionContext).toHaveBeenLastCalledWith({
         role: "anonymous",
         variables: {
@@ -764,8 +760,8 @@ describe("AuthMiddleware", () => {
       );
       expect(RequestContext.get(BaseSession)).toBe(session);
       expect(RequestContext.get(BaseUser)).toBe(user);
-      expect(RequestContext.get<BaseApiKey>(ApiKeyRecord)).toBeNull();
-      expect(RequestContext.get(BaseWorkspaceMember)).toBeNull();
+      expect(RequestContext.get<BaseApiKey>(ApiKeyRecord)).toBeUndefined();
+      expect(RequestContext.get(BaseWorkspaceMember)).toBeUndefined();
       expect(RequestContext.get(AuthAbility)).toBeInstanceOf(AuthAbility);
       expect(
         RequestContext.get(AuthAbility)?.can("update", BaseWorkspace),
@@ -1186,10 +1182,10 @@ describe("AuthMiddleware", () => {
     } as unknown as Request;
     await runInRequestContext(request, async () => {
       await middleware.use(request, {} as never, next);
-      expect(RequestContext.get<Workspace | null>(SELECTED_WORKSPACE)).toBe(
+      expect(RequestContext.get<Workspace>(SELECTED_WORKSPACE)).toBe(
         selectedWorkspace,
       );
-      expect(RequestContext.get(WorkspaceMember)).toBeNull();
+      expect(RequestContext.get(WorkspaceMember)).toBeUndefined();
     });
     expect(next).toHaveBeenCalledExactlyOnceWith();
   });
@@ -1274,7 +1270,7 @@ describe("optional workspace behavior", () => {
           ).toBeFalsy();
           expect(RequestContext.get(WorkspaceMember)).toBeFalsy();
           expect(RequestContext.get(User)).toBe(
-            kind === "anonymous" ? null : user,
+            kind === "anonymous" ? undefined : user,
           );
           expect(em.findOne).not.toHaveBeenCalled();
           expect(em.setSessionContext).toHaveBeenCalledWith(

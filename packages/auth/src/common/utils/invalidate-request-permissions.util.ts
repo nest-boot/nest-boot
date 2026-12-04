@@ -8,6 +8,6 @@ import { REQUEST_PERMISSIONS } from "../constants/resolve-request-permissions.co
  */
 export function invalidateRequestPermissions(): void {
   if (RequestContext.isActive()) {
-    RequestContext.set(REQUEST_PERMISSIONS, null);
+    RequestContext.delete(REQUEST_PERMISSIONS);
   }
 }
