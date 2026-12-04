@@ -1,8 +1,6 @@
 import { RequestContext } from "@nest-boot/request-context";
 import type { DynamicModule, Type } from "@nestjs/common";
-import { NestFactory } from "@nestjs/core";
-import { InvalidClassScopeException } from "@nestjs/core/errors/exceptions/invalid-class-scope.exception";
-import { UnknownElementException } from "@nestjs/core/errors/exceptions/unknown-element.exception";
+import { ModuleRef, NestFactory } from "@nestjs/core";
 import { Builtins, Cli } from "clipanion";
 
 import { CommandRegistry } from "./command.registry.js";
@@ -46,24 +44,12 @@ export class CommandFactory {
             ? [...args, "--help"]
             : args;
         exitCode = await RequestContext.run(
-          new RequestContext({
-            type: "command",
-            dependencyResolver: (token) => {
-              try {
-                return app.get(token, { strict: false });
-              } catch (error) {
-                // Like HTTP contexts, command contexts only resolve singletons.
-                if (
-                  error instanceof UnknownElementException ||
-                  error instanceof InvalidClassScopeException
-                ) {
-                  return undefined;
-                }
-                throw error;
-              }
-            },
-          }),
           () => cli.run(commandArgs, options.context ?? {}),
+          {
+            moduleRef: app.get(ModuleRef),
+            parent: null,
+            type: "command",
+          },
         );
       } finally {
         await app.close();

@@ -121,20 +121,23 @@ describeIfS3Configured("FileModule - e2e", () => {
     run: () => Promise<T>,
     ability = new AuthAbility([{ action: "create", subject: File }]),
   ) =>
-    RequestContext.run(new RequestContext({ type: "test" }), () => {
-      RequestContext.set(
-        CoreEntityManager,
-        em.fork({
-          session: {
-            role: "authenticated",
-            variables: { "app.auth.workspace.id": workspace.id },
-          },
-        }),
-      );
-      RequestContext.set(User, new User());
-      RequestContext.set(AuthAbility, ability);
-      return run();
-    });
+    RequestContext.run(
+      () => {
+        RequestContext.set(
+          CoreEntityManager,
+          em.fork({
+            session: {
+              role: "authenticated",
+              variables: { "app.auth.workspace.id": workspace.id },
+            },
+          }),
+        );
+        RequestContext.set(User, new User());
+        RequestContext.set(AuthAbility, ability);
+        return run();
+      },
+      { type: "test" },
+    );
   const importUrl = (originalSource: string) =>
     asFileCreator(() => files.importFile({ originalSource }));
   const client = createSetupClient();

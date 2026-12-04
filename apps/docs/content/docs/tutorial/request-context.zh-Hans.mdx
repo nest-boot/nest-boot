@@ -196,12 +196,12 @@ console.log(context.parent);
 
 ## 子上下文
 
-`child()` 在当前活动上下文内创建隔离的子上下文。子上下文保持相同的 ID 和类型，可以通过父上下文读取数据与应用 Provider，也可以保存自己的覆盖值而不修改父上下文。
+在当前活动上下文内调用 `run(callback)`（或不传 `parent: null` 的选项），会自动创建隔离的子上下文。子上下文默认继承父上下文的 ID 和类型（可通过选项覆写 `id` 或 `type`），通过父上下文读取数据与应用 Provider，也可以保存自己的覆盖值而不修改父上下文。
 
 ```typescript
 RequestContext.set("tenant-id", "tenant-a");
 
-await RequestContext.child(async (childContext) => {
+await RequestContext.run(async (childContext) => {
   childContext.get<string>("tenant-id"); // tenant-a
 
   childContext.set("tenant-id", "tenant-b");
@@ -214,53 +214,40 @@ RequestContext.get<string>("tenant-id"); // tenant-a
 RequestContext.get<number>("attempt"); // undefined
 ```
 
-在回调内部，`RequestContext.get()` 和 `RequestContext.set()` 等静态方法操作的是子上下文。`child()` 要求父上下文处于活动状态，并且不会重复运行已注册的上下文中间件。
+在回调内部，`RequestContext.get()` 和 `RequestContext.set()` 等静态方法操作的是子上下文。当不存在活动父上下文时，`run()` 要求提供 `type` 以创建新的根上下文（否则抛出异常）。子上下文不会重复运行已注册的上下文中间件。
+
+如需在已有活动上下文中强制脱离父级、开启全新的根上下文，传入 `parent: null` 并指定 `type`；如需基于特定上下文派生，直接将对应 `RequestContext` 实例传给 `parent`。
 
 子上下文适合临时覆盖、事务分支、重试，以及其他不能修改外层上下文的嵌套工作。
 
 ## 在 HTTP 之外创建上下文
 
-### 显式运行上下文
-
-任务、事件、脚本或测试可以创建 `RequestContext` 并传给 `run()`。已注册的上下文中间件会在回调之前运行。
+任务、事件、脚本或测试可以直接调用 `run(callback, options)`。根上下文会在回调之前运行已注册的上下文中间件。
 
 ```typescript
 await RequestContext.run(
-  new RequestContext({ id: job.id, type: "job" }),
   async (context) => {
     context.set("job", job);
     await processJob();
   },
+  { id: job.id, type: "job" },
 );
 ```
 
-### 使用装饰器
-
-`CreateRequestContext` 可以根据类实例和方法参数创建上下文，并用该上下文包装整个方法调用。
+如果需要在中间件运行前预设值或别名，可以先创建 `RequestContext` 实例并作为第二个参数传入：
 
 ```typescript
-import {
-  CreateRequestContext,
-  RequestContext,
-} from "@nest-boot/request-context";
-import { Injectable } from "@nestjs/common";
+const context = new RequestContext({ id: job.id, type: "job" });
+context.set("job", job);
 
-@Injectable()
-export class EventHandler {
-  @CreateRequestContext(
-    (_handler, event: DomainEvent) =>
-      new RequestContext({ id: event.id, type: "event" }),
-  )
-  async handle(event: DomainEvent): Promise<void> {
-    RequestContext.set("event", event);
-    await dispatchEvent(event);
-  }
-}
+await RequestContext.run(async () => {
+  await processJob();
+}, context);
 ```
 
 ## 上下文中间件
 
-上下文中间件用于初始化数据，或包装通过 `run()` 创建的每个生命周期，其中也包括 HTTP 生命周期。中间件应在应用启动时注册一次。
+上下文中间件用于初始化数据，或包装通过 `run()` 创建的每个根上下文生命周期，其中也包括 HTTP 生命周期。中间件应在应用启动时注册一次。
 
 `registerMiddleware()` 的可选第三个 `dependencies` 参数用于声明必须先运行的中间件名称：
 
@@ -288,5 +275,5 @@ RequestContext.registerMiddleware(
 - 在 `AppModule` 中导入 `RequestContextModule` 以覆盖 HTTP 与 GraphQL 请求，并在需要注入 `RequestContextMiddleware` 的模块中导入它。
 - 优先使用类或导出的 Symbol Token，避免临时字符串。
 - 在中间件、守卫或认证钩子中尽早填充请求数据。
-- 使用 `child()` 隔离嵌套工作，使用 `run()` 创建新的入口上下文。
+- 使用 `RequestContext.run(callback)` 隔离嵌套工作，使用 `RequestContext.run(callback, { type })` 创建新的入口上下文，需要脱离当前上下文时传入 `parent: null`。
 - 除非生命周期能够保证 Token 存在，否则应将 `get()` 的结果视为可选值。

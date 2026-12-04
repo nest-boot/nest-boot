@@ -130,7 +130,6 @@ async function createService(
  */
 async function inSession<T>(run: () => Promise<T>): Promise<T> {
   return await RequestContext.run(
-    new RequestContext({ type: "test" }),
     async () => {
       RequestContext.set(
         Session,
@@ -138,6 +137,7 @@ async function inSession<T>(run: () => Promise<T>): Promise<T> {
       );
       return await run();
     },
+    { type: "test" },
   );
 }
 
@@ -192,7 +192,6 @@ describe("SessionService", () => {
     async (principal) => {
       const { service, api, em } = await createService();
       await RequestContext.run(
-        new RequestContext({ type: "test" }),
         async () => {
           if (principal !== "anonymous") {
             RequestContext.set(User, new User());
@@ -218,6 +217,7 @@ describe("SessionService", () => {
             expect(RequestContext.get(ApiKey)).toBe(key);
           }
         },
+        { type: "test" },
       );
       for (const operation of Object.values(api)) {
         expect(operation).not.toHaveBeenCalled();
@@ -272,8 +272,9 @@ describe("SessionService", () => {
     const context = new RequestContext({ type: "http" });
     context.set(REQUEST, { headers: {} });
     context.set(RESPONSE, { appendHeader });
-    await RequestContext.run(context, () =>
-      service.setSessionCookie("session-token"),
+    await RequestContext.run(
+      () => service.setSessionCookie("session-token"),
+      context,
     );
     expect(appendHeader).toHaveBeenCalledTimes(4);
     expect(appendHeader).toHaveBeenCalledWith("Set-Cookie", expect.any(String));
@@ -305,8 +306,9 @@ describe("SessionService", () => {
       },
     });
     context.set(RESPONSE, { appendHeader });
-    await RequestContext.run(context, () =>
-      service.setSessionCookie("session-token"),
+    await RequestContext.run(
+      () => service.setSessionCookie("session-token"),
+      context,
     );
     const responseCookies = appendHeader.mock.calls.map(
       ([, value]) => value as string,
@@ -461,7 +463,6 @@ describe("SessionService", () => {
     };
     const { service } = await createService(api, em);
     await RequestContext.run(
-      new RequestContext({ type: "request" }),
       async () => {
         const sessionContext = mockRlsContext(em);
         RequestContext.set(EntityManager, em as unknown as EntityManager);
@@ -475,6 +476,7 @@ describe("SessionService", () => {
         expect(em.getSessionContext()).toEqual(sessionContext);
         expect(em.fork).toHaveBeenCalledOnce();
       },
+      { type: "request" },
     );
   });
   it("does not query persistence for an empty session list", async () => {
@@ -535,7 +537,6 @@ describe("SessionService", () => {
           ? service.revokeCurrentUserSession(session.id)
           : service.revokeCurrentUserSessions();
       await RequestContext.run(
-        new RequestContext({ type: "test" }),
         async () => {
           RequestContext.set(User, user);
           RequestContext.set(Session, session);
@@ -556,6 +557,7 @@ describe("SessionService", () => {
           expect(RequestContext.get(User)).toBeUndefined();
           expect(RequestContext.get(Session)).toBeUndefined();
         },
+        { type: "test" },
       );
     },
   );
@@ -570,13 +572,16 @@ describe("SessionService", () => {
     vi.spyOn(service, "listCurrentUserSessions").mockResolvedValue([
       Object.assign(new Session(), { id: "other", token: "other-token" }),
     ]);
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      RequestContext.set(Session, session);
-      await expect(service.revokeCurrentUserSession("other")).resolves.toBe(
-        true,
-      );
-      expect(RequestContext.get(Session)).toBe(session);
-    });
+    await RequestContext.run(
+      async () => {
+        RequestContext.set(Session, session);
+        await expect(service.revokeCurrentUserSession("other")).resolves.toBe(
+          true,
+        );
+        expect(RequestContext.get(Session)).toBe(session);
+      },
+      { type: "test" },
+    );
   });
   it("revokes every other session", async () => {
     const api = createApi();
@@ -619,7 +624,6 @@ describe("session management", () => {
         });
         em.isInTransaction.mockReturnValue(true);
         await RequestContext.run(
-          new RequestContext({ type: "test" }),
           async () => {
             RequestContext.set(User, user);
             RequestContext.set(Session, session);
@@ -638,6 +642,7 @@ describe("session management", () => {
             expect(RequestContext.get(User)).toBe(user);
             expect(RequestContext.get(Session)).toBe(session);
           },
+          { type: "test" },
         );
       },
     );
@@ -663,7 +668,6 @@ describe("session management", () => {
             ? service.revokeSession(user, session.id)
             : service.revokeUserSessions(target);
         await RequestContext.run(
-          new RequestContext({ type: "test" }),
           async () => {
             RequestContext.set(User, user);
             RequestContext.set(Session, session);
@@ -693,6 +697,7 @@ describe("session management", () => {
               },
             });
           },
+          { type: "test" },
         );
       },
     );
@@ -750,7 +755,6 @@ describe("session management", () => {
       const scope = mockRlsContext(em);
       em.findOne.mockResolvedValue(impersonator);
       await RequestContext.run(
-        new RequestContext({ type: "test" }),
         async () => {
           RequestContext.set(User, user);
           await expect(service.getSessionImpersonator(session)).resolves.toBe(
@@ -793,6 +797,7 @@ describe("session management", () => {
           );
           expect(em.findOne).not.toHaveBeenCalled();
         },
+        { type: "test" },
       );
       expect(em.fork).not.toHaveBeenCalled();
       expect(em.getSessionContext()).toEqual(scope);
@@ -814,7 +819,6 @@ describe("session management", () => {
         .mockResolvedValue(result as never);
       try {
         await RequestContext.run(
-          new RequestContext({ type: "test" }),
           async () => {
             RequestContext.set(User, user);
             const connection = await service.getSessionConnectionByUser(user, {
@@ -852,6 +856,7 @@ describe("session management", () => {
               service.getSessionConnectionByUser(user, { first: 2 }),
             ).rejects.toThrow(ForbiddenException);
           },
+          { type: "test" },
         );
       } finally {
         find.mockRestore();

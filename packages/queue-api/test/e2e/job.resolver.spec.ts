@@ -215,9 +215,9 @@ describe("scoped Job GraphQL API", () => {
           );
         }
       }
-      void RequestContext.run(context, () => {
+      void RequestContext.run(() => {
         next();
-      });
+      }, context);
     });
     await app.listen(0, "127.0.0.1");
   });

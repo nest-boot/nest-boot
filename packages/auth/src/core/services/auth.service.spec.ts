@@ -251,7 +251,7 @@ describe("current user identity", () => {
         password: "password",
         name: "New user",
       };
-      await RequestContext.run(context, async () => {
+      await RequestContext.run(async () => {
         authMiddleware.authenticateSession.mockRejectedValueOnce(
           new Error("Rejected session"),
         );
@@ -275,7 +275,7 @@ describe("current user identity", () => {
             : service.signInSocialEntity({ provider: "github" }));
         expect(appendHeader).toHaveBeenCalledOnce();
         expect(authMiddleware.authenticateSession).toHaveBeenCalledTimes(2);
-      });
+      }, context);
     },
   );
   it.each(["signOut", "updateCurrentUser", "changeCurrentUserEmail"] as const)(
@@ -424,25 +424,28 @@ describe("current user identity", () => {
       );
       return Promise.resolve();
     });
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      RequestContext.set(User, administrator);
-      await expect(service.impersonateUser(target.id)).resolves.toBe(target);
-      expect(userService.impersonateUser).toHaveBeenCalledWith(
-        administrator,
-        target.id,
-      );
-      await expect(service.stopImpersonating()).resolves.toBe(administrator);
-      expect(userService.stopImpersonating).toHaveBeenCalledWith(session);
-      expect(RequestContext.get(User)).toBe(administrator);
-      expect(sessionService.setSessionCookie).toHaveBeenNthCalledWith(
-        1,
-        session.token,
-      );
-      expect(sessionService.setSessionCookie).toHaveBeenNthCalledWith(
-        2,
-        restored.token,
-      );
-    });
+    await RequestContext.run(
+      async () => {
+        RequestContext.set(User, administrator);
+        await expect(service.impersonateUser(target.id)).resolves.toBe(target);
+        expect(userService.impersonateUser).toHaveBeenCalledWith(
+          administrator,
+          target.id,
+        );
+        await expect(service.stopImpersonating()).resolves.toBe(administrator);
+        expect(userService.stopImpersonating).toHaveBeenCalledWith(session);
+        expect(RequestContext.get(User)).toBe(administrator);
+        expect(sessionService.setSessionCookie).toHaveBeenNthCalledWith(
+          1,
+          session.token,
+        );
+        expect(sessionService.setSessionCookie).toHaveBeenNthCalledWith(
+          2,
+          restored.token,
+        );
+      },
+      { type: "test" },
+    );
   });
 
   it("does not adopt a session when stopping impersonation yields none", async () => {
@@ -453,10 +456,13 @@ describe("current user identity", () => {
     );
     expect(userService.stopImpersonating).not.toHaveBeenCalled();
     userService.stopImpersonating.mockResolvedValue(null);
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      RequestContext.set(Session, new Session());
-      await expect(service.stopImpersonating()).resolves.toBeNull();
-    });
+    await RequestContext.run(
+      async () => {
+        RequestContext.set(Session, new Session());
+        await expect(service.stopImpersonating()).resolves.toBeNull();
+      },
+      { type: "test" },
+    );
     expect(authMiddleware.authenticateSession).not.toHaveBeenCalled();
     expect(sessionService.setSessionCookie).not.toHaveBeenCalled();
   });
@@ -471,18 +477,21 @@ describe("current user identity", () => {
       token: null,
       user: { id: user.id },
     } as never);
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      await expect(
-        service.signUpPayload({
-          email: "new@example.com",
-          name: "New",
-          password: "password",
-        }),
-      ).resolves.toEqual({ id: user.id, token: null });
-      expect(() => service.getCurrentUser()).toThrow(
-        "A user identity is required",
-      );
-    });
+    await RequestContext.run(
+      async () => {
+        await expect(
+          service.signUpPayload({
+            email: "new@example.com",
+            name: "New",
+            password: "password",
+          }),
+        ).resolves.toEqual({ id: user.id, token: null });
+        expect(() => service.getCurrentUser()).toThrow(
+          "A user identity is required",
+        );
+      },
+      { type: "test" },
+    );
     expect(em.findOneOrFail).not.toHaveBeenCalled();
     expect(authMiddleware.resolveRegisteredUser).not.toHaveBeenCalled();
     expect(authMiddleware.authenticateSession).not.toHaveBeenCalled();
@@ -547,14 +556,17 @@ describe("current user identity", () => {
     expect(() => service.getCurrentUser()).toThrow(
       "A user identity is required",
     );
-    await RequestContext.run(new RequestContext({ type: "test" }), () => {
-      expect(() => service.getCurrentUser()).toThrow(
-        "A user identity is required",
-      );
-      const user = Object.assign(new User(), { id: "user-1" });
-      RequestContext.set(User, user);
-      expect(service.getCurrentUser()).toBe(user);
-    });
+    await RequestContext.run(
+      () => {
+        expect(() => service.getCurrentUser()).toThrow(
+          "A user identity is required",
+        );
+        const user = Object.assign(new User(), { id: "user-1" });
+        RequestContext.set(User, user);
+        expect(service.getCurrentUser()).toBe(user);
+      },
+      { type: "test" },
+    );
   });
 });
 
@@ -571,7 +583,7 @@ async function withResponse<T>(callback: () => Promise<T>) {
 
   return {
     appendHeader,
-    result: await RequestContext.run(context, callback),
+    result: await RequestContext.run(callback, context),
   };
 }
 

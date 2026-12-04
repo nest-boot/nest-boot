@@ -13,7 +13,6 @@ describe("headers", () => {
     };
 
     await RequestContext.run(
-      new RequestContext({ type: "http" }),
       (context) => {
         context.set(REQUEST, request);
 
@@ -25,6 +24,7 @@ describe("headers", () => {
         expect(result.get("cookie")).toBe("session=value");
         expect(result.get("x-forwarded-for")).toBe("127.0.0.1, 127.0.0.2");
       },
+      { type: "http" },
     );
   });
 
@@ -35,20 +35,26 @@ describe("headers", () => {
   });
 
   it("fails when an HTTP context has no request", async () => {
-    await RequestContext.run(new RequestContext({ type: "http" }), () => {
-      expect(() => headers()).toThrow(
-        "headers() is only available within an HTTP request context",
-      );
-    });
+    await RequestContext.run(
+      () => {
+        expect(() => headers()).toThrow(
+          "headers() is only available within an HTTP request context",
+        );
+      },
+      { type: "http" },
+    );
   });
 
   it("fails when a non-HTTP context contains a request token", async () => {
-    await RequestContext.run(new RequestContext({ type: "job" }), (context) => {
-      context.set(REQUEST, { headers: {} });
+    await RequestContext.run(
+      (context) => {
+        context.set(REQUEST, { headers: {} });
 
-      expect(() => headers()).toThrow(
-        "headers() is only available within an HTTP request context",
-      );
-    });
+        expect(() => headers()).toThrow(
+          "headers() is only available within an HTTP request context",
+        );
+      },
+      { type: "job" },
+    );
   });
 });

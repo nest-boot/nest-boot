@@ -133,10 +133,13 @@ HTTP 和 GraphQL 请求会自动获得 `RequestContext`。对于队列、定时�
 ```typescript
 import { RequestContext } from "@nest-boot/request-context";
 
-await RequestContext.run(new RequestContext({ type: "job" }), async () => {
-  const directory = await temporaryDirectoryService.create("import");
-  await processImport(directory);
-});
+await RequestContext.run(
+  async () => {
+    const directory = await temporaryDirectoryService.create("import");
+    await processImport(directory);
+  },
+  { type: "job" },
+);
 ```
 
 目录在被等待的回调执行期间保持可用，并在 `RequestContext.run()` 完成时删除。

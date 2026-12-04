@@ -7,7 +7,6 @@ import {
   RESPONSE as CTX_RESPONSE_TOKEN,
 } from "./request-context.constants.js";
 import { RequestContext } from "./request-context.js";
-import { createNestDependencyResolver } from "./utils/create-nest-dependency-resolver.util.js";
 
 /**
  * Express middleware that creates and manages request context for HTTP requests.
@@ -49,17 +48,15 @@ export class RequestContextMiddleware implements NestMiddleware {
     }
 
     const ctx = new RequestContext({
-      dependencyResolver: this.moduleRef
-        ? createNestDependencyResolver(this.moduleRef)
-        : undefined,
       id: req.get("x-request-id"),
+      moduleRef: this.moduleRef,
       type: "http",
     });
 
     ctx.set<Request>(CTX_REQUEST_TOKEN, req);
     ctx.set<Response>(CTX_RESPONSE_TOKEN, res);
 
-    await RequestContext.run(ctx, () => {
+    await RequestContext.run(() => {
       return new Promise<void>((resolve) => {
         const onResponseComplete = () => {
           res.removeListener("close", onResponseComplete);
@@ -74,6 +71,6 @@ export class RequestContextMiddleware implements NestMiddleware {
 
         next();
       });
-    });
+    }, ctx);
   }
 }

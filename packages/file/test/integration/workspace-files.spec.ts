@@ -59,68 +59,71 @@ it("checks conditional create permissions against the inspected file before rese
     const prepare = vi
       .spyOn(storage, "prepareUpload")
       .mockResolvedValue(upload);
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      RequestContext.set(User, new User());
-      RequestContext.set(
-        AuthAbility,
-        new AuthAbility([
-          {
-            action: "create",
-            subject: File,
-            conditions: { mimeType: "image/png" },
-          },
-        ]),
-      );
-      const input = { originalSource: "https://example.com/notes.txt" };
-      await expect(service.importFile(input)).rejects.toThrow(
-        "An authenticated workspace is required",
-      );
-      authWorkspace.mockReturnValue(workspace);
+    await RequestContext.run(
+      async () => {
+        RequestContext.set(User, new User());
+        RequestContext.set(
+          AuthAbility,
+          new AuthAbility([
+            {
+              action: "create",
+              subject: File,
+              conditions: { mimeType: "image/png" },
+            },
+          ]),
+        );
+        const input = { originalSource: "https://example.com/notes.txt" };
+        await expect(service.importFile(input)).rejects.toThrow(
+          "An authenticated workspace is required",
+        );
+        authWorkspace.mockReturnValue(workspace);
 
-      await expect(service.importFile(input)).rejects.toThrow("not allowed");
-      await expect(
-        service.importFile(input, { background: true }),
-      ).rejects.toThrow("not allowed");
-      expect(queue.enqueue).not.toHaveBeenCalled();
-      expect(copy).not.toHaveBeenCalled();
-      expect(await em.count(File, {}, { filters: false })).toBe(0);
-      RequestContext.set(
-        AuthAbility,
-        new AuthAbility([
-          {
-            action: "create",
-            subject: File,
-            conditions: { mimeType: "text/plain", status: FileStatus.READY },
-          },
-        ]),
-      );
-      const inlineId = new File().id;
-      const inlineKey = `files/2026/12/01/${inlineId}.txt`;
-      prepare.mockResolvedValueOnce({
-        ...upload,
-        id: inlineId,
-        key: inlineKey,
-      });
-      await expect(service.importFile(input)).resolves.toMatchObject({
-        status: FileStatus.READY,
-        storageKey: inlineKey,
-        workspace: { id: workspace.id },
-      });
-      expect(copy).toHaveBeenCalledOnce();
-      expect(queue.enqueue).not.toHaveBeenCalled();
-      copy.mockClear();
-      const file = await service.importFile(input, {
-        background: true,
-      });
-      expect(file.status).toBe(FileStatus.PENDING);
-      expect(copy).not.toHaveBeenCalled();
-      expect(queue.enqueue).toHaveBeenCalledWith(file.id);
-      await imports.processImport(em.fork(), file.id, true);
-      expect((await em.fork().findOneOrFail(File, file.id)).status).toBe(
-        FileStatus.READY,
-      );
-      expect(copy).toHaveBeenCalledOnce();
-    });
+        await expect(service.importFile(input)).rejects.toThrow("not allowed");
+        await expect(
+          service.importFile(input, { background: true }),
+        ).rejects.toThrow("not allowed");
+        expect(queue.enqueue).not.toHaveBeenCalled();
+        expect(copy).not.toHaveBeenCalled();
+        expect(await em.count(File, {}, { filters: false })).toBe(0);
+        RequestContext.set(
+          AuthAbility,
+          new AuthAbility([
+            {
+              action: "create",
+              subject: File,
+              conditions: { mimeType: "text/plain", status: FileStatus.READY },
+            },
+          ]),
+        );
+        const inlineId = new File().id;
+        const inlineKey = `files/2026/12/01/${inlineId}.txt`;
+        prepare.mockResolvedValueOnce({
+          ...upload,
+          id: inlineId,
+          key: inlineKey,
+        });
+        await expect(service.importFile(input)).resolves.toMatchObject({
+          status: FileStatus.READY,
+          storageKey: inlineKey,
+          workspace: { id: workspace.id },
+        });
+        expect(copy).toHaveBeenCalledOnce();
+        expect(queue.enqueue).not.toHaveBeenCalled();
+        copy.mockClear();
+        const file = await service.importFile(input, {
+          background: true,
+        });
+        expect(file.status).toBe(FileStatus.PENDING);
+        expect(copy).not.toHaveBeenCalled();
+        expect(queue.enqueue).toHaveBeenCalledWith(file.id);
+        await imports.processImport(em.fork(), file.id, true);
+        expect((await em.fork().findOneOrFail(File, file.id)).status).toBe(
+          FileStatus.READY,
+        );
+        expect(copy).toHaveBeenCalledOnce();
+      },
+      { type: "test" },
+    );
   } finally {
     await orm.close();
   }
@@ -177,115 +180,118 @@ it("isolates file queries, edits and signed links across workspaces until retent
       new AuthContext(requestEm, {}),
     );
     const resolver = new FileResolver(files);
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      const user = new User();
-      RequestContext.set(User, user);
-      const manageFiles = new AuthAbility([
-        { action: "manage", subject: File },
-      ]);
-      RequestContext.set(AuthAbility, manageFiles);
-      const args = { first: 5, used: false };
-      // A caller with an ability must never read through the privileged base connection.
-      await expect(files.getFile(file)).rejects.toThrow("Unauthorized");
-      selectWorkspace("");
-      expect((await resolver.files(args)).edges).toEqual([]);
-      expect(await files.getFile(file)).toBeNull();
-      selectWorkspace(workspace.id);
-      expect(
-        (await resolver.files(args)).edges.map(({ node }) => node.id),
-      ).toEqual([file.id]);
-      expect((await files.getFile(file))?.id).toBe(file.id);
-      selectWorkspace(other.id);
-      expect((await resolver.files(args)).edges).toEqual([]);
-      expect(
-        (await files.listFiles(args, { workspace: workspace.id })).edges,
-      ).toEqual([]);
-      expect(await resolver.url(file)).toBeNull();
-      expect(sign).not.toHaveBeenCalled();
-      expect(await files.getFile(file.id)).toBeNull();
-      expect(await files.getFile(file)).toBeNull();
-      for (const target of [file.id, file]) {
+    await RequestContext.run(
+      async () => {
+        const user = new User();
+        RequestContext.set(User, user);
+        const manageFiles = new AuthAbility([
+          { action: "manage", subject: File },
+        ]);
+        RequestContext.set(AuthAbility, manageFiles);
+        const args = { first: 5, used: false };
+        // A caller with an ability must never read through the privileged base connection.
+        await expect(files.getFile(file)).rejects.toThrow("Unauthorized");
+        selectWorkspace("");
+        expect((await resolver.files(args)).edges).toEqual([]);
+        expect(await files.getFile(file)).toBeNull();
+        selectWorkspace(workspace.id);
+        expect(
+          (await resolver.files(args)).edges.map(({ node }) => node.id),
+        ).toEqual([file.id]);
+        expect((await files.getFile(file))?.id).toBe(file.id);
+        selectWorkspace(other.id);
+        expect((await resolver.files(args)).edges).toEqual([]);
+        expect(
+          (await files.listFiles(args, { workspace: workspace.id })).edges,
+        ).toEqual([]);
+        expect(await resolver.url(file)).toBeNull();
+        expect(sign).not.toHaveBeenCalled();
+        expect(await files.getFile(file.id)).toBeNull();
+        expect(await files.getFile(file)).toBeNull();
+        for (const target of [file.id, file]) {
+          await expect(
+            files.updateFile(target, { filename: "new.png" }),
+          ).rejects.toThrow("File not found");
+          await expect(files.deleteFile(target)).rejects.toThrow(
+            "File not found",
+          );
+        }
+        selectWorkspace(workspace.id);
+        const detached = await em.fork().findOneOrFail(File, file.id);
+        detached.filename = "permitted.png";
+        detached.storageKey = "wrong-key";
+        RequestContext.set(
+          AuthAbility,
+          new AuthAbility([
+            {
+              action: "manage",
+              subject: File,
+              conditions: { filename: detached.filename },
+            },
+          ]),
+        );
         await expect(
-          files.updateFile(target, { filename: "new.png" }),
-        ).rejects.toThrow("File not found");
-        await expect(files.deleteFile(target)).rejects.toThrow(
+          files.updateFile(detached, { alt: "hidden" }),
+        ).rejects.toThrow("not allowed");
+        await expect(files.deleteFile(detached)).rejects.toThrow("not allowed");
+        RequestContext.set(AuthAbility, manageFiles);
+        expect((await files.getFile(file))?.id).toBe(file.id);
+        expect((await resolver.file(file.id))?.id).toBe(file.id);
+        const edits = {
+          filename: "new.png",
+          alt: "Preview",
+          storageKey: "other.png",
+          workspace: other,
+          status: FileStatus.DELETING,
+          size: 0,
+        };
+        await files.updateFile(file, edits);
+        const updated = await em.fork().findOneOrFail(File, file.id);
+        expect(updated).toMatchObject({
+          filename: "new.png",
+          alt: "Preview",
+          storageKey: "files/image.png",
+          status: FileStatus.READY,
+          size: 10,
+        });
+        expect(updated.workspace?.id).toBe(workspace.id);
+        await resolver.updateFile(file.id, { alt: null });
+        expect(await em.fork().findOneOrFail(File, file.id)).toMatchObject({
+          filename: "new.png",
+          alt: null,
+        });
+        expect(await resolver.createdBy(file, workspace, null)).toBeNull();
+        expect(await resolver.lastModifiedBy(file, workspace, null)).toBeNull();
+        expect(await resolver.url(detached)).toBe(`/signed#file=${file.id}`);
+        expect(sign).toHaveBeenCalledWith(file.storageKey, {
+          mimeType: "image/png",
+          subject: `user:${user.id}`,
+        });
+        const where = { id: { $in: [file.id] } };
+        expect(
+          (await files.listFiles(args, { id: { $in: [] } })).edges,
+        ).toEqual([]);
+        expect(
+          (await files.listFiles(args, where)).edges.map(({ node }) => node.id),
+        ).toEqual([file.id]);
+        expect(await files.deleteFile(file)).toBe(file.id);
+        await expect(resolver.deleteFile(file.id)).rejects.toThrow(
           "File not found",
         );
-      }
-      selectWorkspace(workspace.id);
-      const detached = await em.fork().findOneOrFail(File, file.id);
-      detached.filename = "permitted.png";
-      detached.storageKey = "wrong-key";
-      RequestContext.set(
-        AuthAbility,
-        new AuthAbility([
-          {
-            action: "manage",
-            subject: File,
-            conditions: { filename: detached.filename },
-          },
-        ]),
-      );
-      await expect(
-        files.updateFile(detached, { alt: "hidden" }),
-      ).rejects.toThrow("not allowed");
-      await expect(files.deleteFile(detached)).rejects.toThrow("not allowed");
-      RequestContext.set(AuthAbility, manageFiles);
-      expect((await files.getFile(file))?.id).toBe(file.id);
-      expect((await resolver.file(file.id))?.id).toBe(file.id);
-      const edits = {
-        filename: "new.png",
-        alt: "Preview",
-        storageKey: "other.png",
-        workspace: other,
-        status: FileStatus.DELETING,
-        size: 0,
-      };
-      await files.updateFile(file, edits);
-      const updated = await em.fork().findOneOrFail(File, file.id);
-      expect(updated).toMatchObject({
-        filename: "new.png",
-        alt: "Preview",
-        storageKey: "files/image.png",
-        status: FileStatus.READY,
-        size: 10,
-      });
-      expect(updated.workspace?.id).toBe(workspace.id);
-      await resolver.updateFile(file.id, { alt: null });
-      expect(await em.fork().findOneOrFail(File, file.id)).toMatchObject({
-        filename: "new.png",
-        alt: null,
-      });
-      expect(await resolver.createdBy(file, workspace, null)).toBeNull();
-      expect(await resolver.lastModifiedBy(file, workspace, null)).toBeNull();
-      expect(await resolver.url(detached)).toBe(`/signed#file=${file.id}`);
-      expect(sign).toHaveBeenCalledWith(file.storageKey, {
-        mimeType: "image/png",
-        subject: `user:${user.id}`,
-      });
-      const where = { id: { $in: [file.id] } };
-      expect((await files.listFiles(args, { id: { $in: [] } })).edges).toEqual(
-        [],
-      );
-      expect(
-        (await files.listFiles(args, where)).edges.map(({ node }) => node.id),
-      ).toEqual([file.id]);
-      expect(await files.deleteFile(file)).toBe(file.id);
-      await expect(resolver.deleteFile(file.id)).rejects.toThrow(
-        "File not found",
-      );
-      await expect(files.updateFile(file, { alt: "stale" })).rejects.toThrow(
-        "File not found",
-      );
-      expect(await resolver.url(file)).toBeNull();
-      expect(sign).toHaveBeenCalledOnce();
-      expect(await resolver.file(file.id)).toBeNull();
-      expect(await files.getFile(file)).toBeNull();
-      expect(remove).not.toHaveBeenCalled();
-      await new FileRetentionScheduler(imports, em).purgeDeletedFiles();
-      expect(remove).toHaveBeenCalledExactlyOnceWith(file.storageKey);
-      expect(await em.count(File, {}, { filters: false })).toBe(0);
-    });
+        await expect(files.updateFile(file, { alt: "stale" })).rejects.toThrow(
+          "File not found",
+        );
+        expect(await resolver.url(file)).toBeNull();
+        expect(sign).toHaveBeenCalledOnce();
+        expect(await resolver.file(file.id)).toBeNull();
+        expect(await files.getFile(file)).toBeNull();
+        expect(remove).not.toHaveBeenCalled();
+        await new FileRetentionScheduler(imports, em).purgeDeletedFiles();
+        expect(remove).toHaveBeenCalledExactlyOnceWith(file.storageKey);
+        expect(await em.count(File, {}, { filters: false })).toBe(0);
+      },
+      { type: "test" },
+    );
   } finally {
     await orm.close();
   }

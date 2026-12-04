@@ -45,7 +45,7 @@ export async function runAuthQuery<T>(
         getCurrentApiKey(),
       );
     const authenticated = hasIdentity();
-    const { result, revoked } = await RequestContext.child(async () => ({
+    const { result, revoked } = await RequestContext.run(async () => ({
       result: await run(),
       revoked: authenticated && !hasIdentity(),
     })).catch((error: unknown) => {
@@ -64,8 +64,5 @@ export async function runAuthQuery<T>(
     }
     return result;
   }
-  return await RequestContext.run(
-    new RequestContext({ type: "auth-persistence" }),
-    run,
-  );
+  return await RequestContext.run(run, { type: "auth-persistence" });
 }

@@ -1,6 +1,6 @@
 import { DynamicModule, Logger, Type } from "@nestjs/common";
 import { clc } from "@nestjs/common/utils/cli-colors.util";
-import { NestFactory } from "@nestjs/core";
+import { ModuleRef, NestFactory } from "@nestjs/core";
 import { assignToObject } from "@nestjs/core/repl/assign-to-object.util";
 import { REPL_INITIALIZED_MESSAGE } from "@nestjs/core/repl/constants";
 import { ReplContext } from "@nestjs/core/repl/repl-context";
@@ -61,7 +61,6 @@ export async function repl(module: Type | DynamicModule): Promise<REPLServer> {
   Logger.log(REPL_INITIALIZED_MESSAGE);
 
   return await RequestContext.run(
-    new RequestContext({ type: "repl" }),
     async () => {
       const asyncResource = new AsyncResource("REPL");
 
@@ -94,6 +93,11 @@ export async function repl(module: Type | DynamicModule): Promise<REPLServer> {
       defineDefaultCommandsOnRepl(replServer);
 
       return replServer;
+    },
+    {
+      moduleRef: app.get(ModuleRef),
+      parent: null,
+      type: "repl",
     },
   );
 }

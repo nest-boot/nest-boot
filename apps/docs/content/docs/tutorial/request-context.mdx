@@ -240,14 +240,16 @@ application lifecycle category, not `ExecutionContext.getType()`:
 
 ## Child Contexts
 
-`child()` creates an isolated context inside the active one. The child keeps the
-same ID and type, reads values and application providers through its parent, and
-stores its own overrides without changing the parent.
+Calling `run(callback)` (or passing options without `parent: null`) inside an
+active context creates an isolated child context. The child inherits the
+parent's ID and type by default, can override `id` or `type` via options, reads
+values and application providers through its parent, and stores its own
+overrides without changing the parent.
 
 ```typescript
 RequestContext.set("tenant-id", "tenant-a");
 
-await RequestContext.child(async (childContext) => {
+await RequestContext.run(async (childContext) => {
   childContext.get<string>("tenant-id"); // tenant-a
 
   childContext.set("tenant-id", "tenant-b");
@@ -261,58 +263,48 @@ RequestContext.get<number>("attempt"); // undefined
 ```
 
 Within the callback, static calls such as `RequestContext.get()` and
-`RequestContext.set()` operate on the child. `child()` requires an active parent
-context and does not run registered context middleware again.
+`RequestContext.set()` operate on the child. When no parent context is active,
+`run()` requires a `type` option to create a root context (otherwise it throws).
+Child contexts do not run registered context middleware again.
+
+Pass `parent: null` (with a required `type`) to explicitly detach from the
+active context and start a fresh root context, or pass a specific
+`RequestContext` instance to `parent` to inherit from it directly.
 
 Use a child context for temporary overrides, transaction branches, retries, or
 other nested work that must not mutate the surrounding context.
 
 ## Contexts Outside HTTP
 
-### Running a Context Explicitly
-
-Create a `RequestContext` and pass it to `run()` for jobs, events, scripts, or
-tests. Registered context middleware runs before the callback.
+Call `run(callback, options)` for jobs, events, scripts, or tests. Registered
+context middleware runs before the callback for root contexts.
 
 ```typescript
 await RequestContext.run(
-  new RequestContext({ id: job.id, type: "job" }),
   async (context) => {
     context.set("job", job);
     await processJob();
   },
+  { id: job.id, type: "job" },
 );
 ```
 
-### Using the Decorator
-
-`CreateRequestContext` wraps a method in a context created from its instance and
-arguments.
+When values or aliases must be set before middleware runs, create a
+`RequestContext` instance first and pass it as the second argument:
 
 ```typescript
-import {
-  CreateRequestContext,
-  RequestContext,
-} from "@nest-boot/request-context";
-import { Injectable } from "@nestjs/common";
+const context = new RequestContext({ id: job.id, type: "job" });
+context.set("job", job);
 
-@Injectable()
-export class EventHandler {
-  @CreateRequestContext(
-    (_handler, event: DomainEvent) =>
-      new RequestContext({ id: event.id, type: "event" }),
-  )
-  async handle(event: DomainEvent): Promise<void> {
-    RequestContext.set("event", event);
-    await dispatchEvent(event);
-  }
-}
+await RequestContext.run(async () => {
+  await processJob();
+}, context);
 ```
 
 ## Context Middleware
 
-Context middleware initializes values or wraps every lifecycle created through
-`run()`, including the HTTP lifecycle. Register middleware once during
+Context middleware initializes values or wraps every root lifecycle created
+through `run()`, including the HTTP lifecycle. Register middleware once during
 application bootstrap.
 
 The optional third `dependencies` argument to `registerMiddleware()` lists
@@ -345,5 +337,5 @@ initialized values and therefore do not execute the middleware stack again.
 - Import `RequestContextModule` in `AppModule` to cover HTTP and GraphQL requests, and in any module that injects `RequestContextMiddleware`.
 - Prefer class or exported symbol tokens over ad hoc strings.
 - Populate request values early in middleware, guards, or authentication hooks.
-- Use `child()` for isolated nested work and `run()` for new entry points.
+- Use `RequestContext.run(callback)` for isolated nested work, `RequestContext.run(callback, { type })` for new entry points, and `parent: null` when detaching from an active context.
 - Treat `get()` as optional unless the lifecycle guarantees the token exists.

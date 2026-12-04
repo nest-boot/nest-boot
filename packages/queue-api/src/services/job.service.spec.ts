@@ -351,11 +351,13 @@ it.each(["id", "queue", "name", "status", "progress", "finishedAt"] as const)(
     const context = new RequestContext({ type: "http" });
     context.set(User, Object.assign(new User(), { id: "alice" }));
     await expect(
-      RequestContext.run(context, () =>
-        service.getUserJobConnection({
-          first: 10,
-          orderBy: { field, direction: OrderDirection.ASC },
-        }),
+      RequestContext.run(
+        () =>
+          service.getUserJobConnection({
+            first: 10,
+            orderBy: { field, direction: OrderDirection.ASC },
+          }),
+        context,
       ),
     ).rejects.toThrow("Jobs can only be ordered by CREATED_AT.");
   },

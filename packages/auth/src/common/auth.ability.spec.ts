@@ -34,10 +34,13 @@ describe("AuthAbility", () => {
   });
   it("uses one request-context token", async () => {
     const ability = new AuthAbility();
-    await RequestContext.run(new RequestContext({ type: "test" }), () => {
-      RequestContext.set(AuthAbility, ability);
-      expect(RequestContext.get(AuthAbility)).toBe(ability);
-    });
+    await RequestContext.run(
+      () => {
+        RequestContext.set(AuthAbility, ability);
+        expect(RequestContext.get(AuthAbility)).toBe(ability);
+      },
+      { type: "test" },
+    );
   });
 });
 

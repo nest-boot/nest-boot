@@ -40,10 +40,13 @@ describe("translation", () => {
       resources: { de: { translation: { greeting: "Hallo" } } },
     });
 
-    await RequestContext.run(new RequestContext({ type: "test" }), () => {
-      RequestContext.set(I18N, instance);
-      expect(translation("greeting", { lng: "de" })).toBe("Hallo");
-    });
+    await RequestContext.run(
+      () => {
+        RequestContext.set(I18N, instance);
+        expect(translation("greeting", { lng: "de" })).toBe("Hallo");
+      },
+      { type: "test" },
+    );
   });
 
   it("uses the global instance outside a request context", () => {
@@ -53,9 +56,12 @@ describe("translation", () => {
   });
 
   it("uses the global instance when the active context has no i18n instance", async () => {
-    await RequestContext.run(new RequestContext({ type: "test" }), () => {
-      expect(translation("greeting")).toBe("Hello");
-    });
+    await RequestContext.run(
+      () => {
+        expect(translation("greeting")).toBe("Hello");
+      },
+      { type: "test" },
+    );
   });
 
   it("exports t as an alias", () => {

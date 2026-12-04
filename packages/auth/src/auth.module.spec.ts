@@ -1097,7 +1097,6 @@ describe("AuthModule", () => {
       const hook =
         mockBetterAuth.mock.calls[0]?.[0].user.deleteUser.beforeDelete;
       await RequestContext.run(
-        new RequestContext({ type: "test" }),
         async () => {
           RequestContext.set(BaseUser, actor);
           const operation = hook(
@@ -1113,6 +1112,7 @@ describe("AuthModule", () => {
             state === "current" ? undefined : actor,
           );
         },
+        { type: "test" },
       );
     },
   );

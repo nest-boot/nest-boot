@@ -219,13 +219,16 @@ describe("cookies", () => {
   });
 
   it("fails when a non-HTTP context contains a request token", async () => {
-    await RequestContext.run(new RequestContext({ type: "job" }), (context) => {
-      context.set(REQUEST, { headers: {} });
+    await RequestContext.run(
+      (context) => {
+        context.set(REQUEST, { headers: {} });
 
-      expect(() => cookies()).toThrow(
-        "cookies() is only available within an HTTP request context",
-      );
-    });
+        expect(() => cookies()).toThrow(
+          "cookies() is only available within an HTTP request context",
+        );
+      },
+      { type: "job" },
+    );
   });
 
   it("fails to write without a response context", async () => {
@@ -312,11 +315,14 @@ async function runWithHttpContext(
   response: unknown,
   callback: () => void,
 ): Promise<void> {
-  await RequestContext.run(new RequestContext({ type: "http" }), (context) => {
-    context.set(REQUEST, request);
-    if (response !== undefined) {
-      context.set(RESPONSE, response);
-    }
-    callback();
-  });
+  await RequestContext.run(
+    (context) => {
+      context.set(REQUEST, request);
+      if (response !== undefined) {
+        context.set(RESPONSE, response);
+      }
+      callback();
+    },
+    { type: "http" },
+  );
 }

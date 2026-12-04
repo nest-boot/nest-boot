@@ -22,23 +22,29 @@ describe("TemporaryDirectoryModule", () => {
   it("uses the system temporary directory", async () => {
     await compile();
 
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      const root = requireRoot();
-      expect(dirname(root)).toBe(tmpdir());
-      expect(basename(root)).toMatch(/^nest-boot-.{6}$/);
-      await expect(stat(root)).resolves.toBeDefined();
-    });
+    await RequestContext.run(
+      async () => {
+        const root = requireRoot();
+        expect(dirname(root)).toBe(tmpdir());
+        expect(basename(root)).toMatch(/^nest-boot-.{6}$/);
+        await expect(stat(root)).resolves.toBeDefined();
+      },
+      { type: "test" },
+    );
   });
 
   it("removes the request root after successful completion", async () => {
     await compile();
     let root = "";
 
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      root = requireRoot();
-      await mkdir(join(root, "content"));
-      await expect(stat(root)).resolves.toBeDefined();
-    });
+    await RequestContext.run(
+      async () => {
+        root = requireRoot();
+        await mkdir(join(root, "content"));
+        await expect(stat(root)).resolves.toBeDefined();
+      },
+      { type: "test" },
+    );
 
     await expect(stat(root)).rejects.toMatchObject({ code: "ENOENT" });
   });
@@ -49,10 +55,13 @@ describe("TemporaryDirectoryModule", () => {
     let root = "";
 
     await expect(
-      RequestContext.run(new RequestContext({ type: "test" }), () => {
-        root = requireRoot();
-        throw expected;
-      }),
+      RequestContext.run(
+        () => {
+          root = requireRoot();
+          throw expected;
+        },
+        { type: "test" },
+      ),
     ).rejects.toBe(expected);
 
     await expect(stat(root)).rejects.toMatchObject({ code: "ENOENT" });

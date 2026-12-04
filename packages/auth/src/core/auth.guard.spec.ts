@@ -78,12 +78,15 @@ describe("AuthGuard", () => {
         key === CAN_METADATA ? [{ action: "read", subjectCallback }] : [],
       ),
     );
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      await expect(guard.canActivate(createContext())).rejects.toThrow(
-        ForbiddenException,
-      );
-      expect(subjectCallback).not.toHaveBeenCalled();
-    });
+    await RequestContext.run(
+      async () => {
+        await expect(guard.canActivate(createContext())).rejects.toThrow(
+          ForbiddenException,
+        );
+        expect(subjectCallback).not.toHaveBeenCalled();
+      },
+      { type: "test" },
+    );
   });
   it("uses the shared ability check for decorator decisions", async () => {
     const { guard, access } = await createGuard(
@@ -97,16 +100,21 @@ describe("AuthGuard", () => {
       ),
     );
     const check = vi.spyOn(access, "can").mockReturnValue(false);
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      RequestContext.set(
-        BaseUser,
-        Object.assign(new BaseUser(), { roles: ["admin"] }),
-      );
-      RequestContext.set(BaseSession, new BaseSession());
-      await expect(guard.canActivate(createContext())).resolves.toBe(false);
-      expect(RequestContext.get(AuthAbility)?.can("read", BaseUser)).toBe(true);
-      expect(check).toHaveBeenCalledWith("read", BaseUser);
-    });
+    await RequestContext.run(
+      async () => {
+        RequestContext.set(
+          BaseUser,
+          Object.assign(new BaseUser(), { roles: ["admin"] }),
+        );
+        RequestContext.set(BaseSession, new BaseSession());
+        await expect(guard.canActivate(createContext())).resolves.toBe(false);
+        expect(RequestContext.get(AuthAbility)?.can("read", BaseUser)).toBe(
+          true,
+        );
+        expect(check).toHaveBeenCalledWith("read", BaseUser);
+      },
+      { type: "test" },
+    );
   });
   it("replaces cached grants after an identity switch and clears departed workspace grants", async () => {
     const { guard } = await createGuard(
@@ -133,45 +141,48 @@ describe("AuthGuard", () => {
       permissions: ["user:read"],
     });
     const workspace = Object.assign(new Workspace(), { id: "workspace" });
-    await RequestContext.run(new RequestContext({ type: "http" }), async () => {
-      RequestContext.set(BaseSession, new BaseSession());
-      RequestContext.set(BaseUser, original);
-      RequestContext.set(SELECTED_WORKSPACE, workspace);
-      RequestContext.set(
-        WorkspaceMember,
-        Object.assign(new WorkspaceMember(), {
-          workspace,
-          user: original,
-          permissions: ["workspace:update"],
-        }),
-      );
-      await expect(guard.canActivate(createContext())).resolves.toBe(true);
-      const originalAbility = RequestContext.get(AuthAbility);
-      expect(originalAbility?.can("read", original)).toBe(true);
-      expect(RequestContext.get(AuthAbility)?.can("update", workspace)).toBe(
-        true,
-      );
-      RequestContext.set(BaseUser, replacement);
-      RequestContext.delete(WorkspaceMember);
-      RequestContext.delete(SELECTED_WORKSPACE);
-      guard.refreshAbility();
-      const refreshed = RequestContext.get(AuthAbility);
-      expect(refreshed).not.toBe(originalAbility);
-      expect(refreshed?.can("read", replacement)).toBe(true);
-      expect(refreshed?.can("read", original)).toBe(false);
-      expect(RequestContext.get(AuthAbility)?.can("update", Workspace)).toBe(
-        false,
-      );
-      await expect(guard.canActivate(createContext())).resolves.toBe(true);
-      expect(RequestContext.get(AuthAbility)?.can("update", Workspace)).toBe(
-        false,
-      );
-      RequestContext.delete(BaseUser);
-      guard.refreshAbility();
-      expect(RequestContext.get(AuthAbility)?.can("update", Workspace)).toBe(
-        false,
-      );
-    });
+    await RequestContext.run(
+      async () => {
+        RequestContext.set(BaseSession, new BaseSession());
+        RequestContext.set(BaseUser, original);
+        RequestContext.set(SELECTED_WORKSPACE, workspace);
+        RequestContext.set(
+          WorkspaceMember,
+          Object.assign(new WorkspaceMember(), {
+            workspace,
+            user: original,
+            permissions: ["workspace:update"],
+          }),
+        );
+        await expect(guard.canActivate(createContext())).resolves.toBe(true);
+        const originalAbility = RequestContext.get(AuthAbility);
+        expect(originalAbility?.can("read", original)).toBe(true);
+        expect(RequestContext.get(AuthAbility)?.can("update", workspace)).toBe(
+          true,
+        );
+        RequestContext.set(BaseUser, replacement);
+        RequestContext.delete(WorkspaceMember);
+        RequestContext.delete(SELECTED_WORKSPACE);
+        guard.refreshAbility();
+        const refreshed = RequestContext.get(AuthAbility);
+        expect(refreshed).not.toBe(originalAbility);
+        expect(refreshed?.can("read", replacement)).toBe(true);
+        expect(refreshed?.can("read", original)).toBe(false);
+        expect(RequestContext.get(AuthAbility)?.can("update", Workspace)).toBe(
+          false,
+        );
+        await expect(guard.canActivate(createContext())).resolves.toBe(true);
+        expect(RequestContext.get(AuthAbility)?.can("update", Workspace)).toBe(
+          false,
+        );
+        RequestContext.delete(BaseUser);
+        guard.refreshAbility();
+        expect(RequestContext.get(AuthAbility)?.can("update", Workspace)).toBe(
+          false,
+        );
+      },
+      { type: "http" },
+    );
   });
   afterEach(() => {
     vi.restoreAllMocks();
@@ -231,13 +242,16 @@ describe("AuthGuard", () => {
       AuthGuard,
       vi.fn(() => false),
     );
-    await RequestContext.run(new RequestContext({ type: "http" }), async () => {
-      await expect(guard.canActivate(createContext())).rejects.toBeInstanceOf(
-        UnauthorizedException,
-      );
-      RequestContext.set(BaseSession, new BaseSession());
-      await expect(guard.canActivate(createContext())).resolves.toBe(true);
-    });
+    await RequestContext.run(
+      async () => {
+        await expect(guard.canActivate(createContext())).rejects.toBeInstanceOf(
+          UnauthorizedException,
+        );
+        RequestContext.set(BaseSession, new BaseSession());
+        await expect(guard.canActivate(createContext())).resolves.toBe(true);
+      },
+      { type: "http" },
+    );
   });
   it.each([UserApiKey, WorkspaceApiKey])(
     "accepts an API key without a session (%s)",
@@ -247,11 +261,11 @@ describe("AuthGuard", () => {
         vi.fn(() => false),
       );
       await RequestContext.run(
-        new RequestContext({ type: "http" }),
         async () => {
           RequestContext.set<ApiKeyObject | null>(ApiKey, new Key());
           await expect(guard.canActivate(createContext())).resolves.toBe(true);
         },
+        { type: "http" },
       );
     },
   );
@@ -261,12 +275,15 @@ describe("AuthGuard", () => {
       vi.fn(() => false),
     );
     const error = new Error("Identity lookup failed");
-    await RequestContext.run(new RequestContext({ type: "http" }), async () => {
-      vi.spyOn(RequestContext, "get").mockImplementation(() => {
-        throw error;
-      });
-      await expect(guard.canActivate(createContext())).rejects.toBe(error);
-    });
+    await RequestContext.run(
+      async () => {
+        vi.spyOn(RequestContext, "get").mockImplementation(() => {
+          throw error;
+        });
+        await expect(guard.canActivate(createContext())).rejects.toBe(error);
+      },
+      { type: "http" },
+    );
   });
   it("does not build an ability for unauthenticated protected routes", async () => {
     class Subject {}
@@ -285,11 +302,14 @@ describe("AuthGuard", () => {
       ),
       { workspace: { enabled: true }, buildAbility },
     );
-    await RequestContext.run(new RequestContext({ type: "http" }), async () => {
-      await expect(guard.canActivate(createContext())).rejects.toBeInstanceOf(
-        UnauthorizedException,
-      );
-    });
+    await RequestContext.run(
+      async () => {
+        await expect(guard.canActivate(createContext())).rejects.toBeInstanceOf(
+          UnauthorizedException,
+        );
+      },
+      { type: "http" },
+    );
     expect(buildAbility).not.toHaveBeenCalled();
   });
   it("checks Can metadata on public routes without requiring a session", async () => {
@@ -321,13 +341,16 @@ describe("AuthGuard", () => {
         user: { permissions: ["subject:read"] },
       },
     );
-    await RequestContext.run(new RequestContext({ type: "http" }), async () => {
-      RequestContext.set(
-        BaseUser,
-        Object.assign(new BaseUser(), { permissions: ["subject:read"] }),
-      );
-      await expect(guard.canActivate(createContext())).resolves.toBe(true);
-    });
+    await RequestContext.run(
+      async () => {
+        RequestContext.set(
+          BaseUser,
+          Object.assign(new BaseUser(), { permissions: ["subject:read"] }),
+        );
+        await expect(guard.canActivate(createContext())).resolves.toBe(true);
+      },
+      { type: "http" },
+    );
     expect(buildAbility).toHaveBeenCalledOnce();
   });
   it("requires class-level and handler-level permissions together", async () => {
@@ -365,14 +388,17 @@ describe("AuthGuard", () => {
       getAllAndMerge,
     );
     const context = createContext();
-    await RequestContext.run(new RequestContext({ type: "http" }), async () => {
-      RequestContext.set(BaseSession, new BaseSession());
-      RequestContext.set(
-        BaseUser,
-        Object.assign(new BaseUser(), { permissions: ["subject:read"] }),
-      );
-      await expect(guard.canActivate(context)).resolves.toBe(false);
-    });
+    await RequestContext.run(
+      async () => {
+        RequestContext.set(BaseSession, new BaseSession());
+        RequestContext.set(
+          BaseUser,
+          Object.assign(new BaseUser(), { permissions: ["subject:read"] }),
+        );
+        await expect(guard.canActivate(context)).resolves.toBe(false);
+      },
+      { type: "http" },
+    );
     expect(getAllAndMerge).toHaveBeenCalledWith(CAN_METADATA, [
       context.getHandler(),
       context.getClass(),
@@ -408,16 +434,19 @@ describe("AuthGuard", () => {
       ),
     );
     const resolveSpy = vi.spyOn(moduleRef, "resolve");
-    await RequestContext.run(new RequestContext({ type: "http" }), async () => {
-      RequestContext.set(BaseSession, new BaseSession());
-      RequestContext.set(
-        BaseUser,
-        Object.assign(new BaseUser(), {
-          permissions: ["report:read", "task:manage"],
-        }),
-      );
-      await expect(guard.canActivate(createContext())).resolves.toBe(true);
-    });
+    await RequestContext.run(
+      async () => {
+        RequestContext.set(BaseSession, new BaseSession());
+        RequestContext.set(
+          BaseUser,
+          Object.assign(new BaseUser(), {
+            permissions: ["report:read", "task:manage"],
+          }),
+        );
+        await expect(guard.canActivate(createContext())).resolves.toBe(true);
+      },
+      { type: "http" },
+    );
     expect(resolveSpy).not.toHaveBeenCalled();
   });
 
@@ -441,11 +470,14 @@ describe("AuthGuard", () => {
         key === CAN_METADATA ? [{ action: "read", subject: Report }] : [],
       ),
     );
-    await RequestContext.run(new RequestContext({ type: "http" }), async () => {
-      RequestContext.set(BaseSession, new BaseSession());
-      RequestContext.set(BaseUser, new BaseUser());
-      await expect(guard.canActivate(createContext())).resolves.toBe(false);
-    });
+    await RequestContext.run(
+      async () => {
+        RequestContext.set(BaseSession, new BaseSession());
+        RequestContext.set(BaseUser, new BaseUser());
+        await expect(guard.canActivate(createContext())).resolves.toBe(false);
+      },
+      { type: "http" },
+    );
   });
 });
 
@@ -557,12 +589,12 @@ describe("permission checks", () => {
       const workspace = Object.assign(new BaseWorkspace(), {
         id: "workspace-1",
       });
-      await RequestContext.run(createAuthRequestContext("http"), async () => {
+      await RequestContext.run(async () => {
         RequestContext.set(BaseUser, user);
         RequestContext.set(SELECTED_WORKSPACE, workspace);
         RequestContext.set(BaseWorkspaceMember, createRequestWorkspaceMember());
         await expect(guard.canActivate(createContext())).resolves.toBe(true);
-      });
+      }, createAuthRequestContext("http"));
       expect(configureUserRules).toHaveBeenCalledWith(
         expect.anything(),
         ["workspace:create"],
@@ -584,10 +616,10 @@ describe("permission checks", () => {
         action: "read",
         subjectCallback: () => Subject,
       });
-      await RequestContext.run(createAuthRequestContext("http"), async () => {
+      await RequestContext.run(async () => {
         await expect(guard.canActivate(createContext())).resolves.toBe(false);
         await expect(guard.canActivate(createContext())).resolves.toBe(false);
-      });
+      }, createAuthRequestContext("http"));
       expect(buildAbility).not.toHaveBeenCalled();
     });
     it("builds, caches, and checks ability against configured permission metadata", async () => {
@@ -606,12 +638,12 @@ describe("permission checks", () => {
       const user = Object.assign(new BaseUser(), {
         permissions: ["subject:publish"],
       });
-      await RequestContext.run(createAuthRequestContext("http"), async () => {
+      await RequestContext.run(async () => {
         RequestContext.set(BaseUser, user);
         await expect(guard.canActivate(context)).resolves.toBe(true);
         expect(RequestContext.get(AuthAbility)).toBe(ability);
         expect(can("publish", Subject)).toBe(true);
-      });
+      }, createAuthRequestContext("http"));
       expect(buildAbility).toHaveBeenCalledWith(
         expect.anything(),
         ["workspace:create", "subject:publish"],
@@ -632,7 +664,7 @@ describe("permission checks", () => {
       const workspace = Object.assign(new BaseWorkspace(), {
         id: "workspace-1",
       });
-      await RequestContext.run(createWorkspaceRequestContext(), async () => {
+      await RequestContext.run(async () => {
         RequestContext.set(SELECTED_WORKSPACE, workspace);
         RequestContext.set(
           BaseWorkspaceMember,
@@ -642,7 +674,7 @@ describe("permission checks", () => {
           }),
         );
         await expect(guard.canActivate(createContext())).resolves.toBe(true);
-      });
+      }, createWorkspaceRequestContext());
       expect(configureWorkspaceRules).toHaveBeenCalledOnce();
       expect(configureWorkspaceRules).toHaveBeenCalledWith(
         expect.anything(),
@@ -671,7 +703,7 @@ describe("permission checks", () => {
       const workspace = Object.assign(new BaseWorkspace(), {
         id: "workspace-1",
       });
-      await RequestContext.run(createAuthRequestContext("http"), async () => {
+      await RequestContext.run(async () => {
         RequestContext.set(SELECTED_WORKSPACE, workspace);
         RequestContext.set(
           BaseWorkspaceMember,
@@ -681,7 +713,7 @@ describe("permission checks", () => {
           }),
         );
         await expect(guard.canActivate(createContext())).resolves.toBe(true);
-      });
+      }, createAuthRequestContext("http"));
       expect(configureWorkspaceRules).toHaveBeenCalledWith(
         expect.anything(),
         [
@@ -722,7 +754,7 @@ describe("permission checks", () => {
         Reflect.deleteProperty(entity, "roles");
         Reflect.deleteProperty(entity, "permissions");
       }
-      await RequestContext.run(createAuthRequestContext("http"), async () => {
+      await RequestContext.run(async () => {
         RequestContext.set(BaseUser, user);
         member.user = ref(BaseUser, user);
         member.workspace = ref(BaseWorkspace, requireWorkspace());
@@ -737,7 +769,7 @@ describe("permission checks", () => {
           subjectCallback: () => Workspace,
         });
         await expect(guard.canActivate(createContext())).resolves.toBe(true);
-      });
+      }, createAuthRequestContext("http"));
       expect(configureUserRules).toHaveBeenCalledWith(
         expect.anything(),
         ["workspace:create", "subject:read"],
@@ -769,13 +801,10 @@ describe("permission checks", () => {
         "graphql",
       );
       const user = Object.assign(new BaseUser(), { permissions: [] });
-      await RequestContext.run(
-        createAuthRequestContext("graphql"),
-        async () => {
-          RequestContext.set(BaseUser, user);
-          await expect(guard.canActivate(context)).resolves.toBe(true);
-        },
-      );
+      await RequestContext.run(async () => {
+        RequestContext.set(BaseUser, user);
+        await expect(guard.canActivate(context)).resolves.toBe(true);
+      }, createAuthRequestContext("graphql"));
       expect(buildAbility).toHaveBeenCalledWith(
         expect.anything(),
         ["workspace:create"],
@@ -789,10 +818,10 @@ describe("permission checks", () => {
         } as unknown as TestAbility);
       reflector.getAllAndOverride.mockReturnValue(undefined);
       await RequestContext.run(
-        new RequestContext({ type: "http" }),
         async () => {
           await expect(guard.canActivate(createContext())).resolves.toBe(true);
         },
+        { type: "http" },
       );
       expect(configureUserRules).not.toHaveBeenCalled();
       expect(configureWorkspaceRules).not.toHaveBeenCalled();
@@ -802,9 +831,9 @@ describe("permission checks", () => {
         can: vi.fn(() => true),
       } as unknown as TestAbility);
       reflector.getAllAndOverride.mockReturnValue(undefined);
-      await RequestContext.run(createWorkspaceRequestContext(), async () => {
+      await RequestContext.run(async () => {
         await expect(guard.canActivate(createContext())).resolves.toBe(true);
-      });
+      }, createWorkspaceRequestContext());
       expect(configureWorkspaceRules).not.toHaveBeenCalled();
     });
     it("uses cached ability before building a new one", async () => {
@@ -815,10 +844,10 @@ describe("permission checks", () => {
         action: "read",
         subjectCallback: () => Subject,
       });
-      await RequestContext.run(createAuthRequestContext("http"), () => {
+      await RequestContext.run(() => {
         RequestContext.set(AuthAbility, ability);
         return expect(guard.canActivate(createContext())).resolves.toBe(true);
-      });
+      }, createAuthRequestContext("http"));
       expect(buildAbility).not.toHaveBeenCalled();
       expect(canMock).toHaveBeenCalledWith("read", Subject);
     });
@@ -841,9 +870,9 @@ describe("permission checks", () => {
           can: canMock,
         } as unknown as TestAbility);
         setCanMetadata(reflector, { action: "read", subjectCallback });
-        await RequestContext.run(createAuthRequestContext("http"), async () => {
+        await RequestContext.run(async () => {
           await expect(guard.canActivate(createContext())).resolves.toBe(true);
-        });
+        }, createAuthRequestContext("http"));
         expect(subjectCallback).toHaveBeenCalledOnce();
         expect(canMock).toHaveBeenCalledExactlyOnceWith(
           "read",
@@ -866,9 +895,9 @@ describe("permission checks", () => {
           can: canMock,
         } as unknown as TestAbility);
         setCanMetadata(reflector, { action: "read", subjectCallback });
-        await RequestContext.run(createAuthRequestContext("http"), async () => {
+        await RequestContext.run(async () => {
           await expect(guard.canActivate(createContext())).rejects.toBe(error);
-        });
+        }, createAuthRequestContext("http"));
         expect(subjectCallback).toHaveBeenCalledOnce();
         expect(canMock).not.toHaveBeenCalled();
       },
@@ -906,7 +935,7 @@ describe("permission checks", () => {
         action: "read",
         subjectCallback,
       });
-      await RequestContext.run(createAuthRequestContext("http"), async () => {
+      await RequestContext.run(async () => {
         await expect(
           guard.canActivate(
             createContext(
@@ -916,7 +945,7 @@ describe("permission checks", () => {
             ),
           ),
         ).resolves.toBe(true);
-      });
+      }, createAuthRequestContext("http"));
       expect(moduleRef.resolve).toHaveBeenCalledWith(
         Controller,
         expect.any(Object),
@@ -965,21 +994,18 @@ describe("permission checks", () => {
         action: "read",
         subjectCallback,
       });
-      await RequestContext.run(
-        createAuthRequestContext("graphql"),
-        async () => {
-          await expect(
-            guard.canActivate(
-              createContext(
-                undefined,
-                undefined,
-                [undefined, { input, id: "post-1" }, { req, res }, {}],
-                "graphql",
-              ),
+      await RequestContext.run(async () => {
+        await expect(
+          guard.canActivate(
+            createContext(
+              undefined,
+              undefined,
+              [undefined, { input, id: "post-1" }, { req, res }, {}],
+              "graphql",
             ),
-          ).resolves.toBe(true);
-        },
-      );
+          ),
+        ).resolves.toBe(true);
+      }, createAuthRequestContext("graphql"));
       expect(subjectCallback).toHaveBeenCalledWith(
         handlerThis,
         "post-1",
@@ -1027,21 +1053,18 @@ describe("permission checks", () => {
         action: "read",
         subjectCallback,
       });
-      await RequestContext.run(
-        createAuthRequestContext("graphql"),
-        async () => {
-          await expect(
-            guard.canActivate(
-              createContext(
-                undefined,
-                undefined,
-                [root, { id: "post-1" }, { req, viewer: "user-1" }, info],
-                "graphql",
-              ),
+      await RequestContext.run(async () => {
+        await expect(
+          guard.canActivate(
+            createContext(
+              undefined,
+              undefined,
+              [root, { id: "post-1" }, { req, viewer: "user-1" }, info],
+              "graphql",
             ),
-          ).resolves.toBe(true);
-        },
-      );
+          ),
+        ).resolves.toBe(true);
+      }, createAuthRequestContext("graphql"));
       expect(subjectCallback).toHaveBeenCalledWith(
         handlerThis,
         root,
@@ -1088,7 +1111,7 @@ describe("permission checks", () => {
         action: "read",
         subjectCallback,
       });
-      await RequestContext.run(createAuthRequestContext("http"), async () => {
+      await RequestContext.run(async () => {
         await expect(
           guard.canActivate(
             createContext(
@@ -1102,7 +1125,7 @@ describe("permission checks", () => {
             ),
           ),
         ).resolves.toBe(true);
-      });
+      }, createAuthRequestContext("http"));
       expect(subjectCallback).toHaveBeenCalledWith(
         handlerThis,
         "post-1",
@@ -1197,13 +1220,13 @@ describe("permission checks", () => {
         action: "read",
         subjectCallback,
       });
-      await RequestContext.run(createAuthRequestContext("http"), async () => {
+      await RequestContext.run(async () => {
         await expect(
           guard.canActivate(
             createContext(req, res, [undefined, undefined, next]),
           ),
         ).resolves.toBe(true);
-      });
+      }, createAuthRequestContext("http"));
       expect(subjectCallback).toHaveBeenCalledWith(
         handlerThis,
         req,
@@ -1275,7 +1298,7 @@ describe("permission checks", () => {
         action: "read",
         subjectCallback,
       });
-      await RequestContext.run(createAuthRequestContext("http"), async () => {
+      await RequestContext.run(async () => {
         await expect(
           guard.canActivate(
             createContext(
@@ -1288,7 +1311,7 @@ describe("permission checks", () => {
             ),
           ),
         ).resolves.toBe(true);
-      });
+      }, createAuthRequestContext("http"));
       expect(customFactory).toHaveBeenCalledWith(
         "workspace",
         expect.any(Object),
@@ -1348,7 +1371,7 @@ describe("permission checks", () => {
         action: "read",
         subjectCallback,
       });
-      await RequestContext.run(createAuthRequestContext("http"), async () => {
+      await RequestContext.run(async () => {
         await expect(
           guard.canActivate(
             createContext(
@@ -1361,7 +1384,7 @@ describe("permission checks", () => {
             ),
           ),
         ).resolves.toBe(true);
-      });
+      }, createAuthRequestContext("http"));
       expect(subjectCallback).toHaveBeenCalledWith(
         handlerThis,
         workspace,
@@ -1384,17 +1407,14 @@ describe("permission checks", () => {
         action: "read",
         subjectCallback: () => Subject,
       });
-      await RequestContext.run(
-        createAuthRequestContext("graphql"),
-        async () => {
-          const first = guard.canActivate(createContext());
-          const second = guard.canActivate(createContext());
-          await expect(Promise.all([first, second])).resolves.toEqual([
-            true,
-            true,
-          ]);
-        },
-      );
+      await RequestContext.run(async () => {
+        const first = guard.canActivate(createContext());
+        const second = guard.canActivate(createContext());
+        await expect(Promise.all([first, second])).resolves.toEqual([
+          true,
+          true,
+        ]);
+      }, createAuthRequestContext("graphql"));
       expect(buildAbility).toHaveBeenCalledTimes(1);
       expect(canMock).toHaveBeenCalledTimes(2);
     });
@@ -1413,11 +1433,11 @@ describe("permission checks", () => {
         action: "read",
         subjectCallback,
       });
-      await RequestContext.run(createAuthRequestContext("rpc"), async () => {
+      await RequestContext.run(async () => {
         await expect(
           guard.canActivate(createContext(undefined, undefined, [], "rpc")),
         ).resolves.toBe(true);
-      });
+      }, createAuthRequestContext("rpc"));
       expect(moduleRef.resolve).toHaveBeenCalledWith(Controller, undefined, {
         strict: false,
       });
@@ -1455,7 +1475,7 @@ describe("permission checks", () => {
         action: "read",
         subjectCallback,
       });
-      await RequestContext.run(createAuthRequestContext("http"), async () => {
+      await RequestContext.run(async () => {
         const matchedContext = createContext(
           {
             body: { input: true },
@@ -1478,7 +1498,7 @@ describe("permission checks", () => {
         };
         unmatchedContext.getHandler = vi.fn(() => unmatchedHandler);
         await expect(guard.canActivate(unmatchedContext)).resolves.toBe(true);
-      });
+      }, createAuthRequestContext("http"));
       expect(subjectCallback).toHaveBeenNthCalledWith(1, handlerThis, {
         input: true,
       });
@@ -1495,9 +1515,9 @@ describe("permission checks", () => {
         action: "delete",
         subjectCallback: () => Subject,
       });
-      await RequestContext.run(createAuthRequestContext("http"), async () => {
+      await RequestContext.run(async () => {
         await expect(guard.canActivate(createContext())).resolves.toBe(false);
-      });
+      }, createAuthRequestContext("http"));
     });
     it("requires all user and workspace requirements from unified metadata", async () => {
       const canMock = vi.fn((action: string) => action === "read");
@@ -1512,9 +1532,9 @@ describe("permission checks", () => {
         }
         return undefined;
       });
-      await RequestContext.run(createAuthRequestContext("http"), async () => {
+      await RequestContext.run(async () => {
         await expect(guard.canActivate(createContext())).resolves.toBe(false);
-      });
+      }, createAuthRequestContext("http"));
       expect(configureUserRules).toHaveBeenCalledOnce();
       expect(configureWorkspaceRules).toHaveBeenCalledOnce();
       expect(canMock).toHaveBeenNthCalledWith(1, "read", User);
@@ -1533,9 +1553,9 @@ describe("permission checks", () => {
             ]
           : undefined,
       );
-      await RequestContext.run(createAuthRequestContext("http"), async () => {
+      await RequestContext.run(async () => {
         await expect(guard.canActivate(createContext())).resolves.toBe(false);
-      });
+      }, createAuthRequestContext("http"));
       expect(canMock).toHaveBeenNthCalledWith(1, "read", User);
       expect(canMock).toHaveBeenNthCalledWith(2, "update", User);
     });
@@ -1552,9 +1572,9 @@ describe("permission checks", () => {
             ]
           : undefined,
       );
-      await RequestContext.run(createAuthRequestContext("http"), async () => {
+      await RequestContext.run(async () => {
         await expect(guard.canActivate(createContext())).resolves.toBe(false);
-      });
+      }, createAuthRequestContext("http"));
       expect(canMock).toHaveBeenNthCalledWith(1, "read", Workspace);
       expect(canMock).toHaveBeenNthCalledWith(2, "update", Workspace);
     });
@@ -1564,7 +1584,7 @@ describe("permission checks", () => {
         action: "read",
         subjectCallback: () => User,
       });
-      await RequestContext.run(createAuthRequestContext("http"), async () => {
+      await RequestContext.run(async () => {
         RequestContext.set<ApiKeyObject | null>(
           ApiKey,
           Object.assign(new UserApiKey(new ApiKey()), {
@@ -1585,7 +1605,7 @@ describe("permission checks", () => {
           subjectCallback: () => User,
         });
         await expect(guard.canActivate(createContext())).resolves.toBe(false);
-      });
+      }, createAuthRequestContext("http"));
     });
     it("rejects malformed permissions while empty API-key permissions inherit owner grants", async () => {
       const { guard, reflector } = await createPermissionAwareGuard();
@@ -1593,7 +1613,7 @@ describe("permission checks", () => {
         action: "delete",
         subjectCallback: () => User,
       });
-      await RequestContext.run(createAuthRequestContext("http"), async () => {
+      await RequestContext.run(async () => {
         const malformedKey = new UserApiKey(new ApiKey());
         malformedKey.user = ref(UserOwner, new UserOwner());
         // Simulate persisted data that violates the non-null permissions contract.
@@ -1614,7 +1634,7 @@ describe("permission checks", () => {
           }),
         });
         await expect(guard.canActivate(createContext())).resolves.toBe(true);
-      });
+      }, createAuthRequestContext("http"));
     });
     it("authorizes member keys within their member permissions", async () => {
       const { guard, reflector, configureWorkspaceRules } =
@@ -1623,7 +1643,7 @@ describe("permission checks", () => {
         action: "update",
         subjectCallback: () => Workspace,
       });
-      await RequestContext.run(createWorkspaceRequestContext(), async () => {
+      await RequestContext.run(async () => {
         RequestContext.set(
           BaseWorkspaceMember,
           Object.assign(createRequestWorkspaceMember(), {
@@ -1643,7 +1663,7 @@ describe("permission checks", () => {
           subjectCallback: () => Workspace,
         });
         await expect(guard.canActivate(createContext())).resolves.toBe(true);
-      });
+      }, createWorkspaceRequestContext());
       expect(configureWorkspaceRules).toHaveBeenCalledWith(
         expect.anything(),
         ["workspace:update"],
@@ -1657,7 +1677,7 @@ describe("permission checks", () => {
         action: "read",
         subjectCallback: () => post,
       });
-      await RequestContext.run(createWorkspaceRequestContext(), async () => {
+      await RequestContext.run(async () => {
         RequestContext.set(
           BaseWorkspaceMember,
           Object.assign(createRequestWorkspaceMember(), {
@@ -1672,7 +1692,7 @@ describe("permission checks", () => {
           }),
         );
         await expect(guard.canActivate(createContext())).resolves.toBe(true);
-      });
+      }, createWorkspaceRequestContext());
     });
     it("intersects user-key permissions with member permissions", async () => {
       const { guard, reflector, configureWorkspaceRules } =
@@ -1681,21 +1701,18 @@ describe("permission checks", () => {
         action: "update",
         subjectCallback: () => Workspace,
       });
-      await RequestContext.run(
-        createUserWorkspaceRequestContext(),
-        async () => {
-          RequestContext.set<ApiKeyObject | null>(
-            ApiKey,
-            Object.assign(new UserApiKey(new ApiKey()), {
-              workspace: null,
-              user: ref(UserOwner, new UserOwner()),
-              permissions: ["workspace:update"],
-            }),
-          );
-          await expect(guard.canActivate(createContext())).resolves.toBe(false);
-        },
-      );
-      await RequestContext.run(createAuthRequestContext("http"), async () => {
+      await RequestContext.run(async () => {
+        RequestContext.set<ApiKeyObject | null>(
+          ApiKey,
+          Object.assign(new UserApiKey(new ApiKey()), {
+            workspace: null,
+            user: ref(UserOwner, new UserOwner()),
+            permissions: ["workspace:update"],
+          }),
+        );
+        await expect(guard.canActivate(createContext())).resolves.toBe(false);
+      }, createUserWorkspaceRequestContext());
+      await RequestContext.run(async () => {
         RequestContext.set(
           BaseWorkspaceMember,
           Object.assign(createRequestWorkspaceMember(), {
@@ -1712,8 +1729,8 @@ describe("permission checks", () => {
           }),
         );
         await expect(guard.canActivate(createContext())).resolves.toBe(true);
-      });
-      await RequestContext.run(createAuthRequestContext("http"), async () => {
+      }, createAuthRequestContext("http"));
+      await RequestContext.run(async () => {
         RequestContext.set(
           BaseWorkspaceMember,
           Object.assign(createRequestWorkspaceMember(), {
@@ -1730,7 +1747,7 @@ describe("permission checks", () => {
           }),
         );
         await expect(guard.canActivate(createContext())).resolves.toBe(false);
-      });
+      }, createAuthRequestContext("http"));
       expect(configureWorkspaceRules).toHaveBeenCalledWith(
         expect.anything(),
         ["workspace:update"],
@@ -1751,7 +1768,7 @@ describe("permission checks", () => {
         action: "read",
         subjectCallback: () => User,
       });
-      await RequestContext.run(createAuthRequestContext("http"), async () => {
+      await RequestContext.run(async () => {
         RequestContext.set<ApiKeyObject | null>(
           ApiKey,
           Object.assign(new UserApiKey(new ApiKey()), {
@@ -1765,8 +1782,8 @@ describe("permission checks", () => {
           Object.assign(new BaseUser(), { permissions: [] }),
         );
         await expect(guard.canActivate(createContext())).resolves.toBe(false);
-      });
-      await RequestContext.run(createAuthRequestContext("http"), async () => {
+      }, createAuthRequestContext("http"));
+      await RequestContext.run(async () => {
         RequestContext.set<ApiKeyObject | null>(
           ApiKey,
           Object.assign(new UserApiKey(new ApiKey()), {
@@ -1782,7 +1799,7 @@ describe("permission checks", () => {
           }),
         );
         await expect(guard.canActivate(createContext())).resolves.toBe(true);
-      });
+      }, createAuthRequestContext("http"));
       expect(configureUserRules).toHaveBeenCalledWith(
         expect.anything(),
         [],

@@ -108,48 +108,53 @@ describe("AuthContext", () => {
           }
         }
         const valid = state === "active";
-        await RequestContext.run(new RequestContext({ type: "test" }), () => {
-          stageIdentity({
-            user,
-            apiKey,
-            session:
-              credential === "session" ? persistedEntity(new Session()) : null,
-            member: state === "no-member" ? null : member,
-            workspace: state === "no-workspace" ? null : workspace,
-          });
-          createTestAuthContext(
-            undefined,
-            withAuthTestFeatures(options),
-          ).getAbility();
-          expect(can("delete", Workspace)).toBe(valid);
-          expect(
-            canGrantPermissions(withAuthTestFeatures(options), "workspace", [
-              "workspace:delete",
-            ]),
-          ).toBe(valid);
-          expect(can("read", User)).toBe(
-            credential === "session" || credential === "user-key",
-          );
-          createTestAuthContext(em, withAuthTestFeatures(options)).initialize(
-            {},
-          );
-          expect(RequestContext.get(Workspace)).toBe(
-            valid ? workspace : undefined,
-          );
-          expect(RequestContext.get<Workspace>(SELECTED_WORKSPACE)).toBe(
-            state === "no-workspace" ? undefined : workspace,
-          );
-          expect(em.setSessionContext).toHaveBeenLastCalledWith({
-            role: "authenticated",
-            variables: {
-              "app.auth.user.id": user?.id ?? "",
-              "app.auth.workspace.id": valid ? workspace.id : "",
-              "app.selected.workspace.id":
-                state === "no-workspace" ? "" : workspace.id,
-              "app.auth.workspace_member.id": valid ? member.id : "",
-            },
-          });
-        });
+        await RequestContext.run(
+          () => {
+            stageIdentity({
+              user,
+              apiKey,
+              session:
+                credential === "session"
+                  ? persistedEntity(new Session())
+                  : null,
+              member: state === "no-member" ? null : member,
+              workspace: state === "no-workspace" ? null : workspace,
+            });
+            createTestAuthContext(
+              undefined,
+              withAuthTestFeatures(options),
+            ).getAbility();
+            expect(can("delete", Workspace)).toBe(valid);
+            expect(
+              canGrantPermissions(withAuthTestFeatures(options), "workspace", [
+                "workspace:delete",
+              ]),
+            ).toBe(valid);
+            expect(can("read", User)).toBe(
+              credential === "session" || credential === "user-key",
+            );
+            createTestAuthContext(em, withAuthTestFeatures(options)).initialize(
+              {},
+            );
+            expect(RequestContext.get(Workspace)).toBe(
+              valid ? workspace : undefined,
+            );
+            expect(RequestContext.get<Workspace>(SELECTED_WORKSPACE)).toBe(
+              state === "no-workspace" ? undefined : workspace,
+            );
+            expect(em.setSessionContext).toHaveBeenLastCalledWith({
+              role: "authenticated",
+              variables: {
+                "app.auth.user.id": user?.id ?? "",
+                "app.auth.workspace.id": valid ? workspace.id : "",
+                "app.selected.workspace.id":
+                  state === "no-workspace" ? "" : workspace.id,
+                "app.auth.workspace_member.id": valid ? member.id : "",
+              },
+            });
+          },
+          { type: "test" },
+        );
       },
     );
   });
@@ -161,39 +166,42 @@ describe("AuthContext", () => {
       workspace,
       roles: ["owner"],
     });
-    await RequestContext.run(new RequestContext({ type: "test" }), () => {
-      const options = { workspace: { enabled: true } };
-      stageIdentity({ workspace, member });
-      createTestAuthContext(
-        undefined,
-        withAuthTestFeatures(options),
-      ).getAbility();
-      expect(RequestContext.get(AuthAbility)?.can("read", Workspace)).toBe(
-        false,
-      );
-      expect(
-        canGrantPermissions(withAuthTestFeatures(options), "workspace", [
-          "workspace:read",
-        ]),
-      ).toBe(false);
-      createTestAuthContext(
-        em,
-        withAuthTestFeatures({ workspace: { enabled: true } }),
-      ).initialize({});
-      expect(RequestContext.get(Workspace)).toBeUndefined();
-      expect(RequestContext.get<Workspace | null>(SELECTED_WORKSPACE)).toBe(
-        workspace,
-      );
-      expect(em.setSessionContext).toHaveBeenCalledWith({
-        role: "anonymous",
-        variables: {
-          "app.auth.user.id": "",
-          "app.auth.workspace.id": "",
-          "app.selected.workspace.id": workspace.id,
-          "app.auth.workspace_member.id": "",
-        },
-      });
-    });
+    await RequestContext.run(
+      () => {
+        const options = { workspace: { enabled: true } };
+        stageIdentity({ workspace, member });
+        createTestAuthContext(
+          undefined,
+          withAuthTestFeatures(options),
+        ).getAbility();
+        expect(RequestContext.get(AuthAbility)?.can("read", Workspace)).toBe(
+          false,
+        );
+        expect(
+          canGrantPermissions(withAuthTestFeatures(options), "workspace", [
+            "workspace:read",
+          ]),
+        ).toBe(false);
+        createTestAuthContext(
+          em,
+          withAuthTestFeatures({ workspace: { enabled: true } }),
+        ).initialize({});
+        expect(RequestContext.get(Workspace)).toBeUndefined();
+        expect(RequestContext.get<Workspace | null>(SELECTED_WORKSPACE)).toBe(
+          workspace,
+        );
+        expect(em.setSessionContext).toHaveBeenCalledWith({
+          role: "anonymous",
+          variables: {
+            "app.auth.user.id": "",
+            "app.auth.workspace.id": "",
+            "app.selected.workspace.id": workspace.id,
+            "app.auth.workspace_member.id": "",
+          },
+        });
+      },
+      { type: "test" },
+    );
   });
   it("synchronizes member switches in the same workspace and clears revoked membership", async () => {
     const em = manager();
@@ -207,59 +215,62 @@ describe("AuthContext", () => {
       user,
       workspace,
     });
-    await RequestContext.run(new RequestContext({ type: "test" }), () => {
-      stageIdentity({ user, workspace, member: first });
-      createTestAuthContext(
-        em,
-        withAuthTestFeatures({ workspace: { enabled: true } }),
-      ).initialize({});
-      expect(em.setSessionContext).toHaveBeenLastCalledWith({
-        role: "authenticated",
-        variables: {
-          "app.auth.user.id": user.id,
-          "app.auth.workspace.id": workspace.id,
-          "app.selected.workspace.id": workspace.id,
-          "app.auth.workspace_member.id": first.id,
-        },
-      });
-      createTestAuthContext(
-        em,
-        withAuthTestFeatures({ workspace: { enabled: true } }),
-      ).set({ member: second });
-      expect(em.setSessionContext).toHaveBeenLastCalledWith({
-        role: "authenticated",
-        variables: {
-          "app.auth.user.id": user.id,
-          "app.auth.workspace.id": workspace.id,
-          "app.selected.workspace.id": workspace.id,
-          "app.auth.workspace_member.id": second.id,
-        },
-      });
-      second.status = "DISABLED";
-      createTestAuthContext(
-        em,
-        withAuthTestFeatures({ workspace: { enabled: true } }),
-      ).clearWorkspaceMember();
-      expect(em.setSessionContext).toHaveBeenLastCalledWith({
-        role: "authenticated",
-        variables: {
-          "app.auth.user.id": user.id,
-          "app.auth.workspace.id": "",
-          "app.selected.workspace.id": workspace.id,
-          "app.auth.workspace_member.id": "",
-        },
-      });
-      createTestAuthContext(em, {}).clear();
-      expect(em.setSessionContext).toHaveBeenLastCalledWith({
-        role: "anonymous",
-        variables: {
-          "app.auth.user.id": "",
-          "app.auth.workspace.id": "",
-          "app.selected.workspace.id": workspace.id,
-          "app.auth.workspace_member.id": "",
-        },
-      });
-    });
+    await RequestContext.run(
+      () => {
+        stageIdentity({ user, workspace, member: first });
+        createTestAuthContext(
+          em,
+          withAuthTestFeatures({ workspace: { enabled: true } }),
+        ).initialize({});
+        expect(em.setSessionContext).toHaveBeenLastCalledWith({
+          role: "authenticated",
+          variables: {
+            "app.auth.user.id": user.id,
+            "app.auth.workspace.id": workspace.id,
+            "app.selected.workspace.id": workspace.id,
+            "app.auth.workspace_member.id": first.id,
+          },
+        });
+        createTestAuthContext(
+          em,
+          withAuthTestFeatures({ workspace: { enabled: true } }),
+        ).set({ member: second });
+        expect(em.setSessionContext).toHaveBeenLastCalledWith({
+          role: "authenticated",
+          variables: {
+            "app.auth.user.id": user.id,
+            "app.auth.workspace.id": workspace.id,
+            "app.selected.workspace.id": workspace.id,
+            "app.auth.workspace_member.id": second.id,
+          },
+        });
+        second.status = "DISABLED";
+        createTestAuthContext(
+          em,
+          withAuthTestFeatures({ workspace: { enabled: true } }),
+        ).clearWorkspaceMember();
+        expect(em.setSessionContext).toHaveBeenLastCalledWith({
+          role: "authenticated",
+          variables: {
+            "app.auth.user.id": user.id,
+            "app.auth.workspace.id": "",
+            "app.selected.workspace.id": workspace.id,
+            "app.auth.workspace_member.id": "",
+          },
+        });
+        createTestAuthContext(em, {}).clear();
+        expect(em.setSessionContext).toHaveBeenLastCalledWith({
+          role: "anonymous",
+          variables: {
+            "app.auth.user.id": "",
+            "app.auth.workspace.id": "",
+            "app.selected.workspace.id": workspace.id,
+            "app.auth.workspace_member.id": "",
+          },
+        });
+      },
+      { type: "test" },
+    );
   });
   it("shares one immutable permission snapshot between abilities and delegation until publication", async () => {
     const options: AuthModuleOptions = { workspace: { enabled: true } };
@@ -284,111 +295,120 @@ describe("AuthContext", () => {
       revokedAt: null,
       permissions: ["user:read", "workspace:delete"],
     });
-    await RequestContext.run(new RequestContext({ type: "test" }), () => {
-      stageIdentity({
-        user,
-        member,
-        workspace,
-        apiKey: new UserApiKey(apiKey),
-      });
-      createTestAuthContext(
-        undefined,
-        withAuthTestFeatures(options),
-      ).getAbility();
-      const first = resolveRequestPermissions(withAuthTestFeatures(options));
-      expect(
-        resolveRequestPermissions(withAuthTestFeatures(options)).apiKey,
-      ).toBe(first.apiKey);
-      expect(Object.isFrozen(first.apiKey)).toBe(true);
-      expect(Object.isFrozen(first.user)).toBe(true);
-      expect(can("read", User)).toBe(true);
-      expect(can("delete", User)).toBe(false);
-      expect(
-        canGrantPermissions(withAuthTestFeatures(options), "user", [
-          "user:read",
-        ]),
-      ).toBe(true);
-      expect(
-        canGrantPermissions(withAuthTestFeatures(options), "user", [
-          "user:delete",
-        ]),
-      ).toBe(false);
-      expect(
-        canGrantPermissions(withAuthTestFeatures(options), "workspace", [
-          "workspace:delete",
-        ]),
-      ).toBe(true);
-      createTestAuthContext(
-        undefined,
-        withAuthTestFeatures(options),
-      ).getAbility();
-      expect(resolveRequestPermissions(withAuthTestFeatures(options))).toBe(
-        first,
-      );
-      expect(roles).toHaveBeenCalledOnce();
-      roles.mockReturnValue(["user"]);
-      // Pending writes do not publish a new authorization state.
-      expect(
-        canGrantPermissions(withAuthTestFeatures(options), "user", [
-          "user:read",
-        ]),
-      ).toBe(true);
-      createTestAuthContext(manager(), withAuthTestFeatures(options)).set({
-        user: user,
-      });
-      expect(roles).toHaveBeenCalledTimes(2);
-      expect(resolveRequestPermissions(withAuthTestFeatures(options))).not.toBe(
-        first,
-      );
-      expect(can("read", User)).toBe(false);
-      expect(
-        canGrantPermissions(withAuthTestFeatures(options), "user", [
-          "user:read",
-        ]),
-      ).toBe(false);
-      apiKey.permissions = [];
-      expect(
-        resolveRequestPermissions(withAuthTestFeatures(options)).apiKey,
-      ).toEqual(["user:read", "workspace:delete"]);
-      createTestAuthContext(manager(), withAuthTestFeatures(options)).set({
-        apiKey: toApiKeyView(apiKey),
-      });
-      expect(
-        resolveRequestPermissions(withAuthTestFeatures(options)).apiKey,
-      ).toBeNull();
-      expect(
-        canGrantPermissions(withAuthTestFeatures(options), "workspace", [
-          "workspace:delete",
-        ]),
-      ).toBe(true);
-      expect(() => {
-        assertApiKeyPermissionCeiling(options, ["workspace:delete"]);
-      }).not.toThrow();
-    });
+    await RequestContext.run(
+      () => {
+        stageIdentity({
+          user,
+          member,
+          workspace,
+          apiKey: new UserApiKey(apiKey),
+        });
+        createTestAuthContext(
+          undefined,
+          withAuthTestFeatures(options),
+        ).getAbility();
+        const first = resolveRequestPermissions(withAuthTestFeatures(options));
+        expect(
+          resolveRequestPermissions(withAuthTestFeatures(options)).apiKey,
+        ).toBe(first.apiKey);
+        expect(Object.isFrozen(first.apiKey)).toBe(true);
+        expect(Object.isFrozen(first.user)).toBe(true);
+        expect(can("read", User)).toBe(true);
+        expect(can("delete", User)).toBe(false);
+        expect(
+          canGrantPermissions(withAuthTestFeatures(options), "user", [
+            "user:read",
+          ]),
+        ).toBe(true);
+        expect(
+          canGrantPermissions(withAuthTestFeatures(options), "user", [
+            "user:delete",
+          ]),
+        ).toBe(false);
+        expect(
+          canGrantPermissions(withAuthTestFeatures(options), "workspace", [
+            "workspace:delete",
+          ]),
+        ).toBe(true);
+        createTestAuthContext(
+          undefined,
+          withAuthTestFeatures(options),
+        ).getAbility();
+        expect(resolveRequestPermissions(withAuthTestFeatures(options))).toBe(
+          first,
+        );
+        expect(roles).toHaveBeenCalledOnce();
+        roles.mockReturnValue(["user"]);
+        // Pending writes do not publish a new authorization state.
+        expect(
+          canGrantPermissions(withAuthTestFeatures(options), "user", [
+            "user:read",
+          ]),
+        ).toBe(true);
+        createTestAuthContext(manager(), withAuthTestFeatures(options)).set({
+          user: user,
+        });
+        expect(roles).toHaveBeenCalledTimes(2);
+        expect(
+          resolveRequestPermissions(withAuthTestFeatures(options)),
+        ).not.toBe(first);
+        expect(can("read", User)).toBe(false);
+        expect(
+          canGrantPermissions(withAuthTestFeatures(options), "user", [
+            "user:read",
+          ]),
+        ).toBe(false);
+        apiKey.permissions = [];
+        expect(
+          resolveRequestPermissions(withAuthTestFeatures(options)).apiKey,
+        ).toEqual(["user:read", "workspace:delete"]);
+        createTestAuthContext(manager(), withAuthTestFeatures(options)).set({
+          apiKey: toApiKeyView(apiKey),
+        });
+        expect(
+          resolveRequestPermissions(withAuthTestFeatures(options)).apiKey,
+        ).toBeNull();
+        expect(
+          canGrantPermissions(withAuthTestFeatures(options), "workspace", [
+            "workspace:delete",
+          ]),
+        ).toBe(true);
+        expect(() => {
+          assertApiKeyPermissionCeiling(options, ["workspace:delete"]);
+        }).not.toThrow();
+      },
+      { type: "test" },
+    );
   });
   it("isolates child-context snapshots from the parent identity", async () => {
     const options = { workspace: { enabled: true } };
     const user = Object.assign(persistedEntity(new User()), {
       roles: ["admin"],
     });
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      stageIdentity({ user });
-      const parent = resolveRequestPermissions(withAuthTestFeatures(options));
-      await RequestContext.child(() => {
-        stageIdentity({
-          apiKey: Object.assign(new UserApiKey(persistedEntity(new ApiKey())), {
-            permissions: [],
-          }),
+    await RequestContext.run(
+      async () => {
+        stageIdentity({ user });
+        const parent = resolveRequestPermissions(withAuthTestFeatures(options));
+        await RequestContext.run(() => {
+          stageIdentity({
+            apiKey: Object.assign(
+              new UserApiKey(persistedEntity(new ApiKey())),
+              {
+                permissions: [],
+              },
+            ),
+          });
+          expect(
+            resolveRequestPermissions(withAuthTestFeatures(options)).user,
+          ).toEqual(parent.user);
         });
-        expect(
-          resolveRequestPermissions(withAuthTestFeatures(options)).user,
-        ).toEqual(parent.user);
-      });
-      expect(resolveRequestPermissions(withAuthTestFeatures(options))).toBe(
-        parent,
-      );
-      expect(parent.user).toContain("user:delete");
-    });
+        expect(resolveRequestPermissions(withAuthTestFeatures(options))).toBe(
+          parent,
+        );
+        expect(parent.user).toContain("user:delete");
+      },
+      { type: "test" },
+    );
   });
   it.each(["ability", "database"] as const)(
     "revokes identity and both abilities when %s publication fails",
@@ -408,45 +428,48 @@ describe("AuthContext", () => {
           throw new Error("Database failed");
         });
       }
-      await RequestContext.run(new RequestContext({ type: "test" }), () => {
-        stageIdentity({
-          user: Object.assign(persistedEntity(new User()), { id: "old" }),
-          member: persistedEntity(new WorkspaceMember()),
-          workspace: persistedEntity(new Workspace()),
-          session: persistedEntity(new Session()),
-        });
-        expect(() => {
-          createTestAuthContext(em, withAuthTestFeatures(options)).set({
-            user: Object.assign(persistedEntity(new User()), { id: "new" }),
+      await RequestContext.run(
+        () => {
+          stageIdentity({
+            user: Object.assign(persistedEntity(new User()), { id: "old" }),
+            member: persistedEntity(new WorkspaceMember()),
+            workspace: persistedEntity(new Workspace()),
+            session: persistedEntity(new Session()),
           });
-        }).toThrow();
-        expect(RequestContext.get(User)).toBeUndefined();
-        expect(RequestContext.get(Session)).toBeUndefined();
-        expect(RequestContext.get(WorkspaceMember)).toBeUndefined();
-        expect(
-          RequestContext.get<Workspace>(SELECTED_WORKSPACE),
-        ).toBeInstanceOf(Workspace);
-        expect(RequestContext.get(ApiKey)).toBeUndefined();
-        expect(RequestContext.get(AuthAbility)?.rules).toEqual([]);
-        expect(
-          resolveRequestPermissions(withAuthTestFeatures(options)),
-        ).toEqual({
-          user: [],
-          workspace: [],
-          apiKey: null,
-        });
-        expect(em.setSessionContext).toHaveBeenLastCalledWith({
-          role: "anonymous",
-          variables: {
-            "app.auth.user.id": "",
-            "app.auth.workspace.id": "",
-            "app.selected.workspace.id": RequestContext.get<Workspace | null>(
-              SELECTED_WORKSPACE,
-            )?.id,
-            "app.auth.workspace_member.id": "",
-          },
-        });
-      });
+          expect(() => {
+            createTestAuthContext(em, withAuthTestFeatures(options)).set({
+              user: Object.assign(persistedEntity(new User()), { id: "new" }),
+            });
+          }).toThrow();
+          expect(RequestContext.get(User)).toBeUndefined();
+          expect(RequestContext.get(Session)).toBeUndefined();
+          expect(RequestContext.get(WorkspaceMember)).toBeUndefined();
+          expect(
+            RequestContext.get<Workspace>(SELECTED_WORKSPACE),
+          ).toBeInstanceOf(Workspace);
+          expect(RequestContext.get(ApiKey)).toBeUndefined();
+          expect(RequestContext.get(AuthAbility)?.rules).toEqual([]);
+          expect(
+            resolveRequestPermissions(withAuthTestFeatures(options)),
+          ).toEqual({
+            user: [],
+            workspace: [],
+            apiKey: null,
+          });
+          expect(em.setSessionContext).toHaveBeenLastCalledWith({
+            role: "anonymous",
+            variables: {
+              "app.auth.user.id": "",
+              "app.auth.workspace.id": "",
+              "app.selected.workspace.id": RequestContext.get<Workspace | null>(
+                SELECTED_WORKSPACE,
+              )?.id,
+              "app.auth.workspace_member.id": "",
+            },
+          });
+        },
+        { type: "test" },
+      );
     },
   );
   it("does not leave a partially prepared ability after a builder fails", async () => {
@@ -457,68 +480,78 @@ describe("AuthContext", () => {
 
       workspace: { enabled: true },
     };
-    await RequestContext.run(new RequestContext({ type: "test" }), () => {
-      stageIdentity({
-        user: Object.assign(persistedEntity(new User()), { roles: ["admin"] }),
-        workspace: persistedEntity(new Workspace()),
-        member: persistedEntity(new WorkspaceMember()),
-      });
-      expect(() => {
-        createTestAuthContext(
-          undefined,
-          withAuthTestFeatures(options),
-        ).getAbility();
-      }).toThrow("Failed");
-      expect(can("delete", User)).toBe(false);
-      expect(can("read", Workspace)).toBe(false);
-    });
+    await RequestContext.run(
+      () => {
+        stageIdentity({
+          user: Object.assign(persistedEntity(new User()), {
+            roles: ["admin"],
+          }),
+          workspace: persistedEntity(new Workspace()),
+          member: persistedEntity(new WorkspaceMember()),
+        });
+        expect(() => {
+          createTestAuthContext(
+            undefined,
+            withAuthTestFeatures(options),
+          ).getAbility();
+        }).toThrow("Failed");
+        expect(can("delete", User)).toBe(false);
+        expect(can("read", Workspace)).toBe(false);
+      },
+      { type: "test" },
+    );
   });
   it.each([UserApiKey, WorkspaceApiKey])(
     "clears workspace scope with the correct credential lifetime for %s",
     async (Key) => {
       const em = manager();
       const options = { workspace: { enabled: true } };
-      await RequestContext.run(new RequestContext({ type: "test" }), () => {
-        const key = Object.assign(new Key(), {
-          permissions: ["user:read", "workspace:delete"],
-        });
-        stageIdentity({
-          apiKey: key,
-          user:
-            Key === UserApiKey
-              ? Object.assign(persistedEntity(new User()), { roles: ["admin"] })
-              : null,
-          member:
-            Key === UserApiKey
-              ? Object.assign(persistedEntity(new WorkspaceMember()), {
-                  roles: ["owner"],
-                })
-              : null,
-          workspace: persistedEntity(new Workspace()),
-        });
-        createTestAuthContext(
-          undefined,
-          withAuthTestFeatures(options),
-        ).getAbility();
-        createTestAuthContext(
-          em,
-          withAuthTestFeatures({ workspace: { enabled: true } }),
-        ).clearWorkspace();
-        expect(
-          resolveRequestPermissions(withAuthTestFeatures(options)).workspace,
-        ).toEqual([]);
-        expect(RequestContext.get(AuthAbility)?.can("delete", Workspace)).toBe(
-          false,
-        );
-        expect(RequestContext.get(ApiKey)).toBe(
-          Key === UserApiKey ? key : undefined,
-        );
-        if (Key === UserApiKey) {
-          expect(can("read", User)).toBe(true);
-        } else {
-          expect(() => can("read", User)).toThrow(ForbiddenException);
-        }
-      });
+      await RequestContext.run(
+        () => {
+          const key = Object.assign(new Key(), {
+            permissions: ["user:read", "workspace:delete"],
+          });
+          stageIdentity({
+            apiKey: key,
+            user:
+              Key === UserApiKey
+                ? Object.assign(persistedEntity(new User()), {
+                    roles: ["admin"],
+                  })
+                : null,
+            member:
+              Key === UserApiKey
+                ? Object.assign(persistedEntity(new WorkspaceMember()), {
+                    roles: ["owner"],
+                  })
+                : null,
+            workspace: persistedEntity(new Workspace()),
+          });
+          createTestAuthContext(
+            undefined,
+            withAuthTestFeatures(options),
+          ).getAbility();
+          createTestAuthContext(
+            em,
+            withAuthTestFeatures({ workspace: { enabled: true } }),
+          ).clearWorkspace();
+          expect(
+            resolveRequestPermissions(withAuthTestFeatures(options)).workspace,
+          ).toEqual([]);
+          expect(
+            RequestContext.get(AuthAbility)?.can("delete", Workspace),
+          ).toBe(false);
+          expect(RequestContext.get(ApiKey)).toBe(
+            Key === UserApiKey ? key : undefined,
+          );
+          if (Key === UserApiKey) {
+            expect(can("read", User)).toBe(true);
+          } else {
+            expect(() => can("read", User)).toThrow(ForbiddenException);
+          }
+        },
+        { type: "test" },
+      );
     },
   );
   it("does not stage authorization outside an active request", () => {
@@ -577,63 +610,68 @@ describe("post-commit authorization", () => {
             roles: { owner: ["workspace:read", "workspace:delete"] },
           },
         };
-        await RequestContext.run(new RequestContext({ type: "test" }), () => {
-          RequestContext.set(
-            User,
-            Object.assign(persistedEntity(new User()), { roles: ["admin"] }),
-          );
-          RequestContext.set(
-            WorkspaceMember,
-            Object.assign(persistedEntity(new WorkspaceMember()), {
-              roles: ["owner"],
-              status: "ACTIVE",
-            }),
-          );
-          RequestContext.set(
-            SELECTED_WORKSPACE,
-            persistedEntity(new Workspace()),
-          );
-          Object.assign(requireWorkspaceMember(), {
-            user: RequestContext.get(User),
-            workspace: RequestContext.get<Workspace | null>(SELECTED_WORKSPACE),
-          });
-          RequestContext.set<ApiKeyObject | null>(
-            ApiKey,
-            Object.assign(new UserApiKey(persistedEntity(new ApiKey())), {
-              permissions: ["user:read", "workspace:read"],
-            }),
-          );
-          RequestContext.set(
-            AuthAbility,
-            new AuthAbility([
-              { action: "delete", subject: User },
-              { action: "delete", subject: Workspace },
-            ]),
-          );
-          const refresh = () => {
-            createTestAuthContext(
-              undefined,
-              withAuthTestFeatures(options),
-            ).refresh();
-          };
-          if (failure) {
-            expect(refresh).toThrow("Invalid ability configuration");
-          } else {
-            refresh();
-          }
-          expect(RequestContext.get(AuthAbility)?.can("delete", User)).toBe(
-            false,
-          );
-          expect(
-            RequestContext.get(AuthAbility)?.can("delete", Workspace),
-          ).toBe(false);
-          expect(RequestContext.get(AuthAbility)?.can("read", User)).toBe(
-            !failure,
-          );
-          expect(RequestContext.get(AuthAbility)?.can("read", Workspace)).toBe(
-            !failure,
-          );
-        });
+        await RequestContext.run(
+          () => {
+            RequestContext.set(
+              User,
+              Object.assign(persistedEntity(new User()), { roles: ["admin"] }),
+            );
+            RequestContext.set(
+              WorkspaceMember,
+              Object.assign(persistedEntity(new WorkspaceMember()), {
+                roles: ["owner"],
+                status: "ACTIVE",
+              }),
+            );
+            RequestContext.set(
+              SELECTED_WORKSPACE,
+              persistedEntity(new Workspace()),
+            );
+            Object.assign(requireWorkspaceMember(), {
+              user: RequestContext.get(User),
+              workspace: RequestContext.get<Workspace | null>(
+                SELECTED_WORKSPACE,
+              ),
+            });
+            RequestContext.set<ApiKeyObject | null>(
+              ApiKey,
+              Object.assign(new UserApiKey(persistedEntity(new ApiKey())), {
+                permissions: ["user:read", "workspace:read"],
+              }),
+            );
+            RequestContext.set(
+              AuthAbility,
+              new AuthAbility([
+                { action: "delete", subject: User },
+                { action: "delete", subject: Workspace },
+              ]),
+            );
+            const refresh = () => {
+              createTestAuthContext(
+                undefined,
+                withAuthTestFeatures(options),
+              ).refresh();
+            };
+            if (failure) {
+              expect(refresh).toThrow("Invalid ability configuration");
+            } else {
+              refresh();
+            }
+            expect(RequestContext.get(AuthAbility)?.can("delete", User)).toBe(
+              false,
+            );
+            expect(
+              RequestContext.get(AuthAbility)?.can("delete", Workspace),
+            ).toBe(false);
+            expect(RequestContext.get(AuthAbility)?.can("read", User)).toBe(
+              !failure,
+            );
+            expect(
+              RequestContext.get(AuthAbility)?.can("read", Workspace),
+            ).toBe(!failure);
+          },
+          { type: "test" },
+        );
       },
     );
   });
@@ -669,332 +707,359 @@ describe("unified request abilities", () => {
 
   describe("unified request ability", () => {
     it("intersects member permissions with workspace key grants and revokes disabled membership", async () => {
-      await RequestContext.run(new RequestContext({ type: "test" }), () => {
-        const current = identity();
-        current.member.roles = [];
-        current.member.permissions = ["workspace-member:read"];
-        const apiKey = Object.assign(
-          new WorkspaceApiKey(persistedEntity(new ApiKey())),
-          {
-            member: ref(WorkspaceMember, current.member),
-            permissions: ["workspace-member:read", "workspace-member:write"],
-          },
-        );
-        stageIdentity({ ...current, apiKey });
-        expect(
-          buildRequestAbility(
-            withAuthTestFeatures({ workspace: { enabled: true } }),
-          ).can("read", current.member),
-        ).toBe(true);
-        expect(
-          buildRequestAbility(
-            withAuthTestFeatures({ workspace: { enabled: true } }),
-          ).can("write", current.member),
-        ).toBe(false);
-        current.member.permissions = [];
-        stageIdentity({ member: current.member });
-        expect(
-          buildRequestAbility(
-            withAuthTestFeatures({ workspace: { enabled: true } }),
-          ).can("read", current.member),
-        ).toBe(false);
-        current.member.status = "DISABLED";
-        stageIdentity({ member: current.member });
-        expect(
-          buildRequestAbility(
-            withAuthTestFeatures({ workspace: { enabled: true } }),
-          ).can("read", WorkspaceMember),
-        ).toBe(false);
-      });
+      await RequestContext.run(
+        () => {
+          const current = identity();
+          current.member.roles = [];
+          current.member.permissions = ["workspace-member:read"];
+          const apiKey = Object.assign(
+            new WorkspaceApiKey(persistedEntity(new ApiKey())),
+            {
+              member: ref(WorkspaceMember, current.member),
+              permissions: ["workspace-member:read", "workspace-member:write"],
+            },
+          );
+          stageIdentity({ ...current, apiKey });
+          expect(
+            buildRequestAbility(
+              withAuthTestFeatures({ workspace: { enabled: true } }),
+            ).can("read", current.member),
+          ).toBe(true);
+          expect(
+            buildRequestAbility(
+              withAuthTestFeatures({ workspace: { enabled: true } }),
+            ).can("write", current.member),
+          ).toBe(false);
+          current.member.permissions = [];
+          stageIdentity({ member: current.member });
+          expect(
+            buildRequestAbility(
+              withAuthTestFeatures({ workspace: { enabled: true } }),
+            ).can("read", current.member),
+          ).toBe(false);
+          current.member.status = "DISABLED";
+          stageIdentity({ member: current.member });
+          expect(
+            buildRequestAbility(
+              withAuthTestFeatures({ workspace: { enabled: true } }),
+            ).can("read", WorkspaceMember),
+          ).toBe(false);
+        },
+        { type: "test" },
+      );
     });
 
     it("applies shared restrictions after business grants using CASL declaration order", async () => {
-      await RequestContext.run(new RequestContext({ type: "test" }), () => {
-        const current = identity();
-        current.user.permissions = ["report:read"];
-        current.member.permissions = ["report:read"];
-        stageIdentity(current);
-        const ability = buildRequestAbility(
-          withAuthTestFeatures({
-            user: { permissions: ["report:read"] },
-            workspace: { enabled: true, permissions: ["report:read"] },
-            buildAbility: ({ builder: { can, cannot }, permissions }) => {
-              if (permissions.includes("report:read")) {
-                can("read", "Report");
-              }
-              cannot("read", "Report", { private: true });
-              cannot("update", "User");
-            },
-          }),
-        );
-        expect(ability.can("read", subject("Report", { private: false }))).toBe(
-          true,
-        );
-        expect(ability.can("read", subject("Report", { private: true }))).toBe(
-          false,
-        );
-        expect(ability.can("update", current.user)).toBe(false);
-      });
+      await RequestContext.run(
+        () => {
+          const current = identity();
+          current.user.permissions = ["report:read"];
+          current.member.permissions = ["report:read"];
+          stageIdentity(current);
+          const ability = buildRequestAbility(
+            withAuthTestFeatures({
+              user: { permissions: ["report:read"] },
+              workspace: { enabled: true, permissions: ["report:read"] },
+              buildAbility: ({ builder: { can, cannot }, permissions }) => {
+                if (permissions.includes("report:read")) {
+                  can("read", "Report");
+                }
+                cannot("read", "Report", { private: true });
+                cannot("update", "User");
+              },
+            }),
+          );
+          expect(
+            ability.can("read", subject("Report", { private: false })),
+          ).toBe(true);
+          expect(
+            ability.can("read", subject("Report", { private: true })),
+          ).toBe(false);
+          expect(ability.can("update", current.user)).toBe(false);
+        },
+        { type: "test" },
+      );
     });
 
     it("replaces workspace conditions instead of accumulating grants on a switch", async () => {
-      await RequestContext.run(new RequestContext({ type: "test" }), () => {
-        const first = identity();
-        stageIdentity(first);
-        createTestAuthContext(
-          undefined,
-          withAuthTestFeatures({ workspace: { enabled: true } }),
-        ).getAbility();
-        const second = identity();
-        second.member.user = ref(User, first.user);
-        const em = {
-          getSessionContext: vi.fn(() => ({})),
-          setSessionContext: vi.fn(),
-        };
-        createTestAuthContext(
-          em,
-          withAuthTestFeatures({ workspace: { enabled: true } }),
-        ).set({ workspace: second.workspace, member: second.member });
-        const ability = RequestContext.get(AuthAbility);
-        assert(ability);
-        expect(ability.can("write", first.member)).toBe(false);
-        expect(ability.can("write", second.member)).toBe(true);
-        expect(ability.can("read", User)).toBe(true);
-        expect(em.setSessionContext).toHaveBeenCalledWith({
-          role: "authenticated",
-          variables: {
-            "app.auth.user.id": first.user.id,
-            "app.auth.workspace.id": second.workspace.id,
-            "app.selected.workspace.id": second.workspace.id,
-            "app.auth.workspace_member.id": second.member.id,
-          },
-        });
-      });
+      await RequestContext.run(
+        () => {
+          const first = identity();
+          stageIdentity(first);
+          createTestAuthContext(
+            undefined,
+            withAuthTestFeatures({ workspace: { enabled: true } }),
+          ).getAbility();
+          const second = identity();
+          second.member.user = ref(User, first.user);
+          const em = {
+            getSessionContext: vi.fn(() => ({})),
+            setSessionContext: vi.fn(),
+          };
+          createTestAuthContext(
+            em,
+            withAuthTestFeatures({ workspace: { enabled: true } }),
+          ).set({ workspace: second.workspace, member: second.member });
+          const ability = RequestContext.get(AuthAbility);
+          assert(ability);
+          expect(ability.can("write", first.member)).toBe(false);
+          expect(ability.can("write", second.member)).toBe(true);
+          expect(ability.can("read", User)).toBe(true);
+          expect(em.setSessionContext).toHaveBeenCalledWith({
+            role: "authenticated",
+            variables: {
+              "app.auth.user.id": first.user.id,
+              "app.auth.workspace.id": second.workspace.id,
+              "app.selected.workspace.id": second.workspace.id,
+              "app.auth.workspace_member.id": second.member.id,
+            },
+          });
+        },
+        { type: "test" },
+      );
     });
 
     it("builds user and workspace rules once with the complete identity context", async () => {
-      await RequestContext.run(new RequestContext({ type: "test" }), () => {
-        const current = identity();
-        const configure = vi.fn();
-        stageIdentity(current);
-        createTestAuthContext(
-          undefined,
-          withAuthTestFeatures({
-            workspace: { enabled: true },
-            buildAbility: configure,
-          }),
-        ).getAbility();
-        createTestAuthContext(
-          undefined,
-          withAuthTestFeatures({
-            workspace: { enabled: true },
-            buildAbility: configure,
-          }),
-        ).getAbility();
-        const ability = RequestContext.get(AuthAbility);
-        assert(ability);
-        expect(configure).toHaveBeenCalledOnce();
-        expect(configure.mock.calls[0][0]).toMatchObject(current);
-        expect(configure.mock.calls[0][0].userPermissions).toContain(
-          "user:read",
-        );
-        expect(configure.mock.calls[0][0].workspacePermissions).toContain(
-          "workspace-member:write",
-        );
-        expect(ability.can("read", User)).toBe(true);
-        expect(ability.can("create", Workspace)).toBe(true);
-        expect(ability.can("write", current.member)).toBe(true);
-      });
+      await RequestContext.run(
+        () => {
+          const current = identity();
+          const configure = vi.fn();
+          stageIdentity(current);
+          createTestAuthContext(
+            undefined,
+            withAuthTestFeatures({
+              workspace: { enabled: true },
+              buildAbility: configure,
+            }),
+          ).getAbility();
+          createTestAuthContext(
+            undefined,
+            withAuthTestFeatures({
+              workspace: { enabled: true },
+              buildAbility: configure,
+            }),
+          ).getAbility();
+          const ability = RequestContext.get(AuthAbility);
+          assert(ability);
+          expect(configure).toHaveBeenCalledOnce();
+          expect(configure.mock.calls[0][0]).toMatchObject(current);
+          expect(configure.mock.calls[0][0].userPermissions).toContain(
+            "user:read",
+          );
+          expect(configure.mock.calls[0][0].workspacePermissions).toContain(
+            "workspace-member:write",
+          );
+          expect(ability.can("read", User)).toBe(true);
+          expect(ability.can("create", Workspace)).toBe(true);
+          expect(ability.can("write", current.member)).toBe(true);
+        },
+        { type: "test" },
+      );
     });
 
     it("keeps workspace conditions on entities and serialized client subjects", async () => {
-      await RequestContext.run(new RequestContext({ type: "test" }), () => {
-        const current = identity();
-        stageIdentity(current);
-        const ability = buildRequestAbility(
-          withAuthTestFeatures({ workspace: { enabled: true } }),
-        );
-        const restored = createMongoAbility(serializeAbilityRules(ability));
-        for (const Entity of [
-          WorkspaceMember,
-          WorkspaceInvitation,
-          WorkspaceApiKey,
-        ]) {
-          const own = Object.assign(new Entity(), {
-            ...(Entity === WorkspaceMember ? { type: "USER" as const } : {}),
-            workspace: ref(Workspace, current.workspace),
-            member: ref(WorkspaceMember, current.member),
-          });
-          const other = Object.assign(new Entity(), {
-            ...(Entity === WorkspaceMember ? { type: "USER" as const } : {}),
-            workspace: ref(Workspace, persistedEntity(new Workspace())),
-            member: ref(
-              WorkspaceMember,
-              Object.assign(persistedEntity(new WorkspaceMember()), {
-                type: "USER" as const,
-                workspace: ref(Workspace, persistedEntity(new Workspace())),
-              }),
-            ),
-          });
-          expect(ability.can("write", Entity)).toBe(true);
-          expect(ability.can("write", own)).toBe(true);
-          expect(ability.can("write", other)).toBe(false);
-          expect(
-            restored.can(
-              "write",
-              subject(Entity.name, {
-                workspaceId: own.workspaceId,
-                type: "USER",
-              }),
-            ),
-          ).toBe(true);
-          expect(
-            restored.can(
-              "write",
-              subject(Entity.name, { workspaceId: other.workspaceId }),
-            ),
-          ).toBe(false);
-        }
-        expect(ability.can("update", current.workspace)).toBe(true);
-        expect(ability.can("update", persistedEntity(new Workspace()))).toBe(
-          false,
-        );
-      });
+      await RequestContext.run(
+        () => {
+          const current = identity();
+          stageIdentity(current);
+          const ability = buildRequestAbility(
+            withAuthTestFeatures({ workspace: { enabled: true } }),
+          );
+          const restored = createMongoAbility(serializeAbilityRules(ability));
+          for (const Entity of [
+            WorkspaceMember,
+            WorkspaceInvitation,
+            WorkspaceApiKey,
+          ]) {
+            const own = Object.assign(new Entity(), {
+              ...(Entity === WorkspaceMember ? { type: "USER" as const } : {}),
+              workspace: ref(Workspace, current.workspace),
+              member: ref(WorkspaceMember, current.member),
+            });
+            const other = Object.assign(new Entity(), {
+              ...(Entity === WorkspaceMember ? { type: "USER" as const } : {}),
+              workspace: ref(Workspace, persistedEntity(new Workspace())),
+              member: ref(
+                WorkspaceMember,
+                Object.assign(persistedEntity(new WorkspaceMember()), {
+                  type: "USER" as const,
+                  workspace: ref(Workspace, persistedEntity(new Workspace())),
+                }),
+              ),
+            });
+            expect(ability.can("write", Entity)).toBe(true);
+            expect(ability.can("write", own)).toBe(true);
+            expect(ability.can("write", other)).toBe(false);
+            expect(
+              restored.can(
+                "write",
+                subject(Entity.name, {
+                  workspaceId: own.workspaceId,
+                  type: "USER",
+                }),
+              ),
+            ).toBe(true);
+            expect(
+              restored.can(
+                "write",
+                subject(Entity.name, { workspaceId: other.workspaceId }),
+              ),
+            ).toBe(false);
+          }
+          expect(ability.can("update", current.workspace)).toBe(true);
+          expect(ability.can("update", persistedEntity(new Workspace()))).toBe(
+            false,
+          );
+        },
+        { type: "test" },
+      );
     });
 
     it.each(["missing", "disabled", "other-workspace", "other-user"])(
       "omits workspace grants for a %s membership",
       async (state) => {
-        await RequestContext.run(new RequestContext({ type: "test" }), () => {
-          const current = identity();
-          if (state === "disabled") {
-            current.member.status = "DISABLED";
-          }
-          if (state === "other-workspace") {
-            current.member.workspace = ref(
-              Workspace,
-              persistedEntity(new Workspace()),
+        await RequestContext.run(
+          () => {
+            const current = identity();
+            if (state === "disabled") {
+              current.member.status = "DISABLED";
+            }
+            if (state === "other-workspace") {
+              current.member.workspace = ref(
+                Workspace,
+                persistedEntity(new Workspace()),
+              );
+            }
+            if (state === "other-user") {
+              current.member.user = ref(User, persistedEntity(new User()));
+            }
+            stageIdentity({
+              ...current,
+              member: state === "missing" ? null : current.member,
+            });
+            const configure = vi.fn();
+            const ability = buildRequestAbility(
+              withAuthTestFeatures({
+                workspace: { enabled: true },
+                buildAbility: configure,
+              }),
             );
-          }
-          if (state === "other-user") {
-            current.member.user = ref(User, persistedEntity(new User()));
-          }
-          stageIdentity({
-            ...current,
-            member: state === "missing" ? null : current.member,
-          });
-          const configure = vi.fn();
-          const ability = buildRequestAbility(
-            withAuthTestFeatures({
-              workspace: { enabled: true },
-              buildAbility: configure,
-            }),
-          );
-          expect(ability.can("read", User)).toBe(true);
-          expect(ability.can("write", WorkspaceMember)).toBe(false);
-          expect(configure.mock.calls[0][0]).toMatchObject({
-            workspace: null,
-            member: null,
-            workspacePermissions: [],
-          });
-        });
+            expect(ability.can("read", User)).toBe(true);
+            expect(ability.can("write", WorkspaceMember)).toBe(false);
+            expect(configure.mock.calls[0][0]).toMatchObject({
+              workspace: null,
+              member: null,
+              workspacePermissions: [],
+            });
+          },
+          { type: "test" },
+        );
       },
     );
 
     it.each(["user", "workspace"] as const)(
       "accepts the same business permission from the %s source",
       async (scope) => {
-        await RequestContext.run(new RequestContext({ type: "test" }), () => {
-          const current = identity();
-          current.user.roles = [];
-          current.member.roles = [];
-          current[scope === "user" ? "user" : "member"].permissions = [
-            "report:read",
-          ];
-          stageIdentity(current);
-          const ability = buildRequestAbility(
-            withAuthTestFeatures({
-              user: { permissions: ["report:read"] },
-              workspace: { enabled: true, permissions: ["report:read"] },
-              buildAbility: ({ builder: { can }, permissions }) => {
-                if (permissions.includes("report:read")) {
-                  can("read", ["PersonalReport", "WorkspaceReport"]);
-                }
-              },
-            }),
-          );
-          expect(ability.can("read", "PersonalReport")).toBe(true);
-          expect(ability.can("read", "WorkspaceReport")).toBe(true);
-        });
+        await RequestContext.run(
+          () => {
+            const current = identity();
+            current.user.roles = [];
+            current.member.roles = [];
+            current[scope === "user" ? "user" : "member"].permissions = [
+              "report:read",
+            ];
+            stageIdentity(current);
+            const ability = buildRequestAbility(
+              withAuthTestFeatures({
+                user: { permissions: ["report:read"] },
+                workspace: { enabled: true, permissions: ["report:read"] },
+                buildAbility: ({ builder: { can }, permissions }) => {
+                  if (permissions.includes("report:read")) {
+                    can("read", ["PersonalReport", "WorkspaceReport"]);
+                  }
+                },
+              }),
+            );
+            expect(ability.can("read", "PersonalReport")).toBe(true);
+            expect(ability.can("read", "WorkspaceReport")).toBe(true);
+          },
+          { type: "test" },
+        );
       },
     );
 
     it.each([UserApiKey, WorkspaceApiKey])(
       "bounds combined rules by %s credentials",
       async (Entity) => {
-        await RequestContext.run(new RequestContext({ type: "test" }), () => {
-          const current = identity();
-          const apiKey = Object.assign(new Entity(), {
-            permissions: ["workspace-member:read"],
-            user: ref(User, current.user),
-            workspace: ref(Workspace, current.workspace),
-            member: ref(WorkspaceMember, current.member),
-          });
-          stageIdentity({ ...current, apiKey });
-          const configure = vi.fn();
-          const ability = buildRequestAbility(
-            withAuthTestFeatures({
-              workspace: { enabled: true },
-              buildAbility: configure,
-            }),
-          );
-          expect(ability.can("read", User)).toBe(false);
-          expect(ability.can("read", current.member)).toBe(true);
-          expect(ability.can("write", current.member)).toBe(false);
-          if (Entity === WorkspaceApiKey) {
-            expect(configure.mock.calls[0][0]).toMatchObject({
-              user: null,
-              member: current.member,
-              userPermissions: [],
+        await RequestContext.run(
+          () => {
+            const current = identity();
+            const apiKey = Object.assign(new Entity(), {
+              permissions: ["workspace-member:read"],
+              user: ref(User, current.user),
+              workspace: ref(Workspace, current.workspace),
+              member: ref(WorkspaceMember, current.member),
             });
-          }
-        });
+            stageIdentity({ ...current, apiKey });
+            const configure = vi.fn();
+            const ability = buildRequestAbility(
+              withAuthTestFeatures({
+                workspace: { enabled: true },
+                buildAbility: configure,
+              }),
+            );
+            expect(ability.can("read", User)).toBe(false);
+            expect(ability.can("read", current.member)).toBe(true);
+            expect(ability.can("write", current.member)).toBe(false);
+            if (Entity === WorkspaceApiKey) {
+              expect(configure.mock.calls[0][0]).toMatchObject({
+                user: null,
+                member: current.member,
+                userPermissions: [],
+              });
+            }
+          },
+          { type: "test" },
+        );
       },
     );
 
     it("rebuilds after workspace exit, retaining user grants but removing workspace business rules", async () => {
-      await RequestContext.run(new RequestContext({ type: "test" }), () => {
-        const current = identity();
-        current.member.permissions = ["report:read"];
-        const options: AuthModuleOptions = {
-          workspace: { enabled: true, permissions: ["report:read"] },
-          buildAbility: ({ builder: { can }, workspace, permissions }) => {
-            if (workspace && permissions.includes("report:read")) {
-              can("read", "Report", {
-                workspaceId: workspace.id,
-              });
-            }
-          },
-        };
-        stageIdentity(current);
-        createTestAuthContext(
-          undefined,
-          withAuthTestFeatures(options),
-        ).getAbility();
-        expect(RequestContext.get(AuthAbility)?.can("read", "Report")).toBe(
-          true,
-        );
-        const em = { getSessionContext: vi.fn(), setSessionContext: vi.fn() };
-        createTestAuthContext(
-          em,
-          withAuthTestFeatures(options),
-        ).clearWorkspace();
-        const ability = RequestContext.get(AuthAbility);
-        assert(ability);
-        expect(ability.can("read", User)).toBe(true);
-        expect(ability.can("read", "Report")).toBe(false);
-        expect(ability.can("write", WorkspaceMember)).toBe(false);
-      });
+      await RequestContext.run(
+        () => {
+          const current = identity();
+          current.member.permissions = ["report:read"];
+          const options: AuthModuleOptions = {
+            workspace: { enabled: true, permissions: ["report:read"] },
+            buildAbility: ({ builder: { can }, workspace, permissions }) => {
+              if (workspace && permissions.includes("report:read")) {
+                can("read", "Report", {
+                  workspaceId: workspace.id,
+                });
+              }
+            },
+          };
+          stageIdentity(current);
+          createTestAuthContext(
+            undefined,
+            withAuthTestFeatures(options),
+          ).getAbility();
+          expect(RequestContext.get(AuthAbility)?.can("read", "Report")).toBe(
+            true,
+          );
+          const em = { getSessionContext: vi.fn(), setSessionContext: vi.fn() };
+          createTestAuthContext(
+            em,
+            withAuthTestFeatures(options),
+          ).clearWorkspace();
+          const ability = RequestContext.get(AuthAbility);
+          assert(ability);
+          expect(ability.can("read", User)).toBe(true);
+          expect(ability.can("read", "Report")).toBe(false);
+          expect(ability.can("write", WorkspaceMember)).toBe(false);
+        },
+        { type: "test" },
+      );
     });
   });
 });

@@ -167,7 +167,7 @@ async function runInRequestContext<T>(
 ): Promise<T> {
   const context = new RequestContext({ type: "http" });
   context.set(REQUEST, request);
-  return await RequestContext.run(context, callback);
+  return await RequestContext.run(callback, context);
 }
 
 describe("AuthMiddleware", () => {
@@ -303,7 +303,6 @@ describe("AuthMiddleware", () => {
         findOne.mockResolvedValue(state === "valid" ? session : null);
       }
       await RequestContext.run(
-        new RequestContext({ type: "test" }),
         async () => {
           const ability = new AuthAbility([
             { action: "manage", subject: "all" },
@@ -356,18 +355,22 @@ describe("AuthMiddleware", () => {
             });
           }
         },
+        { type: "test" },
       );
     },
   );
   it("does not replace API-key or anonymous identity while revalidating a session", async () => {
     const { middleware, em } = await createMiddleware(vi.fn(), vi.fn());
     await middleware.revalidateCurrentSession();
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      const apiKey = new UserApiKey(persistedEntity(new ApiKeyRecord()));
-      RequestContext.set<ApiKeyObject | null>(ApiKeyRecord, apiKey);
-      await middleware.revalidateCurrentSession();
-      expect(RequestContext.get(ApiKeyRecord)).toBe(apiKey);
-    });
+    await RequestContext.run(
+      async () => {
+        const apiKey = new UserApiKey(persistedEntity(new ApiKeyRecord()));
+        RequestContext.set<ApiKeyObject | null>(ApiKeyRecord, apiKey);
+        await middleware.revalidateCurrentSession();
+        expect(RequestContext.get(ApiKeyRecord)).toBe(apiKey);
+      },
+      { type: "test" },
+    );
     expect(em.findOne).not.toHaveBeenCalled();
     expect(em.setSessionContext).not.toHaveBeenCalled();
   });
@@ -394,25 +397,28 @@ describe("AuthMiddleware", () => {
       },
     );
     mockRlsContext(em);
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      RequestContext.set(BaseUser, persistedEntity(new TestUser()));
-      RequestContext.set(BaseSession, persistedEntity(new TestSession()));
-      await expect(
-        middleware.authenticateSession("replacement"),
-      ).rejects.toThrow("Invalid rules");
-      expect(RequestContext.get(BaseUser)).toBeUndefined();
-      expect(RequestContext.get(BaseSession)).toBeUndefined();
-      expect(RequestContext.get(AuthAbility)?.rules).toEqual([]);
-      expect(em.setSessionContext).toHaveBeenLastCalledWith({
-        role: "anonymous",
-        variables: {
-          "app.auth.user.id": "",
-          "app.auth.workspace.id": "",
-          "app.selected.workspace.id": "",
-          "app.auth.workspace_member.id": "",
-        },
-      });
-    });
+    await RequestContext.run(
+      async () => {
+        RequestContext.set(BaseUser, persistedEntity(new TestUser()));
+        RequestContext.set(BaseSession, persistedEntity(new TestSession()));
+        await expect(
+          middleware.authenticateSession("replacement"),
+        ).rejects.toThrow("Invalid rules");
+        expect(RequestContext.get(BaseUser)).toBeUndefined();
+        expect(RequestContext.get(BaseSession)).toBeUndefined();
+        expect(RequestContext.get(AuthAbility)?.rules).toEqual([]);
+        expect(em.setSessionContext).toHaveBeenLastCalledWith({
+          role: "anonymous",
+          variables: {
+            "app.auth.user.id": "",
+            "app.auth.workspace.id": "",
+            "app.selected.workspace.id": "",
+            "app.auth.workspace_member.id": "",
+          },
+        });
+      },
+      { type: "test" },
+    );
   });
   it("hydrates registration results without authenticating the request or widening its database scope", async () => {
     const { middleware, em } = await createMiddleware(vi.fn(), vi.fn());
@@ -424,71 +430,81 @@ describe("AuthMiddleware", () => {
     em.fork.mockClear();
     const findOneOrFail = vi.fn().mockResolvedValue(user);
     Object.assign(fork, { findOneOrFail });
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      RequestContext.set(EntityManager, em as unknown as EntityManager);
-      await expect(middleware.resolveRegisteredUser(user.id)).resolves.toBe(
-        user,
-      );
-      await middleware.refreshCurrentUser();
-      expect(findOneOrFail).toHaveBeenCalledExactlyOnceWith(UserEntity, {
-        id: user.id,
-      });
-      expect(RequestContext.get(UserEntity)).toBeUndefined();
-      expect(RequestContext.get(SessionEntity)).toBeUndefined();
-      expect(RequestContext.get(EntityManager)).toBe(em);
-      expect(em.getSessionContext()).toBe(session);
-      expect(em.setSessionContext).not.toHaveBeenCalled();
-      expect(em.findOne).not.toHaveBeenCalled();
-    });
+    await RequestContext.run(
+      async () => {
+        RequestContext.set(EntityManager, em as unknown as EntityManager);
+        await expect(middleware.resolveRegisteredUser(user.id)).resolves.toBe(
+          user,
+        );
+        await middleware.refreshCurrentUser();
+        expect(findOneOrFail).toHaveBeenCalledExactlyOnceWith(UserEntity, {
+          id: user.id,
+        });
+        expect(RequestContext.get(UserEntity)).toBeUndefined();
+        expect(RequestContext.get(SessionEntity)).toBeUndefined();
+        expect(RequestContext.get(EntityManager)).toBe(em);
+        expect(em.getSessionContext()).toBe(session);
+        expect(em.setSessionContext).not.toHaveBeenCalled();
+        expect(em.findOne).not.toHaveBeenCalled();
+      },
+      { type: "test" },
+    );
   });
   it("clears identity, abilities and database scope through the sign-out middleware boundary", async () => {
     const { middleware, em } = await createMiddleware(vi.fn(), vi.fn());
     mockRlsContext(em);
-    await RequestContext.run(new RequestContext({ type: "test" }), () => {
-      RequestContext.set(UserEntity, persistedEntity(new TestUser()));
-      RequestContext.set(SessionEntity, persistedEntity(new TestSession()));
-      RequestContext.set(
-        SELECTED_WORKSPACE,
-        persistedEntity(new TestWorkspace()),
-      );
-      RequestContext.set(
-        WorkspaceMemberEntity,
-        persistedEntity(new TestWorkspaceMember()),
-      );
-      RequestContext.set<ApiKeyObject | null>(
-        ApiKeyRecord,
-        new WorkspaceApiKey(persistedEntity(new ApiKeyRecord())),
-      );
-      RequestContext.set(
-        AuthAbility,
-        new AuthAbility([
-          { action: "read", subject: UserEntity },
-          { action: "delete", subject: WorkspaceEntity },
-        ]),
-      );
-      middleware.clearAuthentication();
-      for (const token of [UserEntity, SessionEntity, WorkspaceMemberEntity]) {
-        expect(RequestContext.get(token)).toBeUndefined();
-      }
-      expect(RequestContext.get(ApiKeyRecord)).toBeUndefined();
-      expect(RequestContext.get(AuthAbility)?.can("read", UserEntity)).toBe(
-        false,
-      );
-      expect(
-        RequestContext.get(AuthAbility)?.can("delete", WorkspaceEntity),
-      ).toBe(false);
-      expect(em.setSessionContext).toHaveBeenCalledExactlyOnceWith({
-        role: "anonymous",
-        variables: {
-          "app.auth.user.id": "",
-          "app.auth.workspace.id": "",
-          "app.selected.workspace.id": RequestContext.get<Workspace | null>(
-            SELECTED_WORKSPACE,
-          )?.id,
-          "app.auth.workspace_member.id": "",
-        },
-      });
-    });
+    await RequestContext.run(
+      () => {
+        RequestContext.set(UserEntity, persistedEntity(new TestUser()));
+        RequestContext.set(SessionEntity, persistedEntity(new TestSession()));
+        RequestContext.set(
+          SELECTED_WORKSPACE,
+          persistedEntity(new TestWorkspace()),
+        );
+        RequestContext.set(
+          WorkspaceMemberEntity,
+          persistedEntity(new TestWorkspaceMember()),
+        );
+        RequestContext.set<ApiKeyObject | null>(
+          ApiKeyRecord,
+          new WorkspaceApiKey(persistedEntity(new ApiKeyRecord())),
+        );
+        RequestContext.set(
+          AuthAbility,
+          new AuthAbility([
+            { action: "read", subject: UserEntity },
+            { action: "delete", subject: WorkspaceEntity },
+          ]),
+        );
+        middleware.clearAuthentication();
+        for (const token of [
+          UserEntity,
+          SessionEntity,
+          WorkspaceMemberEntity,
+        ]) {
+          expect(RequestContext.get(token)).toBeUndefined();
+        }
+        expect(RequestContext.get(ApiKeyRecord)).toBeUndefined();
+        expect(RequestContext.get(AuthAbility)?.can("read", UserEntity)).toBe(
+          false,
+        );
+        expect(
+          RequestContext.get(AuthAbility)?.can("delete", WorkspaceEntity),
+        ).toBe(false);
+        expect(em.setSessionContext).toHaveBeenCalledExactlyOnceWith({
+          role: "anonymous",
+          variables: {
+            "app.auth.user.id": "",
+            "app.auth.workspace.id": "",
+            "app.selected.workspace.id": RequestContext.get<Workspace | null>(
+              SELECTED_WORKSPACE,
+            )?.id,
+            "app.auth.workspace_member.id": "",
+          },
+        });
+      },
+      { type: "test" },
+    );
   });
   it.each([false, true])(
     "preserves case in RLS grants and API-key intersections (key: %s)",
@@ -679,44 +695,49 @@ describe("AuthMiddleware", () => {
       "app.selected.workspace.id": "",
       "app.auth.workspace_member.id": "",
     };
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      RequestContext.set(
-        BaseUser,
-        Object.assign(persistedEntity(new TestUser()), {
-          id: user.id,
-          name: "Old name",
-        }),
-      );
-      RequestContext.set<ApiKeyObject | null>(ApiKeyRecord, key);
-      await middleware.refreshCurrentUser();
-      expect(findOne).toHaveBeenCalledWith(
-        BaseUser,
-        { id: user.id },
-        { refresh: true },
-      );
-      expect(RequestContext.get(BaseUser)).toBe(user);
-      expect(RequestContext.get(ApiKeyRecord)).toBe(key);
-      expect(RequestContext.get(AuthAbility)?.can("read", BaseUser)).toBe(true);
-      expect(RequestContext.get(AuthAbility)?.can("delete", BaseUser)).toBe(
-        false,
-      );
-      expect(em.setSessionContext).not.toHaveBeenCalled();
-      findOne.mockResolvedValueOnce(null);
-      await expect(middleware.refreshCurrentUser()).rejects.toThrow(
-        "no longer available",
-      );
-      expect(RequestContext.get(BaseUser)).toBeUndefined();
-      expect(RequestContext.get(ApiKeyRecord)).toBeUndefined();
-      expect(em.setSessionContext).toHaveBeenLastCalledWith({
-        role: "anonymous",
-        variables: {
-          "app.auth.user.id": "",
-          "app.auth.workspace.id": "",
-          "app.selected.workspace.id": "",
-          "app.auth.workspace_member.id": "",
-        },
-      });
-    });
+    await RequestContext.run(
+      async () => {
+        RequestContext.set(
+          BaseUser,
+          Object.assign(persistedEntity(new TestUser()), {
+            id: user.id,
+            name: "Old name",
+          }),
+        );
+        RequestContext.set<ApiKeyObject | null>(ApiKeyRecord, key);
+        await middleware.refreshCurrentUser();
+        expect(findOne).toHaveBeenCalledWith(
+          BaseUser,
+          { id: user.id },
+          { refresh: true },
+        );
+        expect(RequestContext.get(BaseUser)).toBe(user);
+        expect(RequestContext.get(ApiKeyRecord)).toBe(key);
+        expect(RequestContext.get(AuthAbility)?.can("read", BaseUser)).toBe(
+          true,
+        );
+        expect(RequestContext.get(AuthAbility)?.can("delete", BaseUser)).toBe(
+          false,
+        );
+        expect(em.setSessionContext).not.toHaveBeenCalled();
+        findOne.mockResolvedValueOnce(null);
+        await expect(middleware.refreshCurrentUser()).rejects.toThrow(
+          "no longer available",
+        );
+        expect(RequestContext.get(BaseUser)).toBeUndefined();
+        expect(RequestContext.get(ApiKeyRecord)).toBeUndefined();
+        expect(em.setSessionContext).toHaveBeenLastCalledWith({
+          role: "anonymous",
+          variables: {
+            "app.auth.user.id": "",
+            "app.auth.workspace.id": "",
+            "app.selected.workspace.id": "",
+            "app.auth.workspace_member.id": "",
+          },
+        });
+      },
+      { type: "test" },
+    );
   });
   it("rejects identity changes inside an existing transaction", async () => {
     const { middleware, em } = await createMiddleware(vi.fn(), vi.fn());
@@ -741,41 +762,44 @@ describe("AuthMiddleware", () => {
       .mockResolvedValueOnce(user)
       .mockResolvedValueOnce(null);
     const { middleware, em } = await createMiddleware(vi.fn(), findOne);
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      RequestContext.set(BaseUser, persistedEntity(new TestUser()));
-      RequestContext.set<ApiKeyObject | null>(ApiKeyRecord, new TestApiKey());
-      RequestContext.set(
-        SELECTED_WORKSPACE,
-        Object.assign(persistedEntity(new TestWorkspace()), {
-          id: "old-workspace",
-        }),
-      );
-      RequestContext.set(
-        BaseWorkspaceMember,
-        persistedEntity(new TestWorkspaceMember()),
-      );
-      RequestContext.set(AuthAbility, new AuthAbility());
-      await expect(middleware.authenticateSession("new-token")).resolves.toBe(
-        user,
-      );
-      expect(RequestContext.get(BaseSession)).toBe(session);
-      expect(RequestContext.get(BaseUser)).toBe(user);
-      expect(RequestContext.get<BaseApiKey>(ApiKeyRecord)).toBeUndefined();
-      expect(RequestContext.get(BaseWorkspaceMember)).toBeUndefined();
-      expect(RequestContext.get(AuthAbility)).toBeInstanceOf(AuthAbility);
-      expect(
-        RequestContext.get(AuthAbility)?.can("update", BaseWorkspace),
-      ).toBe(false);
-      expect(em.setSessionContext).toHaveBeenCalledWith({
-        role: "authenticated",
-        variables: {
-          "app.auth.user.id": "new-user",
-          "app.auth.workspace.id": "",
-          "app.selected.workspace.id": "old-workspace",
-          "app.auth.workspace_member.id": "",
-        },
-      });
-    });
+    await RequestContext.run(
+      async () => {
+        RequestContext.set(BaseUser, persistedEntity(new TestUser()));
+        RequestContext.set<ApiKeyObject | null>(ApiKeyRecord, new TestApiKey());
+        RequestContext.set(
+          SELECTED_WORKSPACE,
+          Object.assign(persistedEntity(new TestWorkspace()), {
+            id: "old-workspace",
+          }),
+        );
+        RequestContext.set(
+          BaseWorkspaceMember,
+          persistedEntity(new TestWorkspaceMember()),
+        );
+        RequestContext.set(AuthAbility, new AuthAbility());
+        await expect(middleware.authenticateSession("new-token")).resolves.toBe(
+          user,
+        );
+        expect(RequestContext.get(BaseSession)).toBe(session);
+        expect(RequestContext.get(BaseUser)).toBe(user);
+        expect(RequestContext.get<BaseApiKey>(ApiKeyRecord)).toBeUndefined();
+        expect(RequestContext.get(BaseWorkspaceMember)).toBeUndefined();
+        expect(RequestContext.get(AuthAbility)).toBeInstanceOf(AuthAbility);
+        expect(
+          RequestContext.get(AuthAbility)?.can("update", BaseWorkspace),
+        ).toBe(false);
+        expect(em.setSessionContext).toHaveBeenCalledWith({
+          role: "authenticated",
+          variables: {
+            "app.auth.user.id": "new-user",
+            "app.auth.workspace.id": "",
+            "app.selected.workspace.id": "old-workspace",
+            "app.auth.workspace_member.id": "",
+          },
+        });
+      },
+      { type: "test" },
+    );
   });
   it("does not adopt missing or banned sessions", async () => {
     const findOne = vi.fn().mockResolvedValue(null);
@@ -1259,7 +1283,6 @@ describe("optional workspace behavior", () => {
         },
       } as unknown as Request;
       await RequestContext.run(
-        new RequestContext({ type: "test" }),
         async () => {
           RequestContext.set(REQUEST, request);
           const next = vi.fn();
@@ -1283,6 +1306,7 @@ describe("optional workspace behavior", () => {
             }),
           );
         },
+        { type: "test" },
       );
     },
   );

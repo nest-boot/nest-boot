@@ -91,7 +91,7 @@ describe("runAuthQuery with native RLS", () => {
     const em = orm.em.fork({ session });
     const ctx = new RequestContext({ type: "test" });
     ctx.set(CoreEntityManager, em);
-    return await RequestContext.run(ctx, () => callback(em));
+    return await RequestContext.run(() => callback(em), ctx);
   }
 
   it("uses an isolated auth fork and restores the scoped manager afterward", async () => {

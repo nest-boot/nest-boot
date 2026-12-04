@@ -24,54 +24,57 @@ export async function withIdentity(
   callback: (context: ReturnType<typeof fixture>) => void | Promise<void>,
 ) {
   const data = fixture();
-  await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-    RequestContext.set(User, data.user);
-    RequestContext.set(SELECTED_WORKSPACE, data.workspace);
-    RequestContext.set(
-      WorkspaceMember,
-      Object.assign(persistedEntity(new WorkspaceMember()), {
-        id: "member",
-        user: data.user,
-        workspace: data.workspace,
-        status: "ACTIVE",
-      }),
-    );
-    const rules = [
-      { action: "manage", subject: "all" },
-      {
-        action: ["read", "write", "update", "revoke"],
-        subject: [
-          "User",
-          "Workspace",
-          "WorkspaceMember",
-          "WorkspaceInvitation",
-          "Session",
-        ],
-        inverted: true,
-        conditions: { id: "blocked" },
-      },
-      {
-        action: ["create", "write"],
-        subject: [
-          "User",
-          "Workspace",
-          "WorkspaceMember",
-          "UserApiKey",
-          "WorkspaceApiKey",
-        ],
-        inverted: true,
-        conditions: { name: "blocked" },
-      },
-      {
-        action: "write",
-        subject: "WorkspaceInvitation",
-        inverted: true,
-        conditions: { email: "blocked@example.com" },
-      },
-    ];
-    RequestContext.set(AuthAbility, new AuthAbility(rules));
-    await callback(data);
-  });
+  await RequestContext.run(
+    async () => {
+      RequestContext.set(User, data.user);
+      RequestContext.set(SELECTED_WORKSPACE, data.workspace);
+      RequestContext.set(
+        WorkspaceMember,
+        Object.assign(persistedEntity(new WorkspaceMember()), {
+          id: "member",
+          user: data.user,
+          workspace: data.workspace,
+          status: "ACTIVE",
+        }),
+      );
+      const rules = [
+        { action: "manage", subject: "all" },
+        {
+          action: ["read", "write", "update", "revoke"],
+          subject: [
+            "User",
+            "Workspace",
+            "WorkspaceMember",
+            "WorkspaceInvitation",
+            "Session",
+          ],
+          inverted: true,
+          conditions: { id: "blocked" },
+        },
+        {
+          action: ["create", "write"],
+          subject: [
+            "User",
+            "Workspace",
+            "WorkspaceMember",
+            "UserApiKey",
+            "WorkspaceApiKey",
+          ],
+          inverted: true,
+          conditions: { name: "blocked" },
+        },
+        {
+          action: "write",
+          subject: "WorkspaceInvitation",
+          inverted: true,
+          conditions: { email: "blocked@example.com" },
+        },
+      ];
+      RequestContext.set(AuthAbility, new AuthAbility(rules));
+      await callback(data);
+    },
+    { type: "test" },
+  );
 }
 
 /**

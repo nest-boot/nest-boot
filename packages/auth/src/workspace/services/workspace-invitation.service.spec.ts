@@ -134,12 +134,17 @@ describe("WorkspaceInvitationService", () => {
     vi.mocked(authorization.assertCurrentWorkspace).mockImplementation(() => {
       throw new ForbiddenException();
     });
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      RequestContext.set(User, user);
-      await expect(
-        workspaceInvitationService.getWorkspaceInvitationWorkspace(invitation),
-      ).rejects.toThrow(ForbiddenException);
-    });
+    await RequestContext.run(
+      async () => {
+        RequestContext.set(User, user);
+        await expect(
+          workspaceInvitationService.getWorkspaceInvitationWorkspace(
+            invitation,
+          ),
+        ).rejects.toThrow(ForbiddenException);
+      },
+      { type: "test" },
+    );
     expect(em.findOne).not.toHaveBeenCalled();
   });
   it.each([
@@ -175,15 +180,20 @@ describe("WorkspaceInvitationService", () => {
       .mockResolvedValueOnce(inviter)
       .mockResolvedValueOnce(invitation)
       .mockResolvedValueOnce(workspace);
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      RequestContext.set(User, recipient);
-      await expect(
-        workspaceInvitationService.getWorkspaceInvitationInviter(invitation),
-      ).resolves.toBe(inviter);
-      await expect(
-        workspaceInvitationService.getWorkspaceInvitationWorkspace(invitation),
-      ).resolves.toBe(workspace);
-    });
+    await RequestContext.run(
+      async () => {
+        RequestContext.set(User, recipient);
+        await expect(
+          workspaceInvitationService.getWorkspaceInvitationInviter(invitation),
+        ).resolves.toBe(inviter);
+        await expect(
+          workspaceInvitationService.getWorkspaceInvitationWorkspace(
+            invitation,
+          ),
+        ).resolves.toBe(workspace);
+      },
+      { type: "test" },
+    );
     expect(authorization.can).not.toHaveBeenCalled();
     expect(authorization.assertCurrentWorkspace).not.toHaveBeenCalled();
     expect(authorization.authorize).not.toHaveBeenCalledWith(
@@ -218,12 +228,15 @@ describe("WorkspaceInvitationService", () => {
         }
       },
     );
-    await RequestContext.run(new RequestContext({ type: "test" }), async () => {
-      RequestContext.set(User, recipient);
-      await expect(
-        workspaceInvitationService.getWorkspaceInvitationInviter(invitation),
-      ).rejects.toThrow(ForbiddenException);
-    });
+    await RequestContext.run(
+      async () => {
+        RequestContext.set(User, recipient);
+        await expect(
+          workspaceInvitationService.getWorkspaceInvitationInviter(invitation),
+        ).rejects.toThrow(ForbiddenException);
+      },
+      { type: "test" },
+    );
     expect(em.findOne).toHaveBeenCalledTimes(1);
     expect(em.findOne).toHaveBeenCalledWith(
       WorkspaceInvitation,
@@ -1094,7 +1107,6 @@ describe("read authorization", () => {
         });
         em.findOne.mockResolvedValue(invitation);
         await RequestContext.run(
-          new RequestContext({ type: "test" }),
           async () => {
             RequestContext.set(
               User,
@@ -1142,6 +1154,7 @@ describe("read authorization", () => {
               ).rejects.toThrow(ForbiddenException);
             }
           },
+          { type: "test" },
         );
       },
     );
@@ -1228,7 +1241,6 @@ describe("read authorization", () => {
       });
       em.findOne.mockResolvedValue(invitation);
       await RequestContext.run(
-        new RequestContext({ type: "test" }),
         async () => {
           const workspace = Object.assign(createTestWorkspace(), {
             id: scenario.selected,
@@ -1314,6 +1326,7 @@ describe("read authorization", () => {
           );
           expect(em.fork.mock.calls).toHaveLength(0);
         },
+        { type: "test" },
       );
     });
     it("allows the recipient's own invitation without a management ability", async () => {
@@ -1325,7 +1338,6 @@ describe("read authorization", () => {
       });
       em.findOne.mockResolvedValue(invitation);
       await RequestContext.run(
-        new RequestContext({ type: "test" }),
         async () => {
           RequestContext.set(
             User,
@@ -1346,6 +1358,7 @@ describe("read authorization", () => {
           ).resolves.toBe(invitation);
           expect(em.findOne.mock.calls).toHaveLength(1);
         },
+        { type: "test" },
       );
     });
   });

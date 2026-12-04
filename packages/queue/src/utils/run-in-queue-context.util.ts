@@ -20,5 +20,5 @@ export async function runInQueueContext<T>(
 
   context.set(JOB_REF, job);
 
-  return await RequestContext.run(context, callback);
+  return await RequestContext.run(callback, context);
 }

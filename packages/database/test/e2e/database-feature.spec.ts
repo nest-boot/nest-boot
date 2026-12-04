@@ -120,7 +120,6 @@ describe("DatabaseModule feature registration", () => {
               .findOneOrFail(Article, "01945000-0000-7000-8000-000000000404"),
           ).rejects.toBeInstanceOf(NotFoundException);
           await RequestContext.run(
-            new RequestContext({ type: "test" }),
             async () => {
               expect(await service.articleRepository.count()).toBe(1);
               expect(
@@ -128,6 +127,7 @@ describe("DatabaseModule feature registration", () => {
               ).toHaveLength(1);
               expect(await optionalRepo.count()).toBe(1);
             },
+            { type: "test" },
           );
         }
       } finally {
@@ -555,7 +555,6 @@ describe("DatabaseModule feature registration", () => {
       const { articleRepository } = app.get(ArticleService);
 
       await RequestContext.run(
-        new RequestContext({ type: "test" }),
         async (ctx) => {
           ctx.set(EntityManager, orm.em.fork({ useContext: true }));
           await expect(
@@ -569,6 +568,7 @@ describe("DatabaseModule feature registration", () => {
             ),
           ).rejects.toThrow(new CustomEntityNotFoundError("Article"));
         },
+        { type: "test" },
       );
     } finally {
       await app.close();

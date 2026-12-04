@@ -22,69 +22,74 @@ describe("AuthResolver", () => {
   it("preserves conditional and deny rules when serializing abilities for the client", async () => {
     const { resolver } = createResolver();
     const conditions = { id: "user-1" };
-    await RequestContext.run(new RequestContext({ type: "test" }), () => {
-      expect(() => resolver.currentAbilityRules()).toThrow(ForbiddenException);
-      RequestContext.set(User, new User());
-      RequestContext.set(WorkspaceMember, new WorkspaceMember());
-      RequestContext.set(SELECTED_WORKSPACE, new Workspace());
-      RequestContext.set(
-        AuthAbility,
-        new AuthAbility([
+    await RequestContext.run(
+      () => {
+        expect(() => resolver.currentAbilityRules()).toThrow(
+          ForbiddenException,
+        );
+        RequestContext.set(User, new User());
+        RequestContext.set(WorkspaceMember, new WorkspaceMember());
+        RequestContext.set(SELECTED_WORKSPACE, new Workspace());
+        RequestContext.set(
+          AuthAbility,
+          new AuthAbility([
+            {
+              action: "read",
+              subject: User,
+              fields: ["name", "email"],
+              conditions,
+            },
+            {
+              action: "delete",
+              subject: User,
+              inverted: true,
+              reason: "Protected account",
+            },
+            {
+              action: ["read", "update"],
+              subject: [Workspace, "WorkspaceMember"],
+            },
+          ]),
+        );
+        const rules = resolver.currentAbilityRules();
+        expect(rules).toEqual([
           {
-            action: "read",
-            subject: User,
+            actions: ["read"],
+            subjects: ["User"],
             fields: ["name", "email"],
             conditions,
+            inverted: false,
+            reason: null,
           },
           {
-            action: "delete",
-            subject: User,
+            actions: ["delete"],
+            subjects: ["User"],
+            fields: null,
+            conditions: null,
             inverted: true,
             reason: "Protected account",
           },
           {
-            action: ["read", "update"],
-            subject: [Workspace, "WorkspaceMember"],
+            actions: ["read", "update"],
+            subjects: ["Workspace", "WorkspaceMember"],
+            fields: null,
+            conditions: null,
+            inverted: false,
+            reason: null,
           },
-        ]),
-      );
-      const rules = resolver.currentAbilityRules();
-      expect(rules).toEqual([
-        {
-          actions: ["read"],
-          subjects: ["User"],
-          fields: ["name", "email"],
-          conditions,
-          inverted: false,
-          reason: null,
-        },
-        {
-          actions: ["delete"],
-          subjects: ["User"],
-          fields: null,
-          conditions: null,
-          inverted: true,
-          reason: "Protected account",
-        },
-        {
+        ]);
+        expect(JSON.parse(JSON.stringify(rules))).toEqual(rules);
+        expect(resolver.currentAbilityRules()).toContainEqual({
           actions: ["read", "update"],
           subjects: ["Workspace", "WorkspaceMember"],
           fields: null,
           conditions: null,
           inverted: false,
           reason: null,
-        },
-      ]);
-      expect(JSON.parse(JSON.stringify(rules))).toEqual(rules);
-      expect(resolver.currentAbilityRules()).toContainEqual({
-        actions: ["read", "update"],
-        subjects: ["Workspace", "WorkspaceMember"],
-        fields: null,
-        conditions: null,
-        inverted: false,
-        reason: null,
-      });
-    });
+        });
+      },
+      { type: "test" },
+    );
   });
 
   it.each([null, "session-token"])(

@@ -171,7 +171,6 @@ describe("RequestContextInterceptor", () => {
     const id = "active-context";
 
     await RequestContext.run(
-      new RequestContext({ id, type: "test" }),
       async () => {
         const result = await lastValueFrom(
           interceptor.intercept(createExecutionContext("ignored"), {
@@ -181,6 +180,7 @@ describe("RequestContextInterceptor", () => {
 
         expect(result).toBe(id);
       },
+      { id, type: "test" },
     );
   });
 
