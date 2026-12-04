@@ -4,53 +4,41 @@ import type { Subject } from "@casl/ability";
 import { ForbiddenException } from "@nestjs/common";
 import { concatMap, from, isObservable, map, of } from "rxjs";
 
-import type { PostAuthorizeRequirement } from "../types/post-authorize-requirement.type.js";
+import type { AuthAction } from "../types/auth-action.type.js";
+import type { PostAuthorizePredicate } from "../types/post-authorize-predicate.type.js";
 import { authorize } from "./authorize.util.js";
 import { copyMethodMetadata } from "./copy-method-metadata.util.js";
 import { getAuthAbility } from "./get-auth-ability.util.js";
 import { isAsyncMethod } from "./is-async-method.util.js";
+import { rejectOrThrow } from "./reject-or-throw.util.js";
+import { resolvePredicateAuthorization } from "./resolve-predicate-authorization.util.js";
 
 /**
  * Wraps a method function with a `@PostAuthorize` check while invoking the underlying method
  * synchronously (preserving DataLoader batching), supporting Promise and RxJS Observable results,
  * and preserving the method name, Promise rejection semantics, and Reflect metadata.
  * @param original - Original method implementation.
- * @param requirement - Shorthand or predicate post-authorization requirement.
+ * @param check - Shorthand action or custom post-authorization predicate.
  * @param target - Prototype or class target owning the method.
  * @param propertyKey - Method property key.
  * @returns Wrapped method function.
  */
 export function wrapPostAuthorizeMethod(
   original: (...args: unknown[]) => unknown,
-  requirement: PostAuthorizeRequirement,
+  check: AuthAction | PostAuthorizePredicate,
   target?: object,
   propertyKey?: string | symbol,
 ): (...args: unknown[]) => unknown {
   const isAsync = isAsyncMethod(original, target, propertyKey);
-  const { predicate } = requirement;
+  const isPredicate = typeof check === "function";
 
-  const checkResult = predicate
+  const checkResult = isPredicate
     ? (instance: unknown, resolved: unknown, args: unknown[]): unknown => {
         const ability = getAuthAbility();
-        const allowed = predicate({ ability, instance }, resolved, ...args);
-        if (isPromise(allowed)) {
-          return allowed.then((ok) => {
-            // Ensure the active ability was not revoked while the async predicate was pending.
-            getAuthAbility();
-            if (!ok) {
-              throw new ForbiddenException(
-                "You are not allowed to access this resource",
-              );
-            }
-            return resolved;
-          });
-        }
-        if (!allowed) {
-          throw new ForbiddenException(
-            "You are not allowed to access this resource",
-          );
-        }
-        return resolved;
+        return resolvePredicateAuthorization(
+          check({ ability, instance }, resolved, ...args),
+          () => resolved,
+        );
       }
     : (_instance: unknown, resolved: unknown): unknown => {
         if (resolved === null || resolved === undefined) {
@@ -70,7 +58,7 @@ export function wrapPostAuthorizeMethod(
             "Shorthand @PostAuthorize requires a typed entity instance or CASL subject; use a predicate for plain objects",
           );
         }
-        authorize(requirement.action, resolved as Subject);
+        authorize(check, resolved as Subject);
         return resolved;
       };
 
@@ -79,12 +67,7 @@ export function wrapPostAuthorizeMethod(
     try {
       getAuthAbility();
     } catch (error) {
-      if (isAsync) {
-        return Promise.reject(
-          error instanceof Error ? error : new Error(String(error)),
-        );
-      }
-      throw error;
+      return rejectOrThrow(isAsync, error);
     }
 
     const result = original.apply(this, args);
@@ -92,7 +75,7 @@ export function wrapPostAuthorizeMethod(
       return result.then((resolved) => checkResult(this, resolved, args));
     }
     if (isObservable(result)) {
-      return predicate
+      return isPredicate
         ? result.pipe(
             concatMap((resolved) => {
               const checked = checkResult(this, resolved, args);
@@ -101,7 +84,11 @@ export function wrapPostAuthorizeMethod(
           )
         : result.pipe(map((resolved) => checkResult(this, resolved, args)));
     }
-    return checkResult(this, result, args);
+    try {
+      return checkResult(this, result, args);
+    } catch (error) {
+      return rejectOrThrow(isAsync, error);
+    }
   };
 
   copyMethodMetadata(original, wrapped);

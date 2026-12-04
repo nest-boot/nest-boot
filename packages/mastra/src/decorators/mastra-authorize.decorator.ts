@@ -55,18 +55,24 @@ export function MastraAuthorize(
   } else {
     if (
       typeof actionOrPredicate !== "string" ||
-      actionOrPredicate.length === 0
+      actionOrPredicate.trim().length === 0
     ) {
-      throw new TypeError("Permission action is required.");
+      throw new TypeError("Permission action must be a non-empty string.");
     }
     const isValidSubject =
-      (typeof subject === "string" && subject.length > 0) ||
+      (typeof subject === "string" && subject.trim().length > 0) ||
       (typeof subject === "function" &&
         CLASS_CONSTRUCTOR_PATTERN.test(
           Function.prototype.toString.call(subject),
         ));
     if (!isValidSubject) {
       throw new TypeError("Permission subject type is required.");
+    }
+    if (
+      field !== undefined &&
+      (typeof field !== "string" || field.trim().length === 0)
+    ) {
+      throw new TypeError("Permission field must be a non-empty string.");
     }
     predicate = ({ ability }) =>
       field === undefined

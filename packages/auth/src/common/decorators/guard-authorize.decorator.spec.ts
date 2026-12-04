@@ -36,11 +36,29 @@ function runWithAbility<T>(
 }
 
 describe("@GuardAuthorize", () => {
-  it("validates shorthand arguments at decoration time", () => {
+  it("validates shorthand arguments and decorator targets at decoration time", () => {
     expect(() => GuardAuthorize("", Article)).toThrow(TypeError);
     expect(() => GuardAuthorize("   ", Article)).toThrow(TypeError);
+    expect(() => GuardAuthorize("read", "   ")).toThrow(TypeError);
     expect(() => GuardAuthorize("read", null as never)).toThrow(TypeError);
     expect(() => GuardAuthorize("read", Article, "")).toThrow(TypeError);
+    expect(() => GuardAuthorize("read", Article, "   ")).toThrow(TypeError);
+    expect(() => {
+      const decorator = GuardAuthorize("read", Article) as unknown as (
+        target: object,
+        propertyKey?: string | symbol,
+        descriptor?: PropertyDescriptor,
+      ) => unknown;
+      decorator({}, "prop");
+    }).toThrow(TypeError);
+    expect(() => {
+      const decorator = GuardAuthorize("read", Article) as unknown as (
+        target: object,
+        propertyKey?: string | symbol,
+        descriptor?: PropertyDescriptor,
+      ) => unknown;
+      decorator({}, "prop", { value: 123 });
+    }).toThrow(TypeError);
   });
 
   it("applies class-level and method-level guards in top-to-bottom AND short-circuit order", async () => {

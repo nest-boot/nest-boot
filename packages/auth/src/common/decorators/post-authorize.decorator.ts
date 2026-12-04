@@ -3,7 +3,6 @@ import type { Observable } from "rxjs";
 import type { AuthPredicateContext } from "../interfaces/auth-predicate-context.interface.js";
 import type { AuthAction } from "../types/auth-action.type.js";
 import type { PostAuthorizePredicate } from "../types/post-authorize-predicate.type.js";
-import type { PostAuthorizeRequirement } from "../types/post-authorize-requirement.type.js";
 import { wrapPostAuthorizeMethod } from "../utils/wrap-post-authorize-method.util.js";
 
 type UnwrappedPostAuthorizeReturn<TReturn> =
@@ -88,21 +87,15 @@ export function PostAuthorize(
   propertyKey: string | symbol,
   descriptor: PropertyDescriptor,
 ) => PropertyDescriptor {
-  let requirement: PostAuthorizeRequirement;
-
-  if (typeof actionOrPredicate === "function") {
-    requirement = {
-      predicate: actionOrPredicate as PostAuthorizePredicate,
-    };
-  } else {
-    if (
-      typeof actionOrPredicate !== "string" ||
-      actionOrPredicate.length === 0
-    ) {
-      throw new TypeError("Permission action is required.");
-    }
-    requirement = { action: actionOrPredicate };
+  if (
+    typeof actionOrPredicate !== "function" &&
+    (typeof actionOrPredicate !== "string" ||
+      actionOrPredicate.trim().length === 0)
+  ) {
+    throw new TypeError("Permission action must be a non-empty string.");
   }
+
+  const check = actionOrPredicate as AuthAction | PostAuthorizePredicate;
 
   return (
     target: object,
@@ -115,7 +108,7 @@ export function PostAuthorize(
 
     descriptor.value = wrapPostAuthorizeMethod(
       descriptor.value as (...args: unknown[]) => unknown,
-      requirement,
+      check,
       target,
       propertyKey,
     );

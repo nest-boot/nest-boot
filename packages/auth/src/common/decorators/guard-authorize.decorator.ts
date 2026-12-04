@@ -1,35 +1,36 @@
-import { isPromise } from "node:util/types";
-
-import type { SubjectType } from "@casl/ability";
-import {
-  type CanActivate,
-  type ExecutionContext,
-  ForbiddenException,
-} from "@nestjs/common";
+import { type CanActivate, type ExecutionContext } from "@nestjs/common";
 import { GUARDS_METADATA } from "@nestjs/common/constants.js";
 
+import type { AuthAction } from "../types/auth-action.type.js";
+import type { AuthField } from "../types/auth-field.type.js";
+import type { AuthSubject } from "../types/auth-subject.type.js";
 import type { GuardAuthorizePredicate } from "../types/guard-authorize-predicate.type.js";
 import { authorize } from "../utils/authorize.util.js";
 import { getAuthAbility } from "../utils/get-auth-ability.util.js";
-import { isSubjectType } from "../utils/is-subject-type.util.js";
+import { resolvePredicateAuthorization } from "../utils/resolve-predicate-authorization.util.js";
+import { validateAuthorizeShorthand } from "../utils/validate-authorize-shorthand.util.js";
 
 /**
  * Guard-level authorization decorator requiring a static CASL permission before a NestJS route or resolver executes.
  * Can be applied to Controller/Resolver classes or handler methods and stacked top-to-bottom (AND semantics).
+ * Because NestJS `@UseGuards` appends metadata whereas `@GuardAuthorize` prepends for top-to-bottom order,
+ * place `@GuardAuthorize` above `@UseGuards` when combining them on the same target to match declaration order.
  * @param action - Permission action to check.
  * @param subject - Resource type or subject name to authorize.
  * @param field - Optional field name to authorize.
  * @returns Class and method decorator applying the authorization guard.
  */
 export function GuardAuthorize(
-  action: string,
-  subject: SubjectType,
-  field?: string,
+  action: AuthAction,
+  subject: AuthSubject,
+  field?: AuthField,
 ): ClassDecorator & MethodDecorator;
 
 /**
  * Guard-level authorization decorator evaluating a sync or async predicate with the active {@link AuthAbility} and NestJS {@link ExecutionContext}.
  * Can be applied to Controller/Resolver classes or handler methods and stacked top-to-bottom (AND semantics).
+ * Because NestJS `@UseGuards` appends metadata whereas `@GuardAuthorize` prepends for top-to-bottom order,
+ * place `@GuardAuthorize` above `@UseGuards` when combining them on the same target to match declaration order.
  * @param predicate - Sync or async predicate returning whether execution is permitted.
  * @returns Class and method decorator applying the authorization guard.
  */
@@ -45,9 +46,9 @@ export function GuardAuthorize(
  * @returns Class and method decorator applying the authorization guard.
  */
 export function GuardAuthorize(
-  actionOrPredicate: string | GuardAuthorizePredicate,
-  subject?: SubjectType,
-  field?: string,
+  actionOrPredicate: AuthAction | GuardAuthorizePredicate,
+  subject?: AuthSubject,
+  field?: AuthField,
 ): ClassDecorator & MethodDecorator {
   let guard: CanActivate;
 
@@ -57,50 +58,24 @@ export function GuardAuthorize(
         executionContext: ExecutionContext,
       ): boolean | Promise<boolean> {
         const ability = getAuthAbility();
-        const allowed = actionOrPredicate({ ability }, executionContext);
-        if (isPromise(allowed)) {
-          return allowed.then((ok) => {
-            // Ensure the active ability was not revoked while the async predicate was pending.
-            getAuthAbility();
-            if (!ok) {
-              throw new ForbiddenException(
-                "You are not allowed to access this resource",
-              );
-            }
-            return true;
-          });
-        }
-        if (!allowed) {
-          throw new ForbiddenException(
-            "You are not allowed to access this resource",
-          );
-        }
-        return true;
+        return resolvePredicateAuthorization(
+          actionOrPredicate({ ability }, executionContext),
+          () => true,
+        );
       },
     };
   } else {
-    if (
-      typeof actionOrPredicate !== "string" ||
-      actionOrPredicate.trim().length === 0
-    ) {
-      throw new TypeError("Permission action must be a non-empty string.");
-    }
-    if (!isSubjectType(subject)) {
-      throw new TypeError("Permission subject type is required.");
-    }
-    if (
-      field !== undefined &&
-      (typeof field !== "string" || field.trim().length === 0)
-    ) {
-      throw new TypeError("Permission field must be a non-empty string.");
-    }
-    const targetSubject = subject;
+    const validated = validateAuthorizeShorthand(
+      actionOrPredicate,
+      subject,
+      field,
+    );
     guard = {
       canActivate(): boolean {
-        if (field === undefined) {
-          authorize(actionOrPredicate, targetSubject);
+        if (validated.field === undefined) {
+          authorize(validated.action, validated.subject);
         } else {
-          authorize(actionOrPredicate, targetSubject, field);
+          authorize(validated.action, validated.subject, validated.field);
         }
         return true;
       },
@@ -112,7 +87,13 @@ export function GuardAuthorize(
     _propertyKey?: string | symbol,
     descriptor?: TypedPropertyDescriptor<unknown>,
   ) => {
-    const metadataTarget = descriptor ? (descriptor.value as object) : target;
+    const metadataTarget = descriptor ? descriptor.value : target;
+    if (typeof metadataTarget !== "function") {
+      throw new TypeError(
+        "@GuardAuthorize can only be applied to classes or methods.",
+      );
+    }
+
     const existing =
       (Reflect.getMetadata(GUARDS_METADATA, metadataTarget) as
         | unknown[]

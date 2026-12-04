@@ -43,8 +43,9 @@ export class AuthContextManager {
       return;
     }
     this.assign(identity);
-    this.requestManager.setSessionContext(this.databaseScope());
-    this.refresh();
+    const derived = this.syncContextScope();
+    this.requestManager.setSessionContext(this.databaseScope(derived));
+    RequestContext.set(AuthAbility, buildRequestAbility(this.options, derived));
   }
 
   /**
@@ -58,8 +59,9 @@ export class AuthContextManager {
     }
     this.assign(patch);
     try {
+      const derived = this.syncContextScope();
       const current = this.requestManager.getSessionContext();
-      const scope = this.databaseScope();
+      const scope = this.databaseScope(derived);
       if (
         current &&
         (current.role !== scope.role ||
@@ -69,7 +71,10 @@ export class AuthContextManager {
       ) {
         this.requestManager.setSessionContext(scope);
       }
-      this.refresh();
+      RequestContext.set(
+        AuthAbility,
+        buildRequestAbility(this.options, derived),
+      );
     } catch (error) {
       this.clear();
       throw error;
@@ -82,20 +87,9 @@ export class AuthContextManager {
       return;
     }
     invalidateRequestPermissions();
-    const member = resolveRequestWorkspaceMember();
-    if (member) {
-      RequestContext.set(WorkspaceMember, member);
-    } else {
-      RequestContext.delete(WorkspaceMember);
-    }
-    const workspace = resolveAuthWorkspace(this.options);
-    if (workspace) {
-      RequestContext.set(Workspace, workspace);
-    } else {
-      RequestContext.delete(Workspace);
-    }
     RequestContext.delete(AuthAbility);
-    RequestContext.set(AuthAbility, buildRequestAbility(this.options));
+    const derived = this.syncContextScope();
+    RequestContext.set(AuthAbility, buildRequestAbility(this.options, derived));
   }
 
   /** Clears all request authentication state and resets database RLS to anonymous. */
@@ -175,7 +169,32 @@ export class AuthContextManager {
     RequestContext.delete(AuthAbility);
   }
 
-  private databaseScope() {
+  private syncContextScope(): {
+    member: WorkspaceMember | null;
+    workspace: Workspace | null;
+  } {
+    const member =
+      this.options.workspace?.enabled === true
+        ? resolveRequestWorkspaceMember()
+        : null;
+    if (member) {
+      RequestContext.set(WorkspaceMember, member);
+    } else {
+      RequestContext.delete(WorkspaceMember);
+    }
+    const workspace = resolveAuthWorkspace(this.options, member);
+    if (workspace) {
+      RequestContext.set(Workspace, workspace);
+    } else {
+      RequestContext.delete(Workspace);
+    }
+    return { member, workspace };
+  }
+
+  private databaseScope(derived: {
+    member: WorkspaceMember | null;
+    workspace: Workspace | null;
+  }) {
     const user = RequestContext.isActive()
       ? (RequestContext.get(User) ?? null)
       : null;
@@ -183,15 +202,13 @@ export class AuthContextManager {
     const selectedWorkspace = RequestContext.isActive()
       ? (RequestContext.get<Workspace>(SELECTED_WORKSPACE) ?? null)
       : null;
-    const workspace = resolveAuthWorkspace(this.options);
-    const member = resolveRequestWorkspaceMember();
     const authenticated = Boolean(user ?? apiKey);
     return {
       role: authenticated ? "authenticated" : "anonymous",
       variables: {
         "app.auth.user.id": user?.id ?? "",
-        "app.auth.workspace.id": workspace?.id ?? "",
-        "app.auth.workspace_member.id": member?.id ?? "",
+        "app.auth.workspace.id": derived.workspace?.id ?? "",
+        "app.auth.workspace_member.id": derived.member?.id ?? "",
         "app.selected.workspace.id": selectedWorkspace?.id ?? "",
       },
     };

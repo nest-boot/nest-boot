@@ -13,5 +13,9 @@ export function authorize(
   subject: Subject,
   field?: string,
 ): void {
-  getAuthAbility().authorize(action, subject, field);
+  if (field === undefined) {
+    getAuthAbility().authorize(action, subject);
+  } else {
+    getAuthAbility().authorize(action, subject, field);
+  }
 }

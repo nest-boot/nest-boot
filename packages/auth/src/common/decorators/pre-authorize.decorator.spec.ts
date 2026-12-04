@@ -494,14 +494,18 @@ describe("PreAuthorize", () => {
     expect(order).toEqual(["first", "second", "body"]);
   });
 
-  it("rejects empty actions, invalid subject types, classes, and non-method targets", () => {
+  it("rejects empty actions, invalid subject types, empty fields, classes, and non-method targets", () => {
     expect(() => PreAuthorize("", Order)).toThrow(TypeError);
+    expect(() => PreAuthorize("   ", Order)).toThrow(TypeError);
     expect(() => PreAuthorize("read", "" as unknown as string)).toThrow(
       TypeError,
     );
+    expect(() => PreAuthorize("read", "   ")).toThrow(TypeError);
     expect(() => PreAuthorize("read", null as unknown as string)).toThrow(
       TypeError,
     );
+    expect(() => PreAuthorize("read", Order, "")).toThrow(TypeError);
+    expect(() => PreAuthorize("read", Order, "   ")).toThrow(TypeError);
     expect(() => {
       const decorator = PreAuthorize("read", "Order") as unknown as (
         target: object,

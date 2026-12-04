@@ -609,6 +609,40 @@ describe("AuthContext", () => {
       apiKey: null,
     });
   });
+  it("clears workspace and member consistently when workspace feature is disabled", async () => {
+    const em = manager();
+    const user = Object.assign(persistedEntity(new User()), {
+      roles: ["admin"],
+    });
+    const workspace = persistedEntity(new Workspace());
+    const member = Object.assign(persistedEntity(new WorkspaceMember()), {
+      user,
+      workspace,
+      status: "ACTIVE",
+      roles: ["owner"],
+    });
+    await RequestContext.run(
+      () => {
+        stageIdentity({ user, workspace, member });
+        createTestAuthContext(
+          em,
+          withAuthTestFeatures({ workspace: { enabled: false } }),
+        ).initialize({});
+        expect(RequestContext.get(WorkspaceMember)).toBeUndefined();
+        expect(RequestContext.get(Workspace)).toBeUndefined();
+        expect(em.setSessionContext).toHaveBeenLastCalledWith({
+          role: "authenticated",
+          variables: {
+            "app.auth.user.id": user.id,
+            "app.auth.workspace.id": "",
+            "app.selected.workspace.id": workspace.id,
+            "app.auth.workspace_member.id": "",
+          },
+        });
+      },
+      { type: "test" },
+    );
+  });
 });
 
 describe("post-commit authorization", () => {

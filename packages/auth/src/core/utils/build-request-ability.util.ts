@@ -4,6 +4,7 @@ import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.j
 import type { AuthAbility } from "../../common/auth.ability.js";
 import { resolveRequestPermissions } from "../../common/utils/resolve-request-permissions.util.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
+import type { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
 import { resolveAuthWorkspace } from "../../workspace/utils/resolve-auth-workspace.util.js";
 import { resolveRequestWorkspaceMember } from "../../workspace/utils/resolve-request-workspace-member.util.js";
 import { SELECTED_WORKSPACE } from "../constants/auth.constants.js";
@@ -14,17 +15,31 @@ import { createAuthAbility } from "./create-auth-ability.util.js";
 /**
  * Builds one ability from the current identity and credential-limited permission snapshot.
  * @param options - Authentication module configuration.
+ * @param scope - Optional pre-resolved workspace and member scope to avoid redundant lookups.
+ * @param scope.member - Active workspace member for the selected workspace, or `null`.
+ * @param scope.workspace - Authenticated workspace scope, or `null`.
  * @returns Ability for the supplied identity and resolved request permissions.
  */
-export function buildRequestAbility(options: AuthModuleOptions): AuthAbility {
+export function buildRequestAbility(
+  options: AuthModuleOptions,
+  scope?: {
+    member: WorkspaceMember | null;
+    workspace: Workspace | null;
+  },
+): AuthAbility {
   const apiKey = getCurrentApiKey();
   const memberKey = apiKey?.ownerType === "workspace_member";
   const user = memberKey ? null : (RequestContext.get(User) ?? null);
   const member =
-    options.workspace?.enabled === true
-      ? resolveRequestWorkspaceMember()
-      : null;
-  const workspace = resolveAuthWorkspace(options);
+    scope !== undefined
+      ? scope.member
+      : options.workspace?.enabled === true
+        ? resolveRequestWorkspaceMember()
+        : null;
+  const workspace =
+    scope !== undefined
+      ? scope.workspace
+      : resolveAuthWorkspace(options, member);
   const permissions = resolveRequestPermissions(options);
   return createAuthAbility(
     {

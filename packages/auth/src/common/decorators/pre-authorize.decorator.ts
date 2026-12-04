@@ -3,8 +3,7 @@ import type { AuthAction } from "../types/auth-action.type.js";
 import type { AuthField } from "../types/auth-field.type.js";
 import type { AuthSubject } from "../types/auth-subject.type.js";
 import type { PreAuthorizePredicate } from "../types/pre-authorize-predicate.type.js";
-import type { PreAuthorizeRequirement } from "../types/pre-authorize-requirement.type.js";
-import { isSubjectType } from "../utils/is-subject-type.util.js";
+import { validateAuthorizeShorthand } from "../utils/validate-authorize-shorthand.util.js";
 import { wrapPreAuthorizeMethod } from "../utils/wrap-pre-authorize-method.util.js";
 
 /**
@@ -66,27 +65,10 @@ export function PreAuthorize(
   propertyKey: string | symbol,
   descriptor: PropertyDescriptor,
 ) => PropertyDescriptor {
-  let requirement: PreAuthorizeRequirement;
-
-  if (typeof actionOrPredicate === "function") {
-    requirement = {
-      predicate: actionOrPredicate as PreAuthorizePredicate,
-    };
-  } else {
-    if (
-      typeof actionOrPredicate !== "string" ||
-      actionOrPredicate.length === 0
-    ) {
-      throw new TypeError("Permission action is required.");
-    }
-    if (!isSubjectType(subject)) {
-      throw new TypeError("Permission subject type is required.");
-    }
-    requirement =
-      field === undefined
-        ? { action: actionOrPredicate, subject }
-        : { action: actionOrPredicate, subject, field };
-  }
+  const check =
+    typeof actionOrPredicate === "function"
+      ? (actionOrPredicate as PreAuthorizePredicate)
+      : validateAuthorizeShorthand(actionOrPredicate, subject, field);
 
   return (
     target: object,
@@ -99,7 +81,7 @@ export function PreAuthorize(
 
     descriptor.value = wrapPreAuthorizeMethod(
       descriptor.value as (...args: unknown[]) => unknown,
-      requirement,
+      check,
       target,
       propertyKey,
     );

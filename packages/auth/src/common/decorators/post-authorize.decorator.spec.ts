@@ -382,4 +382,9 @@ describe("PostAuthorize", () => {
       ).rejects.toThrow(ForbiddenException);
     });
   });
+
+  it("rejects empty or whitespace-only shorthand actions", () => {
+    expect(() => PostAuthorize("")).toThrow(TypeError);
+    expect(() => PostAuthorize("   ")).toThrow(TypeError);
+  });
 });
