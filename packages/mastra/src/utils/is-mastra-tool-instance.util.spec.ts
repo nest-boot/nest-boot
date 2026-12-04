@@ -28,12 +28,11 @@ vi.mock("@nest-boot/auth", async (importOriginal) => {
 });
 
 import { BaseAgent } from "../agents/base.agent.js";
-import { MASTRA_AUTHORIZE_METADATA } from "../constants/mastra-authorize.constants.js";
 import { MastraAuthorize } from "../decorators/mastra-authorize.decorator.js";
 import { BaseTool } from "../tools/base.tool.js";
 import { BaseWorkflow } from "../workflows/base.workflow.js";
-import { canDiscoverMastraPrimitive } from "./can-discover-mastra-primitive.util.js";
 import { concealToolInstanceDependencies } from "./conceal-tool-instance-dependencies.util.js";
+import { evaluateMastraPrimitiveDiscovery } from "./evaluate-mastra-primitive-discovery.util.js";
 import { isMastraToolInstance } from "./is-mastra-tool-instance.util.js";
 import { wrapAgentDiscovery } from "./wrap-agent-discovery.util.js";
 
@@ -95,8 +94,8 @@ describe("agent-discovery.util", () => {
     expect(Object.keys({ ...tool })).toContain("nonConfigurableProp");
   });
 
-  it("evaluates static, stacked, undefined-subject, null-prototype, and sync/async predicate @PreAuthorize requirements", async () => {
-    expect(await canDiscoverMastraPrimitive(null)).toBe(true);
+  it("evaluates static, stacked, null-prototype, and sync/async predicate @MastraAuthorize requirements", async () => {
+    expect(evaluateMastraPrimitiveDiscovery(null)).toBe(true);
 
     const nullProtoStructuralTool = Object.assign(
       Object.create(null) as object,
@@ -106,23 +105,43 @@ describe("agent-discovery.util", () => {
         execute: () => Promise.resolve({ ok: true }),
       },
     );
-    expect(await canDiscoverMastraPrimitive(nullProtoStructuralTool)).toBe(
+    expect(evaluateMastraPrimitiveDiscovery(nullProtoStructuralTool)).toBe(
       true,
     );
 
+    // Method-level @PreAuthorize on execute() is orthogonal to discovery and does not throw during discovery.
     class MethodLevelPreAuthorizeTool extends BaseTool({
-      description: "Invalid method-level @PreAuthorize",
+      description: "Execution-time @PreAuthorize on execute()",
     }) {
       @PreAuthorize("read", Article)
       execute() {
         return Promise.resolve({});
       }
     }
-    await expect(
-      canDiscoverMastraPrimitive(new MethodLevelPreAuthorizeTool()),
-    ).rejects.toThrow(/declares @PreAuthorize\(\.\.\.\) on execute\(\)/);
+    expect(
+      evaluateMastraPrimitiveDiscovery(new MethodLevelPreAuthorizeTool()),
+    ).toBe(true);
 
-    @MastraAuthorize("read", Article)
+    // @MastraAuthorize validates shorthand inputs and target kind.
+    expect(() => MastraAuthorize("", Article)).toThrow(TypeError);
+    expect(() => MastraAuthorize("read", "" as unknown as string)).toThrow(
+      TypeError,
+    );
+    expect(() => MastraAuthorize("read", null as unknown as string)).toThrow(
+      TypeError,
+    );
+    expect(() => {
+      const decorator = MastraAuthorize("read", Article) as unknown as (
+        target: unknown,
+      ) => unknown;
+      decorator({});
+    }).toThrow(TypeError);
+
+    const order: string[] = [];
+    @MastraAuthorize(({ ability }) => {
+      order.push("first");
+      return ability.can("read", Article);
+    })
     @MastraAuthorize("update", Article)
     class StackedMastraAuthorizeTool extends BaseTool({
       description: "Requires read + update",
@@ -131,29 +150,6 @@ describe("agent-discovery.util", () => {
         return Promise.resolve({});
       }
     }
-
-    expect(
-      Reflect.getMetadata(
-        MASTRA_AUTHORIZE_METADATA,
-        StackedMastraAuthorizeTool,
-      ),
-    ).toEqual([
-      { action: "read", subject: Article },
-      { action: "update", subject: Article },
-    ]);
-
-    class UndefinedStaticSubjectTool extends BaseTool({
-      description: "Undefined static subject",
-    }) {
-      execute() {
-        return Promise.resolve({});
-      }
-    }
-    Reflect.defineMetadata(
-      MASTRA_AUTHORIZE_METADATA,
-      [{ action: "read", subject: undefined }],
-      UndefinedStaticSubjectTool,
-    );
 
     // Unauthenticated ability -> denied without invoking predicates
     const predicateSpy = vi.fn();
@@ -170,14 +166,14 @@ describe("agent-discovery.util", () => {
       }
     }
 
-    expect(await canDiscoverMastraPrimitive(new TenantTool())).toBe(false);
+    expect(evaluateMastraPrimitiveDiscovery(new TenantTool())).toBe(false);
     expect(predicateSpy).not.toHaveBeenCalled();
 
     // Non-401/403 ability error rethrows
     authMocks.getAuthAbility.mockImplementationOnce(() => {
       throw new Error("Ability store corrupted");
     });
-    await expect(canDiscoverMastraPrimitive(new TenantTool())).rejects.toThrow(
+    expect(() => evaluateMastraPrimitiveDiscovery(new TenantTool())).toThrow(
       "Ability store corrupted",
     );
 
@@ -198,16 +194,14 @@ describe("agent-discovery.util", () => {
     });
 
     expect(
-      await canDiscoverMastraPrimitive(new StackedMastraAuthorizeTool()),
+      evaluateMastraPrimitiveDiscovery(new StackedMastraAuthorizeTool()),
     ).toBe(false);
-    expect(
-      await canDiscoverMastraPrimitive(new UndefinedStaticSubjectTool()),
-    ).toBe(false);
+    expect(order).toEqual(["first"]);
 
     const acmeCtx = new MastraRequestContext();
     acmeCtx.set("tenant", "acme");
     expect(
-      await canDiscoverMastraPrimitive(new TenantTool(), {
+      evaluateMastraPrimitiveDiscovery(new TenantTool(), {
         requestContext: acmeCtx,
       }),
     ).toBe(true);
@@ -221,7 +215,7 @@ describe("agent-discovery.util", () => {
         return Promise.resolve({});
       }
     }
-    expect(await canDiscoverMastraPrimitive(new SyncForbiddenTool())).toBe(
+    expect(evaluateMastraPrimitiveDiscovery(new SyncForbiddenTool())).toBe(
       false,
     );
 
@@ -233,9 +227,9 @@ describe("agent-discovery.util", () => {
         return Promise.resolve({});
       }
     }
-    await expect(
-      canDiscoverMastraPrimitive(new SyncHttpTeapotTool()),
-    ).rejects.toThrow("Teapot");
+    expect(() =>
+      evaluateMastraPrimitiveDiscovery(new SyncHttpTeapotTool()),
+    ).toThrow("Teapot");
 
     @MastraAuthorize(() => Promise.resolve(false))
     class AsyncDeniedResultTool extends BaseTool({
@@ -245,9 +239,9 @@ describe("agent-discovery.util", () => {
         return Promise.resolve({});
       }
     }
-    expect(await canDiscoverMastraPrimitive(new AsyncDeniedResultTool())).toBe(
-      false,
-    );
+    expect(
+      await evaluateMastraPrimitiveDiscovery(new AsyncDeniedResultTool()),
+    ).toBe(false);
   });
 
   it("wraps listTools, sync/async listAgents, listWorkflows, listToolsets, listClientTools, getDefaultOptions, and __fork safely", async () => {
@@ -453,7 +447,7 @@ describe("agent-discovery.util", () => {
     const forkedAllowed = (
       allowedSubAgent as unknown as { __fork: () => MastraAgent }
     ).__fork();
-    expect(await canDiscoverMastraPrimitive(forkedAllowed)).toBe(true);
+    expect(evaluateMastraPrimitiveDiscovery(forkedAllowed)).toBe(true);
 
     // Sync throw following async rejection does not trigger unhandledRejection
     const unhandled: unknown[] = [];

@@ -20,7 +20,6 @@ import {
 import { Test } from "@nestjs/testing";
 
 import { AuthAbility } from "../auth.ability.js";
-import { PRE_AUTHORIZE_METADATA } from "../constants/pre-authorize.constants.js";
 import type { AuthPredicateContext } from "../interfaces/auth-predicate-context.interface.js";
 import { PostAuthorize } from "./post-authorize.decorator.js";
 import { PreAuthorize } from "./pre-authorize.decorator.js";
@@ -444,25 +443,55 @@ describe("PreAuthorize", () => {
     }
   });
 
-  it("records stacked method @PreAuthorize metadata in top-to-bottom order", () => {
+  it("evaluates stacked @PreAuthorize decorators in top-to-bottom AND short-circuit order", async () => {
+    const order: string[] = [];
+
     @Injectable()
     class StackedService {
-      @PreAuthorize("read", Order)
-      @PreAuthorize("update", Order)
+      @PreAuthorize(({ ability }) => {
+        order.push("first");
+        return ability.can("read", Order);
+      })
+      @PreAuthorize(({ ability }) => {
+        order.push("second");
+        return ability.can("update", Order);
+      })
       update(): string {
+        order.push("body");
         return "done";
       }
     }
 
-    expect(
-      Reflect.getOwnMetadata(
-        PRE_AUTHORIZE_METADATA,
-        StackedService.prototype.update,
+    const service = new StackedService();
+
+    // First fails -> short-circuits before second and body.
+    await expect(
+      runWithAbility(new AuthAbility([]), () => service.update()),
+    ).rejects.toThrow(ForbiddenException);
+    expect(order).toEqual(["first"]);
+
+    // First passes, second fails -> short-circuits before body.
+    order.length = 0;
+    await expect(
+      runWithAbility(
+        new AuthAbility([{ action: "read", subject: Order }]),
+        () => service.update(),
       ),
-    ).toEqual([
-      { action: "read", subject: Order },
-      { action: "update", subject: Order },
-    ]);
+    ).rejects.toThrow(ForbiddenException);
+    expect(order).toEqual(["first", "second"]);
+
+    // Both pass -> executes in order and runs body.
+    order.length = 0;
+    await expect(
+      runWithAbility(
+        new AuthAbility([
+          { action: "read", subject: Order },
+          { action: "update", subject: Order },
+        ]),
+        () => service.update(),
+      ),
+    ).resolves.toBe("done");
+    expect(order).toEqual(["first", "second", "body"]);
   });
 
   it("rejects empty actions, invalid subject types, classes, and non-method targets", () => {

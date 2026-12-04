@@ -1,3 +1,4 @@
+import { RequestContext } from "@nest-boot/request-context";
 import { afterEach, vi } from "vitest";
 
 import { AuthAbility } from "../src/common/auth.ability.js";
@@ -29,7 +30,12 @@ export function mockAuthorization() {
     getAuthAbility: vi
       .spyOn(getAuthAbilityUtil, "getAuthAbility")
       .mockClear()
-      .mockReturnValue(permissiveAbility),
+      .mockImplementation(
+        () =>
+          (RequestContext.isActive()
+            ? RequestContext.get(AuthAbility)
+            : undefined) ?? permissiveAbility,
+      ),
     assertCurrentUser: vi
       .spyOn(assertCurrentUserUtil, "assertCurrentUser")
       .mockClear()

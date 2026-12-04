@@ -92,6 +92,7 @@ describe("PostAuthorize", () => {
         return subject("Order", { id: "o-3b", ownerId });
       }
 
+      // @ts-expect-error testing runtime fail-closed guard for arrays
       @PostAuthorize("read")
       getArray(ownerId: string): Order[] {
         return [new Order("o-arr", ownerId)];

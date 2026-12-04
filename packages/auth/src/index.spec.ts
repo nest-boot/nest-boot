@@ -8,7 +8,6 @@ import { WorkspaceApiKeyService } from "./api-key/services/workspace-api-key.ser
 import { AuthModule } from "./auth.module.js";
 import { AuthCoreModule } from "./auth-core.module.js";
 import { AuthAbility } from "./common/auth.ability.js";
-import { PRE_AUTHORIZE_METADATA } from "./common/constants/pre-authorize.constants.js";
 import { PostAuthorize } from "./common/decorators/post-authorize.decorator.js";
 import { PreAuthorize } from "./common/decorators/pre-authorize.decorator.js";
 import { authorize } from "./common/utils/authorize.util.js";
@@ -270,7 +269,7 @@ describe("public API", () => {
     expect(publicApi.AuthMiddleware).toBe(AuthMiddleware);
     expect(publicApi.AuthModule).toBe(AuthModule);
     expect(publicApi.AuthService).toBe(AuthService);
-    expect(publicApi.PRE_AUTHORIZE_METADATA).toBe(PRE_AUTHORIZE_METADATA);
+    expect(publicApi).not.toHaveProperty("PRE_AUTHORIZE_METADATA");
     expect(publicApi.PreAuthorize).toBe(PreAuthorize);
     expect(publicApi.PostAuthorize).toBe(PostAuthorize);
     expect(publicApi).not.toHaveProperty("runWithAbility");

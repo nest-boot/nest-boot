@@ -3,8 +3,8 @@ import type { AuthField } from "./auth-field.type.js";
 import type { AuthSubject } from "./auth-subject.type.js";
 import type { PreAuthorizePredicate } from "./pre-authorize-predicate.type.js";
 
-/** Metadata recorded by `@PreAuthorize` on decorated classes and methods. */
-export type PreAuthorizeMetadata =
+/** Parsed requirement enforced by `@PreAuthorize`. */
+export type PreAuthorizeRequirement =
   | {
       /** Permission action that must be allowed. */
       action: AuthAction;

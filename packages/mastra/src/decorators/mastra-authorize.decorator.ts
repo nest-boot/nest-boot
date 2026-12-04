@@ -3,7 +3,6 @@ import "reflect-metadata";
 import type { AuthAction, AuthField, AuthSubject } from "@nest-boot/auth";
 
 import { MASTRA_AUTHORIZE_METADATA } from "../constants/mastra-authorize.constants.js";
-import type { MastraAuthorizeMetadata } from "../types/mastra-authorize-metadata.type.js";
 import type { MastraAuthorizePredicate } from "../types/mastra-authorize-predicate.type.js";
 
 const CLASS_CONSTRUCTOR_PATTERN = /^class(?:\s|\{)/;
@@ -36,7 +35,7 @@ export function MastraAuthorize<TInstance = unknown>(
 
 /**
  * Declares an authorization requirement for discovering a Mastra tool, sub-agent, or workflow.
- * Requirements are stored in top-to-bottom declaration order.
+ * Requirements are evaluated in top-to-bottom declaration order.
  * @param actionOrPredicate - Static permission action or discovery authorization predicate.
  * @param subject - Entity class or subject name when using the shorthand overload.
  * @param field - Optional field name when using the shorthand overload.
@@ -49,12 +48,10 @@ export function MastraAuthorize(
 ): <TClass extends abstract new (...args: never[]) => unknown>(
   target: TClass,
 ) => TClass {
-  let requirement: MastraAuthorizeMetadata;
+  let predicate: MastraAuthorizePredicate;
 
   if (typeof actionOrPredicate === "function") {
-    requirement = {
-      predicate: actionOrPredicate as MastraAuthorizePredicate,
-    };
+    predicate = actionOrPredicate as MastraAuthorizePredicate;
   } else {
     if (
       typeof actionOrPredicate !== "string" ||
@@ -71,13 +68,13 @@ export function MastraAuthorize(
     if (!isValidSubject) {
       throw new TypeError("Permission subject type is required.");
     }
-    requirement =
+    predicate = ({ ability }) =>
       field === undefined
-        ? { action: actionOrPredicate, subject }
-        : { action: actionOrPredicate, subject, field };
+        ? ability.can(actionOrPredicate, subject)
+        : ability.can(actionOrPredicate, subject, field);
   }
 
-  const decorator = <TClass extends abstract new (...args: never[]) => unknown>(
+  return <TClass extends abstract new (...args: never[]) => unknown>(
     target: TClass,
   ): TClass => {
     if (typeof target !== "function") {
@@ -85,17 +82,13 @@ export function MastraAuthorize(
     }
 
     const existing = Reflect.getMetadata(MASTRA_AUTHORIZE_METADATA, target) as
-      | MastraAuthorizeMetadata[]
+      | MastraAuthorizePredicate[]
       | undefined;
     Reflect.defineMetadata(
       MASTRA_AUTHORIZE_METADATA,
-      [requirement, ...(existing ?? [])],
+      [predicate, ...(existing ?? [])],
       target,
     );
     return target;
   };
-
-  (decorator as { KEY?: typeof MASTRA_AUTHORIZE_METADATA }).KEY =
-    MASTRA_AUTHORIZE_METADATA;
-  return decorator;
 }

@@ -6,6 +6,21 @@ import type { PostAuthorizePredicate } from "../types/post-authorize-predicate.t
 import type { PostAuthorizeRequirement } from "../types/post-authorize-requirement.type.js";
 import { wrapPostAuthorizeMethod } from "../utils/wrap-post-authorize-method.util.js";
 
+type UnwrappedPostAuthorizeReturn<TReturn> =
+  TReturn extends Promise<infer TValue>
+    ? TValue
+    : TReturn extends Observable<infer TValue>
+      ? TValue
+      : TReturn;
+
+type InvalidPostAuthorizeEntity<T> = T extends null | undefined
+  ? never
+  : T extends readonly unknown[] | ((...args: never[]) => unknown)
+    ? T
+    : T extends object
+      ? never
+      : T;
+
 /**
  * Authorizes a non-nullish entity return value after execution using its CASL subject type.
  * Invokes the underlying method synchronously to preserve DataLoader batching, supports
@@ -17,19 +32,14 @@ import { wrapPostAuthorizeMethod } from "../utils/wrap-post-authorize-method.uti
  */
 export function PostAuthorize(
   action: AuthAction,
-): <
-  T extends (
-    ...args: any[]
-  ) =>
-    | object
-    | null
-    | undefined
-    | Promise<object | null | undefined>
-    | Observable<object | null | undefined>,
->(
+): <T extends (...args: any[]) => unknown>(
   target: object,
   propertyKey: string | symbol,
-  descriptor: TypedPropertyDescriptor<T>,
+  descriptor: [
+    InvalidPostAuthorizeEntity<UnwrappedPostAuthorizeReturn<ReturnType<T>>>,
+  ] extends [never]
+    ? TypedPropertyDescriptor<T>
+    : never,
 ) => TypedPropertyDescriptor<T>;
 
 /**

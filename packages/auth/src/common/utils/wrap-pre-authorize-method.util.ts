@@ -1,11 +1,8 @@
-import "reflect-metadata";
-
 import { isPromise } from "node:util/types";
 
 import { ForbiddenException } from "@nestjs/common";
 
-import { PRE_AUTHORIZE_METADATA } from "../constants/pre-authorize.constants.js";
-import type { PreAuthorizeMetadata } from "../types/pre-authorize-metadata.type.js";
+import type { PreAuthorizeRequirement } from "../types/pre-authorize-requirement.type.js";
 import { authorize } from "./authorize.util.js";
 import { copyMethodMetadata } from "./copy-method-metadata.util.js";
 import { getAuthAbility } from "./get-auth-ability.util.js";
@@ -13,8 +10,7 @@ import { isAsyncMethod } from "./is-async-method.util.js";
 
 /**
  * Wraps a method function with a synchronous fast-path `@PreAuthorize` check
- * while preserving the method name, existing Reflect metadata, Promise rejection semantics,
- * and stacked requirements.
+ * while preserving the method name, existing Reflect metadata, and Promise rejection semantics.
  * @param original - Original method implementation.
  * @param requirement - Shorthand or predicate authorization requirement.
  * @param target - Prototype or class target owning the method.
@@ -23,7 +19,7 @@ import { isAsyncMethod } from "./is-async-method.util.js";
  */
 export function wrapPreAuthorizeMethod(
   original: (...args: unknown[]) => unknown,
-  requirement: PreAuthorizeMetadata,
+  requirement: PreAuthorizeRequirement,
   target?: object,
   propertyKey?: string | symbol,
 ): (...args: unknown[]) => unknown {
@@ -73,7 +69,11 @@ export function wrapPreAuthorizeMethod(
     const { action, subject, field } = requirement;
     wrapped = function (this: unknown, ...args: unknown[]): unknown {
       try {
-        authorize(action, subject, field);
+        if (field === undefined) {
+          authorize(action, subject);
+        } else {
+          authorize(action, subject, field);
+        }
       } catch (error) {
         if (isAsync) {
           return Promise.reject(
@@ -87,15 +87,6 @@ export function wrapPreAuthorizeMethod(
   }
 
   copyMethodMetadata(original, wrapped);
-
-  const existing = Reflect.getOwnMetadata(PRE_AUTHORIZE_METADATA, wrapped) as
-    | PreAuthorizeMetadata[]
-    | undefined;
-  Reflect.defineMetadata(
-    PRE_AUTHORIZE_METADATA,
-    [requirement, ...(existing ?? [])],
-    wrapped,
-  );
 
   return wrapped;
 }

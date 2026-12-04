@@ -65,6 +65,24 @@ export class InvalidPostOrderService {
     return Promise.resolve(42);
   }
 
+  // @ts-expect-error shorthand @PostAuthorize cannot decorate an array-returning method
+  @PostAuthorize("read")
+  shorthandArrayReturn(): Order[] {
+    return [];
+  }
+
+  // @ts-expect-error shorthand @PostAuthorize cannot decorate an async array-returning method
+  @PostAuthorize("read")
+  shorthandAsyncArrayReturn(): Promise<Order[]> {
+    return Promise.resolve([]);
+  }
+
+  // @ts-expect-error shorthand @PostAuthorize cannot decorate an observable scalar-returning method
+  @PostAuthorize("read")
+  shorthandObservableScalarReturn(): Observable<number> {
+    return {} as Observable<number>;
+  }
+
   // @ts-expect-error predicate result type (Invoice) does not match method return type (Order)
   @PostAuthorize(({ ability }, invoice: Invoice) =>
     ability.can("read", invoice),

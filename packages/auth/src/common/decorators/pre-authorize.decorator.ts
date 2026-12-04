@@ -1,10 +1,9 @@
-import { PRE_AUTHORIZE_METADATA } from "../constants/pre-authorize.constants.js";
 import type { AuthPredicateContext } from "../interfaces/auth-predicate-context.interface.js";
 import type { AuthAction } from "../types/auth-action.type.js";
 import type { AuthField } from "../types/auth-field.type.js";
 import type { AuthSubject } from "../types/auth-subject.type.js";
-import type { PreAuthorizeMetadata } from "../types/pre-authorize-metadata.type.js";
 import type { PreAuthorizePredicate } from "../types/pre-authorize-predicate.type.js";
+import type { PreAuthorizeRequirement } from "../types/pre-authorize-requirement.type.js";
 import { isSubjectType } from "../utils/is-subject-type.util.js";
 import { wrapPreAuthorizeMethod } from "../utils/wrap-pre-authorize-method.util.js";
 
@@ -67,7 +66,7 @@ export function PreAuthorize(
   propertyKey: string | symbol,
   descriptor: PropertyDescriptor,
 ) => PropertyDescriptor {
-  let requirement: PreAuthorizeMetadata;
+  let requirement: PreAuthorizeRequirement;
 
   if (typeof actionOrPredicate === "function") {
     requirement = {
@@ -89,7 +88,7 @@ export function PreAuthorize(
         : { action: actionOrPredicate, subject, field };
   }
 
-  const decorator = (
+  return (
     target: object,
     propertyKey: string | symbol,
     descriptor: PropertyDescriptor,
@@ -106,8 +105,4 @@ export function PreAuthorize(
     );
     return descriptor;
   };
-
-  (decorator as { KEY?: typeof PRE_AUTHORIZE_METADATA }).KEY =
-    PRE_AUTHORIZE_METADATA;
-  return decorator;
 }

@@ -23,7 +23,6 @@ import { WorkspaceApiKeyService } from "./api-key/services/workspace-api-key.ser
 import { AuthModule } from "./auth.module.js";
 import { MODULE_OPTIONS_TOKEN } from "./auth.module-definition.js";
 import { AuthCoreModule } from "./auth-core.module.js";
-import { PRE_AUTHORIZE_METADATA } from "./common/constants/pre-authorize.constants.js";
 import { AuthGuard } from "./core/auth.guard.js";
 import { AuthMiddleware } from "./core/auth.middleware.js";
 import { AuthContext } from "./core/auth-context.js";
@@ -1990,31 +1989,6 @@ describe("GraphQL registration metadata", () => {
           WorkspaceInvitationResolver,
         ]),
       );
-    });
-    it("leaves authorization to services without resolver permission metadata", () => {
-      for (const resolver of [
-        AuthResolver,
-        UserResolver,
-        SessionResolver,
-        UserApiKeyResolver,
-        WorkspaceApiKeyResolver,
-        WorkspaceResolver,
-        WorkspaceMemberResolver,
-        WorkspaceInvitationResolver,
-      ]) {
-        for (const name of Object.getOwnPropertyNames(resolver.prototype)) {
-          const method = Object.getOwnPropertyDescriptor(
-            resolver.prototype,
-            name,
-          )?.value;
-          if (typeof method !== "function") {
-            continue;
-          }
-          expect(
-            Reflect.getMetadata(PRE_AUTHORIZE_METADATA, method),
-          ).toBeUndefined();
-        }
-      }
     });
   });
 });
