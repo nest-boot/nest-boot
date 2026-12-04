@@ -3,6 +3,7 @@ import { IS_PUBLIC_KEY } from "@nest-boot/common";
 import { RequestContext } from "@nest-boot/request-context";
 import {
   type ExecutionContext,
+  ForbiddenException,
   type Type,
   UnauthorizedException,
 } from "@nestjs/common";
@@ -17,6 +18,7 @@ import { UserApiKey } from "../api-key/objects/user-api-key.object.js";
 import { WorkspaceApiKey } from "../api-key/objects/workspace-api-key.object.js";
 import { MODULE_OPTIONS_TOKEN } from "../auth.module-definition.js";
 import { AuthAbility } from "../common/auth.ability.js";
+import { getAuthAbility } from "../common/utils/get-auth-ability.util.js";
 import { Workspace } from "../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../workspace/entities/workspace-member.entity.js";
 import { AuthGuard } from "./auth.guard.js";
@@ -112,9 +114,7 @@ describe("AuthGuard", () => {
         );
         RequestContext.delete(BaseUser);
         guard.refreshAbility();
-        expect(RequestContext.get(AuthAbility)?.can("update", Workspace)).toBe(
-          false,
-        );
+        expect(RequestContext.get(AuthAbility)).toBeUndefined();
       },
       { type: "http" },
     );
@@ -242,6 +242,49 @@ describe("AuthGuard", () => {
       { type: "http" },
     );
     expect(buildAbility).not.toHaveBeenCalled();
+  });
+
+  it("does not build an ability for unauthenticated public routes, but prepares it for authenticated public routes", async () => {
+    const buildAbility = vi.fn(({ builder: rules, permissions }) => {
+      if (permissions.includes("post:read")) {
+        rules.can("read", "Post");
+      }
+    });
+    const { guard } = await createGuard(
+      AuthGuard,
+      vi.fn((key) => key === IS_PUBLIC_KEY),
+      {
+        user: { permissions: ["post:read"] },
+        buildAbility,
+      },
+    );
+
+    // Anonymous request on @Public() route: no AuthAbility prepared, getAuthAbility fails closed.
+    await RequestContext.run(
+      () => {
+        expect(guard.canActivate(createContext())).toBe(true);
+        expect(RequestContext.get(AuthAbility)).toBeUndefined();
+        expect(() => getAuthAbility()).toThrow(ForbiddenException);
+      },
+      { type: "http" },
+    );
+    expect(buildAbility).not.toHaveBeenCalled();
+
+    // Authenticated request on @Public() route: AuthAbility is prepared.
+    const user = Object.assign(new BaseUser(), {
+      id: "user-1",
+      permissions: ["post:read"],
+    });
+    await RequestContext.run(
+      () => {
+        RequestContext.set(BaseSession, new BaseSession());
+        RequestContext.set(BaseUser, user);
+        expect(guard.canActivate(createContext())).toBe(true);
+        expect(getAuthAbility().can("read", "Post")).toBe(true);
+      },
+      { type: "http" },
+    );
+    expect(buildAbility).toHaveBeenCalledTimes(1);
   });
 
   it("prepares the unified ability for authenticated requests", async () => {

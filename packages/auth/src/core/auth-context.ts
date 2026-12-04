@@ -150,6 +150,10 @@ export class AuthContext {
     } else {
       RequestContext.delete(Workspace);
     }
+    if (!this.user && !this.apiKey) {
+      RequestContext.delete(AuthAbility);
+      return;
+    }
     RequestContext.set(AuthAbility, new AuthAbility());
     RequestContext.set(AuthAbility, buildRequestAbility(this.options));
   }

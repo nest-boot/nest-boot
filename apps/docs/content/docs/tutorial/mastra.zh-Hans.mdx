@@ -77,6 +77,26 @@ AuthModule.forRoot({
 
 内嵌 Studio 静态壳免登录加载（与 GraphiQL 一致），而所有发往 `/api/mastra/*` 的接口请求都会经由 `AuthGuard` 与 `MastraAuthGuard` 鉴权。
 
+### Agent 能力发现授权（`@MastraAuthorize`）
+
+在 `BaseTool`、`BaseAgent` 或 `BaseWorkflow` 类上使用 `@nest-boot/mastra` 提供的 `@MastraAuthorize(...)`，可在 Agent 发现能力（`listTools`、`listAgents`、`listWorkflows`）时按当前 `RequestContext` 中的 `AuthAbility` 自动隐藏无权访问的工具、子 Agent 或工作流：
+
+```typescript
+import { BaseTool, MastraAuthorize } from "@nest-boot/mastra";
+import { Injectable } from "@nestjs/common";
+
+@Injectable()
+@MastraAuthorize("read", Post)
+export class SearchPostsTool extends BaseTool({
+  description: "按关键词搜索已发布文章",
+  ...
+}) {
+  ...
+}
+```
+
+未标注 `@MastraAuthorize(...)` 的能力默认对 Agent 可见（适用于公开端点或后台任务）；同一类上可堆叠多个 `@MastraAuthorize(...)`（按从上到下 AND 语义校验），也支持同步/异步谓词 `({ ability, instance }, options) => boolean | Promise<boolean>`。
+
 ## 可注入基类
 
 ### `BaseTool` 与 `BaseAgent`

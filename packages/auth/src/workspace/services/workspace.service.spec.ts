@@ -120,9 +120,15 @@ describe("WorkspaceService and cross-domain coordination", () => {
           RequestContext.set(SELECTED_WORKSPACE, workspace);
           RequestContext.set(AuthAbility, ability);
           if (principal === "member") {
+            const user = createTestUser();
+            RequestContext.set(User, user);
             RequestContext.set(
               WorkspaceMember,
-              Object.assign(createTestWorkspaceMember(), { roles: ["owner"] }),
+              Object.assign(createTestWorkspaceMember(), {
+                user,
+                workspace,
+                roles: ["owner"],
+              }),
             );
           } else {
             RequestContext.set<ApiKeyObject | null>(

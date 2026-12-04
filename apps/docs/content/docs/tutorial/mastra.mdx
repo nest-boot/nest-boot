@@ -77,6 +77,26 @@ AuthModule.forRoot({
 
 Embedded Studio serves its static HTML/JS shell without route-level authentication (matching GraphiQL), while every API request to `/api/mastra/*` is enforced by `AuthGuard` and `MastraAuthGuard`.
 
+### Agent Discovery Authorization (`@MastraAuthorize`)
+
+Decorate `BaseTool`, `BaseAgent`, or `BaseWorkflow` classes with `@MastraAuthorize(...)` from `@nest-boot/mastra` to hide unauthorized capabilities during agent discovery (`listTools`, `listAgents`, `listWorkflows`) based on the active `RequestContext` `AuthAbility`:
+
+```typescript
+import { BaseTool, MastraAuthorize } from "@nest-boot/mastra";
+import { Injectable } from "@nestjs/common";
+
+@Injectable()
+@MastraAuthorize("read", Post)
+export class SearchPostsTool extends BaseTool({
+  description: "Search published posts by keyword",
+  ...
+}) {
+  ...
+}
+```
+
+Unannotated primitives remain visible by default (for example on public endpoints or background jobs). Repeated `@MastraAuthorize(...)` decorators use top-to-bottom AND semantics, and dynamic sync/async predicates `({ ability, instance }, options) => boolean | Promise<boolean>` are also supported.
+
 ## Injectable Base Classes
 
 ### `BaseTool` and `BaseAgent`

@@ -204,7 +204,7 @@ describe("auth service execution boundaries", () => {
           );
           expect(
             RequestContext.get(AuthAbility)?.can("delete", Workspace),
-          ).toBe(failure);
+          ).toBe(failure ? true : undefined);
           if (failure) {
             expect(em.setSessionContext).not.toHaveBeenCalled();
           } else {
