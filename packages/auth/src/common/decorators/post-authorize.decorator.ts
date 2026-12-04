@@ -11,6 +11,7 @@ import { wrapPostAuthorizeMethod } from "../utils/wrap-post-authorize-method.uti
  * Invokes the underlying method synchronously to preserve DataLoader batching, supports
  * Promise and RxJS Observable return values, and passes `null` / `undefined` results
  * through without throwing ForbiddenException.
+ * Only use on read-only operations: writes committed inside the method will not roll back on denial.
  * @param action - Permission action to check on the returned entity.
  * @returns Method decorator enforcing post-execution entity authorization.
  */
@@ -35,6 +36,7 @@ export function PostAuthorize(
  * Authorizes a method return value using a synchronous or asynchronous predicate.
  * Invokes the underlying method synchronously to preserve DataLoader batching.
  * Asynchronous predicates require a promise- or observable-returning method.
+ * Only use on read-only operations: writes committed inside the method will not roll back on denial.
  * @param predicate - Callback receiving `{ ability, instance }`, the resolved result, and method arguments.
  * @returns Method decorator enforcing the post-execution predicate.
  */

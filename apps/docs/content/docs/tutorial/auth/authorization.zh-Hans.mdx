@@ -402,6 +402,20 @@ findById(id: string): Promise<Post | null> {
 }
 ```
 
+> **注意：** `@PostAuthorize` **仅适用于只读查询**，切勿用于 `create`、`update`、`delete` 等写操作。`@PostAuthorize` 在方法返回 / Promise resolve **之后**才执行校验，方法内部的 `em.flush()`、已提交的 `em.transactional(...)` 以及发邮件/入队等副作用都**不会回滚**。写操作应在入口使用 `@PreAuthorize` 提前拦截，并在事务内 `flush()` 之前（或获取 `PESSIMISTIC_WRITE` 行锁之后）调用命令式 `authorize()`：
+
+```typescript
+@PreAuthorize("create", Post)
+async createPost(input: CreatePostInput): Promise<Post> {
+  return await this.em.transactional(async (em) => {
+    const post = em.create(Post, input);
+    authorize("create", post);
+    await em.persist(post).flush();
+    return post;
+  });
+}
+```
+
 后台队列、定时任务或单元测试中，可直接通过 `RequestContext.run` 按最小权限原则将显式构建的 `AuthAbility` 写入 `RequestContext`：
 
 ```typescript

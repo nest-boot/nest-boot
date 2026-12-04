@@ -447,6 +447,20 @@ findById(id: string): Promise<Post | null> {
 }
 ```
 
+> **Warning:** Only use `@PostAuthorize` on **read-only** operations. `@PostAuthorize` runs **after** the method resolves—any database `flush()`, committed `em.transactional(...)`, or external side effect inside the method will **not** be rolled back when `@PostAuthorize` throws `ForbiddenException`. For `create`, `update`, and `delete` mutations, combine `@PreAuthorize` at the entry point with imperative `authorize()` inside the transaction before `flush()` (or after acquiring a `PESSIMISTIC_WRITE` row lock):
+
+```typescript
+@PreAuthorize("create", Post)
+async createPost(input: CreatePostInput): Promise<Post> {
+  return await this.em.transactional(async (em) => {
+    const post = em.create(Post, input);
+    authorize("create", post);
+    await em.persist(post).flush();
+    return post;
+  });
+}
+```
+
 For background queues, cron jobs, and tests running outside an HTTP request, bind a least-privilege `AuthAbility` directly into `RequestContext` via `RequestContext.run`:
 
 ```typescript
