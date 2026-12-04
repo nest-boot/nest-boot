@@ -160,6 +160,14 @@ typedRuleTester.run("database-prefer-repository", rule, {
         return em.find(Object as never, {});
       }
     `,
+    // Nullable constructable expression with null type leaf does not crash.
+    `
+      ${setup}
+      function queryNullableCtor(em: EntityManager) {
+        const ctor: typeof User | null = null;
+        return em.find(ctor as never, {});
+      }
+    `,
     // Non-EntityManager helpers with matching method names are ignored.
     `
       ${setup}
@@ -610,6 +618,24 @@ typedRuleTester.run("database-prefer-repository", rule, {
             method: "findOne",
             entityName: "ScopedUser",
             repositoryName: "ScopedUserRepository",
+          },
+        },
+      ],
+    },
+    {
+      code: `
+        ${setup}
+        function queryOptional(em: EntityManager | null) {
+          return em?.find(User, {});
+        }
+      `,
+      errors: [
+        {
+          messageId: "preferRepository",
+          data: {
+            method: "find",
+            entityName: "User",
+            repositoryName: "UserRepository",
           },
         },
       ],

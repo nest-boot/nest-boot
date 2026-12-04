@@ -9,7 +9,7 @@ import { DatabaseModule } from "../../src/database.module.js";
 import { Repository } from "../../src/decorators/repository.decorator.js";
 import { BaseEntity } from "../../src/entities/base.entity.js";
 import { EntityRepository } from "../../src/repositories/entity.repository.js";
-import { mixinLoad } from "../../src/utils/mixin-load.util.js";
+import { mixinLoadBy } from "../../src/utils/mixin-load-by.util.js";
 
 @Entity()
 class AccountItem extends BaseEntity {
@@ -24,8 +24,8 @@ class AccountItem extends BaseEntity {
 }
 
 @Repository(AccountItem)
-class AccountItemRepository extends mixinLoad(
-  mixinLoad(mixinLoad(EntityRepository<AccountItem>, "email"), "code"),
+class AccountItemRepository extends mixinLoadBy(
+  mixinLoadBy(mixinLoadBy(EntityRepository<AccountItem>, "email"), "code"),
   "secretToken",
 ) {}
 
@@ -45,7 +45,7 @@ class AccountItemService {
 })
 class AccountItemModule {}
 
-describe("mixinLoad integration", () => {
+describe("mixinLoadBy integration", () => {
   let app: Awaited<
     ReturnType<ReturnType<typeof Test.createTestingModule>["compile"]>
   >;

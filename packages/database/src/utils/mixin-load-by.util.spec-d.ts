@@ -10,7 +10,7 @@ import { expectTypeOf } from "vitest";
 
 import { BaseEntity } from "../entities/base.entity.js";
 import { EntityRepository } from "../repositories/entity.repository.js";
-import { mixinLoad } from "./mixin-load.util.js";
+import { mixinLoadBy } from "./mixin-load-by.util.js";
 
 class Tenant extends BaseEntity {
   slug!: string;
@@ -30,19 +30,22 @@ class User extends BaseEntity {
   }
 }
 
-abstract class SingleRepo extends mixinLoad(EntityRepository<User>, "email") {}
+abstract class SingleRepo extends mixinLoadBy(
+  EntityRepository<User>,
+  "email",
+) {}
 
-abstract class ChainedRepo extends mixinLoad(
-  mixinLoad(mixinLoad(EntityRepository<User>, "email"), "username"),
+abstract class ChainedRepo extends mixinLoadBy(
+  mixinLoadBy(mixinLoadBy(EntityRepository<User>, "email"), "username"),
   "code",
 ) {}
 
-abstract class HashRepo extends mixinLoad(
+abstract class HashRepo extends mixinLoadBy(
   EntityRepository<User>,
   "apiKeyHash",
 ) {}
 
-describe("mixinLoad type contracts", () => {
+describe("mixinLoadBy type contracts", () => {
   it("adds typed loadBy{Property} and loadBy{Property}OrFail methods while supporting nested chaining", () => {
     expectTypeOf<SingleRepo["loadByEmail"]>().toEqualTypeOf<
       (value: string) => Promise<Loaded<User> | null>
@@ -82,16 +85,16 @@ describe("mixinLoad type contracts", () => {
   });
 
   it("rejects id, non-scalar properties, methods, and null arguments on nullable columns", () => {
-    // @ts-expect-error use EntityRepository.load instead of mixinLoad for id
-    mixinLoad(EntityRepository<User>, "id");
+    // @ts-expect-error use EntityRepository.load instead of mixinLoadBy for id
+    mixinLoadBy(EntityRepository<User>, "id");
     // @ts-expect-error relations are not scalar loadable properties
-    mixinLoad(EntityRepository<User>, "tenant");
+    mixinLoadBy(EntityRepository<User>, "tenant");
     // @ts-expect-error collections are not scalar loadable properties
-    mixinLoad(EntityRepository<User>, "tenants");
+    mixinLoadBy(EntityRepository<User>, "tenants");
     // @ts-expect-error object properties are not scalar loadable properties
-    mixinLoad(EntityRepository<User>, "profile");
+    mixinLoadBy(EntityRepository<User>, "profile");
     // @ts-expect-error methods are not loadable properties
-    mixinLoad(EntityRepository<User>, "greet");
+    mixinLoadBy(EntityRepository<User>, "greet");
 
     const check = (repo: ChainedRepo) => {
       // @ts-expect-error null is not accepted for nullable username lookups

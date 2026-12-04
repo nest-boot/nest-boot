@@ -253,18 +253,18 @@ export class UserService {
 | `findOneOrFail(where, options?)` | 委托给原生 `SqlEntityRepository.findOneOrFail`，默认附加抛出 NestJS `NotFoundException` 的 `failHandler` |
 | `chunkById(where, options, callback)` | 按主键顺序分页/游标分块迭代实体，用于大数据集批处理（不支持传入 `offset` 和 `orderBy`） |
 
-### 按非主键唯一列批量加载（`mixinLoad`）
+### 按非主键唯一列批量加载（`mixinLoadBy`）
 
-对于当前上下文中唯一的非 `id` 标量列，可通过 `mixinLoad(base, property)`（支持嵌套叠加多个属性）在 `EntityRepository<Entity>` 上生成按请求作用域 DataLoader 批处理的 `loadBy{Property}` 与 `loadBy{Property}OrFail` 方法：
+对于当前上下文中唯一的非 `id` 标量列，可通过 `mixinLoadBy(base, property)`（支持嵌套叠加多个属性）在 `EntityRepository<Entity>` 上生成按请求作用域 DataLoader 批处理的 `loadBy{Property}` 与 `loadBy{Property}OrFail` 方法：
 
 ```typescript
-import { EntityRepository, mixinLoad, Repository } from "@nest-boot/database";
+import { EntityRepository, mixinLoadBy, Repository } from "@nest-boot/database";
 
 import { User } from "./user.entity.js";
 
 @Repository(User)
-export class UserRepository extends mixinLoad(
-  mixinLoad(EntityRepository<User>, "email"),
+export class UserRepository extends mixinLoadBy(
+  mixinLoadBy(EntityRepository<User>, "email"),
   "username",
 ) {}
 

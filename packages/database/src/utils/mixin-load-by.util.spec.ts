@@ -4,7 +4,7 @@ import { NotFoundException } from "@nestjs/common";
 
 import { BaseEntity } from "../entities/base.entity.js";
 import { EntityRepository } from "../repositories/entity.repository.js";
-import { mixinLoad } from "./mixin-load.util.js";
+import { mixinLoadBy } from "./mixin-load-by.util.js";
 
 const ID_1 = "01945000-0000-7000-8000-000000000001";
 const ID_2 = "01945000-0000-7000-8000-000000000002";
@@ -35,7 +35,7 @@ function createUser(id: string, data: Partial<TestUser> = {}) {
 }
 
 /**
- * Creates a mocked SqlEntityManager and spies for mixinLoad unit tests.
+ * Creates a mocked SqlEntityManager and spies for mixinLoadBy unit tests.
  * @param mappedProperties - Mapped property names exposed on EntityMetadata.
  * @returns Mocked EntityManager and spies.
  */
@@ -71,41 +71,43 @@ function createEntityManager(
   };
 }
 
-describe("mixinLoad", () => {
+describe("mixinLoadBy", () => {
   it("validates base class and property name arguments", () => {
     class PlainBase {}
 
-    expect(() => mixinLoad(PlainBase as never, "email" as never)).toThrow(
+    expect(() => mixinLoadBy(PlainBase as never, "email" as never)).toThrow(
       new TypeError(
-        "mixinLoad requires a base class extending EntityRepository.",
+        "mixinLoadBy requires a base class extending EntityRepository.",
       ),
     );
-    expect(() => mixinLoad(EntityRepository<TestUser>, "" as never)).toThrow(
-      new TypeError("mixinLoad requires a valid property name."),
+    expect(() => mixinLoadBy(EntityRepository<TestUser>, "" as never)).toThrow(
+      new TypeError("mixinLoadBy requires a valid property name."),
     );
     expect(() =>
-      mixinLoad(EntityRepository<TestUser>, " email " as never),
-    ).toThrow(new TypeError("mixinLoad requires a valid property name."));
+      mixinLoadBy(EntityRepository<TestUser>, " email " as never),
+    ).toThrow(new TypeError("mixinLoadBy requires a valid property name."));
     expect(() =>
-      mixinLoad(EntityRepository<TestUser>, "__proto__" as never),
-    ).toThrow(new TypeError("mixinLoad requires a valid property name."));
-    expect(() => mixinLoad(EntityRepository<TestUser>, "id" as never)).toThrow(
+      mixinLoadBy(EntityRepository<TestUser>, "__proto__" as never),
+    ).toThrow(new TypeError("mixinLoadBy requires a valid property name."));
+    expect(() =>
+      mixinLoadBy(EntityRepository<TestUser>, "id" as never),
+    ).toThrow(
       new TypeError(
-        'mixinLoad does not accept "id"; use EntityRepository.load() and loadOrFail() instead.',
+        'mixinLoadBy does not accept "id"; use EntityRepository.load() and loadOrFail() instead.',
       ),
     );
 
-    const EmailBase = mixinLoad(EntityRepository<TestUser>, "email");
-    expect(() => mixinLoad(EmailBase, "email")).toThrow(
+    const EmailBase = mixinLoadBy(EntityRepository<TestUser>, "email");
+    expect(() => mixinLoadBy(EmailBase, "email")).toThrow(
       new TypeError(
-        'mixinLoad cannot overwrite existing repository method "loadByEmail".',
+        'mixinLoadBy cannot overwrite existing repository method "loadByEmail".',
       ),
     );
   });
 
   it("caches generated repository classes per (base, property) and isolates DataLoaders per instance", async () => {
-    const firstClass = mixinLoad(EntityRepository<TestUser>, "email");
-    const secondClass = mixinLoad(EntityRepository<SecondUser>, "email");
+    const firstClass = mixinLoadBy(EntityRepository<TestUser>, "email");
+    const secondClass = mixinLoadBy(EntityRepository<SecondUser>, "email");
 
     expect(firstClass).toBe(secondClass);
     expect(firstClass.name).toBe("EntityRepositoryWithLoadByEmail");
@@ -152,8 +154,8 @@ describe("mixinLoad", () => {
 
     mocks.find.mockResolvedValue([u1, u2]);
 
-    const RepoBase = mixinLoad(
-      mixinLoad(EntityRepository<TestUser>, "email"),
+    const RepoBase = mixinLoadBy(
+      mixinLoadBy(EntityRepository<TestUser>, "email"),
       "verifiedAt",
     );
     const repo = new RepoBase(em, TestUser);
@@ -195,8 +197,8 @@ describe("mixinLoad", () => {
 
   it("returns null for nullish or non-finite values without querying and rejects operator objects", async () => {
     const { em, mocks } = createEntityManager();
-    const RepoBase = mixinLoad(
-      mixinLoad(EntityRepository<TestUser>, "username"),
+    const RepoBase = mixinLoadBy(
+      mixinLoadBy(EntityRepository<TestUser>, "username"),
       "verifiedAt",
     );
     const repo = new RepoBase(em, TestUser);
@@ -231,7 +233,7 @@ describe("mixinLoad", () => {
     const tenantBUser = createUser(ID_2, { email: "shared@example.com" });
     ctxB.mocks.find.mockResolvedValue([tenantBUser]);
 
-    const RepoBase = mixinLoad(EntityRepository<TestUser>, "email");
+    const RepoBase = mixinLoadBy(EntityRepository<TestUser>, "email");
     const repo = new RepoBase(root.em, TestUser);
 
     (ctxA.mocks as { schema?: string }).schema = "tenant_a";
@@ -266,7 +268,7 @@ describe("mixinLoad", () => {
 
   it("rejects non-BaseEntity or unmapped properties, supports disableIdentityMap, and implements loadByOrFail", async () => {
     const legacySetup = createEntityManager(["id", "email"]);
-    const LegacyRepoBase = mixinLoad(EntityRepository, "email" as never);
+    const LegacyRepoBase = mixinLoadBy(EntityRepository, "email" as never);
     const legacyRepo = new LegacyRepoBase(
       legacySetup.em,
       LegacyRecord as never,
@@ -282,7 +284,7 @@ describe("mixinLoad", () => {
     );
 
     const unmappedSetup = createEntityManager(["id"]);
-    const UserRepoBase = mixinLoad(EntityRepository<TestUser>, "email");
+    const UserRepoBase = mixinLoadBy(EntityRepository<TestUser>, "email");
     const unmappedRepo = new UserRepoBase(unmappedSetup.em, TestUser);
     await expect(unmappedRepo.loadByEmail("a@example.com")).rejects.toThrow(
       'loadByEmail requires a mapped property "email" on TestUser.',

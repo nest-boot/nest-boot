@@ -7,8 +7,8 @@ import type {
 import type { BaseEntity } from "../entities/base.entity.js";
 import type { LoadablePropertyKey } from "./loadable-property-key.type.js";
 
-/** Batched property lookup methods added to an `EntityRepository` subclass by `mixinLoad`. */
-export type WithLoad<
+/** Batched property lookup methods added to an `EntityRepository` subclass by `mixinLoadBy`. */
+export type WithLoadBy<
   Entity extends BaseEntity,
   Key extends LoadablePropertyKey<Entity>,
 > = Record<

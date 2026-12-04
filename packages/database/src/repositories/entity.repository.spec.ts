@@ -181,6 +181,8 @@ describe("EntityRepository", () => {
     const repository = new EntityRepository(em, TestEntity);
 
     await expect(repository.load("not-a-uuid")).resolves.toBeNull();
+    await expect(repository.load(null as never)).resolves.toBeNull();
+    await expect(repository.load(undefined as never)).resolves.toBeNull();
     await expect(repository.loadOrFail("not-a-uuid")).rejects.toThrow(
       new NotFoundException("TestEntity not found"),
     );
@@ -345,6 +347,9 @@ describe("EntityRepository", () => {
         key === "findOneOrFailHandler" ? () => globalError : undefined,
     };
     await expect(repository.loadOrFail(ID_404)).rejects.toBe(globalError);
+    await expect(repository.loadOrFail(createEntity(ID_404))).rejects.toBe(
+      globalError,
+    );
   });
 
   it("passes through native count and find methods", async () => {
@@ -528,5 +533,27 @@ describe("EntityRepository", () => {
       { id: { $in: [ID_1, ID_2] } },
       { schema: "tenant_b", limit: 2 },
     );
+  });
+
+  it("bypasses identity map when an eager relation is not yet loaded", async () => {
+    const { em, findMetadata, getById, mocks } = createEntityManager(["id"]);
+    findMetadata.mockReturnValue({
+      primaryKeys: ["id"],
+      relations: [{ name: "owner", eager: true }] as never,
+    });
+    const partial = createEntity(ID_1);
+    const hydrated = createEntity(ID_1, { name: "with-eager" });
+    Object.defineProperty(partial, "__helper", {
+      value: {
+        isInitialized: () => true,
+        __loadedProperties: new Set<string>(),
+      },
+    });
+    getById.mockReturnValue(partial);
+    mocks.find.mockResolvedValue([hydrated]);
+    const repository = new EntityRepository(em, TestEntity);
+
+    await expect(repository.load(ID_1)).resolves.toBe(hydrated);
+    expect(mocks.find).toHaveBeenCalledTimes(1);
   });
 });

@@ -10,7 +10,7 @@ import { upperFirst } from "lodash-es";
 import { BaseEntity } from "../entities/base.entity.js";
 import { EntityRepository } from "../repositories/entity.repository.js";
 import type { LoadablePropertyKey } from "../types/loadable-property-key.type.js";
-import type { WithLoad } from "../types/with-load.type.js";
+import type { WithLoadBy } from "../types/with-load-by.type.js";
 import { resolveFailHandler } from "./resolve-fail-handler.util.js";
 
 type LoadableScalar = string | number | bigint | boolean | Date;
@@ -33,7 +33,7 @@ const mixinCache = new WeakMap<
  * @returns A repository class extending `base` with `loadBy{Property}` and `loadBy{Property}OrFail`.
  * @throws {TypeError} When `base` does not extend `EntityRepository`, `property` is invalid/`"id"`, or the method already exists on `base`.
  */
-export function mixinLoad<
+export function mixinLoadBy<
   TBase extends Type<EntityRepository<any>>,
   const Key extends LoadablePropertyKey<InferRepositoryEntity<TBase>>,
 >(
@@ -41,13 +41,13 @@ export function mixinLoad<
   property: Key,
 ): new (
   ...args: ConstructorParameters<TBase>
-) => InstanceType<TBase> & WithLoad<InferRepositoryEntity<TBase>, Key> {
+) => InstanceType<TBase> & WithLoadBy<InferRepositoryEntity<TBase>, Key> {
   if (
     typeof base !== "function" ||
     (base !== EntityRepository && !(base.prototype instanceof EntityRepository))
   ) {
     throw new TypeError(
-      "mixinLoad requires a base class extending EntityRepository.",
+      "mixinLoadBy requires a base class extending EntityRepository.",
     );
   }
   if (
@@ -58,11 +58,11 @@ export function mixinLoad<
     property === "prototype" ||
     property === "__proto__"
   ) {
-    throw new TypeError("mixinLoad requires a valid property name.");
+    throw new TypeError("mixinLoadBy requires a valid property name.");
   }
   if (property === "id") {
     throw new TypeError(
-      'mixinLoad does not accept "id"; use EntityRepository.load() and loadOrFail() instead.',
+      'mixinLoadBy does not accept "id"; use EntityRepository.load() and loadOrFail() instead.',
     );
   }
 
@@ -71,7 +71,7 @@ export function mixinLoad<
   if (existing) {
     return existing as new (
       ...args: ConstructorParameters<TBase>
-    ) => InstanceType<TBase> & WithLoad<InferRepositoryEntity<TBase>, Key>;
+    ) => InstanceType<TBase> & WithLoadBy<InferRepositoryEntity<TBase>, Key>;
   }
 
   const capitalized = upperFirst(property);
@@ -80,7 +80,7 @@ export function mixinLoad<
 
   if (loadMethod in base.prototype || loadOrFailMethod in base.prototype) {
     throw new TypeError(
-      `mixinLoad cannot overwrite existing repository method "${loadMethod in base.prototype ? loadMethod : loadOrFailMethod}".`,
+      `mixinLoadBy cannot overwrite existing repository method "${loadMethod in base.prototype ? loadMethod : loadOrFailMethod}".`,
     );
   }
 
@@ -89,7 +89,7 @@ export function mixinLoad<
   ): string | number | bigint | boolean =>
     value instanceof Date ? value.getTime() : value;
 
-  class RepositoryWithLoad extends (base as Type<EntityRepository>) {
+  class RepositoryWithLoadBy extends (base as Type<EntityRepository>) {
     readonly #loaders = new WeakMap<
       EntityManager,
       Map<
@@ -269,7 +269,7 @@ export function mixinLoad<
     }
   }
 
-  Object.defineProperty(RepositoryWithLoad, "name", {
+  Object.defineProperty(RepositoryWithLoadBy, "name", {
     value: `${base.name}WithLoadBy${capitalized}`,
   });
 
@@ -277,9 +277,9 @@ export function mixinLoad<
     cachedByProperty = new Map();
     mixinCache.set(base, cachedByProperty);
   }
-  cachedByProperty.set(property, RepositoryWithLoad);
+  cachedByProperty.set(property, RepositoryWithLoadBy);
 
-  return RepositoryWithLoad as unknown as new (
+  return RepositoryWithLoadBy as unknown as new (
     ...args: ConstructorParameters<TBase>
-  ) => InstanceType<TBase> & WithLoad<InferRepositoryEntity<TBase>, Key>;
+  ) => InstanceType<TBase> & WithLoadBy<InferRepositoryEntity<TBase>, Key>;
 }

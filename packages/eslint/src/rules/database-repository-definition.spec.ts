@@ -7,7 +7,7 @@ import { TSESLint } from "@typescript-eslint/utils";
 import rule from "./database-repository-definition.js";
 
 const dbImport =
-  'import { BaseEntity, EntityRepository, mixinLoad, Repository } from "@nest-boot/database";';
+  'import { BaseEntity, EntityRepository, mixinLoadBy, Repository } from "@nest-boot/database";';
 const entityImport = 'import { Entity } from "@mikro-orm/decorators/legacy";';
 const nestImport = 'import { Injectable } from "@nestjs/common";';
 
@@ -42,8 +42,8 @@ typedRuleTester.run("database-repository-definition", rule, {
         code!: string;
       }
       @Repository(User)
-      class UserRepository extends mixinLoad(
-        mixinLoad(EntityRepository<User>, "email"),
+      class UserRepository extends mixinLoadBy(
+        mixinLoadBy(EntityRepository<User>, "email"),
         "code",
       ) {}
     `,
@@ -102,6 +102,16 @@ typedRuleTester.run("database-repository-definition", rule, {
       class EntityRepository {}
       class LocalSub extends EntityRepository {}
     `,
+    `
+      ${dbImport}
+      ${entityImport}
+      @Entity("users")
+      class LegacyNamedEntity {}
+      @Repository()
+      class EmptyArgRepo extends EntityRepository {}
+      void LegacyNamedEntity;
+      void EmptyArgRepo;
+    `,
   ],
   invalid: [
     {
@@ -136,7 +146,7 @@ typedRuleTester.run("database-repository-definition", rule, {
         class User extends BaseEntity {
           email!: string;
         }
-        class UserRepository extends mixinLoad(EntityRepository<User>, "email") {}
+        class UserRepository extends mixinLoadBy(EntityRepository<User>, "email") {}
       `,
       errors: [{ messageId: "missingDecorator" }],
     },
@@ -240,7 +250,7 @@ typedRuleTester.run("database-repository-definition", rule, {
           slug!: string;
         }
         @Repository(User)
-        class UserRepository extends mixinLoad(EntityRepository<Post>, "slug") {}
+        class UserRepository extends mixinLoadBy(EntityRepository<Post>, "slug") {}
       `,
       errors: [
         {

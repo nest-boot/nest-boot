@@ -26,7 +26,7 @@ export type { MixinTenantPropertyOptions } from "./types/mixin-tenant-property-o
 export type { TenantReferentialAction } from "./types/tenant-referential-action.type.js";
 export { generatePositions } from "./utils/generate-positions.util.js";
 export { getDatabaseConfig } from "./utils/get-database-config.util.js";
-export { mixinLoad } from "./utils/mixin-load.util.js";
+export { mixinLoadBy } from "./utils/mixin-load-by.util.js";
 export { mixinPosition } from "./utils/mixin-position.util.js";
 export { mixinSoftDelete } from "./utils/mixin-soft-delete.util.js";
 export { mixinTenant } from "./utils/mixin-tenant.util.js";

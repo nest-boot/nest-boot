@@ -301,21 +301,21 @@ NestJS `NotFoundException` so `em.findOneOrFail()` and `ref.loadOrFail()` behave
 | `findOneOrFail(where, options?)` | Delegates to native `SqlEntityRepository.findOneOrFail` with a default `failHandler` throwing NestJS `NotFoundException` |
 | `chunkById(where, options, callback)` | Iterate entities in keyset-paginated chunks ordered by primary key (`offset` and `orderBy` excluded) |
 
-### Loading by Unique Columns (`mixinLoad`)
+### Loading by Unique Columns (`mixinLoadBy`)
 
 For scalar non-`id` columns that are unique in the active query context, compose
-`mixinLoad(base, property)` onto `EntityRepository<Entity>` (nest calls to expose multiple
+`mixinLoadBy(base, property)` onto `EntityRepository<Entity>` (nest calls to expose multiple
 columns) to generate contextual DataLoader-batched `loadBy{Property}` and
 `loadBy{Property}OrFail` methods:
 
 ```typescript
-import { EntityRepository, mixinLoad, Repository } from "@nest-boot/database";
+import { EntityRepository, mixinLoadBy, Repository } from "@nest-boot/database";
 
 import { User } from "./user.entity.js";
 
 @Repository(User)
-export class UserRepository extends mixinLoad(
-  mixinLoad(EntityRepository<User>, "email"),
+export class UserRepository extends mixinLoadBy(
+  mixinLoadBy(EntityRepository<User>, "email"),
   "username",
 ) {}
 

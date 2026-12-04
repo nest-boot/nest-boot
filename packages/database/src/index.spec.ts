@@ -5,7 +5,7 @@ import { BaseEntity } from "./entities/base.entity.js";
 import * as publicApi from "./index.js";
 import { EntityRepository } from "./repositories/entity.repository.js";
 import { getDatabaseConfig } from "./utils/get-database-config.util.js";
-import { mixinLoad } from "./utils/mixin-load.util.js";
+import { mixinLoadBy } from "./utils/mixin-load-by.util.js";
 import { mixinPosition } from "./utils/mixin-position.util.js";
 import { mixinSoftDelete } from "./utils/mixin-soft-delete.util.js";
 import { mixinTenant } from "./utils/mixin-tenant.util.js";
@@ -26,7 +26,7 @@ describe("public API", () => {
     expect(publicApi.tokenizer).toBe(tokenizer);
     expect(publicApi.whenChanged).toBe(whenChanged);
     expect(publicApi.getDatabaseConfig).toBe(getDatabaseConfig);
-    expect(publicApi.mixinLoad).toBe(mixinLoad);
+    expect(publicApi.mixinLoadBy).toBe(mixinLoadBy);
     expect(publicApi.mixinPosition).toBe(mixinPosition);
     expect(publicApi.mixinSoftDelete).toBe(mixinSoftDelete);
     expect(publicApi.mixinTenant).toBe(mixinTenant);
