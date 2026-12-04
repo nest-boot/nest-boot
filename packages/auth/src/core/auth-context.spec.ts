@@ -133,9 +133,11 @@ describe("AuthContext", () => {
           createTestAuthContext(em, withAuthTestFeatures(options)).initialize(
             {},
           );
-          expect(RequestContext.get(Workspace)).toBe(valid ? workspace : null);
-          expect(RequestContext.get<Workspace | null>(SELECTED_WORKSPACE)).toBe(
-            state === "no-workspace" ? null : workspace,
+          expect(RequestContext.get(Workspace)).toBe(
+            valid ? workspace : undefined,
+          );
+          expect(RequestContext.get<Workspace>(SELECTED_WORKSPACE)).toBe(
+            state === "no-workspace" ? undefined : workspace,
           );
           expect(em.setSessionContext).toHaveBeenLastCalledWith({
             role: "authenticated",
@@ -178,7 +180,7 @@ describe("AuthContext", () => {
         em,
         withAuthTestFeatures({ workspace: { enabled: true } }),
       ).initialize({});
-      expect(RequestContext.get(Workspace)).toBeNull();
+      expect(RequestContext.get(Workspace)).toBeUndefined();
       expect(RequestContext.get<Workspace | null>(SELECTED_WORKSPACE)).toBe(
         workspace,
       );
@@ -418,13 +420,13 @@ describe("AuthContext", () => {
             user: Object.assign(persistedEntity(new User()), { id: "new" }),
           });
         }).toThrow();
-        expect(RequestContext.get(User)).toBeNull();
-        expect(RequestContext.get(Session)).toBeNull();
-        expect(RequestContext.get(WorkspaceMember)).toBeNull();
+        expect(RequestContext.get(User)).toBeUndefined();
+        expect(RequestContext.get(Session)).toBeUndefined();
+        expect(RequestContext.get(WorkspaceMember)).toBeUndefined();
         expect(
-          RequestContext.get<Workspace | null>(SELECTED_WORKSPACE),
+          RequestContext.get<Workspace>(SELECTED_WORKSPACE),
         ).toBeInstanceOf(Workspace);
-        expect(RequestContext.get(ApiKey)).toBeNull();
+        expect(RequestContext.get(ApiKey)).toBeUndefined();
         expect(RequestContext.get(AuthAbility)?.rules).toEqual([]);
         expect(
           resolveRequestPermissions(withAuthTestFeatures(options)),
@@ -509,7 +511,7 @@ describe("AuthContext", () => {
           false,
         );
         expect(RequestContext.get(ApiKey)).toBe(
-          Key === UserApiKey ? key : null,
+          Key === UserApiKey ? key : undefined,
         );
         if (Key === UserApiKey) {
           expect(can("read", User)).toBe(true);

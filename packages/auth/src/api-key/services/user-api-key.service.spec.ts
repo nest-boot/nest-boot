@@ -403,9 +403,9 @@ describe("API-key management", () => {
               expect(RequestContext.get(ApiKey)).toMatchObject(changed);
               expect(em.setSessionContext).not.toHaveBeenCalled();
             } else {
-              expect(RequestContext.get(ApiKey)).toBeNull();
-              expect(RequestContext.get(User)).toBeNull();
-              expect(RequestContext.get(WorkspaceMember)).toBeNull();
+              expect(RequestContext.get(ApiKey)).toBeUndefined();
+              expect(RequestContext.get(User)).toBeUndefined();
+              expect(RequestContext.get(WorkspaceMember)).toBeUndefined();
               expect(
                 RequestContext.get<Workspace | null>(SELECTED_WORKSPACE),
               ).toBeInstanceOf(Workspace);

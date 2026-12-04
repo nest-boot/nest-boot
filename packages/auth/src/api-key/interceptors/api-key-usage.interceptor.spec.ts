@@ -25,7 +25,7 @@ describe("ApiKeyUsageInterceptor", () => {
         {
           handle: () =>
             defer(() => {
-              RequestContext.set<ApiKeyObject | null>(ApiKey, null);
+              RequestContext.delete(ApiKey);
               return of("new identity");
             }),
         },

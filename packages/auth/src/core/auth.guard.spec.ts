@@ -152,8 +152,8 @@ describe("AuthGuard", () => {
         true,
       );
       RequestContext.set(BaseUser, replacement);
-      RequestContext.set<WorkspaceMember | null>(WorkspaceMember, null);
-      RequestContext.set<Workspace | null>(SELECTED_WORKSPACE, null);
+      RequestContext.delete(WorkspaceMember);
+      RequestContext.delete(SELECTED_WORKSPACE);
       guard.refreshAbility();
       const refreshed = RequestContext.get(AuthAbility);
       expect(refreshed).not.toBe(originalAbility);
@@ -166,7 +166,7 @@ describe("AuthGuard", () => {
       expect(RequestContext.get(AuthAbility)?.can("update", Workspace)).toBe(
         false,
       );
-      RequestContext.set<BaseUser | null>(BaseUser, null);
+      RequestContext.delete(BaseUser);
       guard.refreshAbility();
       expect(RequestContext.get(AuthAbility)?.can("update", Workspace)).toBe(
         false,

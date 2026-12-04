@@ -214,7 +214,7 @@ describe("Auth services and native RLS boundaries", () => {
           listed.every((session) => session.user.id === second.user.id),
         ).toBe(true);
         await expect(sessions.revokeCurrentUserSessions()).resolves.toBe(true);
-        expect(RequestContext.get(Session)).toBeNull();
+        expect(RequestContext.get(Session)).toBeUndefined();
         expect(await admin.count(Session, { id: firstSession.id })).toBe(1);
         expect(await admin.count(Session, { user: second.user.id })).toBe(0);
         stageIdentity({
@@ -362,8 +362,10 @@ describe("Auth services and native RLS boundaries", () => {
               }),
             ).resolves.toBe(true);
             expect(await admin.count(Session, { user })).toBe(revoke ? 0 : 1);
-            expect(RequestContext.get(Session)).toBe(revoke ? null : session);
-            expect(RequestContext.get(User)).toBe(revoke ? null : user);
+            expect(RequestContext.get(Session)).toBe(
+              revoke ? undefined : session,
+            );
+            expect(RequestContext.get(User)).toBe(revoke ? undefined : user);
             if (revoke) {
               expect(() => can("create", Workspace)).toThrow(
                 ForbiddenException,
@@ -510,8 +512,10 @@ describe("Auth services and native RLS boundaries", () => {
             expect(await admin.count(Session, { user: user.id })).toBe(
               deleted ? 0 : 1,
             );
-            expect(RequestContext.get(User)).toBe(deleted ? null : user);
-            expect(RequestContext.get(Session)).toBe(deleted ? null : session);
+            expect(RequestContext.get(User)).toBe(deleted ? undefined : user);
+            expect(RequestContext.get(Session)).toBe(
+              deleted ? undefined : session,
+            );
             if (deleted) {
               expect(() => can("create", Workspace)).toThrow(
                 ForbiddenException,
@@ -2433,7 +2437,7 @@ describe("Auth services and native RLS boundaries", () => {
         const next = vi.fn();
         await middleware.use(request, {} as never, next);
         expect(next).toHaveBeenCalledExactlyOnceWith();
-        expect(RequestContext.get(Workspace)).toBeNull();
+        expect(RequestContext.get(Workspace)).toBeUndefined();
         expect(
           em.getSessionContext()?.variables?.["app.auth.workspace.id"],
         ).toBe("");

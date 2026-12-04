@@ -7,6 +7,33 @@ import type { RequestContextMiddlewareType } from "./types/request-context-middl
 import type { RequestContextToken } from "./types/request-context-token.type.js";
 
 /**
+ * Any JavaScript value except `undefined`.
+ * @internal
+ */
+type DefinedRequestContextValue =
+  | bigint
+  | boolean
+  | null
+  | number
+  | object
+  | string
+  | symbol;
+
+/**
+ * Excludes `undefined` from `T`, including broad types such as `unknown` and `void`.
+ * @internal
+ */
+type NonUndefined<T> = 0 extends 1 & T
+  ? T
+  : unknown extends T
+    ? DefinedRequestContextValue
+    : T extends undefined
+      ? never
+      : undefined extends T
+        ? never
+        : T;
+
+/**
  * RequestContext provides a way to store and access request-scoped data
  * throughout the lifecycle of a request using AsyncLocalStorage.
  *
@@ -90,6 +117,12 @@ export class RequestContext {
   >();
 
   /**
+   * Sentinel value stored when a token is explicitly deleted in a context.
+   * @internal
+   */
+  private static readonly DELETED = Symbol("RequestContext.DELETED");
+
+  /**
    * Async local storage backing the request context.
    * @internal
    */
@@ -159,18 +192,68 @@ export class RequestContext {
   }
 
   /**
+   * Gets a value from the context by its token, throwing an error if not found.
+   * Alias tokens are resolved to their final canonical token. If no value is
+   * found in this context, the parent context and dependency resolver are used.
+   * Explicit `null` values are returned as-is; only `undefined` (unset or deleted)
+   * triggers an error.
+   * @template T - The expected type of the value
+   * @param token - The key to look up (string, symbol, function, or class)
+   * @param error - Optional custom error instance or factory to throw when missing
+   * @returns The resolved value
+   * @throws {Error} if no value is found for the token
+   * @example
+   * ```typescript
+   * const ctx = RequestContext.current();
+   * const user = ctx.getOrThrow(User);
+   * const req = ctx.getOrThrow<Request>(REQUEST);
+   * ```
+   */
+  getOrThrow<T>(
+    token: RequestContextToken<T>,
+    error?: Error | (() => Error),
+  ): NonUndefined<T> {
+    const value = this.get(token);
+
+    if (typeof value === "undefined") {
+      if (typeof error === "function") {
+        throw error();
+      }
+
+      if (typeof error !== "undefined") {
+        throw error;
+      }
+
+      const resolvedToken = this.resolveToken(token);
+      const formattedToken = RequestContext.formatToken(token);
+      const tokenLabel =
+        resolvedToken === token
+          ? formattedToken
+          : `${formattedToken} (resolved to ${RequestContext.formatToken(resolvedToken)})`;
+
+      throw new Error(
+        `Request context value for token ${tokenLabel} is not set`,
+      );
+    }
+
+    return value as NonUndefined<T>;
+  }
+
+  /**
    * Finds an explicitly stored value without resolving aliases or providers.
    * @param token - Token used to identify the requested value.
-   * @returns Lookup result distinguishing an absent token from an undefined value.
+   * @returns Lookup result distinguishing an absent token from a stored or deleted entry.
    */
   private findContextValue(token: RequestContextToken): {
     found: boolean;
     value: unknown;
   } {
     if (this.container.has(token)) {
+      const value: unknown = this.container.get(token);
+
       return {
         found: true,
-        value: this.container.get(token),
+        value: value === RequestContext.DELETED ? undefined : value,
       };
     }
 
@@ -263,9 +346,11 @@ export class RequestContext {
   /**
    * Sets a value in the context.
    * Alias tokens are resolved to their final canonical token before storage.
+   * `undefined` is not supported; use {@link delete} to remove a value instead.
    * @template T - The type of the value
    * @param typeOrToken - The token to resolve and store the value under
-   * @param value - The value to store
+   * @param value - The value to store (must not be `undefined`)
+   * @throws {TypeError} if `value` is `undefined`
    * @example
    * ```typescript
    * const ctx = RequestContext.current();
@@ -273,8 +358,50 @@ export class RequestContext {
    * ctx.set(UserService, userServiceInstance);
    * ```
    */
-  set<T>(typeOrToken: RequestContextToken<T>, value: T): void {
+  set<T>(
+    typeOrToken: RequestContextToken<T>,
+    value: T & DefinedRequestContextValue,
+  ): void {
+    if (typeof value === "undefined") {
+      throw new TypeError(
+        "Request context value cannot be undefined; use delete() instead",
+      );
+    }
+
     this.container.set(this.resolveToken(typeOrToken), value);
+  }
+
+  /**
+   * Marks a token as deleted in this context, shadowing any value from parent
+   * contexts or dependency resolvers so subsequent lookups return `undefined`.
+   * Alias tokens are resolved to their final canonical token before deletion.
+   * @param token - The token to delete from this context
+   * @example
+   * ```typescript
+   * const ctx = RequestContext.current();
+   * ctx.delete(User);
+   * ctx.get(User); // undefined
+   * ```
+   */
+  delete(token: RequestContextToken): void {
+    this.container.set(this.resolveToken(token), RequestContext.DELETED);
+  }
+
+  /**
+   * Removes any local override or deletion for a token in this context,
+   * restoring fallback lookup through parent contexts and dependency resolvers.
+   * Alias tokens are resolved to their final canonical token before reset.
+   * @param token - The token to reset in this context
+   * @example
+   * ```typescript
+   * await RequestContext.child((childCtx) => {
+   *   childCtx.delete(User);
+   *   childCtx.reset(User); // falls back to parent User again
+   * });
+   * ```
+   */
+  reset(token: RequestContextToken): void {
+    this.container.delete(this.resolveToken(token));
   }
 
   /**
@@ -333,24 +460,32 @@ export class RequestContext {
    * Alias tokens are resolved to the same canonical token for both operations.
    * @template T - The type of the value
    * @param typeOrToken - The key to look up or store under
-   * @param value - The value to set if not already present
+   * @param value - The value to set if not already present (must not be `undefined`)
    * @returns The existing value or the newly set value
+   * @throws {TypeError} if `value` is `undefined` and the token is not already set
    * @example
    * ```typescript
    * const ctx = RequestContext.current();
    * const cache = ctx.getOrSet('cache', new Map());
    * ```
    */
-  getOrSet<T>(typeOrToken: RequestContextToken<T>, value: T): T {
+  getOrSet<T>(
+    typeOrToken: RequestContextToken<T>,
+    value: T & DefinedRequestContextValue,
+  ): NonUndefined<T> {
+    if (typeof value === "undefined") {
+      throw new TypeError("Request context value cannot be undefined");
+    }
+
     const existing = this.get<T>(typeOrToken);
 
     if (typeof existing !== "undefined") {
-      return existing;
+      return existing as NonUndefined<T>;
     }
 
     this.set(typeOrToken, value);
 
-    return value;
+    return value as NonUndefined<T>;
   }
 
   /**
@@ -372,23 +507,78 @@ export class RequestContext {
   }
 
   /**
+   * Gets a value from the current context by its key, throwing an error if not found.
+   * Static method that accesses the current context automatically.
+   * @template T - The expected type of the value
+   * @param key - The key to look up
+   * @param error - Optional custom error instance or factory to throw when missing
+   * @returns The resolved value
+   * @throws {Error} if no request context is active or no value is found
+   * @example
+   * ```typescript
+   * const user = RequestContext.getOrThrow(User);
+   * ```
+   */
+  static getOrThrow<T>(
+    key: RequestContextToken<T>,
+    error?: Error | (() => Error),
+  ): NonUndefined<T> {
+    const ctx = this.current();
+
+    return ctx.getOrThrow(key, error);
+  }
+
+  /**
    * Sets a value in the current context.
    * Static method that accesses the current context automatically.
+   * `undefined` is not supported; use {@link delete} to remove a value instead.
    * @template T - The type of the value
    * @param key - The key to store the value under
-   * @param value - The value to store
+   * @param value - The value to store (must not be `undefined`)
    * @throws {Error} if no request context is active
+   * @throws {TypeError} if `value` is `undefined`
    * @example
    * ```typescript
    * RequestContext.set('userId', 123);
    * ```
    */
-  static set<T>(key: RequestContextToken<T>, value: T): void {
+  static set<T>(
+    key: RequestContextToken<T>,
+    value: T & DefinedRequestContextValue,
+  ): void {
     const ctx = this.current();
 
     if (typeof key !== "undefined") {
       ctx.set(key, value);
     }
+  }
+
+  /**
+   * Marks a token as deleted in the current context, shadowing any value from
+   * parent contexts or dependency resolvers so subsequent lookups return `undefined`.
+   * @param key - The token to delete from the current context
+   * @throws {Error} if no request context is active
+   * @example
+   * ```typescript
+   * RequestContext.delete(User);
+   * ```
+   */
+  static delete(key: RequestContextToken): void {
+    this.current().delete(key);
+  }
+
+  /**
+   * Removes any local override or deletion for a token in the current context,
+   * restoring fallback lookup through parent contexts and dependency resolvers.
+   * @param key - The token to reset in the current context
+   * @throws {Error} if no request context is active
+   * @example
+   * ```typescript
+   * RequestContext.reset(User);
+   * ```
+   */
+  static reset(key: RequestContextToken): void {
+    this.current().reset(key);
   }
 
   /**
@@ -426,15 +616,19 @@ export class RequestContext {
    * Static method that accesses the current context automatically.
    * @template T - The type of the value
    * @param key - The key to look up or store under
-   * @param value - The value to set if not already present
+   * @param value - The value to set if not already present (must not be `undefined`)
    * @returns The existing value or the newly set value
    * @throws {Error} if no request context is active
+   * @throws {TypeError} if `value` is `undefined` and the token is not already set
    * @example
    * ```typescript
    * const cache = RequestContext.getOrSet('cache', new Map());
    * ```
    */
-  static getOrSet<T>(key: RequestContextToken<T>, value: T): T {
+  static getOrSet<T>(
+    key: RequestContextToken<T>,
+    value: T & DefinedRequestContextValue,
+  ): NonUndefined<T> {
     const ctx = this.current();
 
     return ctx.getOrSet(key, value);

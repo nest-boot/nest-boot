@@ -148,7 +148,7 @@ apiKeyTest(
     record.revokedAt = new Date();
     await createTestApiKeyService(em).revoke(record);
     expect(getCurrentApiKey()).toBeNull();
-    expect(RequestContext.get(User)).toBeNull();
+    expect(RequestContext.get(User)).toBeUndefined();
     expect(writeQuery.execute.mock.calls).toHaveLength(0);
   },
 );

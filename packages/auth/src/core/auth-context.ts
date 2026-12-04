@@ -55,7 +55,7 @@ export class AuthContext {
 
   get selectedWorkspace(): Workspace | null {
     return RequestContext.isActive()
-      ? (RequestContext.get<Workspace | null>(SELECTED_WORKSPACE) ?? null)
+      ? (RequestContext.get<Workspace>(SELECTED_WORKSPACE) ?? null)
       : null;
   }
 
@@ -114,7 +114,7 @@ export class AuthContext {
     if (!RequestContext.isActive()) {
       return;
     }
-    RequestContext.set(SELECTED_WORKSPACE, null);
+    RequestContext.delete(SELECTED_WORKSPACE);
     this.clearWorkspaceMember();
   }
 
@@ -142,7 +142,12 @@ export class AuthContext {
       return;
     }
     invalidateRequestPermissions();
-    RequestContext.set(Workspace, this.authWorkspace);
+    const authWorkspace = this.authWorkspace;
+    if (authWorkspace) {
+      RequestContext.set(Workspace, authWorkspace);
+    } else {
+      RequestContext.delete(Workspace);
+    }
     RequestContext.set(AuthAbility, new AuthAbility());
     RequestContext.set(AuthAbility, buildRequestAbility(this.options));
   }
@@ -158,22 +163,42 @@ export class AuthContext {
       return;
     }
     if ("user" in patch) {
-      RequestContext.set(User, patch.user ?? null);
+      if (patch.user) {
+        RequestContext.set(User, patch.user);
+      } else {
+        RequestContext.delete(User);
+      }
     }
     if ("session" in patch) {
-      RequestContext.set(Session, patch.session ?? null);
+      if (patch.session) {
+        RequestContext.set(Session, patch.session);
+      } else {
+        RequestContext.delete(Session);
+      }
     }
     if ("apiKey" in patch) {
-      RequestContext.set<ApiKeyObject | null>(ApiKey, patch.apiKey ?? null);
+      if (patch.apiKey) {
+        RequestContext.set<ApiKeyObject>(ApiKey, patch.apiKey);
+      } else {
+        RequestContext.delete(ApiKey);
+      }
     }
     if ("workspace" in patch) {
-      RequestContext.set(SELECTED_WORKSPACE, patch.workspace ?? null);
+      if (patch.workspace) {
+        RequestContext.set(SELECTED_WORKSPACE, patch.workspace);
+      } else {
+        RequestContext.delete(SELECTED_WORKSPACE);
+      }
     }
     if ("member" in patch) {
-      RequestContext.set(WorkspaceMember, patch.member ?? null);
+      if (patch.member) {
+        RequestContext.set(WorkspaceMember, patch.member);
+      } else {
+        RequestContext.delete(WorkspaceMember);
+      }
     }
     invalidateRequestPermissions();
-    RequestContext.set(AuthAbility, null);
+    RequestContext.delete(AuthAbility);
   }
 
   private databaseScope() {

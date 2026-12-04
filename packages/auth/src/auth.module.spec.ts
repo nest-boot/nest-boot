@@ -1110,7 +1110,7 @@ describe("AuthModule", () => {
             await operation;
           }
           expect(RequestContext.get(BaseUser)).toBe(
-            state === "current" ? null : actor,
+            state === "current" ? undefined : actor,
           );
         },
       );

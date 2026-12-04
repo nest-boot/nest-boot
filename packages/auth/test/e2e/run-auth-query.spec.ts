@@ -148,8 +148,8 @@ describe("runAuthQuery with native RLS", () => {
           expect(em.getSessionContext()).toEqual(session);
         } else {
           await expect(operation).resolves.toBe("committed");
-          expect(RequestContext.get(User)).toBeNull();
-          expect(RequestContext.get(Session)).toBeNull();
+          expect(RequestContext.get(User)).toBeUndefined();
+          expect(RequestContext.get(Session)).toBeUndefined();
           expect(em.getSessionContext()).toMatchObject({
             role: "anonymous",
             variables: {

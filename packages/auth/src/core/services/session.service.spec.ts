@@ -553,8 +553,8 @@ describe("SessionService", () => {
           expect(RequestContext.get(Session)).toBe(session);
           backend.mockResolvedValueOnce({ status: true });
           await expect(revoke()).resolves.toBe(true);
-          expect(RequestContext.get(User)).toBeNull();
-          expect(RequestContext.get(Session)).toBeNull();
+          expect(RequestContext.get(User)).toBeUndefined();
+          expect(RequestContext.get(Session)).toBeUndefined();
         },
       );
     },
@@ -681,8 +681,8 @@ describe("session management", () => {
             expect(em.setSessionContext).not.toHaveBeenCalled();
             em.nativeDelete.mockResolvedValue(1);
             await revoke();
-            expect(RequestContext.get(User)).toBeNull();
-            expect(RequestContext.get(Session)).toBeNull();
+            expect(RequestContext.get(User)).toBeUndefined();
+            expect(RequestContext.get(Session)).toBeUndefined();
             expect(em.setSessionContext).toHaveBeenCalledWith({
               role: "anonymous",
               variables: {

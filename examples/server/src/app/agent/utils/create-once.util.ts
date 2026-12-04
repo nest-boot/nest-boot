@@ -17,7 +17,7 @@ export async function createOnce<T>(key: symbol, create: () => Promise<T>) {
   try {
     return await creation;
   } catch (error) {
-    RequestContext.set(key, undefined);
+    RequestContext.delete(key);
     throw error;
   }
 }
