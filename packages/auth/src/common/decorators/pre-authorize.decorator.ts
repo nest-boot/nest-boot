@@ -1,5 +1,5 @@
-import type { AuthAbility } from "../auth.ability.js";
 import { PRE_AUTHORIZE_METADATA } from "../constants/pre-authorize.constants.js";
+import type { AuthPredicateContext } from "../interfaces/auth-predicate-context.interface.js";
 import type { AuthAction } from "../types/auth-action.type.js";
 import type { AuthField } from "../types/auth-field.type.js";
 import type { AuthSubject } from "../types/auth-subject.type.js";
@@ -25,33 +25,34 @@ export function PreAuthorize(
 
 /**
  * Authorizes a method or class before execution using a synchronous or asynchronous predicate.
- * Runs synchronously when the predicate returns a boolean and switches to a Promise only for thenables.
+ * Runs synchronously when the predicate returns a boolean and switches to a Promise only for async predicates.
  * Asynchronous predicates require a promise-returning method.
- * @param predicate - Callback receiving the active `AuthAbility` and method arguments.
+ * @param predicate - Callback receiving `{ ability, instance }` and method arguments.
  * @returns Method and class decorator enforcing the predicate.
  */
 export function PreAuthorize<
   TArgs extends unknown[] = [],
-  TThis = unknown,
-  TReturn extends boolean | PromiseLike<boolean> =
-    | boolean
-    | PromiseLike<boolean>,
+  TInstance = unknown,
+  TReturn extends boolean | Promise<boolean> = boolean | Promise<boolean>,
 >(
-  predicate: (this: TThis, ability: AuthAbility, ...args: TArgs) => TReturn,
+  predicate: (
+    context: AuthPredicateContext<TInstance>,
+    ...args: TArgs
+  ) => TReturn,
 ): {
   <
     T extends (
-      this: NoInfer<TThis>,
+      this: NoInfer<TInstance>,
       ...args: [...TArgs, ...any[]]
-    ) => [TReturn] extends [boolean] ? unknown : PromiseLike<unknown>,
+    ) => [TReturn] extends [boolean] ? unknown : Promise<unknown>,
   >(
-    target: NoInfer<TThis>,
+    target: NoInfer<TInstance>,
     propertyKey: string | symbol,
     descriptor: Parameters<T> extends [...TArgs, ...unknown[]]
       ? TypedPropertyDescriptor<T>
       : never,
   ): TypedPropertyDescriptor<T>;
-  <TClass extends abstract new (...args: never[]) => NoInfer<TThis>>(
+  <TClass extends abstract new (...args: never[]) => NoInfer<TInstance>>(
     target: TClass,
   ): TClass;
 };

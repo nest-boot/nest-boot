@@ -422,24 +422,26 @@ updatePost() {
 }
 ```
 
-For custom or record-level checks before execution, pass a synchronous or asynchronous predicate `(ability, ...args) => boolean | Promise<boolean>`. Use `this: YourService` when accessing instance dependencies such as request-scoped DataLoaders:
+For custom or record-level checks before execution, pass a synchronous or asynchronous predicate `({ ability, instance }, ...args) => boolean | Promise<boolean>`. Annotate the context with `AuthPredicateContext<YourService>` when accessing instance dependencies such as request-scoped DataLoaders:
 
 ```typescript
-@PreAuthorize(async function (this: PostService, ability, id: string) {
-  const post = await this.postLoader.load(id);
-  return post ? ability.can("update", post) : true;
-})
+@PreAuthorize(
+  async ({ ability, instance }: AuthPredicateContext<PostService>, id: string) => {
+    const post = await instance.postLoader.load(id);
+    return post ? ability.can("update", post) : true;
+  },
+)
 async updatePost(id: string, input: UpdatePostInput) {
   const post = await this.postLoader.load(id);
   ...
 }
 ```
 
-For post-execution entity ownership checks (combining well with DataLoader batching), use `@PostAuthorize`. In shorthand form, `null` and `undefined` return values pass through without a false 403, while non-nullish results are classified with `subject` and checked against CASL conditions:
+For post-execution entity ownership checks (combining well with DataLoader batching), use `@PostAuthorize`. In shorthand form `@PostAuthorize("read")`, `null` and `undefined` return values pass through without a false 403, while non-nullish entity instances are authorized directly by CASL (use a predicate `({ ability, instance }, result, ...args) => ...` for plain objects, field checks, or custom conditions):
 
 ```typescript
 @PreAuthorize("read", Post)
-@PostAuthorize("read", Post)
+@PostAuthorize("read")
 findById(id: string): Promise<Post | null> {
   return this.postLoader.load(id);
 }

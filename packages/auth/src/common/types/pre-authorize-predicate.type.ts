@@ -1,11 +1,10 @@
-import type { AuthAbility } from "../auth.ability.js";
+import type { AuthPredicateContext } from "../interfaces/auth-predicate-context.interface.js";
 
 /** Predicate evaluated before a `@PreAuthorize`-protected method or primitive executes. */
 export type PreAuthorizePredicate<
   TArgs extends unknown[] = unknown[],
-  TThis = unknown,
+  TInstance = unknown,
 > = (
-  this: TThis,
-  ability: AuthAbility,
+  context: AuthPredicateContext<TInstance>,
   ...args: TArgs
-) => boolean | PromiseLike<boolean>;
+) => boolean | Promise<boolean>;

@@ -4,6 +4,7 @@ import { createTool } from "@mastra/core/tools";
 import {
   AuthContext,
   AuthModule,
+  type AuthPredicateContext,
   PreAuthorize,
   Session,
   User,
@@ -248,18 +249,21 @@ describe("Agent @PreAuthorize discovery filtering (e2e)", () => {
       }
     }
 
-    @PreAuthorize(function (
-      this: TenantScopedArticleTool,
-      ability,
-      options?: { requestContext?: MastraRequestContext },
-    ) {
-      const tenant = String(options?.requestContext?.get("tenant") ?? "other");
-      dynamicCallbackSpy(tenant);
-      return ability.can(
-        "read",
-        this.tenantDirectoryService.resolveArticle(tenant),
-      );
-    })
+    @PreAuthorize(
+      (
+        { ability, instance }: AuthPredicateContext<TenantScopedArticleTool>,
+        options?: { requestContext?: MastraRequestContext },
+      ) => {
+        const tenant = String(
+          options?.requestContext?.get("tenant") ?? "other",
+        );
+        dynamicCallbackSpy(tenant);
+        return ability.can(
+          "read",
+          instance.tenantDirectoryService.resolveArticle(tenant),
+        );
+      },
+    )
     @Injectable()
     class TenantScopedArticleTool extends BaseTool({
       description: "Reads tenant-scoped articles",

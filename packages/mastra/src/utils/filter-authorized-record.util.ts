@@ -1,5 +1,6 @@
+import { isPromise } from "node:util/types";
+
 import { evaluateMastraPrimitiveDiscovery } from "./evaluate-mastra-primitive-discovery.util.js";
-import { isPromiseLike } from "./is-promise-like.util.js";
 import { populateAuthorizedRecord } from "./populate-authorized-record.util.js";
 
 /**
@@ -40,14 +41,14 @@ export function filterAuthorizedRecord<TRecord>(
     }
   } catch (error) {
     for (const [, , allowed] of decisions) {
-      if (isPromiseLike(allowed)) {
-        void Promise.resolve(allowed).catch(() => undefined);
+      if (isPromise(allowed)) {
+        void allowed.catch(() => undefined);
       }
     }
     throw error;
   }
 
-  if (decisions.some(([, , allowed]) => isPromiseLike(allowed))) {
+  if (decisions.some(([, , allowed]) => isPromise(allowed))) {
     return Promise.all(
       decisions.map(
         async ([key, value, allowed]) => [key, value, await allowed] as const,

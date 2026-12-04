@@ -1,3 +1,5 @@
+import { isPromise } from "node:util/types";
+
 import { Agent as MastraAgent } from "@mastra/core/agent";
 
 import { SOURCE_PRIMITIVE } from "../constants/agent-discovery.constants.js";
@@ -7,7 +9,6 @@ import { filterAuthorizedRecord } from "./filter-authorized-record.util.js";
 import { filterDefaultOptionsCapabilities } from "./filter-default-options-capabilities.util.js";
 import { filterToolsetsMap } from "./filter-toolsets-map.util.js";
 import { installLockedMethodWrapper } from "./install-locked-method-wrapper.util.js";
-import { isPromiseLike } from "./is-promise-like.util.js";
 import { wrapDiscoveryMethod } from "./wrap-discovery-method.util.js";
 import { wrapExecutionToolFieldMethod } from "./wrap-execution-tool-field-method.util.js";
 
@@ -49,8 +50,8 @@ export function wrapAgentDiscovery(agent: MastraAgent): void {
   installLockedMethodWrapper(agent, "getDefaultOptions", (currentMethod) => {
     return function (this: MastraAgent, ...args: unknown[]) {
       const raw = currentMethod.apply(this, args);
-      if (isPromiseLike(raw)) {
-        return Promise.resolve(raw).then((resolved) =>
+      if (isPromise(raw)) {
+        return raw.then((resolved) =>
           filterDefaultOptionsCapabilities(resolved, args[0]),
         );
       }

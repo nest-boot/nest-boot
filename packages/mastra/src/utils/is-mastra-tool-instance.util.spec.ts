@@ -149,15 +149,13 @@ describe("agent-discovery.util", () => {
 
     // Unauthenticated ability -> denied without invoking predicates
     const predicateSpy = vi.fn();
-    @PreAuthorize(function (
-      this: TenantTool,
-      ability,
-      options?: { requestContext?: MastraRequestContext },
-    ) {
-      const tenant = String(options?.requestContext?.get("tenant") ?? "none");
-      predicateSpy(tenant);
-      return ability.can("read", new Article("1", tenant));
-    })
+    @PreAuthorize(
+      ({ ability }, options?: { requestContext?: MastraRequestContext }) => {
+        const tenant = String(options?.requestContext?.get("tenant") ?? "none");
+        predicateSpy(tenant);
+        return ability.can("read", new Article("1", tenant));
+      },
+    )
     class TenantTool extends BaseTool({
       description: "Tenant predicate tool",
     }) {
@@ -267,7 +265,7 @@ describe("agent-discovery.util", () => {
       }
     }
 
-    @PreAuthorize((ability) =>
+    @PreAuthorize(({ ability }) =>
       Promise.resolve(ability.can("read", new Article("a-1", "acme"))),
     )
     class AsyncAllowedTool extends BaseTool({ description: "Async allowed" }) {

@@ -21,6 +21,7 @@ import { Test } from "@nestjs/testing";
 
 import { AuthAbility } from "../auth.ability.js";
 import { PRE_AUTHORIZE_METADATA } from "../constants/pre-authorize.constants.js";
+import type { AuthPredicateContext } from "../interfaces/auth-predicate-context.interface.js";
 import { PostAuthorize } from "./post-authorize.decorator.js";
 import { PreAuthorize } from "./pre-authorize.decorator.js";
 
@@ -156,13 +157,13 @@ describe("PreAuthorize", () => {
         return await Promise.resolve("ok");
       }
 
-      @PreAuthorize((ability) => ability.can("read", "Order"))
+      @PreAuthorize(({ ability }) => ability.can("read", "Order"))
       syncPredicate(): string {
         executed();
         return "ok";
       }
 
-      @PreAuthorize(async (ability) => {
+      @PreAuthorize(async ({ ability }) => {
         await Promise.resolve();
         return ability.can("read", "Order");
       })
@@ -180,7 +181,7 @@ describe("PreAuthorize", () => {
     expect(executed).not.toHaveBeenCalled();
   });
 
-  it("supports synchronous and asynchronous predicates with this binding and DataLoader cache reuse", async () => {
+  it("supports synchronous and asynchronous predicates with instance context and DataLoader cache reuse", async () => {
     const batchLoadFn = vi.fn((ids: readonly string[]) =>
       Promise.resolve(
         ids.map((id) => new Order(id, id === "o-1" ? "user-1" : "user-2")),
@@ -190,21 +191,22 @@ describe("PreAuthorize", () => {
     class OrderService {
       readonly loader = new MiniDataLoader<string, Order>(batchLoadFn);
 
-      @PreAuthorize((ability, ownerId: string) =>
+      @PreAuthorize(({ ability }, ownerId: string) =>
         ability.can("read", new Order("temp", ownerId)),
       )
       readSync(ownerId: string): string {
         return `owner:${ownerId}`;
       }
 
-      @PreAuthorize(async function (
-        this: OrderService,
-        ability,
-        orderId: string,
-      ) {
-        const order = await this.loader.load(orderId);
-        return ability.can("cancel", order);
-      })
+      @PreAuthorize(
+        async (
+          { ability, instance }: AuthPredicateContext<OrderService>,
+          orderId: string,
+        ) => {
+          const order = await instance.loader.load(orderId);
+          return ability.can("cancel", order);
+        },
+      )
       async cancel(orderId: string): Promise<Order> {
         return await this.loader.load(orderId);
       }
@@ -247,8 +249,8 @@ describe("PreAuthorize", () => {
         batchLoadFn,
       );
 
-      @PreAuthorize("read", "Order")
-      @PostAuthorize("read", "Order")
+      @PreAuthorize("read", Order)
+      @PostAuthorize("read")
       findById(id: string): Promise<Order | null> {
         return this.loader.load(id);
       }
@@ -256,7 +258,7 @@ describe("PreAuthorize", () => {
 
     const service = new OrderService();
     const ability = new AuthAbility([
-      { action: "read", subject: "Order", conditions: { ownerId: "user-1" } },
+      { action: "read", subject: Order, conditions: { ownerId: "user-1" } },
     ]);
 
     const ids = Array.from({ length: 10 }, (_, i) => `order-${i + 1}`);
@@ -529,7 +531,7 @@ describe("PreAuthorize", () => {
     });
 
     class RevokingService {
-      @PreAuthorize(async (ability) => {
+      @PreAuthorize(async ({ ability }) => {
         const allowed = ability.can("read", "Order");
         await Promise.resolve();
         RequestContext.delete(AuthAbility);

@@ -1,5 +1,7 @@
 import "reflect-metadata";
 
+import { isPromise } from "node:util/types";
+
 import { ForbiddenException } from "@nestjs/common";
 
 import { PRE_AUTHORIZE_METADATA } from "../constants/pre-authorize.constants.js";
@@ -8,7 +10,6 @@ import { authorize } from "./authorize.util.js";
 import { copyMethodMetadata } from "./copy-method-metadata.util.js";
 import { getAuthAbility } from "./get-auth-ability.util.js";
 import { isAsyncMethod } from "./is-async-method.util.js";
-import { isPromiseLike } from "./is-promise-like.util.js";
 
 /**
  * Wraps a method function with a synchronous fast-path `@PreAuthorize` check
@@ -28,10 +29,10 @@ export function wrapPreAuthorizeMethod(
   if (requirement.predicate) {
     const { predicate } = requirement;
     wrapped = function (this: unknown, ...args: unknown[]): unknown {
-      let allowed: boolean | PromiseLike<boolean>;
+      let allowed: boolean | Promise<boolean>;
       try {
         const ability = getAuthAbility();
-        allowed = predicate.call(this, ability, ...args);
+        allowed = predicate({ ability, instance: this }, ...args);
       } catch (error) {
         if (isAsync) {
           return Promise.reject(
@@ -41,8 +42,8 @@ export function wrapPreAuthorizeMethod(
         throw error;
       }
 
-      if (isPromiseLike<boolean>(allowed)) {
-        return Promise.resolve(allowed).then((result) => {
+      if (isPromise(allowed)) {
+        return allowed.then((result) => {
           // Ensure the active ability was not revoked while the async predicate was pending.
           getAuthAbility();
           if (!result) {

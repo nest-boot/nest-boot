@@ -377,24 +377,26 @@ updatePost() {
 }
 ```
 
-需要在执行前做自定义或对象级校验时，可传入同步或异步回调 `(ability, ...args) => boolean | Promise<boolean>`；需要访问当前 Service 实例上的依赖（如请求级 DataLoader）时声明 `this` 类型：
+需要在执行前做自定义或对象级校验时，可传入同步或异步回调 `({ ability, instance }, ...args) => boolean | Promise<boolean>`；需要访问当前 Service 实例上的依赖（如请求级 DataLoader）时，使用 `AuthPredicateContext<YourService>` 标注上下文类型即可直接用箭头函数解构 `instance`：
 
 ```typescript
-@PreAuthorize(async function (this: PostService, ability, id: string) {
-  const post = await this.postLoader.load(id);
-  return post ? ability.can("update", post) : true;
-})
+@PreAuthorize(
+  async ({ ability, instance }: AuthPredicateContext<PostService>, id: string) => {
+    const post = await instance.postLoader.load(id);
+    return post ? ability.can("update", post) : true;
+  },
+)
 async updatePost(id: string, input: UpdatePostInput) {
   const post = await this.postLoader.load(id);
   ...
 }
 ```
 
-读取单条记录并配合 DataLoader 合批时，推荐组合 `@PreAuthorize` 与 `@PostAuthorize`。实体级简写会自动将非空返回值交由 CASL 校验，返回 `null` 或 `undefined` 时直接透传不误报 403：
+读取单条实体并配合 DataLoader 合批时，推荐组合 `@PreAuthorize` 与 `@PostAuthorize`。简写 `@PostAuthorize("read")` 会自动将非空返回实体交由 CASL 校验，返回 `null` 或 `undefined` 时直接透传不误报 403（普通对象、字段级校验或自定义条件请使用谓词 `({ ability, instance }, result, ...args) => ...`）：
 
 ```typescript
 @PreAuthorize("read", Post)
-@PostAuthorize("read", Post)
+@PostAuthorize("read")
 findById(id: string): Promise<Post | null> {
   return this.postLoader.load(id);
 }

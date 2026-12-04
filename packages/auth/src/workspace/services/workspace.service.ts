@@ -111,7 +111,7 @@ export class WorkspaceService {
    * @returns Authorized workspace, or null when it is unavailable.
    */
   @PreAuthorize("read-any", Workspace)
-  @PostAuthorize("read-any", Workspace)
+  @PostAuthorize("read-any")
   async getPlatformWorkspace(id: string): Promise<Workspace | null> {
     return await runAuthQuery(
       this.em,

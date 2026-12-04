@@ -1,3 +1,5 @@
+import { isPromise } from "node:util/types";
+
 import {
   type AuthAbility,
   getAuthAbility,
@@ -5,7 +7,6 @@ import {
 } from "@nest-boot/auth";
 
 import { isPermissionDenialError } from "./is-permission-denial-error.util.js";
-import { isPromiseLike } from "./is-promise-like.util.js";
 
 /**
  * Evaluates remaining `@PreAuthorize(...)` requirements starting at `startIndex`, staying
@@ -28,11 +29,10 @@ export function evaluatePreAuthorizeRequirementsFrom(
   for (let i = startIndex; i < requirements.length; i++) {
     const requirement = requirements[i];
     if (typeof requirement.predicate === "function") {
-      let maybeAllowed: boolean | PromiseLike<boolean>;
+      let maybeAllowed: boolean | Promise<boolean>;
       try {
-        maybeAllowed = requirement.predicate.call(
-          effectiveTarget,
-          ability,
+        maybeAllowed = requirement.predicate(
+          { ability, instance: effectiveTarget },
           options ?? {},
         );
       } catch (error) {
@@ -42,8 +42,8 @@ export function evaluatePreAuthorizeRequirementsFrom(
         throw error;
       }
 
-      if (isPromiseLike<boolean>(maybeAllowed)) {
-        return Promise.resolve(maybeAllowed).then(
+      if (isPromise(maybeAllowed)) {
+        return maybeAllowed.then(
           (allowed) => {
             if (!allowed) {
               return false;

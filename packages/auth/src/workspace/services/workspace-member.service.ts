@@ -667,7 +667,7 @@ export class WorkspaceMemberService {
    * @returns Role choices and whether each is within the caller's grant ceiling.
    */
   @PreAuthorize(
-    (ability) =>
+    ({ ability }) =>
       ability.can("read", WorkspaceMember) ||
       ability.can("write", WorkspaceInvitation) ||
       ability.can("set-roles", WorkspaceMember),
@@ -692,7 +692,7 @@ export class WorkspaceMemberService {
    * @returns Permission choices and whether each is within the caller's grant ceiling.
    */
   @PreAuthorize(
-    (ability) =>
+    ({ ability }) =>
       ability.can("read", WorkspaceMember) ||
       ability.can("set-permissions", WorkspaceMember),
   )

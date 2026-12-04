@@ -177,7 +177,7 @@ export class UserService {
    * @returns Matching user, or null if no user has that identifier.
    */
   @PreAuthorize("read", User)
-  @PostAuthorize("read", User)
+  @PostAuthorize("read")
   async getUser(userId: string): Promise<User | null> {
     return await this.em.findOne(User, {
       id: userId,
@@ -190,7 +190,7 @@ export class UserService {
    * @returns Matching user, or null if no user has that email.
    */
   @PreAuthorize("read", User)
-  @PostAuthorize("read", User)
+  @PostAuthorize("read")
   async getUserByEmail(email: string): Promise<User | null> {
     return await this.em.findOne(User, {
       email: email.trim().toLowerCase(),

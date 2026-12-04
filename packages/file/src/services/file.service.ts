@@ -135,7 +135,7 @@ export class FileService {
   }
 
   @PreAuthorize("read", File)
-  @PostAuthorize("read", File)
+  @PostAuthorize("read")
   async getFile(fileIdOrEntity: IdOrEntity<File>): Promise<File | null> {
     const where = this.fileWhere(fileIdOrEntity);
     return await this.authenticatedEm.findOne(File, where, {

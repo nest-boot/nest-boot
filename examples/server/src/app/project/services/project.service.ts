@@ -195,7 +195,7 @@ export class ProjectService {
   }
 
   @PreAuthorize(
-    (ability) =>
+    ({ ability }) =>
       ability.can('update', Project) || ability.can('delete', Project),
   )
   async unarchiveProject(workspace: Workspace | null, id: string) {

@@ -97,6 +97,7 @@ export { PRE_AUTHORIZE_METADATA } from "./common/constants/pre-authorize.constan
 export { PostAuthorize } from "./common/decorators/post-authorize.decorator.js";
 export { PreAuthorize } from "./common/decorators/pre-authorize.decorator.js";
 export * from "./common/interfaces/ability-context.interface.js";
+export * from "./common/interfaces/auth-predicate-context.interface.js";
 export * from "./common/interfaces/serialized-ability-rule.interface.js";
 export type { AuthAction } from "./common/types/auth-action.type.js";
 export type { AuthField } from "./common/types/auth-field.type.js";
