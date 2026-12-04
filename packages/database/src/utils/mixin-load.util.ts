@@ -3,7 +3,7 @@ import {
   type FindOneOrFailOptions,
   type Loaded,
 } from "@mikro-orm/core";
-import { NotFoundException, type Type } from "@nestjs/common";
+import { type Type } from "@nestjs/common";
 import DataLoader from "dataloader";
 import { upperFirst } from "lodash-es";
 
@@ -11,6 +11,7 @@ import { BaseEntity } from "../entities/base.entity.js";
 import { EntityRepository } from "../repositories/entity.repository.js";
 import type { LoadablePropertyKey } from "../types/loadable-property-key.type.js";
 import type { WithLoad } from "../types/with-load.type.js";
+import { resolveFailHandler } from "./resolve-fail-handler.util.js";
 
 type LoadableScalar = string | number | bigint | boolean | Date;
 
@@ -88,9 +89,6 @@ export function mixinLoad<
   ): string | number | bigint | boolean =>
     value instanceof Date ? value.getTime() : value;
 
-  const defaultFailHandler = (entityName: string): Error =>
-    new NotFoundException(`${upperFirst(entityName)} not found`);
-
   class RepositoryWithLoad extends (base as Type<EntityRepository>) {
     readonly #loaders = new WeakMap<
       EntityManager,
@@ -140,7 +138,10 @@ export function mixinLoad<
               {
                 [property]: { $in: uniqueValues },
               },
-              schemaOptions,
+              {
+                ...schemaOptions,
+                populate: [property as never],
+              },
             );
             const removeStack = em.getUnitOfWork?.()?.getRemoveStack?.();
             for (const entity of entitiesFromDb) {
@@ -230,9 +231,14 @@ export function mixinLoad<
           "disableIdentityMap",
         )
       ) {
-        return await this.findOne({
-          [property]: value,
-        });
+        return await this.findOne(
+          {
+            [property]: value,
+          },
+          {
+            populate: [property as never],
+          },
+        );
       }
 
       const schema = (em as { schema?: string }).schema;
@@ -250,7 +256,13 @@ export function mixinLoad<
         >
       )[loadMethod](value);
       if (entity === null) {
-        const failHandler = options?.failHandler ?? defaultFailHandler;
+        const rootEm = this.getEntityManager();
+        const em = rootEm.getContext?.() ?? rootEm;
+        const failHandler = resolveFailHandler(
+          rootEm,
+          em,
+          options?.failHandler,
+        );
         throw failHandler(this.getEntityName(), { [property]: value });
       }
       return entity;

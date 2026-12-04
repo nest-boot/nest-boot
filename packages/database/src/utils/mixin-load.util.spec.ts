@@ -134,13 +134,13 @@ describe("mixinLoad", () => {
       1,
       TestUser,
       { email: { $in: ["alice@example.com"] } },
-      {},
+      { populate: ["email"] },
     );
     expect(mocks.find).toHaveBeenNthCalledWith(
       2,
       SecondUser,
       { email: { $in: ["bob@example.com"] } },
-      {},
+      { populate: ["email"] },
     );
   });
 
@@ -174,7 +174,7 @@ describe("mixinLoad", () => {
           $in: ["a@example.com", "b@example.com", "missing@example.com"],
         },
       },
-      {},
+      { populate: ["email"] },
     );
 
     mocks.find.mockClear();
@@ -250,7 +250,7 @@ describe("mixinLoad", () => {
     expect(ctxA.mocks.find).toHaveBeenCalledWith(
       TestUser,
       { email: { $in: ["shared@example.com", "removed@example.com"] } },
-      { schema: "tenant_a" },
+      { schema: "tenant_a", populate: ["email"] },
     );
 
     const dupCtx = createEntityManager();
@@ -304,7 +304,7 @@ describe("mixinLoad", () => {
     expect(directSetup.mocks.findOne).toHaveBeenCalledWith(
       TestUser,
       { email: "direct@example.com" },
-      undefined,
+      { populate: ["email"] },
     );
 
     const failSetup = createEntityManager();
@@ -329,5 +329,22 @@ describe("mixinLoad", () => {
         failHandler: undefined,
       }),
     ).rejects.toThrow(new NotFoundException("TestUser not found"));
+
+    const globalError = new Error("global-mixin-fail");
+    const globalHandler = vi.fn(() => globalError);
+    (
+      failSetup.mocks as {
+        config?: { get: (key: string) => unknown };
+      }
+    ).config = {
+      get: (key: string) =>
+        key === "findOneOrFailHandler" ? globalHandler : undefined,
+    };
+    await expect(
+      failRepo.loadByEmailOrFail("missing@example.com"),
+    ).rejects.toBe(globalError);
+    expect(globalHandler).toHaveBeenCalledWith("TestUser", {
+      email: "missing@example.com",
+    });
   });
 });

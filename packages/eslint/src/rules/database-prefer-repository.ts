@@ -9,7 +9,7 @@ import * as ts from "typescript";
 
 import { createRule } from "../utils/createRule.js";
 import {
-  type ClassLikeNode,
+  type ClassNode,
   collectLeafTypes,
   extendsDatabaseClass,
   findImportedCallDecorator,
@@ -350,7 +350,7 @@ function getProgramRepositoryMap(
  * @returns True when implementing `@mikro-orm/*` `EventSubscriber`.
  */
 function implementsMikroOrmSubscriber(
-  classNode: ClassLikeNode,
+  classNode: ClassNode,
   source: Readonly<TSESLint.SourceCode>,
   filename: string,
   services: NonNullable<ReturnType<typeof getOptionalParserServices>>,
@@ -417,7 +417,7 @@ function isInsideRepositoryOrSubscriberClass(
     ) {
       continue;
     }
-    const classNode: ClassLikeNode = current;
+    const classNode: ClassNode = current;
     if (
       findImportedCallDecorator(
         classNode,

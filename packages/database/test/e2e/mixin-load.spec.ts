@@ -18,12 +18,15 @@ class AccountItem extends BaseEntity {
 
   @Property({ type: t.text, unique: true })
   code!: string;
+
+  @Property({ type: t.text, unique: true, lazy: true })
+  secretToken!: string;
 }
 
 @Repository(AccountItem)
 class AccountItemRepository extends mixinLoad(
-  mixinLoad(EntityRepository<AccountItem>, "email"),
-  "code",
+  mixinLoad(mixinLoad(EntityRepository<AccountItem>, "email"), "code"),
+  "secretToken",
 ) {}
 
 @Injectable()
@@ -68,8 +71,16 @@ describe("mixinLoad integration", () => {
 
     const em = orm.em.fork();
     em.persist([
-      em.create(AccountItem, { email: "alice@example.com", code: "C-1" }),
-      em.create(AccountItem, { email: "bob@example.com", code: "C-2" }),
+      em.create(AccountItem, {
+        email: "alice@example.com",
+        code: "C-1",
+        secretToken: "S-1",
+      }),
+      em.create(AccountItem, {
+        email: "bob@example.com",
+        code: "C-2",
+        secretToken: "S-2",
+      }),
     ]);
     await em.flush();
   });
@@ -130,6 +141,7 @@ describe("mixinLoad integration", () => {
         const created = em.create(AccountItem, {
           email: "pending@example.com",
           code: "C-3",
+          secretToken: "S-3",
         });
         em.persist(created);
 
@@ -154,6 +166,35 @@ describe("mixinLoad integration", () => {
         await expect(
           repository.loadByCodeOrFail("MISSING-CODE"),
         ).rejects.toBeInstanceOf(NotFoundException);
+      },
+    );
+  });
+
+  it("populates lazy lookup columns in both fresh and preloaded EntityManager contexts", async () => {
+    await RequestContext.run(
+      new RequestContext({ type: "test" }),
+      async (ctx) => {
+        const em = orm.em.fork({ useContext: true });
+        ctx.set(EntityManager, em);
+
+        const loaded = await repository.loadBySecretTokenOrFail("S-1");
+        expect(loaded.email).toBe("alice@example.com");
+        expect(loaded.secretToken).toBe("S-1");
+      },
+    );
+
+    await RequestContext.run(
+      new RequestContext({ type: "test" }),
+      async (ctx) => {
+        const em = orm.em.fork({ useContext: true });
+        ctx.set(EntityManager, em);
+
+        const preloaded = await repository.loadByEmailOrFail("bob@example.com");
+        expect(preloaded.secretToken).toBeUndefined();
+
+        const populated = await repository.loadBySecretTokenOrFail("S-2");
+        expect(populated).toBe(preloaded);
+        expect(populated.secretToken).toBe("S-2");
       },
     );
   });

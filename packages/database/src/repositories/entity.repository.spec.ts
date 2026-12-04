@@ -146,6 +146,34 @@ describe("EntityRepository", () => {
     );
     expect(fallbackError).toBeInstanceOf(NotFoundException);
     expect(fallbackError.message).toBe("TestEntity not found");
+
+    const globalError = new Error("global-handler-error");
+    const globalStrictError = new Error("global-strict-error");
+    (mocks as { config?: { get: (key: string) => unknown } }).config = {
+      get: (key: string) =>
+        key === "findExactlyOneOrFailHandler"
+          ? () => globalStrictError
+          : () => globalError,
+    };
+    mocks.findOneOrFail.mockRejectedValueOnce(globalError);
+    await expect(repository.findOneOrFail(ID_404)).rejects.toBe(globalError);
+    const passedGlobalOptions = mocks.findOneOrFail.mock.calls[3][2] as {
+      failHandler: (entityName: string, where: unknown) => Error;
+    };
+    expect(passedGlobalOptions.failHandler("testEntity", ID_404)).toBe(
+      globalError,
+    );
+
+    mocks.findOneOrFail.mockRejectedValueOnce(globalStrictError);
+    await expect(
+      repository.findOneOrFail(ID_404, { strict: true }),
+    ).rejects.toBe(globalStrictError);
+    const passedStrictOptions = mocks.findOneOrFail.mock.calls[4][2] as {
+      failHandler: (entityName: string, where: unknown) => Error;
+    };
+    expect(passedStrictOptions.failHandler("testEntity", ID_404)).toBe(
+      globalStrictError,
+    );
   });
 
   it("returns null from load and throws NotFoundException from loadOrFail on non-UUID strings without querying", async () => {
@@ -310,6 +338,13 @@ describe("EntityRepository", () => {
     await expect(
       repository.loadOrFail(ID_404, { failHandler: undefined }),
     ).rejects.toThrow(new NotFoundException("TestEntity not found"));
+
+    const globalError = new Error("global-load-error");
+    (mocks as { config?: { get: (key: string) => unknown } }).config = {
+      get: (key: string) =>
+        key === "findOneOrFailHandler" ? () => globalError : undefined,
+    };
+    await expect(repository.loadOrFail(ID_404)).rejects.toBe(globalError);
   });
 
   it("passes through native count and find methods", async () => {

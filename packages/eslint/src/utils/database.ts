@@ -37,8 +37,7 @@ export const REPOSITORY_DECORATOR_MODULES = [
 ] as const;
 
 /** Class AST node union supported by database lint rules. */
-export type ClassLikeNode =
-  TSESTree.ClassDeclaration | TSESTree.ClassExpression;
+export type ClassNode = TSESTree.ClassDeclaration | TSESTree.ClassExpression;
 
 /** TypeScript parser services with optional program access. */
 export type OptionalParserServices = ReturnType<
@@ -173,7 +172,7 @@ export function unwrapExpression(
  * @returns True when inspecting the base class definition itself.
  */
 export function isOwnDatabaseClass(
-  node: ClassLikeNode,
+  node: ClassNode,
   filename: string,
   expectedName: string,
 ): boolean {
@@ -415,7 +414,7 @@ export function extendsDatabaseClass(
  * @returns Matching decorator and its call expression, or null.
  */
 export function findImportedCallDecorator(
-  node: ClassLikeNode,
+  node: ClassNode,
   source: Readonly<SourceCode>,
   modules: string | readonly string[],
   expectedName: string,
@@ -448,7 +447,7 @@ export function findImportedCallDecorator(
  * @returns Matching decorator and call expression, or null.
  */
 export function findEntityDecorator(
-  node: ClassLikeNode,
+  node: ClassNode,
   source: Readonly<SourceCode>,
   filename?: string,
 ): { decorator: TSESTree.Decorator; call: TSESTree.CallExpression } | null {

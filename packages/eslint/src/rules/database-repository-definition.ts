@@ -6,7 +6,7 @@ import {
 
 import { createRule } from "../utils/createRule.js";
 import {
-  type ClassLikeNode,
+  type ClassNode,
   DATABASE_MODULE,
   extendsDatabaseClass,
   findEntityDecorator,
@@ -32,7 +32,7 @@ const validIdentifierPattern =
  * @returns The first explicit type argument passed to `EntityRepository`, or null.
  */
 function findEntityRepositoryTypeArgument(
-  node: ClassLikeNode,
+  node: ClassNode,
   source: Readonly<TSESLint.SourceCode>,
   filename: string,
 ): TSESTree.TypeNode | null {
@@ -124,7 +124,7 @@ export default createRule<
     const source = context.sourceCode;
     const services = getOptionalParserServices(source);
 
-    const checkClass = (node: ClassLikeNode): void => {
+    const checkClass = (node: ClassNode): void => {
       const entityDecorator = findEntityDecorator(
         node,
         source,

@@ -13,13 +13,12 @@ import {
   wrap,
 } from "@mikro-orm/core";
 import { SqlEntityRepository } from "@mikro-orm/sql";
-import { NotFoundException } from "@nestjs/common";
 import DataLoader from "dataloader";
-import { upperFirst } from "lodash-es";
 
 import { BaseEntity } from "../entities/base.entity.js";
 import type { ChunkByIdOptions } from "../types/chunk-by-id-options.type.js";
 import type { IdOrEntity } from "../types/id-or-entity.type.js";
+import { resolveFailHandler } from "../utils/resolve-fail-handler.util.js";
 
 /**
  * Generic custom MikroORM SQL repository for {@link BaseEntity} subclasses with
@@ -31,9 +30,6 @@ export class EntityRepository<
 > extends SqlEntityRepository<Entity> {
   static readonly #uuidPattern =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-  static readonly #defaultFailHandler = (entityName: string): Error =>
-    new NotFoundException(`${upperFirst(entityName)} not found`);
 
   readonly #loaders = new WeakMap<
     EntityManager,
@@ -218,14 +214,19 @@ export class EntityRepository<
   ): Promise<Loaded<Entity>> {
     const entity = await this.load(idOrEntity);
     if (entity === null) {
+      const rootEm = this.getEntityManager();
+      const em = rootEm.getContext?.() ?? rootEm;
       const where =
         typeof idOrEntity === "string"
           ? idOrEntity
           : ((
               wrap(idOrEntity, true) as { getPrimaryKey?: () => unknown }
             )?.getPrimaryKey?.() ?? idOrEntity?.id);
-      const failHandler =
-        options?.failHandler ?? EntityRepository.#defaultFailHandler;
+      const failHandler = resolveFailHandler<Entity>(
+        rootEm,
+        em,
+        options?.failHandler,
+      );
       throw failHandler(this.getEntityName(), where);
     }
     return entity;
@@ -274,9 +275,16 @@ export class EntityRepository<
       using?: Using | Using[];
     },
   ): Promise<Loaded<Entity, Hint, Fields, Excludes>> {
+    const rootEm = this.getEntityManager();
+    const em = rootEm.getContext?.() ?? rootEm;
     return await super.findOneOrFail(where as FilterQuery<Entity>, {
       ...options,
-      failHandler: options?.failHandler ?? EntityRepository.#defaultFailHandler,
+      failHandler: resolveFailHandler<Entity>(
+        rootEm,
+        em,
+        options?.failHandler,
+        options?.strict,
+      ),
     });
   }
 

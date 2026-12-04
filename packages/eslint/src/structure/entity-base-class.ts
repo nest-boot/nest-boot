@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, type TSESLint } from "@typescript-eslint/utils";
 
 import {
-  type ClassLikeNode,
+  type ClassNode,
   extendsDatabaseClass,
   findEntityDecorator,
   findObjectProperty,
@@ -22,7 +22,7 @@ export const entityBaseClass: TSESLint.RuleModule<"missingBaseEntity"> = {
     const source = context.sourceCode;
     const services = getOptionalParserServices(source);
 
-    const checkClass = (node: ClassLikeNode): void => {
+    const checkClass = (node: ClassNode): void => {
       if (
         node.abstract ||
         isOwnDatabaseClass(node, context.filename, "BaseEntity")

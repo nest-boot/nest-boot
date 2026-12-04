@@ -1,5 +1,9 @@
 import { EntityManager, EntitySchema, MikroORM, t } from "@mikro-orm/core";
-import { Entity, Property } from "@mikro-orm/decorators/legacy";
+import {
+  Entity,
+  Property,
+  ReflectMetadataProvider,
+} from "@mikro-orm/decorators/legacy";
 import { PgliteDriver } from "@mikro-orm/pglite";
 import { RequestContext } from "@nest-boot/request-context";
 import { Injectable, Module, NotFoundException } from "@nestjs/common";
@@ -133,6 +137,7 @@ describe("DatabaseModule feature registration", () => {
   });
 
   it("collects async features before discovery without leaking registrations between applications", async () => {
+    let createdSchema = false;
     for (const enabled of [true, false, true]) {
       const flag = Symbol("feature flag");
       @Module({
@@ -161,6 +166,7 @@ describe("DatabaseModule feature registration", () => {
           DatabaseModule.forRoot({
             driver: PgliteDriver,
             dbName: "memory://",
+            metadataProvider: ReflectMetadataProvider,
             entities: [core],
           }),
           AsyncArticleModule,
@@ -177,7 +183,10 @@ describe("DatabaseModule feature registration", () => {
         expect(
           orm.config.get("entities").filter((entity) => entity === core),
         ).toHaveLength(1);
-        await orm.schema.create();
+        if (!createdSchema) {
+          await orm.schema.create();
+          createdSchema = true;
+        }
       } finally {
         await app.close();
       }
@@ -417,6 +426,7 @@ describe("DatabaseModule feature registration", () => {
         DatabaseModule.forRoot({
           driver: PgliteDriver,
           dbName: "memory://",
+          metadataProvider: ReflectMetadataProvider,
           entities: [],
         }),
         DatabaseModule.forFeature({
@@ -443,6 +453,7 @@ describe("DatabaseModule feature registration", () => {
         DatabaseModule.forRoot({
           driver: PgliteDriver,
           dbName: "memory://",
+          metadataProvider: ReflectMetadataProvider,
           entities: [IsolatedRecord],
         }),
       ],
@@ -495,6 +506,7 @@ describe("DatabaseModule feature registration", () => {
           DatabaseModule.forRoot({
             driver: PgliteDriver,
             dbName: "memory://",
+            metadataProvider: ReflectMetadataProvider,
             entities: [],
           }),
           DatabaseModule.forFeature({
@@ -513,6 +525,54 @@ describe("DatabaseModule feature registration", () => {
     ).rejects.toThrow(
       'Repository binding for entity "Article" was overwritten with "OverridingArticleRepository" instead of "ArticleRepository".',
     );
+  });
+
+  it("honors a custom global findOneOrFailHandler configured on DatabaseModule.forRoot()", async () => {
+    class CustomEntityNotFoundError extends Error {
+      constructor(entityName: string) {
+        super(`Custom missing: ${entityName}`);
+      }
+    }
+
+    const app = await Test.createTestingModule({
+      imports: [
+        DatabaseModule.forRoot({
+          driver: PgliteDriver,
+          dbName: "memory://",
+          metadataProvider: ReflectMetadataProvider,
+          findOneOrFailHandler: (entityName) =>
+            new CustomEntityNotFoundError(entityName),
+          entities: [],
+        }),
+        StaticArticleModule,
+      ],
+    }).compile();
+
+    try {
+      await app.init();
+      const orm = app.get(MikroORM);
+      await orm.schema.create();
+      const { articleRepository } = app.get(ArticleService);
+
+      await RequestContext.run(
+        new RequestContext({ type: "test" }),
+        async (ctx) => {
+          ctx.set(EntityManager, orm.em.fork({ useContext: true }));
+          await expect(
+            articleRepository.findOneOrFail(
+              "01945000-0000-7000-8000-000000000404",
+            ),
+          ).rejects.toThrow(new CustomEntityNotFoundError("Article"));
+          await expect(
+            articleRepository.loadOrFail(
+              "01945000-0000-7000-8000-000000000404",
+            ),
+          ).rejects.toThrow(new CustomEntityNotFoundError("Article"));
+        },
+      );
+    } finally {
+      await app.close();
+    }
   });
 
   it("rejects forFeatureAsync factories that return repositories at runtime", async () => {
