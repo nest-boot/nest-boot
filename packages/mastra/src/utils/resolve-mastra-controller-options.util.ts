@@ -1,16 +1,16 @@
-import { Mastra } from "@mastra/core/mastra";
-import { PreAuthorize } from "@nest-boot/auth";
 import type { DynamicControllerOptions } from "@nest-boot/common";
+import { UseGuards } from "@nestjs/common";
 
+import { MastraAuthGuard } from "../guards/mastra-auth.guard.js";
 import type { MastraModuleOptions } from "../types/mastra-module-options.type.js";
 import { normalizeMastraServerOptions } from "./normalize-mastra-server-options.util.js";
 
 /**
  * Resolves route path and class decorators for the dynamic `MastraController`.
- * Defaults to `@PreAuthorize("manage", Mastra)`, enforced directly on controller handlers
+ * Defaults to `@UseGuards(MastraAuthGuard)`, enforcing `manage` on `Mastra`
  * or replaceable via `server.decorators` in apps using custom NestJS guards without `AuthModule`.
  * @param server - Raw `server` module option.
- * @returns Validated dynamic controller options with `[PreAuthorize("manage", Mastra)]` default.
+ * @returns Validated dynamic controller options with `[UseGuards(MastraAuthGuard)]` default.
  */
 export function resolveMastraControllerOptions(
   server?: MastraModuleOptions["server"],
@@ -19,7 +19,7 @@ export function resolveMastraControllerOptions(
   const decorators =
     typeof server === "object" && server?.decorators !== undefined
       ? server.decorators
-      : [PreAuthorize("manage", Mastra)];
+      : [UseGuards(MastraAuthGuard)];
 
   if (
     !Array.isArray(decorators) ||

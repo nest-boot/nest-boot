@@ -95,17 +95,19 @@ export function PostAuthorize(
   }
 
   return (
-    _target: object,
-    _propertyKey: string | symbol,
+    target: object,
+    propertyKey: string | symbol,
     descriptor: PropertyDescriptor,
   ): PropertyDescriptor => {
-    if (typeof descriptor.value !== "function") {
+    if (!descriptor || typeof descriptor.value !== "function") {
       throw new TypeError("@PostAuthorize can only be applied to methods.");
     }
 
     descriptor.value = wrapPostAuthorizeMethod(
       descriptor.value as (...args: unknown[]) => unknown,
       requirement,
+      target,
+      propertyKey,
     );
     return descriptor;
   };

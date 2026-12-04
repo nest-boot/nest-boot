@@ -1,6 +1,6 @@
 import { Agent as MastraAgent } from "@mastra/core/agent";
-import { PreAuthorize } from "@nest-boot/auth";
 
+import { MastraAuthorize } from "../decorators/mastra-authorize.decorator.js";
 import { BaseAgent } from "./base.agent.js";
 
 class BillingLedger {}
@@ -37,8 +37,8 @@ describe("BaseAgent", () => {
     expect(custom.id).toBe("custom-seo-agent");
   });
 
-  it("installs locked @PreAuthorize discovery wrappers on BaseAgent subclasses and __fork() clones", async () => {
-    @PreAuthorize("manage", BillingLedger)
+  it("installs locked @MastraAuthorize discovery wrappers on BaseAgent subclasses and __fork() clones", async () => {
+    @MastraAuthorize("manage", BillingLedger)
     class ProtectedSubAgent extends BaseAgent {
       constructor() {
         super({

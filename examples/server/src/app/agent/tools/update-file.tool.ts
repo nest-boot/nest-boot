@@ -1,6 +1,5 @@
-import { PreAuthorize } from '@nest-boot/auth';
 import { File, FileService, UpdateFileInput } from '@nest-boot/file';
-import { BaseTool } from '@nest-boot/mastra';
+import { BaseTool, MastraAuthorize } from '@nest-boot/mastra';
 import { toZodSchema } from '@nest-boot/validator';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
@@ -14,7 +13,7 @@ const inputSchema = z.strictObject({
   input: toZodSchema(UpdateFileInput).strict(),
 });
 
-@PreAuthorize('update', File)
+@MastraAuthorize('update', File)
 @Injectable()
 export class UpdateFileTool extends BaseTool({
   description: 'Update a file by ID in the current workspace.',

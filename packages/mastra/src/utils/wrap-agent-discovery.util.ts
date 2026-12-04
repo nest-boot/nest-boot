@@ -17,7 +17,7 @@ const WRAPPED_AGENT_FORK = Symbol("nest-mastra-wrapped-agent-fork");
 /**
  * Wraps an `Agent` instance's capability discovery surfaces (`listTools`, `listAgents`,
  * `listWorkflows`, per-call `listToolsets` / `listClientTools`, `getDefaultOptions`,
- * and internal `__fork()` clones) so any `@PreAuthorize(...)`-restricted tools, sub-agents,
+ * and internal `__fork()` clones) so any `@MastraAuthorize(...)`-restricted tools, sub-agents,
  * or workflows unauthorized in the current `RequestContext` are hidden from the agent.
  * Stateless across containers: all authorization state is read per-call from `RequestContext`.
  * @param agent - Target Mastra agent instance

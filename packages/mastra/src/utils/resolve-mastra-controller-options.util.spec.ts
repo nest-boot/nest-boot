@@ -1,11 +1,11 @@
-import { Mastra } from "@mastra/core/mastra";
 import { SetMetadata } from "@nestjs/common";
 
+import { MastraAuthGuard } from "../guards/mastra-auth.guard.js";
 import { DEFAULT_MASTRA_SERVER_PREFIX } from "../mastra.constants.js";
 import { resolveMastraControllerOptions } from "./resolve-mastra-controller-options.util.js";
 
 describe("resolveMastraControllerOptions", () => {
-  it("defaults to disabled, /api/mastra, and @PreAuthorize('manage', Mastra)", () => {
+  it("defaults to disabled, /api/mastra, and @UseGuards(MastraAuthGuard)", () => {
     const resolved = resolveMastraControllerOptions();
     expect(resolved.enabled).toBe(false);
     expect(resolved.path).toBe(DEFAULT_MASTRA_SERVER_PREFIX);
@@ -15,11 +15,9 @@ describe("resolveMastraControllerOptions", () => {
     for (const decorator of resolved.decorators) {
       decorator(TestController);
     }
-    const [firstMetadataKey] = Reflect.getOwnMetadataKeys(TestController);
-    expect(firstMetadataKey).toBeDefined();
-    expect(
-      Reflect.getMetadata(firstMetadataKey as symbol, TestController),
-    ).toEqual([{ action: "manage", subject: Mastra }]);
+    expect(Reflect.getMetadata("__guards__", TestController)).toEqual([
+      MastraAuthGuard,
+    ]);
   });
 
   it("supports custom prefix and custom or empty decorators", () => {

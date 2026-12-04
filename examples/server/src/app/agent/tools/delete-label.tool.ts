@@ -1,5 +1,4 @@
-import { PreAuthorize } from '@nest-boot/auth';
-import { BaseTool } from '@nest-boot/mastra';
+import { BaseTool, MastraAuthorize } from '@nest-boot/mastra';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 
@@ -11,7 +10,7 @@ import { getAgentWorkspace } from '../utils/get-agent-workspace.util.js';
 
 const inputSchema = z.strictObject({ id: uuidIdSchema });
 
-@PreAuthorize('delete', IssueLabel)
+@MastraAuthorize('delete', IssueLabel)
 @Injectable()
 export class DeleteLabelTool extends BaseTool({
   description: 'Delete a label by ID in the current workspace.',

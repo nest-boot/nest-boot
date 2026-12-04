@@ -1,21 +1,20 @@
-import {
-  PRE_AUTHORIZE_METADATA,
-  type PreAuthorizeMetadata,
-} from "@nest-boot/auth";
+import { PRE_AUTHORIZE_METADATA } from "@nest-boot/auth";
 
+import { MASTRA_AUTHORIZE_METADATA } from "../constants/mastra-authorize.constants.js";
+import type { MastraAuthorizeMetadata } from "../types/mastra-authorize-metadata.type.js";
 import { isMastraToolInstance } from "./is-mastra-tool-instance.util.js";
 
 /**
- * Collects class-level `@PreAuthorize(...)` metadata entries declared on a Mastra primitive
+ * Collects class-level `@MastraAuthorize(...)` metadata entries declared on a Mastra primitive
  * (including the original subclass when evaluating a `__fork()` agent clone),
  * rejecting method-level `@PreAuthorize(...)` on `Tool.execute` so execution-shaped predicates
  * are neither silently ignored nor invoked with discovery options in place of tool input.
  * @param effectiveTarget - Unwrapped tool, sub-agent, or workflow object
- * @returns Ordered class-level `@PreAuthorize` metadata requirements
+ * @returns Ordered class-level `@MastraAuthorize` metadata requirements
  */
-export function getPreAuthorizeRequirements(
+export function getMastraAuthorizeRequirements(
   effectiveTarget: object,
-): PreAuthorizeMetadata[] {
+): MastraAuthorizeMetadata[] {
   const proto = Object.getPrototypeOf(effectiveTarget) as {
     constructor?: unknown;
     execute?: unknown;
@@ -31,7 +30,7 @@ export function getPreAuthorizeRequirements(
         typeof ctor === "function" && ctor.name ? ctor.name : "AnonymousTool";
       throw new Error(
         `Mastra tool "${toolName}" declares @PreAuthorize(...) on execute(). ` +
-          `Decorate the tool class with @PreAuthorize(...) instead, and use authorize() inside execute() for input-dependent checks.`,
+          `Decorate the tool class with @MastraAuthorize(...) instead, and use authorize() inside execute() for input-dependent checks.`,
       );
     }
   }
@@ -41,8 +40,8 @@ export function getPreAuthorizeRequirements(
   }
 
   return (
-    (Reflect.getMetadata(PRE_AUTHORIZE_METADATA, ctor) as
-      | PreAuthorizeMetadata[]
+    (Reflect.getMetadata(MASTRA_AUTHORIZE_METADATA, ctor) as
+      | MastraAuthorizeMetadata[]
       | undefined) ?? []
   );
 }

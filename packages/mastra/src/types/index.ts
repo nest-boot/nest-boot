@@ -1,5 +1,7 @@
 export type { AnyMastraStep } from "./any-mastra-step.type.js";
 export type { AnyMastraTool } from "./any-mastra-tool.type.js";
+export type { MastraAuthorizeMetadata } from "./mastra-authorize-metadata.type.js";
+export type { MastraAuthorizePredicate } from "./mastra-authorize-predicate.type.js";
 export type { StepExecuteParams } from "./step-execute-params.type.js";
 export type { StepInput } from "./step-input.type.js";
 export type { StepOutput } from "./step-output.type.js";

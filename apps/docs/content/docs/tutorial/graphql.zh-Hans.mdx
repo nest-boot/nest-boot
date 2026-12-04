@@ -551,7 +551,7 @@ export class UserResolver {
 
 ## 动态解析器（Dynamic Resolvers）
 
-构建可复用的 GraphQL 扩展模块时，如果需要通过 `forRoot` / `forRootAsync` 动态配置 Resolver 的类级 `decorators`（如 `@Public()`、`@PreAuthorize()`、`@SkipThrottle()`、`@UseGuards()`、`@UseInterceptors()`、`@UsePipes()`、`@UseFilters()`），可使用 `withDynamicResolver` 或 `createDynamicResolver`：
+构建可复用的 GraphQL 扩展模块时，如果需要通过 `forRoot` / `forRootAsync` 动态配置 Resolver 的类级 `decorators`（如 `@Public()`、`@SkipThrottle()`、`@UseGuards()`、`@UseInterceptors()`、`@UsePipes()`、`@UseFilters()`），可使用 `withDynamicResolver` 或 `createDynamicResolver`：
 
 ```typescript
 import { createDynamicResolver } from "@nest-boot/graphql";

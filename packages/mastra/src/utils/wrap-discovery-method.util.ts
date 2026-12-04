@@ -7,7 +7,7 @@ import { installLockedMethodWrapper } from "./install-locked-method-wrapper.util
 
 /**
  * Wraps a discovery method (`listTools`, `listAgents`, or `listWorkflows`) on an
- * `Agent` instance idempotently so unauthorized `@PreAuthorize(...)` entries are filtered out.
+ * `Agent` instance idempotently so unauthorized `@MastraAuthorize(...)` entries are filtered out.
  * @param agent - Target Mastra agent instance
  * @param methodName - Discovery method name on `MastraAgent`
  * @param onAuthorizedEntry - Optional hook invoked for each authorized primitive

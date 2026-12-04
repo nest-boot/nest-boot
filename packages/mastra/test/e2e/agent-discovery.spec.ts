@@ -5,7 +5,6 @@ import {
   AuthContext,
   AuthModule,
   type AuthPredicateContext,
-  PreAuthorize,
   Session,
   User,
 } from "@nest-boot/auth";
@@ -29,6 +28,7 @@ import {
   BaseStep,
   BaseTool,
   BaseWorkflow,
+  MastraAuthorize,
   MastraManager,
   MastraModule,
 } from "../../src/index.js";
@@ -190,7 +190,7 @@ const ORIGINAL_ENV = {
   MASTRA_CLICKHOUSE_URL: process.env.MASTRA_CLICKHOUSE_URL,
 };
 
-describe("Agent @PreAuthorize discovery filtering (e2e)", () => {
+describe("Agent @MastraAuthorize discovery filtering (e2e)", () => {
   beforeEach(() => {
     delete process.env.DATABASE_URL;
     delete process.env.MASTRA_DATABASE_URL;
@@ -207,7 +207,7 @@ describe("Agent @PreAuthorize discovery filtering (e2e)", () => {
     }
   });
 
-  it("filters @PreAuthorize-protected tools, toolsets, clientTools, sub-agents, and workflows while keeping unannotated primitives and direct NestJS calls unrestricted", async () => {
+  it("filters @MastraAuthorize-protected tools, toolsets, clientTools, sub-agents, and workflows while keeping unannotated primitives and direct NestJS calls unrestricted", async () => {
     const recordedSupervisorTools: string[][] = [];
     const recordedSubAgentTools: string[][] = [];
     const dynamicCallbackSpy = vi.fn();
@@ -236,8 +236,8 @@ describe("Agent @PreAuthorize discovery filtering (e2e)", () => {
       }
     }
 
-    @PreAuthorize("read", Article)
-    @PreAuthorize("update", Article)
+    @MastraAuthorize("read", Article)
+    @MastraAuthorize("update", Article)
     @Injectable()
     class PublishArticleTool extends BaseTool({
       description: "Requires both article:read and article:update",
@@ -249,7 +249,7 @@ describe("Agent @PreAuthorize discovery filtering (e2e)", () => {
       }
     }
 
-    @PreAuthorize(
+    @MastraAuthorize(
       (
         { ability, instance }: AuthPredicateContext<TenantScopedArticleTool>,
         options?: { requestContext?: MastraRequestContext },
@@ -289,7 +289,7 @@ describe("Agent @PreAuthorize discovery filtering (e2e)", () => {
       }
     }
 
-    @PreAuthorize("manage", BillingLedger)
+    @MastraAuthorize("manage", BillingLedger)
     @Injectable()
     class BillingSpecialistAgent extends BaseAgent {
       constructor(
@@ -329,7 +329,7 @@ describe("Agent @PreAuthorize discovery filtering (e2e)", () => {
       }
     }
 
-    @PreAuthorize("create", RefundOrder)
+    @MastraAuthorize("create", RefundOrder)
     @Injectable()
     class RefundWorkflow extends BaseWorkflow({
       inputSchema: z.object({ amount: z.number() }),
@@ -443,7 +443,7 @@ describe("Agent @PreAuthorize discovery filtering (e2e)", () => {
       );
       expect(() => JSON.stringify({ ...publicEchoTool })).not.toThrow();
 
-      // Outside RequestContext: unannotated visible, @PreAuthorize hidden, direct programmatic calls succeed
+      // Outside RequestContext: unannotated visible, @MastraAuthorize hidden, direct programmatic calls succeed
       const syncAgents = supervisor.listAgents();
       expect(syncAgents).not.toBeInstanceOf(Promise);
       expect(Object.keys(syncAgents)).toEqual(["generalHelper"]);

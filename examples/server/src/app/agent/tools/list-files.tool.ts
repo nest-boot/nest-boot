@@ -1,6 +1,5 @@
-import { PreAuthorize } from '@nest-boot/auth';
 import { File, FileService } from '@nest-boot/file';
-import { BaseTool } from '@nest-boot/mastra';
+import { BaseTool, MastraAuthorize } from '@nest-boot/mastra';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 
@@ -11,7 +10,7 @@ const inputSchema = toolPaginationSchema.extend({
   used: z.boolean().optional(),
 });
 
-@PreAuthorize('read', File)
+@MastraAuthorize('read', File)
 @Injectable()
 export class ListFilesTool extends BaseTool({
   description:

@@ -1,7 +1,7 @@
 import { request as httpRequest } from "node:http";
 
 import { Mastra } from "@mastra/core/mastra";
-import { AuthAbility, PRE_AUTHORIZE_METADATA } from "@nest-boot/auth";
+import { AuthAbility } from "@nest-boot/auth";
 import { RequestContext } from "@nest-boot/request-context";
 import {
   type CanActivate,
@@ -25,6 +25,7 @@ import {
   BaseAgent,
   BaseStep,
   BaseWorkflow,
+  MastraAuthGuard,
   MastraController,
   MastraModule,
   type MastraModuleOptions,
@@ -202,7 +203,7 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
     }
   });
 
-  it("enforces default @PreAuthorize('manage', Mastra) fail-closed and honors NestJS guards while serving the public Studio shell", async () => {
+  it("enforces default MastraAuthGuard fail-closed and honors NestJS guards while serving the public Studio shell", async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [MastraModule.forRoot({ server: true }), SampleFeatureModule],
     }).compile();
@@ -684,10 +685,10 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
         expect(controllerWrapper?.metatype).toBeDefined();
         expect(
           Reflect.getMetadata(
-            PRE_AUTHORIZE_METADATA,
+            "__guards__",
             controllerWrapper?.metatype as object,
           ),
-        ).toBeUndefined();
+        ).not.toContain(MastraAuthGuard);
 
         const url = await app.getUrl();
         expect((await fetch(`${url}/api/secured-mastra/agents`)).status).toBe(

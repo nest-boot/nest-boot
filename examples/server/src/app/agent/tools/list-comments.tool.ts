@@ -1,5 +1,4 @@
-import { PreAuthorize } from '@nest-boot/auth';
-import { BaseTool } from '@nest-boot/mastra';
+import { BaseTool, MastraAuthorize } from '@nest-boot/mastra';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 
@@ -15,8 +14,8 @@ import { getAgentWorkspace } from '../utils/get-agent-workspace.util.js';
 
 const inputSchema = toolPaginationSchema.extend({ issueId: uuidIdSchema });
 
-@PreAuthorize('read', Comment)
-@PreAuthorize('read', Issue)
+@MastraAuthorize('read', Comment)
+@MastraAuthorize('read', Issue)
 @Injectable()
 export class ListCommentsTool extends BaseTool({
   description:

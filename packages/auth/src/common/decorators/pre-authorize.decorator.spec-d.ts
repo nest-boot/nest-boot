@@ -78,3 +78,7 @@ export class InvalidOrderService {
     return id;
   }
 }
+
+// @ts-expect-error @PreAuthorize can only decorate methods, not classes
+@PreAuthorize("read", Order)
+export class InvalidClassDecoratedService {}

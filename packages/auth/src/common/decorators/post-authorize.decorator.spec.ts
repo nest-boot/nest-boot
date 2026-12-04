@@ -87,6 +87,16 @@ describe("PostAuthorize", () => {
         return { id: "o-3", ownerId };
       }
 
+      @PostAuthorize("read")
+      getTaggedPlain(ownerId: string): { id: string; ownerId: string } {
+        return subject("Order", { id: "o-3b", ownerId });
+      }
+
+      @PostAuthorize("read")
+      getArray(ownerId: string): Order[] {
+        return [new Order("o-arr", ownerId)];
+      }
+
       @PostAuthorize(({ ability }, result: { id: string; ownerId: string }) =>
         ability.can("read", subject("Order", { ...result }), "secret"),
       )
@@ -120,8 +130,9 @@ describe("PostAuthorize", () => {
         ForbiddenException,
       );
 
-      // Untagged plain object has no CASL entity class, so shorthand fails closed.
+      // Untagged plain object and arrays fail closed.
       expect(() => service.getPlain("user-1")).toThrow(ForbiddenException);
+      expect(() => service.getArray("user-1")).toThrow(ForbiddenException);
 
       // Explicit predicate handles plain objects and field-level checks cleanly.
       expect(service.getPlainWithPredicate("user-1")).toEqual({
@@ -129,6 +140,31 @@ describe("PostAuthorize", () => {
         ownerId: "user-1",
       });
       expect(() => service.getPlainWithPredicate("user-2")).toThrow(
+        ForbiddenException,
+      );
+    });
+
+    // Even with `manage:all` + `cannot:Order`, arrays and untagged plain objects fail closed.
+    const superadminWithDenial = new AuthAbility([
+      { action: "manage", subject: "all" },
+      {
+        action: "read",
+        subject: Order,
+        conditions: { ownerId: "user-2" },
+        inverted: true,
+      },
+      {
+        action: "read",
+        subject: "Order",
+        conditions: { ownerId: "user-2" },
+        inverted: true,
+      },
+    ]);
+    await runWithAbility(superadminWithDenial, () => {
+      expect(() => service.getPlain("user-2")).toThrow(ForbiddenException);
+      expect(() => service.getArray("user-2")).toThrow(ForbiddenException);
+      expect(service.getTaggedPlain("user-1")).toMatchObject({ id: "o-3b" });
+      expect(() => service.getTaggedPlain("user-2")).toThrow(
         ForbiddenException,
       );
     });
@@ -221,6 +257,12 @@ describe("PostAuthorize", () => {
         return await Promise.resolve(null);
       }
 
+      @PostAuthorize("read")
+      findNullPromise(): Promise<Order | null> {
+        executed();
+        return Promise.resolve(null);
+      }
+
       @PostAuthorize(({ ability }, result: Order | null) =>
         result ? ability.can("read", result) : true,
       )
@@ -242,6 +284,7 @@ describe("PostAuthorize", () => {
     expect(() => service.findNull()).toThrow(ForbiddenException);
     expect(() => service.findCustom()).toThrow(ForbiddenException);
     await expect(service.findNullAsync()).rejects.toThrow(ForbiddenException);
+    await expect(service.findNullPromise()).rejects.toThrow(ForbiddenException);
     await expect(service.findCustomAsync()).rejects.toThrow(ForbiddenException);
     expect(executed).not.toHaveBeenCalled();
   });

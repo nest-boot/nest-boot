@@ -1,5 +1,4 @@
-import { PreAuthorize } from '@nest-boot/auth';
-import { BaseTool } from '@nest-boot/mastra';
+import { BaseTool, MastraAuthorize } from '@nest-boot/mastra';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 
@@ -14,7 +13,7 @@ import {
 } from '../utils/to-issue-tool-result.util.js';
 const inputSchema = z.strictObject({ id: uuidIdSchema });
 
-@PreAuthorize('read', Issue)
+@MastraAuthorize('read', Issue)
 @Injectable()
 export class GetIssueTool extends BaseTool({
   description:

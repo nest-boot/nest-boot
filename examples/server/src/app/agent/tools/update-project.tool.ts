@@ -1,5 +1,4 @@
-import { PreAuthorize } from '@nest-boot/auth';
-import { BaseTool } from '@nest-boot/mastra';
+import { BaseTool, MastraAuthorize } from '@nest-boot/mastra';
 import { toZodSchema } from '@nest-boot/validator';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
@@ -21,7 +20,7 @@ const resultSchema = z.object({
   archivedAt: z.iso.datetime().nullable(),
 });
 
-@PreAuthorize('update', Project)
+@MastraAuthorize('update', Project)
 @Injectable()
 export class UpdateProjectTool extends BaseTool({
   description:

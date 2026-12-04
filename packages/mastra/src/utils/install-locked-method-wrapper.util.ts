@@ -9,7 +9,7 @@ interface WrappedDiscoveryFunction {
 
 /**
  * Installs an idempotent, non-configurable wrapper around an `Agent` method so
- * post-`super()` class fields or monkey-patches cannot strip `@PreAuthorize(...)` filtering.
+ * post-`super()` class fields or monkey-patches cannot strip `@MastraAuthorize(...)` filtering.
  * @param agent - Target Mastra agent instance
  * @param methodName - Property name on `MastraAgent`
  * @param buildWrapper - Factory producing the wrapped function from the original method

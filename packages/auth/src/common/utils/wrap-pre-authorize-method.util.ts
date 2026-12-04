@@ -13,17 +13,21 @@ import { isAsyncMethod } from "./is-async-method.util.js";
 
 /**
  * Wraps a method function with a synchronous fast-path `@PreAuthorize` check
- * while preserving the method name, existing Reflect metadata, `async` rejection semantics,
+ * while preserving the method name, existing Reflect metadata, Promise rejection semantics,
  * and stacked requirements.
  * @param original - Original method implementation.
  * @param requirement - Shorthand or predicate authorization requirement.
+ * @param target - Prototype or class target owning the method.
+ * @param propertyKey - Method property key.
  * @returns Wrapped method function.
  */
 export function wrapPreAuthorizeMethod(
   original: (...args: unknown[]) => unknown,
   requirement: PreAuthorizeMetadata,
+  target?: object,
+  propertyKey?: string | symbol,
 ): (...args: unknown[]) => unknown {
-  const isAsync = isAsyncMethod(original);
+  const isAsync = isAsyncMethod(original, target, propertyKey);
   let wrapped: (this: unknown, ...args: unknown[]) => unknown;
 
   if (requirement.predicate) {
@@ -84,12 +88,12 @@ export function wrapPreAuthorizeMethod(
 
   copyMethodMetadata(original, wrapped);
 
-  const existing = Reflect.getMetadata(PRE_AUTHORIZE_METADATA, wrapped) as
+  const existing = Reflect.getOwnMetadata(PRE_AUTHORIZE_METADATA, wrapped) as
     | PreAuthorizeMetadata[]
     | undefined;
   Reflect.defineMetadata(
     PRE_AUTHORIZE_METADATA,
-    [...(existing ?? []), requirement],
+    [requirement, ...(existing ?? [])],
     wrapped,
   );
 

@@ -157,6 +157,12 @@ describe("PreAuthorize", () => {
         return await Promise.resolve("ok");
       }
 
+      @PreAuthorize("read", "Order")
+      promiseShorthand(): Promise<string> {
+        executed();
+        return Promise.resolve("ok");
+      }
+
       @PreAuthorize(({ ability }) => ability.can("read", "Order"))
       syncPredicate(): string {
         executed();
@@ -177,6 +183,9 @@ describe("PreAuthorize", () => {
     expect(() => service.shorthand()).toThrow(ForbiddenException);
     expect(() => service.syncPredicate()).toThrow(ForbiddenException);
     await expect(service.asyncShorthand()).rejects.toThrow(ForbiddenException);
+    await expect(service.promiseShorthand()).rejects.toThrow(
+      ForbiddenException,
+    );
     await expect(service.asyncPredicate()).rejects.toThrow(ForbiddenException);
     expect(executed).not.toHaveBeenCalled();
   });
@@ -435,55 +444,29 @@ describe("PreAuthorize", () => {
     }
   });
 
-  it("supports class-level @PreAuthorize for NestJS controllers and metadata inspection without mutating parent classes", async () => {
-    @Controller("base")
-    class BaseController {
-      @Get("ping")
-      ping(): string {
-        return "pong";
-      }
-    }
-
-    @PreAuthorize("manage", "System")
-    class ProtectedController extends BaseController {}
-
-    @PreAuthorize("read", Order)
-    @PreAuthorize("update", Order)
+  it("records stacked method @PreAuthorize metadata in top-to-bottom order", () => {
     @Injectable()
-    class AnnotatedTool {
-      execute(): string {
+    class StackedService {
+      @PreAuthorize("read", Order)
+      @PreAuthorize("update", Order)
+      update(): string {
         return "done";
       }
     }
 
     expect(
-      Reflect.getMetadata(PRE_AUTHORIZE_METADATA, ProtectedController),
-    ).toEqual([{ action: "manage", subject: "System" }]);
-    expect(
-      Reflect.getMetadata(PRE_AUTHORIZE_METADATA, BaseController),
-    ).toBeUndefined();
-    expect(Reflect.getMetadata(PRE_AUTHORIZE_METADATA, AnnotatedTool)).toEqual([
-      { action: "update", subject: Order },
-      { action: "read", subject: Order },
-    ]);
-
-    // BaseController remains untouched, while ProtectedController enforces @PreAuthorize.
-    const base = new BaseController();
-    const child = new ProtectedController();
-    expect(base.ping()).toBe("pong");
-    expect(() => child.ping()).toThrow(ForbiddenException);
-    expect(
-      await runWithAbility(
-        new AuthAbility([{ action: "manage", subject: "System" }]),
-        () => child.ping(),
+      Reflect.getOwnMetadata(
+        PRE_AUTHORIZE_METADATA,
+        StackedService.prototype.update,
       ),
-    ).toBe("pong");
-
-    // Plain non-HTTP/GraphQL methods on AnnotatedTool are not wrapped by class-level @PreAuthorize.
-    expect(new AnnotatedTool().execute()).toBe("done");
+    ).toEqual([
+      { action: "read", subject: Order },
+      { action: "update", subject: Order },
+    ]);
   });
 
-  it("rejects invalid subject types and non-method targets", () => {
+  it("rejects empty actions, invalid subject types, classes, and non-method targets", () => {
+    expect(() => PreAuthorize("", Order)).toThrow(TypeError);
     expect(() => PreAuthorize("read", "" as unknown as string)).toThrow(
       TypeError,
     );
@@ -491,45 +474,18 @@ describe("PreAuthorize", () => {
       TypeError,
     );
     expect(() => {
+      const decorator = PreAuthorize("read", "Order") as unknown as (
+        target: object,
+      ) => object;
+      decorator(class NotAMethod {});
+    }).toThrow(TypeError);
+    expect(() => {
       const decorator = PreAuthorize("read", "Order");
       decorator({}, "prop", { value: 123 });
     }).toThrow(TypeError);
   });
 
-  it("enforces inherited class requirements on subclass overrides and fails closed if ability is cleared during async predicate", async () => {
-    @PreAuthorize("read", "BaseResource")
-    @Controller("base")
-    class BaseProtectedController {
-      @Get("a")
-      routeA(): string {
-        return "a";
-      }
-    }
-
-    @PreAuthorize("update", "ChildResource")
-    class ChildProtectedController extends BaseProtectedController {
-      @Get("a")
-      override routeA(): string {
-        return "child-a";
-      }
-    }
-
-    const child = new ChildProtectedController();
-    const childOnlyAbility = new AuthAbility([
-      { action: "update", subject: "ChildResource" },
-    ]);
-    await runWithAbility(childOnlyAbility, () => {
-      expect(() => child.routeA()).toThrow(ForbiddenException);
-    });
-
-    const bothAbility = new AuthAbility([
-      { action: "read", subject: "BaseResource" },
-      { action: "update", subject: "ChildResource" },
-    ]);
-    await runWithAbility(bothAbility, () => {
-      expect(child.routeA()).toBe("child-a");
-    });
-
+  it("fails closed if ability is cleared during an async predicate", async () => {
     class RevokingService {
       @PreAuthorize(async ({ ability }) => {
         const allowed = ability.can("read", "Order");

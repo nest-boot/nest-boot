@@ -23,7 +23,7 @@ import { wrapAgentDiscovery } from "./utils/wrap-agent-discovery.util.js";
 /**
  * Discovers singleton NestJS providers extending Mastra `Tool` (`BaseTool`),
  * `Agent` (`BaseAgent`), and `Workflow` (`BaseWorkflow`) across all loaded modules,
- * registers them into the shared `Mastra` instance, and enables `@PreAuthorize(...)` discovery
+ * registers them into the shared `Mastra` instance, and enables `@MastraAuthorize(...)` discovery
  * filtering on registered agents.
  */
 @Injectable()

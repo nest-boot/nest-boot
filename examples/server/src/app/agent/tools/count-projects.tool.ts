@@ -1,6 +1,5 @@
-import { PreAuthorize } from '@nest-boot/auth';
 import { CountPrecision } from '@nest-boot/graphql-connection';
-import { BaseTool } from '@nest-boot/mastra';
+import { BaseTool, MastraAuthorize } from '@nest-boot/mastra';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 
@@ -15,7 +14,7 @@ const inputSchema = z.strictObject({
   includeTrashed: z.boolean().default(false),
 });
 
-@PreAuthorize('read', Project)
+@MastraAuthorize('read', Project)
 @Injectable()
 export class CountProjectsTool extends BaseTool({
   description:

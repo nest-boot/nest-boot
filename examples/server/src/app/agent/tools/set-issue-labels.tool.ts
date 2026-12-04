@@ -1,5 +1,4 @@
-import { PreAuthorize } from '@nest-boot/auth';
-import { BaseTool } from '@nest-boot/mastra';
+import { BaseTool, MastraAuthorize } from '@nest-boot/mastra';
 import { toZodSchema } from '@nest-boot/validator';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
@@ -14,8 +13,8 @@ import { getAgentWorkspace } from '../utils/get-agent-workspace.util.js';
 
 const inputSchema = toZodSchema(SetIssueLabelsInput).strict();
 
-@PreAuthorize('update', Issue)
-@PreAuthorize('read', IssueLabel)
+@MastraAuthorize('update', Issue)
+@MastraAuthorize('read', IssueLabel)
 @Injectable()
 export class SetIssueLabelsTool extends BaseTool({
   description:

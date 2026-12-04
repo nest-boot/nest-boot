@@ -1,11 +1,7 @@
 import { Agent as MastraAgent } from "@mastra/core/agent";
 import { RequestContext as MastraRequestContext } from "@mastra/core/request-context";
 import { createTool } from "@mastra/core/tools";
-import {
-  type AuthAbility,
-  PRE_AUTHORIZE_METADATA,
-  PreAuthorize,
-} from "@nest-boot/auth";
+import { type AuthAbility, PreAuthorize } from "@nest-boot/auth";
 import {
   ForbiddenException,
   HttpException,
@@ -32,6 +28,8 @@ vi.mock("@nest-boot/auth", async (importOriginal) => {
 });
 
 import { BaseAgent } from "../agents/base.agent.js";
+import { MASTRA_AUTHORIZE_METADATA } from "../constants/mastra-authorize.constants.js";
+import { MastraAuthorize } from "../decorators/mastra-authorize.decorator.js";
 import { BaseTool } from "../tools/base.tool.js";
 import { BaseWorkflow } from "../workflows/base.workflow.js";
 import { canDiscoverMastraPrimitive } from "./can-discover-mastra-primitive.util.js";
@@ -124,15 +122,25 @@ describe("agent-discovery.util", () => {
       canDiscoverMastraPrimitive(new MethodLevelPreAuthorizeTool()),
     ).rejects.toThrow(/declares @PreAuthorize\(\.\.\.\) on execute\(\)/);
 
-    @PreAuthorize("read", Article)
-    @PreAuthorize("update", Article)
-    class StackedPreAuthorizeTool extends BaseTool({
+    @MastraAuthorize("read", Article)
+    @MastraAuthorize("update", Article)
+    class StackedMastraAuthorizeTool extends BaseTool({
       description: "Requires read + update",
     }) {
       execute() {
         return Promise.resolve({});
       }
     }
+
+    expect(
+      Reflect.getMetadata(
+        MASTRA_AUTHORIZE_METADATA,
+        StackedMastraAuthorizeTool,
+      ),
+    ).toEqual([
+      { action: "read", subject: Article },
+      { action: "update", subject: Article },
+    ]);
 
     class UndefinedStaticSubjectTool extends BaseTool({
       description: "Undefined static subject",
@@ -142,20 +150,18 @@ describe("agent-discovery.util", () => {
       }
     }
     Reflect.defineMetadata(
-      PRE_AUTHORIZE_METADATA,
+      MASTRA_AUTHORIZE_METADATA,
       [{ action: "read", subject: undefined }],
       UndefinedStaticSubjectTool,
     );
 
     // Unauthenticated ability -> denied without invoking predicates
     const predicateSpy = vi.fn();
-    @PreAuthorize(
-      ({ ability }, options?: { requestContext?: MastraRequestContext }) => {
-        const tenant = String(options?.requestContext?.get("tenant") ?? "none");
-        predicateSpy(tenant);
-        return ability.can("read", new Article("1", tenant));
-      },
-    )
+    @MastraAuthorize(({ ability }, options) => {
+      const tenant = String(options?.requestContext?.get("tenant") ?? "none");
+      predicateSpy(tenant);
+      return ability.can("read", new Article("1", tenant));
+    })
     class TenantTool extends BaseTool({
       description: "Tenant predicate tool",
     }) {
@@ -192,7 +198,7 @@ describe("agent-discovery.util", () => {
     });
 
     expect(
-      await canDiscoverMastraPrimitive(new StackedPreAuthorizeTool()),
+      await canDiscoverMastraPrimitive(new StackedMastraAuthorizeTool()),
     ).toBe(false);
     expect(
       await canDiscoverMastraPrimitive(new UndefinedStaticSubjectTool()),
@@ -207,7 +213,7 @@ describe("agent-discovery.util", () => {
     ).toBe(true);
     expect(predicateSpy).toHaveBeenCalledWith("acme");
 
-    @PreAuthorize(() => {
+    @MastraAuthorize(() => {
       throw new ForbiddenException("Denied");
     })
     class SyncForbiddenTool extends BaseTool({ description: "403" }) {
@@ -219,7 +225,7 @@ describe("agent-discovery.util", () => {
       false,
     );
 
-    @PreAuthorize(() => {
+    @MastraAuthorize(() => {
       throw new HttpException("Teapot", HttpStatus.I_AM_A_TEAPOT);
     })
     class SyncHttpTeapotTool extends BaseTool({ description: "418" }) {
@@ -231,7 +237,7 @@ describe("agent-discovery.util", () => {
       canDiscoverMastraPrimitive(new SyncHttpTeapotTool()),
     ).rejects.toThrow("Teapot");
 
-    @PreAuthorize(() => Promise.resolve(false))
+    @MastraAuthorize(() => Promise.resolve(false))
     class AsyncDeniedResultTool extends BaseTool({
       description: "Async denied result",
     }) {
@@ -258,14 +264,14 @@ describe("agent-discovery.util", () => {
       }
     }
 
-    @PreAuthorize("create", RefundOrder)
+    @MastraAuthorize("create", RefundOrder)
     class RestrictedTool extends BaseTool({ description: "Restricted" }) {
       execute() {
         return Promise.resolve({});
       }
     }
 
-    @PreAuthorize(({ ability }) =>
+    @MastraAuthorize(({ ability }) =>
       Promise.resolve(ability.can("read", new Article("a-1", "acme"))),
     )
     class AsyncAllowedTool extends BaseTool({ description: "Async allowed" }) {
@@ -274,7 +280,7 @@ describe("agent-discovery.util", () => {
       }
     }
 
-    @PreAuthorize(() =>
+    @MastraAuthorize(() =>
       Promise.reject(new HttpException("Denied 403", HttpStatus.FORBIDDEN)),
     )
     class AsyncDeniedTool extends BaseTool({ description: "Async denied" }) {
@@ -283,14 +289,14 @@ describe("agent-discovery.util", () => {
       }
     }
 
-    @PreAuthorize(() => Promise.reject(new RangeError("Async bug")))
+    @MastraAuthorize(() => Promise.reject(new RangeError("Async bug")))
     class AsyncBugTool extends BaseTool({ description: "Async bug" }) {
       execute() {
         return Promise.resolve({});
       }
     }
 
-    @PreAuthorize(() => {
+    @MastraAuthorize(() => {
       throw new TypeError("Sync bug");
     })
     class SyncBugTool extends BaseTool({ description: "Sync bug" }) {
@@ -299,7 +305,7 @@ describe("agent-discovery.util", () => {
       }
     }
 
-    @PreAuthorize("manage", BillingLedger)
+    @MastraAuthorize("manage", BillingLedger)
     class AllowedSubAgent extends BaseAgent {
       constructor() {
         super({
@@ -310,7 +316,7 @@ describe("agent-discovery.util", () => {
       }
     }
 
-    @PreAuthorize("create", RefundOrder)
+    @MastraAuthorize("create", RefundOrder)
     class DeniedWorkflow extends BaseWorkflow({
       inputSchema: z.object({ a: z.number() }),
       outputSchema: z.object({ a: z.number() }),
