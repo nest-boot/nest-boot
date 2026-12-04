@@ -1,4 +1,3 @@
-import { EntityManager } from "@mikro-orm/core";
 import { IS_PUBLIC_KEY } from "@nest-boot/common";
 import { RequestContext } from "@nest-boot/request-context";
 import {
@@ -11,21 +10,11 @@ import { Test } from "@nestjs/testing";
 import { firstValueFrom, type Observable, of } from "rxjs";
 
 import { stageIdentity } from "../../test/fixtures/auth-context.fixture.js";
-import { withAuthTestFeatures } from "../../test/fixtures/enabled-auth-features.fixture.js";
 import { ApiKey } from "../api-key/entities/api-key.entity.js";
 import { UserApiKey } from "../api-key/objects/user-api-key.object.js";
 import { WorkspaceApiKey } from "../api-key/objects/workspace-api-key.object.js";
-import { MODULE_OPTIONS_TOKEN } from "../auth.module-definition.js";
-import { AuthAbility } from "../common/auth.ability.js";
-import { getAuthAbility } from "../common/utils/get-auth-ability.util.js";
-import { Workspace } from "../workspace/entities/workspace.entity.js";
-import { WorkspaceMember } from "../workspace/entities/workspace-member.entity.js";
 import { AuthGuard } from "./auth.guard.js";
-import { AuthContext } from "./auth-context.js";
-import { SELECTED_WORKSPACE } from "./constants/auth.constants.js";
 import { Session as BaseSession } from "./entities/session.entity.js";
-import { User as BaseUser } from "./entities/user.entity.js";
-import type { AuthModuleOptions } from "./interfaces/auth-module-options.interface.js";
 
 class TestController {}
 
@@ -50,75 +39,6 @@ class PublicAwareAuthGuard extends AuthGuard {
 describe("AuthGuard", () => {
   afterEach(() => {
     vi.restoreAllMocks();
-  });
-
-  it("replaces cached grants after an identity switch and clears departed workspace grants", async () => {
-    const { guard } = await createGuard(
-      AuthGuard,
-      vi.fn(() => false),
-      withAuthTestFeatures({
-        workspace: { enabled: true },
-        buildAbility: ({ builder: { cannot }, user, workspace }) => {
-          if (user) {
-            cannot("read", BaseUser, { id: { $ne: user.id } });
-          }
-          if (workspace) {
-            cannot("update", Workspace, { id: { $ne: workspace.id } });
-          }
-        },
-      }),
-    );
-    const original = Object.assign(new BaseUser(), {
-      id: "original",
-      permissions: ["user:read"],
-    });
-    const replacement = Object.assign(new BaseUser(), {
-      id: "replacement",
-      permissions: ["user:read"],
-    });
-    const workspace = Object.assign(new Workspace(), { id: "workspace" });
-    await RequestContext.run(
-      () => {
-        RequestContext.set(BaseSession, new BaseSession());
-        RequestContext.set(BaseUser, original);
-        RequestContext.set(SELECTED_WORKSPACE, workspace);
-        RequestContext.set(
-          WorkspaceMember,
-          Object.assign(new WorkspaceMember(), {
-            workspace,
-            user: original,
-            permissions: ["workspace:update"],
-          }),
-        );
-        expect(guard.canActivate(createContext())).toBe(true);
-        const originalAbility = RequestContext.get(AuthAbility);
-        expect(originalAbility?.can("read", original)).toBe(true);
-        expect(RequestContext.get(AuthAbility)?.can("update", workspace)).toBe(
-          true,
-        );
-        RequestContext.set(BaseUser, replacement);
-        RequestContext.delete(WorkspaceMember);
-        RequestContext.delete(SELECTED_WORKSPACE);
-        guard.refreshAbility();
-        const refreshed = RequestContext.get(AuthAbility);
-        expect(refreshed).not.toBe(originalAbility);
-        expect(refreshed?.can("read", replacement)).toBe(true);
-        expect(refreshed?.can("read", original)).toBe(false);
-        expect(RequestContext.get(AuthAbility)?.can("update", Workspace)).toBe(
-          false,
-        );
-        expect(guard.canActivate(createContext())).toBe(true);
-        expect(RequestContext.get(AuthAbility)?.can("update", Workspace)).toBe(
-          false,
-        );
-        RequestContext.delete(BaseUser);
-        guard.refreshAbility();
-        expect(RequestContext.get(AuthAbility)?.can("update", Workspace)).toBe(
-          false,
-        );
-      },
-      { type: "http" },
-    );
   });
 
   it("allows promise-returning subclasses and adapted observable results", async () => {
@@ -150,7 +70,7 @@ describe("AuthGuard", () => {
     ]);
   });
 
-  it("allows public routes without a session", async () => {
+  it("allows public routes without reading request context", async () => {
     const { guard } = await createGuard(
       AuthGuard,
       vi.fn((key) => key === IS_PUBLIC_KEY),
@@ -227,140 +147,25 @@ describe("AuthGuard", () => {
     );
   });
 
-  it("does not build an ability for unauthenticated protected routes", async () => {
-    const buildAbility = vi.fn();
-    const { guard } = await createGuard(
-      AuthGuard,
-      vi.fn(() => false),
-      { workspace: { enabled: true }, buildAbility },
-    );
-    await RequestContext.run(
-      () => {
-        expect(() => guard.canActivate(createContext())).toThrow(
-          UnauthorizedException,
-        );
-      },
-      { type: "http" },
-    );
-    expect(buildAbility).not.toHaveBeenCalled();
-  });
-
-  it("prepares an anonymous ability for unauthenticated public routes and a user ability for authenticated public routes", async () => {
-    const buildAbility = vi.fn(({ builder: rules, permissions }) => {
-      rules.can("read", "PublicPost");
-      if (permissions.includes("post:read")) {
-        rules.can("read", "PrivatePost");
-      }
-    });
-    const { guard } = await createGuard(
-      AuthGuard,
-      vi.fn((key) => key === IS_PUBLIC_KEY),
-      {
-        user: { permissions: ["post:read"] },
-        buildAbility,
-      },
-    );
-
-    // Anonymous request on @Public() route: receives anonymous ability (only explicitly granted public rules).
-    await RequestContext.run(
-      () => {
-        expect(guard.canActivate(createContext())).toBe(true);
-        expect(getAuthAbility().can("read", "PublicPost")).toBe(true);
-        expect(getAuthAbility().can("read", "PrivatePost")).toBe(false);
-      },
-      { type: "http" },
-    );
-    expect(buildAbility).toHaveBeenCalledTimes(1);
-    expect(buildAbility).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        user: null,
-        workspace: null,
-        permissions: [],
-      }),
-    );
-
-    // Authenticated request on @Public() route: receives user's full ability.
-    const user = Object.assign(new BaseUser(), {
-      id: "user-1",
-      permissions: ["post:read"],
-    });
-    await RequestContext.run(
-      () => {
-        RequestContext.set(BaseSession, new BaseSession());
-        RequestContext.set(BaseUser, user);
-        expect(guard.canActivate(createContext())).toBe(true);
-        expect(getAuthAbility().can("read", "PublicPost")).toBe(true);
-        expect(getAuthAbility().can("read", "PrivatePost")).toBe(true);
-      },
-      { type: "http" },
-    );
-    expect(buildAbility).toHaveBeenCalledTimes(2);
-  });
-
-  it("prepares the unified ability for authenticated requests", async () => {
-    const buildAbility = vi.fn(({ builder: rules, permissions }) => {
-      if (permissions.includes("post:read")) {
-        rules.can("read", "Post");
-      }
-    });
-    const { guard } = await createGuard(
-      AuthGuard,
-      vi.fn(() => false),
-      {
-        user: { permissions: ["post:read"] },
-        buildAbility,
-      },
-    );
-    const user = Object.assign(new BaseUser(), {
-      id: "user-1",
-      permissions: ["post:read"],
-    });
-    await RequestContext.run(
-      () => {
-        RequestContext.set(BaseSession, new BaseSession());
-        RequestContext.set(BaseUser, user);
-        expect(guard.canActivate(createContext())).toBe(true);
-        expect(RequestContext.get(AuthAbility)?.can("read", "Post")).toBe(true);
-      },
-      { type: "http" },
-    );
-    expect(buildAbility).toHaveBeenCalledTimes(1);
-  });
-
   /**
    * Builds a testing module for the requested guard class.
    * @param GuardClass - Guard constructor under test.
    * @param getAllAndOverride - Mocked Reflector lookup.
-   * @param options - Optional AuthModuleOptions.
-   * @returns Resolved guard and auth context instances.
+   * @returns Resolved guard instance.
    */
   async function createGuard<T extends AuthGuard>(
     GuardClass: Type<T>,
     getAllAndOverride: ReturnType<typeof vi.fn>,
-    options: AuthModuleOptions = {},
   ) {
     const reflector = {
       getAllAndOverride,
     };
     const moduleRef = await Test.createTestingModule({
-      providers: [
-        GuardClass,
-        AuthContext,
-        { provide: Reflector, useValue: reflector },
-        { provide: MODULE_OPTIONS_TOKEN, useValue: options },
-        {
-          provide: EntityManager,
-          useValue: {
-            getSessionContext: vi.fn(),
-            setSessionContext: vi.fn(),
-          },
-        },
-      ],
+      providers: [GuardClass, { provide: Reflector, useValue: reflector }],
     }).compile();
 
     return {
       guard: moduleRef.get(GuardClass),
-      authContext: moduleRef.get(AuthContext),
     };
   }
 

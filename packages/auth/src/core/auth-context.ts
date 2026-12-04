@@ -150,7 +150,7 @@ export class AuthContext {
     } else {
       RequestContext.delete(Workspace);
     }
-    RequestContext.set(AuthAbility, new AuthAbility());
+    RequestContext.delete(AuthAbility);
     RequestContext.set(AuthAbility, buildRequestAbility(this.options));
   }
 

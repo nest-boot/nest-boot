@@ -10,24 +10,19 @@ import { Reflector } from "@nestjs/core";
 import type { Observable } from "rxjs";
 
 import { getCurrentApiKey } from "../api-key/utils/get-current-api-key.util.js";
-import { AuthContext } from "./auth-context.js";
 import { Session } from "./entities/session.entity.js";
 
-/** Guard that enforces request authentication, honors `@Public()`, and prepares `AuthAbility`. */
+/** Guard that enforces request authentication and honors `@Public()`. */
 @Injectable()
 export class AuthGuard implements CanActivate {
   /**
    * Creates the authentication guard.
    * @param reflector - Nest metadata reflector.
-   * @param authContext - Current request authentication context.
    */
-  constructor(
-    protected readonly reflector: Reflector,
-    private readonly authContext: AuthContext,
-  ) {}
+  constructor(protected readonly reflector: Reflector) {}
 
   /**
-   * Enforces authentication on non-public routes and initializes the request `AuthAbility`.
+   * Enforces authentication on non-public routes.
    * @param context - Current Nest execution context.
    * @returns `true` when the request is allowed to proceed.
    */
@@ -38,13 +33,7 @@ export class AuthGuard implements CanActivate {
       throw new UnauthorizedException("Authentication is required");
     }
 
-    this.authContext.getAbility();
     return true;
-  }
-
-  /** Rebuilds the ability after an explicit sign-in changes the request identity. */
-  refreshAbility(): void {
-    this.authContext.refresh();
   }
 
   /**

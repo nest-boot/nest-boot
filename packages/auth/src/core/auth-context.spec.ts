@@ -182,10 +182,33 @@ describe("AuthContext", () => {
             "workspace:read",
           ]),
         ).toBe(false);
+        const buildAbility = vi.fn(({ builder: rules, permissions }) => {
+          rules.can("read", "PublicPost");
+          if (permissions.includes("post:read")) {
+            rules.can("read", "PrivatePost");
+          }
+        });
         createTestAuthContext(
           em,
-          withAuthTestFeatures({ workspace: { enabled: true } }),
+          withAuthTestFeatures({
+            workspace: { enabled: true },
+            user: { permissions: ["post:read"] },
+            buildAbility,
+          }),
         ).initialize({});
+        expect(RequestContext.get(AuthAbility)?.can("read", "PublicPost")).toBe(
+          true,
+        );
+        expect(
+          RequestContext.get(AuthAbility)?.can("read", "PrivatePost"),
+        ).toBe(false);
+        expect(buildAbility).toHaveBeenCalledWith(
+          expect.objectContaining({
+            user: null,
+            workspace: null,
+            permissions: [],
+          }),
+        );
         expect(RequestContext.get(Workspace)).toBeUndefined();
         expect(RequestContext.get<Workspace | null>(SELECTED_WORKSPACE)).toBe(
           workspace,
@@ -495,8 +518,8 @@ describe("AuthContext", () => {
             withAuthTestFeatures(options),
           ).getAbility();
         }).toThrow("Failed");
-        expect(can("delete", User)).toBe(false);
-        expect(can("read", Workspace)).toBe(false);
+        expect(() => can("delete", User)).toThrow(ForbiddenException);
+        expect(() => can("read", Workspace)).toThrow(ForbiddenException);
       },
       { type: "test" },
     );
@@ -658,21 +681,22 @@ describe("post-commit authorization", () => {
             };
             if (failure) {
               expect(refresh).toThrow("Invalid ability configuration");
+              expect(RequestContext.get(AuthAbility)).toBeUndefined();
             } else {
               refresh();
+              expect(RequestContext.get(AuthAbility)?.can("delete", User)).toBe(
+                false,
+              );
+              expect(
+                RequestContext.get(AuthAbility)?.can("delete", Workspace),
+              ).toBe(false);
+              expect(RequestContext.get(AuthAbility)?.can("read", User)).toBe(
+                true,
+              );
+              expect(
+                RequestContext.get(AuthAbility)?.can("read", Workspace),
+              ).toBe(true);
             }
-            expect(RequestContext.get(AuthAbility)?.can("delete", User)).toBe(
-              false,
-            );
-            expect(
-              RequestContext.get(AuthAbility)?.can("delete", Workspace),
-            ).toBe(false);
-            expect(RequestContext.get(AuthAbility)?.can("read", User)).toBe(
-              !failure,
-            );
-            expect(
-              RequestContext.get(AuthAbility)?.can("read", Workspace),
-            ).toBe(!failure);
           },
           { type: "test" },
         );

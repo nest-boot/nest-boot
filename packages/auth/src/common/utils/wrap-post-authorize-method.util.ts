@@ -27,109 +27,82 @@ export function wrapPostAuthorizeMethod(
   propertyKey?: string | symbol,
 ): (...args: unknown[]) => unknown {
   const isAsync = isAsyncMethod(original, target, propertyKey);
-  let wrapped: (this: unknown, ...args: unknown[]) => unknown;
+  const { predicate } = requirement;
 
-  if (requirement.predicate) {
-    const { predicate } = requirement;
-    const checkResult = (
-      instance: unknown,
-      resolved: unknown,
-      args: unknown[],
-    ): unknown => {
-      const ability = getAuthAbility();
-      const allowed = predicate({ ability, instance }, resolved, ...args);
-      if (isPromise(allowed)) {
-        return allowed.then((ok) => {
-          // Ensure the active ability was not revoked while the async predicate was pending.
-          getAuthAbility();
-          if (!ok) {
-            throw new ForbiddenException(
-              "You are not allowed to access this resource",
-            );
-          }
-          return resolved;
-        });
-      }
-      if (!allowed) {
-        throw new ForbiddenException(
-          "You are not allowed to access this resource",
-        );
-      }
-      return resolved;
-    };
-
-    wrapped = function (this: unknown, ...args: unknown[]): unknown {
-      // Fail closed synchronously before executing the wrapped method.
-      try {
-        getAuthAbility();
-      } catch (error) {
-        if (isAsync) {
-          return Promise.reject(
-            error instanceof Error ? error : new Error(String(error)),
+  const checkResult = predicate
+    ? (instance: unknown, resolved: unknown, args: unknown[]): unknown => {
+        const ability = getAuthAbility();
+        const allowed = predicate({ ability, instance }, resolved, ...args);
+        if (isPromise(allowed)) {
+          return allowed.then((ok) => {
+            // Ensure the active ability was not revoked while the async predicate was pending.
+            getAuthAbility();
+            if (!ok) {
+              throw new ForbiddenException(
+                "You are not allowed to access this resource",
+              );
+            }
+            return resolved;
+          });
+        }
+        if (!allowed) {
+          throw new ForbiddenException(
+            "You are not allowed to access this resource",
           );
         }
-        throw error;
-      }
-      const result = original.apply(this, args);
-      if (isPromise(result)) {
-        return result.then((resolved) => checkResult(this, resolved, args));
-      }
-      if (isObservable(result)) {
-        return result.pipe(
-          concatMap((resolved) => {
-            const checked = checkResult(this, resolved, args);
-            return isPromise(checked) ? from(checked) : of(checked);
-          }),
-        );
-      }
-      return checkResult(this, result, args);
-    };
-  } else {
-    const { action } = requirement;
-    const checkEntity = (resolved: unknown): unknown => {
-      if (resolved === null || resolved === undefined) {
         return resolved;
       }
-      if (typeof resolved !== "object" || Array.isArray(resolved)) {
-        throw new ForbiddenException(
-          "Shorthand @PostAuthorize requires an entity object result; use a predicate for arrays or scalar values",
-        );
-      }
-      const proto = Object.getPrototypeOf(resolved) as object | null;
-      if (
-        (proto === Object.prototype || proto === null) &&
-        !("__caslSubjectType__" in resolved)
-      ) {
-        throw new ForbiddenException(
-          "Shorthand @PostAuthorize requires a typed entity instance or CASL subject; use a predicate for plain objects",
-        );
-      }
-      authorize(action, resolved as Subject);
-      return resolved;
-    };
-
-    wrapped = function (this: unknown, ...args: unknown[]): unknown {
-      // Fail closed synchronously before executing the wrapped method.
-      try {
-        getAuthAbility();
-      } catch (error) {
-        if (isAsync) {
-          return Promise.reject(
-            error instanceof Error ? error : new Error(String(error)),
+    : (_instance: unknown, resolved: unknown): unknown => {
+        if (resolved === null || resolved === undefined) {
+          return resolved;
+        }
+        if (typeof resolved !== "object" || Array.isArray(resolved)) {
+          throw new ForbiddenException(
+            "Shorthand @PostAuthorize requires an entity object result; use a predicate for arrays or scalar values",
           );
         }
-        throw error;
+        const proto = Object.getPrototypeOf(resolved) as object | null;
+        if (
+          (proto === Object.prototype || proto === null) &&
+          !("__caslSubjectType__" in resolved)
+        ) {
+          throw new ForbiddenException(
+            "Shorthand @PostAuthorize requires a typed entity instance or CASL subject; use a predicate for plain objects",
+          );
+        }
+        authorize(requirement.action, resolved as Subject);
+        return resolved;
+      };
+
+  const wrapped = function (this: unknown, ...args: unknown[]): unknown {
+    // Fail closed synchronously before executing the wrapped method.
+    try {
+      getAuthAbility();
+    } catch (error) {
+      if (isAsync) {
+        return Promise.reject(
+          error instanceof Error ? error : new Error(String(error)),
+        );
       }
-      const result = original.apply(this, args);
-      if (isPromise(result)) {
-        return result.then(checkEntity);
-      }
-      if (isObservable(result)) {
-        return result.pipe(map(checkEntity));
-      }
-      return checkEntity(result);
-    };
-  }
+      throw error;
+    }
+
+    const result = original.apply(this, args);
+    if (isPromise(result)) {
+      return result.then((resolved) => checkResult(this, resolved, args));
+    }
+    if (isObservable(result)) {
+      return predicate
+        ? result.pipe(
+            concatMap((resolved) => {
+              const checked = checkResult(this, resolved, args);
+              return isPromise(checked) ? from(checked) : of(checked);
+            }),
+          )
+        : result.pipe(map((resolved) => checkResult(this, resolved, args)));
+    }
+    return checkResult(this, result, args);
+  };
 
   copyMethodMetadata(original, wrapped);
   return wrapped;

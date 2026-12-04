@@ -135,15 +135,15 @@ describe("scoped Job GraphQL API", () => {
         ],
       );
     }
-    const context = new AuthContext(orm.em, authOptions);
+    const authContext = new AuthContext(orm.em, authOptions);
     const users = new UserService(
       orm.em,
       authOptions,
       {} as ConstructorParameters<typeof UserService>[2],
       { deleteUser: () => Promise.resolve(null) },
-      context,
+      authContext,
     );
-    const workspaces = new WorkspaceService(orm.em, authOptions, context);
+    const workspaces = new WorkspaceService(orm.em, authOptions, authContext);
     manager.getQueues.mockReturnValue(
       registeredQueues.map(([target, name]) =>
         Object.assign(Object.create(target.prototype) as BaseQueue, { name }),
@@ -166,7 +166,7 @@ describe("scoped Job GraphQL API", () => {
     })
       .overrideGuard(AuthGuard)
       .useFactory({
-        factory: (reflector: Reflector) => new AuthGuard(reflector, context),
+        factory: (reflector: Reflector) => new AuthGuard(reflector),
         inject: [Reflector],
       })
       .compile();
@@ -215,6 +215,7 @@ describe("scoped Job GraphQL API", () => {
         }
       }
       void RequestContext.run(() => {
+        authContext.refresh();
         next();
       }, context);
     });
