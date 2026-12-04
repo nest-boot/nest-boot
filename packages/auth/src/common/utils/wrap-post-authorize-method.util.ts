@@ -2,15 +2,17 @@ import { ForbiddenException } from "@nestjs/common";
 import { from, isObservable, map, mergeMap, of } from "rxjs";
 
 import type { PostAuthorizeRequirement } from "../types/post-authorize-requirement.type.js";
+import { authorize } from "./authorize.util.js";
 import { copyMethodMetadata } from "./copy-method-metadata.util.js";
 import { getAuthAbility } from "./get-auth-ability.util.js";
+import { isAsyncMethod } from "./is-async-method.util.js";
 import { isPromiseLike } from "./is-promise-like.util.js";
 import { wrapPostAuthorizeSubject } from "./wrap-post-authorize-subject.util.js";
 
 /**
  * Wraps a method function with a `@PostAuthorize` check while invoking the underlying method
  * synchronously (preserving DataLoader batching), supporting Promise and RxJS Observable results,
- * and preserving the method name and Reflect metadata.
+ * and preserving the method name, `async` rejection semantics, and Reflect metadata.
  * @param original - Original method implementation.
  * @param requirement - Shorthand or predicate post-authorization requirement.
  * @returns Wrapped method function.
@@ -19,6 +21,7 @@ export function wrapPostAuthorizeMethod(
   original: (...args: unknown[]) => unknown,
   requirement: PostAuthorizeRequirement,
 ): (...args: unknown[]) => unknown {
+  const isAsync = isAsyncMethod(original);
   let wrapped: (this: unknown, ...args: unknown[]) => unknown;
 
   if (requirement.predicate) {
@@ -52,7 +55,16 @@ export function wrapPostAuthorizeMethod(
 
     wrapped = function (this: unknown, ...args: unknown[]): unknown {
       // Fail closed synchronously before executing the wrapped method.
-      getAuthAbility();
+      try {
+        getAuthAbility();
+      } catch (error) {
+        if (isAsync) {
+          return Promise.reject(
+            error instanceof Error ? error : new Error(String(error)),
+          );
+        }
+        throw error;
+      }
       const result = original.apply(this, args);
       if (isPromiseLike(result)) {
         return Promise.resolve(result).then((resolved) =>
@@ -75,17 +87,22 @@ export function wrapPostAuthorizeMethod(
       if (resolved === null || resolved === undefined) {
         return resolved;
       }
-      getAuthAbility().authorize(
-        action,
-        wrapPostAuthorizeSubject(subject, resolved),
-        field,
-      );
+      authorize(action, wrapPostAuthorizeSubject(subject, resolved), field);
       return resolved;
     };
 
     wrapped = function (this: unknown, ...args: unknown[]): unknown {
       // Fail closed synchronously before executing the wrapped method.
-      getAuthAbility();
+      try {
+        getAuthAbility();
+      } catch (error) {
+        if (isAsync) {
+          return Promise.reject(
+            error instanceof Error ? error : new Error(String(error)),
+          );
+        }
+        throw error;
+      }
       const result = original.apply(this, args);
       if (isPromiseLike(result)) {
         return Promise.resolve(result).then(checkEntity);

@@ -1,5 +1,10 @@
 import { EntityManager } from '@mikro-orm/core';
-import { AuthContext, authorize, type Workspace } from '@nest-boot/auth';
+import {
+  AuthContext,
+  authorize,
+  PreAuthorize,
+  type Workspace,
+} from '@nest-boot/auth';
 import { replaceFileReferences } from '@nest-boot/file';
 import {
   ConnectionManager,
@@ -35,13 +40,13 @@ export class CommentService {
     private readonly issueService: IssueService,
   ) {}
 
+  @PreAuthorize('read', Comment)
   async list(
     workspace: Workspace | null,
     issue: Issue,
     args: CommentConnectionArgs,
   ) {
     const { id } = requireWorkspace(workspace);
-    authorize('read', Comment);
     return await this.cm.find(
       CommentConnection,
       {
@@ -55,15 +60,15 @@ export class CommentService {
     );
   }
 
+  @PreAuthorize('read', Comment)
   async get(workspace: Workspace | null, id: string) {
     const current = requireWorkspace(workspace);
-    authorize('read', Comment);
     return await this.commentRepository.findOne({ id, workspace: current.id });
   }
 
+  @PreAuthorize('create', Comment)
   async create(workspace: Workspace | null, input: CreateCommentInput) {
     const current = requireWorkspace(workspace);
-    authorize('create', Comment);
     const actor = getAuditActor(this.authContext);
     if (!actor) {
       throw new ForbiddenException(
@@ -96,13 +101,13 @@ export class CommentService {
     );
   }
 
+  @PreAuthorize('update', Comment)
   async update(
     workspace: Workspace | null,
     id: string,
     input: UpdateCommentInput,
   ): Promise<Comment> {
     const current = requireWorkspace(workspace);
-    authorize('update', Comment);
     return await this.em.transactional(
       async (em) => {
         const comment = await this.findForWrite(current.id, id);
@@ -134,9 +139,9 @@ export class CommentService {
     );
   }
 
+  @PreAuthorize('delete', Comment)
   async delete(workspace: Workspace | null, id: string) {
     const current = requireWorkspace(workspace);
-    authorize('delete', Comment);
     return await this.em.transactional(async (em) => {
       const comment = await this.findForWrite(current.id, id);
       const memberId = this.authContext.member?.id;

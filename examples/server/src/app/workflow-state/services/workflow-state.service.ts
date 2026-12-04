@@ -1,5 +1,5 @@
 import { EntityManager, LockMode } from '@mikro-orm/core';
-import { authorize, Workspace } from '@nest-boot/auth';
+import { authorize, PreAuthorize, Workspace } from '@nest-boot/auth';
 import { generatePositions } from '@nest-boot/database';
 import {
   ConnectionManager,
@@ -33,13 +33,13 @@ export class WorkflowStateService {
     private readonly workflowStateRepository: WorkflowStateRepository,
   ) {}
 
+  @PreAuthorize('read', WorkflowState)
   async list(
     workspace: Workspace | null,
     args: WorkflowStateConnectionArgs,
     workspaceId = workspace?.id,
   ) {
     const { id } = requireWorkspace(workspace);
-    authorize('read', WorkflowState);
     return await this.cm.find(
       WorkflowStateConnection,
       {

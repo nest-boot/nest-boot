@@ -140,7 +140,7 @@ describe("PreAuthorize", () => {
     expect(executed).toHaveBeenCalledTimes(1);
   });
 
-  it("fails closed with ForbiddenException when called outside any auth context", () => {
+  it("fails closed with ForbiddenException when called outside any auth context", async () => {
     const executed = vi.fn();
 
     class SecureService {
@@ -148,6 +148,12 @@ describe("PreAuthorize", () => {
       shorthand(): string {
         executed();
         return "ok";
+      }
+
+      @PreAuthorize("read", "Order")
+      async asyncShorthand(): Promise<string> {
+        executed();
+        return await Promise.resolve("ok");
       }
 
       @PreAuthorize((ability) => ability.can("read", "Order"))
@@ -162,14 +168,15 @@ describe("PreAuthorize", () => {
       })
       async asyncPredicate(): Promise<string> {
         executed();
-        return "ok";
+        return await Promise.resolve("ok");
       }
     }
 
     const service = new SecureService();
     expect(() => service.shorthand()).toThrow(ForbiddenException);
     expect(() => service.syncPredicate()).toThrow(ForbiddenException);
-    expect(() => service.asyncPredicate()).toThrow(ForbiddenException);
+    await expect(service.asyncShorthand()).rejects.toThrow(ForbiddenException);
+    await expect(service.asyncPredicate()).rejects.toThrow(ForbiddenException);
     expect(executed).not.toHaveBeenCalled();
   });
 

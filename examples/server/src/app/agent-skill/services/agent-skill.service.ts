@@ -5,7 +5,13 @@ import {
   ref,
   UniqueConstraintViolationException,
 } from '@mikro-orm/core';
-import { AuthContext, authorize, can, type Workspace } from '@nest-boot/auth';
+import {
+  AuthContext,
+  authorize,
+  can,
+  PreAuthorize,
+  type Workspace,
+} from '@nest-boot/auth';
 import {
   ConnectionManager,
   OrderDirection,
@@ -36,13 +42,13 @@ export class AgentSkillService {
     private readonly authContext: AuthContext,
   ) {}
 
+  @PreAuthorize('read', AgentSkill)
   async list(
     workspace: Workspace | null,
     args: AgentSkillConnectionArgs,
     scope: ObjectQuery<AgentSkill> = {},
   ) {
     const { id: workspaceId } = requireWorkspace(workspace);
-    authorize('read', AgentSkill);
     return await this.cm.find<AgentSkill>(
       AgentSkillConnection,
       {
@@ -56,9 +62,9 @@ export class AgentSkillService {
     );
   }
 
+  @PreAuthorize('read', AgentSkill)
   async get(workspace: Workspace | null, id: string) {
     const { id: workspaceId } = requireWorkspace(workspace);
-    authorize('read', AgentSkill);
     return await this.agentSkillRepository.findOne({
       ...this.visibleIn(workspaceId),
       id,
@@ -88,9 +94,9 @@ export class AgentSkillService {
     return [...byName.values()];
   }
 
+  @PreAuthorize('create', AgentSkill)
   async create(workspace: Workspace | null, input: CreateAgentSkillInput) {
     const currentWorkspace = requireWorkspace(workspace);
-    authorize('create', AgentSkill);
     const { shared, ...fields } = input;
 
     return await this.save((em) => {
@@ -109,13 +115,13 @@ export class AgentSkillService {
     });
   }
 
+  @PreAuthorize('update', AgentSkill)
   async update(
     workspace: Workspace | null,
     id: string,
     input: UpdateAgentSkillInput,
   ) {
     const currentWorkspace = requireWorkspace(workspace);
-    authorize('update', AgentSkill);
     const { shared, ...fields } = input;
 
     return await this.save(async () => {
@@ -135,9 +141,9 @@ export class AgentSkillService {
     });
   }
 
+  @PreAuthorize('delete', AgentSkill)
   async delete(workspace: Workspace | null, id: string) {
     const currentWorkspace = requireWorkspace(workspace);
-    authorize('delete', AgentSkill);
     return await this.em.transactional(async (em) => {
       const skill = await this.findForWrite(currentWorkspace.id, id);
       if (!skill.member) {

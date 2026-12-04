@@ -12,6 +12,8 @@ import {
   AuthContext,
   authorize,
   getAuthAbility,
+  PostAuthorize,
+  PreAuthorize,
   Workspace,
 } from "@nest-boot/auth";
 import type { IdOrEntity } from "@nest-boot/database";
@@ -83,13 +85,13 @@ export class FileService {
     return this.fileStorageService.isTemporaryFile(keyOrUrl);
   }
 
+  @PreAuthorize("read", File)
   async listFiles(
     args: WorkspaceFileConnectionArgs,
     where: FilterQuery<File> = {},
     { owner, lockMode }: FileListOptions = {},
   ): Promise<ConnectionResult<File>> {
     const { used, ...connectionArgs } = args;
-    authorize("read", File);
     if (owner) {
       authorize("read", owner);
     }
@@ -132,17 +134,14 @@ export class FileService {
     return page;
   }
 
+  @PreAuthorize("read", File)
+  @PostAuthorize("read", File)
   async getFile(fileIdOrEntity: IdOrEntity<File>): Promise<File | null> {
     const where = this.fileWhere(fileIdOrEntity);
-    authorize("read", File);
-    const file = await this.authenticatedEm.findOne(File, where, {
+    return await this.authenticatedEm.findOne(File, where, {
       filters: { activeFile: false },
       refresh: true,
     });
-    if (file) {
-      authorize("read", file);
-    }
-    return file;
   }
 
   async signFileUrl(fileIdOrEntity: IdOrEntity<File>): Promise<string | null> {
@@ -173,12 +172,12 @@ export class FileService {
     input: CreateFileInput,
     options: { background?: boolean },
   ): Promise<File>;
+  @PreAuthorize("create", File)
   async importFile(
     input: CreateFileInput,
     options: { background?: boolean } = {},
   ) {
     const ability = getAuthAbility();
-    ability.authorize("create", File);
     const workspace = requireWorkspace(this.authContext.authWorkspace);
     const em = this.authenticatedEm;
 
@@ -217,11 +216,11 @@ export class FileService {
     );
   }
 
+  @PreAuthorize("update", File)
   async updateFile(
     fileIdOrEntity: IdOrEntity<File>,
     input: UpdateFileInput,
   ): Promise<File> {
-    authorize("update", File);
     return await this.authenticatedEm.transactional(
       async (em) => {
         const file = await this.lockFileForWrite(em, fileIdOrEntity, "update");
@@ -240,8 +239,8 @@ export class FileService {
     );
   }
 
+  @PreAuthorize("delete", File)
   async deleteFile(fileIdOrEntity: IdOrEntity<File>): Promise<string> {
-    authorize("delete", File);
     return await this.authenticatedEm.transactional(
       async (em) => {
         const file = await this.lockFileForWrite(em, fileIdOrEntity, "delete");

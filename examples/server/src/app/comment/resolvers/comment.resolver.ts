@@ -1,5 +1,4 @@
 import {
-  authorize,
   AuthWorkspace,
   can,
   PreAuthorize,
@@ -47,9 +46,9 @@ export class CommentResolver extends mixinAuditResolver() {
       : comment.body;
   }
 
+  @PreAuthorize('read', Issue)
   @ResolveField(() => Issue)
   async issue(@Parent() comment: Comment) {
-    authorize('read', Issue);
     return await comment.issue.loadOrFail({
       dataloader: true,
       populate: ['state', 'project'],

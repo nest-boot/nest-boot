@@ -9,6 +9,7 @@ import type { SqlEntityManager } from '@mikro-orm/sql';
 import {
   AuthContext,
   authorize,
+  PreAuthorize,
   type Workspace,
   WorkspaceMember,
   WorkspaceMemberStatus,
@@ -64,10 +65,12 @@ export class IssueService {
     private readonly workflowStateService: WorkflowStateService,
   ) {}
 
+  @PreAuthorize('read', Issue)
   async listIssues(workspace: Workspace | null, args: IssueConnectionArgs) {
     return await this.findIssuePage(this.issuesWhere(workspace, args), args);
   }
 
+  @PreAuthorize('read', Issue)
   async countIssues(workspace: Workspace | null, args: IssueCountArgs) {
     return await this.cm.count(IssueConnection, args, {
       where: this.issuesWhere(workspace, args),
@@ -79,7 +82,6 @@ export class IssueService {
     args: IssueCountArgs,
   ): FilterQuery<Issue> {
     const { id } = requireWorkspace(workspace);
-    authorize('read', Issue);
     return {
       $and: [
         { workspace: id },
@@ -89,6 +91,7 @@ export class IssueService {
     };
   }
 
+  @PreAuthorize('read', Issue)
   async listProjectIssues(
     workspace: Workspace | null,
     project: Project,
@@ -106,6 +109,7 @@ export class IssueService {
     );
   }
 
+  @PreAuthorize('read', Issue)
   async listStateIssues(
     workspace: Workspace | null,
     state: WorkflowState,
@@ -175,15 +179,15 @@ export class IssueService {
     });
   }
 
+  @PreAuthorize('read', Issue)
   async getIssue(workspace: Workspace | null, id: string) {
     const current = requireWorkspace(workspace);
-    authorize('read', Issue);
     return await this.findIssue(current.id, id);
   }
 
+  @PreAuthorize('create', Issue)
   async createIssue(workspace: Workspace | null, input: CreateIssueInput) {
     const { id } = requireWorkspace(workspace);
-    authorize('create', Issue);
     return await this.em.transactional(
       async (em) => {
         const {
@@ -244,13 +248,13 @@ export class IssueService {
     );
   }
 
+  @PreAuthorize('update', Issue)
   async updateIssue(
     workspace: Workspace | null,
     id: string,
     input: UpdateIssueInput,
   ) {
     const current = requireWorkspace(workspace);
-    authorize('update', Issue);
     return await retryOnDeadlock(() =>
       this.em.transactional(
         async (em) => {
@@ -328,13 +332,13 @@ export class IssueService {
     );
   }
 
+  @PreAuthorize('update', Issue)
   async moveIssue(
     workspace: Workspace | null,
     id: string,
     { beforeId, afterId }: MoveIssueInput,
   ) {
     const { id: workspaceId } = requireWorkspace(workspace);
-    authorize('update', Issue);
     const anchorId = beforeId ?? afterId;
     if (!anchorId || (beforeId != null && afterId != null) || anchorId === id) {
       throw new BadRequestException('Provide one other issue as a move anchor');
@@ -395,9 +399,9 @@ export class IssueService {
     });
   }
 
+  @PreAuthorize('update', Issue)
   async archiveIssue(workspace: Workspace | null, id: string) {
     const current = requireWorkspace(workspace);
-    authorize('update', Issue);
     return await this.em.transactional(async () => {
       const issue = await this.findIssue(
         current.id,
@@ -418,9 +422,9 @@ export class IssueService {
     });
   }
 
+  @PreAuthorize('update', Issue)
   async unarchiveIssue(workspace: Workspace | null, id: string) {
     const current = requireWorkspace(workspace);
-    authorize('update', Issue);
     return await this.em.transactional(async () => {
       const issue = await this.findIssue(
         current.id,
@@ -442,13 +446,13 @@ export class IssueService {
     });
   }
 
+  @PreAuthorize('delete', Issue)
   async deleteIssue(
     workspace: Workspace | null,
     id: string,
     permanentlyDelete: boolean,
   ) {
     const current = requireWorkspace(workspace);
-    authorize('delete', Issue);
     if (permanentlyDelete) {
       authorize('update', current);
     }

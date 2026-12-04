@@ -4,7 +4,7 @@ import {
   raw,
   UniqueConstraintViolationException,
 } from '@mikro-orm/core';
-import { AuthContext, authorize, type Workspace } from '@nest-boot/auth';
+import { AuthContext, PreAuthorize, type Workspace } from '@nest-boot/auth';
 import {
   ConnectionManager,
   OrderDirection,
@@ -41,13 +41,13 @@ export class IssueLabelService {
     private readonly issueService: IssueService,
   ) {}
 
+  @PreAuthorize('read', IssueLabel)
   async list(
     workspace: Workspace | null,
     args: IssueLabelConnectionArgs,
     issue?: Issue,
   ) {
     const { id } = requireWorkspace(workspace);
-    authorize('read', IssueLabel);
     const links = issue
       ? this.issueLabelAssignmentRepository
           .createQueryBuilder()
@@ -73,18 +73,18 @@ export class IssueLabelService {
     );
   }
 
+  @PreAuthorize('read', IssueLabel)
   async get(workspace: Workspace | null, id: string) {
     const current = requireWorkspace(workspace);
-    authorize('read', IssueLabel);
     return await this.issueLabelRepository.findOne({
       id,
       workspace: current.id,
     });
   }
 
+  @PreAuthorize('create', IssueLabel)
   async create(workspace: Workspace | null, input: CreateLabelInput) {
     const current = requireWorkspace(workspace);
-    authorize('create', IssueLabel);
     return await this.save((em) => {
       const actor = getAuditActor(this.authContext);
       const label = this.issueLabelRepository.create({
@@ -99,13 +99,13 @@ export class IssueLabelService {
     });
   }
 
+  @PreAuthorize('update', IssueLabel)
   async update(
     workspace: Workspace | null,
     id: string,
     input: UpdateLabelInput,
   ): Promise<IssueLabel> {
     const current = requireWorkspace(workspace);
-    authorize('update', IssueLabel);
     return await this.save(async () => {
       const label = await this.findForWrite(current.id, id);
       return this.issueLabelRepository.assign(
@@ -120,9 +120,9 @@ export class IssueLabelService {
     });
   }
 
+  @PreAuthorize('delete', IssueLabel)
   async delete(workspace: Workspace | null, id: string) {
     const current = requireWorkspace(workspace);
-    authorize('delete', IssueLabel);
     return await this.em.transactional(async (em) => {
       const label = await this.findForWrite(current.id, id);
       em.remove(label);
@@ -130,13 +130,13 @@ export class IssueLabelService {
     });
   }
 
+  @PreAuthorize('update', Issue)
+  @PreAuthorize('read', IssueLabel)
   async setIssueLabels(
     workspace: Workspace | null,
     input: SetIssueLabelsInput,
   ) {
     const current = requireWorkspace(workspace);
-    authorize('update', Issue);
-    authorize('read', IssueLabel);
     const ids = [...new Set(input.labelIds)];
 
     return await this.em.transactional(async (em) => {

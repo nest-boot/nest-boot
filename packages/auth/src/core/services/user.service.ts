@@ -29,6 +29,8 @@ import type { UserRoleOption } from "../../admin/objects/user-role-option.object
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
 import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
 import { MODULE_OPTIONS_TOKEN } from "../../auth.module-definition.js";
+import { PostAuthorize } from "../../common/decorators/post-authorize.decorator.js";
+import { PreAuthorize } from "../../common/decorators/pre-authorize.decorator.js";
 import { assertCanGrantPermissions } from "../../common/utils/assert-can-grant-permissions.util.js";
 import { authorize } from "../../common/utils/authorize.util.js";
 import { canGrantPermissions } from "../../common/utils/can-grant-permissions.util.js";
@@ -174,15 +176,12 @@ export class UserService {
    * @param userId - Identifier of the user that owns the resource.
    * @returns Matching user, or null if no user has that identifier.
    */
+  @PreAuthorize("read", User)
+  @PostAuthorize("read", User)
   async getUser(userId: string): Promise<User | null> {
-    authorize("read", User);
-    const user = await this.em.findOne(User, {
+    return await this.em.findOne(User, {
       id: userId,
     });
-    if (user) {
-      authorize("read", user);
-    }
-    return user;
   }
 
   /**
@@ -190,15 +189,12 @@ export class UserService {
    * @param email - Email address used to identify the user.
    * @returns Matching user, or null if no user has that email.
    */
+  @PreAuthorize("read", User)
+  @PostAuthorize("read", User)
   async getUserByEmail(email: string): Promise<User | null> {
-    authorize("read", User);
-    const user = await this.em.findOne(User, {
+    return await this.em.findOne(User, {
       email: email.trim().toLowerCase(),
     });
-    if (user) {
-      authorize("read", user);
-    }
-    return user;
   }
 
   /**
@@ -325,8 +321,8 @@ export class UserService {
    * Lists all configured roles with the current principal's grant availability.
    * @returns Role choices and whether each is within the caller's grant ceiling.
    */
+  @PreAuthorize("set-roles", User)
   listRoles(): UserRoleOption[] {
-    authorize("set-roles", User);
     return Object.keys(this.roles).map((role) => ({
       role,
       grantable: canGrantPermissions(
@@ -341,8 +337,8 @@ export class UserService {
    * Lists all configured permissions with the current principal's grant availability.
    * @returns Permission choices and whether each is within the caller's grant ceiling.
    */
+  @PreAuthorize("set-permissions", User)
   listPermissions(): UserPermissionOption[] {
-    authorize("set-permissions", User);
     return listAuthPermissions(this.permissions).map((permission) => ({
       permission,
       grantable: canGrantPermissions(this.options, "user", [permission]),
@@ -363,10 +359,10 @@ export class UserService {
    * @param args - Pagination, filtering, and ordering arguments.
    * @returns Paginated users matching the supplied query.
    */
+  @PreAuthorize("read", User)
   async getUserConnection(
     args: ConnectionArgsInterface<User>,
   ): Promise<ConnectionResult<User>> {
-    authorize("read", User);
     const manager = new ConnectionManager(this.em as SqlEntityManager);
     const connection = await manager.find<User>(UserConnection, args);
     for (const { node } of connection.edges) {

@@ -205,7 +205,7 @@ describe("PostAuthorize", () => {
     });
   });
 
-  it("fails closed synchronously before executing the method when called outside any auth context", () => {
+  it("fails closed synchronously before executing the method when called outside any auth context", async () => {
     const executed = vi.fn();
 
     class OrderService {
@@ -215,6 +215,12 @@ describe("PostAuthorize", () => {
         return null;
       }
 
+      @PostAuthorize("read", "Order")
+      async findNullAsync(): Promise<Order | null> {
+        executed();
+        return await Promise.resolve(null);
+      }
+
       @PostAuthorize((ability, result: Order | null) =>
         result ? ability.can("read", result) : true,
       )
@@ -222,11 +228,21 @@ describe("PostAuthorize", () => {
         executed();
         return null;
       }
+
+      @PostAuthorize((ability, result: Order | null) =>
+        result ? ability.can("read", result) : true,
+      )
+      async findCustomAsync(): Promise<Order | null> {
+        executed();
+        return await Promise.resolve(null);
+      }
     }
 
     const service = new OrderService();
     expect(() => service.findNull()).toThrow(ForbiddenException);
     expect(() => service.findCustom()).toThrow(ForbiddenException);
+    await expect(service.findNullAsync()).rejects.toThrow(ForbiddenException);
+    await expect(service.findCustomAsync()).rejects.toThrow(ForbiddenException);
     expect(executed).not.toHaveBeenCalled();
   });
 

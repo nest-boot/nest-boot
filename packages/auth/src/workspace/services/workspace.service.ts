@@ -26,6 +26,8 @@ import {
 import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
 import { MODULE_OPTIONS_TOKEN } from "../../auth.module-definition.js";
 import { urlIdentifierSchema } from "../../common/constants/url-identifier.constants.js";
+import { PostAuthorize } from "../../common/decorators/post-authorize.decorator.js";
+import { PreAuthorize } from "../../common/decorators/pre-authorize.decorator.js";
 import { authorize } from "../../common/utils/authorize.util.js";
 import { generateUrlIdentifier } from "../../common/utils/generate-url-identifier.util.js";
 import { getCountAuthorization } from "../../common/utils/get-count-authorization.util.js";
@@ -68,10 +70,10 @@ export class WorkspaceService {
    * @param args - Cursor pagination, ordering and filtering arguments.
    * @returns Page of workspaces authorized for platform access.
    */
+  @PreAuthorize("read-any", Workspace)
   async getPlatformWorkspaceConnection(
     args: ConnectionArgsInterface<Workspace>,
   ): Promise<ConnectionResult<Workspace>> {
-    authorize("read-any", Workspace);
     return await runAuthQuery(this.em, async (em) => {
       const page = await new ConnectionManager(em as SqlEntityManager).find(
         WorkspaceConnection,
@@ -108,15 +110,13 @@ export class WorkspaceService {
    * @param id - Identifier of the target record.
    * @returns Authorized workspace, or null when it is unavailable.
    */
+  @PreAuthorize("read-any", Workspace)
+  @PostAuthorize("read-any", Workspace)
   async getPlatformWorkspace(id: string): Promise<Workspace | null> {
-    authorize("read-any", Workspace);
-    return await runAuthQuery(this.em, async (em) => {
-      const workspace = await em.findOne(Workspace, { id });
-      if (workspace) {
-        authorize("read-any", workspace);
-      }
-      return workspace;
-    });
+    return await runAuthQuery(
+      this.em,
+      async (em) => await em.findOne(Workspace, { id }),
+    );
   }
 
   /**
@@ -125,11 +125,11 @@ export class WorkspaceService {
    * @param input - Requested metadata and permission changes.
    * @returns Persisted workspace after the platform-authorized change.
    */
+  @PreAuthorize("update-any", Workspace)
   async updatePlatformWorkspace(
     id: string,
     input: UpdateWorkspaceOptions,
   ): Promise<Workspace> {
-    authorize("update-any", Workspace);
     input = this.normalizeWorkspaceChanges(input);
     this.assertCurrentWorkspaceCanChange(id);
     const workspace = await runAuthQuery(this.em, (em) =>
@@ -182,8 +182,8 @@ export class WorkspaceService {
    * @param id - Identifier of the target record.
    * @returns Metadata of the deleted workspace.
    */
+  @PreAuthorize("delete-any", Workspace)
   async deletePlatformWorkspace(id: string): Promise<Workspace> {
-    authorize("delete-any", Workspace);
     this.assertCurrentWorkspaceCanChange(id);
     const workspace = await runAuthQuery(this.em, (em) =>
       em.transactional(

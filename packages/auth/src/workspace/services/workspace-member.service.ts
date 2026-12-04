@@ -27,6 +27,7 @@ import {
 
 import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
 import { MODULE_OPTIONS_TOKEN } from "../../auth.module-definition.js";
+import { PreAuthorize } from "../../common/decorators/pre-authorize.decorator.js";
 import { assertCanGrantPermissions } from "../../common/utils/assert-can-grant-permissions.util.js";
 import { authorize } from "../../common/utils/authorize.util.js";
 import { can } from "../../common/utils/can.util.js";
@@ -665,12 +666,15 @@ export class WorkspaceMemberService {
    * Lists all roles with grant availability; mutations still authorize their targets.
    * @returns Role choices and whether each is within the caller's grant ceiling.
    */
+  @PreAuthorize(
+    (ability) =>
+      ability.can("read", WorkspaceMember) ||
+      ability.can("write", WorkspaceInvitation) ||
+      ability.can("set-roles", WorkspaceMember),
+  )
   listRoles(): WorkspaceRoleOption[] {
     const canAssign =
       can("write", WorkspaceInvitation) || can("set-roles", WorkspaceMember);
-    if (!canAssign) {
-      authorize("read", WorkspaceMember);
-    }
     return Object.keys(this.roles).map((role) => ({
       role,
       grantable:
@@ -687,11 +691,13 @@ export class WorkspaceMemberService {
    * Lists all direct-permission options without authorizing a particular member.
    * @returns Permission choices and whether each is within the caller's grant ceiling.
    */
+  @PreAuthorize(
+    (ability) =>
+      ability.can("read", WorkspaceMember) ||
+      ability.can("set-permissions", WorkspaceMember),
+  )
   listPermissions(): WorkspacePermissionOption[] {
     const canAssign = can("set-permissions", WorkspaceMember);
-    if (!canAssign) {
-      authorize("read", WorkspaceMember);
-    }
     return listAuthPermissions(this.permissions).map((permission) => ({
       permission,
       grantable:
