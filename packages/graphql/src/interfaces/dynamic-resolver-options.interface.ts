@@ -2,7 +2,7 @@
 export interface DynamicResolverOptions {
   /**
    * Class decorators applied to the generated resolver subclass,
-   * including metadata decorators (`Public()`, `Can()`, `SkipThrottle()`) and
+   * including authorization/metadata decorators (`Public()`, `PreAuthorize()`, `SkipThrottle()`) and
    * Nest enhancers (`UseGuards()`, `UseInterceptors()`, `UsePipes()`, `UseFilters()`).
    *
    * Each decorator must mutate metadata on the provided `target` constructor in place and

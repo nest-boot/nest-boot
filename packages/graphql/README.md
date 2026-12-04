@@ -4,7 +4,7 @@ Apollo-backed `GraphQLModule`, field complexity defaults, standard GraphQL error
 
 ## Dynamic Resolvers
 
-Use `withDynamicResolver` (or the lower-level `createDynamicResolver`) when a GraphQL extension module configures class `decorators` (including `@Public()`, `@Can()`, `@SkipThrottle()`, `@UseGuards()`, `@UseInterceptors()`, `@UsePipes()`, and `@UseFilters()`) dynamically via synchronous or asynchronous module options:
+Use `withDynamicResolver` (or the lower-level `createDynamicResolver`) when a GraphQL extension module configures class `decorators` (including `@Public()`, `@PreAuthorize()`, `@SkipThrottle()`, `@UseGuards()`, `@UseInterceptors()`, `@UsePipes()`, and `@UseFilters()`) dynamically via synchronous or asynchronous module options:
 
 ```ts
 import { withDynamicResolver } from "@nest-boot/graphql";

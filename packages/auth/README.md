@@ -600,7 +600,7 @@ promises are rejected. The builder is trusted application policy: unconditional
 `can("manage", "all")` grants exactly that access, and extensions can override
 built-in grants. Custom rules must inspect effective `permissions` and declare
 resource conditions to honor credential limits and workspace boundaries.
-`@Can()`, `can()`, `authorize()`, and serialized frontend rules consume this same
+`@PreAuthorize()`, `@PostAuthorize()`, `can()`, `authorize()`, and serialized frontend rules consume this same
 unified ability. The framework still applies the current member's status-field
 restriction after the callback.
 
@@ -618,20 +618,13 @@ mutable, so do not retain or mutate the builder after configuration.
 Use native `AbilityBuilder<AuthAbility>` in place of the removed `AbilityRules` type.
 This is a breaking configuration change; the old binding signature is removed.
 
-`@Can` accepts either a static `SubjectType` (entity class or subject name) or a
-`CanSubjectCallback`: use `@Can("read", User)` (or `@Can("read", "Task")`) for
-static type checks and `@Can("update", (self: PostResolver, id: string) =>
-self.postService.findOneOrFail({ id }))` for record checks. Lazy callbacks such
-as `@Can("read", () => User)` remain supported and run once per requirement
-during the request (and may return a promise). Both `CanSubject` and
-`CanSubjectCallback` are exported. The synchronous configuration requirement
-above applies to `buildAbility`, not to `@Can`.
+`@PreAuthorize` and `@PostAuthorize` replace `@Can` for declarative method-level authorization across Services, REST Controllers, and GraphQL Resolvers (while class-level `@PreAuthorize` also supports NestJS controllers/resolvers and Mastra primitive discovery). Use `@PreAuthorize("read", User)` (or `@PreAuthorize("read", "Task", "field")`) for synchronous shorthand checks, `@PreAuthorize((ability, id: string) => ...)` for custom pre-execution predicates, `@PostAuthorize("read", Order)` for post-execution entity checks with `null`/`undefined` passthrough, and `runWithAbility(ability, fn)` to bind an explicit `AuthAbility` into `RequestContext` for background jobs or tests. The synchronous configuration requirement above applies to `buildAbility`, not to async authorization predicates.
 
 The exported `can()` and `authorize()` functions read the current request's
 `AuthAbility` on every call. Identity and workspace changes take effect on the
 next check. `getAuthAbility()` returns that concrete instance when you need rules
 or the full CASL API; retrieve it again after identity changes and do not cache it
-across requests. Missing request context, identity, or prepared ability throws
+across requests. Missing request context or prepared ability throws
 `ForbiddenException`. With a valid ability, `can()` returns a boolean and
 `authorize()` throws when permission is denied.
 

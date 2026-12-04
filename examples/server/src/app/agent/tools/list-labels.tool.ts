@@ -1,4 +1,4 @@
-import { Can } from '@nest-boot/auth';
+import { PreAuthorize } from '@nest-boot/auth';
 import { BaseTool } from '@nest-boot/mastra';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
@@ -16,7 +16,7 @@ const inputSchema = toolPaginationSchema.extend({
   issueId: uuidIdSchema.optional(),
 });
 
-@Can('read', IssueLabel)
+@PreAuthorize('read', IssueLabel)
 @Injectable()
 export class ListLabelsTool extends BaseTool({
   description:

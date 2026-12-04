@@ -1,14 +1,14 @@
-import { getAuthAbility } from "@nest-boot/auth";
+import { type AuthAbility, getAuthAbility } from "@nest-boot/auth";
 
 import { SOURCE_PRIMITIVE } from "../constants/agent-discovery.constants.js";
 import type { DiscoveryWrappedPrimitive } from "../interfaces/discovery-wrapped-primitive.interface.js";
-import { evaluateCanRequirementsFrom } from "./evaluate-can-requirements-from.util.js";
-import { getCanRequirements } from "./get-can-requirements.util.js";
+import { evaluatePreAuthorizeRequirementsFrom } from "./evaluate-pre-authorize-requirements-from.util.js";
+import { getPreAuthorizeRequirements } from "./get-pre-authorize-requirements.util.js";
 import { isPermissionDenialError } from "./is-permission-denial-error.util.js";
 
 /**
- * Evaluates `@Can(...)` discovery eligibility synchronously when possible, returning a
- * `Promise<boolean>` only when a dynamic `@Can` callback is asynchronous.
+ * Evaluates `@PreAuthorize(...)` discovery eligibility synchronously when possible, returning a
+ * `Promise<boolean>` only when a dynamic `@PreAuthorize` predicate is asynchronous.
  * @param target - Candidate tool, sub-agent, or workflow
  * @param options - Discovery call options (e.g. `{ requestContext }`)
  * @returns `boolean` or `Promise<boolean>`
@@ -23,14 +23,15 @@ export function evaluateMastraPrimitiveDiscovery(
 
   const effectiveTarget =
     (target as DiscoveryWrappedPrimitive)[SOURCE_PRIMITIVE] ?? target;
-  const requirements = getCanRequirements(effectiveTarget);
+  const requirements = getPreAuthorizeRequirements(effectiveTarget);
   if (requirements.length === 0) {
     return true;
   }
 
+  let ability: AuthAbility;
   try {
-    // Require a prepared authenticated ability before invoking any subject callback.
-    getAuthAbility();
+    // Require a prepared authenticated ability before invoking any predicate.
+    ability = getAuthAbility();
   } catch (error) {
     if (isPermissionDenialError(error)) {
       return false;
@@ -38,5 +39,11 @@ export function evaluateMastraPrimitiveDiscovery(
     throw error;
   }
 
-  return evaluateCanRequirementsFrom(effectiveTarget, requirements, 0, options);
+  return evaluatePreAuthorizeRequirementsFrom(
+    effectiveTarget,
+    ability,
+    requirements,
+    0,
+    options,
+  );
 }

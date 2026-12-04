@@ -4,7 +4,7 @@ import { populateAuthorizedRecord } from "./populate-authorized-record.util.js";
 
 /**
  * Filters a record of Mastra primitives (`tools`, `agents`, or `workflows`) to only
- * entries permitted by `@Can(...)` in the current `RequestContext`, returning a
+ * entries permitted by `@PreAuthorize(...)` in the current `RequestContext`, returning a
  * null-prototype dictionary synchronously when all checks are synchronous (preserving
  * `Agent.listAgents()` synchronous callers) or a `Promise` when any check is async.
  * @template TRecord - Record type returned by `listTools`, `listAgents`, or `listWorkflows`

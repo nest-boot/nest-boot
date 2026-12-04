@@ -1,6 +1,6 @@
 # @nest-boot/mastra
 
-NestJS-native [Mastra](https://mastra.ai/) integration for Nest Boot with dependency-injected `BaseAgent`, `BaseTool`, `BaseStep`, and `BaseWorkflow` base classes, automatic provider discovery, `@Can`-based agent capability filtering, embedded Mastra Studio, `@nest-boot/auth` route protection, and environment-driven PostgreSQL / ClickHouse storage.
+NestJS-native [Mastra](https://mastra.ai/) integration for Nest Boot with dependency-injected `BaseAgent`, `BaseTool`, `BaseStep`, and `BaseWorkflow` base classes, automatic provider discovery, `@PreAuthorize`-based agent capability filtering, embedded Mastra Studio, `@nest-boot/auth` route protection, and environment-driven PostgreSQL / ClickHouse storage.
 
 ## Installation
 
@@ -42,19 +42,19 @@ buildAbility: ({ builder, permissions }) => {
 
 ## Base Classes
 
-- `BaseAgent` — injectable Mastra `Agent` subclass with automatic kebab-case `id` derivation and `@Can`-based discovery filtering across `listTools()`, `listAgents()`, and `listWorkflows()`.
+- `BaseAgent` — injectable Mastra `Agent` subclass with automatic kebab-case `id` derivation and `@PreAuthorize`-based discovery filtering across `listTools()`, `listAgents()`, and `listWorkflows()`.
 - `BaseTool(definition)` — injectable Mastra `Tool` class factory preserving native input/output validation and `super(options)` runtime configuration.
 - `BaseStep(schemas)` — injectable workflow `Step` class factory with full static schema typing.
 - `BaseWorkflow(schemas)` — injectable Mastra `Workflow` class factory with lifecycle hooks (`onStart`, `onFinish`, `onError`) and NestJS DI-safe `commit()`.
 
-## Agent Discovery Authorization (`@Can`)
+## Agent Discovery Authorization (`@PreAuthorize`)
 
 Singleton `BaseTool`, `BaseAgent`, and `BaseWorkflow` providers are automatically discovered by `MastraManager` and registered in `Mastra`.
 
-To prevent an `Agent` from discovering and invoking unauthorized tools, sub-agents, or workflows on behalf of the current caller, decorate the `BaseTool`, `BaseAgent`, or `BaseWorkflow` class with `@Can(...)` from `@nest-boot/auth`:
+To prevent an `Agent` from discovering and invoking unauthorized tools, sub-agents, or workflows on behalf of the current caller, decorate the `BaseTool`, `BaseAgent`, or `BaseWorkflow` class with `@PreAuthorize(...)` from `@nest-boot/auth`:
 
-- **Unrestricted by default**: Tools, sub-agents, and workflows without `@Can(...)` remain visible to any agent that configures them (including anonymous chat endpoints and background `@Cron` / `@Processor` jobs), and direct programmatic calls inside NestJS services are never blocked.
-- **Filtered at agent discovery**: When an agent resolves `listTools()`, `listAgents()`, or `listWorkflows()` (used across `generate()`, `stream()`, and `network()`), any entry whose `@Can(...)` check fails against the current `RequestContext` ability is omitted before schemas or execution dispatch tables are built.
+- **Unrestricted by default**: Tools, sub-agents, and workflows without `@PreAuthorize(...)` remain visible to any agent that configures them (including anonymous chat endpoints and background `@Cron` / `@Processor` jobs), and direct programmatic calls inside NestJS services are never blocked.
+- **Filtered at agent discovery**: When an agent resolves `listTools()`, `listAgents()`, or `listWorkflows()` (used across `generate()`, `stream()`, and `network()`), any entry whose `@PreAuthorize(...)` check fails against the current `RequestContext` ability is omitted before schemas or execution dispatch tables are built.
 
 ## Environment Variables
 
@@ -66,5 +66,5 @@ To prevent an `Agent` from discovering and invoking unauthorized tools, sub-agen
 
 ## Routes
 
-- **Mastra HTTP API**: `/api/mastra/*` (mounted via dynamic controller; protected by `@Can("manage", Mastra)` by default and customizable via `server.decorators`).
+- **Mastra HTTP API**: `/api/mastra/*` (mounted via dynamic controller; protected by `@PreAuthorize("manage", Mastra)` by default and customizable via `server.decorators`).
 - **Mastra Studio**: `/api/mastra/studio` (served via Express middleware; static shell is unauthenticated while API calls go through `server.decorators`).

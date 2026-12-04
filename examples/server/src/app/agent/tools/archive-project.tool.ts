@@ -1,4 +1,4 @@
-import { Can } from '@nest-boot/auth';
+import { PreAuthorize } from '@nest-boot/auth';
 import { BaseTool } from '@nest-boot/mastra';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
@@ -16,7 +16,7 @@ const resultSchema = z.object({
   archivedAt: z.iso.datetime().nullable(),
 });
 
-@Can('update', Project)
+@PreAuthorize('update', Project)
 @Injectable()
 export class ArchiveProjectTool extends BaseTool({
   description: 'Archive a workspace project without deleting it.',

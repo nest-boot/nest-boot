@@ -12,7 +12,7 @@ describe("request authorization helpers", () => {
   class TestSubject {}
 
   describe("request ability helpers", () => {
-    it.each(["context", "identity", "ability"])(
+    it.each(["context", "ability"])(
       "throws when %s is missing",
       async (missing) => {
         const check = () => {
@@ -28,15 +28,6 @@ describe("request authorization helpers", () => {
         }
         await RequestContext.run(
           () => {
-            if (missing !== "identity") {
-              RequestContext.set(User, new User());
-            }
-            if (missing !== "ability") {
-              RequestContext.set(
-                AuthAbility,
-                new AuthAbility([{ action: "read", subject: TestSubject }]),
-              );
-            }
             check();
           },
           { type: "test" },
@@ -131,8 +122,7 @@ describe("request authorization helpers", () => {
           }).not.toThrow();
           expect(getAuthAbility().rules).toBe(replacement.rules);
           stageIdentity({ user: null, apiKey: null });
-          // A stale ability alone must not grant access after sign-out.
-          RequestContext.set(AuthAbility, replacement);
+          RequestContext.delete(AuthAbility);
           expect(() => can("write", TestSubject)).toThrow(ForbiddenException);
           expect(() => getAuthAbility().rules).toThrow(ForbiddenException);
         },

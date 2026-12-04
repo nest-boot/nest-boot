@@ -1,4 +1,4 @@
-import { Can } from '@nest-boot/auth';
+import { PreAuthorize } from '@nest-boot/auth';
 import { File, FileService } from '@nest-boot/file';
 import { BaseTool } from '@nest-boot/mastra';
 import { Injectable } from '@nestjs/common';
@@ -10,7 +10,7 @@ import { fileToolResultSchema } from '../schemas/file-tool-result.schema.js';
 
 const inputSchema = z.strictObject({ id: uuidIdSchema });
 
-@Can('read', File)
+@PreAuthorize('read', File)
 @Injectable()
 export class GetFileTool extends BaseTool({
   description: 'Get a file by ID in the current workspace.',

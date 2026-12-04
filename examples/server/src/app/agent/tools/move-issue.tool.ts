@@ -1,4 +1,4 @@
-import { Can } from '@nest-boot/auth';
+import { PreAuthorize } from '@nest-boot/auth';
 import { BaseTool } from '@nest-boot/mastra';
 import { toZodSchema } from '@nest-boot/validator';
 import { Injectable } from '@nestjs/common';
@@ -19,7 +19,7 @@ const inputSchema = z.strictObject({
   input: toZodSchema(MoveIssueInput).strict(),
 });
 
-@Can('update', Issue)
+@PreAuthorize('update', Issue)
 @Injectable()
 export class MoveIssueTool extends BaseTool({
   description:

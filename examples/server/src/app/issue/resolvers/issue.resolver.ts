@@ -1,8 +1,8 @@
 import {
   AuthWorkspace,
   AuthWorkspaceMember,
-  Can,
   can,
+  PreAuthorize,
   type Workspace,
   WorkspaceMember,
 } from '@nest-boot/auth';
@@ -85,7 +85,7 @@ export class IssueResolver extends mixinTrashResolver(
     return issue.project?.getEntity() ?? null;
   }
 
-  @Can('read', Issue)
+  @PreAuthorize('read', Issue)
   @Query(() => IssueConnection)
   async issues(
     @AuthWorkspace() workspace: Workspace | null,
@@ -94,7 +94,7 @@ export class IssueResolver extends mixinTrashResolver(
     return await this.issueService.listIssues(workspace, args);
   }
 
-  @Can('read', Issue)
+  @PreAuthorize('read', Issue)
   @Query(() => Count)
   async issuesCount(
     @AuthWorkspace() workspace: Workspace | null,
@@ -103,7 +103,7 @@ export class IssueResolver extends mixinTrashResolver(
     return await this.issueService.countIssues(workspace, args);
   }
 
-  @Can('read', Issue)
+  @PreAuthorize('read', Issue)
   @Query(() => Issue)
   async issue(
     @AuthWorkspace() workspace: Workspace | null,
@@ -112,7 +112,7 @@ export class IssueResolver extends mixinTrashResolver(
     return await this.issueService.getIssue(workspace, id);
   }
 
-  @Can('create', Issue)
+  @PreAuthorize('create', Issue)
   @Mutation(() => Issue)
   async createIssue(
     @AuthWorkspace() workspace: Workspace | null,
@@ -121,7 +121,7 @@ export class IssueResolver extends mixinTrashResolver(
     return await this.issueService.createIssue(workspace, input);
   }
 
-  @Can('update', Issue)
+  @PreAuthorize('update', Issue)
   @Mutation(() => Issue)
   async updateIssue(
     @AuthWorkspace() workspace: Workspace | null,
@@ -131,7 +131,7 @@ export class IssueResolver extends mixinTrashResolver(
     return await this.issueService.updateIssue(workspace, id, input);
   }
 
-  @Can('update', Issue)
+  @PreAuthorize('update', Issue)
   @Mutation(() => Issue)
   async moveIssue(
     @AuthWorkspace() workspace: Workspace | null,
@@ -141,7 +141,7 @@ export class IssueResolver extends mixinTrashResolver(
     return await this.issueService.moveIssue(workspace, id, input);
   }
 
-  @Can('update', Issue)
+  @PreAuthorize('update', Issue)
   @Mutation(() => Issue)
   async archiveIssue(
     @AuthWorkspace() workspace: Workspace | null,
@@ -150,7 +150,7 @@ export class IssueResolver extends mixinTrashResolver(
     return await this.issueService.archiveIssue(workspace, id);
   }
 
-  @Can('update', Issue)
+  @PreAuthorize('update', Issue)
   @Mutation(() => Issue)
   async unarchiveIssue(
     @AuthWorkspace() workspace: Workspace | null,
@@ -159,7 +159,7 @@ export class IssueResolver extends mixinTrashResolver(
     return await this.issueService.unarchiveIssue(workspace, id);
   }
 
-  @Can('delete', Issue)
+  @PreAuthorize('delete', Issue)
   @Mutation(() => ID)
   async deleteIssue(
     @AuthWorkspace() workspace: Workspace | null,

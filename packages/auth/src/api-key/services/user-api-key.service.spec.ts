@@ -396,13 +396,14 @@ describe("API-key management", () => {
               expect(changed.lastUsedAt).toBeInstanceOf(Date);
               expect(key.lastUsedAt).toEqual(new Date(0));
             }
-            expect(
-              RequestContext.get(AuthAbility)?.can("update", Workspace),
-            ).toBe(false);
             if (operation === "permissions") {
+              expect(
+                RequestContext.get(AuthAbility)?.can("update", Workspace),
+              ).toBe(false);
               expect(RequestContext.get(ApiKey)).toMatchObject(changed);
               expect(em.setSessionContext).not.toHaveBeenCalled();
             } else {
+              expect(RequestContext.get(AuthAbility)).toBeUndefined();
               expect(RequestContext.get(ApiKey)).toBeUndefined();
               expect(RequestContext.get(User)).toBeUndefined();
               expect(RequestContext.get(WorkspaceMember)).toBeUndefined();

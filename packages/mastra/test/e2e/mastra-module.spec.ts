@@ -10,7 +10,7 @@ import {
 import { MastraService } from "@mastra/nestjs";
 import { MastraStorageExporter, Observability } from "@mastra/observability";
 import { ObservabilityPG, PostgresStore } from "@mastra/pg";
-import { CAN_METADATA } from "@nest-boot/auth";
+import { PRE_AUTHORIZE_METADATA } from "@nest-boot/auth";
 import { Injectable, Module, Scope } from "@nestjs/common";
 import { ModulesContainer } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
@@ -305,11 +305,13 @@ describe("MastraModule provider discovery & storage (e2e)", () => {
         .flatMap((mod) => [...mod.controllers.values()])
         .find((wrapper) => wrapper.instance instanceof MastraController);
       expect(controllerWrapper?.metatype).toBeDefined();
-      const canMetadata = Reflect.getMetadata(
-        CAN_METADATA,
+      const preAuthorizeMetadata = Reflect.getMetadata(
+        PRE_AUTHORIZE_METADATA,
         controllerWrapper?.metatype as object,
       ) as { action: string; subject: unknown }[];
-      expect(canMetadata).toEqual([{ action: "manage", subject: Mastra }]);
+      expect(preAuthorizeMetadata).toEqual([
+        { action: "manage", subject: Mastra },
+      ]);
 
       const mastra = syncModuleRef.get(Mastra);
       expect(mastra.getAgent("preconfigured-agent")).toBe(preconfiguredAgent);

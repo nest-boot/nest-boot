@@ -8,10 +8,13 @@ import { WorkspaceApiKeyService } from "./api-key/services/workspace-api-key.ser
 import { AuthModule } from "./auth.module.js";
 import { AuthCoreModule } from "./auth-core.module.js";
 import { AuthAbility } from "./common/auth.ability.js";
-import { Can } from "./common/decorators/can.decorator.js";
+import { PRE_AUTHORIZE_METADATA } from "./common/constants/pre-authorize.constants.js";
+import { PostAuthorize } from "./common/decorators/post-authorize.decorator.js";
+import { PreAuthorize } from "./common/decorators/pre-authorize.decorator.js";
 import { authorize } from "./common/utils/authorize.util.js";
 import { can } from "./common/utils/can.util.js";
 import { getAuthAbility } from "./common/utils/get-auth-ability.util.js";
+import { runWithAbility } from "./common/utils/run-with-ability.util.js";
 import { AuthGuard } from "./core/auth.guard.js";
 import { AuthMiddleware } from "./core/auth.middleware.js";
 import { Account } from "./core/entities/account.entity.js";
@@ -268,7 +271,11 @@ describe("public API", () => {
     expect(publicApi.AuthMiddleware).toBe(AuthMiddleware);
     expect(publicApi.AuthModule).toBe(AuthModule);
     expect(publicApi.AuthService).toBe(AuthService);
-    expect(publicApi.Can).toBe(Can);
+    expect(publicApi.PRE_AUTHORIZE_METADATA).toBe(PRE_AUTHORIZE_METADATA);
+    expect(publicApi.PreAuthorize).toBe(PreAuthorize);
+    expect(publicApi.PostAuthorize).toBe(PostAuthorize);
+    expect(publicApi.runWithAbility).toBe(runWithAbility);
+    expect(publicApi).not.toHaveProperty("Can");
     expect(publicApi.AuthApiKey).toBe(AuthApiKey);
     expect(publicApi.SelectedWorkspace).toBe(SelectedWorkspace);
     expect(publicApi.AuthWorkspaceMember).toBe(AuthWorkspaceMember);

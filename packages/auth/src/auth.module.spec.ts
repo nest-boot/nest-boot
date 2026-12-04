@@ -23,7 +23,7 @@ import { WorkspaceApiKeyService } from "./api-key/services/workspace-api-key.ser
 import { AuthModule } from "./auth.module.js";
 import { MODULE_OPTIONS_TOKEN } from "./auth.module-definition.js";
 import { AuthCoreModule } from "./auth-core.module.js";
-import { CAN_METADATA } from "./common/constants/permission.constants.js";
+import { PRE_AUTHORIZE_METADATA } from "./common/constants/pre-authorize.constants.js";
 import { AuthGuard } from "./core/auth.guard.js";
 import { AuthMiddleware } from "./core/auth.middleware.js";
 import { AuthContext } from "./core/auth-context.js";
@@ -2010,7 +2010,9 @@ describe("GraphQL registration metadata", () => {
           if (typeof method !== "function") {
             continue;
           }
-          expect(Reflect.getMetadata(CAN_METADATA, method)).toBeUndefined();
+          expect(
+            Reflect.getMetadata(PRE_AUTHORIZE_METADATA, method),
+          ).toBeUndefined();
         }
       }
     });

@@ -340,9 +340,7 @@ describe("AuthMiddleware", () => {
             expect(
               RequestContext.get<Workspace | null>(SELECTED_WORKSPACE),
             ).toBeInstanceOf(WorkspaceEntity);
-            expect(RequestContext.get(AuthAbility)?.can("manage", "all")).toBe(
-              false,
-            );
+            expect(RequestContext.get(AuthAbility)).toBeUndefined();
             expect(em.setSessionContext).toHaveBeenCalledWith({
               role: "anonymous",
               variables: {
@@ -406,7 +404,7 @@ describe("AuthMiddleware", () => {
         ).rejects.toThrow("Invalid rules");
         expect(RequestContext.get(BaseUser)).toBeUndefined();
         expect(RequestContext.get(BaseSession)).toBeUndefined();
-        expect(RequestContext.get(AuthAbility)?.rules).toEqual([]);
+        expect(RequestContext.get(AuthAbility)).toBeUndefined();
         expect(em.setSessionContext).toHaveBeenLastCalledWith({
           role: "anonymous",
           variables: {
@@ -485,12 +483,7 @@ describe("AuthMiddleware", () => {
           expect(RequestContext.get(token)).toBeUndefined();
         }
         expect(RequestContext.get(ApiKeyRecord)).toBeUndefined();
-        expect(RequestContext.get(AuthAbility)?.can("read", UserEntity)).toBe(
-          false,
-        );
-        expect(
-          RequestContext.get(AuthAbility)?.can("delete", WorkspaceEntity),
-        ).toBe(false);
+        expect(RequestContext.get(AuthAbility)).toBeUndefined();
         expect(em.setSessionContext).toHaveBeenCalledExactlyOnceWith({
           role: "anonymous",
           variables: {

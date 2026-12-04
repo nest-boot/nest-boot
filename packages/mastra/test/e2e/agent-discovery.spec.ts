@@ -1,7 +1,13 @@
 import { Agent as MastraAgent } from "@mastra/core/agent";
 import { RequestContext as MastraRequestContext } from "@mastra/core/request-context";
 import { createTool } from "@mastra/core/tools";
-import { AuthContext, AuthModule, Can, Session, User } from "@nest-boot/auth";
+import {
+  AuthContext,
+  AuthModule,
+  PreAuthorize,
+  Session,
+  User,
+} from "@nest-boot/auth";
 import {
   type CallHandler,
   type DynamicModule,
@@ -183,7 +189,7 @@ const ORIGINAL_ENV = {
   MASTRA_CLICKHOUSE_URL: process.env.MASTRA_CLICKHOUSE_URL,
 };
 
-describe("Agent @Can discovery filtering (e2e)", () => {
+describe("Agent @PreAuthorize discovery filtering (e2e)", () => {
   beforeEach(() => {
     delete process.env.DATABASE_URL;
     delete process.env.MASTRA_DATABASE_URL;
@@ -200,7 +206,7 @@ describe("Agent @Can discovery filtering (e2e)", () => {
     }
   });
 
-  it("filters @Can-protected tools, toolsets, clientTools, sub-agents, and workflows while keeping unannotated primitives and direct NestJS calls unrestricted", async () => {
+  it("filters @PreAuthorize-protected tools, toolsets, clientTools, sub-agents, and workflows while keeping unannotated primitives and direct NestJS calls unrestricted", async () => {
     const recordedSupervisorTools: string[][] = [];
     const recordedSubAgentTools: string[][] = [];
     const dynamicCallbackSpy = vi.fn();
@@ -229,8 +235,8 @@ describe("Agent @Can discovery filtering (e2e)", () => {
       }
     }
 
-    @Can("read", Article)
-    @Can("update", Article)
+    @PreAuthorize("read", Article)
+    @PreAuthorize("update", Article)
     @Injectable()
     class PublishArticleTool extends BaseTool({
       description: "Requires both article:read and article:update",
@@ -242,19 +248,18 @@ describe("Agent @Can discovery filtering (e2e)", () => {
       }
     }
 
-    @Can(
-      "read",
-      (
-        self: TenantScopedArticleTool,
-        options?: { requestContext?: MastraRequestContext },
-      ) => {
-        const tenant = String(
-          options?.requestContext?.get("tenant") ?? "other",
-        );
-        dynamicCallbackSpy(tenant);
-        return self.tenantDirectoryService.resolveArticle(tenant);
-      },
-    )
+    @PreAuthorize(function (
+      this: TenantScopedArticleTool,
+      ability,
+      options?: { requestContext?: MastraRequestContext },
+    ) {
+      const tenant = String(options?.requestContext?.get("tenant") ?? "other");
+      dynamicCallbackSpy(tenant);
+      return ability.can(
+        "read",
+        this.tenantDirectoryService.resolveArticle(tenant),
+      );
+    })
     @Injectable()
     class TenantScopedArticleTool extends BaseTool({
       description: "Reads tenant-scoped articles",
@@ -280,7 +285,7 @@ describe("Agent @Can discovery filtering (e2e)", () => {
       }
     }
 
-    @Can("manage", BillingLedger)
+    @PreAuthorize("manage", BillingLedger)
     @Injectable()
     class BillingSpecialistAgent extends BaseAgent {
       constructor(
@@ -320,7 +325,7 @@ describe("Agent @Can discovery filtering (e2e)", () => {
       }
     }
 
-    @Can("create", RefundOrder)
+    @PreAuthorize("create", RefundOrder)
     @Injectable()
     class RefundWorkflow extends BaseWorkflow({
       inputSchema: z.object({ amount: z.number() }),
@@ -434,7 +439,7 @@ describe("Agent @Can discovery filtering (e2e)", () => {
       );
       expect(() => JSON.stringify({ ...publicEchoTool })).not.toThrow();
 
-      // Outside RequestContext: unannotated visible, @Can hidden, direct programmatic calls succeed
+      // Outside RequestContext: unannotated visible, @PreAuthorize hidden, direct programmatic calls succeed
       const syncAgents = supervisor.listAgents();
       expect(syncAgents).not.toBeInstanceOf(Promise);
       expect(Object.keys(syncAgents)).toEqual(["generalHelper"]);

@@ -1,4 +1,4 @@
-import { AuthWorkspace, Can, type Workspace } from '@nest-boot/auth';
+import { AuthWorkspace, PreAuthorize, type Workspace } from '@nest-boot/auth';
 import { Args, ID, Mutation, Query, Resolver } from '@nest-boot/graphql';
 import { Count } from '@nest-boot/graphql-connection';
 
@@ -23,7 +23,7 @@ export class ProjectResolver extends mixinTrashResolver(
     super();
   }
 
-  @Can('read', Project)
+  @PreAuthorize('read', Project)
   @Query(() => ProjectConnection)
   async projects(
     @AuthWorkspace() workspace: Workspace | null,
@@ -32,7 +32,7 @@ export class ProjectResolver extends mixinTrashResolver(
     return await this.projectService.list(workspace, args);
   }
 
-  @Can('read', Project)
+  @PreAuthorize('read', Project)
   @Query(() => Count)
   async projectsCount(
     @AuthWorkspace() workspace: Workspace | null,
@@ -41,7 +41,7 @@ export class ProjectResolver extends mixinTrashResolver(
     return await this.projectService.count(workspace, args);
   }
 
-  @Can('read', Project)
+  @PreAuthorize('read', Project)
   @Query(() => Project, { nullable: true })
   async project(
     @AuthWorkspace() workspace: Workspace | null,
@@ -50,7 +50,7 @@ export class ProjectResolver extends mixinTrashResolver(
     return await this.projectService.get(workspace, id);
   }
 
-  @Can('create', Project)
+  @PreAuthorize('create', Project)
   @Mutation(() => Project)
   async createProject(
     @AuthWorkspace() workspace: Workspace | null,
@@ -59,7 +59,7 @@ export class ProjectResolver extends mixinTrashResolver(
     return await this.projectService.create(workspace, input);
   }
 
-  @Can('update', Project)
+  @PreAuthorize('update', Project)
   @Mutation(() => Project)
   async updateProject(
     @AuthWorkspace() workspace: Workspace | null,
@@ -69,7 +69,7 @@ export class ProjectResolver extends mixinTrashResolver(
     return await this.projectService.update(workspace, id, input);
   }
 
-  @Can('update', Project)
+  @PreAuthorize('update', Project)
   @Mutation(() => Project)
   async archiveProject(
     @AuthWorkspace() workspace: Workspace | null,
@@ -78,7 +78,7 @@ export class ProjectResolver extends mixinTrashResolver(
     return await this.projectService.archiveProject(workspace, id);
   }
 
-  @Can('delete', Project)
+  @PreAuthorize('delete', Project)
   @Mutation(() => ID)
   async deleteProject(
     @AuthWorkspace() workspace: Workspace | null,

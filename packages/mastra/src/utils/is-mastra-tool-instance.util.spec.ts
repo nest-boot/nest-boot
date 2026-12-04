@@ -1,7 +1,11 @@
 import { Agent as MastraAgent } from "@mastra/core/agent";
 import { RequestContext as MastraRequestContext } from "@mastra/core/request-context";
 import { createTool } from "@mastra/core/tools";
-import { Can, CAN_METADATA } from "@nest-boot/auth";
+import {
+  type AuthAbility,
+  PRE_AUTHORIZE_METADATA,
+  PreAuthorize,
+} from "@nest-boot/auth";
 import {
   ForbiddenException,
   HttpException,
@@ -11,10 +15,12 @@ import {
 import { z } from "zod";
 
 const authMocks = vi.hoisted(() => ({
-  getAuthAbility: vi.fn<() => object>(() => {
+  getAuthAbility: vi.fn<() => AuthAbility>(() => {
     throw new UnauthorizedException("Unauthenticated");
   }),
-  can: vi.fn<(action: string, subject: unknown) => boolean>(() => false),
+  can: vi.fn<(action: string, subject: unknown, field?: string) => boolean>(
+    () => false,
+  ),
 }));
 
 vi.mock("@nest-boot/auth", async (importOriginal) => {
@@ -22,7 +28,6 @@ vi.mock("@nest-boot/auth", async (importOriginal) => {
   return {
     ...actual,
     getAuthAbility: authMocks.getAuthAbility,
-    can: authMocks.can,
   };
 });
 
@@ -53,6 +58,9 @@ describe("agent-discovery.util", () => {
     });
     authMocks.can.mockReturnValue(false);
   });
+
+  const mockAbility = (): AuthAbility =>
+    ({ can: authMocks.can }) as unknown as AuthAbility;
 
   it("identifies Mastra tools and conceals non-Mastra DI properties without touching plain functional tools", () => {
     expect(isMastraToolInstance(null)).toBe(false);
@@ -89,7 +97,7 @@ describe("agent-discovery.util", () => {
     expect(Object.keys({ ...tool })).toContain("nonConfigurableProp");
   });
 
-  it("evaluates static, stacked, undefined-subject, null-prototype, and sync/async callback @Can requirements", async () => {
+  it("evaluates static, stacked, undefined-subject, null-prototype, and sync/async predicate @PreAuthorize requirements", async () => {
     expect(await canDiscoverMastraPrimitive(null)).toBe(true);
 
     const nullProtoStructuralTool = Object.assign(
@@ -104,21 +112,21 @@ describe("agent-discovery.util", () => {
       true,
     );
 
-    class MethodLevelCanTool extends BaseTool({
-      description: "Invalid method-level @Can",
+    class MethodLevelPreAuthorizeTool extends BaseTool({
+      description: "Invalid method-level @PreAuthorize",
     }) {
-      @Can("read", Article)
+      @PreAuthorize("read", Article)
       execute() {
         return Promise.resolve({});
       }
     }
     await expect(
-      canDiscoverMastraPrimitive(new MethodLevelCanTool()),
-    ).rejects.toThrow(/declares @Can\(\.\.\.\) on execute\(\)/);
+      canDiscoverMastraPrimitive(new MethodLevelPreAuthorizeTool()),
+    ).rejects.toThrow(/declares @PreAuthorize\(\.\.\.\) on execute\(\)/);
 
-    @Can("read", Article)
-    @Can("update", Article)
-    class StackedCanTool extends BaseTool({
+    @PreAuthorize("read", Article)
+    @PreAuthorize("update", Article)
+    class StackedPreAuthorizeTool extends BaseTool({
       description: "Requires read + update",
     }) {
       execute() {
@@ -134,26 +142,24 @@ describe("agent-discovery.util", () => {
       }
     }
     Reflect.defineMetadata(
-      CAN_METADATA,
+      PRE_AUTHORIZE_METADATA,
       [{ action: "read", subject: undefined }],
       UndefinedStaticSubjectTool,
     );
 
-    // Unauthenticated ability -> denied without invoking callbacks
-    const callbackSpy = vi.fn();
-    @Can(
-      "read",
-      (
-        _self: TenantTool,
-        options?: { requestContext?: MastraRequestContext },
-      ) => {
-        const tenant = String(options?.requestContext?.get("tenant") ?? "none");
-        callbackSpy(tenant);
-        return new Article("1", tenant);
-      },
-    )
+    // Unauthenticated ability -> denied without invoking predicates
+    const predicateSpy = vi.fn();
+    @PreAuthorize(function (
+      this: TenantTool,
+      ability,
+      options?: { requestContext?: MastraRequestContext },
+    ) {
+      const tenant = String(options?.requestContext?.get("tenant") ?? "none");
+      predicateSpy(tenant);
+      return ability.can("read", new Article("1", tenant));
+    })
     class TenantTool extends BaseTool({
-      description: "Tenant callback tool",
+      description: "Tenant predicate tool",
     }) {
       execute() {
         return Promise.resolve({});
@@ -161,7 +167,7 @@ describe("agent-discovery.util", () => {
     }
 
     expect(await canDiscoverMastraPrimitive(new TenantTool())).toBe(false);
-    expect(callbackSpy).not.toHaveBeenCalled();
+    expect(predicateSpy).not.toHaveBeenCalled();
 
     // Non-401/403 ability error rethrows
     authMocks.getAuthAbility.mockImplementationOnce(() => {
@@ -172,7 +178,7 @@ describe("agent-discovery.util", () => {
     );
 
     // Authenticated user
-    authMocks.getAuthAbility.mockReturnValue({});
+    authMocks.getAuthAbility.mockReturnValue(mockAbility());
     authMocks.can.mockImplementation((action, subject) => {
       if (action === "read" && subject === Article) {
         return true;
@@ -187,7 +193,9 @@ describe("agent-discovery.util", () => {
       return false;
     });
 
-    expect(await canDiscoverMastraPrimitive(new StackedCanTool())).toBe(false);
+    expect(
+      await canDiscoverMastraPrimitive(new StackedPreAuthorizeTool()),
+    ).toBe(false);
     expect(
       await canDiscoverMastraPrimitive(new UndefinedStaticSubjectTool()),
     ).toBe(false);
@@ -199,9 +207,9 @@ describe("agent-discovery.util", () => {
         requestContext: acmeCtx,
       }),
     ).toBe(true);
-    expect(callbackSpy).toHaveBeenCalledWith("acme");
+    expect(predicateSpy).toHaveBeenCalledWith("acme");
 
-    @Can("read", () => {
+    @PreAuthorize(() => {
       throw new ForbiddenException("Denied");
     })
     class SyncForbiddenTool extends BaseTool({ description: "403" }) {
@@ -213,7 +221,7 @@ describe("agent-discovery.util", () => {
       false,
     );
 
-    @Can("read", () => {
+    @PreAuthorize(() => {
       throw new HttpException("Teapot", HttpStatus.I_AM_A_TEAPOT);
     })
     class SyncHttpTeapotTool extends BaseTool({ description: "418" }) {
@@ -225,21 +233,21 @@ describe("agent-discovery.util", () => {
       canDiscoverMastraPrimitive(new SyncHttpTeapotTool()),
     ).rejects.toThrow("Teapot");
 
-    @Can("read", () => Promise.resolve(undefined as never))
-    class AsyncUndefinedSubjectTool extends BaseTool({
-      description: "Async undefined subject",
+    @PreAuthorize(() => Promise.resolve(false))
+    class AsyncDeniedResultTool extends BaseTool({
+      description: "Async denied result",
     }) {
       execute() {
         return Promise.resolve({});
       }
     }
-    expect(
-      await canDiscoverMastraPrimitive(new AsyncUndefinedSubjectTool()),
-    ).toBe(false);
+    expect(await canDiscoverMastraPrimitive(new AsyncDeniedResultTool())).toBe(
+      false,
+    );
   });
 
   it("wraps listTools, sync/async listAgents, listWorkflows, listToolsets, listClientTools, getDefaultOptions, and __fork safely", async () => {
-    authMocks.getAuthAbility.mockReturnValue({});
+    authMocks.getAuthAbility.mockReturnValue(mockAbility());
     authMocks.can.mockImplementation(
       (action, subject) =>
         (action === "manage" && subject === BillingLedger) ||
@@ -252,21 +260,23 @@ describe("agent-discovery.util", () => {
       }
     }
 
-    @Can("create", RefundOrder)
+    @PreAuthorize("create", RefundOrder)
     class RestrictedTool extends BaseTool({ description: "Restricted" }) {
       execute() {
         return Promise.resolve({});
       }
     }
 
-    @Can("read", () => Promise.resolve(new Article("a-1", "acme")))
+    @PreAuthorize((ability) =>
+      Promise.resolve(ability.can("read", new Article("a-1", "acme"))),
+    )
     class AsyncAllowedTool extends BaseTool({ description: "Async allowed" }) {
       execute() {
         return Promise.resolve({});
       }
     }
 
-    @Can("read", () =>
+    @PreAuthorize(() =>
       Promise.reject(new HttpException("Denied 403", HttpStatus.FORBIDDEN)),
     )
     class AsyncDeniedTool extends BaseTool({ description: "Async denied" }) {
@@ -275,14 +285,14 @@ describe("agent-discovery.util", () => {
       }
     }
 
-    @Can("read", () => Promise.reject(new RangeError("Async bug")))
+    @PreAuthorize(() => Promise.reject(new RangeError("Async bug")))
     class AsyncBugTool extends BaseTool({ description: "Async bug" }) {
       execute() {
         return Promise.resolve({});
       }
     }
 
-    @Can("read", () => {
+    @PreAuthorize(() => {
       throw new TypeError("Sync bug");
     })
     class SyncBugTool extends BaseTool({ description: "Sync bug" }) {
@@ -291,7 +301,7 @@ describe("agent-discovery.util", () => {
       }
     }
 
-    @Can("manage", BillingLedger)
+    @PreAuthorize("manage", BillingLedger)
     class AllowedSubAgent extends BaseAgent {
       constructor() {
         super({
@@ -302,7 +312,7 @@ describe("agent-discovery.util", () => {
       }
     }
 
-    @Can("create", RefundOrder)
+    @PreAuthorize("create", RefundOrder)
     class DeniedWorkflow extends BaseWorkflow({
       inputSchema: z.object({ a: z.number() }),
       outputSchema: z.object({ a: z.number() }),

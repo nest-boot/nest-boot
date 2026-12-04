@@ -19,7 +19,7 @@ import { GraphQLModule } from "@nest-boot/graphql";
 import { BaseQueue, Queue, type QueueManager } from "@nest-boot/queue";
 import { RequestContext } from "@nest-boot/request-context";
 import type { INestApplication } from "@nestjs/common";
-import { ModuleRef, Reflector } from "@nestjs/core";
+import { Reflector } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 import type { NextFunction, Request, Response } from "express";
 import request from "supertest";
@@ -166,9 +166,8 @@ describe("scoped Job GraphQL API", () => {
     })
       .overrideGuard(AuthGuard)
       .useFactory({
-        factory: (reflector: Reflector, moduleRef: ModuleRef) =>
-          new AuthGuard(reflector, moduleRef, context),
-        inject: [Reflector, ModuleRef],
+        factory: (reflector: Reflector) => new AuthGuard(reflector, context),
+        inject: [Reflector],
       })
       .compile();
     app = module.createNestApplication();

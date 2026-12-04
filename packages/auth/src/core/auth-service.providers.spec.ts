@@ -144,9 +144,7 @@ describe("auth service execution boundaries", () => {
             for (const token of [User, Session, WorkspaceMember]) {
               expect(RequestContext.get(token)).toBeUndefined();
             }
-            expect(RequestContext.get(AuthAbility)?.can("update", User)).toBe(
-              false,
-            );
+            expect(RequestContext.get(AuthAbility)).toBeUndefined();
             expect(em.setSessionContext).toHaveBeenCalledWith({
               role: "anonymous",
               variables: {

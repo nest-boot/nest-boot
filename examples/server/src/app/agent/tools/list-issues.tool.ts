@@ -1,4 +1,4 @@
-import { Can } from '@nest-boot/auth';
+import { PreAuthorize } from '@nest-boot/auth';
 import { OrderDirection } from '@nest-boot/graphql-connection';
 import { BaseTool } from '@nest-boot/mastra';
 import { Injectable } from '@nestjs/common';
@@ -28,7 +28,7 @@ const inputSchema = z.strictObject({
   after: z.string().min(1).max(2000).optional(),
 });
 
-@Can('read', Issue)
+@PreAuthorize('read', Issue)
 @Injectable()
 export class ListIssuesTool extends BaseTool({
   description:

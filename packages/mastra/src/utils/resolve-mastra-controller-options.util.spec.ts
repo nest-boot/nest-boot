@@ -5,7 +5,7 @@ import { DEFAULT_MASTRA_SERVER_PREFIX } from "../mastra.constants.js";
 import { resolveMastraControllerOptions } from "./resolve-mastra-controller-options.util.js";
 
 describe("resolveMastraControllerOptions", () => {
-  it("defaults to disabled, /api/mastra, and @Can('manage', Mastra)", () => {
+  it("defaults to disabled, /api/mastra, and @PreAuthorize('manage', Mastra)", () => {
     const resolved = resolveMastraControllerOptions();
     expect(resolved.enabled).toBe(false);
     expect(resolved.path).toBe(DEFAULT_MASTRA_SERVER_PREFIX);

@@ -1,4 +1,4 @@
-import { Can } from '@nest-boot/auth';
+import { PreAuthorize } from '@nest-boot/auth';
 import { BaseTool } from '@nest-boot/mastra';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
@@ -12,7 +12,7 @@ import {
   workflowStateToolResultSchema,
 } from '../utils/to-workflow-state-tool-result.util.js';
 
-@Can('read', WorkflowState)
+@PreAuthorize('read', WorkflowState)
 @Injectable()
 export class ListWorkflowStatesTool extends BaseTool({
   description: 'List the valid issue workflow states of the current workspace.',

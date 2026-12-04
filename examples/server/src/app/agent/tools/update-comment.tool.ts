@@ -1,4 +1,4 @@
-import { Can } from '@nest-boot/auth';
+import { PreAuthorize } from '@nest-boot/auth';
 import { BaseTool } from '@nest-boot/mastra';
 import { toZodSchema } from '@nest-boot/validator';
 import { Injectable } from '@nestjs/common';
@@ -17,7 +17,7 @@ const inputSchema = z.strictObject({
   input: toZodSchema(UpdateCommentInput).strict(),
 });
 
-@Can('update', Comment)
+@PreAuthorize('update', Comment)
 @Injectable()
 export class UpdateCommentTool extends BaseTool({
   description: 'Update a comment by ID in the current workspace.',

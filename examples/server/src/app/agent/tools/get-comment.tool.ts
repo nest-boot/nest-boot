@@ -1,4 +1,4 @@
-import { Can } from '@nest-boot/auth';
+import { PreAuthorize } from '@nest-boot/auth';
 import { BaseTool } from '@nest-boot/mastra';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
@@ -12,7 +12,7 @@ import { getAgentWorkspace } from '../utils/get-agent-workspace.util.js';
 
 const inputSchema = z.strictObject({ id: uuidIdSchema });
 
-@Can('read', Comment)
+@PreAuthorize('read', Comment)
 @Injectable()
 export class GetCommentTool extends BaseTool({
   description: 'Get a comment by ID in the current workspace.',

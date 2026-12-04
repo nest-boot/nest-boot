@@ -686,7 +686,7 @@ describe("WorkspaceService and cross-domain coordination", () => {
             expect(RequestContext.get(ApiKey)).toBeUndefined();
             expect(RequestContext.get(User)).toBeUndefined();
             expect(RequestContext.get(Session)).toBeUndefined();
-            expect(RequestContext.get(AuthAbility)?.rules).toEqual([]);
+            expect(RequestContext.get(AuthAbility)).toBeUndefined();
             expect(em.setSessionContext).toHaveBeenCalledWith({
               role: "anonymous",
               variables: {

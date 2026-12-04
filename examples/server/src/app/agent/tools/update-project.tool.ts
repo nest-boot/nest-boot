@@ -1,4 +1,4 @@
-import { Can } from '@nest-boot/auth';
+import { PreAuthorize } from '@nest-boot/auth';
 import { BaseTool } from '@nest-boot/mastra';
 import { toZodSchema } from '@nest-boot/validator';
 import { Injectable } from '@nestjs/common';
@@ -21,7 +21,7 @@ const resultSchema = z.object({
   archivedAt: z.iso.datetime().nullable(),
 });
 
-@Can('update', Project)
+@PreAuthorize('update', Project)
 @Injectable()
 export class UpdateProjectTool extends BaseTool({
   description:

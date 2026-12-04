@@ -1,4 +1,4 @@
-import { Can } from '@nest-boot/auth';
+import { PreAuthorize } from '@nest-boot/auth';
 import { BaseTool } from '@nest-boot/mastra';
 import { RequestContext } from '@nest-boot/request-context';
 import { toZodSchema } from '@nest-boot/validator';
@@ -17,7 +17,7 @@ const inputSchema = toZodSchema(CreateProjectInput).strict();
 const outputSchema = z.object({ id: uuidIdSchema, name: z.string() });
 const projectCreation = Symbol('agent-project-creation');
 
-@Can('create', Project)
+@PreAuthorize('create', Project)
 @Injectable()
 export class CreateProjectTool extends BaseTool({
   description: 'Create a project in the current workspace.',

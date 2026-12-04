@@ -1,4 +1,4 @@
-import { Can } from '@nest-boot/auth';
+import { PreAuthorize } from '@nest-boot/auth';
 import { BaseTool } from '@nest-boot/mastra';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
@@ -17,7 +17,7 @@ const inputSchema = z.strictObject({
   after: z.string().min(1).max(2000).optional(),
 });
 
-@Can('read', Project)
+@PreAuthorize('read', Project)
 @Injectable()
 export class ListProjectsTool extends BaseTool({
   description:

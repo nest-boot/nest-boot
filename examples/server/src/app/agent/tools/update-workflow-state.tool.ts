@@ -1,4 +1,4 @@
-import { Can, Workspace } from '@nest-boot/auth';
+import { PreAuthorize, Workspace } from '@nest-boot/auth';
 import { BaseTool } from '@nest-boot/mastra';
 import { toZodSchema } from '@nest-boot/validator';
 import { Injectable } from '@nestjs/common';
@@ -19,7 +19,7 @@ const inputSchema = z.strictObject({
   input: toZodSchema(UpdateWorkflowStateInput).strict(),
 });
 
-@Can('update', Workspace)
+@PreAuthorize('update', Workspace)
 @Injectable()
 export class UpdateWorkflowStateTool extends BaseTool({
   description: 'Update a workflow state name, color, or description by ID.',

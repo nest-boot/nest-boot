@@ -16,7 +16,7 @@ import { getCurrentApiKey } from "../../src/api-key/utils/get-current-api-key.ut
 import { hashApiKey } from "../../src/api-key/utils/hash-api-key.util.js";
 import { toApiKeyView } from "../../src/api-key/utils/to-api-key-view.util.js";
 import { AuthModule } from "../../src/auth.module.js";
-import { Can } from "../../src/common/decorators/can.decorator.js";
+import { PreAuthorize } from "../../src/common/decorators/pre-authorize.decorator.js";
 import { AuthGuard } from "../../src/core/auth.guard.js";
 import { User } from "../../src/core/entities/user.entity.js";
 import { Workspace } from "../../src/workspace/entities/workspace.entity.js";
@@ -39,13 +39,13 @@ class PermissionProbeResolver {
     return toApiKeyView(key);
   }
 
-  @Can("read", Task)
+  @PreAuthorize("read", Task)
   @Query(() => Boolean)
   permissionProbeTask(): boolean {
     return true;
   }
 
-  @Can("read", "Project")
+  @PreAuthorize("read", "Project")
   @Query(() => Boolean)
   permissionProbeProject(): boolean {
     return true;

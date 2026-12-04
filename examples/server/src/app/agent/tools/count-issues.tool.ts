@@ -1,4 +1,4 @@
-import { Can } from '@nest-boot/auth';
+import { PreAuthorize } from '@nest-boot/auth';
 import { CountPrecision } from '@nest-boot/graphql-connection';
 import { BaseTool } from '@nest-boot/mastra';
 import { Injectable } from '@nestjs/common';
@@ -18,7 +18,7 @@ const inputSchema = z.strictObject({
   includeTrashed: z.boolean().default(false),
 });
 
-@Can('read', Issue)
+@PreAuthorize('read', Issue)
 @Injectable()
 export class CountIssuesTool extends BaseTool({
   description:

@@ -1,5 +1,5 @@
 import {
-  Can,
+  PreAuthorize,
   WorkspaceMember,
   WorkspaceMemberService,
   WorkspaceMemberStatus,
@@ -19,8 +19,8 @@ const inputSchema = toolPaginationSchema.extend({
   name: z.string().trim().min(1).max(255).optional(),
 });
 
-@Can('read', Issue)
-@Can('read', WorkspaceMember)
+@PreAuthorize('read', Issue)
+@PreAuthorize('read', WorkspaceMember)
 @Injectable()
 export class ListIssueAssigneesTool extends BaseTool({
   description:

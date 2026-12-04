@@ -5,7 +5,7 @@ import { installLockedMethodWrapper } from "./install-locked-method-wrapper.util
 /**
  * Wraps an internal `Agent` execution tool-conversion method (`listToolsets` or
  * `listClientTools`) so per-call `toolsets` and `clientTools` passed into `generate()`
- * or `stream()` apply the same `@Can(...)` discovery filtering as `listTools()`.
+ * or `stream()` apply the same `@PreAuthorize(...)` discovery filtering as `listTools()`.
  * @param agent - Target Mastra agent instance
  * @param methodName - Internal `Agent` method name (`"listToolsets"` or `"listClientTools"`)
  * @param fieldName - Parameter property holding the tools input (`"toolsets"` or `"clientTools"`)

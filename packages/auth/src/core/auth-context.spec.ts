@@ -448,7 +448,7 @@ describe("AuthContext", () => {
             RequestContext.get<Workspace>(SELECTED_WORKSPACE),
           ).toBeInstanceOf(Workspace);
           expect(RequestContext.get(ApiKey)).toBeUndefined();
-          expect(RequestContext.get(AuthAbility)?.rules).toEqual([]);
+          expect(RequestContext.get(AuthAbility)).toBeUndefined();
           expect(
             resolveRequestPermissions(withAuthTestFeatures(options)),
           ).toEqual({
@@ -538,9 +538,13 @@ describe("AuthContext", () => {
           expect(
             resolveRequestPermissions(withAuthTestFeatures(options)).workspace,
           ).toEqual([]);
-          expect(
-            RequestContext.get(AuthAbility)?.can("delete", Workspace),
-          ).toBe(false);
+          if (Key === UserApiKey) {
+            expect(
+              RequestContext.get(AuthAbility)?.can("delete", Workspace),
+            ).toBe(false);
+          } else {
+            expect(RequestContext.get(AuthAbility)).toBeUndefined();
+          }
           expect(RequestContext.get(ApiKey)).toBe(
             Key === UserApiKey ? key : undefined,
           );
