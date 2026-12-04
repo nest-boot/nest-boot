@@ -1,5 +1,6 @@
 import path from "node:path";
 
+import tsParser from "@typescript-eslint/parser";
 import { RuleTester } from "@typescript-eslint/rule-tester";
 import { TSESLint } from "@typescript-eslint/utils";
 
@@ -67,6 +68,16 @@ typedRuleTester.run("database-no-repository-lookup", rule, {
       void mikroNest;
       void token;
     `,
+    `
+      import * as db from "@nest-boot/database";
+      import * as nodePath from "node:path";
+      const { DatabaseModule, ...rest } = db;
+      const { join } = nodePath;
+      type ValidNsType = db.DatabaseModule;
+      void DatabaseModule;
+      void rest;
+      void join;
+    `,
   ],
   invalid: [
     {
@@ -115,6 +126,33 @@ typedRuleTester.run("database-no-repository-lookup", rule, {
         {
           messageId: "noRepositoryToken",
           data: { name: "getRepositoryToken" },
+        },
+      ],
+    },
+    {
+      code: 'import { "InjectRepository" as IR } from "@mikro-orm/nestjs"; export { "getRepositoryToken" as getToken } from "@nest-boot/database"; void IR;',
+      errors: [
+        {
+          messageId: "noRepositoryToken",
+          data: { name: "InjectRepository" },
+        },
+        {
+          messageId: "noRepositoryToken",
+          data: { name: "getRepositoryToken" },
+        },
+      ],
+    },
+    {
+      code: `
+        import * as db from "@nest-boot/database";
+        type InjectRepoType = db.InjectRepository;
+        const value: InjectRepoType = null as never;
+        void value;
+      `,
+      errors: [
+        {
+          messageId: "noRepositoryToken",
+          data: { name: "InjectRepository" },
         },
       ],
     },
@@ -238,10 +276,18 @@ describe("database-no-repository-lookup without TypeScript parser services", () 
     const messages = linter.verify(
       [
         'import { InjectRepository } from "@mikro-orm/nestjs";',
+        'import { getRepositoryToken as customToken } from "./missing.js";',
+        'import * as db from "@nest-boot/database";',
+        'import * as other from "./other.js";',
+        "const { InjectRepository: IR, DatabaseModule, ...rest } = db;",
+        "const { Missing } = other;",
+        "type QualifiedRepo = db.InjectRepository;",
         "export function check(em) { return em.getRepository(); }",
+        "void IR; void DatabaseModule; void rest; void customToken; void Missing;",
       ].join("\n"),
       [
         {
+          languageOptions: { parser: tsParser },
           plugins: {
             "nest-boot": {
               rules: { "database-no-repository-lookup": rule },
@@ -251,10 +297,10 @@ describe("database-no-repository-lookup without TypeScript parser services", () 
         },
       ],
     );
-    expect(messages).toHaveLength(1);
-    expect(messages[0]).toMatchObject({
-      ruleId: "nest-boot/database-no-repository-lookup",
-      messageId: "noRepositoryToken",
-    });
+    expect(messages.map((message) => message.messageId)).toEqual([
+      "noRepositoryToken",
+      "noRepositoryToken",
+      "noRepositoryToken",
+    ]);
   });
 });

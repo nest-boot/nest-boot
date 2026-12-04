@@ -1,9 +1,12 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import tsParser from "@typescript-eslint/parser";
 import { RuleTester } from "@typescript-eslint/rule-tester";
 import { TSESLint } from "@typescript-eslint/utils";
+import { ESLint } from "eslint";
 
+import nestBoot from "../index.js";
 import rule from "./database-repository-registration.js";
 
 const header = `
@@ -84,6 +87,27 @@ typedRuleTester.run("database-repository-registration", rule, {
       import { UserRepository } from "./user.repository.js";
       @Module({ providers: [UserRepository] })
       class UnknownExternalRepoModule {}
+    `,
+    `
+      ${entitiesSetup}
+      @Module()
+      class BareModule {}
+      const extraProviders = [UserService];
+      @Module({ providers: [...extraProviders] })
+      class SpreadProvidersModule {}
+      @Module({
+        imports: [
+          DatabaseModule.forFeature(),
+          DatabaseModule.forFeature({
+            entities: [Tag],
+            repositories: [UserService as never],
+          }),
+        ],
+      })
+      class IgnoredFeatureModule {}
+      void BareModule;
+      void SpreadProvidersModule;
+      void IgnoredFeatureModule;
     `,
   ],
   invalid: [
@@ -282,6 +306,59 @@ typedRuleTester.run("database-repository-registration", rule, {
         },
       ],
     },
+    {
+      code: `
+        ${entitiesSetup}
+        @Module({
+          imports: [
+            DatabaseModule.forFeature({
+              repositories: [UserRepository],
+              entities: [User]
+            }),
+          ],
+        })
+        class UserModuleNoTrailingComma {}
+      `,
+      output: `
+        ${entitiesSetup}
+        @Module({
+          imports: [
+            DatabaseModule.forFeature({
+              repositories: [UserRepository]
+            }),
+          ],
+        })
+        class UserModuleNoTrailingComma {}
+      `,
+      errors: [
+        {
+          messageId: "redundantEntity",
+          data: { entityName: "User", repositoryName: "UserRepository" },
+        },
+      ],
+    },
+    {
+      code: `
+        ${entitiesSetup}
+        const moreEntities = [Tag];
+        @Module({
+          imports: [
+            DatabaseModule.forFeature({
+              entities: [...moreEntities, /* keep */ User, Tag],
+              repositories: [UserRepository],
+            }),
+          ],
+        })
+        class UserModuleWithCommentedElement {}
+      `,
+      output: null,
+      errors: [
+        {
+          messageId: "redundantEntity",
+          data: { entityName: "User", repositoryName: "UserRepository" },
+        },
+      ],
+    },
   ],
 });
 
@@ -291,9 +368,11 @@ describe("database-repository-registration without TypeScript parser services", 
     const messages = linter.verify(
       [
         header,
+        'import * as models from "./models.js";',
+        'import { ExternalRepository } from "./external.repository.js";',
         "class User extends BaseEntity {}",
         "@Repository(User) class UserRepository extends EntityRepository<User> {}",
-        "@Module({ imports: [DatabaseModule.forFeature({ entities: [User], repositories: [UserRepository] })], providers: [UserRepository] })",
+        "@Module({ imports: [DatabaseModule.forFeature({ entities: [models.User, User], repositories: [ExternalRepository, UserRepository] })], providers: [UserRepository] })",
         "class UserModule {}",
       ].join("\n"),
       [
@@ -310,7 +389,132 @@ describe("database-repository-registration without TypeScript parser services", 
     );
     expect(messages.map((message) => message.messageId)).toEqual([
       "redundantEntity",
+      "redundantEntity",
       "noProviderRegistration",
     ]);
+  });
+});
+
+describe("database-repository-registration across typed files", () => {
+  it("resolves cross-file @Repository targets for forFeature and providers", async () => {
+    const packageRoot = path.resolve(import.meta.dirname, "../..");
+    const cwd = mkdtempSync(path.join(packageRoot, ".eslint-reg-unit-"));
+    try {
+      mkdirSync(path.join(cwd, "node_modules/@nest-boot/database"), {
+        recursive: true,
+      });
+      mkdirSync(path.join(cwd, "node_modules/@nestjs/common"), {
+        recursive: true,
+      });
+      mkdirSync(path.join(cwd, "src"), { recursive: true });
+
+      writeFileSync(
+        path.join(cwd, "package.json"),
+        JSON.stringify({ private: true, type: "module" }),
+      );
+      writeFileSync(
+        path.join(cwd, "tsconfig.json"),
+        JSON.stringify({
+          compilerOptions: {
+            module: "NodeNext",
+            moduleResolution: "NodeNext",
+            experimentalDecorators: true,
+          },
+          include: ["src/**/*.ts"],
+        }),
+      );
+      writeFileSync(
+        path.join(cwd, "node_modules/@nest-boot/database/package.json"),
+        JSON.stringify({ name: "@nest-boot/database", types: "./index.d.ts" }),
+      );
+      writeFileSync(
+        path.join(cwd, "node_modules/@nest-boot/database/index.d.ts"),
+        [
+          "export class BaseEntity {}",
+          "export class EntityRepository<T extends object = BaseEntity> { _t?: T; }",
+          "export function Repository(entity: unknown): ClassDecorator { return () => {}; }",
+          "export const DatabaseModule = { forFeature: (_opts: unknown) => ({}) };",
+        ].join("\n"),
+      );
+      writeFileSync(
+        path.join(cwd, "node_modules/@nestjs/common/package.json"),
+        JSON.stringify({ name: "@nestjs/common", types: "./index.d.ts" }),
+      );
+      writeFileSync(
+        path.join(cwd, "node_modules/@nestjs/common/index.d.ts"),
+        "export function Module(_metadata?: unknown): ClassDecorator { return () => {}; }\n",
+      );
+
+      writeFileSync(
+        path.join(cwd, "src/user.entity.ts"),
+        'import { BaseEntity } from "@nest-boot/database";\nexport class User extends BaseEntity {}\nexport class Post extends BaseEntity {}\n',
+      );
+      writeFileSync(
+        path.join(cwd, "src/user.repository.ts"),
+        [
+          'import { EntityRepository, Repository } from "@nest-boot/database";',
+          'import { User } from "./user.entity.js";',
+          "@Repository(User)",
+          "export class UserRepository extends EntityRepository<User> {}",
+        ].join("\n"),
+      );
+      writeFileSync(
+        path.join(cwd, "src/post.repository.ts"),
+        [
+          'import * as db from "@nest-boot/database";',
+          'import { Post } from "./user.entity.js";',
+          "@db.Repository(Post)",
+          "export class PostRepository extends db.EntityRepository<Post> {}",
+        ].join("\n"),
+      );
+      const moduleFile = path.join(cwd, "src/user.module.ts");
+      writeFileSync(
+        moduleFile,
+        [
+          'import { DatabaseModule } from "@nest-boot/database";',
+          'import { Module } from "@nestjs/common";',
+          'import { Post, User } from "./user.entity.js";',
+          'import { PostRepository } from "./post.repository.js";',
+          'import { UserRepository } from "./user.repository.js";',
+          "@Module({",
+          "  imports: [",
+          "    DatabaseModule.forFeature({",
+          "      entities: [User, Post],",
+          "      repositories: [UserRepository, PostRepository],",
+          "    }),",
+          "  ],",
+          "  providers: [UserRepository],",
+          "})",
+          "export class UserModule {}",
+        ].join("\n"),
+      );
+
+      const eslint = new ESLint({
+        cwd,
+        overrideConfigFile: true,
+        overrideConfig: [
+          {
+            files: ["**/*.ts"],
+            languageOptions: {
+              parser: tsParser,
+              parserOptions: { projectService: true },
+            },
+            plugins: {
+              "nest-boot": nestBoot,
+            },
+            rules: { "nest-boot/database-repository-registration": "error" },
+          },
+        ],
+      });
+
+      const [result] = await eslint.lintFiles([moduleFile]);
+      expect(result?.messages.map((message) => message.messageId)).toEqual([
+        "redundantEntity",
+        "redundantEntity",
+        "noProviderRegistration",
+      ]);
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
   });
 });

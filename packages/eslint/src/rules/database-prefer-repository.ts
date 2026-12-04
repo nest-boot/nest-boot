@@ -368,10 +368,13 @@ function implementsMikroOrmSubscriber(
       return true;
     }
     const tsExpr = services.esTreeNodeToTSNodeMap.get(clause.expression);
-    let sym = services.checker.getSymbolAtLocation(tsExpr);
-    if (sym && isSymbolFlagSet(sym, ts.SymbolFlags.Alias)) {
-      sym = services.checker.getAliasedSymbol(sym);
-    }
+    const rawSym =
+      services.checker.getTypeAtLocation(tsExpr).getSymbol() ??
+      services.checker.getSymbolAtLocation(tsExpr);
+    const sym =
+      rawSym && isSymbolFlagSet(rawSym, ts.SymbolFlags.Alias)
+        ? services.checker.getAliasedSymbol(rawSym)
+        : rawSym;
     if (
       sym?.name === "EventSubscriber" &&
       sym

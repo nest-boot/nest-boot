@@ -1,11 +1,13 @@
 import path from "node:path";
 
+import tsParser from "@typescript-eslint/parser";
 import { RuleTester } from "@typescript-eslint/rule-tester";
+import { TSESLint } from "@typescript-eslint/utils";
 
 import rule from "./database-prefer-repository.js";
 
 const header = `
-  import { EntityManager, type EventSubscriber, type FlushEventArgs, type Loaded, LockMode, type Ref, type Selected } from "@mikro-orm/core";
+  import { EntityManager, type EventSubscriber, type FlushEventArgs, type Loaded, LockMode, type Ref, type Reference, type Selected } from "@mikro-orm/core";
   import { Entity, ManyToOne } from "@mikro-orm/decorators/legacy";
   import type { SqlEntityManager } from "@mikro-orm/sql";
   import { BaseEntity, EntityRepository, Repository } from "@nest-boot/database";
@@ -86,6 +88,30 @@ typedRuleTester.run("database-prefer-repository", rule, {
           em.create(User, { id: "1" });
         }
       }
+      type SubscriberAlias = EventSubscriber;
+      class AliasedSubscriber implements SubscriberAlias {
+        onFlush({ em }: FlushEventArgs): void {
+          em.find(User, {});
+        }
+      }
+      void AliasedSubscriber;
+    `,
+    // Direct EntityManager calls inside EntityRepository subclasses (even without @Repository) are allowed.
+    `
+      ${setup}
+      abstract class BaseCustomRepo<T extends BaseEntity> extends EntityRepository<T> {}
+      class ConcreteDirectRepo extends EntityRepository<User> {
+        listDirect(em: EntityManager) {
+          return em.find(User, {});
+        }
+      }
+      class ConcreteSubRepo extends BaseCustomRepo<User> {
+        listViaBase(em: EntityManager) {
+          return em.find(User, {});
+        }
+      }
+      void ConcreteDirectRepo;
+      void ConcreteSubRepo;
     `,
     // Direct EntityManager queries inside @Repository subclasses are allowed.
     `
@@ -120,8 +146,18 @@ typedRuleTester.run("database-prefer-repository", rule, {
       class RawQueryService {
         constructor(private readonly em: SqlEntityManager) {}
         build() {
+          const args = [User, {}] as const;
+          this.em.find(...args);
+          (this.em as unknown as { find: (x: unknown) => void }).find(null);
           return this.em.createQueryBuilder("user");
         }
+      }
+    `,
+    // Files without any @Repository declarations exit early safely.
+    `
+      ${header}
+      function queryWithoutRepos(em: EntityManager) {
+        return em.find(Object as never, {});
       }
     `,
     // Non-EntityManager helpers with matching method names are ignored.
@@ -381,6 +417,8 @@ typedRuleTester.run("database-prefer-repository", rule, {
             loadedUser: Loaded<User, "organization">,
             partialUser: Partial<User>,
             userRef: Ref<User>,
+            userReference: Reference<User>,
+            usersSet: Set<User>,
           ) {
             this.em.create(User, { id: "1" });
             this.em.getReference(User, "1");
@@ -394,6 +432,8 @@ typedRuleTester.run("database-prefer-repository", rule, {
             this.em.assign(partialUser, { id: "5" });
             await this.em.populate(user, ["organization"]);
             await this.em.populate([user], ["organization"]);
+            await this.em.populate(userReference, ["organization"]);
+            await this.em.populate(usersSet, ["organization"]);
             await this.em.insert(user);
             await this.em.insertMany([user]);
             await this.em.upsert(user);
@@ -501,6 +541,22 @@ typedRuleTester.run("database-prefer-repository", rule, {
         {
           messageId: "preferRepository",
           data: {
+            method: "populate",
+            entityName: "User",
+            repositoryName: "UserRepository",
+          },
+        },
+        {
+          messageId: "preferRepository",
+          data: {
+            method: "populate",
+            entityName: "User",
+            repositoryName: "UserRepository",
+          },
+        },
+        {
+          messageId: "preferRepository",
+          data: {
             method: "insert",
             entityName: "User",
             repositoryName: "UserRepository",
@@ -532,5 +588,57 @@ typedRuleTester.run("database-prefer-repository", rule, {
         },
       ],
     },
+    {
+      code: `
+        ${header}
+        namespace Scoped {
+          @Entity()
+          export class ScopedUser extends BaseEntity {
+            id!: string;
+          }
+          @Repository(ScopedUser)
+          export class ScopedUserRepository extends EntityRepository<ScopedUser> {}
+        }
+        function query(em: EntityManager) {
+          return em.findOne(Scoped.ScopedUser, { id: "1" });
+        }
+      `,
+      errors: [
+        {
+          messageId: "preferRepository",
+          data: {
+            method: "findOne",
+            entityName: "ScopedUser",
+            repositoryName: "ScopedUserRepository",
+          },
+        },
+      ],
+    },
   ],
+});
+
+describe("database-prefer-repository without TypeScript parser services", () => {
+  it("skips checks gracefully when TypeScript type information is unavailable", () => {
+    const linter = new TSESLint.Linter();
+    const messages = linter.verify(
+      [
+        header,
+        "class User extends BaseEntity {}",
+        "@Repository(User) class UserRepository extends EntityRepository<User> {}",
+        "function query(em: EntityManager) { return em.findOne(User, { id: '1' }); }",
+      ].join("\n"),
+      [
+        {
+          languageOptions: { parser: tsParser },
+          plugins: {
+            "nest-boot": {
+              rules: { "database-prefer-repository": rule },
+            },
+          },
+          rules: { "nest-boot/database-prefer-repository": "error" },
+        },
+      ],
+    );
+    expect(messages).toEqual([]);
+  });
 });

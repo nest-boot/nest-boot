@@ -11,7 +11,6 @@ import * as ts from "typescript";
 import { resolveConstExpression } from "../structure/resolve-const-expression.js";
 import { createRule } from "../utils/createRule.js";
 import {
-  collectLeafTypes,
   DATABASE_MODULE,
   findImportedCallDecorator,
   findObjectProperty,
@@ -29,41 +28,6 @@ interface ResolvedTargetEntity {
   entityName: string | null;
   entitySymbol: ts.Symbol | null;
   entityVariable: Scope.Variable | null;
-}
-
-/**
- * Extracts the entity symbol from a repository type's `load(idOrEntity)` signature as a
- * fallback when compiled `.d.ts` files do not retain decorators.
- * @param returnType - Constructed repository instance type.
- * @param checker - TypeScript type checker.
- * @param contextNode - Declaration node used for member type lookup.
- * @returns Canonical target entity symbol, or null.
- */
-function extractEntitySymbolFromLoadMethod(
-  returnType: ts.Type,
-  checker: ts.TypeChecker,
-  contextNode: ts.Node,
-): ts.Symbol | null {
-  const loadSymbol = returnType.getProperty("load");
-  if (!loadSymbol) {
-    return null;
-  }
-  const loadType = checker.getTypeOfSymbolAtLocation(loadSymbol, contextNode);
-  const paramSymbol = loadType.getCallSignatures().at(0)?.getParameters().at(0);
-  if (!paramSymbol) {
-    return null;
-  }
-  const paramType = checker.getTypeOfSymbolAtLocation(paramSymbol, contextNode);
-  for (const leaf of collectLeafTypes(paramType)) {
-    const sym = leaf.getSymbol();
-    if (!sym || sym.name === "BaseEntity") {
-      continue;
-    }
-    if (sym.getDeclarations()?.some(ts.isClassLike)) {
-      return sym;
-    }
-  }
-  return null;
 }
 
 export default createRule<[], "noProviderRegistration" | "redundantEntity">({
@@ -127,7 +91,7 @@ export default createRule<[], "noProviderRegistration" | "redundantEntity">({
         return null;
       }
 
-      const { checker, esTreeNodeToTSNodeMap } = services;
+      const { checker } = services;
       const classSym = resolveCanonicalClassSymbol(resolved, services);
       const classDecl = classSym
         ?.getDeclarations()
@@ -159,24 +123,6 @@ export default createRule<[], "noProviderRegistration" | "redundantEntity">({
           return {
             repositoryName,
             entityName,
-            entitySymbol,
-            entityVariable: null,
-          };
-        }
-      }
-
-      const tsNode = esTreeNodeToTSNodeMap.get(resolved);
-      const repoType = checker.getTypeAtLocation(tsNode);
-      for (const sig of repoType.getConstructSignatures()) {
-        const entitySymbol = extractEntitySymbolFromLoadMethod(
-          sig.getReturnType(),
-          checker,
-          tsNode,
-        );
-        if (entitySymbol) {
-          return {
-            repositoryName,
-            entityName: entitySymbol.name,
             entitySymbol,
             entityVariable: null,
           };

@@ -313,6 +313,23 @@ const structure: Linter.Config[] = [
     ],
     rules: { "app-structure/reexported-dependencies": "error" },
   },
+  {
+    name: "@nest-boot/eslint/app/no-database-tests",
+    files: [
+      "src/database/**/*.{spec,spec-d,test,test-d,type-test,e2e-spec}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+    ],
+    rules: {
+      "nest-boot/test-layout": "off",
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "Program",
+          message:
+            "Tests in src/database/ are disallowed; test database behavior through domain services or test/e2e/ instead.",
+        },
+      ],
+    },
+  },
 ];
 
 export default structure;
