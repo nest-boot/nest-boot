@@ -764,7 +764,7 @@ export class UserService {
     if (this.authContext.user?.id !== user.id) {
       return;
     }
-    this.authContext.set({ user });
+    this.authContext.update({ user });
   }
 
   private assertAuthorizationCanCommit(user: User): void {

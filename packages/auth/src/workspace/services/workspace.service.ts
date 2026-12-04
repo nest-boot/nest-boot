@@ -172,7 +172,7 @@ export class WorkspaceService {
       RequestContext.isActive() &&
       RequestContext.get<Workspace | null>(SELECTED_WORKSPACE)?.id === id
     ) {
-      this.authContext.set({ workspace });
+      this.authContext.update({ selectedWorkspace: workspace });
     }
     return workspace;
   }
@@ -490,7 +490,7 @@ export class WorkspaceService {
       throw error;
     }
     if (RequestContext.isActive()) {
-      this.authContext.set({ workspace });
+      this.authContext.update({ selectedWorkspace: workspace });
     }
     return workspace;
   }

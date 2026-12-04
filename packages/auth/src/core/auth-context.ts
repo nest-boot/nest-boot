@@ -31,28 +31,46 @@ export class AuthContext {
     private readonly options: AuthModuleOptions = {},
   ) {}
 
+  /**
+   * Current authenticated user.
+   * @returns Authenticated user, or `null` when absent.
+   */
   get user(): User | null {
     return RequestContext.isActive()
       ? (RequestContext.get(User) ?? null)
       : null;
   }
 
+  /**
+   * Current authenticated browser session.
+   * @returns Authenticated session, or `null` when absent.
+   */
+  get session(): Session | null {
+    return RequestContext.isActive()
+      ? (RequestContext.get(Session) ?? null)
+      : null;
+  }
+
+  /**
+   * Current authenticating API key.
+   * @returns Authenticating API key, or `null` when absent.
+   */
   get apiKey(): ApiKeyRecord | null {
     return getCurrentApiKey();
   }
 
   /**
-   * Workspace scope established from the current identity and effective grants.
-   * @returns Authenticated workspace, or null without effective workspace access.
+   * Authenticated workspace scope established from the current identity and effective grants.
+   * @returns Authenticated workspace, or `null` without effective workspace access.
    */
-  get authWorkspace(): Workspace | null {
+  get workspace(): Workspace | null {
     return resolveAuthWorkspace(this.options);
   }
 
-  get member(): WorkspaceMember | null {
-    return resolveRequestWorkspaceMember();
-  }
-
+  /**
+   * Independently selected workspace target.
+   * @returns Selected workspace, or `null` when unset.
+   */
   get selectedWorkspace(): Workspace | null {
     return RequestContext.isActive()
       ? (RequestContext.get<Workspace>(SELECTED_WORKSPACE) ?? null)
@@ -60,7 +78,25 @@ export class AuthContext {
   }
 
   /**
-   * Initializes a fully resolved identity before request handling.
+   * Current active workspace member.
+   * @returns Active workspace member, or `null` when absent.
+   */
+  get member(): WorkspaceMember | null {
+    return resolveRequestWorkspaceMember();
+  }
+
+  /**
+   * Prepared CASL ability in the active request context.
+   * @returns Prepared CASL ability, or `null` when unset.
+   */
+  get ability(): AuthAbility | null {
+    return RequestContext.isActive()
+      ? (RequestContext.get(AuthAbility) ?? null)
+      : null;
+  }
+
+  /**
+   * Initializes a fully resolved identity, database RLS scope, and ability before request handling.
    * @param identity - Identity values to publish.
    */
   initialize(identity: AuthContextPatch): void {
@@ -73,14 +109,15 @@ export class AuthContext {
   }
 
   /**
-   * Updates authorization after the service has persisted its changes.
-   * @param identity - Identity values to publish.
+   * Applies a partial identity update after a service persists changes, syncing RLS and ability.
+   * Clears authentication fail-closed if synchronization fails.
+   * @param patch - Partial identity values to update.
    */
-  set(identity: AuthContextPatch): void {
+  update(patch: AuthContextPatch): void {
     if (!RequestContext.isActive()) {
       return;
     }
-    this.assign(identity);
+    this.assign(patch);
     try {
       const current = this.requestManager.getSessionContext();
       const scope = this.databaseScope();
@@ -100,6 +137,23 @@ export class AuthContext {
     }
   }
 
+  /** Rebuilds derived workspace scope and CASL ability from the active request identity. */
+  refresh(): void {
+    if (!RequestContext.isActive()) {
+      return;
+    }
+    invalidateRequestPermissions();
+    const workspace = this.workspace;
+    if (workspace) {
+      RequestContext.set(Workspace, workspace);
+    } else {
+      RequestContext.delete(Workspace);
+    }
+    RequestContext.delete(AuthAbility);
+    RequestContext.set(AuthAbility, buildRequestAbility(this.options));
+  }
+
+  /** Clears all request authentication state and resets database RLS to anonymous. */
   clear(): void {
     if (RequestContext.isActive()) {
       if (!RequestContext.get(EntityManager)) {
@@ -109,49 +163,22 @@ export class AuthContext {
     }
   }
 
-  /** Clears a deleted target and its associated authenticated membership. */
+  /** Clears a deleted workspace selection and its associated authenticated membership. */
   clearWorkspace(): void {
     if (!RequestContext.isActive()) {
       return;
     }
     RequestContext.delete(SELECTED_WORKSPACE);
-    this.clearWorkspaceMember();
+    this.clearMember();
   }
 
-  /** Revokes membership without changing the independently selected target. */
-  clearWorkspaceMember(): void {
+  /** Revokes active workspace membership without changing the independently selected target. */
+  clearMember(): void {
     if (this.apiKey?.ownerType === "workspace_member") {
       this.clear();
     } else {
-      this.set({ member: null });
+      this.update({ member: null });
     }
-  }
-
-  getAbility(): AuthAbility | undefined {
-    if (!RequestContext.isActive()) {
-      return;
-    }
-    const existing = RequestContext.get(AuthAbility);
-    if (existing) {
-      return existing;
-    }
-    this.refresh();
-    return RequestContext.get(AuthAbility);
-  }
-
-  refresh(): void {
-    if (!RequestContext.isActive()) {
-      return;
-    }
-    invalidateRequestPermissions();
-    const authWorkspace = this.authWorkspace;
-    if (authWorkspace) {
-      RequestContext.set(Workspace, authWorkspace);
-    } else {
-      RequestContext.delete(Workspace);
-    }
-    RequestContext.delete(AuthAbility);
-    RequestContext.set(AuthAbility, buildRequestAbility(this.options));
   }
 
   private get requestManager(): EntityManager {
@@ -185,9 +212,9 @@ export class AuthContext {
         RequestContext.delete(ApiKey);
       }
     }
-    if ("workspace" in patch) {
-      if (patch.workspace) {
-        RequestContext.set(SELECTED_WORKSPACE, patch.workspace);
+    if ("selectedWorkspace" in patch) {
+      if (patch.selectedWorkspace) {
+        RequestContext.set(SELECTED_WORKSPACE, patch.selectedWorkspace);
       } else {
         RequestContext.delete(SELECTED_WORKSPACE);
       }
@@ -206,16 +233,16 @@ export class AuthContext {
   private databaseScope() {
     const user = this.user;
     const apiKey = this.apiKey;
-    const workspace = this.selectedWorkspace;
+    const selectedWorkspace = this.selectedWorkspace;
     const member = resolveRequestWorkspaceMember();
     const authenticated = Boolean(user ?? apiKey);
     return {
       role: authenticated ? "authenticated" : "anonymous",
       variables: {
         "app.auth.user.id": user?.id ?? "",
-        "app.auth.workspace.id": this.authWorkspace?.id ?? "",
+        "app.auth.workspace.id": this.workspace?.id ?? "",
         "app.auth.workspace_member.id": member?.id ?? "",
-        "app.selected.workspace.id": workspace?.id ?? "",
+        "app.selected.workspace.id": selectedWorkspace?.id ?? "",
       },
     };
   }

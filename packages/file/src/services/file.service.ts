@@ -178,7 +178,7 @@ export class FileService {
     options: { background?: boolean } = {},
   ) {
     const ability = getAuthAbility();
-    const workspace = requireWorkspace(this.authContext.authWorkspace);
+    const workspace = requireWorkspace(this.authContext.workspace);
     const em = this.authenticatedEm;
 
     const sourceName = basename(

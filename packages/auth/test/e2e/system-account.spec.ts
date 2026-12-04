@@ -125,7 +125,7 @@ describe("independent system accounts with real persistence and authentication",
         createTestAuthContext(
           undefined,
           withAuthTestFeatures(options),
-        ).getAbility();
+        ).refresh();
         return await callback(
           new SystemAccountService(em, withAuthTestFeatures(options)),
           new SystemApiKeyService(
@@ -195,7 +195,7 @@ describe("independent system accounts with real persistence and authentication",
         createTestAuthContext(
           undefined,
           withAuthTestFeatures(options),
-        ).getAbility();
+        ).refresh();
         return await callback(em);
       },
       { type: "http" },

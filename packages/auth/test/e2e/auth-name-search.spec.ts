@@ -236,7 +236,7 @@ describe("Auth name search through real connection queries", () => {
           const context = new AuthContext(orm.em, options);
           context.initialize({
             user,
-            workspace,
+            selectedWorkspace: workspace,
             member,
             session: Object.assign(new Session(), { user }),
           });

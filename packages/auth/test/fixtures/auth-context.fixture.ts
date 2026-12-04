@@ -13,6 +13,7 @@ import { Session } from "../../src/core/entities/session.entity.js";
 import { User } from "../../src/core/entities/user.entity.js";
 import type { AuthContextPatch } from "../../src/core/interfaces/auth-context-patch.interface.js";
 import type { AuthModuleOptions } from "../../src/core/interfaces/auth-module-options.interface.js";
+import type { Workspace } from "../../src/workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../src/workspace/entities/workspace-member.entity.js";
 
 /**
@@ -47,7 +48,9 @@ export function createTestApiKeyService(
  * Stages fixture identities without issuing database session changes.
  * @param patch - Identity values to stage for this test.
  */
-export function stageIdentity(patch: AuthContextPatch): void {
+export function stageIdentity(
+  patch: AuthContextPatch & { workspace?: Workspace | null },
+): void {
   if (!RequestContext.isActive()) {
     return;
   }
@@ -65,9 +68,13 @@ export function stageIdentity(patch: AuthContextPatch): void {
       RequestContext.delete(Session);
     }
   }
-  if ("workspace" in patch) {
-    if (patch.workspace) {
-      RequestContext.set(SELECTED_WORKSPACE, patch.workspace);
+  const hasSelectedWorkspace =
+    "selectedWorkspace" in patch || "workspace" in patch;
+  if (hasSelectedWorkspace) {
+    const selectedWorkspace =
+      "selectedWorkspace" in patch ? patch.selectedWorkspace : patch.workspace;
+    if (selectedWorkspace) {
+      RequestContext.set(SELECTED_WORKSPACE, selectedWorkspace);
     } else {
       RequestContext.delete(SELECTED_WORKSPACE);
     }

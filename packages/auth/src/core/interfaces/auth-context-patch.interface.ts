@@ -12,7 +12,7 @@ export interface AuthContextPatch {
   user?: User | null;
   session?: Session | null;
   apiKey?: ApiKeyObject | null;
-  /** Independent selection; authenticated workspace scope is derived. */
-  workspace?: Workspace | null;
+  /** Independent workspace target; authenticated `workspace` scope is derived. */
+  selectedWorkspace?: Workspace | null;
   member?: WorkspaceMember | null;
 }

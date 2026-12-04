@@ -640,7 +640,7 @@ export class WorkspaceMemberService {
         assertCurrentWorkspaceMember(lockedWorkspaceMember);
       },
     );
-    this.authContext.clearWorkspaceMember();
+    this.authContext.clearMember();
     return removed;
   }
 
@@ -794,9 +794,9 @@ export class WorkspaceMemberService {
       return;
     }
     if (member.status !== "ACTIVE") {
-      this.authContext.clearWorkspaceMember();
+      this.authContext.clearMember();
     } else {
-      this.authContext.set({ member });
+      this.authContext.update({ member });
     }
   }
 

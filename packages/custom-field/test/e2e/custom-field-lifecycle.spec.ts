@@ -86,7 +86,7 @@ async function fixture() {
   await em.flush();
   const context = new AuthContext(em, {});
   const selectedWorkspace = vi
-    .spyOn(context, "authWorkspace", "get")
+    .spyOn(context, "workspace", "get")
     .mockReturnValue(workspace);
   const member = vi.spyOn(context, "member", "get").mockReturnValue(null);
   const ability = new AuthAbility([{ action: "manage", subject: "all" }]);

@@ -234,7 +234,7 @@ export class ApiKeyService {
     } else {
       const identity = omitCredentials(apiKey, ["key"]);
       identity.permissions = [...apiKey.permissions];
-      this.authContext.set({ apiKey: identity });
+      this.authContext.update({ apiKey: identity });
     }
   }
 

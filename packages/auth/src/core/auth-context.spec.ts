@@ -123,7 +123,7 @@ describe("AuthContext", () => {
             createTestAuthContext(
               undefined,
               withAuthTestFeatures(options),
-            ).getAbility();
+            ).refresh();
             expect(can("delete", Workspace)).toBe(valid);
             expect(
               canGrantPermissions(withAuthTestFeatures(options), "workspace", [
@@ -173,7 +173,7 @@ describe("AuthContext", () => {
         createTestAuthContext(
           undefined,
           withAuthTestFeatures(options),
-        ).getAbility();
+        ).refresh();
         expect(RequestContext.get(AuthAbility)?.can("read", Workspace)).toBe(
           false,
         );
@@ -257,7 +257,7 @@ describe("AuthContext", () => {
         createTestAuthContext(
           em,
           withAuthTestFeatures({ workspace: { enabled: true } }),
-        ).set({ member: second });
+        ).update({ member: second });
         expect(em.setSessionContext).toHaveBeenLastCalledWith({
           role: "authenticated",
           variables: {
@@ -271,7 +271,7 @@ describe("AuthContext", () => {
         createTestAuthContext(
           em,
           withAuthTestFeatures({ workspace: { enabled: true } }),
-        ).clearWorkspaceMember();
+        ).clearMember();
         expect(em.setSessionContext).toHaveBeenLastCalledWith({
           role: "authenticated",
           variables: {
@@ -329,7 +329,7 @@ describe("AuthContext", () => {
         createTestAuthContext(
           undefined,
           withAuthTestFeatures(options),
-        ).getAbility();
+        ).refresh();
         const first = resolveRequestPermissions(withAuthTestFeatures(options));
         expect(
           resolveRequestPermissions(withAuthTestFeatures(options)).apiKey,
@@ -353,10 +353,10 @@ describe("AuthContext", () => {
             "workspace:delete",
           ]),
         ).toBe(true);
-        createTestAuthContext(
-          undefined,
-          withAuthTestFeatures(options),
-        ).getAbility();
+        expect(
+          createTestAuthContext(undefined, withAuthTestFeatures(options))
+            .ability,
+        ).toBeInstanceOf(AuthAbility);
         expect(resolveRequestPermissions(withAuthTestFeatures(options))).toBe(
           first,
         );
@@ -368,7 +368,7 @@ describe("AuthContext", () => {
             "user:read",
           ]),
         ).toBe(true);
-        createTestAuthContext(manager(), withAuthTestFeatures(options)).set({
+        createTestAuthContext(manager(), withAuthTestFeatures(options)).update({
           user: user,
         });
         expect(roles).toHaveBeenCalledTimes(2);
@@ -385,7 +385,7 @@ describe("AuthContext", () => {
         expect(
           resolveRequestPermissions(withAuthTestFeatures(options)).apiKey,
         ).toEqual(["user:read", "workspace:delete"]);
-        createTestAuthContext(manager(), withAuthTestFeatures(options)).set({
+        createTestAuthContext(manager(), withAuthTestFeatures(options)).update({
           apiKey: toApiKeyView(apiKey),
         });
         expect(
@@ -460,7 +460,7 @@ describe("AuthContext", () => {
             session: persistedEntity(new Session()),
           });
           expect(() => {
-            createTestAuthContext(em, withAuthTestFeatures(options)).set({
+            createTestAuthContext(em, withAuthTestFeatures(options)).update({
               user: Object.assign(persistedEntity(new User()), { id: "new" }),
             });
           }).toThrow();
@@ -516,7 +516,7 @@ describe("AuthContext", () => {
           createTestAuthContext(
             undefined,
             withAuthTestFeatures(options),
-          ).getAbility();
+          ).refresh();
         }).toThrow("Failed");
         expect(() => can("delete", User)).toThrow(ForbiddenException);
         expect(() => can("read", Workspace)).toThrow(ForbiddenException);
@@ -553,7 +553,7 @@ describe("AuthContext", () => {
           createTestAuthContext(
             undefined,
             withAuthTestFeatures(options),
-          ).getAbility();
+          ).refresh();
           createTestAuthContext(
             em,
             withAuthTestFeatures({ workspace: { enabled: true } }),
@@ -584,10 +584,12 @@ describe("AuthContext", () => {
   it("does not stage authorization outside an active request", () => {
     const em = manager();
     stageIdentity({ user: persistedEntity(new User()) });
-    createTestAuthContext(
-      undefined,
-      withAuthTestFeatures({ workspace: { enabled: true } }),
-    ).getAbility();
+    expect(
+      createTestAuthContext(
+        undefined,
+        withAuthTestFeatures({ workspace: { enabled: true } }),
+      ).ability,
+    ).toBeNull();
     createTestAuthContext(
       undefined,
       withAuthTestFeatures({ workspace: { enabled: true } }),
@@ -595,11 +597,11 @@ describe("AuthContext", () => {
     createTestAuthContext(
       em,
       withAuthTestFeatures({ workspace: { enabled: true } }),
-    ).set({ user: persistedEntity(new User()) });
+    ).update({ user: persistedEntity(new User()) });
     createTestAuthContext(
       em,
       withAuthTestFeatures({ workspace: { enabled: true } }),
-    ).set({ user: persistedEntity(new User()) });
+    ).update({ user: persistedEntity(new User()) });
     createTestAuthContext(
       em,
       withAuthTestFeatures({ workspace: { enabled: true } }),
@@ -817,7 +819,7 @@ describe("unified request abilities", () => {
           createTestAuthContext(
             undefined,
             withAuthTestFeatures({ workspace: { enabled: true } }),
-          ).getAbility();
+          ).refresh();
           const second = identity();
           second.member.user = ref(User, first.user);
           const em = {
@@ -827,7 +829,10 @@ describe("unified request abilities", () => {
           createTestAuthContext(
             em,
             withAuthTestFeatures({ workspace: { enabled: true } }),
-          ).set({ workspace: second.workspace, member: second.member });
+          ).update({
+            selectedWorkspace: second.workspace,
+            member: second.member,
+          });
           const ability = RequestContext.get(AuthAbility);
           assert(ability);
           expect(ability.can("write", first.member)).toBe(false);
@@ -853,22 +858,17 @@ describe("unified request abilities", () => {
           const current = identity();
           const configure = vi.fn();
           stageIdentity(current);
-          createTestAuthContext(
+          const authContext = createTestAuthContext(
             undefined,
             withAuthTestFeatures({
               workspace: { enabled: true },
               buildAbility: configure,
             }),
-          ).getAbility();
-          createTestAuthContext(
-            undefined,
-            withAuthTestFeatures({
-              workspace: { enabled: true },
-              buildAbility: configure,
-            }),
-          ).getAbility();
-          const ability = RequestContext.get(AuthAbility);
+          );
+          authContext.refresh();
+          const ability = authContext.ability;
           assert(ability);
+          expect(authContext.ability).toBe(ability);
           expect(configure).toHaveBeenCalledOnce();
           expect(configure.mock.calls[0][0]).toMatchObject(current);
           expect(configure.mock.calls[0][0].userPermissions).toContain(
@@ -1071,7 +1071,7 @@ describe("unified request abilities", () => {
           createTestAuthContext(
             undefined,
             withAuthTestFeatures(options),
-          ).getAbility();
+          ).refresh();
           expect(RequestContext.get(AuthAbility)?.can("read", "Report")).toBe(
             true,
           );

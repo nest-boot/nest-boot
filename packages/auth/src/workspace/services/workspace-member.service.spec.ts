@@ -482,13 +482,13 @@ describe("WorkspaceMemberService", () => {
             workspace: { enabled: true },
           });
           context.initialize({});
-          expect(context.authWorkspace).toBe(workspace);
+          expect(context.workspace).toBe(workspace);
           await workspaceMemberService.updateWorkspaceMember(member, {
             status: "DISABLED",
           });
           expect(context.selectedWorkspace).toBe(workspace);
           expect(context.member).toBeNull();
-          expect(context.authWorkspace).toBeNull();
+          expect(context.workspace).toBeNull();
           expect(context.user).toBe(workspaceKey ? null : user);
           expect(context.apiKey).toBeNull();
           expect(em.setSessionContext).toHaveBeenLastCalledWith({

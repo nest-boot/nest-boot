@@ -99,7 +99,7 @@ describe("API-key management", () => {
           createTestAuthContext(
             undefined,
             withAuthTestFeatures(options),
-          ).getAbility();
+          ).refresh();
           const key = Object.assign(new ApiKey(), {
             id: "conditional-key",
             key: "already-hydrated-key-hash",
@@ -140,7 +140,7 @@ describe("API-key management", () => {
           createTestAuthContext(
             undefined,
             withAuthTestFeatures(options),
-          ).getAbility();
+          ).refresh();
           const key = Object.assign(new ApiKey(), {
             owner:
               scope === "user"
@@ -208,7 +208,7 @@ describe("API-key management", () => {
             createTestAuthContext(
               undefined,
               withAuthTestFeatures(options),
-            ).getAbility();
+            ).refresh();
             const permissions = [
               scope === "user" ? "user:read" : "workspace:delete",
             ];

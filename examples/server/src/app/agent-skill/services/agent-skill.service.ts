@@ -72,7 +72,7 @@ export class AgentSkillService {
   }
 
   async listForAgent() {
-    const workspace = this.authContext.authWorkspace;
+    const workspace = this.authContext.workspace;
     if (!workspace || !can('read', AgentSkill)) {
       return [];
     }

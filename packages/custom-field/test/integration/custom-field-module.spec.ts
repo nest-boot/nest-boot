@@ -185,7 +185,7 @@ it("checks the owner instance and workspace when reading field values", async ()
     const em = app.get(EntityManager);
     const find = vi.fn().mockResolvedValue([]);
     Object.assign(em, { find });
-    Object.assign(app.get(AuthContext), { authWorkspace: workspace });
+    Object.assign(app.get(AuthContext), { workspace: workspace });
     const service = app.get(CustomFieldService);
     await expect(service.read(issue, ["size"])).resolves.toEqual([null]);
     issue.id = "denied";
@@ -221,7 +221,7 @@ it("batches field keys within each manager, workspace and resource type", async 
     const alpha = new Workspace();
     const beta = new Workspace();
     const context = app.get(AuthContext);
-    Object.assign(context, { authWorkspace: alpha });
+    Object.assign(context, { workspace: alpha });
     const issueDefinition = { id: "issue-size", key: "size" };
     const projectDefinition = { id: "project-size", key: "size" };
     const otherDefinition = { id: "other-size", key: "size" };
@@ -255,7 +255,7 @@ it("batches field keys within each manager, workspace and resource type", async 
     getContext.mockReturnValue(transaction);
     const separate = service.read(issues[0], ["size"]);
     getContext.mockReturnValue(manager);
-    Object.assign(context, { authWorkspace: beta });
+    Object.assign(context, { workspace: beta });
     const other = service.read(
       Object.assign(new Issue(), {
         workspace: beta,

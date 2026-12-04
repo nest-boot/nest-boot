@@ -40,7 +40,7 @@ it("checks conditional create permissions against the inspected file before rese
       },
     });
     const authContext = new AuthContext(requestEm, {});
-    const authWorkspace = vi.spyOn(authContext, "authWorkspace", "get");
+    const authWorkspace = vi.spyOn(authContext, "workspace", "get");
     const service = new FileService(
       new FileLinkService(storage, { sign: vi.fn(), verify: vi.fn() }),
       imports,

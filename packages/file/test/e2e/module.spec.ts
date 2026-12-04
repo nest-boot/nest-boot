@@ -164,7 +164,7 @@ describeIfS3Configured("FileModule - e2e", () => {
     await orm.em.execute(
       "grant select, insert, update on all tables in schema public to authenticated",
     );
-    vi.spyOn(app.get(AuthContext), "authWorkspace", "get").mockImplementation(
+    vi.spyOn(app.get(AuthContext), "workspace", "get").mockImplementation(
       () => workspace,
     );
     em = orm.em.fork();

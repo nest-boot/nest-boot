@@ -58,7 +58,7 @@ export class CustomFieldService {
     private readonly owners: ReadonlyMap<string, CustomFieldOwnerClass>,
   ) {}
   private get workspace() {
-    const workspace = this.authContext.authWorkspace;
+    const workspace = this.authContext.workspace;
     if (!workspace) {
       throw new ForbiddenException("Select a workspace");
     }

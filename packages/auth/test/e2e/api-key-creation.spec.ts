@@ -96,7 +96,7 @@ describe("atomic API key and service-account creation", () => {
         const context = new AuthContext(orm.em, options);
         context.initialize({
           user,
-          workspace,
+          selectedWorkspace: workspace,
           member,
           session: Object.assign(new Session(), { user }),
         });

@@ -92,7 +92,7 @@ export class AuthMiddleware implements NestMiddleware {
           "The current user is no longer available",
         );
       }
-      this.authContext.set({ user });
+      this.authContext.update({ user });
     } catch (error) {
       this.authContext.clear();
       throw error;
@@ -130,7 +130,7 @@ export class AuthMiddleware implements NestMiddleware {
         apiKey: null,
         user: data.user,
         session: data.session,
-        workspace,
+        selectedWorkspace: workspace,
         member,
       });
     } catch (error) {
@@ -195,7 +195,7 @@ export class AuthMiddleware implements NestMiddleware {
         apiKey: null,
         user: session.user,
         session: session.session,
-        workspace,
+        selectedWorkspace: workspace,
         member: await this.findWorkspaceMember(session.user, workspace),
       };
     }
@@ -206,7 +206,7 @@ export class AuthMiddleware implements NestMiddleware {
         user: null,
         session: null,
         member: null,
-        workspace,
+        selectedWorkspace: workspace,
       };
     }
     if (!this.apiKeyAuthenticationService) {
@@ -220,14 +220,14 @@ export class AuthMiddleware implements NestMiddleware {
         user: null,
         session: null,
         member: null,
-        workspace,
+        selectedWorkspace: workspace,
       };
     }
     return {
       apiKey: validation.apiKey,
       user: validation.user,
       session: null,
-      workspace,
+      selectedWorkspace: workspace,
       member:
         validation.ownerType === "user"
           ? await this.findWorkspaceMember(validation.user, workspace)
