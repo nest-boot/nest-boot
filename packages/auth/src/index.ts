@@ -107,7 +107,6 @@ export type { PreAuthorizePredicate } from "./common/types/pre-authorize-predica
 export { authorize } from "./common/utils/authorize.util.js";
 export { can } from "./common/utils/can.util.js";
 export { getAuthAbility } from "./common/utils/get-auth-ability.util.js";
-export { runWithAbility } from "./common/utils/run-with-ability.util.js";
 export { serializeAbilityRules } from "./common/utils/serialize-ability-rules.util.js";
 export * from "./core/auth.guard.js";
 export * from "./core/auth.middleware.js";

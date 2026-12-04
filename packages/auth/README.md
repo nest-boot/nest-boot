@@ -270,7 +270,7 @@ connection definition is required. Its GraphQL transport exposes these connectio
 ### Follow-ups
 
 - [x] Support multiple requirements from the same authorization scope on one
-      handler. Repeated `@Can` and `@Can` declarations always use
+      handler. Repeated `@PreAuthorize` declarations always use
       `all` matching semantics.
 - [x] Document permission catalogs, direct-permission validation, creator-role
       invariants, API-key permission ceilings, and multi-requirement behavior
@@ -618,7 +618,7 @@ mutable, so do not retain or mutate the builder after configuration.
 Use native `AbilityBuilder<AuthAbility>` in place of the removed `AbilityRules` type.
 This is a breaking configuration change; the old binding signature is removed.
 
-`@PreAuthorize` and `@PostAuthorize` replace `@Can` for declarative method-level authorization across Services, REST Controllers, and GraphQL Resolvers (while class-level `@PreAuthorize` also supports NestJS controllers/resolvers and Mastra primitive discovery). Use `@PreAuthorize("read", User)` (or `@PreAuthorize("read", "Task", "field")`) for synchronous shorthand checks, `@PreAuthorize((ability, id: string) => ...)` for custom pre-execution predicates, `@PostAuthorize("read", Order)` for post-execution entity checks with `null`/`undefined` passthrough, and `runWithAbility(ability, fn)` to bind an explicit `AuthAbility` into `RequestContext` for background jobs or tests. The synchronous configuration requirement above applies to `buildAbility`, not to async authorization predicates.
+`@PreAuthorize` and `@PostAuthorize` replace `@Can` for declarative method-level authorization across Services, REST Controllers, and GraphQL Resolvers (while class-level `@PreAuthorize` also supports NestJS controllers/resolvers and Mastra primitive discovery). Use `@PreAuthorize("read", User)` (or `@PreAuthorize("read", "Task", "field")`) for synchronous shorthand checks, `@PreAuthorize((ability, id: string) => ...)` for custom pre-execution predicates, `@PostAuthorize("read", Order)` for post-execution entity checks with `null`/`undefined` passthrough, and `RequestContext.run((ctx) => { ctx.set(AuthAbility, ability); ... }, { type: "cron" })` to bind an explicit `AuthAbility` for background jobs or tests. The synchronous configuration requirement above applies to `buildAbility`, not to async authorization predicates.
 
 The exported `can()` and `authorize()` functions read the current request's
 `AuthAbility` on every call. Identity and workspace changes take effect on the

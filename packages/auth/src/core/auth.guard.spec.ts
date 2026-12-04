@@ -35,8 +35,8 @@ class PromiseAuthGuard extends AuthGuard {
 }
 
 class ObservableDelegateAuthGuard extends AuthGuard {
-  override canActivate(_context: ExecutionContext): Promise<boolean> {
-    return firstValueFrom(of(true));
+  override canActivate(_context: ExecutionContext): Observable<boolean> {
+    return of(true);
   }
 }
 
@@ -77,7 +77,7 @@ describe("AuthGuard", () => {
     });
     const workspace = Object.assign(new Workspace(), { id: "workspace" });
     await RequestContext.run(
-      async () => {
+      () => {
         RequestContext.set(BaseSession, new BaseSession());
         RequestContext.set(BaseUser, original);
         RequestContext.set(SELECTED_WORKSPACE, workspace);
@@ -89,7 +89,7 @@ describe("AuthGuard", () => {
             permissions: ["workspace:update"],
           }),
         );
-        await expect(guard.canActivate(createContext())).resolves.toBe(true);
+        expect(guard.canActivate(createContext())).toBe(true);
         const originalAbility = RequestContext.get(AuthAbility);
         expect(originalAbility?.can("read", original)).toBe(true);
         expect(RequestContext.get(AuthAbility)?.can("update", workspace)).toBe(
@@ -106,7 +106,7 @@ describe("AuthGuard", () => {
         expect(RequestContext.get(AuthAbility)?.can("update", Workspace)).toBe(
           false,
         );
-        await expect(guard.canActivate(createContext())).resolves.toBe(true);
+        expect(guard.canActivate(createContext())).toBe(true);
         expect(RequestContext.get(AuthAbility)?.can("update", Workspace)).toBe(
           false,
         );
@@ -126,9 +126,9 @@ describe("AuthGuard", () => {
     await expect(promise.guard.canActivate(createContext())).resolves.toBe(
       true,
     );
-    await expect(observable.guard.canActivate(createContext())).resolves.toBe(
-      true,
-    );
+    await expect(
+      firstValueFrom(observable.guard.canActivate(createContext())),
+    ).resolves.toBe(true);
   });
 
   it("allows subclasses to reuse the public route metadata lookup", async () => {
@@ -158,7 +158,9 @@ describe("AuthGuard", () => {
       getClass: vi.fn(),
       getHandler: vi.fn(),
     } as unknown as ExecutionContext;
-    await expect(guard.canActivate(context)).resolves.toBe(true);
+    const get = vi.spyOn(RequestContext, "get");
+    expect(guard.canActivate(context)).toBe(true);
+    expect(get).not.toHaveBeenCalled();
   });
 
   it("rejects protected routes outside a request context without reading identity", async () => {
@@ -167,7 +169,7 @@ describe("AuthGuard", () => {
       vi.fn(() => false),
     );
     const get = vi.spyOn(RequestContext, "get");
-    await expect(guard.canActivate(createContext())).rejects.toBeInstanceOf(
+    expect(() => guard.canActivate(createContext())).toThrow(
       UnauthorizedException,
     );
     expect(get).not.toHaveBeenCalled();
@@ -179,12 +181,12 @@ describe("AuthGuard", () => {
       vi.fn(() => false),
     );
     await RequestContext.run(
-      async () => {
-        await expect(guard.canActivate(createContext())).rejects.toBeInstanceOf(
+      () => {
+        expect(() => guard.canActivate(createContext())).toThrow(
           UnauthorizedException,
         );
         RequestContext.set(BaseSession, new BaseSession());
-        await expect(guard.canActivate(createContext())).resolves.toBe(true);
+        expect(guard.canActivate(createContext())).toBe(true);
       },
       { type: "http" },
     );
@@ -198,9 +200,9 @@ describe("AuthGuard", () => {
         vi.fn(() => false),
       );
       await RequestContext.run(
-        async () => {
+        () => {
           stageIdentity({ apiKey: new Key(new ApiKey()) });
-          await expect(guard.canActivate(createContext())).resolves.toBe(true);
+          expect(guard.canActivate(createContext())).toBe(true);
         },
         { type: "http" },
       );
@@ -214,11 +216,11 @@ describe("AuthGuard", () => {
     );
     const error = new Error("Identity lookup failed");
     await RequestContext.run(
-      async () => {
+      () => {
         vi.spyOn(RequestContext, "get").mockImplementation(() => {
           throw error;
         });
-        await expect(guard.canActivate(createContext())).rejects.toBe(error);
+        expect(() => guard.canActivate(createContext())).toThrow(error);
       },
       { type: "http" },
     );
@@ -232,8 +234,8 @@ describe("AuthGuard", () => {
       { workspace: { enabled: true }, buildAbility },
     );
     await RequestContext.run(
-      async () => {
-        await expect(guard.canActivate(createContext())).rejects.toBeInstanceOf(
+      () => {
+        expect(() => guard.canActivate(createContext())).toThrow(
           UnauthorizedException,
         );
       },
@@ -261,10 +263,10 @@ describe("AuthGuard", () => {
       permissions: ["post:read"],
     });
     await RequestContext.run(
-      async () => {
+      () => {
         RequestContext.set(BaseSession, new BaseSession());
         RequestContext.set(BaseUser, user);
-        await expect(guard.canActivate(createContext())).resolves.toBe(true);
+        expect(guard.canActivate(createContext())).toBe(true);
         expect(RequestContext.get(AuthAbility)?.can("read", "Post")).toBe(true);
       },
       { type: "http" },

@@ -1,11 +1,30 @@
 import "reflect-metadata";
 
+import { RequestContext } from "@nest-boot/request-context";
 import { ForbiddenException, Get } from "@nestjs/common";
 import { firstValueFrom, of } from "rxjs";
 
 import { AuthAbility } from "../auth.ability.js";
-import { runWithAbility } from "../utils/run-with-ability.util.js";
 import { PostAuthorize } from "./post-authorize.decorator.js";
+
+/**
+ * Runs a test callback inside a `RequestContext` bound to the given ability.
+ * @param ability - Explicit ability to bind.
+ * @param callback - Test callback to run.
+ * @returns Callback result.
+ */
+async function runWithAbility<T>(
+  ability: AuthAbility,
+  callback: () => T | Promise<T>,
+): Promise<T> {
+  return await RequestContext.run(
+    (ctx) => {
+      ctx.set(AuthAbility, ability);
+      return callback();
+    },
+    RequestContext.isActive() ? undefined : { type: "test" },
+  );
+}
 
 class Order {
   constructor(

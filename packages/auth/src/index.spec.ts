@@ -14,7 +14,6 @@ import { PreAuthorize } from "./common/decorators/pre-authorize.decorator.js";
 import { authorize } from "./common/utils/authorize.util.js";
 import { can } from "./common/utils/can.util.js";
 import { getAuthAbility } from "./common/utils/get-auth-ability.util.js";
-import { runWithAbility } from "./common/utils/run-with-ability.util.js";
 import { AuthGuard } from "./core/auth.guard.js";
 import { AuthMiddleware } from "./core/auth.middleware.js";
 import { Account } from "./core/entities/account.entity.js";
@@ -274,7 +273,7 @@ describe("public API", () => {
     expect(publicApi.PRE_AUTHORIZE_METADATA).toBe(PRE_AUTHORIZE_METADATA);
     expect(publicApi.PreAuthorize).toBe(PreAuthorize);
     expect(publicApi.PostAuthorize).toBe(PostAuthorize);
-    expect(publicApi.runWithAbility).toBe(runWithAbility);
+    expect(publicApi).not.toHaveProperty("runWithAbility");
     expect(publicApi).not.toHaveProperty("Can");
     expect(publicApi.AuthApiKey).toBe(AuthApiKey);
     expect(publicApi.SelectedWorkspace).toBe(SelectedWorkspace);

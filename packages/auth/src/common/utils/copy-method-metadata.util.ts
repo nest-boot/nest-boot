@@ -14,7 +14,7 @@ export function copyMethodMetadata(
     configurable: true,
   });
 
-  for (const key of Reflect.getMetadataKeys(source)) {
-    Reflect.defineMetadata(key, Reflect.getMetadata(key, source), target);
+  for (const key of Reflect.getOwnMetadataKeys(source)) {
+    Reflect.defineMetadata(key, Reflect.getOwnMetadata(key, source), target);
   }
 }

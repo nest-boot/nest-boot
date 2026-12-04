@@ -64,6 +64,9 @@ export function wrapClassPreAuthorize(
       const missingRequirements = allClassRequirements.filter(
         (req) => !appliedOnMethod.has(req),
       );
+      if (missingRequirements.length === 0) {
+        continue;
+      }
       for (const req of missingRequirements) {
         fn = wrapPreAuthorizeMethod(fn, req);
       }

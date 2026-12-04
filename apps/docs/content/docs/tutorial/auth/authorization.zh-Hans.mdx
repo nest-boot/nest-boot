@@ -400,23 +400,29 @@ findById(id: string): Promise<Post | null> {
 }
 ```
 
-后台队列、定时任务或单元测试中，可通过 `runWithAbility` 按最小权限原则将显式构建的 `AuthAbility` 写入 `RequestContext`：
+后台队列、定时任务或单元测试中，可直接通过 `RequestContext.run` 按最小权限原则将显式构建的 `AuthAbility` 写入 `RequestContext`：
 
 ```typescript
 import { AbilityBuilder } from "@casl/ability";
-import { AuthAbility, runWithAbility } from "@nest-boot/auth";
+import { AuthAbility } from "@nest-boot/auth";
+import { RequestContext } from "@nest-boot/request-context";
 
 const builder = new AbilityBuilder(AuthAbility);
 builder.can("read", Post);
 const ability = builder.build();
 
-await runWithAbility(ability, async () => {
-  await this.postService.findById(postId);
-});
+await RequestContext.run(
+  async (ctx) => {
+    ctx.set(AuthAbility, ability);
+    await this.postService.findById(postId);
+  },
+  { type: "cron" },
+);
 ```
 
 WorkspaceMember API Key 仅贡献工作区授权。User API Key 贡献用户授权，并在成员关系有效时
-贡献工作区授权；调用回调前，各来源都已受凭证权限上限约束。守卫检查最终的 `AuthAbility`。
+贡献工作区授权；调用回调前，各来源都已受凭证权限上限约束。`AuthGuard` 负责初始化最终的
+`AuthAbility`，供 `@PreAuthorize`、`@PostAuthorize`、`can()` 和 `authorize()` 从 `RequestContext` 读取。
 内置工作区规则匹配当前工作区 ID；前端对 WorkspaceMember、WorkspaceInvitation 做实例检查时，
 应查询 `workspaceId`。WorkspaceApiKey 没有 GraphQL `workspaceId` 字段；在工作区范围查询成功后，
 按示例详情页的方式，将当前选中的工作区 ID 加到客户端 Ability subject 中。

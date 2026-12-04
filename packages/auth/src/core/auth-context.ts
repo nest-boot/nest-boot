@@ -131,9 +131,11 @@ export class AuthContext {
     if (!RequestContext.isActive()) {
       return;
     }
-    if (!RequestContext.get(AuthAbility)) {
-      this.refresh();
+    const existing = RequestContext.get(AuthAbility);
+    if (existing) {
+      return existing;
     }
+    this.refresh();
     return RequestContext.get(AuthAbility);
   }
 

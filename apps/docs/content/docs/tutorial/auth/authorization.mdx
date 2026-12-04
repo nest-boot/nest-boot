@@ -445,25 +445,31 @@ findById(id: string): Promise<Post | null> {
 }
 ```
 
-For background queues, cron jobs, and tests running outside an HTTP request, bind a least-privilege `AuthAbility` into `RequestContext` with `runWithAbility`:
+For background queues, cron jobs, and tests running outside an HTTP request, bind a least-privilege `AuthAbility` directly into `RequestContext` via `RequestContext.run`:
 
 ```typescript
 import { AbilityBuilder } from "@casl/ability";
-import { AuthAbility, runWithAbility } from "@nest-boot/auth";
+import { AuthAbility } from "@nest-boot/auth";
+import { RequestContext } from "@nest-boot/request-context";
 
 const builder = new AbilityBuilder(AuthAbility);
 builder.can("read", Post);
 const ability = builder.build();
 
-await runWithAbility(ability, async () => {
-  await this.postService.findById(postId);
-});
+await RequestContext.run(
+  async (ctx) => {
+    ctx.set(AuthAbility, ability);
+    await this.postService.findById(postId);
+  },
+  { type: "cron" },
+);
 ```
 
 WorkspaceMember API keys contribute only workspace grants. User API keys contribute
 user grants and, with a live membership, workspace grants. Each source is
-limited by the credential before `buildAbility` runs. The Guard checks the
-resulting `AuthAbility`. Built-in workspace rules match the selected workspace's
+limited by the credential before `buildAbility` runs. `AuthGuard` prepares the
+resulting `AuthAbility`, which `@PreAuthorize`, `@PostAuthorize`, `can()`, and
+`authorize()` read from `RequestContext`. Built-in workspace rules match the selected workspace's
 ID; select `workspaceId` on WorkspaceMember and WorkspaceInvitation when checking
 their instances in the client. WorkspaceApiKey has no GraphQL `workspaceId` field;
 after a workspace-scoped query, add the selected workspace ID to the client ability

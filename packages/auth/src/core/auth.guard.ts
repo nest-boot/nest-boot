@@ -7,6 +7,7 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
+import type { Observable } from "rxjs";
 
 import { getCurrentApiKey } from "../api-key/utils/get-current-api-key.util.js";
 import { AuthContext } from "./auth-context.js";
@@ -30,14 +31,15 @@ export class AuthGuard implements CanActivate {
    * @param context - Current Nest execution context.
    * @returns `true` when the request is allowed to proceed.
    */
-  async canActivate(context: ExecutionContext): Promise<boolean> {
-    const authenticated = this.isAuthenticated();
-    if (!this.isPublic(context) && !authenticated) {
+  canActivate(
+    context: ExecutionContext,
+  ): boolean | Promise<boolean> | Observable<boolean> {
+    if (!this.isPublic(context) && !this.isAuthenticated()) {
       throw new UnauthorizedException("Authentication is required");
     }
 
     this.authContext.getAbility();
-    return await Promise.resolve(true);
+    return true;
   }
 
   /** Rebuilds the ability after an explicit sign-in changes the request identity. */

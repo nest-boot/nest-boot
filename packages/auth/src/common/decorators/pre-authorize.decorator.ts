@@ -1,3 +1,4 @@
+import type { AuthAbility } from "../auth.ability.js";
 import { PRE_AUTHORIZE_METADATA } from "../constants/pre-authorize.constants.js";
 import type { AuthAction } from "../types/auth-action.type.js";
 import type { AuthField } from "../types/auth-field.type.js";
@@ -36,11 +37,7 @@ export function PreAuthorize<
     | boolean
     | PromiseLike<boolean>,
 >(
-  predicate: (
-    this: TThis,
-    ability: Parameters<PreAuthorizePredicate>[0],
-    ...args: TArgs
-  ) => TReturn,
+  predicate: (this: TThis, ability: AuthAbility, ...args: TArgs) => TReturn,
 ): {
   <
     T extends (

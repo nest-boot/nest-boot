@@ -1,15 +1,13 @@
-import { ForbiddenException } from "@nestjs/common";
-import { from, isObservable, map, mergeMap, type Observable, of } from "rxjs";
+import type { Observable } from "rxjs";
 
+import type { AuthAbility } from "../auth.ability.js";
 import type { AuthAction } from "../types/auth-action.type.js";
 import type { AuthField } from "../types/auth-field.type.js";
 import type { AuthSubject } from "../types/auth-subject.type.js";
 import type { PostAuthorizePredicate } from "../types/post-authorize-predicate.type.js";
-import { copyMethodMetadata } from "../utils/copy-method-metadata.util.js";
-import { getAuthAbility } from "../utils/get-auth-ability.util.js";
-import { isPromiseLike } from "../utils/is-promise-like.util.js";
+import type { PostAuthorizeRequirement } from "../types/post-authorize-requirement.type.js";
 import { isSubjectType } from "../utils/is-subject-type.util.js";
-import { wrapPostAuthorizeSubject } from "../utils/wrap-post-authorize-subject.util.js";
+import { wrapPostAuthorizeMethod } from "../utils/wrap-post-authorize-method.util.js";
 
 /**
  * Authorizes a non-nullish method return value against a CASL subject type after execution.
@@ -44,7 +42,7 @@ export function PostAuthorize<
 >(
   predicate: (
     this: TThis,
-    ability: Parameters<PostAuthorizePredicate>[0],
+    ability: AuthAbility,
     result: TResult,
     ...args: TArgs
   ) => TReturn,
@@ -79,13 +77,20 @@ export function PostAuthorize(
   propertyKey: string | symbol,
   descriptor: PropertyDescriptor,
 ) => PropertyDescriptor {
-  const isPredicate = typeof actionOrPredicate === "function";
-  let targetSubject: AuthSubject | undefined;
-  if (!isPredicate) {
+  let requirement: PostAuthorizeRequirement;
+
+  if (typeof actionOrPredicate === "function") {
+    requirement = {
+      predicate: actionOrPredicate as PostAuthorizePredicate,
+    };
+  } else {
     if (!isSubjectType(subject)) {
       throw new TypeError("Permission subject type is required.");
     }
-    targetSubject = subject;
+    requirement =
+      field === undefined
+        ? { action: actionOrPredicate, subject }
+        : { action: actionOrPredicate, subject, field };
   }
 
   return (
@@ -97,89 +102,10 @@ export function PostAuthorize(
       throw new TypeError("@PostAuthorize can only be applied to methods.");
     }
 
-    const original = descriptor.value as (...args: unknown[]) => unknown;
-    let wrapped: (this: unknown, ...args: unknown[]) => unknown;
-
-    if (isPredicate) {
-      const predicate = actionOrPredicate as PostAuthorizePredicate;
-      const checkResult = (
-        self: unknown,
-        resolved: unknown,
-        args: unknown[],
-      ): unknown => {
-        const ability = getAuthAbility();
-        const allowed = predicate.call(self, ability, resolved, ...args);
-        if (isPromiseLike<boolean>(allowed)) {
-          return Promise.resolve(allowed).then((ok) => {
-            getAuthAbility();
-            if (!ok) {
-              throw new ForbiddenException(
-                "You are not allowed to access this resource",
-              );
-            }
-            return resolved;
-          });
-        }
-        if (!allowed) {
-          throw new ForbiddenException(
-            "You are not allowed to access this resource",
-          );
-        }
-        return resolved;
-      };
-
-      wrapped = function (this: unknown, ...args: unknown[]): unknown {
-        // Fail closed synchronously before executing the wrapped method.
-        getAuthAbility();
-        const result = original.apply(this, args);
-        if (isPromiseLike(result)) {
-          return Promise.resolve(result).then((resolved) =>
-            checkResult(this, resolved, args),
-          );
-        }
-        if (isObservable(result)) {
-          return result.pipe(
-            mergeMap((resolved) => {
-              const checked = checkResult(this, resolved, args);
-              return isPromiseLike(checked) ? from(checked) : of(checked);
-            }),
-          );
-        }
-        return checkResult(this, result, args);
-      };
-    } else if (targetSubject !== undefined) {
-      const action = actionOrPredicate;
-      const subjectType = targetSubject;
-      const checkEntity = (resolved: unknown): unknown => {
-        if (resolved === null || resolved === undefined) {
-          return resolved;
-        }
-        getAuthAbility().authorize(
-          action,
-          wrapPostAuthorizeSubject(subjectType, resolved),
-          field,
-        );
-        return resolved;
-      };
-
-      wrapped = function (this: unknown, ...args: unknown[]): unknown {
-        // Fail closed synchronously before executing the wrapped method.
-        getAuthAbility();
-        const result = original.apply(this, args);
-        if (isPromiseLike(result)) {
-          return Promise.resolve(result).then(checkEntity);
-        }
-        if (isObservable(result)) {
-          return result.pipe(map(checkEntity));
-        }
-        return checkEntity(result);
-      };
-    } else {
-      throw new TypeError("Permission subject type is required.");
-    }
-
-    copyMethodMetadata(original, wrapped);
-    descriptor.value = wrapped;
+    descriptor.value = wrapPostAuthorizeMethod(
+      descriptor.value as (...args: unknown[]) => unknown,
+      requirement,
+    );
     return descriptor;
   };
 }

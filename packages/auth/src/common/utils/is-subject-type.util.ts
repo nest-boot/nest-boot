@@ -3,8 +3,8 @@ import type { SubjectType } from "@casl/ability";
 const CLASS_CONSTRUCTOR_PATTERN = /^class(?:\s|\{)/;
 
 /**
- * Determines whether a value passed to `Can` is a static subject type rather than a callback.
- * @param value - Candidate subject type or callback.
+ * Determines whether a value passed to `@PreAuthorize` or `@PostAuthorize` is a static subject type.
+ * @param value - Candidate subject type.
  * @returns `true` when the value is a non-empty subject name or ES class constructor.
  */
 export function isSubjectType(value: unknown): value is SubjectType {

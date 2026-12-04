@@ -1,11 +1,8 @@
 import { request as httpRequest } from "node:http";
 
 import { Mastra } from "@mastra/core/mastra";
-import {
-  AuthAbility,
-  PRE_AUTHORIZE_METADATA,
-  runWithAbility,
-} from "@nest-boot/auth";
+import { AuthAbility, PRE_AUTHORIZE_METADATA } from "@nest-boot/auth";
+import { RequestContext } from "@nest-boot/request-context";
 import {
   type CanActivate,
   Controller,
@@ -217,9 +214,14 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
         next();
         return;
       }
-      void runWithAbility(activeAbility, () => {
-        next();
-      });
+      const ability = activeAbility;
+      void RequestContext.run(
+        (ctx) => {
+          ctx.set(AuthAbility, ability);
+          next();
+        },
+        { type: "http" },
+      );
     });
     await app.listen(0);
     try {
