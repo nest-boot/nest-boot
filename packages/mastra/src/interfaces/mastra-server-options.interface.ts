@@ -5,10 +5,10 @@ export interface MastraServerOptions extends MastraServerModuleOptions {
   enabled?: boolean;
 
   /**
-   * Class decorators applied to the Mastra HTTP controller, defaulting to `[UseGuards(MastraAuthGuard)]`.
+   * Class decorators applied to the Mastra HTTP controller, defaulting to `[GuardAuthorize("manage", Mastra)]`.
    *
    * Supports metadata decorators (`Public()`, `SkipThrottle()`) and Nest enhancers
-   * (`@UseGuards`, `@UseInterceptors`, `@UsePipes`, `@UseFilters`).
+   * (`@GuardAuthorize`, `@UseGuards`, `@UseInterceptors`, `@UsePipes`, `@UseFilters`).
    */
   decorators?: ClassDecorator[];
 }

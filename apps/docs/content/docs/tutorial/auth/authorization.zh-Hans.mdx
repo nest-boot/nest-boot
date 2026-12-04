@@ -113,23 +113,9 @@ API Key 编辑器使用服务端对应作用域的默认权限，不根据枚举
 
 ## 全局守卫
 
-将已配置模块的 `AuthGuard` 注册为全局守卫。它接受有效的 Cookie Session 或 API Key，
-并使用同一个守卫检查路由权限。
+`AuthModule` 会自动将 `AuthGuard` 注册为全局 `APP_GUARD`，无需在根模块中手动提供。它接受有效的 Cookie Session 或 API Key，并在未认证请求访问非 `@Public()` 路由时返回 `401 Unauthorized`；权限校验则由 `@GuardAuthorize`、`@PreAuthorize`、`@PostAuthorize` 或命令式 `authorize()` 独立执行，未通过时返回 `403 Forbidden`。
 
-```typescript
-import { AuthGuard } from "@nest-boot/auth";
-import { APP_GUARD } from "@nestjs/core";
-
-@Module({
-  imports: [AuthDynamicModule],
-  providers: [{ provide: APP_GUARD, useExisting: AuthGuard }],
-})
-export class AppModule {}
-```
-
-不需要认证的路由使用 `@Public()`。如果公开路由同时声明权限装饰器，权限检查仍会执行。
-未认证访问受保护路由会返回 `401 Unauthorized`；已认证但权限检查失败会返回
-`403 Forbidden`。
+不需要认证的路由使用 `@Public()`。如果公开路由同时声明 `@GuardAuthorize` / `@PreAuthorize` / `@PostAuthorize`，权限检查仍会基于 `AuthMiddleware` 准备的匿名 `AuthAbility` 执行。
 
 ```typescript
 import { Public } from "@nest-boot/common";
@@ -143,8 +129,8 @@ health(): string {
 
 ## 构建 Ability
 
-在模块顶层配置一个 `buildAbility` 回调。`AuthGuard` 即使没有权限装饰器，也会为
-当前身份准备一个 `AuthAbility`。回调上下文包含 `user`、`workspace`、`member`、
+在模块顶层配置一个 `buildAbility` 回调。`AuthMiddleware` 即使没有权限装饰器，也会为
+每个 HTTP 请求在 `RequestContext` 中准备一个 `AuthAbility`。回调上下文包含 `user`、`workspace`、`member`、
 统一的有效 `permissions`；需要区分来源时也可使用 `userPermissions` 和 `workspacePermissions`。身份字段可能为 null：WorkspaceMember API Key
 会恢复活动 member；服务账号没有登录 user。工作区上下文要求所选工作区中的活动成员关系。构建条件前先检查身份。
 
@@ -346,6 +332,37 @@ mutation 的 Service 仍检查目标对象能力和授予上限；独立的 `wor
 `setWorkspaceMemberRoles` mutation；工作区成员的直接权限使用
 `setWorkspaceMemberPermissions`，普通成员资料更新不再接受授权字段。
 
+## 守卫级鉴权（`@GuardAuthorize`）
+
+当需要在 NestJS Guard 阶段（Pipe、Interceptor 与路由处理器执行之前）对 REST `@Controller` 类（包括 `MastraController` 等动态控制器）、GraphQL `@Resolver` 类或单个路由方法做统一准入校验时，使用 `@GuardAuthorize`。
+
+每个 `@GuardAuthorize(...)` 装饰器都会直接向 NestJS 守卫元数据（`GUARDS_METADATA`）绑定一个自包含的 `CanActivate` 守卫实例（支持多个装饰器按从上到下 AND 短路顺序执行），直接读取 `AuthMiddleware` 在 `RequestContext` 中准备的 `AuthAbility`，拒绝或缺失 `AuthAbility` 时统一抛出 `ForbiddenException`（403）：
+
+```typescript
+import { GuardAuthorize } from "@nest-boot/auth";
+import { Controller, Get } from "@nestjs/common";
+
+@Controller("admin/posts")
+@GuardAuthorize("manage", Post)
+export class AdminPostController {
+  @Get()
+  list() {
+    ...
+  }
+
+  @Get("audit")
+  @GuardAuthorize(({ ability }, ctx) => {
+    const req = ctx.switchToHttp().getRequest();
+    return Boolean(req.headers["x-audit-reason"]) && ability.can("read", Post);
+  })
+  audit() {
+    ...
+  }
+}
+```
+
+对于 Service 方法，或需要按方法入参/返回值做细粒度校验且不希望引入 NestJS Guard 调度的控制器/Resolver 方法，仍推荐优先使用 `@PreAuthorize` 与 `@PostAuthorize`。
+
 ## 方法级鉴权（`@PreAuthorize` / `@PostAuthorize`）
 
 在 `@Injectable()` Service、REST `@Controller` 与 GraphQL `@Resolver`（`@Query` / `@Mutation` / `@ResolveField`）中统一使用 `@PreAuthorize` 与 `@PostAuthorize`。`AuthMiddleware` 统一负责为每个 HTTP 请求在 `RequestContext` 中初始化 `AuthAbility`——包括未登录访问 `@Public()` 的匿名请求（此时 `user: null`、`workspace: null`、`permissions: []`），因此可以在 `buildAbility` 中直接授予匿名公开读规则（例如 `builder.can("read", Post, { published: true })`）并复用同一套 `@PreAuthorize` / `@PostAuthorize` 方法；全局 `AuthGuard` 则仅负责 401 登录校验与 `@Public()` 放行。装饰器直接读取该 `AuthAbility`（纯同步快路径，不引入额外 microtask，完整保护 DataLoader 批处理），鉴权失败或上下文中无可用 `AuthAbility`（如凭证吊销后或未显式注入 `AuthAbility` 的后台任务）时统一抛出 NestJS `ForbiddenException`（默认拒绝 / Fail-Closed）。
@@ -437,8 +454,8 @@ await RequestContext.run(
 ```
 
 WorkspaceMember API Key 仅贡献工作区授权。User API Key 贡献用户授权，并在成员关系有效时
-贡献工作区授权；调用回调前，各来源都已受凭证权限上限约束。`AuthGuard` 负责初始化最终的
-`AuthAbility`，供 `@PreAuthorize`、`@PostAuthorize`、`can()` 和 `authorize()` 从 `RequestContext` 读取。
+贡献工作区授权；调用回调前，各来源都已受凭证权限上限约束。`AuthMiddleware` 负责初始化最终的
+`AuthAbility`，供 `@GuardAuthorize`、`@PreAuthorize`、`@PostAuthorize`、`can()` 和 `authorize()` 从 `RequestContext` 读取。
 内置工作区规则匹配当前工作区 ID；前端对 WorkspaceMember、WorkspaceInvitation 做实例检查时，
 应查询 `workspaceId`。WorkspaceApiKey 没有 GraphQL `workspaceId` 字段；在工作区范围查询成功后，
 按示例详情页的方式，将当前选中的工作区 ID 加到客户端 Ability subject 中。
@@ -465,7 +482,7 @@ Service 权限划分与 Better Auth 的 admin、organization 访问控制保持�
 - 当前用户认证、会话管理、接受邀请和退出工作区使用已认证身份与资源归属校验。
 
 导出的 `can()` 和 `authorize()` 每次调用都会读取当前请求的 `AuthAbility`，
-无需注入授权服务。全局 `AuthGuard` 在受保护操作前准备 Ability，身份或工作区变化
+无需注入授权服务。`AuthMiddleware` 在守卫与路由处理前准备 Ability，身份或工作区变化
 会在下一次权限检查时生效。
 
 请求上下文或已准备的 Ability 缺失时，抛出 `ForbiddenException`。

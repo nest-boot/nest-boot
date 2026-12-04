@@ -599,8 +599,8 @@ promises are rejected. The builder is trusted application policy: unconditional
 `can("manage", "all")` grants exactly that access, and extensions can override
 built-in grants. Custom rules must inspect effective `permissions` and declare
 resource conditions to honor credential limits and workspace boundaries.
-`@PreAuthorize()`, `@PostAuthorize()`, `can()`, `authorize()`, and serialized frontend rules consume this same
-unified ability. The framework still applies the current member's status-field
+`@GuardAuthorize()`, `@PreAuthorize()`, `@PostAuthorize()`, `can()`, `authorize()`, and serialized frontend rules consume this same
+unified ability. `AuthCoreModule` registers `AuthGuard` globally as `APP_GUARD` automatically (enforcing 401 authentication and `@Public()`). The framework still applies the current member's status-field
 restriction after the callback.
 
 ### Migrating buildAbility to native CASL

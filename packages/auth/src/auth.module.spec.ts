@@ -10,7 +10,7 @@ import {
 } from "@nest-boot/request-context";
 import type { DynamicModule, OnModuleInit } from "@nestjs/common";
 import { MODULE_METADATA } from "@nestjs/common/constants";
-import { ApplicationConfig } from "@nestjs/core";
+import { APP_GUARD, ApplicationConfig } from "@nestjs/core";
 // eslint-disable-next-line nest-boot/graphql-no-direct-nestjs-import -- Compare the public decorators with Nest's originals.
 import { Args as NestArgs, Resolver as NestResolver } from "@nestjs/graphql";
 import { Test } from "@nestjs/testing";
@@ -281,6 +281,10 @@ describe("AuthModule", () => {
       AuthCoreModule,
     ) as unknown[];
     expect(providers).toContain(AuthGuard);
+    expect(providers).toContainEqual({
+      provide: APP_GUARD,
+      useExisting: AuthGuard,
+    });
     expect(providers).toContain(AuthHandlerMiddleware);
     expect(providers).toContainEqual(UserService);
     expect(providers).toContain(UserDeletionService);

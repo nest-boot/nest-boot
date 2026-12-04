@@ -66,5 +66,5 @@ To prevent an `Agent` from discovering and invoking unauthorized tools, sub-agen
 
 ## Routes
 
-- **Mastra HTTP API**: `/api/mastra/*` (mounted via dynamic controller; protected by `UseGuards(MastraAuthGuard)` requiring `manage` on `Mastra` by default and customizable via `server.decorators`).
+- **Mastra HTTP API**: `/api/mastra/*` (mounted via dynamic controller; protected by `@GuardAuthorize("manage", Mastra)` by default and customizable via `server.decorators`).
 - **Mastra Studio**: `/api/mastra/studio` (served via Express middleware; static shell is unauthenticated while API calls go through `server.decorators`).

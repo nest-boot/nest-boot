@@ -32,7 +32,7 @@ export class AppModule {}
 - 自动发现并注册所有模块中的单例 `BaseAgent`（或原生 Mastra `Agent`）和 `BaseWorkflow`（或原生 Mastra `Workflow`）Provider。
 - 默认不挂载任何 Mastra HTTP 路由与内嵌 Studio，直到显式开启 `server` 或 `studio`。
 
-如需启用 Mastra HTTP Server（默认挂载在 `/api/mastra/*` 并通过 `UseGuards(MastraAuthGuard)` 校验 `manage` on `Mastra`）以及内嵌 Mastra Studio（`/api/mastra/studio`）：
+如需启用 Mastra HTTP Server（默认挂载在 `/api/mastra/*` 并通过 `@GuardAuthorize("manage", Mastra)` 校验权限）以及内嵌 Mastra Studio（`/api/mastra/studio`）：
 
 ```typescript
 // 启用默认路径 `/api/mastra` 与 `/api/mastra/studio`
@@ -55,7 +55,7 @@ API 和 Studio 路径均包含 NestJS 全局前缀。例如设置 `app.setGlobal
 
 ## 权限控制
 
-默认情况下，`MastraModule` 通过动态控制器挂载 `MastraController`，并将 `server.decorators` 设为 `[UseGuards(MastraAuthGuard)]`。只需在 `AuthModule` 的 `buildAbility` 回调中授予 `manage` on `Mastra` 能力即可（也可通过 `server.decorators` 自定义装饰器或 Nest 守卫/拦截器）：
+默认情况下，`MastraModule` 通过动态控制器挂载 `MastraController`，并将 `server.decorators` 设为 `[GuardAuthorize("manage", Mastra)]`。只需在 `AuthModule` 的 `buildAbility` 回调中授予 `manage` on `Mastra` 能力即可（也可通过 `server.decorators` 自定义装饰器或 Nest 守卫/拦截器）：
 
 ```typescript
 import { Mastra } from "@mastra/core/mastra";
@@ -75,7 +75,7 @@ AuthModule.forRoot({
 });
 ```
 
-内嵌 Studio 静态壳免登录加载（与 GraphiQL 一致），而所有发往 `/api/mastra/*` 的接口请求都会经由 `AuthGuard` 与 `MastraAuthGuard` 鉴权。
+内嵌 Studio 静态壳免登录加载（与 GraphiQL 一致），而所有发往 `/api/mastra/*` 的接口请求都会经由全局 `AuthGuard` 与 `@GuardAuthorize("manage", Mastra)` 鉴权。
 
 ### Agent 能力发现授权（`@MastraAuthorize`）
 

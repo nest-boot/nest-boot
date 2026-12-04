@@ -26,7 +26,6 @@ import type { ApiKeyRecord } from "../../src/api-key/types/api-key-record.type.j
 import { hashApiKey } from "../../src/api-key/utils/hash-api-key.util.js";
 import { AuthModule } from "../../src/auth.module.js";
 import { authorize } from "../../src/common/utils/authorize.util.js";
-import { AuthGuard } from "../../src/core/auth.guard.js";
 import { SELECTED_WORKSPACE } from "../../src/core/constants/auth.constants.js";
 import { AuthSession } from "../../src/core/decorators/auth-session.decorator.js";
 import { Session } from "../../src/core/entities/session.entity.js";
@@ -245,7 +244,6 @@ describe("workspace selection independently of authentication", () => {
       .useValue({ close: () => undefined, sendMail: () => Promise.resolve() })
       .compile();
     app = module.createNestApplication();
-    app.useGlobalGuards(app.get(AuthGuard));
     await app.init();
     orm = app.get(MikroORM);
     await orm.em.execute("create role authenticated nologin noinherit");

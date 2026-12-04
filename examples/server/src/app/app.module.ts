@@ -1,4 +1,3 @@
-import { AuthGuard } from '@nest-boot/auth';
 import { CommandModule } from '@nest-boot/command';
 import { ConfigModule } from '@nest-boot/config';
 import { GraphQLModule } from '@nest-boot/graphql';
@@ -6,7 +5,6 @@ import { GraphQLLoggerModule } from '@nest-boot/graphql-logger';
 import { MetricsModule } from '@nest-boot/metrics';
 import { ScheduleModule } from '@nest-boot/schedule';
 import { Module } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
 
 import { AgentModule } from '@/app/agent/agent.module.js';
 import { AgentSkillModule } from '@/app/agent-skill/agent-skill.module.js';
@@ -42,12 +40,6 @@ import { WorkflowStateModule } from '@/app/workflow-state/workflow-state.module.
     CommentModule,
     AgentSkillModule,
     AgentModule,
-  ],
-  providers: [
-    {
-      provide: APP_GUARD,
-      useExisting: AuthGuard,
-    },
   ],
 })
 export class AppModule {}

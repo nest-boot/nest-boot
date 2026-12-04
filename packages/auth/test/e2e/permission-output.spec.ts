@@ -17,7 +17,6 @@ import { hashApiKey } from "../../src/api-key/utils/hash-api-key.util.js";
 import { toApiKeyView } from "../../src/api-key/utils/to-api-key-view.util.js";
 import { AuthModule } from "../../src/auth.module.js";
 import { PreAuthorize } from "../../src/common/decorators/pre-authorize.decorator.js";
-import { AuthGuard } from "../../src/core/auth.guard.js";
 import { User } from "../../src/core/entities/user.entity.js";
 import { Workspace } from "../../src/workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../src/workspace/entities/workspace-member.entity.js";
@@ -126,7 +125,6 @@ describe("permission output after catalog removal", () => {
       })
       .compile();
     app = module.createNestApplication();
-    app.useGlobalGuards(app.get(AuthGuard));
     await app.init();
     orm = app.get<PgliteORM>(MikroORM);
     await orm.em.execute("create role authenticated nologin noinherit");

@@ -25,7 +25,6 @@ import {
   BaseAgent,
   BaseStep,
   BaseWorkflow,
-  MastraAuthGuard,
   MastraController,
   MastraModule,
   type MastraModuleOptions,
@@ -203,7 +202,7 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
     }
   });
 
-  it("enforces default MastraAuthGuard fail-closed and honors NestJS guards while serving the public Studio shell", async () => {
+  it("enforces default @GuardAuthorize('manage', Mastra) fail-closed and honors NestJS guards while serving the public Studio shell", async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [MastraModule.forRoot({ server: true }), SampleFeatureModule],
     }).compile();
@@ -688,7 +687,7 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
             "__guards__",
             controllerWrapper?.metatype as object,
           ),
-        ).not.toContain(MastraAuthGuard);
+        ).toEqual([MastraTokenGuard]);
 
         const url = await app.getUrl();
         expect((await fetch(`${url}/api/secured-mastra/agents`)).status).toBe(

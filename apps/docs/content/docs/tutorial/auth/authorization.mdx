@@ -121,24 +121,16 @@ No rule preventing administrators from editing names is introduced here.
 
 ## Global Guard
 
-Register the configured module's `AuthGuard` globally. It accepts a valid Cookie
-session or API key and evaluates route permissions with the same guard.
-
-```typescript
-import { AuthGuard } from "@nest-boot/auth";
-import { APP_GUARD } from "@nestjs/core";
-
-@Module({
-  imports: [AuthDynamicModule],
-  providers: [{ provide: APP_GUARD, useExisting: AuthGuard }],
-})
-export class AppModule {}
-```
+`AuthModule` automatically registers `AuthGuard` globally as `APP_GUARD`. It
+accepts a valid Cookie session or API key and returns `401 Unauthorized` when an
+unauthenticated request reaches a route without `@Public()`. Authorization is
+enforced separately through `@GuardAuthorize`, `@PreAuthorize`, `@PostAuthorize`,
+or imperative `authorize()`, returning `403 Forbidden` when denied.
 
 Use `@Public()` for routes that do not require authentication. If a public route
-also declares a permission decorator, its permission is still evaluated.
-Unauthenticated access to a protected route returns `401 Unauthorized`;
-authenticated requests that fail a permission check return `403 Forbidden`.
+also declares `@GuardAuthorize` / `@PreAuthorize` / `@PostAuthorize`, its
+permission is still evaluated against the anonymous `AuthAbility` prepared by
+`AuthMiddleware`.
 
 ```typescript
 import { Public } from "@nest-boot/common";
@@ -152,8 +144,8 @@ health(): string {
 
 ## Build Abilities
 
-Configure one top-level `buildAbility` callback. `AuthGuard` prepares a single
-`AuthAbility` for the current identity, even without a permission decorator.
+Configure one top-level `buildAbility` callback. `AuthMiddleware` prepares a single
+`AuthAbility` in `RequestContext` for every HTTP request, even without a permission decorator.
 Its context contains `user`, `workspace`, `member`, and unified effective
 `permissions`. Source-specific arrays are also available when needed. Identity fields are nullable: member-owned member API keys restore an
 active member, and service accounts have no login user. Workspace context requires
@@ -391,6 +383,37 @@ dedicated `setUserRoles` and `setWorkspaceMemberRoles` mutations. Direct
 member grants use `setWorkspaceMemberPermissions`; ordinary member
 profile updates do not accept authorization fields.
 
+## Guard-Level Authorization (`@GuardAuthorize`)
+
+Use `@GuardAuthorize` on REST `@Controller` classes (including dynamic controllers such as `MastraController`), GraphQL `@Resolver` classes, or route methods when authorization must run in the NestJS Guard phase—before Pipes, Interceptors, and route handlers.
+
+Each `@GuardAuthorize(...)` decorator attaches a self-contained `CanActivate` guard instance directly to NestJS guard metadata (`GUARDS_METADATA`) in top-to-bottom AND short-circuit order, reading the active `AuthAbility` prepared by `AuthMiddleware` from `RequestContext` and throwing `ForbiddenException` (403) when denied or when no `AuthAbility` is present:
+
+```typescript
+import { GuardAuthorize } from "@nest-boot/auth";
+import { Controller, Get } from "@nestjs/common";
+
+@Controller("admin/posts")
+@GuardAuthorize("manage", Post)
+export class AdminPostController {
+  @Get()
+  list() {
+    ...
+  }
+
+  @Get("audit")
+  @GuardAuthorize(({ ability }, ctx) => {
+    const req = ctx.switchToHttp().getRequest();
+    return Boolean(req.headers["x-audit-reason"]) && ability.can("read", Post);
+  })
+  audit() {
+    ...
+  }
+}
+```
+
+For service methods and individual controller/resolver methods where you want method-argument inspection or return-value checks without NestJS guard dispatch overhead, prefer `@PreAuthorize` and `@PostAuthorize`.
+
 ## Method-Level Authorization (`@PreAuthorize` / `@PostAuthorize`)
 
 Use `@PreAuthorize` and `@PostAuthorize` across `@Injectable()` Services, REST `@Controller`s, and GraphQL `@Resolver`s (`@Query` / `@Mutation` / `@ResolveField`). `AuthMiddleware` prepares `AuthAbility` in `RequestContext` for every HTTP request—including anonymous requests (`user: null`, `workspace: null`, `permissions: []`), so `buildAbility` can grant public read rules (e.g. `builder.can("read", Post, { published: true })`) that work seamlessly through the same `@PreAuthorize` / `@PostAuthorize` methods—while `AuthGuard` enforces authentication (401) and honors `@Public()`. The decorators read that `AuthAbility` synchronously (zero extra microtasks, preserving DataLoader batching) and throw NestJS `ForbiddenException` (403 / GraphQL `FORBIDDEN`) when denied or when no `AuthAbility` is active (such as after credential revocation or in background jobs without an explicit `AuthAbility`).
@@ -483,8 +506,8 @@ await RequestContext.run(
 
 WorkspaceMember API keys contribute only workspace grants. User API keys contribute
 user grants and, with a live membership, workspace grants. Each source is
-limited by the credential before `buildAbility` runs. `AuthGuard` prepares the
-resulting `AuthAbility`, which `@PreAuthorize`, `@PostAuthorize`, `can()`, and
+limited by the credential before `buildAbility` runs. `AuthMiddleware` prepares the
+resulting `AuthAbility`, which `@GuardAuthorize`, `@PreAuthorize`, `@PostAuthorize`, `can()`, and
 `authorize()` read from `RequestContext`. Built-in workspace rules match the selected workspace's
 ID; select `workspaceId` on WorkspaceMember and WorkspaceInvitation when checking
 their instances in the client. WorkspaceApiKey has no GraphQL `workspaceId` field;
@@ -519,8 +542,8 @@ access control:
   leaving a workspace use authenticated identity and ownership checks.
 
 The exported `can()` and `authorize()` functions read the current request's
-`AuthAbility` on every call without injecting an authorization service. The global
-`AuthGuard` prepares it before protected operations. Identity or workspace changes
+`AuthAbility` on every call without injecting an authorization service. `AuthMiddleware`
+prepares it before route guards and handlers run. Identity or workspace changes
 therefore take effect on the next check.
 
 Missing request context or prepared ability throws `ForbiddenException`.
@@ -541,7 +564,7 @@ an operation's `ability.can()` result.
 
 ## Lower-Level Checks
 
-After `AuthGuard` prepares the request, use the same entry point in lower-level code:
+After `AuthMiddleware` prepares the request, use the same entry point in lower-level code:
 
 ```typescript
 import { can, getAuthAbility, authorize } from "@nest-boot/auth";

@@ -10,7 +10,7 @@ import {
   RequestContextModule,
 } from "@nest-boot/request-context";
 import { Inject, Module, type NestMiddleware, Optional } from "@nestjs/common";
-import { APP_INTERCEPTOR, ApplicationConfig } from "@nestjs/core";
+import { APP_GUARD, APP_INTERCEPTOR, ApplicationConfig } from "@nestjs/core";
 
 import { adminProviders } from "./admin/admin.providers.js";
 import { SystemAccountService } from "./admin/services/system-account.service.js";
@@ -115,6 +115,10 @@ import { workspaceProviders } from "./workspace/workspace.providers.js";
     AuthGuard,
     AuthHandlerMiddleware,
     AuthMiddleware,
+    {
+      provide: APP_GUARD,
+      useExisting: AuthGuard,
+    },
     {
       provide: APP_INTERCEPTOR,
       useExisting: ApiKeyUsageInterceptor,

@@ -113,7 +113,6 @@ export async function verifyAuthFeatures(
     UserApiKeyService,
   );
   const app = module.createNestApplication();
-  app.useGlobalGuards(app.get(AuthGuard));
   try {
     await app.init();
     const orm = app.get<PgliteORM>(MikroORM);
