@@ -3,13 +3,7 @@ import { Readable } from "node:stream";
 import { ref, UnderscoreNamingStrategy } from "@mikro-orm/core";
 import { Entity } from "@mikro-orm/decorators/legacy";
 import { MikroORM, PgliteDriver } from "@mikro-orm/pglite";
-import {
-  AuthAbility,
-  AuthContext,
-  mixinWorkspace,
-  User,
-  Workspace,
-} from "@nest-boot/auth";
+import { AuthAbility, mixinWorkspace, User, Workspace } from "@nest-boot/auth";
 import { BaseEntity, DatabaseModule } from "@nest-boot/database";
 import { RequestContext } from "@nest-boot/request-context";
 import { Test } from "@nestjs/testing";
@@ -186,7 +180,6 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
       ),
       storage,
       requestEm,
-      new AuthContext({}),
     );
     await RequestContext.run(
       async () => {

@@ -6,16 +6,17 @@ import {
   UniqueConstraintViolationException,
 } from '@mikro-orm/core';
 import {
-  AuthContext,
   authorize,
   can,
   PreAuthorize,
-  type Workspace,
+  Workspace,
+  WorkspaceMember,
 } from '@nest-boot/auth';
 import {
   ConnectionManager,
   OrderDirection,
 } from '@nest-boot/graphql-connection';
+import { RequestContext } from '@nest-boot/request-context';
 import {
   ConflictException,
   ForbiddenException,
@@ -39,7 +40,6 @@ export class AgentSkillService {
     private readonly em: EntityManager,
     private readonly agentSkillRepository: AgentSkillRepository,
     private readonly cm: ConnectionManager,
-    private readonly authContext: AuthContext,
   ) {}
 
   @PreAuthorize('read', AgentSkill)
@@ -72,7 +72,9 @@ export class AgentSkillService {
   }
 
   async listForAgent() {
-    const workspace = this.authContext.workspace;
+    const workspace = RequestContext.isActive()
+      ? RequestContext.get(Workspace)
+      : undefined;
     if (!workspace || !can('read', AgentSkill)) {
       return [];
     }
@@ -101,7 +103,7 @@ export class AgentSkillService {
 
     return await this.save((em) => {
       const member = this.resolveMember(currentWorkspace, shared);
-      const actor = getAuditActor(this.authContext);
+      const actor = getAuditActor();
       const skill = this.agentSkillRepository.create({
         ...fields,
         member,
@@ -136,7 +138,7 @@ export class AgentSkillService {
             ? skill.member
             : this.resolveMember(currentWorkspace, shared),
         lastModifiedAt: new Date(),
-        lastModifiedBy: getAuditActor(this.authContext),
+        lastModifiedBy: getAuditActor(),
       });
     });
   }
@@ -159,7 +161,9 @@ export class AgentSkillService {
       authorize('update', workspace);
       return null;
     }
-    const member = this.authContext.member;
+    const member = RequestContext.isActive()
+      ? RequestContext.get(WorkspaceMember)
+      : undefined;
     if (member?.workspaceId !== workspace.id) {
       throw new ForbiddenException(
         'Personal skills require a workspace membership',
@@ -169,7 +173,9 @@ export class AgentSkillService {
   }
 
   private visibleIn(workspaceId: string): ObjectQuery<AgentSkill> {
-    const memberId = this.authContext.member?.id;
+    const memberId = RequestContext.isActive()
+      ? RequestContext.get(WorkspaceMember)?.id
+      : undefined;
     return {
       workspace: workspaceId,
       $or: [{ member: null }, ...(memberId ? [{ member: memberId }] : [])],

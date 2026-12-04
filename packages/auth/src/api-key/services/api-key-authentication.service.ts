@@ -8,7 +8,7 @@ import { resolveAuthFeatures } from "../../core/utils/resolve-auth-features.util
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
 import { ApiKey } from "../entities/api-key.entity.js";
 import { SystemAccount } from "../entities/system-account.entity.js";
-import type { ApiKeyObject } from "../objects/api-key.object.js";
+import type { ApiKeyRecord } from "../types/api-key-record.type.js";
 import type { ApiKeyValidation } from "../types/api-key-validation.type.js";
 import { assertApiKeyOwner } from "../utils/assert-api-key-owner.util.js";
 import { hashApiKey } from "../utils/hash-api-key.util.js";
@@ -130,7 +130,7 @@ export class ApiKeyAuthenticationService {
    * @param apiKey - API key whose metadata is being accessed.
    * @returns Callback that records usage for the captured key.
    */
-  captureUsage(apiKey: ApiKeyObject): () => Promise<ApiKeyObject> {
+  captureUsage(apiKey: ApiKeyRecord): () => Promise<ApiKeyRecord> {
     const isolated =
       apiKey.ownerType === "system_account" ||
       (apiKey.ownerType === "workspace_member" &&
@@ -155,14 +155,14 @@ export class ApiKeyAuthenticationService {
    * @param apiKey - API key whose metadata is being accessed.
    * @returns Key metadata after recording its last-used timestamp.
    */
-  async recordUsage(apiKey: ApiKeyObject): Promise<ApiKeyObject> {
+  async recordUsage(apiKey: ApiKeyRecord): Promise<ApiKeyRecord> {
     return await this.writeUsage(this.em, apiKey);
   }
 
   private async writeUsage(
     manager: EntityManager,
-    apiKey: ApiKeyObject,
-  ): Promise<ApiKeyObject> {
+    apiKey: ApiKeyRecord,
+  ): Promise<ApiKeyRecord> {
     const now = new Date();
     await manager.nativeUpdate(
       ApiKey,

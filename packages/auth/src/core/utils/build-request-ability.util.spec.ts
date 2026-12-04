@@ -23,8 +23,8 @@ describe("framework-owned request abilities", () => {
       const account = Object.assign(new SystemAccount(), {
         permissions: ["workspace:update-any"],
       });
-      const apiKey = Object.assign(new SystemApiKey(new ApiKey()), {
-        owner: { id: account.id, unwrap: () => account },
+      const apiKey = Object.assign(new ApiKey(), {
+        owner: { id: account.id, unwrap: () => account } as ApiKey["owner"],
         permissions: ["workspace:update-any"],
       });
       stageIdentity({ apiKey, user: null, member: null, workspace });
@@ -126,7 +126,8 @@ describe("framework-owned request abilities", () => {
       user,
       workspace,
       member,
-      apiKey: Object.assign(new UserApiKey(new ApiKey()), {
+      apiKey: Object.assign(new ApiKey(), {
+        user,
         permissions: ["user:read", "workspace:update"],
       }),
     });
@@ -154,7 +155,7 @@ describe("framework-owned request abilities", () => {
         roles: ["member"],
         permissions: ["workspace:update"],
       });
-      const apiKey = Object.assign(new WorkspaceApiKey(new ApiKey()), {
+      const apiKey = Object.assign(new ApiKey(), {
         member,
         permissions: ["workspace:read", "workspace:update", "workspace:delete"],
       });
@@ -206,7 +207,10 @@ describe("framework-owned request abilities", () => {
       ability.can("read", subject("Article", { authorId: "me", hidden: true })),
     ).toBe(false);
     stageIdentity({
-      apiKey: Object.assign(new UserApiKey(new ApiKey()), { permissions: [] }),
+      apiKey: Object.assign(new ApiKey(), {
+        user: new User(),
+        permissions: [],
+      }),
     });
     expect(
       buildRequestAbility(withAuthTestFeatures(options)).can("read", "Article"),
@@ -249,13 +253,18 @@ describe("framework-owned request abilities", () => {
         enabled: true,
         permissions: [readPermission, "user:delete"],
       });
-      const key = Object.assign(new KeyType(new ApiKey()), {
+      const key = Object.assign(new ApiKey(), {
         permissions: [readPermission, "user:update"],
-        user,
-        member,
-        ...(KeyType === SystemApiKey
-          ? { owner: { id: account.id, unwrap: () => account } }
-          : {}),
+        ...(KeyType === UserApiKey
+          ? { user }
+          : KeyType === WorkspaceApiKey
+            ? { member }
+            : {
+                owner: {
+                  id: account.id,
+                  unwrap: () => account,
+                } as ApiKey["owner"],
+              }),
       });
       stageIdentity({ user, workspace, member, apiKey: key });
       const configure = vi.fn(({ builder: { can }, permissions }) => {

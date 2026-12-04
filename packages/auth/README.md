@@ -326,9 +326,7 @@ acceptance/rejection contexts move to `WorkspaceInvitationService`. Ordinary
 member/invitation reads and writes keep request RLS.
 `can()` and `authorize()` evaluate the request-scoped
 `AuthAbility` directly.
-The read-only `AuthContext` exposes current-request identity and ability views, while
-internal `AuthContextManager` synchronizes request identity, abilities, and RLS, and
-`UserDeletionService` coordinates atomic deletion across auth-owned entities.
+Internal `AuthContextManager` synchronizes current-request identity (`User`, `Session`, `ApiKey`, `Workspace`, `SELECTED_WORKSPACE`, `WorkspaceMember`, `AuthAbility`) into `RequestContext` and database RLS, while `UserDeletionService` coordinates atomic deletion across auth-owned entities.
 The impersonator relation checks User profile authorization in SessionService;
 permission to read a session alone does not reveal its impersonator's profile.
 
@@ -460,7 +458,7 @@ retain their separate authorized privileged flows.
 
 ## Infrastructure-owned execution contexts
 
-Services use Nest constructor injection. Shared `ApiKeyService` owns native credential persistence; the scoped key services retain ownership and permission checks. `AuthContext` exposes read-only current request identity and ability views while internal `AuthContextManager` synchronizes ability/RLS projections. Identity checks are ordinary utilities called by the relevant services.
+Services use Nest constructor injection. Shared `ApiKeyService` owns native credential persistence; the scoped key services retain ownership and permission checks. Internal `AuthContextManager` synchronizes request identity, abilities, and RLS into `RequestContext`, which application services read directly via `RequestContext.get` / `RequestContext.getOrThrow`. Identity checks are ordinary utilities called by the relevant services.
 
 Credential lookup, user/workspace creation, invitation acceptance/rejection, impersonation and session administration explicitly call `runAuthQuery` where an isolated database role is required. Ordinary queries and management writes retain request RLS. No service methods are replaced at runtime, and providers do not construct a new service for each call. Factories remain only for optional feature registration and the Better Auth integration. An active scoped transaction cannot be detached or silently bypassed.
 
@@ -855,9 +853,10 @@ cookies; session cookie creation remains in `SessionService`. Services explicitl
 `runAuthQuery` where authentication persistence needs an isolated database scope.
 Nest providers no longer replace service methods or reconstruct services per call.
 
-`AuthContext` is a read-only injected provider for current-request identity and Ability views,
-backed by `RequestContext` so the singleton holds no user-specific state. Internal
-`AuthContextManager` handles request identity, Ability, and database-scope synchronization.
+Internal `AuthContextManager` handles request identity, Ability, and database-scope
+synchronization into `RequestContext`, so singletons hold no user-specific state.
+Application services read current request identity directly via `RequestContext.get` /
+`RequestContext.getOrThrow` (or controller/resolver parameter decorators).
 Domain services validate ownership and persist changes before publishing their identity
 effects; shared credential writes live in the injected `ApiKeyService`. Pure permission
 builders and identity assertions remain functions.
@@ -920,7 +919,7 @@ API-key editors submit only changed permission fields. Metadata-only user/worksp
 
 API keys use `revokedAt: Date | null` instead of an `enabled` column or field. `revokeUserApiKey`, `revokeWorkspaceApiKey` and `revokeSystemApiKey` record the first server-generated revocation timestamp and retain the row for audit. Revocation is permanent and idempotent, including under concurrent calls; update inputs expose neither `enabled` nor `revokedAt`, so clients cannot clear the timestamp to restore a key. Revoking the authenticating credential clears request authorization only after the database write succeeds. Authentication refreshes stored key state before accepting it. The client shows Revoked and offers no enable/disable toggle. Explicit deletion remains a separate operation.
 
-Persistence services and the injected `ApiKeyService` work with native `ApiKey` records, including native records queried without their hash. Owner validation narrows only the polymorphic relation. Public service results and committed request identities are projected into `UserApiKey`, `WorkspaceApiKey` or `SystemApiKey` DTOs; updates never publish an ORM-managed entity as the request credential. Use these concrete DTO types directly instead of the removed identity alias `ApiKeyMetadata<T>`.
+Persistence services and the injected `ApiKeyService` work with native `ApiKey` records, including native records queried without their hash. Owner validation narrows only the polymorphic relation. Public service results are projected into `UserApiKey`, `WorkspaceApiKey` or `SystemApiKey` DTOs, while committed request identities store detached `ApiKey` entities without their `key` hash directly in `RequestContext`. Use these concrete DTO types or `ApiKey` directly instead of the removed identity alias `ApiKeyMetadata<T>`.
 
 Services publish request identity changes directly after successful persistence. Updating, revoking or deleting the authenticating API key requires execution outside externally owned transactions, matching the restrictions for current User/WorkspaceMember authorization changes and workspace exit. Administrative revocation of the current session and platform changes to the selected workspace follow the same rule, including transactions without RLS. Other credentials and workspaces can still be changed inside transactions. There is no transaction subscriber, deferred identity queue or Nest event bus.
 

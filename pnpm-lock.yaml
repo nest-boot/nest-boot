@@ -1041,6 +1041,9 @@ importers:
       '@nest-boot/graphql-connection':
         specifier: workspace:^
         version: link:../graphql-connection
+      '@nest-boot/request-context':
+        specifier: workspace:^
+        version: link:../request-context
       '@nest-boot/schedule':
         specifier: workspace:^
         version: link:../schedule

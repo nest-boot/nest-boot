@@ -3,8 +3,8 @@ import { RequestContext } from "@nest-boot/request-context";
 import { vi } from "vitest";
 
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
-import type { ApiKeyObject } from "../../src/api-key/objects/api-key.object.js";
 import { ApiKeyService } from "../../src/api-key/services/api-key.service.js";
+import type { ApiKeyRecord } from "../../src/api-key/types/api-key-record.type.js";
 import { AuthAbility } from "../../src/common/auth.ability.js";
 import { invalidateRequestPermissions } from "../../src/common/utils/invalidate-request-permissions.util.js";
 import { AuthContextManager } from "../../src/core/auth-context.manager.js";
@@ -88,7 +88,7 @@ export function stageIdentity(
   }
   if ("apiKey" in patch) {
     if (patch.apiKey) {
-      RequestContext.set<ApiKeyObject>(ApiKey, patch.apiKey);
+      RequestContext.set<ApiKeyRecord>(ApiKey, patch.apiKey);
     } else {
       RequestContext.delete(ApiKey);
     }

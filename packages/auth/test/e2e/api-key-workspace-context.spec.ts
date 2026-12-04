@@ -7,6 +7,7 @@ import { DatabaseModule } from "@nest-boot/database";
 import { GraphQLModule } from "@nest-boot/graphql";
 import { HashService } from "@nest-boot/hash";
 import { Mailer } from "@nest-boot/mailer";
+import { RequestContext } from "@nest-boot/request-context";
 import {
   BadRequestException,
   Controller,
@@ -26,7 +27,7 @@ import { hashApiKey } from "../../src/api-key/utils/hash-api-key.util.js";
 import { AuthModule } from "../../src/auth.module.js";
 import { authorize } from "../../src/common/utils/authorize.util.js";
 import { AuthGuard } from "../../src/core/auth.guard.js";
-import { AuthContext } from "../../src/core/auth-context.js";
+import { SELECTED_WORKSPACE } from "../../src/core/constants/auth.constants.js";
 import { AuthSession } from "../../src/core/decorators/auth-session.decorator.js";
 import { Session } from "../../src/core/entities/session.entity.js";
 import { User } from "../../src/core/entities/user.entity.js";
@@ -67,18 +68,15 @@ class WorkspaceResource {
 /** An ordinary workspace API shared by human sessions and system credentials. */
 @Controller("workspace-resources")
 class WorkspaceResourceController {
-  constructor(
-    @Inject(EntityManager) private readonly em: SqlEntityManager,
-    private readonly authContext: AuthContext,
-  ) {}
+  constructor(@Inject(EntityManager) private readonly em: SqlEntityManager) {}
 
   @Get("context")
   @Public()
   async identity() {
     return {
-      workspace: this.authContext.selectedWorkspace?.id ?? null,
-      user: this.authContext.user?.id ?? null,
-      member: this.authContext.member?.id ?? null,
+      workspace: RequestContext.get<Workspace>(SELECTED_WORKSPACE)?.id ?? null,
+      user: RequestContext.get(User)?.id ?? null,
+      member: RequestContext.get(WorkspaceMember)?.id ?? null,
       sql: await this.em.execute(
         "select current_setting('app.auth.workspace.id', true) as workspace, current_setting('app.auth.user.id', true) as user, current_setting('app.auth.workspace_member.id', true) as member, current_user as role, current_setting('app.selected.workspace.id', true) as selected",
       ),
@@ -112,7 +110,7 @@ class WorkspaceResourceController {
   @Post()
   async create(@AuthWorkspace() workspace: Workspace | null) {
     if (!workspace) {
-      if (!this.authContext.selectedWorkspace) {
+      if (!RequestContext.get<Workspace>(SELECTED_WORKSPACE)) {
         throw new BadRequestException("Select a workspace");
       }
       throw new ForbiddenException("A workspace identity is required");
@@ -137,7 +135,7 @@ class WorkspaceResourceController {
   @Get("public")
   @Public()
   async publicResources() {
-    const workspace = this.authContext.selectedWorkspace;
+    const workspace = RequestContext.get<Workspace>(SELECTED_WORKSPACE);
     if (!workspace) {
       throw new BadRequestException("Select a workspace");
     }

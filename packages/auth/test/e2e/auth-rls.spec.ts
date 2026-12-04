@@ -220,7 +220,7 @@ describe("Auth services and native RLS boundaries", () => {
         stageIdentity({
           user: signedIn.user,
           session: null,
-          apiKey: Object.assign(new UserApiKey(new ApiKey()), {
+          apiKey: Object.assign(new ApiKey(), {
             user: signedIn.user,
             permissions: [],
           }),
@@ -1409,14 +1409,17 @@ describe("Auth services and native RLS boundaries", () => {
           expect(owner.user).toBeNull();
           expect(owner.roles).toEqual(role ? [role] : []);
           expect(owner.permissions).toEqual(permissions);
-          expect(
-            (await admin.findOneOrFail(ApiKey, created.entity.id)).permissions,
-          ).toEqual(permissions);
+          const persistedKey = await admin.findOneOrFail(
+            ApiKey,
+            created.entity.id,
+            { exclude: ["key"] },
+          );
+          expect(persistedKey.permissions).toEqual(permissions);
           stageIdentity({
             user: null,
             member: owner,
             workspace,
-            apiKey: created.entity,
+            apiKey: persistedKey,
           });
           createTestAuthContext(
             undefined,

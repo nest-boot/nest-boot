@@ -7,8 +7,8 @@ import { BadRequestException } from "@nestjs/common";
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
 import { ApiKeyService } from "../../src/api-key/services/api-key.service.js";
 import { UserApiKeyService } from "../../src/api-key/services/user-api-key.service.js";
-import { toApiKeyView } from "../../src/api-key/utils/to-api-key-view.util.js";
-import { AuthContext } from "../../src/core/auth-context.js";
+import type { ApiKeyRecord } from "../../src/api-key/types/api-key-record.type.js";
+import { omitCredentials } from "../../src/common/utils/omit-credentials.util.js";
 import { AuthContextManager } from "../../src/core/auth-context.manager.js";
 import { User } from "../../src/core/entities/user.entity.js";
 import { entities, workspaceEntities } from "../../src/index.js";
@@ -18,7 +18,6 @@ const options = withAuthTestFeatures({ workspace: { enabled: true } });
 
 describe("Auth request identity and persistence boundaries", () => {
   let orm: MikroORM;
-  let context: AuthContext;
   let manager: AuthContextManager;
   let keys: UserApiKeyService;
   beforeAll(async () => {
@@ -43,7 +42,6 @@ describe("Auth request identity and persistence boundaries", () => {
       "alter default privileges in schema public grant all on tables to anonymous, authenticated",
     );
     await orm.schema.create();
-    context = new AuthContext(options);
     manager = new AuthContextManager(orm.em, options);
     keys = new UserApiKeyService(
       orm.em,
@@ -83,7 +81,7 @@ describe("Auth request identity and persistence boundaries", () => {
     await RequestContext.run(
       async () => {
         RequestContext.set(EntityManager, em);
-        manager.initialize({ user, apiKey: toApiKeyView(key) });
+        manager.initialize({ user, apiKey: omitCredentials(key, ["key"]) });
         await run({ em, key, user });
       },
       { type: "test" },
@@ -129,7 +127,7 @@ describe("Auth request identity and persistence boundaries", () => {
     "rejects self-$operation before writing in a $mode transaction",
     async ({ mode, operation }) => {
       await inRequest(async ({ em, key, user }) => {
-        const identity = context.apiKey;
+        const identity = RequestContext.get<ApiKeyRecord>(ApiKey);
         if (mode !== "scoped") {
           em.clearSessionContext();
         }
@@ -138,8 +136,8 @@ describe("Auth request identity and persistence boundaries", () => {
           await expect(changeKey(operation, key.id)).rejects.toBeInstanceOf(
             BadRequestException,
           );
-          expect(context.apiKey).toBe(identity);
-          expect(context.user).toBe(user);
+          expect(RequestContext.get(ApiKey)).toBe(identity);
+          expect(RequestContext.get(User)).toBe(user);
         };
         if (mode === "manual") {
           await em.begin();
@@ -163,7 +161,7 @@ describe("Auth request identity and persistence boundaries", () => {
           lastUsedAt: null,
           permissions: ["user-api-key:write", "user:read"],
         });
-        expect(context.apiKey).toBe(identity);
+        expect(RequestContext.get(ApiKey)).toBe(identity);
         expect(em.getSessionContext()).toEqual(scope);
       });
     },
@@ -173,20 +171,22 @@ describe("Auth request identity and persistence boundaries", () => {
     "publishes self-%s immediately after successful persistence outside a transaction",
     async (operation) => {
       await inRequest(async ({ em, key, user }) => {
-        const identity = context.apiKey;
+        const identity = RequestContext.get<ApiKeyRecord>(ApiKey);
         const result = await changeKey(operation, key.id);
         expect(result).not.toHaveProperty("key");
         if (operation === "update") {
           expect((await readStoredKey(key.id)).permissions).toEqual([
             "user:read",
           ]);
-          expect(context.apiKey).not.toBe(identity);
-          expect(context.apiKey?.permissions).toEqual(["user:read"]);
-          expect(context.user).toBe(user);
+          expect(RequestContext.get(ApiKey)).not.toBe(identity);
+          expect(RequestContext.get<ApiKeyRecord>(ApiKey)?.permissions).toEqual(
+            ["user:read"],
+          );
+          expect(RequestContext.get(User)).toBe(user);
           expect(em.getSessionContext()?.role).toBe("authenticated");
         } else {
-          expect(context.apiKey).toBeNull();
-          expect(context.user).toBeNull();
+          expect(RequestContext.get(ApiKey)).toBeUndefined();
+          expect(RequestContext.get(User)).toBeUndefined();
           expect(em.getSessionContext()?.role).toBe("anonymous");
           if (operation === "revoke") {
             expect((await readStoredKey(key.id)).revokedAt).toEqual(
@@ -209,16 +209,16 @@ describe("Auth request identity and persistence boundaries", () => {
         permissions: ["user:read"],
       });
       await em.persist(other).flush();
-      const identity = context.apiKey;
+      const identity = RequestContext.get<ApiKeyRecord>(ApiKey);
       await expect(
         em.transactional(async () => {
           await keys.updateUserApiKey(other.id, { name: "Rolled back" });
-          expect(context.apiKey).toBe(identity);
+          expect(RequestContext.get(ApiKey)).toBe(identity);
           throw new Error("Rollback requested");
         }),
       ).rejects.toThrow("Rollback requested");
       expect((await readStoredKey(other.id)).name).toBe("Other");
-      expect(context.apiKey).toBe(identity);
+      expect(RequestContext.get(ApiKey)).toBe(identity);
     });
   });
 
@@ -241,7 +241,7 @@ describe("Auth request identity and persistence boundaries", () => {
             user: Object.assign(new User(), { id: "first", roles: ["admin"] }),
           });
           await otherReady;
-          expect(context.user?.id).toBe("first");
+          expect(RequestContext.get(User)?.id).toBe("first");
           manager.clear();
           markFirstCleared();
           expect(first.getSessionContext()?.role).toBe("anonymous");
@@ -256,7 +256,7 @@ describe("Auth request identity and persistence boundaries", () => {
           });
           markOtherReady();
           await firstCleared;
-          expect(context.user?.id).toBe("second");
+          expect(RequestContext.get(User)?.id).toBe("second");
           expect(second.getSessionContext()?.role).toBe("authenticated");
           expect(
             second.getSessionContext()?.variables?.["app.auth.user.id"],

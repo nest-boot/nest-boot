@@ -24,7 +24,6 @@ import { assertCanGrantPermissions } from "../../common/utils/assert-can-grant-p
 import { can } from "../../common/utils/can.util.js";
 import { canGrantPermissions } from "../../common/utils/can-grant-permissions.util.js";
 import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
-import { AuthContext } from "../../core/auth-context.js";
 import { SELECTED_WORKSPACE } from "../../core/constants/auth.constants.js";
 import { Session } from "../../core/entities/session.entity.js";
 import { User } from "../../core/entities/user.entity.js";
@@ -481,17 +480,18 @@ describe("WorkspaceMemberService", () => {
           }
           const contextOptions = { workspace: { enabled: true } };
           const contextManager = createTestAuthContext(em, contextOptions);
-          const context = new AuthContext(contextOptions);
           contextManager.initialize({});
-          expect(context.workspace).toBe(workspace);
+          expect(RequestContext.get(Workspace)).toBe(workspace);
           await workspaceMemberService.updateWorkspaceMember(member, {
             status: "DISABLED",
           });
-          expect(context.selectedWorkspace).toBe(workspace);
-          expect(context.member).toBeNull();
-          expect(context.workspace).toBeNull();
-          expect(context.user).toBe(workspaceKey ? null : user);
-          expect(context.apiKey).toBeNull();
+          expect(RequestContext.get(SELECTED_WORKSPACE)).toBe(workspace);
+          expect(RequestContext.get(WorkspaceMember)).toBeUndefined();
+          expect(RequestContext.get(Workspace)).toBeUndefined();
+          expect(RequestContext.get(User)).toBe(
+            workspaceKey ? undefined : user,
+          );
+          expect(RequestContext.get(ApiKey)).toBeUndefined();
           expect(em.setSessionContext).toHaveBeenLastCalledWith({
             role: workspaceKey ? "anonymous" : "authenticated",
             variables: {

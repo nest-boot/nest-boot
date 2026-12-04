@@ -4,7 +4,7 @@ import {
   raw,
   UniqueConstraintViolationException,
 } from '@mikro-orm/core';
-import { AuthContext, PreAuthorize, type Workspace } from '@nest-boot/auth';
+import { PreAuthorize, type Workspace } from '@nest-boot/auth';
 import {
   ConnectionManager,
   OrderDirection,
@@ -36,7 +36,6 @@ export class IssueLabelService {
     private readonly em: EntityManager,
     private readonly issueLabelRepository: IssueLabelRepository,
     private readonly issueLabelAssignmentRepository: IssueLabelAssignmentRepository,
-    private readonly authContext: AuthContext,
     private readonly cm: ConnectionManager,
     private readonly issueService: IssueService,
   ) {}
@@ -86,7 +85,7 @@ export class IssueLabelService {
   async create(workspace: Workspace | null, input: CreateLabelInput) {
     const current = requireWorkspace(workspace);
     return await this.save((em) => {
-      const actor = getAuditActor(this.authContext);
+      const actor = getAuditActor();
       const label = this.issueLabelRepository.create({
         ...input,
         workspace: current.id,
@@ -113,7 +112,7 @@ export class IssueLabelService {
         {
           ...input,
           lastModifiedAt: new Date(),
-          lastModifiedBy: getAuditActor(this.authContext),
+          lastModifiedBy: getAuditActor(),
         },
         { ignoreUndefined: true },
       );

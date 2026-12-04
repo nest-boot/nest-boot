@@ -11,10 +11,10 @@ import { firstValueFrom, type Observable, of } from "rxjs";
 
 import { stageIdentity } from "../../test/fixtures/auth-context.fixture.js";
 import { ApiKey } from "../api-key/entities/api-key.entity.js";
-import { UserApiKey } from "../api-key/objects/user-api-key.object.js";
-import { WorkspaceApiKey } from "../api-key/objects/workspace-api-key.object.js";
+import { WorkspaceMember } from "../workspace/entities/workspace-member.entity.js";
 import { AuthGuard } from "./auth.guard.js";
 import { Session as BaseSession } from "./entities/session.entity.js";
+import { User } from "./entities/user.entity.js";
 
 class TestController {}
 
@@ -113,16 +113,22 @@ describe("AuthGuard", () => {
     );
   });
 
-  it.each([UserApiKey, WorkspaceApiKey])(
+  it.each(["user", "workspace_member"] as const)(
     "accepts an API key without a session (%s)",
-    async (Key) => {
+    async (ownerType) => {
       const { guard } = await createGuard(
         AuthGuard,
         vi.fn(() => false),
       );
       await RequestContext.run(
         () => {
-          stageIdentity({ apiKey: new Key(new ApiKey()) });
+          stageIdentity({
+            apiKey: Object.assign(new ApiKey(), {
+              ...(ownerType === "user"
+                ? { user: new User() }
+                : { member: new WorkspaceMember() }),
+            }),
+          });
           expect(guard.canActivate(createContext())).toBe(true);
         },
         { type: "http" },

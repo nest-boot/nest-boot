@@ -26,7 +26,6 @@ import { createBaseApiKeySchema } from "./api-key/utils/create-base-api-key-sche
 import { MODULE_OPTIONS_TOKEN } from "./auth.module-definition.js";
 import { AuthGuard } from "./core/auth.guard.js";
 import { AuthMiddleware } from "./core/auth.middleware.js";
-import { AuthContext } from "./core/auth-context.js";
 import { AuthContextManager } from "./core/auth-context.manager.js";
 import { AuthEnumRegistry } from "./core/auth-enum-registry.js";
 import { AuthHandlerMiddleware } from "./core/auth-handler.middleware.js";
@@ -107,7 +106,6 @@ import { workspaceProviders } from "./workspace/workspace.providers.js";
     ...adminProviders,
     ...apiKeyProviders,
     ...workspaceProviders,
-    AuthContext,
     AuthContextManager,
     ApiKeyService,
     AccountService,
@@ -137,7 +135,6 @@ import { workspaceProviders } from "./workspace/workspace.providers.js";
     },
   ],
   exports: [
-    AuthContext,
     ApiKeyService,
     AccountService,
     SystemAccountService,

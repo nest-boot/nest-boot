@@ -4,15 +4,17 @@ import {
   UniqueConstraintViolationException,
 } from "@mikro-orm/core";
 import {
-  AuthContext,
   authorize,
   getAuthAbility,
+  Workspace,
+  WorkspaceMember,
   type WorkspaceRole,
 } from "@nest-boot/auth";
 import {
   ConnectionManager,
   OrderDirection,
 } from "@nest-boot/graphql-connection";
+import { RequestContext } from "@nest-boot/request-context";
 import {
   BadRequestException,
   ConflictException,
@@ -53,12 +55,13 @@ export class CustomFieldService {
   constructor(
     private readonly cm: ConnectionManager,
     private readonly em: EntityManager,
-    private readonly authContext: AuthContext,
     @Inject(CUSTOM_FIELD_OWNERS)
     private readonly owners: ReadonlyMap<string, CustomFieldOwnerClass>,
   ) {}
   private get workspace() {
-    const workspace = this.authContext.workspace;
+    const workspace = RequestContext.isActive()
+      ? RequestContext.get(Workspace)
+      : undefined;
     if (!workspace) {
       throw new ForbiddenException("Select a workspace");
     }
@@ -270,7 +273,10 @@ export class CustomFieldService {
     parseCustomFieldInput(customFieldKeysSchema, keys);
     const loader = this.definitionLoader(owner.workspace.id, ownerType);
     const definitions = await Promise.all(keys.map((key) => loader.load(key)));
-    const roles = this.authContext.member?.roles ?? [];
+    const roles =
+      (RequestContext.isActive()
+        ? RequestContext.get(WorkspaceMember)?.roles
+        : undefined) ?? [];
     return definitions.map((d) =>
       d && this.matchesRoles(d.readRoles, roles)
         ? describeCustomField(owner, d)
@@ -302,7 +308,10 @@ export class CustomFieldService {
       authorize("read", owner);
       authorize(action, owner);
     }
-    const roles = this.authContext.member?.roles ?? [];
+    const roles =
+      (RequestContext.isActive()
+        ? RequestContext.get(WorkspaceMember)?.roles
+        : undefined) ?? [];
     const workspace = owner.workspace.id;
     const defs = await em.find(
       CustomFieldDefinition,

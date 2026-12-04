@@ -9,12 +9,14 @@ import {
 } from "@mikro-orm/core";
 import type { SqlEntityManager } from "@mikro-orm/sql";
 import {
-  AuthContext,
+  ApiKey,
   authorize,
   getAuthAbility,
   PostAuthorize,
   PreAuthorize,
+  User,
   Workspace,
+  WorkspaceMember,
 } from "@nest-boot/auth";
 import type { IdOrEntity } from "@nest-boot/database";
 import {
@@ -22,6 +24,7 @@ import {
   type ConnectionResult,
   OrderDirection,
 } from "@nest-boot/graphql-connection";
+import { RequestContext } from "@nest-boot/request-context";
 import {
   BadRequestException,
   Injectable,
@@ -51,7 +54,6 @@ export class FileService {
     private readonly fileLifecycleService: FileLifecycleService,
     private readonly fileStorageService: FileStorageService,
     private readonly em: EntityManager,
-    private readonly authContext: AuthContext,
   ) {}
 
   async uploadFile(workspace: IdOrEntity<Workspace>, input: UploadFileInput) {
@@ -149,7 +151,12 @@ export class FileService {
     if (file?.status !== FileStatus.READY || !file.storageKey) {
       return null;
     }
-    const { apiKey, user } = this.authContext;
+    const apiKey = RequestContext.isActive()
+      ? RequestContext.get(ApiKey)
+      : undefined;
+    const user = RequestContext.isActive()
+      ? RequestContext.get(User)
+      : undefined;
     const subject = apiKey ? `api-key:${apiKey.id}` : user && `user:${user.id}`;
     if (!subject) {
       throw new UnauthorizedException();
@@ -178,7 +185,10 @@ export class FileService {
     options: { background?: boolean } = {},
   ) {
     const ability = getAuthAbility();
-    const workspace = requireWorkspace(this.authContext.workspace);
+    const workspace = requireWorkspace(
+      (RequestContext.isActive() ? RequestContext.get(Workspace) : undefined) ??
+        null,
+    );
     const em = this.authenticatedEm;
 
     const sourceName = basename(
@@ -272,7 +282,9 @@ export class FileService {
   }
 
   private get auditActor() {
-    const member = this.authContext.member;
+    const member = RequestContext.isActive()
+      ? RequestContext.get(WorkspaceMember)
+      : undefined;
     return member ? ref(member) : null;
   }
 

@@ -3,7 +3,7 @@ import { RequestContext } from "@nest-boot/request-context";
 import { Inject, Injectable, Optional } from "@nestjs/common";
 
 import { ApiKey } from "../api-key/entities/api-key.entity.js";
-import type { ApiKeyObject } from "../api-key/objects/api-key.object.js";
+import type { ApiKeyRecord } from "../api-key/types/api-key-record.type.js";
 import { getCurrentApiKey } from "../api-key/utils/get-current-api-key.util.js";
 import { MODULE_OPTIONS_TOKEN } from "../auth.module-definition.js";
 import { AuthAbility } from "../common/auth.ability.js";
@@ -22,7 +22,7 @@ import { clearAuthenticationContext } from "./utils/clear-authentication-context
 
 /**
  * Internal coordinator synchronizing request identity, database RLS scope, and CASL ability.
- * Not exported from `@nest-boot/auth`; external callers inject read-only `AuthContext`.
+ * Not exported from `@nest-boot/auth`; external callers read `RequestContext.get` / `RequestContext.getOrThrow`.
  * @internal
  */
 @Injectable()
@@ -76,12 +76,18 @@ export class AuthContextManager {
     }
   }
 
-  /** Rebuilds derived workspace scope and CASL ability from the active request identity. */
+  /** Rebuilds derived workspace member, workspace scope, and CASL ability from the active request identity. */
   refresh(): void {
     if (!RequestContext.isActive()) {
       return;
     }
     invalidateRequestPermissions();
+    const member = resolveRequestWorkspaceMember();
+    if (member) {
+      RequestContext.set(WorkspaceMember, member);
+    } else {
+      RequestContext.delete(WorkspaceMember);
+    }
     const workspace = resolveAuthWorkspace(this.options);
     if (workspace) {
       RequestContext.set(Workspace, workspace);
@@ -146,7 +152,7 @@ export class AuthContextManager {
     }
     if ("apiKey" in patch) {
       if (patch.apiKey) {
-        RequestContext.set<ApiKeyObject>(ApiKey, patch.apiKey);
+        RequestContext.set<ApiKeyRecord>(ApiKey, patch.apiKey);
       } else {
         RequestContext.delete(ApiKey);
       }

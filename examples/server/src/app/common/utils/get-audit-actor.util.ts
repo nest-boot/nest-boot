@@ -1,12 +1,14 @@
 import { ref } from '@mikro-orm/core';
-import type { AuthContext } from '@nest-boot/auth';
+import { WorkspaceMember } from '@nest-boot/auth';
+import { RequestContext } from '@nest-boot/request-context';
 
 /**
  * Returns the workspace membership acting on the request, when available.
- * @param auth - The current authentication context.
  * @returns The actor reference or null for a credential without membership.
  */
-export function getAuditActor(auth: AuthContext) {
-  const member = auth.member;
+export function getAuditActor() {
+  const member = RequestContext.isActive()
+    ? RequestContext.get(WorkspaceMember)
+    : undefined;
   return member ? ref(member) : null;
 }

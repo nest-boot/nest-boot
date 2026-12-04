@@ -7,7 +7,6 @@ import {
 } from '@mikro-orm/core';
 import type { SqlEntityManager } from '@mikro-orm/sql';
 import {
-  AuthContext,
   authorize,
   PreAuthorize,
   type Workspace,
@@ -58,7 +57,6 @@ export class IssueService {
     private readonly issueRepository: IssueRepository,
     private readonly issueSequenceRepository: IssueSequenceRepository,
     private readonly customFieldService: CustomFieldService,
-    private readonly authContext: AuthContext,
     private readonly cm: ConnectionManager,
     private readonly fileMarkdownService: FileMarkdownService,
     private readonly projectService: ProjectService,
@@ -218,7 +216,7 @@ export class IssueService {
           { fields: ['position'], orderBy: { position: 'asc' } },
         );
         const position = generateInitialIssuePosition(first?.position);
-        const actor = getAuditActor(this.authContext);
+        const actor = getAuditActor();
         const issue = this.issueRepository.create({
           createdBy: actor,
           lastModifiedAt: new Date(),
@@ -318,7 +316,7 @@ export class IssueService {
               project,
               assignee,
               lastModifiedAt: new Date(),
-              lastModifiedBy: getAuditActor(this.authContext),
+              lastModifiedBy: getAuditActor(),
             },
             { ignoreUndefined: true },
           );
@@ -393,7 +391,7 @@ export class IssueService {
         );
         issue.position = position;
         issue.lastModifiedAt = new Date();
-        issue.lastModifiedBy = getAuditActor(this.authContext);
+        issue.lastModifiedBy = getAuditActor();
       }
       return issue;
     });
@@ -412,7 +410,7 @@ export class IssueService {
         throw new ConflictException('Restore this issue before archiving it');
       }
       if (!issue.archivedAt) {
-        const actor = getAuditActor(this.authContext);
+        const actor = getAuditActor();
         issue.archivedAt = new Date();
         issue.archivedBy = actor;
         issue.lastModifiedAt = new Date();
@@ -440,7 +438,7 @@ export class IssueService {
         issue.trashedAt = null;
         issue.trashedBy = null;
         issue.lastModifiedAt = new Date();
-        issue.lastModifiedBy = getAuditActor(this.authContext);
+        issue.lastModifiedBy = getAuditActor();
       }
       return issue;
     });
@@ -465,7 +463,7 @@ export class IssueService {
       if (permanentlyDelete) {
         em.remove(issue);
       } else if (!issue.trashedAt) {
-        const actor = getAuditActor(this.authContext);
+        const actor = getAuditActor();
         issue.trashedAt = new Date();
         issue.trashedBy = actor;
         issue.lastModifiedAt = new Date();

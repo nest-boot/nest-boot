@@ -1,11 +1,6 @@
 import { EntityManager, type FilterQuery, LockMode } from '@mikro-orm/core';
 import type { SqlEntityManager } from '@mikro-orm/sql';
-import {
-  AuthContext,
-  authorize,
-  PreAuthorize,
-  type Workspace,
-} from '@nest-boot/auth';
+import { authorize, PreAuthorize, type Workspace } from '@nest-boot/auth';
 import { CustomFieldService } from '@nest-boot/custom-field';
 import {
   ConnectionManager,
@@ -38,7 +33,6 @@ export class ProjectService {
     private readonly em: EntityManager,
     private readonly projectRepository: ProjectRepository,
     private readonly customFieldService: CustomFieldService,
-    private readonly authContext: AuthContext,
     private readonly cm: ConnectionManager,
   ) {}
 
@@ -98,7 +92,7 @@ export class ProjectService {
   async create(workspace: Workspace | null, input: CreateProjectInput) {
     const { id: workspaceId } = requireWorkspace(workspace);
     return await this.em.transactional(async (em) => {
-      const actor = getAuditActor(this.authContext);
+      const actor = getAuditActor();
       const { customFields, ...fields } = input;
       const project = this.projectRepository.create({
         ...fields,
@@ -149,7 +143,7 @@ export class ProjectService {
             {
               ...fields,
               lastModifiedAt: new Date(),
-              lastModifiedBy: getAuditActor(this.authContext),
+              lastModifiedBy: getAuditActor(),
             },
             { ignoreUndefined: true },
           );
@@ -168,7 +162,7 @@ export class ProjectService {
         throw new ConflictException('Restore this project before archiving it');
       }
       if (!project.archivedAt) {
-        const actor = getAuditActor(this.authContext);
+        const actor = getAuditActor();
         project.archivedAt = new Date();
         project.archivedBy = actor;
         project.lastModifiedAt = new Date();
@@ -184,7 +178,7 @@ export class ProjectService {
     return await this.em.transactional(async () => {
       const project = await this.findForWrite(workspaceId, id);
       if (!project.trashedAt) {
-        const actor = getAuditActor(this.authContext);
+        const actor = getAuditActor();
         project.trashedAt = new Date();
         project.trashedBy = actor;
         project.lastModifiedAt = new Date();
@@ -212,7 +206,7 @@ export class ProjectService {
         project.archivedAt = null;
         project.archivedBy = null;
         project.lastModifiedAt = new Date();
-        project.lastModifiedBy = getAuditActor(this.authContext);
+        project.lastModifiedBy = getAuditActor();
       }
       return project;
     });

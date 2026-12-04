@@ -51,9 +51,8 @@ describe("API-key management", () => {
           });
           em.findOne.mockResolvedValue(target);
           stageIdentity({
-            apiKey: Object.assign(new Key(), {
-              member,
-              user,
+            apiKey: Object.assign(new ApiKey(), {
+              ...(scope === "user" ? { user } : { member }),
               permissions: ["workspace:read"],
             }),
           });

@@ -11,12 +11,12 @@ import { createTestApiKeyService } from "../../../test/fixtures/auth-context.fix
 import { stageIdentity } from "../../../test/fixtures/auth-context.fixture.js";
 import { withAuthTestFeatures } from "../../../test/fixtures/enabled-auth-features.fixture.js";
 import { AuthAbility } from "../../common/auth.ability.js";
+import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
 import { User } from "../../core/entities/user.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
 import { ApiKey } from "../entities/api-key.entity.js";
 import { SystemAccount } from "../entities/system-account.entity.js";
 import { getCurrentApiKey } from "../utils/get-current-api-key.util.js";
-import { toApiKeyView } from "../utils/to-api-key-view.util.js";
 
 apiKeyTest(
   "writes native credential fields and publishes a detached ORM identity without its hash",
@@ -30,7 +30,7 @@ apiKeyTest(
       name: "Original",
       permissions: ["user-api-key:read"],
     });
-    stageIdentity({ user, apiKey: toApiKeyView(record) });
+    stageIdentity({ user, apiKey: omitCredentials(record, ["key"]) });
     const before = getCurrentApiKey();
     const condition = {
       id: record.id,
@@ -85,7 +85,7 @@ apiKeyTest(
       name: "Original",
       permissions: ["user-api-key:read"],
     });
-    stageIdentity({ user, apiKey: toApiKeyView(record) });
+    stageIdentity({ user, apiKey: omitCredentials(record, ["key"]) });
     const before = getCurrentApiKey();
     writeQuery.execute.mockRejectedValueOnce(new Error("Write failed"));
     await expect(
@@ -144,7 +144,7 @@ apiKeyTest(
     const { em, writeQuery } = createService();
     const user = createTestUser();
     const record = Object.assign(new ApiKey(), { owner: ref(User, user) });
-    stageIdentity({ user, apiKey: toApiKeyView(record) });
+    stageIdentity({ user, apiKey: omitCredentials(record, ["key"]) });
     record.revokedAt = new Date();
     await createTestApiKeyService(em).revoke(record);
     expect(getCurrentApiKey()).toBeNull();
@@ -162,7 +162,7 @@ apiKeyTest(
       owner: ref(User, user),
       name: "Original",
     });
-    stageIdentity({ user, apiKey: toApiKeyView(record) });
+    stageIdentity({ user, apiKey: omitCredentials(record, ["key"]) });
     const before = getCurrentApiKey();
     writeQuery.execute.mockResolvedValueOnce(0);
     await expect(
@@ -187,7 +187,7 @@ for (const operation of ["update", "revoke", "delete"] as const) {
         owner: ref(User, user),
         name: "Original",
       });
-      stageIdentity({ user, apiKey: toApiKeyView(record) });
+      stageIdentity({ user, apiKey: omitCredentials(record, ["key"]) });
       const identity = getCurrentApiKey();
       em.isInTransaction.mockReturnValue(true);
       const service = createTestApiKeyService(em);

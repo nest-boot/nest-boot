@@ -109,7 +109,6 @@ export { getAuthAbility } from "./common/utils/get-auth-ability.util.js";
 export { serializeAbilityRules } from "./common/utils/serialize-ability-rules.util.js";
 export * from "./core/auth.guard.js";
 export * from "./core/auth.middleware.js";
-export * from "./core/auth-context.js";
 export { entities, workspaceEntities } from "./core/auth-entities.js";
 export { SELECTED_WORKSPACE } from "./core/constants/auth.constants.js";
 export * from "./core/constants/user.constants.js";

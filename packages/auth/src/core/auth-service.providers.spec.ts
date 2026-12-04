@@ -12,7 +12,6 @@ import {
   createWorkspaceServices,
 } from "../../test/workspace-service.fixture.js";
 import { ApiKey } from "../api-key/entities/api-key.entity.js";
-import { UserApiKey } from "../api-key/objects/user-api-key.object.js";
 import { ApiKeyAuthenticationService } from "../api-key/services/api-key-authentication.service.js";
 import { MODULE_OPTIONS_TOKEN } from "../auth.module-definition.js";
 import { AuthAbility } from "../common/auth.ability.js";
@@ -41,7 +40,7 @@ describe("auth service execution boundaries", () => {
     };
     em.getSessionContext.mockReturnValue(session);
     const user = Object.assign(new User(), { id: "user-1" });
-    const apiKey = Object.assign(new UserApiKey(new ApiKey()), {
+    const apiKey = Object.assign(new ApiKey(), {
       id: "key-1",
       user,
       revokedAt: null,

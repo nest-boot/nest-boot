@@ -1082,6 +1082,8 @@ describe("AuthMiddleware", () => {
     });
     const member = Object.assign(persistedEntity(new TestWorkspaceMember()), {
       id: "member-1",
+      user,
+      workspace,
     });
     const apiKey = { id: "key-1" };
     const findOne = vi
