@@ -34,14 +34,11 @@ export class AuthGuard implements CanActivate {
   canActivate(
     context: ExecutionContext,
   ): boolean | Promise<boolean> | Observable<boolean> {
-    const authenticated = this.isAuthenticated();
-    if (!this.isPublic(context) && !authenticated) {
+    if (!this.isPublic(context) && !this.isAuthenticated()) {
       throw new UnauthorizedException("Authentication is required");
     }
 
-    if (authenticated) {
-      this.authContext.getAbility();
-    }
+    this.authContext.getAbility();
     return true;
   }
 

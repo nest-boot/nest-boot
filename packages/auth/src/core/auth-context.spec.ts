@@ -174,7 +174,9 @@ describe("AuthContext", () => {
           undefined,
           withAuthTestFeatures(options),
         ).getAbility();
-        expect(RequestContext.get(AuthAbility)).toBeUndefined();
+        expect(RequestContext.get(AuthAbility)?.can("read", Workspace)).toBe(
+          false,
+        );
         expect(
           canGrantPermissions(withAuthTestFeatures(options), "workspace", [
             "workspace:read",

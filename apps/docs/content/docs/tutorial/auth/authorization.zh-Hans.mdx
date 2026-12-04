@@ -348,7 +348,7 @@ mutation 的 Service 仍检查目标对象能力和授予上限；独立的 `wor
 
 ## 方法级鉴权（`@PreAuthorize` / `@PostAuthorize`）
 
-在 `@Injectable()` Service、REST `@Controller` 与 GraphQL `@Resolver`（`@Query` / `@Mutation` / `@ResolveField`）中统一使用 `@PreAuthorize` 与 `@PostAuthorize`。全局 `AuthGuard` 负责 401 认证、`@Public()` 放行以及在 `RequestContext` 中初始化 `AuthAbility`；装饰器直接读取该 `AuthAbility`（纯同步快路径，不引入额外 microtask，完整保护 DataLoader 批处理），鉴权失败或上下文缺失时统一抛出 NestJS `ForbiddenException`（默认拒绝 / Fail-Closed）。
+在 `@Injectable()` Service、REST `@Controller` 与 GraphQL `@Resolver`（`@Query` / `@Mutation` / `@ResolveField`）中统一使用 `@PreAuthorize` 与 `@PostAuthorize`。`AuthMiddleware` 与全局 `AuthGuard` 负责 401 认证、`@Public()` 放行以及为每个 HTTP 请求在 `RequestContext` 中初始化 `AuthAbility`——包括未登录访问 `@Public()` 的匿名请求（此时 `user: null`、`workspace: null`、`permissions: []`），因此可以在 `buildAbility` 中直接授予匿名公开读规则（例如 `builder.can("read", Post, { published: true })`）并复用同一套 `@PreAuthorize` / `@PostAuthorize` 方法。装饰器直接读取该 `AuthAbility`（纯同步快路径，不引入额外 microtask，完整保护 DataLoader 批处理），鉴权失败或上下文中无可用 `AuthAbility`（如凭证吊销后或未显式注入 `AuthAbility` 的后台任务）时统一抛出 NestJS `ForbiddenException`（默认拒绝 / Fail-Closed）。
 
 检查静态实体类、字符串主体名或可选字段时可直接传入简写参数：
 

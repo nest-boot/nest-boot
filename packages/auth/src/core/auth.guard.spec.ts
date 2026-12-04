@@ -3,7 +3,6 @@ import { IS_PUBLIC_KEY } from "@nest-boot/common";
 import { RequestContext } from "@nest-boot/request-context";
 import {
   type ExecutionContext,
-  ForbiddenException,
   type Type,
   UnauthorizedException,
 } from "@nestjs/common";
@@ -114,7 +113,9 @@ describe("AuthGuard", () => {
         );
         RequestContext.delete(BaseUser);
         guard.refreshAbility();
-        expect(RequestContext.get(AuthAbility)).toBeUndefined();
+        expect(RequestContext.get(AuthAbility)?.can("update", Workspace)).toBe(
+          false,
+        );
       },
       { type: "http" },
     );
@@ -244,10 +245,11 @@ describe("AuthGuard", () => {
     expect(buildAbility).not.toHaveBeenCalled();
   });
 
-  it("does not build an ability for unauthenticated public routes, but prepares it for authenticated public routes", async () => {
+  it("prepares an anonymous ability for unauthenticated public routes and a user ability for authenticated public routes", async () => {
     const buildAbility = vi.fn(({ builder: rules, permissions }) => {
+      rules.can("read", "PublicPost");
       if (permissions.includes("post:read")) {
-        rules.can("read", "Post");
+        rules.can("read", "PrivatePost");
       }
     });
     const { guard } = await createGuard(
@@ -259,18 +261,25 @@ describe("AuthGuard", () => {
       },
     );
 
-    // Anonymous request on @Public() route: no AuthAbility prepared, getAuthAbility fails closed.
+    // Anonymous request on @Public() route: receives anonymous ability (only explicitly granted public rules).
     await RequestContext.run(
       () => {
         expect(guard.canActivate(createContext())).toBe(true);
-        expect(RequestContext.get(AuthAbility)).toBeUndefined();
-        expect(() => getAuthAbility()).toThrow(ForbiddenException);
+        expect(getAuthAbility().can("read", "PublicPost")).toBe(true);
+        expect(getAuthAbility().can("read", "PrivatePost")).toBe(false);
       },
       { type: "http" },
     );
-    expect(buildAbility).not.toHaveBeenCalled();
+    expect(buildAbility).toHaveBeenCalledTimes(1);
+    expect(buildAbility).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        user: null,
+        workspace: null,
+        permissions: [],
+      }),
+    );
 
-    // Authenticated request on @Public() route: AuthAbility is prepared.
+    // Authenticated request on @Public() route: receives user's full ability.
     const user = Object.assign(new BaseUser(), {
       id: "user-1",
       permissions: ["post:read"],
@@ -280,11 +289,12 @@ describe("AuthGuard", () => {
         RequestContext.set(BaseSession, new BaseSession());
         RequestContext.set(BaseUser, user);
         expect(guard.canActivate(createContext())).toBe(true);
-        expect(getAuthAbility().can("read", "Post")).toBe(true);
+        expect(getAuthAbility().can("read", "PublicPost")).toBe(true);
+        expect(getAuthAbility().can("read", "PrivatePost")).toBe(true);
       },
       { type: "http" },
     );
-    expect(buildAbility).toHaveBeenCalledTimes(1);
+    expect(buildAbility).toHaveBeenCalledTimes(2);
   });
 
   it("prepares the unified ability for authenticated requests", async () => {
