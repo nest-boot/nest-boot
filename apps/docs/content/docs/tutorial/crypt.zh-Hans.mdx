@@ -65,7 +65,7 @@ export class SecretModule {}
 
 ### 密钥域隔离（`context`）
 
-可通过可选的 `{ context }`（`CryptOptions`）传入 HKDF `info` 参数派生独立的 256 位子密钥。不同 `context`（以及未传 `context` 的根密钥）之间的密文互不相通：
+可通过可选的 `{ context }`（`CryptOptions`）经由 HKDF `info` 参数（默认为 `"crypt"`，传入 `context` 时为 `"crypt:<context>"`）派生独立的 256 位子密钥。不同 `context`（以及未传 `context` 的根密钥）之间的密文互不相通：
 
 ```typescript
 const encrypted = await this.cryptService.encrypt(value, {

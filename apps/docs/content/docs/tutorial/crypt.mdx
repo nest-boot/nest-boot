@@ -65,7 +65,7 @@ export class SecretModule {}
 
 ### Domain Separation (`context`)
 
-Pass an optional `{ context }` (`CryptOptions`) to derive an isolated 256-bit subkey via the HKDF `info` parameter. Ciphertexts encrypted under one `context` cannot be decrypted under the root key or a different `context`:
+Pass an optional `{ context }` (`CryptOptions`) to derive an isolated 256-bit subkey via the HKDF `info` parameter (`"crypt"` by default, or `"crypt:<context>"` when `context` is set). Ciphertexts encrypted under one `context` cannot be decrypted under the root key or a different `context`:
 
 ```typescript
 const encrypted = await this.cryptService.encrypt(value, {
