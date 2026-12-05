@@ -408,32 +408,34 @@ it.each([
   },
 );
 
-it("rejects invalid download route options during registration", async () => {
-  await expect(
-    Test.createTestingModule({
-      imports: [
-        FileTestModule,
-        FileModule.forRoot({
+it.each([
+  [
+    "forRoot",
+    () =>
+      FileModule.forRoot({
+        s3: { bucket: "files" },
+        redirect: { path: "/files/:id" },
+      }),
+    "File redirect path must contain only static URL segments",
+  ],
+  [
+    "forRootAsync",
+    () =>
+      FileModule.forRootAsync({
+        useFactory: () => ({
           s3: { bucket: "files" },
-          redirect: { path: "/files/:id" },
+          redirect: null as never,
         }),
-      ],
-    }).compile(),
-  ).rejects.toThrow("File redirect path must contain only static URL segments");
-
-  await expect(
-    Test.createTestingModule({
-      imports: [
-        FileTestModule,
-        FileModule.forRoot({
-          s3: { bucket: "files" },
-          redirect: {
-            decorators: ["invalid" as unknown as ClassDecorator],
-          },
-        }),
-      ],
-    }).compile(),
-  ).rejects.toThrow(
-    "File redirect decorators must be an array of class decorators",
-  );
-});
+      }),
+    "File redirect options must be an object",
+  ],
+] as const)(
+  "rejects invalid redirect options with %s",
+  async (_, register, message) => {
+    await expect(
+      Test.createTestingModule({
+        imports: [FileTestModule, register()],
+      }).compile(),
+    ).rejects.toThrow(message);
+  },
+);

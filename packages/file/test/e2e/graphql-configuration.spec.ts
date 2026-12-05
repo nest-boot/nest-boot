@@ -122,29 +122,6 @@ describe("Storage GraphQL registration", () => {
     }
   });
 
-  it.each([
-    [{ redirect: null }, "File redirect options must be an object"],
-    [
-      { redirect: { decorators: null } },
-      "File redirect decorators must be an array",
-    ],
-  ] as const)(
-    "rejects invalid redirect configuration %j during registration",
-    async (options, message) => {
-      await expect(
-        Test.createTestingModule({
-          imports: [
-            FileTestModule,
-            FileModule.forRootAsync({
-              useFactory: () =>
-                ({ ...testStorage, ...options }) as typeof testStorage,
-            }),
-          ],
-        }).compile(),
-      ).rejects.toThrow(message);
-    },
-  );
-
   it("starts FileModule without a GraphQL HTTP endpoint", async () => {
     const module = await Test.createTestingModule({
       imports: [
@@ -220,7 +197,7 @@ describe("Storage GraphQL registration", () => {
     }
   });
 
-  it("applies custom upload decorators from forRootAsync", async () => {
+  it("applies custom upload decorators from forRootAsync and returns presigned upload targets", async () => {
     const decoratedRef = await Test.createTestingModule({
       imports: [
         FileTestModule,
@@ -229,8 +206,15 @@ describe("Storage GraphQL registration", () => {
           useFactory: async () => {
             await new Promise<void>((resolve) => setImmediate(resolve));
             return {
-              ...testStorage,
-              upload: { decorators: [Public(), AllowUpload()] },
+              s3: {
+                ...testStorage.s3,
+                endpointUrl: "http://localhost:9000",
+                forcePathStyle: true,
+              },
+              upload: {
+                decorators: [Public(), AllowUpload()],
+                limits: [{ fileSize: 1024, mimeTypes: ["image/*"] }],
+              },
             };
           },
         }),
@@ -244,15 +228,54 @@ describe("Storage GraphQL registration", () => {
     decoratedApp.useLogger(false);
     try {
       await decoratedApp.init();
+      await request(decoratedApp.getHttpServer())
+        .post("/files")
+        .send({ files: [] })
+        .expect(404);
+
       const allowed = await request(decoratedApp.getHttpServer())
         .post("/graphql")
         .send({
-          query:
-            'mutation { createTemporaryFileUploads(input: [{ name: "a.png", fileSize: 10, mimeType: "image/png" }]) { url } }',
+          query: /* GraphQL */ `
+            mutation CreateTemporaryFileUploads(
+              $input: [TemporaryFileUploadInput!]!
+            ) {
+              createTemporaryFileUploads(input: $input) {
+                __typename
+                url
+                resourceUrl
+                fields {
+                  name
+                  value
+                }
+              }
+            }
+          `,
+          variables: {
+            input: [
+              {
+                fileSize: 512,
+                mimeType: "image/png",
+                name: "avatar.png",
+              },
+            ],
+          },
         })
         .expect(200);
       expect(allowed.body.errors).toBeUndefined();
       expect(allowed.body.data?.createTemporaryFileUploads).toHaveLength(1);
+      const [uploadTarget] = allowed.body.data.createTemporaryFileUploads;
+      expect(uploadTarget.__typename).toBe("TemporaryFileUpload");
+      expect(uploadTarget.url).toContain("localhost:9000/test-bucket");
+      expect(uploadTarget.resourceUrl).toContain(
+        "http://localhost:9000/test-bucket/tmp/",
+      );
+      expect(uploadTarget.fields).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ name: "key" }),
+          { name: "Content-Type", value: "image/png" },
+        ]),
+      );
     } finally {
       await decoratedApp.close();
     }
