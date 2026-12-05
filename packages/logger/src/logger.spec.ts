@@ -107,7 +107,7 @@ describe("Logger", () => {
     const logger = await createLogger();
 
     logger.verbose("trace message");
-    logger.debug("debug message");
+    logger.debug("debug message", "DebugContext");
     logger.log("info message", { requestId: "request-1" }, "Override");
     logger.warn("warn message");
     logger.error("error message");
@@ -121,7 +121,7 @@ describe("Logger", () => {
     );
     expect(mockPinoLogger.debug).toHaveBeenCalledWith(
       {
-        context: "ParentService",
+        context: "DebugContext",
       },
       "debug message",
     );
