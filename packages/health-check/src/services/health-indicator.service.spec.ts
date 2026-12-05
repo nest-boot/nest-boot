@@ -103,12 +103,8 @@ describe("HealthIndicatorService", () => {
       .check("typed")
       .attempt(() => 7)
       .withData(staticMeta)
-      .withSuccessData(
-        (count): ProbeMetadata => ({ indexed: count, region: "ap-east-1" }),
-      )
-      .withFailureData(
-        (): ProbeMetadata => ({ indexed: 0, region: "ap-east-1" }),
-      );
+      .withSuccessData({ indexed: 7, region: "ap-east-1" })
+      .withFailureData({ indexed: 0, region: "ap-east-1" });
     expect(typedAttemptResult.typed).toMatchObject({
       status: "up",
       indexed: 7,
@@ -196,11 +192,13 @@ describe("HealthIndicatorService", () => {
             });
           }),
       )
-      .withTimeout("15ms");
+      .withTimeout("15ms")
+      .withFailureData({ timedOut: true });
 
     expect(aborted).toBe(true);
     expect(result.upstream).toEqual({
       status: "down",
+      timedOut: true,
       responseTime: expect.any(Number) as number,
     });
   });
@@ -301,6 +299,10 @@ describe("HealthIndicatorService", () => {
       call: 2,
       cachedResponse: true,
     });
+
+    await createAttempt("zero-ttl", "0ms");
+    await createAttempt("zero-ttl", "0ms");
+    expect(calls).toBe(4);
   });
 
   it("validates duration arguments on withTimeout() and cacheFor()", () => {
