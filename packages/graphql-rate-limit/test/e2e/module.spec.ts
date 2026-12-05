@@ -16,6 +16,7 @@ import { Test } from "@nestjs/testing";
 import request from "supertest";
 
 import { Complexity } from "../../src/decorators/index.js";
+import { MemoryGraphQLRateLimitDriver } from "../../src/drivers/index.js";
 import { GraphQLRateLimitModule } from "../../src/graphql-rate-limit.module.js";
 
 interface GraphQLResponse {
@@ -204,9 +205,25 @@ class TestResolver {
 
 describe("GraphQLRateLimitModule - e2e", () => {
   const apps: INestApplication[] = [];
+  const sharedDriver = new MemoryGraphQLRateLimitDriver();
+  let defaultApp: INestApplication;
+
+  beforeAll(async () => {
+    defaultApp = await createApp(
+      GraphQLRateLimitModule.forRoot({ driver: sharedDriver }),
+    );
+  });
+
+  beforeEach(() => {
+    sharedDriver.close();
+  });
 
   afterEach(async () => {
     await Promise.all(apps.splice(0).map((app) => app.close()));
+  });
+
+  afterAll(async () => {
+    await defaultApp?.close();
   });
 
   it("applies configured default complexity to a real GraphQL request", async () => {
@@ -274,10 +291,7 @@ describe("GraphQLRateLimitModule - e2e", () => {
   );
 
   it("passes field arguments and results to query and mutation cost callbacks", async () => {
-    const app = await createApp(GraphQLRateLimitModule.forRoot({}));
-    apps.push(app);
-
-    const response = await request(app.getHttpServer())
+    const response = await request(defaultApp.getHttpServer())
       .post("/graphql")
       .send({
         query: "query ($weight: Int!) { weighted(weight: $weight) }",
@@ -291,7 +305,7 @@ describe("GraphQLRateLimitModule - e2e", () => {
       actualQueryCost: 1,
     });
 
-    const mutation = await request(app.getHttpServer())
+    const mutation = await request(defaultApp.getHttpServer())
       .post("/graphql")
       .send({ query: "mutation { updateWithResolvedCost }" })
       .expect(200);
@@ -304,9 +318,7 @@ describe("GraphQLRateLimitModule - e2e", () => {
   });
 
   it("uses numeric and callback defaults from field complexity metadata", async () => {
-    const app = await createApp(GraphQLRateLimitModule.forRoot({}));
-    apps.push(app);
-    const http = request(app.getHttpServer());
+    const http = request(defaultApp.getHttpServer());
 
     for (const [query, requested, actual = requested] of [
       ["{ reportSummary { title } }", 7],
@@ -356,9 +368,7 @@ describe("GraphQLRateLimitModule - e2e", () => {
   });
 
   it("accepts the default maximum cost and rejects requests above it", async () => {
-    const app = await createApp(GraphQLRateLimitModule.forRoot({}));
-    apps.push(app);
-    const http = request(app.getHttpServer());
+    const http = request(defaultApp.getHttpServer());
 
     const allowed = await http
       .post("/graphql")
@@ -384,11 +394,7 @@ describe("GraphQLRateLimitModule - e2e", () => {
   });
 
   it("adds the default or configured base cost once per root mutation field", async () => {
-    const app = await createApp(
-      GraphQLRateLimitModule.forRoot({ getId: () => "client" }),
-    );
-    apps.push(app);
-    const http = request(app.getHttpServer());
+    const http = request(defaultApp.getHttpServer());
 
     for (const [query, expectedCost] of [
       ["mutation { updateStatus }", 10],

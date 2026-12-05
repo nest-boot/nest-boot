@@ -1,24 +1,21 @@
 import type { GraphQLRateLimitDriverInput } from "../index.js";
-
-let GraphQLRateLimitDriver: typeof import("../../src/index.js").GraphQLRateLimitDriver;
-let MemoryGraphQLRateLimitDriver: typeof import("../../src/index.js").MemoryGraphQLRateLimitDriver;
+import {
+  GraphQLRateLimitDriver,
+  MemoryGraphQLRateLimitDriver,
+} from "./index.js";
 
 describe("MemoryGraphQLRateLimitDriver", () => {
-  beforeEach(async () => {
-    vi.resetModules();
+  beforeEach(() => {
     vi.useFakeTimers({
       toFake: ["Date", "setTimeout", "clearTimeout"],
     });
     vi.setSystemTime(new Date("2026-08-27T00:00:00.000Z"));
-    vi.stubGlobal("performance", { now: () => Date.now() });
-
-    ({ GraphQLRateLimitDriver, MemoryGraphQLRateLimitDriver } =
-      await import("../index.js"));
+    vi.spyOn(performance, "now").mockImplementation(() => Date.now());
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.useRealTimers();
-    vi.unstubAllGlobals();
   });
 
   it("consumes points and leaves the bucket unchanged when blocked", async () => {
