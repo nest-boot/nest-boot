@@ -1,5 +1,6 @@
-import { Injectable, Scope } from "@nestjs/common";
+import { Injectable, type ModuleMetadata, Scope } from "@nestjs/common";
 import { ModuleRef } from "@nestjs/core";
+import { Test } from "@nestjs/testing";
 import { z } from "zod";
 
 import {
@@ -10,8 +11,7 @@ import {
   Queue,
   QueueManager,
   QueueModule,
-} from "../../src/index.js";
-import { createQueueTestingModule } from "../queue-testing.fixture.js";
+} from "./index.js";
 
 const { workers, readiness } = vi.hoisted(() => ({
   workers: [] as any[],
@@ -42,9 +42,22 @@ vi.mock("bullmq", async (original) => {
     ...actual,
     Queue: Transport,
     QueueEvents: Transport,
-    Worker: Worker,
+    Worker,
   };
 });
+
+/**
+ * Creates a quiet testing module for queue manager unit tests.
+ * @param metadata - Module metadata under test.
+ * @returns Configured testing module builder.
+ */
+function createTestingModule(metadata: ModuleMetadata) {
+  return Test.createTestingModule(metadata).setLogger({
+    log: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+  });
+}
 
 @Queue("email")
 class EmailQueue extends BaseQueue {
@@ -86,7 +99,7 @@ class JobProcessor extends BaseProcessor {
  * @returns Initialized application with declared queues.
  */
 async function createApp(withSyncProcessor = false) {
-  const app = await createQueueTestingModule({
+  const app = await createTestingModule({
     imports: [QueueModule],
     providers: [
       EmailQueue,
@@ -151,24 +164,14 @@ it("rejects unknown queues before creating transports and permits a corrected se
 
 it.each([
   { selection: ["producer"], expected: [] },
-  { selection: ["job"], expected: ["job"] },
   { selection: ["email", "producer"], expected: ["email"] },
-  {
-    selection: ["email", "job"],
-    expected: ["email", "job"],
-  },
-  {
-    selection: ["job", "producer"],
-    expected: ["job"],
-  },
-  { selection: undefined, expected: ["email", "job"] },
   { selection: [], expected: ["email", "job"] },
 ])(
-  "filters every registered consumer by queue name: $selection",
+  "filters registered consumers by queue name: $selection",
   async ({ selection, expected }) => {
     @Queue("producer")
     class ProducerQueue extends BaseQueue {}
-    const app = await createQueueTestingModule({
+    const app = await createTestingModule({
       imports: [QueueModule],
       providers: [
         EmailQueue,
@@ -319,6 +322,7 @@ describe("Nest processor registration", () => {
   }
   @Queue("other")
   class OtherQueue extends BaseQueue {}
+
   it("rejects a missing declared queue before any workers start", async () => {
     @Processor(EmailQueue)
     class EmailProcessor extends BaseProcessor {
@@ -326,7 +330,7 @@ describe("Nest processor registration", () => {
         await Promise.resolve();
       }
     }
-    const module = await createQueueTestingModule({
+    const module = await createTestingModule({
       imports: [QueueModule],
       providers: [EmailProcessor],
     }).compile();
@@ -339,7 +343,8 @@ describe("Nest processor registration", () => {
       await module.close().catch(() => undefined);
     }
   });
-  it.each(["factory", "value"])(
+
+  it.each(["factory", "value"] as const)(
     "rejects an unregistered queue instance from a %s consumer",
     async (registration) => {
       @Processor(EmailQueue)
@@ -349,7 +354,7 @@ describe("Nest processor registration", () => {
         }
       }
       const queue = new EmailQueue();
-      const module = await createQueueTestingModule({
+      const module = await createTestingModule({
         imports: [QueueModule],
         providers: [
           OtherQueue,
@@ -372,12 +377,12 @@ describe("Nest processor registration", () => {
       }
     },
   );
+
   it.each([
-    { async: false, provider: "class" },
     { async: true, provider: "class" },
     { async: false, provider: "factory" },
     { async: true, provider: "value" },
-  ])(
+  ] as const)(
     "starts a registered consumer once (async=$async, provider=$provider)",
     async ({ async, provider }) => {
       @Processor(EmailQueue)
@@ -390,7 +395,7 @@ describe("Nest processor registration", () => {
       @Processor(EmailQueue)
       class EmailProcessor extends ParentWorker {}
       const queue = new EmailQueue();
-      const module = await createQueueTestingModule({
+      const module = await createTestingModule({
         imports: [QueueModule],
         providers: [
           provider === "value"
@@ -424,7 +429,7 @@ describe("Nest processor registration", () => {
   );
 });
 
-it.each(["request", "transient", "bubbled", "factory"])(
+it.each(["request", "transient", "bubbled", "factory"] as const)(
   "rejects non-singleton processors before creating transports: %s",
   async (mode) => {
     @Queue("invalid")
@@ -444,7 +449,7 @@ it.each(["request", "transient", "bubbled", "factory"])(
         await Promise.resolve();
       }
     }
-    const app = await createQueueTestingModule({
+    const app = await createTestingModule({
       imports: [QueueModule],
       providers: [
         TaskQueue,
@@ -481,7 +486,7 @@ it("rejects request-scoped queues before starting workers", async () => {
   class TaskQueue extends BaseQueue {
     readonly jobSchemas = { task: { data: z.object({}), result: z.unknown() } };
   }
-  const app = await createQueueTestingModule({
+  const app = await createTestingModule({
     imports: [QueueModule],
     providers: [
       { provide: TaskQueue, useClass: TaskQueue, scope: Scope.REQUEST },

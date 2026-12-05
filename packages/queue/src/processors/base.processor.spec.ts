@@ -1,4 +1,6 @@
 import { RequestContext } from "@nest-boot/request-context";
+import type { ModuleMetadata } from "@nestjs/common";
+import { Test } from "@nestjs/testing";
 import type { Job as BullmqJob } from "bullmq";
 import { z } from "zod";
 
@@ -11,8 +13,7 @@ import {
   Queue,
   QueueManager,
   QueueModule,
-} from "../../src/index.js";
-import { createQueueTestingModule } from "../queue-testing.fixture.js";
+} from "../index.js";
 
 const { workers } = vi.hoisted(() => ({ workers: [] as any[] }));
 
@@ -44,9 +45,22 @@ vi.mock("bullmq", async (original) => {
     ...actual,
     Queue: Transport,
     QueueEvents: Transport,
-    Worker: Worker,
+    Worker,
   };
 });
+
+/**
+ * Creates a quiet testing module for queue processor unit tests.
+ * @param metadata - Module metadata under test.
+ * @returns Configured testing module builder.
+ */
+function createTestingModule(metadata: ModuleMetadata) {
+  return Test.createTestingModule(metadata).setLogger({
+    log: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+  });
+}
 
 afterEach(() => {
   workers.length = 0;
@@ -80,7 +94,7 @@ it("reuses one processor while isolating concurrent job contexts", async () => {
       return { consumer: this, context, token, signal };
     }
   }
-  const app = await createQueueTestingModule({
+  const app = await createTestingModule({
     imports: [QueueModule],
     providers: [TaskQueue, TaskProcessor],
   }).compile();
@@ -140,7 +154,7 @@ it("validates external payloads and results, and preserves original data for sin
       expect(RequestContext.get(JOB_REF)).toBe(job);
     }
   }
-  const app = await createQueueTestingModule({
+  const app = await createTestingModule({
     imports: [QueueModule],
     providers: [ValidatedQueue, ValidatedProcessor],
   }).compile();
@@ -219,7 +233,7 @@ describe("inherited named handlers", () => {
     }
     @Processor(EmailQueue)
     class EmailProcessor extends BaseWorker {}
-    const module = await createQueueTestingModule({
+    const module = await createTestingModule({
       imports: [QueueModule],
       providers: [EmailQueue, EmailProcessor],
     }).compile();
