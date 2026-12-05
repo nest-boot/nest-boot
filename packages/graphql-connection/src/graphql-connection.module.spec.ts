@@ -1,29 +1,36 @@
-import type { DynamicModule } from "@nestjs/common";
+import { EntityManager, MikroORM } from "@mikro-orm/core";
+import { Test } from "@nestjs/testing";
 
+import { ConnectionManager } from "./connection.manager.js";
 import { GraphQLConnectionModule } from "./graphql-connection.module.js";
 
 describe("GraphQLConnectionModule", () => {
-  it("registers module options with forRoot", () => {
-    const module = GraphQLConnectionModule.forRoot({});
-    const hostModule = module.imports?.[0] as DynamicModule;
+  it.each([
+    ["direct", () => GraphQLConnectionModule],
+    ["forRoot", () => GraphQLConnectionModule.forRoot({})],
+    [
+      "forRootAsync",
+      () => GraphQLConnectionModule.forRootAsync({ useFactory: () => ({}) }),
+    ],
+  ] as const)(
+    "provides ConnectionManager via %s registration",
+    async (_, register) => {
+      const moduleRef = await Test.createTestingModule({
+        imports: [register()],
+      })
+        .overrideProvider(MikroORM)
+        .useValue({ em: { getConnection: () => ({}) }, close: vi.fn() })
+        .overrideProvider(EntityManager)
+        .useValue({})
+        .compile();
 
-    expect(module.module).toBe(GraphQLConnectionModule);
-    expect(hostModule.providers).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          useValue: {},
-        }),
-      ]),
-    );
-  });
-
-  it("registers async options with forRootAsync", () => {
-    const module = GraphQLConnectionModule.forRootAsync({
-      useFactory: () => ({}),
-    });
-    const hostModule = module.imports?.[0] as DynamicModule;
-
-    expect(module.module).toBe(GraphQLConnectionModule);
-    expect(hostModule.imports).toEqual([]);
-  });
+      try {
+        expect(moduleRef.get(ConnectionManager)).toBeInstanceOf(
+          ConnectionManager,
+        );
+      } finally {
+        await moduleRef.close();
+      }
+    },
+  );
 });
