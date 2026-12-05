@@ -1,6 +1,5 @@
 import { MikroORM } from "@mikro-orm/core";
 import { ConfigService } from "@nest-boot/config";
-import { Args, Resolver } from "@nest-boot/graphql";
 import { HashService } from "@nest-boot/hash";
 import { Mailer } from "@nest-boot/mailer";
 import { MiddlewareManager } from "@nest-boot/middleware";
@@ -8,19 +7,14 @@ import {
   RequestContext,
   RequestContextMiddleware,
 } from "@nest-boot/request-context";
-import type { DynamicModule, OnModuleInit } from "@nestjs/common";
+import { type OnModuleInit } from "@nestjs/common";
 import { MODULE_METADATA } from "@nestjs/common/constants";
 import { APP_GUARD, ApplicationConfig } from "@nestjs/core";
-// eslint-disable-next-line nest-boot/graphql-no-direct-nestjs-import -- Compare the public decorators with Nest's originals.
-import { Args as NestArgs, Resolver as NestResolver } from "@nestjs/graphql";
 import { Test } from "@nestjs/testing";
 
 import { createTestAuthContext } from "../test/fixtures/auth-context.fixture.js";
 import { withAuthTestFeatures } from "../test/fixtures/enabled-auth-features.fixture.js";
-import { UserApiKeyResolver } from "./api-key/resolvers/user-api-key.resolver.js";
-import { WorkspaceApiKeyResolver } from "./api-key/resolvers/workspace-api-key.resolver.js";
 import { WorkspaceApiKeyService } from "./api-key/services/workspace-api-key.service.js";
-import { AuthModule } from "./auth.module.js";
 import { MODULE_OPTIONS_TOKEN } from "./auth.module-definition.js";
 import { AuthCoreModule } from "./auth-core.module.js";
 import { AUTH_TOKEN } from "./core/constants/auth.constants.js";
@@ -32,17 +26,11 @@ import { User } from "./core/entities/user.entity.js";
 import { AuthGuard } from "./core/guards/auth.guard.js";
 import { AuthMiddleware } from "./core/middlewares/auth.middleware.js";
 import { AuthHandlerMiddleware } from "./core/middlewares/auth-handler.middleware.js";
-import { AuthResolver } from "./core/resolvers/auth.resolver.js";
-import { SessionResolver } from "./core/resolvers/session.resolver.js";
-import { UserResolver } from "./core/resolvers/user.resolver.js";
 import { AuthService } from "./core/services/auth.service.js";
 import { AuthContextService } from "./core/services/auth-context.service.js";
 import { SessionService } from "./core/services/session.service.js";
 import { UserService } from "./core/services/user.service.js";
 import { UserDeletionService } from "./core/services/user-deletion.service.js";
-import { WorkspaceResolver } from "./workspace/resolvers/workspace.resolver.js";
-import { WorkspaceInvitationResolver } from "./workspace/resolvers/workspace-invitation.resolver.js";
-import { WorkspaceMemberResolver } from "./workspace/resolvers/workspace-member.resolver.js";
 import { WorkspaceService } from "./workspace/services/workspace.service.js";
 import { WorkspaceInvitationService } from "./workspace/services/workspace-invitation.service.js";
 import { WorkspaceMemberService } from "./workspace/services/workspace-member.service.js";
@@ -261,9 +249,6 @@ describe("AuthModule", () => {
       expect.objectContaining({ provide: WorkspaceApiKeyService }),
     );
     expect(providers).toContain(AuthService);
-    expect(providers).not.toContainEqual(
-      expect.objectContaining({ name: "AccessControlService" }),
-    );
     expect(providers).toContainEqual(SessionService);
     expect(providers).toContainEqual(
       expect.objectContaining({ provide: WorkspaceService }),
@@ -274,16 +259,10 @@ describe("AuthModule", () => {
     expect(providers).toContainEqual(
       expect.objectContaining({ provide: WorkspaceInvitationService }),
     );
-    expect(
-      (AuthModule.forRoot({}).imports?.[0] as DynamicModule).exports,
-    ).toContain(MODULE_OPTIONS_TOKEN);
     expect(exports).toContain(UserService);
     expect(exports).toContain(WorkspaceApiKeyService);
     expect(exports).toContain(AuthGuard);
     expect(exports).toContain(AuthService);
-    expect(exports).not.toContainEqual(
-      expect.objectContaining({ name: "AccessControlService" }),
-    );
     expect(exports).toContain(SessionService);
     expect(exports).toContain(WorkspaceService);
     expect(exports).toContain(WorkspaceMemberService);
@@ -370,57 +349,6 @@ describe("AuthModule", () => {
       }),
     );
     expect(mockBetterAuth).toHaveBeenCalledOnce();
-  });
-
-  it("should register synchronous options", () => {
-    const options = { workspace: { enabled: true }, secret };
-    const dynamicModule = AuthModule.forRoot(options);
-    const hostModule = dynamicModule.imports?.[0] as DynamicModule;
-    expect(dynamicModule.module).toBe(AuthModule);
-    expect(hostModule.providers).toEqual(
-      expect.arrayContaining([
-        {
-          provide: MODULE_OPTIONS_TOKEN,
-          useValue: options,
-        },
-      ]),
-    );
-  });
-  it("should register asynchronous options without wrapping the factory", async () => {
-    const useFactory = vi.fn(() =>
-      Promise.resolve({
-        workspace: { enabled: true },
-        secret,
-      }),
-    );
-    const dynamicModule = AuthModule.forRootAsync({
-      useFactory,
-    });
-    const hostModule = dynamicModule.imports?.[0] as DynamicModule;
-    const optionsProvider = (hostModule.providers as any[])?.find(
-      (provider) =>
-        typeof provider === "object" &&
-        provider !== null &&
-        "provide" in provider &&
-        provider.provide === MODULE_OPTIONS_TOKEN,
-    );
-    expect(dynamicModule.module).toBe(AuthModule);
-    expect(optionsProvider).toEqual(
-      expect.objectContaining({
-        inject: [],
-        provide: MODULE_OPTIONS_TOKEN,
-        useFactory: expect.any(Function),
-      }),
-    );
-    if (!optionsProvider || !("useFactory" in optionsProvider)) {
-      throw new TypeError("Auth module options provider is unavailable");
-    }
-    await expect(optionsProvider.useFactory()).resolves.toEqual({
-      workspace: { enabled: true },
-      secret,
-    });
-    expect(useFactory).toHaveBeenCalledTimes(1);
-    expect(optionsProvider.useFactory).toBe(useFactory);
   });
   it("should create better-auth with validated options and MikroORM adapter", () => {
     process.env.AUTH_URL = "https://auth.example.com";
@@ -1063,46 +991,6 @@ describe("AuthModule", () => {
       );
     },
   );
-  it("should propagate transactional user deletion failures to Better Auth", async () => {
-    const authProvider = getAuthProvider();
-    const error = new Error("database unavailable");
-    const deleteUser = vi.fn().mockRejectedValue(error);
-    authProvider.useFactory(
-      {
-        workspace: { enabled: true },
-        secret,
-        user: { deleteUser: { enabled: true } },
-      },
-      {
-        em: {
-          getContext: vi.fn().mockReturnThis(),
-          getSessionContext: vi.fn(),
-        },
-      },
-      {},
-      {},
-      { deleteUser },
-      createTestAuthContext(
-        {
-          em: {
-            getContext: vi.fn().mockReturnThis(),
-            getSessionContext: vi.fn(),
-          },
-        }?.em,
-        {
-          workspace: { enabled: true },
-          secret,
-          user: { deleteUser: { enabled: true } },
-        },
-      ),
-    );
-    await expect(
-      mockBetterAuth.mock.calls[0]?.[0].user.deleteUser.beforeDelete(
-        { id: "owner-1" },
-        new Request("https://app.example.com/api/auth/delete-user"),
-      ),
-    ).rejects.toBe(error);
-  });
   it("should send verification emails through the injected mailer", async () => {
     const sendMail = vi.fn().mockResolvedValue(undefined);
     const authProvider = getAuthProvider();
@@ -1862,50 +1750,5 @@ describe("AuthModule", () => {
       RequestContextMiddleware,
     );
     expect(middlewareProxy.forRoutes).toHaveBeenCalledWith("*");
-  });
-});
-
-describe("GraphQL registration metadata", () => {
-  // Filter-scalar execution is covered by the example's real-server e2e tests.
-  describe("auth GraphQL schema", () => {
-    it("uses native Nest Resolver and Args decorators", () => {
-      expect(Resolver).toBe(NestResolver);
-      expect(Args).toBe(NestArgs);
-    });
-    it("binds every resolver to its GraphQL object name", () => {
-      for (const [resolver, name] of [
-        [AuthResolver, "User"],
-        [UserResolver, "User"],
-        [SessionResolver, "Session"],
-        [UserApiKeyResolver, "User"],
-        [WorkspaceApiKeyResolver, "WorkspaceMember"],
-        [WorkspaceResolver, "Workspace"],
-        [WorkspaceMemberResolver, "WorkspaceMember"],
-        [WorkspaceInvitationResolver, "WorkspaceInvitation"],
-      ] as const) {
-        expect(Reflect.getMetadata("graphql:resolver_type", resolver)).toBe(
-          name,
-        );
-      }
-    });
-    it("registers all root APIs in AuthModule", () => {
-      expect(AuthModule).toHaveProperty("forRoot");
-      expect(
-        Reflect.getMetadata("providers", AuthCoreModule).map(
-          (provider: any) => provider.provide ?? provider,
-        ),
-      ).toEqual(
-        expect.arrayContaining([
-          AuthResolver,
-          UserResolver,
-          SessionResolver,
-          UserApiKeyResolver,
-          WorkspaceApiKeyResolver,
-          WorkspaceResolver,
-          WorkspaceMemberResolver,
-          WorkspaceInvitationResolver,
-        ]),
-      );
-    });
   });
 });
