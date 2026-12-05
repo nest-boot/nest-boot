@@ -20,12 +20,12 @@ import {
   Optional,
 } from "@nestjs/common";
 
+import type { UserPermissionOption } from "../../admin/dtos/user-permission-option.object.js";
+import type { UserRoleOption } from "../../admin/dtos/user-role-option.object.js";
 import type { BanUserOptions } from "../../admin/interfaces/ban-user-options.interface.js";
 import type { CreateUserOptions } from "../../admin/interfaces/create-user-options.interface.js";
 import type { ImpersonationOptions } from "../../admin/interfaces/impersonation-options.interface.js";
 import type { UpdateUserOptions } from "../../admin/interfaces/update-user-options.interface.js";
-import type { UserPermissionOption } from "../../admin/objects/user-permission-option.object.js";
-import type { UserRoleOption } from "../../admin/objects/user-role-option.object.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
 import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
 import { MODULE_OPTIONS_TOKEN } from "../../auth.module-definition.js";
@@ -43,6 +43,7 @@ import {
   DEFAULT_USER_ADMIN_ROLES,
   DEFAULT_USER_ROLE,
 } from "../constants/user.constants.js";
+import type { PasswordPolicy } from "../dtos/password-policy.object.js";
 import { UserConnection } from "../dtos/user.connection.js";
 import { Account } from "../entities/account.entity.js";
 import { Session } from "../entities/session.entity.js";
@@ -50,7 +51,6 @@ import { User } from "../entities/user.entity.js";
 import type { AuthModuleOptions } from "../interfaces/auth-module-options.interface.js";
 import type { AuthenticatedSession } from "../interfaces/authenticated-session.interface.js";
 import type { UserHasPermissionsOptions } from "../interfaces/user-has-permissions-options.interface.js";
-import type { PasswordPolicy } from "../objects/password-policy.object.js";
 import { RevokedAuthenticationException } from "../revoked-authentication.exception.js";
 import type { AuthModuleRoles } from "../types/auth-module-roles.type.js";
 import { assertCurrentSession } from "../utils/assert-current-session.util.js";

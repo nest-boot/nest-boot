@@ -3,11 +3,11 @@ import { RequestContext } from "@nest-boot/request-context";
 
 import { stageIdentity } from "../../../test/fixtures/auth-context.fixture.js";
 import { withAuthTestFeatures } from "../../../test/fixtures/enabled-auth-features.fixture.js";
+import { SystemApiKey } from "../../api-key/dtos/system-api-key.object.js";
+import { UserApiKey } from "../../api-key/dtos/user-api-key.object.js";
+import { WorkspaceApiKey } from "../../api-key/dtos/workspace-api-key.object.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
 import { SystemAccount } from "../../api-key/entities/system-account.entity.js";
-import { SystemApiKey } from "../../api-key/objects/system-api-key.object.js";
-import { UserApiKey } from "../../api-key/objects/user-api-key.object.js";
-import { WorkspaceApiKey } from "../../api-key/objects/workspace-api-key.object.js";
 import { serializeAbilityRules } from "../../common/utils/serialize-ability-rules.util.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";

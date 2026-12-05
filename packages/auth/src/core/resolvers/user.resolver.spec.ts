@@ -1,5 +1,4 @@
 import { User } from "../entities/user.entity.js";
-import { User as BaseUser } from "../entities/user.entity.js";
 import { type AccountService } from "../services/account.service.js";
 import { type SessionService } from "../services/session.service.js";
 import { UserResolver } from "./user.resolver.js";
@@ -28,7 +27,7 @@ describe("UserResolver self-service relations", () => {
   });
 
   it("delegates account pagination and authorization to AccountService", async () => {
-    const user = { id: "self" } as BaseUser;
+    const user = { id: "self" } as User;
     const args = { first: 10, after: "cursor" };
     const result = { edges: [], pageInfo: {} };
     const getAccountConnectionByUser = vi.fn().mockResolvedValue(result);
@@ -44,7 +43,7 @@ describe("UserResolver self-service relations", () => {
   });
 
   it("resolves the parent user's sessions through the authorized service", async () => {
-    const user = { id: "parent-user" } as BaseUser;
+    const user = { id: "parent-user" } as User;
     const sessions = [{ id: "session-1", customField: "application-owned" }];
     const getSessionConnectionByUser = vi.fn().mockResolvedValue(sessions);
     const { resolver } = createResolver({ getSessionConnectionByUser });

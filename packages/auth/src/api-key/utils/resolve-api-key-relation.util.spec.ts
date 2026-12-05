@@ -6,11 +6,11 @@ import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture
 import { mockAuthorization } from "../../../test/mock-authorization.js";
 import { User } from "../../core/entities/user.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
+import { SystemApiKey } from "../dtos/system-api-key.object.js";
+import { UserApiKey } from "../dtos/user-api-key.object.js";
+import { WorkspaceApiKey } from "../dtos/workspace-api-key.object.js";
 import { ApiKey } from "../entities/api-key.entity.js";
 import { SystemAccount } from "../entities/system-account.entity.js";
-import { SystemApiKey } from "../objects/system-api-key.object.js";
-import { UserApiKey } from "../objects/user-api-key.object.js";
-import { WorkspaceApiKey } from "../objects/workspace-api-key.object.js";
 import { resolveApiKeyRelation } from "./resolve-api-key-relation.util.js";
 
 describe("resolveApiKeyRelation", () => {

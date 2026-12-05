@@ -1,7 +1,7 @@
-import type { ApiKeyObject } from "../objects/api-key.object.js";
-import { SystemApiKey } from "../objects/system-api-key.object.js";
-import { UserApiKey } from "../objects/user-api-key.object.js";
-import { WorkspaceApiKey } from "../objects/workspace-api-key.object.js";
+import type { ApiKeyObject } from "../dtos/api-key.object.js";
+import { SystemApiKey } from "../dtos/system-api-key.object.js";
+import { UserApiKey } from "../dtos/user-api-key.object.js";
+import { WorkspaceApiKey } from "../dtos/workspace-api-key.object.js";
 import type { ApiKeyRecord } from "../types/api-key-record.type.js";
 import type { OwnedApiKey } from "../types/owned-api-key.type.js";
 import { getApiKeyView } from "./get-api-key-view.util.js";

@@ -5,7 +5,7 @@ import type {
 } from "@mikro-orm/core";
 import type { AdapterFactoryCustomizeAdapterCreator } from "better-auth/adapters";
 
-import { authEntityMap } from "../../../constants/auth-entity-map.constants.js";
+import { authEntityMap } from "../../constants/auth-entity-map.constants.js";
 import type { EntityMetadataResolver } from "../interfaces/entity-metadata-resolver.interface.js";
 import type { EntityRecord } from "../types/entity-record.type.js";
 

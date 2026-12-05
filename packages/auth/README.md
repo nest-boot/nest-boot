@@ -33,7 +33,7 @@ Applications without a prefix must update clients and provider callback URLs fro
 
 ## Source organization
 
-Auth source lives in `common`, `core`, `workspace`, `admin`, and `api-key` feature directories. Each feature retains its own `entities`, `services`, `resolvers`, `inputs`, `objects`, and supporting layers. Unit tests use the tested file's name and sit beside it; HTTP, database and application-bootstrap tests remain under `test`.
+Auth source lives in `common`, `core`, `workspace`, `admin`, and `api-key` feature directories. Each feature retains its own `entities`, `dtos`, `services`, `resolvers`, and supporting layers. Unit tests use the tested file's name and sit beside it; HTTP, database and application-bootstrap tests remain under `test`.
 
 Core runtime coordination lives directly under `core`, including provider registration, request identity, enum registration, entity selection and Better Auth setup. Other feature providers live at their feature roots; API-key authentication belongs to `api-key/services`. `common` contains helpers shared across features. Internal imports point to the owning file. Application imports use `@nest-boot/auth`; the public barrel retains the exported API.
 

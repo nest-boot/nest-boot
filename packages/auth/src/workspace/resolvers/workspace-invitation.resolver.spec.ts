@@ -1,15 +1,9 @@
 import { ForbiddenException, NotFoundException } from "@nestjs/common";
 import { type Mocked } from "vitest";
 
-import { User as BaseUser, User } from "../../core/entities/user.entity.js";
-import {
-  Workspace as BaseWorkspace,
-  Workspace,
-} from "../entities/workspace.entity.js";
-import {
-  WorkspaceInvitation as BaseWorkspaceInvitation,
-  WorkspaceInvitation,
-} from "../entities/workspace-invitation.entity.js";
+import { User } from "../../core/entities/user.entity.js";
+import { Workspace } from "../entities/workspace.entity.js";
+import { WorkspaceInvitation } from "../entities/workspace-invitation.entity.js";
 import { WorkspaceMember } from "../entities/workspace-member.entity.js";
 import { type WorkspaceInvitationService } from "../services/workspace-invitation.service.js";
 import { WorkspaceInvitationResolver } from "./workspace-invitation.resolver.js";
@@ -166,9 +160,9 @@ function createResolver(overrides: Record<string, unknown> = {}) {
 describe("relation fields", () => {
   describe("workspace relation fields", () => {
     it("delegates invitation relations and propagates authorization failures", async () => {
-      const invitation = new BaseWorkspaceInvitation();
-      const user = new BaseUser();
-      const workspace = new BaseWorkspace();
+      const invitation = new WorkspaceInvitation();
+      const user = new User();
+      const workspace = new Workspace();
       const service = {
         getWorkspaceInvitationInviter: vi.fn().mockResolvedValue(user),
         getWorkspaceInvitationWorkspace: vi.fn().mockResolvedValue(workspace),

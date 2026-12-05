@@ -3,8 +3,8 @@ import { Parent, ResolveField, Resolver } from "@nest-boot/graphql";
 import { filterPermissionValues } from "../../common/utils/filter-permission-values.util.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
 import { WorkspaceMemberService } from "../../workspace/services/workspace-member.service.js";
+import { WorkspaceApiKey } from "../dtos/workspace-api-key.object.js";
 import { WorkspaceApiKeyPermission } from "../enums/workspace-api-key-permission.enum.js";
-import { WorkspaceApiKey } from "../objects/workspace-api-key.object.js";
 import { resolveApiKeyRelation } from "../utils/resolve-api-key-relation.util.js";
 
 /** Authorized member details for workspace credentials. */

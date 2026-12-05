@@ -5,7 +5,7 @@ import type {
   Where,
 } from "better-auth/adapters";
 
-import { runAuthQuery } from "../../../../common/utils/run-auth-query.util.js";
+import { runAuthQuery } from "../../../common/utils/run-auth-query.util.js";
 import type { CreateCustomAdapterOptions } from "../interfaces/create-custom-adapter-options.interface.js";
 import { convertWhereToMikroOrm } from "./convert-where-to-mikro-orm.util.js";
 import { createEntityMetadataResolver } from "./create-entity-metadata-resolver.util.js";

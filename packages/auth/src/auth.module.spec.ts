@@ -28,7 +28,7 @@ import {
   authEntityMap,
   workspaceEntityMap,
 } from "./core/constants/auth-entity-map.constants.js";
-import { User as BaseUser } from "./core/entities/user.entity.js";
+import { User } from "./core/entities/user.entity.js";
 import { AuthGuard } from "./core/guards/auth.guard.js";
 import { AuthMiddleware } from "./core/middlewares/auth.middleware.js";
 import { AuthHandlerMiddleware } from "./core/middlewares/auth-handler.middleware.js";
@@ -40,7 +40,6 @@ import { AuthContextService } from "./core/services/auth-context.service.js";
 import { SessionService } from "./core/services/session.service.js";
 import { UserService } from "./core/services/user.service.js";
 import { UserDeletionService } from "./core/services/user-deletion.service.js";
-import { Workspace as BaseWorkspace } from "./workspace/entities/workspace.entity.js";
 import { WorkspaceResolver } from "./workspace/resolvers/workspace.resolver.js";
 import { WorkspaceInvitationResolver } from "./workspace/resolvers/workspace-invitation.resolver.js";
 import { WorkspaceMemberResolver } from "./workspace/resolvers/workspace-member.resolver.js";
@@ -88,36 +87,6 @@ vi.mock("better-auth/plugins", () => ({
 vi.mock("./core/adapters/utils/mikro-orm-adapter.util.js", () => ({
   mikroOrmAdapter: mockMikroOrmAdapter,
 }));
-
-class Account {}
-
-class UserApiKey {}
-
-class WorkspaceApiKey {}
-
-class Session {}
-
-class User {}
-
-class Verification {}
-
-class Workspace {}
-
-class WorkspaceInvitation {}
-
-class WorkspaceMember {}
-
-const entities = {
-  account: Account,
-  userApiKey: UserApiKey,
-  workspaceApiKey: WorkspaceApiKey,
-  session: Session,
-  user: User,
-  verification: Verification,
-  workspace: Workspace,
-  invitation: WorkspaceInvitation,
-  member: WorkspaceMember,
-};
 
 /**
  * Sets the environment required to enable the OIDC test provider.
@@ -404,7 +373,7 @@ describe("AuthModule", () => {
   });
 
   it("should register synchronous options", () => {
-    const options = { workspace: { enabled: true }, entities, secret };
+    const options = { workspace: { enabled: true }, secret };
     const dynamicModule = AuthModule.forRoot(options);
     const hostModule = dynamicModule.imports?.[0] as DynamicModule;
     expect(dynamicModule.module).toBe(AuthModule);
@@ -418,16 +387,9 @@ describe("AuthModule", () => {
     );
   });
   it("should register asynchronous options without wrapping the factory", async () => {
-    class AsyncUser extends BaseUser {}
-    class AsyncWorkspace extends BaseWorkspace {}
-    const asyncEntities = {
-      ...entities,
-      user: AsyncUser,
-      workspace: AsyncWorkspace,
-    };
     const useFactory = vi.fn(() =>
       Promise.resolve({
-        entities: asyncEntities,
+        workspace: { enabled: true },
         secret,
       }),
     );
@@ -454,7 +416,7 @@ describe("AuthModule", () => {
       throw new TypeError("Auth module options provider is unavailable");
     }
     await expect(optionsProvider.useFactory()).resolves.toEqual({
-      entities: asyncEntities,
+      workspace: { enabled: true },
       secret,
     });
     expect(useFactory).toHaveBeenCalledTimes(1);
@@ -470,14 +432,13 @@ describe("AuthModule", () => {
       sendMail: vi.fn(),
     } as unknown as Mailer;
     const auth = authProvider.useFactory(
-      { workspace: { enabled: true }, entities, secret },
+      { workspace: { enabled: true }, secret },
       orm,
       mailer,
       undefined,
       undefined,
       createTestAuthContext(orm?.em, {
         workspace: { enabled: true },
-        entities,
         secret,
       }),
     );
@@ -505,7 +466,6 @@ describe("AuthModule", () => {
       }),
     );
     expect(mockBetterAuth.mock.calls[0]?.[0]).not.toHaveProperty("account");
-    expect(mockBetterAuth.mock.calls[0]?.[0]).not.toHaveProperty("entities");
     expect(authProvider.inject).toEqual([
       { token: MODULE_OPTIONS_TOKEN, optional: true },
       MikroORM,
@@ -670,7 +630,6 @@ describe("AuthModule", () => {
       expect(() =>
         authProvider.useFactory(
           {
-            entities,
             secret,
             user: {
               permissions: ["user:read", "report:export"],
@@ -688,7 +647,6 @@ describe("AuthModule", () => {
           undefined,
           undefined,
           createTestAuthContext({ em: {} }?.em, {
-            entities,
             secret,
             user: {
               permissions: ["user:read", "report:export"],
@@ -736,7 +694,6 @@ describe("AuthModule", () => {
         authProvider.useFactory(
           withAuthTestFeatures({
             workspace: { enabled: true },
-            entities,
             secret,
             ...config,
           }),
@@ -752,7 +709,6 @@ describe("AuthModule", () => {
             }?.em,
             withAuthTestFeatures({
               workspace: { enabled: true },
-              entities,
               secret,
               ...config,
             }),
@@ -815,7 +771,6 @@ describe("AuthModule", () => {
       authProvider.useFactory(
         withAuthTestFeatures({
           workspace: { enabled: true },
-          entities,
           secret,
           ...config,
         }),
@@ -831,7 +786,6 @@ describe("AuthModule", () => {
           }?.em,
           withAuthTestFeatures({
             workspace: { enabled: true },
-            entities,
             secret,
             ...config,
           }),
@@ -893,7 +847,6 @@ describe("AuthModule", () => {
       authProvider.useFactory(
         withAuthTestFeatures({
           workspace: { enabled: true },
-          entities,
           secret,
           ...config,
         }),
@@ -909,7 +862,6 @@ describe("AuthModule", () => {
           }?.em,
           withAuthTestFeatures({
             workspace: { enabled: true },
-            entities,
             secret,
             ...config,
           }),
@@ -926,7 +878,6 @@ describe("AuthModule", () => {
         account: {
           updateAccountOnSignIn: false,
         },
-        entities,
         secret,
       },
       {
@@ -950,7 +901,6 @@ describe("AuthModule", () => {
           account: {
             updateAccountOnSignIn: false,
           },
-          entities,
           secret,
         },
       ),
@@ -971,7 +921,6 @@ describe("AuthModule", () => {
         account: {
           skipStateCookieCheck: true,
         },
-        entities,
         secret,
       },
       {
@@ -995,7 +944,6 @@ describe("AuthModule", () => {
           account: {
             skipStateCookieCheck: true,
           },
-          entities,
           secret,
         },
       ),
@@ -1017,7 +965,6 @@ describe("AuthModule", () => {
     authProvider.useFactory(
       {
         workspace: { enabled: true },
-        entities,
         secret,
         user: {
           deleteUser: { beforeDelete, enabled: true },
@@ -1041,7 +988,6 @@ describe("AuthModule", () => {
         }?.em,
         {
           workspace: { enabled: true },
-          entities,
           secret,
           user: {
             deleteUser: { beforeDelete, enabled: true },
@@ -1061,7 +1007,7 @@ describe("AuthModule", () => {
   it.each(["current", "other", "failure"] as const)(
     "publishes a committed deletion to the request identity (%s)",
     async (state) => {
-      const actor = Object.assign(new BaseUser(), { id: "actor" });
+      const actor = Object.assign(new User(), { id: "actor" });
       const deleteUser = vi.fn().mockResolvedValue(actor);
       if (state === "failure") {
         deleteUser.mockRejectedValue(new Error("Commit failed"));
@@ -1069,7 +1015,6 @@ describe("AuthModule", () => {
       getAuthProvider().useFactory(
         {
           workspace: { enabled: true },
-          entities,
           secret,
           user: { deleteUser: { enabled: true } },
         },
@@ -1091,7 +1036,6 @@ describe("AuthModule", () => {
           }?.em,
           {
             workspace: { enabled: true },
-            entities,
             secret,
             user: { deleteUser: { enabled: true } },
           },
@@ -1101,7 +1045,7 @@ describe("AuthModule", () => {
         mockBetterAuth.mock.calls[0]?.[0].user.deleteUser.beforeDelete;
       await RequestContext.run(
         async () => {
-          RequestContext.set(BaseUser, actor);
+          RequestContext.set(User, actor);
           const operation = hook(
             { id: state === "other" ? "other" : actor.id },
             new Request("https://example.com/delete"),
@@ -1111,7 +1055,7 @@ describe("AuthModule", () => {
           } else {
             await operation;
           }
-          expect(RequestContext.get(BaseUser)).toBe(
+          expect(RequestContext.get(User)).toBe(
             state === "current" ? undefined : actor,
           );
         },
@@ -1126,7 +1070,6 @@ describe("AuthModule", () => {
     authProvider.useFactory(
       {
         workspace: { enabled: true },
-        entities,
         secret,
         user: { deleteUser: { enabled: true } },
       },
@@ -1148,7 +1091,6 @@ describe("AuthModule", () => {
         }?.em,
         {
           workspace: { enabled: true },
-          entities,
           secret,
           user: { deleteUser: { enabled: true } },
         },
@@ -1165,7 +1107,7 @@ describe("AuthModule", () => {
     const sendMail = vi.fn().mockResolvedValue(undefined);
     const authProvider = getAuthProvider();
     authProvider.useFactory(
-      { workspace: { enabled: true }, entities, secret },
+      { workspace: { enabled: true }, secret },
       {
         em: {
           getContext: vi.fn().mockReturnThis(),
@@ -1182,7 +1124,7 @@ describe("AuthModule", () => {
             getSessionContext: vi.fn(),
           },
         }?.em,
-        { workspace: { enabled: true }, entities, secret },
+        { workspace: { enabled: true }, secret },
       ),
     );
     await mockBetterAuth.mock.calls[0]?.[0].emailVerification.sendVerificationEmail(
@@ -1216,7 +1158,7 @@ describe("AuthModule", () => {
             defaultPermissions: [],
           },
         },
-        entities,
+        entities: {},
         middleware: { excludeRoutes: ["/public"] },
         secondaryStorage: { get: vi.fn() },
         secret,
@@ -1252,7 +1194,7 @@ describe("AuthModule", () => {
               defaultPermissions: [],
             },
           },
-          entities,
+          entities: {},
           middleware: { excludeRoutes: ["/public"] },
           secondaryStorage: { get: vi.fn() },
           secret,
@@ -1280,14 +1222,13 @@ describe("AuthModule", () => {
     } as unknown as MikroORM;
     const authProvider = getAuthProvider();
     authProvider.useFactory(
-      { workspace: { enabled: true }, entities, secret },
+      { workspace: { enabled: true }, secret },
       orm,
       undefined,
       undefined,
       undefined,
       createTestAuthContext(orm?.em, {
         workspace: { enabled: true },
-        entities,
         secret,
       }),
     );
@@ -1316,14 +1257,13 @@ describe("AuthModule", () => {
     } as unknown as MikroORM;
     const authProvider = getAuthProvider();
     authProvider.useFactory(
-      { workspace: { enabled: true }, entities, secret },
+      { workspace: { enabled: true }, secret },
       orm,
       undefined,
       undefined,
       undefined,
       createTestAuthContext(orm?.em, {
         workspace: { enabled: true },
-        entities,
         secret,
       }),
     );
@@ -1359,14 +1299,13 @@ describe("AuthModule", () => {
     } as unknown as MikroORM;
     const authProvider = getAuthProvider();
     authProvider.useFactory(
-      { workspace: { enabled: true }, entities, secret },
+      { workspace: { enabled: true }, secret },
       orm,
       undefined,
       undefined,
       undefined,
       createTestAuthContext(orm?.em, {
         workspace: { enabled: true },
-        entities,
         secret,
       }),
     );
@@ -1400,14 +1339,13 @@ describe("AuthModule", () => {
     } as unknown as MikroORM;
     const authProvider = getAuthProvider();
     authProvider.useFactory(
-      { workspace: { enabled: true }, entities, secret },
+      { workspace: { enabled: true }, secret },
       orm,
       undefined,
       undefined,
       undefined,
       createTestAuthContext(orm?.em, {
         workspace: { enabled: true },
-        entities,
         secret,
       }),
     );
@@ -1431,14 +1369,13 @@ describe("AuthModule", () => {
     } as unknown as MikroORM;
     const authProvider = getAuthProvider();
     authProvider.useFactory(
-      { workspace: { enabled: true }, entities, secret },
+      { workspace: { enabled: true }, secret },
       orm,
       undefined,
       undefined,
       undefined,
       createTestAuthContext(orm?.em, {
         workspace: { enabled: true },
-        entities,
         secret,
       }),
     );
@@ -1461,7 +1398,6 @@ describe("AuthModule", () => {
     authProvider.useFactory(
       {
         workspace: { enabled: true },
-        entities,
         secret,
         providers: [
           {
@@ -1478,7 +1414,6 @@ describe("AuthModule", () => {
       undefined,
       createTestAuthContext(orm?.em, {
         workspace: { enabled: true },
-        entities,
         secret,
         providers: [
           {
@@ -1518,14 +1453,13 @@ describe("AuthModule", () => {
       const authProvider = getAuthProvider();
       expect(() =>
         authProvider.useFactory(
-          { workspace: { enabled: true }, entities, secret },
+          { workspace: { enabled: true }, secret },
           orm,
           undefined,
           undefined,
           undefined,
           createTestAuthContext(orm?.em, {
             workspace: { enabled: true },
-            entities,
             secret,
           }),
         ),
@@ -1540,14 +1474,13 @@ describe("AuthModule", () => {
     } as unknown as MikroORM;
     const authProvider = getAuthProvider();
     authProvider.useFactory(
-      { workspace: { enabled: true }, entities, secret },
+      { workspace: { enabled: true }, secret },
       orm,
       undefined,
       undefined,
       undefined,
       createTestAuthContext(orm?.em, {
         workspace: { enabled: true },
-        entities,
         secret,
       }),
     );
@@ -1577,7 +1510,6 @@ describe("AuthModule", () => {
     authProvider.useFactory(
       {
         workspace: { enabled: true },
-        entities,
         providers: [companyProvider],
         secret,
       },
@@ -1587,7 +1519,6 @@ describe("AuthModule", () => {
       undefined,
       createTestAuthContext(orm?.em, {
         workspace: { enabled: true },
-        entities,
         providers: [companyProvider],
         secret,
       }),
@@ -1614,7 +1545,6 @@ describe("AuthModule", () => {
     authProvider.useFactory(
       {
         workspace: { enabled: true },
-        entities,
         providers: [
           {
             id: "company",
@@ -1633,7 +1563,6 @@ describe("AuthModule", () => {
       undefined,
       createTestAuthContext(orm?.em, {
         workspace: { enabled: true },
-        entities,
         providers: [
           {
             id: "company",
@@ -1666,7 +1595,6 @@ describe("AuthModule", () => {
       authProvider.useFactory(
         {
           workspace: { enabled: true },
-          entities,
           providers: [
             {
               id: "oidc",
@@ -1684,7 +1612,6 @@ describe("AuthModule", () => {
         undefined,
         createTestAuthContext(orm?.em, {
           workspace: { enabled: true },
-          entities,
           providers: [
             {
               id: "oidc",
@@ -1705,14 +1632,13 @@ describe("AuthModule", () => {
     } as unknown as MikroORM;
     const authProvider = getAuthProvider();
     authProvider.useFactory(
-      { workspace: { enabled: true }, entities, secret },
+      { workspace: { enabled: true }, secret },
       orm,
       undefined,
       undefined,
       undefined,
       createTestAuthContext(orm?.em, {
         workspace: { enabled: true },
-        entities,
         secret,
       }),
     );
@@ -1728,14 +1654,13 @@ describe("AuthModule", () => {
     } as unknown as MikroORM;
     const authProvider = getAuthProvider();
     authProvider.useFactory(
-      { workspace: { enabled: true }, entities, secret },
+      { workspace: { enabled: true }, secret },
       orm,
       undefined,
       undefined,
       undefined,
       createTestAuthContext(orm?.em, {
         workspace: { enabled: true },
-        entities,
         secret,
       }),
     );
@@ -1775,7 +1700,6 @@ describe("AuthModule", () => {
           enabled: true,
           maxPasswordLength: 128,
         },
-        entities,
         secret,
       },
       orm,
@@ -1788,7 +1712,6 @@ describe("AuthModule", () => {
           enabled: true,
           maxPasswordLength: 128,
         },
-        entities,
         secret,
       }),
     );
@@ -1817,7 +1740,6 @@ describe("AuthModule", () => {
     authProvider.useFactory(
       {
         workspace: { enabled: true },
-        entities,
         secret,
         providers: [
           {
@@ -1839,7 +1761,6 @@ describe("AuthModule", () => {
       undefined,
       createTestAuthContext(orm?.em, {
         workspace: { enabled: true },
-        entities,
         secret,
         providers: [
           {
@@ -1904,7 +1825,6 @@ describe("AuthModule", () => {
       auth,
       {
         basePath: "/auth",
-        entities,
         middleware: {
           excludeRoutes: ["/public"],
           includeRoutes: ["/private"],
@@ -1935,14 +1855,7 @@ describe("AuthModule", () => {
     Object.setPrototypeOf(authMiddleware, AuthMiddleware.prototype);
     const { authProxy, middlewareManager, middlewareProxy } =
       createMiddlewareManager();
-    await createAuthModule(
-      auth,
-      {
-        entities,
-      },
-      middlewareManager,
-      authMiddleware,
-    );
+    await createAuthModule(auth, {}, middlewareManager, authMiddleware);
     expect(middlewareManager.globalExclude).toHaveBeenCalledWith("/auth");
     expect(authProxy.forRoutes).toHaveBeenCalledWith("/auth");
     expect(middlewareProxy.dependencies).toHaveBeenCalledWith(

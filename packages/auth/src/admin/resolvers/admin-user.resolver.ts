@@ -10,21 +10,21 @@ import { UserConnectionArgs } from "../../core/dtos/user-connection.args.js";
 import { UserCountArgs } from "../../core/dtos/user-count.args.js";
 import { User } from "../../core/entities/user.entity.js";
 import { UserService } from "../../core/services/user.service.js";
-import { BanUserInput } from "../inputs/ban-user.input.js";
-import { CreateUserInput } from "../inputs/create-user.input.js";
-import { SetUserPasswordInput } from "../inputs/set-user-password.input.js";
-import { SetUserPermissionsInput } from "../inputs/set-user-permissions.input.js";
-import { SetUserRolesInput } from "../inputs/set-user-roles.input.js";
-import { UpdateUserInput } from "../inputs/update-user.input.js";
-import { BanUserPayload } from "../objects/ban-user-payload.object.js";
-import { CreateUserPayload } from "../objects/create-user-payload.object.js";
-import { DeleteUserPayload } from "../objects/delete-user-payload.object.js";
-import { SetUserPermissionsPayload } from "../objects/set-user-permissions-payload.object.js";
-import { SetUserRolesPayload } from "../objects/set-user-roles-payload.object.js";
-import { UnbanUserPayload } from "../objects/unban-user-payload.object.js";
-import { UpdateUserPayload } from "../objects/update-user-payload.object.js";
-import { UserPermissionOption } from "../objects/user-permission-option.object.js";
-import { UserRoleOption } from "../objects/user-role-option.object.js";
+import { BanUserInput } from "../dtos/ban-user.input.js";
+import { BanUserPayload } from "../dtos/ban-user-payload.object.js";
+import { CreateUserInput } from "../dtos/create-user.input.js";
+import { CreateUserPayload } from "../dtos/create-user-payload.object.js";
+import { DeleteUserPayload } from "../dtos/delete-user-payload.object.js";
+import { SetUserPasswordInput } from "../dtos/set-user-password.input.js";
+import { SetUserPermissionsInput } from "../dtos/set-user-permissions.input.js";
+import { SetUserPermissionsPayload } from "../dtos/set-user-permissions-payload.object.js";
+import { SetUserRolesInput } from "../dtos/set-user-roles.input.js";
+import { SetUserRolesPayload } from "../dtos/set-user-roles-payload.object.js";
+import { UnbanUserPayload } from "../dtos/unban-user-payload.object.js";
+import { UpdateUserInput } from "../dtos/update-user.input.js";
+import { UpdateUserPayload } from "../dtos/update-user-payload.object.js";
+import { UserPermissionOption } from "../dtos/user-permission-option.object.js";
+import { UserRoleOption } from "../dtos/user-role-option.object.js";
 
 /** Optional user administration API. */
 @Resolver(() => User)

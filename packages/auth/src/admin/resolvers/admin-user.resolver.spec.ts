@@ -1,13 +1,13 @@
 import { NotFoundException } from "@nestjs/common";
 import { type Mocked } from "vitest";
 
-import { User as BaseUser } from "../../core/entities/user.entity.js";
+import { User } from "../../core/entities/user.entity.js";
 import { type UserService } from "../../core/services/user.service.js";
 import { AdminUserResolver } from "./admin-user.resolver.js";
 
 describe("AdminUserResolver", () => {
   it("returns only identifiers after administrative writes", async () => {
-    const user = { id: "created-user", name: "Private profile" } as BaseUser;
+    const user = { id: "created-user", name: "Private profile" } as User;
     const service = {
       createUser: vi.fn().mockResolvedValue(user),
       updateUser: vi.fn().mockResolvedValue(user),
@@ -44,7 +44,7 @@ describe("AdminUserResolver", () => {
   });
 
   it("delegates deletion to UserService.deleteUser", async () => {
-    const user = { id: "user-1", name: "Deleted user" } as BaseUser;
+    const user = { id: "user-1", name: "Deleted user" } as User;
     const { resolver, service } = createResolver({
       getUser: vi.fn(async () => user),
       deleteUser: vi.fn(async () => user),
@@ -78,7 +78,7 @@ describe("AdminUserResolver", () => {
   });
 
   it("updates permissions through UserService", async () => {
-    const user = { id: "user-1" } as BaseUser;
+    const user = { id: "user-1" } as User;
     const { resolver, service } = createResolver({
       getUser: vi.fn(async () => user),
       setUserPermissions: vi.fn(async () => user),
@@ -94,7 +94,7 @@ describe("AdminUserResolver", () => {
   });
 
   it("lists configured roles and updates a user role", async () => {
-    const user = { id: "user-1" } as BaseUser;
+    const user = { id: "user-1" } as User;
     const roles = [{ role: "admin", grantable: false }];
     const permissions = [{ permission: "user:read", grantable: true }];
     const { resolver, service } = createResolver({

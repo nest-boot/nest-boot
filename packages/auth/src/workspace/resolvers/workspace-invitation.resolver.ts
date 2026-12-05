@@ -12,13 +12,13 @@ import { NotFoundException } from "@nestjs/common";
 import { AuthUser } from "../../core/decorators/auth-user.decorator.js";
 import { User } from "../../core/entities/user.entity.js";
 import { SelectedWorkspace } from "../decorators/selected-workspace.decorator.js";
+import { AcceptWorkspaceInvitationPayload } from "../dtos/accept-workspace-invitation-payload.object.js";
+import { CancelWorkspaceInvitationPayload } from "../dtos/cancel-workspace-invitation-payload.object.js";
+import { CreateWorkspaceInvitationInput } from "../dtos/create-workspace-invitation.input.js";
+import { CreateWorkspaceInvitationPayload } from "../dtos/create-workspace-invitation-payload.object.js";
+import { RejectWorkspaceInvitationPayload } from "../dtos/reject-workspace-invitation-payload.object.js";
 import { Workspace } from "../entities/workspace.entity.js";
 import { WorkspaceInvitation } from "../entities/workspace-invitation.entity.js";
-import { CreateWorkspaceInvitationInput } from "../inputs/create-workspace-invitation.input.js";
-import { AcceptWorkspaceInvitationPayload } from "../objects/accept-workspace-invitation-payload.object.js";
-import { CancelWorkspaceInvitationPayload } from "../objects/cancel-workspace-invitation-payload.object.js";
-import { CreateWorkspaceInvitationPayload } from "../objects/create-workspace-invitation-payload.object.js";
-import { RejectWorkspaceInvitationPayload } from "../objects/reject-workspace-invitation-payload.object.js";
 import { WorkspaceInvitationService } from "../services/workspace-invitation.service.js";
 
 /** GraphQL resolver for workspace invitations. */

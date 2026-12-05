@@ -37,7 +37,6 @@ import {
   WorkspaceApiKeyService,
   WorkspaceInvitation,
   WorkspaceInvitationService,
-  WorkspaceMember as BaseWorkspaceMember,
   WorkspaceMember,
   WorkspaceMemberService,
   WorkspaceMemberStatus,
@@ -1626,7 +1625,7 @@ describe("Auth services and native RLS boundaries", () => {
     context.set(SELECTED_WORKSPACE, workspace);
     context.set(User, user);
     context.set(
-      BaseWorkspaceMember,
+      WorkspaceMember,
       Object.assign(new WorkspaceMember(), {
         workspace,
         user,

@@ -9,15 +9,15 @@ import {
 } from "@nest-boot/graphql";
 import type { ConnectionArgsInterface } from "@nest-boot/graphql-connection";
 
+import { CreateSystemApiKeyInput } from "../dtos/create-system-api-key.input.js";
+import { CreateSystemApiKeyResult } from "../dtos/create-system-api-key-result.object.js";
 import { SystemApiKeyConnection } from "../dtos/system-api-key.connection.js";
+import { SystemApiKey } from "../dtos/system-api-key.object.js";
 import { SystemApiKeyConnectionArgs } from "../dtos/system-api-key-connection.args.js";
+import { SystemApiKeyPermissionOption } from "../dtos/system-api-key-permission-option.object.js";
+import { UpdateSystemApiKeyInput } from "../dtos/update-system-api-key.input.js";
 import { ApiKey } from "../entities/api-key.entity.js";
 import { SystemAccount } from "../entities/system-account.entity.js";
-import { CreateSystemApiKeyInput } from "../inputs/create-system-api-key.input.js";
-import { UpdateSystemApiKeyInput } from "../inputs/update-system-api-key.input.js";
-import { CreateSystemApiKeyResult } from "../objects/create-system-api-key-result.object.js";
-import { SystemApiKey } from "../objects/system-api-key.object.js";
-import { SystemApiKeyPermissionOption } from "../objects/system-api-key-permission-option.object.js";
 import { SystemApiKeyService } from "../services/system-api-key.service.js";
 
 /** Optional system-account credential API. */

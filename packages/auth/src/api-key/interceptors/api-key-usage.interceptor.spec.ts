@@ -3,16 +3,16 @@ import type { CallHandler, ExecutionContext } from "@nestjs/common";
 import { defer, lastValueFrom, of, throwError } from "rxjs";
 import type { Mocked } from "vitest";
 
+import type { ApiKeyObject } from "../dtos/api-key.object.js";
+import { WorkspaceApiKey } from "../dtos/workspace-api-key.object.js";
 import { ApiKey } from "../entities/api-key.entity.js";
-import type { ApiKeyObject } from "../objects/api-key.object.js";
-import { WorkspaceApiKey as BaseApiKey } from "../objects/workspace-api-key.object.js";
 import type { ApiKeyAuthenticationService } from "../services/api-key-authentication.service.js";
 import { ApiKeyUsageInterceptor } from "./api-key-usage.interceptor.js";
 describe("ApiKeyUsageInterceptor", () => {
   afterEach(() => vi.restoreAllMocks());
 
   it("records the original key after the handler replaces request identity", async () => {
-    const apiKey = new BaseApiKey();
+    const apiKey = new WorkspaceApiKey();
     const recordUsage = vi.fn().mockResolvedValue(apiKey);
     const service = {
       captureUsage: vi.fn(() => recordUsage),
@@ -39,7 +39,7 @@ describe("ApiKeyUsageInterceptor", () => {
   });
 
   it("records usage only after a successful API-key request", async () => {
-    const apiKey = { id: "api-key-1" } as BaseApiKey;
+    const apiKey = { id: "api-key-1" } as WorkspaceApiKey;
     const recordUsage = vi.fn(() => Promise.resolve(apiKey));
     const service = {
       captureUsage: vi.fn(() => recordUsage),
@@ -82,7 +82,7 @@ describe("ApiKeyUsageInterceptor", () => {
     );
     expect(service.captureUsage).not.toHaveBeenCalled();
     vi.spyOn(RequestContext, "isActive").mockReturnValue(true);
-    vi.spyOn(RequestContext, "get").mockReturnValue(new BaseApiKey());
+    vi.spyOn(RequestContext, "get").mockReturnValue(new WorkspaceApiKey());
     await expect(
       lastValueFrom(
         interceptor.intercept(

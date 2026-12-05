@@ -5,7 +5,7 @@ import { WorkspaceMember } from "../../workspace/entities/workspace-member.entit
 import { BaseApiKey } from "../entities/base-api-key.entity.js";
 import { SystemAccount } from "../entities/system-account.entity.js";
 import type { BaseApiKeySchemaOptions } from "../interfaces/base-api-key-schema-options.interface.js";
-import { apiKeyOwnerPolicy } from "../policies/utils/api-key-owner-policy.util.js";
+import { apiKeyOwnerPolicy } from "./api-key-owner-policy.util.js";
 
 /**
  * Defines only the owner mapping and policies that depend on enabled features.

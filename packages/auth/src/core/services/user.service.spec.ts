@@ -16,9 +16,9 @@ import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture
 import { mockAuthorization } from "../../../test/mock-authorization.js";
 import { mockRlsContext } from "../../../test/mock-rls-context.js";
 import type { CreateUserOptions } from "../../admin/interfaces/create-user-options.interface.js";
+import type { ApiKeyObject } from "../../api-key/dtos/api-key.object.js";
+import { UserApiKey } from "../../api-key/dtos/user-api-key.object.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
-import type { ApiKeyObject } from "../../api-key/objects/api-key.object.js";
-import { UserApiKey } from "../../api-key/objects/user-api-key.object.js";
 import { AuthAbility } from "../../common/auth.ability.js";
 import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";

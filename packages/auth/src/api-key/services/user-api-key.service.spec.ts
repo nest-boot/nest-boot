@@ -25,11 +25,11 @@ import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
+import type { ApiKeyObject } from "../dtos/api-key.object.js";
 import { UserApiKeyConnection } from "../dtos/user-api-key.connection.js";
+import { UserApiKey } from "../dtos/user-api-key.object.js";
+import { WorkspaceApiKey } from "../dtos/workspace-api-key.object.js";
 import { ApiKey } from "../entities/api-key.entity.js";
-import type { ApiKeyObject } from "../objects/api-key.object.js";
-import { UserApiKey } from "../objects/user-api-key.object.js";
-import { WorkspaceApiKey } from "../objects/workspace-api-key.object.js";
 import { toApiKeyView } from "../utils/to-api-key-view.util.js";
 
 describe("API-key management", () => {

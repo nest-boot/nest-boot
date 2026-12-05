@@ -14,21 +14,21 @@ import { filterPermissionValues } from "../../common/utils/filter-permission-val
 import { User } from "../../core/entities/user.entity.js";
 import { AuthWorkspaceMember } from "../decorators/auth-workspace-member.decorator.js";
 import { SelectedWorkspace } from "../decorators/selected-workspace.decorator.js";
+import { AddWorkspaceMemberInput } from "../dtos/add-workspace-member.input.js";
+import { AddWorkspaceMemberPayload } from "../dtos/add-workspace-member-payload.object.js";
+import { RemoveWorkspaceMemberPayload } from "../dtos/remove-workspace-member-payload.object.js";
+import { SetWorkspaceMemberPermissionsInput } from "../dtos/set-workspace-member-permissions.input.js";
+import { SetWorkspaceMemberPermissionsPayload } from "../dtos/set-workspace-member-permissions-payload.object.js";
+import { SetWorkspaceMemberRolesInput } from "../dtos/set-workspace-member-roles.input.js";
+import { SetWorkspaceMemberRolesPayload } from "../dtos/set-workspace-member-roles-payload.object.js";
+import { UpdateWorkspaceMemberInput } from "../dtos/update-workspace-member.input.js";
+import { UpdateWorkspaceMemberPayload } from "../dtos/update-workspace-member-payload.object.js";
+import { WorkspacePermissionOption } from "../dtos/workspace-permission-option.object.js";
+import { WorkspaceRoleOption } from "../dtos/workspace-role-option.object.js";
 import { Workspace } from "../entities/workspace.entity.js";
 import { WorkspaceMember } from "../entities/workspace-member.entity.js";
 import { WorkspaceMemberType } from "../enums/workspace-member-type.enum.js";
 import { WorkspacePermission } from "../enums/workspace-permission.enum.js";
-import { AddWorkspaceMemberInput } from "../inputs/add-workspace-member.input.js";
-import { SetWorkspaceMemberPermissionsInput } from "../inputs/set-workspace-member-permissions.input.js";
-import { SetWorkspaceMemberRolesInput } from "../inputs/set-workspace-member-roles.input.js";
-import { UpdateWorkspaceMemberInput } from "../inputs/update-workspace-member.input.js";
-import { AddWorkspaceMemberPayload } from "../objects/add-workspace-member-payload.object.js";
-import { RemoveWorkspaceMemberPayload } from "../objects/remove-workspace-member-payload.object.js";
-import { SetWorkspaceMemberPermissionsPayload } from "../objects/set-workspace-member-permissions-payload.object.js";
-import { SetWorkspaceMemberRolesPayload } from "../objects/set-workspace-member-roles-payload.object.js";
-import { UpdateWorkspaceMemberPayload } from "../objects/update-workspace-member-payload.object.js";
-import { WorkspacePermissionOption } from "../objects/workspace-permission-option.object.js";
-import { WorkspaceRoleOption } from "../objects/workspace-role-option.object.js";
 import { WorkspaceMemberService } from "../services/workspace-member.service.js";
 
 /** Workspace membership API. */

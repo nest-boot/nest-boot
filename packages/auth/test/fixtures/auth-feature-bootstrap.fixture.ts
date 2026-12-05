@@ -18,11 +18,11 @@ import { Test } from "@nestjs/testing";
 import type { GraphQLInputObjectType, GraphQLObjectType } from "graphql";
 
 import { SystemAccountService } from "../../src/admin/services/system-account.service.js";
+import { SystemApiKey } from "../../src/api-key/dtos/system-api-key.object.js";
+import { UserApiKey } from "../../src/api-key/dtos/user-api-key.object.js";
+import { WorkspaceApiKey } from "../../src/api-key/dtos/workspace-api-key.object.js";
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
 import { SystemAccount } from "../../src/api-key/entities/system-account.entity.js";
-import { SystemApiKey } from "../../src/api-key/objects/system-api-key.object.js";
-import { UserApiKey } from "../../src/api-key/objects/user-api-key.object.js";
-import { WorkspaceApiKey } from "../../src/api-key/objects/workspace-api-key.object.js";
 import { ApiKeyAuthenticationService } from "../../src/api-key/services/api-key-authentication.service.js";
 import { SystemApiKeyService } from "../../src/api-key/services/system-api-key.service.js";
 import { UserApiKeyService } from "../../src/api-key/services/user-api-key.service.js";

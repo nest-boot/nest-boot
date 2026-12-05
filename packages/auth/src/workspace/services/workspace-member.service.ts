@@ -51,6 +51,8 @@ import { normalizeAuthPermissions } from "../../core/utils/normalize-auth-permis
 import { normalizeAuthRoles } from "../../core/utils/normalize-auth-roles.util.js";
 import { DEFAULT_WORKSPACE_ROLE } from "../constants/workspace.constants.js";
 import { WorkspaceMemberConnection } from "../dtos/workspace-member.connection.js";
+import type { WorkspacePermissionOption } from "../dtos/workspace-permission-option.object.js";
+import type { WorkspaceRoleOption } from "../dtos/workspace-role-option.object.js";
 import { Workspace } from "../entities/workspace.entity.js";
 import { WorkspaceInvitation } from "../entities/workspace-invitation.entity.js";
 import { WorkspaceMember } from "../entities/workspace-member.entity.js";
@@ -58,8 +60,6 @@ import { WorkspaceMemberType } from "../enums/workspace-member-type.enum.js";
 import type { AddWorkspaceMemberOptions } from "../interfaces/add-workspace-member-options.interface.js";
 import type { UpdateWorkspaceMemberOptions } from "../interfaces/update-workspace-member-options.interface.js";
 import type { WorkspaceHasPermissionsOptions } from "../interfaces/workspace-has-permissions-options.interface.js";
-import type { WorkspacePermissionOption } from "../objects/workspace-permission-option.object.js";
-import type { WorkspaceRoleOption } from "../objects/workspace-role-option.object.js";
 import { getCurrentWorkspaceMember } from "../utils/get-current-workspace-member.util.js";
 
 /** Workspace membership queries, profile management, and authorization. */

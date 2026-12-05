@@ -16,8 +16,8 @@ import { SystemAccountService } from "../../admin/services/system-account.servic
 import { Session } from "../../core/entities/session.entity.js";
 import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
+import { SystemApiKey } from "../dtos/system-api-key.object.js";
 import { SystemAccount } from "../entities/system-account.entity.js";
-import { SystemApiKey } from "../objects/system-api-key.object.js";
 import { SystemApiKeyService } from "./system-api-key.service.js";
 
 /**

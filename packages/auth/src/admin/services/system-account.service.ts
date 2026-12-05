@@ -30,9 +30,9 @@ import type { AuthModuleOptions } from "../../core/interfaces/auth-module-option
 import { normalizeAuthPermissions } from "../../core/utils/normalize-auth-permissions.util.js";
 import { resolveAuthFeatures } from "../../core/utils/resolve-auth-features.util.js";
 import { SystemAccountConnection } from "../dtos/system-account.connection.js";
+import type { SystemAccountPermissionOption } from "../dtos/system-account-permission-option.object.js";
 import type { CreateSystemAccountOptions } from "../interfaces/create-system-account-options.interface.js";
 import type { UpdateSystemAccountOptions } from "../interfaces/update-system-account-options.interface.js";
-import type { SystemAccountPermissionOption } from "../objects/system-account-permission-option.object.js";
 import { assertSystemAccountAdministrator } from "../utils/assert-system-account-administrator.util.js";
 
 /** Administrator-only lifecycle operations for independent system identities. */

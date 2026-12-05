@@ -12,7 +12,7 @@ import { firstValueFrom, type Observable, of } from "rxjs";
 import { stageIdentity } from "../../../test/fixtures/auth-context.fixture.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
-import { Session as BaseSession } from "../entities/session.entity.js";
+import { Session } from "../entities/session.entity.js";
 import { User } from "../entities/user.entity.js";
 import { AuthGuard } from "./auth.guard.js";
 
@@ -106,7 +106,7 @@ describe("AuthGuard", () => {
         expect(() => guard.canActivate(createContext())).toThrow(
           UnauthorizedException,
         );
-        RequestContext.set(BaseSession, new BaseSession());
+        RequestContext.set(Session, new Session());
         expect(guard.canActivate(createContext())).toBe(true);
       },
       { type: "http" },

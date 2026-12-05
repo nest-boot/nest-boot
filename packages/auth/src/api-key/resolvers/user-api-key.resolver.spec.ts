@@ -2,7 +2,7 @@ import { ForbiddenException } from "@nestjs/common";
 import type { Mocked } from "vitest";
 
 import { User } from "../../core/entities/user.entity.js";
-import { UserApiKey } from "../objects/user-api-key.object.js";
+import { UserApiKey } from "../dtos/user-api-key.object.js";
 import { type UserApiKeyService } from "../services/user-api-key.service.js";
 import { UserApiKeyResolver } from "./user-api-key.resolver.js";
 

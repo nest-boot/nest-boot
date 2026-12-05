@@ -1,4 +1,4 @@
-import type { ApiKeyObject } from "../objects/api-key.object.js";
+import type { ApiKeyObject } from "../dtos/api-key.object.js";
 
 /** API-key creation result. The plaintext key is returned only once. */
 export interface CreatedApiKey<T extends ApiKeyObject = ApiKeyObject> {
