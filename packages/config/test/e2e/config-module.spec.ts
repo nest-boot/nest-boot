@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { ConfigurableModuleBuilder } from "@nest-boot/common";
 import { Inject, Injectable, Module } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { z } from "zod";
@@ -143,6 +144,14 @@ describe("ConfigModule (e2e)", () => {
       prefix: process.env.NB_FEATURE_PREFIX ?? "fallback",
     }));
 
+    const { ConfigurableModuleClass, MODULE_OPTIONS_TOKEN } =
+      new ConfigurableModuleBuilder<{ prefix: string }>()
+        .setClassMethodName("forRoot")
+        .build();
+
+    @Module({})
+    class ConsumerConfigurableModule extends ConfigurableModuleClass {}
+
     @Injectable()
     class FeatureService {
       readonly snapshotPrefix: string;
@@ -150,6 +159,8 @@ describe("ConfigModule (e2e)", () => {
       constructor(
         @Inject(storageNamespace.KEY)
         readonly ns: ConfigType<typeof storageNamespace>,
+        @Inject(MODULE_OPTIONS_TOKEN)
+        readonly viaAsProvider: { prefix: string },
         readonly configService: ConfigService,
       ) {
         this.snapshotPrefix =
@@ -158,7 +169,10 @@ describe("ConfigModule (e2e)", () => {
     }
 
     @Module({
-      imports: [ConfigModule.forFeature(storageNamespace)],
+      imports: [
+        ConfigModule.forFeature(storageNamespace),
+        ConsumerConfigurableModule.forRootAsync(storageNamespace.asProvider()),
+      ],
       providers: [FeatureService],
       exports: [FeatureService],
     })
@@ -171,12 +185,9 @@ describe("ConfigModule (e2e)", () => {
     try {
       const svc = moduleRef.get(FeatureService);
       expect(svc.ns.prefix).toBe("nb-prod");
+      expect(svc.viaAsProvider).toEqual({ prefix: "nb-prod" });
       expect(svc.snapshotPrefix).toBe("nb-prod");
       expect(moduleRef.get(ConfigService)).toBe(svc.configService);
-
-      const providerDef = storageNamespace.asProvider();
-      expect(providerDef.inject).toEqual([storageNamespace.KEY]);
-      expect(providerDef.imports).toHaveLength(1);
     } finally {
       await moduleRef.close();
     }
