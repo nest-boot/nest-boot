@@ -28,31 +28,23 @@ describe("headers", () => {
     );
   });
 
-  it("fails outside an HTTP request context", () => {
-    expect(() => headers()).toThrow(
-      "headers() is only available within an HTTP request context",
-    );
-  });
+  it("fails outside an HTTP request context or without an HTTP request token", async () => {
+    const message =
+      "headers() is only available within an HTTP request context";
 
-  it("fails when an HTTP context has no request", async () => {
+    expect(() => headers()).toThrow(message);
+
     await RequestContext.run(
       () => {
-        expect(() => headers()).toThrow(
-          "headers() is only available within an HTTP request context",
-        );
+        expect(() => headers()).toThrow(message);
       },
       { type: "http" },
     );
-  });
 
-  it("fails when a non-HTTP context contains a request token", async () => {
     await RequestContext.run(
       (context) => {
         context.set(REQUEST, { headers: {} });
-
-        expect(() => headers()).toThrow(
-          "headers() is only available within an HTTP request context",
-        );
+        expect(() => headers()).toThrow(message);
       },
       { type: "job" },
     );
