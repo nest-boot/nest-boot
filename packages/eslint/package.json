@@ -33,6 +33,10 @@
       "types": "./dist/app.d.ts",
       "import": "./dist/app.js"
     },
+    "./base": {
+      "types": "./dist/base.d.ts",
+      "import": "./dist/base.js"
+    },
     "./eslint-plugin": {
       "types": "./dist/eslint-plugin.d.ts",
       "import": "./dist/eslint-plugin.js"

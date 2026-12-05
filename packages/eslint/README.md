@@ -49,7 +49,16 @@ export default defineConfig([...library]);
 
 应用和库都要求 schema 文件放在 `schemas/` 中，文件名为 `*.schema.ts`。同目录的单元测试和类型测试分别命名为 `*.schema.spec.ts` 和 `*.schema.spec-d.ts`。
 
-通用项目可直接使用 `@nest-boot/eslint/recommended`；`@nest-boot/eslint/app`、`@nest-boot/eslint/library` 与 `@nest-boot/eslint/eslint-plugin` 均继承该推荐预设。通过 `nest-boot/test-layout` 规则统一校验测试文件布局约定（详见 [测试文件布局规则](docs/rules/test-layout.md)）：
+与框架无关的通用 Node/TypeScript 包可使用 `@nest-boot/eslint/base`（仅启用通用 JavaScript、TypeScript、JSX、JSDoc、导入排序与 Prettier 规则，不包含 `nest-boot/*` 领域与文件结构约束）：
+
+```js
+import base from "@nest-boot/eslint/base";
+import { defineConfig } from "eslint/config";
+
+export default defineConfig([...base]);
+```
+
+Nest Boot 项目可直接使用 `@nest-boot/eslint/recommended`（继承 `@nest-boot/eslint/base` 并附加 `nest-boot` 推荐规则）；`@nest-boot/eslint/app`、`@nest-boot/eslint/library` 与 `@nest-boot/eslint/eslint-plugin` 均继承该推荐预设。通过 `nest-boot/test-layout` 规则统一校验测试文件布局约定（详见 [测试文件布局规则](docs/rules/test-layout.md)）：
 
 - 禁止使用 `*.test.*`、`*.e2e-spec.*`、`*.test-d.*` 和 `*.type-test.*`，统一使用 `*.spec.*` 与 `*.spec-d.*`。
 - 顶层调用 Vitest 测试接口的文件须命名为 `*.spec.*`，调用 `expectTypeOf` / `assertType` 的非测试文件须命名为 `*.spec-d.*`。
@@ -110,13 +119,14 @@ export default [
 
 ## Exports & Configs
 
-| 入口                                                 | 说明                                                                                                                     |
-| :--------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------- |
-| `@nest-boot/eslint/recommended`                      | 共享完整推荐预设（通用规则、测试布局检查与 `nestBoot.configs.recommended`，被 `app`、`library` 和 `eslint-plugin` 继承） |
-| `@nest-boot/eslint/app`                              | 业务应用完整预设（继承 `@nest-boot/eslint/recommended` + 应用目录结构和导入边界规则）                                    |
-| `@nest-boot/eslint/library`                          | 可复用库完整预设（继承 `@nest-boot/eslint/recommended` + 库目录结构和声明约束规则）                                      |
-| `@nest-boot/eslint/eslint-plugin`                    | ESLint 插件完整预设（继承 `@nest-boot/eslint/recommended` + 规则编写与元数据检查）                                       |
-| `@nest-boot/eslint` (`nestBoot.configs.recommended`) | 标准 ESLint 插件推荐预设（仅注册 `nest-boot` 插件并启用全部领域规则，不覆盖外部规则与 `parserOptions`）                  |
+| 入口                                                 | 说明                                                                                                                                           |
+| :--------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@nest-boot/eslint/base`                             | 通用基础预设（通用 JavaScript、TypeScript、JSX、JSDoc、导入排序与 Prettier 规则，不包含 `nest-boot/*` 领域规则）                               |
+| `@nest-boot/eslint/recommended`                      | 共享完整推荐预设（继承 `@nest-boot/eslint/base` + 测试布局检查与 `nestBoot.configs.recommended`，被 `app`、`library` 和 `eslint-plugin` 继承） |
+| `@nest-boot/eslint/app`                              | 业务应用完整预设（继承 `@nest-boot/eslint/recommended` + 应用目录结构和导入边界规则）                                                          |
+| `@nest-boot/eslint/library`                          | 可复用库完整预设（继承 `@nest-boot/eslint/recommended` + 库目录结构和声明约束规则）                                                            |
+| `@nest-boot/eslint/eslint-plugin`                    | ESLint 插件完整预设（继承 `@nest-boot/eslint/recommended` + 规则编写与元数据检查）                                                             |
+| `@nest-boot/eslint` (`nestBoot.configs.recommended`) | 标准 ESLint 插件推荐预设（仅注册 `nest-boot` 插件并启用全部领域规则，不覆盖外部规则与 `parserOptions`）                                        |
 
 ## Rules
 

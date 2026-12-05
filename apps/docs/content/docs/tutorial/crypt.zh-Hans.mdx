@@ -61,11 +61,11 @@ export class SecretService {
 export class SecretModule {}
 ```
 
-两个操作都是异步的。`encrypt()` 返回五段式紧凑 JWE 字符串，`decrypt()` 接收该序列化值。
+`encrypt()` 与 `decrypt()` 为异步接口；在需要同步序列化的场景下也可使用 `encryptSync()` 与 `decryptSync()`。加密返回五段式紧凑 JWE 字符串，解密接收该序列化值。
 
 ### 密钥域隔离（`context`）
 
-可通过可选的 `{ context }`（`CryptOptions`）传入 HKDF `info` 参数派生独立的 256 位子密钥。不同 `context`（以及未传 `context` 的根密钥）之间的密文互不相通：
+可通过可选的 `{ context }`（`CryptOptions`）经由 HKDF `info` 参数（默认为 `"crypt"`，传入 `context` 时为 `"crypt:<context>"`）派生独立的 256 位子密钥。不同 `context`（以及未传 `context` 的根密钥）之间的密文互不相通：
 
 ```typescript
 const encrypted = await this.cryptService.encrypt(value, {

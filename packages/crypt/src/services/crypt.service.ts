@@ -1,13 +1,32 @@
-import { compactDecrypt, CompactEncrypt } from "jose";
+import { createSecretKey, type KeyObject } from "node:crypto";
+
+import {
+  compactDecryptSync,
+  CompactEncrypt,
+  type CompactJWEHeaderParameters,
+  type DecryptOptions,
+} from "node-jwe";
 
 import type { CryptOptions } from "../interfaces/crypt-options.interface.js";
 import { deriveKey } from "../utils/derive-key.util.js";
 
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+const PROTECTED_HEADER: CompactJWEHeaderParameters = Object.freeze({
+  alg: "A256GCMKW",
+  enc: "A256GCM",
+});
+const DECRYPT_OPTIONS: DecryptOptions = {
+  keyManagementAlgorithms: ["A256GCMKW"],
+  contentEncryptionAlgorithms: ["A256GCM"],
+};
+
 /**
- * Service that provides encryption and decryption functionality using JWE (JSON Web Encryption).
+ * Service that provides synchronous and asynchronous encryption and decryption using Compact JWE.
  *
- * Uses HKDF to derive a 32-byte key from the secret, then A256GCMKW for key management
- * and A256GCM for content encryption. Accepts secrets of any length.
+ * Uses HKDF-SHA256 under the `"crypt"` / `"crypt:<context>"` `info` domain to derive a 32-byte key
+ * on demand without retaining derived subkeys in memory, then `A256GCMKW` for key management and
+ * `A256GCM` for content encryption. Accepts secrets of any length.
  * @example
  * ```typescript
  * import { CryptService } from '@nest-boot/crypt';
@@ -15,9 +34,9 @@ import { deriveKey } from "../utils/derive-key.util.js";
  * // Initialize at application startup for static usage
  * CryptService.init(process.env.CRYPT_SECRET);
  *
- * // Use static methods
- * const encrypted = await CryptService.encrypt(data, { context: 'user:ssn' });
- * const decrypted = await CryptService.decrypt(encrypted, { context: 'user:ssn' });
+ * // Use static synchronous or asynchronous methods
+ * const encrypted = CryptService.encryptSync(data, { context: 'user:ssn' });
+ * const decrypted = CryptService.decryptSync(encrypted, { context: 'user:ssn' });
  * ```
  */
 export class CryptService {
@@ -55,7 +74,7 @@ export class CryptService {
   }
 
   /**
-   * Encrypts a string value using the static instance.
+   * Asynchronously encrypts a string value using the static instance.
    * @param value - The plaintext string to encrypt
    * @param options - Optional encryption settings including HKDF context
    * @returns A JWE compact serialization string
@@ -66,7 +85,18 @@ export class CryptService {
   }
 
   /**
-   * Decrypts a JWE string using the static instance.
+   * Synchronously encrypts a string value using the static instance.
+   * @param value - The plaintext string to encrypt
+   * @param options - Optional encryption settings including HKDF context
+   * @returns A JWE compact serialization string
+   * @throws {Error} if CryptService has not been initialized via `init()` or context is empty
+   */
+  static encryptSync(value: string, options?: CryptOptions): string {
+    return this.instance.encryptSync(value, options);
+  }
+
+  /**
+   * Asynchronously decrypts a JWE string using the static instance.
    * @param value - The JWE compact serialization string to decrypt
    * @param options - Optional decryption settings including HKDF context
    * @returns The decrypted plaintext string
@@ -77,86 +107,88 @@ export class CryptService {
   }
 
   /**
-   * Secret key used for encryption.
-   * @internal
+   * Synchronously decrypts a JWE string using the static instance.
+   * @param value - The JWE compact serialization string to decrypt
+   * @param options - Optional decryption settings including HKDF context
+   * @returns The decrypted plaintext string
+   * @throws {Error} if CryptService has not been initialized via `init()` or context is empty
    */
-  private readonly secret: string;
+  static decryptSync(value: string, options?: CryptOptions): string {
+    return this.instance.decryptSync(value, options);
+  }
+
   /**
-   * Cached promise for the root encryption key.
+   * UTF-8 encoded secret key material used for HKDF derivation.
    * @internal
    */
-  private rootKeyPromise?: Promise<Uint8Array>;
-  /**
-   * Cached promises for context-scoped encryption keys.
-   * @internal
-   */
-  private readonly contextualKeyPromises = new Map<
-    string,
-    Promise<Uint8Array>
-  >();
+  private readonly secretBytes: Uint8Array;
 
   /**
    * Creates a new CryptService instance.
    * @param secret - The secret key to use for encryption/decryption
    */
   constructor(secret: string) {
-    this.secret = secret;
+    this.secretBytes = encoder.encode(secret);
   }
 
   /**
-   * Gets or creates the derived key asynchronously for the root or specified context.
+   * Validates an optional HKDF context and derives a transient 32-byte secret `KeyObject`.
    * @param options - Optional HKDF context configuration
-   * @returns Cached promise for the derived encryption key
+   * @returns Derived 32-byte secret `KeyObject`
    */
-  private getDerivedKey(options?: CryptOptions): Promise<Uint8Array> {
-    const context = options?.context;
-    if (context === undefined) {
-      return (this.rootKeyPromise ??= deriveKey(this.secret));
-    }
-
-    if (typeof context !== "string" || !context.trim()) {
-      throw new Error("Crypt context must be a non-empty string.");
-    }
-
-    let keyPromise = this.contextualKeyPromises.get(context);
-    if (!keyPromise) {
-      keyPromise = deriveKey(this.secret, context);
-      this.contextualKeyPromises.set(context, keyPromise);
-    }
-
-    return keyPromise;
+  private deriveSecretKeySync(options?: CryptOptions): KeyObject {
+    return createSecretKey(deriveKey(this.secretBytes, options?.context));
   }
 
   /**
-   * Encrypts a string value using JWE with A256GCMKW and A256GCM.
+   * Synchronously encrypts a string value using JWE with `A256GCMKW` and `A256GCM`.
+   * The secret is first derived using HKDF-SHA256.
+   * @param value - The plaintext string to encrypt
+   * @param options - Optional encryption settings including HKDF context
+   * @returns A JWE compact serialization string
+   */
+  encryptSync(value: string, options?: CryptOptions): string {
+    const key = this.deriveSecretKeySync(options);
+
+    return new CompactEncrypt(encoder.encode(value))
+      .setProtectedHeader(PROTECTED_HEADER)
+      .encryptSync(key);
+  }
+
+  /**
+   * Asynchronously encrypts a string value using JWE with `A256GCMKW` and `A256GCM`.
    * The secret is first derived using HKDF-SHA256.
    * @param value - The plaintext string to encrypt
    * @param options - Optional encryption settings including HKDF context
    * @returns A JWE compact serialization string
    */
   async encrypt(value: string, options?: CryptOptions): Promise<string> {
-    const key = await this.getDerivedKey(options);
-
-    return await new CompactEncrypt(new TextEncoder().encode(value))
-      .setProtectedHeader({ alg: "A256GCMKW", enc: "A256GCM" })
-      .encrypt(key);
+    return await Promise.resolve(this.encryptSync(value, options));
   }
 
   /**
-   * Decrypts a JWE compact serialization string.
+   * Synchronously decrypts a JWE compact serialization string.
+   * The secret is first derived using HKDF-SHA256.
+   * @param value - The JWE string to decrypt
+   * @param options - Optional decryption settings including HKDF context
+   * @returns The decrypted plaintext string
+   */
+  decryptSync(value: string, options?: CryptOptions): string {
+    const key = this.deriveSecretKeySync(options);
+
+    const { plaintext } = compactDecryptSync(value, key, DECRYPT_OPTIONS);
+
+    return decoder.decode(plaintext);
+  }
+
+  /**
+   * Asynchronously decrypts a JWE compact serialization string.
    * The secret is first derived using HKDF-SHA256.
    * @param value - The JWE string to decrypt
    * @param options - Optional decryption settings including HKDF context
    * @returns The decrypted plaintext string
    */
   async decrypt(value: string, options?: CryptOptions): Promise<string> {
-    const key = await this.getDerivedKey(options);
-
-    const { plaintext } = await compactDecrypt(value, key, {
-      keyManagementAlgorithms: ["A256GCMKW"],
-      contentEncryptionAlgorithms: ["A256GCM"],
-    });
-
-    return new TextDecoder().decode(plaintext);
+    return await Promise.resolve(this.decryptSync(value, options));
   }
 }
