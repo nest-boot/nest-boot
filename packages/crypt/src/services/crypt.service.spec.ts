@@ -1,11 +1,6 @@
-import { hkdfSync } from "node:crypto";
-
-import { CompactEncrypt } from "node-jwe";
-
 import { CryptService } from "../index.js";
 
 const TEST_SECRET = "myTestSecretThatIsAtLeast32Chars!";
-const encoder = new TextEncoder();
 
 describe("CryptService", () => {
   beforeEach(() => {
@@ -46,7 +41,7 @@ describe("CryptService", () => {
     ).rejects.toThrow();
   });
 
-  it("isolates root and contextual keys and reuses cached derived keys", async () => {
+  it("isolates root and contextual keys with stateless on-demand derivation", async () => {
     const service = new CryptService(TEST_SECRET);
     const rootCipher = service.encryptSync("payload");
     const jwtCipher1 = await service.encrypt("payload", { context: "jwt" });
@@ -67,41 +62,6 @@ describe("CryptService", () => {
     await expect(
       service.decrypt(rootCipher, { context: "jwt" }),
     ).rejects.toThrow();
-
-    // Legacy v8.0 ciphertexts (unprefixed HKDF info) remain decryptable within their matching scope
-    const legacyRootKey = new Uint8Array(
-      hkdfSync(
-        "sha256",
-        encoder.encode(TEST_SECRET),
-        new Uint8Array(0),
-        new Uint8Array(0),
-        32,
-      ),
-    );
-    const legacyJwtKey = new Uint8Array(
-      hkdfSync(
-        "sha256",
-        encoder.encode(TEST_SECRET),
-        new Uint8Array(0),
-        encoder.encode("jwt"),
-        32,
-      ),
-    );
-    const legacyRootJwe = new CompactEncrypt(encoder.encode("legacy-root"))
-      .setProtectedHeader({ alg: "A256GCMKW", enc: "A256GCM" })
-      .encryptSync(legacyRootKey);
-    const legacyJwtJwe = new CompactEncrypt(encoder.encode("legacy-jwt"))
-      .setProtectedHeader({ alg: "A256GCMKW", enc: "A256GCM" })
-      .encryptSync(legacyJwtKey);
-
-    expect(service.decryptSync(legacyRootJwe)).toBe("legacy-root");
-    expect(await service.decrypt(legacyJwtJwe, { context: "jwt" })).toBe(
-      "legacy-jwt",
-    );
-    expect(() =>
-      service.decryptSync(legacyJwtJwe, { context: "other" }),
-    ).toThrow();
-    expect(() => service.decryptSync(legacyJwtJwe)).toThrow();
   });
 
   it.each(["", "   ", null as unknown as string])(
