@@ -201,6 +201,7 @@ export class CompactEncrypt {
       alg,
       encEntry,
       prepared.runtime,
+      header,
       state.cek,
       state.keyManagementParameters,
     );
@@ -261,6 +262,7 @@ export class CompactEncrypt {
       alg,
       encEntry,
       prepared.runtime,
+      header,
       state.cek,
       state.keyManagementParameters,
     );

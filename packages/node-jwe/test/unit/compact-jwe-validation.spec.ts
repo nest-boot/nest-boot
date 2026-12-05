@@ -607,9 +607,17 @@ describe("node-jwe validation, error parity, compression, crit, and subpath expo
     expect(
       compactDecryptSync(defaultPbes, secret16, {
         keyManagementAlgorithms: ["PBES2-HS256+A128KW"],
-        maxPBES2Count: 0,
+        maxPBES2Count: Infinity,
       }).plaintext,
     ).toEqual(plaintext);
+    for (const badMaxP2c of [0, -1, 1.5, Number.NaN]) {
+      expect(() =>
+        compactDecryptSync(defaultPbes, secret16, {
+          keyManagementAlgorithms: ["PBES2-HS256+A128KW"],
+          maxPBES2Count: badMaxP2c,
+        }),
+      ).toThrow("maxPBES2Count must be a positive safe integer or Infinity");
+    }
     expect(() =>
       compactDecryptSync(defaultPbes, secret16, {
         keyManagementAlgorithms: ["PBES2-HS256+A128KW"],
@@ -719,6 +727,18 @@ describe("node-jwe validation, error parity, compression, crit, and subpath expo
 
     // AES-GCMKW header validation (sync + non-extractable async)
     const nonExtGcmKw = await jose.generateSecret("A128GCMKW");
+    expect(() =>
+      new CompactEncrypt(plaintext)
+        .setProtectedHeader({ alg: "A128GCMKW", enc: "A128GCM" })
+        .setKeyManagementParameters({ iv: "bad" as unknown as Uint8Array })
+        .encryptSync(secret16),
+    ).toThrow('"iv" must be an instance of Uint8Array');
+    await expect(
+      new CompactEncrypt(plaintext)
+        .setProtectedHeader({ alg: "A128GCMKW", enc: "A128GCM" })
+        .setKeyManagementParameters({ iv: "bad" as unknown as Uint8Array })
+        .encrypt(nonExtGcmKw),
+    ).rejects.toThrow('"iv" must be an instance of Uint8Array');
     await expect(
       new CompactEncrypt(plaintext)
         .setProtectedHeader({ alg: "A128GCMKW", enc: "A128GCM" })
@@ -807,9 +827,121 @@ describe("node-jwe validation, error parity, compression, crit, and subpath expo
       }
     }
 
+    // ECDH-ES apu/apv supplied via setProtectedHeader() without setKeyManagementParameters()
+    // (regression test for header/KDF consistency across direct, key-wrapping, sync, and async)
+    const nonExtP256Pub = await crypto.subtle.importKey(
+      "jwk",
+      p256.publicKey.export({ format: "jwk" }),
+      { name: "ECDH", namedCurve: "P-256" },
+      false,
+      [],
+    );
+    for (const ecdhAlg of ["ECDH-ES", "ECDH-ES+A128KW"] as const) {
+      const syncToken = new CompactEncrypt(plaintext)
+        .setProtectedHeader({
+          alg: ecdhAlg,
+          enc: "A128GCM",
+          apu: "QWxpY2U",
+          apv: "Qm9i",
+        })
+        .encryptSync(p256.publicKey);
+      expect(decodeProtectedHeader(syncToken)).toMatchObject({
+        apu: "QWxpY2U",
+        apv: "Qm9i",
+      });
+      expect(compactDecryptSync(syncToken, p256.privateKey).plaintext).toEqual(
+        plaintext,
+      );
+      expect(
+        (await jose.compactDecrypt(syncToken, p256.privateKey)).plaintext,
+      ).toEqual(plaintext);
+
+      const asyncToken = await new CompactEncrypt(plaintext)
+        .setProtectedHeader({
+          alg: ecdhAlg,
+          enc: "A128GCM",
+          apu: "QWxpY2U",
+          apv: "Qm9i",
+        })
+        .encrypt(nonExtP256Pub);
+      expect(
+        (await compactDecrypt(asyncToken, p256.privateKey)).plaintext,
+      ).toEqual(plaintext);
+      expect(
+        (await jose.compactDecrypt(asyncToken, p256.privateKey)).plaintext,
+      ).toEqual(plaintext);
+
+      // setKeyManagementParameters({ apu: new Uint8Array(0) }) overrides protectedHeader.apu consistently
+      const overriddenToken = new CompactEncrypt(plaintext)
+        .setProtectedHeader({
+          alg: ecdhAlg,
+          enc: "A128GCM",
+          apu: "QWxpY2U",
+        })
+        .setKeyManagementParameters({ apu: new Uint8Array(0) })
+        .encryptSync(p256.publicKey);
+      expect(decodeProtectedHeader(overriddenToken).apu).toBe("");
+      expect(
+        compactDecryptSync(overriddenToken, p256.privateKey).plaintext,
+      ).toEqual(plaintext);
+      expect(
+        (await jose.compactDecrypt(overriddenToken, p256.privateKey)).plaintext,
+      ).toEqual(plaintext);
+    }
+
+    // Identical apu and apv rejected on encrypt and decrypt, and malformed header apu/apv rejected on encrypt
+    expect(() =>
+      new CompactEncrypt(plaintext)
+        .setProtectedHeader({
+          alg: "ECDH-ES",
+          enc: "A128GCM",
+          apu: "QWxpY2U",
+          apv: "QWxpY2U",
+        })
+        .encryptSync(p256.publicKey),
+    ).toThrow('JOSE Header "apu" and "apv" values must be distinct');
+    await expect(
+      new jose.CompactEncrypt(plaintext)
+        .setProtectedHeader({
+          alg: "ECDH-ES",
+          enc: "A128GCM",
+          apu: "QWxpY2U",
+          apv: "QWxpY2U",
+        })
+        .encrypt(p256.publicKey),
+    ).rejects.toThrow('JOSE Header "apu" and "apv" values must be distinct');
+
+    expect(() =>
+      new CompactEncrypt(plaintext)
+        .setProtectedHeader({
+          alg: "ECDH-ES",
+          enc: "A128GCM",
+          apu: 123,
+        })
+        .encryptSync(p256.publicKey),
+    ).toThrow('JOSE Header "apu" (Agreement PartyUInfo) invalid');
+
     // ECDH-ES decrypt epk/apu/apv validation & malformed EC point uniform decryption failure
     for (const [hdr, expectedErr] of [
       [{ alg: "ECDH-ES", enc: "A128GCM" }, errors.JWEInvalid],
+      [
+        {
+          alg: "ECDH-ES",
+          enc: "A128GCM",
+          epk: { ...p256.publicKey.export({ format: "jwk" }), d: "AA" },
+        },
+        errors.JWEInvalid,
+      ],
+      [
+        {
+          alg: "ECDH-ES",
+          enc: "A128GCM",
+          epk: p256.publicKey.export({ format: "jwk" }),
+          apu: "QWxpY2U",
+          apv: "QWxpY2U",
+        },
+        errors.JWEInvalid,
+      ],
       [
         { alg: "ECDH-ES", enc: "A128GCM", epk: { kty: "RSA" } },
         errors.JOSENotSupported,

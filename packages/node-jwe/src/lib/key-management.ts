@@ -41,6 +41,17 @@ import { isCryptoKey, prepareKey, prepareKeySync } from "./keys.js";
 
 const encoder = new TextEncoder();
 const AES_KW_IV = Buffer.alloc(8, 0xa6);
+const PRIVATE_JWK_MEMBERS = [
+  "d",
+  "k",
+  "p",
+  "q",
+  "dp",
+  "dq",
+  "qi",
+  "oth",
+  "priv",
+] as const;
 
 /**
  * Encodes an unsigned 32-bit integer as a 4-byte big-endian buffer.
@@ -182,6 +193,62 @@ function buildPbes2Salt(alg: string, p2s: Uint8Array, p2c: number): Uint8Array {
 }
 
 /**
+ * Parses and Base64URL-decodes an optional `"apu"` or `"apv"` JOSE header parameter.
+ * @param joseHeader - JOSE header object to inspect.
+ * @param name - Party info header parameter name (`"apu"` or `"apv"`).
+ * @returns Decoded party info bytes or `undefined` when absent.
+ */
+function partyInfo(
+  joseHeader: JWEHeaderParameters,
+  name: "apu" | "apv",
+): Uint8Array | undefined {
+  const value = joseHeader[name];
+  if (value !== undefined) {
+    if (typeof value !== "string") {
+      throw new JWEInvalid(
+        `JOSE Header "${name}" (Agreement Party${name === "apu" ? "U" : "V"}Info) invalid`,
+      );
+    }
+    return decodeJweMember(value, name);
+  }
+  return undefined;
+}
+
+/**
+ * Ensures ECDH `"apu"` and `"apv"` values are distinct when both are present.
+ * @param apu - Decoded `PartyUInfo` bytes when present.
+ * @param apv - Decoded `PartyVInfo` bytes when present.
+ */
+function checkPartyInfo(
+  apu: Uint8Array | undefined,
+  apv: Uint8Array | undefined,
+): void {
+  if (
+    apu !== undefined &&
+    apv !== undefined &&
+    Buffer.compare(apu, apv) === 0
+  ) {
+    throw new JWEInvalid('JOSE Header "apu" and "apv" values must be distinct');
+  }
+}
+
+/**
+ * Validates the `maxPBES2Count` option when provided.
+ * @param value - Optional `maxPBES2Count` option value.
+ */
+function validateMaxPBES2Count(value: number | undefined): void {
+  if (
+    value !== undefined &&
+    value !== Infinity &&
+    (!Number.isSafeInteger(value) || value < 1)
+  ) {
+    throw new TypeError(
+      "maxPBES2Count must be a positive safe integer or Infinity",
+    );
+  }
+}
+
+/**
  * Validates ECDH-ES `"epk"`, `"apu"`, and `"apv"` JOSE header fields during decryption.
  * @param joseHeader - Parsed JOSE header object.
  * @returns Validated `epk` record and decoded `apu` / `apv` byte arrays.
@@ -191,14 +258,17 @@ function validateEpkHeader(joseHeader: JWEHeaderParameters): {
   apu: Uint8Array | undefined;
   apv: Uint8Array | undefined;
 } {
-  if (!isPlainObject(joseHeader.epk)) {
+  const { epk } = joseHeader;
+  if (
+    !isPlainObject(epk) ||
+    PRIVATE_JWK_MEMBERS.some((member) => Object.hasOwn(epk, member))
+  ) {
     throw new JWEInvalid(
       'JOSE Header "epk" (Ephemeral Public Key) missing or invalid',
     );
   }
-  const epkRecord = joseHeader.epk;
+  const epkRecord = epk;
   if (
-    epkRecord.d !== undefined ||
     (epkRecord.kty !== "EC" && epkRecord.kty !== "OKP") ||
     (epkRecord.kty === "OKP" && epkRecord.crv !== "X25519")
   ) {
@@ -217,20 +287,9 @@ function validateEpkHeader(joseHeader: JWEHeaderParameters): {
     );
   }
 
-  let apu: Uint8Array | undefined;
-  let apv: Uint8Array | undefined;
-  if (joseHeader.apu !== undefined) {
-    if (typeof joseHeader.apu !== "string") {
-      throw new JWEInvalid('JOSE Header "apu" (Agreement PartyUInfo) invalid');
-    }
-    apu = decodeJweMember(joseHeader.apu, "apu");
-  }
-  if (joseHeader.apv !== undefined) {
-    if (typeof joseHeader.apv !== "string") {
-      throw new JWEInvalid('JOSE Header "apv" (Agreement PartyVInfo) invalid');
-    }
-    apv = decodeJweMember(joseHeader.apv, "apv");
-  }
+  const apu = partyInfo(joseHeader, "apu");
+  const apv = partyInfo(joseHeader, "apv");
+  checkPartyInfo(apu, apv);
   return { epkRecord, apu, apv };
 }
 
@@ -261,6 +320,7 @@ function assertNoEncryptedKey(encryptedKey: Uint8Array | undefined): void {
  * @param alg - JWE `"alg"` identifier.
  * @param enc - Content encryption descriptor.
  * @param key - Prepared runtime key (`Uint8Array` or `KeyObject`).
+ * @param joseHeader - Normalized JOSE header object.
  * @param providedCek - Optional caller-supplied CEK.
  * @param providedParameters - Optional caller-supplied key management parameters.
  * @returns Tuple of `[cek, encryptedKey, headerParameters]`.
@@ -269,6 +329,7 @@ export function encryptKeyManagementSync(
   alg: string,
   enc: JweEncryptionDescriptor,
   key: KeyObject | Uint8Array,
+  joseHeader: JWEHeaderParameters,
   providedCek?: Uint8Array,
   providedParameters: JWEKeyManagementHeaderParameters = {},
 ): [
@@ -294,6 +355,12 @@ export function encryptKeyManagementSync(
       ];
     }
     case "AES-GCMKW": {
+      if (
+        providedParameters.iv !== undefined &&
+        !(providedParameters.iv instanceof Uint8Array)
+      ) {
+        throw new TypeError('"iv" must be an instance of Uint8Array');
+      }
       const cek = makeCek();
       const gcmEnc = resolveJweEncryption(alg.slice(0, -2));
       const wrapped = encryptContentSync(
@@ -348,13 +415,16 @@ export function encryptKeyManagementSync(
     }
     case "ECDH": {
       const recipientPublicKey = key as KeyObject;
-      const { apu, apv } = providedParameters;
-      if (apu !== undefined && !(apu instanceof Uint8Array)) {
+      const { apu: providedApu, apv: providedApv } = providedParameters;
+      if (providedApu !== undefined && !(providedApu instanceof Uint8Array)) {
         throw new TypeError('"apu" must be an instance of Uint8Array');
       }
-      if (apv !== undefined && !(apv instanceof Uint8Array)) {
+      if (providedApv !== undefined && !(providedApv instanceof Uint8Array)) {
         throw new TypeError('"apv" must be an instance of Uint8Array');
       }
+      const apu = providedApu ?? partyInfo(joseHeader, "apu");
+      const apv = providedApv ?? partyInfo(joseHeader, "apv");
+      checkPartyInfo(apu, apv);
 
       let ephemeralPrivateKey: KeyObject;
       if ("epk" in providedParameters && providedParameters.epk !== undefined) {
@@ -396,11 +466,11 @@ export function encryptKeyManagementSync(
         epkJwk.y = exportedPub.y;
       }
       const parameters: JWEHeaderParameters = { epk: epkJwk };
-      if (apu) {
-        parameters.apu = encodeBase64url(apu);
+      if (providedApu !== undefined) {
+        parameters.apu = encodeBase64url(providedApu);
       }
-      if (apv) {
-        parameters.apv = encodeBase64url(apv);
+      if (providedApv !== undefined) {
+        parameters.apv = encodeBase64url(providedApv);
       }
 
       if (entry.kwBits === undefined) {
@@ -417,6 +487,7 @@ export function encryptKeyManagementSync(
  * @param alg - JWE `"alg"` identifier.
  * @param enc - Content encryption descriptor.
  * @param key - Prepared runtime key (`Uint8Array`, `KeyObject`, or non-extractable `CryptoKey`).
+ * @param joseHeader - Normalized JOSE header object.
  * @param providedCek - Optional caller-supplied CEK.
  * @param providedParameters - Optional caller-supplied key management parameters.
  * @returns Tuple of `[cek, encryptedKey, headerParameters]`.
@@ -425,6 +496,7 @@ export async function encryptKeyManagementAsync(
   alg: string,
   enc: JweEncryptionDescriptor,
   key: CryptoKey | KeyObject | Uint8Array,
+  joseHeader: JWEHeaderParameters,
   providedCek?: Uint8Array,
   providedParameters: JWEKeyManagementHeaderParameters = {},
 ): Promise<
@@ -444,6 +516,7 @@ export async function encryptKeyManagementAsync(
       alg,
       enc,
       key,
+      joseHeader,
       providedCek,
       providedParameters,
     );
@@ -459,13 +532,16 @@ export async function encryptKeyManagementAsync(
 
   switch (entry.family) {
     case "ECDH": {
-      const { apu, apv } = providedParameters;
-      if (apu !== undefined && !(apu instanceof Uint8Array)) {
+      const { apu: providedApu, apv: providedApv } = providedParameters;
+      if (providedApu !== undefined && !(providedApu instanceof Uint8Array)) {
         throw new TypeError('"apu" must be an instance of Uint8Array');
       }
-      if (apv !== undefined && !(apv instanceof Uint8Array)) {
+      if (providedApv !== undefined && !(providedApv instanceof Uint8Array)) {
         throw new TypeError('"apv" must be an instance of Uint8Array');
       }
+      const apu = providedApu ?? partyInfo(joseHeader, "apu");
+      const apv = providedApv ?? partyInfo(joseHeader, "apv");
+      checkPartyInfo(apu, apv);
       const subtle = crypto.subtle as SubtleCrypto & {
         getPublicKey?: (
           ck: CryptoKey,
@@ -553,11 +629,11 @@ export async function encryptKeyManagementAsync(
         epkOut.y = pubJwk.y;
       }
       const parameters: JWEHeaderParameters = { epk: epkOut };
-      if (apu) {
-        parameters.apu = encodeBase64url(apu);
+      if (providedApu !== undefined) {
+        parameters.apu = encodeBase64url(providedApu);
       }
-      if (apv) {
-        parameters.apv = encodeBase64url(apv);
+      if (providedApv !== undefined) {
+        parameters.apv = encodeBase64url(providedApv);
       }
       if (entry.kwBits === undefined) {
         return [derivedKey, undefined, parameters];
@@ -591,6 +667,12 @@ export async function encryptKeyManagementAsync(
       return [cek, wrapped, undefined];
     }
     case "AES-GCMKW": {
+      if (
+        providedParameters.iv !== undefined &&
+        !(providedParameters.iv instanceof Uint8Array)
+      ) {
+        throw new TypeError('"iv" must be an instance of Uint8Array');
+      }
       const cek = makeCek();
       const iv = providedParameters.iv ?? new Uint8Array(randomBytes(12));
       if (iv.byteLength !== 12) {
@@ -703,10 +785,8 @@ export function decryptKeyManagementSync(
           'JOSE Header "p2c" (PBES2 Count) missing or invalid',
         );
       }
-      const p2cLimit =
-        maxPBES2Count !== undefined && maxPBES2Count !== 0
-          ? maxPBES2Count
-          : 10_000;
+      validateMaxPBES2Count(maxPBES2Count);
+      const p2cLimit = maxPBES2Count ?? 10_000;
       if (joseHeader.p2c > p2cLimit) {
         throw new JWEInvalid(
           'JOSE Header "p2c" (PBES2 Count) out is of acceptable bounds',
@@ -916,10 +996,8 @@ export async function decryptKeyManagementAsync(
           'JOSE Header "p2c" (PBES2 Count) missing or invalid',
         );
       }
-      const p2cLimit =
-        maxPBES2Count !== undefined && maxPBES2Count !== 0
-          ? maxPBES2Count
-          : 10_000;
+      validateMaxPBES2Count(maxPBES2Count);
+      const p2cLimit = maxPBES2Count ?? 10_000;
       if (joseHeader.p2c > p2cLimit) {
         throw new JWEInvalid(
           'JOSE Header "p2c" (PBES2 Count) out is of acceptable bounds',
