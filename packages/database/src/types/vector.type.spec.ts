@@ -1,11 +1,29 @@
 import {
   EntityProperty,
   Platform,
+  t,
   Type,
   ValidationError,
 } from "@mikro-orm/core";
+import {
+  Entity,
+  PrimaryKey,
+  Property,
+  ReflectMetadataProvider,
+} from "@mikro-orm/decorators/legacy";
+import { MikroORM } from "@mikro-orm/postgresql";
 
 import { VectorType } from "./vector.type.js";
+
+@Entity()
+class VectorRecord {
+  @PrimaryKey({ type: t.integer })
+  id!: number;
+
+  @Property({ type: new VectorType(3), nullable: true })
+  embedding?: number[];
+}
+
 describe("VectorType", () => {
   const platform = {} as Platform;
   const property = {} as EntityProperty;
@@ -134,4 +152,33 @@ describe("VectorType", () => {
       );
     },
   );
+
+  it("compiles QueryBuilder existence and equality predicates without opening a connection", async () => {
+    const orm = await MikroORM.init({
+      dbName: "vector-query-test",
+      entities: [VectorRecord],
+      metadataProvider: ReflectMetadataProvider,
+    });
+    try {
+      for (const exists of [true, false]) {
+        const query = orm.em
+          .createQueryBuilder(VectorRecord)
+          .select("*")
+          .where({ embedding: { $exists: exists } });
+
+        expect(query.getQuery()).toContain(
+          exists ? '"embedding" is not null' : '"embedding" is null',
+        );
+        expect(query.getParams()).toEqual([]);
+      }
+
+      const eqQuery = orm.em
+        .createQueryBuilder(VectorRecord)
+        .select("*")
+        .where({ embedding: { $eq: [1, 2, 3] } });
+      expect(eqQuery.getParams()).toEqual(["[1,2,3]"]);
+    } finally {
+      await orm.close();
+    }
+  });
 });

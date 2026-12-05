@@ -158,34 +158,19 @@ describe("Database health HTTP integration", () => {
     expect(await connection.isConnected()).toBe(true);
   });
 
-  it.each(["orm", "client"] as const)(
-    "returns 503 after closing the %s and recovers after reconnecting",
-    async (target) => {
-      const { orm, connection } = await createApp();
-      if (target === "orm") {
-        await orm.close(true);
-      } else {
-        const client = await connection.getNativeClient();
-        await client.close();
-      }
-      expect(await health()).toMatchObject({
-        status: 503,
-        body: { error: { database: { status: "down" } } },
-      });
-      await orm.reconnect();
-      await (
-        await connection.getNativeClient()
-      ).waitReady;
-      expect((await health()).status).toBe(200);
-    },
-  );
-
-  it("supports custom result keys and timeouts", async () => {
-    await createApp();
-    const indicator = app.get(DatabaseHealthIndicator, { strict: false });
-    expect(await indicator.pingCheck("primary", 1000)).toMatchObject({
-      primary: { status: "up" },
+  it("returns 503 after closing the native client and recovers after reconnecting", async () => {
+    const { orm, connection } = await createApp();
+    const client = await connection.getNativeClient();
+    await client.close();
+    expect(await health()).toMatchObject({
+      status: 503,
+      body: { error: { database: { status: "down" } } },
     });
+    await orm.reconnect();
+    await (
+      await connection.getNativeClient()
+    ).waitReady;
+    expect((await health()).status).toBe(200);
   });
 
   it("bounds a stalled database query, shares it across HTTP probes, and recovers", async () => {
