@@ -387,6 +387,45 @@ describe("node-jwe <-> jose full Compact JWE interoperability", () => {
     expect(compactDecryptSync(rsaT2, rsaPrivJwk).plaintext).toEqual(plaintext);
     expect(compactDecryptSync(rsaT3, rsaPrivJwk).plaintext).toEqual(plaintext);
 
+    const subtleRsa = await crypto.subtle.generateKey(
+      {
+        name: "RSA-OAEP",
+        modulusLength: 2048,
+        publicExponent: new Uint8Array([1, 0, 1]),
+        hash: "SHA-256",
+      },
+      true,
+      ["encrypt", "decrypt"],
+    );
+    const subtlePubJwk = (await crypto.subtle.exportKey(
+      "jwk",
+      subtleRsa.publicKey,
+    )) as JWK;
+    const subtlePrivJwk = (await crypto.subtle.exportKey(
+      "jwk",
+      subtleRsa.privateKey,
+    )) as JWK;
+    expect(subtlePubJwk.key_ops).toEqual(["encrypt"]);
+    expect(subtlePrivJwk.key_ops).toEqual(["decrypt"]);
+    const subtleRsaToken = await new CompactEncrypt(plaintext)
+      .setProtectedHeader({ alg: "RSA-OAEP-256", enc: "A128GCM" })
+      .encrypt(subtlePubJwk);
+    expect(
+      (await compactDecrypt(subtleRsaToken, subtlePrivJwk)).plaintext,
+    ).toEqual(plaintext);
+
+    const invalidRsaOpJwk: JWK = {
+      ...rsa.publicKey.export({ format: "jwk" }),
+      key_ops: ["sign"],
+    };
+    expect(() =>
+      new CompactEncrypt(plaintext)
+        .setProtectedHeader({ alg: "RSA-OAEP-256", enc: "A128GCM" })
+        .encryptSync(invalidRsaOpJwk),
+    ).toThrow(
+      'Invalid key for this operation, its "key_ops" must include "encrypt" or "wrapKey" when present',
+    );
+
     const xPubJwk: JWK = x25519.publicKey.export({ format: "jwk" });
     const xPrivJwk: JWK = x25519.privateKey.export({ format: "jwk" });
     const xToken = new CompactEncrypt(plaintext)

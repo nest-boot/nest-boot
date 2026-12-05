@@ -1,10 +1,11 @@
-import { createSecretKey, type KeyObject } from "node:crypto";
+import { createSecretKey, hkdfSync, type KeyObject } from "node:crypto";
 
 import {
   compactDecryptSync,
   CompactEncrypt,
   type CompactJWEHeaderParameters,
   type DecryptOptions,
+  errors,
 } from "node-jwe";
 
 import type { CryptOptions } from "../interfaces/crypt-options.interface.js";
@@ -12,6 +13,7 @@ import { deriveKeySync } from "../utils/derive-key-sync.util.js";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
+const emptySalt = new Uint8Array(0);
 const PROTECTED_HEADER: CompactJWEHeaderParameters = Object.freeze({
   alg: "A256GCMKW",
   enc: "A256GCM",
@@ -24,8 +26,9 @@ const DECRYPT_OPTIONS: DecryptOptions = {
 /**
  * Service that provides synchronous and asynchronous encryption and decryption using Compact JWE.
  *
- * Uses HKDF-SHA256 to derive a 32-byte key from the secret, then `A256GCMKW` for key management
- * and `A256GCM` for content encryption. Accepts secrets of any length.
+ * Uses HKDF-SHA256 under the `"crypt"` / `"crypt:<context>"` `info` domain to derive a 32-byte key
+ * on demand without retaining derived subkeys in memory, then `A256GCMKW` for key management and
+ * `A256GCM` for content encryption. Accepts secrets of any length.
  * @example
  * ```typescript
  * import { CryptService } from '@nest-boot/crypt';
@@ -121,16 +124,6 @@ export class CryptService {
    * @internal
    */
   private readonly secret: string;
-  /**
-   * Cached root encryption key object.
-   * @internal
-   */
-  private rootKey?: KeyObject;
-  /**
-   * Cached context-scoped encryption key objects.
-   * @internal
-   */
-  private readonly contextualKeys = new Map<string, KeyObject>();
 
   /**
    * Creates a new CryptService instance.
@@ -141,27 +134,45 @@ export class CryptService {
   }
 
   /**
-   * Gets or derives the cached 32-byte `KeyObject` synchronously for the root or specified context.
+   * Validates an optional HKDF context and derives a transient 32-byte secret `KeyObject`.
    * @param options - Optional HKDF context configuration
-   * @returns Derived 32-byte secret `KeyObject`
+   * @returns Validated context and derived 32-byte secret `KeyObject`
    */
-  private getDerivedKeySync(options?: CryptOptions): KeyObject {
+  private deriveSecretKeySync(options?: CryptOptions): {
+    context: string | undefined;
+    key: KeyObject;
+  } {
     const context = options?.context;
-    if (context === undefined) {
-      return (this.rootKey ??= createSecretKey(deriveKeySync(this.secret)));
-    }
-
-    if (typeof context !== "string" || !context.trim()) {
+    if (
+      context !== undefined &&
+      (typeof context !== "string" || !context.trim())
+    ) {
       throw new Error("Crypt context must be a non-empty string.");
     }
 
-    let key = this.contextualKeys.get(context);
-    if (!key) {
-      key = createSecretKey(deriveKeySync(this.secret, context));
-      this.contextualKeys.set(context, key);
-    }
+    return {
+      context,
+      key: createSecretKey(deriveKeySync(this.secret, context)),
+    };
+  }
 
-    return key;
+  /**
+   * Derives the legacy pre-namespace v8.0 HKDF key (`info = context ?? ""`) for backward-compatible decryption.
+   * @param context - Validated optional HKDF context
+   * @returns Legacy 32-byte secret `KeyObject`
+   */
+  private deriveLegacySecretKeySync(context: string | undefined): KeyObject {
+    return createSecretKey(
+      new Uint8Array(
+        hkdfSync(
+          "sha256",
+          encoder.encode(this.secret),
+          emptySalt,
+          encoder.encode(context ?? ""),
+          32,
+        ),
+      ),
+    );
   }
 
   /**
@@ -172,7 +183,7 @@ export class CryptService {
    * @returns A JWE compact serialization string
    */
   encryptSync(value: string, options?: CryptOptions): string {
-    const key = this.getDerivedKeySync(options);
+    const { key } = this.deriveSecretKeySync(options);
 
     return new CompactEncrypt(encoder.encode(value))
       .setProtectedHeader(PROTECTED_HEADER)
@@ -191,18 +202,30 @@ export class CryptService {
   }
 
   /**
-   * Synchronously decrypts a JWE compact serialization string.
-   * The secret is first derived using HKDF-SHA256.
+   * Synchronously decrypts a JWE compact serialization string, falling back to legacy v8.0
+   * unprefixed HKDF `info` within the same context when authenticating existing ciphertexts.
    * @param value - The JWE string to decrypt
    * @param options - Optional decryption settings including HKDF context
    * @returns The decrypted plaintext string
    */
   decryptSync(value: string, options?: CryptOptions): string {
-    const key = this.getDerivedKeySync(options);
+    const { context, key } = this.deriveSecretKeySync(options);
 
-    const { plaintext } = compactDecryptSync(value, key, DECRYPT_OPTIONS);
-
-    return decoder.decode(plaintext);
+    try {
+      const { plaintext } = compactDecryptSync(value, key, DECRYPT_OPTIONS);
+      return decoder.decode(plaintext);
+    } catch (error) {
+      if (!(error instanceof errors.JWEDecryptionFailed)) {
+        throw error;
+      }
+      const legacyKey = this.deriveLegacySecretKeySync(context);
+      const { plaintext } = compactDecryptSync(
+        value,
+        legacyKey,
+        DECRYPT_OPTIONS,
+      );
+      return decoder.decode(plaintext);
+    }
   }
 
   /**

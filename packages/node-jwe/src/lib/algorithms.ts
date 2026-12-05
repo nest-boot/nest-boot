@@ -13,7 +13,10 @@ export interface JweAlgorithmBaseDescriptor {
     length?: number;
   };
   usages: [publicKey: KeyUsage[], privateKey: KeyUsage[]];
-  ops: [encrypt: string | undefined, decrypt: string | undefined];
+  ops: [
+    encrypt: string | readonly string[] | undefined,
+    decrypt: string | readonly string[] | undefined,
+  ];
 }
 
 /**
@@ -80,6 +83,10 @@ const wrapUsages: [KeyUsage[], KeyUsage[]] = [
   ["encrypt", "wrapKey"],
   ["decrypt", "unwrapKey"],
 ];
+const rsaOaepOps: [readonly string[], readonly string[]] = [
+  ["encrypt", "wrapKey"],
+  ["decrypt", "unwrapKey"],
+];
 const deriveUsages: [KeyUsage[], KeyUsage[]] = [[], ["deriveBits"]];
 const emptyUsages: [KeyUsage[], KeyUsage[]] = [[], []];
 
@@ -101,7 +108,7 @@ const ALGORITHMS: Record<
     secret: false,
     subtle: { name: "RSA-OAEP", hash: "SHA-1" },
     usages: wrapUsages,
-    ops: ["wrapKey", "unwrapKey"],
+    ops: rsaOaepOps,
     oaepHash: "sha1",
   },
   "RSA-OAEP-256": {
@@ -110,7 +117,7 @@ const ALGORITHMS: Record<
     secret: false,
     subtle: { name: "RSA-OAEP", hash: "SHA-256" },
     usages: wrapUsages,
-    ops: ["wrapKey", "unwrapKey"],
+    ops: rsaOaepOps,
     oaepHash: "sha256",
   },
   "RSA-OAEP-384": {
@@ -119,7 +126,7 @@ const ALGORITHMS: Record<
     secret: false,
     subtle: { name: "RSA-OAEP", hash: "SHA-384" },
     usages: wrapUsages,
-    ops: ["wrapKey", "unwrapKey"],
+    ops: rsaOaepOps,
     oaepHash: "sha384",
   },
   "RSA-OAEP-512": {
@@ -128,7 +135,7 @@ const ALGORITHMS: Record<
     secret: false,
     subtle: { name: "RSA-OAEP", hash: "SHA-512" },
     usages: wrapUsages,
-    ops: ["wrapKey", "unwrapKey"],
+    ops: rsaOaepOps,
     oaepHash: "sha512",
   },
   "ECDH-ES": {

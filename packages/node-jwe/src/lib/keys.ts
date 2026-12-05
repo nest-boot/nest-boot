@@ -310,10 +310,19 @@ export function prepareKeySync(
       );
     }
     if (Array.isArray(normalized.key_ops)) {
-      const expectedOp = entry.ops[usage === "encrypt" ? 0 : 1];
-      if (expectedOp && !normalized.key_ops.includes(expectedOp)) {
+      const expectedOps = entry.ops[usage === "encrypt" ? 0 : 1];
+      if (typeof expectedOps === "string") {
+        if (!normalized.key_ops.includes(expectedOps)) {
+          throw new TypeError(
+            `Invalid key for this operation, its "key_ops" must include "${expectedOps}" when present`,
+          );
+        }
+      } else if (
+        expectedOps &&
+        !expectedOps.some((op) => normalized.key_ops?.includes(op))
+      ) {
         throw new TypeError(
-          `Invalid key for this operation, its "key_ops" must include "${expectedOp}" when present`,
+          `Invalid key for this operation, its "key_ops" must include ${expectedOps.map((op) => `"${op}"`).join(" or ")} when present`,
         );
       }
     }
