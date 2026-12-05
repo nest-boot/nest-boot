@@ -1868,12 +1868,16 @@ export default createRule<
 
     const alignManagedPropertyDecorator = (
       decorator: CallDecorator,
-      managedOptions: ReadonlySet<string>,
-      messageId:
-        "alignEncryptedPropertyOptions" | "alignSearchablePropertyOptions",
+      kind: "encrypted" | "searchable",
       typeInfo: TypeInfo | null,
-      collapseEmptyObject: boolean,
     ): void => {
+      const collapseEmptyObject = kind === "encrypted";
+      const managedOptions = collapseEmptyObject
+        ? ENCRYPTED_MANAGED_OPTIONS
+        : SEARCHABLE_MANAGED_OPTIONS;
+      const messageId = collapseEmptyObject
+        ? "alignEncryptedPropertyOptions"
+        : "alignSearchablePropertyOptions";
       const call = decorator.expression;
       const typeArguments = call.typeArguments;
       const argument = call.arguments.at(0);
@@ -2114,10 +2118,8 @@ export default createRule<
             }
             alignManagedPropertyDecorator(
               searchableDecorator,
-              SEARCHABLE_MANAGED_OPTIONS,
-              "alignSearchablePropertyOptions",
+              "searchable",
               typeInfo,
-              false,
             );
             continue;
           }
@@ -2135,10 +2137,8 @@ export default createRule<
             }
             alignManagedPropertyDecorator(
               encryptedDecorator,
-              ENCRYPTED_MANAGED_OPTIONS,
-              "alignEncryptedPropertyOptions",
+              "encrypted",
               isStringCompatible ? typeInfo : null,
-              true,
             );
             continue;
           }
