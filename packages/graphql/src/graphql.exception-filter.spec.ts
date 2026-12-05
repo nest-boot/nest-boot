@@ -1,23 +1,22 @@
 import { ZodValidationException } from "@nest-boot/validator";
 import {
-  ArgumentsHost,
+  type ArgumentsHost,
   BadRequestException,
   HttpException,
   HttpStatus,
   InternalServerErrorException,
-  Logger,
+  type Logger,
 } from "@nestjs/common";
 import { BaseExceptionFilter } from "@nestjs/core";
-import { Test } from "@nestjs/testing";
 import { GraphQLError } from "graphql";
 import { z } from "zod";
 
 import { GraphQLExceptionFilter } from "./graphql.exception-filter.js";
 
 /**
- * Returns host configured for the test.
- * @param type - Type used to interpret the value.
- * @returns Host configured for the test.
+ * Creates a minimal execution host stub for `GraphQLExceptionFilter.catch`.
+ * @param type - Execution context type (`"graphql"` or `"http"`).
+ * @returns Stubbed `ArgumentsHost`.
  */
 function createHost(type: "graphql" | "http") {
   return {
@@ -25,44 +24,49 @@ function createHost(type: "graphql" | "http") {
   } as unknown as ArgumentsHost;
 }
 
-describe("GraphQLExceptionFilter", () => {
-  const ORIGINAL_ENV = process.env;
+/**
+ * Instantiates `GraphQLExceptionFilter` with a spy logger.
+ * @returns Filter instance and spy for `logger.error`.
+ */
+function createFilter() {
+  const errorLog = vi.fn();
+  return {
+    errorLog,
+    filter: new GraphQLExceptionFilter({
+      error: errorLog,
+    } as unknown as Logger),
+  };
+}
 
+describe("GraphQLExceptionFilter", () => {
   beforeEach(() => {
-    process.env = {
-      ...ORIGINAL_ENV,
-      NODE_ENV: "test",
-    };
+    vi.stubEnv("NODE_ENV", "test");
   });
 
   afterEach(() => {
-    process.env = ORIGINAL_ENV;
+    vi.unstubAllEnvs();
     vi.restoreAllMocks();
   });
 
-  it("should return GraphQL errors unchanged", async () => {
-    const { filter } = await createFilter();
+  it("returns GraphQL errors unchanged", () => {
+    const { filter } = createFilter();
     const error = new GraphQLError("already graphql");
 
     expect(filter.transform(error)).toBe(error);
   });
 
-  it("should transform HTTP exceptions with string responses", async () => {
-    const { filter } = await createFilter();
+  it("transforms HTTP exceptions with string and object responses", () => {
+    const { filter } = createFilter();
 
-    const error = filter.transform(
-      new HttpException("bad input", HttpStatus.BAD_REQUEST),
-    );
-
-    expect(error.message).toBe("bad input");
-    expect(error.extensions).toMatchObject({
-      code: "BAD_REQUEST",
-      stack: expect.any(String),
+    expect(
+      filter.transform(new HttpException("bad input", HttpStatus.BAD_REQUEST)),
+    ).toMatchObject({
+      message: "bad input",
+      extensions: {
+        code: "BAD_REQUEST",
+        stack: expect.any(String),
+      },
     });
-  });
-
-  it("should transform HTTP exceptions with object responses", async () => {
-    const { filter } = await createFilter();
 
     expect(
       filter.transform(new BadRequestException({ reason: "bad reason" })),
@@ -103,30 +107,30 @@ describe("GraphQLExceptionFilter", () => {
     });
   });
 
-  it("should transform validation errors into Apollo user input errors", async () => {
-    const { filter } = await createFilter();
+  it("transforms structured and Zod validation errors into BAD_USER_INPUT and ignores malformed ones", () => {
+    const { filter } = createFilter();
 
-    const error = filter.transform(
-      new BadRequestException({
-        statusCode: 400,
-        message: "Validation failed",
-        error: "Bad Request",
-        validationErrors: [
-          {
-            code: "invalid_format",
-            field: ["email"],
-            message: "Invalid email address",
-          },
-          {
-            code: "too_small",
-            field: ["users", 0, "password"],
-            message: "Too small",
-          },
-        ],
-      }),
-    );
-
-    expect(error).toMatchObject({
+    expect(
+      filter.transform(
+        new BadRequestException({
+          statusCode: 400,
+          message: "Validation failed",
+          error: "Bad Request",
+          validationErrors: [
+            {
+              code: "invalid_format",
+              field: ["email"],
+              message: "Invalid email address",
+            },
+            {
+              code: "too_small",
+              field: ["users", 0, "password"],
+              message: "Too small",
+            },
+          ],
+        }),
+      ),
+    ).toMatchObject({
       message: "Validation failed",
       extensions: {
         code: "BAD_USER_INPUT",
@@ -144,22 +148,16 @@ describe("GraphQLExceptionFilter", () => {
         ],
       },
     });
-  });
 
-  it("should integrate with ZodValidationException", async () => {
-    const { filter } = await createFilter();
-    const result = z
+    const parsed = z
       .object({ email: z.email() })
       .safeParse({ email: "invalid" });
-
-    expect(result.success).toBe(false);
-
-    if (result.success) {
+    expect(parsed.success).toBe(false);
+    if (parsed.success) {
       throw new Error("Expected Zod validation to fail");
     }
-
     expect(
-      filter.transform(new ZodValidationException(result.error)),
+      filter.transform(new ZodValidationException(parsed.error)),
     ).toMatchObject({
       message: "Validation failed",
       extensions: {
@@ -173,12 +171,8 @@ describe("GraphQLExceptionFilter", () => {
         ],
       },
     });
-  });
 
-  it("should not expose malformed validation errors", async () => {
-    const { filter } = await createFilter();
-
-    const error = filter.transform(
+    const malformed = filter.transform(
       new BadRequestException({
         message: "Validation failed",
         validationErrors: [
@@ -190,78 +184,45 @@ describe("GraphQLExceptionFilter", () => {
         ],
       }),
     );
-
-    expect(error.extensions).toMatchObject({ code: "BAD_REQUEST" });
-    expect(error.extensions).not.toHaveProperty("validationErrors");
+    expect(malformed.extensions).toMatchObject({ code: "BAD_REQUEST" });
+    expect(malformed.extensions).not.toHaveProperty("validationErrors");
   });
 
-  it("should hide internal errors in production", async () => {
-    process.env.NODE_ENV = "production";
-    const { filter } = await createFilter();
+  it("hides internal error details in production", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    const { filter } = createFilter();
 
-    expect(
-      filter.transform(new InternalServerErrorException("secret")),
-    ).toMatchObject({
-      message: "Internal server error",
-      extensions: {
-        code: "INTERNAL_SERVER_ERROR",
-      },
-    });
-    expect(filter.transform(new Error("secret"))).toMatchObject({
-      message: "Internal server error",
-      extensions: {
-        code: "INTERNAL_SERVER_ERROR",
-      },
-    });
+    for (const err of [
+      new InternalServerErrorException("secret"),
+      new Error("secret"),
+    ]) {
+      expect(filter.transform(err)).toMatchObject({
+        message: "Internal server error",
+        extensions: {
+          code: "INTERNAL_SERVER_ERROR",
+        },
+      });
+    }
   });
 
-  it("should log and return transformed errors for GraphQL contexts", async () => {
-    const { errorLog, filter } = await createFilter();
+  it("logs and handles both GraphQL and HTTP execution contexts", () => {
+    const { errorLog, filter } = createFilter();
 
-    const result = filter.catch(new Error("boom"), createHost("graphql"));
+    const graphqlResult = filter.catch(
+      new Error("boom"),
+      createHost("graphql"),
+    );
+    expect(graphqlResult).toBeInstanceOf(GraphQLError);
+    expect(errorLog).toHaveBeenCalledWith("boom", { err: graphqlResult });
 
-    expect(result).toBeInstanceOf(GraphQLError);
-    expect(errorLog).toHaveBeenCalledWith("boom", {
-      err: result,
-    });
-  });
-
-  it("should log and delegate HTTP contexts to the base exception filter", async () => {
-    const { errorLog, filter } = await createFilter();
     const baseCatch = vi
       .spyOn(BaseExceptionFilter.prototype, "catch")
       .mockImplementation(() => undefined);
-    const error = new Error("http boom");
-    const host = createHost("http");
+    const httpError = new Error("http boom");
+    const httpHost = createHost("http");
 
-    expect(filter.catch(error, host)).toBeUndefined();
-    expect(errorLog).toHaveBeenCalledWith("http boom", {
-      err: error,
-    });
-    expect(baseCatch).toHaveBeenCalledWith(error, host);
+    expect(filter.catch(httpError, httpHost)).toBeUndefined();
+    expect(errorLog).toHaveBeenCalledWith("http boom", { err: httpError });
+    expect(baseCatch).toHaveBeenCalledWith(httpError, httpHost);
   });
 });
-
-/**
- * Returns filter configured for the test.
- * @returns Filter configured for the test.
- */
-async function createFilter() {
-  const errorLog = vi.fn();
-  const moduleRef = await Test.createTestingModule({
-    providers: [
-      GraphQLExceptionFilter,
-      {
-        provide: Logger,
-        useValue: {
-          error: errorLog,
-        },
-      },
-    ],
-  }).compile();
-
-  return {
-    errorLog,
-    filter: moduleRef.get(GraphQLExceptionFilter),
-  };
-}

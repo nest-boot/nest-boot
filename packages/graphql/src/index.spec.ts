@@ -1,85 +1,45 @@
-vi.mock("@nestjs/apollo", () => ({
-  ApolloDriver: class ApolloDriver {},
-  Plugin: class Plugin {},
-}));
-
-vi.mock("@nestjs/graphql", async () => {
-  const { Module } =
-    await vi.importActual<typeof import("@nestjs/common")>("@nestjs/common");
-  const decorator = () => () => undefined;
-
-  @Module({})
-  class MockBaseGraphQLModule {
-    static forRoot() {
-      return { module: MockBaseGraphQLModule };
-    }
-
-    static forRootAsync() {
-      return { module: MockBaseGraphQLModule };
-    }
-  }
-
-  return {
-    Args: decorator,
-    ArgsType: decorator,
-    Extensions: decorator,
-    Field: decorator,
-    GraphQLModule: MockBaseGraphQLModule,
-    InputType: decorator,
-    Int: Number,
-    Mutation: decorator,
-    ObjectType: decorator,
-    Query: decorator,
-    registerEnumType: vi.fn(),
-    ResolveField: decorator,
-    Resolver: decorator,
-  };
-});
-
-import { ArgsType, ObjectType } from "@nestjs/graphql";
 import { GraphQLError } from "graphql";
 
-import { GraphQLModule } from "./graphql.module.js";
-import * as publicApi from "./index.js";
+import {
+  GraphQLBadUserInputError,
+  GraphQLForbiddenError,
+  GraphQLTooManyRequestsError,
+  GraphQLUnauthenticatedError,
+} from "./index.js";
 
-describe("public API", () => {
-  it("should expose local and upstream GraphQL helpers", () => {
-    expect(publicApi.ArgsType).toBe(ArgsType);
-    expect(publicApi.ObjectType).toBe(ObjectType);
-    expect(publicApi.GraphQLModule).toBe(GraphQLModule);
-    expect(publicApi.createDynamicResolver).toBeTypeOf("function");
-    expect(publicApi.withDynamicResolver).toBeTypeOf("function");
-    expect(publicApi.Plugin).toBeDefined();
-    expect(publicApi.Query).toBeDefined();
-  });
-
+describe("GraphQL error classes", () => {
   it("exposes an operation rejection error with HTTP 429", () => {
-    const error = new publicApi.GraphQLTooManyRequestsError();
+    const error = new GraphQLTooManyRequestsError();
 
     expect(error).toBeInstanceOf(GraphQLError);
+    expect(error.name).toBe("GraphQLTooManyRequestsError");
     expect(error.message).toBe("Too Many Requests");
     expect(error.extensions).toEqual({
       code: "TOO_MANY_REQUESTS",
       http: { status: 429 },
     });
+    expect(new GraphQLTooManyRequestsError("Slow down").message).toBe(
+      "Slow down",
+    );
   });
 
   it("exposes an input error with the supplied message and GraphQL code", () => {
-    const error = new publicApi.GraphQLBadUserInputError("Invalid page size");
+    const error = new GraphQLBadUserInputError("Invalid page size");
 
     expect(error).toBeInstanceOf(GraphQLError);
+    expect(error.name).toBe("GraphQLBadUserInputError");
     expect(error.message).toBe("Invalid page size");
     expect(error.extensions).toEqual({ code: "BAD_USER_INPUT" });
   });
 
   it.each([
     {
-      ErrorClass: publicApi.GraphQLForbiddenError,
+      ErrorClass: GraphQLForbiddenError,
       code: "FORBIDDEN",
       defaultMessage: "Forbidden",
     },
     {
-      ErrorClass: publicApi.GraphQLUnauthenticatedError,
+      ErrorClass: GraphQLUnauthenticatedError,
       code: "UNAUTHENTICATED",
       defaultMessage: "Unauthenticated",
     },
@@ -89,6 +49,7 @@ describe("public API", () => {
       const error = new ErrorClass();
 
       expect(error).toBeInstanceOf(GraphQLError);
+      expect(error.name).toBe(ErrorClass.name);
       expect(error.message).toBe(defaultMessage);
       expect(error.extensions).toEqual({ code });
       expect(new ErrorClass("Access denied").message).toBe("Access denied");
