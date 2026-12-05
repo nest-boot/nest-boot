@@ -1,124 +1,61 @@
 import { HashService } from "../index.js";
 
 const TEST_SECRET = "myTestSecretThatIsAtLeast32Chars!";
-
 const TEST_SECRET_ALT = "anotherSecretThatIsAtLeast32Char";
 
 describe("HashService", () => {
-  describe("static methods", () => {
-    beforeEach(() => {
-      // Reset static instance before each test
-      (
-        HashService as unknown as {
-          _instance: undefined;
-        }
-      )._instance = undefined;
-    });
-    describe("instance getter", () => {
-      it("should throw error when not initialized", () => {
-        expect(() => HashService.instance).toThrow(
-          "HashService not initialized",
-        );
-      });
-      it("should return instance after initialization", () => {
-        HashService.init(TEST_SECRET);
-        expect(HashService.instance).toBeInstanceOf(HashService);
-      });
-    });
-    describe("init", () => {
-      it("should initialize with secret", () => {
-        HashService.init(TEST_SECRET);
-        expect(HashService.instance).toBeDefined();
-      });
-      it("should initialize without secret", () => {
-        HashService.init();
-        expect(HashService.instance).toBeDefined();
-      });
-    });
-    describe("hash (static)", () => {
-      it("should create a hash using static method", async () => {
-        HashService.init(TEST_SECRET);
-        const value = "password";
-        const result = await HashService.hash(value);
-        expect(result).toBeDefined();
-        expect(result).toContain("$argon2");
-      });
-      it("should create a hash with custom secret using static method", async () => {
-        HashService.init(TEST_SECRET);
-        const value = "password";
-        const secret = TEST_SECRET_ALT;
-        const result = await HashService.hash(value, secret);
-        expect(result).toBeDefined();
-        expect(result).toContain("$argon2");
-      });
-    });
-    describe("verify (static)", () => {
-      it("should verify using static method", async () => {
-        HashService.init(TEST_SECRET);
-        const value = "password";
-        const hashed = await HashService.hash(value);
-        const result = await HashService.verify(hashed, value);
-        expect(result).toBe(true);
-      });
-      it("should verify with custom secret using static method", async () => {
-        HashService.init(TEST_SECRET);
-        const value = "password";
-        const secret = TEST_SECRET_ALT;
-        const hashed = await HashService.hash(value, secret);
-        const result = await HashService.verify(hashed, value, secret);
-        expect(result).toBe(true);
-      });
-    });
-    describe("hashSync (static)", () => {
-      it("should create a hash synchronously using static method", () => {
-        HashService.init(TEST_SECRET);
-        const value = "password";
-        const result = HashService.hashSync(value);
-        expect(result).toBeDefined();
-        expect(result).toContain("$argon2");
-      });
-      it("should create a hash synchronously with custom secret using static method", () => {
-        HashService.init(TEST_SECRET);
-        const value = "password";
-        const secret = TEST_SECRET_ALT;
-        const result = HashService.hashSync(value, secret);
-        expect(result).toBeDefined();
-        expect(result).toContain("$argon2");
-      });
-    });
-    describe("verifySync (static)", () => {
-      it("should verify synchronously using static method", () => {
-        HashService.init(TEST_SECRET);
-        const value = "password";
-        const hashed = HashService.hashSync(value);
-        const result = HashService.verifySync(hashed, value);
-        expect(result).toBe(true);
-      });
-      it("should verify synchronously with custom secret using static method", () => {
-        HashService.init(TEST_SECRET);
-        const value = "password";
-        const secret = TEST_SECRET_ALT;
-        const hashed = HashService.hashSync(value, secret);
-        const result = HashService.verifySync(hashed, value, secret);
-        expect(result).toBe(true);
-      });
-      it("should return false for incorrect password synchronously", () => {
-        HashService.init(TEST_SECRET);
-        const value = "password";
-        const hashed = HashService.hashSync(value);
-        const result = HashService.verifySync(hashed, "wrongpassword");
-        expect(result).toBe(false);
-      });
-    });
+  beforeEach(() => {
+    (HashService as unknown as { _instance: undefined })._instance = undefined;
   });
-  describe("constructor", () => {
-    it("should create instance with secret", () => {
-      const service = new HashService(TEST_SECRET);
-      expect(service).toBeDefined();
-    });
-    it("should create instance without secret", () => {
-      const service = new HashService();
-      expect(service).toBeDefined();
-    });
+
+  it("requires init before accessing the static singleton and delegates static async/sync operations", async () => {
+    expect(() => HashService.instance).toThrow("HashService not initialized");
+
+    HashService.init();
+    const unkeyedHash = HashService.hashSync("password");
+    expect(HashService.verifySync(unkeyedHash, "password")).toBe(true);
+    expect(HashService.verifySync(unkeyedHash, "wrongpassword")).toBe(false);
+
+    HashService.init(TEST_SECRET);
+    expect(HashService.instance).toBeInstanceOf(HashService);
+
+    const asyncHash = await HashService.hash("password");
+    expect(asyncHash).toContain("$argon2");
+    expect(await HashService.verify(asyncHash, "password")).toBe(true);
+    expect(
+      await HashService.verify(asyncHash, "password", TEST_SECRET_ALT),
+    ).toBe(false);
+
+    const altAsyncHash = await HashService.hash("password", TEST_SECRET_ALT);
+    expect(
+      await HashService.verify(altAsyncHash, "password", TEST_SECRET_ALT),
+    ).toBe(true);
+
+    const altSyncHash = HashService.hashSync("password", TEST_SECRET_ALT);
+    expect(
+      HashService.verifySync(altSyncHash, "password", TEST_SECRET_ALT),
+    ).toBe(true);
+    expect(HashService.verifySync(altSyncHash, "password")).toBe(false);
+  });
+
+  it("hashes and verifies instance values with default, overridden, and unkeyed secrets", async () => {
+    const unkeyed = new HashService();
+    const unkeyedHash = await unkeyed.hash("password");
+    expect(await unkeyed.verify(unkeyedHash, "password")).toBe(true);
+
+    const service = new HashService(TEST_SECRET);
+    const defaultHash = await service.hash("password");
+    expect(await service.verify(defaultHash, "password")).toBe(true);
+    expect(await service.verify(defaultHash, "wrongpassword")).toBe(false);
+    expect(await service.verify(defaultHash, "password", TEST_SECRET_ALT)).toBe(
+      false,
+    );
+
+    // eslint-disable-next-line @typescript-eslint/no-deprecated
+    const deprecatedHash = await service.create("password", TEST_SECRET_ALT);
+    expect(
+      await service.verify(deprecatedHash, "password", TEST_SECRET_ALT),
+    ).toBe(true);
+    expect(await service.verify(deprecatedHash, "password")).toBe(false);
   });
 });
