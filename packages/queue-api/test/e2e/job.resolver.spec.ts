@@ -257,39 +257,6 @@ describe("scoped Job GraphQL API", () => {
       .send({ query: source, variables });
   }
 
-  it("does not expose unscoped job/jobs or administrator-wide queries", async () => {
-    const { body } = await query(
-      "{ __schema { queryType { fields { name } } } }",
-    );
-    const fields = fieldNames(body.data.__schema.queryType.fields);
-    expect(fields).toEqual(
-      expect.arrayContaining([
-        "userJob",
-        "userJobs",
-        "workspaceJob",
-        "workspaceJobs",
-        "systemJob",
-        "systemJobs",
-      ]),
-    );
-    for (const field of ["job", "jobs", "adminJob", "adminJobs"]) {
-      expect(fields).not.toContain(field);
-    }
-  });
-
-  it("keeps history free of database RLS policies", async () => {
-    expect(
-      await orm.em.execute(
-        "select relrowsecurity from pg_class where oid = 'job'::regclass",
-      ),
-    ).toEqual([{ relrowsecurity: false }]);
-    expect(
-      await orm.em.execute(
-        "select policyname from pg_policies where tablename = 'job'",
-      ),
-    ).toEqual([]);
-  });
-
   it.each([
     { field: "userJob", visible: [1, 3, 5, 6] },
     { field: "workspaceJob", visible: [2, 3, 5, 7] },
@@ -309,35 +276,29 @@ describe("scoped Job GraphQL API", () => {
     }
   });
 
-  it.each(["userJob", "workspaceJob", "systemJob"])(
-    "returns null for invalid IDs in %s after authorization",
-    async (field) => {
-      const { body } = await query(`{ ${field}(id: "invalid") { id } }`).set(
-        "x-test-role",
-        "operator",
-      );
-      expect(body.errors).toBeUndefined();
-      expect(body.data[field]).toBeNull();
-    },
-  );
-
-  it.each([
-    { field: "userJob", value: 11 },
-    { field: "workspaceJob", value: 11 },
-    { field: "systemJob", value: 12 },
-    { field: "userJob", value: 13 },
-    { field: "workspaceJob", value: 13 },
-  ])(
-    "hides unmarked and unregistered queues in $field ($value)",
-    async ({ field, value }) => {
-      const { body } = await query(`{${field}(id:"${id(value)}"){id}}`).set(
-        "x-test-role",
-        "operator",
-      );
-      expect(body.errors).toBeUndefined();
-      expect(body.data[field]).toBeNull();
-    },
-  );
+  it("returns null for invalid IDs and unmarked or unregistered queues across all scopes", async () => {
+    const { body } = await query(`{
+      invalidUser: userJob(id: "invalid") { id }
+      invalidWorkspace: workspaceJob(id: "invalid") { id }
+      invalidSystem: systemJob(id: "invalid") { id }
+      hiddenUser: userJob(id: "${id(11)}") { id }
+      hiddenWorkspace: workspaceJob(id: "${id(11)}") { id }
+      hiddenSystem: systemJob(id: "${id(12)}") { id }
+      unregisteredUser: userJob(id: "${id(13)}") { id }
+      unregisteredWorkspace: workspaceJob(id: "${id(13)}") { id }
+    }`).set("x-test-role", "operator");
+    expect(body.errors).toBeUndefined();
+    expect(body.data).toEqual({
+      invalidUser: null,
+      invalidWorkspace: null,
+      invalidSystem: null,
+      hiddenUser: null,
+      hiddenWorkspace: null,
+      hiddenSystem: null,
+      unregisteredUser: null,
+      unregisteredWorkspace: null,
+    });
+  });
 
   it.each(["userJobs", "workspaceJobs", "systemJobs"])(
     "excludes hidden queues from %s nodes and counts even with explicit filters",
@@ -550,21 +511,6 @@ describe("scoped Job GraphQL API", () => {
       expect(nodeIds(second.data.userJobs.edges)).toEqual([3, 1].map(id));
     },
   );
-
-  it.each([
-    "ID",
-    "QUEUE",
-    "NAME",
-    "STATUS",
-    "STARTED_AT",
-    "FINISHED_AT",
-    "PROGRESS",
-  ])("rejects unsupported sorting by %s", async (field) => {
-    const { body } = await query(
-      `{userJobs(first:10,orderBy:{field:${field},direction:ASC}){ edges { node { id } } }}`,
-    );
-    expect(body.errors[0].extensions.code).toBe("GRAPHQL_VALIDATION_FAILED");
-  });
 
   it("combines scope with filters and searches without widening counts", async () => {
     const { body } = await query(

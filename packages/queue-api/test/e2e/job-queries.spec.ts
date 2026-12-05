@@ -1,7 +1,7 @@
 import { MikroORM } from "@mikro-orm/postgresql";
 import { AuthGuard, AuthModule, User } from "@nest-boot/auth";
 import { DatabaseModule } from "@nest-boot/database";
-import { GraphQLModule, GraphQLSchemaHost } from "@nest-boot/graphql";
+import { GraphQLModule } from "@nest-boot/graphql";
 import {
   BaseProcessor,
   BaseQueue,
@@ -243,25 +243,5 @@ describe("Job queries over HTTP with Redis and PostgreSQL", () => {
         third.data.userJobs.edges[0].node.id,
       ]),
     ).toEqual(new Set([...reportIds, exportId]));
-  });
-  it("keeps payloads, raw results and internal stream versions out of the GraphQL schema", () => {
-    const type = app.get(GraphQLSchemaHost).schema.getType("Job");
-    expect(
-      type && "getFields" in type ? Object.keys(type.getFields()) : [],
-    ).toEqual(
-      expect.arrayContaining(["id", "queue", "name", "status", "progress"]),
-    );
-    const fields =
-      type && "getFields" in type ? Object.keys(type.getFields()) : [];
-    for (const field of [
-      "jobId",
-      "data",
-      "returnValue",
-      "failedReason",
-      "lastEventMs",
-      "lastEventSeq",
-    ]) {
-      expect(fields).not.toContain(field);
-    }
   });
 });

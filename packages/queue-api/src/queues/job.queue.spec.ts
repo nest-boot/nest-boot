@@ -21,6 +21,16 @@ vi.mock("bullmq", async (original) => {
   };
 });
 
+let queue: JobQueue;
+
+beforeAll(() => {
+  queue = new JobQueue();
+});
+
+afterAll(async () => {
+  await queue.close();
+});
+
 it.each([
   { status: 123 },
   { status: "invalid" },
@@ -32,54 +42,44 @@ it.each([
   { failedReason: 123 },
   { data: [] },
 ])("rejects invalid history fields before enqueueing: %j", async (fields) => {
-  const queue = new JobQueue();
-  try {
-    await expect(
-      queue.validateJobData("sync", {
-        eventId: "1000-1",
-        data: { queue: "email", jobId: "1", ...fields },
-      }),
-    ).rejects.toBeInstanceOf(z.ZodError);
-  } finally {
-    await queue.close();
-  }
+  await expect(
+    queue.validateJobData("sync", {
+      eventId: "1000-1",
+      data: { queue: "email", jobId: "1", ...fields },
+    }),
+  ).rejects.toBeInstanceOf(z.ZodError);
 });
 
 it("validates complete and partial snapshots with inferred field types", async () => {
-  const queue = new JobQueue();
-  try {
-    await queue.validateJobData("sync", {
-      eventId: "1000-1",
-      data: {
-        queue: "email",
-        jobId: "1",
-        status: JobStatus.COMPLETED,
-        returnValue: { sent: true },
-        finishedAt: 1000,
-      },
-    });
-    await queue.validateJobData("sync", {
-      eventId: "1000-2",
-      data: {
-        queue: "email",
-        jobId: "1",
-        name: "send",
-        data: { userId: "alice" },
-        status: JobStatus.ACTIVE,
-        progress: { done: 1 },
-        createdAt: 1000,
-        startedAt: null,
-        finishedAt: null,
-        failedReason: null,
-      },
-    });
-    type Snapshot = Job<JobQueue, "sync">["data"]["data"];
-    expectTypeOf<Snapshot["status"]>().toEqualTypeOf<JobStatus | undefined>();
-    expectTypeOf<Snapshot["createdAt"]>().toEqualTypeOf<number | undefined>();
-    expectTypeOf<Snapshot["finishedAt"]>().toEqualTypeOf<
-      number | null | undefined
-    >();
-  } finally {
-    await queue.close();
-  }
+  await queue.validateJobData("sync", {
+    eventId: "1000-1",
+    data: {
+      queue: "email",
+      jobId: "1",
+      status: JobStatus.COMPLETED,
+      returnValue: { sent: true },
+      finishedAt: 1000,
+    },
+  });
+  await queue.validateJobData("sync", {
+    eventId: "1000-2",
+    data: {
+      queue: "email",
+      jobId: "1",
+      name: "send",
+      data: { userId: "alice" },
+      status: JobStatus.ACTIVE,
+      progress: { done: 1 },
+      createdAt: 1000,
+      startedAt: null,
+      finishedAt: null,
+      failedReason: null,
+    },
+  });
+  type Snapshot = Job<JobQueue, "sync">["data"]["data"];
+  expectTypeOf<Snapshot["status"]>().toEqualTypeOf<JobStatus | undefined>();
+  expectTypeOf<Snapshot["createdAt"]>().toEqualTypeOf<number | undefined>();
+  expectTypeOf<Snapshot["finishedAt"]>().toEqualTypeOf<
+    number | null | undefined
+  >();
 });
