@@ -1,9 +1,12 @@
-import type { DynamicModule } from "@nestjs/common";
-import { MODULE_METADATA } from "@nestjs/common/constants";
+import { HealthCheckRegistry } from "@nest-boot/health-check";
+import { Test } from "@nestjs/testing";
+import { Redis } from "ioredis";
 
 const { mockRedis, mockRedisInstance } = vi.hoisted(() => {
   const mockRedisInstance = {
-    quit: vi.fn(),
+    ping: vi.fn(() => Promise.resolve("PONG")),
+    quit: vi.fn(() => Promise.resolve("OK")),
+    status: "ready",
   };
   const mockRedis = vi.fn(function Redis() {
     return mockRedisInstance;
@@ -17,89 +20,94 @@ vi.mock("ioredis", () => ({
   default: mockRedis,
   Redis: mockRedis,
 }));
-vi.mock("./utils/load-config-from-env.util.js", () => ({
-  loadConfigFromEnv: vi.fn(() => ({
-    host: "redis.local",
-  })),
-}));
 
+import { RedisHealthIndicator } from "./redis.health-indicator.js";
 import { RedisModule } from "./redis.module.js";
-import { MODULE_OPTIONS_TOKEN } from "./redis.module-definition.js";
-import { RedisCoreModule } from "./redis-core.module.js";
-import { loadConfigFromEnv } from "./utils/load-config-from-env.util.js";
-
-interface RedisProvider {
-  provide: unknown;
-  useFactory: (options: unknown) => unknown;
-}
 
 describe("RedisModule", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.unstubAllEnvs();
   });
 
-  it("should register synchronous and asynchronous options", () => {
-    const options = {
-      host: "custom.redis",
-    };
-    const defaultModule = RedisModule.forRoot({});
-    const dynamicModule = RedisModule.forRoot(options);
-    const useFactory = () => options;
-    const asyncModule = RedisModule.forRootAsync({
-      useFactory,
-    });
-    const syncHost = dynamicModule.imports?.[0] as DynamicModule;
-    const asyncHost = asyncModule.imports?.[0] as DynamicModule;
-
-    expect(defaultModule.module).toBe(RedisModule);
-    expect(dynamicModule.module).toBe(RedisModule);
-    expect(syncHost.providers).toEqual(
-      expect.arrayContaining([
-        {
-          provide: MODULE_OPTIONS_TOKEN,
-          useValue: options,
-        },
-      ]),
-    );
-    expect(asyncHost.providers).toEqual(
-      expect.arrayContaining([
-        {
-          inject: [],
-          provide: MODULE_OPTIONS_TOKEN,
-          useFactory,
-        },
-      ]),
-    );
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
-  it("should create Redis clients from env config merged with options", () => {
-    const providers = Reflect.getMetadata(
-      MODULE_METADATA.PROVIDERS,
-      RedisCoreModule,
-    ) as RedisProvider[];
-    const redisProvider = providers.find(
-      (provider) => provider.provide === mockRedis,
-    );
+  it("provides a Redis client, merges REDIS_URL with options, registers health indicator by default, and quits on shutdown", async () => {
+    vi.stubEnv("REDIS_URL", "redis://redis.local:6380/2");
 
-    expect(redisProvider).toBeDefined();
-    expect(
-      redisProvider?.useFactory({
-        db: 1,
-        healthCheck: false,
+    const moduleRef = await Test.createTestingModule({
+      imports: [RedisModule],
+    }).compile();
+    await moduleRef.init();
+
+    expect(moduleRef.get(Redis)).toBe(mockRedisInstance);
+    expect(mockRedis).toHaveBeenCalledWith(
+      expect.objectContaining({
+        db: 2,
+        host: "redis.local",
+        port: 6380,
       }),
-    ).toBe(mockRedisInstance);
-    expect(loadConfigFromEnv).toHaveBeenCalledTimes(1);
+    );
+    expect(moduleRef.get(RedisHealthIndicator)).toBeInstanceOf(
+      RedisHealthIndicator,
+    );
+    expect(moduleRef.get(HealthCheckRegistry).healthIndicators).toHaveLength(1);
+
+    await moduleRef.close();
+    expect(mockRedisInstance.quit).toHaveBeenCalledTimes(1);
+  });
+
+  it("merges synchronous forRoot options, strips healthCheck, and disables health indicator when healthCheck is false", async () => {
+    vi.stubEnv("REDIS_URL", "redis://redis.local:6379/0");
+
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        RedisModule.forRoot({
+          db: 1,
+          healthCheck: false,
+        }),
+      ],
+    }).compile();
+    await moduleRef.init();
+
+    expect(moduleRef.get(Redis)).toBe(mockRedisInstance);
     expect(mockRedis).toHaveBeenCalledWith({
       db: 1,
       host: "redis.local",
+      password: "",
+      port: 6379,
+      username: "",
     });
+    expect(moduleRef.get(RedisHealthIndicator)).toBeNull();
+    expect(() =>
+      moduleRef.get(HealthCheckRegistry, { strict: false }),
+    ).toThrow();
+
+    await moduleRef.close();
   });
 
-  it("should close Redis on application shutdown", async () => {
-    const module = new RedisCoreModule(mockRedisInstance as never);
+  it("supports asynchronous forRootAsync registration", async () => {
+    vi.stubEnv("REDIS_URL", "");
 
-    await module.onApplicationShutdown();
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        RedisModule.forRootAsync({
+          useFactory: async () => {
+            await Promise.resolve();
+            return { host: "async.redis", port: 6381 };
+          },
+        }),
+      ],
+    }).compile();
 
-    expect(mockRedisInstance.quit).toHaveBeenCalledTimes(1);
+    expect(moduleRef.get(Redis)).toBe(mockRedisInstance);
+    expect(mockRedis).toHaveBeenCalledWith({
+      host: "async.redis",
+      port: 6381,
+    });
+
+    await moduleRef.close();
   });
 });
