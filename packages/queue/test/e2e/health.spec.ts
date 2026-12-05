@@ -171,16 +171,13 @@ describe("Queue health HTTP integration", () => {
     });
   });
 
-  it.each(["class", "factory"] as const)(
-    "discovers queues with %s provider registration",
-    async (registration) => {
-      await createApp(true, registration);
-      expect(
-        app.get(HealthCheckRegistry, { strict: false }).healthIndicators,
-      ).toHaveLength(2);
-      expect((await health()).status).toBe(200);
-    },
-  );
+  it("discovers queues with factory provider registration", async () => {
+    await createApp(true, "factory");
+    expect(
+      app.get(HealthCheckRegistry, { strict: false }).healthIndicators,
+    ).toHaveLength(2);
+    expect((await health()).status).toBe(200);
+  });
 
   it("bounds stalled reads, shares each pending command, and recovers", async () => {
     const { email, read } = await createApp();

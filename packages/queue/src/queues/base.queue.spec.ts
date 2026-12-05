@@ -1,7 +1,22 @@
+import {
+  Inject,
+  Injectable,
+  type ModuleMetadata,
+  Optional,
+} from "@nestjs/common";
+import { ModuleRef } from "@nestjs/core";
+import { Test } from "@nestjs/testing";
 import type { Job as BullmqJob } from "bullmq";
 import { z } from "zod";
 
-import { BaseQueue, type Job, type JobSchemas, Queue } from "../index.js";
+import {
+  BaseQueue,
+  type Job,
+  type JobSchemas,
+  Queue,
+  QueueManager,
+  QueueModule,
+} from "../index.js";
 
 const { nativeAdd, nativeBulk, nativeScheduler } = vi.hoisted(() => ({
   nativeAdd: vi.fn((name: string, data: unknown) =>
@@ -298,4 +313,147 @@ it("rejects conflicting method names at compile time and when schemas are initia
   } finally {
     await queue.close();
   }
+});
+
+describe("Nest DI registration", () => {
+  /**
+   * Creates a quiet testing module for queue DI unit tests.
+   * @param metadata - Module metadata under test.
+   * @returns Configured testing module builder.
+   */
+  function createTestingModule(metadata: ModuleMetadata) {
+    return Test.createTestingModule(metadata).setLogger({
+      log: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
+    });
+  }
+
+  it("uses a static declaration and constructor settings, and reuses the injected queue", async () => {
+    @Queue("email")
+    class EmailQueue extends BaseQueue {
+      constructor() {
+        super({
+          connection: { host: "redis" },
+          defaultJobOptions: { attempts: 3 },
+        });
+      }
+    }
+    @Injectable()
+    class Sender {
+      constructor(readonly emailQueue: EmailQueue) {}
+    }
+    const app = await createTestingModule({
+      imports: [QueueModule],
+      providers: [
+        EmailQueue,
+        Sender,
+        { provide: "alias", useExisting: EmailQueue },
+      ],
+    }).compile();
+    const close = vi.spyOn(app.get(EmailQueue), "close");
+    try {
+      await app.init();
+      const queue = app.get(EmailQueue);
+      expect(app.get(Sender).emailQueue).toBe(queue);
+      expect(queue.name).toBe("email");
+      expect(queue.opts).toMatchObject({
+        connection: { host: "redis" },
+        defaultJobOptions: { attempts: 3 },
+      });
+    } finally {
+      await app.close();
+    }
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it("discovers singleton queues once and passes the validated list to event synchronization", async () => {
+    @Queue("public")
+    class PublicQueue extends BaseQueue {}
+    @Queue("internal")
+    class InternalQueue extends BaseQueue {}
+    const app = await createTestingModule({
+      imports: [QueueModule],
+      providers: [
+        {
+          provide: PublicQueue,
+          inject: [ModuleRef],
+          useFactory: async (ref: ModuleRef) => await ref.create(PublicQueue),
+        },
+        { provide: "alias", useExisting: PublicQueue },
+        InternalQueue,
+      ],
+    }).compile();
+    try {
+      await app.init();
+      const queues = app.get(QueueManager).getQueues();
+      expect(queues).toHaveLength(2);
+      expect(queues).toEqual(
+        expect.arrayContaining([app.get(PublicQueue), app.get(InternalQueue)]),
+      );
+      expect(queues.every((queue) => queue.queueEvents)).toBe(true);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("preserves normal inherited DI and optional business dependencies", async () => {
+    @Injectable()
+    class Settings {
+      attempts = 7;
+    }
+    @Queue("custom")
+    class Custom extends BaseQueue {
+      constructor(
+        readonly settings: Settings,
+        @Optional()
+        @Inject("missing")
+        readonly missing?: string,
+      ) {
+        super({ defaultJobOptions: { attempts: settings.attempts } });
+      }
+    }
+    @Queue("inherited")
+    class Inherited extends Custom {
+      constructor(
+        settings: Settings,
+        @Optional()
+        @Inject("missing")
+        missing?: string,
+      ) {
+        super(settings, missing);
+      }
+    }
+    const app = await createTestingModule({
+      imports: [QueueModule],
+      providers: [Settings, Custom, Inherited],
+    }).compile();
+    try {
+      await app.init();
+      expect(app.get(Inherited).settings).toBe(app.get(Settings));
+      expect(app.get(Inherited).missing).toBeUndefined();
+      expect(app.get(Inherited).opts.defaultJobOptions).toEqual({
+        attempts: 7,
+      });
+      expect(app.get(Inherited).name).toBe("inherited");
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("rejects conflicting queue declarations", async () => {
+    @Queue("duplicate")
+    class First extends BaseQueue {}
+    @Queue("duplicate")
+    class Second extends BaseQueue {}
+    const app = await createTestingModule({
+      imports: [QueueModule],
+      providers: [First, Second],
+    }).compile();
+    try {
+      await expect(app.init()).rejects.toThrow("multiple providers");
+    } finally {
+      await app.close().catch(() => undefined);
+    }
+  });
 });

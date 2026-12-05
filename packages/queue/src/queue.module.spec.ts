@@ -6,10 +6,10 @@ import { ConfigModule } from "@nest-boot/config";
 import { Module } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 
-import { Queue } from "../../src/decorators/queue.decorator.js";
-import { QueueManager } from "../../src/queue.manager.js";
-import { QueueModule } from "../../src/queue.module.js";
-import { BaseQueue } from "../../src/queues/base.queue.js";
+import { Queue } from "./decorators/queue.decorator.js";
+import { QueueManager } from "./queue.manager.js";
+import { QueueModule } from "./queue.module.js";
+import { BaseQueue } from "./queues/base.queue.js";
 
 vi.mock("bullmq", async (original) => {
   const actual = await original<typeof import("bullmq")>();
@@ -56,8 +56,8 @@ it("awaits asynchronous ConfigModule loading before constructing queues and merg
     envFile,
     "REDIS_URL=redis://env-host:6385/4\nQUEUE_PREFIX=env-prefix\n",
   );
-  delete process.env.REDIS_URL;
-  delete process.env.QUEUE_PREFIX;
+  vi.stubEnv("REDIS_URL", undefined);
+  vi.stubEnv("QUEUE_PREFIX", undefined);
 
   @Queue("alpha")
   class AlphaQueue extends BaseQueue {}

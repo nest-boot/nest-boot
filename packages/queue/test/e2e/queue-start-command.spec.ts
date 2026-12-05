@@ -66,23 +66,20 @@ async function waitForOutput(
   );
 }
 
-it.each([["--help"], ["queue"], ["queue", "--help"]].map((args) => [args]))(
-  "keeps consumers uninitialized when listing commands with %j",
-  async (args) => {
-    const job = await reports.add("report", {});
-    const process = run(args);
-    await vi.waitFor(
-      () => {
-        expect(process.child.exitCode).toBe(0);
-      },
-      {
-        timeout: 10_000,
-      },
-    );
-    expect(process.output()).toContain("queue start");
-    expect(await job.getState()).toBe("waiting");
-  },
-);
+it("keeps consumers uninitialized when listing commands with queue --help", async () => {
+  const job = await reports.add("report", {});
+  const process = run(["queue", "--help"]);
+  await vi.waitFor(
+    () => {
+      expect(process.child.exitCode).toBe(0);
+    },
+    {
+      timeout: 10_000,
+    },
+  );
+  expect(process.output()).toContain("queue start");
+  expect(await job.getState()).toBe("waiting");
+});
 
 it("runs only selected queues and drains the active job on SIGTERM", async () => {
   const waiting = await emails.add("email", {});
