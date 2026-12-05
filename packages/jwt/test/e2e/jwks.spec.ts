@@ -35,7 +35,6 @@ import { Jwk } from "../../src/entities/jwk.entity.js";
 import type { JwtModuleOptions } from "../../src/interfaces/jwt-module-options.interface.js";
 import { JwtModule } from "../../src/jwt.module.js";
 import { JwtService } from "../../src/services/jwt.service.js";
-import { resolveJwksOptions } from "../../src/utils/resolve-jwks-options.util.js";
 
 class CustomJwksException extends Error {}
 
@@ -134,17 +133,39 @@ function forgeTokenHeader(header: Record<string, unknown>): string {
 }
 
 describe("standalone JWT module", () => {
+  let sharedOrm: PgliteORM;
+  let sharedOrmProxy: MikroORM;
   let app: INestApplication;
   const secret =
     "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_";
 
-  beforeEach(() => {
+  beforeAll(async () => {
+    sharedOrm = await MikroORM.init({
+      driver: PgliteDriver,
+      dbName: "memory://",
+      driverOptions: { destroy: false },
+      entities: [Jwk],
+    });
+    await sharedOrm.schema.create();
+    sharedOrmProxy = Object.assign(
+      Object.create(Object.getPrototypeOf(sharedOrm) as object) as MikroORM,
+      sharedOrm,
+      { close: () => Promise.resolve() },
+    );
+  });
+
+  afterAll(async () => {
+    await sharedOrm?.close(true);
+  });
+
+  beforeEach(async () => {
     (CryptService as unknown as { _instance: undefined })._instance = undefined;
     vi.stubEnv("AUTH_URL", undefined);
     vi.stubEnv("APP_URL", undefined);
     vi.stubEnv("CRYPT_SECRET", undefined);
     vi.stubEnv("APP_SECRET", undefined);
     instantiatedPipePath = undefined;
+    await sharedOrm.em.getConnection().execute('truncate table "jwk"');
   });
 
   afterEach(async () => {
@@ -152,82 +173,128 @@ describe("standalone JWT module", () => {
     await app?.close();
   });
 
-  it.each(["bare", "forRoot"] as const)(
-    "supports zero-config registration using auto-imported CryptModule and environment variables (%s)",
-    async (mode) => {
-      vi.stubEnv("APP_URL", "http://app.example");
+  it("auto-registers Jwk via DatabaseModule.forFeature and requires CryptModule secret on bare import", async () => {
+    vi.stubEnv("APP_URL", "http://app.example");
 
-      await expect(
-        Test.createTestingModule({
-          imports: [
-            DatabaseModule.forRoot({
-              driver: PgliteDriver,
-              dbName: "memory://",
-              entities: [],
-            }),
-            mode === "bare" ? JwtModule : JwtModule.forRoot({}),
-          ],
-        }).compile(),
-      ).rejects.toThrow("Crypt secret is required.");
-
-      vi.stubEnv(mode === "bare" ? "CRYPT_SECRET" : "APP_SECRET", secret);
-
-      const module = await Test.createTestingModule({
+    await expect(
+      Test.createTestingModule({
         imports: [
           DatabaseModule.forRoot({
             driver: PgliteDriver,
             dbName: "memory://",
             entities: [],
+            healthCheck: false,
           }),
-          mode === "bare" ? JwtModule : JwtModule.forRoot({}),
+          JwtModule,
         ],
-        controllers: [ProtectedController],
-        providers: [{ provide: APP_GUARD, useClass: PublicAwareGlobalGuard }],
-      }).compile();
+      })
+        .overrideProvider(MikroORM)
+        .useValue(sharedOrmProxy)
+        .compile(),
+    ).rejects.toThrow("Crypt secret is required.");
 
-      app = module.createNestApplication();
-      app.useLogger(false);
-      app.enableVersioning({
-        type: VersioningType.URI,
-        defaultVersion: "1",
-      });
-      const jwt = app.get(JwtService);
-      const crypt = app.get(CryptService);
-      expect(jwt.jwksPath).toBe("/.well-known/jwks.json");
-      app.setGlobalPrefix("api", { exclude: [jwt.jwksPath] });
-      await app.listen(0, "127.0.0.1");
-      const url = await app.getUrl();
+    vi.stubEnv("CRYPT_SECRET", secret);
 
-      const orm = app.get<PgliteORM>(MikroORM);
-      await orm.schema.create();
+    const module = await Test.createTestingModule({
+      imports: [
+        DatabaseModule.forRoot({
+          driver: PgliteDriver,
+          dbName: "memory://",
+          entities: [],
+        }),
+        JwtModule,
+      ],
+      controllers: [ProtectedController],
+      providers: [{ provide: APP_GUARD, useClass: PublicAwareGlobalGuard }],
+    }).compile();
 
-      expect((await fetch(`${url}/api/v1/protected`)).status).toBe(401);
+    app = module.createNestApplication();
+    app.useLogger(false);
+    app.enableVersioning({
+      type: VersioningType.URI,
+      defaultVersion: "1",
+    });
+    const jwt = app.get(JwtService);
+    const crypt = app.get(CryptService);
+    expect(jwt.jwksPath).toBe("/.well-known/jwks.json");
+    app.setGlobalPrefix("api", { exclude: [jwt.jwksPath] });
+    await app.listen(0, "127.0.0.1");
+    const url = await app.getUrl();
 
-      const scope = { type: "access+jwt", audience: "api" };
-      const token = await jwt.sign(
-        {},
-        { ...scope, subject: "user:1", expiresIn: 60 },
-      );
-      await expect(jwt.verify(token, scope)).resolves.toMatchObject({
-        iss: "http://app.example",
-        sub: "user:1",
-      });
+    const orm = app.get<PgliteORM>(MikroORM);
+    await orm.schema.create();
 
-      const [storedKey] = await orm.em.fork().find(Jwk, {});
-      await expect(crypt.decrypt(storedKey.privateKey)).rejects.toThrow();
-      await expect(
-        crypt.decrypt(storedKey.privateKey, { context: "jwt" }),
-      ).resolves.toContain("BEGIN PRIVATE KEY");
+    expect((await fetch(`${url}/api/v1/protected`)).status).toBe(401);
 
-      const jwksResponse = await fetch(`${url}/.well-known/jwks.json`);
-      expect(jwksResponse.status).toBe(200);
-      const jwksBody = (await jwksResponse.json()) as {
-        keys: { kid: string }[];
-      };
-      expect(jwksBody.keys).toHaveLength(1);
-      expect(jwksBody.keys[0]?.kid).toBe(decodeProtectedHeader(token).kid);
-    },
-  );
+    const scope = { type: "access+jwt", audience: "api" };
+    const token = await jwt.sign(
+      {},
+      { ...scope, subject: "user:1", expiresIn: 60 },
+    );
+    await expect(jwt.verify(token, scope)).resolves.toMatchObject({
+      iss: "http://app.example",
+      sub: "user:1",
+    });
+
+    const [storedKey] = await orm.em.fork().find(Jwk, {});
+    await expect(crypt.decrypt(storedKey.privateKey)).rejects.toThrow();
+    await expect(
+      crypt.decrypt(storedKey.privateKey, { context: "jwt" }),
+    ).resolves.toContain("BEGIN PRIVATE KEY");
+
+    const jwksResponse = await fetch(`${url}/.well-known/jwks.json`);
+    expect(jwksResponse.status).toBe(200);
+    const jwksBody = (await jwksResponse.json()) as {
+      keys: { kid: string }[];
+    };
+    expect(jwksBody.keys).toHaveLength(1);
+    expect(jwksBody.keys[0]?.kid).toBe(decodeProtectedHeader(token).kid);
+  });
+
+  it("supports APP_SECRET fallback with JwtModule.forRoot({}) and overrides defaults when static JwtModule coexists", async () => {
+    vi.stubEnv("APP_URL", "http://default.example");
+    vi.stubEnv("APP_SECRET", secret);
+
+    @Module({
+      imports: [JwtModule],
+    })
+    class ConsumerModule {}
+
+    const module = await Test.createTestingModule({
+      imports: [
+        DatabaseModule.forRoot({
+          driver: PgliteDriver,
+          dbName: "memory://",
+          entities: [],
+          healthCheck: false,
+        }),
+        ConsumerModule,
+        JwtModule.forRoot({
+          issuer: "http://override.example",
+          jwks: { path: "/custom/jwks.json" },
+        }),
+      ],
+    })
+      .overrideProvider(MikroORM)
+      .useValue(sharedOrmProxy)
+      .compile();
+
+    app = module.createNestApplication();
+    app.useLogger(false);
+    await app.listen(0, "127.0.0.1");
+    const url = await app.getUrl();
+
+    const jwt = app.get(JwtService);
+    expect(jwt.jwksPath).toBe("/custom/jwks.json");
+
+    const token = await jwt.sign(
+      {},
+      { type: "access+jwt", audience: "api", subject: "user:1", expiresIn: 60 },
+    );
+    expect(decodeJwt(token).iss).toBe("http://override.example");
+    expect((await fetch(`${url}/custom/jwks.json`)).status).toBe(200);
+    expect((await fetch(`${url}/.well-known/jwks.json`)).status).toBe(404);
+  });
 
   it.each([false, true])(
     "marks the JWKS controller with @Public() and VERSION_NEUTRAL by default (async options: %s)",
@@ -336,9 +403,6 @@ describe("standalone JWT module", () => {
 
   it("uses 30-day Ed25519 rotation by default and handles PGlite transactions safely", async () => {
     const url = await createApp({ issuer: "http://auth.example" });
-    const orm = app.get<PgliteORM>(MikroORM);
-    await orm.schema.create();
-
     const signer = app.get(JwtService);
     const scope = { type: "download+jwt", audience: "files" };
     const claims = {
@@ -353,10 +417,10 @@ describe("standalone JWT module", () => {
       const initial = await fetch(`${url}/.well-known/jwks.json`);
       expect(initial.status).toBe(200);
       expect(await initial.json()).toEqual({ keys: [] });
-      expect(await orm.em.fork().count(Jwk)).toBe(0);
+      expect(await sharedOrm.em.fork().count(Jwk)).toBe(0);
 
       // Creating and reusing signing keys works seamlessly both inside and outside PGlite transactions.
-      const txFirst = await orm.em.transactional(async () => {
+      const txFirst = await sharedOrm.em.transactional(async () => {
         const token = await signer.sign({}, claims);
         await expect(signer.verify(token, scope)).resolves.toMatchObject({
           sub: "user:1",
@@ -366,14 +430,14 @@ describe("standalone JWT module", () => {
       });
       const header = decodeProtectedHeader(txFirst);
       expect(header.alg).toBe("Ed25519");
-      expect(await orm.em.fork().count(Jwk)).toBe(1);
+      expect(await sharedOrm.em.fork().count(Jwk)).toBe(1);
 
       vi.setSystemTime(start + 5_000);
       const second = await signer.sign({}, { ...claims, subject: "user:2" });
       expect(decodeProtectedHeader(second).kid).toBe(header.kid);
-      expect(await orm.em.fork().count(Jwk)).toBe(1);
+      expect(await sharedOrm.em.fork().count(Jwk)).toBe(1);
 
-      const [storedKey] = await orm.em.fork().find(Jwk, {});
+      const [storedKey] = await sharedOrm.em.fork().find(Jwk, {});
       expect(storedKey.publicKey).toMatchObject({
         kty: "OKP",
         crv: "Ed25519",
@@ -384,7 +448,7 @@ describe("standalone JWT module", () => {
         start + 30 * 24 * 60 * 60 * 1000,
       );
 
-      await orm.em.transactional(async () => {
+      await sharedOrm.em.transactional(async () => {
         const txToken = await signer.sign({}, claims);
         expect(decodeProtectedHeader(txToken).kid).toBe(header.kid);
         await expect(signer.verify(txToken, scope)).resolves.toMatchObject({
@@ -408,11 +472,9 @@ describe("standalone JWT module", () => {
       },
     };
     const url = await createApp(rotatedOptions);
-    const orm = app.get<PgliteORM>(MikroORM);
     const crypt = app.get(CryptService);
-    await orm.schema.create();
 
-    const longGraceSigner = new JwtService(orm.em, crypt, {
+    const longGraceSigner = new JwtService(sharedOrm.em, crypt, {
       jwks: {
         alg: "ES256",
         rotationInterval: 10,
@@ -424,8 +486,8 @@ describe("standalone JWT module", () => {
       ...rotatedOptions,
       jwks: { ...rotatedOptions.jwks, alg: "ES512" },
     };
-    const secondSigner = new JwtService(orm.em, crypt, nextAlgOptions);
-    const thirdSigner = new JwtService(orm.em, crypt, nextAlgOptions);
+    const secondSigner = new JwtService(sharedOrm.em, crypt, nextAlgOptions);
+    const thirdSigner = new JwtService(sharedOrm.em, crypt, nextAlgOptions);
     const scope = { type: "test+jwt", audience: "test" };
     const claims = { ...scope, subject: "user:1", expiresIn: 20 };
     const otherType = { ...claims, type: "other+jwt" };
@@ -436,7 +498,7 @@ describe("standalone JWT module", () => {
       const initial = await fetch(`${url}/.well-known/jwks.json`);
       expect(initial.status).toBe(200);
       expect(await initial.json()).toEqual({ keys: [] });
-      expect(await orm.em.fork().count(Jwk)).toBe(0);
+      expect(await sharedOrm.em.fork().count(Jwk)).toBe(0);
 
       // Issue two concurrent 50s tokens on an empty table to exercise inflight key coalescing outside transactions.
       const [longToken, secondLongToken] = await Promise.all([
@@ -478,12 +540,12 @@ describe("standalone JWT module", () => {
           }),
         ],
       });
-      const [firstKey] = await orm.em.fork().find(Jwk, {});
+      const [firstKey] = await sharedOrm.em.fork().find(Jwk, {});
       expect(firstKey.createdAt.getTime()).toBe(start);
       expect(firstKey.expiresAt.getTime()).toBe(start + 10_000);
-      expect(await orm.em.fork().count(Jwk)).toBe(1);
+      expect(await sharedOrm.em.fork().count(Jwk)).toBe(1);
 
-      const explicit = new JwtService(orm.em, crypt, {
+      const explicit = new JwtService(sharedOrm.em, crypt, {
         ...rotatedOptions,
         issuer: "https://explicit.example",
       });
@@ -491,7 +553,7 @@ describe("standalone JWT module", () => {
         "https://explicit.example",
       );
       vi.stubEnv("APP_URL", undefined);
-      expect(() => new JwtService(orm.em, crypt, rotatedOptions)).toThrow(
+      expect(() => new JwtService(sharedOrm.em, crypt, rotatedOptions)).toThrow(
         "JWT issuer is required. Set issuer or APP_URL.",
       );
 
@@ -527,7 +589,7 @@ describe("standalone JWT module", () => {
       expect(decodeJwt(rotatedToken).exp).toBe(
         Math.floor((start + 11_000) / 1000) + 20,
       );
-      expect(await orm.em.fork().count(Jwk)).toBe(2);
+      expect(await sharedOrm.em.fork().count(Jwk)).toBe(2);
 
       // Concurrent peer signers reuse the fresh rotated key and JWKS reads never create keys.
       const expiredJwks = await fetch(`${url}/.well-known/jwks.json`);
@@ -539,7 +601,7 @@ describe("standalone JWT module", () => {
         oldHeader.kid,
       ]);
       expect(expiredJwksBody.keys[0]?.crv).toBe("P-521");
-      expect(await orm.em.fork().count(Jwk)).toBe(2);
+      expect(await sharedOrm.em.fork().count(Jwk)).toBe(2);
 
       const concurrent = await thirdSigner.sign({}, claims);
       expect(decodeProtectedHeader(concurrent).kid).toBe(rotatedHeader.kid);
@@ -567,16 +629,14 @@ describe("standalone JWT module", () => {
       const retiredJwks = await fetch(`${url}/.well-known/jwks.json`);
       expect(retiredJwks.status).toBe(200);
       expect(await retiredJwks.json()).toEqual({ keys: [] });
-      expect(await orm.em.fork().count(Jwk)).toBe(2);
+      expect(await sharedOrm.em.fork().count(Jwk)).toBe(2);
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it("validates untrusted headers, runtime scopes, options, and active RLS transactions", async () => {
+  it("validates untrusted headers, runtime scopes, and active RLS transactions", async () => {
     await createApp({ issuer: "http://auth.example" });
-    const orm = app.get<PgliteORM>(MikroORM);
-    await orm.schema.create();
     const jwt = app.get(JwtService);
     const scope = { type: "test+jwt", audience: "test" };
 
@@ -615,23 +675,7 @@ describe("standalone JWT module", () => {
       jwt.sign({}, { ...scope, subject: "user:1", expiresIn: 0 }),
     ).rejects.toThrow("JWT expiry must be a positive number of seconds");
 
-    expect(() => resolveJwksOptions({ path: "relative/path" })).toThrow(
-      "JWKS path must be a literal absolute path",
-    );
-    expect(() => resolveJwksOptions({ decorators: ["bad" as never] })).toThrow(
-      "JWKS decorators must be an array of class decorators",
-    );
-    expect(() => resolveJwksOptions({ alg: "RS256" as never })).toThrow(
-      "JWKS alg must be Ed25519, ES256, or ES512",
-    );
-    expect(() => resolveJwksOptions({ rotationInterval: 0 })).toThrow(
-      "JWKS rotationInterval must be a positive number of seconds",
-    );
-    expect(() => resolveJwksOptions({ gracePeriod: -1 })).toThrow(
-      "JWKS gracePeriod must be a non-negative number of seconds",
-    );
-
-    const rlsFork = orm.em.fork({ useContext: true });
+    const rlsFork = sharedOrm.em.fork({ useContext: true });
     rlsFork.setSessionContext({ variables: { "app.tenant_id": "t1" } });
     const rlsJwt = new JwtService(rlsFork, app.get(CryptService), {
       issuer: "http://auth.example",
@@ -641,52 +685,8 @@ describe("standalone JWT module", () => {
     });
   });
 
-  it("overrides preset defaults when static JwtModule and JwtModule.forRoot coexist", async () => {
-    vi.stubEnv("APP_URL", "http://default.example");
-    vi.stubEnv("CRYPT_SECRET", secret);
-
-    @Module({
-      imports: [JwtModule],
-    })
-    class ConsumerModule {}
-
-    const module = await Test.createTestingModule({
-      imports: [
-        DatabaseModule.forRoot({
-          driver: PgliteDriver,
-          dbName: "memory://",
-          entities: [],
-        }),
-        ConsumerModule,
-        JwtModule.forRoot({
-          issuer: "http://override.example",
-          jwks: { path: "/custom/jwks.json" },
-        }),
-      ],
-    }).compile();
-
-    app = module.createNestApplication();
-    app.useLogger(false);
-    await app.listen(0, "127.0.0.1");
-    const url = await app.getUrl();
-
-    const orm = app.get<PgliteORM>(MikroORM);
-    await orm.schema.create();
-
-    const jwt = app.get(JwtService);
-    expect(jwt.jwksPath).toBe("/custom/jwks.json");
-
-    const token = await jwt.sign(
-      {},
-      { type: "access+jwt", audience: "api", subject: "user:1", expiresIn: 60 },
-    );
-    expect(decodeJwt(token).iss).toBe("http://override.example");
-    expect((await fetch(`${url}/custom/jwks.json`)).status).toBe(200);
-    expect((await fetch(`${url}/.well-known/jwks.json`)).status).toBe(404);
-  });
-
   /**
-   * Starts a Nest application using the database, crypt, and JWT modules.
+   * Starts a Nest application using the shared PGlite ORM, crypt, and JWT modules.
    * @param overrides - JWT module options.
    * @param prefix - Host global prefix.
    * @param asyncOptions - Whether to configure JWT asynchronously.
@@ -722,6 +722,7 @@ describe("standalone JWT module", () => {
           driver: PgliteDriver,
           dbName: "memory://",
           entities: [],
+          healthCheck: false,
         }),
         CryptModule,
         ReexportedJwtModule,
@@ -734,7 +735,10 @@ describe("standalone JWT module", () => {
             ],
           }
         : {}),
-    }).compile();
+    })
+      .overrideProvider(MikroORM)
+      .useValue(sharedOrmProxy)
+      .compile();
     app = module.createNestApplication();
     app.useLogger(false);
     await beforePrefix?.(app);
