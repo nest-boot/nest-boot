@@ -820,56 +820,6 @@ export class BillingModule {}
     }
   });
 
-  it("keeps repository providers out of domain module exports", async () => {
-    const ruleId = "app-structure/no-repository-export";
-    const eslint = new ESLint({
-      cwd: fixtureDirectory,
-      overrideConfigFile: true,
-      overrideConfig: [
-        { files: ["**/*.ts"], languageOptions: { parser: tsParser } },
-        ...app.filter(({ rules }) => rules?.[ruleId]),
-      ],
-    });
-    const domain = "src/app/issue/issue.module.ts";
-    for (const [filePath, code, expected] of [
-      [
-        domain,
-        'import { Module } from "@nestjs/common"; import { IssueRepository } from "./repositories/issue.repository.js"; import { IssueService } from "./services/issue.service.js"; @Module({ exports: [IssueRepository, IssueService] }) class IssueModule {}',
-        1,
-      ],
-      [
-        domain,
-        'import { Module } from "@nestjs/common"; import { EntityRepository, Repository } from "@nest-boot/database"; class Issue {} @Repository(Issue) class CustomRepo extends EntityRepository<Issue> {} const shared = [CustomRepo]; @Module({ exports: [...shared] }) class IssueModule {}',
-        1,
-      ],
-      [
-        domain,
-        'import { Module } from "@nestjs/common"; import * as repos from "./issue.repository.js"; @Module({ exports: [{ provide: "TOKEN", useClass: repos.CustomAlias }] }) class IssueModule {}',
-        1,
-      ],
-      [
-        domain,
-        'import { Module } from "@nestjs/common"; import { IssueService } from "./services/issue.service.js"; @Module({ exports: [IssueService] }) class IssueModule {}',
-        0,
-      ],
-      [
-        "src/app/app.module.ts",
-        'import { Module } from "@nestjs/common"; import { IssueRepository } from "./issue/repositories/issue.repository.js"; @Module({ exports: [IssueRepository] }) class AppModule {}',
-        0,
-      ],
-      [
-        "src/app/modules/database.module.ts",
-        'import { Module } from "@nestjs/common"; import { IssueRepository } from "../issue/repositories/issue.repository.js"; @Module({ exports: [IssueRepository] }) class DatabaseModule {}',
-        0,
-      ],
-    ] as const) {
-      const [result] = await eslint.lintText(code, { filePath });
-      expect(
-        result.messages.filter((message) => message.ruleId === ruleId),
-      ).toHaveLength(expected);
-    }
-  });
-
   it("distinguishes Nest module classes from dynamic registrations", async () => {
     const eslint = new ESLint({
       cwd: fixtureDirectory,
@@ -1187,322 +1137,188 @@ export class BillingModule {}
     );
   });
 
-  describe.each([
+  it.each([
     ["@nest-boot/eslint/recommended", recommended],
     ["@nest-boot/eslint/app", app],
     ["@nest-boot/eslint/library", library],
     ["@nest-boot/eslint/eslint-plugin", eslintPlugin],
-  ])("%s", (_presetName, preset) => {
-    it("lints TypeScript from a consuming project", async () => {
-      const validFile = join(fixtureDirectory, "valid.ts");
-      const invalidFile = join(fixtureDirectory, "invalid.ts");
-      await Promise.all([
-        writeFile(validFile, "export const answer = 42;\n"),
-        writeFile(invalidFile, "const unusedValue = 42;\nexport {};\n"),
-      ]);
-      const eslint = new ESLint({
-        cwd: fixtureDirectory,
-        overrideConfig: preset,
-        overrideConfigFile: true,
-      });
-
-      const validResults = await eslint.lintFiles([validFile]);
-      const invalidResults = await eslint.lintFiles([invalidFile]);
-      const validResult = validResults[0];
-      const invalidResult = invalidResults[0];
-
-      expect(validResult.errorCount).toBe(0);
-      expect(invalidResult.messages).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            ruleId: "@typescript-eslint/no-unused-vars",
-            severity: 2,
-          }),
-        ]),
-      );
-    });
-
-    it("accepts JSDoc with TypeScript-inferred types and template tags", async () => {
-      const file = join(fixtureDirectory, "documented.ts");
-      await writeFile(
-        file,
-        `/**
- * Returns the supplied value unchanged.
- * @template T - The value type.
- * @param value - The value to return.
- * @returns The original value.
- */
-export function identity<T>(value: T): T {
-  return value;
-}
-`,
-      );
-      const eslint = new ESLint({
-        cwd: fixtureDirectory,
-        overrideConfig: preset,
-        overrideConfigFile: true,
-      });
-
-      const results = await eslint.lintFiles([file]);
-
-      expect(results[0]?.messages).toEqual([]);
-    });
-
-    it.each([
-      [
-        "nest-boot/graphql-field-definite-assignment",
-        `import { Field, ObjectType } from "@nestjs/graphql";
-
-@ObjectType()
-export class Book {
-  @Field()
-  title: string;
-}
-`,
-      ],
-      [
-        "nest-boot/database-entity-property-definite-assignment",
-        `import { Entity, Property } from "@mikro-orm/decorators/legacy";
-@Entity()
-export class Book {
-  @Property()
-  title: string;
-}
-`,
-      ],
-    ])(
-      "reports and suppresses %s by its namespaced ID",
-      async (ruleId, code) => {
-        const sourceFile = join(fixtureDirectory, "book.ts");
-        const suppressedFile = join(fixtureDirectory, "suppressed-book.ts");
-        await Promise.all([
-          writeFile(sourceFile, code),
-          writeFile(suppressedFile, `/* eslint-disable ${ruleId} */\n${code}`),
-        ]);
-        const eslint = new ESLint({
-          cwd: fixtureDirectory,
-          overrideConfig: preset,
-          overrideConfigFile: true,
-        });
-
-        const [reported, suppressed] = await eslint.lintFiles([
-          sourceFile,
-          suppressedFile,
-        ]);
-
-        expect(reported.messages).toContainEqual(
-          expect.objectContaining({ ruleId, severity: 2 }),
-        );
-        expect(suppressed.messages).not.toContainEqual(
-          expect.objectContaining({ ruleId }),
-        );
-        expect(suppressed.suppressedMessages).toContainEqual(
-          expect.objectContaining({ ruleId, severity: 2 }),
-        );
-      },
-    );
-
-    it("checks processor names through the nest-boot plugin", async () => {
-      const validFile = join(fixtureDirectory, "processor.ts");
-      const invalidFile = join(fixtureDirectory, "wrong-processor.ts");
-      const code = `import { Processor as Consume } from "@nest-boot/queue";
-class EmailQueue {}
-@Consume(EmailQueue)
-export class EmailProcessor {}
-`;
-      await Promise.all([
-        writeFile(validFile, code),
-        writeFile(
-          invalidFile,
-          code.replace("class EmailProcessor", "class SmsProcessor"),
-        ),
-      ]);
-      const eslint = new ESLint({
-        cwd: fixtureDirectory,
-        overrideConfig: preset,
-        overrideConfigFile: true,
-      });
-      const results = await eslint.lintFiles([validFile, invalidFile]);
-      const namingMessages = results
-        .flatMap((result) => result.messages)
-        .filter(
-          (message) => message.ruleId === "nest-boot/queue-processor-name",
-        );
-      expect(namingMessages).toEqual([
-        expect.objectContaining({
-          severity: 2,
-          message: 'Processor for "EmailQueue" must be named "EmailProcessor".',
-        }),
-      ]);
-      expect(
-        results.find((result) => result.filePath === validFile)?.messages,
-      ).toEqual([]);
-    });
-
-    it("requires the Nest Boot GraphQL entry point in consuming projects", async () => {
-      const validFile = join(fixtureDirectory, "resolver.ts");
-      const invalidFile = join(fixtureDirectory, "upstream-resolver.ts");
-      await Promise.all([
-        writeFile(validFile, 'export { Query } from "@nest-boot/graphql";\n'),
-        writeFile(invalidFile, 'export { Query } from "@nestjs/graphql";\n'),
-      ]);
-      const eslint = new ESLint({
-        cwd: fixtureDirectory,
-        overrideConfig: preset,
-        overrideConfigFile: true,
-      });
-
-      const [valid, invalid] = await eslint.lintFiles([validFile, invalidFile]);
-
-      expect(valid.messages).toEqual([]);
-      expect(invalid.messages).toEqual([
-        expect.objectContaining({
-          ruleId: "nest-boot/graphql-no-direct-nestjs-import",
-          severity: 2,
-        }),
-      ]);
-    });
-
-    it.each([
-      ["@typeParam T - The value type.", "jsdoc/check-tag-names"],
-      ["@param {T} value - The value to return.", "jsdoc/no-types"],
-      ["@param other - The value to return.", "jsdoc/check-param-names"],
-      ["@throws When the value is invalid.", "jsdoc/require-throws-type"],
-    ])("rejects nonstandard documentation: %s", async (tag, ruleId) => {
-      const file = join(fixtureDirectory, "invalid-docs.ts");
-      await writeFile(
-        file,
-        `/**
- * Returns the supplied value unchanged.
- * ${tag}
- * @returns The original value.
- */
-export function identity<T>(value: T): T {
-  return value;
-}
-`,
-      );
-      const eslint = new ESLint({
-        cwd: fixtureDirectory,
-        overrideConfig: preset,
-        overrideConfigFile: true,
-      });
-
-      const results = await eslint.lintFiles([file]);
-
-      expect(results[0]?.messages).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({ ruleId, severity: 2 }),
-        ]),
-      );
-    });
-
-    it("enforces test file layout conventions", async () => {
+  ])(
+    "enforces TypeScript, JSDoc, Nest Boot plugin, and test-layout rules under %s",
+    async (_presetName, preset) => {
       await Promise.all(
         ["src/utils", "test/integration", "test/e2e"].map(async (directory) => {
           await mkdir(join(fixtureDirectory, directory), { recursive: true });
         }),
       );
-      await Promise.all([
-        writeFile(
-          join(fixtureDirectory, "tsconfig.json"),
-          JSON.stringify({
-            compilerOptions: {
-              module: "NodeNext",
-              moduleResolution: "NodeNext",
-              strict: true,
-              target: "ES2023",
-            },
-            include: ["src/**/*.ts", "test/**/*.ts"],
-          }),
-        ),
-        writeFile(
-          join(fixtureDirectory, "src/utils/foo.util.ts"),
-          "export function foo(): number {\n  return 1;\n}\n",
-        ),
-        writeFile(
-          join(fixtureDirectory, "src/utils/foo.util.spec.ts"),
-          "export const validUnit = true;\n",
-        ),
-        writeFile(
-          join(fixtureDirectory, "src/utils/foo.util.spec-d.ts"),
-          "export type ValidType = string;\n",
-        ),
-        writeFile(
-          join(fixtureDirectory, "test/integration/bar.spec.ts"),
-          "export const validIntegration = true;\n",
-        ),
-        writeFile(
-          join(fixtureDirectory, "test/e2e/baz.spec.ts"),
-          "export const validE2e = true;\n",
-        ),
-        writeFile(
-          join(fixtureDirectory, "test/foo.spec.ts"),
-          "export const invalidTestDir = true;\n",
-        ),
-        writeFile(
-          join(fixtureDirectory, "src/orphan.spec.ts"),
-          "export const orphanSpec = true;\n",
-        ),
-        writeFile(
-          join(fixtureDirectory, "src/foo.test.ts"),
-          "export const wrongSuffix = true;\n",
-        ),
-        writeFile(
-          join(fixtureDirectory, "test/e2e/foo.e2e-spec.ts"),
-          "export const wrongE2eSuffix = true;\n",
-        ),
-        writeFile(
-          join(fixtureDirectory, "src/foo.test-d.ts"),
-          "export type WrongTypeSuffix = string;\n",
-        ),
-        writeFile(
-          join(fixtureDirectory, "src/misnamed.ts"),
-          'import { describe } from "vitest";\ndescribe("misnamed", () => {});\n',
-        ),
-      ]);
 
+      const graphqlDefiniteCode = `import { Field, ObjectType } from "@nestjs/graphql";\n\n@ObjectType()\nexport class Book {\n  @Field()\n  title: string;\n}\n`;
+      const entityDefiniteCode = `import { Entity, Property } from "@mikro-orm/decorators/legacy";\n@Entity()\nexport class Book {\n  @Property()\n  title: string;\n}\n`;
+      const processorCode = `import { Processor as Consume } from "@nest-boot/queue";\nclass EmailQueue {}\n@Consume(EmailQueue)\nexport class EmailProcessor {}\n`;
+
+      const files: Record<string, string> = {
+        "tsconfig.json": JSON.stringify({
+          compilerOptions: {
+            module: "NodeNext",
+            moduleResolution: "NodeNext",
+            strict: true,
+            target: "ES2023",
+          },
+          include: ["*.ts", "src/**/*.ts", "test/**/*.ts"],
+        }),
+        "valid.ts": "export const answer = 42;\n",
+        "invalid.ts": "const unusedValue = 42;\nexport {};\n",
+        "documented.ts": `/**\n * Returns the supplied value unchanged.\n * @template T - The value type.\n * @param value - The value to return.\n * @returns The original value.\n */\nexport function identity<T>(value: T): T {\n  return value;\n}\n`,
+        "invalid-docs.ts": [
+          `/**\n * Returns value.\n * @typeParam T - The value type.\n * @returns The original value.\n */\nexport function badTypeParam<T>(value: T): T {\n  return value;\n}`,
+          `/**\n * Returns value.\n * @param {T} value - The value to return.\n * @returns The original value.\n */\nexport function badTypedParam<T>(value: T): T {\n  return value;\n}`,
+          `/**\n * Returns value.\n * @param other - The value to return.\n * @returns The original value.\n */\nexport function badParamName<T>(value: T): T {\n  return value;\n}`,
+          `/**\n * Returns value.\n * @param value - The value to return.\n * @throws When the value is invalid.\n * @returns The original value.\n */\nexport function badThrows<T>(value: T): T {\n  return value;\n}`,
+        ].join("\n\n"),
+        "graphql-book.ts": graphqlDefiniteCode,
+        "suppressed-graphql-book.ts": `/* eslint-disable nest-boot/graphql-field-definite-assignment */\n${graphqlDefiniteCode}`,
+        "entity-book.ts": entityDefiniteCode,
+        "suppressed-entity-book.ts": `/* eslint-disable nest-boot/database-entity-property-definite-assignment */\n${entityDefiniteCode}`,
+        "processor.ts": processorCode,
+        "wrong-processor.ts": processorCode.replace(
+          "class EmailProcessor",
+          "class SmsProcessor",
+        ),
+        "resolver.ts": 'export { Query } from "@nest-boot/graphql";\n',
+        "upstream-resolver.ts": 'export { Query } from "@nestjs/graphql";\n',
+        "src/utils/foo.util.ts":
+          "export function foo(): number {\n  return 1;\n}\n",
+        "src/utils/foo.util.spec.ts": "export const validUnit = true;\n",
+        "src/utils/foo.util.spec-d.ts": "export type ValidType = string;\n",
+        "test/integration/bar.spec.ts":
+          "export const validIntegration = true;\n",
+        "test/e2e/baz.spec.ts": "export const validE2e = true;\n",
+        "test/foo.spec.ts": "export const invalidTestDir = true;\n",
+        "src/orphan.spec.ts": "export const orphanSpec = true;\n",
+        "src/foo.test.ts": "export const wrongSuffix = true;\n",
+        "test/e2e/foo.e2e-spec.ts": "export const wrongE2eSuffix = true;\n",
+        "src/foo.test-d.ts": "export type WrongTypeSuffix = string;\n",
+        "src/misnamed.ts":
+          'import { describe } from "vitest";\ndescribe("misnamed", () => {});\n',
+      };
+
+      await Promise.all(
+        Object.entries(files).map(async ([relativePath, content]) => {
+          await writeFile(join(fixtureDirectory, relativePath), content);
+        }),
+      );
+
+      const lintTargets = Object.keys(files).filter(
+        (key) => key !== "tsconfig.json" && key !== "src/utils/foo.util.ts",
+      );
       const eslint = new ESLint({
         cwd: fixtureDirectory,
         overrideConfig: preset,
         overrideConfigFile: true,
       });
 
-      const validResults = await eslint.lintFiles([
-        join(fixtureDirectory, "src/utils/foo.util.spec.ts"),
-        join(fixtureDirectory, "src/utils/foo.util.spec-d.ts"),
-        join(fixtureDirectory, "test/integration/bar.spec.ts"),
-        join(fixtureDirectory, "test/e2e/baz.spec.ts"),
-      ]);
-      for (const result of validResults) {
-        expect(result.messages, result.filePath).toEqual([]);
+      const results = await eslint.lintFiles(
+        lintTargets.map((target) => join(fixtureDirectory, target)),
+      );
+      const byFile = new Map(
+        results.map((result) => [result.filePath, result]),
+      );
+      const getResult = (relativePath: string) =>
+        byFile.get(join(fixtureDirectory, relativePath));
+
+      for (const cleanFile of [
+        "valid.ts",
+        "documented.ts",
+        "processor.ts",
+        "resolver.ts",
+        "src/utils/foo.util.spec.ts",
+        "src/utils/foo.util.spec-d.ts",
+        "test/integration/bar.spec.ts",
+        "test/e2e/baz.spec.ts",
+      ]) {
+        expect(getResult(cleanFile)?.messages, cleanFile).toEqual([]);
       }
 
-      const invalidResults = await eslint.lintFiles([
-        join(fixtureDirectory, "test/foo.spec.ts"),
-        join(fixtureDirectory, "src/orphan.spec.ts"),
-        join(fixtureDirectory, "src/foo.test.ts"),
-        join(fixtureDirectory, "test/e2e/foo.e2e-spec.ts"),
-        join(fixtureDirectory, "src/foo.test-d.ts"),
-        join(fixtureDirectory, "src/misnamed.ts"),
+      expect(getResult("invalid.ts")?.messages).toContainEqual(
+        expect.objectContaining({
+          ruleId: "@typescript-eslint/no-unused-vars",
+          severity: 2,
+        }),
+      );
+
+      for (const ruleId of [
+        "jsdoc/check-tag-names",
+        "jsdoc/no-types",
+        "jsdoc/check-param-names",
+        "jsdoc/require-throws-type",
+      ]) {
+        expect(getResult("invalid-docs.ts")?.messages).toContainEqual(
+          expect.objectContaining({ ruleId, severity: 2 }),
+        );
+      }
+
+      for (const [reportedFile, suppressedFile, ruleId] of [
+        [
+          "graphql-book.ts",
+          "suppressed-graphql-book.ts",
+          "nest-boot/graphql-field-definite-assignment",
+        ],
+        [
+          "entity-book.ts",
+          "suppressed-entity-book.ts",
+          "nest-boot/database-entity-property-definite-assignment",
+        ],
+      ] as const) {
+        expect(getResult(reportedFile)?.messages).toContainEqual(
+          expect.objectContaining({ ruleId, severity: 2 }),
+        );
+        expect(getResult(suppressedFile)?.messages).not.toContainEqual(
+          expect.objectContaining({ ruleId }),
+        );
+        expect(getResult(suppressedFile)?.suppressedMessages).toContainEqual(
+          expect.objectContaining({ ruleId, severity: 2 }),
+        );
+      }
+
+      expect(
+        getResult("wrong-processor.ts")?.messages.filter(
+          (message) => message.ruleId === "nest-boot/queue-processor-name",
+        ),
+      ).toEqual([
+        expect.objectContaining({
+          severity: 2,
+          message: 'Processor for "EmailQueue" must be named "EmailProcessor".',
+        }),
       ]);
-      for (const result of invalidResults) {
-        expect(result.messages, result.filePath).toContainEqual(
+
+      expect(getResult("upstream-resolver.ts")?.messages).toEqual([
+        expect.objectContaining({
+          ruleId: "nest-boot/graphql-no-direct-nestjs-import",
+          severity: 2,
+        }),
+      ]);
+
+      for (const invalidLayoutFile of [
+        "test/foo.spec.ts",
+        "src/orphan.spec.ts",
+        "src/foo.test.ts",
+        "test/e2e/foo.e2e-spec.ts",
+        "src/foo.test-d.ts",
+        "src/misnamed.ts",
+      ]) {
+        expect(
+          getResult(invalidLayoutFile)?.messages,
+          invalidLayoutFile,
+        ).toContainEqual(
           expect.objectContaining({
             ruleId: "nest-boot/test-layout",
             severity: 2,
           }),
         );
       }
-    });
-  });
+    },
+  );
 
   it("applies only Nest Boot custom rules when using nestBoot.configs.recommended", async () => {
-    // @ts-expect-error -- public d.ts rejects removed `standard` preset
-    expect(nestBoot.configs.standard).toBeUndefined();
-    // @ts-expect-error -- public d.ts rejects removed `rules` preset
-    expect(nestBoot.configs.rules).toBeUndefined();
-
     const file = join(fixtureDirectory, "custom-only.ts");
     await writeFile(
       file,

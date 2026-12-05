@@ -12,6 +12,7 @@ import {
   getOptionalParserServices,
   isBoundImportedSymbol,
   isMikroOrmEntityManagerMethod,
+  isRepositoryClassReference,
   resolveCanonicalClassSymbol,
   resolveReferencedClassName,
 } from "./database.js";
@@ -74,32 +75,60 @@ describe("database ESLint utilities", () => {
     expect(collectLeafTypes(union)).toEqual([leafA, leafB, leafC]);
   });
 
-  it("handles non-identifier and non-namespace references in scope and class name helpers", () => {
+  it("handles namespace and non-namespace references in scope and class name helpers", () => {
     const source = parseSource(
       [
+        'import * as ns from "./ns.js";',
         "const obj = { User: class {} };",
         "const ref = obj.User;",
         "type Qualified = obj.User;",
         "const literal = 123;",
-        "void ref; void literal;",
+        "const nsRef = ns.User;",
+        "type NsQualified = ns.User;",
+        "const aliasToLiteral = literal;",
+        "void UnboundClass;",
+        "void ref; void literal; void nsRef; void aliasToLiteral;",
       ].join("\n"),
     );
 
-    const refDecl = source.ast.body[1] as TSESTree.VariableDeclaration;
+    const refDecl = source.ast.body[2] as TSESTree.VariableDeclaration;
     const memberExpr = refDecl.declarations[0]
       .init as TSESTree.MemberExpression;
-    const typeAlias = source.ast.body[2] as TSESTree.TSTypeAliasDeclaration;
+    const typeAlias = source.ast.body[3] as TSESTree.TSTypeAliasDeclaration;
     const qualifiedName = (typeAlias.typeAnnotation as TSESTree.TSTypeReference)
       .typeName;
-    const litDecl = source.ast.body[3] as TSESTree.VariableDeclaration;
+    const litDecl = source.ast.body[4] as TSESTree.VariableDeclaration;
     const literalExpr = litDecl.declarations[0].init as TSESTree.Literal;
+    const nsRefDecl = source.ast.body[5] as TSESTree.VariableDeclaration;
+    const nsMemberExpr = nsRefDecl.declarations[0]
+      .init as TSESTree.MemberExpression;
+    const nsTypeAlias = source.ast.body[6] as TSESTree.TSTypeAliasDeclaration;
+    const nsQualifiedName = (
+      nsTypeAlias.typeAnnotation as TSESTree.TSTypeReference
+    ).typeName;
+    const aliasDecl = source.ast.body[7] as TSESTree.VariableDeclaration;
+    const localVarIdent = aliasDecl.declarations[0].init as TSESTree.Identifier;
+    const unboundStmt = source.ast.body[8] as TSESTree.ExpressionStatement;
+    const unboundIdent = (unboundStmt.expression as TSESTree.UnaryExpression)
+      .argument as TSESTree.Identifier;
 
     expect(
       isBoundImportedSymbol(source, literalExpr, "@nest-boot/database", "User"),
     ).toBe(false);
+    expect(
+      isRepositoryClassReference(memberExpr, source, "sample.ts", null),
+    ).toBe(false);
     expect(resolveReferencedClassName(memberExpr, source, null)).toBeNull();
     expect(resolveReferencedClassName(qualifiedName, source, null)).toBeNull();
     expect(resolveReferencedClassName(literalExpr, source, null)).toBeNull();
+    expect(resolveReferencedClassName(localVarIdent, source, null)).toBeNull();
+    expect(resolveReferencedClassName(unboundIdent, source, null)).toBe(
+      "UnboundClass",
+    );
+    expect(resolveReferencedClassName(nsMemberExpr, source, null)).toBe("User");
+    expect(resolveReferencedClassName(nsQualifiedName, source, null)).toBe(
+      "User",
+    );
     expect(qualifiedName.type).toBe(AST_NODE_TYPES.TSQualifiedName);
   });
 

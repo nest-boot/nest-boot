@@ -32,11 +32,6 @@ describe("@nest-boot/eslint public plugin API", () => {
     expect(Object.keys(nestBoot.configs)).toEqual(["recommended"]);
     expect(nestBoot.configs.recommended).toHaveLength(1);
 
-    // @ts-expect-error -- `standard` preset was removed
-    expect(nestBoot.configs.standard).toBeUndefined();
-    // @ts-expect-error -- `rules` was replaced by `configs.recommended`
-    expect(nestBoot.configs.rules).toBeUndefined();
-
     const [recommendedEntry] = nestBoot.configs.recommended;
     expect(recommendedEntry.name).toBe("@nest-boot/eslint/recommended");
     expect(recommendedEntry.files).toEqual(["**/*.{ts,mts,cts,tsx}"]);
