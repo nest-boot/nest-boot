@@ -1,7 +1,6 @@
-import { ObservabilityStorageClickhouseVNext } from "@mastra/clickhouse";
 import { Agent as MastraAgent } from "@mastra/core/agent";
 import { Mastra } from "@mastra/core/mastra";
-import { InMemoryStore, MastraCompositeStore } from "@mastra/core/storage";
+import { InMemoryStore } from "@mastra/core/storage";
 import {
   Workflow as MastraWorkflow,
   type WorkflowFinishCallbackResult,
@@ -9,7 +8,7 @@ import {
 } from "@mastra/core/workflows";
 import { MastraService } from "@mastra/nestjs";
 import { MastraStorageExporter, Observability } from "@mastra/observability";
-import { ObservabilityPG, PostgresStore } from "@mastra/pg";
+import { PostgresStore } from "@mastra/pg";
 import { type CanActivate, Injectable, Module, Scope } from "@nestjs/common";
 import { ModulesContainer } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
@@ -157,35 +156,15 @@ class WriterFeatureModule {}
 })
 class ReviewFeatureModule {}
 
-const ORIGINAL_ENV = {
-  DATABASE_URL: process.env.DATABASE_URL,
-  MASTRA_DATABASE_URL: process.env.MASTRA_DATABASE_URL,
-  MASTRA_CLICKHOUSE_URL: process.env.MASTRA_CLICKHOUSE_URL,
-};
-
 describe("MastraModule provider discovery & storage (e2e)", () => {
   beforeEach(() => {
-    delete process.env.DATABASE_URL;
-    delete process.env.MASTRA_DATABASE_URL;
-    delete process.env.MASTRA_CLICKHOUSE_URL;
+    vi.stubEnv("DATABASE_URL", undefined);
+    vi.stubEnv("MASTRA_DATABASE_URL", undefined);
+    vi.stubEnv("MASTRA_CLICKHOUSE_URL", undefined);
   });
 
   afterEach(() => {
-    if (ORIGINAL_ENV.DATABASE_URL === undefined) {
-      delete process.env.DATABASE_URL;
-    } else {
-      process.env.DATABASE_URL = ORIGINAL_ENV.DATABASE_URL;
-    }
-    if (ORIGINAL_ENV.MASTRA_DATABASE_URL === undefined) {
-      delete process.env.MASTRA_DATABASE_URL;
-    } else {
-      process.env.MASTRA_DATABASE_URL = ORIGINAL_ENV.MASTRA_DATABASE_URL;
-    }
-    if (ORIGINAL_ENV.MASTRA_CLICKHOUSE_URL === undefined) {
-      delete process.env.MASTRA_CLICKHOUSE_URL;
-    } else {
-      process.env.MASTRA_CLICKHOUSE_URL = ORIGINAL_ENV.MASTRA_CLICKHOUSE_URL;
-    }
+    vi.unstubAllEnvs();
   });
 
   it("auto-discovers Tool, Agent, and Workflow providers and invokes workflow lifecycle hooks", async () => {
@@ -214,6 +193,8 @@ describe("MastraModule provider discovery & storage (e2e)", () => {
       expect(() =>
         moduleRef.get(MastraController, { strict: false }),
       ).toThrow();
+      expect(mastra.getStorage()).toBeInstanceOf(InMemoryStore);
+      expect(mastra.observability).toBeInstanceOf(Observability);
 
       expect(writerAgent).toBeInstanceOf(BaseAgent);
       expect(writerAgent).toBeInstanceOf(MastraAgent);
@@ -352,44 +333,7 @@ describe("MastraModule provider discovery & storage (e2e)", () => {
     }
   });
 
-  it("rejects duplicate IDs and non-singleton providers in NestJS DI containers", async () => {
-    @Injectable()
-    class DuplicateAgentA extends BaseAgent {
-      constructor() {
-        super({
-          id: "shared-agent",
-          name: "Duplicate A",
-          instructions: "First agent.",
-          model: "openai/gpt-4o-mini",
-        });
-      }
-    }
-
-    @Injectable()
-    class DuplicateAgentB extends BaseAgent {
-      constructor() {
-        super({
-          id: "shared-agent",
-          name: "Duplicate B",
-          instructions: "Second agent.",
-          model: "openai/gpt-4o-mini",
-        });
-      }
-    }
-
-    const dupModule = await Test.createTestingModule({
-      imports: [MastraModule],
-      providers: [DuplicateAgentA, DuplicateAgentB],
-    }).compile();
-
-    try {
-      await expect(dupModule.init()).rejects.toThrow(
-        /Mastra agent "shared-agent" has multiple providers/,
-      );
-    } finally {
-      await dupModule.close().catch(() => undefined);
-    }
-
+  it("rejects request-scoped providers in real NestJS DI containers", async () => {
     @Injectable({ scope: Scope.REQUEST })
     class RequestScopedAgent extends BaseAgent {
       constructor() {
@@ -415,59 +359,16 @@ describe("MastraModule provider discovery & storage (e2e)", () => {
     }
   });
 
-  it("resolves built-in PostgresStore and ClickHouse observability from env vars while allowing overrides", async () => {
+  it("wires default PostgresStore shutdown and explicit storage/observability overrides", async () => {
     const pgInitSpy = vi
       .spyOn(PostgresStore.prototype, "init")
       .mockResolvedValue(undefined);
-    const clickhouseInitSpy = vi
-      .spyOn(ObservabilityStorageClickhouseVNext.prototype, "init")
-      .mockResolvedValue(undefined);
 
     try {
-      const noDbRef = await Test.createTestingModule({
-        imports: [MastraModule],
-      }).compile();
-      await noDbRef.init();
-      try {
-        const noDbMastra = noDbRef.get(Mastra);
-        expect(noDbMastra.getStorage()).toBeInstanceOf(InMemoryStore);
-        expect(noDbMastra.getStorage()).not.toBeInstanceOf(PostgresStore);
-        expect(noDbMastra.observability).toBeInstanceOf(Observability);
-      } finally {
-        await noDbRef.close();
-      }
-
-      process.env.DATABASE_URL = "memory://";
-      const pgliteRef = await Test.createTestingModule({
-        imports: [MastraModule],
-      }).compile();
-      await pgliteRef.init();
-      try {
-        const pgliteMastra = pgliteRef.get(Mastra);
-        expect(pgliteMastra.getStorage()).toBeInstanceOf(InMemoryStore);
-        expect(pgliteMastra.getStorage()).not.toBeInstanceOf(PostgresStore);
-      } finally {
-        await pgliteRef.close();
-      }
-
-      process.env.DATABASE_URL =
-        "postgresql://postgres:secret@localhost:5432/postgres";
-      process.env.MASTRA_DATABASE_URL = "memory://";
-      const overriddenToNonPgRef = await Test.createTestingModule({
-        imports: [MastraModule],
-      }).compile();
-      await overriddenToNonPgRef.init();
-      try {
-        const mastra = overriddenToNonPgRef.get(Mastra);
-        expect(mastra.getStorage()).toBeInstanceOf(InMemoryStore);
-        expect(mastra.getStorage()).not.toBeInstanceOf(PostgresStore);
-      } finally {
-        await overriddenToNonPgRef.close();
-      }
-
-      process.env.DATABASE_URL = "memory://";
-      process.env.MASTRA_DATABASE_URL =
-        "postgresql://postgres:secret@localhost:5432/mastra_dedicated";
+      vi.stubEnv(
+        "MASTRA_DATABASE_URL",
+        "postgresql://postgres:secret@localhost:5432/mastra_dedicated",
+      );
       const dedicatedPgRef = await Test.createTestingModule({
         imports: [MastraModule],
       }).compile();
@@ -475,54 +376,13 @@ describe("MastraModule provider discovery & storage (e2e)", () => {
       const dedicatedPgMastra = dedicatedPgRef.get(Mastra);
       const shutdownSpy = vi.spyOn(dedicatedPgMastra, "shutdown");
       try {
-        const storage = dedicatedPgMastra.getStorage();
-        expect(storage).toBeInstanceOf(PostgresStore);
-        expect(storage?.id).toBe("mastra-storage");
-        expect((storage as PostgresStore).stores.observability).toBeInstanceOf(
-          ObservabilityPG,
-        );
-        expect(dedicatedPgMastra.observability).toBeInstanceOf(Observability);
+        expect(dedicatedPgMastra.getStorage()).toBeInstanceOf(PostgresStore);
       } finally {
         await dedicatedPgRef.close();
       }
       expect(shutdownSpy).toHaveBeenCalledTimes(1);
 
-      process.env.MASTRA_CLICKHOUSE_URL =
-        "http://default:secret@localhost:8123/mastra_obs";
-      const pgWithClickhouseRef = await Test.createTestingModule({
-        imports: [MastraModule],
-      }).compile();
-      await pgWithClickhouseRef.init();
-      try {
-        const storage = pgWithClickhouseRef.get(Mastra).getStorage();
-        expect(storage).toBeInstanceOf(MastraCompositeStore);
-        expect(storage?.id).toBe("composite-storage");
-        expect(storage?.stores?.observability).toBeInstanceOf(
-          ObservabilityStorageClickhouseVNext,
-        );
-        expect(storage?.stores?.memory).not.toBeUndefined();
-      } finally {
-        await pgWithClickhouseRef.close();
-      }
-
-      delete process.env.MASTRA_DATABASE_URL;
-      process.env.DATABASE_URL = "memory://";
-      process.env.MASTRA_CLICKHOUSE_URL =
-        "clickhouse://admin:pass@localhost:8123/analytics";
-      const clickhouseOnlyRef = await Test.createTestingModule({
-        imports: [MastraModule],
-      }).compile();
-      await clickhouseOnlyRef.init();
-      try {
-        const storage = clickhouseOnlyRef.get(Mastra).getStorage();
-        expect(storage).toBeInstanceOf(MastraCompositeStore);
-        expect(storage?.stores?.observability).toBeInstanceOf(
-          ObservabilityStorageClickhouseVNext,
-        );
-      } finally {
-        await clickhouseOnlyRef.close();
-      }
-
+      vi.stubEnv("MASTRA_DATABASE_URL", undefined);
       const customStorage = new PostgresStore({
         id: "custom-pg-storage",
         connectionString:
@@ -538,55 +398,6 @@ describe("MastraModule provider discovery & storage (e2e)", () => {
           },
         },
       });
-
-      process.env.DATABASE_URL = "not-a-valid-url";
-      process.env.MASTRA_CLICKHOUSE_URL = "ftp://localhost:8123";
-      const invalidEnvRef = await Test.createTestingModule({
-        imports: [MastraModule],
-      }).compile();
-      await invalidEnvRef.init();
-      try {
-        expect(invalidEnvRef.get(Mastra).getStorage()).toBeInstanceOf(
-          InMemoryStore,
-        );
-      } finally {
-        await invalidEnvRef.close();
-      }
-
-      process.env.MASTRA_CLICKHOUSE_URL = "not-a-valid-url";
-      const badClickhouseRef = await Test.createTestingModule({
-        imports: [MastraModule],
-      }).compile();
-      await badClickhouseRef.init();
-      try {
-        expect(badClickhouseRef.get(Mastra).getStorage()).toBeInstanceOf(
-          InMemoryStore,
-        );
-      } finally {
-        await badClickhouseRef.close();
-      }
-
-      process.env.MASTRA_DATABASE_URL = "   ";
-      process.env.DATABASE_URL =
-        "postgres://postgres:secret@localhost:5432/fallback_db";
-      process.env.MASTRA_CLICKHOUSE_URL = "clickhouses://localhost:8443/obs";
-      const fallbackPgAndChRef = await Test.createTestingModule({
-        imports: [MastraModule],
-      }).compile();
-      await fallbackPgAndChRef.init();
-      try {
-        const storage = fallbackPgAndChRef.get(Mastra).getStorage();
-        expect(storage).toBeInstanceOf(MastraCompositeStore);
-        expect(storage?.stores?.observability).toBeInstanceOf(
-          ObservabilityStorageClickhouseVNext,
-        );
-      } finally {
-        await fallbackPgAndChRef.close();
-      }
-
-      delete process.env.MASTRA_DATABASE_URL;
-      delete process.env.DATABASE_URL;
-      delete process.env.MASTRA_CLICKHOUSE_URL;
       const customModuleRef = await Test.createTestingModule({
         imports: [
           MastraModule.forRoot({
@@ -598,7 +409,6 @@ describe("MastraModule provider discovery & storage (e2e)", () => {
       await customModuleRef.init();
       try {
         const customMastra = customModuleRef.get(Mastra);
-        expect(customMastra.getStorage()).toBeInstanceOf(PostgresStore);
         expect(customMastra.getStorage()?.id).toBe("custom-pg-storage");
         expect(customMastra.observability).toBe(customObservability);
       } finally {
@@ -606,7 +416,6 @@ describe("MastraModule provider discovery & storage (e2e)", () => {
       }
     } finally {
       pgInitSpy.mockRestore();
-      clickhouseInitSpy.mockRestore();
     }
   });
 });

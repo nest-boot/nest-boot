@@ -105,27 +105,15 @@ async function runWithIdentity<T>(
   );
 }
 
-const ORIGINAL_ENV = {
-  DATABASE_URL: process.env.DATABASE_URL,
-  MASTRA_DATABASE_URL: process.env.MASTRA_DATABASE_URL,
-  MASTRA_CLICKHOUSE_URL: process.env.MASTRA_CLICKHOUSE_URL,
-};
-
 describe("Agent @MastraAuthorize discovery filtering (e2e)", () => {
   beforeEach(() => {
-    delete process.env.DATABASE_URL;
-    delete process.env.MASTRA_DATABASE_URL;
-    delete process.env.MASTRA_CLICKHOUSE_URL;
+    vi.stubEnv("DATABASE_URL", undefined);
+    vi.stubEnv("MASTRA_DATABASE_URL", undefined);
+    vi.stubEnv("MASTRA_CLICKHOUSE_URL", undefined);
   });
 
   afterEach(() => {
-    for (const [key, val] of Object.entries(ORIGINAL_ENV)) {
-      if (val === undefined) {
-        Reflect.deleteProperty(process.env, key);
-      } else {
-        process.env[key] = val;
-      }
-    }
+    vi.unstubAllEnvs();
   });
 
   it("filters @MastraAuthorize-protected tools, toolsets, clientTools, sub-agents, and workflows while keeping unannotated primitives and direct NestJS calls unrestricted", async () => {
