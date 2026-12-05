@@ -90,6 +90,30 @@ afterEach(() => {
 });
 
 describe("Nest CLI 12 ESM presets", () => {
+  it("declares complete base compiler defaults including decorator metadata and ambient types", () => {
+    const parsedBase = parseConfig(join(packageRoot, "base.json"));
+    expect(parsedBase.options).toMatchObject({
+      allowSyntheticDefaultImports: true,
+      declaration: true,
+      emitDecoratorMetadata: true,
+      esModuleInterop: true,
+      experimentalDecorators: true,
+      incremental: true,
+      isolatedModules: true,
+      module: ts.ModuleKind.NodeNext,
+      moduleResolution: ts.ModuleResolutionKind.NodeNext,
+      outDir: join(packageRoot, "dist"),
+      removeComments: true,
+      resolvePackageJsonExports: true,
+      skipLibCheck: true,
+      sourceMap: true,
+      strict: true,
+      strictPropertyInitialization: false,
+      target: ts.ScriptTarget.ES2023,
+      types: ["vitest/globals", "node"],
+    });
+  });
+
   it("resolves application check and build presets relative to the consuming project", () => {
     const parsedCheck = resolveConfig("app.json");
     const projectRoot = currentProjectRoot();
