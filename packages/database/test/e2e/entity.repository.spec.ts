@@ -1,15 +1,22 @@
 import "reflect-metadata";
 
-import { EntityCaseNamingStrategy, EntityManager, t } from "@mikro-orm/core";
+import {
+  EntityCaseNamingStrategy,
+  EntityManager,
+  t,
+  wrap,
+} from "@mikro-orm/core";
 import { Entity, Property } from "@mikro-orm/decorators/legacy";
 import { MikroORM } from "@mikro-orm/pglite";
 import { RequestContext } from "@nest-boot/request-context";
+import { NotFoundException } from "@nestjs/common";
 
 import { BaseEntity } from "../../src/entities/base.entity.js";
 import { EntityRepository } from "../../src/repositories/entity.repository.js";
 import { TestEntity } from "../entities/test.entity.js";
 
 const SHARED_UUID = "01945000-0000-7000-8000-000000000001";
+const MISSING_UUID = "01945000-0000-7000-8000-000000000404";
 
 @Entity({ schema: "*" })
 class ScopedTenantEntity extends BaseEntity {
@@ -270,5 +277,55 @@ describe("EntityRepository request context integration", () => {
     } finally {
       await schemaOrm.close(true);
     }
+  });
+
+  it("hydrates identity-map references, skips missing references, and batches mixed lookups", async () => {
+    const setupEm = orm.em.fork();
+    const first = setupEm.create(TestEntity, { label: "ref-first" });
+    const second = setupEm.create(TestEntity, { label: "ref-second" });
+    await setupEm.persist([first, second]).flush();
+
+    const em = orm.em.fork();
+    const refRepository = new EntityRepository(em, TestEntity);
+    const firstRef = em.getReference(TestEntity, first.id);
+    expect(wrap(firstRef).isInitialized()).toBe(false);
+    const hydrated = await refRepository.load(firstRef);
+    expect(hydrated).toBe(firstRef);
+    expect(hydrated?.label).toBe("ref-first");
+    expect(wrap(firstRef).isInitialized()).toBe(true);
+
+    const secondRef = em.getReference(TestEntity, second.id);
+    const hydratedOrFail = await refRepository.loadOrFail(secondRef);
+    expect(hydratedOrFail).toBe(secondRef);
+    expect(hydratedOrFail.label).toBe("ref-second");
+
+    const missingEm = orm.em.fork();
+    missingEm.getReference(TestEntity, MISSING_UUID);
+    const missingRepo = new EntityRepository(missingEm, TestEntity);
+    await expect(missingRepo.load(MISSING_UUID)).resolves.toBeNull();
+    await expect(missingRepo.loadOrFail(MISSING_UUID)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    await expect(
+      missingRepo.findOneOrFail(MISSING_UUID),
+    ).rejects.toBeInstanceOf(NotFoundException);
+
+    const mixedEm = orm.em.fork();
+    const cachedFirst = await mixedEm.findOneOrFail(TestEntity, first.id);
+    const unhydratedSecond = mixedEm.getReference(TestEntity, second.id);
+    const findSpy = vi.spyOn(mixedEm, "find");
+    const mixedRepo = new EntityRepository(mixedEm, TestEntity);
+    const mixedResult = await Promise.all([
+      mixedRepo.load(first.id),
+      mixedRepo.load(second.id),
+      mixedRepo.load(MISSING_UUID),
+    ]);
+    expect(mixedResult).toEqual([cachedFirst, unhydratedSecond, null]);
+    expect(unhydratedSecond.label).toBe("ref-second");
+    expect(findSpy).toHaveBeenCalledExactlyOnceWith(
+      TestEntity,
+      { id: { $in: [second.id, MISSING_UUID] } },
+      { limit: 2 },
+    );
   });
 });

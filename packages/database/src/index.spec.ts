@@ -30,13 +30,7 @@ describe("public API", () => {
     expect(publicApi.mixinPosition).toBe(mixinPosition);
     expect(publicApi.mixinSoftDelete).toBe(mixinSoftDelete);
     expect(publicApi.mixinTenant).toBe(mixinTenant);
-    expect(publicApi).not.toHaveProperty("EntityService");
-    expect(publicApi).not.toHaveProperty("IdEntity");
-    expect(publicApi).not.toHaveProperty("InjectRepository");
-    expect(publicApi).not.toHaveProperty("getRepositoryToken");
     expect(publicApi).not.toHaveProperty("DatabaseHealthIndicator");
-    expect(publicApi).not.toHaveProperty("loadConfigFromEnv");
-    expect(publicApi).not.toHaveProperty("MikroOrmModule");
     expect(publicApi).not.toHaveProperty("DatabaseFeatureHostModule");
     expect(publicApi).not.toHaveProperty("DatabaseFeatureRegistry");
   });

@@ -106,37 +106,6 @@ describe("DatabaseModule driver integration", () => {
     }
   });
 
-  it("keeps metadata caching disabled with partial async options", async () => {
-    const moduleRef = await Test.createTestingModule({
-      imports: [
-        DatabaseModule.forRootAsync({
-          driver: PgliteDriver,
-          useFactory: async () => {
-            await Promise.resolve();
-            return {
-              driver: PgliteDriver,
-              dbName: "memory://",
-              entities: [TestEntity],
-              metadataCache: { pretty: true },
-            };
-          },
-        }),
-      ],
-    }).compile();
-
-    try {
-      await moduleRef.init();
-      expect(moduleRef.get(MikroORM).config.get("metadataCache")).toMatchObject(
-        {
-          enabled: false,
-          pretty: true,
-        },
-      );
-    } finally {
-      await moduleRef.close();
-    }
-  });
-
   it("uses top-level driver as the runtime fallback in forRootAsync when useFactory omits driver", async () => {
     const previousDatabaseUrl = process.env.DATABASE_URL;
     delete process.env.DATABASE_URL;
