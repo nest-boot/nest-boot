@@ -1,5 +1,5 @@
 import { Entity } from "@mikro-orm/decorators/legacy";
-import { AuthModule, mixinWorkspace } from "@nest-boot/auth";
+import { AuthModule, mixinWorkspace, Public } from "@nest-boot/auth";
 import { BaseEntity, DatabaseModule } from "@nest-boot/database";
 import {
   GraphQLForbiddenError,
@@ -230,7 +230,7 @@ describe("Storage GraphQL registration", () => {
             await new Promise<void>((resolve) => setImmediate(resolve));
             return {
               ...testStorage,
-              upload: { decorators: [AllowUpload()] },
+              upload: { decorators: [Public(), AllowUpload()] },
             };
           },
         }),
@@ -296,7 +296,7 @@ describe("Storage GraphQL registration", () => {
       imports: [
         FileModule.forRoot({
           ...testStorage,
-          upload: { decorators: [AllowUpload()] },
+          upload: { decorators: [Public(), AllowUpload()] },
         }),
       ],
       providers: [HealthQueryResolver],

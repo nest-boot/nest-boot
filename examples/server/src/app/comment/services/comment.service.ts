@@ -147,8 +147,8 @@ export class CommentService {
     return await this.em.transactional(async (em) => {
       const comment = await this.findForWrite(current.id, id);
       const memberId = RequestContext.isActive()
-          ? RequestContext.get(WorkspaceMember)?.id
-          : undefined;
+        ? RequestContext.get(WorkspaceMember)?.id
+        : undefined;
       if (!memberId || comment.createdBy?.id !== memberId) {
         authorize('update', current);
       }

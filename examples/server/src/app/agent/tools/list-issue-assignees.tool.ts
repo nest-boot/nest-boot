@@ -1,4 +1,9 @@
-import { WorkspaceMember, WorkspaceMemberService, WorkspaceMemberStatus, WorkspaceMemberType } from '@nest-boot/auth';
+import {
+  WorkspaceMember,
+  WorkspaceMemberService,
+  WorkspaceMemberStatus,
+  WorkspaceMemberType,
+} from '@nest-boot/auth';
 import { BaseTool, MastraAuthorize } from '@nest-boot/mastra';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
