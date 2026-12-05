@@ -1,3 +1,15 @@
+## 8.0.3
+
+### Patch Changes
+
+- 6c8703e: Align library implementations with the shared ESLint preset while preserving package exports. Declare MikroORM reference options explicitly on auth entity relations.
+- Updated dependencies [4c9ae88]
+- Updated dependencies [d902914]
+- Updated dependencies [f47d828]
+- Updated dependencies [6c8703e]
+- Updated dependencies [a246b76]
+  - @nest-boot/hash@8.1.0
+
 ## 8.0.2 (2026-10-10)
 
 ### 🚀 Features

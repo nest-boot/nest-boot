@@ -1,3 +1,10 @@
+## 8.0.8
+
+### Patch Changes
+
+- f47d828: Reorganize internal implementations and type declarations under their library role directories while preserving the package entry points.
+- 6c8703e: Align library implementations with the shared ESLint preset while preserving package exports. Declare MikroORM reference options explicitly on auth entity relations.
+
 ## 8.0.7 (2026-10-10)
 
 ### 🚀 Features

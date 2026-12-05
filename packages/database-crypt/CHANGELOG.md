@@ -1,3 +1,20 @@
+## 8.1.0
+
+### Minor Changes
+
+- e65ce7c: Support optional HKDF `context` domain separation (`CryptOptions`) in `CryptService.encrypt()`, `CryptService.decrypt()`, and `@EncryptedProperty({ context })`, and refactor `@nest-boot/jwt` to encrypt database signing keys via the injected `CryptService` (`{ context: "jwt" }`) instead of a separate `secret` option.
+
+### Patch Changes
+
+- f47d828: Reorganize internal implementations and type declarations under their library role directories while preserving the package entry points.
+- 6c8703e: Align library implementations with the shared ESLint preset while preserving package exports. Declare MikroORM reference options explicitly on auth entity relations.
+- Updated dependencies [e65ce7c]
+- Updated dependencies [4c9ae88]
+- Updated dependencies [d902914]
+- Updated dependencies [f47d828]
+- Updated dependencies [a246b76]
+  - @nest-boot/crypt@8.1.0
+
 ## 8.0.2 (2026-10-10)
 
 ### 🚀 Features
