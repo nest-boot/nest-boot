@@ -1,5 +1,4 @@
-import { Can } from '@nest-boot/auth';
-import { BaseTool } from '@nest-boot/mastra';
+import { BaseTool, MastraAuthorize } from '@nest-boot/mastra';
 import { toZodSchema } from '@nest-boot/validator';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
@@ -17,7 +16,7 @@ const inputSchema = z.strictObject({
   input: toZodSchema(UpdateLabelInput).strict(),
 });
 
-@Can('update', IssueLabel)
+@MastraAuthorize('update', IssueLabel)
 @Injectable()
 export class UpdateLabelTool extends BaseTool({
   description: 'Update a label by ID in the current workspace.',

@@ -4,7 +4,7 @@ import { ForbiddenException } from "@nestjs/common";
 
 import { authorize } from "../../common/utils/authorize.util.js";
 import { can } from "../../common/utils/can.util.js";
-import type { ApiKeyObject } from "../objects/api-key.object.js";
+import type { ApiKeyObject } from "../dtos/api-key.object.js";
 
 /**
  * Reads a related identity without granting access merely through credential metadata.

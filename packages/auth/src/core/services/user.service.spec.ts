@@ -16,9 +16,9 @@ import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture
 import { mockAuthorization } from "../../../test/mock-authorization.js";
 import { mockRlsContext } from "../../../test/mock-rls-context.js";
 import type { CreateUserOptions } from "../../admin/interfaces/create-user-options.interface.js";
+import type { ApiKeyObject } from "../../api-key/dtos/api-key.object.js";
+import { UserApiKey } from "../../api-key/dtos/user-api-key.object.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
-import type { ApiKeyObject } from "../../api-key/objects/api-key.object.js";
-import { UserApiKey } from "../../api-key/objects/user-api-key.object.js";
 import { AuthAbility } from "../../common/auth.ability.js";
 import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
@@ -455,34 +455,44 @@ describe("UserService", () => {
   it.each(["roles", "permissions"] as const)(
     "checks initial %s with its own grant-setting action",
     async (field) => {
+      const action = `set-${field}`;
+      const otherAction = field === "roles" ? "set-permissions" : "set-roles";
       for (const denyInstance of [false, true]) {
         const { service, authorization, em } = createService();
-        const action = `set-${field}`;
-        vi.mocked(authorization.authorize).mockImplementation(
-          (operation, target) => {
-            if (
-              operation === action &&
-              (denyInstance ? target !== User : target === User)
-            ) {
-              throw new ForbiddenException();
-            }
+        authorization.authorize.mockRestore();
+        const ability = new AuthAbility(
+          denyInstance
+            ? [
+                { action: "create", subject: User },
+                { action, subject: User },
+                {
+                  action,
+                  subject: User,
+                  inverted: true,
+                  conditions: { email: "alice@example.com" },
+                },
+              ]
+            : [{ action: "create", subject: User }],
+        );
+        const canSpy = vi.spyOn(ability, "can");
+        await RequestContext.run(
+          async () => {
+            RequestContext.set(AuthAbility, ability);
+            await expect(
+              service.createUser({
+                email: "alice@example.com",
+                name: "Alice",
+                password: "password",
+                ...(field === "roles"
+                  ? { roles: ["user"] }
+                  : { permissions: ["user:read"] }),
+              }),
+            ).rejects.toThrow(ForbiddenException);
           },
+          { type: "test" },
         );
-        await expect(
-          service.createUser({
-            email: "alice@example.com",
-            name: "Alice",
-            password: "password",
-            ...(field === "roles"
-              ? { roles: ["user"] }
-              : { permissions: ["user:read"] }),
-          }),
-        ).rejects.toThrow(ForbiddenException);
-        expect(authorization.authorize).toHaveBeenCalledWith(action, User);
-        expect(authorization.authorize).not.toHaveBeenCalledWith(
-          field === "roles" ? "set-permissions" : "set-roles",
-          User,
-        );
+        expect(canSpy).toHaveBeenCalledWith(action, User);
+        expect(canSpy).not.toHaveBeenCalledWith(otherAction, User);
         expect(em.persist).not.toHaveBeenCalled();
       }
     },
@@ -893,10 +903,15 @@ describe("UserService", () => {
     expect(authorization.authorize).toHaveBeenNthCalledWith(
       1,
       "impersonate",
-      target,
+      User,
     );
     expect(authorization.authorize).toHaveBeenNthCalledWith(
       2,
+      "impersonate",
+      target,
+    );
+    expect(authorization.authorize).toHaveBeenNthCalledWith(
+      3,
       "impersonate-admin",
       target,
     );

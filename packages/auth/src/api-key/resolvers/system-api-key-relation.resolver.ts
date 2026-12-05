@@ -2,9 +2,9 @@ import { Parent, ResolveField, Resolver } from "@nest-boot/graphql";
 
 import { SystemAccountService } from "../../admin/services/system-account.service.js";
 import { filterPermissionValues } from "../../common/utils/filter-permission-values.util.js";
+import { SystemApiKey } from "../dtos/system-api-key.object.js";
 import { SystemAccount } from "../entities/system-account.entity.js";
 import { SystemApiKeyPermission } from "../enums/system-api-key-permission.enum.js";
-import { SystemApiKey } from "../objects/system-api-key.object.js";
 import { resolveApiKeyRelation } from "../utils/resolve-api-key-relation.util.js";
 
 /** Authorized systemAccount details for system credentials. */

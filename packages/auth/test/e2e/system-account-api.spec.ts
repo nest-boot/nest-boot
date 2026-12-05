@@ -9,11 +9,10 @@ import { Mailer } from "@nest-boot/mailer";
 import { type INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 
+import { SystemApiKey } from "../../src/api-key/dtos/system-api-key.object.js";
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
 import { SystemAccount } from "../../src/api-key/entities/system-account.entity.js";
-import { SystemApiKey } from "../../src/api-key/objects/system-api-key.object.js";
 import { AuthModule } from "../../src/auth.module.js";
-import { AuthGuard } from "../../src/core/auth.guard.js";
 import { User } from "../../src/core/entities/user.entity.js";
 import { Workspace } from "../../src/workspace/entities/workspace.entity.js";
 import { withAuthTestFeatures } from "../fixtures/enabled-auth-features.fixture.js";
@@ -108,7 +107,6 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
       })
       .compile();
     app = module.createNestApplication();
-    app.useGlobalGuards(app.get(AuthGuard));
     await app.init();
     orm = app.get<PgliteORM>(MikroORM);
     await orm.em.execute("create role authenticated nologin noinherit");

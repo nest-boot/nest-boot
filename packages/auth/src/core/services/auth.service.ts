@@ -1,8 +1,9 @@
 import { headers, RequestContext } from "@nest-boot/request-context";
 import { ForbiddenException, Inject, Injectable } from "@nestjs/common";
 
-import { AuthMiddleware } from "../auth.middleware.js";
 import { AUTH_TOKEN } from "../constants/auth.constants.js";
+import type { PasswordPolicy } from "../dtos/password-policy.object.js";
+import type { SignUpPayload } from "../dtos/sign-up-payload.object.js";
 import { Session } from "../entities/session.entity.js";
 import { User } from "../entities/user.entity.js";
 import type { AuthAccessToken } from "../interfaces/auth-access-token.interface.js";
@@ -33,12 +34,11 @@ import type { SignUpOptions } from "../interfaces/sign-up-options.interface.js";
 import type { SignUpResult } from "../interfaces/sign-up-result.interface.js";
 import type { UnlinkAuthAccountOptions } from "../interfaces/unlink-auth-account-options.interface.js";
 import type { UpdateAuthUserOptions } from "../interfaces/update-auth-user-options.interface.js";
-import type { PasswordPolicy } from "../objects/password-policy.object.js";
-import type { SignUpPayload } from "../objects/sign-up-payload.object.js";
 import type { AuthAccountSelector } from "../types/auth-account-selector.type.js";
 import type { BetterAuthAdapter } from "../types/better-auth-adapter.type.js";
 import { adaptBetterAuth } from "../utils/adapt-better-auth.util.js";
 import { applyAuthResponseCookies } from "../utils/apply-auth-response-cookies.util.js";
+import { AuthContextService } from "./auth-context.service.js";
 import { SessionService } from "./session.service.js";
 import { UserService } from "./user.service.js";
 
@@ -48,13 +48,13 @@ export class AuthService {
   /**
    * Creates a new AuthService instance.
    * @param auth - Internal Better Auth instance.
-   * @param authMiddleware - Middleware that populates the request identity.
+   * @param authContextService - Internal authentication context coordinator.
    * @param userService - Service for user profiles and permissions.
    * @param sessionService - Service for session queries and revocation.
    */
   constructor(
     @Inject(AUTH_TOKEN) auth: unknown,
-    private readonly authMiddleware: AuthMiddleware,
+    private readonly authContextService: AuthContextService,
     private readonly userService: UserService,
     private readonly sessionService: SessionService,
   ) {
@@ -77,7 +77,7 @@ export class AuthService {
    * @returns User represented by the new impersonation session.
    */
   async impersonateUser(id: string): Promise<User> {
-    this.authMiddleware.assertAuthenticationCanChange();
+    this.authContextService.assertCanChange();
     const result = await this.userService.impersonateUser(
       this.getCurrentUser(),
       id,
@@ -90,7 +90,7 @@ export class AuthService {
    * @returns Restored administrator, or null when there was no impersonation session.
    */
   async stopImpersonating(): Promise<User | null> {
-    this.authMiddleware.assertAuthenticationCanChange();
+    this.authContextService.assertCanChange();
     const session = RequestContext.isActive()
       ? RequestContext.get(Session)
       : null;
@@ -102,7 +102,7 @@ export class AuthService {
   }
 
   private async adoptSession(token: string): Promise<User> {
-    const user = await this.authMiddleware.authenticateSession(token);
+    const user = await this.authContextService.adoptSession(token);
     await this.sessionService.setSessionCookie(token);
     return user;
   }
@@ -164,12 +164,12 @@ export class AuthService {
       if (current && session?.token === token) {
         return current;
       }
-      const entity = await this.authMiddleware.authenticateSession(token);
+      const entity = await this.authContextService.adoptSession(token);
       return entity;
     }
     // Registration without a session must not authenticate the request. Only
     // load the exact user returned by the successful registration operation.
-    return await this.authMiddleware.resolveRegisteredUser(user.id);
+    return await this.authContextService.loadRegisteredUser(user.id);
   }
 
   /**
@@ -202,14 +202,14 @@ export class AuthService {
    * @returns User registration response and optional session token.
    */
   async signUp(options: SignUpOptions): Promise<SignUpResult> {
-    this.authMiddleware.assertAuthenticationCanChange();
+    this.authContextService.assertCanChange();
     const result = await this.auth.api.signUpEmail({
       body: options,
       headers: headers(),
       returnHeaders: true,
     });
     if (result.response.token) {
-      await this.authMiddleware.authenticateSession(result.response.token);
+      await this.authContextService.adoptSession(result.response.token);
     }
     applyAuthResponseCookies(result.headers);
     return result.response;
@@ -221,14 +221,14 @@ export class AuthService {
    * @returns Normalized password sign-in response.
    */
   async signIn(options: SignInOptions): Promise<SignInResult> {
-    this.authMiddleware.assertAuthenticationCanChange();
+    this.authContextService.assertCanChange();
     const result = await this.auth.api.signInEmail({
       body: options,
       headers: headers(),
       returnHeaders: true,
     });
     if (result.response.token) {
-      await this.authMiddleware.authenticateSession(result.response.token);
+      await this.authContextService.adoptSession(result.response.token);
     }
     applyAuthResponseCookies(result.headers);
     return this.normalizeSignInResult(result.response);
@@ -242,7 +242,7 @@ export class AuthService {
   async signInSocial(
     options: SignInSocialOptions,
   ): Promise<SignInSocialResult> {
-    this.authMiddleware.assertAuthenticationCanChange();
+    this.authContextService.assertCanChange();
     const result = await this.auth.api.signInSocial({
       body: options,
       headers: headers(),
@@ -250,7 +250,7 @@ export class AuthService {
     });
     const response = this.normalizeSignInSocialResult(result.response);
     if (response.token) {
-      await this.authMiddleware.authenticateSession(response.token);
+      await this.authContextService.adoptSession(response.token);
     }
     applyAuthResponseCookies(result.headers);
     return response;
@@ -261,13 +261,13 @@ export class AuthService {
    * @returns Whether the current session was signed out successfully.
    */
   async signOut(): Promise<boolean> {
-    this.authMiddleware.assertAuthenticationCanChange();
+    this.authContextService.assertCanChange();
     const result = await this.auth.api.signOut({
       headers: await this.sessionService.getCurrentSessionHeaders(),
       returnHeaders: true,
     });
     if (result.response.success) {
-      this.authMiddleware.clearAuthentication();
+      this.authContextService.clear();
     }
     applyAuthResponseCookies(result.headers);
     return result.response.success;
@@ -302,10 +302,10 @@ export class AuthService {
    * @returns Whether the password was reset successfully.
    */
   async resetPassword(options: ResetPasswordOptions): Promise<boolean> {
-    this.authMiddleware.assertAuthenticationCanChange();
+    this.authContextService.assertCanChange();
     const result = await this.auth.api.resetPassword({ body: options });
     if (result.status) {
-      await this.authMiddleware.revalidateCurrentSession();
+      await this.authContextService.revalidateSession();
     }
     return result.status;
   }
@@ -329,14 +329,14 @@ export class AuthService {
    * @returns Whether the profile update succeeded.
    */
   async updateCurrentUser(options: UpdateAuthUserOptions): Promise<boolean> {
-    this.authMiddleware.assertAuthenticationCanChange();
+    this.authContextService.assertCanChange();
     const result = await this.auth.api.updateUser({
       body: options,
       headers: await this.sessionService.getCurrentSessionHeaders(),
       returnHeaders: true,
     });
     if (result.response.status) {
-      await this.authMiddleware.refreshCurrentUser();
+      await this.authContextService.reloadUser();
     }
     applyAuthResponseCookies(result.headers);
     return result.response.status;
@@ -350,7 +350,7 @@ export class AuthService {
   async changeCurrentUserEmail(
     options: ChangeAuthEmailOptions,
   ): Promise<boolean> {
-    this.authMiddleware.assertAuthenticationCanChange();
+    this.authContextService.assertCanChange();
     const result = await this.auth.api.changeEmail({
       body: options,
       headers: await this.sessionService.getCurrentSessionHeaders(),
@@ -358,7 +358,7 @@ export class AuthService {
     });
     // A successful response may only queue verification; reload persisted state.
     if (result.response.status) {
-      await this.authMiddleware.refreshCurrentUser();
+      await this.authContextService.reloadUser();
     }
     applyAuthResponseCookies(result.headers);
     return result.response.status;
@@ -373,7 +373,7 @@ export class AuthService {
     options: ChangeAuthPasswordOptions,
   ): Promise<ChangeAuthPasswordResult> {
     if (options.revokeOtherSessions) {
-      this.authMiddleware.assertAuthenticationCanChange();
+      this.authContextService.assertCanChange();
     }
     const result = await this.auth.api.changePassword({
       body: options,
@@ -382,10 +382,10 @@ export class AuthService {
     });
     if (result.response.token) {
       try {
-        await this.authMiddleware.authenticateSession(result.response.token);
+        await this.authContextService.adoptSession(result.response.token);
       } catch (error) {
         // Rotation already revoked the old session; never retain its identity.
-        this.authMiddleware.clearAuthentication();
+        this.authContextService.clear();
         throw error;
       }
     }
@@ -414,14 +414,14 @@ export class AuthService {
   async deleteCurrentUser(
     options?: DeleteAuthUserOptions,
   ): Promise<DeleteAuthUserResult> {
-    this.authMiddleware.assertAuthenticationCanChange();
+    this.authContextService.assertCanChange();
     const result = await this.auth.api.deleteUser({
       body: options ?? {},
       headers: await this.sessionService.getCurrentSessionHeaders(),
       returnHeaders: true,
     });
     if (result.response.success && result.response.message === "User deleted") {
-      this.authMiddleware.clearAuthentication();
+      this.authContextService.clear();
     }
     applyAuthResponseCookies(result.headers);
     return result.response;

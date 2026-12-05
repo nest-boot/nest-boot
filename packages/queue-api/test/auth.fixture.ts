@@ -1,5 +1,5 @@
 import type { EntityManager } from "@mikro-orm/core";
-import { AuthContext, UserService, WorkspaceService } from "@nest-boot/auth";
+import { UserService, WorkspaceService } from "@nest-boot/auth";
 import { Module } from "@nestjs/common";
 
 /** Empty module replacing AuthModule when tests supply mock auth services. */
@@ -13,16 +13,19 @@ export class MockAuthModule {}
  */
 export function createAuthServices(em: EntityManager = {} as EntityManager) {
   const options = { workspace: { enabled: true } };
-  const context = new AuthContext(em, options);
   return {
     users: new UserService(
       em,
       { workspace: { enabled: true } },
       {} as ConstructorParameters<typeof UserService>[2],
       { deleteUser: () => Promise.resolve(null) },
-      context,
+      undefined as unknown as ConstructorParameters<typeof UserService>[4],
     ),
-    workspaces: new WorkspaceService(em, options, context),
+    workspaces: new WorkspaceService(
+      em,
+      options,
+      undefined as unknown as ConstructorParameters<typeof WorkspaceService>[2],
+    ),
   };
 }
 

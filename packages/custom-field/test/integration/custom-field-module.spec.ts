@@ -1,11 +1,6 @@
 import { EntityManager, MikroORM } from "@mikro-orm/core";
 import * as auth from "@nest-boot/auth";
-import {
-  AuthAbility,
-  AuthContext,
-  AuthModule,
-  Workspace,
-} from "@nest-boot/auth";
+import { AuthAbility, AuthModule, Workspace } from "@nest-boot/auth";
 import {
   Args,
   Field,
@@ -17,6 +12,7 @@ import {
   ObjectType,
   Resolver,
 } from "@nest-boot/graphql";
+import { RequestContext } from "@nest-boot/request-context";
 import { ScheduleModule } from "@nest-boot/schedule";
 import { type DynamicModule, Module } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
@@ -71,11 +67,6 @@ function compile(...modules: (typeof CustomFieldModule | DynamicModule)[]) {
     .useModule(MockInfrastructureModule)
     .overrideModule(ScheduleModule)
     .useModule(MockInfrastructureModule)
-    .useMocker((token) => {
-      if (token === AuthContext) {
-        return {};
-      }
-    })
     .compile();
 }
 
@@ -185,21 +176,26 @@ it("checks the owner instance and workspace when reading field values", async ()
     const em = app.get(EntityManager);
     const find = vi.fn().mockResolvedValue([]);
     Object.assign(em, { find });
-    Object.assign(app.get(AuthContext), { authWorkspace: workspace });
     const service = app.get(CustomFieldService);
-    await expect(service.read(issue, ["size"])).resolves.toEqual([null]);
-    issue.id = "denied";
-    await expect(service.read(issue, ["size"])).rejects.toMatchObject({
-      status: 403,
-    });
-    issue.id = "allowed";
-    ability.update([{ action: "read", subject: Issue, fields: ["title"] }]);
-    await expect(service.read(issue, ["size"])).resolves.toEqual([null]);
-    ability.update([{ action: "read", subject: Issue }]);
-    Object.assign(issue, { workspace: new Workspace() });
-    await expect(service.read(issue, ["size"])).rejects.toMatchObject({
-      status: 403,
-    });
+    await RequestContext.run(
+      async () => {
+        RequestContext.set(Workspace, workspace);
+        await expect(service.read(issue, ["size"])).resolves.toEqual([null]);
+        issue.id = "denied";
+        await expect(service.read(issue, ["size"])).rejects.toMatchObject({
+          status: 403,
+        });
+        issue.id = "allowed";
+        ability.update([{ action: "read", subject: Issue, fields: ["title"] }]);
+        await expect(service.read(issue, ["size"])).resolves.toEqual([null]);
+        ability.update([{ action: "read", subject: Issue }]);
+        Object.assign(issue, { workspace: new Workspace() });
+        await expect(service.read(issue, ["size"])).rejects.toMatchObject({
+          status: 403,
+        });
+      },
+      { type: "test" },
+    );
     expect(find).toHaveBeenCalledTimes(2);
   } finally {
     authorization.mockRestore();
@@ -220,8 +216,6 @@ it("batches field keys within each manager, workspace and resource type", async 
     const service = app.get(CustomFieldService);
     const alpha = new Workspace();
     const beta = new Workspace();
-    const context = app.get(AuthContext);
-    Object.assign(context, { authWorkspace: alpha });
     const issueDefinition = { id: "issue-size", key: "size" };
     const projectDefinition = { id: "project-size", key: "size" };
     const otherDefinition = { id: "other-size", key: "size" };
@@ -236,46 +230,52 @@ it("batches field keys within each manager, workspace and resource type", async 
     const getContext = vi.fn().mockReturnValue(manager);
     Object.assign(app.get(EntityManager), { getContext });
 
-    const issues = Array.from({ length: 50 }, (_, i) =>
-      Object.assign(new Issue(), {
-        workspace: alpha,
-        customFields: { "issue-size": i },
-      }),
-    );
-    const reads = issues.map((issue) =>
-      service.read(issue, ["size", "missing", "size"]),
-    );
-    const project = service.read(
-      Object.assign(new Project(), {
-        workspace: alpha,
-        customFields: { "project-size": "S" },
-      }),
-      ["size"],
-    );
-    getContext.mockReturnValue(transaction);
-    const separate = service.read(issues[0], ["size"]);
-    getContext.mockReturnValue(manager);
-    Object.assign(context, { authWorkspace: beta });
-    const other = service.read(
-      Object.assign(new Issue(), {
-        workspace: beta,
-        customFields: { "other-size": 77 },
-      }),
-      ["size"],
-    );
+    await RequestContext.run(
+      async () => {
+        RequestContext.set(Workspace, alpha);
+        const issues = Array.from({ length: 50 }, (_, i) =>
+          Object.assign(new Issue(), {
+            workspace: alpha,
+            customFields: { "issue-size": i },
+          }),
+        );
+        const reads = issues.map((issue) =>
+          service.read(issue, ["size", "missing", "size"]),
+        );
+        const project = service.read(
+          Object.assign(new Project(), {
+            workspace: alpha,
+            customFields: { "project-size": "S" },
+          }),
+          ["size"],
+        );
+        getContext.mockReturnValue(transaction);
+        const separate = service.read(issues[0], ["size"]);
+        getContext.mockReturnValue(manager);
+        RequestContext.set(Workspace, beta);
+        const other = service.read(
+          Object.assign(new Issue(), {
+            workspace: beta,
+            customFields: { "other-size": 77 },
+          }),
+          ["size"],
+        );
 
-    const results = await Promise.all(reads);
-    for (const [i, fields] of results.entries()) {
-      expect(fields.map((field) => field?.jsonValue)).toEqual([
-        i,
-        undefined,
-        i,
-      ]);
-      expect(fields[1]).toBeNull();
-    }
-    expect(await project).toMatchObject([{ jsonValue: "S" }]);
-    expect(await other).toMatchObject([{ jsonValue: 77 }]);
-    expect(await separate).toEqual([null]);
+        const results = await Promise.all(reads);
+        for (const [i, fields] of results.entries()) {
+          expect(fields.map((field) => field?.jsonValue)).toEqual([
+            i,
+            undefined,
+            i,
+          ]);
+          expect(fields[1]).toBeNull();
+        }
+        expect(await project).toMatchObject([{ jsonValue: "S" }]);
+        expect(await other).toMatchObject([{ jsonValue: 77 }]);
+        expect(await separate).toEqual([null]);
+      },
+      { type: "test" },
+    );
     expect(transaction.find).toHaveBeenCalledTimes(1);
     expect(manager.find.mock.calls).toEqual([
       [

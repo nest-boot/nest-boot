@@ -144,6 +144,7 @@ it.each([
 ])(
   "leaves the download path free $label",
   async ({ factory, expectedError }) => {
+    @Public()
     @Controller("files")
     class CustomDownloadController {
       @Get("*key")

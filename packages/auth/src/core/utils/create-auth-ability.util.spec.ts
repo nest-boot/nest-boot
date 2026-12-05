@@ -1,9 +1,9 @@
 import { AbilityBuilder, createMongoAbility, subject } from "@casl/ability";
 
 import { withAuthTestFeatures } from "../../../test/fixtures/enabled-auth-features.fixture.js";
+import { UserApiKey } from "../../api-key/dtos/user-api-key.object.js";
+import { WorkspaceApiKey } from "../../api-key/dtos/workspace-api-key.object.js";
 import { SystemAccount } from "../../api-key/entities/system-account.entity.js";
-import { UserApiKey } from "../../api-key/objects/user-api-key.object.js";
-import { WorkspaceApiKey } from "../../api-key/objects/workspace-api-key.object.js";
 import { resolveApiKeyPermissionCatalog } from "../../api-key/utils/resolve-api-key-permission-catalog.util.js";
 import { AuthAbility } from "../../common/auth.ability.js";
 import { resolveAuthCatalog } from "../../common/utils/resolve-auth-catalog.util.js";

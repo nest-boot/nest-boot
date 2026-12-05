@@ -9,8 +9,8 @@ import {
 } from "@nest-boot/graphql-connection";
 import type { Type } from "@nestjs/common";
 
+import type { ApiKeyObject } from "../dtos/api-key.object.js";
 import { ApiKey } from "../entities/api-key.entity.js";
-import type { ApiKeyObject } from "../objects/api-key.object.js";
 
 /**
  * Keeps GraphQL node types separate while querying the shared persistence entity.

@@ -1,5 +1,4 @@
-import { Can } from '@nest-boot/auth';
-import { BaseTool } from '@nest-boot/mastra';
+import { BaseTool, MastraAuthorize } from '@nest-boot/mastra';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 
@@ -12,7 +11,7 @@ import { getAgentWorkspace } from '../utils/get-agent-workspace.util.js';
 
 const inputSchema = z.strictObject({ id: uuidIdSchema });
 
-@Can('read', IssueLabel)
+@MastraAuthorize('read', IssueLabel)
 @Injectable()
 export class GetLabelTool extends BaseTool({
   description: 'Get a label by ID in the current workspace.',

@@ -5,11 +5,18 @@ import {
   ref,
   UniqueConstraintViolationException,
 } from '@mikro-orm/core';
-import { AuthContext, authorize, can, type Workspace } from '@nest-boot/auth';
+import {
+  authorize,
+  can,
+  PreAuthorize,
+  Workspace,
+  WorkspaceMember,
+} from '@nest-boot/auth';
 import {
   ConnectionManager,
   OrderDirection,
 } from '@nest-boot/graphql-connection';
+import { RequestContext } from '@nest-boot/request-context';
 import {
   ConflictException,
   ForbiddenException,
@@ -33,16 +40,15 @@ export class AgentSkillService {
     private readonly em: EntityManager,
     private readonly agentSkillRepository: AgentSkillRepository,
     private readonly cm: ConnectionManager,
-    private readonly authContext: AuthContext,
   ) {}
 
+  @PreAuthorize('read', AgentSkill)
   async list(
     workspace: Workspace | null,
     args: AgentSkillConnectionArgs,
     scope: ObjectQuery<AgentSkill> = {},
   ) {
     const { id: workspaceId } = requireWorkspace(workspace);
-    authorize('read', AgentSkill);
     return await this.cm.find<AgentSkill>(
       AgentSkillConnection,
       {
@@ -56,9 +62,9 @@ export class AgentSkillService {
     );
   }
 
+  @PreAuthorize('read', AgentSkill)
   async get(workspace: Workspace | null, id: string) {
     const { id: workspaceId } = requireWorkspace(workspace);
-    authorize('read', AgentSkill);
     return await this.agentSkillRepository.findOne({
       ...this.visibleIn(workspaceId),
       id,
@@ -66,7 +72,9 @@ export class AgentSkillService {
   }
 
   async listForAgent() {
-    const workspace = this.authContext.authWorkspace;
+    const workspace = RequestContext.isActive()
+      ? RequestContext.get(Workspace)
+      : undefined;
     if (!workspace || !can('read', AgentSkill)) {
       return [];
     }
@@ -88,14 +96,14 @@ export class AgentSkillService {
     return [...byName.values()];
   }
 
+  @PreAuthorize('create', AgentSkill)
   async create(workspace: Workspace | null, input: CreateAgentSkillInput) {
     const currentWorkspace = requireWorkspace(workspace);
-    authorize('create', AgentSkill);
     const { shared, ...fields } = input;
 
     return await this.save((em) => {
       const member = this.resolveMember(currentWorkspace, shared);
-      const actor = getAuditActor(this.authContext);
+      const actor = getAuditActor();
       const skill = this.agentSkillRepository.create({
         ...fields,
         member,
@@ -109,13 +117,13 @@ export class AgentSkillService {
     });
   }
 
+  @PreAuthorize('update', AgentSkill)
   async update(
     workspace: Workspace | null,
     id: string,
     input: UpdateAgentSkillInput,
   ) {
     const currentWorkspace = requireWorkspace(workspace);
-    authorize('update', AgentSkill);
     const { shared, ...fields } = input;
 
     return await this.save(async () => {
@@ -130,14 +138,14 @@ export class AgentSkillService {
             ? skill.member
             : this.resolveMember(currentWorkspace, shared),
         lastModifiedAt: new Date(),
-        lastModifiedBy: getAuditActor(this.authContext),
+        lastModifiedBy: getAuditActor(),
       });
     });
   }
 
+  @PreAuthorize('delete', AgentSkill)
   async delete(workspace: Workspace | null, id: string) {
     const currentWorkspace = requireWorkspace(workspace);
-    authorize('delete', AgentSkill);
     return await this.em.transactional(async (em) => {
       const skill = await this.findForWrite(currentWorkspace.id, id);
       if (!skill.member) {
@@ -153,7 +161,9 @@ export class AgentSkillService {
       authorize('update', workspace);
       return null;
     }
-    const member = this.authContext.member;
+    const member = RequestContext.isActive()
+      ? RequestContext.get(WorkspaceMember)
+      : undefined;
     if (member?.workspaceId !== workspace.id) {
       throw new ForbiddenException(
         'Personal skills require a workspace membership',
@@ -163,7 +173,9 @@ export class AgentSkillService {
   }
 
   private visibleIn(workspaceId: string): ObjectQuery<AgentSkill> {
-    const memberId = this.authContext.member?.id;
+    const memberId = RequestContext.isActive()
+      ? RequestContext.get(WorkspaceMember)?.id
+      : undefined;
     return {
       workspace: workspaceId,
       $or: [{ member: null }, ...(memberId ? [{ member: memberId }] : [])],

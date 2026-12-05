@@ -1,5 +1,5 @@
-import { Can, Workspace } from '@nest-boot/auth';
-import { BaseTool } from '@nest-boot/mastra';
+import { Workspace } from '@nest-boot/auth';
+import { BaseTool, MastraAuthorize } from '@nest-boot/mastra';
 import { toZodSchema } from '@nest-boot/validator';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
@@ -19,7 +19,7 @@ const inputSchema = z.strictObject({
   input: toZodSchema(MoveWorkflowStateInput).strict(),
 });
 
-@Can('update', Workspace)
+@MastraAuthorize('update', Workspace)
 @Injectable()
 export class MoveWorkflowStateTool extends BaseTool({
   description:

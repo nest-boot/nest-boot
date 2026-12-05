@@ -17,10 +17,10 @@ import {
   createTestWorkspaceMember,
   createWorkspaceServices,
 } from "../../../test/workspace-service.fixture.js";
+import type { ApiKeyObject } from "../../api-key/dtos/api-key.object.js";
+import { UserApiKey } from "../../api-key/dtos/user-api-key.object.js";
+import { WorkspaceApiKey } from "../../api-key/dtos/workspace-api-key.object.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
-import type { ApiKeyObject } from "../../api-key/objects/api-key.object.js";
-import { UserApiKey } from "../../api-key/objects/user-api-key.object.js";
-import { WorkspaceApiKey } from "../../api-key/objects/workspace-api-key.object.js";
 import { AuthAbility } from "../../common/auth.ability.js";
 import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
 import { SELECTED_WORKSPACE } from "../../core/constants/auth.constants.js";
@@ -120,9 +120,15 @@ describe("WorkspaceService and cross-domain coordination", () => {
           RequestContext.set(SELECTED_WORKSPACE, workspace);
           RequestContext.set(AuthAbility, ability);
           if (principal === "member") {
+            const user = createTestUser();
+            RequestContext.set(User, user);
             RequestContext.set(
               WorkspaceMember,
-              Object.assign(createTestWorkspaceMember(), { roles: ["owner"] }),
+              Object.assign(createTestWorkspaceMember(), {
+                user,
+                workspace,
+                roles: ["owner"],
+              }),
             );
           } else {
             RequestContext.set<ApiKeyObject | null>(
@@ -636,6 +642,7 @@ describe("WorkspaceService and cross-domain coordination", () => {
     const { em, workspaceService, authorization } = createWorkspaceServices();
     vi.mocked(authorization.authorize)
       .mockImplementationOnce(() => undefined)
+      .mockImplementationOnce(() => undefined)
       .mockImplementationOnce(() => {
         throw new ForbiddenException();
       });
@@ -686,7 +693,7 @@ describe("WorkspaceService and cross-domain coordination", () => {
             expect(RequestContext.get(ApiKey)).toBeUndefined();
             expect(RequestContext.get(User)).toBeUndefined();
             expect(RequestContext.get(Session)).toBeUndefined();
-            expect(RequestContext.get(AuthAbility)?.rules).toEqual([]);
+            expect(RequestContext.get(AuthAbility)).toBeUndefined();
             expect(em.setSessionContext).toHaveBeenCalledWith({
               role: "anonymous",
               variables: {

@@ -37,7 +37,7 @@ const MASTRA_TOOL_OWN_KEYS = new Set([
  * Marks non-Mastra own string properties on a class-based tool instance
  * (such as constructor-injected NestJS services) as non-enumerable so
  * Mastra's `{ ...tool }` serializers on admin/Studio endpoints (`/api/mastra/*`,
- * gated by `@Can("manage", Mastra)`) do not copy circular DI graphs.
+ * gated by `@GuardAuthorize("manage", Mastra)`) do not copy circular DI graphs.
  * @param tool - Candidate Mastra tool object
  */
 export function concealToolInstanceDependencies(tool: unknown): void {

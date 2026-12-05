@@ -265,7 +265,7 @@ mutation {
 
 内置平台权限为 `user:read`、`user:update`、`user:delete`、`workspace:read-any`、`workspace:update-any`、`workspace:delete-any`。用户操作仍经过 User Service 授权；平台工作区入口单独提供 `workspaces`、`platformWorkspace(id)`、`updatePlatformWorkspace(id, input)`、`deletePlatformWorkspace(id)`。关闭 workspace 后对应权限不生效，也不会自动开放业务表。
 
-系统密钥通过 `x-workspace` 或请求头缺失时的 `workspace` Cookie 选择目标。`@SelectedWorkspace()`、`AuthContext.selectedWorkspace` 只暴露选择，不授予权限；只有有效的系统工作区权限支持该作用域时，`@AuthWorkspace()`、`AuthContext.authWorkspace` 才返回所选工作区。`user`、`member` 仍为 null。GraphQL 对应五个可空查询：`currentUser`、`currentSession`、`currentWorkspaceMember`、`currentWorkspace`、`selectedWorkspace`。业务 `buildAbility` 的 `workspace` 表示认证作用域，`selectedWorkspace` 表示独立选择，继续通过有效权限和资源条件构造授权。
+系统密钥通过 `x-workspace` 或请求头缺失时的 `workspace` Cookie 选择目标。`@SelectedWorkspace()`、`RequestContext.get(SELECTED_WORKSPACE)` 只暴露选择，不授予权限；只有有效的系统工作区权限支持该作用域时，`@AuthWorkspace()`、`RequestContext.get(Workspace)` 才返回所选工作区。`user`、`member` 仍为 null。GraphQL 对应五个可空查询：`currentUser`、`currentSession`、`currentWorkspaceMember`、`currentWorkspace`、`selectedWorkspace`。业务 `buildAbility` 的 `workspace` 表示认证作用域，`selectedWorkspace` 表示独立选择，继续通过有效权限和资源条件构造授权。
 
 所有已认证凭证都使用 `authenticated` 数据库角色。Auth 设置 `app.auth.user.id`、`app.auth.workspace_member.id`、`app.auth.workspace.id` 和 `app.selected.workspace.id`，不传系统账户 ID，也不创建单独角色。系统凭证的有效工作区权限可以为所选目标建立认证作用域；空权限、仅用户权限或被配置上限排除的权限不能建立该作用域。私有策略使用认证作用域，公开读取策略可使用所选目标与公开行条件。显式空 Header 清除选择，未知 ID 不回退 Cookie，无效 ID 返回 400；关闭 workspace 功能时忽略两种选择器。
 

@@ -1,4 +1,4 @@
-import { AuthWorkspace, Can, type Workspace } from '@nest-boot/auth';
+import { AuthWorkspace, PreAuthorize, type Workspace } from '@nest-boot/auth';
 import { Args, ID, Mutation, Query, Resolver } from '@nest-boot/graphql';
 
 import { UuidIdPipe } from '@/app/common/pipes/uuid-id-pipe.js';
@@ -19,7 +19,7 @@ export class IssueLabelResolver extends mixinAuditResolver() {
     super();
   }
 
-  @Can('read', IssueLabel)
+  @PreAuthorize('read', IssueLabel)
   @Query(() => IssueLabelConnection)
   async labels(
     @AuthWorkspace() workspace: Workspace | null,
@@ -28,7 +28,7 @@ export class IssueLabelResolver extends mixinAuditResolver() {
     return await this.issueLabelService.list(workspace, args);
   }
 
-  @Can('read', IssueLabel)
+  @PreAuthorize('read', IssueLabel)
   @Query(() => IssueLabel, { nullable: true })
   async label(
     @AuthWorkspace() workspace: Workspace | null,
@@ -37,7 +37,7 @@ export class IssueLabelResolver extends mixinAuditResolver() {
     return await this.issueLabelService.get(workspace, id);
   }
 
-  @Can('create', IssueLabel)
+  @PreAuthorize('create', IssueLabel)
   @Mutation(() => IssueLabel)
   async createLabel(
     @AuthWorkspace() workspace: Workspace | null,
@@ -46,7 +46,7 @@ export class IssueLabelResolver extends mixinAuditResolver() {
     return await this.issueLabelService.create(workspace, input);
   }
 
-  @Can('update', IssueLabel)
+  @PreAuthorize('update', IssueLabel)
   @Mutation(() => IssueLabel)
   async updateLabel(
     @AuthWorkspace() workspace: Workspace | null,
@@ -56,7 +56,7 @@ export class IssueLabelResolver extends mixinAuditResolver() {
     return await this.issueLabelService.update(workspace, id, input);
   }
 
-  @Can('delete', IssueLabel)
+  @PreAuthorize('delete', IssueLabel)
   @Mutation(() => ID)
   async deleteLabel(
     @AuthWorkspace() workspace: Workspace | null,
@@ -65,8 +65,8 @@ export class IssueLabelResolver extends mixinAuditResolver() {
     return await this.issueLabelService.delete(workspace, id);
   }
 
-  @Can('update', Issue)
-  @Can('read', IssueLabel)
+  @PreAuthorize('update', Issue)
+  @PreAuthorize('read', IssueLabel)
   @Mutation(() => [IssueLabel])
   async setIssueLabels(
     @AuthWorkspace() workspace: Workspace | null,

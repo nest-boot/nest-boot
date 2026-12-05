@@ -25,11 +25,11 @@ import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
+import type { ApiKeyObject } from "../dtos/api-key.object.js";
 import { UserApiKeyConnection } from "../dtos/user-api-key.connection.js";
+import { UserApiKey } from "../dtos/user-api-key.object.js";
+import { WorkspaceApiKey } from "../dtos/workspace-api-key.object.js";
 import { ApiKey } from "../entities/api-key.entity.js";
-import type { ApiKeyObject } from "../objects/api-key.object.js";
-import { UserApiKey } from "../objects/user-api-key.object.js";
-import { WorkspaceApiKey } from "../objects/workspace-api-key.object.js";
 import { toApiKeyView } from "../utils/to-api-key-view.util.js";
 
 describe("API-key management", () => {
@@ -51,9 +51,8 @@ describe("API-key management", () => {
           });
           em.findOne.mockResolvedValue(target);
           stageIdentity({
-            apiKey: Object.assign(new Key(), {
-              member,
-              user,
+            apiKey: Object.assign(new ApiKey(), {
+              ...(scope === "user" ? { user } : { member }),
               permissions: ["workspace:read"],
             }),
           });
@@ -99,7 +98,7 @@ describe("API-key management", () => {
           createTestAuthContext(
             undefined,
             withAuthTestFeatures(options),
-          ).getAbility();
+          ).refresh();
           const key = Object.assign(new ApiKey(), {
             id: "conditional-key",
             key: "already-hydrated-key-hash",
@@ -140,7 +139,7 @@ describe("API-key management", () => {
           createTestAuthContext(
             undefined,
             withAuthTestFeatures(options),
-          ).getAbility();
+          ).refresh();
           const key = Object.assign(new ApiKey(), {
             owner:
               scope === "user"
@@ -208,7 +207,7 @@ describe("API-key management", () => {
             createTestAuthContext(
               undefined,
               withAuthTestFeatures(options),
-            ).getAbility();
+            ).refresh();
             const permissions = [
               scope === "user" ? "user:read" : "workspace:delete",
             ];
@@ -396,13 +395,14 @@ describe("API-key management", () => {
               expect(changed.lastUsedAt).toBeInstanceOf(Date);
               expect(key.lastUsedAt).toEqual(new Date(0));
             }
-            expect(
-              RequestContext.get(AuthAbility)?.can("update", Workspace),
-            ).toBe(false);
             if (operation === "permissions") {
+              expect(
+                RequestContext.get(AuthAbility)?.can("update", Workspace),
+              ).toBe(false);
               expect(RequestContext.get(ApiKey)).toMatchObject(changed);
               expect(em.setSessionContext).not.toHaveBeenCalled();
             } else {
+              expect(RequestContext.get(AuthAbility)).toBeUndefined();
               expect(RequestContext.get(ApiKey)).toBeUndefined();
               expect(RequestContext.get(User)).toBeUndefined();
               expect(RequestContext.get(WorkspaceMember)).toBeUndefined();

@@ -9,7 +9,6 @@ import { MikroORM } from "@mikro-orm/pglite";
 import * as auth from "@nest-boot/auth";
 import {
   AuthAbility,
-  AuthContext,
   entities,
   Workspace,
   workspaceEntities,
@@ -18,6 +17,7 @@ import {
 } from "@nest-boot/auth";
 import { BaseEntity, getDatabaseConfig } from "@nest-boot/database";
 import { ConnectionManager } from "@nest-boot/graphql-connection";
+import { RequestContext } from "@nest-boot/request-context";
 
 import { CustomFieldDefinition } from "../../src/entities/custom-field-definition.entity.js";
 import { CustomFieldType } from "../../src/enums/custom-field-type.enum.js";
@@ -84,23 +84,35 @@ async function fixture() {
   const workspace = em.create(Workspace, { name: "Test workspace" });
   const issue = em.create(Issue, { workspace });
   await em.flush();
-  const context = new AuthContext(em, {});
-  const selectedWorkspace = vi
-    .spyOn(context, "authWorkspace", "get")
-    .mockReturnValue(workspace);
-  const member = vi.spyOn(context, "member", "get").mockReturnValue(null);
+  const requestContext = new RequestContext({ type: "test" });
+  requestContext.set(Workspace, workspace);
+  vi.spyOn(RequestContext, "isActive").mockReturnValue(true);
+  vi.spyOn(RequestContext, "current").mockReturnValue(requestContext);
+  const selectedWorkspace = {
+    mockReturnValue: (value: Workspace | null) => {
+      if (value) {
+        requestContext.set(Workspace, value);
+      } else {
+        requestContext.delete(Workspace);
+      }
+    },
+  };
+  const member = {
+    mockReturnValue: (value: WorkspaceMember | null) => {
+      if (value) {
+        requestContext.set(WorkspaceMember, value);
+      } else {
+        requestContext.delete(WorkspaceMember);
+      }
+    },
+  };
   const ability = new AuthAbility([{ action: "manage", subject: "all" }]);
   vi.spyOn(auth, "getAuthAbility").mockReturnValue(ability);
   vi.spyOn(auth, "authorize").mockImplementation(
     ability.authorize.bind(ability),
   );
   const owners = new Map<string, CustomFieldOwnerClass>([["Issue", Issue]]);
-  const service = new CustomFieldService(
-    new ConnectionManager(em),
-    em,
-    context,
-    owners,
-  );
+  const service = new CustomFieldService(new ConnectionManager(em), em, owners);
   const resolver = createCustomFieldRootResolver(owners, service) as ReturnType<
     typeof createCustomFieldRootResolver
   > & {

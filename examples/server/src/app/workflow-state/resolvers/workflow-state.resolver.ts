@@ -1,4 +1,4 @@
-import { AuthWorkspace, Can, Workspace } from '@nest-boot/auth';
+import { AuthWorkspace, PreAuthorize, Workspace } from '@nest-boot/auth';
 import {
   Args,
   ID,
@@ -25,7 +25,7 @@ export class WorkflowStateResolver {
     return state.position;
   }
 
-  @Can('update', Workspace)
+  @PreAuthorize('update', Workspace)
   @Mutation(() => WorkflowState)
   async createWorkflowState(
     @AuthWorkspace() workspace: Workspace | null,
@@ -34,7 +34,7 @@ export class WorkflowStateResolver {
     return await this.workflowStateService.create(workspace, input);
   }
 
-  @Can('update', Workspace)
+  @PreAuthorize('update', Workspace)
   @Mutation(() => WorkflowState)
   async updateWorkflowState(
     @AuthWorkspace() workspace: Workspace | null,
@@ -44,7 +44,7 @@ export class WorkflowStateResolver {
     return await this.workflowStateService.update(workspace, id, input);
   }
 
-  @Can('update', Workspace)
+  @PreAuthorize('update', Workspace)
   @Mutation(() => WorkflowState)
   async moveWorkflowState(
     @AuthWorkspace() workspace: Workspace | null,

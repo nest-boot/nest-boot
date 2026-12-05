@@ -1,11 +1,10 @@
 import {
-  Can,
   WorkspaceMember,
   WorkspaceMemberService,
   WorkspaceMemberStatus,
   WorkspaceMemberType,
 } from '@nest-boot/auth';
-import { BaseTool } from '@nest-boot/mastra';
+import { BaseTool, MastraAuthorize } from '@nest-boot/mastra';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 
@@ -19,8 +18,8 @@ const inputSchema = toolPaginationSchema.extend({
   name: z.string().trim().min(1).max(255).optional(),
 });
 
-@Can('read', Issue)
-@Can('read', WorkspaceMember)
+@MastraAuthorize('read', Issue)
+@MastraAuthorize('read', WorkspaceMember)
 @Injectable()
 export class ListIssueAssigneesTool extends BaseTool({
   description:

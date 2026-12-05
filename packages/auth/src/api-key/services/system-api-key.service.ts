@@ -23,13 +23,13 @@ import { canGrantPermissions } from "../../common/utils/can-grant-permissions.ut
 import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
 import { SystemApiKeyConnection } from "../dtos/system-api-key.connection.js";
+import { SystemApiKey } from "../dtos/system-api-key.object.js";
+import type { SystemApiKeyPermissionOption } from "../dtos/system-api-key-permission-option.object.js";
 import { ApiKey } from "../entities/api-key.entity.js";
 import { SystemAccount } from "../entities/system-account.entity.js";
 import type { CreateSystemApiKeyOptions } from "../interfaces/create-system-api-key-options.interface.js";
 import type { CreatedApiKey } from "../interfaces/created-api-key.interface.js";
 import type { UpdateApiKeyOptions } from "../interfaces/update-api-key-options.interface.js";
-import { SystemApiKey } from "../objects/system-api-key.object.js";
-import type { SystemApiKeyPermissionOption } from "../objects/system-api-key-permission-option.object.js";
 import { assertApiKeyFeature } from "../utils/assert-api-key-feature.util.js";
 import { assertApiKeyOwner } from "../utils/assert-api-key-owner.util.js";
 import { normalizeApiKeyPermissions } from "../utils/normalize-api-key-permissions.util.js";

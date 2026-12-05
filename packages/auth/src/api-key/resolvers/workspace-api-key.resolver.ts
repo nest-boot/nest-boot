@@ -13,14 +13,14 @@ import type { ConnectionArgsInterface } from "@nest-boot/graphql-connection";
 import { SelectedWorkspace } from "../../workspace/decorators/selected-workspace.decorator.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
+import { CreateWorkspaceApiKeyInput } from "../dtos/create-workspace-api-key.input.js";
+import { CreateWorkspaceApiKeyResult } from "../dtos/create-workspace-api-key-result.object.js";
+import { UpdateWorkspaceApiKeyInput } from "../dtos/update-workspace-api-key.input.js";
 import { WorkspaceApiKeyConnection } from "../dtos/workspace-api-key.connection.js";
+import { WorkspaceApiKey } from "../dtos/workspace-api-key.object.js";
 import { WorkspaceApiKeyConnectionArgs } from "../dtos/workspace-api-key-connection.args.js";
+import { WorkspaceApiKeyPermissionOption } from "../dtos/workspace-api-key-permission-option.object.js";
 import { ApiKey } from "../entities/api-key.entity.js";
-import { CreateWorkspaceApiKeyInput } from "../inputs/create-workspace-api-key.input.js";
-import { UpdateWorkspaceApiKeyInput } from "../inputs/update-workspace-api-key.input.js";
-import { CreateWorkspaceApiKeyResult } from "../objects/create-workspace-api-key-result.object.js";
-import { WorkspaceApiKey } from "../objects/workspace-api-key.object.js";
-import { WorkspaceApiKeyPermissionOption } from "../objects/workspace-api-key-permission-option.object.js";
 import { WorkspaceApiKeyService } from "../services/workspace-api-key.service.js";
 
 /** Optional workspace member credential API. */

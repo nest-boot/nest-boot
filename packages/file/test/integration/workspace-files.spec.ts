@@ -1,5 +1,5 @@
 import { MikroORM } from "@mikro-orm/pglite";
-import { AuthAbility, AuthContext, User, Workspace } from "@nest-boot/auth";
+import { AuthAbility, User, Workspace } from "@nest-boot/auth";
 import { RequestContext } from "@nest-boot/request-context";
 
 import {
@@ -39,14 +39,11 @@ it("checks conditional create permissions against the inspected file before rese
         variables: { "app.auth.workspace.id": workspace.id },
       },
     });
-    const authContext = new AuthContext(requestEm, {});
-    const authWorkspace = vi.spyOn(authContext, "authWorkspace", "get");
     const service = new FileService(
       new FileLinkService(storage, { sign: vi.fn(), verify: vi.fn() }),
       imports,
       storage,
       requestEm,
-      authContext,
     );
     const copy = vi.fn(() => Promise.resolve());
     const upload = {
@@ -76,7 +73,7 @@ it("checks conditional create permissions against the inspected file before rese
         await expect(service.importFile(input)).rejects.toThrow(
           "An authenticated workspace is required",
         );
-        authWorkspace.mockReturnValue(workspace);
+        RequestContext.set(Workspace, workspace);
 
         await expect(service.importFile(input)).rejects.toThrow("not allowed");
         await expect(
@@ -172,13 +169,7 @@ it("isolates file queries, edits and signed links across workspaces until retent
         variables: { "app.auth.workspace.id": id },
       });
     };
-    const files = new FileService(
-      links,
-      imports,
-      storage,
-      requestEm,
-      new AuthContext(requestEm, {}),
-    );
+    const files = new FileService(links, imports, storage, requestEm);
     const resolver = new FileResolver(files);
     await RequestContext.run(
       async () => {

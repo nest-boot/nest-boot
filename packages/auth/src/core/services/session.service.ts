@@ -16,10 +16,10 @@ import {
 import { parseCookie, stringifyCookie } from "cookie";
 
 import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
+import { PreAuthorize } from "../../common/decorators/pre-authorize.decorator.js";
 import { authorize } from "../../common/utils/authorize.util.js";
 import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
 import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
-import { AuthContext } from "../auth-context.js";
 import { AUTH_TOKEN } from "../constants/auth.constants.js";
 import { SessionConnection } from "../dtos/session.connection.js";
 import { Session } from "../entities/session.entity.js";
@@ -30,6 +30,7 @@ import { adaptBetterAuth } from "../utils/adapt-better-auth.util.js";
 import { createSessionCookieOptions } from "../utils/create-session-cookie-options.util.js";
 import { createSignedCookieValue } from "../utils/create-signed-cookie-value.util.js";
 import { expireCookieAndChunks } from "../utils/expire-cookie-and-chunks.util.js";
+import { AuthContextService } from "./auth-context.service.js";
 
 /** Application-facing session management operations. */
 @Injectable()
@@ -38,13 +39,13 @@ export class SessionService {
    * Creates a new SessionService instance.
    * @param auth - Internal Better Auth instance.
    * @param em - Entity manager used to resolve application entities.
-   * @param authContext - Current request authentication context.
+   * @param authContextService - Internal authentication context coordinator.
    */
   constructor(
     @Inject(AUTH_TOKEN)
     auth: unknown,
     private readonly em: EntityManager,
-    private readonly authContext: AuthContext,
+    private readonly authContextService: AuthContextService,
   ) {
     this.auth = adaptBetterAuth(auth);
   }
@@ -147,10 +148,10 @@ export class SessionService {
    * @param id - Identifier of the record to access.
    * @returns Whether the selected session was revoked.
    */
+  @PreAuthorize("revoke", Session)
   async revokeSession(target: User | string, id: string): Promise<boolean> {
     return await runAuthQuery(this.em, async (em) => {
       const user = await this.resolveUserForRevocation(em, target);
-      authorize("revoke", Session);
       const current = RequestContext.isActive()
         ? RequestContext.get(Session)
         : null;
@@ -178,7 +179,7 @@ export class SessionService {
         { clear: true },
       );
       if (revoked && revokesCurrent) {
-        this.authContext.clear();
+        this.authContextService.clear();
       }
       return revoked;
     });
@@ -189,10 +190,10 @@ export class SessionService {
    * @param target - User entity or identifier to authorize.
    * @returns Number of sessions revoked.
    */
+  @PreAuthorize("revoke", Session)
   async revokeUserSessions(target: User | string): Promise<number> {
     return await runAuthQuery(this.em, async (em) => {
       const user = await this.resolveUserForRevocation(em, target);
-      authorize("revoke", Session);
       const current = RequestContext.isActive()
         ? RequestContext.get(Session)
         : null;
@@ -224,7 +225,7 @@ export class SessionService {
         { clear: true },
       );
       if (revokesCurrent) {
-        this.authContext.clear();
+        this.authContextService.clear();
       }
       return count;
     });
@@ -237,7 +238,6 @@ export class SessionService {
     if (typeof user !== "string") {
       return user;
     }
-    authorize("revoke", Session);
     const entity = await em.findOne(User, { id: user }, { refresh: true });
     if (!entity) {
       throw new NotFoundException("User not found");
@@ -357,7 +357,7 @@ export class SessionService {
       headers: requestHeaders,
     });
     if (result.status && revokesCurrent) {
-      this.authContext.clear();
+      this.authContextService.clear();
     }
     return result.status;
   }
@@ -384,7 +384,7 @@ export class SessionService {
       headers: await this.getCurrentSessionHeaders(),
     });
     if (result.status) {
-      this.authContext.clear();
+      this.authContextService.clear();
     }
     return result.status;
   }

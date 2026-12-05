@@ -1,6 +1,6 @@
 import { EntityManager, type FilterQuery, LockMode } from '@mikro-orm/core';
 import type { SqlEntityManager } from '@mikro-orm/sql';
-import { AuthContext, authorize, can, type Workspace } from '@nest-boot/auth';
+import { authorize, PreAuthorize, type Workspace } from '@nest-boot/auth';
 import { CustomFieldService } from '@nest-boot/custom-field';
 import {
   ConnectionManager,
@@ -33,10 +33,10 @@ export class ProjectService {
     private readonly em: EntityManager,
     private readonly projectRepository: ProjectRepository,
     private readonly customFieldService: CustomFieldService,
-    private readonly authContext: AuthContext,
     private readonly cm: ConnectionManager,
   ) {}
 
+  @PreAuthorize('read', Project)
   async list(workspace: Workspace | null, args: ProjectConnectionArgs) {
     const { includeTrashed, includeArchived, ...connectionArgs } = args;
     const where = this.projectsWhere(workspace, {
@@ -57,6 +57,7 @@ export class ProjectService {
     );
   }
 
+  @PreAuthorize('read', Project)
   async count(workspace: Workspace | null, args: ProjectCountArgs) {
     return await this.cm.count(ProjectConnection, args, {
       where: this.projectsWhere(workspace, args),
@@ -71,16 +72,15 @@ export class ProjectService {
     }: Pick<ProjectCountArgs, 'includeTrashed' | 'includeArchived'>,
   ): FilterQuery<Project> {
     const { id: workspaceId } = requireWorkspace(workspace);
-    authorize('read', Project);
     return {
       workspace: workspaceId,
       ...trashVisibility(includeTrashed, includeArchived),
     };
   }
 
+  @PreAuthorize('read', Project)
   async get(workspace: Workspace | null, id: string) {
     const { id: workspaceId } = requireWorkspace(workspace);
-    authorize('read', Project);
     return await this.projectRepository.findOne({
       id,
       workspace: workspaceId,
@@ -88,11 +88,11 @@ export class ProjectService {
     });
   }
 
+  @PreAuthorize('create', Project)
   async create(workspace: Workspace | null, input: CreateProjectInput) {
     const { id: workspaceId } = requireWorkspace(workspace);
-    authorize('create', Project);
     return await this.em.transactional(async (em) => {
-      const actor = getAuditActor(this.authContext);
+      const actor = getAuditActor();
       const { customFields, ...fields } = input;
       const project = this.projectRepository.create({
         ...fields,
@@ -112,13 +112,13 @@ export class ProjectService {
     });
   }
 
+  @PreAuthorize('update', Project)
   async update(
     workspace: Workspace | null,
     id: string,
     input: UpdateProjectInput,
   ): Promise<Project> {
     const { id: workspaceId } = requireWorkspace(workspace);
-    authorize('update', Project);
     return await retryOnDeadlock(() =>
       this.em.transactional(
         async (em) => {
@@ -143,7 +143,7 @@ export class ProjectService {
             {
               ...fields,
               lastModifiedAt: new Date(),
-              lastModifiedBy: getAuditActor(this.authContext),
+              lastModifiedBy: getAuditActor(),
             },
             { ignoreUndefined: true },
           );
@@ -153,16 +153,16 @@ export class ProjectService {
     );
   }
 
+  @PreAuthorize('update', Project)
   async archiveProject(workspace: Workspace | null, id: string) {
     const { id: workspaceId } = requireWorkspace(workspace);
-    authorize('update', Project);
     return await this.em.transactional(async () => {
       const project = await this.findForWrite(workspaceId, id);
       if (project.trashedAt) {
         throw new ConflictException('Restore this project before archiving it');
       }
       if (!project.archivedAt) {
-        const actor = getAuditActor(this.authContext);
+        const actor = getAuditActor();
         project.archivedAt = new Date();
         project.archivedBy = actor;
         project.lastModifiedAt = new Date();
@@ -172,13 +172,13 @@ export class ProjectService {
     });
   }
 
+  @PreAuthorize('delete', Project)
   async deleteProject(workspace: Workspace | null, id: string) {
     const { id: workspaceId } = requireWorkspace(workspace);
-    authorize('delete', Project);
     return await this.em.transactional(async () => {
       const project = await this.findForWrite(workspaceId, id);
       if (!project.trashedAt) {
-        const actor = getAuditActor(this.authContext);
+        const actor = getAuditActor();
         project.trashedAt = new Date();
         project.trashedBy = actor;
         project.lastModifiedAt = new Date();
@@ -188,11 +188,12 @@ export class ProjectService {
     });
   }
 
+  @PreAuthorize(
+    ({ ability }) =>
+      ability.can('update', Project) || ability.can('delete', Project),
+  )
   async unarchiveProject(workspace: Workspace | null, id: string) {
     const { id: workspaceId } = requireWorkspace(workspace);
-    if (!can('update', Project) && !can('delete', Project)) {
-      authorize('update', Project);
-    }
     return await this.em.transactional(async () => {
       const project = await this.findForWrite(workspaceId, id);
       authorize(project.trashedAt ? 'delete' : 'update', Project);
@@ -205,7 +206,7 @@ export class ProjectService {
         project.archivedAt = null;
         project.archivedBy = null;
         project.lastModifiedAt = new Date();
-        project.lastModifiedBy = getAuditActor(this.authContext);
+        project.lastModifiedBy = getAuditActor();
       }
       return project;
     });

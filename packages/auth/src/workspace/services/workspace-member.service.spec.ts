@@ -15,10 +15,10 @@ import {
   createTestWorkspaceMember,
   createWorkspaceServices,
 } from "../../../test/workspace-service.fixture.js";
+import type { ApiKeyObject } from "../../api-key/dtos/api-key.object.js";
+import { UserApiKey } from "../../api-key/dtos/user-api-key.object.js";
+import { WorkspaceApiKey } from "../../api-key/dtos/workspace-api-key.object.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
-import type { ApiKeyObject } from "../../api-key/objects/api-key.object.js";
-import { UserApiKey } from "../../api-key/objects/user-api-key.object.js";
-import { WorkspaceApiKey } from "../../api-key/objects/workspace-api-key.object.js";
 import { AuthAbility } from "../../common/auth.ability.js";
 import { assertCanGrantPermissions } from "../../common/utils/assert-can-grant-permissions.util.js";
 import { can } from "../../common/utils/can.util.js";
@@ -478,19 +478,20 @@ describe("WorkspaceMemberService", () => {
               ),
             );
           }
-          const context = createTestAuthContext(em, {
-            workspace: { enabled: true },
-          });
-          context.initialize({});
-          expect(context.authWorkspace).toBe(workspace);
+          const contextOptions = { workspace: { enabled: true } };
+          const contextManager = createTestAuthContext(em, contextOptions);
+          contextManager.initialize({});
+          expect(RequestContext.get(Workspace)).toBe(workspace);
           await workspaceMemberService.updateWorkspaceMember(member, {
             status: "DISABLED",
           });
-          expect(context.selectedWorkspace).toBe(workspace);
-          expect(context.member).toBeNull();
-          expect(context.authWorkspace).toBeNull();
-          expect(context.user).toBe(workspaceKey ? null : user);
-          expect(context.apiKey).toBeNull();
+          expect(RequestContext.get(SELECTED_WORKSPACE)).toBe(workspace);
+          expect(RequestContext.get(WorkspaceMember)).toBeUndefined();
+          expect(RequestContext.get(Workspace)).toBeUndefined();
+          expect(RequestContext.get(User)).toBe(
+            workspaceKey ? undefined : user,
+          );
+          expect(RequestContext.get(ApiKey)).toBeUndefined();
           expect(em.setSessionContext).toHaveBeenLastCalledWith({
             role: workspaceKey ? "anonymous" : "authenticated",
             variables: {

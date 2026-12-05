@@ -12,7 +12,6 @@ import {
   createWorkspaceServices,
 } from "../../test/workspace-service.fixture.js";
 import { ApiKey } from "../api-key/entities/api-key.entity.js";
-import { UserApiKey } from "../api-key/objects/user-api-key.object.js";
 import { ApiKeyAuthenticationService } from "../api-key/services/api-key-authentication.service.js";
 import { MODULE_OPTIONS_TOKEN } from "../auth.module-definition.js";
 import { AuthAbility } from "../common/auth.ability.js";
@@ -20,12 +19,12 @@ import { Workspace } from "../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../workspace/entities/workspace-member.entity.js";
 import { WorkspaceService } from "../workspace/services/workspace.service.js";
 import { WorkspaceInvitationService } from "../workspace/services/workspace-invitation.service.js";
-import { AuthContext } from "./auth-context.js";
 import { authServiceProviders } from "./auth-service.providers.js";
 import { AUTH_TOKEN, SELECTED_WORKSPACE } from "./constants/auth.constants.js";
 import { Session } from "./entities/session.entity.js";
 import { User } from "./entities/user.entity.js";
 import type { AuthModuleOptions } from "./interfaces/auth-module-options.interface.js";
+import { AuthContextService } from "./services/auth-context.service.js";
 import { UserService } from "./services/user.service.js";
 import { UserDeletionService } from "./services/user-deletion.service.js";
 
@@ -41,7 +40,7 @@ describe("auth service execution boundaries", () => {
     };
     em.getSessionContext.mockReturnValue(session);
     const user = Object.assign(new User(), { id: "user-1" });
-    const apiKey = Object.assign(new UserApiKey(new ApiKey()), {
+    const apiKey = Object.assign(new ApiKey(), {
       id: "key-1",
       user,
       revokedAt: null,
@@ -144,9 +143,7 @@ describe("auth service execution boundaries", () => {
             for (const token of [User, Session, WorkspaceMember]) {
               expect(RequestContext.get(token)).toBeUndefined();
             }
-            expect(RequestContext.get(AuthAbility)?.can("update", User)).toBe(
-              false,
-            );
+            expect(RequestContext.get(AuthAbility)).toBeUndefined();
             expect(em.setSessionContext).toHaveBeenCalledWith({
               role: "anonymous",
               variables: {
@@ -314,7 +311,7 @@ async function createProvider<T>(
   const module = await Test.createTestingModule({
     providers: [
       ...authServiceProviders,
-      AuthContext,
+      AuthContextService,
       { provide: EntityManager, useValue: em },
       { provide: MODULE_OPTIONS_TOKEN, useValue: options },
       { provide: AUTH_TOKEN, useValue: {} },

@@ -3,16 +3,17 @@ import { RequestContext } from "@nest-boot/request-context";
 import { vi } from "vitest";
 
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
-import type { ApiKeyObject } from "../../src/api-key/objects/api-key.object.js";
 import { ApiKeyService } from "../../src/api-key/services/api-key.service.js";
+import type { ApiKeyRecord } from "../../src/api-key/types/api-key-record.type.js";
 import { AuthAbility } from "../../src/common/auth.ability.js";
 import { invalidateRequestPermissions } from "../../src/common/utils/invalidate-request-permissions.util.js";
-import { AuthContext } from "../../src/core/auth-context.js";
 import { SELECTED_WORKSPACE } from "../../src/core/constants/auth.constants.js";
 import { Session } from "../../src/core/entities/session.entity.js";
 import { User } from "../../src/core/entities/user.entity.js";
 import type { AuthContextPatch } from "../../src/core/interfaces/auth-context-patch.interface.js";
 import type { AuthModuleOptions } from "../../src/core/interfaces/auth-module-options.interface.js";
+import { AuthContextService } from "../../src/core/services/auth-context.service.js";
+import type { Workspace } from "../../src/workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../src/workspace/entities/workspace-member.entity.js";
 
 /**
@@ -24,12 +25,12 @@ import { WorkspaceMember } from "../../src/workspace/entities/workspace-member.e
 export function createTestAuthContext(
   em?: unknown,
   options: unknown = {},
-): AuthContext {
+): AuthContextService {
   const manager = (em ?? {
     getSessionContext: vi.fn(),
     setSessionContext: vi.fn(),
   }) as EntityManager;
-  return new AuthContext(manager, options as AuthModuleOptions);
+  return new AuthContextService(manager, options as AuthModuleOptions);
 }
 /**
  * Constructs shared credential persistence with its real context dependency.
@@ -47,7 +48,9 @@ export function createTestApiKeyService(
  * Stages fixture identities without issuing database session changes.
  * @param patch - Identity values to stage for this test.
  */
-export function stageIdentity(patch: AuthContextPatch): void {
+export function stageIdentity(
+  patch: AuthContextPatch & { workspace?: Workspace | null },
+): void {
   if (!RequestContext.isActive()) {
     return;
   }
@@ -65,9 +68,13 @@ export function stageIdentity(patch: AuthContextPatch): void {
       RequestContext.delete(Session);
     }
   }
-  if ("workspace" in patch) {
-    if (patch.workspace) {
-      RequestContext.set(SELECTED_WORKSPACE, patch.workspace);
+  const hasSelectedWorkspace =
+    "selectedWorkspace" in patch || "workspace" in patch;
+  if (hasSelectedWorkspace) {
+    const selectedWorkspace =
+      "selectedWorkspace" in patch ? patch.selectedWorkspace : patch.workspace;
+    if (selectedWorkspace) {
+      RequestContext.set(SELECTED_WORKSPACE, selectedWorkspace);
     } else {
       RequestContext.delete(SELECTED_WORKSPACE);
     }
@@ -81,7 +88,7 @@ export function stageIdentity(patch: AuthContextPatch): void {
   }
   if ("apiKey" in patch) {
     if (patch.apiKey) {
-      RequestContext.set<ApiKeyObject>(ApiKey, patch.apiKey);
+      RequestContext.set<ApiKeyRecord>(ApiKey, patch.apiKey);
     } else {
       RequestContext.delete(ApiKey);
     }

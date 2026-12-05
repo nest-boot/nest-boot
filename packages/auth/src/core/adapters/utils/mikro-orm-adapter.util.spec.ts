@@ -3,16 +3,16 @@ import { RequestContext } from "@nest-boot/request-context";
 import type { BetterAuthOptions } from "better-auth";
 
 import { mockRlsContext } from "../../../../test/mock-rls-context.js";
-import { UserApiKey } from "../../../api-key/objects/user-api-key.object.js";
-import { WorkspaceApiKey as BaseApiKey } from "../../../api-key/objects/workspace-api-key.object.js";
-import { Workspace as BaseWorkspace } from "../../../workspace/entities/workspace.entity.js";
-import { WorkspaceInvitation as BaseWorkspaceInvitation } from "../../../workspace/entities/workspace-invitation.entity.js";
-import { WorkspaceMember as BaseWorkspaceMember } from "../../../workspace/entities/workspace-member.entity.js";
-import { Account as BaseAccount } from "../../entities/account.entity.js";
-import { Session as BaseSession } from "../../entities/session.entity.js";
-import { User as BaseUser } from "../../entities/user.entity.js";
-import { Verification as BaseVerification } from "../../entities/verification.entity.js";
-import { convertWhereToMikroOrm } from "../mikro-orm/utils/convert-where-to-mikro-orm.util.js";
+import { UserApiKey } from "../../../api-key/dtos/user-api-key.object.js";
+import { WorkspaceApiKey } from "../../../api-key/dtos/workspace-api-key.object.js";
+import { Workspace } from "../../../workspace/entities/workspace.entity.js";
+import { WorkspaceInvitation } from "../../../workspace/entities/workspace-invitation.entity.js";
+import { WorkspaceMember } from "../../../workspace/entities/workspace-member.entity.js";
+import { Account } from "../../entities/account.entity.js";
+import { Session } from "../../entities/session.entity.js";
+import { User } from "../../entities/user.entity.js";
+import { Verification } from "../../entities/verification.entity.js";
+import { convertWhereToMikroOrm } from "./convert-where-to-mikro-orm.util.js";
 import { mikroOrmAdapter } from "./mikro-orm-adapter.util.js";
 
 /**
@@ -285,48 +285,16 @@ describe("convertWhereToMikroOrm", () => {
   });
 });
 
-const TestAccount = BaseAccount;
-
-type TestAccount = BaseAccount;
-
-const TestApiKey = BaseApiKey;
-
-type TestApiKey = BaseApiKey;
-
-const TestSession = BaseSession;
-
-type TestSession = BaseSession;
-
-const TestUser = BaseUser;
-
-type TestUser = BaseUser;
-
-const TestVerification = BaseVerification;
-
-type TestVerification = BaseVerification;
-
-const TestWorkspace = BaseWorkspace;
-
-type TestWorkspace = BaseWorkspace;
-
-const TestWorkspaceMember = BaseWorkspaceMember;
-
-type TestWorkspaceMember = BaseWorkspaceMember;
-
-const TestWorkspaceInvitation = BaseWorkspaceInvitation;
-
-type TestWorkspaceInvitation = BaseWorkspaceInvitation;
-
 const entities = {
-  account: TestAccount,
+  account: Account,
   userApiKey: UserApiKey,
-  workspaceApiKey: TestApiKey,
-  session: TestSession,
-  user: TestUser,
-  verification: TestVerification,
-  workspace: TestWorkspace,
-  invitation: TestWorkspaceInvitation,
-  member: TestWorkspaceMember,
+  workspaceApiKey: WorkspaceApiKey,
+  session: Session,
+  user: User,
+  verification: Verification,
+  workspace: Workspace,
+  invitation: WorkspaceInvitation,
+  member: WorkspaceMember,
 };
 
 /**
@@ -538,7 +506,7 @@ describe("mikroOrmAdapter", () => {
     ).resolves.toEqual({
       email: "user@example.com",
     });
-    expect(em.create).toHaveBeenCalledWith(TestUser, {
+    expect(em.create).toHaveBeenCalledWith(User, {
       email: "user@example.com",
     });
     expect(em.persist).toHaveBeenCalledWith({
@@ -553,7 +521,7 @@ describe("mikroOrmAdapter", () => {
       data: { email: "user@example.com" },
       model: "user",
     });
-    expect(em.create).toHaveBeenCalledWith(TestUser, {
+    expect(em.create).toHaveBeenCalledWith(User, {
       email: "user@example.com",
       roles: ["customer"],
     });
@@ -563,10 +531,10 @@ describe("mikroOrmAdapter", () => {
     const adapter = createAdapter(orm);
     await adapter.create({ data: { name: "Workspace" }, model: "workspace" });
     await adapter.create({ data: { name: "Key" }, model: "workspaceApiKey" });
-    expect(em.create).toHaveBeenNthCalledWith(1, TestWorkspace, {
+    expect(em.create).toHaveBeenNthCalledWith(1, Workspace, {
       name: "Workspace",
     });
-    expect(em.create).toHaveBeenNthCalledWith(2, TestApiKey, {
+    expect(em.create).toHaveBeenNthCalledWith(2, WorkspaceApiKey, {
       name: "Key",
     });
   });
@@ -579,7 +547,7 @@ describe("mikroOrmAdapter", () => {
       data: { email: "user@example.com" },
       model: "auth_users",
     });
-    expect(em.create).toHaveBeenCalledWith(TestUser, {
+    expect(em.create).toHaveBeenCalledWith(User, {
       email: "user@example.com",
     });
   });
@@ -634,17 +602,17 @@ describe("mikroOrmAdapter", () => {
       sortBy: { direction: "desc", field: "created_at" },
       where: [makeWhere("email_address", "eq", "user@example.com")],
     });
-    expect(em.create).toHaveBeenCalledWith(TestUser, {
+    expect(em.create).toHaveBeenCalledWith(User, {
       email: "created@example.com",
     });
     expect(em.assign).toHaveBeenCalledWith(entity, {
       email: "updated@example.com",
     });
     expect(em.assign).toHaveBeenLastCalledWith(entity, { attempts: 3 });
-    expect(em.findOne).toHaveBeenCalledWith(TestUser, {
+    expect(em.findOne).toHaveBeenCalledWith(User, {
       $and: [{ email: { $eq: "user@example.com" } }],
     });
-    expect(em.findAll).toHaveBeenCalledWith(TestUser, {
+    expect(em.findAll).toHaveBeenCalledWith(User, {
       limit: undefined,
       offset: 0,
       orderBy: { createdAt: "desc" },
@@ -708,7 +676,7 @@ describe("mikroOrmAdapter", () => {
         where: [makeWhere("id", "eq", "user-1")],
       }),
     ).resolves.toBe(entity);
-    expect(em.findOne).toHaveBeenCalledWith(TestUser, {
+    expect(em.findOne).toHaveBeenCalledWith(User, {
       $and: [
         {
           id: {
@@ -793,7 +761,7 @@ describe("mikroOrmAdapter", () => {
       where,
     });
     expect(em.nativeUpdate).toHaveBeenCalledWith(
-      TestAccount,
+      Account,
       {
         $and: [
           {
@@ -820,7 +788,7 @@ describe("mikroOrmAdapter", () => {
     ).resolves.toBe(verification);
     expect(em.transactional).toHaveBeenCalledTimes(1);
     expect(em.findOne).toHaveBeenCalledWith(
-      TestVerification,
+      Verification,
       convertWhereToMikroOrm(where),
       { lockMode: LockMode.PESSIMISTIC_WRITE },
     );
@@ -907,7 +875,7 @@ describe("mikroOrmAdapter", () => {
         where: [makeWhere("token", "eq", "session-token")],
       }),
     ).resolves.toBe(sessions);
-    expect(em.findAll).toHaveBeenCalledWith(TestSession, {
+    expect(em.findAll).toHaveBeenCalledWith(Session, {
       limit: 10,
       offset: 0,
       orderBy: {
@@ -933,7 +901,7 @@ describe("mikroOrmAdapter", () => {
         model: "verification",
       }),
     ).resolves.toEqual([]);
-    expect(em.findAll).toHaveBeenCalledWith(TestVerification, {
+    expect(em.findAll).toHaveBeenCalledWith(Verification, {
       limit: undefined,
       offset: 0,
     });
@@ -953,7 +921,7 @@ describe("mikroOrmAdapter", () => {
         model: "user",
       }),
     ).resolves.toBe(4);
-    expect(em.count).toHaveBeenNthCalledWith(1, TestUser, {
+    expect(em.count).toHaveBeenNthCalledWith(1, User, {
       $and: [
         {
           email: {
@@ -962,7 +930,7 @@ describe("mikroOrmAdapter", () => {
         },
       ],
     });
-    expect(em.count).toHaveBeenNthCalledWith(2, TestUser, undefined);
+    expect(em.count).toHaveBeenNthCalledWith(2, User, undefined);
   });
 });
 
@@ -985,25 +953,13 @@ describe("Better Auth field mapping", () => {
       mockCreateAdapterFactory.mockImplementation(previousFactory);
     }
   });
-  const TestUser = BaseUser;
-
-  type TestUser = BaseUser;
-
-  const TestAccount = BaseAccount;
-
-  type TestAccount = BaseAccount;
-
-  const TestSession = BaseSession;
-
-  type TestSession = BaseSession;
-
   describe("mikroOrmAdapter field mapping", () => {
     describe.each(["account", "session"] as const)("%s ownership", (model) => {
       it.each([false, true])(
         "round-trips userId through user (aliases: %s)",
         async (aliases) => {
-          const entityClass = model === "account" ? TestAccount : TestSession;
-          const user = Object.assign(new TestUser(), {
+          const entityClass = model === "account" ? Account : Session;
+          const user = Object.assign(new User(), {
             id: "user-1",
             email: "private@example.com",
           });
@@ -1105,7 +1061,7 @@ describe("Better Auth field mapping", () => {
         persist: vi.fn(() => ({ flush })),
       };
       const orm = { em } as unknown as MikroORM;
-      const entities = { user: TestUser } as never;
+      const entities = { user: User } as never;
       const options = {
         user: {
           fields: { email: "email_address" },
@@ -1122,10 +1078,10 @@ describe("Better Auth field mapping", () => {
         where: [{ field: "email", value: "user@example.com" }],
       });
       expect(em.create).toHaveBeenCalledWith(
-        TestUser,
+        User,
         expect.objectContaining({ email: "user@example.com" }),
       );
-      expect(em.findOne).toHaveBeenCalledWith(TestUser, {
+      expect(em.findOne).toHaveBeenCalledWith(User, {
         $and: [{ email: { $eq: "user@example.com" } }],
       });
       expect(created).toMatchObject(persistedUser);

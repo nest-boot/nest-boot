@@ -134,7 +134,7 @@ lengths and allowed roles/permissions remain configuration-driven Service rules.
 Passwords and permission strings are not trimmed or lowercased by input validation,
 and callback URLs may remain relative paths.
 
-- Register `AuthGuard` once as `APP_GUARD` and mark exceptions with `@Public()`.
+- `AuthModule` automatically registers `AuthGuard` globally as `APP_GUARD`; mark public endpoints with `@Public()`.
 - Use current-identity decorators in transport code instead of raw context tokens.
 - Store high-entropy `AUTH_SECRET` and `HASH_SECRET` values outside source control.
 - Keep workspace selection explicit in the route, header, or Cookie.

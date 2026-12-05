@@ -1,20 +1,11 @@
 import { Agent as MastraAgent } from "@mastra/core/agent";
 import { RequestContext as MastraRequestContext } from "@mastra/core/request-context";
 import { createTool } from "@mastra/core/tools";
-import { AuthContext, AuthModule, Can, Session, User } from "@nest-boot/auth";
-import {
-  type CallHandler,
-  type DynamicModule,
-  type ExecutionContext,
-  Global,
-  Injectable,
-  Module,
-  type NestInterceptor,
-  type Type,
-} from "@nestjs/common";
-import { APP_GUARD, APP_INTERCEPTOR, ModuleRef } from "@nestjs/core";
+import { AuthAbility, type AuthPredicateContext } from "@nest-boot/auth";
+import { RequestContext } from "@nest-boot/request-context";
+import { type ExecutionContext, Injectable } from "@nestjs/common";
+import { APP_GUARD } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
-import { firstValueFrom, from, type Observable } from "rxjs";
 import { z } from "zod";
 
 import {
@@ -22,6 +13,7 @@ import {
   BaseStep,
   BaseTool,
   BaseWorkflow,
+  MastraAuthorize,
   MastraManager,
   MastraModule,
 } from "../../src/index.js";
@@ -67,114 +59,50 @@ function createRecordingMockModel(recordedToolNames: string[][]) {
 }
 
 /**
- * Resolves `RequestContextModule` from `@nest-boot/auth`'s imports without adding a direct test dependency.
- * @returns RequestContext NestJS module class
+ * Builds an `AuthAbility` matching the test permission grants.
+ * @param permissions - Effective permission grants for the caller
+ * @returns Configured `AuthAbility` instance
  */
-function resolveRequestContextModule(): Type {
-  const authImports =
-    (Reflect.getMetadata("imports", AuthModule) as
-      | (Type | DynamicModule)[]
-      | undefined) ?? [];
-  const candidates = authImports.flatMap((entry) =>
-    typeof entry === "function"
-      ? [
-          entry,
-          ...((Reflect.getMetadata("imports", entry) as
-            | (Type | DynamicModule)[]
-            | undefined) ?? []),
-        ]
-      : [entry],
-  );
-  const mod = candidates.find(
-    (item): item is Type =>
-      typeof item === "function" && item.name === "RequestContextModule",
-  );
-  if (!mod) {
-    throw new Error("Expected RequestContextModule in AuthModule imports");
+function buildTestAbility(permissions: string[]): AuthAbility {
+  const rules: ConstructorParameters<typeof AuthAbility>[0] = [];
+  if (permissions.includes("article:read")) {
+    rules.push({
+      action: "read",
+      subject: Article,
+      conditions: { tenant: "acme" },
+    });
   }
-  return mod;
-}
-
-/**
- * Creates a real `AuthContext` backed by an in-memory mock `EntityManager`.
- * @returns Configured `AuthContext` instance
- */
-function createTestAuthContext(): AuthContext {
-  const mockEntityManager = {
-    getSessionContext: () => ({ role: "anonymous", variables: {} }),
-    setSessionContext: () => undefined,
-  } as unknown as ConstructorParameters<typeof AuthContext>[0];
-
-  return new AuthContext(mockEntityManager, {
-    user: {
-      permissions: [
-        "article:read",
-        "article:update",
-        "billing:manage",
-        "refund:create",
-      ],
-    },
-    buildAbility: ({ builder, permissions }) => {
-      if (permissions.includes("article:read")) {
-        builder.can("read", Article, { tenant: "acme" });
-      }
-      if (permissions.includes("article:update")) {
-        builder.can("update", Article);
-      }
-      if (permissions.includes("billing:manage")) {
-        builder.can("manage", BillingLedger);
-      }
-      if (permissions.includes("refund:create")) {
-        builder.can("create", RefundOrder);
-      }
-    },
-  });
+  if (permissions.includes("article:update")) {
+    rules.push({ action: "update", subject: Article });
+  }
+  if (permissions.includes("billing:manage")) {
+    rules.push({ action: "manage", subject: BillingLedger });
+  }
+  if (permissions.includes("refund:create")) {
+    rules.push({ action: "create", subject: RefundOrder });
+  }
+  return new AuthAbility(rules);
 }
 
 /**
  * Runs an async callback inside a real `RequestContext` initialized with the supplied identity.
- * @param interceptor - Active `RequestContextInterceptor` instance
- * @param authContext - Active `AuthContext` instance
  * @param identity - Optional user ID and permission grants (`null` for anonymous HTTP caller)
  * @param fn - Callback executed inside the request context
  * @returns Resolved callback value
  */
 async function runWithIdentity<T>(
-  interceptor: NestInterceptor,
-  authContext: AuthContext,
   identity: { userId: string; permissions: string[] } | null,
   fn: () => Promise<T>,
 ): Promise<T> {
-  const mockExecCtx = {
-    getType: () => "http",
-    switchToHttp: () => ({
-      getRequest: () => ({ get: () => undefined, headers: {} }),
-      getResponse: () => ({}),
-      getNext: () => undefined,
-    }),
-  } as unknown as ExecutionContext;
-
-  const stream = await interceptor.intercept(mockExecCtx, {
-    handle: () =>
-      from(
-        (async () => {
-          if (identity) {
-            const user = Object.assign(new User(), {
-              id: identity.userId,
-              permissions: identity.permissions,
-            });
-            const session = Object.assign(new Session(), {
-              id: `sess-${identity.userId}`,
-              userId: identity.userId,
-            });
-            authContext.initialize({ user, session });
-          }
-          return await fn();
-        })(),
-      ),
-  } as CallHandler<T>);
-
-  return await firstValueFrom(stream as Observable<T>);
+  return await RequestContext.run(
+    () => {
+      if (identity) {
+        RequestContext.set(AuthAbility, buildTestAbility(identity.permissions));
+      }
+      return fn();
+    },
+    { type: "http" },
+  );
 }
 
 const ORIGINAL_ENV = {
@@ -183,7 +111,7 @@ const ORIGINAL_ENV = {
   MASTRA_CLICKHOUSE_URL: process.env.MASTRA_CLICKHOUSE_URL,
 };
 
-describe("Agent @Can discovery filtering (e2e)", () => {
+describe("Agent @MastraAuthorize discovery filtering (e2e)", () => {
   beforeEach(() => {
     delete process.env.DATABASE_URL;
     delete process.env.MASTRA_DATABASE_URL;
@@ -200,7 +128,7 @@ describe("Agent @Can discovery filtering (e2e)", () => {
     }
   });
 
-  it("filters @Can-protected tools, toolsets, clientTools, sub-agents, and workflows while keeping unannotated primitives and direct NestJS calls unrestricted", async () => {
+  it("filters @MastraAuthorize-protected tools, toolsets, clientTools, sub-agents, and workflows while keeping unannotated primitives and direct NestJS calls unrestricted", async () => {
     const recordedSupervisorTools: string[][] = [];
     const recordedSubAgentTools: string[][] = [];
     const dynamicCallbackSpy = vi.fn();
@@ -229,8 +157,8 @@ describe("Agent @Can discovery filtering (e2e)", () => {
       }
     }
 
-    @Can("read", Article)
-    @Can("update", Article)
+    @MastraAuthorize("read", Article)
+    @MastraAuthorize("update", Article)
     @Injectable()
     class PublishArticleTool extends BaseTool({
       description: "Requires both article:read and article:update",
@@ -242,17 +170,19 @@ describe("Agent @Can discovery filtering (e2e)", () => {
       }
     }
 
-    @Can(
-      "read",
+    @MastraAuthorize(
       (
-        self: TenantScopedArticleTool,
+        { ability, instance }: AuthPredicateContext<TenantScopedArticleTool>,
         options?: { requestContext?: MastraRequestContext },
       ) => {
         const tenant = String(
           options?.requestContext?.get("tenant") ?? "other",
         );
         dynamicCallbackSpy(tenant);
-        return self.tenantDirectoryService.resolveArticle(tenant);
+        return ability.can(
+          "read",
+          instance.tenantDirectoryService.resolveArticle(tenant),
+        );
       },
     )
     @Injectable()
@@ -280,7 +210,7 @@ describe("Agent @Can discovery filtering (e2e)", () => {
       }
     }
 
-    @Can("manage", BillingLedger)
+    @MastraAuthorize("manage", BillingLedger)
     @Injectable()
     class BillingSpecialistAgent extends BaseAgent {
       constructor(
@@ -320,7 +250,7 @@ describe("Agent @Can discovery filtering (e2e)", () => {
       }
     }
 
-    @Can("create", RefundOrder)
+    @MastraAuthorize("create", RefundOrder)
     @Injectable()
     class RefundWorkflow extends BaseWorkflow({
       inputSchema: z.object({ amount: z.number() }),
@@ -371,28 +301,8 @@ describe("Agent @Can discovery filtering (e2e)", () => {
       }
     }
 
-    const RequestContextMod = resolveRequestContextModule();
-    const requestContextInterceptorToken = (
-      Reflect.getMetadata("providers", RequestContextMod) as {
-        provide?: unknown;
-        useClass?: Type<NestInterceptor>;
-      }[]
-    ).find((p) => p.provide === APP_INTERCEPTOR)?.useClass;
-    if (!requestContextInterceptorToken) {
-      throw new Error("Expected RequestContextInterceptor");
-    }
-
-    const authContext = createTestAuthContext();
-
-    @Global()
-    @Module({
-      providers: [{ provide: AuthContext, useValue: authContext }],
-      exports: [AuthContext],
-    })
-    class TestAuthModule {}
-
     const moduleRef = await Test.createTestingModule({
-      imports: [RequestContextMod, TestAuthModule, MastraModule],
+      imports: [MastraModule],
       providers: [
         {
           provide: APP_GUARD,
@@ -420,9 +330,6 @@ describe("Agent @Can discovery filtering (e2e)", () => {
 
     try {
       const manager = moduleRef.get(MastraManager);
-      const requestContextInterceptor = new requestContextInterceptorToken(
-        moduleRef.get(ModuleRef),
-      );
       const supervisor = moduleRef.get(SupervisorAgent);
       const billingAgent = moduleRef.get(BillingSpecialistAgent);
       const publicEchoTool = moduleRef.get(PublicEchoTool);
@@ -434,7 +341,7 @@ describe("Agent @Can discovery filtering (e2e)", () => {
       );
       expect(() => JSON.stringify({ ...publicEchoTool })).not.toThrow();
 
-      // Outside RequestContext: unannotated visible, @Can hidden, direct programmatic calls succeed
+      // Outside RequestContext: unannotated visible, @MastraAuthorize hidden, direct programmatic calls succeed
       const syncAgents = supervisor.listAgents();
       expect(syncAgents).not.toBeInstanceOf(Promise);
       expect(Object.keys(syncAgents)).toEqual(["generalHelper"]);
@@ -455,52 +362,45 @@ describe("Agent @Can discovery filtering (e2e)", () => {
       expect(wfResult.status).toBe("success");
 
       // Anonymous HTTP RequestContext
-      await runWithIdentity(
-        requestContextInterceptor,
-        authContext,
-        null,
-        async () => {
-          recordedSupervisorTools.length = 0;
-          await supervisor.generate("What can you do?", {
-            toolsets: {
-              extraToolset: {
-                extraProtected: publishArticleTool,
-                extraPublic: publicEchoTool,
-              },
+      await runWithIdentity(null, async () => {
+        recordedSupervisorTools.length = 0;
+        await supervisor.generate("What can you do?", {
+          toolsets: {
+            extraToolset: {
+              extraProtected: publishArticleTool,
+              extraPublic: publicEchoTool,
             },
-            clientTools: {
-              clientProtected: publishArticleTool,
-              clientPublic: publicEchoTool,
-            },
-          });
-          expect(recordedSupervisorTools[0]).toEqual(
-            expect.arrayContaining([
-              "publicEcho",
-              "plainCalc",
-              "extraPublic",
-              "clientPublic",
-              "agent-generalHelper",
-              "workflow-summaryWorkflow",
-            ]),
-          );
-          expect(recordedSupervisorTools[0]).not.toContain("publishArticle");
-          expect(recordedSupervisorTools[0]).not.toContain("extraProtected");
-          expect(recordedSupervisorTools[0]).not.toContain("clientProtected");
-          expect(recordedSupervisorTools[0]).not.toContain("tenantArticle");
-          expect(recordedSupervisorTools[0]).not.toContain(
-            "agent-billingSpecialist",
-          );
-          expect(recordedSupervisorTools[0]).not.toContain(
-            "workflow-refundWorkflow",
-          );
-          expect(dynamicCallbackSpy).not.toHaveBeenCalled();
-        },
-      );
+          },
+          clientTools: {
+            clientProtected: publishArticleTool,
+            clientPublic: publicEchoTool,
+          },
+        });
+        expect(recordedSupervisorTools[0]).toEqual(
+          expect.arrayContaining([
+            "publicEcho",
+            "plainCalc",
+            "extraPublic",
+            "clientPublic",
+            "agent-generalHelper",
+            "workflow-summaryWorkflow",
+          ]),
+        );
+        expect(recordedSupervisorTools[0]).not.toContain("publishArticle");
+        expect(recordedSupervisorTools[0]).not.toContain("extraProtected");
+        expect(recordedSupervisorTools[0]).not.toContain("clientProtected");
+        expect(recordedSupervisorTools[0]).not.toContain("tenantArticle");
+        expect(recordedSupervisorTools[0]).not.toContain(
+          "agent-billingSpecialist",
+        );
+        expect(recordedSupervisorTools[0]).not.toContain(
+          "workflow-refundWorkflow",
+        );
+        expect(dynamicCallbackSpy).not.toHaveBeenCalled();
+      });
 
       // Reader in tenant "acme"
       await runWithIdentity(
-        requestContextInterceptor,
-        authContext,
         { userId: "reader-1", permissions: ["article:read"] },
         async () => {
           const acmeCtx = new MastraRequestContext();
@@ -528,8 +428,6 @@ describe("Agent @Can discovery filtering (e2e)", () => {
 
       // Admin with all permissions
       await runWithIdentity(
-        requestContextInterceptor,
-        authContext,
         {
           userId: "admin-1",
           permissions: [
@@ -579,8 +477,6 @@ describe("Agent @Can discovery filtering (e2e)", () => {
 
       // Recursive sub-agent filtering
       await runWithIdentity(
-        requestContextInterceptor,
-        authContext,
         { userId: "billing-only", permissions: ["billing:manage"] },
         async () => {
           recordedSubAgentTools.length = 0;

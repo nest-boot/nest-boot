@@ -5,7 +5,6 @@ import { withAuthTestFeatures } from "../../../test/fixtures/enabled-auth-featur
 import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
 import { SystemAccount } from "../../api-key/entities/system-account.entity.js";
-import { SystemApiKey } from "../../api-key/objects/system-api-key.object.js";
 import { User } from "../../core/entities/user.entity.js";
 import { Workspace } from "../entities/workspace.entity.js";
 import { WorkspaceMember } from "../entities/workspace-member.entity.js";
@@ -64,13 +63,10 @@ describe("authenticated workspace scope", () => {
         const account = Object.assign(persistedEntity(new SystemAccount()), {
           permissions: state === "empty-account" ? [] : grants,
         });
-        const key = Object.assign(
-          new SystemApiKey(persistedEntity(new ApiKey())),
-          {
-            owner: { id: account.id, unwrap: () => account },
-            permissions: state === "empty-key" ? [] : grants,
-          },
-        );
+        const key = Object.assign(persistedEntity(new ApiKey()), {
+          owner: { id: account.id, unwrap: () => account } as ApiKey["owner"],
+          permissions: state === "empty-key" ? [] : grants,
+        });
         const options = withAuthTestFeatures({
           workspace: { enabled: state !== "disabled-feature" },
           ...(state === "configuration-ceiling"

@@ -11,14 +11,14 @@ import type { ConnectionArgsInterface } from "@nest-boot/graphql-connection";
 
 import { AuthUser } from "../../core/decorators/auth-user.decorator.js";
 import { User } from "../../core/entities/user.entity.js";
+import { CreateUserApiKeyInput } from "../dtos/create-user-api-key.input.js";
+import { CreateUserApiKeyResult } from "../dtos/create-user-api-key-result.object.js";
+import { UpdateUserApiKeyInput } from "../dtos/update-user-api-key.input.js";
 import { UserApiKeyConnection } from "../dtos/user-api-key.connection.js";
+import { UserApiKey } from "../dtos/user-api-key.object.js";
 import { UserApiKeyConnectionArgs } from "../dtos/user-api-key-connection.args.js";
+import { UserApiKeyPermissionOption } from "../dtos/user-api-key-permission-option.object.js";
 import { ApiKey } from "../entities/api-key.entity.js";
-import { CreateUserApiKeyInput } from "../inputs/create-user-api-key.input.js";
-import { UpdateUserApiKeyInput } from "../inputs/update-user-api-key.input.js";
-import { CreateUserApiKeyResult } from "../objects/create-user-api-key-result.object.js";
-import { UserApiKey } from "../objects/user-api-key.object.js";
-import { UserApiKeyPermissionOption } from "../objects/user-api-key-permission-option.object.js";
 import { UserApiKeyService } from "../services/user-api-key.service.js";
 
 /** Optional personal credential API. */

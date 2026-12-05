@@ -11,12 +11,12 @@ import type { ConnectionArgsInterface } from "@nest-boot/graphql-connection";
 
 import { SystemAccount } from "../../api-key/entities/system-account.entity.js";
 import { filterPermissionValues } from "../../common/utils/filter-permission-values.util.js";
+import { CreateSystemAccountInput } from "../dtos/create-system-account.input.js";
 import { SystemAccountConnection } from "../dtos/system-account.connection.js";
 import { SystemAccountConnectionArgs } from "../dtos/system-account-connection.args.js";
+import { SystemAccountPermissionOption } from "../dtos/system-account-permission-option.object.js";
+import { UpdateSystemAccountInput } from "../dtos/update-system-account.input.js";
 import { SystemAccountPermission } from "../enums/system-account-permission.enum.js";
-import { CreateSystemAccountInput } from "../inputs/create-system-account.input.js";
-import { UpdateSystemAccountInput } from "../inputs/update-system-account.input.js";
-import { SystemAccountPermissionOption } from "../objects/system-account-permission-option.object.js";
 import { SystemAccountService } from "../services/system-account.service.js";
 
 /** Optional independent system-account administration. */

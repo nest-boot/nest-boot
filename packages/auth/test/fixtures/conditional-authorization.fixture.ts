@@ -86,6 +86,7 @@ function fixture() {
   result.authorization.assertCanGrantPermissions.mockRestore();
   result.authorization.authorize.mockRestore();
   result.authorization.can.mockRestore();
+  result.authorization.getAuthAbility.mockRestore();
   const query = {
     select: vi.fn().mockReturnThis(),
     where: vi.fn().mockReturnThis(),

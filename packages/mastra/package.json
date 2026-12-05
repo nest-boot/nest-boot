@@ -69,6 +69,7 @@
     "@mastra/core": "^1.84.0",
     "@nest-boot/auth": "workspace:^",
     "@nest-boot/eslint": "workspace:^",
+    "@nest-boot/request-context": "workspace:^",
     "@nest-boot/tsconfig": "workspace:^",
     "@nestjs/common": "^12.6.2",
     "@nestjs/core": "^12.6.2",

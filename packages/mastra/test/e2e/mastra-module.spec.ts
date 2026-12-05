@@ -10,8 +10,7 @@ import {
 import { MastraService } from "@mastra/nestjs";
 import { MastraStorageExporter, Observability } from "@mastra/observability";
 import { ObservabilityPG, PostgresStore } from "@mastra/pg";
-import { CAN_METADATA } from "@nest-boot/auth";
-import { Injectable, Module, Scope } from "@nestjs/common";
+import { type CanActivate, Injectable, Module, Scope } from "@nestjs/common";
 import { ModulesContainer } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 import { z } from "zod";
@@ -305,11 +304,12 @@ describe("MastraModule provider discovery & storage (e2e)", () => {
         .flatMap((mod) => [...mod.controllers.values()])
         .find((wrapper) => wrapper.instance instanceof MastraController);
       expect(controllerWrapper?.metatype).toBeDefined();
-      const canMetadata = Reflect.getMetadata(
-        CAN_METADATA,
+      const guards = Reflect.getMetadata(
+        "__guards__",
         controllerWrapper?.metatype as object,
-      ) as { action: string; subject: unknown }[];
-      expect(canMetadata).toEqual([{ action: "manage", subject: Mastra }]);
+      ) as CanActivate[];
+      expect(guards).toHaveLength(1);
+      expect(typeof guards[0]?.canActivate).toBe("function");
 
       const mastra = syncModuleRef.get(Mastra);
       expect(mastra.getAgent("preconfigured-agent")).toBe(preconfiguredAgent);

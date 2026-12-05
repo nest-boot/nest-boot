@@ -9,10 +9,14 @@ import {
 } from "@mikro-orm/core";
 import type { SqlEntityManager } from "@mikro-orm/sql";
 import {
-  AuthContext,
+  ApiKey,
   authorize,
   getAuthAbility,
+  PostAuthorize,
+  PreAuthorize,
+  User,
   Workspace,
+  WorkspaceMember,
 } from "@nest-boot/auth";
 import type { IdOrEntity } from "@nest-boot/database";
 import {
@@ -20,6 +24,7 @@ import {
   type ConnectionResult,
   OrderDirection,
 } from "@nest-boot/graphql-connection";
+import { RequestContext } from "@nest-boot/request-context";
 import {
   BadRequestException,
   Injectable,
@@ -49,7 +54,6 @@ export class FileService {
     private readonly fileLifecycleService: FileLifecycleService,
     private readonly fileStorageService: FileStorageService,
     private readonly em: EntityManager,
-    private readonly authContext: AuthContext,
   ) {}
 
   async uploadFile(workspace: IdOrEntity<Workspace>, input: UploadFileInput) {
@@ -83,13 +87,13 @@ export class FileService {
     return this.fileStorageService.isTemporaryFile(keyOrUrl);
   }
 
+  @PreAuthorize("read", File)
   async listFiles(
     args: WorkspaceFileConnectionArgs,
     where: FilterQuery<File> = {},
     { owner, lockMode }: FileListOptions = {},
   ): Promise<ConnectionResult<File>> {
     const { used, ...connectionArgs } = args;
-    authorize("read", File);
     if (owner) {
       authorize("read", owner);
     }
@@ -132,17 +136,14 @@ export class FileService {
     return page;
   }
 
+  @PreAuthorize("read", File)
+  @PostAuthorize("read")
   async getFile(fileIdOrEntity: IdOrEntity<File>): Promise<File | null> {
     const where = this.fileWhere(fileIdOrEntity);
-    authorize("read", File);
-    const file = await this.authenticatedEm.findOne(File, where, {
+    return await this.authenticatedEm.findOne(File, where, {
       filters: { activeFile: false },
       refresh: true,
     });
-    if (file) {
-      authorize("read", file);
-    }
-    return file;
   }
 
   async signFileUrl(fileIdOrEntity: IdOrEntity<File>): Promise<string | null> {
@@ -150,7 +151,12 @@ export class FileService {
     if (file?.status !== FileStatus.READY || !file.storageKey) {
       return null;
     }
-    const { apiKey, user } = this.authContext;
+    const apiKey = RequestContext.isActive()
+      ? RequestContext.get(ApiKey)
+      : undefined;
+    const user = RequestContext.isActive()
+      ? RequestContext.get(User)
+      : undefined;
     const subject = apiKey ? `api-key:${apiKey.id}` : user && `user:${user.id}`;
     if (!subject) {
       throw new UnauthorizedException();
@@ -173,13 +179,16 @@ export class FileService {
     input: CreateFileInput,
     options: { background?: boolean },
   ): Promise<File>;
+  @PreAuthorize("create", File)
   async importFile(
     input: CreateFileInput,
     options: { background?: boolean } = {},
   ) {
     const ability = getAuthAbility();
-    ability.authorize("create", File);
-    const workspace = requireWorkspace(this.authContext.authWorkspace);
+    const workspace = requireWorkspace(
+      (RequestContext.isActive() ? RequestContext.get(Workspace) : undefined) ??
+        null,
+    );
     const em = this.authenticatedEm;
 
     const sourceName = basename(
@@ -217,11 +226,11 @@ export class FileService {
     );
   }
 
+  @PreAuthorize("update", File)
   async updateFile(
     fileIdOrEntity: IdOrEntity<File>,
     input: UpdateFileInput,
   ): Promise<File> {
-    authorize("update", File);
     return await this.authenticatedEm.transactional(
       async (em) => {
         const file = await this.lockFileForWrite(em, fileIdOrEntity, "update");
@@ -240,8 +249,8 @@ export class FileService {
     );
   }
 
+  @PreAuthorize("delete", File)
   async deleteFile(fileIdOrEntity: IdOrEntity<File>): Promise<string> {
-    authorize("delete", File);
     return await this.authenticatedEm.transactional(
       async (em) => {
         const file = await this.lockFileForWrite(em, fileIdOrEntity, "delete");
@@ -273,7 +282,9 @@ export class FileService {
   }
 
   private get auditActor() {
-    const member = this.authContext.member;
+    const member = RequestContext.isActive()
+      ? RequestContext.get(WorkspaceMember)
+      : undefined;
     return member ? ref(member) : null;
   }
 

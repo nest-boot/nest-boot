@@ -18,10 +18,10 @@ import { SystemApiKeyService } from "../../src/api-key/services/system-api-key.s
 import { UserApiKeyService } from "../../src/api-key/services/user-api-key.service.js";
 import { WorkspaceApiKeyService } from "../../src/api-key/services/workspace-api-key.service.js";
 import { mikroOrmAdapter } from "../../src/core/adapters/utils/mikro-orm-adapter.util.js";
-import { AuthContext } from "../../src/core/auth-context.js";
 import { UserConnection } from "../../src/core/dtos/user.connection.js";
 import { Session } from "../../src/core/entities/session.entity.js";
 import { User } from "../../src/core/entities/user.entity.js";
+import { AuthContextService } from "../../src/core/services/auth-context.service.js";
 import { entities, workspaceEntities } from "../../src/index.js";
 import { WorkspaceConnection } from "../../src/workspace/dtos/workspace.connection.js";
 import { WorkspaceMemberConnection } from "../../src/workspace/dtos/workspace-member.connection.js";
@@ -233,10 +233,10 @@ describe("Auth name search through real connection queries", () => {
               }
             },
           });
-          const context = new AuthContext(orm.em, options);
+          const context = new AuthContextService(orm.em, options);
           context.initialize({
             user,
-            workspace,
+            selectedWorkspace: workspace,
             member,
             session: Object.assign(new Session(), { user }),
           });

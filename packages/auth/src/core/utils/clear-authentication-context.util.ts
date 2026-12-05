@@ -23,9 +23,8 @@ export function clearAuthenticationContext(): void {
   RequestContext.delete(Workspace);
   RequestContext.delete(WorkspaceMember);
   invalidateRequestPermissions();
-  // Revocation drops all prepared grants. Anonymous public handlers use @Public
-  // and explicit public RLS policies; can()/authorize() require a credential.
-  RequestContext.set(AuthAbility, new AuthAbility());
+  // Revocation removes the prepared ability so authorization checks fail closed.
+  RequestContext.delete(AuthAbility);
 
   const em = RequestContext.get(EntityManager);
   if (em?.getSessionContext()) {

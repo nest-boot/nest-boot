@@ -18,19 +18,19 @@ import { Test } from "@nestjs/testing";
 import type { GraphQLInputObjectType, GraphQLObjectType } from "graphql";
 
 import { SystemAccountService } from "../../src/admin/services/system-account.service.js";
+import { SystemApiKey } from "../../src/api-key/dtos/system-api-key.object.js";
+import { UserApiKey } from "../../src/api-key/dtos/user-api-key.object.js";
+import { WorkspaceApiKey } from "../../src/api-key/dtos/workspace-api-key.object.js";
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
 import { SystemAccount } from "../../src/api-key/entities/system-account.entity.js";
-import { SystemApiKey } from "../../src/api-key/objects/system-api-key.object.js";
-import { UserApiKey } from "../../src/api-key/objects/user-api-key.object.js";
-import { WorkspaceApiKey } from "../../src/api-key/objects/workspace-api-key.object.js";
 import { ApiKeyAuthenticationService } from "../../src/api-key/services/api-key-authentication.service.js";
 import { SystemApiKeyService } from "../../src/api-key/services/system-api-key.service.js";
 import { UserApiKeyService } from "../../src/api-key/services/user-api-key.service.js";
 import { WorkspaceApiKeyService } from "../../src/api-key/services/workspace-api-key.service.js";
 import { hashApiKey } from "../../src/api-key/utils/hash-api-key.util.js";
 import { AuthModule } from "../../src/auth.module.js";
-import { AuthGuard } from "../../src/core/auth.guard.js";
 import { User } from "../../src/core/entities/user.entity.js";
+import { AuthGuard } from "../../src/core/guards/auth.guard.js";
 import type { AuthModuleOptions } from "../../src/core/interfaces/auth-module-options.interface.js";
 import { UserService } from "../../src/core/services/user.service.js";
 import { WorkspaceMember } from "../../src/workspace/entities/workspace-member.entity.js";
@@ -113,7 +113,6 @@ export async function verifyAuthFeatures(
     UserApiKeyService,
   );
   const app = module.createNestApplication();
-  app.useGlobalGuards(app.get(AuthGuard));
   try {
     await app.init();
     const orm = app.get<PgliteORM>(MikroORM);

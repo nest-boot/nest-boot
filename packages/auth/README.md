@@ -33,7 +33,7 @@ Applications without a prefix must update clients and provider callback URLs fro
 
 ## Source organization
 
-Auth source lives in `common`, `core`, `workspace`, `admin`, and `api-key` feature directories. Each feature retains its own `entities`, `services`, `resolvers`, `inputs`, `objects`, and supporting layers. Unit tests use the tested file's name and sit beside it; HTTP, database and application-bootstrap tests remain under `test`.
+Auth source lives in `common`, `core`, `workspace`, `admin`, and `api-key` feature directories. Each feature retains its own `entities`, `dtos`, `services`, `resolvers`, and supporting layers. Unit tests use the tested file's name and sit beside it; HTTP, database and application-bootstrap tests remain under `test`.
 
 Core runtime coordination lives directly under `core`, including provider registration, request identity, enum registration, entity selection and Better Auth setup. Other feature providers live at their feature roots; API-key authentication belongs to `api-key/services`. `common` contains helpers shared across features. Internal imports point to the owning file. Application imports use `@nest-boot/auth`; the public barrel retains the exported API.
 
@@ -270,7 +270,7 @@ connection definition is required. Its GraphQL transport exposes these connectio
 ### Follow-ups
 
 - [x] Support multiple requirements from the same authorization scope on one
-      handler. Repeated `@Can` and `@Can` declarations always use
+      handler. Repeated `@PreAuthorize` declarations always use
       `all` matching semantics.
 - [x] Document permission catalogs, direct-permission validation, creator-role
       invariants, API-key permission ceilings, and multi-requirement behavior
@@ -326,8 +326,7 @@ acceptance/rejection contexts move to `WorkspaceInvitationService`. Ordinary
 member/invitation reads and writes keep request RLS.
 `can()` and `authorize()` evaluate the request-scoped
 `AuthAbility` directly.
-The injected `AuthContext` owns current-request identity and authorization/RLS synchronization, while
-`UserDeletionService` coordinates atomic deletion across auth-owned entities.
+Internal `AuthContextService` synchronizes current-request identity (`User`, `Session`, `ApiKey`, `Workspace`, `SELECTED_WORKSPACE`, `WorkspaceMember`, `AuthAbility`) into `RequestContext` and database RLS, while `UserDeletionService` coordinates atomic deletion across auth-owned entities.
 The impersonator relation checks User profile authorization in SessionService;
 permission to read a session alone does not reveal its impersonator's profile.
 
@@ -459,7 +458,7 @@ retain their separate authorized privileged flows.
 
 ## Infrastructure-owned execution contexts
 
-Services use Nest constructor injection. Shared `ApiKeyService` owns native credential persistence; the scoped key services retain ownership and permission checks. `AuthContext` owns the current request identity and its ability/RLS projections. Identity checks are ordinary utilities called by the relevant services.
+Services use Nest constructor injection. Shared `ApiKeyService` owns native credential persistence; the scoped key services retain ownership and permission checks. Internal `AuthContextService` synchronizes request identity, abilities, and RLS into `RequestContext`, which application services read directly via `RequestContext.get` / `RequestContext.getOrThrow`. Identity checks are ordinary utilities called by the relevant services.
 
 Credential lookup, user/workspace creation, invitation acceptance/rejection, impersonation and session administration explicitly call `runAuthQuery` where an isolated database role is required. Ordinary queries and management writes retain request RLS. No service methods are replaced at runtime, and providers do not construct a new service for each call. Factories remain only for optional feature registration and the Better Auth integration. An active scoped transaction cannot be detached or silently bypassed.
 
@@ -600,8 +599,8 @@ promises are rejected. The builder is trusted application policy: unconditional
 `can("manage", "all")` grants exactly that access, and extensions can override
 built-in grants. Custom rules must inspect effective `permissions` and declare
 resource conditions to honor credential limits and workspace boundaries.
-`@Can()`, `can()`, `authorize()`, and serialized frontend rules consume this same
-unified ability. The framework still applies the current member's status-field
+`@GuardAuthorize()`, `@PreAuthorize()`, `@PostAuthorize()`, `can()`, `authorize()`, and serialized frontend rules consume this same
+unified ability. `AuthCoreModule` registers `AuthGuard` globally as `APP_GUARD` automatically (enforcing 401 authentication and `@Public()`). The framework still applies the current member's status-field
 restriction after the callback.
 
 ### Migrating buildAbility to native CASL
@@ -618,20 +617,13 @@ mutable, so do not retain or mutate the builder after configuration.
 Use native `AbilityBuilder<AuthAbility>` in place of the removed `AbilityRules` type.
 This is a breaking configuration change; the old binding signature is removed.
 
-`@Can` accepts either a static `SubjectType` (entity class or subject name) or a
-`CanSubjectCallback`: use `@Can("read", User)` (or `@Can("read", "Task")`) for
-static type checks and `@Can("update", (self: PostResolver, id: string) =>
-self.postService.findOneOrFail({ id }))` for record checks. Lazy callbacks such
-as `@Can("read", () => User)` remain supported and run once per requirement
-during the request (and may return a promise). Both `CanSubject` and
-`CanSubjectCallback` are exported. The synchronous configuration requirement
-above applies to `buildAbility`, not to `@Can`.
+`@PreAuthorize` and `@PostAuthorize` replace `@Can` for declarative method-level authorization across Services, REST Controllers, and GraphQL Resolvers. Use `@PreAuthorize("read", User)` (or `@PreAuthorize("read", "Task", "field")`) for synchronous shorthand checks, `@PreAuthorize(({ ability, instance }, id: string) => ...)` for custom pre-execution predicates, `@PostAuthorize("read")` (or `@PostAuthorize(({ ability, instance }, result, ...args) => ...)`) for post-execution read-only entity checks with `null`/`undefined` passthrough, and `RequestContext.run((ctx) => { ctx.set(AuthAbility, ability); ... }, { type: "cron" })` to bind an explicit `AuthAbility` for background jobs or tests. Never use `@PostAuthorize` on `create`/`update`/`delete` mutations—it executes after the method resolves and will not roll back committed writes or side effects; use `@PreAuthorize` plus in-transaction `authorize()` before `flush()` instead. The synchronous configuration requirement above applies to `buildAbility`, not to async authorization predicates.
 
 The exported `can()` and `authorize()` functions read the current request's
 `AuthAbility` on every call. Identity and workspace changes take effect on the
 next check. `getAuthAbility()` returns that concrete instance when you need rules
 or the full CASL API; retrieve it again after identity changes and do not cache it
-across requests. Missing request context, identity, or prepared ability throws
+across requests. Missing request context or prepared ability throws
 `ForbiddenException`. With a valid ability, `can()` returns a boolean and
 `authorize()` throws when permission is denied.
 
@@ -861,11 +853,13 @@ cookies; session cookie creation remains in `SessionService`. Services explicitl
 `runAuthQuery` where authentication persistence needs an isolated database scope.
 Nest providers no longer replace service methods or reconstruct services per call.
 
-`AuthContext` is an injected provider for request identity, Ability and database-scope
-updates. It reads request state from `RequestContext`, so the singleton holds no
-user-specific state. Domain services validate ownership and persist changes before
-publishing their identity effects; shared credential writes live in the injected
-`ApiKeyService`. Pure permission builders and identity assertions remain functions.
+Internal `AuthContextService` handles request identity, Ability, and database-scope
+synchronization into `RequestContext`, so singletons hold no user-specific state.
+Application services read current request identity directly via `RequestContext.get` /
+`RequestContext.getOrThrow` (or controller/resolver parameter decorators).
+Domain services validate ownership and persist changes before publishing their identity
+effects; shared credential writes live in the injected `ApiKeyService`. Pure permission
+builders and identity assertions remain functions.
 
 ## Independent system accounts and shared credential storage
 
@@ -925,7 +919,7 @@ API-key editors submit only changed permission fields. Metadata-only user/worksp
 
 API keys use `revokedAt: Date | null` instead of an `enabled` column or field. `revokeUserApiKey`, `revokeWorkspaceApiKey` and `revokeSystemApiKey` record the first server-generated revocation timestamp and retain the row for audit. Revocation is permanent and idempotent, including under concurrent calls; update inputs expose neither `enabled` nor `revokedAt`, so clients cannot clear the timestamp to restore a key. Revoking the authenticating credential clears request authorization only after the database write succeeds. Authentication refreshes stored key state before accepting it. The client shows Revoked and offers no enable/disable toggle. Explicit deletion remains a separate operation.
 
-Persistence services and the injected `ApiKeyService` work with native `ApiKey` records, including native records queried without their hash. Owner validation narrows only the polymorphic relation. Public service results and committed request identities are projected into `UserApiKey`, `WorkspaceApiKey` or `SystemApiKey` DTOs; updates never publish an ORM-managed entity as the request credential. Use these concrete DTO types directly instead of the removed identity alias `ApiKeyMetadata<T>`.
+Persistence services and the injected `ApiKeyService` work with native `ApiKey` records, including native records queried without their hash. Owner validation narrows only the polymorphic relation. Public service results are projected into `UserApiKey`, `WorkspaceApiKey` or `SystemApiKey` DTOs, while committed request identities store detached `ApiKey` entities without their `key` hash directly in `RequestContext`. Use these concrete DTO types or `ApiKey` directly instead of the removed identity alias `ApiKeyMetadata<T>`.
 
 Services publish request identity changes directly after successful persistence. Updating, revoking or deleting the authenticating API key requires execution outside externally owned transactions, matching the restrictions for current User/WorkspaceMember authorization changes and workspace exit. Administrative revocation of the current session and platform changes to the selected workspace follow the same rule, including transactions without RLS. Other credentials and workspaces can still be changed inside transactions. There is no transaction subscriber, deferred identity queue or Nest event bus.
 

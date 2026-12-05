@@ -11,18 +11,18 @@ import { createTestAuthContext } from "../../../test/fixtures/auth-context.fixtu
 import { withIdentity } from "../../../test/fixtures/conditional-authorization.fixture.js";
 import { mockAuthorization } from "../../../test/mock-authorization.js";
 import { mockRlsContext } from "../../../test/mock-rls-context.js";
+import type { ApiKeyObject } from "../../api-key/dtos/api-key.object.js";
+import { WorkspaceApiKey } from "../../api-key/dtos/workspace-api-key.object.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
-import type { ApiKeyObject } from "../../api-key/objects/api-key.object.js";
-import { WorkspaceApiKey } from "../../api-key/objects/workspace-api-key.object.js";
 import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceInvitation } from "../../workspace/entities/workspace-invitation.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
-import { AuthContext } from "../auth-context.js";
 import { AUTH_TOKEN } from "../constants/auth.constants.js";
 import { SessionConnection } from "../dtos/session.connection.js";
 import { Session } from "../entities/session.entity.js";
 import { User } from "../entities/user.entity.js";
+import { AuthContextService } from "./auth-context.service.js";
 import { SessionService } from "./session.service.js";
 
 const requestHeaders = vi.hoisted(
@@ -97,7 +97,7 @@ async function createService(
     providers: [
       SessionService,
       {
-        provide: AuthContext,
+        provide: AuthContextService,
         inject: [EntityManager],
         useFactory: (manager: EntityManager) => createTestAuthContext(manager),
       },

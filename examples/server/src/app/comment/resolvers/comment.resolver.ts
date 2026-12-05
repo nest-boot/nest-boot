@@ -1,8 +1,7 @@
 import {
-  authorize,
   AuthWorkspace,
-  Can,
   can,
+  PreAuthorize,
   type Workspace,
 } from '@nest-boot/auth';
 import { File } from '@nest-boot/file';
@@ -47,16 +46,16 @@ export class CommentResolver extends mixinAuditResolver() {
       : comment.body;
   }
 
+  @PreAuthorize('read', Issue)
   @ResolveField(() => Issue)
   async issue(@Parent() comment: Comment) {
-    authorize('read', Issue);
     return await comment.issue.loadOrFail({
       dataloader: true,
       populate: ['state', 'project'],
     });
   }
 
-  @Can('read', Comment)
+  @PreAuthorize('read', Comment)
   @Query(() => Comment, { nullable: true })
   async comment(
     @AuthWorkspace() workspace: Workspace | null,
@@ -65,7 +64,7 @@ export class CommentResolver extends mixinAuditResolver() {
     return await this.commentService.get(workspace, id);
   }
 
-  @Can('create', Comment)
+  @PreAuthorize('create', Comment)
   @Mutation(() => Comment)
   async createComment(
     @AuthWorkspace() workspace: Workspace | null,
@@ -74,7 +73,7 @@ export class CommentResolver extends mixinAuditResolver() {
     return await this.commentService.create(workspace, input);
   }
 
-  @Can('update', Comment)
+  @PreAuthorize('update', Comment)
   @Mutation(() => Comment)
   async updateComment(
     @AuthWorkspace() workspace: Workspace | null,
@@ -84,7 +83,7 @@ export class CommentResolver extends mixinAuditResolver() {
     return await this.commentService.update(workspace, id, input);
   }
 
-  @Can('delete', Comment)
+  @PreAuthorize('delete', Comment)
   @Mutation(() => ID)
   async deleteComment(
     @AuthWorkspace() workspace: Workspace | null,

@@ -1,5 +1,4 @@
-import { Can } from '@nest-boot/auth';
-import { BaseTool } from '@nest-boot/mastra';
+import { BaseTool, MastraAuthorize } from '@nest-boot/mastra';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 
@@ -11,7 +10,7 @@ import { getAgentWorkspace } from '../utils/get-agent-workspace.util.js';
 
 const inputSchema = z.strictObject({ id: uuidIdSchema });
 
-@Can('delete', Project)
+@MastraAuthorize('delete', Project)
 @Injectable()
 export class DeleteProjectTool extends BaseTool({
   description: 'Move a project to the trash by ID.',

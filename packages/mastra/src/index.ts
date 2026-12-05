@@ -1,5 +1,6 @@
 export { BaseAgent } from "./agents/base.agent.js";
 export { MastraController } from "./controllers/mastra.controller.js";
+export { MastraAuthorize } from "./decorators/mastra-authorize.decorator.js";
 export type {
   BaseAgentConfig,
   BaseStepConstructor,
@@ -29,6 +30,7 @@ export { BaseTool } from "./tools/base.tool.js";
 export type {
   AnyMastraStep,
   AnyMastraTool,
+  MastraAuthorizePredicate,
   StepExecuteParams,
   StepInput,
   StepOutput,

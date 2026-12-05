@@ -3,8 +3,8 @@ import { Parent, ResolveField, Resolver } from "@nest-boot/graphql";
 import { filterPermissionValues } from "../../common/utils/filter-permission-values.util.js";
 import { User } from "../../core/entities/user.entity.js";
 import { UserService } from "../../core/services/user.service.js";
+import { UserApiKey } from "../dtos/user-api-key.object.js";
 import { UserApiKeyPermission } from "../enums/user-api-key-permission.enum.js";
-import { UserApiKey } from "../objects/user-api-key.object.js";
 import { resolveApiKeyRelation } from "../utils/resolve-api-key-relation.util.js";
 
 /** Authorized user details for user credentials. */

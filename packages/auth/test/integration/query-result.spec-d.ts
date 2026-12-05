@@ -1,10 +1,10 @@
 import { expectTypeOf } from "vitest";
 
+import type { ApiKeyObject } from "../../src/api-key/dtos/api-key.object.js";
+import type { SystemApiKey } from "../../src/api-key/dtos/system-api-key.object.js";
+import type { UserApiKey } from "../../src/api-key/dtos/user-api-key.object.js";
+import type { WorkspaceApiKey } from "../../src/api-key/dtos/workspace-api-key.object.js";
 import type { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
-import type { ApiKeyObject } from "../../src/api-key/objects/api-key.object.js";
-import type { SystemApiKey } from "../../src/api-key/objects/system-api-key.object.js";
-import type { UserApiKey } from "../../src/api-key/objects/user-api-key.object.js";
-import type { WorkspaceApiKey } from "../../src/api-key/objects/workspace-api-key.object.js";
 import type { ApiKeyService } from "../../src/api-key/services/api-key.service.js";
 import type { SystemApiKeyService } from "../../src/api-key/services/system-api-key.service.js";
 import type { UserApiKeyService } from "../../src/api-key/services/user-api-key.service.js";

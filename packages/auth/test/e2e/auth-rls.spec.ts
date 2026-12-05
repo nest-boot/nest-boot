@@ -37,7 +37,6 @@ import {
   WorkspaceApiKeyService,
   WorkspaceInvitation,
   WorkspaceInvitationService,
-  WorkspaceMember as BaseWorkspaceMember,
   WorkspaceMember,
   WorkspaceMemberService,
   WorkspaceMemberStatus,
@@ -146,7 +145,12 @@ describe("Auth services and native RLS boundaries", () => {
       em,
       authContext,
     );
-    const service = new AuthService(backend, middleware, {} as never, sessions);
+    const service = new AuthService(
+      backend,
+      authContext,
+      {} as never,
+      sessions,
+    );
     const request = {
       headers: {
         cookie,
@@ -220,7 +224,7 @@ describe("Auth services and native RLS boundaries", () => {
         stageIdentity({
           user: signedIn.user,
           session: null,
-          apiKey: Object.assign(new UserApiKey(new ApiKey()), {
+          apiKey: Object.assign(new ApiKey(), {
             user: signedIn.user,
             permissions: [],
           }),
@@ -334,16 +338,9 @@ describe("Auth services and native RLS boundaries", () => {
           em,
           createTestAuthContext(em, {}),
         );
-        const middleware = new AuthMiddleware(
-          withAuthTestFeatures(options),
-          sessions,
-          {} as never,
-          em,
-          createTestAuthContext(em, withAuthTestFeatures(options)),
-        );
         const service = new AuthService(
           backend,
-          middleware,
+          createTestAuthContext(em, withAuthTestFeatures(options)),
           {} as never,
           sessions,
         );
@@ -353,7 +350,7 @@ describe("Auth services and native RLS boundaries", () => {
             createTestAuthContext(
               undefined,
               withAuthTestFeatures(options),
-            ).getAbility();
+            ).refresh();
             await expect(
               service.resetPassword({
                 token: resetToken,
@@ -385,7 +382,7 @@ describe("Auth services and native RLS boundaries", () => {
                   name: "Denied after reset",
                   slug: "denied-after-reset",
                 }),
-              ).rejects.toThrow("another user");
+              ).rejects.toThrow(ForbiddenException);
             }
           },
           { type: "test" },
@@ -482,16 +479,9 @@ describe("Auth services and native RLS boundaries", () => {
           em,
           createTestAuthContext(em, {}),
         );
-        const middleware = new AuthMiddleware(
-          withAuthTestFeatures(options),
-          sessions,
-          {} as never,
-          em,
-          createTestAuthContext(em, withAuthTestFeatures(options)),
-        );
         const service = new AuthService(
           backend,
-          middleware,
+          createTestAuthContext(em, withAuthTestFeatures(options)),
           {} as never,
           sessions,
         );
@@ -502,7 +492,7 @@ describe("Auth services and native RLS boundaries", () => {
             createTestAuthContext(
               undefined,
               withAuthTestFeatures(options),
-            ).getAbility();
+            ).refresh();
             await expect(
               service.deleteCurrentUser({ password: "old-password" }),
             ).rejects.toThrow(hookError.message);
@@ -535,7 +525,7 @@ describe("Auth services and native RLS boundaries", () => {
                   name: "Denied after deletion",
                   slug: "denied-after-deletion",
                 }),
-              ).rejects.toThrow("another user");
+              ).rejects.toThrow(ForbiddenException);
             }
           },
           { type: "http" },
@@ -557,16 +547,9 @@ describe("Auth services and native RLS boundaries", () => {
     async (operation) => {
       await orm.em.fork().transactional(async (em) => {
         expect(em.getSessionContext()).toBeUndefined();
-        const middleware = new AuthMiddleware(
-          withAuthTestFeatures({}),
-          {} as never,
-          {} as never,
-          em,
-          createTestAuthContext(em, withAuthTestFeatures({})),
-        );
         const service = new AuthService(
           {},
-          middleware,
+          createTestAuthContext(em, withAuthTestFeatures({})),
           {} as never,
           {} as never,
         );
@@ -1283,7 +1266,7 @@ describe("Auth services and native RLS boundaries", () => {
           createTestAuthContext(
             undefined,
             withAuthTestFeatures({ workspace: { enabled: true } }),
-          ).getAbility();
+          ).refresh();
           const page = await service.getWorkspaceMemberConnectionByWorkspace(
             workspace,
             {
@@ -1371,7 +1354,7 @@ describe("Auth services and native RLS boundaries", () => {
           createTestAuthContext(
             undefined,
             withAuthTestFeatures(options),
-          ).getAbility();
+          ).refresh();
           const members = new WorkspaceMemberService(
             em,
             options,
@@ -1409,19 +1392,22 @@ describe("Auth services and native RLS boundaries", () => {
           expect(owner.user).toBeNull();
           expect(owner.roles).toEqual(role ? [role] : []);
           expect(owner.permissions).toEqual(permissions);
-          expect(
-            (await admin.findOneOrFail(ApiKey, created.entity.id)).permissions,
-          ).toEqual(permissions);
+          const persistedKey = await admin.findOneOrFail(
+            ApiKey,
+            created.entity.id,
+            { exclude: ["key"] },
+          );
+          expect(persistedKey.permissions).toEqual(permissions);
           stageIdentity({
             user: null,
             member: owner,
             workspace,
-            apiKey: created.entity,
+            apiKey: persistedKey,
           });
           createTestAuthContext(
             undefined,
             withAuthTestFeatures(options),
-          ).getAbility();
+          ).refresh();
           expect(can("read", Workspace)).toBe(permissions.length === 0);
           expect(can("update", Workspace)).toBe(permissions.length > 0);
           stageIdentity({
@@ -1433,7 +1419,7 @@ describe("Auth services and native RLS boundaries", () => {
           createTestAuthContext(
             undefined,
             withAuthTestFeatures(options),
-          ).getAbility();
+          ).refresh();
           const retainedAccount = await members.addWorkspaceServiceAccount(
             workspace,
             "Retained account",
@@ -1459,7 +1445,7 @@ describe("Auth services and native RLS boundaries", () => {
           createTestAuthContext(
             undefined,
             withAuthTestFeatures(options),
-          ).getAbility();
+          ).refresh();
           await expect(
             service.createWorkspaceApiKey(workspace, {
               name: "Rolled back",
@@ -1541,7 +1527,7 @@ describe("Auth services and native RLS boundaries", () => {
         createTestAuthContext(
           undefined,
           withAuthTestFeatures({ workspace: { enabled: true } }),
-        ).getAbility();
+        ).refresh();
         const service = new WorkspaceApiKeyService(
           em,
           withAuthTestFeatures({
@@ -1586,7 +1572,7 @@ describe("Auth services and native RLS boundaries", () => {
         createTestAuthContext(
           undefined,
           withAuthTestFeatures({ workspace: { enabled: true } }),
-        ).getAbility();
+        ).refresh();
         const fullPage = await service.getWorkspaceApiKeyConnection(workspace, {
           first: 10,
         });
@@ -1639,7 +1625,7 @@ describe("Auth services and native RLS boundaries", () => {
     context.set(SELECTED_WORKSPACE, workspace);
     context.set(User, user);
     context.set(
-      BaseWorkspaceMember,
+      WorkspaceMember,
       Object.assign(new WorkspaceMember(), {
         workspace,
         user,
@@ -1651,7 +1637,7 @@ describe("Auth services and native RLS boundaries", () => {
       createTestAuthContext(
         undefined,
         withAuthTestFeatures({ workspace: { enabled: true } }),
-      ).getAbility();
+      ).refresh();
       const pendingWorkspace = await scoped.findOneOrFail(
         Workspace,
         workspace.id,
@@ -2207,7 +2193,7 @@ describe("Auth services and native RLS boundaries", () => {
         createTestAuthContext(
           undefined,
           withAuthTestFeatures(options),
-        ).getAbility();
+        ).refresh();
         const result = await workspaceServiceFor(em).createWorkspace(
           pendingUser,
           {
@@ -2247,7 +2233,7 @@ describe("Auth services and native RLS boundaries", () => {
           createTestAuthContext(
             undefined,
             withAuthTestFeatures(options),
-          ).getAbility();
+          ).refresh();
           await expect(
             workspaceServiceFor(em).createWorkspace(missingUser, {
               name,
@@ -2480,7 +2466,7 @@ describe("Auth services and native RLS boundaries", () => {
           createTestAuthContext(
             undefined,
             withAuthTestFeatures(options),
-          ).getAbility();
+          ).refresh();
           return await workspaceServiceFor(em).deleteWorkspace(workspace);
         },
         { type: "test" },

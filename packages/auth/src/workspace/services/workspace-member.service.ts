@@ -27,6 +27,8 @@ import {
 
 import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
 import { MODULE_OPTIONS_TOKEN } from "../../auth.module-definition.js";
+import { PostAuthorize } from "../../common/decorators/post-authorize.decorator.js";
+import { PreAuthorize } from "../../common/decorators/pre-authorize.decorator.js";
 import { assertCanGrantPermissions } from "../../common/utils/assert-can-grant-permissions.util.js";
 import { authorize } from "../../common/utils/authorize.util.js";
 import { can } from "../../common/utils/can.util.js";
@@ -36,10 +38,10 @@ import { resolveAuthCatalog } from "../../common/utils/resolve-auth-catalog.util
 import { resolveRolePermissions } from "../../common/utils/resolve-role-permissions.util.js";
 import { resolveWorkspaceMemberPermissions } from "../../common/utils/resolve-workspace-member-permissions.util.js";
 import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
-import { AuthContext } from "../../core/auth-context.js";
 import { SELECTED_WORKSPACE } from "../../core/constants/auth.constants.js";
 import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
+import { AuthContextService } from "../../core/services/auth-context.service.js";
 import type { AuthModuleRoles } from "../../core/types/auth-module-roles.type.js";
 import { assertCurrentWorkspace } from "../../core/utils/assert-current-workspace.util.js";
 import { assertCurrentWorkspaceMember } from "../../core/utils/assert-current-workspace-member.util.js";
@@ -49,6 +51,8 @@ import { normalizeAuthPermissions } from "../../core/utils/normalize-auth-permis
 import { normalizeAuthRoles } from "../../core/utils/normalize-auth-roles.util.js";
 import { DEFAULT_WORKSPACE_ROLE } from "../constants/workspace.constants.js";
 import { WorkspaceMemberConnection } from "../dtos/workspace-member.connection.js";
+import type { WorkspacePermissionOption } from "../dtos/workspace-permission-option.object.js";
+import type { WorkspaceRoleOption } from "../dtos/workspace-role-option.object.js";
 import { Workspace } from "../entities/workspace.entity.js";
 import { WorkspaceInvitation } from "../entities/workspace-invitation.entity.js";
 import { WorkspaceMember } from "../entities/workspace-member.entity.js";
@@ -56,8 +60,6 @@ import { WorkspaceMemberType } from "../enums/workspace-member-type.enum.js";
 import type { AddWorkspaceMemberOptions } from "../interfaces/add-workspace-member-options.interface.js";
 import type { UpdateWorkspaceMemberOptions } from "../interfaces/update-workspace-member-options.interface.js";
 import type { WorkspaceHasPermissionsOptions } from "../interfaces/workspace-has-permissions-options.interface.js";
-import type { WorkspacePermissionOption } from "../objects/workspace-permission-option.object.js";
-import type { WorkspaceRoleOption } from "../objects/workspace-role-option.object.js";
 import { getCurrentWorkspaceMember } from "../utils/get-current-workspace-member.util.js";
 
 /** Workspace membership queries, profile management, and authorization. */
@@ -67,7 +69,7 @@ export class WorkspaceMemberService {
    * Creates a workspace member domain service.
    * @param em - Entity manager used for persistence.
    * @param authOptions - Authentication module configuration.
-   * @param authContext - Current request authentication context.
+   * @param authContextService - Internal authentication context coordinator.
    */
   constructor(
     /** MikroORM entity manager used for workspace persistence. */
@@ -75,7 +77,7 @@ export class WorkspaceMemberService {
     @Optional()
     @Inject(MODULE_OPTIONS_TOKEN)
     private readonly authOptions: AuthModuleOptions = {},
-    private readonly authContext: AuthContext,
+    private readonly authContextService: AuthContextService,
   ) {}
 
   /**
@@ -95,11 +97,11 @@ export class WorkspaceMemberService {
    * @param workspace - The workspace that scopes this operation.
    * @returns Filter restricted to the workspace and readable member types.
    */
+  @PreAuthorize("read", WorkspaceMember)
   getWorkspaceMemberListFilter(
     workspace: Workspace,
   ): FilterObject<WorkspaceMember> {
     assertCurrentWorkspace(workspace);
-    authorize("read", WorkspaceMember);
     const types = Object.values(WorkspaceMemberType).filter((type) =>
       can(
         "read",
@@ -176,6 +178,7 @@ export class WorkspaceMemberService {
    * @param id - Identifier of the record to access.
    * @returns Authorized membership in the selected workspace.
    */
+  @PostAuthorize("read")
   async getWorkspaceMember(id: string): Promise<WorkspaceMember | null> {
     const workspace = RequestContext.isActive()
       ? RequestContext.get<Workspace | null>(SELECTED_WORKSPACE)
@@ -184,11 +187,7 @@ export class WorkspaceMemberService {
       throw new ForbiddenException("A workspace must be selected");
     }
     const where = this.getWorkspaceMemberListFilter(workspace);
-    const member = await this.em.findOne(WorkspaceMember, { ...where, id });
-    if (member) {
-      authorize("read", member);
-    }
-    return member;
+    return await this.em.findOne(WorkspaceMember, { ...where, id });
   }
 
   /**
@@ -382,15 +381,15 @@ export class WorkspaceMemberService {
     workspace: Workspace,
     email: string,
   ): Promise<User> {
+    assertCurrentWorkspace(workspace);
+    authorize(
+      "write",
+      subject("WorkspaceMember", {
+        workspaceId: workspace.id,
+        type: WorkspaceMemberType.USER,
+      }),
+    );
     return await runAuthQuery(this.em, async (em) => {
-      assertCurrentWorkspace(workspace);
-      authorize(
-        "write",
-        subject("WorkspaceMember", {
-          workspaceId: workspace.id,
-          type: WorkspaceMemberType.USER,
-        }),
-      );
       const user = await em.findOne(
         User,
         { email: email.trim().toLowerCase() },
@@ -403,14 +402,12 @@ export class WorkspaceMemberService {
     });
   }
 
-  private async resolveWorkspaceMemberForAction(
+  private async resolveWorkspaceMember(
     member: WorkspaceMember | string,
-    action: string,
   ): Promise<WorkspaceMember> {
     if (typeof member !== "string") {
       return member;
     }
-    authorize(action, WorkspaceMember);
     const entity = await this.em.findOne(
       WorkspaceMember,
       { id: member },
@@ -428,11 +425,12 @@ export class WorkspaceMemberService {
    * @param input - Requested field values for the operation.
    * @returns WorkspaceMembership after the requested profile changes.
    */
+  @PreAuthorize("write", WorkspaceMember)
   async updateWorkspaceMember(
     member: WorkspaceMember | string,
     input: UpdateWorkspaceMemberOptions,
   ): Promise<WorkspaceMember> {
-    member = await this.resolveWorkspaceMemberForAction(member, "write");
+    member = await this.resolveWorkspaceMember(member);
     const workspace = this.unwrapWorkspace(member);
     assertCurrentWorkspace(workspace);
     authorize("write", member);
@@ -497,11 +495,12 @@ export class WorkspaceMemberService {
    * @param roleNames - Role names to validate.
    * @returns WorkspaceMembership after its assigned roles are replaced.
    */
+  @PreAuthorize("set-roles", WorkspaceMember)
   async setWorkspaceMemberRoles(
     member: WorkspaceMember | string,
     roleNames: string | readonly string[],
   ): Promise<WorkspaceMember> {
-    member = await this.resolveWorkspaceMemberForAction(member, "set-roles");
+    member = await this.resolveWorkspaceMember(member);
     const workspace = this.unwrapWorkspace(member);
     assertCurrentWorkspace(workspace);
     authorize("set-roles", member);
@@ -536,14 +535,12 @@ export class WorkspaceMemberService {
    * @param permissions - Permission names to apply.
    * @returns WorkspaceMembership after its direct permissions are replaced.
    */
+  @PreAuthorize("set-permissions", WorkspaceMember)
   async setWorkspaceMemberPermissions(
     member: WorkspaceMember | string,
     permissions: readonly string[],
   ): Promise<WorkspaceMember> {
-    member = await this.resolveWorkspaceMemberForAction(
-      member,
-      "set-permissions",
-    );
+    member = await this.resolveWorkspaceMember(member);
     const workspace = this.unwrapWorkspace(member);
     assertCurrentWorkspace(workspace);
     authorize("set-permissions", member);
@@ -590,10 +587,11 @@ export class WorkspaceMemberService {
    * @param member - The workspace membership to inspect or change.
    * @returns Removed membership.
    */
+  @PreAuthorize("write", WorkspaceMember)
   async removeWorkspaceMember(
     member: WorkspaceMember | string,
   ): Promise<WorkspaceMember> {
-    member = await this.resolveWorkspaceMemberForAction(member, "write");
+    member = await this.resolveWorkspaceMember(member);
     const workspace = this.unwrapWorkspace(member);
     assertCurrentWorkspace(workspace);
     authorize("write", member);
@@ -639,7 +637,7 @@ export class WorkspaceMemberService {
         assertCurrentWorkspaceMember(lockedWorkspaceMember);
       },
     );
-    this.authContext.clearWorkspaceMember();
+    this.authContextService.clearMember();
     return removed;
   }
 
@@ -665,12 +663,15 @@ export class WorkspaceMemberService {
    * Lists all roles with grant availability; mutations still authorize their targets.
    * @returns Role choices and whether each is within the caller's grant ceiling.
    */
+  @PreAuthorize(
+    ({ ability }) =>
+      ability.can("read", WorkspaceMember) ||
+      ability.can("write", WorkspaceInvitation) ||
+      ability.can("set-roles", WorkspaceMember),
+  )
   listRoles(): WorkspaceRoleOption[] {
     const canAssign =
       can("write", WorkspaceInvitation) || can("set-roles", WorkspaceMember);
-    if (!canAssign) {
-      authorize("read", WorkspaceMember);
-    }
     return Object.keys(this.roles).map((role) => ({
       role,
       grantable:
@@ -687,11 +688,13 @@ export class WorkspaceMemberService {
    * Lists all direct-permission options without authorizing a particular member.
    * @returns Permission choices and whether each is within the caller's grant ceiling.
    */
+  @PreAuthorize(
+    ({ ability }) =>
+      ability.can("read", WorkspaceMember) ||
+      ability.can("set-permissions", WorkspaceMember),
+  )
   listPermissions(): WorkspacePermissionOption[] {
     const canAssign = can("set-permissions", WorkspaceMember);
-    if (!canAssign) {
-      authorize("read", WorkspaceMember);
-    }
     return listAuthPermissions(this.permissions).map((permission) => ({
       permission,
       grantable:
@@ -788,9 +791,9 @@ export class WorkspaceMemberService {
       return;
     }
     if (member.status !== "ACTIVE") {
-      this.authContext.clearWorkspaceMember();
+      this.authContextService.clearMember();
     } else {
-      this.authContext.set({ member });
+      this.authContextService.update({ member });
     }
   }
 

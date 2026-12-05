@@ -102,6 +102,7 @@
     "@nest-boot/graphql": "workspace:^",
     "@nest-boot/graphql-connection": "workspace:^",
     "@nest-boot/queue": "workspace:^",
+    "@nest-boot/request-context": "workspace:^",
     "@nest-boot/schedule": "workspace:^",
     "@nest-boot/validator": "workspace:^",
     "@nestjs/common": "^12.6.0",

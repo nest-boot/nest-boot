@@ -7,7 +7,6 @@ import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
 import { SELECTED_WORKSPACE } from "../constants/auth.constants.js";
 import { User } from "../entities/user.entity.js";
-import { type User as BaseUser } from "../entities/user.entity.js";
 import { type AuthService } from "../services/auth.service.js";
 import { AuthResolver } from "./auth.resolver.js";
 
@@ -121,7 +120,7 @@ describe("AuthResolver", () => {
     });
   });
   it("returns the current authenticated user", () => {
-    const user = { id: "user-1" } as BaseUser;
+    const user = { id: "user-1" } as User;
     const { resolver } = createResolver({ getCurrentUser: vi.fn(() => user) });
 
     expect(resolver.currentUser(user)).toBe(user);

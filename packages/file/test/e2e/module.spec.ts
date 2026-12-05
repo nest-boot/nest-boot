@@ -12,7 +12,7 @@ import {
 } from "@aws-sdk/client-s3";
 import { EntityManager as CoreEntityManager } from "@mikro-orm/core";
 import { type EntityManager, MikroORM, PgliteDriver } from "@mikro-orm/pglite";
-import { AuthAbility, AuthContext, User, Workspace } from "@nest-boot/auth";
+import { AuthAbility, User, Workspace } from "@nest-boot/auth";
 import { DatabaseModule } from "@nest-boot/database";
 import {
   BaseProcessor,
@@ -133,6 +133,7 @@ describeIfS3Configured("FileModule - e2e", () => {
           }),
         );
         RequestContext.set(User, new User());
+        RequestContext.set(Workspace, workspace);
         RequestContext.set(AuthAbility, ability);
         return run();
       },
@@ -163,9 +164,6 @@ describeIfS3Configured("FileModule - e2e", () => {
     await orm.schema.create();
     await orm.em.execute(
       "grant select, insert, update on all tables in schema public to authenticated",
-    );
-    vi.spyOn(app.get(AuthContext), "authWorkspace", "get").mockImplementation(
-      () => workspace,
     );
     em = orm.em.fork();
     workspace = em.create(Workspace, { name: "Uploads" });

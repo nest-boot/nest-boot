@@ -1,5 +1,4 @@
-import { Can } from '@nest-boot/auth';
-import { BaseTool } from '@nest-boot/mastra';
+import { BaseTool, MastraAuthorize } from '@nest-boot/mastra';
 import { RequestContext } from '@nest-boot/request-context';
 import { toZodSchema } from '@nest-boot/validator';
 import { Injectable } from '@nestjs/common';
@@ -26,7 +25,7 @@ const outputSchema = z.object({
 });
 const issueCreation = Symbol('issue-agent-creation');
 
-@Can('create', Issue)
+@MastraAuthorize('create', Issue)
 @Injectable()
 export class CreateIssueTool extends BaseTool({
   description:

@@ -1,3 +1,4 @@
+import { Public } from "@nest-boot/common";
 import { GraphQLModule, Query, Resolver } from "@nest-boot/graphql";
 import { type INestApplication, Module } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
@@ -25,7 +26,10 @@ class TestResolver {
         region: "us-east-1",
         secretAccessKey: "secret-key",
       },
-      upload: { limits: [{ fileSize: 1024, mimeTypes: ["image/*"] }] },
+      upload: {
+        decorators: [Public()],
+        limits: [{ fileSize: 1024, mimeTypes: ["image/*"] }],
+      },
     }),
     GraphQLModule.forRoot({
       autoSchemaFile: true,

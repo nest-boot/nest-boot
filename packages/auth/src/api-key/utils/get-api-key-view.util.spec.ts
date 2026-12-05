@@ -3,11 +3,11 @@ import { BaseEntity, ref } from "@mikro-orm/core";
 import { AuthAbility } from "../../common/auth.ability.js";
 import { User } from "../../core/entities/user.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
+import { SystemApiKey } from "../dtos/system-api-key.object.js";
+import { UserApiKey } from "../dtos/user-api-key.object.js";
+import { WorkspaceApiKey } from "../dtos/workspace-api-key.object.js";
 import { ApiKey } from "../entities/api-key.entity.js";
 import { SystemAccount } from "../entities/system-account.entity.js";
-import { SystemApiKey } from "../objects/system-api-key.object.js";
-import { UserApiKey } from "../objects/user-api-key.object.js";
-import { WorkspaceApiKey } from "../objects/workspace-api-key.object.js";
 import { toApiKeyView } from "./to-api-key-view.util.js";
 
 describe("API-key public views", () => {

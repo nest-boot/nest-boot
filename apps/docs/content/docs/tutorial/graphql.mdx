@@ -552,7 +552,7 @@ The query cost is reported in the response `extensions`, giving clients full tra
 
 ## Dynamic Resolvers
 
-When building reusable GraphQL extension modules whose resolver class `decorators` (`@Public()`, `@Can()`, `@SkipThrottle()`, `@UseGuards()`, `@UseInterceptors()`, `@UsePipes()`, `@UseFilters()`) are configured via `forRoot` / `forRootAsync`, use `withDynamicResolver` or `createDynamicResolver`:
+When building reusable GraphQL extension modules whose resolver class `decorators` (`@Public()`, `@SkipThrottle()`, `@UseGuards()`, `@UseInterceptors()`, `@UsePipes()`, `@UseFilters()`) are configured via `forRoot` / `forRootAsync`, use `withDynamicResolver` or `createDynamicResolver`:
 
 ```typescript
 import { createDynamicResolver } from "@nest-boot/graphql";

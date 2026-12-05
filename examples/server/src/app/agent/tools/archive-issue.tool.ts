@@ -1,5 +1,4 @@
-import { Can } from '@nest-boot/auth';
-import { BaseTool } from '@nest-boot/mastra';
+import { BaseTool, MastraAuthorize } from '@nest-boot/mastra';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 
@@ -14,7 +13,7 @@ import {
 } from '../utils/to-issue-tool-result.util.js';
 const inputSchema = z.strictObject({ id: uuidIdSchema });
 
-@Can('update', Issue)
+@MastraAuthorize('update', Issue)
 @Injectable()
 export class ArchiveIssueTool extends BaseTool({
   description: 'Archive an issue by ID.',

@@ -4,17 +4,13 @@ import { DatabaseModule } from "@nest-boot/database";
 import { GraphQLConnectionModule } from "@nest-boot/graphql-connection";
 import { HashModule, HashService } from "@nest-boot/hash";
 import { Mailer, MailerModule } from "@nest-boot/mailer";
-import {
-  type MiddlewareConfigurator,
-  MiddlewareManager,
-  MiddlewareModule,
-} from "@nest-boot/middleware";
+import { MiddlewareManager, MiddlewareModule } from "@nest-boot/middleware";
 import {
   RequestContextMiddleware,
   RequestContextModule,
 } from "@nest-boot/request-context";
 import { Inject, Module, type NestMiddleware, Optional } from "@nestjs/common";
-import { APP_INTERCEPTOR, ApplicationConfig } from "@nestjs/core";
+import { APP_GUARD, APP_INTERCEPTOR, ApplicationConfig } from "@nestjs/core";
 
 import { adminProviders } from "./admin/admin.providers.js";
 import { SystemAccountService } from "./admin/services/system-account.service.js";
@@ -28,23 +24,23 @@ import { UserApiKeyService } from "./api-key/services/user-api-key.service.js";
 import { WorkspaceApiKeyService } from "./api-key/services/workspace-api-key.service.js";
 import { createBaseApiKeySchema } from "./api-key/utils/create-base-api-key-schema.util.js";
 import { MODULE_OPTIONS_TOKEN } from "./auth.module-definition.js";
-import { AuthGuard } from "./core/auth.guard.js";
-import { AuthMiddleware } from "./core/auth.middleware.js";
-import { AuthContext } from "./core/auth-context.js";
 import { AuthEnumRegistry } from "./core/auth-enum-registry.js";
-import { AuthHandlerMiddleware } from "./core/auth-handler.middleware.js";
 import { authServiceProviders } from "./core/auth-service.providers.js";
 import { AUTH_TOKEN } from "./core/constants/auth.constants.js";
 import { Account } from "./core/entities/account.entity.js";
 import { Session } from "./core/entities/session.entity.js";
 import { User } from "./core/entities/user.entity.js";
 import { Verification } from "./core/entities/verification.entity.js";
+import { AuthGuard } from "./core/guards/auth.guard.js";
 import type { AuthModuleOptions } from "./core/interfaces/auth-module-options.interface.js";
+import { AuthMiddleware } from "./core/middlewares/auth.middleware.js";
+import { AuthHandlerMiddleware } from "./core/middlewares/auth-handler.middleware.js";
 import { AuthResolver } from "./core/resolvers/auth.resolver.js";
 import { SessionResolver } from "./core/resolvers/session.resolver.js";
 import { UserResolver } from "./core/resolvers/user.resolver.js";
 import { AccountService } from "./core/services/account.service.js";
 import { AuthService } from "./core/services/auth.service.js";
+import { AuthContextService } from "./core/services/auth-context.service.js";
 import { SessionService } from "./core/services/session.service.js";
 import { UserService } from "./core/services/user.service.js";
 import { UserDeletionService } from "./core/services/user-deletion.service.js";
@@ -110,7 +106,7 @@ import { workspaceProviders } from "./workspace/workspace.providers.js";
     ...adminProviders,
     ...apiKeyProviders,
     ...workspaceProviders,
-    AuthContext,
+    AuthContextService,
     ApiKeyService,
     AccountService,
     ApiKeyUsageInterceptor,
@@ -119,6 +115,10 @@ import { workspaceProviders } from "./workspace/workspace.providers.js";
     AuthGuard,
     AuthHandlerMiddleware,
     AuthMiddleware,
+    {
+      provide: APP_GUARD,
+      useExisting: AuthGuard,
+    },
     {
       provide: APP_INTERCEPTOR,
       useExisting: ApiKeyUsageInterceptor,
@@ -131,7 +131,7 @@ import { workspaceProviders } from "./workspace/workspace.providers.js";
         Mailer,
         HashService,
         UserDeletionService,
-        AuthContext,
+        AuthContextService,
         ApplicationConfig,
         ConfigService,
       ],
@@ -139,7 +139,6 @@ import { workspaceProviders } from "./workspace/workspace.providers.js";
     },
   ],
   exports: [
-    AuthContext,
     ApiKeyService,
     AccountService,
     SystemAccountService,
@@ -181,16 +180,10 @@ export class AuthCoreModule {
       .disableGlobalExcludeRoutes()
       .forRoutes(basePath);
 
-    if (this.options.middleware?.register !== false) {
-      this.configureRequestMiddleware(
-        this.middlewareManager
-          .apply(this.authMiddleware)
-          .dependencies(RequestContextMiddleware),
-      );
-    }
-  }
+    const proxy = this.middlewareManager
+      .apply(this.authMiddleware)
+      .dependencies(RequestContextMiddleware);
 
-  private configureRequestMiddleware(proxy: MiddlewareConfigurator): void {
     if (this.options.middleware?.excludeRoutes) {
       proxy.exclude(...this.options.middleware.excludeRoutes);
     }

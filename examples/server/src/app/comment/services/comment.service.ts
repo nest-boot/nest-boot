@@ -1,10 +1,16 @@
 import { EntityManager } from '@mikro-orm/core';
-import { AuthContext, authorize, type Workspace } from '@nest-boot/auth';
+import {
+  authorize,
+  PreAuthorize,
+  type Workspace,
+  WorkspaceMember,
+} from '@nest-boot/auth';
 import { replaceFileReferences } from '@nest-boot/file';
 import {
   ConnectionManager,
   OrderDirection,
 } from '@nest-boot/graphql-connection';
+import { RequestContext } from '@nest-boot/request-context';
 import {
   ForbiddenException,
   Injectable,
@@ -29,19 +35,18 @@ export class CommentService {
   constructor(
     private readonly em: EntityManager,
     private readonly commentRepository: CommentRepository,
-    private readonly authContext: AuthContext,
     private readonly cm: ConnectionManager,
     private readonly fileMarkdownService: FileMarkdownService,
     private readonly issueService: IssueService,
   ) {}
 
+  @PreAuthorize('read', Comment)
   async list(
     workspace: Workspace | null,
     issue: Issue,
     args: CommentConnectionArgs,
   ) {
     const { id } = requireWorkspace(workspace);
-    authorize('read', Comment);
     return await this.cm.find(
       CommentConnection,
       {
@@ -55,16 +60,16 @@ export class CommentService {
     );
   }
 
+  @PreAuthorize('read', Comment)
   async get(workspace: Workspace | null, id: string) {
     const current = requireWorkspace(workspace);
-    authorize('read', Comment);
     return await this.commentRepository.findOne({ id, workspace: current.id });
   }
 
+  @PreAuthorize('create', Comment)
   async create(workspace: Workspace | null, input: CreateCommentInput) {
     const current = requireWorkspace(workspace);
-    authorize('create', Comment);
-    const actor = getAuditActor(this.authContext);
+    const actor = getAuditActor();
     if (!actor) {
       throw new ForbiddenException(
         'Commenting requires a workspace membership',
@@ -96,17 +101,19 @@ export class CommentService {
     );
   }
 
+  @PreAuthorize('update', Comment)
   async update(
     workspace: Workspace | null,
     id: string,
     input: UpdateCommentInput,
   ): Promise<Comment> {
     const current = requireWorkspace(workspace);
-    authorize('update', Comment);
     return await this.em.transactional(
       async (em) => {
         const comment = await this.findForWrite(current.id, id);
-        const memberId = this.authContext.member?.id;
+        const memberId = RequestContext.isActive()
+          ? RequestContext.get(WorkspaceMember)?.id
+          : undefined;
         if (!memberId || comment.createdBy?.id !== memberId) {
           throw new ForbiddenException('Only the comment author can edit it');
         }
@@ -121,7 +128,7 @@ export class CommentService {
             ...fields,
             body: content?.markdown,
             lastModifiedAt: new Date(),
-            lastModifiedBy: getAuditActor(this.authContext),
+            lastModifiedBy: getAuditActor(),
           },
           { ignoreUndefined: true },
         );
@@ -134,12 +141,14 @@ export class CommentService {
     );
   }
 
+  @PreAuthorize('delete', Comment)
   async delete(workspace: Workspace | null, id: string) {
     const current = requireWorkspace(workspace);
-    authorize('delete', Comment);
     return await this.em.transactional(async (em) => {
       const comment = await this.findForWrite(current.id, id);
-      const memberId = this.authContext.member?.id;
+      const memberId = RequestContext.isActive()
+        ? RequestContext.get(WorkspaceMember)?.id
+        : undefined;
       if (!memberId || comment.createdBy?.id !== memberId) {
         authorize('update', current);
       }

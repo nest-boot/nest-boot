@@ -4,8 +4,8 @@ import { createAdapterFactory } from "better-auth/adapters";
 import { runAuthQuery } from "../../../common/utils/run-auth-query.util.js";
 import { authEntityMap } from "../../constants/auth-entity-map.constants.js";
 import type { MikroOrmAdapterConfig } from "../interfaces/mikro-orm-adapter-config.interface.js";
-import { createMikroOrmAdapterConfig } from "../mikro-orm/utils/create-mikro-orm-adapter-config.util.js";
-import { createMikroOrmCustomAdapter } from "../mikro-orm/utils/create-mikro-orm-custom-adapter.util.js";
+import { createMikroOrmAdapterConfig } from "./create-mikro-orm-adapter-config.util.js";
+import { createMikroOrmCustomAdapter } from "./create-mikro-orm-custom-adapter.util.js";
 
 export const mikroOrmAdapter = ({
   orm,

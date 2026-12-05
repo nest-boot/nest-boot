@@ -1,7 +1,8 @@
 import { request as httpRequest } from "node:http";
 
 import { Mastra } from "@mastra/core/mastra";
-import { CAN_METADATA } from "@nest-boot/auth";
+import { AuthAbility } from "@nest-boot/auth";
+import { RequestContext } from "@nest-boot/request-context";
 import {
   type CanActivate,
   Controller,
@@ -132,7 +133,7 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
         imports: [
           MastraModule.forRootAsync({
             useFactory: () => ({
-              server: { enabled: serverEnabled, prefix },
+              server: { enabled: serverEnabled, prefix, decorators: [] },
               studio: true,
             }),
           }),
@@ -201,17 +202,40 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
     }
   });
 
-  it("enforces NestJS guards on API requests while serving the public Studio shell when server is enabled", async () => {
+  it("enforces default @GuardAuthorize('manage', Mastra) fail-closed and honors NestJS guards while serving the public Studio shell", async () => {
     const moduleRef = await Test.createTestingModule({
-      imports: [MastraModule.forRoot({ server: true })],
+      imports: [MastraModule.forRoot({ server: true }), SampleFeatureModule],
     }).compile();
     const app = moduleRef.createNestApplication();
-    app.useGlobalGuards({ canActivate: () => false });
+    app.useLogger(false);
+    let activeAbility: AuthAbility | null = null;
+    app.use((_req: unknown, _res: unknown, next: () => void) => {
+      if (!activeAbility) {
+        next();
+        return;
+      }
+      const ability = activeAbility;
+      void RequestContext.run(
+        (ctx) => {
+          ctx.set(AuthAbility, ability);
+          next();
+        },
+        { type: "http" },
+      );
+    });
     await app.listen(0);
     try {
       const url = await app.getUrl();
+      // Fail-closed without AuthAbility.
       expect((await fetch(`${url}/api/mastra/agents`)).status).toBe(403);
+      // Studio shell stays public.
       expect((await fetch(`${url}/api/mastra/studio`)).status).toBe(200);
+      // Denied when ability lacks manage:Mastra.
+      activeAbility = new AuthAbility([]);
+      expect((await fetch(`${url}/api/mastra/agents`)).status).toBe(403);
+      // Allowed when ability grants manage:Mastra.
+      activeAbility = new AuthAbility([{ action: "manage", subject: Mastra }]);
+      expect((await fetch(`${url}/api/mastra/agents`)).status).toBe(200);
     } finally {
       await app.close();
     }
@@ -233,7 +257,7 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
 
     const moduleRef = await Test.createTestingModule({
       imports: [
-        MastraModule.forRoot({ server: true }),
+        MastraModule.forRoot({ server: { decorators: [] } }),
         DemoFeatureModule,
         SampleFeatureModule,
       ],
@@ -343,6 +367,7 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
           useFactory: () => ({
             server: {
               prefix: "/api/custom-mastra",
+              decorators: [],
             },
           }),
         }),
@@ -382,7 +407,7 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
     const disabledStudioRef = await Test.createTestingModule({
       imports: [
         MastraModule.forRoot({
-          server: true,
+          server: { decorators: [] },
           studio: false,
         }),
         SampleFeatureModule,
@@ -474,7 +499,10 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
     }
 
     const globalPrefixRef = await Test.createTestingModule({
-      imports: [MastraModule.forRoot({ server: true }), SampleFeatureModule],
+      imports: [
+        MastraModule.forRoot({ server: { decorators: [] } }),
+        SampleFeatureModule,
+      ],
     }).compile();
 
     const globalPrefixApp = globalPrefixRef.createNestApplication();
@@ -529,7 +557,7 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
 
     const excludedPrefixRef = await Test.createTestingModule({
       imports: [
-        MastraModule.forRoot({ server: true }),
+        MastraModule.forRoot({ server: { decorators: [] } }),
         ExcludedPrefixDemoModule,
         SampleFeatureModule,
       ],
@@ -656,10 +684,10 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
         expect(controllerWrapper?.metatype).toBeDefined();
         expect(
           Reflect.getMetadata(
-            CAN_METADATA,
+            "__guards__",
             controllerWrapper?.metatype as object,
           ),
-        ).toBeUndefined();
+        ).toEqual([MastraTokenGuard]);
 
         const url = await app.getUrl();
         expect((await fetch(`${url}/api/secured-mastra/agents`)).status).toBe(

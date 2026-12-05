@@ -1,12 +1,9 @@
 import { ForbiddenException } from "@nestjs/common";
 import { type Mocked } from "vitest";
 
-import { User as BaseUser } from "../../core/entities/user.entity.js";
+import { User } from "../../core/entities/user.entity.js";
 import { Workspace } from "../entities/workspace.entity.js";
-import {
-  WorkspaceMember as BaseWorkspaceMember,
-  WorkspaceMember,
-} from "../entities/workspace-member.entity.js";
+import { WorkspaceMember } from "../entities/workspace-member.entity.js";
 import { WorkspaceMemberStatus } from "../enums/workspace-member-status.enum.js";
 import { WorkspaceMemberType } from "../enums/workspace-member-type.enum.js";
 import { type WorkspaceMemberService } from "../services/workspace-member.service.js";
@@ -270,8 +267,8 @@ function createResolver(overrides?: {
 describe("relation fields", () => {
   describe("workspace relation fields", () => {
     it("delegates member users, including null, to the service", async () => {
-      const user = new BaseUser();
-      const member = new BaseWorkspaceMember();
+      const user = new User();
+      const member = new WorkspaceMember();
       const service = {
         getWorkspaceMemberUser: vi
           .fn()

@@ -1,6 +1,6 @@
-import { SystemApiKey } from "../objects/system-api-key.object.js";
-import { UserApiKey } from "../objects/user-api-key.object.js";
-import { WorkspaceApiKey } from "../objects/workspace-api-key.object.js";
+import { SystemApiKey } from "../dtos/system-api-key.object.js";
+import { UserApiKey } from "../dtos/user-api-key.object.js";
+import { WorkspaceApiKey } from "../dtos/workspace-api-key.object.js";
 
 const views = {
   user: UserApiKey,
