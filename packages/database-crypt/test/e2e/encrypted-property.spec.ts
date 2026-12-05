@@ -54,12 +54,15 @@ describe("EncryptedProperty PGlite persistence", () => {
   let orm: MikroORM;
 
   beforeAll(async () => {
-    CryptService.init(TEST_SECRET);
+    // Initialize MikroORM BEFORE CryptService.init to prove metadata discovery
+    // on default property initializers does not depend on runtime secrets.
+    (CryptService as unknown as { _instance: undefined })._instance = undefined;
     orm = await MikroORM.init({
       entities: [UserRecord, BaseContextualEntity, DerivedEntity],
       dbName: "memory://",
     });
     await orm.schema.create();
+    CryptService.init(TEST_SECRET);
   });
 
   afterAll(async () => {
@@ -70,24 +73,40 @@ describe("EncryptedProperty PGlite persistence", () => {
     await orm.schema.clear();
   });
 
-  it("encrypts contextual and unscoped fields on create and update, hides them by default, and avoids re-encrypting unchanged rows", async () => {
+  it("transparently encrypts on write, keeps plaintext in memory, avoids phantom updates on flush, and automatically decrypts on populate", async () => {
     const em = orm.em.fork();
+    const longNote = "long-secret-".repeat(60);
     const user = em.create(UserRecord, {
       ssn: "123-45-6789",
       creditCard: "4111-1111-1111-1111",
-      note: "root-note",
+      note: longNote,
     });
-    await em.persist(user).flush();
+    const twin = em.create(UserRecord, {
+      ssn: "123-45-6789",
+      creditCard: "4111-1111-1111-1111",
+      note: "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIn0..AA.AA.AA",
+    });
+    await em.persist([user, twin]).flush();
 
-    const [createdRow] = await em.getConnection().execute<
+    // In-memory properties remain plaintext after flush
+    expect(user.ssn).toBe("123-45-6789");
+    expect(user.creditCard).toBe("4111-1111-1111-1111");
+    expect(user.note).toBe(longNote);
+    expect(twin.note).toBe("eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIn0..AA.AA.AA");
+
+    const rows = await em.getConnection().execute<
       {
+        id: number;
         ssn: string;
         credit_card: string;
         note: string;
       }[]
-    >(`SELECT ssn, credit_card, note FROM user_record WHERE id = ?`, [user.id]);
+    >(`SELECT id, ssn, credit_card, note FROM user_record ORDER BY id ASC`);
+    const [createdRow, twinRow] = rows;
 
+    // Database stores randomized 5-part Compact JWE strings isolated by HKDF context
     expect(createdRow.ssn.split(".")).toHaveLength(5);
+    expect(createdRow.ssn).not.toBe(twinRow.ssn);
     expect(
       await CryptService.decrypt(createdRow.ssn, { context: "user:ssn" }),
     ).toBe("123-45-6789");
@@ -96,7 +115,10 @@ describe("EncryptedProperty PGlite persistence", () => {
         context: "user:card",
       }),
     ).toBe("4111-1111-1111-1111");
-    expect(await CryptService.decrypt(createdRow.note)).toBe("root-note");
+    expect(await CryptService.decrypt(createdRow.note)).toBe(longNote);
+    expect(await CryptService.decrypt(twinRow.note)).toBe(
+      "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIn0..AA.AA.AA",
+    );
 
     await expect(CryptService.decrypt(createdRow.ssn)).rejects.toThrow();
     await expect(
@@ -106,7 +128,7 @@ describe("EncryptedProperty PGlite persistence", () => {
       CryptService.decrypt(createdRow.note, { context: "user:ssn" }),
     ).rejects.toThrow();
 
-    // Unchanged flush does not re-encrypt
+    // Unchanged flush on in-memory entity does not rewrite ciphertext in DB
     await em.flush();
     const [unchangedRow] = await em
       .getConnection()
@@ -115,24 +137,57 @@ describe("EncryptedProperty PGlite persistence", () => {
       >(`SELECT ssn FROM user_record WHERE id = ?`, [user.id]);
     expect(unchangedRow.ssn).toBe(createdRow.ssn);
 
-    // Update re-encrypts with the configured context
-    wrap(user).assign({ ssn: "999-99-9999" });
-    await em.flush();
-
+    // Default query hides lazy encrypted columns; populate automatically decrypts them
     em.clear();
     const loadedDefault = await em.findOneOrFail(UserRecord, user.id);
     expect(wrap(loadedDefault).toObject()).not.toHaveProperty("ssn");
 
     const loadedPopulated = await em.findOneOrFail(UserRecord, user.id, {
+      populate: ["ssn", "creditCard", "note"],
+    });
+    expect(loadedPopulated.ssn).toBe("123-45-6789");
+    expect(loadedPopulated.creditCard).toBe("4111-1111-1111-1111");
+    expect(loadedPopulated.note).toBe(longNote);
+
+    const loadedTwin = await em.findOneOrFail(UserRecord, twin.id, {
+      populate: ["note"],
+    });
+    expect(loadedTwin.note).toBe(
+      "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIn0..AA.AA.AA",
+    );
+
+    // Unchanged flush after populate STILL does not trigger a phantom UPDATE
+    await em.flush();
+    const [afterPopulatedFlushRow] = await em
+      .getConnection()
+      .execute<
+        { ssn: string }[]
+      >(`SELECT ssn FROM user_record WHERE id = ?`, [user.id]);
+    expect(afterPopulatedFlushRow.ssn).toBe(createdRow.ssn);
+
+    // Updating a populated field re-encrypts in DB and keeps plaintext in memory
+    wrap(loadedPopulated).assign({ ssn: "999-99-9999" });
+    await em.flush();
+    expect(loadedPopulated.ssn).toBe("999-99-9999");
+
+    const [updatedRow] = await em
+      .getConnection()
+      .execute<
+        { ssn: string }[]
+      >(`SELECT ssn FROM user_record WHERE id = ?`, [user.id]);
+    expect(updatedRow.ssn).not.toBe(createdRow.ssn);
+    expect(
+      await CryptService.decrypt(updatedRow.ssn, { context: "user:ssn" }),
+    ).toBe("999-99-9999");
+
+    em.clear();
+    const reloaded = await em.findOneOrFail(UserRecord, user.id, {
       populate: ["ssn"],
     });
-    expect(loadedPopulated.ssn.split(".")).toHaveLength(5);
-    expect(
-      await CryptService.decrypt(loadedPopulated.ssn, { context: "user:ssn" }),
-    ).toBe("999-99-9999");
+    expect(reloaded.ssn).toBe("999-99-9999");
   });
 
-  it("supports null and non-null queries on nullable encrypted fields", async () => {
+  it("supports null / non-null filters and nativeUpdate while rejecting equality filters on encrypted fields", async () => {
     const em = orm.em.fork();
     const withNull = em.create(UserRecord, {
       ssn: "111-11-1111",
@@ -161,9 +216,24 @@ describe("EncryptedProperty PGlite persistence", () => {
       { populate: ["note"] },
     );
     expect(foundNotNull.id).toBe(withNote.id);
-    expect(await CryptService.decrypt(foundNotNull.note ?? "")).toBe(
-      "encrypted-note",
+    expect(foundNotNull.note).toBe("encrypted-note");
+
+    await expect(
+      em.findOne(UserRecord, { ssn: "222-22-2222" }),
+    ).rejects.toThrow(
+      "Encrypted properties cannot be queried by value; filter by null or non-encrypted columns instead.",
     );
+
+    await em.nativeUpdate(
+      UserRecord,
+      { id: withNote.id },
+      { note: "updated-via-native" },
+    );
+    em.clear();
+    const afterNative = await em.findOneOrFail(UserRecord, withNote.id, {
+      populate: ["note"],
+    });
+    expect(afterNative.note).toBe("updated-via-native");
   });
 
   it("isolates parent and subclass metadata, supports overriding context to root, and deduplicates stacked decorators", async () => {
@@ -213,5 +283,18 @@ describe("EncryptedProperty PGlite persistence", () => {
         context: "dup:inner",
       }),
     ).toBe("inner-val");
+
+    em.clear();
+    const loadedBase = await em.findOneOrFail(BaseContextualEntity, base.id, {
+      populate: ["secret"],
+    });
+    const loadedDerived = await em.findOneOrFail(DerivedEntity, derived.id, {
+      populate: ["secret", "childSecret", "outerToken", "innerToken"],
+    });
+    expect(loadedBase.secret).toBe("base-val");
+    expect(loadedDerived.secret).toBe("derived-val");
+    expect(loadedDerived.childSecret).toBe("child-val");
+    expect(loadedDerived.outerToken).toBe("outer-val");
+    expect(loadedDerived.innerToken).toBe("inner-val");
   });
 });

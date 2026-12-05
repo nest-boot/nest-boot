@@ -61,7 +61,7 @@ export class SecretService {
 export class SecretModule {}
 ```
 
-两个操作都是异步的。`encrypt()` 返回五段式紧凑 JWE 字符串，`decrypt()` 接收该序列化值。
+`encrypt()` 与 `decrypt()` 为异步接口；在需要同步序列化的场景下也可使用 `encryptSync()` 与 `decryptSync()`。加密返回五段式紧凑 JWE 字符串，解密接收该序列化值。
 
 ### 密钥域隔离（`context`）
 

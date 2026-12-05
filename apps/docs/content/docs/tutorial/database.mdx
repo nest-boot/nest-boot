@@ -482,7 +482,7 @@ export class CloudProviderAccount {
 }
 ```
 
-String values are automatically encrypted before create and update operations. Load lazy encrypted columns explicitly and decrypt them with `CryptService` (passing the matching `{ context }` when configured). Requires `CryptModule` to be registered:
+String values remain plaintext in memory, are transparently encrypted into Compact JWE strings when persisted, and are automatically decrypted when the lazy column is explicitly populated (for example via `{ populate: ["apiSecret"] }`). Because JWE encryption is randomized, encrypted columns can be filtered by `null` / `{ $ne: null }` rather than plaintext equality. Requires `CryptModule` to be registered:
 
 ```typescript
 import { ConfigModule, ConfigService } from "@nest-boot/config";
@@ -497,7 +497,7 @@ const CryptDynamicModule = CryptModule.forRootAsync({
 });
 ```
 
-`CryptModule` validates that its secret is at least 32 characters and has sufficient entropy. `@EncryptedProperty()` marks the column hidden and lazy by default and encrypts string values before create and update operations.
+`CryptModule` validates that its secret is at least 32 characters and has sufficient entropy. `@EncryptedProperty()` marks the column hidden and lazy by default, defaults its SQL storage type to unbounded `TEXT` (unless an explicit `columnType` or `length` is configured), and compares snapshots by decrypted plaintext so unchanged fields never trigger redundant `UPDATE` statements on `flush()`.
 
 ## Hashed Properties
 

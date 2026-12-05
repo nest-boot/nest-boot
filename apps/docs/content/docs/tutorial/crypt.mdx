@@ -61,7 +61,7 @@ export class SecretService {
 export class SecretModule {}
 ```
 
-Both operations are asynchronous. `encrypt()` returns a five-part compact JWE string, and `decrypt()` accepts that serialized value.
+`encrypt()` and `decrypt()` operate asynchronously; synchronous `encryptSync()` and `decryptSync()` variants are also available for synchronous serialization paths. Encryption returns a five-part compact JWE string, and decryption accepts that serialized value.
 
 ### Domain Separation (`context`)
 

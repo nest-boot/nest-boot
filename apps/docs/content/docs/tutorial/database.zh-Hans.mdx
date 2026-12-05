@@ -425,7 +425,7 @@ export class CloudProviderAccount {
 }
 ```
 
-字符串值会在创建和更新前自动加密；读取时显式加载该惰性列并通过 `CryptService.decrypt()` 解密（配置了 `context` 时需传入相同的 `{ context }`）。需要注册 `CryptModule`：
+字符串值在内存中始终保持明文，持久化落库时自动加密为紧凑 JWE 字符串，显式加载该惰性列（如 `{ populate: ["apiSecret"] }`）时自动解密还原为明文。由于 JWE 加密带有随机 IV，加密列支持 `null` / `{ $ne: null }` 过滤而不支持按明文等值查询。需要注册 `CryptModule`：
 
 ```typescript
 import { ConfigModule, ConfigService } from "@nest-boot/config";
@@ -440,7 +440,7 @@ const CryptDynamicModule = CryptModule.forRootAsync({
 });
 ```
 
-`CryptModule` 会验证 secret 至少包含 32 个字符并具有足够熵值。`@EncryptedProperty()` 默认把列标记为 hidden 和 lazy，并在 create/update 前加密字符串值。
+`CryptModule` 会验证 secret 至少包含 32 个字符并具有足够熵值。`@EncryptedProperty()` 默认把列标记为 hidden 和 lazy，数据库列类型默认使用无长度上限的 `TEXT`（除非显式指定 `columnType` 或 `length`），并按解密后的明文比对快照，确保未修改字段在 `flush()` 时不会触发无意义的 `UPDATE`。
 
 ## 哈希属性
 
