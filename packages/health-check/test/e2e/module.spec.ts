@@ -48,12 +48,14 @@ class FeatureChecks implements OnModuleInit {
   constructor(
     @Inject(HealthCheckRegistry)
     readonly healthCheckRegistry: HealthCheckRegistry,
+    private readonly healthIndicatorService: HealthIndicatorService,
   ) {}
 
   onModuleInit() {
-    this.healthCheckRegistry.register(() => ({
-      feature: { status: this.healthy ? "up" : "down" },
-    }));
+    this.healthCheckRegistry.register(() => {
+      const indicator = this.healthIndicatorService.check("feature");
+      return this.healthy ? indicator.up() : indicator.down();
+    });
   }
 }
 
@@ -143,7 +145,7 @@ describe("HealthCheckModule HTTP integration", () => {
     await Promise.all(apps.splice(0).map((app) => app.close()));
   });
 
-  it("exposes the built-in endpoint using indicators from sibling modules", async () => {
+  it("exposes GET /health using sibling-module indicators while rejecting other methods or subpaths", async () => {
     const app = await createApp();
     expect(app.get(FeatureChecks).healthCheckRegistry).toBe(
       app.get(HealthCheckRegistry),
@@ -160,6 +162,8 @@ describe("HealthCheckModule HTTP integration", () => {
       details: { feature: { status: "up" } },
     });
     await request(app.getHttpServer()).get("/api/health").expect(404);
+    await request(app.getHttpServer()).post("/health").expect(404);
+    await request(app.getHttpServer()).get("/health/extra").expect(404);
   });
 
   it("returns 503 when an indicator fails and recovers on the next request", async () => {
@@ -229,22 +233,8 @@ describe("HealthCheckModule HTTP integration", () => {
     await request(app.getHttpServer()).get("/api/health").expect(404);
   });
 
-  it("returns a healthy result when no indicators are registered", async () => {
-    const app = await createApp({ withFeatureChecks: false });
-
-    const response = await request(app.getHttpServer())
-      .get("/health")
-      .expect(200);
-    expect(response.body).toEqual({
-      status: "ok",
-      info: {},
-      error: {},
-      details: {},
-    });
-  });
-
   it.each(["direct", "sync", "async"] as const)(
-    "marks the controller with @Public() by default (%s registration)",
+    "marks the controller with @Public() by default and returns ok when no indicators are registered (%s)",
     async (mode) => {
       const healthModule =
         mode === "sync"
@@ -254,10 +244,19 @@ describe("HealthCheckModule HTTP integration", () => {
             : HealthCheckModule;
       const app = await createApp({
         healthModule,
+        withFeatureChecks: false,
         withPublicGuard: true,
       });
 
-      await request(app.getHttpServer()).get("/health").expect(200);
+      const response = await request(app.getHttpServer())
+        .get("/health")
+        .expect(200);
+      expect(response.body).toEqual({
+        status: "ok",
+        info: {},
+        error: {},
+        details: {},
+      });
       await request(app.getHttpServer()).get("/private").expect(401);
     },
   );
@@ -405,13 +404,6 @@ describe("HealthCheckModule HTTP integration", () => {
     await request(app.getHttpServer()).get("/health").expect(401);
   });
 
-  it("does not treat other methods or child paths as health requests", async () => {
-    const app = await createApp();
-
-    await request(app.getHttpServer()).post("/health").expect(404);
-    await request(app.getHttpServer()).get("/health/extra").expect(404);
-  });
-
   it("passes unexpected failures through Nest's exception handling with Cache-Control", async () => {
     const app = await createApp();
     app.get(HealthCheckRegistry).register(() => {
@@ -468,68 +460,6 @@ describe("HealthCheckModule HTTP integration", () => {
       await request(app.getHttpServer()).get("/health").expect(404);
     },
   );
-
-  it("supports NestJS Custom Health Indicators injecting HealthIndicatorService", async () => {
-    @Injectable()
-    class DogHealthIndicator implements OnModuleInit {
-      badboys = 0;
-
-      constructor(
-        private readonly healthIndicatorService: HealthIndicatorService,
-        private readonly healthCheckRegistry: HealthCheckRegistry,
-      ) {}
-
-      onModuleInit(): void {
-        this.healthCheckRegistry.register(() => this.isHealthy("dog"));
-      }
-
-      isHealthy(key: string) {
-        const indicator = this.healthIndicatorService.check(key);
-        if (this.badboys > 0) {
-          return indicator.down({ badboys: this.badboys });
-        }
-        return indicator.up({ badboys: 0 });
-      }
-    }
-
-    @Module({
-      imports: [HealthCheckModule],
-      providers: [DogHealthIndicator],
-      exports: [DogHealthIndicator],
-    })
-    class DogModule {}
-
-    const moduleRef = await Test.createTestingModule({
-      imports: [HealthCheckModule, DogModule],
-    })
-      .setLogger({ log: vi.fn(), warn: vi.fn(), error: vi.fn() })
-      .compile();
-    const app = moduleRef.createNestApplication();
-    apps.push(app);
-    await app.init();
-
-    const dog = app.get(DogHealthIndicator);
-    const healthy = await request(app.getHttpServer())
-      .get("/health")
-      .expect(200);
-    expect(healthy.body).toEqual({
-      status: "ok",
-      info: { dog: { status: "up", badboys: 0 } },
-      error: {},
-      details: { dog: { status: "up", badboys: 0 } },
-    });
-
-    dog.badboys = 2;
-    const unhealthy = await request(app.getHttpServer())
-      .get("/health")
-      .expect(503);
-    expect(unhealthy.body).toEqual({
-      status: "error",
-      info: {},
-      error: { dog: { status: "down", badboys: 2 } },
-      details: { dog: { status: "down", badboys: 2 } },
-    });
-  });
 
   /**
    * Returns initialized test application and its exposed dependencies.

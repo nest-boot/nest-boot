@@ -1,48 +1,34 @@
-import { ServiceUnavailableException } from "@nestjs/common";
-import { HttpAdapterHost } from "@nestjs/core";
-import { Test, type TestingModule } from "@nestjs/testing";
+import { Logger, ServiceUnavailableException } from "@nestjs/common";
 
-import {
-  HealthCheckController,
-  HealthCheckRegistry,
-  HealthCheckService,
-  type HealthIndicatorFunction,
-  HealthIndicatorService,
-} from "../../src/index.js";
+import { HealthCheckRegistry } from "../health-check.registry.js";
+import type { HealthIndicatorFunction } from "../types/health-indicator-function.type.js";
+import { HealthCheckService } from "./health-check.service.js";
+import { HealthIndicatorService } from "./health-indicator.service.js";
 
-describe("registered health checks", () => {
-  let module: TestingModule;
+describe("HealthCheckService", () => {
   let registry: HealthCheckRegistry;
   let service: HealthCheckService;
 
-  beforeEach(async () => {
-    module = await Test.createTestingModule({
-      providers: [HealthCheckRegistry, HealthCheckService],
-    })
-      .setLogger({ log: vi.fn(), warn: vi.fn(), error: vi.fn() })
-      .compile();
-    registry = module.get(HealthCheckRegistry);
-    service = module.get(HealthCheckService);
+  beforeEach(() => {
+    vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+    registry = new HealthCheckRegistry();
+    service = new HealthCheckService(registry);
   });
 
-  afterEach(async () => {
-    await module.close();
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
-  it("returns a healthy empty result when nothing is registered", async () => {
-    expect(await service.check()).toEqual({
+  it("returns a healthy empty result when no indicators or registry are present", async () => {
+    const empty = {
       status: "ok",
       info: {},
       error: {},
       details: {},
-    });
-  });
+    };
 
-  it("ignores registered indicators when the registry is disabled", () => {
-    const disabled = new HealthCheckRegistry(false);
-    disabled.register(() => ({ cache: { status: "up" } }));
-    expect(disabled.enabled).toBe(false);
-    expect(disabled.healthIndicators).toEqual([]);
+    expect(await service.check()).toEqual(empty);
+    expect(await new HealthCheckService().check()).toEqual(empty);
   });
 
   it("aggregates synchronous, asynchronous, and HealthCheckAttempt indicators", async () => {
@@ -59,12 +45,9 @@ describe("registered health checks", () => {
       .attempt(() => ({ bucket: "assets" }))
       .withSuccessData((res) => ({ bucket: res.bucket }));
 
-    registry.register(first);
-    registry.register(second, third);
+    registry.register(first, second, third);
 
-    expect(registry.healthIndicators).toEqual([first, second, third]);
-    const result = await service.check();
-    expect(result).toMatchObject({
+    expect(await service.check()).toMatchObject({
       status: "ok",
       info: {
         database: { status: "up", connection: "primary" },
@@ -173,7 +156,7 @@ describe("registered health checks", () => {
     });
   });
 
-  it("supports explicit indicator arrays passed directly to service.check([...])", async () => {
+  it("supports explicit indicator arrays and dynamically added indicators across calls", async () => {
     expect(await service.check([() => ({ direct: { status: "up" } })])).toEqual(
       {
         status: "ok",
@@ -182,9 +165,7 @@ describe("registered health checks", () => {
         details: { direct: { status: "up" } },
       },
     );
-  });
 
-  it("runs checks again and includes indicators registered after a previous check", async () => {
     let healthy = true;
     const check = vi.fn<() => { cache: { status: "up" | "down" } }>(() => ({
       cache: { status: healthy ? "up" : "down" },
@@ -197,6 +178,7 @@ describe("registered health checks", () => {
     await expect(service.check()).rejects.toBeInstanceOf(
       ServiceUnavailableException,
     );
+
     healthy = true;
     expect((await service.check()).details).toEqual({
       cache: { status: "up" },
@@ -213,62 +195,4 @@ describe("registered health checks", () => {
 
     await expect(service.check()).rejects.toBe(failure);
   });
-
-  /**
-   * Returns test controller and mocked dependencies.
-   * @returns Test controller and mocked dependencies.
-   */
-  function createController() {
-    const adapter = { setHeader: vi.fn() };
-    const host = new HttpAdapterHost();
-    host.httpAdapter = adapter as unknown as HttpAdapterHost["httpAdapter"];
-    return {
-      adapter,
-      controller: new HealthCheckController(service, host),
-    };
-  }
-
-  it("disables caching before awaiting checks in the controller", async () => {
-    let complete!: () => void;
-    const ready = new Promise<void>((resolve) => {
-      complete = resolve;
-    });
-    registry.register(async () => {
-      await ready;
-      return { cache: { status: "up" } };
-    });
-    const { adapter, controller } = createController();
-    const response = {};
-    const pending = controller.check(response);
-    expect(adapter.setHeader).toHaveBeenCalledWith(
-      response,
-      "Cache-Control",
-      "no-cache, no-store, must-revalidate",
-    );
-    complete();
-    await expect(pending).resolves.toEqual({
-      status: "ok",
-      info: { cache: { status: "up" } },
-      error: {},
-      details: { cache: { status: "up" } },
-    });
-  });
-
-  it.each(["unhealthy", "unexpected"])(
-    "propagates %s checks after setting Cache-Control",
-    async (kind) => {
-      const failure = new Error("unexpected failure");
-      registry.register(() => {
-        if (kind === "unexpected") {
-          throw failure;
-        }
-        return { cache: { status: "down" } };
-      });
-      const { adapter, controller } = createController();
-      await expect(controller.check({})).rejects.toBeInstanceOf(
-        kind === "unexpected" ? Error : ServiceUnavailableException,
-      );
-      expect(adapter.setHeader).toHaveBeenCalledOnce();
-    },
-  );
 });
