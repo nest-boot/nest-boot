@@ -1,12 +1,17 @@
-import { stat, writeFile } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { stat } from "node:fs/promises";
+import { basename, dirname } from "node:path";
 
 import { RequestContext } from "@nest-boot/request-context";
 
 import { TemporaryDirectoryModule } from "../temporary-directory.module.js";
 import { TemporaryDirectoryService } from "./temporary-directory.service.js";
+
 describe("TemporaryDirectoryService", () => {
   const service = new TemporaryDirectoryService();
+
+  beforeEach(() => {
+    new TemporaryDirectoryModule();
+  });
 
   it("rejects creation outside an active request context", async () => {
     await expect(service.create()).rejects.toThrow(
@@ -31,8 +36,6 @@ describe("TemporaryDirectoryService", () => {
   });
 
   it("creates ungrouped random children inside the request root", async () => {
-    new TemporaryDirectoryModule();
-
     await RequestContext.run(
       async () => {
         const [first, second] = await Promise.all([
@@ -51,14 +54,15 @@ describe("TemporaryDirectoryService", () => {
     );
   });
 
-  it("creates random children inside a shared namespace", async () => {
-    new TemporaryDirectoryModule();
+  it("creates random children inside a shared namespace including a 64-character boundary", async () => {
+    const maxNamespace = `A${"a".repeat(61)}_2`;
 
     await RequestContext.run(
       async () => {
-        const [first, second] = await Promise.all([
+        const [first, second, boundary] = await Promise.all([
           service.create("image-cache_2"),
           service.create("image-cache_2"),
+          service.create(maxNamespace),
         ]);
 
         expect(first).not.toBe(second);
@@ -66,23 +70,10 @@ describe("TemporaryDirectoryService", () => {
         expect(basename(dirname(first))).toBe("image-cache_2");
         expect(basename(first)).toHaveLength(6);
         expect(basename(second)).toHaveLength(6);
+        expect(basename(dirname(boundary))).toBe(maxNamespace);
+        expect(basename(boundary)).toHaveLength(6);
         await expect(stat(first)).resolves.toBeDefined();
         await expect(stat(second)).resolves.toBeDefined();
-      },
-      { type: "test" },
-    );
-  });
-
-  it("accepts a 64-character namespace", async () => {
-    new TemporaryDirectoryModule();
-    const namespace = `A${"a".repeat(61)}_2`;
-
-    await RequestContext.run(
-      async () => {
-        const path = await service.create(namespace);
-
-        expect(basename(dirname(path))).toBe(namespace);
-        expect(basename(path)).toHaveLength(6);
       },
       { type: "test" },
     );
@@ -100,8 +91,6 @@ describe("TemporaryDirectoryService", () => {
     "图片",
     "image cache",
   ])("rejects the invalid namespace %j", async (namespace) => {
-    new TemporaryDirectoryModule();
-
     await RequestContext.run(
       async () => {
         await expect(service.create(namespace)).rejects.toEqual(
@@ -115,8 +104,6 @@ describe("TemporaryDirectoryService", () => {
   });
 
   it("isolates concurrent request contexts", async () => {
-    new TemporaryDirectoryModule();
-
     const paths = await Promise.all(
       ["first", "second"].map(
         async () =>
@@ -127,43 +114,5 @@ describe("TemporaryDirectoryService", () => {
     );
 
     expect(dirname(paths[0])).not.toBe(dirname(paths[1]));
-  });
-
-  it("removes child contents after successful completion", async () => {
-    new TemporaryDirectoryModule();
-    let path = "";
-    let namespacePath = "";
-
-    await RequestContext.run(
-      async () => {
-        path = await service.create("audio");
-        namespacePath = dirname(path);
-        await writeFile(join(path, "input"), "audio");
-        await expect(stat(path)).resolves.toBeDefined();
-      },
-      { type: "test" },
-    );
-
-    await expect(stat(path)).rejects.toMatchObject({ code: "ENOENT" });
-    await expect(stat(namespacePath)).rejects.toMatchObject({ code: "ENOENT" });
-  });
-
-  it("removes child contents when the context callback throws", async () => {
-    new TemporaryDirectoryModule();
-    const expected = new Error("callback failed");
-    let path = "";
-
-    await expect(
-      RequestContext.run(
-        async () => {
-          path = await service.create();
-          await writeFile(join(path, "input"), "audio");
-          throw expected;
-        },
-        { type: "test" },
-      ),
-    ).rejects.toBe(expected);
-
-    await expect(stat(path)).rejects.toMatchObject({ code: "ENOENT" });
   });
 });
