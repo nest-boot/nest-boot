@@ -1,5 +1,9 @@
+/* eslint-disable @typescript-eslint/no-deprecated -- Deterministic test vector alignment with jose */
 import {
   createCipheriv,
+  createHash,
+  createSecretKey,
+  diffieHellman,
   generateKeyPairSync,
   publicEncrypt,
   randomBytes,
@@ -17,9 +21,12 @@ import {
   type CompactJWEHeaderParameters,
   decodeProtectedHeader,
   errors,
+  type JWK,
 } from "../../src/index.js";
 import { compactDecrypt as compactDecryptSubpath } from "../../src/jwe/compact/decrypt.js";
 import { CompactEncrypt as CompactEncryptSubpath } from "../../src/jwe/compact/encrypt.js";
+import { decodeBase64url, isPlainObject } from "../../src/lib/base64url.js";
+import { randomBytesSync } from "../../src/lib/random.js";
 import { decodeProtectedHeader as decodeProtectedHeaderSubpath } from "../../src/util/decode-protected-header.js";
 
 const encoder = new TextEncoder();
@@ -34,8 +41,33 @@ const secp256k1 = generateKeyPairSync("ec", { namedCurve: "secp256k1" });
 const p256 = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
 const ed25519 = generateKeyPairSync("ed25519");
 
+/**
+ * Constructs a synthetic 5-part Compact JWE from a header object and optional segments.
+ * @param hdr - Protected header JSON object.
+ * @param ek - Base64URL `encrypted_key` segment.
+ * @param iv - Base64URL `iv` segment.
+ * @param ct - Base64URL `ciphertext` segment.
+ * @param tag - Base64URL `tag` segment.
+ * @returns Five-part Compact JWE string.
+ */
+function makeTamperedJwe(
+  hdr: Record<string, unknown>,
+  ek = "AQID",
+  iv = "AAAAAAAAAAAAAAAA",
+  ct = "AA",
+  tag = "AAAAAAAAAAAAAAAAAAAAAA",
+): string {
+  return [
+    Buffer.from(JSON.stringify(hdr)).toString("base64url"),
+    ek,
+    iv,
+    ct,
+    tag,
+  ].join(".");
+}
+
 describe("node-jwe validation, error parity, compression, crit, and subpath exports", () => {
-  it("exports matching error hierarchy and subpath entrypoints", () => {
+  it("exports matching error hierarchy, subpath entrypoints, and internal buffer/base64url helpers", () => {
     expect(errors).toEqual(subpathErrors);
     expect(CompactEncrypt).toBe(CompactEncryptSubpath);
     expect(compactDecrypt).toBe(compactDecryptSubpath);
@@ -69,6 +101,18 @@ describe("node-jwe validation, error parity, compression, crit, and subpath expo
     expect(new errors.JWKSNoMatchingKey().message).toBe(
       "no applicable key found in the JSON Web Key Set",
     );
+
+    // Oversized CSPRNG request (> 4096 pool size)
+    expect(randomBytesSync(4100).byteLength).toBe(4100);
+
+    // Padded/whitespace Base64URL validation
+    expect(new Uint8Array(decodeBase64url("AQ=="))).toEqual(
+      new Uint8Array([1]),
+    );
+    expect(new Uint8Array(decodeBase64url("AQ ID"))).toEqual(
+      new Uint8Array([1, 2, 3]),
+    );
+    expect(() => decodeBase64url("AQ=")).toThrow(TypeError);
   });
 
   it("matches jose decodeProtectedHeader validation 1:1", () => {
@@ -191,7 +235,15 @@ describe("node-jwe validation, error parity, compression, crit, and subpath expo
         .encryptSync(secret16),
     ).toThrow("JWE Initialization Vector must be an instance of Uint8Array");
 
-    for (const badParams of [null, "str", [], new Date(0), 42]) {
+    class CustomParams {}
+    for (const badParams of [
+      null,
+      "str",
+      [],
+      new Date(0),
+      42,
+      new CustomParams(),
+    ]) {
       expect(() =>
         new CompactEncrypt(plaintext)
           .setProtectedHeader({ alg: "dir", enc: "A128GCM" })
@@ -477,51 +529,69 @@ describe("node-jwe validation, error parity, compression, crit, and subpath expo
       "compactDecryptSync key resolver must not return a Promise; use compactDecrypt instead",
     );
 
-    // Unexpected encrypted_key on dir, missing iv, missing tag, wrong iv/cek/tag lengths
-    const [p, , ivPart, ctPart, tagPart] = validJwe.split(".");
-    expect(() =>
-      compactDecryptSync(
-        [p, "AQID", ivPart, ctPart, tagPart].join("."),
-        secret16,
-      ),
-    ).toThrow("Encountered unexpected JWE Encrypted Key");
-    expect(() =>
-      compactDecryptSync([p, "", "", ctPart, tagPart].join("."), secret16),
-    ).toThrow("JWE Initialization Vector missing");
-    expect(() =>
-      compactDecryptSync([p, "", ivPart, ctPart, ""].join("."), secret16),
-    ).toThrow("JWE Authentication Tag missing");
-    expect(() =>
-      compactDecryptSync([p, "", "AQID", ctPart, tagPart].join("."), secret16),
-    ).toThrow("Invalid Initialization Vector length");
-    expect(() =>
-      compactDecryptSync([p, "", ivPart, ctPart, "AQID"].join("."), secret16),
-    ).toThrow("Invalid Authentication Tag length");
-    expect(() => compactDecryptSync(validJwe, secret32)).toThrow(
-      "Invalid Content Encryption Key length. Expected 128 bits, got 256 bits",
-    );
-
-    // Non-extractable AES-GCM CryptoKey missing/invalid iv/tag/tampered tag
+    // Consolidated structural tampering checks across sync Uint8Array & async non-extractable CryptoKey
     const nonExtGcm = await jose.generateSecret("A128GCM");
     const nonExtJwe = await new CompactEncrypt(plaintext)
       .setProtectedHeader({ alg: "dir", enc: "A128GCM" })
       .encrypt(nonExtGcm);
+    const [p, , ivPart, ctPart, tagPart] = validJwe.split(".");
     const [np, , niv, nct, ntag] = nonExtJwe.split(".");
-    await expect(
-      compactDecrypt([np, "AQID", niv, nct, ntag].join("."), nonExtGcm),
-    ).rejects.toThrow("Encountered unexpected JWE Encrypted Key");
-    await expect(
-      compactDecrypt([np, "", "", nct, ntag].join("."), nonExtGcm),
-    ).rejects.toThrow("JWE Initialization Vector missing");
-    await expect(
-      compactDecrypt([np, "", niv, nct, ""].join("."), nonExtGcm),
-    ).rejects.toThrow("JWE Authentication Tag missing");
-    await expect(
-      compactDecrypt([np, "", "AQID", nct, ntag].join("."), nonExtGcm),
-    ).rejects.toThrow("Invalid Initialization Vector length");
-    await expect(
-      compactDecrypt([np, "", niv, nct, "AQID"].join("."), nonExtGcm),
-    ).rejects.toThrow("Invalid Authentication Tag length");
+
+    for (const [buildParts, msg] of [
+      [
+        (h: string, iv: string, ct: string, tag: string) => [
+          h,
+          "AQID",
+          iv,
+          ct,
+          tag,
+        ],
+        "Encountered unexpected JWE Encrypted Key",
+      ],
+      [
+        (h: string, _iv: string, ct: string, tag: string) => [
+          h,
+          "",
+          "",
+          ct,
+          tag,
+        ],
+        "JWE Initialization Vector missing",
+      ],
+      [
+        (h: string, iv: string, ct: string) => [h, "", iv, ct, ""],
+        "JWE Authentication Tag missing",
+      ],
+      [
+        (h: string, _iv: string, ct: string, tag: string) => [
+          h,
+          "",
+          "AQID",
+          ct,
+          tag,
+        ],
+        "Invalid Initialization Vector length",
+      ],
+      [
+        (h: string, iv: string, ct: string) => [h, "", iv, ct, "AQID"],
+        "Invalid Authentication Tag length",
+      ],
+    ] as const) {
+      const syncTampered = buildParts(p, ivPart, ctPart, tagPart).join(".");
+      const asyncTampered = buildParts(np, niv, nct, ntag).join(".");
+      expect(() => compactDecryptSync(syncTampered, secret16)).toThrow(msg);
+      await expect(compactDecrypt(asyncTampered, nonExtGcm)).rejects.toThrow(
+        msg,
+      );
+      await expect(
+        jose.compactDecrypt(asyncTampered, nonExtGcm),
+      ).rejects.toThrow(msg);
+    }
+
+    expect(() => compactDecryptSync(validJwe, secret32)).toThrow(
+      "Invalid Content Encryption Key length. Expected 128 bits, got 256 bits",
+    );
+
     const flippedTag = Buffer.from(ntag, "base64url");
     flippedTag[0] ^= 0xff;
     await expect(
@@ -560,17 +630,23 @@ describe("node-jwe validation, error parity, compression, crit, and subpath expo
       new Uint8Array(1),
     ).toString("base64url");
     const randomEk = randomBytes(256).toString("base64url");
-    const nonExtRsa = await jose.generateKeyPair("RSA-OAEP-256");
+
+    const nonExtRsaPub = rsa2048.publicKey.toCryptoKey(
+      { name: "RSA-OAEP", hash: "SHA-256" },
+      true,
+      ["encrypt"],
+    ) as unknown as CryptoKey;
+    const nonExtRsaPriv = rsa2048.privateKey.toCryptoKey(
+      { name: "RSA-OAEP", hash: "SHA-256" },
+      false,
+      ["decrypt"],
+    ) as unknown as CryptoKey;
     const nonExtRsaJwe = await new CompactEncrypt(plaintext)
       .setProtectedHeader({ alg: "RSA-OAEP-256", enc: "A128GCM" })
-      .encrypt(nonExtRsa.publicKey);
+      .encrypt(nonExtRsaPub);
     const [nrp, , nriv, nrct, nrtag] = nonExtRsaJwe.split(".");
     const wrongLenNonExtEk = Buffer.from(
-      await crypto.subtle.encrypt(
-        "RSA-OAEP",
-        nonExtRsa.publicKey,
-        new Uint8Array(1),
-      ),
+      await crypto.subtle.encrypt("RSA-OAEP", nonExtRsaPub, new Uint8Array(1)),
     ).toString("base64url");
 
     for (const ek of [wrongLenEk, randomEk]) {
@@ -584,13 +660,13 @@ describe("node-jwe validation, error parity, compression, crit, and subpath expo
     await expect(
       compactDecrypt(
         [nrp, wrongLenNonExtEk, nriv, nrct, nrtag].join("."),
-        nonExtRsa.privateKey,
+        nonExtRsaPriv,
       ),
     ).rejects.toThrow(errors.JWEDecryptionFailed);
     await expect(
       compactDecrypt(
         [nrp, randomEk, nriv, nrct, nrtag].join("."),
-        nonExtRsa.privateKey,
+        nonExtRsaPriv,
       ),
     ).rejects.toThrow(errors.JWEDecryptionFailed);
   });
@@ -648,14 +724,6 @@ describe("node-jwe validation, error parity, compression, crit, and subpath expo
       false,
       ["deriveBits"],
     );
-    const makeTamperedHeaderJwe = (hdr: Record<string, unknown>, ek = "AQID") =>
-      [
-        Buffer.from(JSON.stringify(hdr)).toString("base64url"),
-        ek,
-        new Uint8Array(12).toString?.() ? "AAAAAAAAAAAAAAAA" : "",
-        "AA",
-        "AAAAAAAAAAAAAAAAAAAAAA",
-      ].join(".");
 
     for (const [hdr, msg] of [
       [
@@ -689,7 +757,7 @@ describe("node-jwe validation, error parity, compression, crit, and subpath expo
         'JOSE Header "p2c" (PBES2 Count) out is of acceptable bounds',
       ],
     ] as const) {
-      const token = makeTamperedHeaderJwe(hdr);
+      const token = makeTamperedJwe(hdr);
       expect(() =>
         compactDecryptSync(token, secret16, {
           keyManagementAlgorithms: ["PBES2-HS256+A128KW"],
@@ -702,7 +770,7 @@ describe("node-jwe validation, error parity, compression, crit, and subpath expo
       ).rejects.toThrow(msg);
     }
 
-    // AES-KW wrong KEK length & missing encrypted_key
+    // AES-KW wrong KEK length & missing encrypted_key (jose@6.2.12 uniform JWEDecryptionFailed)
     expect(() =>
       new CompactEncrypt(plaintext)
         .setProtectedHeader({ alg: "A128KW", enc: "A128GCM" })
@@ -710,15 +778,16 @@ describe("node-jwe validation, error parity, compression, crit, and subpath expo
     ).toThrow(
       "Invalid Key Encryption Key length. Expected 128 bits, got 256 bits",
     );
+    const emptyEkKw = makeTamperedJwe({ alg: "A128KW", enc: "A128GCM" }, "");
+    expect(() => compactDecryptSync(emptyEkKw, secret16)).toThrow(
+      errors.JWEDecryptionFailed,
+    );
+    await expect(jose.compactDecrypt(emptyEkKw, secret16)).rejects.toThrow(
+      jose.errors.JWEDecryptionFailed,
+    );
     expect(() =>
       compactDecryptSync(
-        makeTamperedHeaderJwe({ alg: "A128KW", enc: "A128GCM" }, ""),
-        secret16,
-      ),
-    ).toThrow("JWE Encrypted Key missing");
-    expect(() =>
-      compactDecryptSync(
-        makeTamperedHeaderJwe({ alg: "A128KW", enc: "A128GCM" }, "AQID"),
+        makeTamperedJwe({ alg: "A128KW", enc: "A128GCM" }, "AQID"),
         secret32,
       ),
     ).toThrow(
@@ -774,7 +843,7 @@ describe("node-jwe validation, error parity, compression, crit, and subpath expo
         "Invalid Authentication Tag length",
       ],
     ] as const) {
-      const token = makeTamperedHeaderJwe(hdr);
+      const token = makeTamperedJwe(hdr);
       expect(() => compactDecryptSync(token, secret16)).toThrow(msg);
       await expect(compactDecrypt(token, nonExtGcmKw)).rejects.toThrow(msg);
     }
@@ -828,7 +897,6 @@ describe("node-jwe validation, error parity, compression, crit, and subpath expo
     }
 
     // ECDH-ES apu/apv supplied via setProtectedHeader() without setKeyManagementParameters()
-    // (regression test for header/KDF consistency across direct, key-wrapping, sync, and async)
     const nonExtP256Pub = await crypto.subtle.importKey(
       "jwk",
       p256.publicKey.export({ format: "jwk" }),
@@ -989,14 +1057,14 @@ describe("node-jwe validation, error parity, compression, crit, and subpath expo
         errors.JWEDecryptionFailed,
       ],
     ] as const) {
-      const token = makeTamperedHeaderJwe(hdr, "");
+      const token = makeTamperedJwe(hdr, "");
       expect(() => compactDecryptSync(token, p256.privateKey)).toThrow(
         expectedErr,
       );
     }
   });
 
-  it("validates KeyObject, CryptoKey, and JWK inputs 1:1 with jose", async () => {
+  it("validates KeyObject, CryptoKey, and JWK inputs 1:1 with jose@6.2.12", async () => {
     // Invalid primitive / object / function inputs
     for (const bad of [undefined, null, 123, "str", Boolean, new Date(0), []]) {
       expect(() =>
@@ -1011,21 +1079,74 @@ describe("node-jwe validation, error parity, compression, crit, and subpath expo
       ).toThrow(TypeError);
     }
 
-    // KeyObject validation: symmetric vs asymmetric, public vs private, RSA < 2048, wrong type, unsupported curve
-    expect(() =>
-      new CompactEncrypt(plaintext)
-        .setProtectedHeader({ alg: "dir", enc: "A128GCM" })
-        .encryptSync(rsa2048.publicKey),
-    ).toThrow(
-      'KeyObject instances for symmetric algorithms must be of type "secret"',
+    // KeyObject / CryptoKey .type mismatch aligned 1:1 with jose@6.2.12
+    const secretKo = createSecretKey(secret16);
+    const extGcmKey = await crypto.subtle.importKey(
+      "raw",
+      secret16,
+      "AES-GCM",
+      true,
+      ["encrypt"],
     );
-    expect(() =>
-      new CompactEncrypt(plaintext)
-        .setProtectedHeader({ alg: "RSA-OAEP-256", enc: "A128GCM" })
-        .encryptSync(rsa2048.privateKey),
-    ).toThrow(
-      'KeyObject instances for asymmetric algorithm encryption must be of type "public"',
-    );
+    const rsaSampleJwe = new CompactEncrypt(plaintext)
+      .setProtectedHeader({ alg: "RSA-OAEP-256", enc: "A128GCM" })
+      .encryptSync(rsa2048.publicKey);
+
+    for (const [runNode, runJose, expectedMsg] of [
+      [
+        () =>
+          new CompactEncrypt(plaintext)
+            .setProtectedHeader({ alg: "dir", enc: "A128GCM" })
+            .encryptSync(rsa2048.publicKey),
+        () =>
+          new jose.CompactEncrypt(plaintext)
+            .setProtectedHeader({ alg: "dir", enc: "A128GCM" })
+            .encrypt(rsa2048.publicKey),
+        'KeyObject instances must be of type "secret" for the A128GCM algorithm',
+      ],
+      [
+        () =>
+          new CompactEncrypt(plaintext)
+            .setProtectedHeader({ alg: "RSA-OAEP-256", enc: "A128GCM" })
+            .encryptSync(rsa2048.privateKey),
+        () =>
+          new jose.CompactEncrypt(plaintext)
+            .setProtectedHeader({ alg: "RSA-OAEP-256", enc: "A128GCM" })
+            .encrypt(rsa2048.privateKey),
+        'KeyObject instances must be of type "public" for the RSA-OAEP-256 algorithm',
+      ],
+      [
+        () =>
+          new CompactEncrypt(plaintext)
+            .setProtectedHeader({ alg: "RSA-OAEP-256", enc: "A128GCM" })
+            .encryptSync(secretKo),
+        () =>
+          new jose.CompactEncrypt(plaintext)
+            .setProtectedHeader({ alg: "RSA-OAEP-256", enc: "A128GCM" })
+            .encrypt(secretKo),
+        'KeyObject instances must be of type "public" for the RSA-OAEP-256 algorithm',
+      ],
+      [
+        () =>
+          new CompactEncrypt(plaintext)
+            .setProtectedHeader({ alg: "RSA-OAEP-256", enc: "A128GCM" })
+            .encryptSync(extGcmKey),
+        () =>
+          new jose.CompactEncrypt(plaintext)
+            .setProtectedHeader({ alg: "RSA-OAEP-256", enc: "A128GCM" })
+            .encrypt(extGcmKey),
+        'CryptoKey instances must be of type "public" for the RSA-OAEP-256 algorithm',
+      ],
+      [
+        () => compactDecryptSync(rsaSampleJwe, rsa2048.publicKey),
+        () => jose.compactDecrypt(rsaSampleJwe, rsa2048.publicKey),
+        'KeyObject instances must be of type "private" for the RSA-OAEP-256 algorithm',
+      ],
+    ] as const) {
+      expect(runNode).toThrow(new TypeError(expectedMsg));
+      await expect(runJose()).rejects.toThrow(new TypeError(expectedMsg));
+    }
+
     expect(() =>
       new CompactEncrypt(plaintext)
         .setProtectedHeader({ alg: "RSA-OAEP-256", enc: "A128GCM" })
@@ -1053,7 +1174,7 @@ describe("node-jwe validation, error parity, compression, crit, and subpath expo
         .encryptSync(secp256k1.publicKey),
     ).toThrow(errors.JOSENotSupported);
 
-    // CryptoKey validation: CBC rejection, wrong alg/hash/length/modulus/usage, non-extractable in sync
+    // CryptoKey validation: CBC rejection, wrong alg/hash/length/modulus/usage/curve, non-extractable in sync
     const cbcCryptoKey = await crypto.subtle.importKey(
       "raw",
       secret32,
@@ -1094,6 +1215,20 @@ describe("node-jwe validation, error parity, compression, crit, and subpath expo
     ).toThrow(
       "CryptoKey does not support this operation, its algorithm.name must be ECDH or X25519",
     );
+
+    // Synthetic CryptoKey with unsupported ECDH namedCurve
+    const fakeSecp256k1CryptoKey = {
+      [Symbol.toStringTag]: "CryptoKey",
+      type: "public",
+      extractable: true,
+      algorithm: { name: "ECDH", namedCurve: "secp256k1" },
+      usages: [],
+    } as unknown as CryptoKey;
+    expect(() =>
+      new CompactEncrypt(plaintext)
+        .setProtectedHeader({ alg: "ECDH-ES", enc: "A128GCM" })
+        .encryptSync(fakeSecp256k1CryptoKey),
+    ).toThrow(errors.JOSENotSupported);
 
     const gcm256DecryptOnly = await crypto.subtle.importKey(
       "raw",
@@ -1147,30 +1282,18 @@ describe("node-jwe validation, error parity, compression, crit, and subpath expo
       "CryptoKey does not support this operation, its usages must include deriveBits.",
     );
 
-    const rsaSha1Key = (
-      await crypto.subtle.generateKey(
-        {
-          name: "RSA-OAEP",
-          modulusLength: 2048,
-          publicExponent: new Uint8Array([1, 0, 1]),
-          hash: "SHA-1",
-        },
-        true,
-        ["wrapKey", "unwrapKey"],
-      )
-    ).publicKey;
-    const rsa1024CryptoKey = (
-      await crypto.subtle.generateKey(
-        {
-          name: "RSA-OAEP",
-          modulusLength: 1024,
-          publicExponent: new Uint8Array([1, 0, 1]),
-          hash: "SHA-256",
-        },
-        true,
-        ["encrypt", "decrypt"],
-      )
-    ).publicKey;
+    // Reuse module-scoped RSA KeyObjects converted to CryptoKeys (zero Miller-Rabin keygens)
+    const rsaSha1Key = rsa2048.publicKey.toCryptoKey(
+      { name: "RSA-OAEP", hash: "SHA-1" },
+      true,
+      ["wrapKey"],
+    ) as unknown as CryptoKey;
+    const rsa1024CryptoKey = rsa1024.publicKey.toCryptoKey(
+      { name: "RSA-OAEP", hash: "SHA-256" },
+      true,
+      ["encrypt"],
+    ) as unknown as CryptoKey;
+
     expect(() =>
       new CompactEncrypt(plaintext)
         .setProtectedHeader({ alg: "RSA-OAEP-256", enc: "A128GCM" })
@@ -1224,6 +1347,17 @@ describe("node-jwe validation, error parity, compression, crit, and subpath expo
     expect(() =>
       new CompactEncrypt(plaintext)
         .setProtectedHeader({ alg: "dir", enc: "A128GCM" })
+        .encryptSync({
+          kty: "oct",
+          k: "AA",
+          key_ops: "encrypt" as unknown as string[],
+        }),
+    ).toThrow(
+      '"key_ops" (Key Operations) Parameter must be an array of unique strings',
+    );
+    expect(() =>
+      new CompactEncrypt(plaintext)
+        .setProtectedHeader({ alg: "dir", enc: "A128GCM" })
         .encryptSync({ kty: "oct", k: "AA", key_ops: ["encrypt", "encrypt"] }),
     ).toThrow(
       '"key_ops" (Key Operations) Parameter must be an array of unique strings',
@@ -1245,6 +1379,15 @@ describe("node-jwe validation, error parity, compression, crit, and subpath expo
         .setProtectedHeader({ alg: "RSA-OAEP-256", enc: "A128GCM" })
         .encryptSync({ kty: "RSA", d: "AA" }),
     ).toThrow("JSON Web Key for this operation must be a public JWK");
+    expect(() =>
+      compactDecryptSync(
+        rsaSampleJwe,
+        rsa2048.publicKey.export({ format: "jwk" }),
+      ),
+    ).toThrow("JSON Web Key for this operation must be a private JWK");
+    expect(() =>
+      compactDecryptSync(rsaSampleJwe, { kty: "AKP", priv: "AA" }),
+    ).toThrow('Invalid or unsupported JWK "alg" (Algorithm) Parameter value');
     expect(() =>
       new CompactEncrypt(plaintext)
         .setProtectedHeader({ alg: "dir", enc: "A128GCM" })
@@ -1270,10 +1413,7 @@ describe("node-jwe validation, error parity, compression, crit, and subpath expo
       new CompactEncrypt(plaintext)
         .setProtectedHeader({ alg: "RSA-OAEP-256", enc: "A128GCM" })
         .encryptSync({
-          ...(rsa2048.publicKey.export({ format: "jwk" }) as Record<
-            string,
-            unknown
-          >),
+          ...rsa2048.publicKey.export({ format: "jwk" }),
           oth: [{}],
         }),
     ).toThrow(
@@ -1290,6 +1430,266 @@ describe("node-jwe validation, error parity, compression, crit, and subpath expo
         .encryptSync({ kty: "EC", crv: "secp256k1", x: "AA", y: "AA" }),
     ).toThrow(
       "ECDH with the provided key is not allowed or not supported by your javascript runtime",
+    );
+  });
+
+  it("enforces differential 1:1 parity with jose@6.2.12 across all 6 audited edge cases", async () => {
+    // 1. Custom class instances rejected by isPlainObject, while Object.create(null) plain objects succeed
+    class CustomKeyClass {
+      kty = "oct";
+      k = Buffer.from(secret16).toString("base64url");
+    }
+    const customInstance = new CustomKeyClass();
+    expect(isPlainObject(customInstance)).toBe(false);
+    expect(isPlainObject(Object.create(null))).toBe(true);
+
+    const expectedClassErr =
+      "Key for the A128GCM algorithm must be one of type CryptoKey, KeyObject, JSON Web Key, or Uint8Array. Received an instance of CustomKeyClass";
+    expect(() =>
+      new CompactEncrypt(plaintext)
+        .setProtectedHeader({ alg: "dir", enc: "A128GCM" })
+        .encryptSync(customInstance as unknown as JWK),
+    ).toThrow(new TypeError(expectedClassErr));
+    await expect(
+      new jose.CompactEncrypt(plaintext)
+        .setProtectedHeader({ alg: "dir", enc: "A128GCM" })
+        .encrypt(customInstance as unknown as jose.JWK),
+    ).rejects.toThrow(new TypeError(expectedClassErr));
+
+    const nullProtoJwk = Object.assign(Object.create(null) as JWK, {
+      kty: "oct",
+      k: Buffer.from(secret16).toString("base64url"),
+    });
+    const nullProtoParams = Object.create(null) as Record<string, never>;
+    const nullProtoToken = new CompactEncrypt(plaintext)
+      .setProtectedHeader({ alg: "dir", enc: "A128GCM" })
+      .setKeyManagementParameters(nullProtoParams)
+      .encryptSync(nullProtoJwk);
+    expect(compactDecryptSync(nullProtoToken, nullProtoJwk).plaintext).toEqual(
+      plaintext,
+    );
+
+    // 2. keyManagementAlgorithms & contentEncryptionAlgorithms checked BEFORE resolveJweEncryption(enc)
+    const allowlistCases: [
+      Record<string, unknown>,
+      jose.DecryptOptions | undefined,
+      string,
+    ][] = [
+      [
+        { alg: "PBES2-HS256+A128KW", enc: "UNSUPPORTED_ENC" },
+        undefined,
+        '"alg" (Algorithm) Header Parameter value not allowed',
+      ],
+      [
+        { alg: "A128KW", enc: "UNSUPPORTED_ENC" },
+        { keyManagementAlgorithms: ["dir"] },
+        '"alg" (Algorithm) Header Parameter value not allowed',
+      ],
+      [
+        { alg: "dir", enc: "UNSUPPORTED_ENC" },
+        { contentEncryptionAlgorithms: ["A128GCM"] },
+        '"enc" (Encryption Algorithm) Header Parameter value not allowed',
+      ],
+    ];
+    for (const [hdr, opts, expectedMsg] of allowlistCases) {
+      const token = makeTamperedJwe(hdr, "");
+      expect(() => compactDecryptSync(token, secret16, opts)).toThrow(
+        new errors.JOSEAlgNotAllowed(expectedMsg),
+      );
+      await expect(jose.compactDecrypt(token, secret16, opts)).rejects.toThrow(
+        new jose.errors.JOSEAlgNotAllowed(expectedMsg),
+      );
+    }
+
+    // 3. KeyObject / CryptoKey .type mismatch verified above; also verify JWK cache reuse across algs & cross-family rejection
+    const cachedRsaJwk: JWK = rsa2048.publicKey.export({ format: "jwk" });
+    new CompactEncrypt(plaintext)
+      .setProtectedHeader({ alg: "RSA-OAEP-256", enc: "A128GCM" })
+      .encryptSync(cachedRsaJwk);
+    new CompactEncrypt(plaintext)
+      .setProtectedHeader({ alg: "RSA-OAEP-512", enc: "A128GCM" })
+      .encryptSync(cachedRsaJwk);
+    expect(() =>
+      new CompactEncrypt(plaintext)
+        .setProtectedHeader({ alg: "ECDH-ES", enc: "A128GCM" })
+        .encryptSync(cachedRsaJwk),
+    ).toThrow(
+      new errors.JOSENotSupported(
+        'Invalid or unsupported JWK "alg" (Algorithm) Parameter value',
+      ),
+    );
+
+    // 4. Non-extractable epk passed in setKeyManagementParameters on non-ECDH alg does not crash
+    const nonExtEpkPair = await crypto.subtle.generateKey(
+      { name: "ECDH", namedCurve: "P-256" },
+      false,
+      ["deriveBits"],
+    );
+    for (const [alg, key] of [
+      ["A128KW", secret16],
+      ["RSA-OAEP-256", rsa2048.publicKey],
+      ["dir", secret16],
+    ] as const) {
+      const nodeOut = await new CompactEncrypt(plaintext)
+        .setProtectedHeader({ alg, enc: "A128GCM" })
+        .setKeyManagementParameters({ epk: nonExtEpkPair.privateKey })
+        .encrypt(key);
+      const joseOut = await new jose.CompactEncrypt(plaintext)
+        .setProtectedHeader({ alg, enc: "A128GCM" })
+        .setKeyManagementParameters({ epk: nonExtEpkPair.privateKey })
+        .encrypt(key);
+      const decryptKey = alg === "RSA-OAEP-256" ? rsa2048.privateKey : secret16;
+      expect(compactDecryptSync(nodeOut, decryptKey).plaintext).toEqual(
+        plaintext,
+      );
+      expect(compactDecryptSync(joseOut, decryptKey).plaintext).toEqual(
+        plaintext,
+      );
+    }
+
+    // 5. Wrong-length setContentEncryptionKey(cek) throws JWEInvalid before wrapping across all CEK-transport families
+    const badCek15 = new Uint8Array(15);
+    const nonExtKw = await jose.generateSecret("A128KW");
+    for (const [alg, key] of [
+      ["A128KW", secret16],
+      ["A128KW", nonExtKw],
+      ["A128GCMKW", secret16],
+      ["RSA-OAEP-256", rsa2048.publicKey],
+      ["PBES2-HS256+A128KW", secret16],
+      ["ECDH-ES+A128KW", p256.publicKey],
+    ] as const) {
+      const expectedCekMsg =
+        "Invalid Content Encryption Key length. Expected 128 bits, got 120 bits";
+      await expect(
+        new CompactEncrypt(plaintext)
+          .setProtectedHeader({ alg, enc: "A128GCM" })
+          .setContentEncryptionKey(badCek15)
+          .encrypt(key),
+      ).rejects.toThrow(new errors.JWEInvalid(expectedCekMsg));
+      await expect(
+        new jose.CompactEncrypt(plaintext)
+          .setProtectedHeader({ alg, enc: "A128GCM" })
+          .setContentEncryptionKey(badCek15)
+          .encrypt(key),
+      ).rejects.toThrow(new jose.errors.JWEInvalid(expectedCekMsg));
+    }
+
+    // 6a. ECDH decrypt when header epk has "ext": false (including non-extractable recipient CryptoKey)
+    const nonExtP256Priv = await crypto.subtle.importKey(
+      "pkcs8",
+      p256.privateKey.export({ format: "der", type: "pkcs8" }),
+      { name: "ECDH", namedCurve: "P-256" },
+      false,
+      ["deriveBits"],
+    );
+    const ephPair = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+    const epkExtFalse = {
+      ...ephPair.publicKey.export({ format: "jwk" }),
+      ext: false,
+    };
+    const epkHdrB64 = Buffer.from(
+      JSON.stringify({ alg: "ECDH-ES", enc: "A128GCM", epk: epkExtFalse }),
+    ).toString("base64url");
+    const z = diffieHellman({
+      privateKey: ephPair.privateKey,
+      publicKey: p256.publicKey,
+    });
+    const kdfHash = createHash("sha256");
+    kdfHash.update(Buffer.from([0, 0, 0, 1]));
+    kdfHash.update(z);
+    kdfHash.update(Buffer.from([0, 0, 0, 7]));
+    kdfHash.update(Buffer.from("A128GCM"));
+    kdfHash.update(Buffer.alloc(8, 0));
+    kdfHash.update(Buffer.from([0, 0, 0, 128]));
+    const derivedCek = kdfHash.digest().subarray(0, 16);
+    const epkIv = Buffer.alloc(12, 9);
+    const epkCipher = createCipheriv("aes-128-gcm", derivedCek, epkIv, {
+      authTagLength: 16,
+    });
+    epkCipher.setAAD(Buffer.from(epkHdrB64, "ascii"));
+    const epkCt = epkCipher.update(plaintext);
+    epkCipher.final();
+    const epkExtFalseJwe = [
+      epkHdrB64,
+      "",
+      epkIv.toString("base64url"),
+      epkCt.toString("base64url"),
+      epkCipher.getAuthTag().toString("base64url"),
+    ].join(".");
+
+    expect(
+      compactDecryptSync(epkExtFalseJwe, p256.privateKey).plaintext,
+    ).toEqual(plaintext);
+    expect(
+      (await compactDecrypt(epkExtFalseJwe, nonExtP256Priv)).plaintext,
+    ).toEqual(plaintext);
+    expect(
+      (await jose.compactDecrypt(epkExtFalseJwe, nonExtP256Priv)).plaintext,
+    ).toEqual(plaintext);
+
+    // 6b. Missing ("") and corrupt ("!") encrypted_key on CEK-transport vs direct/unknown algorithms
+    for (const badEk of ["", "!"] as const) {
+      for (const [alg, key] of [
+        ["A128KW", secret16],
+        ["A128KW", nonExtKw],
+        ["RSA-OAEP-256", rsa2048.privateKey],
+      ] as const) {
+        const token = makeTamperedJwe({ alg, enc: "A128GCM" }, badEk);
+        await expect(compactDecrypt(token, key)).rejects.toThrow(
+          errors.JWEDecryptionFailed,
+        );
+        await expect(jose.compactDecrypt(token, key)).rejects.toThrow(
+          jose.errors.JWEDecryptionFailed,
+        );
+      }
+    }
+    for (const nonTransportAlg of ["dir", "ECDH-ES", "UNKNOWN"] as const) {
+      const token = makeTamperedJwe(
+        { alg: nonTransportAlg, enc: "A128GCM" },
+        "!",
+      );
+      expect(() => compactDecryptSync(token, secret16)).toThrow(
+        new errors.JWEInvalid("Failed to base64url decode the encrypted_key"),
+      );
+      await expect(jose.compactDecrypt(token, secret16)).rejects.toThrow(
+        new jose.errors.JWEInvalid(
+          "Failed to base64url decode the encrypted_key",
+        ),
+      );
+    }
+
+    // Async getKey resolving to an extractable key delegates through decryptParsedSync
+    const sampleKwJwe = new CompactEncrypt(plaintext)
+      .setProtectedHeader({ alg: "A128KW", enc: "A128GCM" })
+      .encryptSync(secret16);
+    const asyncResolved = await compactDecrypt(
+      sampleKwJwe,
+      async () => secret16,
+    );
+    expect(asyncResolved.plaintext).toEqual(plaintext);
+    expect(asyncResolved.key).toBe(secret16);
+
+    // Unsupported alg with empty encrypted_key & lazy FlattenedJWE omission of empty segments
+    const unknownAlgEmptyEk = makeTamperedJwe(
+      { alg: "UNKNOWN", enc: "A128GCM" },
+      "",
+      "",
+      "AA",
+      "",
+    );
+    expect(() =>
+      compactDecryptSync(unknownAlgEmptyEk, (_hdr, token) => {
+        expect(token).toEqual({
+          ciphertext: "AA",
+          protected: unknownAlgEmptyEk.split(".")[0],
+        });
+        return secret16;
+      }),
+    ).toThrow('Invalid or unsupported "alg" (JWE Algorithm) header value');
+    await expect(
+      compactDecrypt(unknownAlgEmptyEk, async () => secret16),
+    ).rejects.toThrow(
+      'Invalid or unsupported "alg" (JWE Algorithm) header value',
     );
   });
 });

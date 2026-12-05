@@ -1,5 +1,11 @@
 import { JWEInvalid } from "../../errors.js";
-import { resolveJweAlgorithm } from "../../lib/algorithms.js";
+import {
+  isCekTransport,
+  type JweAlgorithmDescriptor,
+  type JweEncryptionDescriptor,
+  resolveJweAlgorithm,
+  resolveJweEncryption,
+} from "../../lib/algorithms.js";
 import { encodeBase64url, isPlainObject } from "../../lib/base64url.js";
 import {
   encryptContentAsync,
@@ -19,62 +25,10 @@ import {
 import type {
   CompactJWEHeaderParameters,
   EncryptOptions,
+  JWEHeaderParameters,
   JWEKeyManagementHeaderParameters,
   KeyInput,
 } from "../../types.js";
-
-const encoder = new TextEncoder();
-
-interface CompactEncryptState {
-  plaintext: Uint8Array;
-  protectedHeader: CompactJWEHeaderParameters | undefined;
-  cek: Uint8Array | undefined;
-  iv: Uint8Array | undefined;
-  keyManagementParameters: JWEKeyManagementHeaderParameters | undefined;
-}
-
-/**
- * Validates common encryption builder state and JOSE headers prior to encryption.
- * @param state - Builder state captured from `CompactEncrypt`.
- * @param options - Optional JWE encryption options.
- * @returns Validated header, `alg`, `enc`, and content encryption descriptor.
- */
-function validateEncryptInputs(
-  state: CompactEncryptState,
-  options?: EncryptOptions,
-) {
-  if (!state.protectedHeader) {
-    throw new JWEInvalid(
-      "either setProtectedHeader, setUnprotectedHeader, or sharedUnprotectedHeader must be called before #encrypt()",
-    );
-  }
-  const crit = options !== undefined ? options?.crit : undefined;
-
-  if (state.cek !== undefined && !(state.cek instanceof Uint8Array)) {
-    throw new TypeError(
-      "JWE Content Encryption Key must be an instance of Uint8Array",
-    );
-  }
-  if (state.iv !== undefined && !(state.iv instanceof Uint8Array)) {
-    throw new TypeError(
-      "JWE Initialization Vector must be an instance of Uint8Array",
-    );
-  }
-  if (
-    state.keyManagementParameters !== undefined &&
-    !isPlainObject(state.keyManagementParameters)
-  ) {
-    throw new TypeError("JWE Key Management Parameters must be an object");
-  }
-
-  const checked = validateJweHeaders(state.protectedHeader, crit, true);
-  if (state.cek && (checked.alg === "dir" || checked.alg === "ECDH-ES")) {
-    throw new TypeError(
-      `setContentEncryptionKey cannot be called with JWE "alg" (Algorithm) Header ${checked.alg}`,
-    );
-  }
-  return checked;
-}
 
 /**
  * Joins the five encoded Compact JWE segments with period delimiters.
@@ -177,47 +131,120 @@ export class CompactEncrypt {
   }
 
   /**
+   * Validates builder state, JOSE headers, and algorithm descriptors prior to encryption.
+   * @param options - Optional JWE encryption options.
+   * @returns Normalized header, pre-serialized header JSON, and algorithm descriptors.
+   */
+  #prepare(options?: EncryptOptions): {
+    header: CompactJWEHeaderParameters;
+    serializedHeader: string;
+    algEntry: JweAlgorithmDescriptor;
+    encEntry: JweEncryptionDescriptor;
+  } {
+    if (!this.#protectedHeader) {
+      throw new JWEInvalid(
+        "either setProtectedHeader, setUnprotectedHeader, or sharedUnprotectedHeader must be called before #encrypt()",
+      );
+    }
+    const crit = options !== undefined ? options.crit : undefined;
+
+    if (this.#cek !== undefined && !(this.#cek instanceof Uint8Array)) {
+      throw new TypeError(
+        "JWE Content Encryption Key must be an instance of Uint8Array",
+      );
+    }
+    if (this.#iv !== undefined && !(this.#iv instanceof Uint8Array)) {
+      throw new TypeError(
+        "JWE Initialization Vector must be an instance of Uint8Array",
+      );
+    }
+    if (
+      this.#keyManagementParameters !== undefined &&
+      !isPlainObject(this.#keyManagementParameters)
+    ) {
+      throw new TypeError("JWE Key Management Parameters must be an object");
+    }
+
+    const { header, serializedHeader, alg, enc } = validateJweHeaders(
+      this.#protectedHeader,
+      crit,
+      true,
+    );
+    const encEntry = resolveJweEncryption(enc);
+    const algEntry = resolveJweAlgorithm(alg);
+    if (this.#cek !== undefined && !isCekTransport(algEntry)) {
+      throw new TypeError(
+        `setContentEncryptionKey cannot be called with JWE "alg" (Algorithm) Header ${alg}`,
+      );
+    }
+    return {
+      header,
+      serializedHeader,
+      algEntry,
+      encEntry,
+    };
+  }
+
+  /**
+   * Encodes the final JWE Protected Header, AAD bytes, and optional DEFLATE-compressed payload.
+   * @param header - Normalized JWE Protected Header.
+   * @param serializedHeader - Pre-serialized JSON for `header` when no key management parameters are added.
+   * @param parameters - Additional key management header parameters when produced.
+   * @returns Encoded protected header, AAD bytes, and payload ready for AEAD encryption.
+   */
+  #prepareContentInput(
+    header: CompactJWEHeaderParameters,
+    serializedHeader: string,
+    parameters: JWEHeaderParameters | undefined,
+  ): {
+    protectedEncoded: string;
+    aad: Uint8Array;
+    payload: Uint8Array;
+  } {
+    const headerJson = parameters
+      ? JSON.stringify({ ...header, ...parameters })
+      : serializedHeader;
+    const protectedEncoded = encodeBase64url(headerJson);
+    const aad = Buffer.from(protectedEncoded, "ascii");
+    const payload =
+      header.zip === "DEF"
+        ? compressPlaintext(this.#plaintext)
+        : this.#plaintext;
+    return { protectedEncoded, aad, payload };
+  }
+
+  /**
    * Synchronously encrypts the payload and returns the Compact JWE string.
    * @param key - Public key or secret to encrypt the JWE with.
    * @param options - Optional JWE encryption options.
    * @returns Compact JWE string.
    */
   encryptSync(key: KeyInput, options?: EncryptOptions): string {
-    const state: CompactEncryptState = {
-      plaintext: this.#plaintext,
-      protectedHeader: this.#protectedHeader,
-      cek: this.#cek,
-      iv: this.#iv,
-      keyManagementParameters: this.#keyManagementParameters,
-    };
-    const { header, alg, encEntry } = validateEncryptInputs(state, options);
-    const algEntry = resolveJweAlgorithm(alg);
+    const { header, serializedHeader, algEntry, encEntry } =
+      this.#prepare(options);
     const prepared = prepareKeySync(
-      alg === "dir" ? encEntry : algEntry,
+      algEntry.family === "dir" ? encEntry : algEntry,
       key,
       "encrypt",
     );
     const [cek, encryptedKey, parameters] = encryptKeyManagementSync(
-      alg,
+      algEntry,
       encEntry,
       prepared.runtime,
       header,
-      state.cek,
-      state.keyManagementParameters,
+      this.#cek,
+      this.#keyManagementParameters,
     );
-
-    const finalHeader = parameters ? { ...header, ...parameters } : header;
-    const protectedEncoded = encodeBase64url(JSON.stringify(finalHeader));
-    const aad = encoder.encode(protectedEncoded);
-    const payload =
-      header.zip === "DEF"
-        ? compressPlaintext(state.plaintext)
-        : state.plaintext;
+    const { protectedEncoded, aad, payload } = this.#prepareContentInput(
+      header,
+      serializedHeader,
+      parameters,
+    );
     const { ciphertext, tag, iv } = encryptContentSync(
       encEntry,
       payload,
       cek,
-      state.iv,
+      this.#iv,
       aad,
     );
 
@@ -244,41 +271,31 @@ export class CompactEncrypt {
       return this.encryptSync(key, options);
     }
 
-    const state: CompactEncryptState = {
-      plaintext: this.#plaintext,
-      protectedHeader: this.#protectedHeader,
-      cek: this.#cek,
-      iv: this.#iv,
-      keyManagementParameters: this.#keyManagementParameters,
-    };
-    const { header, alg, encEntry } = validateEncryptInputs(state, options);
-    const algEntry = resolveJweAlgorithm(alg);
+    const { header, serializedHeader, algEntry, encEntry } =
+      this.#prepare(options);
     const prepared = prepareKey(
-      alg === "dir" ? encEntry : algEntry,
+      algEntry.family === "dir" ? encEntry : algEntry,
       key,
       "encrypt",
     );
     const [cek, encryptedKey, parameters] = await encryptKeyManagementAsync(
-      alg,
+      algEntry,
       encEntry,
       prepared.runtime,
       header,
-      state.cek,
-      state.keyManagementParameters,
+      this.#cek,
+      this.#keyManagementParameters,
     );
-
-    const finalHeader = parameters ? { ...header, ...parameters } : header;
-    const protectedEncoded = encodeBase64url(JSON.stringify(finalHeader));
-    const aad = encoder.encode(protectedEncoded);
-    const payload =
-      header.zip === "DEF"
-        ? compressPlaintext(state.plaintext)
-        : state.plaintext;
+    const { protectedEncoded, aad, payload } = this.#prepareContentInput(
+      header,
+      serializedHeader,
+      parameters,
+    );
     const { ciphertext, tag, iv } = await encryptContentAsync(
       encEntry,
       payload,
       cek,
-      state.iv,
+      this.#iv,
       aad,
     );
 

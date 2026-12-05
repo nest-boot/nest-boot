@@ -35,6 +35,25 @@ function uint64beBits(byteLength: number): Uint8Array {
 }
 
 /**
+ * Combines `cipher.update()` and `cipher.final()` buffers without copying when one part is empty.
+ * @param part1 - Output buffer from `update()`.
+ * @param part2 - Output buffer from `final()`.
+ * @returns Combined `Uint8Array` view or concatenated buffer.
+ */
+function finishCipher(part1: Buffer, part2: Buffer): Uint8Array {
+  if (part2.byteLength === 0) {
+    return new Uint8Array(part1.buffer, part1.byteOffset, part1.byteLength);
+  }
+  if (part1.byteLength === 0) {
+    return new Uint8Array(part2.buffer, part2.byteOffset, part2.byteLength);
+  }
+  const out = new Uint8Array(part1.byteLength + part2.byteLength);
+  out.set(part1, 0);
+  out.set(part2, part1.byteLength);
+  return out;
+}
+
+/**
  * Validates an explicit IV or generates a cryptographically random IV for `enc`.
  * @param enc - Content encryption descriptor.
  * @param providedIv - Optional caller-supplied Initialization Vector.
@@ -55,6 +74,53 @@ function resolveIv(
 }
 
 /**
+ * Validates that a Content Encryption Key matches the bit length required by `enc`.
+ * @param cek - Raw `Uint8Array` or secret `KeyObject` CEK.
+ * @param expectedBits - Expected CEK bit length.
+ */
+export function checkCekLength(
+  cek: KeyObject | Uint8Array,
+  expectedBits: number,
+): void {
+  const actualCekBits =
+    (cek instanceof Uint8Array
+      ? cek.byteLength
+      : Number(cek.symmetricKeySize)) << 3;
+  if (actualCekBits !== expectedBits) {
+    throw new JWEInvalid(
+      `Invalid Content Encryption Key length. Expected ${expectedBits} bits, got ${actualCekBits} bits`,
+    );
+  }
+}
+
+/**
+ * Validates `iv` and `tag` presence and byte lengths prior to content decryption.
+ * @param enc - Content encryption descriptor.
+ * @param iv - Candidate Initialization Vector bytes.
+ * @param tag - Candidate Authentication Tag bytes.
+ * @returns Validated `[iv, tag]` tuple.
+ */
+function validateDecryptInputs(
+  enc: JweEncryptionDescriptor,
+  iv: Uint8Array | undefined,
+  tag: Uint8Array | undefined,
+): [iv: Uint8Array, tag: Uint8Array] {
+  if (!iv) {
+    throw new JWEInvalid("JWE Initialization Vector missing");
+  }
+  if (!tag) {
+    throw new JWEInvalid("JWE Authentication Tag missing");
+  }
+  if (!enc.cbc && tag.byteLength !== 16) {
+    throw new JWEInvalid("Invalid Authentication Tag length");
+  }
+  if (iv.byteLength !== enc.ivBits >> 3) {
+    throw new JWEInvalid("Invalid Initialization Vector length");
+  }
+  return [iv, tag];
+}
+
+/**
  * Synchronously encrypts JWE content using `AES-GCM` or `AES-CBC + HMAC-SHA2`.
  * @param enc - Content encryption descriptor.
  * @param plaintext - Plaintext bytes (already compressed when `"zip": "DEF"` is used).
@@ -71,59 +137,37 @@ export function encryptContentSync(
   aad: Uint8Array,
 ): { ciphertext: Uint8Array; tag: Uint8Array; iv: Uint8Array } {
   const iv = resolveIv(enc, providedIv);
-  const actualCekBits =
-    (cek instanceof Uint8Array
-      ? cek.byteLength
-      : (cek.symmetricKeySize ?? 0)) << 3;
-  if (actualCekBits !== enc.cekBits) {
-    throw new JWEInvalid(
-      `Invalid Content Encryption Key length. Expected ${enc.cekBits} bits, got ${actualCekBits} bits`,
-    );
-  }
+  checkCekLength(cek, enc.cekBits);
 
   if (!enc.cbc) {
     const cipher = createCipheriv(enc.cipher, cek, iv, { authTagLength: 16 });
     cipher.setAAD(aad);
-    const part1 = cipher.update(plaintext);
-    const part2 = cipher.final();
-    const ciphertext = new Uint8Array(part1.byteLength + part2.byteLength);
-    ciphertext.set(part1, 0);
-    ciphertext.set(part2, part1.byteLength);
-    const tag = new Uint8Array(cipher.getAuthTag());
-    return { ciphertext, tag, iv };
+    const ciphertext = finishCipher(cipher.update(plaintext), cipher.final());
+    return { ciphertext, tag: cipher.getAuthTag(), iv };
   }
 
-  const rawCek = cek instanceof Uint8Array ? cek : new Uint8Array(cek.export());
+  const rawCek = cek instanceof Uint8Array ? cek : cek.export();
   const halfBytes = enc.cekBits >> 4;
   const macKey = rawCek.subarray(0, halfBytes);
   const encKey = rawCek.subarray(halfBytes);
   const cipher = createCipheriv(enc.cipher, encKey, iv);
-  const part1 = cipher.update(plaintext);
-  const part2 = cipher.final();
-  const ciphertext = new Uint8Array(part1.byteLength + part2.byteLength);
-  ciphertext.set(part1, 0);
-  ciphertext.set(part2, part1.byteLength);
+  const ciphertext = finishCipher(cipher.update(plaintext), cipher.final());
 
   const hmac = createHmac(enc.hmacDigest, macKey);
   hmac.update(aad);
   hmac.update(iv);
   hmac.update(ciphertext);
   hmac.update(uint64beBits(aad.byteLength));
-  const fullMac = hmac.digest();
-  const tag = new Uint8Array(
-    fullMac.buffer,
-    fullMac.byteOffset,
-    halfBytes,
-  ).slice();
+  const tag = hmac.digest().subarray(0, halfBytes);
   return { ciphertext, tag, iv };
 }
 
 /**
- * Asynchronously encrypts JWE content, using `node:crypto` for `Uint8Array` CEKs
+ * Asynchronously encrypts JWE content, using `node:crypto` for `Uint8Array` / `KeyObject` CEKs
  * and `crypto.subtle` for non-extractable `AES-GCM` `CryptoKey` CEKs.
  * @param enc - Content encryption descriptor.
  * @param plaintext - Plaintext bytes (already compressed when `"zip": "DEF"` is used).
- * @param cek - Raw Content Encryption Key bytes or non-extractable `AES-GCM` `CryptoKey`.
+ * @param cek - Raw Content Encryption Key bytes, `KeyObject`, or non-extractable `AES-GCM` `CryptoKey`.
  * @param providedIv - Optional explicit Initialization Vector bytes.
  * @param aad - Additional Authenticated Data bytes.
  * @returns Ciphertext, authentication tag, and initialization vector bytes.
@@ -152,8 +196,8 @@ export async function encryptContentAsync(
     ),
   );
   return {
-    ciphertext: encrypted.slice(0, -16),
-    tag: encrypted.slice(-16),
+    ciphertext: encrypted.subarray(0, -16),
+    tag: encrypted.subarray(-16),
     iv,
   };
 }
@@ -161,7 +205,7 @@ export async function encryptContentAsync(
 /**
  * Synchronously decrypts and authenticates JWE content using `AES-GCM` or `AES-CBC + HMAC-SHA2`.
  * @param enc - Content encryption descriptor.
- * @param cek - Raw Content Encryption Key bytes.
+ * @param cek - Content Encryption Key (`Uint8Array` or secret `KeyObject`).
  * @param ciphertext - Ciphertext bytes.
  * @param iv - Initialization Vector bytes.
  * @param tag - Authentication Tag bytes.
@@ -176,49 +220,25 @@ export function decryptContentSync(
   tag: Uint8Array | undefined,
   aad: Uint8Array,
 ): Uint8Array {
-  if (!iv) {
-    throw new JWEInvalid("JWE Initialization Vector missing");
-  }
-  if (!tag) {
-    throw new JWEInvalid("JWE Authentication Tag missing");
-  }
-  if (!enc.cbc && tag.byteLength !== 16) {
-    throw new JWEInvalid("Invalid Authentication Tag length");
-  }
-  if (iv.byteLength !== enc.ivBits >> 3) {
-    throw new JWEInvalid("Invalid Initialization Vector length");
-  }
-  const actualCekBits =
-    (cek instanceof Uint8Array
-      ? cek.byteLength
-      : (cek.symmetricKeySize ?? 0)) << 3;
-  if (actualCekBits !== enc.cekBits) {
-    throw new JWEInvalid(
-      `Invalid Content Encryption Key length. Expected ${enc.cekBits} bits, got ${actualCekBits} bits`,
-    );
-  }
+  const [validIv, validTag] = validateDecryptInputs(enc, iv, tag);
+  checkCekLength(cek, enc.cekBits);
 
   if (!enc.cbc) {
     try {
-      const decipher = createDecipheriv(enc.cipher, cek, iv, {
+      const decipher = createDecipheriv(enc.cipher, cek, validIv, {
         authTagLength: 16,
       });
       decipher.setAAD(aad);
-      decipher.setAuthTag(tag);
-      const part1 = decipher.update(ciphertext);
-      const part2 = decipher.final();
-      const out = new Uint8Array(part1.byteLength + part2.byteLength);
-      out.set(part1, 0);
-      out.set(part2, part1.byteLength);
-      return out;
+      decipher.setAuthTag(validTag);
+      return finishCipher(decipher.update(ciphertext), decipher.final());
     } catch {
       throw new JWEDecryptionFailed();
     }
   }
 
-  const rawCek = cek instanceof Uint8Array ? cek : new Uint8Array(cek.export());
+  const rawCek = cek instanceof Uint8Array ? cek : cek.export();
   const halfBytes = enc.cekBits >> 4;
-  if (tag.byteLength !== halfBytes) {
+  if (validTag.byteLength !== halfBytes) {
     throw new JWEDecryptionFailed();
   }
   const macKey = rawCek.subarray(0, halfBytes);
@@ -226,20 +246,15 @@ export function decryptContentSync(
 
   const hmac = createHmac(enc.hmacDigest, macKey);
   hmac.update(aad);
-  hmac.update(iv);
+  hmac.update(validIv);
   hmac.update(ciphertext);
   hmac.update(uint64beBits(aad.byteLength));
   const expectedTag = hmac.digest().subarray(0, halfBytes);
 
   try {
-    if (timingSafeEqual(tag, expectedTag)) {
-      const decipher = createDecipheriv(enc.cipher, encKey, iv);
-      const part1 = decipher.update(ciphertext);
-      const part2 = decipher.final();
-      const out = new Uint8Array(part1.byteLength + part2.byteLength);
-      out.set(part1, 0);
-      out.set(part2, part1.byteLength);
-      return out;
+    if (timingSafeEqual(validTag, expectedTag)) {
+      const decipher = createDecipheriv(enc.cipher, encKey, validIv);
+      return finishCipher(decipher.update(ciphertext), decipher.final());
     }
   } catch {
     // Fall through to uniform JWEDecryptionFailed
@@ -250,7 +265,7 @@ export function decryptContentSync(
 /**
  * Asynchronously decrypts and authenticates JWE content, supporting non-extractable `AES-GCM` `CryptoKey`s.
  * @param enc - Content encryption descriptor.
- * @param cek - Raw Content Encryption Key bytes or non-extractable `AES-GCM` `CryptoKey`.
+ * @param cek - Content Encryption Key (`Uint8Array`, `KeyObject`, or non-extractable `AES-GCM` `CryptoKey`).
  * @param ciphertext - Ciphertext bytes.
  * @param iv - Initialization Vector bytes.
  * @param tag - Authentication Tag bytes.
@@ -268,27 +283,16 @@ export async function decryptContentAsync(
   if (!isCryptoKey(cek)) {
     return decryptContentSync(enc, cek, ciphertext, iv, tag, aad);
   }
-  if (!iv) {
-    throw new JWEInvalid("JWE Initialization Vector missing");
-  }
-  if (!tag) {
-    throw new JWEInvalid("JWE Authentication Tag missing");
-  }
-  if (tag.byteLength !== 16) {
-    throw new JWEInvalid("Invalid Authentication Tag length");
-  }
-  if (iv.byteLength !== enc.ivBits >> 3) {
-    throw new JWEInvalid("Invalid Initialization Vector length");
-  }
-  const combined = new Uint8Array(ciphertext.byteLength + tag.byteLength);
+  const [validIv, validTag] = validateDecryptInputs(enc, iv, tag);
+  const combined = new Uint8Array(ciphertext.byteLength + validTag.byteLength);
   combined.set(ciphertext, 0);
-  combined.set(tag, ciphertext.byteLength);
+  combined.set(validTag, ciphertext.byteLength);
   try {
     return new Uint8Array(
       await crypto.subtle.decrypt(
         {
           name: "AES-GCM",
-          iv: iv as Uint8Array<ArrayBuffer>,
+          iv: validIv as Uint8Array<ArrayBuffer>,
           additionalData: aad as Uint8Array<ArrayBuffer>,
           tagLength: 128,
         },

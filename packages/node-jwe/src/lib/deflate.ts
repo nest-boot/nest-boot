@@ -9,7 +9,7 @@ import { JOSENotSupported, JWEInvalid } from "../errors.js";
  */
 export function compressPlaintext(plaintext: Uint8Array): Uint8Array {
   try {
-    return new Uint8Array(deflateRawSync(plaintext));
+    return deflateRawSync(plaintext);
   } catch (cause) {
     throw new JWEInvalid("Failed to compress plaintext", { cause });
   }

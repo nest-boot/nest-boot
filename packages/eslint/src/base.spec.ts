@@ -3,12 +3,12 @@ import { ESLint } from "eslint";
 import base from "./base.js";
 
 describe("@nest-boot/eslint/base", () => {
-  it("ignores build output and coverage reports at the project root", async () => {
-    const eslint = new ESLint({
-      overrideConfigFile: true,
-      overrideConfig: base,
-    });
+  const eslint = new ESLint({
+    overrideConfigFile: true,
+    overrideConfig: base,
+  });
 
+  it("ignores build output and coverage reports at the project root", async () => {
     expect(await eslint.isPathIgnored("dist/nested/index.js")).toBe(true);
     expect(await eslint.isPathIgnored("coverage/lcov-report/index.js")).toBe(
       true,
@@ -16,78 +16,61 @@ describe("@nest-boot/eslint/base", () => {
     expect(await eslint.isPathIgnored("src/coverage/index.ts")).toBe(false);
   });
 
-  it("enables type-aware parsing, JSX parsing, and external base rules without Nest Boot rules", () => {
-    const baseEntry = base.find(
-      (entry) => entry.name === "@nest-boot/eslint/base",
-    );
-    expect(baseEntry?.rules).toMatchObject({
-      curly: ["error", "all"],
-      "simple-import-sort/exports": "error",
-      "simple-import-sort/imports": "error",
-    });
+  it("resolves the expected cascade across TypeScript sources, tests, test helpers, and JSX without Nest Boot rules", async () => {
+    const [tsImpl, tsSpec, tsTest, tsHelper, jsxView] = await Promise.all([
+      eslint.calculateConfigForFile("src/index.ts"),
+      eslint.calculateConfigForFile("src/index.spec.ts"),
+      eslint.calculateConfigForFile("src/index.test.ts"),
+      eslint.calculateConfigForFile("test/helper.ts"),
+      eslint.calculateConfigForFile("src/view.jsx"),
+    ]);
 
-    const typescriptEntry = base.find(
-      (entry) => entry.name === "@nest-boot/eslint/base/typescript",
-    );
-    expect(typescriptEntry?.files).toEqual(["**/*.{ts,tsx,mts,cts}"]);
-    expect(typescriptEntry?.languageOptions?.parserOptions).toMatchObject({
+    expect(tsImpl?.languageOptions?.parserOptions).toMatchObject({
       projectService: true,
     });
-    expect(typescriptEntry?.rules).toMatchObject({
-      "@typescript-eslint/no-empty-function": [
-        "error",
-        { allow: ["constructors"] },
-      ],
-      "@typescript-eslint/no-explicit-any": "off",
-      "@typescript-eslint/no-unused-vars": [
-        "error",
-        { argsIgnorePattern: "^_" },
-      ],
-      "@typescript-eslint/restrict-plus-operands": "error",
-      "@typescript-eslint/restrict-template-expressions": [
-        "error",
-        {
-          allowAny: false,
-          allowArray: false,
-          allowBoolean: false,
-          allowNever: false,
-          allowNullish: false,
-          allowNumber: true,
-          allowRegExp: false,
-        },
-      ],
-      "@typescript-eslint/return-await": ["error", "always"],
+    expect(tsImpl?.rules).toMatchObject({
+      curly: [2, "all"],
+      "simple-import-sort/exports": [2],
+      "simple-import-sort/imports": [2],
+      "jsdoc/check-tag-names": expect.arrayContaining([2]),
+      "jsdoc/no-types": expect.arrayContaining([2]),
+      "@typescript-eslint/no-explicit-any": [0],
+      "@typescript-eslint/require-await": [2],
+      "@typescript-eslint/return-await": [2, "always"],
+      "@typescript-eslint/unbound-method": expect.arrayContaining([2]),
     });
 
-    const tsTestsEntry = base.find(
-      ({ name }) => name === "@nest-boot/eslint/base/typescript-tests",
+    for (const testConfig of [tsSpec, tsTest, tsHelper]) {
+      expect(testConfig?.languageOptions?.parserOptions).toMatchObject({
+        projectService: true,
+      });
+      expect(testConfig?.rules).toMatchObject({
+        "@typescript-eslint/require-await": [0],
+        "@typescript-eslint/unbound-method": [0],
+      });
+    }
+
+    expect(jsxView?.languageOptions?.parserOptions).toMatchObject({
+      ecmaFeatures: { jsx: true },
+    });
+    expect(jsxView?.languageOptions?.parserOptions).not.toHaveProperty(
+      "projectService",
     );
-    expect(tsTestsEntry?.files).toEqual([
-      "**/test/**/*.{ts,tsx,mts,cts}",
-      "**/*.{spec,spec-d,test,test-d}.{ts,tsx,mts,cts}",
-    ]);
-    expect(tsTestsEntry?.rules).toEqual({
-      "@typescript-eslint/require-await": "off",
-      "@typescript-eslint/unbound-method": "off",
-    });
-
-    const jsxEntry = base.find(
-      ({ name }) => name === "@nest-boot/eslint/base/jsx",
+    expect(jsxView?.rules?.curly).toEqual([2, "all"]);
+    expect(jsxView?.rules).not.toHaveProperty(
+      "@typescript-eslint/require-await",
     );
-    expect(jsxEntry?.files).toEqual(["**/*.jsx"]);
-    expect(jsxEntry?.languageOptions).toEqual({
-      parserOptions: { ecmaFeatures: { jsx: true } },
-    });
 
-    const nestBootEntries = base.flatMap((entry) => [
-      ...Object.keys(entry.plugins ?? {}).filter(
+    for (const resolved of [tsImpl, tsSpec, tsTest, tsHelper, jsxView]) {
+      const nestBootPlugins = Object.keys(resolved?.plugins ?? {}).filter(
         (name) => name === "nest-boot" || name.startsWith("@nest-boot/"),
-      ),
-      ...Object.keys(entry.rules ?? {}).filter(
+      );
+      const nestBootRules = Object.keys(resolved?.rules ?? {}).filter(
         (name) =>
           name.startsWith("nest-boot/") || name.startsWith("@nest-boot/"),
-      ),
-    ]);
-    expect(nestBootEntries).toEqual([]);
+      );
+      expect(nestBootPlugins).toEqual([]);
+      expect(nestBootRules).toEqual([]);
+    }
   });
 });

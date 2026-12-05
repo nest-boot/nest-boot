@@ -43,15 +43,15 @@ export type JWKKeyType = "EC" | "RSA" | "OKP" | "AKP" | "oct" | (string & {});
 
 /**
  * JSON Web Key (RFC 7517) representation accepted by JWE operations.
+ * Declared as a type alias rather than an interface so that it satisfies the
+ * implicit index signature of `JsonWebKey` from `@types/node` and `lib.dom`.
  */
-export interface JWK {
+// eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- Type alias provides implicit index signature compatibility with WebCrypto JsonWebKey
+export type JWK = {
   /** JWK `"kty"` (Key Type) Parameter. */
   kty?: JWKKeyType;
   /** JWK `"alg"` (Algorithm) Parameter. */
-  alg?:
-    | JWEKeyManagementAlgorithm
-    | JWEContentEncryptionAlgorithm
-    | (string & {});
+  alg?: JWEKeyManagementAlgorithm | JWEContentEncryptionAlgorithm;
   /** JWK `"key_ops"` (Key Operations) Parameter. */
   key_ops?: string[];
   /** JWK `"ext"` (Extractable) Parameter. */
@@ -102,9 +102,7 @@ export interface JWK {
     r?: string;
     t?: string;
   }[];
-  /** Additional JWK members. */
-  [propName: string]: unknown;
-}
+};
 
 /**
  * Key or secret input accepted by JWE encrypt and decrypt operations.

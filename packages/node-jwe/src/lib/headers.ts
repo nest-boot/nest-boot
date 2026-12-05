@@ -1,9 +1,5 @@
 import { JOSENotSupported, JWEInvalid } from "../errors.js";
 import type { CompactJWEHeaderParameters } from "../types.js";
-import {
-  type JweEncryptionDescriptor,
-  resolveJweEncryption,
-} from "./algorithms.js";
 import { isPlainObject } from "./base64url.js";
 
 /**
@@ -31,25 +27,45 @@ export function validateAlgorithmOption(
  * @param protectedHeader - Caller-supplied or parsed JWE Protected Header.
  * @param crit - Optional map of recognized critical extension header parameters.
  * @param isProducer - Whether this validation runs during encryption (`true`) or decryption (`false`).
- * @returns Normalized protected header, `alg`, `enc`, and content encryption descriptor.
+ * @returns Normalized protected header, optional serialized JSON string, `alg`, and `enc`.
  */
+export function validateJweHeaders(
+  protectedHeader: CompactJWEHeaderParameters,
+  crit: Record<string, boolean> | undefined,
+  isProducer: true,
+): {
+  header: CompactJWEHeaderParameters;
+  serializedHeader: string;
+  alg: string;
+  enc: string;
+};
+export function validateJweHeaders(
+  protectedHeader: CompactJWEHeaderParameters,
+  crit: Record<string, boolean> | undefined,
+  isProducer: false,
+): {
+  header: CompactJWEHeaderParameters;
+  serializedHeader: undefined;
+  alg: string;
+  enc: string;
+};
 export function validateJweHeaders(
   protectedHeader: CompactJWEHeaderParameters,
   crit: Record<string, boolean> | undefined,
   isProducer: boolean,
 ): {
   header: CompactJWEHeaderParameters;
+  serializedHeader: string | undefined;
   alg: string;
   enc: string;
-  encEntry: JweEncryptionDescriptor;
 } {
   let header = protectedHeader;
+  let serializedHeader: string | undefined;
   if (isProducer) {
-    let serialized: string;
     let parsed: unknown;
     try {
-      serialized = JSON.stringify(protectedHeader);
-      parsed = JSON.parse(serialized);
+      serializedHeader = JSON.stringify(protectedHeader);
+      parsed = JSON.parse(serializedHeader);
     } catch (cause) {
       throw new JWEInvalid("JOSE Header is not valid JSON", { cause });
     }
@@ -77,12 +93,8 @@ export function validateJweHeaders(
         '"crit" (Critical) Header Parameter MUST be an array of non-empty strings when present',
       );
     }
-    const recognized: Record<string, boolean> =
-      crit === undefined
-        ? (Object.create(null) as Record<string, boolean>)
-        : (Object.assign(Object.create(null), crit) as Record<string, boolean>);
     for (const parameter of header.crit) {
-      if (!(parameter in recognized)) {
+      if (crit === undefined || !Object.hasOwn(crit, parameter)) {
         throw new JOSENotSupported(
           `Extension Header Parameter "${parameter}" is not recognized`,
         );
@@ -122,8 +134,8 @@ export function validateJweHeaders(
 
   return {
     header,
+    serializedHeader,
     alg,
     enc,
-    encEntry: resolveJweEncryption(enc),
   };
 }

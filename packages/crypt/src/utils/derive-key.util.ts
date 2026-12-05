@@ -1,14 +1,26 @@
-import { deriveKeySync } from "./derive-key-sync.util.js";
+import { type BinaryLike, hkdfSync } from "node:crypto";
+
+const EMPTY_SALT = new Uint8Array(0);
+const ROOT_HKDF_INFO = "crypt";
 
 /**
- * Derives a 32-byte key using HKDF-SHA256 under the `"crypt"` / `"crypt:<context>"` `info` domain.
- * @param secret - The input key material (any length)
+ * Derives a 32-byte key using HKDF-SHA256 via `node:crypto`.
+ * Uses `"crypt"` as the default HKDF `info` domain and `"crypt:<context>"` when `context` is provided.
+ * @param secret - Input key material (UTF-8 string or raw bytes of any length)
  * @param context - Optional non-empty domain-separation context
  * @returns A 32-byte (256-bit) derived key suitable for AES-256
+ * @throws {Error} If `context` is an empty or whitespace-only string
  */
-export async function deriveKey(
-  secret: string,
-  context?: string,
-): Promise<Uint8Array> {
-  return await Promise.resolve(deriveKeySync(secret, context));
+export function deriveKey(secret: BinaryLike, context?: string): Uint8Array {
+  if (
+    context !== undefined &&
+    (typeof context !== "string" || !context.trim())
+  ) {
+    throw new Error("Crypt context must be a non-empty string.");
+  }
+
+  const info =
+    context !== undefined ? `${ROOT_HKDF_INFO}:${context}` : ROOT_HKDF_INFO;
+
+  return new Uint8Array(hkdfSync("sha256", secret, EMPTY_SALT, info, 32));
 }

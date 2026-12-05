@@ -41,14 +41,6 @@ class DerivedEntity extends BaseContextualEntity {
 
   @EncryptedProperty()
   childSecret!: string;
-
-  @EncryptedProperty({ context: "dup:outer" })
-  @EncryptedProperty()
-  outerToken!: string;
-
-  @EncryptedProperty()
-  @EncryptedProperty({ context: "dup:inner" })
-  innerToken!: string;
 }
 
 describe("EncryptedProperty PGlite persistence", () => {
@@ -246,14 +238,12 @@ describe("EncryptedProperty PGlite persistence", () => {
     expect(afterNative.note).toBe("updated-via-native");
   });
 
-  it("isolates parent and subclass metadata, supports overriding context to root, and deduplicates stacked decorators", async () => {
+  it("isolates parent and subclass metadata and supports overriding context to root", async () => {
     const em = orm.em.fork();
     const base = em.create(BaseContextualEntity, { secret: "base-val" });
     const derived = em.create(DerivedEntity, {
       secret: "derived-val",
       childSecret: "child-val",
-      outerToken: "outer-val",
-      innerToken: "inner-val",
     });
     await em.persist([base, derived]).flush();
 
@@ -266,10 +256,8 @@ describe("EncryptedProperty PGlite persistence", () => {
       {
         secret: string;
         child_secret: string;
-        outer_token: string;
-        inner_token: string;
       }[]
-    >(`SELECT secret, child_secret, outer_token, inner_token FROM derived_entity WHERE id = ?`, [derived.id]);
+    >(`SELECT secret, child_secret FROM derived_entity WHERE id = ?`, [derived.id]);
 
     expect(
       await CryptService.decrypt(baseRow.secret, { context: "base:secret" }),
@@ -283,28 +271,16 @@ describe("EncryptedProperty PGlite persistence", () => {
     expect(await CryptService.decrypt(derivedRow.child_secret)).toBe(
       "child-val",
     );
-    expect(
-      await CryptService.decrypt(derivedRow.outer_token, {
-        context: "dup:outer",
-      }),
-    ).toBe("outer-val");
-    expect(
-      await CryptService.decrypt(derivedRow.inner_token, {
-        context: "dup:inner",
-      }),
-    ).toBe("inner-val");
 
     em.clear();
     const loadedBase = await em.findOneOrFail(BaseContextualEntity, base.id, {
       populate: ["secret"],
     });
     const loadedDerived = await em.findOneOrFail(DerivedEntity, derived.id, {
-      populate: ["secret", "childSecret", "outerToken", "innerToken"],
+      populate: ["secret", "childSecret"],
     });
     expect(loadedBase.secret).toBe("base-val");
     expect(loadedDerived.secret).toBe("derived-val");
     expect(loadedDerived.childSecret).toBe("child-val");
-    expect(loadedDerived.outerToken).toBe("outer-val");
-    expect(loadedDerived.innerToken).toBe("inner-val");
   });
 });

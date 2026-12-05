@@ -4,22 +4,12 @@ import { Property } from "@mikro-orm/decorators/legacy";
 import { EncryptedType } from "../encrypted-type.js";
 import type { EncryptedPropertyOptions } from "../interfaces/encrypted-property-options.interface.js";
 
-interface OwnEncryptedState {
-  context?: string;
-  options: Record<string, unknown>;
-}
-
 const FORBIDDEN_TYPE_OPTIONS = [
   "type",
   "columnType",
   "columnTypes",
   "length",
 ] as const;
-
-const OWN_ENCRYPTED_STATES = new WeakMap<
-  object,
-  Map<string, OwnEncryptedState>
->();
 
 /**
  * Decorator that marks an entity string property for transparent JWE encryption at rest.
@@ -56,12 +46,7 @@ export function EncryptedProperty<T extends object>(
   }
 
   const { context, ...propertyOptions } = options ?? {};
-  if (
-    context !== undefined &&
-    (typeof context !== "string" || !context.trim())
-  ) {
-    throw new Error("EncryptedProperty context must be a non-empty string.");
-  }
+  const encryptedType = new EncryptedType(context);
 
   return function (target: T, propertyKey: string | symbol) {
     if (typeof propertyKey !== "string") {
@@ -70,32 +55,10 @@ export function EncryptedProperty<T extends object>(
       );
     }
 
-    let ownStates = OWN_ENCRYPTED_STATES.get(target);
-    if (!ownStates) {
-      ownStates = new Map<string, OwnEncryptedState>();
-      OWN_ENCRYPTED_STATES.set(target, ownStates);
-    }
-
-    const previousState = ownStates.get(propertyKey);
-    const effectiveContext = previousState
-      ? (context ?? previousState.context)
-      : context;
-    const mergedOptions: Record<string, unknown> = {
-      ...(previousState ? previousState.options : { hidden: true, lazy: true }),
-      ...(propertyOptions as Record<string, unknown>),
-    };
-
-    const persistedOptions = { ...mergedOptions };
-    delete persistedOptions.check;
-    ownStates.set(propertyKey, {
-      context: effectiveContext,
-      options: persistedOptions,
-    });
-
-    const encryptedType = new EncryptedType(effectiveContext);
-
     Property({
-      ...(mergedOptions as PropertyOptions<T>),
+      hidden: true,
+      lazy: true,
+      ...(propertyOptions as PropertyOptions<T>),
       type: encryptedType,
     })(target, propertyKey);
   };

@@ -1377,11 +1377,37 @@ export { Query };
       ),
       writeFile(
         join(fixtureDirectory, "generic.ts"),
-        `import { Query } from "@nestjs/graphql";\nconst unusedValue = 42;\nexport { Query };\n`,
+        [
+          'import { Query } from "@nestjs/graphql";',
+          "",
+          "const unusedValue = 42;",
+          "",
+          "/**",
+          " * Formats a label.",
+          " * @param {string} label - Input label.",
+          " * @returns Formatted label.",
+          " */",
+          "export async function formatLabel(label: string): Promise<string> {",
+          "  return label;",
+          "}",
+          "",
+          "export { Query };",
+          "",
+        ].join("\n"),
       ),
       writeFile(
         join(fixtureDirectory, "test/sample.test.ts"),
-        "export const allowedInGenericPreset = true;\n",
+        [
+          "class Probe {",
+          "  ping(): boolean {",
+          "    return true;",
+          "  }",
+          "}",
+          "",
+          "export const allowedInGenericPreset = async (): Promise<() => boolean> =>",
+          "  new Probe().ping;",
+          "",
+        ].join("\n"),
       ),
     ]);
 
@@ -1399,6 +1425,8 @@ export { Query };
       results[0]?.messages.map((message) => message.ruleId) ?? [];
 
     expect(genericRuleIds).toContain("@typescript-eslint/no-unused-vars");
+    expect(genericRuleIds).toContain("@typescript-eslint/require-await");
+    expect(genericRuleIds).toContain("jsdoc/no-types");
     expect(genericRuleIds.some((id) => id?.startsWith("nest-boot/"))).toBe(
       false,
     );

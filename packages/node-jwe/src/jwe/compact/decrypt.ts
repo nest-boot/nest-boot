@@ -6,8 +6,12 @@ import {
   JWEInvalid,
 } from "../../errors.js";
 import {
+  isCekTransport,
+  type JweAlgorithmDescriptor,
   type JweEncryptionDescriptor,
   resolveJweAlgorithm,
+  resolveJweEncryption,
+  tryResolveJweAlgorithm,
 } from "../../lib/algorithms.js";
 import { decodeJweMember, parseJoseHeader } from "../../lib/base64url.js";
 import {
@@ -24,6 +28,7 @@ import {
   decryptKeyManagementSync,
 } from "../../lib/key-management.js";
 import {
+  isCryptoKey,
   isNonExtractableCryptoKey,
   prepareKey,
   prepareKeySync,
@@ -41,7 +46,7 @@ import type {
 } from "../../types.js";
 
 const decoder = new TextDecoder();
-const encoder = new TextEncoder();
+const EMPTY_BYTES = new Uint8Array(0);
 
 /**
  * Dynamic key resolution callback accepted by asynchronous `compactDecrypt`.
@@ -71,15 +76,36 @@ export type CompactDecryptSyncGetKey<
 ) => KeyType | KeyObject | JWK;
 
 interface ParsedCompactJwe {
-  flattened: FlattenedJWE;
+  protectedPart: string;
+  encryptedKeyPart: string;
+  ivPart: string;
+  ciphertextPart: string;
+  tagPart: string;
   parsedProt: CompactJWEHeaderParameters;
   aad: Uint8Array;
   ciphertext: Uint8Array;
   iv: Uint8Array | undefined;
   tag: Uint8Array | undefined;
-  encryptedKey: Uint8Array | undefined;
+  hasEncryptedKey: boolean;
+  encryptedKey: Uint8Array;
   alg: string;
+  selected: JweAlgorithmDescriptor | undefined;
   encEntry: JweEncryptionDescriptor;
+}
+
+/**
+ * Lazily materializes a `FlattenedJWE` token object for dynamic `getKey` resolvers.
+ * @param parsed - Parsed Compact JWE segments.
+ * @returns `FlattenedJWE` token representation.
+ */
+function toFlattenedJwe(parsed: ParsedCompactJwe): FlattenedJWE {
+  return {
+    ciphertext: parsed.ciphertextPart,
+    iv: parsed.ivPart || undefined,
+    protected: parsed.protectedPart,
+    tag: parsed.tagPart || undefined,
+    encrypted_key: parsed.encryptedKeyPart || undefined,
+  };
 }
 
 /**
@@ -120,29 +146,17 @@ function parseAndValidateCompactJwe(
   const [protectedPart, encryptedKeyPart, ivPart, ciphertextPart, tagPart] =
     parts;
 
-  const flattened: FlattenedJWE = {
-    ciphertext: ciphertextPart,
-    iv: ivPart || undefined,
-    protected: protectedPart,
-    tag: tagPart || undefined,
-    encrypted_key: encryptedKeyPart || undefined,
-  };
-
   const parsedProt = parseJoseHeader(
     protectedPart,
     JWEInvalid,
     "JWE Protected Header is invalid",
   ) as CompactJWEHeaderParameters;
-  const aad = encoder.encode(protectedPart);
+  const aad = Buffer.from(protectedPart, "ascii");
   const ciphertext = decodeJweMember(ciphertextPart, "ciphertext");
   const iv = ivPart ? decodeJweMember(ivPart, "iv") : undefined;
   const tag = tagPart ? decodeJweMember(tagPart, "tag") : undefined;
 
-  const { alg, enc, encEntry } = validateJweHeaders(
-    parsedProt,
-    options?.crit,
-    false,
-  );
+  const { alg, enc } = validateJweHeaders(parsedProt, options?.crit, false);
 
   if (
     (allowedAlgs && !allowedAlgs.has(alg)) ||
@@ -158,21 +172,132 @@ function parseAndValidateCompactJwe(
     );
   }
 
-  const encryptedKey = flattened.encrypted_key
-    ? decodeJweMember(flattened.encrypted_key, "encrypted_key")
-    : undefined;
+  const encEntry = resolveJweEncryption(enc);
+  const selected = tryResolveJweAlgorithm(alg);
+  const cekTransport = selected !== undefined && isCekTransport(selected);
+  const hasEncryptedKey = encryptedKeyPart.length > 0;
+
+  let encryptedKey: Uint8Array = EMPTY_BYTES;
+  if (hasEncryptedKey) {
+    try {
+      encryptedKey = decodeJweMember(encryptedKeyPart, "encrypted_key");
+    } catch (error) {
+      if (!cekTransport) {
+        throw error;
+      }
+    }
+  }
 
   return {
-    flattened,
+    protectedPart,
+    encryptedKeyPart,
+    ivPart,
+    ciphertextPart,
+    tagPart,
     parsedProt,
     aad,
     ciphertext,
     iv,
     tag,
+    hasEncryptedKey,
     encryptedKey,
     alg,
+    selected,
     encEntry,
   };
+}
+
+/**
+ * Applies optional DEFLATE decompression and formats the final decryption result.
+ * @param decrypted - Authenticated decrypted bytes.
+ * @param parsedProt - Parsed JWE Protected Header.
+ * @param resolvedKey - Prepared resolved key when a dynamic `getKey` function was used.
+ * @param usedResolver - Whether a dynamic `getKey` function was invoked.
+ * @param options - Optional decryption limits.
+ * @returns Final `CompactDecryptResult` (with `key` when `usedResolver` is `true`).
+ */
+function finishDecryptResult(
+  decrypted: Uint8Array,
+  parsedProt: CompactJWEHeaderParameters,
+  resolvedKey: CryptoKey | KeyObject | Uint8Array,
+  usedResolver: boolean,
+  options?: DecryptOptions,
+): CompactDecryptResult & Partial<ResolvedKey> {
+  const plaintext =
+    parsedProt.zip === "DEF"
+      ? decompressPlaintext(decrypted, options?.maxDecompressedLength)
+      : decrypted;
+  return usedResolver
+    ? { plaintext, protectedHeader: parsedProt, key: resolvedKey }
+    : { plaintext, protectedHeader: parsedProt };
+}
+
+/**
+ * Executes synchronous key unwrapping, Bleichenbacher fallback, AEAD decryption, and decompression
+ * for an already-parsed Compact JWE and prepared synchronous key.
+ * @param parsed - Validated Compact JWE components.
+ * @param algEntry - Resolved JWE key management descriptor.
+ * @param runtimeKey - Prepared `Uint8Array` or `KeyObject` key.
+ * @param resolvedKey - Value to expose on `result.key` when `usedResolver` is `true`.
+ * @param usedResolver - Whether a dynamic `getKey` function was used.
+ * @param options - Optional decryption options.
+ * @returns Decrypted plaintext, protected header, and optional resolved key.
+ */
+function decryptParsedSync(
+  parsed: ParsedCompactJwe,
+  algEntry: JweAlgorithmDescriptor,
+  runtimeKey: KeyObject | Uint8Array,
+  resolvedKey: CryptoKey | KeyObject | Uint8Array,
+  usedResolver: boolean,
+  options?: DecryptOptions,
+): CompactDecryptResult & Partial<ResolvedKey> {
+  const {
+    parsedProt,
+    aad,
+    ciphertext,
+    iv,
+    tag,
+    hasEncryptedKey,
+    encryptedKey,
+    encEntry,
+  } = parsed;
+
+  let cek: KeyObject | Uint8Array;
+  try {
+    cek = decryptKeyManagementSync(
+      algEntry,
+      encEntry,
+      runtimeKey,
+      encryptedKey,
+      hasEncryptedKey,
+      parsedProt,
+      options?.maxPBES2Count,
+    );
+    if (
+      isCekTransport(algEntry) &&
+      (cek as Uint8Array).byteLength << 3 !== encEntry.cekBits
+    ) {
+      cek = randomBytesSync(encEntry.cekBits >> 3);
+    }
+  } catch (error) {
+    if (
+      error instanceof TypeError ||
+      error instanceof JWEInvalid ||
+      error instanceof JOSENotSupported
+    ) {
+      throw error;
+    }
+    cek = randomBytesSync(encEntry.cekBits >> 3);
+  }
+
+  const decrypted = decryptContentSync(encEntry, cek, ciphertext, iv, tag, aad);
+  return finishDecryptResult(
+    decrypted,
+    parsedProt,
+    resolvedKey,
+    usedResolver,
+    options,
+  );
 }
 
 /**
@@ -207,22 +332,12 @@ export function compactDecryptSync(
   key: KeyInput | CompactDecryptSyncGetKey,
   options?: DecryptOptions,
 ): CompactDecryptResult & Partial<ResolvedKey> {
-  const {
-    flattened,
-    parsedProt,
-    aad,
-    ciphertext,
-    iv,
-    tag,
-    encryptedKey,
-    alg,
-    encEntry,
-  } = parseAndValidateCompactJwe(jwe, options);
+  const parsed = parseAndValidateCompactJwe(jwe, options);
 
   let resolvedInput: unknown = key;
   let usedResolver = false;
   if (typeof key === "function") {
-    resolvedInput = key(parsedProt, flattened);
+    resolvedInput = key(parsed.parsedProt, toFlattenedJwe(parsed));
     if (
       typeof resolvedInput === "object" &&
       resolvedInput !== null &&
@@ -236,57 +351,21 @@ export function compactDecryptSync(
     usedResolver = true;
   }
 
-  const algEntry = resolveJweAlgorithm(alg);
+  const algEntry = parsed.selected ?? resolveJweAlgorithm(parsed.alg);
   const prepared = prepareKeySync(
-    alg === "dir" ? encEntry : algEntry,
+    algEntry.family === "dir" ? parsed.encEntry : algEntry,
     resolvedInput,
     "decrypt",
   );
 
-  let cek: KeyObject | Uint8Array;
-  try {
-    cek = decryptKeyManagementSync(
-      alg,
-      encEntry,
-      prepared.runtime,
-      encryptedKey,
-      parsedProt,
-      options?.maxPBES2Count,
-    );
-    const cekBits =
-      (cek instanceof Uint8Array
-        ? cek.byteLength
-        : (cek.symmetricKeySize ?? 0)) << 3;
-    if (flattened.encrypted_key !== undefined && cekBits !== encEntry.cekBits) {
-      cek = randomBytesSync(encEntry.cekBits >> 3);
-    }
-  } catch (error) {
-    if (
-      error instanceof TypeError ||
-      error instanceof JWEInvalid ||
-      error instanceof JOSENotSupported
-    ) {
-      throw error;
-    }
-    cek = randomBytesSync(encEntry.cekBits >> 3);
-  }
-
-  let plaintext = decryptContentSync(encEntry, cek, ciphertext, iv, tag, aad);
-  if (parsedProt.zip === "DEF") {
-    plaintext = decompressPlaintext(plaintext, options?.maxDecompressedLength);
-  }
-
-  if (usedResolver) {
-    return {
-      plaintext,
-      protectedHeader: parsedProt,
-      key: prepared.resolved,
-    };
-  }
-  return {
-    plaintext,
-    protectedHeader: parsedProt,
-  };
+  return decryptParsedSync(
+    parsed,
+    algEntry,
+    prepared.runtime,
+    prepared.resolved,
+    usedResolver,
+    options,
+  );
 }
 
 /**
@@ -325,46 +404,57 @@ export async function compactDecrypt(
     return compactDecryptSync(jwe, key, options);
   }
 
+  const parsed = parseAndValidateCompactJwe(jwe, options);
+
+  let resolvedInput: unknown = key;
+  let usedResolver = false;
+  if (typeof key === "function") {
+    resolvedInput = await key(parsed.parsedProt, toFlattenedJwe(parsed));
+    usedResolver = true;
+  }
+
+  const algEntry = parsed.selected ?? resolveJweAlgorithm(parsed.alg);
+  const prepared = prepareKey(
+    algEntry.family === "dir" ? parsed.encEntry : algEntry,
+    resolvedInput,
+    "decrypt",
+  );
+
+  if (!isCryptoKey(prepared.runtime)) {
+    return decryptParsedSync(
+      parsed,
+      algEntry,
+      prepared.runtime,
+      prepared.resolved,
+      usedResolver,
+      options,
+    );
+  }
+
   const {
-    flattened,
     parsedProt,
     aad,
     ciphertext,
     iv,
     tag,
+    hasEncryptedKey,
     encryptedKey,
-    alg,
     encEntry,
-  } = parseAndValidateCompactJwe(jwe, options);
-
-  let resolvedInput: unknown = key;
-  let usedResolver = false;
-  if (typeof key === "function") {
-    resolvedInput = await key(parsedProt, flattened);
-    usedResolver = true;
-  }
-
-  const algEntry = resolveJweAlgorithm(alg);
-  const prepared = prepareKey(
-    alg === "dir" ? encEntry : algEntry,
-    resolvedInput,
-    "decrypt",
-  );
-
-  let cek: CryptoKey | KeyObject | Uint8Array;
+  } = parsed;
+  let cek: CryptoKey | Uint8Array;
   try {
     cek = await decryptKeyManagementAsync(
-      alg,
+      algEntry,
       encEntry,
       prepared.runtime,
       encryptedKey,
+      hasEncryptedKey,
       parsedProt,
       options?.maxPBES2Count,
     );
     if (
-      flattened.encrypted_key !== undefined &&
-      cek instanceof Uint8Array &&
-      cek.byteLength << 3 !== encEntry.cekBits
+      isCekTransport(algEntry) &&
+      (cek as Uint8Array).byteLength << 3 !== encEntry.cekBits
     ) {
       cek = randomBytesSync(encEntry.cekBits >> 3);
     }
@@ -379,7 +469,7 @@ export async function compactDecrypt(
     cek = randomBytesSync(encEntry.cekBits >> 3);
   }
 
-  let plaintext = await decryptContentAsync(
+  const decrypted = await decryptContentAsync(
     encEntry,
     cek,
     ciphertext,
@@ -387,19 +477,11 @@ export async function compactDecrypt(
     tag,
     aad,
   );
-  if (parsedProt.zip === "DEF") {
-    plaintext = decompressPlaintext(plaintext, options?.maxDecompressedLength);
-  }
-
-  if (usedResolver) {
-    return {
-      plaintext,
-      protectedHeader: parsedProt,
-      key: prepared.resolved,
-    };
-  }
-  return {
-    plaintext,
-    protectedHeader: parsedProt,
-  };
+  return finishDecryptResult(
+    decrypted,
+    parsedProt,
+    prepared.resolved,
+    usedResolver,
+    options,
+  );
 }

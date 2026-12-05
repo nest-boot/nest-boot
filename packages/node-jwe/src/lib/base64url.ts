@@ -1,25 +1,29 @@
 import { JWEInvalid } from "../errors.js";
 
-const encoder = new TextEncoder();
-const decoder = new TextDecoder();
 const strictDecoder = new TextDecoder("utf-8", { fatal: true });
 const invalidBase64Message =
   "The input to be decoded is not correctly encoded.";
+const UNPADDED_BASE64URL_RE = /^[A-Za-z0-9\-_]*$/;
+const PADDED_BASE64URL_RE = /^[A-Za-z0-9\-_]*={0,2}$/;
+const ASCII_WHITESPACE_RE = /[\t\n\f\r ]+/g;
 
 /**
- * Checks whether a value is a plain JSON object (`[object Object]`).
+ * Checks whether a value is a plain JSON object (`Object.prototype` or `null` prototype).
  * @param value - Candidate value to check.
  * @returns `true` if `value` is a plain object.
  */
 export function isPlainObject(
   value: unknown,
 ): value is Record<string, unknown> {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    !Array.isArray(value) &&
-    Object.prototype.toString.call(value) === "[object Object]"
-  );
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    Object.prototype.toString.call(value) !== "[object Object]"
+  ) {
+    return false;
+  }
+  const proto = Object.getPrototypeOf(value) as object | null;
+  return proto === null || Object.getPrototypeOf(proto) === null;
 }
 
 /**
@@ -28,34 +32,33 @@ export function isPlainObject(
  * @returns Unpadded Base64URL string.
  */
 export function encodeBase64url(input: Uint8Array | string): string {
-  const bytes = typeof input === "string" ? encoder.encode(input) : input;
-  return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString(
+  if (typeof input === "string") {
+    return Buffer.from(input, "utf8").toString("base64url");
+  }
+  return Buffer.from(input.buffer, input.byteOffset, input.byteLength).toString(
     "base64url",
   );
 }
 
 /**
- * Strictly decodes a Base64URL string or its UTF-8 byte representation.
+ * Strictly decodes a Base64URL string into a `Uint8Array`.
  * Rejects `+`, `/`, malformed padding, and non-Base64URL characters.
- * @param input - Base64URL string or UTF-8 bytes.
+ * @param input - Base64URL string.
  * @returns Decoded byte array.
  */
-export function decodeBase64url(input: Uint8Array | string): Uint8Array {
-  const raw = input instanceof Uint8Array ? decoder.decode(input) : input;
-  if (typeof raw !== "string" || raw.includes("+") || raw.includes("/")) {
-    throw new TypeError(invalidBase64Message);
-  }
-  const normalized = raw.replaceAll("-", "+").replaceAll("_", "/");
-  try {
-    const binary = atob(normalized);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) {
-      bytes[i] = binary.charCodeAt(i);
+export function decodeBase64url(input: string): Uint8Array {
+  let cleaned = input;
+  if (cleaned.length % 4 === 1 || !UNPADDED_BASE64URL_RE.test(cleaned)) {
+    cleaned = cleaned.replace(ASCII_WHITESPACE_RE, "");
+    if (
+      cleaned.length % 4 === 1 ||
+      !PADDED_BASE64URL_RE.test(cleaned) ||
+      (cleaned.includes("=") && cleaned.length % 4 !== 0)
+    ) {
+      throw new TypeError(invalidBase64Message);
     }
-    return bytes;
-  } catch (cause) {
-    throw new TypeError(invalidBase64Message, { cause });
   }
+  return Buffer.from(cleaned, "base64url");
 }
 
 /**

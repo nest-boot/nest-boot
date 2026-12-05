@@ -20,6 +20,8 @@ TypeScript 类型在编译后完全擦除，`reflect-metadata` 无法保留联�
 
 MikroORM 7 的 `t.date` 和 `t.time` 会读取为字符串。需要保存具体时刻时，使用 `dueAt: Date | null = null` 和 `@Property({ type: t.datetime, nullable: true })`。
 
+`@EncryptedProperty()` 仅允许标注非空类型为字符串兼容类型（如 `string`、字符串字面量联合、模板字面量类型、字符串枚举、`Opt<string>`）的属性，并自动从实体类推导泛型、对齐 `nullable` 且移除受管的 `type`、`columnType`、`columnTypes`、`length` 选项；`@Property` 中显式配置的 `@nest-boot/database-crypt` `EncryptedType`（或 `new EncryptedType(...)`）同样作为合法字符串列类型保留。
+
 ## Examples
 
 ### Incorrect

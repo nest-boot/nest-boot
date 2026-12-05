@@ -27,7 +27,7 @@ import {
 } from "../utils/imports.js";
 
 interface TypeInfo {
-  typeName: string | null;
+  typeName: string;
   isArray: boolean;
   isNullable: boolean;
   isEnum: boolean;
@@ -41,11 +41,106 @@ interface RawPropertyEntry {
   raw: string;
 }
 
+type CallDecorator = TSESTree.Decorator & {
+  expression: TSESTree.CallExpression;
+};
+
+const CORE_MODULE = "@mikro-orm/core";
+const DECORATORS_MODULE = "@mikro-orm/decorators/legacy";
+const CRYPT_MODULE = "@nest-boot/database-crypt";
+const FULL_TEXT_MODULES = [
+  "@mikro-orm/sql",
+  "@mikro-orm/postgresql",
+  "@mikro-orm/pglite",
+] as const;
+const DECORATOR_MODULES = [
+  DECORATORS_MODULE,
+  "@nest-boot/auth",
+  "@nest-boot/database",
+  CRYPT_MODULE,
+  "@nest-boot/database-hash",
+] as const;
+
+const RELATION_DECORATORS = new Set([
+  "OneToOne",
+  "OneToMany",
+  "ManyToOne",
+  "ManyToMany",
+  "TenantManyToOne",
+  "UserManyToOne",
+  "WorkspaceManyToOne",
+  "WorkspaceMemberManyToOne",
+]);
+
+const PROPERTY_LIKE_DECORATORS = new Set([
+  "Property",
+  "PrimaryKey",
+  "HashedProperty",
+]);
+
+const INHERITED_ENTITY_DECORATORS = new Set([
+  ...PROPERTY_LIKE_DECORATORS,
+  "EncryptedProperty",
+  "SearchableProperty",
+  "Enum",
+  ...RELATION_DECORATORS,
+]);
+
+const SEARCHABLE_MANAGED_OPTIONS = new Set([
+  "type",
+  "index",
+  "onCreate",
+  "onUpdate",
+]);
+
+const ENCRYPTED_MANAGED_OPTIONS = new Set([
+  "type",
+  "columnType",
+  "columnTypes",
+  "length",
+]);
+
+const STRING_COLUMN_TYPES = new Set([
+  "t.string",
+  "t.text",
+  "t.uuid",
+  "t.character",
+  "t.date",
+  "t.time",
+  "StringType",
+  "TextType",
+  "UuidType",
+  "CharacterType",
+  "DateType",
+  "TimeType",
+]);
+
+const NUMBER_COLUMN_TYPES = new Set([
+  "t.integer",
+  "t.smallint",
+  "t.tinyint",
+  "t.mediumint",
+  "t.float",
+  "t.double",
+  "IntegerType",
+  "SmallIntType",
+  "TinyIntType",
+  "MediumIntType",
+  "FloatType",
+  "DoubleType",
+]);
+
+const isCallDecorator = (
+  decorator: TSESTree.Decorator,
+): decorator is CallDecorator =>
+  decorator.expression.type === AST_NODE_TYPES.CallExpression;
+
 export default createRule<
   [],
   | "alignPropertyDecoratorWithTsType"
   | "alignEncryptedPropertyOptions"
   | "alignSearchablePropertyOptions"
+  | "encryptedPropertyRequiresStringType"
   | "useEnumDecorator"
   | "useOptTypeForInitializedProperty"
   | "redundantNullableOpt"
@@ -68,6 +163,8 @@ export default createRule<
         "@EncryptedProperty should infer its entity type from the class, align nullable and omit type, columnType, columnTypes and length.",
       alignSearchablePropertyOptions:
         "@SearchableProperty should infer its entity type from the class, align nullable and omit type, index, onCreate and onUpdate.",
+      encryptedPropertyRequiresStringType:
+        "@EncryptedProperty requires a string-compatible property type.",
       useEnumDecorator:
         "Enum types should use @Enum decorator instead of @Property decorator.",
       redundantNullableOpt:
@@ -80,24 +177,10 @@ export default createRule<
     const source = context.sourceCode;
     const filename = context.filename;
     let importLocation: TSESTree.Node = source.ast;
-    const coreModule = "@mikro-orm/core";
-    const decoratorsModule = "@mikro-orm/decorators/legacy";
-    const fullTextModules = [
-      "@mikro-orm/sql",
-      "@mikro-orm/postgresql",
-      "@mikro-orm/pglite",
-    ];
     const coreName = (local: TSESTree.Node) =>
-      getImportedName(source, coreModule, local, filename);
-    const decoratorModules = [
-      decoratorsModule,
-      "@nest-boot/auth",
-      "@nest-boot/database",
-      "@nest-boot/database-crypt",
-      "@nest-boot/database-hash",
-    ];
+      getImportedName(source, CORE_MODULE, local, filename);
     const decoratorName = (local: TSESTree.Node) =>
-      getImportedName(source, decoratorModules, local, filename);
+      getImportedName(source, DECORATOR_MODULES, local, filename);
     const importFixes = (
       fixer: RuleFixer,
       modules: string | readonly string[],
@@ -119,11 +202,17 @@ export default createRule<
       value = true,
     ) => hasNamedImport(source, modules, name, value, importLocation, filename);
     const coreBinding = (name: string) =>
-      getLocalImportBinding(source, coreModule, name, importLocation, filename);
+      getLocalImportBinding(
+        source,
+        CORE_MODULE,
+        name,
+        importLocation,
+        filename,
+      );
     const decoratorBinding = (name: string) =>
       getLocalImportBinding(
         source,
-        decoratorsModule,
+        DECORATORS_MODULE,
         name,
         importLocation,
         filename,
@@ -257,7 +346,7 @@ export default createRule<
       hasModeArg: boolean;
       mode: string | null;
       firstArg?: TSESTree.Node;
-      isFullText: boolean;
+      isCustomStringType: boolean;
     } => {
       if (!typeNode || !typeConfig) {
         return {
@@ -265,7 +354,7 @@ export default createRule<
           isNew: false,
           hasModeArg: false,
           mode: null,
-          isFullText: false,
+          isCustomStringType: false,
         };
       }
 
@@ -276,7 +365,7 @@ export default createRule<
       const mode = hasModeArg ? resolveStringLiteralValue(firstArg) : null;
 
       if (
-        getImportedName(source, fullTextModules, target, filename) ===
+        getImportedName(source, FULL_TEXT_MODULES, target, filename) ===
         "FullTextType"
       ) {
         return {
@@ -285,7 +374,21 @@ export default createRule<
           hasModeArg,
           mode,
           firstArg,
-          isFullText: true,
+          isCustomStringType: true,
+        };
+      }
+
+      if (
+        getImportedName(source, CRYPT_MODULE, target, filename) ===
+        "EncryptedType"
+      ) {
+        return {
+          canonical: "EncryptedType",
+          isNew,
+          hasModeArg,
+          mode,
+          firstArg,
+          isCustomStringType: true,
         };
       }
 
@@ -302,7 +405,7 @@ export default createRule<
             hasModeArg,
             mode,
             firstArg,
-            isFullText: false,
+            isCustomStringType: false,
           };
         }
       }
@@ -315,7 +418,7 @@ export default createRule<
           hasModeArg,
           mode,
           firstArg,
-          isFullText: false,
+          isCustomStringType: false,
         };
       }
 
@@ -326,7 +429,7 @@ export default createRule<
           hasModeArg,
           mode,
           firstArg,
-          isFullText: false,
+          isCustomStringType: false,
         };
       }
 
@@ -341,7 +444,7 @@ export default createRule<
           hasModeArg,
           mode,
           firstArg,
-          isFullText: false,
+          isCustomStringType: false,
         };
       }
 
@@ -351,7 +454,7 @@ export default createRule<
         hasModeArg,
         mode,
         firstArg,
-        isFullText: false,
+        isCustomStringType: false,
       };
     };
 
@@ -409,25 +512,7 @@ export default createRule<
       if (!spec.canonical) {
         return false;
       }
-      if (spec.isFullText) {
-        return true;
-      }
-
-      const stringTypes = new Set([
-        "t.string",
-        "t.text",
-        "t.uuid",
-        "t.character",
-        "t.date",
-        "t.time",
-        "StringType",
-        "TextType",
-        "UuidType",
-        "CharacterType",
-        "DateType",
-        "TimeType",
-      ]);
-      if (stringTypes.has(spec.canonical)) {
+      if (spec.isCustomStringType || STRING_COLUMN_TYPES.has(spec.canonical)) {
         return true;
       }
 
@@ -458,21 +543,7 @@ export default createRule<
         return false;
       }
 
-      const numberTypes = new Set([
-        "t.integer",
-        "t.smallint",
-        "t.tinyint",
-        "t.mediumint",
-        "t.float",
-        "t.double",
-        "IntegerType",
-        "SmallIntType",
-        "TinyIntType",
-        "MediumIntType",
-        "FloatType",
-        "DoubleType",
-      ]);
-      if (numberTypes.has(spec.canonical)) {
+      if (NUMBER_COLUMN_TYPES.has(spec.canonical)) {
         return true;
       }
 
@@ -772,8 +843,17 @@ export default createRule<
       if (parts.length === 0) {
         return null;
       }
+      const matchesScalarFlag = (
+        member: ts.Type,
+        flag: ts.TypeFlags,
+      ): boolean =>
+        isTypeFlagSet(member, flag) ||
+        (isIntersectionType(member) &&
+          intersectionConstituents(member).some((part) =>
+            isTypeFlagSet(part, flag),
+          ));
       const isHomogeneous = (flag: ts.TypeFlags) =>
-        parts.every((member) => isTypeFlagSet(member, flag));
+        parts.every((member) => matchesScalarFlag(member, flag));
       if (isHomogeneous(ts.TypeFlags.StringLike)) {
         return "string";
       }
@@ -787,6 +867,34 @@ export default createRule<
         return "bigint";
       }
       return null;
+    };
+
+    const isEncryptedPropertyStringCompatible = (
+      property: TSESTree.PropertyDefinition,
+    ): boolean => {
+      let typeNode = property.typeAnnotation?.typeAnnotation;
+      if (!typeNode && property.value === null) {
+        return true;
+      }
+      while (
+        typeNode?.type === AST_NODE_TYPES.TSTypeReference &&
+        (coreName(typeNode.typeName) === "Opt" ||
+          coreName(typeNode.typeName) === "Ref") &&
+        typeNode.typeArguments?.params[0]
+      ) {
+        typeNode = typeNode.typeArguments.params[0];
+      }
+      const tsNode = parserServices.esTreeNodeToTSNodeMap.get(
+        typeNode ?? property,
+      );
+      const rawType = ts.isTypeNode(tsNode)
+        ? checker.getTypeFromTypeNode(tsNode)
+        : checker.getTypeAtLocation(tsNode);
+      if (isTypeFlagSet(rawType, ts.TypeFlags.Any)) {
+        return true;
+      }
+      const nonNullableType = checker.getNonNullableType(rawType);
+      return classifyScalarTsType(nonNullableType) === "string";
     };
 
     const classifyArrayElementTsType = (
@@ -970,20 +1078,20 @@ export default createRule<
       );
     };
 
-    const hasOptImport = () => hasImport(coreModule, "Opt", false);
-    const hasEnumImport = () => hasImport(decoratorsModule, "Enum");
+    const hasOptImport = () => hasImport(CORE_MODULE, "Opt", false);
+    const hasEnumImport = () => hasImport(DECORATORS_MODULE, "Enum");
 
     const addOptImport = (fixer: RuleFixer): RuleFix[] =>
-      importFixes(fixer, coreModule, ["Opt"], false);
+      importFixes(fixer, CORE_MODULE, ["Opt"], false);
     const addEnumImport = (fixer: RuleFixer): RuleFix[] =>
-      importFixes(fixer, decoratorsModule, ["Enum"]);
+      importFixes(fixer, DECORATORS_MODULE, ["Enum"]);
     const addPropertyDecoratorImports = (
       fixer: RuleFixer,
       info: TypeInfo,
     ): RuleFix[] => [
-      ...importFixes(fixer, decoratorsModule, ["Property"]),
+      ...importFixes(fixer, DECORATORS_MODULE, ["Property"]),
       ...(info.propertyType?.startsWith("t.")
-        ? importFixes(fixer, coreModule, ["t"])
+        ? importFixes(fixer, CORE_MODULE, ["t"])
         : []),
     ];
 
@@ -1299,12 +1407,13 @@ export default createRule<
         };
       }
 
-      // Inline union, object literal, tuple, or intersection types
+      // Inline union, object literal, tuple, template literal, or intersection types
       if (
         targetTypeNode.type === AST_NODE_TYPES.TSUnionType ||
         targetTypeNode.type === AST_NODE_TYPES.TSTypeLiteral ||
         targetTypeNode.type === AST_NODE_TYPES.TSTupleType ||
-        targetTypeNode.type === AST_NODE_TYPES.TSIntersectionType
+        targetTypeNode.type === AST_NODE_TYPES.TSIntersectionType ||
+        targetTypeNode.type === AST_NODE_TYPES.TSTemplateLiteralType
       ) {
         if (isEnum) {
           return null;
@@ -1411,7 +1520,7 @@ export default createRule<
     };
 
     const resolveAlignedDecoratorText = (
-      propertyDecorator: TSESTree.Decorator,
+      propertyDecorator: CallDecorator,
       info: TypeInfo,
       currentConfig: {
         type: string | null;
@@ -1489,8 +1598,7 @@ export default createRule<
         finalInfo,
         currentConfig.otherProps,
         decoratorName,
-        !["Property", "PrimaryKey"].includes(decoratorName) &&
-          propertyDecorator.expression.type === AST_NODE_TYPES.CallExpression
+        !["Property", "PrimaryKey"].includes(decoratorName)
           ? source.getText(propertyDecorator.expression.callee)
           : undefined,
       );
@@ -1570,8 +1678,14 @@ export default createRule<
                 ? prop.value.callee
                 : prop.value;
             if (
-              getImportedName(source, fullTextModules, reference, filename) ===
-                "FullTextType" ||
+              getImportedName(
+                source,
+                FULL_TEXT_MODULES,
+                reference,
+                filename,
+              ) === "FullTextType" ||
+              getImportedName(source, CRYPT_MODULE, reference, filename) ===
+                "EncryptedType" ||
               coreName(reference) !== null
             ) {
               typeReference = reference;
@@ -1694,37 +1808,198 @@ export default createRule<
       }
     };
 
+    const checkInitializerOptWrapper = (
+      member: TSESTree.PropertyDefinition,
+      typeInfo: TypeInfo,
+    ): void => {
+      const hasInitializer = member.value !== null;
+      const isOptWrapped = isWrappedWithOpt(member);
+      const isInitializedToNull =
+        hasInitializer &&
+        member.value?.type === AST_NODE_TYPES.Literal &&
+        member.value?.value === null;
+
+      if (
+        !hasInitializer ||
+        isInitializedToNull ||
+        isOptWrapped ||
+        typeInfo.isNullable ||
+        member.optional
+      ) {
+        return;
+      }
+
+      const typeAnnotation = member.typeAnnotation?.typeAnnotation;
+      const needsImport = !hasOptImport();
+
+      if (typeAnnotation) {
+        const currentTypeText = source.getText(typeAnnotation);
+        const wrappedType = wrapWithOpt(currentTypeText);
+
+        context.report({
+          node: member,
+          messageId: "useOptTypeForInitializedProperty",
+          fix: (fixer) => [
+            fixer.replaceText(typeAnnotation, wrappedType),
+            ...(needsImport ? addOptImport(fixer) : []),
+          ],
+        });
+      } else if (member.value?.type === AST_NODE_TYPES.Literal) {
+        const valueType = typeof member.value.value;
+        if (
+          valueType === "boolean" ||
+          valueType === "number" ||
+          valueType === "string"
+        ) {
+          const wrappedType = wrapWithOpt(valueType);
+          const propertyName = member.key;
+
+          context.report({
+            node: member,
+            messageId: "useOptTypeForInitializedProperty",
+            fix: (fixer) => [
+              fixer.insertTextAfter(propertyName, `: ${wrappedType}`),
+              ...(needsImport ? addOptImport(fixer) : []),
+            ],
+          });
+        }
+      }
+    };
+
+    const alignManagedPropertyDecorator = (
+      decorator: CallDecorator,
+      managedOptions: ReadonlySet<string>,
+      messageId:
+        "alignEncryptedPropertyOptions" | "alignSearchablePropertyOptions",
+      typeInfo: TypeInfo | null,
+      collapseEmptyObject: boolean,
+    ): void => {
+      const call = decorator.expression;
+      const typeArguments = call.typeArguments;
+      const argument = call.arguments.at(0);
+
+      if (argument?.type !== AST_NODE_TYPES.ObjectExpression) {
+        if (!argument && collapseEmptyObject && typeInfo?.isNullable) {
+          context.report({
+            node: decorator,
+            messageId,
+            fix: (fixer) =>
+              fixer.replaceText(
+                call,
+                `${source.getText(call.callee)}({ nullable: true })`,
+              ),
+          });
+        } else if (typeArguments) {
+          context.report({
+            node: decorator,
+            messageId,
+            fix: (fixer) => fixer.remove(typeArguments),
+          });
+        }
+        return;
+      }
+
+      const optionName = (option: TSESTree.ObjectLiteralElement) =>
+        option.type === AST_NODE_TYPES.Property
+          ? ASTUtils.getPropertyName(option, source.getScope(option))
+          : null;
+      const nullableOption = argument.properties.findLast(
+        (option) => optionName(option) === "nullable",
+      );
+      const nullable =
+        nullableOption?.type === AST_NODE_TYPES.Property &&
+        nullableOption.value.type === AST_NODE_TYPES.Literal &&
+        nullableOption.value.value === true;
+      const nullableAligned =
+        typeInfo === null
+          ? true
+          : typeInfo.isNullable
+            ? nullable
+            : nullableOption === undefined;
+      const hasManaged = argument.properties.some((option) =>
+        managedOptions.has(optionName(option) ?? ""),
+      );
+      const collapseEmpty =
+        collapseEmptyObject && argument.properties.length === 0;
+      const alignOptions = hasManaged || !nullableAligned || collapseEmpty;
+
+      if (!typeArguments && !alignOptions) {
+        return;
+      }
+
+      context.report({
+        node: decorator,
+        messageId,
+        fix: (fixer) => {
+          if (!alignOptions && typeArguments) {
+            return fixer.remove(typeArguments);
+          }
+          const options = argument.properties
+            .filter((option) => {
+              const name = optionName(option);
+              if (managedOptions.has(name ?? "")) {
+                return false;
+              }
+              return typeInfo === null || name !== "nullable";
+            })
+            .map((option) => source.getText(option));
+          if (typeInfo?.isNullable) {
+            options.push("nullable: true");
+          }
+          if (collapseEmptyObject && options.length === 0) {
+            return fixer.replaceText(call, `${source.getText(call.callee)}()`);
+          }
+          const fixes: RuleFix[] = [];
+          if (typeArguments) {
+            fixes.push(fixer.remove(typeArguments));
+          }
+          fixes.push(
+            fixer.replaceText(
+              argument,
+              options.length === 0 ? "{}" : `{ ${options.join(", ")} }`,
+            ),
+          );
+          return fixes;
+        },
+      });
+    };
+
     return {
       ClassDeclaration(node) {
         if (!isEntityClass(node)) {
           return;
         }
         importLocation = node;
-        const runtimeReferences: TSESTree.Node[] = [
-          ...node.decorators,
-          ...node.body.body.flatMap((member) =>
-            "decorators" in member ? member.decorators : [],
-          ),
-        ].flatMap((decorator) =>
-          decorator.expression.type === AST_NODE_TYPES.CallExpression &&
-          decoratorName(decorator.expression.callee) !== null
-            ? [decorator.expression.callee]
-            : [],
-        );
+        const runtimeReferences: TSESTree.Node[] = [];
+        for (const decorator of node.decorators) {
+          if (
+            isCallDecorator(decorator) &&
+            decoratorName(decorator.expression.callee) !== null
+          ) {
+            runtimeReferences.push(decorator.expression.callee);
+          }
+        }
         for (const member of node.body.body) {
-          if (member.type !== AST_NODE_TYPES.PropertyDefinition) {
+          if (!("decorators" in member)) {
             continue;
           }
           for (const decorator of member.decorators) {
-            if (
-              decorator.expression.type !== AST_NODE_TYPES.CallExpression ||
-              decoratorName(decorator.expression.callee) === null
-            ) {
+            if (!isCallDecorator(decorator)) {
               continue;
             }
-            const reference = parsePropertyDecorator(decorator).typeReference;
-            if (reference) {
-              runtimeReferences.push(reference);
+            const name = decoratorName(decorator.expression.callee);
+            if (name === null) {
+              continue;
+            }
+            runtimeReferences.push(decorator.expression.callee);
+            if (
+              member.type === AST_NODE_TYPES.PropertyDefinition &&
+              PROPERTY_LIKE_DECORATORS.has(name)
+            ) {
+              const reference = parsePropertyDecorator(decorator).typeReference;
+              if (reference) {
+                runtimeReferences.push(reference);
+              }
             }
           }
         }
@@ -1743,9 +2018,9 @@ export default createRule<
         // First check if Opt is used but not imported
         checkOptUsageWithoutImport(node);
 
-        node.body.body.forEach((member: TSESTree.ClassElement) => {
+        for (const member of node.body.body) {
           if (member.type !== AST_NODE_TYPES.PropertyDefinition) {
-            return;
+            continue;
           }
 
           const annotation = member.typeAnnotation?.typeAnnotation;
@@ -1793,330 +2068,91 @@ export default createRule<
             }
           }
 
-          const searchableDecorator = member.decorators.find(
-            (
-              decorator,
-            ): decorator is TSESTree.Decorator & {
-              expression: TSESTree.CallExpression;
-            } =>
-              decorator.expression.type === AST_NODE_TYPES.CallExpression &&
-              decoratorName(decorator.expression.callee) ===
-                "SearchableProperty",
-          );
+          let hasRelationDecorator = false;
+          let searchableDecorator: CallDecorator | undefined;
+          let encryptedDecorator: CallDecorator | undefined;
+          let enumDecorator: CallDecorator | undefined;
+          let propertyDecorator: CallDecorator | undefined;
+          let currentDecoratorName: string | null = null;
 
-          const encryptedDecorator = member.decorators.find(
-            (
-              decorator,
-            ): decorator is TSESTree.Decorator & {
-              expression: TSESTree.CallExpression;
-            } =>
-              decorator.expression.type === AST_NODE_TYPES.CallExpression &&
-              decoratorName(decorator.expression.callee) ===
-                "EncryptedProperty",
-          );
-
-          // Check relation decorators (OneToOne, OneToMany, ManyToOne, ManyToMany)
-          const hasRelationDecorator = member.decorators?.some(
-            (decorator: TSESTree.Decorator) => {
-              if (decorator.expression.type === AST_NODE_TYPES.CallExpression) {
-                const name = decoratorName(decorator.expression.callee);
-                return [
-                  "OneToOne",
-                  "OneToMany",
-                  "ManyToOne",
-                  "ManyToMany",
-                  "TenantManyToOne",
-                  "UserManyToOne",
-                  "WorkspaceManyToOne",
-                  "WorkspaceMemberManyToOne",
-                ].includes(name ?? "");
-              }
-              return false;
-            },
-          );
-
-          // If there are relation decorators, skip checking (these properties don't need @Property)
-          if (hasRelationDecorator) {
-            return;
+          for (const decorator of member.decorators) {
+            if (!isCallDecorator(decorator)) {
+              continue;
+            }
+            const name = decoratorName(decorator.expression.callee);
+            if (!name) {
+              continue;
+            }
+            if (RELATION_DECORATORS.has(name)) {
+              hasRelationDecorator = true;
+              break;
+            }
+            if (name === "SearchableProperty") {
+              searchableDecorator ??= decorator;
+            } else if (name === "EncryptedProperty") {
+              encryptedDecorator ??= decorator;
+            } else if (name === "Enum") {
+              enumDecorator ??= decorator;
+            } else if (
+              !propertyDecorator &&
+              PROPERTY_LIKE_DECORATORS.has(name)
+            ) {
+              propertyDecorator = decorator;
+              currentDecoratorName = name;
+            }
           }
 
-          // Property-like decorators (decorators that need type checking)
-          const propertyLikeDecorators = [
-            "Property",
-            "PrimaryKey",
-            "HashedProperty",
-          ];
-
-          // Find property-like decorator
-          const propertyLikeDecorator =
-            searchableDecorator ??
-            encryptedDecorator ??
-            member.decorators.find((decorator: TSESTree.Decorator) => {
-              if (decorator.expression.type === AST_NODE_TYPES.CallExpression) {
-                return propertyLikeDecorators.includes(
-                  decoratorName(decorator.expression.callee) ?? "",
-                );
-              }
-              return false;
-            });
-
-          // Get decorator name
-          const getDecoratorName = (
-            decorator: TSESTree.Decorator,
-          ): string | null => {
-            if (decorator.expression.type === AST_NODE_TYPES.CallExpression) {
-              return decoratorName(decorator.expression.callee);
-            }
-            return null;
-          };
-
-          // Check @Enum decorator
-          const enumDecorator = member.decorators?.find(
-            (decorator: TSESTree.Decorator) => {
-              return (
-                decorator.expression.type === AST_NODE_TYPES.CallExpression &&
-                decoratorName(decorator.expression.callee) === "Enum"
-              );
-            },
-          );
-
-          // Use property-like decorator
-          const propertyDecorator = propertyLikeDecorator;
-          const currentDecoratorName = propertyDecorator
-            ? getDecoratorName(propertyDecorator)
-            : null;
+          if (hasRelationDecorator) {
+            continue;
+          }
 
           const typeInfo = computeTypeInfo(member);
 
-          if (!typeInfo?.typeName) {
-            return;
-          }
-
-          // Check initializer and Opt<T> type match
-          const hasInitializer = member.value !== null;
-          const isOptWrapped = isWrappedWithOpt(member);
-
-          // Check if the initializer is null
-
-          const isInitializedToNull =
-            hasInitializer &&
-            member.value?.type === AST_NODE_TYPES.Literal &&
-            member.value?.value === null;
-
-          // Case 1: Has non-null initializer but not wrapped with Opt<T>
-          if (
-            hasInitializer &&
-            !isInitializedToNull &&
-            !isOptWrapped &&
-            !typeInfo.isNullable &&
-            !member.optional
-          ) {
-            // Has initializer but not wrapped with Opt<T>, needs to report error
-            const typeAnnotation = member.typeAnnotation?.typeAnnotation;
-            const needsImport = !hasOptImport();
-
-            if (typeAnnotation) {
-              const currentTypeText = source.getText(typeAnnotation);
-              const wrappedType = wrapWithOpt(currentTypeText);
-
-              context.report({
-                node: member,
-                messageId: "useOptTypeForInitializedProperty",
-                fix: (fixer) => [
-                  fixer.replaceText(typeAnnotation, wrappedType),
-                  ...(needsImport ? addOptImport(fixer) : []),
-                ],
-              });
-            } else if (member.value) {
-              let inferredType: string | null = null;
-
-              if (member.value.type === AST_NODE_TYPES.Literal) {
-                const valueType = typeof member.value.value;
-                if (valueType === "boolean") {
-                  inferredType = "boolean";
-                } else if (valueType === "number") {
-                  inferredType = "number";
-                } else if (valueType === "string") {
-                  inferredType = "string";
-                }
-              } else if (member.value.type === AST_NODE_TYPES.ArrayExpression) {
-                inferredType = "unknown[]";
-              } else if (member.value.type === AST_NODE_TYPES.NewExpression) {
-                if (member.value.callee.type === AST_NODE_TYPES.Identifier) {
-                  inferredType = member.value.callee.name;
-                }
-              }
-
-              if (inferredType) {
-                const wrappedType = wrapWithOpt(inferredType);
-                const propertyName = member.key;
-
-                context.report({
-                  node: member,
-                  messageId: "useOptTypeForInitializedProperty",
-                  fix: (fixer) => [
-                    fixer.insertTextAfter(propertyName, `: ${wrappedType}`),
-                    ...(needsImport ? addOptImport(fixer) : []),
-                  ],
-                });
-              }
-            }
-          }
-
           if (searchableDecorator) {
-            const call = searchableDecorator.expression;
-            const typeArguments = call.typeArguments;
-            const argument = call.arguments.at(0);
-            if (argument?.type !== AST_NODE_TYPES.ObjectExpression) {
-              if (typeArguments) {
-                context.report({
-                  node: searchableDecorator,
-                  messageId: "alignSearchablePropertyOptions",
-                  fix: (fixer) => fixer.remove(typeArguments),
-                });
-              }
-              return;
+            if (typeInfo) {
+              checkInitializerOptWrapper(member, typeInfo);
             }
-            const optionName = (option: TSESTree.ObjectLiteralElement) =>
-              option.type === AST_NODE_TYPES.Property
-                ? ASTUtils.getPropertyName(option)
-                : null;
-            const managed = new Set(["type", "index", "onCreate", "onUpdate"]);
-            const nullableOption = argument.properties.findLast(
-              (option) => optionName(option) === "nullable",
+            alignManagedPropertyDecorator(
+              searchableDecorator,
+              SEARCHABLE_MANAGED_OPTIONS,
+              "alignSearchablePropertyOptions",
+              typeInfo,
+              false,
             );
-            const nullable =
-              nullableOption?.type === AST_NODE_TYPES.Property &&
-              nullableOption.value.type === AST_NODE_TYPES.Literal &&
-              nullableOption.value.value === true;
-            const hasManaged = argument.properties.some((option) =>
-              managed.has(optionName(option) ?? ""),
-            );
-            const alignOptions = hasManaged || nullable !== typeInfo.isNullable;
-            if (typeArguments || alignOptions) {
-              context.report({
-                node: searchableDecorator,
-                messageId: "alignSearchablePropertyOptions",
-                fix: (fixer) => {
-                  const fixes: RuleFix[] = [];
-                  if (typeArguments) {
-                    fixes.push(fixer.remove(typeArguments));
-                  }
-                  if (!alignOptions) {
-                    return fixes;
-                  }
-                  const options = argument.properties
-                    .filter(
-                      (option) =>
-                        !managed.has(optionName(option) ?? "") &&
-                        optionName(option) !== "nullable",
-                    )
-                    .map((option) => source.getText(option));
-                  if (typeInfo.isNullable) {
-                    options.push("nullable: true");
-                  }
-                  fixes.push(
-                    fixer.replaceText(argument, `{ ${options.join(", ")} }`),
-                  );
-                  return fixes;
-                },
-              });
-            }
-            return;
+            continue;
           }
 
           if (encryptedDecorator) {
-            const call = encryptedDecorator.expression;
-            const typeArguments = call.typeArguments;
-            const argument = call.arguments.at(0);
-            if (!argument) {
-              if (typeArguments || typeInfo.isNullable) {
-                context.report({
-                  node: encryptedDecorator,
-                  messageId: "alignEncryptedPropertyOptions",
-                  fix: (fixer) =>
-                    fixer.replaceText(
-                      call,
-                      `${source.getText(call.callee)}(${typeInfo.isNullable ? "{ nullable: true }" : ""})`,
-                    ),
-                });
-              }
-              return;
-            }
-            if (argument.type !== AST_NODE_TYPES.ObjectExpression) {
-              if (typeArguments) {
-                context.report({
-                  node: encryptedDecorator,
-                  messageId: "alignEncryptedPropertyOptions",
-                  fix: (fixer) => fixer.remove(typeArguments),
-                });
-              }
-              return;
-            }
-            const optionName = (option: TSESTree.ObjectLiteralElement) =>
-              option.type === AST_NODE_TYPES.Property
-                ? ASTUtils.getPropertyName(option)
-                : null;
-            const managed = new Set([
-              "type",
-              "columnType",
-              "columnTypes",
-              "length",
-            ]);
-            const nullableOption = argument.properties.findLast(
-              (option) => optionName(option) === "nullable",
-            );
-            const nullable =
-              nullableOption?.type === AST_NODE_TYPES.Property &&
-              nullableOption.value.type === AST_NODE_TYPES.Literal &&
-              nullableOption.value.value === true;
-            const hasManaged = argument.properties.some((option) =>
-              managed.has(optionName(option) ?? ""),
-            );
-            const alignOptions = hasManaged || nullable !== typeInfo.isNullable;
-            if (typeArguments || alignOptions) {
+            const isStringCompatible =
+              isEncryptedPropertyStringCompatible(member);
+            if (!isStringCompatible) {
               context.report({
-                node: encryptedDecorator,
-                messageId: "alignEncryptedPropertyOptions",
-                fix: (fixer) => {
-                  if (!alignOptions && typeArguments) {
-                    return fixer.remove(typeArguments);
-                  }
-                  const options = argument.properties
-                    .filter(
-                      (option) =>
-                        !managed.has(optionName(option) ?? "") &&
-                        optionName(option) !== "nullable",
-                    )
-                    .map((option) => source.getText(option));
-                  if (typeInfo.isNullable) {
-                    options.push("nullable: true");
-                  }
-                  if (options.length === 0) {
-                    return fixer.replaceText(
-                      call,
-                      `${source.getText(call.callee)}()`,
-                    );
-                  }
-                  const fixes: RuleFix[] = [];
-                  if (typeArguments) {
-                    fixes.push(fixer.remove(typeArguments));
-                  }
-                  fixes.push(
-                    fixer.replaceText(argument, `{ ${options.join(", ")} }`),
-                  );
-                  return fixes;
-                },
+                node: member,
+                messageId: "encryptedPropertyRequiresStringType",
               });
+            } else if (typeInfo) {
+              checkInitializerOptWrapper(member, typeInfo);
             }
-            return;
+            alignManagedPropertyDecorator(
+              encryptedDecorator,
+              ENCRYPTED_MANAGED_OPTIONS,
+              "alignEncryptedPropertyOptions",
+              isStringCompatible ? typeInfo : null,
+              true,
+            );
+            continue;
           }
+
+          if (!typeInfo) {
+            continue;
+          }
+
+          checkInitializerOptWrapper(member, typeInfo);
 
           // If there is an @Enum decorator, check its configuration regardless of whether the type is recognized as enum
           if (enumDecorator) {
             const enumCall = enumDecorator.expression;
             if (
-              enumCall.type === AST_NODE_TYPES.CallExpression &&
               enumCall.arguments.some(
                 (argument) =>
                   argument.type === AST_NODE_TYPES.SpreadElement ||
@@ -2134,7 +2170,7 @@ export default createRule<
                     promoteTypeImportFixes(fixer, source, [enumCall.callee]),
                 });
               }
-              return;
+              continue;
             }
             const enumConfig = parseEnumDecorator(enumDecorator);
             const missingArrayOption =
@@ -2145,12 +2181,7 @@ export default createRule<
             if (
               enumConfig.nullable !== typeInfo.isNullable ||
               missingArrayOption ||
-              (enumDecorator.expression.type ===
-                AST_NODE_TYPES.CallExpression &&
-                isTypeOnlyImportReference(
-                  source,
-                  enumDecorator.expression.callee,
-                ))
+              isTypeOnlyImportReference(source, enumCall.callee)
             ) {
               const expectedEnumText = buildEnumDecorator(
                 typeInfo,
@@ -2167,7 +2198,7 @@ export default createRule<
               });
             }
             // Properties with @Enum decorator do not need @Property decorator
-            return;
+            continue;
           }
 
           // If it's an enum type but doesn't have @Enum decorator
@@ -2183,7 +2214,6 @@ export default createRule<
               const propCall = propertyDecorator.expression;
               const canCarryOptions =
                 currentDecoratorName === "Property" &&
-                propCall.type === AST_NODE_TYPES.CallExpression &&
                 propCall.arguments.length <= 1 &&
                 (propCall.arguments.length === 0 ||
                   (propCall.arguments[0].type ===
@@ -2214,7 +2244,7 @@ export default createRule<
                     }
                   : undefined,
               });
-              return;
+              continue;
             }
 
             context.report({
@@ -2229,7 +2259,7 @@ export default createRule<
                 ];
               },
             });
-            return;
+            continue;
           }
 
           // Non-enum type: if no @Property decorator, add one
@@ -2276,30 +2306,16 @@ export default createRule<
                           : symbol;
                         const name = getSymbolOriginName(
                           target,
-                          decoratorModules,
+                          DECORATOR_MODULES,
                         );
                         return (
-                          name != null &&
-                          [
-                            ...propertyLikeDecorators,
-                            "EncryptedProperty",
-                            "SearchableProperty",
-                            "Enum",
-                            "OneToOne",
-                            "OneToMany",
-                            "ManyToOne",
-                            "ManyToMany",
-                            "TenantManyToOne",
-                            "UserManyToOne",
-                            "WorkspaceManyToOne",
-                            "WorkspaceMemberManyToOne",
-                          ].includes(name)
+                          name !== null && INHERITED_ENTITY_DECORATORS.has(name)
                         );
                       });
                     }),
                 );
               if (inherited) {
-                return;
+                continue;
               }
             }
 
@@ -2311,14 +2327,13 @@ export default createRule<
                 addPropertyDecorator(fixer, member, typeInfo),
               ],
             });
-            return;
+            continue;
           }
 
           // Shared options must be made explicit before their type settings can be aligned.
           const propertyCall = propertyDecorator.expression;
           if (
             currentDecoratorName === "Property" &&
-            propertyCall.type === AST_NODE_TYPES.CallExpression &&
             propertyCall.arguments.some(
               (argument) =>
                 argument.type === AST_NODE_TYPES.SpreadElement ||
@@ -2336,7 +2351,7 @@ export default createRule<
                 fix: (fixer) => fixer.remove(typeArguments),
               });
             }
-            return;
+            continue;
           }
 
           // Check if existing decorator matches the type
@@ -2352,17 +2367,11 @@ export default createRule<
           }
 
           const typeArguments =
-            currentDecoratorName === "Property" &&
-            propertyCall.type === AST_NODE_TYPES.CallExpression
+            currentDecoratorName === "Property"
               ? propertyCall.typeArguments
               : undefined;
           let needReport =
-            (propertyDecorator.expression.type ===
-              AST_NODE_TYPES.CallExpression &&
-              isTypeOnlyImportReference(
-                source,
-                propertyDecorator.expression.callee,
-              )) ||
+            isTypeOnlyImportReference(source, propertyCall.callee) ||
             (currentConfig.typeReference !== undefined &&
               isTypeOnlyImportReference(source, currentConfig.typeReference));
 
@@ -2447,7 +2456,7 @@ export default createRule<
                 fix: (fixer) => fixer.remove(typeArguments),
               });
             }
-            return;
+            continue;
           }
 
           context.report({
@@ -2467,13 +2476,15 @@ export default createRule<
                 fixer.replaceText(propertyDecorator, newDecoratorText),
                 ...(currentDecoratorName !== null &&
                 ["Property", "PrimaryKey"].includes(currentDecoratorName)
-                  ? importFixes(fixer, decoratorsModule, [currentDecoratorName])
+                  ? importFixes(fixer, DECORATORS_MODULE, [
+                      currentDecoratorName,
+                    ])
                   : []),
-                ...(usesTypes ? importFixes(fixer, coreModule, ["t"]) : []),
+                ...(usesTypes ? importFixes(fixer, CORE_MODULE, ["t"]) : []),
               ];
             },
           });
-        });
+        }
       },
     };
   },

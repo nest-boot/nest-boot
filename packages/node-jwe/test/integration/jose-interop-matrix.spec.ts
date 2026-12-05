@@ -148,7 +148,7 @@ describe("node-jwe <-> jose full Compact JWE interoperability", () => {
   ];
 
   it.each(ALGS.flatMap((alg) => ENCS.map((enc) => [alg, enc] as const)))(
-    "interoperates bidirectionally across sync and async for alg=%s, enc=%s",
+    "interoperates bidirectionally with jose for alg=%s, enc=%s",
     async (alg, enc) => {
       const { encryptKey, decryptKey } = keysFor(alg, enc);
       const plaintext = encoder.encode(`payload:${alg}:${enc}`);
@@ -166,13 +166,13 @@ describe("node-jwe <-> jose full Compact JWE interoperability", () => {
       }
       const fromNodeSync = nodeSyncBuilder.encryptSync(encryptKey);
 
-      const joseDecryptedSync = await jose.compactDecrypt(
+      const joseDecrypted = await jose.compactDecrypt(
         fromNodeSync,
         decryptKey,
         decryptOpts,
       );
-      expect(joseDecryptedSync.plaintext).toEqual(plaintext);
-      expect(joseDecryptedSync.protectedHeader).toMatchObject({ alg, enc });
+      expect(joseDecrypted.plaintext).toEqual(plaintext);
+      expect(joseDecrypted.protectedHeader).toMatchObject({ alg, enc });
 
       const selfSync = compactDecryptSync(
         fromNodeSync,
@@ -180,23 +180,7 @@ describe("node-jwe <-> jose full Compact JWE interoperability", () => {
         decryptOpts,
       );
       expect(selfSync.plaintext).toEqual(plaintext);
-      expect(selfSync.protectedHeader).toEqual(
-        joseDecryptedSync.protectedHeader,
-      );
-
-      const nodeAsyncBuilder = new CompactEncrypt(plaintext).setProtectedHeader(
-        { alg, enc },
-      );
-      if (isPbes2) {
-        nodeAsyncBuilder.setKeyManagementParameters({ p2c: 32 });
-      }
-      const fromNodeAsync = await nodeAsyncBuilder.encrypt(encryptKey);
-      const joseDecryptedAsync = await jose.compactDecrypt(
-        fromNodeAsync,
-        decryptKey,
-        decryptOpts,
-      );
-      expect(joseDecryptedAsync.plaintext).toEqual(plaintext);
+      expect(selfSync.protectedHeader).toEqual(joseDecrypted.protectedHeader);
 
       const joseBuilder = new jose.CompactEncrypt(plaintext).setProtectedHeader(
         { alg, enc },
@@ -211,18 +195,24 @@ describe("node-jwe <-> jose full Compact JWE interoperability", () => {
         decryptKey,
         decryptOpts,
       );
-      const nodeFromJoseAsync = await compactDecrypt(
-        fromJose,
-        decryptKey,
-        decryptOpts,
-      );
       expect(nodeFromJoseSync.plaintext).toEqual(plaintext);
-      expect(nodeFromJoseAsync.plaintext).toEqual(plaintext);
       expect(nodeFromJoseSync.protectedHeader).toEqual(
         decodeProtectedHeader(fromJose),
       );
     },
   );
+
+  it("delegates async encrypt() and compactDecrypt() cleanly for extractable keys", async () => {
+    const shortPlaintext = encoder.encode("hi");
+    const token = await new CompactEncrypt(shortPlaintext)
+      .setProtectedHeader({ alg: "A128KW", enc: "A128CBC-HS256" })
+      .encrypt(secret128);
+    const decrypted = await compactDecrypt(token, secret128);
+    expect(decrypted.plaintext).toEqual(shortPlaintext);
+    expect((await jose.compactDecrypt(token, secret128)).plaintext).toEqual(
+      shortPlaintext,
+    );
+  });
 
   it.each([
     ["P-256", p256],
@@ -347,7 +337,7 @@ describe("node-jwe <-> jose full Compact JWE interoperability", () => {
   it("supports KeyObject, JWK (with caching), extractable CryptoKey, and non-extractable CryptoKey across all families", async () => {
     const plaintext = encoder.encode("all-key-representations");
 
-    // 1. Secret KeyObject
+    // 1. Secret KeyObject (GCM + CBC-HMAC)
     const secretKo = createSecretKey(secret256);
     const koToken = new CompactEncrypt(plaintext)
       .setProtectedHeader({ alg: "dir", enc: "A256GCM" })
@@ -355,6 +345,30 @@ describe("node-jwe <-> jose full Compact JWE interoperability", () => {
     const koResolved = compactDecryptSync(koToken, () => secretKo);
     expect(koResolved.plaintext).toEqual(plaintext);
     expect(koResolved.key).toEqual(new Uint8Array(secret256));
+
+    const koCbcToken = new CompactEncrypt(plaintext)
+      .setProtectedHeader({ alg: "dir", enc: "A128CBC-HS256" })
+      .encryptSync(secretKo);
+    expect(compactDecryptSync(koCbcToken, secretKo).plaintext).toEqual(
+      plaintext,
+    );
+
+    const koKwToken = new CompactEncrypt(plaintext)
+      .setProtectedHeader({ alg: "A256KW", enc: "A128GCM" })
+      .encryptSync(secretKo);
+    expect(compactDecryptSync(koKwToken, secretKo).plaintext).toEqual(
+      plaintext,
+    );
+
+    const koPbesToken = new CompactEncrypt(plaintext)
+      .setProtectedHeader({ alg: "PBES2-HS256+A128KW", enc: "A128GCM" })
+      .setKeyManagementParameters({ p2c: 16 })
+      .encryptSync(secretKo);
+    expect(
+      compactDecryptSync(koPbesToken, secretKo, {
+        keyManagementAlgorithms: ["PBES2-HS256+A128KW"],
+      }).plaintext,
+    ).toEqual(plaintext);
 
     // 2. Symmetric oct JWK + Asymmetric RSA/EC/OKP JWKs (testing cache hits across multiple algs)
     const octJwk: JWK = {
@@ -387,24 +401,19 @@ describe("node-jwe <-> jose full Compact JWE interoperability", () => {
     expect(compactDecryptSync(rsaT2, rsaPrivJwk).plaintext).toEqual(plaintext);
     expect(compactDecryptSync(rsaT3, rsaPrivJwk).plaintext).toEqual(plaintext);
 
-    const subtleRsa = await crypto.subtle.generateKey(
-      {
-        name: "RSA-OAEP",
-        modulusLength: 2048,
-        publicExponent: new Uint8Array([1, 0, 1]),
-        hash: "SHA-256",
-      },
+    // Reuse module-scoped RSA keypair converted to WebCrypto CryptoKeys (no redundant RSA Miller-Rabin keygen)
+    const extRsaPub = rsa.publicKey.toCryptoKey(
+      { name: "RSA-OAEP", hash: "SHA-256" },
       true,
-      ["encrypt", "decrypt"],
-    );
-    const subtlePubJwk = (await crypto.subtle.exportKey(
-      "jwk",
-      subtleRsa.publicKey,
-    )) as JWK;
-    const subtlePrivJwk = (await crypto.subtle.exportKey(
-      "jwk",
-      subtleRsa.privateKey,
-    )) as JWK;
+      ["encrypt"],
+    ) as unknown as CryptoKey;
+    const extRsaPriv = rsa.privateKey.toCryptoKey(
+      { name: "RSA-OAEP", hash: "SHA-256" },
+      true,
+      ["decrypt"],
+    ) as unknown as CryptoKey;
+    const subtlePubJwk: JWK = await crypto.subtle.exportKey("jwk", extRsaPub);
+    const subtlePrivJwk: JWK = await crypto.subtle.exportKey("jwk", extRsaPriv);
     expect(subtlePubJwk.key_ops).toEqual(["encrypt"]);
     expect(subtlePrivJwk.key_ops).toEqual(["decrypt"]);
     const subtleRsaToken = await new CompactEncrypt(plaintext)
@@ -441,16 +450,6 @@ describe("node-jwe <-> jose full Compact JWE interoperability", () => {
       true,
       ["encrypt", "decrypt"],
     );
-    const extRsaPair = await crypto.subtle.generateKey(
-      {
-        name: "RSA-OAEP",
-        modulusLength: 2048,
-        publicExponent: new Uint8Array([1, 0, 1]),
-        hash: "SHA-256",
-      },
-      true,
-      ["encrypt", "decrypt"],
-    );
 
     const extGcmJwe = new CompactEncrypt(plaintext)
       .setProtectedHeader({ alg: "dir", enc: "A128GCM" })
@@ -461,10 +460,10 @@ describe("node-jwe <-> jose full Compact JWE interoperability", () => {
 
     const extRsaJwe = new CompactEncrypt(plaintext)
       .setProtectedHeader({ alg: "RSA-OAEP-256", enc: "A128GCM" })
-      .encryptSync(extRsaPair.publicKey);
-    expect(
-      compactDecryptSync(extRsaJwe, extRsaPair.privateKey).plaintext,
-    ).toEqual(plaintext);
+      .encryptSync(extRsaPub);
+    expect(compactDecryptSync(extRsaJwe, extRsaPriv).plaintext).toEqual(
+      plaintext,
+    );
 
     // 4. Non-extractable CryptoKeys across all families in async API (including zip + explicit IV)
     const nonExtGcm = await jose.generateSecret("A128GCM");
@@ -477,7 +476,16 @@ describe("node-jwe <-> jose full Compact JWE interoperability", () => {
       false,
       ["deriveBits"],
     );
-    const nonExtRsa = await jose.generateKeyPair("RSA-OAEP-256");
+    const nonExtRsaPub = rsa.publicKey.toCryptoKey(
+      { name: "RSA-OAEP", hash: "SHA-256" },
+      false,
+      ["encrypt"],
+    ) as unknown as CryptoKey;
+    const nonExtRsaPriv = rsa.privateKey.toCryptoKey(
+      { name: "RSA-OAEP", hash: "SHA-256" },
+      false,
+      ["decrypt"],
+    ) as unknown as CryptoKey;
     const nonExtP384 = await crypto.subtle.generateKey(
       { name: "ECDH", namedCurve: "P-384" },
       false,
@@ -527,26 +535,16 @@ describe("node-jwe <-> jose full Compact JWE interoperability", () => {
       ).plaintext,
     ).toEqual(plaintext);
 
-    // RSA-OAEP-256 (note: publicKey is extractable, privateKey is non-extractable, also test non-extractable publicKey)
-    const nonExtRsaPub = await crypto.subtle.importKey(
-      "jwk",
-      rsa.publicKey.export({ format: "jwk" }),
-      { name: "RSA-OAEP", hash: "SHA-256" },
-      false,
-      ["encrypt"],
-    );
+    // RSA-OAEP-256 (non-extractable publicKey & non-extractable privateKey)
     const rsaNonExt = await new CompactEncrypt(plaintext)
       .setProtectedHeader({ alg: "RSA-OAEP-256", enc: "A128GCM" })
       .encrypt(nonExtRsaPub);
     expect((await compactDecrypt(rsaNonExt, rsa.privateKey)).plaintext).toEqual(
       plaintext,
     );
-    const rsaFromPair = await new CompactEncrypt(plaintext)
-      .setProtectedHeader({ alg: "RSA-OAEP-256", enc: "A128GCM" })
-      .encrypt(nonExtRsa.publicKey);
-    expect(
-      (await compactDecrypt(rsaFromPair, nonExtRsa.privateKey)).plaintext,
-    ).toEqual(plaintext);
+    expect((await compactDecrypt(rsaNonExt, nonExtRsaPriv)).plaintext).toEqual(
+      plaintext,
+    );
 
     // ECDH-ES & ECDH-ES+A128KW with non-extractable recipient & non-extractable epk
     for (const [recipientPair, recipientKo] of [
@@ -577,9 +575,16 @@ describe("node-jwe <-> jose full Compact JWE interoperability", () => {
           apu: encoder.encode("u"),
           apv: encoder.encode("v"),
         })
+        .encrypt(nonExtPubFromPair);
+      expect(
+        (await compactDecrypt(jweAutoEpk, recipientPair.privateKey)).plaintext,
+      ).toEqual(plaintext);
+
+      const jweAutoEpkKo = await new CompactEncrypt(plaintext)
+        .setProtectedHeader({ alg: "ECDH-ES+A128KW", enc: "A128GCM" })
         .encrypt(nonExtPubFromKo);
       expect(
-        (await compactDecrypt(jweAutoEpk, recipientKo.privateKey)).plaintext,
+        (await compactDecrypt(jweAutoEpkKo, recipientKo.privateKey)).plaintext,
       ).toEqual(plaintext);
 
       // KeyObject recipient + non-extractable epk AND KeyObject epk with non-extractable recipient

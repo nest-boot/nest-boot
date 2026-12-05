@@ -11,35 +11,21 @@ import recommended from "./recommended.js";
 describe("@nest-boot/eslint/recommended", () => {
   const createTempDir = () => mkdtempSync(join(tmpdir(), "nest-boot-rec-"));
 
-  it("ignores build output and coverage reports at the project root", async () => {
-    const eslint = new ESLint({
-      overrideConfigFile: true,
-      overrideConfig: recommended,
-    });
-
-    expect(await eslint.isPathIgnored("dist/nested/index.js")).toBe(true);
-    expect(await eslint.isPathIgnored("coverage/lcov-report/index.js")).toBe(
-      true,
-    );
-    expect(await eslint.isPathIgnored("src/coverage/index.ts")).toBe(false);
-  });
-
-  it("inherits @nest-boot/eslint/base and appends JS test-layout and nestBoot.configs.recommended", () => {
-    expect(recommended.slice(0, base.length)).toEqual(base);
-
-    const jsTestLayoutEntry = recommended.find(
-      ({ name }) =>
-        name === "@nest-boot/eslint/recommended/javascript-test-layout",
-    );
-    expect(jsTestLayoutEntry?.files).toEqual(["**/*.{js,jsx,mjs,cjs}"]);
-    expect(jsTestLayoutEntry?.rules).toEqual({
-      "nest-boot/test-layout": "error",
-    });
-
-    const domainEntry = recommended.find(
-      ({ name }) => name === "@nest-boot/eslint/recommended",
-    );
-    expect(domainEntry).toEqual(nestBoot.configs.recommended[0]);
+  it("inherits @nest-boot/eslint/base and appends JS test-layout and nestBoot.configs.recommended in order", () => {
+    expect(recommended).toEqual([
+      ...base,
+      {
+        name: "@nest-boot/eslint/recommended/javascript-test-layout",
+        files: ["**/*.{js,jsx,mjs,cjs}"],
+        plugins: {
+          "nest-boot": nestBoot,
+        },
+        rules: {
+          "nest-boot/test-layout": "error",
+        },
+      },
+      ...nestBoot.configs.recommended,
+    ]);
   });
 
   it("enforces nest-boot/test-layout for JSX tests and misnamed JS test modules in the full recommended preset", async () => {

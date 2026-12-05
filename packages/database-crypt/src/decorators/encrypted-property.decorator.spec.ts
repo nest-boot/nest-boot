@@ -28,13 +28,8 @@ class ChildEntity extends ParentEntity {
   @EncryptedProperty()
   override secret: Opt<string> = "";
 
-  @EncryptedProperty({ context: "stacked:outer" })
-  @EncryptedProperty({ hidden: false, lazy: false })
-  outerScoped!: string;
-
-  @EncryptedProperty()
-  @EncryptedProperty({ context: "stacked:inner" })
-  innerScoped!: string;
+  @EncryptedProperty({ context: "child:visible", hidden: false, lazy: false })
+  visibleSecret!: string;
 }
 
 // Compile-time assertions verifying storage type options are forbidden on EncryptedPropertyOptions
@@ -92,7 +87,7 @@ describe("EncryptedProperty (unit)", () => {
     }
   });
 
-  it("registers EncryptedType with hidden/lazy defaults, subclass isolation, and stacked context merging", () => {
+  it("registers EncryptedType with hidden/lazy defaults, option overrides, and subclass isolation", () => {
     const allMeta = Object.values(MetadataStorage.getMetadata());
     const parentMeta = allMeta.find(
       (meta): meta is EntityMetadata => meta.class === ParentEntity,
@@ -115,15 +110,11 @@ describe("EncryptedProperty (unit)", () => {
     expect(
       (childMeta.properties.secret.type as unknown as EncryptedType).context,
     ).toBeUndefined();
-    expect(childMeta.properties.outerScoped.hidden).toBe(false);
-    expect(childMeta.properties.outerScoped.lazy).toBe(false);
+    expect(childMeta.properties.visibleSecret.hidden).toBe(false);
+    expect(childMeta.properties.visibleSecret.lazy).toBe(false);
     expect(
-      (childMeta.properties.outerScoped.type as unknown as EncryptedType)
+      (childMeta.properties.visibleSecret.type as unknown as EncryptedType)
         .context,
-    ).toBe("stacked:outer");
-    expect(
-      (childMeta.properties.innerScoped.type as unknown as EncryptedType)
-        .context,
-    ).toBe("stacked:inner");
+    ).toBe("child:visible");
   });
 });

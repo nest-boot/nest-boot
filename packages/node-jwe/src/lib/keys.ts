@@ -15,7 +15,7 @@ import { decodeBase64url, isPlainObject } from "./base64url.js";
 
 type AnyKeyDescriptor = JweAlgorithmDescriptor | JweEncryptionDescriptor;
 
-const jwkKeyCache = new WeakMap<object, Record<string, KeyObject>>();
+const jwkKeyCache = new WeakMap<object, KeyObject>();
 
 /**
  * Checks whether a value is a `CryptoKey` instance.
@@ -23,15 +23,12 @@ const jwkKeyCache = new WeakMap<object, Record<string, KeyObject>>();
  * @returns `true` if `value` is a `CryptoKey`.
  */
 export function isCryptoKey(value: unknown): value is CryptoKey {
-  if (
+  return (
     typeof value === "object" &&
     value !== null &&
     (value as { [Symbol.toStringTag]?: string })[Symbol.toStringTag] ===
       "CryptoKey"
-  ) {
-    return true;
-  }
-  return typeof CryptoKey !== "undefined" && value instanceof CryptoKey;
+  );
 }
 
 /**
@@ -50,29 +47,26 @@ export function isNonExtractableCryptoKey(value: unknown): value is CryptoKey {
  */
 function isKeyObject(value: unknown): value is KeyObject {
   return (
-    (typeof value === "object" &&
-      value !== null &&
-      (value as { [Symbol.toStringTag]?: string })[Symbol.toStringTag] ===
-        "KeyObject") ||
-    value instanceof KeyObject
+    typeof value === "object" &&
+    value !== null &&
+    (value as { [Symbol.toStringTag]?: string })[Symbol.toStringTag] ===
+      "KeyObject"
   );
 }
 
 /**
- * Formats a `jose`-compatible `TypeError` message for an invalid key input.
- * @param alg - Algorithm identifier being executed.
+ * Builds a `jose`-compatible `TypeError` for an invalid key input type.
+ * @param entry - Target algorithm or encryption descriptor.
  * @param actual - Actual invalid key value supplied by caller.
- * @param types - Accepted key type labels.
- * @returns Human-readable `TypeError` diagnostic message.
+ * @returns `TypeError` instance describing accepted key types.
  */
-function formatInvalidKey(
-  alg: string,
-  actual: unknown,
-  ...types: [string, string, string, ...string[]]
-): string {
+function invalidKeyType(entry: AnyKeyDescriptor, actual: unknown): TypeError {
+  const types = entry.secret
+    ? ["CryptoKey", "KeyObject", "JSON Web Key", "Uint8Array"]
+    : ["CryptoKey", "KeyObject", "JSON Web Key"];
   const leading = types.slice(0, -1);
   const last = types[types.length - 1];
-  let msg = `Key for the ${alg} algorithm must be one of type ${leading.join(", ")}, or ${last}.`;
+  let msg = `Key for the ${entry.alg} algorithm must be one of type ${leading.join(", ")}, or ${last}.`;
   if (actual == null) {
     msg += ` Received ${String(actual)}`;
   } else if (typeof actual === "function" && actual.name) {
@@ -80,7 +74,7 @@ function formatInvalidKey(
   } else if (typeof actual === "object" && actual.constructor?.name) {
     msg += ` Received an instance of ${actual.constructor.name}`;
   }
-  return msg;
+  return new TypeError(msg);
 }
 
 /**
@@ -101,7 +95,7 @@ function validateKeyObject(entry: AnyKeyDescriptor, ko: KeyObject): void {
         `${entry.alg} requires key modulusLength to be 2048 bits or larger`,
       );
     }
-  } else if (entry.subtle.name === "ECDH") {
+  } else {
     if (ko.asymmetricKeyType === "x25519") {
       return;
     }
@@ -173,15 +167,6 @@ function validateCryptoKeyMetadata(
     );
   }
   if (
-    "hash" in entry.subtle &&
-    entry.subtle.hash &&
-    alg.hash?.name !== entry.subtle.hash
-  ) {
-    throw new TypeError(
-      `CryptoKey does not support this operation, its algorithm.hash must be ${entry.subtle.hash}`,
-    );
-  }
-  if (
     "length" in entry.subtle &&
     entry.subtle.length !== undefined &&
     alg.length !== entry.subtle.length
@@ -190,7 +175,12 @@ function validateCryptoKeyMetadata(
       `CryptoKey does not support this operation, its algorithm.length must be ${entry.subtle.length}`,
     );
   }
-  if (entry.subtle.name === "RSA-OAEP") {
+  if ("family" in entry && entry.family === "RSA-OAEP") {
+    if (alg.hash?.name !== entry.subtle.hash) {
+      throw new TypeError(
+        `CryptoKey does not support this operation, its algorithm.hash must be ${entry.subtle.hash}`,
+      );
+    }
     const modulusLength = (ck.algorithm as RsaKeyAlgorithm).modulusLength;
     if (typeof modulusLength !== "number" || modulusLength < 2048) {
       throw new TypeError(
@@ -216,7 +206,7 @@ function validateCryptoKeyMetadata(
         "CryptoKey does not support this operation, its usages must include deriveBits.",
       );
     }
-  } else if (entry.subtle.name === "AES-GCM") {
+  } else {
     if (!ck.usages.includes(usage)) {
       throw new TypeError(
         `CryptoKey does not support this operation, its usages must include ${usage}.`,
@@ -226,18 +216,20 @@ function validateCryptoKeyMetadata(
 }
 
 /**
- * Validates and prepares a JWE key synchronously into a `Uint8Array` or `KeyObject`.
+ * Shared key validation and preparation routine for both sync and async JWE paths.
  * @param entry - JWE algorithm or content encryption descriptor.
  * @param key - Caller-supplied key or secret.
  * @param usage - Intended cryptographic operation (`"encrypt"` or `"decrypt"`).
+ * @param allowNonExtractable - Whether non-extractable `CryptoKey`s are permitted.
  * @returns Prepared runtime key and value reported as resolved key.
  */
-export function prepareKeySync(
+function prepareKeyInternal(
   entry: AnyKeyDescriptor,
   key: unknown,
   usage: "encrypt" | "decrypt",
+  allowNonExtractable: boolean,
 ): {
-  runtime: KeyObject | Uint8Array;
+  runtime: CryptoKey | KeyObject | Uint8Array;
   resolved: CryptoKey | KeyObject | Uint8Array;
 } {
   const privateExpected = usage === "decrypt";
@@ -266,24 +258,7 @@ export function prepareKeySync(
       normalized.key_ops = ops;
     }
     if (typeof normalized.kty !== "string") {
-      throw new TypeError(
-        entry.secret
-          ? formatInvalidKey(
-              entry.alg,
-              key,
-              "CryptoKey",
-              "KeyObject",
-              "JSON Web Key",
-              "Uint8Array",
-            )
-          : formatInvalidKey(
-              entry.alg,
-              key,
-              "CryptoKey",
-              "KeyObject",
-              "JSON Web Key",
-            ),
-      );
+      throw invalidKeyType(entry, key);
     }
     const validJwk = entry.secret
       ? normalized.kty === "oct" && typeof normalized.k === "string"
@@ -359,9 +334,8 @@ export function prepareKeySync(
       }
       Object.freeze(key);
     }
-    const existingByAlg = jwkKeyCache.get(key);
-    if (existingByAlg?.[entry.alg]) {
-      const cachedKo = existingByAlg[entry.alg];
+    const cachedKo = jwkKeyCache.get(key);
+    if (cachedKo) {
       validateKeyObject(entry, cachedKo);
       return { runtime: cachedKo, resolved: cachedKo };
     }
@@ -374,74 +348,37 @@ export function prepareKeySync(
       ? createPrivateKey({ key: cleanJwk, format: "jwk" })
       : createPublicKey({ key: cleanJwk, format: "jwk" });
     validateKeyObject(entry, imported);
-    if (existingByAlg) {
-      existingByAlg[entry.alg] = imported;
-    } else {
-      jwkKeyCache.set(key, { [entry.alg]: imported });
-    }
+    jwkKeyCache.set(key, imported);
     return { runtime: imported, resolved: imported };
   }
 
   if (!isCryptoKey(key) && !isKeyObject(key)) {
-    throw new TypeError(
-      entry.secret
-        ? formatInvalidKey(
-            entry.alg,
-            key,
-            "CryptoKey",
-            "KeyObject",
-            "JSON Web Key",
-            "Uint8Array",
-          )
-        : formatInvalidKey(
-            entry.alg,
-            key,
-            "CryptoKey",
-            "KeyObject",
-            "JSON Web Key",
-          ),
-    );
+    throw invalidKeyType(entry, key);
   }
 
-  const tagName =
-    (key as { [Symbol.toStringTag]?: string })[Symbol.toStringTag] ??
-    (isCryptoKey(key) ? "CryptoKey" : "KeyObject");
-  if (entry.secret) {
-    if (key.type !== "secret") {
-      throw new TypeError(
-        `${tagName} instances for symmetric algorithms must be of type "secret"`,
-      );
-    }
-  } else {
-    if (key.type === "secret") {
-      throw new TypeError(
-        `${tagName} instances for asymmetric algorithms must not be of type "secret"`,
-      );
-    }
-    const expectedType = privateExpected ? "private" : "public";
-    if (
-      (key.type === "public" || key.type === "private") &&
-      key.type !== expectedType
-    ) {
-      const operation = usage === "encrypt" ? "encryption" : "decryption";
-      throw new TypeError(
-        `${tagName} instances for asymmetric algorithm ${operation} must be of type "${expectedType}"`,
-      );
-    }
+  const expectedType = entry.secret
+    ? "secret"
+    : privateExpected
+      ? "private"
+      : "public";
+  if (key.type !== expectedType) {
+    const tagName = isCryptoKey(key) ? "CryptoKey" : "KeyObject";
+    throw new TypeError(
+      `${tagName} instances must be of type "${expectedType}" for the ${entry.alg} algorithm`,
+    );
   }
 
   if (isCryptoKey(key)) {
     validateCryptoKeyMetadata(entry, key, usage);
     if (!key.extractable) {
+      if (allowNonExtractable) {
+        return { runtime: key, resolved: key };
+      }
       throw new TypeError(
         "Non-extractable CryptoKey is not supported in synchronous JWE operations; pass a KeyObject or use the async API",
       );
     }
-    const ko = KeyObject.from(key);
-    if (ko.type === "secret") {
-      return { runtime: new Uint8Array(ko.export()), resolved: key };
-    }
-    return { runtime: ko, resolved: key };
+    return { runtime: KeyObject.from(key), resolved: key };
   }
 
   if (key.type === "secret") {
@@ -454,6 +391,27 @@ export function prepareKeySync(
   }
   validateKeyObject(entry, key);
   return { runtime: key, resolved: key };
+}
+
+/**
+ * Validates and prepares a JWE key synchronously into a `Uint8Array` or `KeyObject`.
+ * @param entry - JWE algorithm or content encryption descriptor.
+ * @param key - Caller-supplied key or secret.
+ * @param usage - Intended cryptographic operation (`"encrypt"` or `"decrypt"`).
+ * @returns Prepared runtime key and value reported as resolved key.
+ */
+export function prepareKeySync(
+  entry: AnyKeyDescriptor,
+  key: unknown,
+  usage: "encrypt" | "decrypt",
+): {
+  runtime: KeyObject | Uint8Array;
+  resolved: CryptoKey | KeyObject | Uint8Array;
+} {
+  return prepareKeyInternal(entry, key, usage, false) as {
+    runtime: KeyObject | Uint8Array;
+    resolved: CryptoKey | KeyObject | Uint8Array;
+  };
 }
 
 /**
@@ -471,16 +429,5 @@ export function prepareKey(
   runtime: CryptoKey | KeyObject | Uint8Array;
   resolved: CryptoKey | KeyObject | Uint8Array;
 } {
-  try {
-    return prepareKeySync(entry, key, usage);
-  } catch (error) {
-    if (
-      error instanceof TypeError &&
-      error.message.startsWith("Non-extractable CryptoKey is not supported") &&
-      isCryptoKey(key)
-    ) {
-      return { runtime: key, resolved: key };
-    }
-    throw error;
-  }
+  return prepareKeyInternal(entry, key, usage, true);
 }

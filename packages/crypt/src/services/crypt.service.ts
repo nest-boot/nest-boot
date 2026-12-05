@@ -8,7 +8,7 @@ import {
 } from "node-jwe";
 
 import type { CryptOptions } from "../interfaces/crypt-options.interface.js";
-import { deriveKeySync } from "../utils/derive-key-sync.util.js";
+import { deriveKey } from "../utils/derive-key.util.js";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -118,17 +118,17 @@ export class CryptService {
   }
 
   /**
-   * Secret key used for encryption.
+   * UTF-8 encoded secret key material used for HKDF derivation.
    * @internal
    */
-  private readonly secret: string;
+  private readonly secretBytes: Uint8Array;
 
   /**
    * Creates a new CryptService instance.
    * @param secret - The secret key to use for encryption/decryption
    */
   constructor(secret: string) {
-    this.secret = secret;
+    this.secretBytes = encoder.encode(secret);
   }
 
   /**
@@ -137,15 +137,7 @@ export class CryptService {
    * @returns Derived 32-byte secret `KeyObject`
    */
   private deriveSecretKeySync(options?: CryptOptions): KeyObject {
-    const context = options?.context;
-    if (
-      context !== undefined &&
-      (typeof context !== "string" || !context.trim())
-    ) {
-      throw new Error("Crypt context must be a non-empty string.");
-    }
-
-    return createSecretKey(deriveKeySync(this.secret, context));
+    return createSecretKey(deriveKey(this.secretBytes, options?.context));
   }
 
   /**
