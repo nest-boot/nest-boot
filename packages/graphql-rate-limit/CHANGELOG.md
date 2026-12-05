@@ -1,3 +1,53 @@
+## 8.1.0
+
+### Minor Changes
+
+- 5c2a6bf: Connection queries require exactly one of `first` or `last`, with a page size from 1 to 100. Use `after` with `first` or `before` with `last`. This also applies to Auth and job connections.
+  
+  Generated Connections provide a default complexity callback for queries and nested fields. The rate limiter reserves one point per requested edge and charges it per resolved edge, including for cursor-only selections. It also prices normalized filters. Invalid pagination reports `BAD_USER_INPUT` on the executed field.
+  
+  With Nest Boot's `GraphQLModule`, its `Query`, `Mutation`, `ResolveField`, and `Field` decorators use a return type's static `complexity` as a field default, including on Connection subclasses. Explicit field costs take precedence. Set field complexity explicitly for custom Connections that supply their own pagination cost.
+  
+  The `connectionComplexity` export has been removed from `@nest-boot/graphql-rate-limit`. Use the generated `Connection.complexity` or provide a field-level `complexity` callback for custom pagination.
+  
+  Complexity callbacks receive `resolved.result` during settlement. The Nest Boot GraphQL decorators and `defineComplexity` infer the result using the same rule as NestJS's `@Field` default value.
+  
+  The shared ESLint config enables `nest-boot/graphql-no-direct-nestjs-import`. Import public GraphQL APIs from `@nest-boot/graphql` to use the field decorators that register default complexity.
+- 79d781a: Add 10 points by default to the result cost of each root GraphQL mutation field. Set `mutationComplexity` on `@Mutation` to customize that field's base cost, including zero. Explicit complexity and return type defaults price the result, with selected child fields providing the fallback.
+- caadcfd: Install `graphql-query-complexity` v2 as a runtime dependency of the rate limiter. Applications that installed it solely for rate limiting can remove their direct dependency. The rate limiter requires GraphQL.js 16.6 or later within the v16 line.
+- a246b76: Unify Nest Boot modules around non-global singleton core modules, explicit per-module imports, and a new `@nest-boot/config` package:
+  
+  - Add `ConfigurableModuleBuilder` and `ConditionalModule` to `@nest-boot/common` so `XxxModule.forRoot(options)` / `XxxModule.forRootAsync(options)` configures options at most once per application, direct `XxxModule` imports share the same singleton `XxxCoreModule` providers, and `ConditionalModule.registerWhen()` conditionally mounts self-contained modules via Nest DI without deadlocking asynchronous configuration.
+  - Remove `@Global()` across all `@nest-boot/*` modules. Framework modules now import their `@nest-boot/*` dependencies internally, `forFeature` / `forFeatureAsync` methods self-import their host module, and application feature modules explicitly import the modules whose providers they inject.
+  - Add `@nest-boot/config` (`ConfigModule`, `ConfigService`, `registerAs`, and re-exported `@nestjs/config` utilities) with preset `.env` / `.testing.env` loading, variable expansion, caching, `forRoot` / `forRootAsync` overrides, and `forFeature` namespaced configuration factories.
+  - Add `QueueModule.forRoot` / `QueueModule.forRootAsync` (`QueueModuleOptions`) to `@nest-boot/queue` and resolve `REDIS_URL`, `QUEUE_PREFIX`, and `SCHEDULE_QUEUE_PREFIX` through `ConfigService` in `@nest-boot/queue` and `@nest-boot/schedule`.
+  - Unify `DatabaseModule.forRootAsync` top-level `driverHint` option to `driver` (matching `DatabaseModule.forRoot` and `@mikro-orm/nestjs`) and preserve it as the runtime driver fallback.
+  - Move `zod` (`^4.0.0`) from `dependencies` to `peerDependencies` in `@nest-boot/graphql-connection`.
+  - Update `@nest-boot/eslint` library and application structure rules to enforce `@nest-boot/common`'s `ConfigurableModuleBuilder` and allow root dynamic module definitions under `src/app/modules/*.module.ts`.
+
+### Patch Changes
+
+- ea37e1d: Increase the default GraphQL rate-limit bucket capacity to 2,000 points and the restore rate to 100 points per second. Requests whose estimated cost equals the configured maximum can use the available bucket balance.
+- ec31b0c: Return HTTP 429 with the GraphQL error code `TOO_MANY_REQUESTS` when an operation reaches the complexity limit or a client has insufficient points.
+- c5635f8: Exclude `__typename` from GraphQL request complexity, including when `defaultComplexity` is nonzero. This applies to aliases and to selections at any depth in queries and mutations.
+- c60029b: Defer unresolved operations and invalid operation variables to Apollo Server before complexity points are reserved, preserving `BAD_USER_INPUT` and HTTP 400 responses.
+- f47d828: Reorganize internal implementations and type declarations under their library role directories while preserving the package entry points.
+- 6c8703e: Align library implementations with the shared ESLint preset while preserving package exports. Declare MikroORM reference options explicitly on auth entity relations.
+- Updated dependencies [3f52d8a]
+- Updated dependencies [5c2a6bf]
+- Updated dependencies [97fad07]
+- Updated dependencies [53075d1]
+- Updated dependencies [ec31b0c]
+- Updated dependencies [043a007]
+- Updated dependencies [79d781a]
+- Updated dependencies [f47d828]
+- Updated dependencies [6c8703e]
+- Updated dependencies [a246b76]
+- Updated dependencies [169da36]
+  - @nest-boot/graphql@8.1.0
+  - @nest-boot/common@8.1.0
+  - @nest-boot/config@8.1.0
+
 ## 8.0.8 (2026-10-10)
 
 ### 🚀 Features
