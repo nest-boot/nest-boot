@@ -15,13 +15,11 @@ describe("resolveQueueApiOptions", () => {
   });
 
   it("rejects non-object options and invalid decorator arrays", () => {
-    expect(() => resolveQueueApiOptions(false as unknown as never)).toThrow(
-      "Queue API options must be an object",
-    );
-
-    expect(() => resolveQueueApiOptions([] as unknown as never)).toThrow(
-      "Queue API options must be an object",
-    );
+    for (const invalid of [null, false, []]) {
+      expect(() => resolveQueueApiOptions(invalid as unknown as never)).toThrow(
+        "Queue API options must be an object",
+      );
+    }
 
     expect(() =>
       resolveQueueApiOptions({

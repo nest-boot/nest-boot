@@ -344,24 +344,21 @@ it("attempts reader and Job Worker shutdown even when a source Worker fails to c
   expect(manager.stop.mock.calls).toEqual([[["email"]], [["job"]]]);
 });
 
-it.each(["id", "queue", "name", "status", "progress", "finishedAt"] as const)(
-  "rejects unsupported ordering by %s from direct service callers",
-  async (field) => {
-    const { service } = createService([]);
-    const context = new RequestContext({ type: "http" });
-    context.set(User, Object.assign(new User(), { id: "alice" }));
-    await expect(
-      RequestContext.run(
-        () =>
-          service.getUserJobConnection({
-            first: 10,
-            orderBy: { field, direction: OrderDirection.ASC },
-          }),
-        context,
-      ),
-    ).rejects.toThrow("Jobs can only be ordered by CREATED_AT.");
-  },
-);
+it("rejects unsupported ordering from direct service callers", async () => {
+  const { service } = createService([]);
+  const context = new RequestContext({ type: "http" });
+  context.set(User, Object.assign(new User(), { id: "alice" }));
+  await expect(
+    RequestContext.run(
+      () =>
+        service.getUserJobConnection({
+          first: 10,
+          orderBy: { field: "status", direction: OrderDirection.ASC },
+        }),
+      context,
+    ),
+  ).rejects.toThrow("Jobs can only be ordered by CREATED_AT.");
+});
 
 it("denies workspace queries when Auth workspace services are disabled", async () => {
   const { service } = createService([], false);

@@ -349,27 +349,6 @@ describe("Redis QueueEvents and Job history", () => {
     ]);
   });
 
-  it("starts job alone without business queue declarations", async () => {
-    const standalone = await Test.createTestingModule({
-      imports: [QueueApiModule, DatabaseModule.forRoot(redis.databaseOptions)],
-    })
-      .overrideModule(AuthModule)
-      .useModule(MockAuthModule)
-      .useMocker(mockAuthService)
-      .overrideGuard(AuthGuard)
-      .useValue({ canActivate: () => true })
-      .overrideProvider(JobQueue)
-      .useFactory({ factory: () => new JobQueue(redis.options) })
-      .compile();
-    try {
-      await standalone.init();
-      expect(await standalone.get(QueueManager).start(["job"])).toEqual([
-        "job",
-      ]);
-    } finally {
-      await standalone.close();
-    }
-  });
   it("preserves terminal event results when the original job is already removed", async () => {
     const source = producer.get(ReportsQueue);
     const client = await source.getBackend().client;

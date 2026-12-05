@@ -20,7 +20,8 @@ describe("Job history persistence in PostgreSQL", () => {
     await orm.schema.create();
     processor = new JobProcessor(orm.em);
   });
-  beforeEach(async () => {
+  afterEach(async () => {
+    vi.restoreAllMocks();
     await orm.em.fork().nativeDelete(JobEntity, {});
   });
   afterAll(async () => {
@@ -125,30 +126,10 @@ describe("Job history persistence in PostgreSQL", () => {
     expect(row.lastEventSeq).toBe(0n);
     expect(row.name).toBe("newer-ms");
   });
-});
-
-describe("Job retention", () => {
-  let fixture: Awaited<ReturnType<typeof createPostgresFixture>>;
-  let orm: MikroORM;
-  const now = Date.UTC(2026, 9, 23);
-  const cutoff = now - 30 * 24 * 60 * 60 * 1000;
-
-  beforeAll(async () => {
-    fixture = await createPostgresFixture();
-    orm = await MikroORM.init({
-      clientUrl: fixture.connection.connectionString,
-      schema: fixture.connection.schema,
-      entities: [JobEntity],
-    });
-    await orm.schema.create();
-  });
-  afterAll(async () => {
-    await orm?.close();
-    await fixture?.close();
-  });
-  afterEach(() => vi.restoreAllMocks());
 
   it("deletes stale records in every state across batches and falls back to creation time", async () => {
+    const now = Date.UTC(2026, 9, 23);
+    const cutoff = now - 30 * 24 * 60 * 60 * 1000;
     const em = orm.em.fork();
     const statuses = Object.values(JobStatus);
     await em.upsertMany(
@@ -207,7 +188,6 @@ describe("Job retention", () => {
       })),
     );
     vi.spyOn(Date, "now").mockReturnValue(now);
-    const processor = new JobProcessor(orm.em);
     await processor.processCleanup({ data: {} } as Job<JobQueue, "cleanup">);
     expect(
       (await em.find(JobEntity, {}, { fields: ["jobId"] }))

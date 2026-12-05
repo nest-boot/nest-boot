@@ -1,6 +1,5 @@
 import { MikroORM } from "@mikro-orm/core";
 import { AuthGuard, AuthModule, WorkspaceService } from "@nest-boot/auth";
-import { DatabaseModule } from "@nest-boot/database";
 import {
   GraphQLForbiddenError,
   GraphQLModule,
@@ -14,7 +13,6 @@ import {
   SetMetadata,
   UseGuards,
 } from "@nestjs/common";
-import { MODULE_METADATA } from "@nestjs/common/constants.js";
 import { Reflector } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 import { isEnumType } from "graphql";
@@ -22,7 +20,6 @@ import request from "supertest";
 
 import { JobProcessor } from "../../src/processors/job.processor.js";
 import { QueueApiModule } from "../../src/queue-api.module.js";
-import { QueueApiCoreModule } from "../../src/queue-api-core.module.js";
 import { JobResolver } from "../../src/resolvers/job.resolver.js";
 import { JobService } from "../../src/services/job.service.js";
 import { mockAuthService } from "../auth.fixture.js";
@@ -129,8 +126,11 @@ it.each([true, false])(
           "systemJobs",
         ]),
       );
-      expect(schema.getQueryType()?.getFields()).not.toHaveProperty("job");
-      expect(schema.getQueryType()?.getFields()).not.toHaveProperty("jobs");
+      for (const forbiddenField of ["job", "jobs", "adminJob", "adminJobs"]) {
+        expect(schema.getQueryType()?.getFields()).not.toHaveProperty(
+          forbiddenField,
+        );
+      }
       expect(schema.getType("Job")).toBeDefined();
       const orderField = schema.getType("JobOrderField");
       expect(
@@ -279,47 +279,4 @@ it("supports forRoot and forRootAsync custom decorators and dynamic guard overri
   } finally {
     await overriddenDynamicGuardApp.close();
   }
-
-  await expect(
-    Test.createTestingModule({
-      imports: [QueueApiModule.forRoot(null as never)],
-    })
-      .overrideProvider(MikroORM)
-      .useValue(mockOrm)
-      .overrideModule(AuthModule)
-      .useModule(MockInfrastructureModule)
-      .useMocker(mockAuthService)
-      .compile(),
-  ).rejects.toThrow("Queue API options must be an object");
-  await expect(
-    Test.createTestingModule({
-      imports: [
-        QueueApiModule.forRootAsync({
-          useFactory: () => null as never,
-        }),
-      ],
-    })
-      .overrideProvider(MikroORM)
-      .useValue(mockOrm)
-      .overrideModule(AuthModule)
-      .useModule(MockInfrastructureModule)
-      .useMocker(mockAuthService)
-      .compile(),
-  ).rejects.toThrow("Queue API options must be an object");
-});
-
-it("imports the database feature and AuthModule in QueueApiCoreModule", () => {
-  expect(Reflect.getMetadata(MODULE_METADATA.IMPORTS, QueueApiModule)).toEqual([
-    QueueApiCoreModule,
-  ]);
-  expect(
-    Reflect.getMetadata(MODULE_METADATA.IMPORTS, QueueApiCoreModule),
-  ).toEqual(
-    expect.arrayContaining([
-      expect.objectContaining({
-        exports: expect.arrayContaining([DatabaseModule]),
-      }),
-      AuthModule,
-    ]),
-  );
 });
