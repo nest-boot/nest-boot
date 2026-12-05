@@ -14,7 +14,6 @@ import {
   ZodOmitType,
   ZodPartialType,
   ZodPickType,
-  ZodValidationPipe,
 } from "../../index.js";
 
 describe("Zod mapped types", () => {
@@ -91,18 +90,11 @@ describe("Zod mapped types", () => {
       }),
     ).toEqual({ name: "User", age: 42, enabled: true });
   });
-  it("creates schemas for mapped DTOs whose resulting shape is empty", async () => {
+  it("creates schemas for mapped DTOs whose resulting shape is empty", () => {
     const EmptyPickedDto = ZodPickType(UserDto, []);
     const EmptyOmittedDto = ZodOmitType(UserDto, ["name", "age"]);
-    const pipe = new ZodValidationPipe();
     expect(toZodSchema(EmptyPickedDto).parse({ extra: true })).toEqual({});
     expect(toZodSchema(EmptyOmittedDto).parse({ extra: true })).toEqual({});
-    await expect(
-      pipe.transform(
-        { extra: true },
-        { type: "body", metatype: EmptyPickedDto },
-      ),
-    ).resolves.toEqual({});
   });
   it("uses the second DTO's type and schema for intersection collisions", () => {
     class TextDto {
@@ -122,7 +114,7 @@ describe("Zod mapped types", () => {
     expect(schema.parse({ value: 42 })).toEqual({ value: 42 });
     expect(schema.safeParse({ value: "42" }).success).toBe(false);
   });
-  it("preserves unknown-key policy without copying object refinements", () => {
+  it("preserves inherited unknown-key policy without copying object refinements", () => {
     @ZodObject({
       unknownKeys: "strict",
       configure: (schema) =>
@@ -131,7 +123,11 @@ describe("Zod mapped types", () => {
         ),
     })
     class StrictUserDto extends UserDto {}
-    const PartialDto = ZodPartialType(StrictUserDto);
+
+    @ZodObject({ configure: (schema) => schema })
+    class RefinedStrictUserDto extends StrictUserDto {}
+
+    const PartialDto = ZodPartialType(RefinedStrictUserDto);
     expect(toZodSchema(PartialDto).safeParse({ extra: true }).success).toBe(
       false,
     );

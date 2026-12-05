@@ -153,6 +153,9 @@ describe("decorated Zod schemas", () => {
     expect(() => toZodSchema(PlainDto)).toThrow(
       "PlainDto has no ZodField or ZodObject metadata",
     );
+    expect(() => toZodSchema(class {})).toThrow(
+      "Anonymous class has no ZodField or ZodObject metadata",
+    );
   });
   it("uses ZodObject for empty DTOs and object-level configuration", () => {
     @ZodObject({ unknownKeys: "strict" })
