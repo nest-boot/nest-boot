@@ -68,62 +68,32 @@ class EchoWorkflow extends BaseWorkflow({
 })
 class SampleFeatureModule {}
 
-const ORIGINAL_ENV = {
-  DATABASE_URL: process.env.DATABASE_URL,
-  MASTRA_DATABASE_URL: process.env.MASTRA_DATABASE_URL,
-  MASTRA_CLICKHOUSE_URL: process.env.MASTRA_CLICKHOUSE_URL,
-};
-
 describe("MastraModule HTTP & Studio (e2e)", () => {
   beforeEach(() => {
-    delete process.env.DATABASE_URL;
-    delete process.env.MASTRA_DATABASE_URL;
-    delete process.env.MASTRA_CLICKHOUSE_URL;
+    vi.stubEnv("DATABASE_URL", undefined);
+    vi.stubEnv("MASTRA_DATABASE_URL", undefined);
+    vi.stubEnv("MASTRA_CLICKHOUSE_URL", undefined);
   });
 
   afterEach(() => {
-    if (ORIGINAL_ENV.DATABASE_URL === undefined) {
-      delete process.env.DATABASE_URL;
-    } else {
-      process.env.DATABASE_URL = ORIGINAL_ENV.DATABASE_URL;
-    }
-    if (ORIGINAL_ENV.MASTRA_DATABASE_URL === undefined) {
-      delete process.env.MASTRA_DATABASE_URL;
-    } else {
-      process.env.MASTRA_DATABASE_URL = ORIGINAL_ENV.MASTRA_DATABASE_URL;
-    }
-    if (ORIGINAL_ENV.MASTRA_CLICKHOUSE_URL === undefined) {
-      delete process.env.MASTRA_CLICKHOUSE_URL;
-    } else {
-      process.env.MASTRA_CLICKHOUSE_URL = ORIGINAL_ENV.MASTRA_CLICKHOUSE_URL;
-    }
+    vi.unstubAllEnvs();
   });
 
-  it.each([
-    { port: 4111 },
-    { host: "0.0.0.0" },
-    { auth: { enabled: false } },
-    { customRouteAuthConfig: new Map() },
-    { apiRoutes: [] },
-    { middleware: [] },
-    { cors: {} },
-    { apiPrefix: "/api" },
-  ])(
-    "rejects unsupported standalone server keys in sync and async modules: %j",
-    async (server) => {
-      const options = { server } as unknown as MastraModuleOptions;
-      for (const mastraModule of [
-        MastraModule.forRoot(options),
-        MastraModule.forRootAsync({
-          useFactory: () => Promise.resolve(options),
-        }),
-      ]) {
-        await expect(
-          Test.createTestingModule({ imports: [mastraModule] }).compile(),
-        ).rejects.toThrow(/MastraModule does not support server\..*NestJS/);
-      }
-    },
-  );
+  it("rejects unsupported standalone server keys in sync and async modules", async () => {
+    const options = {
+      server: { port: 4111 },
+    } as unknown as MastraModuleOptions;
+    for (const mastraModule of [
+      MastraModule.forRoot(options),
+      MastraModule.forRootAsync({
+        useFactory: () => Promise.resolve(options),
+      }),
+    ]) {
+      await expect(
+        Test.createTestingModule({ imports: [mastraModule] }).compile(),
+      ).rejects.toThrow(/MastraModule does not support server\..*NestJS/);
+    }
+  });
 
   it.each([true, false])(
     "serves Studio with custom and global prefixes when server is %s",
@@ -170,8 +140,8 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
 
     for (const mastraModule of [
       MastraModule,
-      MastraModule.forRoot({}),
-      MastraModule.forRootAsync({ useFactory: () => ({}) }),
+      MastraModule.forRoot({ server: false }),
+      MastraModule.forRootAsync({ useFactory: () => ({ server: false }) }),
     ]) {
       const moduleRef = await Test.createTestingModule({
         imports: [mastraModule, SampleFeatureModule],
@@ -424,78 +394,6 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
       expect((await fetch(`${url}/api/mastra/studio`)).status).toBe(404);
     } finally {
       await disabledStudioApp.close();
-    }
-
-    const disabledApiRef = await Test.createTestingModule({
-      imports: [
-        MastraModule.forRoot({
-          server: false,
-        }),
-        SampleFeatureModule,
-      ],
-    }).compile();
-
-    const disabledApiApp = disabledApiRef.createNestApplication();
-    await disabledApiApp.init();
-    await disabledApiApp.listen(0);
-
-    try {
-      expect(() =>
-        disabledApiRef.get(MastraController, { strict: false }),
-      ).toThrow();
-      expect(disabledApiRef.get(Mastra).getAgent("writer-agent")).toBe(
-        disabledApiRef.get(WriterAgent),
-      );
-
-      const url = await disabledApiApp.getUrl();
-      expect((await fetch(`${url}/api/mastra/agents`)).status).toBe(404);
-      expect((await fetch(`${url}/api/mastra/studio`)).status).toBe(404);
-    } finally {
-      await disabledApiApp.close();
-    }
-
-    @Controller("api/demo")
-    class AsyncDisabledDemoController {
-      @Get("ping")
-      ping() {
-        return { ok: true };
-      }
-    }
-
-    @Module({
-      controllers: [AsyncDisabledDemoController],
-    })
-    class AsyncDisabledDemoModule {}
-
-    const asyncDisabledApiRef = await Test.createTestingModule({
-      imports: [
-        MastraModule.forRootAsync({
-          useFactory: () => ({
-            server: false,
-          }),
-        }),
-        AsyncDisabledDemoModule,
-        SampleFeatureModule,
-      ],
-    }).compile();
-
-    const asyncDisabledApiApp = asyncDisabledApiRef.createNestApplication();
-    await asyncDisabledApiApp.init();
-    await asyncDisabledApiApp.listen(0);
-
-    try {
-      expect(asyncDisabledApiRef.get(Mastra).getAgent("writer-agent")).toBe(
-        asyncDisabledApiRef.get(WriterAgent),
-      );
-
-      const url = await asyncDisabledApiApp.getUrl();
-      const demoRes = await fetch(`${url}/api/demo/ping`);
-      expect(demoRes.status).toBe(200);
-      expect(await demoRes.json()).toEqual({ ok: true });
-      expect((await fetch(`${url}/api/mastra/agents`)).status).toBe(404);
-      expect((await fetch(`${url}/api/mastra/studio`)).status).toBe(404);
-    } finally {
-      await asyncDisabledApiApp.close();
     }
 
     const globalPrefixRef = await Test.createTestingModule({

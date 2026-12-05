@@ -286,7 +286,20 @@ describe("MastraManager", () => {
     expect(Object.keys(rollbackMastra.listAgents() ?? {})).toEqual([]);
     expect(Object.keys(rollbackMastra.listWorkflows() ?? {})).toEqual([]);
 
-    // 6. Non-singleton agent and workflow
+    // 6. Duplicate agent ID and non-singleton agent and workflow
+    expect(() => {
+      new MastraManager(
+        createDiscovery([
+          createWrapper({ instance: validAgent, metatype: HelperAgent }),
+          createWrapper({
+            instance: new HelperAgent(),
+            metatype: HelperAgent,
+          }),
+        ]),
+        new Mastra(),
+      ).onModuleInit();
+    }).toThrow(/Mastra agent "helper-agent" has multiple providers/);
+
     expect(() => {
       new MastraManager(
         createDiscovery([

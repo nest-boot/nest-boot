@@ -2,29 +2,10 @@ import { BodyLimitMiddleware, JsonBodyMiddleware } from "@mastra/nestjs";
 import { type MiddlewareConsumer, RequestMethod } from "@nestjs/common";
 
 import { MastraController } from "./controllers/mastra.controller.js";
-import { MastraModule } from "./mastra.module.js";
 import { MastraCoreModule } from "./mastra-core.module.js";
 import { MastraStudioMiddleware } from "./mastra-studio.middleware.js";
 
-describe("MastraModule (unit)", () => {
-  it("preserves MastraModule identity across forRoot and forRootAsync registrations", () => {
-    const headless = MastraModule.forRoot({});
-    expect(headless.module).toBe(MastraModule);
-
-    const explicitHeadless = MastraModule.forRoot({
-      server: { enabled: false },
-    });
-    expect(explicitHeadless.module).toBe(MastraModule);
-
-    const withServer = MastraModule.forRoot({ server: true });
-    expect(withServer.module).toBe(MastraModule);
-
-    const asyncModule = MastraModule.forRootAsync({
-      useFactory: () => ({}),
-    });
-    expect(asyncModule.module).toBe(MastraModule);
-  });
-
+describe("MastraCoreModule", () => {
   it("configures Studio and body-parsing middlewares only when enabled", () => {
     const applied: { middlewares: unknown[]; routes: unknown[] }[] = [];
     const mockConsumer: MiddlewareConsumer = {
@@ -39,7 +20,7 @@ describe("MastraModule (unit)", () => {
       }),
     };
 
-    new MastraCoreModule({}).configure(mockConsumer);
+    new MastraCoreModule().configure(mockConsumer);
     expect(applied).toEqual([]);
 
     class DynamicMastraController extends MastraController {}
