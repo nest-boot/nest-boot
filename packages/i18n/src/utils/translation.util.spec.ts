@@ -49,22 +49,17 @@ describe("translation", () => {
     );
   });
 
-  it("uses the global instance outside a request context", () => {
+  it("uses the global instance when no request-scoped i18n instance is active and exposes t as an alias", async () => {
+    expect(t).toBe(translation);
     expect(RequestContext.isActive()).toBe(false);
     expect(translation(["missing", "greeting"])).toBe("Hello");
     expect(t("welcome", { name: "Ada" })).toBe("Hello Ada");
-  });
 
-  it("uses the global instance when the active context has no i18n instance", async () => {
     await RequestContext.run(
       () => {
         expect(translation("greeting")).toBe("Hello");
       },
       { type: "test" },
     );
-  });
-
-  it("exports t as an alias", () => {
-    expect(t).toBe(translation);
   });
 });

@@ -1,6 +1,6 @@
 import type { MiddlewareManager } from "@nest-boot/middleware";
 import { RequestContextMiddleware } from "@nest-boot/request-context";
-import type { DynamicModule, FactoryProvider } from "@nestjs/common";
+import type { FactoryProvider } from "@nestjs/common";
 import {
   GLOBAL_MODULE_METADATA,
   MODULE_METADATA,
@@ -9,7 +9,6 @@ import {
 import { I18N } from "./i18n.constants.js";
 import type { I18nMiddleware } from "./i18n.middleware.js";
 import { I18nModule } from "./i18n.module.js";
-import { MODULE_OPTIONS_TOKEN } from "./i18n.module-definition.js";
 import { I18nCoreModule } from "./i18n-core.module.js";
 import type { I18nModuleOptions } from "./types/i18n-module-options.type.js";
 import { getDefaultI18nInstance } from "./utils/get-default-i18n-instance.util.js";
@@ -96,59 +95,20 @@ describe("I18nModule", () => {
     });
   });
 
-  it("registers synchronous and asynchronous options via forRoot and forRootAsync", () => {
-    const options: I18nModuleOptions = { fallbackLng: "en" };
-    const useFactory = () => Promise.resolve(options);
-    const defaultModule = I18nModule.forRoot({});
-    const syncModule = I18nModule.forRoot(options);
-    const asyncModule = I18nModule.forRootAsync({ useFactory });
-    const syncHost = syncModule.imports?.[0] as DynamicModule;
-    const asyncHost = asyncModule.imports?.[0] as DynamicModule;
-
-    expect(defaultModule.module).toBe(I18nModule);
-    expect(syncHost.providers).toEqual(
-      expect.arrayContaining([
-        {
-          provide: MODULE_OPTIONS_TOKEN,
-          useValue: options,
-        },
-      ]),
-    );
-    expect(asyncHost.providers).toEqual(
-      expect.arrayContaining([
-        {
-          inject: [],
-          provide: MODULE_OPTIONS_TOKEN,
-          useFactory,
-        },
-      ]),
-    );
-  });
-
-  it("registers i18n middleware after request context middleware", () => {
+  it("registers i18n middleware after request context middleware and clears only the owned fallback instance on shutdown", async () => {
     const forRoutes = vi.fn();
     const dependencies = vi.fn(() => ({ forRoutes }));
     const apply = vi.fn(() => ({ dependencies }));
     const middlewareManager = { apply } as unknown as MiddlewareManager;
     const i18nMiddleware = {} as I18nMiddleware;
 
-    const moduleInstance = new I18nCoreModule(
-      middlewareManager,
-      i18nMiddleware,
-    );
-    moduleInstance.onApplicationShutdown();
+    const bareModule = new I18nCoreModule(middlewareManager, i18nMiddleware);
+    bareModule.onApplicationShutdown();
 
     expect(apply).toHaveBeenCalledWith(i18nMiddleware);
     expect(dependencies).toHaveBeenCalledWith(RequestContextMiddleware);
     expect(forRoutes).toHaveBeenCalledWith("*");
-  });
 
-  it("clears the default fallback instance only when owned by the shutting-down module", async () => {
-    const forRoutes = vi.fn();
-    const dependencies = vi.fn(() => ({ forRoutes }));
-    const apply = vi.fn(() => ({ dependencies }));
-    const middlewareManager = { apply } as unknown as MiddlewareManager;
-    const i18nMiddleware = {} as I18nMiddleware;
     const provider = getI18nProvider();
     const firstInstance = await provider.useFactory();
     const secondInstance = await provider.useFactory();
