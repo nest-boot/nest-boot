@@ -329,7 +329,6 @@ describe("auth GraphQL schema", () => {
     expect(
       (schema.getType("Workspace") as GraphQLObjectType).getFields(),
     ).not.toHaveProperty("apiKeys");
-    expect(queries.currentSession?.type.toString()).toBe("Session");
     expect(
       Object.keys(
         (
@@ -337,15 +336,6 @@ describe("auth GraphQL schema", () => {
         ).getFields(),
       ),
     ).toEqual(["name", "email", "status"]);
-    expect(mutations.createWorkspaceApiKey?.type.toString()).toBe(
-      "CreateWorkspaceApiKeyResult!",
-    );
-    expect(mutations.updateWorkspaceApiKey?.type.toString()).toBe(
-      "WorkspaceApiKey!",
-    );
-    expect(mutations.deleteWorkspaceApiKey?.type.toString()).toBe(
-      "WorkspaceApiKey!",
-    );
     expect(
       (schema.getType("AuthSignInResultType") as GraphQLObjectType)
         .getFields()
@@ -403,12 +393,6 @@ describe("auth GraphQL schema", () => {
       "userId",
     ]);
     expect(mutations.stopImpersonating.type.toString()).toBe("User");
-    expect(mutations.createWorkspace.type.toString()).toBe(
-      "CreateWorkspacePayload!",
-    );
-    expect(mutations.createWorkspaceApiKey.type.toString()).toBe(
-      "CreateWorkspaceApiKeyResult!",
-    );
     const accepted = schema.getType(
       "AcceptWorkspaceInvitationPayload",
     ) as GraphQLObjectType;

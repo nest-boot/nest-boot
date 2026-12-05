@@ -5,7 +5,7 @@ import {
   Query,
   Resolver,
 } from "@nest-boot/graphql";
-import { Test } from "@nestjs/testing";
+import { Test, type TestingModule } from "@nestjs/testing";
 import {
   getVariableValues,
   type GraphQLEnumType,
@@ -66,6 +66,20 @@ class EnumTestResolver {
 
 describe("auth enum registration", () => {
   const registrations: AuthEnumRegistry[] = [];
+  let schemaModuleRef: TestingModule;
+  let schemaFactory: GraphQLSchemaFactory;
+
+  beforeAll(async () => {
+    schemaModuleRef = await Test.createTestingModule({
+      imports: [GraphQLSchemaBuilderModule],
+    }).compile();
+    schemaFactory = schemaModuleRef.get(GraphQLSchemaFactory);
+  });
+
+  afterAll(async () => {
+    await schemaModuleRef?.close();
+  });
+
   const register = (options: AuthModuleOptions) => {
     const registry = new AuthEnumRegistry({
       ...options,
@@ -79,18 +93,8 @@ describe("auth enum registration", () => {
       registry.onModuleDestroy();
     });
   });
-  const buildSchema = async () => {
-    const moduleRef = await Test.createTestingModule({
-      imports: [GraphQLSchemaBuilderModule],
-    }).compile();
-    try {
-      return await moduleRef
-        .get(GraphQLSchemaFactory)
-        .create([EnumTestResolver]);
-    } finally {
-      await moduleRef.close();
-    }
-  };
+  const buildSchema = async () =>
+    await schemaFactory.create([EnumTestResolver]);
   const enumType = (schema: GraphQLSchema, name: string) =>
     schema.getType(name) as GraphQLEnumType;
   it("exposes member invitation management", async () => {

@@ -9,11 +9,38 @@ import type { betterAuth } from "better-auth";
 
 import { AuthModule } from "../../src/auth.module.js";
 import { AUTH_TOKEN } from "../../src/core/constants/auth.constants.js";
+import { Account } from "../../src/core/entities/account.entity.js";
+import { Session } from "../../src/core/entities/session.entity.js";
+import { User } from "../../src/core/entities/user.entity.js";
+import { Verification } from "../../src/core/entities/verification.entity.js";
 import type { AuthModuleOptions } from "../../src/core/interfaces/auth-module-options.interface.js";
 import { AuthService } from "../../src/core/services/auth.service.js";
 
 describe("Auth global prefix", () => {
+  let sharedOrm: PgliteORM;
+  let sharedOrmProxy: MikroORM;
   let app: INestApplication;
+
+  beforeAll(async () => {
+    sharedOrm = await MikroORM.init({
+      driver: PgliteDriver,
+      dbName: "memory://",
+      driverOptions: { destroy: false },
+      entities: [User, Account, Session, Verification],
+    });
+    await sharedOrm.em.execute("create role authenticated nologin noinherit");
+    await sharedOrm.em.execute("create role anonymous nologin noinherit");
+    await sharedOrm.schema.create();
+    sharedOrmProxy = Object.assign(
+      Object.create(Object.getPrototypeOf(sharedOrm) as object) as MikroORM,
+      sharedOrm,
+      { close: () => Promise.resolve() },
+    );
+  });
+
+  afterAll(async () => {
+    await sharedOrm?.close(true);
+  });
 
   const upstreamURLVariables = [
     "BETTER_AUTH_URL",
@@ -206,11 +233,12 @@ describe("Auth global prefix", () => {
   ])(
     "uses $path for sign-in, cookies, email, and OAuth callbacks",
     async ({ basePath, path }) => {
+      await sharedOrm.em
+        .getConnection()
+        .execute(
+          'truncate table "user", "account", "session", "verification" cascade',
+        );
       const url = await createApp({ basePath }, "api");
-      const orm = app.get<PgliteORM>(MikroORM);
-      await orm.em.execute("create role authenticated nologin noinherit");
-      await orm.em.execute("create role anonymous nologin noinherit");
-      await orm.schema.create();
 
       const signup = await fetch(`${url}${path}/sign-up/email`, {
         method: "POST",
@@ -309,6 +337,7 @@ describe("Auth global prefix", () => {
           driver: PgliteDriver,
           dbName: "memory://",
           entities: [],
+          healthCheck: false,
         }),
         async
           ? AuthModule.forRootAsync({
@@ -317,6 +346,8 @@ describe("Auth global prefix", () => {
           : AuthModule.forRoot(options),
       ],
     })
+      .overrideProvider(MikroORM)
+      .useValue(sharedOrmProxy)
       .overrideProvider(Mailer)
       .useValue({ close: vi.fn(), sendMail: vi.fn() })
       .overrideProvider(HashService)

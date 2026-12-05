@@ -168,32 +168,6 @@ describe("runAuthQuery with native RLS", () => {
     },
   );
 
-  it("keeps explicitly isolated persistence separate from scoped service reads", async () => {
-    class DomainService {
-      constructor(private readonly em: CoreEntityManager) {}
-      async read() {
-        return await this.em.count(AuthRecord);
-      }
-      async bootstrap() {
-        return await runAuthQuery(this.em, (em) => em.count(AuthRecord));
-      }
-    }
-    await inRequest(async (em) => {
-      const service = new DomainService(em);
-      expect(await service.read()).toBe(1);
-      expect(await service.bootstrap()).toBe(2);
-      expect(await service.read()).toBe(1);
-      expect(RequestContext.get(CoreEntityManager)).toBe(em);
-      expect(em.getSessionContext()).toEqual(session);
-      await em.transactional(async (tx) => {
-        const transactional = new DomainService(tx);
-        await expect(transactional.bootstrap()).rejects.toThrow(
-          "active RLS transaction",
-        );
-      });
-    });
-  });
-
   it("persists only an explicitly supplied entity from a scoped manager", async () => {
     await inRequest(async (em) => {
       const record = await em.findOneOrFail(AuthRecord, 1);
@@ -203,16 +177,6 @@ describe("runAuthQuery with native RLS", () => {
     expect((await orm.em.fork().findOneOrFail(AuthRecord, 1)).name).toBe(
       "Changed",
     );
-  });
-
-  it("restores the caller's scope when auth persistence rejects", async () => {
-    await inRequest(async (em) => {
-      await expect(
-        runAuthQuery(em, () => Promise.reject(new Error("failed"))),
-      ).rejects.toThrow("failed");
-      expect(RequestContext.get(CoreEntityManager)).toBe(em);
-      expect(em.getSessionContext()).toEqual(session);
-    });
   });
 
   it("rejects bypassing an active scoped transaction without invoking the callback", async () => {

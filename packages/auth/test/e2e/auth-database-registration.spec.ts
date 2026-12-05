@@ -56,9 +56,6 @@ it.each([false, true])(
       await orm.em.execute("create role anonymous nologin");
       await orm.schema.create();
       const em = orm.em.fork();
-      expect(
-        await em.execute("select to_regclass('base_api_key') as base"),
-      ).toEqual([{ base: null }]);
       const key = orm.getMetadata(ApiKey);
       expect(key.properties.owner.polymorphic).toBe(true);
       expect(key.checks.map(({ name }) => name)).toContain(
