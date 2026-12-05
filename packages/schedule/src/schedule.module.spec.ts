@@ -16,14 +16,17 @@ vi.mock("@nest-boot/queue", async () => {
       }
     },
     Processor: vi.fn(() => vi.fn()),
-    BaseProcessor: class BaseProcessor {},
+    BaseProcessor: class BaseProcessor {
+      constructor(readonly workerOptions: Record<string, unknown> = {}) {}
+    },
     QueueModule,
   };
 });
 
-import { MODULE_OPTIONS_TOKEN } from "../../src/schedule.constants.js";
-import { ScheduleModule } from "../../src/schedule.module.js";
-import { ScheduleQueue } from "../../src/schedule.queue.js";
+import { ScheduleProcessor } from "./processors/schedule.processor.js";
+import { MODULE_OPTIONS_TOKEN } from "./schedule.constants.js";
+import { ScheduleModule } from "./schedule.module.js";
+import { ScheduleQueue } from "./schedule.queue.js";
 
 describe("ScheduleModule", () => {
   beforeEach(() => {
@@ -34,11 +37,12 @@ describe("ScheduleModule", () => {
     vi.unstubAllEnvs();
   });
 
-  it.each(["default", "sync", "async"])(
-    "injects %s configuration into the schedule queue",
+  it.each(["default", "sync", "async"] as const)(
+    "injects %s configuration into ScheduleQueue and ScheduleProcessor without mutating options",
     async (mode) => {
       const options = {
-        connection: { schema: "schedule_test" },
+        connection: { host: "schedule.redis" },
+        prefix: "billing-schedule",
         concurrency: 3,
       };
       const module = await Test.createTestingModule({
@@ -54,36 +58,24 @@ describe("ScheduleModule", () => {
       }).compile();
       try {
         expect(module.get(ScheduleQueue)).toBeInstanceOf(ScheduleQueue);
+        expect(module.get(ScheduleProcessor).workerOptions.concurrency).toBe(
+          mode === "default" ? 1 : 3,
+        );
         expect(module.get(MODULE_OPTIONS_TOKEN)).toEqual(
           mode === "default" ? {} : options,
         );
         expect(createQueue).toHaveBeenCalledExactlyOnceWith(
-          mode === "default" ? {} : { connection: options.connection },
+          mode === "default"
+            ? {}
+            : {
+                connection: options.connection,
+                prefix: "billing-schedule",
+              },
         );
-      } finally {
-        await module.close();
-      }
-    },
-  );
-
-  it.each(["sync", "async"])(
-    "namespaces the schedule queue with %s options",
-    async (mode) => {
-      const options = { prefix: "billing-schedule", concurrency: 2 };
-      const module = await Test.createTestingModule({
-        imports: [
-          mode === "sync"
-            ? ScheduleModule.forRoot(options)
-            : ScheduleModule.forRootAsync({ useFactory: () => options }),
-        ],
-      }).compile();
-      try {
-        expect(createQueue).toHaveBeenCalledExactlyOnceWith({
-          prefix: "billing-schedule",
-        });
         expect(options).toEqual({
+          connection: { host: "schedule.redis" },
           prefix: "billing-schedule",
-          concurrency: 2,
+          concurrency: 3,
         });
       } finally {
         await module.close();
