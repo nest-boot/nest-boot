@@ -50,6 +50,38 @@ interface WebhookOptions {
   decorators?: ClassDecorator[];
 }
 
+/**
+ * Sends a GET request with an explicit HTTP `Host` header (forbidden in `fetch`).
+ * @param baseUrl - Listening base URL (`http://127.0.0.1:<port>`).
+ * @param path - Request path starting with `/`.
+ * @param host - Custom `Host` header value.
+ * @returns Status code and raw response body.
+ */
+async function getWithHost(
+  baseUrl: string,
+  path: string,
+  host: string,
+): Promise<{ status: number; body: string }> {
+  return await new Promise((resolve, reject) => {
+    const req = httpRequest(
+      `${baseUrl}${path}`,
+      { headers: { host } },
+      (res) => {
+        let body = "";
+        res.setEncoding("utf8");
+        res.on("data", (chunk: string) => {
+          body += chunk;
+        });
+        res.on("end", () => {
+          resolve({ status: res.statusCode ?? 0, body });
+        });
+      },
+    );
+    req.on("error", reject);
+    req.end();
+  });
+}
+
 @Injectable()
 class TenantHeaderGuard implements CanActivate {
   constructor(@Inject(TENANT_NAME) private readonly tenant: string) {}
@@ -98,6 +130,14 @@ class UndecoratedController {
   @Get("bare")
   bare(): { bare: boolean } {
     return { bare: true };
+  }
+}
+
+@Controller({ scope: Scope.REQUEST, durable: true })
+class DurableRequestController {
+  @Get("ping")
+  ping(): { durable: boolean } {
+    return { durable: true };
   }
 }
 
@@ -150,7 +190,7 @@ describe("dynamic controller helpers", () => {
     app = undefined;
   });
 
-  it("isolates multiple registrations, preserves base host metadata, and supports undecorated base classes", async () => {
+  it("isolates multiple registrations, preserves base host/scope metadata, and supports undecorated base classes", async () => {
     const { controller: rootController, provider: rootProvider } =
       createDynamicController(WebhookController, {
         useFactory: () => ({ decorators: [Public()] }),
@@ -181,6 +221,27 @@ describe("dynamic controller helpers", () => {
         useFactory: () => ({ decorators: [Public()] }),
       });
 
+    const { controller: routedController, provider: routedProvider } =
+      createDynamicController(WebhookController, {
+        useFactory: () => ({
+          decorators: [Public(), Controller("/routed-via-decorator")],
+        }),
+      });
+
+    const { controller: matchingDurable, provider: matchingDurableProvider } =
+      createDynamicController(DurableRequestController, {
+        useFactory: () => ({
+          decorators: [
+            Public(),
+            Controller({
+              path: "/durable-preserved",
+              scope: Scope.REQUEST,
+              durable: true,
+            }),
+          ],
+        }),
+      });
+
     @Module({
       controllers: [
         rootController,
@@ -188,6 +249,8 @@ describe("dynamic controller helpers", () => {
         inheritedHostController,
         disabledController,
         bareController,
+        routedController,
+        matchingDurable,
       ],
       providers: [
         { provide: TENANT_NAME, useValue: "root" },
@@ -196,6 +259,8 @@ describe("dynamic controller helpers", () => {
         inheritedHostProvider,
         disabledProvider,
         bareProvider,
+        routedProvider,
+        matchingDurableProvider,
       ],
     })
     class RootWebhookModule {}
@@ -241,58 +306,32 @@ describe("dynamic controller helpers", () => {
     );
     expect(app.get(disabledProvider.provide)).toBeUndefined();
 
-    // Host restriction from HostRestrictedController must still be enforced.
+    const routedRes = await fetch(`${url}/routed-via-decorator/ping`);
+    expect(routedRes.status).toBe(200);
+    expect(await routedRes.json()).toEqual({ tenant: "root" });
+
+    const durableRes = await fetch(`${url}/durable-preserved/ping`);
+    expect(durableRes.status).toBe(200);
+    expect(await durableRes.json()).toEqual({ durable: true });
+
     expect((await fetch(`${url}/custom-host/ping`)).status).toBe(404);
-    const matchingHostRes = await new Promise<{ status: number; body: string }>(
-      (resolve, reject) => {
-        const req = httpRequest(
-          `${url}/custom-host/ping`,
-          { headers: { host: "hooks.example.test" } },
-          (res) => {
-            let body = "";
-            res.setEncoding("utf8");
-            res.on("data", (chunk: string) => {
-              body += chunk;
-            });
-            res.on("end", () => {
-              resolve({ status: res.statusCode ?? 0, body });
-            });
-          },
-        );
-        req.on("error", reject);
-        req.end();
-      },
+    const matchingHostRes = await getWithHost(
+      url,
+      "/custom-host/ping",
+      "hooks.example.test",
     );
     expect(matchingHostRes.status).toBe(200);
     expect(JSON.parse(matchingHostRes.body)).toEqual({ hostRestricted: true });
 
-    const inheritedHostRes = await new Promise<{
-      status: number;
-      body: string;
-    }>((resolve, reject) => {
-      const req = httpRequest(
-        `${url}/default-host/ping`,
-        { headers: { host: "hooks.example.test" } },
-        (res) => {
-          let body = "";
-          res.setEncoding("utf8");
-          res.on("data", (chunk: string) => {
-            body += chunk;
-          });
-          res.on("end", () => {
-            resolve({ status: res.statusCode ?? 0, body });
-          });
-        },
-      );
-      req.on("error", reject);
-      req.end();
-    });
+    const inheritedHostRes = await getWithHost(
+      url,
+      "/default-host/ping",
+      "hooks.example.test",
+    );
     expect(inheritedHostRes.status).toBe(200);
     expect(JSON.parse(inheritedHostRes.body)).toEqual({ hostRestricted: true });
 
-    // Disabled dynamic controllers are not mounted (404 instead of 403 from PublicGuard).
     expect((await fetch(`${url}/webhooks/disabled/ping`)).status).toBe(404);
-
     expect((await fetch(`${url}/webhooks/alpha/ping`)).status).toBe(403);
     const alphaRes = await fetch(`${url}/webhooks/alpha/ping`, {
       headers: { "x-tenant": "alpha" },
@@ -415,7 +454,6 @@ describe("dynamic controller helpers", () => {
 
     let app2: INestApplication | undefined;
     try {
-      // App 2 compiles the same sharedDynamicModule without APP1_ONLY_DEP in headless mode while App 1 is live.
       const app2Module = await Test.createTestingModule({
         imports: [App2HeadlessConfigModule, sharedDynamicModule],
       }).compile();
@@ -428,37 +466,17 @@ describe("dynamic controller helpers", () => {
 
       expect((await fetch(`${app2Url}/webhooks/shared/ping`)).status).toBe(404);
 
-      // Caller-attached guard, dynamic guard, and dynamic class metadata all remain enforced on App 1.
-      expect(
-        (
-          await fetch(`${app1Url}/webhooks/shared/ping`, {
-            headers: {
-              "x-role": "admin",
-              "x-app1-secret": "top-secret",
-            },
-          })
-        ).status,
-      ).toBe(403);
-      expect(
-        (
-          await fetch(`${app1Url}/webhooks/shared/ping`, {
-            headers: {
-              "x-caller-guard": "ok",
-              "x-app1-secret": "top-secret",
-            },
-          })
-        ).status,
-      ).toBe(403);
-      expect(
-        (
-          await fetch(`${app1Url}/webhooks/shared/ping`, {
-            headers: {
-              "x-caller-guard": "ok",
-              "x-role": "admin",
-            },
-          })
-        ).status,
-      ).toBe(403);
+      const headerSets: Record<string, string>[] = [
+        { "x-role": "admin", "x-app1-secret": "top-secret" },
+        { "x-caller-guard": "ok", "x-app1-secret": "top-secret" },
+        { "x-caller-guard": "ok", "x-role": "admin" },
+      ];
+      for (const headers of headerSets) {
+        expect(
+          (await fetch(`${app1Url}/webhooks/shared/ping`, { headers })).status,
+        ).toBe(403);
+      }
+
       const okRes = await fetch(`${app1Url}/webhooks/shared/ping`, {
         headers: {
           "x-caller-guard": "ok",
@@ -580,10 +598,7 @@ describe("dynamic controller helpers", () => {
     await app.listen(0, "127.0.0.1");
     const url = await app.getUrl();
 
-    // Request-scoped APP_GUARD must run (403 without x-request-scoped header).
     expect((await fetch(`${url}/routed/mw-bound/bare`)).status).toBe(403);
-
-    // SharedEnhancerGuard must remain active even though skippedController also referenced it.
     expect(
       (
         await fetch(`${url}/routed/mw-bound/bare`, {
@@ -677,7 +692,6 @@ describe("dynamic controller helpers", () => {
           provide: EARLY_LOOKUP,
           inject: [ModuleRef],
           useFactory: (ref: ModuleRef) => {
-            // Trigger early ModuleRef.instanceLinksHost caching before async dynamic controller resolves.
             expect(
               ref.get(CatchAllController, { strict: false }),
             ).toBeDefined();
@@ -701,7 +715,6 @@ describe("dynamic controller helpers", () => {
 
     expect(app.get(SerializedGraph).toJSON().status).toBe("complete");
 
-    // Specific dynamic controller declared before CatchAllController keeps route precedence.
     const specificRes = await fetch(`${url}/ordered/bare`);
     expect(specificRes.status).toBe(200);
     expect(await specificRes.json()).toEqual({ bare: true });
@@ -710,18 +723,14 @@ describe("dynamic controller helpers", () => {
     expect(fallbackRes.status).toBe(200);
     expect(await fallbackRes.json()).toEqual({ source: "catch-all" });
 
-    // DiscoveryService reflects both caller-attached and runtime decorators and excludes disabled controllers.
     const discovery = app.get(DiscoveryService);
-    const taggedControllers = discovery.getControllers({
-      metadataKey: DynamicProbeTag.KEY,
-    });
-    expect(taggedControllers).toHaveLength(1);
+    expect(
+      discovery.getControllers({ metadataKey: DynamicProbeTag.KEY }),
+    ).toHaveLength(1);
     expect(
       discovery.getControllers({ metadataKey: CallerProbeTag.KEY }),
     ).toHaveLength(1);
 
-    // Cached ModuleRef resolves the mounted runtime controller class post-bootstrap,
-    // and process-wide metaHostLinks does not retain the runtime controller class.
     const earlyRef = app.get<ModuleRef>(EARLY_LOOKUP);
     const runtimeType = app.get<Type<UndecoratedController>>(
       specificProvider.provide,
@@ -732,132 +741,7 @@ describe("dynamic controller helpers", () => {
     );
   });
 
-  it("supports routing @Controller() decorators with unchanged scope, rejects scope/durability changes, and rejects split module registration", async () => {
-    const { controller: routedController, provider: routedProvider } =
-      createDynamicController(WebhookController, {
-        useFactory: () => ({
-          decorators: [Public(), Controller("/routed-via-decorator")],
-        }),
-      });
-
-    @Controller({ scope: Scope.REQUEST, durable: true })
-    class DurableRequestController {
-      @Get("ping")
-      ping(): { durable: boolean } {
-        return { durable: true };
-      }
-    }
-
-    const { controller: matchingDurable, provider: matchingDurableProvider } =
-      createDynamicController(DurableRequestController, {
-        useFactory: () => ({
-          decorators: [
-            Public(),
-            Controller({
-              path: "/durable-preserved",
-              scope: Scope.REQUEST,
-              durable: true,
-            }),
-          ],
-        }),
-      });
-
-    @Module({
-      controllers: [routedController, matchingDurable],
-      providers: [
-        { provide: TENANT_NAME, useValue: "decorator-routed" },
-        routedProvider,
-        matchingDurableProvider,
-      ],
-    })
-    class ValidControllerDecoratorModule {}
-
-    const validRef = await Test.createTestingModule({
-      imports: [ValidControllerDecoratorModule],
-      providers: [{ provide: APP_GUARD, useClass: PublicGuard }],
-    }).compile();
-    app = validRef.createNestApplication();
-    app.useLogger(false);
-    await app.listen(0, "127.0.0.1");
-    const baseUrl = await app.getUrl();
-
-    const routedRes = await fetch(`${baseUrl}/routed-via-decorator/ping`);
-    expect(routedRes.status).toBe(200);
-    expect(await routedRes.json()).toEqual({ tenant: "decorator-routed" });
-
-    const durableRes = await fetch(`${baseUrl}/durable-preserved/ping`);
-    expect(durableRes.status).toBe(200);
-    expect(await durableRes.json()).toEqual({ durable: true });
-
-    const { controller: splitController, provider: splitProvider } =
-      createDynamicController(WebhookController, {
-        useFactory: () => ({ path: "/split" }),
-      });
-
-    @Module({
-      providers: [splitProvider],
-    })
-    class SplitConfigModule {}
-
-    @Module({
-      imports: [SplitConfigModule],
-      controllers: [splitController],
-      providers: [{ provide: TENANT_NAME, useValue: "split-owner" }],
-    })
-    class SplitControllerModule {}
-
-    await expect(
-      Test.createTestingModule({
-        imports: [SplitControllerModule],
-      }).compile(),
-    ).rejects.toThrow(
-      'Dynamic controller "WebhookController" and its provider must be registered on the same module',
-    );
-
-    const { controller: scopeMutated, provider: scopeMutatedProvider } =
-      createDynamicController(UndecoratedController, {
-        useFactory: () => ({
-          decorators: [Injectable({ scope: Scope.TRANSIENT })],
-        }),
-      });
-
-    @Module({
-      controllers: [scopeMutated],
-      providers: [scopeMutatedProvider],
-    })
-    class InvalidScopeModule {}
-
-    await expect(
-      Test.createTestingModule({
-        imports: [InvalidScopeModule],
-      }).compile(),
-    ).rejects.toThrow(
-      "Dynamic controller decorators cannot change controller scope or durability",
-    );
-
-    const { controller: scopeReset, provider: scopeResetProvider } =
-      createDynamicController(DurableRequestController, {
-        useFactory: () => ({
-          decorators: [Controller({ scope: Scope.DEFAULT })],
-        }),
-      });
-
-    @Module({
-      controllers: [scopeReset],
-      providers: [scopeResetProvider],
-    })
-    class ScopeResetModule {}
-
-    await expect(
-      Test.createTestingModule({
-        imports: [ScopeResetModule],
-      }).compile(),
-    ).rejects.toThrow(
-      "Dynamic controller decorators cannot change controller scope or durability",
-    );
-  });
-
-  it("supports Nest preview mode initialization while failing closed when the factory does not run in normal mode", async () => {
+  it("supports Nest preview mode and fails closed on invalid registrations, scope mutations, class replacements, or uninitialized factories", async () => {
     const { controller: previewController, provider: previewProvider } =
       createDynamicController(WebhookController, {
         useFactory: () => ({
@@ -899,34 +783,104 @@ describe("dynamic controller helpers", () => {
     @Injectable({ scope: Scope.REQUEST })
     class RequestScopedConfig {}
 
-    const { controller, provider } = createDynamicController(
-      WebhookController,
-      {
-        inject: [RequestScopedConfig],
-        useFactory: () => ({
-          path: "/guarded-path",
-          decorators: [],
-        }),
-      },
-    );
-
+    const { controller: splitController, provider: splitProvider } =
+      createDynamicController(WebhookController, {
+        useFactory: () => ({ path: "/split" }),
+      });
+    @Module({ providers: [splitProvider] })
+    class SplitConfigModule {}
     @Module({
-      controllers: [controller],
-      providers: [
-        RequestScopedConfig,
-        { provide: TENANT_NAME, useValue: "scoped" },
-        provider,
-      ],
+      imports: [SplitConfigModule],
+      controllers: [splitController],
+      providers: [{ provide: TENANT_NAME, useValue: "split-owner" }],
     })
-    class MisconfiguredScopedModule {}
+    class SplitControllerModule {}
 
-    await expect(
-      Test.createTestingModule({
-        imports: [MisconfiguredScopedModule],
-      }).compile(),
-    ).rejects.toThrow(
-      'Dynamic controller "WebhookController" was not initialized',
-    );
+    const replacingDecorator = ((target: new () => object) =>
+      class extends target {}) as unknown as ClassDecorator;
+
+    const invalidCases: { build: () => Type; expected: string }[] = [
+      {
+        build: () => SplitControllerModule,
+        expected:
+          'Dynamic controller "WebhookController" and its provider must be registered on the same module',
+      },
+      {
+        build: () => {
+          const { controller, provider } = createDynamicController(
+            UndecoratedController,
+            {
+              useFactory: () => ({
+                decorators: [Injectable({ scope: Scope.TRANSIENT })],
+              }),
+            },
+          );
+          @Module({ controllers: [controller], providers: [provider] })
+          class InvalidScopeModule {}
+          return InvalidScopeModule;
+        },
+        expected:
+          "Dynamic controller decorators cannot change controller scope or durability",
+      },
+      {
+        build: () => {
+          const { controller, provider } = createDynamicController(
+            DurableRequestController,
+            {
+              useFactory: () => ({
+                decorators: [Controller({ scope: Scope.DEFAULT })],
+              }),
+            },
+          );
+          @Module({ controllers: [controller], providers: [provider] })
+          class ScopeResetModule {}
+          return ScopeResetModule;
+        },
+        expected:
+          "Dynamic controller decorators cannot change controller scope or durability",
+      },
+      {
+        build: () => {
+          const { controller, provider } = createDynamicController(
+            UndecoratedController,
+            { useFactory: () => ({ decorators: [replacingDecorator] }) },
+          );
+          @Module({ controllers: [controller], providers: [provider] })
+          class InvalidDecoratorModule {}
+          return InvalidDecoratorModule;
+        },
+        expected:
+          "Dynamic controller decorators cannot replace the controller class",
+      },
+      {
+        build: () => {
+          const { controller, provider } = createDynamicController(
+            WebhookController,
+            {
+              inject: [RequestScopedConfig],
+              useFactory: () => ({ path: "/guarded-path" }),
+            },
+          );
+          @Module({
+            controllers: [controller],
+            providers: [
+              RequestScopedConfig,
+              { provide: TENANT_NAME, useValue: "scoped" },
+              provider,
+            ],
+          })
+          class MisconfiguredScopedModule {}
+          return MisconfiguredScopedModule;
+        },
+        expected: 'Dynamic controller "WebhookController" was not initialized',
+      },
+    ];
+
+    for (const { build, expected } of invalidCases) {
+      await expect(
+        Test.createTestingModule({ imports: [build()] }).compile(),
+      ).rejects.toThrow(expected);
+    }
 
     @Controller({ scope: Scope.REQUEST })
     class RequestScopedBaseController {
@@ -941,9 +895,7 @@ describe("dynamic controller helpers", () => {
       provider: uninitRequestProvider,
     } = createDynamicController(RequestScopedBaseController, {
       inject: [RequestScopedConfig],
-      useFactory: () => ({
-        path: "/scoped-base",
-      }),
+      useFactory: () => ({ path: "/scoped-base" }),
     });
 
     @Module({
@@ -961,31 +913,5 @@ describe("dynamic controller helpers", () => {
     const scopedUrl = await app.getUrl();
     expect((await fetch(`${scopedUrl}/scoped-base/ping`)).status).toBe(404);
     expect((await fetch(`${scopedUrl}/ping`)).status).toBe(500);
-  });
-
-  it("rejects class decorators that return a replacement constructor", async () => {
-    const replacingDecorator = ((target: new () => object) =>
-      class extends target {}) as unknown as ClassDecorator;
-
-    const { controller, provider } = createDynamicController(
-      UndecoratedController,
-      {
-        useFactory: () => ({ decorators: [replacingDecorator] }),
-      },
-    );
-
-    @Module({
-      controllers: [controller],
-      providers: [provider],
-    })
-    class InvalidDecoratorModule {}
-
-    await expect(
-      Test.createTestingModule({
-        imports: [InvalidDecoratorModule],
-      }).compile(),
-    ).rejects.toThrow(
-      "Dynamic controller decorators cannot replace the controller class",
-    );
   });
 });

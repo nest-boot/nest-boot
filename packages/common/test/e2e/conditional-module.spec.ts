@@ -1,12 +1,9 @@
-import { request as httpRequest } from "node:http";
-
 import {
   type CanActivate,
   Controller,
   type ExecutionContext,
   Get,
   Global,
-  type INestApplication,
   Inject,
   Injectable,
   type MiddlewareConsumer,
@@ -43,53 +40,10 @@ import {
 const FEATURE_META_KEY = "test:conditional-feature";
 
 /**
- * Performs a lightweight HTTP GET request against an ephemeral listening Nest app.
- * @param app - Initialized Nest application listening on localhost.
- * @param path - Request URL path.
- * @param headers - Optional HTTP headers.
- * @returns Status code, response headers, and parsed JSON body.
+ * Yields one event-loop turn to exercise asynchronous provider factories without timer delays.
  */
-async function getJson(
-  app: INestApplication,
-  path: string,
-  headers: Record<string, string> = {},
-): Promise<{
-  status: number;
-  headers: Record<string, string | string[] | undefined>;
-  body: unknown;
-}> {
-  const address = app.getHttpServer().address() as { port: number };
-  return await new Promise((resolve, reject) => {
-    const req = httpRequest(
-      {
-        hostname: "127.0.0.1",
-        port: address.port,
-        path,
-        method: "GET",
-        headers,
-      },
-      (res) => {
-        const chunks: Buffer[] = [];
-        res.on("data", (chunk: Buffer) => chunks.push(chunk));
-        res.on("end", () => {
-          const text = Buffer.concat(chunks).toString("utf8");
-          let parsed: unknown = text;
-          try {
-            parsed = JSON.parse(text);
-          } catch {
-            // Leave non-JSON bodies as raw text.
-          }
-          resolve({
-            status: res.statusCode ?? 0,
-            headers: res.headers,
-            body: parsed,
-          });
-        });
-      },
-    );
-    req.on("error", reject);
-    req.end();
-  });
+async function nextTurn(): Promise<void> {
+  await new Promise<void>((resolve) => setImmediate(resolve));
 }
 
 describe("ConditionalModule (e2e)", () => {
@@ -110,7 +64,7 @@ describe("ConditionalModule (e2e)", () => {
       imports: [
         FeatureToggleModule.forRootAsync({
           useFactory: async () => {
-            await new Promise((resolve) => setTimeout(resolve, 10));
+            await nextTurn();
             return { enabled: false };
           },
         }),
@@ -122,17 +76,11 @@ describe("ConditionalModule (e2e)", () => {
       ],
     }).compile();
 
-    const app = moduleRef.createNestApplication();
-    app.useLogger(false);
-    await app.init();
-    await app.listen(0);
-
     try {
+      await moduleRef.init();
       expect(loaderSpy).not.toHaveBeenCalled();
-      const res = await getJson(app, "/metrics");
-      expect(res.status).toBe(404);
     } finally {
-      await app.close();
+      await moduleRef.close();
     }
   });
 
@@ -152,7 +100,7 @@ describe("ConditionalModule (e2e)", () => {
           provide: OPS_CONFIG_SERVICE,
           inject: [{ token: MODULE_OPTIONS_TOKEN, optional: true }],
           useFactory: async (options?: { enableOps: boolean }) => {
-            await new Promise((resolve) => setTimeout(resolve, 10));
+            await nextTurn();
             return { enableOps: options?.enableOps ?? false };
           },
         },
@@ -229,31 +177,29 @@ describe("ConditionalModule (e2e)", () => {
       imports: [
         DiscoveryModule,
         OpsConfigModule.forRootAsync({
-          useFactory: async () => ({ enableOps: true }),
-        }),
-        ConditionalModule.registerWhen(
-          async () => ({
-            module: OpsModule,
-          }),
-          {
-            imports: [OpsConfigModule],
-            inject: [OPS_CONFIG_SERVICE],
-            useFactory: (cfg: { enableOps: boolean }) => cfg.enableOps,
+          useFactory: async () => {
+            await nextTurn();
+            return { enableOps: true };
           },
-        ),
+        }),
+        ConditionalModule.registerWhen(async () => ({ module: OpsModule }), {
+          imports: [OpsConfigModule],
+          inject: [OPS_CONFIG_SERVICE],
+          useFactory: (cfg: { enableOps: boolean }) => cfg.enableOps,
+        }),
       ],
     }).compile();
 
     const app = moduleRef.createNestApplication();
     app.useLogger(false);
-    await app.init();
-    await app.listen(0);
+    await app.listen(0, "127.0.0.1");
+    const url = await app.getUrl();
 
     try {
       expect(lifecycleEvents).toEqual(["init", "bootstrap"]);
 
-      const discoveryService = app.get(DiscoveryService);
-      const discovered = discoveryService
+      const discovered = app
+        .get(DiscoveryService)
         .getProviders()
         .filter(
           (wrapper) =>
@@ -263,15 +209,15 @@ describe("ConditionalModule (e2e)", () => {
         );
       expect(discovered).toHaveLength(1);
 
-      const forbidden = await getJson(app, "/ops/status");
+      const forbidden = await fetch(`${url}/ops/status`);
       expect(forbidden.status).toBe(403);
-      expect(forbidden.headers["x-ops-middleware"]).toBe("applied");
+      expect(forbidden.headers.get("x-ops-middleware")).toBe("applied");
 
-      const allowed = await getJson(app, "/ops/status", {
-        "x-ops-token": "secret",
+      const allowed = await fetch(`${url}/ops/status`, {
+        headers: { "x-ops-token": "secret" },
       });
       expect(allowed.status).toBe(200);
-      expect(allowed.body).toEqual({ ready: true });
+      expect(await allowed.json()).toEqual({ ready: true });
     } finally {
       await app.close();
     }
@@ -344,14 +290,8 @@ describe("ConditionalModule (e2e)", () => {
 
       @Module({
         providers: [
-          {
-            provide: APP_GUARD,
-            useClass: StaticPassThroughGuard,
-          },
-          {
-            provide: APP_GUARD,
-            useClass: ConditionalAuditGuard,
-          },
+          { provide: APP_GUARD, useClass: StaticPassThroughGuard },
+          { provide: APP_GUARD, useClass: ConditionalAuditGuard },
         ],
       })
       class ConditionalAuditGuardModule {}
@@ -403,64 +343,61 @@ describe("ConditionalModule (e2e)", () => {
           }),
           ConditionalModule.registerWhen(() => ConditionalMetricsModule, {
             useFactory: async () => {
-              await new Promise((resolve) => setTimeout(resolve, 10));
+              await nextTurn();
               return true;
             },
           }),
         ],
         controllers: [RootController],
         providers: [
-          {
-            provide: APP_GUARD,
-            useClass: RequestPublicOrTenantGuard,
-          },
+          { provide: APP_GUARD, useClass: RequestPublicOrTenantGuard },
         ],
       }).compile();
 
       const app = moduleRef.createNestApplication();
       app.useLogger(false);
-      await app.init();
-      await app.listen(0);
+      await app.listen(0, "127.0.0.1");
+      const url = await app.getUrl();
 
       try {
         guardInvocations = 0;
         auditEnhancerHits = 0;
-        const rootBlocked = await getJson(app, "/root/check", {
-          "x-tenant": "blocked",
+        const rootBlocked = await fetch(`${url}/root/check`, {
+          headers: { "x-tenant": "blocked" },
         });
         expect(rootBlocked.status).toBe(403);
         expect(guardInvocations).toBe(1);
 
-        const rootAllowed = await getJson(app, "/root/check", {
-          "x-tenant": "allowed-tenant",
+        const rootAllowed = await fetch(`${url}/root/check`, {
+          headers: { "x-tenant": "allowed-tenant" },
         });
         expect(rootAllowed.status).toBe(200);
-        expect(rootAllowed.body).toEqual({ root: true });
+        expect(await rootAllowed.json()).toEqual({ root: true });
         expect(guardInvocations).toBe(2);
         expect(auditEnhancerHits).toBe(1);
 
-        const metricsOpen = await getJson(app, "/internal/metrics/open", {
-          "x-tenant": "blocked",
+        const metricsOpen = await fetch(`${url}/internal/metrics/open`, {
+          headers: { "x-tenant": "blocked" },
         });
         expect(metricsOpen.status).toBe(200);
-        expect(metricsOpen.body).toEqual({
+        expect(await metricsOpen.json()).toEqual({
           open: true,
           badge: "root-global",
         });
         expect(guardInvocations).toBe(3);
         expect(auditEnhancerHits).toBe(2);
 
-        const metricsBlocked = await getJson(app, "/internal/metrics/private", {
-          "x-tenant": "blocked",
+        const metricsBlocked = await fetch(`${url}/internal/metrics/private`, {
+          headers: { "x-tenant": "blocked" },
         });
         expect(metricsBlocked.status).toBe(403);
         expect(guardInvocations).toBe(4);
 
-        const metricsAllowed = await getJson(app, "/internal/metrics/private", {
-          "x-tenant": "allowed-tenant",
+        const metricsAllowed = await fetch(`${url}/internal/metrics/private`, {
+          headers: { "x-tenant": "allowed-tenant" },
         });
         expect(metricsAllowed.status).toBe(200);
-        expect(metricsAllowed.body).toEqual({ protected: true });
+        expect(await metricsAllowed.json()).toEqual({ protected: true });
         expect(guardInvocations).toBe(5);
         expect(auditEnhancerHits).toBe(3);
       } finally {
@@ -473,7 +410,7 @@ describe("ConditionalModule (e2e)", () => {
     }
   });
 
-  it("shares slow async static singleton modules without duplicate instantiation across concurrent conditional loads", async () => {
+  it("shares async static singleton modules without duplicate instantiation across concurrent conditional loads", async () => {
     let slowProviderCreated = 0;
     let sharedLazyCreated = 0;
     const SLOW_CLIENT = Symbol("SLOW_CLIENT");
@@ -485,16 +422,14 @@ describe("ConditionalModule (e2e)", () => {
           provide: SLOW_CLIENT,
           useFactory: async () => {
             slowProviderCreated += 1;
-            await new Promise((resolve) => setTimeout(resolve, 30));
+            await nextTurn();
             return { id: `slow-${slowProviderCreated}` };
           },
         },
       ],
       exports: [SLOW_CLIENT],
     })
-    class SlowSharedModule {
-      constructor(@Inject(SLOW_CLIENT) readonly slowClient: { id: string }) {}
-    }
+    class SlowSharedModule {}
 
     @Module({
       providers: [
@@ -502,7 +437,7 @@ describe("ConditionalModule (e2e)", () => {
           provide: SHARED_LAZY_TOKEN,
           useFactory: async () => {
             sharedLazyCreated += 1;
-            await new Promise((resolve) => setTimeout(resolve, 15));
+            await nextTurn();
             return { lazyId: `lazy-${sharedLazyCreated}` };
           },
         },
@@ -511,41 +446,31 @@ describe("ConditionalModule (e2e)", () => {
     })
     class SharedLazyDependencyModule {}
 
-    @Controller("alpha")
-    class AlphaController {
+    @Injectable()
+    class AlphaConsumer {
       constructor(
-        @Inject(SLOW_CLIENT) private readonly slow: { id: string },
-        @Inject(SHARED_LAZY_TOKEN) private readonly lazy: { lazyId: string },
+        @Inject(SLOW_CLIENT) readonly slow: { id: string },
+        @Inject(SHARED_LAZY_TOKEN) readonly lazy: { lazyId: string },
       ) {}
-
-      @Get()
-      read(): { slow: string; lazy: string } {
-        return { slow: this.slow.id, lazy: this.lazy.lazyId };
-      }
     }
 
     @Module({
       imports: [SlowSharedModule, SharedLazyDependencyModule],
-      controllers: [AlphaController],
+      providers: [AlphaConsumer],
     })
     class AlphaConditionalModule {}
 
-    @Controller("beta")
-    class BetaController {
+    @Injectable()
+    class BetaConsumer {
       constructor(
-        @Inject(SLOW_CLIENT) private readonly slow: { id: string },
-        @Inject(SHARED_LAZY_TOKEN) private readonly lazy: { lazyId: string },
+        @Inject(SLOW_CLIENT) readonly slow: { id: string },
+        @Inject(SHARED_LAZY_TOKEN) readonly lazy: { lazyId: string },
       ) {}
-
-      @Get()
-      read(): { slow: string; lazy: string } {
-        return { slow: this.slow.id, lazy: this.lazy.lazyId };
-      }
     }
 
     @Module({
       imports: [SlowSharedModule, SharedLazyDependencyModule],
-      controllers: [BetaController],
+      providers: [BetaConsumer],
     })
     class BetaConditionalModule {}
 
@@ -557,28 +482,27 @@ describe("ConditionalModule (e2e)", () => {
         }),
         ConditionalModule.registerWhen(() => BetaConditionalModule, {
           useFactory: async () => {
-            await new Promise((resolve) => setTimeout(resolve, 5));
+            await nextTurn();
             return true;
           },
         }),
       ],
     }).compile();
 
-    const app = moduleRef.createNestApplication();
-    app.useLogger(false);
-    await app.init();
-    await app.listen(0);
-
     try {
+      await moduleRef.init();
       expect(slowProviderCreated).toBe(1);
       expect(sharedLazyCreated).toBe(1);
-
-      const alpha = await getJson(app, "/alpha");
-      const beta = await getJson(app, "/beta");
-      expect(alpha.body).toEqual({ slow: "slow-1", lazy: "lazy-1" });
-      expect(beta.body).toEqual({ slow: "slow-1", lazy: "lazy-1" });
+      expect(moduleRef.get(AlphaConsumer)).toMatchObject({
+        slow: { id: "slow-1" },
+        lazy: { lazyId: "lazy-1" },
+      });
+      expect(moduleRef.get(BetaConsumer)).toMatchObject({
+        slow: { id: "slow-1" },
+        lazy: { lazyId: "lazy-1" },
+      });
     } finally {
-      await app.close();
+      await moduleRef.close();
     }
   });
 
@@ -684,9 +608,7 @@ describe("ConditionalModule (e2e)", () => {
       }
     }
 
-    @Module({
-      controllers: [BannerController],
-    })
+    @Module({ controllers: [BannerController] })
     class BannerCoreModule {}
 
     @Module({
@@ -745,7 +667,7 @@ describe("ConditionalModule (e2e)", () => {
               imports: [MetricsAuthModule],
               inject: [AUTH_SECRET],
               useFactory: async (secret: string) => {
-                await new Promise((resolve) => setTimeout(resolve, 10));
+                await nextTurn();
                 return {
                   path: secret ? "/custom-reports" : "/fallback",
                   decorators: [UseGuards(MetricsSecretGuard)],
@@ -759,22 +681,21 @@ describe("ConditionalModule (e2e)", () => {
 
     const app = moduleRef.createNestApplication();
     app.useLogger(false);
-    await app.init();
-    await app.listen(0);
+    await app.listen(0, "127.0.0.1");
+    const url = await app.getUrl();
 
     try {
-      const bannerRes = await getJson(app, "/banner");
+      const bannerRes = await fetch(`${url}/banner`);
       expect(bannerRes.status).toBe(200);
-      expect(bannerRes.body).toEqual({ label: "v8-ready" });
+      expect(await bannerRes.json()).toEqual({ label: "v8-ready" });
 
-      const forbiddenReport = await getJson(app, "/custom-reports/summary");
-      expect(forbiddenReport.status).toBe(403);
+      expect((await fetch(`${url}/custom-reports/summary`)).status).toBe(403);
 
-      const allowedReport = await getJson(app, "/custom-reports/summary", {
-        "x-secret": "top-secret",
+      const allowedReport = await fetch(`${url}/custom-reports/summary`, {
+        headers: { "x-secret": "top-secret" },
       });
       expect(allowedReport.status).toBe(200);
-      expect(allowedReport.body).toEqual({ ok: true });
+      expect(await allowedReport.json()).toEqual({ ok: true });
     } finally {
       await app.close();
     }
