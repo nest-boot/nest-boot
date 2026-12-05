@@ -1,6 +1,7 @@
 import { t } from "@mikro-orm/core";
 import { Entity, Property } from "@mikro-orm/decorators/legacy";
 import { BaseEntity } from "@nest-boot/database";
+import { EncryptedProperty } from "@nest-boot/database-crypt";
 import type { JWK } from "jose";
 
 import type { JwtAlgorithm } from "../types/jwt-algorithm.type.js";
@@ -11,8 +12,8 @@ export class Jwk extends BaseEntity {
   @Property({ type: t.json })
   publicKey!: JWK & { alg: JwtAlgorithm };
 
-  /** Encrypted private key material. */
-  @Property({ type: t.text, hidden: true })
+  /** PKCS#8 private key material, transparently encrypted at rest. */
+  @EncryptedProperty({ context: "jwt" })
   privateKey!: string;
 
   /** When this key stops signing new tokens. */

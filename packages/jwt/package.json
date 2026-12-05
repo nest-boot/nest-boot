@@ -93,6 +93,7 @@
   "dependencies": {
     "@nest-boot/common": "workspace:^",
     "@nest-boot/config": "workspace:^",
+    "@nest-boot/database-crypt": "workspace:^",
     "jose": "^6.2.12"
   }
 }

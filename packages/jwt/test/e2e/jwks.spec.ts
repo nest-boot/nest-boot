@@ -237,9 +237,18 @@ describe("standalone JWT module", () => {
     });
 
     const [storedKey] = await orm.em.fork().find(Jwk, {});
-    await expect(crypt.decrypt(storedKey.privateKey)).rejects.toThrow();
+    expect(storedKey.privateKey).toBeUndefined();
+    const [populatedKey] = await orm.em
+      .fork()
+      .find(Jwk, {}, { populate: ["privateKey"] });
+    expect(populatedKey.privateKey).toContain("BEGIN PRIVATE KEY");
+
+    const [rawRow] = await orm.em
+      .getConnection()
+      .execute<{ private_key: string }[]>('select private_key from "jwk"');
+    await expect(crypt.decrypt(rawRow.private_key)).rejects.toThrow();
     await expect(
-      crypt.decrypt(storedKey.privateKey, { context: "jwt" }),
+      crypt.decrypt(rawRow.private_key, { context: "jwt" }),
     ).resolves.toContain("BEGIN PRIVATE KEY");
 
     const jwksResponse = await fetch(`${url}/.well-known/jwks.json`);
@@ -437,13 +446,15 @@ describe("standalone JWT module", () => {
       expect(decodeProtectedHeader(second).kid).toBe(header.kid);
       expect(await sharedOrm.em.fork().count(Jwk)).toBe(1);
 
-      const [storedKey] = await sharedOrm.em.fork().find(Jwk, {});
+      const [storedKey] = await sharedOrm.em
+        .fork()
+        .find(Jwk, {}, { populate: ["privateKey"] });
       expect(storedKey.publicKey).toMatchObject({
         kty: "OKP",
         crv: "Ed25519",
         alg: "Ed25519",
       });
-      expect(typeof storedKey.privateKey).toBe("string");
+      expect(storedKey.privateKey).toContain("BEGIN PRIVATE KEY");
       expect(storedKey.expiresAt.getTime()).toBe(
         start + 30 * 24 * 60 * 60 * 1000,
       );
@@ -472,9 +483,8 @@ describe("standalone JWT module", () => {
       },
     };
     const url = await createApp(rotatedOptions);
-    const crypt = app.get(CryptService);
 
-    const longGraceSigner = new JwtService(sharedOrm.em, crypt, {
+    const longGraceSigner = new JwtService(sharedOrm.em, {
       jwks: {
         alg: "ES256",
         rotationInterval: 10,
@@ -486,8 +496,8 @@ describe("standalone JWT module", () => {
       ...rotatedOptions,
       jwks: { ...rotatedOptions.jwks, alg: "ES512" },
     };
-    const secondSigner = new JwtService(sharedOrm.em, crypt, nextAlgOptions);
-    const thirdSigner = new JwtService(sharedOrm.em, crypt, nextAlgOptions);
+    const secondSigner = new JwtService(sharedOrm.em, nextAlgOptions);
+    const thirdSigner = new JwtService(sharedOrm.em, nextAlgOptions);
     const scope = { type: "test+jwt", audience: "test" };
     const claims = { ...scope, subject: "user:1", expiresIn: 20 };
     const otherType = { ...claims, type: "other+jwt" };
@@ -545,7 +555,7 @@ describe("standalone JWT module", () => {
       expect(firstKey.expiresAt.getTime()).toBe(start + 10_000);
       expect(await sharedOrm.em.fork().count(Jwk)).toBe(1);
 
-      const explicit = new JwtService(sharedOrm.em, crypt, {
+      const explicit = new JwtService(sharedOrm.em, {
         ...rotatedOptions,
         issuer: "https://explicit.example",
       });
@@ -553,32 +563,39 @@ describe("standalone JWT module", () => {
         "https://explicit.example",
       );
       vi.stubEnv("APP_URL", undefined);
-      expect(() => new JwtService(sharedOrm.em, crypt, rotatedOptions)).toThrow(
+      expect(() => new JwtService(sharedOrm.em, rotatedOptions)).toThrow(
         "JWT issuer is required. Set issuer or APP_URL.",
       );
 
-      // Simulate clock advancing past key expiry while decrypting the selected key so sign() re-acquires a fresh ES512 key.
+      // Simulate clock advancing past key expiry while loading the selected key so sign() re-acquires a fresh ES512 key.
       vi.setSystemTime(start + 9_000);
-      const secondSignerCrypt = Reflect.get(
-        secondSigner,
-        "crypt",
-      ) as CryptService;
-      const originalDecrypt = secondSignerCrypt.decrypt.bind(secondSignerCrypt);
-      let advancedDuringDecrypt = false;
-      const decryptSpy = vi
-        .spyOn(secondSignerCrypt, "decrypt")
-        .mockImplementation(async (data, options) => {
-          if (!advancedDuringDecrypt) {
-            advancedDuringDecrypt = true;
+      const originalFindOrCreate = (
+        Reflect.get(
+          secondSigner,
+          "findOrCreateSigningKey",
+        ) as () => Promise<Jwk>
+      ).bind(secondSigner);
+      let advancedDuringLoad = false;
+      const loadSpy = vi
+        .spyOn(
+          secondSigner as unknown as {
+            findOrCreateSigningKey: () => Promise<Jwk>;
+          },
+          "findOrCreateSigningKey",
+        )
+        .mockImplementation(async () => {
+          const key = await originalFindOrCreate();
+          if (!advancedDuringLoad) {
+            advancedDuringLoad = true;
             vi.setSystemTime(start + 11_000);
           }
-          return await originalDecrypt(data, options);
+          return key;
         });
       let rotatedToken: string;
       try {
         rotatedToken = await secondSigner.sign({}, claims);
       } finally {
-        decryptSpy.mockRestore();
+        loadSpy.mockRestore();
       }
       const rotatedHeader = decodeProtectedHeader(rotatedToken);
       expect(rotatedHeader.alg).toBe("ES512");
@@ -677,7 +694,7 @@ describe("standalone JWT module", () => {
 
     const rlsFork = sharedOrm.em.fork({ useContext: true });
     rlsFork.setSessionContext({ variables: { "app.tenant_id": "t1" } });
-    const rlsJwt = new JwtService(rlsFork, app.get(CryptService), {
+    const rlsJwt = new JwtService(rlsFork, {
       issuer: "http://auth.example",
     });
     await rlsFork.transactional(async () => {

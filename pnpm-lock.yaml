@@ -2083,6 +2083,9 @@ importers:
       '@nest-boot/config':
         specifier: workspace:^
         version: link:../config
+      '@nest-boot/database-crypt':
+        specifier: workspace:^
+        version: link:../database-crypt
       jose:
         specifier: ^6.2.12
         version: 6.2.12
