@@ -5,19 +5,14 @@ import { HashModule, HashService } from "../../src/index.js";
 const TEST_SECRET = "myTestSecretThatIsAtLeast32Chars!";
 
 describe("HashModule", () => {
-  const originalEnv = process.env;
-
   beforeEach(() => {
-    // Reset static instance before each test
     (HashService as unknown as { _instance: undefined })._instance = undefined;
-    // Reset environment variables
-    process.env = { ...originalEnv };
-    delete process.env.HASH_SECRET;
-    delete process.env.APP_SECRET;
+    vi.stubEnv("HASH_SECRET", undefined);
+    vi.stubEnv("APP_SECRET", undefined);
   });
 
-  afterAll(() => {
-    process.env = originalEnv;
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   describe("static import", () => {
@@ -29,36 +24,26 @@ describe("HashModule", () => {
       ).rejects.toThrow("Hash secret is required.");
     });
 
-    it("should use HASH_SECRET env when no secret provided", async () => {
-      process.env.HASH_SECRET = TEST_SECRET;
+    it("should use HASH_SECRET env when no secret option provided", async () => {
+      vi.stubEnv("HASH_SECRET", TEST_SECRET);
 
       const moduleRef = await Test.createTestingModule({
         imports: [HashModule],
       }).compile();
 
-      const hashService = moduleRef.get<HashService>(HashService);
-
-      expect(hashService).toBeDefined();
-
-      const hashed = await hashService.hash("password");
-      expect(hashed).toContain("$argon2");
+      expect(moduleRef.get(HashService)).toBe(HashService.instance);
     });
   });
 
   describe("forRoot", () => {
     it("should use APP_SECRET env when no secret or HASH_SECRET provided", async () => {
-      process.env.APP_SECRET = TEST_SECRET;
+      vi.stubEnv("APP_SECRET", TEST_SECRET);
 
       const moduleRef = await Test.createTestingModule({
         imports: [HashModule.forRoot({})],
       }).compile();
 
-      const hashService = moduleRef.get<HashService>(HashService);
-
-      expect(hashService).toBeDefined();
-
-      const hashed = await hashService.hash("password");
-      expect(hashed).toContain("$argon2");
+      expect(moduleRef.get(HashService)).toBe(HashService.instance);
     });
 
     it("should throw error when secret is too short", async () => {
@@ -70,12 +55,9 @@ describe("HashModule", () => {
     });
 
     it("should throw error when secret has low entropy", async () => {
-      // A secret that is 32 chars but low entropy (all same character)
-      const lowEntropySecret = "a".repeat(32);
-
       await expect(
         Test.createTestingModule({
-          imports: [HashModule.forRoot({ secret: lowEntropySecret })],
+          imports: [HashModule.forRoot({ secret: "a".repeat(32) })],
         }).compile(),
       ).rejects.toThrow("Hash secret appears low-entropy.");
     });
@@ -93,12 +75,10 @@ describe("HashModule", () => {
         ],
       }).compile();
 
-      const hashService = moduleRef.get<HashService>(HashService);
-
-      expect(hashService).toBeDefined();
-
+      const hashService = moduleRef.get(HashService);
       const hashed = await hashService.hash("password");
-      expect(hashed).toContain("$argon2");
+
+      expect(await hashService.verify(hashed, "password")).toBe(true);
     });
   });
 });
