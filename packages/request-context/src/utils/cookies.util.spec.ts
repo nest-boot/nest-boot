@@ -212,51 +212,37 @@ describe("cookies", () => {
     ]);
   });
 
-  it("fails outside an HTTP request context", () => {
-    expect(() => cookies()).toThrow(
-      "cookies() is only available within an HTTP request context",
-    );
-  });
+  it("fails to read outside an HTTP request context", async () => {
+    const message =
+      "cookies() is only available within an HTTP request context";
 
-  it("fails when a non-HTTP context contains a request token", async () => {
+    expect(() => cookies()).toThrow(message);
+
     await RequestContext.run(
       (context) => {
         context.set(REQUEST, { headers: {} });
-
-        expect(() => cookies()).toThrow(
-          "cookies() is only available within an HTTP request context",
-        );
+        expect(() => cookies()).toThrow(message);
       },
       { type: "job" },
     );
   });
 
-  it("fails to write without a response context", async () => {
+  it("fails to write without an active writable HTTP response context", async () => {
+    const message = "Cookie writes require a writable HTTP response context";
+
     await runWithHttpContext({ headers: {} }, undefined, () => {
-      expect(() => {
-        cookies().set("session", "value");
-      }).toThrow("Cookie writes require a writable HTTP response context");
-    });
-  });
-
-  it("fails when a retained store writes outside its request context", async () => {
-    let store: ReturnType<typeof cookies> | undefined;
-
-    await runWithHttpContext({ headers: {} }, createResponse(), () => {
-      store = cookies();
+      expect(() => cookies().set("session", "value")).toThrow(message);
     });
 
-    expect(() => store?.set("session", "value")).toThrow(
-      "Cookie writes require a writable HTTP response context",
-    );
-  });
-
-  it("fails when the response cannot append or set headers", async () => {
     await runWithHttpContext({ headers: {} }, { headersSent: false }, () => {
-      expect(() => {
-        cookies().set("session", "value");
-      }).toThrow("Cookie writes require a writable HTTP response context");
+      expect(() => cookies().set("session", "value")).toThrow(message);
     });
+
+    let retainedStore: ReturnType<typeof cookies> | undefined;
+    await runWithHttpContext({ headers: {} }, createResponse(), () => {
+      retainedStore = cookies();
+    });
+    expect(() => retainedStore?.set("session", "value")).toThrow(message);
   });
 
   it("fails to write after response headers have been sent", async () => {

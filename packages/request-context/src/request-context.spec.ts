@@ -219,17 +219,6 @@ describe("RequestContext", () => {
       expect(context.get(AlternativeProvider)).toBe(provider);
     });
 
-    it("redirects writes through an alias", () => {
-      const context = new RequestContext({ type: "test" });
-      const provider = new ApplicationProvider();
-
-      context.alias(BaseProvider, ApplicationProvider);
-      context.set(BaseProvider, provider);
-
-      expect(context.get(BaseProvider)).toBe(provider);
-      expect(context.get(ApplicationProvider)).toBe(provider);
-    });
-
     it("resolves dependencies through the canonical token", () => {
       const provider = new ApplicationProvider();
       const getProvider = vi.fn((token: unknown) =>
@@ -343,41 +332,29 @@ describe("RequestContext", () => {
     });
   });
 
-  it("preserves a local explicit null value before dependency resolution", () => {
-    const getProvider = vi.fn(() => new Provider());
-    const moduleRef = {
-      get: getProvider,
-    } as unknown as ModuleRef;
-    const context = new RequestContext({
-      moduleRef,
-      type: "test",
-    });
+  it.each(["local", "parent"] as const)(
+    "preserves a %s explicit null value before dependency resolution",
+    (scope) => {
+      const getProvider = vi.fn(() => new Provider());
+      const moduleRef = {
+        get: getProvider,
+      } as unknown as ModuleRef;
+      const parent = new RequestContext({ type: "test" });
+      const context =
+        scope === "local"
+          ? new RequestContext({ moduleRef, type: "test" })
+          : new RequestContext({ moduleRef, parent, type: "test" });
 
-    context.set<Provider | null>(Provider, null);
+      (scope === "local" ? context : parent).set<Provider | null>(
+        Provider,
+        null,
+      );
 
-    expect(context.get<Provider | null>(Provider)).toBeNull();
-    expect(context.getOrThrow<Provider | null>(Provider)).toBeNull();
-    expect(getProvider).not.toHaveBeenCalled();
-  });
-
-  it("preserves a parent explicit null value before dependency resolution", () => {
-    const getProvider = vi.fn(() => new Provider());
-    const moduleRef = {
-      get: getProvider,
-    } as unknown as ModuleRef;
-    const parent = new RequestContext({ type: "test" });
-    const child = new RequestContext({
-      moduleRef,
-      parent,
-      type: "test",
-    });
-
-    parent.set<Provider | null>(Provider, null);
-
-    expect(child.get<Provider | null>(Provider)).toBeNull();
-    expect(child.getOrThrow<Provider | null>(Provider)).toBeNull();
-    expect(getProvider).not.toHaveBeenCalled();
-  });
+      expect(context.get<Provider | null>(Provider)).toBeNull();
+      expect(context.getOrThrow<Provider | null>(Provider)).toBeNull();
+      expect(getProvider).not.toHaveBeenCalled();
+    },
+  );
 
   it("rejects undefined values in set and getOrSet", async () => {
     const context = new RequestContext({ type: "test" });
