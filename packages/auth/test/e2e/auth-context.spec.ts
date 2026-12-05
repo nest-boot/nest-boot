@@ -9,8 +9,8 @@ import { ApiKeyService } from "../../src/api-key/services/api-key.service.js";
 import { UserApiKeyService } from "../../src/api-key/services/user-api-key.service.js";
 import type { ApiKeyRecord } from "../../src/api-key/types/api-key-record.type.js";
 import { omitCredentials } from "../../src/common/utils/omit-credentials.util.js";
-import { AuthContextManager } from "../../src/core/auth-context.manager.js";
 import { User } from "../../src/core/entities/user.entity.js";
+import { AuthContextService } from "../../src/core/services/auth-context.service.js";
 import { entities, workspaceEntities } from "../../src/index.js";
 import { withAuthTestFeatures } from "../fixtures/enabled-auth-features.fixture.js";
 
@@ -18,7 +18,7 @@ const options = withAuthTestFeatures({ workspace: { enabled: true } });
 
 describe("Auth request identity and persistence boundaries", () => {
   let orm: MikroORM;
-  let manager: AuthContextManager;
+  let manager: AuthContextService;
   let keys: UserApiKeyService;
   beforeAll(async () => {
     const { metadataProvider } = await getDatabaseConfig();
@@ -42,7 +42,7 @@ describe("Auth request identity and persistence boundaries", () => {
       "alter default privileges in schema public grant all on tables to anonymous, authenticated",
     );
     await orm.schema.create();
-    manager = new AuthContextManager(orm.em, options);
+    manager = new AuthContextService(orm.em, options);
     keys = new UserApiKeyService(
       orm.em,
       options,

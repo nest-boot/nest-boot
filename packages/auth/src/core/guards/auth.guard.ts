@@ -9,8 +9,8 @@ import {
 import { Reflector } from "@nestjs/core";
 import type { Observable } from "rxjs";
 
-import { getCurrentApiKey } from "../api-key/utils/get-current-api-key.util.js";
-import { Session } from "./entities/session.entity.js";
+import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
+import { Session } from "../entities/session.entity.js";
 
 /** Guard that enforces request authentication and honors `@Public()`. */
 @Injectable()

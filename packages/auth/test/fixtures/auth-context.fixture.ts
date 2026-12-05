@@ -7,12 +7,12 @@ import { ApiKeyService } from "../../src/api-key/services/api-key.service.js";
 import type { ApiKeyRecord } from "../../src/api-key/types/api-key-record.type.js";
 import { AuthAbility } from "../../src/common/auth.ability.js";
 import { invalidateRequestPermissions } from "../../src/common/utils/invalidate-request-permissions.util.js";
-import { AuthContextManager } from "../../src/core/auth-context.manager.js";
 import { SELECTED_WORKSPACE } from "../../src/core/constants/auth.constants.js";
 import { Session } from "../../src/core/entities/session.entity.js";
 import { User } from "../../src/core/entities/user.entity.js";
 import type { AuthContextPatch } from "../../src/core/interfaces/auth-context-patch.interface.js";
 import type { AuthModuleOptions } from "../../src/core/interfaces/auth-module-options.interface.js";
+import { AuthContextService } from "../../src/core/services/auth-context.service.js";
 import type { Workspace } from "../../src/workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../src/workspace/entities/workspace-member.entity.js";
 
@@ -25,12 +25,12 @@ import { WorkspaceMember } from "../../src/workspace/entities/workspace-member.e
 export function createTestAuthContext(
   em?: unknown,
   options: unknown = {},
-): AuthContextManager {
+): AuthContextService {
   const manager = (em ?? {
     getSessionContext: vi.fn(),
     setSessionContext: vi.fn(),
   }) as EntityManager;
-  return new AuthContextManager(manager, options as AuthModuleOptions);
+  return new AuthContextService(manager, options as AuthModuleOptions);
 }
 /**
  * Constructs shared credential persistence with its real context dependency.

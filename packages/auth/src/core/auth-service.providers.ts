@@ -5,7 +5,7 @@ import { featureProvider } from "../common/utils/feature-provider.util.js";
 import { WorkspaceService } from "../workspace/services/workspace.service.js";
 import { WorkspaceInvitationService } from "../workspace/services/workspace-invitation.service.js";
 import { WorkspaceMemberService } from "../workspace/services/workspace-member.service.js";
-import { AuthContextManager } from "./auth-context.manager.js";
+import { AuthContextService } from "./services/auth-context.service.js";
 import { SessionService } from "./services/session.service.js";
 import { UserService } from "./services/user.service.js";
 
@@ -16,15 +16,15 @@ export const authServiceProviders = [
   featureProvider(
     WorkspaceService,
     "workspace",
-    [EntityManager, AuthContextManager],
-    (options, em: EntityManager, context: AuthContextManager) =>
+    [EntityManager, AuthContextService],
+    (options, em: EntityManager, context: AuthContextService) =>
       new WorkspaceService(em, options, context),
   ),
   featureProvider(
     WorkspaceMemberService,
     "workspace",
-    [EntityManager, AuthContextManager],
-    (options, em: EntityManager, context: AuthContextManager) =>
+    [EntityManager, AuthContextService],
+    (options, em: EntityManager, context: AuthContextService) =>
       new WorkspaceMemberService(em, options, context),
   ),
   featureProvider(

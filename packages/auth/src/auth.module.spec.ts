@@ -23,20 +23,20 @@ import { WorkspaceApiKeyService } from "./api-key/services/workspace-api-key.ser
 import { AuthModule } from "./auth.module.js";
 import { MODULE_OPTIONS_TOKEN } from "./auth.module-definition.js";
 import { AuthCoreModule } from "./auth-core.module.js";
-import { AuthGuard } from "./core/auth.guard.js";
-import { AuthMiddleware } from "./core/auth.middleware.js";
-import { AuthContextManager } from "./core/auth-context.manager.js";
-import { AuthHandlerMiddleware } from "./core/auth-handler.middleware.js";
 import { AUTH_TOKEN } from "./core/constants/auth.constants.js";
 import {
   authEntityMap,
   workspaceEntityMap,
 } from "./core/constants/auth-entity-map.constants.js";
 import { User as BaseUser } from "./core/entities/user.entity.js";
+import { AuthGuard } from "./core/guards/auth.guard.js";
+import { AuthMiddleware } from "./core/middlewares/auth.middleware.js";
+import { AuthHandlerMiddleware } from "./core/middlewares/auth-handler.middleware.js";
 import { AuthResolver } from "./core/resolvers/auth.resolver.js";
 import { SessionResolver } from "./core/resolvers/session.resolver.js";
 import { UserResolver } from "./core/resolvers/user.resolver.js";
 import { AuthService } from "./core/services/auth.service.js";
+import { AuthContextService } from "./core/services/auth-context.service.js";
 import { SessionService } from "./core/services/session.service.js";
 import { UserService } from "./core/services/user.service.js";
 import { UserDeletionService } from "./core/services/user-deletion.service.js";
@@ -512,7 +512,7 @@ describe("AuthModule", () => {
       Mailer,
       HashService,
       UserDeletionService,
-      AuthContextManager,
+      AuthContextService,
       ApplicationConfig,
       ConfigService,
     ]);

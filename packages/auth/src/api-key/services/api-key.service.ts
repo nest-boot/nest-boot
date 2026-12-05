@@ -15,7 +15,7 @@ import {
 
 import { authorize } from "../../common/utils/authorize.util.js";
 import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
-import { AuthContextManager } from "../../core/auth-context.manager.js";
+import { AuthContextService } from "../../core/services/auth-context.service.js";
 import { ApiKey } from "../entities/api-key.entity.js";
 import type { CreateApiKeyOptions } from "../interfaces/create-api-key-options.interface.js";
 import type { UpdateApiKeyOptions } from "../interfaces/update-api-key-options.interface.js";
@@ -32,7 +32,7 @@ import { isCurrentApiKey } from "../utils/is-current-api-key.util.js";
 export class ApiKeyService {
   constructor(
     private readonly em: EntityManager,
-    private readonly authContextManager: AuthContextManager,
+    private readonly authContextService: AuthContextService,
   ) {}
   /**
    * Prepares shared credential fields without choosing an owner or authorizing persistence.
@@ -230,11 +230,11 @@ export class ApiKeyService {
       apiKey.revokedAt ||
       (apiKey.expiresAt && apiKey.expiresAt <= new Date())
     ) {
-      this.authContextManager.clear();
+      this.authContextService.clear();
     } else {
       const identity = omitCredentials(apiKey, ["key"]);
       identity.permissions = [...apiKey.permissions];
-      this.authContextManager.update({ apiKey: identity });
+      this.authContextService.update({ apiKey: identity });
     }
   }
 

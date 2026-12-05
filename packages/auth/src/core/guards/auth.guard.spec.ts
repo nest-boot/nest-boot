@@ -9,12 +9,12 @@ import { Reflector } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 import { firstValueFrom, type Observable, of } from "rxjs";
 
-import { stageIdentity } from "../../test/fixtures/auth-context.fixture.js";
-import { ApiKey } from "../api-key/entities/api-key.entity.js";
-import { WorkspaceMember } from "../workspace/entities/workspace-member.entity.js";
+import { stageIdentity } from "../../../test/fixtures/auth-context.fixture.js";
+import { ApiKey } from "../../api-key/entities/api-key.entity.js";
+import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
+import { Session as BaseSession } from "../entities/session.entity.js";
+import { User } from "../entities/user.entity.js";
 import { AuthGuard } from "./auth.guard.js";
-import { Session as BaseSession } from "./entities/session.entity.js";
-import { User } from "./entities/user.entity.js";
 
 class TestController {}
 

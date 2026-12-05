@@ -17,11 +17,11 @@ import { getCurrentApiKey } from "../../src/api-key/utils/get-current-api-key.ut
 import { hashApiKey } from "../../src/api-key/utils/hash-api-key.util.js";
 import { getAuthAbility } from "../../src/common/utils/get-auth-ability.util.js";
 import { resolveRequestPermissions } from "../../src/common/utils/resolve-request-permissions.util.js";
-import { AuthMiddleware } from "../../src/core/auth.middleware.js";
 import { SELECTED_WORKSPACE } from "../../src/core/constants/auth.constants.js";
 import { Session } from "../../src/core/entities/session.entity.js";
 import { User } from "../../src/core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../src/core/interfaces/auth-module-options.interface.js";
+import { AuthMiddleware } from "../../src/core/middlewares/auth.middleware.js";
 import type { SessionService } from "../../src/core/services/session.service.js";
 import { UserService } from "../../src/core/services/user.service.js";
 import { entities, workspaceEntities } from "../../src/index.js";

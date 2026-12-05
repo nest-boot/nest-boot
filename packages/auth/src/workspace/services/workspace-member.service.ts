@@ -38,10 +38,10 @@ import { resolveAuthCatalog } from "../../common/utils/resolve-auth-catalog.util
 import { resolveRolePermissions } from "../../common/utils/resolve-role-permissions.util.js";
 import { resolveWorkspaceMemberPermissions } from "../../common/utils/resolve-workspace-member-permissions.util.js";
 import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
-import { AuthContextManager } from "../../core/auth-context.manager.js";
 import { SELECTED_WORKSPACE } from "../../core/constants/auth.constants.js";
 import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
+import { AuthContextService } from "../../core/services/auth-context.service.js";
 import type { AuthModuleRoles } from "../../core/types/auth-module-roles.type.js";
 import { assertCurrentWorkspace } from "../../core/utils/assert-current-workspace.util.js";
 import { assertCurrentWorkspaceMember } from "../../core/utils/assert-current-workspace-member.util.js";
@@ -69,7 +69,7 @@ export class WorkspaceMemberService {
    * Creates a workspace member domain service.
    * @param em - Entity manager used for persistence.
    * @param authOptions - Authentication module configuration.
-   * @param authContextManager - Internal authentication context manager.
+   * @param authContextService - Internal authentication context coordinator.
    */
   constructor(
     /** MikroORM entity manager used for workspace persistence. */
@@ -77,7 +77,7 @@ export class WorkspaceMemberService {
     @Optional()
     @Inject(MODULE_OPTIONS_TOKEN)
     private readonly authOptions: AuthModuleOptions = {},
-    private readonly authContextManager: AuthContextManager,
+    private readonly authContextService: AuthContextService,
   ) {}
 
   /**
@@ -637,7 +637,7 @@ export class WorkspaceMemberService {
         assertCurrentWorkspaceMember(lockedWorkspaceMember);
       },
     );
-    this.authContextManager.clearMember();
+    this.authContextService.clearMember();
     return removed;
   }
 
@@ -791,9 +791,9 @@ export class WorkspaceMemberService {
       return;
     }
     if (member.status !== "ACTIVE") {
-      this.authContextManager.clearMember();
+      this.authContextService.clearMember();
     } else {
-      this.authContextManager.update({ member });
+      this.authContextService.update({ member });
     }
   }
 

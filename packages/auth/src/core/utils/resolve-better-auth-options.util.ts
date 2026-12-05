@@ -7,7 +7,6 @@ import { genericOAuth } from "better-auth/plugins";
 
 import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
 import { mikroOrmAdapter } from "../adapters/utils/mikro-orm-adapter.util.js";
-import { AuthContextManager } from "../auth-context.manager.js";
 import {
   authEntityMap,
   workspaceEntityMap,
@@ -15,6 +14,7 @@ import {
 import { DEFAULT_USER_ROLE } from "../constants/user.constants.js";
 import { User } from "../entities/user.entity.js";
 import type { AuthModuleOptions } from "../interfaces/auth-module-options.interface.js";
+import type { AuthContextService } from "../services/auth-context.service.js";
 import type { UserDeletionService } from "../services/user-deletion.service.js";
 import { copyBetterAuthOptions } from "./copy-better-auth-options.util.js";
 import { createEmailAndPasswordConfig } from "./create-email-and-password-config.util.js";
@@ -46,7 +46,7 @@ export function resolveBetterAuthOptions(
   mailer: Mailer,
   hashService: HashService,
   userDeletionService: UserDeletionService,
-  authContext: AuthContextManager,
+  authContext: AuthContextService,
 ): BetterAuthOptions {
   validateAuthOptions(options);
   const secret = resolveSecret(options);

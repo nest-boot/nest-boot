@@ -4,7 +4,7 @@ import { Inject, Injectable, type NestMiddleware } from "@nestjs/common";
 import { type Auth } from "better-auth";
 import { toNodeHandler } from "better-auth/node";
 
-import { AUTH_TOKEN } from "./constants/auth.constants.js";
+import { AUTH_TOKEN } from "../constants/auth.constants.js";
 
 /**
  * Mounts the internal Better Auth HTTP handler.

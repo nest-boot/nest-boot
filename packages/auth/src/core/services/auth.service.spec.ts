@@ -3,11 +3,11 @@ import { REQUEST, RequestContext, RESPONSE } from "@nest-boot/request-context";
 import { Test } from "@nestjs/testing";
 
 import { MODULE_OPTIONS_TOKEN } from "../../auth.module-definition.js";
-import { AuthMiddleware } from "../auth.middleware.js";
 import { AUTH_TOKEN } from "../constants/auth.constants.js";
 import { Session } from "../entities/session.entity.js";
 import { User } from "../entities/user.entity.js";
 import { AuthService } from "./auth.service.js";
+import { AuthContextService } from "./auth-context.service.js";
 import { SessionService } from "./session.service.js";
 import { UserService } from "./user.service.js";
 
@@ -63,15 +63,13 @@ async function createService(
     getSessionContext: vi.fn(),
     findOneOrFail: vi.fn(),
   };
-  const authMiddleware = {
-    assertAuthenticationCanChange: vi.fn(),
-    clearAuthentication: vi.fn(),
-    refreshCurrentUser: vi.fn(),
-    revalidateCurrentSession: vi.fn(),
-    authenticateSession: vi.fn(),
-    resolveRegisteredUser: vi.fn((id: string) =>
-      em.findOneOrFail(User, { id }),
-    ),
+  const authContextService = {
+    assertCanChange: vi.fn(),
+    clear: vi.fn(),
+    reloadUser: vi.fn(),
+    revalidateSession: vi.fn(),
+    adoptSession: vi.fn(),
+    loadRegisteredUser: vi.fn((id: string) => em.findOneOrFail(User, { id })),
   };
   const userService = {
     getPasswordPolicy: vi.fn(),
@@ -92,7 +90,7 @@ async function createService(
         provide: MODULE_OPTIONS_TOKEN,
         useValue: {},
       },
-      { provide: AuthMiddleware, useValue: authMiddleware },
+      { provide: AuthContextService, useValue: authContextService },
       {
         provide: AUTH_TOKEN,
         useValue: {
@@ -107,7 +105,7 @@ async function createService(
 
   return {
     em,
-    authMiddleware,
+    authContextService,
     userService,
     sessionService,
     api,
@@ -122,16 +120,14 @@ describe("password policy", () => {
   ])(
     "exposes the configured policy without authentication: %j",
     async (policy) => {
-      const { service, userService, authMiddleware, api } =
+      const { service, userService, authContextService, api } =
         await createService();
       userService.getPasswordPolicy.mockReturnValue(policy);
 
       expect(service.getPasswordPolicy()).toBe(policy);
       expect(userService.getPasswordPolicy).toHaveBeenCalledExactlyOnceWith();
-      expect(
-        authMiddleware.assertAuthenticationCanChange,
-      ).not.toHaveBeenCalled();
-      expect(authMiddleware.authenticateSession).not.toHaveBeenCalled();
+      expect(authContextService.assertCanChange).not.toHaveBeenCalled();
+      expect(authContextService.adoptSession).not.toHaveBeenCalled();
       for (const method of Object.values(api)) {
         expect(method).not.toHaveBeenCalled();
       }
@@ -206,7 +202,7 @@ describe("current user identity", () => {
   ])(
     "requires the verified session before $name reaches Better Auth",
     async ({ invoke }) => {
-      const { service, sessionService, api, authMiddleware } =
+      const { service, sessionService, api, authContextService } =
         await createService();
       sessionService.getCurrentSessionHeaders.mockRejectedValue(
         new Error("A user session is required"),
@@ -217,14 +213,14 @@ describe("current user identity", () => {
       for (const operation of Object.values(api)) {
         expect(operation).not.toHaveBeenCalled();
       }
-      expect(authMiddleware.clearAuthentication).not.toHaveBeenCalled();
+      expect(authContextService.clear).not.toHaveBeenCalled();
     },
   );
 
   it.each(["sign-up", "sign-in", "social-sign-in"] as const)(
     "validates %s before publishing cookies and adopts the issued identity only once",
     async (operation) => {
-      const { service, api, authMiddleware } = await createService();
+      const { service, api, authContextService } = await createService();
       const user = Object.assign(new User(), { id: "issued-user" });
       const token = "issued-session";
       const backend =
@@ -252,7 +248,7 @@ describe("current user identity", () => {
         name: "New user",
       };
       await RequestContext.run(async () => {
-        authMiddleware.authenticateSession.mockRejectedValueOnce(
+        authContextService.adoptSession.mockRejectedValueOnce(
           new Error("Rejected session"),
         );
         await expect(
@@ -263,7 +259,7 @@ describe("current user identity", () => {
               : service.signInSocial({ provider: "github" }),
         ).rejects.toThrow("Rejected session");
         expect(appendHeader).not.toHaveBeenCalled();
-        authMiddleware.authenticateSession.mockImplementation(() => {
+        authContextService.adoptSession.mockImplementation(() => {
           RequestContext.set(User, user);
           RequestContext.set(Session, Object.assign(new Session(), { token }));
           return Promise.resolve(user);
@@ -274,14 +270,14 @@ describe("current user identity", () => {
             ? service.signInEntity(signup)
             : service.signInSocialEntity({ provider: "github" }));
         expect(appendHeader).toHaveBeenCalledOnce();
-        expect(authMiddleware.authenticateSession).toHaveBeenCalledTimes(2);
+        expect(authContextService.adoptSession).toHaveBeenCalledTimes(2);
       }, context);
     },
   );
   it.each(["signOut", "updateCurrentUser", "changeCurrentUserEmail"] as const)(
     "publishes %s identity changes only after a successful response",
     async (method) => {
-      const { api, service, authMiddleware } = await createService();
+      const { api, service, authContextService } = await createService();
       const apiMethod =
         method === "signOut"
           ? api.signOut
@@ -290,19 +286,17 @@ describe("current user identity", () => {
             : api.changeEmail;
       const publish =
         method === "signOut"
-          ? authMiddleware.clearAuthentication
-          : authMiddleware.refreshCurrentUser;
+          ? authContextService.clear
+          : authContextService.reloadUser;
       const invoke = () =>
         method === "signOut"
           ? service.signOut()
           : method === "updateCurrentUser"
             ? service.updateCurrentUser({ name: "Updated" })
             : service.changeCurrentUserEmail({ newEmail: "new@example.test" });
-      authMiddleware.assertAuthenticationCanChange.mockImplementationOnce(
-        () => {
-          throw new Error("Active transaction");
-        },
-      );
+      authContextService.assertCanChange.mockImplementationOnce(() => {
+        throw new Error("Active transaction");
+      });
       await expect(invoke()).rejects.toThrow("Active transaction");
       expect(apiMethod).not.toHaveBeenCalled();
       apiMethod.mockRejectedValueOnce(new Error("Write failed"));
@@ -332,9 +326,9 @@ describe("current user identity", () => {
   ] as const)(
     "rejects an active transaction before %s can issue a session or cookie",
     async (operation) => {
-      const { service, api, authMiddleware, userService, sessionService } =
+      const { service, api, authContextService, userService, sessionService } =
         await createService();
-      authMiddleware.assertAuthenticationCanChange.mockImplementation(() => {
+      authContextService.assertCanChange.mockImplementation(() => {
         throw new Error("Active transaction");
       });
       const invoke = () =>
@@ -361,7 +355,7 @@ describe("current user identity", () => {
         api.signUpEmail,
         userService.impersonateUser,
         userService.stopImpersonating,
-        authMiddleware.authenticateSession,
+        authContextService.adoptSession,
         sessionService.setSessionCookie,
       ]) {
         expect(call).not.toHaveBeenCalled();
@@ -370,8 +364,8 @@ describe("current user identity", () => {
   );
 
   it("clears identity only when deletion completes, not when verification is requested", async () => {
-    const { api, service, authMiddleware } = await createService();
-    authMiddleware.assertAuthenticationCanChange.mockImplementationOnce(() => {
+    const { api, service, authContextService } = await createService();
+    authContextService.assertCanChange.mockImplementationOnce(() => {
       throw new Error("Active transaction");
     });
     await expect(service.deleteCurrentUser()).rejects.toThrow(
@@ -389,18 +383,18 @@ describe("current user identity", () => {
         response,
       });
       await expect(service.deleteCurrentUser()).resolves.toEqual(response);
-      expect(authMiddleware.clearAuthentication).not.toHaveBeenCalled();
+      expect(authContextService.clear).not.toHaveBeenCalled();
     }
     api.deleteUser.mockResolvedValueOnce({
       headers: new Headers(),
       response: { success: true, message: "User deleted" },
     });
     await service.deleteCurrentUser({ token: "valid-deletion-token" });
-    expect(authMiddleware.clearAuthentication).toHaveBeenCalledOnce();
+    expect(authContextService.clear).toHaveBeenCalledOnce();
   });
 
   it("adopts impersonation and restored identities before writing cookies", async () => {
-    const { service, userService, sessionService, authMiddleware } =
+    const { service, userService, sessionService, authContextService } =
       await createService();
     const administrator = Object.assign(new User(), { id: "admin" });
     const target = Object.assign(new User(), { id: "target" });
@@ -411,7 +405,7 @@ describe("current user identity", () => {
       user: administrator,
       session: restored,
     });
-    authMiddleware.authenticateSession.mockImplementation((token) => {
+    authContextService.adoptSession.mockImplementation((token) => {
       const user = token === session.token ? target : administrator;
       RequestContext.set(User, user);
       RequestContext.set(Session, token === session.token ? session : restored);
@@ -419,7 +413,7 @@ describe("current user identity", () => {
     });
     sessionService.setSessionCookie.mockImplementation((token) => {
       expect(RequestContext.get(Session)?.token).toBe(token);
-      expect(authMiddleware.authenticateSession).toHaveBeenCalledTimes(
+      expect(authContextService.adoptSession).toHaveBeenCalledTimes(
         token === session.token ? 1 : 2,
       );
       return Promise.resolve();
@@ -449,7 +443,7 @@ describe("current user identity", () => {
   });
 
   it("does not adopt a session when stopping impersonation yields none", async () => {
-    const { service, userService, sessionService, authMiddleware } =
+    const { service, userService, sessionService, authContextService } =
       await createService();
     await expect(service.stopImpersonating()).rejects.toThrow(
       "A user session is required",
@@ -463,12 +457,12 @@ describe("current user identity", () => {
       },
       { type: "test" },
     );
-    expect(authMiddleware.authenticateSession).not.toHaveBeenCalled();
+    expect(authContextService.adoptSession).not.toHaveBeenCalled();
     expect(sessionService.setSessionCookie).not.toHaveBeenCalled();
   });
 
   it("returns a minimal registration payload without loading or authenticating the user", async () => {
-    const { service, em, authMiddleware } = await createService();
+    const { service, em, authContextService } = await createService();
     const user = Object.assign(new User(), {
       id: "created-user",
       roles: ["user"],
@@ -493,12 +487,12 @@ describe("current user identity", () => {
       { type: "test" },
     );
     expect(em.findOneOrFail).not.toHaveBeenCalled();
-    expect(authMiddleware.resolveRegisteredUser).not.toHaveBeenCalled();
-    expect(authMiddleware.authenticateSession).not.toHaveBeenCalled();
+    expect(authContextService.loadRegisteredUser).not.toHaveBeenCalled();
+    expect(authContextService.adoptSession).not.toHaveBeenCalled();
   });
 
   it("adopts a registration session only when a token was issued", async () => {
-    const { service, authMiddleware, em } = await createService();
+    const { service, authContextService, em } = await createService();
     vi.spyOn(service, "signUp").mockResolvedValue({
       token: "issued-token",
       user: { id: "created-user" },
@@ -510,16 +504,16 @@ describe("current user identity", () => {
         password: "password",
       }),
     ).resolves.toEqual({ id: "created-user", token: "issued-token" });
-    expect(authMiddleware.authenticateSession).toHaveBeenCalledWith(
+    expect(authContextService.adoptSession).toHaveBeenCalledWith(
       "issued-token",
     );
 
     expect(em.findOneOrFail).not.toHaveBeenCalled();
-    expect(authMiddleware.resolveRegisteredUser).not.toHaveBeenCalled();
+    expect(authContextService.loadRegisteredUser).not.toHaveBeenCalled();
   });
 
   it("returns application users and adopts only issued sign-in sessions", async () => {
-    const { service, authMiddleware } = await createService();
+    const { service, authContextService } = await createService();
     const user = Object.assign(new User(), { id: "signed-in-user" });
     vi.spyOn(service, "signIn").mockResolvedValue({
       token: "issued-token",
@@ -527,7 +521,7 @@ describe("current user identity", () => {
       redirect: false,
       url: null,
     } as never);
-    authMiddleware.authenticateSession.mockResolvedValue(user);
+    authContextService.adoptSession.mockResolvedValue(user);
     expect(
       (
         await service.signInEntity({
@@ -536,7 +530,7 @@ describe("current user identity", () => {
         })
       ).user,
     ).toBe(user);
-    expect(authMiddleware.authenticateSession).toHaveBeenCalledWith(
+    expect(authContextService.adoptSession).toHaveBeenCalledWith(
       "issued-token",
     );
 
@@ -549,7 +543,7 @@ describe("current user identity", () => {
     expect(
       (await service.signInSocialEntity({ provider: "test" })).user,
     ).toBeNull();
-    expect(authMiddleware.authenticateSession).toHaveBeenCalledOnce();
+    expect(authContextService.adoptSession).toHaveBeenCalledOnce();
   });
   it("requires and returns the request's user identity in AuthService", async () => {
     const { service } = await createService();
@@ -862,7 +856,7 @@ describe("AuthService", () => {
   });
 
   it("resets a password with a reset token", async () => {
-    const { api, service, authMiddleware } = await createService();
+    const { api, service, authContextService } = await createService();
     const options = {
       newPassword: "new-password",
       token: "reset-token",
@@ -871,18 +865,18 @@ describe("AuthService", () => {
 
     await expect(service.resetPassword(options)).resolves.toBe(true);
     expect(api.resetPassword).toHaveBeenCalledWith({ body: options });
-    expect(authMiddleware.revalidateCurrentSession).toHaveBeenCalledOnce();
-    authMiddleware.revalidateCurrentSession.mockClear();
+    expect(authContextService.revalidateSession).toHaveBeenCalledOnce();
+    authContextService.revalidateSession.mockClear();
     api.resetPassword.mockResolvedValueOnce({ status: false });
     await expect(service.resetPassword(options)).resolves.toBe(false);
-    expect(authMiddleware.revalidateCurrentSession).not.toHaveBeenCalled();
+    expect(authContextService.revalidateSession).not.toHaveBeenCalled();
     api.resetPassword.mockRejectedValueOnce(new Error("Invalid reset token"));
     await expect(service.resetPassword(options)).rejects.toThrow(
       "Invalid reset token",
     );
-    expect(authMiddleware.revalidateCurrentSession).not.toHaveBeenCalled();
+    expect(authContextService.revalidateSession).not.toHaveBeenCalled();
     api.resetPassword.mockClear();
-    authMiddleware.assertAuthenticationCanChange.mockImplementationOnce(() => {
+    authContextService.assertCanChange.mockImplementationOnce(() => {
       throw new Error("Active transaction");
     });
     await expect(service.resetPassword(options)).rejects.toThrow(
@@ -996,7 +990,7 @@ describe("AuthService", () => {
   });
 
   it("adopts the replacement password-change session before returning its token", async () => {
-    const { api, service, authMiddleware } = await createService();
+    const { api, service, authContextService } = await createService();
     api.changePassword.mockResolvedValue({
       headers: new Headers(),
       response: {
@@ -1018,20 +1012,20 @@ describe("AuthService", () => {
       headers: requestHeaders,
       returnHeaders: true,
     });
-    expect(authMiddleware.assertAuthenticationCanChange).toHaveBeenCalledBefore(
+    expect(authContextService.assertCanChange).toHaveBeenCalledBefore(
       api.changePassword,
     );
-    expect(authMiddleware.authenticateSession).toHaveBeenCalledWith(
+    expect(authContextService.adoptSession).toHaveBeenCalledWith(
       "replacement-token",
     );
 
-    expect(authMiddleware.clearAuthentication).not.toHaveBeenCalled();
+    expect(authContextService.clear).not.toHaveBeenCalled();
   });
 
   it.each([false, undefined])(
     "keeps the current identity when password changes do not rotate sessions (%s)",
     async (revokeOtherSessions) => {
-      const { api, service, authMiddleware } = await createService();
+      const { api, service, authContextService } = await createService();
       api.changePassword.mockResolvedValue({
         headers: new Headers(),
         response: { token: null },
@@ -1043,19 +1037,19 @@ describe("AuthService", () => {
           revokeOtherSessions,
         }),
       ).resolves.toEqual({ token: null });
-      expect(authMiddleware.authenticateSession).not.toHaveBeenCalled();
-      expect(authMiddleware.clearAuthentication).not.toHaveBeenCalled();
+      expect(authContextService.adoptSession).not.toHaveBeenCalled();
+      expect(authContextService.clear).not.toHaveBeenCalled();
     },
   );
 
   it("clears authentication if replacement identity synchronization fails", async () => {
-    const { api, service, authMiddleware } = await createService();
+    const { api, service, authContextService } = await createService();
     api.changePassword.mockResolvedValue({
       headers: new Headers(),
       response: { token: "replacement-token" },
     });
     const failure = new Error("Synchronization failed");
-    authMiddleware.authenticateSession.mockRejectedValue(failure);
+    authContextService.adoptSession.mockRejectedValue(failure);
     await expect(
       service.changeCurrentUserPassword({
         currentPassword: "old-password",
@@ -1063,17 +1057,17 @@ describe("AuthService", () => {
         revokeOtherSessions: true,
       }),
     ).rejects.toBe(failure);
-    expect(authMiddleware.clearAuthentication).toHaveBeenCalledOnce();
+    expect(authContextService.clear).toHaveBeenCalledOnce();
   });
 
   it("rejects transactional rotation and preserves identity when the password change fails", async () => {
-    const { api, service, authMiddleware } = await createService();
+    const { api, service, authContextService } = await createService();
     const options = {
       currentPassword: "old-password",
       newPassword: "new-password",
       revokeOtherSessions: true,
     };
-    authMiddleware.assertAuthenticationCanChange.mockImplementationOnce(() => {
+    authContextService.assertCanChange.mockImplementationOnce(() => {
       throw new Error("Active transaction");
     });
     await expect(service.changeCurrentUserPassword(options)).rejects.toThrow(
@@ -1084,8 +1078,8 @@ describe("AuthService", () => {
     await expect(service.changeCurrentUserPassword(options)).rejects.toThrow(
       "Invalid password",
     );
-    expect(authMiddleware.authenticateSession).not.toHaveBeenCalled();
-    expect(authMiddleware.clearAuthentication).not.toHaveBeenCalled();
+    expect(authContextService.adoptSession).not.toHaveBeenCalled();
+    expect(authContextService.clear).not.toHaveBeenCalled();
   });
 
   it("applies the replacement session cookie after a password change", async () => {

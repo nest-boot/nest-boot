@@ -20,7 +20,6 @@ import { PreAuthorize } from "../../common/decorators/pre-authorize.decorator.js
 import { authorize } from "../../common/utils/authorize.util.js";
 import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
 import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
-import { AuthContextManager } from "../auth-context.manager.js";
 import { AUTH_TOKEN } from "../constants/auth.constants.js";
 import { SessionConnection } from "../dtos/session.connection.js";
 import { Session } from "../entities/session.entity.js";
@@ -31,6 +30,7 @@ import { adaptBetterAuth } from "../utils/adapt-better-auth.util.js";
 import { createSessionCookieOptions } from "../utils/create-session-cookie-options.util.js";
 import { createSignedCookieValue } from "../utils/create-signed-cookie-value.util.js";
 import { expireCookieAndChunks } from "../utils/expire-cookie-and-chunks.util.js";
+import { AuthContextService } from "./auth-context.service.js";
 
 /** Application-facing session management operations. */
 @Injectable()
@@ -39,13 +39,13 @@ export class SessionService {
    * Creates a new SessionService instance.
    * @param auth - Internal Better Auth instance.
    * @param em - Entity manager used to resolve application entities.
-   * @param authContextManager - Internal authentication context manager.
+   * @param authContextService - Internal authentication context coordinator.
    */
   constructor(
     @Inject(AUTH_TOKEN)
     auth: unknown,
     private readonly em: EntityManager,
-    private readonly authContextManager: AuthContextManager,
+    private readonly authContextService: AuthContextService,
   ) {
     this.auth = adaptBetterAuth(auth);
   }
@@ -179,7 +179,7 @@ export class SessionService {
         { clear: true },
       );
       if (revoked && revokesCurrent) {
-        this.authContextManager.clear();
+        this.authContextService.clear();
       }
       return revoked;
     });
@@ -225,7 +225,7 @@ export class SessionService {
         { clear: true },
       );
       if (revokesCurrent) {
-        this.authContextManager.clear();
+        this.authContextService.clear();
       }
       return count;
     });
@@ -357,7 +357,7 @@ export class SessionService {
       headers: requestHeaders,
     });
     if (result.status && revokesCurrent) {
-      this.authContextManager.clear();
+      this.authContextService.clear();
     }
     return result.status;
   }
@@ -384,7 +384,7 @@ export class SessionService {
       headers: await this.getCurrentSessionHeaders(),
     });
     if (result.status) {
-      this.authContextManager.clear();
+      this.authContextService.clear();
     }
     return result.status;
   }

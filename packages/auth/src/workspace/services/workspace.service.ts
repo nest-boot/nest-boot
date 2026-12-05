@@ -32,10 +32,10 @@ import { authorize } from "../../common/utils/authorize.util.js";
 import { generateUrlIdentifier } from "../../common/utils/generate-url-identifier.util.js";
 import { getCountAuthorization } from "../../common/utils/get-count-authorization.util.js";
 import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
-import { AuthContextManager } from "../../core/auth-context.manager.js";
 import { SELECTED_WORKSPACE } from "../../core/constants/auth.constants.js";
 import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
+import { AuthContextService } from "../../core/services/auth-context.service.js";
 import { assertCurrentUser } from "../../core/utils/assert-current-user.util.js";
 import { assertCurrentWorkspace } from "../../core/utils/assert-current-workspace.util.js";
 import { assertUserSession } from "../../core/utils/assert-user-session.util.js";
@@ -54,7 +54,7 @@ export class WorkspaceService {
    * Creates a workspace domain service.
    * @param em - Entity manager used for persistence.
    * @param authOptions - Authentication module configuration.
-   * @param authContextManager - Internal authentication context manager.
+   * @param authContextService - Internal authentication context coordinator.
    */
   constructor(
     /** MikroORM entity manager used for workspace persistence. */
@@ -62,7 +62,7 @@ export class WorkspaceService {
     @Optional()
     @Inject(MODULE_OPTIONS_TOKEN)
     private readonly authOptions: AuthModuleOptions = {},
-    private readonly authContextManager: AuthContextManager,
+    private readonly authContextService: AuthContextService,
   ) {}
 
   /**
@@ -172,7 +172,7 @@ export class WorkspaceService {
       RequestContext.isActive() &&
       RequestContext.get<Workspace | null>(SELECTED_WORKSPACE)?.id === id
     ) {
-      this.authContextManager.update({ selectedWorkspace: workspace });
+      this.authContextService.update({ selectedWorkspace: workspace });
     }
     return workspace;
   }
@@ -207,7 +207,7 @@ export class WorkspaceService {
       RequestContext.isActive() &&
       RequestContext.get<Workspace | null>(SELECTED_WORKSPACE)?.id === id
     ) {
-      this.authContextManager.clearWorkspace();
+      this.authContextService.clearWorkspace();
     }
     return workspace;
   }
@@ -486,7 +486,7 @@ export class WorkspaceService {
       throw error;
     }
     if (RequestContext.isActive()) {
-      this.authContextManager.update({ selectedWorkspace: workspace });
+      this.authContextService.update({ selectedWorkspace: workspace });
     }
     return workspace;
   }
@@ -533,7 +533,7 @@ export class WorkspaceService {
       },
       { clear: true },
     );
-    this.authContextManager.clearWorkspace();
+    this.authContextService.clearWorkspace();
     return workspace;
   }
 

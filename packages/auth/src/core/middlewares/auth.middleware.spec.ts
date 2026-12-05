@@ -5,63 +5,57 @@ import { Test } from "@nestjs/testing";
 import { NextFunction, Request } from "express";
 import type { Mock } from "vitest";
 
-import { createTestAuthContext } from "../../test/fixtures/auth-context.fixture.js";
-import { withAuthTestFeatures } from "../../test/fixtures/enabled-auth-features.fixture.js";
-import { persistedEntity } from "../../test/fixtures/persisted-entity.fixture.js";
-import { mockRlsContext } from "../../test/mock-rls-context.js";
-import { ApiKey as ApiKeyRecord } from "../api-key/entities/api-key.entity.js";
-import { SystemAccount } from "../api-key/entities/system-account.entity.js";
-import type { ApiKeyObject } from "../api-key/objects/api-key.object.js";
-import { SystemApiKey } from "../api-key/objects/system-api-key.object.js";
-import { UserApiKey } from "../api-key/objects/user-api-key.object.js";
+import { createTestAuthContext } from "../../../test/fixtures/auth-context.fixture.js";
+import { withAuthTestFeatures } from "../../../test/fixtures/enabled-auth-features.fixture.js";
+import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture.js";
+import { mockRlsContext } from "../../../test/mock-rls-context.js";
+import { ApiKey as ApiKeyRecord } from "../../api-key/entities/api-key.entity.js";
+import { SystemAccount } from "../../api-key/entities/system-account.entity.js";
+import { SystemApiKey } from "../../api-key/objects/system-api-key.object.js";
+import { UserApiKey } from "../../api-key/objects/user-api-key.object.js";
 import {
   WorkspaceApiKey as ApiKey,
   WorkspaceApiKey as BaseApiKey,
   WorkspaceApiKey,
-} from "../api-key/objects/workspace-api-key.object.js";
-import { ApiKeyAuthenticationService } from "../api-key/services/api-key-authentication.service.js";
-import { MODULE_OPTIONS_TOKEN } from "../auth.module-definition.js";
-import { AuthAbility } from "../common/auth.ability.js";
+} from "../../api-key/objects/workspace-api-key.object.js";
+import { ApiKeyAuthenticationService } from "../../api-key/services/api-key-authentication.service.js";
+import { MODULE_OPTIONS_TOKEN } from "../../auth.module-definition.js";
 import {
   Workspace as BaseWorkspace,
   Workspace,
   Workspace as WorkspaceEntity,
-} from "../workspace/entities/workspace.entity.js";
+} from "../../workspace/entities/workspace.entity.js";
 import {
   WorkspaceInvitation as BaseWorkspaceInvitation,
   WorkspaceInvitation as WorkspaceInvitationEntity,
-} from "../workspace/entities/workspace-invitation.entity.js";
+} from "../../workspace/entities/workspace-invitation.entity.js";
 import {
   WorkspaceMember as BaseWorkspaceMember,
   WorkspaceMember,
   WorkspaceMember as WorkspaceMemberEntity,
-} from "../workspace/entities/workspace-member.entity.js";
-import { AuthMiddleware } from "./auth.middleware.js";
-import { AuthContextManager } from "./auth-context.manager.js";
-import { SELECTED_WORKSPACE } from "./constants/auth.constants.js";
+} from "../../workspace/entities/workspace-member.entity.js";
+import { SELECTED_WORKSPACE } from "../constants/auth.constants.js";
 import {
   Account as AccountEntity,
   Account as BaseAccount,
-} from "./entities/account.entity.js";
+} from "../entities/account.entity.js";
 import {
   Session as BaseSession,
   Session as SessionEntity,
-} from "./entities/session.entity.js";
+} from "../entities/session.entity.js";
 import {
   User as BaseUser,
   User,
   User as UserEntity,
-} from "./entities/user.entity.js";
+} from "../entities/user.entity.js";
 import {
   Verification as BaseVerification,
   Verification as VerificationEntity,
-} from "./entities/verification.entity.js";
-import type { AuthModuleOptions } from "./interfaces/auth-module-options.interface.js";
-import { SessionService } from "./services/session.service.js";
-
-const TestApiKey = BaseApiKey;
-
-type TestApiKey = BaseApiKey;
+} from "../entities/verification.entity.js";
+import type { AuthModuleOptions } from "../interfaces/auth-module-options.interface.js";
+import { AuthContextService } from "../services/auth-context.service.js";
+import { SessionService } from "../services/session.service.js";
+import { AuthMiddleware } from "./auth.middleware.js";
 
 const TestUser = BaseUser;
 
@@ -122,7 +116,7 @@ async function createMiddleware(
   const moduleRef = await Test.createTestingModule({
     providers: [
       AuthMiddleware,
-      AuthContextManager,
+      AuthContextService,
       {
         provide: MODULE_OPTIONS_TOKEN,
         useValue: withAuthTestFeatures({
@@ -283,222 +277,6 @@ describe("AuthMiddleware", () => {
       expect(findOne).toHaveBeenCalledTimes(selected ? 1 : 0);
     },
   );
-  it.each(["valid", "deleted", "failure"] as const)(
-    "revalidates a %s session after password reset and fails closed",
-    async (state) => {
-      const user = Object.assign(persistedEntity(new TestUser()), {
-        id: "user",
-      });
-      const session = Object.assign(persistedEntity(new TestSession()), {
-        id: "session",
-        token: "token",
-        user,
-      });
-      const findOne = vi.fn();
-      const { middleware, em } = await createMiddleware(vi.fn(), findOne);
-      mockRlsContext(em);
-      if (state === "failure") {
-        findOne.mockRejectedValue(new Error("Database unavailable"));
-      } else {
-        findOne.mockResolvedValue(state === "valid" ? session : null);
-      }
-      await RequestContext.run(
-        async () => {
-          const ability = new AuthAbility([
-            { action: "manage", subject: "all" },
-          ]);
-          RequestContext.set(UserEntity, user);
-          RequestContext.set(SessionEntity, session);
-          RequestContext.set(
-            SELECTED_WORKSPACE,
-            persistedEntity(new TestWorkspace()),
-          );
-          RequestContext.set(AuthAbility, ability);
-          if (state === "failure") {
-            await expect(middleware.revalidateCurrentSession()).rejects.toThrow(
-              "Database unavailable",
-            );
-          } else {
-            await middleware.revalidateCurrentSession();
-          }
-          expect(findOne).toHaveBeenCalledWith(
-            SessionEntity,
-            {
-              id: session.id,
-              token: session.token,
-              expiresAt: { $gt: expect.any(Date) },
-            },
-            { refresh: true },
-          );
-          if (state === "valid") {
-            expect(RequestContext.get(SessionEntity)).toBe(session);
-            expect(RequestContext.get(AuthAbility)).toBe(ability);
-            expect(em.setSessionContext).not.toHaveBeenCalled();
-          } else {
-            expect(RequestContext.get(SessionEntity)).toBeUndefined();
-            expect(RequestContext.get(UserEntity)).toBeUndefined();
-            expect(
-              RequestContext.get<Workspace | null>(SELECTED_WORKSPACE),
-            ).toBeInstanceOf(WorkspaceEntity);
-            expect(RequestContext.get(AuthAbility)).toBeUndefined();
-            expect(em.setSessionContext).toHaveBeenCalledWith({
-              role: "anonymous",
-              variables: {
-                "app.auth.user.id": "",
-                "app.auth.workspace.id": "",
-                "app.selected.workspace.id":
-                  RequestContext.get<Workspace | null>(SELECTED_WORKSPACE)?.id,
-                "app.auth.workspace_member.id": "",
-              },
-            });
-          }
-        },
-        { type: "test" },
-      );
-    },
-  );
-  it("does not replace API-key or anonymous identity while revalidating a session", async () => {
-    const { middleware, em } = await createMiddleware(vi.fn(), vi.fn());
-    await middleware.revalidateCurrentSession();
-    await RequestContext.run(
-      async () => {
-        const apiKey = new UserApiKey(persistedEntity(new ApiKeyRecord()));
-        RequestContext.set<ApiKeyObject | null>(ApiKeyRecord, apiKey);
-        await middleware.revalidateCurrentSession();
-        expect(RequestContext.get(ApiKeyRecord)).toBe(apiKey);
-      },
-      { type: "test" },
-    );
-    expect(em.findOne).not.toHaveBeenCalled();
-    expect(em.setSessionContext).not.toHaveBeenCalled();
-  });
-  it("revokes the replacement identity when its ability cannot be built", async () => {
-    const user = Object.assign(persistedEntity(new TestUser()), {
-      id: "replacement",
-    });
-    const session = Object.assign(persistedEntity(new TestSession()), {
-      user,
-      token: "replacement",
-      expiresAt: new Date(Date.now() + 60000),
-    });
-    const { middleware, em } = await createMiddleware(
-      vi.fn(),
-      vi.fn().mockResolvedValueOnce(session).mockResolvedValueOnce(user),
-      vi.fn(),
-      testEntities,
-      {
-        workspace: { enabled: true },
-        buildAbility: ({ builder: _rules }) => {
-          throw new Error("Invalid rules");
-        },
-        user: {},
-      },
-    );
-    mockRlsContext(em);
-    await RequestContext.run(
-      async () => {
-        RequestContext.set(BaseUser, persistedEntity(new TestUser()));
-        RequestContext.set(BaseSession, persistedEntity(new TestSession()));
-        await expect(
-          middleware.authenticateSession("replacement"),
-        ).rejects.toThrow("Invalid rules");
-        expect(RequestContext.get(BaseUser)).toBeUndefined();
-        expect(RequestContext.get(BaseSession)).toBeUndefined();
-        expect(RequestContext.get(AuthAbility)).toBeUndefined();
-        expect(em.setSessionContext).toHaveBeenLastCalledWith({
-          role: "anonymous",
-          variables: {
-            "app.auth.user.id": "",
-            "app.auth.workspace.id": "",
-            "app.selected.workspace.id": "",
-            "app.auth.workspace_member.id": "",
-          },
-        });
-      },
-      { type: "test" },
-    );
-  });
-  it("hydrates registration results without authenticating the request or widening its database scope", async () => {
-    const { middleware, em } = await createMiddleware(vi.fn(), vi.fn());
-    const session = mockRlsContext(em);
-    const user = Object.assign(persistedEntity(new TestUser()), {
-      id: "registered-user",
-    });
-    const fork = em.fork() as EntityManager;
-    em.fork.mockClear();
-    const findOneOrFail = vi.fn().mockResolvedValue(user);
-    Object.assign(fork, { findOneOrFail });
-    await RequestContext.run(
-      async () => {
-        RequestContext.set(EntityManager, em as unknown as EntityManager);
-        await expect(middleware.resolveRegisteredUser(user.id)).resolves.toBe(
-          user,
-        );
-        await middleware.refreshCurrentUser();
-        expect(findOneOrFail).toHaveBeenCalledExactlyOnceWith(UserEntity, {
-          id: user.id,
-        });
-        expect(RequestContext.get(UserEntity)).toBeUndefined();
-        expect(RequestContext.get(SessionEntity)).toBeUndefined();
-        expect(RequestContext.get(EntityManager)).toBe(em);
-        expect(em.getSessionContext()).toBe(session);
-        expect(em.setSessionContext).not.toHaveBeenCalled();
-        expect(em.findOne).not.toHaveBeenCalled();
-      },
-      { type: "test" },
-    );
-  });
-  it("clears identity, abilities and database scope through the sign-out middleware boundary", async () => {
-    const { middleware, em } = await createMiddleware(vi.fn(), vi.fn());
-    mockRlsContext(em);
-    await RequestContext.run(
-      () => {
-        RequestContext.set(UserEntity, persistedEntity(new TestUser()));
-        RequestContext.set(SessionEntity, persistedEntity(new TestSession()));
-        RequestContext.set(
-          SELECTED_WORKSPACE,
-          persistedEntity(new TestWorkspace()),
-        );
-        RequestContext.set(
-          WorkspaceMemberEntity,
-          persistedEntity(new TestWorkspaceMember()),
-        );
-        RequestContext.set<ApiKeyObject | null>(
-          ApiKeyRecord,
-          new WorkspaceApiKey(persistedEntity(new ApiKeyRecord())),
-        );
-        RequestContext.set(
-          AuthAbility,
-          new AuthAbility([
-            { action: "read", subject: UserEntity },
-            { action: "delete", subject: WorkspaceEntity },
-          ]),
-        );
-        middleware.clearAuthentication();
-        for (const token of [
-          UserEntity,
-          SessionEntity,
-          WorkspaceMemberEntity,
-        ]) {
-          expect(RequestContext.get(token)).toBeUndefined();
-        }
-        expect(RequestContext.get(ApiKeyRecord)).toBeUndefined();
-        expect(RequestContext.get(AuthAbility)).toBeUndefined();
-        expect(em.setSessionContext).toHaveBeenCalledExactlyOnceWith({
-          role: "anonymous",
-          variables: {
-            "app.auth.user.id": "",
-            "app.auth.workspace.id": "",
-            "app.selected.workspace.id": RequestContext.get<Workspace | null>(
-              SELECTED_WORKSPACE,
-            )?.id,
-            "app.auth.workspace_member.id": "",
-          },
-        });
-      },
-      { type: "test" },
-    );
-  });
   it.each([false, true])(
     "preserves case in RLS grants and API-key intersections (key: %s)",
     async (useKey) => {
@@ -662,156 +440,6 @@ describe("AuthMiddleware", () => {
       });
     },
   );
-  it("refreshes the current profile without dropping its API-key permission ceiling", async () => {
-    const user = Object.assign(persistedEntity(new TestUser()), {
-      id: "user",
-      name: "New name",
-      permissions: ["user:read", "user:delete"],
-    });
-    const key = Object.assign(
-      new UserApiKey(persistedEntity(new ApiKeyRecord())),
-      {
-        permissions: ["user:read"],
-      },
-    );
-    const findOne = vi.fn().mockResolvedValue(user);
-    const { middleware, em } = await createMiddleware(
-      vi.fn(),
-      findOne,
-      vi.fn(),
-      testEntities,
-      { workspace: { enabled: true } },
-    );
-    mockRlsContext(em).variables = {
-      "app.auth.user.id": user.id,
-      "app.auth.workspace.id": "",
-      "app.selected.workspace.id": "",
-      "app.auth.workspace_member.id": "",
-    };
-    await RequestContext.run(
-      async () => {
-        RequestContext.set(
-          BaseUser,
-          Object.assign(persistedEntity(new TestUser()), {
-            id: user.id,
-            name: "Old name",
-          }),
-        );
-        RequestContext.set<ApiKeyObject | null>(ApiKeyRecord, key);
-        await middleware.refreshCurrentUser();
-        expect(findOne).toHaveBeenCalledWith(
-          BaseUser,
-          { id: user.id },
-          { refresh: true },
-        );
-        expect(RequestContext.get(BaseUser)).toBe(user);
-        expect(RequestContext.get(ApiKeyRecord)).toBe(key);
-        expect(RequestContext.get(AuthAbility)?.can("read", BaseUser)).toBe(
-          true,
-        );
-        expect(RequestContext.get(AuthAbility)?.can("delete", BaseUser)).toBe(
-          false,
-        );
-        expect(em.setSessionContext).not.toHaveBeenCalled();
-        findOne.mockResolvedValueOnce(null);
-        await expect(middleware.refreshCurrentUser()).rejects.toThrow(
-          "no longer available",
-        );
-        expect(RequestContext.get(BaseUser)).toBeUndefined();
-        expect(RequestContext.get(ApiKeyRecord)).toBeUndefined();
-        expect(em.setSessionContext).toHaveBeenLastCalledWith({
-          role: "anonymous",
-          variables: {
-            "app.auth.user.id": "",
-            "app.auth.workspace.id": "",
-            "app.selected.workspace.id": "",
-            "app.auth.workspace_member.id": "",
-          },
-        });
-      },
-      { type: "test" },
-    );
-  });
-  it("rejects identity changes inside an existing transaction", async () => {
-    const { middleware, em } = await createMiddleware(vi.fn(), vi.fn());
-    em.isInTransaction.mockReturnValue(true);
-    expect(() => {
-      middleware.assertAuthenticationCanChange();
-    }).toThrow("outside an active transaction");
-    expect(em.setSessionContext).not.toHaveBeenCalled();
-  });
-  it("replaces stale identity and abilities when adopting a newly issued session", async () => {
-    const user = Object.assign(persistedEntity(new TestUser()), {
-      id: "new-user",
-      permissions: ["user:read"],
-    });
-    const session = Object.assign(persistedEntity(new TestSession()), {
-      user: { id: user.id },
-      token: "new-token",
-    });
-    const findOne = vi
-      .fn()
-      .mockResolvedValueOnce(session)
-      .mockResolvedValueOnce(user)
-      .mockResolvedValueOnce(null);
-    const { middleware, em } = await createMiddleware(vi.fn(), findOne);
-    await RequestContext.run(
-      async () => {
-        RequestContext.set(BaseUser, persistedEntity(new TestUser()));
-        RequestContext.set<ApiKeyObject | null>(ApiKeyRecord, new TestApiKey());
-        RequestContext.set(
-          SELECTED_WORKSPACE,
-          Object.assign(persistedEntity(new TestWorkspace()), {
-            id: "old-workspace",
-          }),
-        );
-        RequestContext.set(
-          BaseWorkspaceMember,
-          persistedEntity(new TestWorkspaceMember()),
-        );
-        RequestContext.set(AuthAbility, new AuthAbility());
-        await expect(middleware.authenticateSession("new-token")).resolves.toBe(
-          user,
-        );
-        expect(RequestContext.get(BaseSession)).toBe(session);
-        expect(RequestContext.get(BaseUser)).toBe(user);
-        expect(RequestContext.get<BaseApiKey>(ApiKeyRecord)).toBeUndefined();
-        expect(RequestContext.get(BaseWorkspaceMember)).toBeUndefined();
-        expect(RequestContext.get(AuthAbility)).toBeInstanceOf(AuthAbility);
-        expect(
-          RequestContext.get(AuthAbility)?.can("update", BaseWorkspace),
-        ).toBe(false);
-        expect(em.setSessionContext).toHaveBeenCalledWith({
-          role: "authenticated",
-          variables: {
-            "app.auth.user.id": "new-user",
-            "app.auth.workspace.id": "",
-            "app.selected.workspace.id": "old-workspace",
-            "app.auth.workspace_member.id": "",
-          },
-        });
-      },
-      { type: "test" },
-    );
-  });
-  it("does not adopt missing or banned sessions", async () => {
-    const findOne = vi.fn().mockResolvedValue(null);
-    const { middleware, em } = await createMiddleware(vi.fn(), findOne);
-    await expect(middleware.authenticateSession("invalid")).rejects.toThrow(
-      "not valid",
-    );
-    expect(findOne).toHaveBeenCalledWith(SessionEntity, {
-      token: "invalid",
-      expiresAt: { $gt: expect.any(Date) },
-    });
-    findOne
-      .mockResolvedValueOnce({ user: { id: "banned" } })
-      .mockResolvedValueOnce({ banned: true });
-    await expect(
-      middleware.authenticateSession("banned-token"),
-    ).rejects.toThrow("not valid");
-    expect(em.setSessionContext).not.toHaveBeenCalled();
-  });
   afterEach(() => {
     vi.restoreAllMocks();
   });

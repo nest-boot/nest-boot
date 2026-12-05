@@ -39,7 +39,6 @@ import { resolveAuthCatalog } from "../../common/utils/resolve-auth-catalog.util
 import { resolveRolePermissions } from "../../common/utils/resolve-role-permissions.util.js";
 import { resolveUserPermissions } from "../../common/utils/resolve-user-permissions.util.js";
 import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
-import { AuthContextManager } from "../auth-context.manager.js";
 import {
   DEFAULT_USER_ADMIN_ROLES,
   DEFAULT_USER_ROLE,
@@ -59,6 +58,7 @@ import { assertCurrentUser } from "../utils/assert-current-user.util.js";
 import { listAuthPermissions } from "../utils/list-auth-permissions.util.js";
 import { normalizeAuthPermissions } from "../utils/normalize-auth-permissions.util.js";
 import { normalizeAuthRoles } from "../utils/normalize-auth-roles.util.js";
+import { AuthContextService } from "./auth-context.service.js";
 import { UserDeletionService } from "./user-deletion.service.js";
 
 const CREDENTIAL_ISSUER = "local:credential";
@@ -80,7 +80,7 @@ export class UserService {
    * @param hashService - Service for hashing and verifying passwords.
    * @param userDeletionService - Service that deletes users and their related records.
    * @param userDeletionService.deleteUser - Callback that deletes the user and related records.
-   * @param authContextManager - Internal authentication context manager.
+   * @param authContextService - Internal authentication context coordinator.
    */
   constructor(
     /** MikroORM entity manager used for authentication persistence. */
@@ -96,7 +96,7 @@ export class UserService {
         beforeDelete?: () => Promise<void>,
       ): Promise<User | null>;
     },
-    private readonly authContextManager: AuthContextManager,
+    private readonly authContextService: AuthContextService,
   ) {}
 
   /**
@@ -451,7 +451,7 @@ export class UserService {
         throw error;
       }
       if (this.affectsCurrentAuthentication(user)) {
-        this.authContextManager.clear();
+        this.authContextService.clear();
       }
       return user;
     });
@@ -570,11 +570,11 @@ export class UserService {
       );
       // A missing administrator has already cascaded deletion to this session.
       if (result === null) {
-        this.authContextManager.clear();
+        this.authContextService.clear();
       }
       // Publish the committed revocation even when restoration returns an error.
       if (result === "banned-administrator") {
-        this.authContextManager.clear();
+        this.authContextService.clear();
         throw new RevokedAuthenticationException(
           "Banned administrators cannot restore their session",
         );
@@ -598,7 +598,7 @@ export class UserService {
       throw new NotFoundException("User not found");
     }
     if (this.affectsCurrentAuthentication(user)) {
-      this.authContextManager.clear();
+      this.authContextService.clear();
     }
     return user;
   }
@@ -769,7 +769,7 @@ export class UserService {
     if (!this.isCurrentUser(user)) {
       return;
     }
-    this.authContextManager.update({ user });
+    this.authContextService.update({ user });
   }
 
   private assertAuthorizationCanCommit(user: User): void {

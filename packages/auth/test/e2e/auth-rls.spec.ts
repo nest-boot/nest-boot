@@ -146,7 +146,12 @@ describe("Auth services and native RLS boundaries", () => {
       em,
       authContext,
     );
-    const service = new AuthService(backend, middleware, {} as never, sessions);
+    const service = new AuthService(
+      backend,
+      authContext,
+      {} as never,
+      sessions,
+    );
     const request = {
       headers: {
         cookie,
@@ -334,16 +339,9 @@ describe("Auth services and native RLS boundaries", () => {
           em,
           createTestAuthContext(em, {}),
         );
-        const middleware = new AuthMiddleware(
-          withAuthTestFeatures(options),
-          sessions,
-          {} as never,
-          em,
-          createTestAuthContext(em, withAuthTestFeatures(options)),
-        );
         const service = new AuthService(
           backend,
-          middleware,
+          createTestAuthContext(em, withAuthTestFeatures(options)),
           {} as never,
           sessions,
         );
@@ -385,7 +383,7 @@ describe("Auth services and native RLS boundaries", () => {
                   name: "Denied after reset",
                   slug: "denied-after-reset",
                 }),
-              ).rejects.toThrow("another user");
+              ).rejects.toThrow(ForbiddenException);
             }
           },
           { type: "test" },
@@ -482,16 +480,9 @@ describe("Auth services and native RLS boundaries", () => {
           em,
           createTestAuthContext(em, {}),
         );
-        const middleware = new AuthMiddleware(
-          withAuthTestFeatures(options),
-          sessions,
-          {} as never,
-          em,
-          createTestAuthContext(em, withAuthTestFeatures(options)),
-        );
         const service = new AuthService(
           backend,
-          middleware,
+          createTestAuthContext(em, withAuthTestFeatures(options)),
           {} as never,
           sessions,
         );
@@ -535,7 +526,7 @@ describe("Auth services and native RLS boundaries", () => {
                   name: "Denied after deletion",
                   slug: "denied-after-deletion",
                 }),
-              ).rejects.toThrow("another user");
+              ).rejects.toThrow(ForbiddenException);
             }
           },
           { type: "http" },
@@ -557,16 +548,9 @@ describe("Auth services and native RLS boundaries", () => {
     async (operation) => {
       await orm.em.fork().transactional(async (em) => {
         expect(em.getSessionContext()).toBeUndefined();
-        const middleware = new AuthMiddleware(
-          withAuthTestFeatures({}),
-          {} as never,
-          {} as never,
-          em,
-          createTestAuthContext(em, withAuthTestFeatures({})),
-        );
         const service = new AuthService(
           {},
-          middleware,
+          createTestAuthContext(em, withAuthTestFeatures({})),
           {} as never,
           {} as never,
         );

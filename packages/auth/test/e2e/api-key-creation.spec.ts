@@ -11,10 +11,10 @@ import { WorkspaceApiKey } from "../../src/api-key/objects/workspace-api-key.obj
 import { ApiKeyService } from "../../src/api-key/services/api-key.service.js";
 import { SystemApiKeyService } from "../../src/api-key/services/system-api-key.service.js";
 import { WorkspaceApiKeyService } from "../../src/api-key/services/workspace-api-key.service.js";
-import { AuthContextManager } from "../../src/core/auth-context.manager.js";
 import { Session } from "../../src/core/entities/session.entity.js";
 import { User } from "../../src/core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../src/core/interfaces/auth-module-options.interface.js";
+import { AuthContextService } from "../../src/core/services/auth-context.service.js";
 import { entities, workspaceEntities } from "../../src/index.js";
 import { Workspace } from "../../src/workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../src/workspace/entities/workspace-member.entity.js";
@@ -93,7 +93,7 @@ describe("atomic API key and service-account creation", () => {
       async () => {
         const em = orm.em.fork();
         RequestContext.set(EntityManager, em);
-        const context = new AuthContextManager(orm.em, options);
+        const context = new AuthContextService(orm.em, options);
         context.initialize({
           user,
           selectedWorkspace: workspace,

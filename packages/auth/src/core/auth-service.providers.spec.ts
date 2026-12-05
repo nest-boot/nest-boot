@@ -19,12 +19,12 @@ import { Workspace } from "../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../workspace/entities/workspace-member.entity.js";
 import { WorkspaceService } from "../workspace/services/workspace.service.js";
 import { WorkspaceInvitationService } from "../workspace/services/workspace-invitation.service.js";
-import { AuthContextManager } from "./auth-context.manager.js";
 import { authServiceProviders } from "./auth-service.providers.js";
 import { AUTH_TOKEN, SELECTED_WORKSPACE } from "./constants/auth.constants.js";
 import { Session } from "./entities/session.entity.js";
 import { User } from "./entities/user.entity.js";
 import type { AuthModuleOptions } from "./interfaces/auth-module-options.interface.js";
+import { AuthContextService } from "./services/auth-context.service.js";
 import { UserService } from "./services/user.service.js";
 import { UserDeletionService } from "./services/user-deletion.service.js";
 
@@ -311,7 +311,7 @@ async function createProvider<T>(
   const module = await Test.createTestingModule({
     providers: [
       ...authServiceProviders,
-      AuthContextManager,
+      AuthContextService,
       { provide: EntityManager, useValue: em },
       { provide: MODULE_OPTIONS_TOKEN, useValue: options },
       { provide: AUTH_TOKEN, useValue: {} },
