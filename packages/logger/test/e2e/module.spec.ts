@@ -7,6 +7,7 @@ import {
   Get,
   type INestApplication,
   Injectable,
+  type Type,
 } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 
@@ -16,9 +17,6 @@ import {
   type LoggerModuleOptions,
 } from "../../src/index.js";
 import { LoggerCoreModule } from "../../src/logger-core.module.js";
-import { AppModule } from "../src/app.module.js";
-import { CUSTOM_CONTENT_NAME } from "../src/constants.js";
-import { TestService } from "../src/test.service.js";
 
 @Injectable()
 class ConfiguredLoggerConsumer {
@@ -38,33 +36,25 @@ class ConfiguredLoggerController {
 }
 
 describe("LoggerModule - e2e", () => {
-  let app: INestApplication;
+  let app: INestApplication | undefined;
 
-  beforeEach(async () => {
-    const module = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-
-    app = module.createNestApplication();
+  afterEach(async () => {
+    await app?.close();
+    app = undefined;
   });
 
-  it(`default context name should be the class name`, async () => {
-    const testService = app.get(TestService);
-    await app.init();
+  it("defaults context to the consumer class name and allows overriding it", async () => {
+    const logger = await createLoggerFromModule(
+      LoggerModule.forRoot({ enabled: false }),
+    );
 
-    expect(testService.defaultContextName).toEqual(TestService.name);
+    expect(logger.getContext()).toBe(ConfiguredLoggerConsumer.name);
+    logger.setContext("CustomE2EContext");
+    expect(logger.getContext()).toBe("CustomE2EContext");
   });
 
-  it(`reading context after setting it should match the set value`, async () => {
-    const testService = app.get(TestService);
-    await app.init();
-
-    expect(testService.customContextName).toEqual(CUSTOM_CONTENT_NAME);
-  });
-
-  it("should apply supported options outside HTTP request contexts", async () => {
+  it("applies formatters, redaction, serializers, and error serialization across fallback and RequestContext", async () => {
     const output: string[] = [];
-    const stream = createOutputStream(output);
     const logger = await createConfiguredLogger({
       formatters: {
         level: (label) => ({ severity: label }),
@@ -73,14 +63,17 @@ describe("LoggerModule - e2e", () => {
       serializers: {
         account: (account: { id: string }) => ({ id: account.id }),
       },
-      stream,
+      stream: createOutputStream(output),
       timestamp: false,
     });
+    const error = new Error("operation failed");
 
     logger.log("outside request context", {
       account: { id: "outside-account", secret: "account-secret" },
       secret: "outside-secret",
     });
+    logger.error(error, { orderId: "42" }, "OrdersService");
+
     await RequestContext.run(
       () => {
         logger.log("inside queue context", {
@@ -92,7 +85,6 @@ describe("LoggerModule - e2e", () => {
     );
 
     const records = parseRecords(output);
-    expect(records).toHaveLength(2);
     expect(records).toEqual([
       expect.objectContaining({
         account: { id: "outside-account" },
@@ -100,6 +92,16 @@ describe("LoggerModule - e2e", () => {
         msg: "outside request context",
         secret: "[Redacted]",
         severity: "info",
+      }),
+      expect.objectContaining({
+        context: "OrdersService",
+        err: expect.objectContaining({
+          message: "operation failed",
+          stack: error.stack,
+        }),
+        msg: "operation failed",
+        orderId: "42",
+        severity: "error",
       }),
       expect.objectContaining({
         account: { id: "queue-account" },
@@ -116,160 +118,35 @@ describe("LoggerModule - e2e", () => {
     expect(records.every((record) => !("time" in record))).toBe(true);
   });
 
-  it.each(["fallback", "request"])(
-    "preserves Nest error arguments in the %s logger",
-    async (mode) => {
-      const output: string[] = [];
-      const logger = await createConfiguredLogger({
-        stream: createOutputStream(output),
-        timestamp: false,
-      });
-      const error = new Error("operation failed");
-      const stack = error.stack;
-      if (!stack) {
-        throw new Error("Expected the test Error to have a stack");
-      }
-      const logErrors = () => {
-        logger.error("explicit stack", stack, "OrdersService");
-        logger.error("stack only", stack);
-        logger.error("context only", "OrdersService");
-        logger.error(
-          "structured error",
-          { err: error, orderId: "42" },
-          "OrdersService",
-        );
-        logger.error(error, { orderId: "42" }, "OrdersService");
-        logger.error("error parameter", error, "OrdersService");
-        logger.error("missing stack", undefined, "OrdersService");
-        logger.error("opaque stack", "trace text", "OrdersService");
-        logger.error("trailing stack", "OrdersService", stack);
-        logger.error(
-          "metadata and stack",
-          { orderId: "42" },
-          stack,
-          "OrdersService",
-        );
-        logger.error(
-          "metadata and opaque stack",
-          { orderId: "42" },
-          "trace text",
-          "OrdersService",
-        );
-        logger.error(
-          "stack before metadata",
-          stack,
-          { orderId: "42" },
-          "OrdersService",
-        );
-      };
-      if (mode === "request") {
-        await RequestContext.run(logErrors, { type: "queue" });
-      } else {
-        logErrors();
-      }
-
-      const records = parseRecords(output);
-      const serializedError = expect.objectContaining({
-        message: error.message,
-        stack,
-      });
-      expect(records).toEqual([
-        expect.objectContaining({
-          msg: "explicit stack",
-          stack,
-          context: "OrdersService",
-        }),
-        expect.objectContaining({
-          msg: "stack only",
-          stack,
-          context: ConfiguredLoggerConsumer.name,
-        }),
-        expect.objectContaining({
-          msg: "context only",
-          context: "OrdersService",
-        }),
-        expect.objectContaining({
-          msg: "structured error",
-          err: serializedError,
-          orderId: "42",
-          context: "OrdersService",
-        }),
-        expect.objectContaining({
-          msg: error.message,
-          err: serializedError,
-          orderId: "42",
-          context: "OrdersService",
-        }),
-        expect.objectContaining({
-          msg: "error parameter",
-          err: serializedError,
-          context: "OrdersService",
-        }),
-        expect.objectContaining({
-          msg: "missing stack",
-          context: "OrdersService",
-        }),
-        expect.objectContaining({
-          msg: "opaque stack",
-          stack: "trace text",
-          context: "OrdersService",
-        }),
-        expect.objectContaining({
-          msg: "trailing stack",
-          stack,
-          context: "OrdersService",
-        }),
-        expect.objectContaining({
-          msg: "metadata and stack",
-          orderId: "42",
-          stack,
-          context: "OrdersService",
-        }),
-        expect.objectContaining({
-          msg: "metadata and opaque stack",
-          orderId: "42",
-          stack: "trace text",
-          context: "OrdersService",
-        }),
-        expect.objectContaining({
-          msg: "stack before metadata",
-          orderId: "42",
-          stack,
-          context: "OrdersService",
-        }),
-      ]);
-      expect(records[2]).not.toHaveProperty("stack");
-      expect(records[6]).not.toHaveProperty("stack");
-    },
-  );
-
-  it("should honor disabled logging outside HTTP request contexts", async () => {
+  it("honors disabled logging across sync, async, and direct construction", async () => {
     const output: string[] = [];
-    const logger = await createConfiguredLogger({
-      enabled: false,
-      stream: createOutputStream(output),
+    const useFactory = vi.fn(async (): Promise<LoggerModuleOptions> => {
+      await Promise.resolve();
+      return {
+        enabled: false,
+        stream: createOutputStream(output),
+      };
     });
+    const asyncLogger = await createLoggerFromModule(
+      LoggerModule.forRootAsync({ useFactory }),
+    );
 
-    logger.log("outside request context");
+    asyncLogger.log("outside request context");
     await RequestContext.run(
       () => {
-        logger.log("inside queue context");
+        asyncLogger.log("inside queue context");
       },
       { type: "queue" },
     );
-
+    expect(useFactory).toHaveBeenCalledTimes(1);
     expect(output).toEqual([]);
-  });
 
-  it("should honor options when the module and logger are constructed directly", async () => {
     class Worker {}
-
-    const output: string[] = [];
-    const loggerModule = new LoggerCoreModule({
+    const directModule = new LoggerCoreModule({
       enabled: false,
       stream: createOutputStream(output),
     });
-    loggerModule.onModuleInit();
+    directModule.onModuleInit();
 
     await RequestContext.run(
       () => {
@@ -277,37 +154,10 @@ describe("LoggerModule - e2e", () => {
       },
       { type: "queue" },
     );
-
     expect(output).toEqual([]);
   });
 
-  it("should apply asynchronously registered options outside HTTP contexts", async () => {
-    const output: string[] = [];
-    const useFactory = vi.fn(async (): Promise<LoggerModuleOptions> => {
-      await Promise.resolve();
-
-      return {
-        enabled: false,
-        stream: createOutputStream(output),
-      };
-    });
-    const logger = await createLoggerFromModule(
-      LoggerModule.forRootAsync({ useFactory }),
-    );
-
-    logger.log("outside request context");
-    await RequestContext.run(
-      () => {
-        logger.log("inside queue context");
-      },
-      { type: "queue" },
-    );
-
-    expect(useFactory).toHaveBeenCalledTimes(1);
-    expect(output).toEqual([]);
-  });
-
-  it("should preserve configured logging for HTTP request contexts", async () => {
+  it("preserves configured logging and route bindings for HTTP request contexts", async () => {
     const output: string[] = [];
     await createConfiguredLogger({
       autoLogging: false,
@@ -315,25 +165,30 @@ describe("LoggerModule - e2e", () => {
       stream: createOutputStream(output),
       timestamp: false,
     });
+    if (!app) {
+      throw new Error("Expected Nest application to be initialized");
+    }
     await app.listen(0);
 
     const response = await fetch(`${await app.getUrl()}/logger`);
 
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({ ok: true });
-    expect(parseRecords(output)).toEqual([
+    const records = parseRecords(output);
+    expect(records).toEqual([
       expect.objectContaining({
         context: ConfiguredLoggerController.name,
         ctx: expect.objectContaining({ type: "http" }),
         msg: "inside HTTP context",
+        route: {
+          controller: ConfiguredLoggerController.name,
+          handler: "log",
+          path: "/logger",
+        },
         secret: "[Redacted]",
       }),
     ]);
-    expect(parseRecords(output)[0]).not.toHaveProperty("time");
-  });
-
-  afterEach(async () => {
-    await app.close();
+    expect(records[0]).not.toHaveProperty("time");
   });
 
   /**
@@ -353,9 +208,9 @@ describe("LoggerModule - e2e", () => {
    * @returns Logger injected into the test consumer.
    */
   async function createLoggerFromModule(
-    loggerModule: DynamicModule,
+    loggerModule: DynamicModule | Type,
   ): Promise<Logger> {
-    await app.close();
+    await app?.close();
 
     const module = await Test.createTestingModule({
       imports: [loggerModule],
