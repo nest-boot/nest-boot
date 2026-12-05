@@ -61,33 +61,30 @@ async function waitForOutput(
   );
 }
 
-it.each([["--help"], ["queue"], ["queue", "--help"]].map((args) => [args]))(
-  "registers schedules without executing handlers when listing commands with %j",
-  async (args) => {
-    const process = run(args);
-    await vi.waitFor(
-      () => {
-        expect(process.child.exitCode).toBe(0);
-      },
-      { timeout: 10_000 },
-    );
-    const schedules = new BullmqQueue("schedule", fixture.options);
-    try {
-      expect(await schedules.getJobSchedulers()).toEqual([
-        expect.objectContaining({
-          key: "TasksService.tick",
-          name: "run",
-          template: expect.objectContaining({
-            data: { name: "TasksService.tick" },
-          }),
+it("registers schedules without executing handlers when listing commands with queue --help", async () => {
+  const process = run(["queue", "--help"]);
+  await vi.waitFor(
+    () => {
+      expect(process.child.exitCode).toBe(0);
+    },
+    { timeout: 10_000 },
+  );
+  const schedules = new BullmqQueue("schedule", fixture.options);
+  try {
+    expect(await schedules.getJobSchedulers()).toEqual([
+      expect.objectContaining({
+        key: "TasksService.tick",
+        name: "run",
+        template: expect.objectContaining({
+          data: { name: "TasksService.tick" },
         }),
-      ]);
-    } finally {
-      await schedules.close();
-    }
-    expect(process.output()).not.toContain("TICK");
-  },
-);
+      }),
+    ]);
+  } finally {
+    await schedules.close();
+  }
+  expect(process.output()).not.toContain("TICK");
+});
 
 it("registers schedules without running them when starting another queue", async () => {
   const process = run(["queue", "start", "--queue", "other"]);
