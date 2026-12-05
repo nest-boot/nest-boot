@@ -1,9 +1,6 @@
 import { Kind } from "graphql";
 
-import type {
-  ConnectionFieldOptions,
-  FieldOptions,
-} from "../interfaces/index.js";
+import type { ConnectionFieldOptions } from "../interfaces/index.js";
 import { createFilter } from "./create-filter.util.js";
 
 interface Book {
@@ -22,50 +19,7 @@ describe("createFilter", () => {
     );
   });
 
-  it("maps $fulltext to a configured fulltext field path", () => {
-    const titleField = {
-      field: "title",
-      type: "string",
-      fulltext: "searchableTitle",
-    } satisfies FieldOptions<Book, "string", "searchableTitle">;
-    const fieldOptionsMap = new Map<string, ConnectionFieldOptions<Book>>([
-      ["title", titleField],
-    ]);
-
-    const { Filter, filterQuerySchema } = createFilter("Book", fieldOptionsMap);
-
-    expect(Filter.description).toContain("\nSupported fields: title");
-
-    expect(
-      filterQuerySchema.parse({ title: { $fulltext: "search term" } }),
-    ).toEqual({
-      searchableTitle: { $fulltext: "search term" },
-    });
-  });
-
-  it("keeps non-fulltext operators on the original field", () => {
-    const titleField = {
-      field: "title",
-      type: "string",
-      fulltext: "searchableTitle",
-    } satisfies FieldOptions<Book, "string", "searchableTitle">;
-    const fieldOptionsMap = new Map<string, ConnectionFieldOptions<Book>>([
-      ["title", titleField],
-    ]);
-
-    const { filterQuerySchema } = createFilter("Book", fieldOptionsMap);
-
-    expect(
-      filterQuerySchema.parse({
-        title: { $eq: "exact title", $fulltext: "search term" },
-      }),
-    ).toEqual({
-      title: { $eq: "exact title" },
-      searchableTitle: { $fulltext: "search term" },
-    });
-  });
-
-  it("tokenizes full-text input through the shared schema and both scalar parsers", () => {
+  it("tokenizes full-text input, maps configured fulltext paths, and preserves non-fulltext operators across parsers", () => {
     const fields = new Map<string, ConnectionFieldOptions<Book>>([
       [
         "title",
@@ -73,6 +27,8 @@ describe("createFilter", () => {
       ],
     ]);
     const { Filter, filterQuerySchema } = createFilter("BookTokenized", fields);
+    expect(Filter.description).toContain("\nSupported fields: title");
+
     const input = {
       title: { $eq: "Original TITLE!", $fulltext: "你好世界 HELLO!" },
     };
