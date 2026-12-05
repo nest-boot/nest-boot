@@ -1,68 +1,34 @@
 import { CryptService } from "../services/crypt.service.js";
 import { isJwe } from "./is-jwe.util.js";
 
-const TEST_SECRET = "myTestSecretThatIsAtLeast32Chars!";
+const encodeHeader = (json: string) =>
+  `${Buffer.from(json).toString("base64url")}.b.c.d.e`;
 
 describe("isJwe", () => {
-  beforeAll(() => {
-    CryptService.init(TEST_SECRET);
-  });
-
-  it("should return true for valid JWE", async () => {
-    const encrypted = await CryptService.encrypt("test");
-    expect(isJwe(encrypted)).toBe(true);
-  });
-
-  it("should return false for empty string", () => {
-    expect(isJwe("")).toBe(false);
-  });
-
-  it("should return false for plain text", () => {
-    expect(isJwe("hello world")).toBe(false);
-  });
-
-  it("should return false for string with 5 dots but invalid header", () => {
-    expect(isJwe("a.b.c.d.e")).toBe(false);
-  });
-
-  it("should return false for string with valid base64 but missing alg/enc", () => {
-    // base64url of '{}'
-    const emptyHeader = Buffer.from("{}").toString("base64url");
-    expect(isJwe(`${emptyHeader}.b.c.d.e`)).toBe(false);
-  });
-
-  it("should return false for string with only alg field", () => {
-    const headerWithAlg = Buffer.from('{"alg":"A256GCMKW"}').toString(
-      "base64url",
+  it("accepts JWE compact tokens with string alg and enc headers", async () => {
+    const service = new CryptService("myTestSecretThatIsAtLeast32Chars!");
+    expect(isJwe(await service.encrypt("test"))).toBe(true);
+    expect(isJwe(encodeHeader('{"alg":"A256GCMKW","enc":"A256GCM"}'))).toBe(
+      true,
     );
-    expect(isJwe(`${headerWithAlg}.b.c.d.e`)).toBe(false);
   });
 
-  it("should return false for string with only enc field", () => {
-    const headerWithEnc =
-      Buffer.from('{"enc":"A256GCM"}').toString("base64url");
-    expect(isJwe(`${headerWithEnc}.b.c.d.e`)).toBe(false);
-  });
-
-  it("should return true for string with both alg and enc fields", () => {
-    const validHeader = Buffer.from(
-      '{"alg":"A256GCMKW","enc":"A256GCM"}',
-    ).toString("base64url");
-    expect(isJwe(`${validHeader}.b.c.d.e`)).toBe(true);
-  });
-
-  it("should return false for JWT (wrong structure)", () => {
-    // JWT has only 3 parts
-    const jwtHeader = Buffer.from('{"alg":"HS256","typ":"JWT"}').toString(
-      "base64url",
-    );
-    expect(isJwe(`${jwtHeader}.payload.signature`)).toBe(false);
-  });
-
-  it("should return false for non-string alg/enc values", () => {
-    const invalidHeader = Buffer.from('{"alg":123,"enc":"A256GCM"}').toString(
-      "base64url",
-    );
-    expect(isJwe(`${invalidHeader}.b.c.d.e`)).toBe(false);
+  it.each([
+    ["empty string", ""],
+    ["plain text", "hello world"],
+    [
+      "JWT with 3 parts",
+      `${Buffer.from('{"alg":"HS256","typ":"JWT"}').toString("base64url")}.payload.sig`,
+    ],
+    ["invalid JSON header", "a.b.c.d.e"],
+    ["null JSON header", encodeHeader("null")],
+    ["primitive JSON header", encodeHeader("123")],
+    ["empty header object", encodeHeader("{}")],
+    ["missing enc field", encodeHeader('{"alg":"A256GCMKW"}')],
+    ["missing alg field", encodeHeader('{"enc":"A256GCM"}')],
+    ["non-string alg", encodeHeader('{"alg":123,"enc":"A256GCM"}')],
+    ["non-string enc", encodeHeader('{"alg":"A256GCMKW","enc":123}')],
+  ])("rejects %s", (_, candidate) => {
+    expect(isJwe(candidate)).toBe(false);
   });
 });
