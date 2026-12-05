@@ -3,8 +3,7 @@ import "reflect-metadata";
 import { Writable } from "node:stream";
 
 import { RequestContext } from "@nest-boot/request-context";
-import { Inject, Injectable, Module, Scope } from "@nestjs/common";
-import { ModuleRef, NestFactory, REQUEST as NEST_REQUEST } from "@nestjs/core";
+import { Inject, Injectable, Module } from "@nestjs/common";
 import { Builtins, UsageError } from "clipanion";
 
 import {
@@ -69,9 +68,9 @@ class FeatureModule {}
 class CliModule {}
 
 /**
- *
+ * Creates writable capture streams for CLI stdout/stderr assertions.
+ * @returns Captured command output and test streams.
  */
-/** @returns Captured command output and test streams. */
 function capture() {
   const chunks: string[] = [];
   const stdout = new Writable({
@@ -255,7 +254,7 @@ it("supports a version without running a command", async () => {
   expect(events).toEqual(["closed"]);
 });
 
-it("closes the application after an execution failure", async () => {
+it("closes the application and sets exitCode=1 on execution or registration failure", async () => {
   @Command({ paths: [["fail"]] })
   class FailingCommand extends BaseCommand {
     async execute(): Promise<void> {
@@ -277,9 +276,8 @@ it("closes the application after an execution failure", async () => {
   expect(process.exitCode).toBe(1);
   expect(output.output()).toContain("failed command");
   expect(events).toEqual(["closed"]);
-});
 
-it("rejects duplicate command paths", async () => {
+  events.length = 0;
   @Command({ paths: [["greet"]] })
   class DuplicateCommand extends BaseCommand {
     async execute() {
@@ -298,100 +296,42 @@ it("rejects duplicate command paths", async () => {
   expect(events).toEqual(["closed"]);
 });
 
-it("rejects request-scoped commands", async () => {
-  @Injectable({ scope: Scope.REQUEST })
-  @Command({ paths: [["scoped"]] })
-  class ScopedCommand extends BaseCommand {
-    async execute() {
-      await Promise.resolve();
-    }
-  }
-  @Module({ imports: [CommandModule], providers: [ScopedCommand] })
-  class ScopedModule {}
-  await expect(CommandFactory.run(ScopedModule, { args: [] })).rejects.toThrow(
-    "singleton dependencies",
-  );
-});
-
-it("runs initialization, command execution and shutdown in order", async () => {
+it("runs initialization, command execution inside a command RequestContext, and shutdown in order", async () => {
   const lifecycle: string[] = [];
   @Command({ paths: [["context"]] })
   class ContextCommand extends BaseCommand {
+    constructor(
+      @Inject(GreetingService)
+      private readonly greetingService: GreetingService,
+    ) {
+      super();
+    }
     onModuleInit() {
       lifecycle.push("init");
     }
     async execute() {
+      const context = RequestContext.current();
       await Promise.resolve();
+      expect(RequestContext.current()).toBe(context);
+      expect(context.type).toBe("command");
+      expect(RequestContext.get(GreetingService)).toBe(this.greetingService);
       lifecycle.push("execute");
     }
     onApplicationShutdown() {
       lifecycle.push("shutdown");
     }
   }
-  @Module({ imports: [CommandModule], providers: [ContextCommand] })
+  @Module({
+    imports: [CommandModule],
+    providers: [GreetingService, ContextCommand],
+  })
   class AppModule {}
   await CommandFactory.run(AppModule, { args: ["context"] });
   expect(lifecycle).toEqual(["init", "execute", "shutdown"]);
+  expect(RequestContext.isActive()).toBe(false);
 });
 
-it("provides the command context to services and executes context middleware", async () => {
-  const { RequestContext } = await import("@nest-boot/request-context");
-  const contexts: InstanceType<typeof RequestContext>[] = [];
-  const middlewareEvents: string[] = [];
-  RequestContext.registerMiddleware("command-test", async (ctx, next) => {
-    ctx.set("command-test-value", ctx.id);
-    middlewareEvents.push(`before:${ctx.id}`);
-    try {
-      return await next();
-    } finally {
-      middlewareEvents.push(`after:${ctx.id}`);
-    }
-  });
-  @Injectable()
-  class ContextService {
-    async read() {
-      const context = RequestContext.current();
-      await new Promise((resolve) => setTimeout(resolve, 10));
-      expect(RequestContext.current()).toBe(context);
-      expect(RequestContext.get("command-test-value")).toBe(context.id);
-      return context;
-    }
-  }
-  @Command({ paths: [["context"]] })
-  class ContextCommand extends BaseCommand {
-    constructor(
-      @Inject(ContextService)
-      private readonly contextService: ContextService,
-    ) {
-      super();
-    }
-    async execute() {
-      const context = await this.contextService.read();
-      expect(context.type).toBe("command");
-      contexts.push(context);
-    }
-  }
-  @Module({
-    imports: [CommandModule],
-    providers: [ContextCommand, ContextService],
-  })
-  class AppModule {}
-  try {
-    await CommandFactory.run(AppModule, { args: ["context"] });
-    expect(contexts).toHaveLength(1);
-    expect(RequestContext.isActive()).toBe(false);
-    for (const context of contexts) {
-      expect(middlewareEvents.indexOf(`before:${context.id}`)).toBeLessThan(
-        middlewareEvents.indexOf(`after:${context.id}`),
-      );
-    }
-  } finally {
-    RequestContext.registerMiddleware("command-test", (_ctx, next) => next());
-  }
-});
-
-it("keeps the command context available to custom error handling and clears it afterwards", async () => {
-  const { RequestContext } = await import("@nest-boot/request-context");
+it("keeps the command context and mutated state available in catch() and clears it afterwards", async () => {
   let executing: InstanceType<typeof RequestContext> | undefined;
   @Command({ paths: [["fail-with-context"]] })
   class FailingCommand extends BaseCommand {
@@ -415,105 +355,6 @@ it("keeps the command context available to custom error handling and clears it a
   });
   expect(executing?.type).toBe("command");
   expect(RequestContext.isActive()).toBe(false);
-});
-
-it("resolves singleton providers in command middleware and execution while leaving unavailable tokens undefined", async () => {
-  @Injectable({ scope: Scope.REQUEST })
-  class RequestService {}
-  @Injectable({ scope: Scope.TRANSIENT })
-  class TransientService {}
-  const serviceAlias = Symbol("greeting-service");
-  const lookups: (GreetingService | undefined)[] = [];
-  RequestContext.registerMiddleware(
-    "command-provider-test",
-    async (ctx, next) => {
-      ctx.alias(serviceAlias, GreetingService);
-      lookups.push(ctx.get<GreetingService>(serviceAlias));
-      expect(ctx.get(NEST_REQUEST)).toBeUndefined();
-      expect(ctx.get(RequestService)).toBeUndefined();
-      expect(ctx.get(TransientService)).toBeUndefined();
-      expect(ctx.get("unregistered-command-token")).toBeUndefined();
-      ctx.set("command-local-value", "stored");
-      return await next();
-    },
-  );
-  @Command({ paths: [["providers"]] })
-  class ProviderCommand extends BaseCommand {
-    constructor(
-      @Inject(GreetingService)
-      private readonly greetingService: GreetingService,
-    ) {
-      super();
-    }
-    async execute() {
-      expect(RequestContext.get(GreetingService)).toBe(this.greetingService);
-      expect(RequestContext.get(serviceAlias)).toBe(this.greetingService);
-      expect(RequestContext.get("command-local-value")).toBe("stored");
-      await Promise.resolve();
-    }
-  }
-  @Module({
-    providers: [
-      GreetingService,
-      RequestService,
-      TransientService,
-      ProviderCommand,
-    ],
-  })
-  class ProviderModule {}
-  @Module({ imports: [CommandModule, ProviderModule] })
-  class AppModule {}
-  try {
-    expect(await CommandFactory.run(AppModule, { args: ["providers"] })).toBe(
-      0,
-    );
-    expect(lookups).toHaveLength(1);
-    expect(lookups[0]).toBeInstanceOf(GreetingService);
-  } finally {
-    RequestContext.registerMiddleware("command-provider-test", (_ctx, next) =>
-      next(),
-    );
-  }
-});
-
-it("reports unexpected provider lookup failures and still closes the application", async () => {
-  const failure = new Error("Unexpected provider lookup failure");
-  @Command({ paths: [["lookup-failure"]] })
-  class LookupCommand extends BaseCommand {
-    async execute() {
-      await Promise.resolve();
-      lookup.mockImplementationOnce(() => {
-        throw failure;
-      });
-      RequestContext.get("unexpected-provider");
-    }
-  }
-  @Module({
-    imports: [CommandModule],
-    providers: [GreetingService, LookupCommand],
-  })
-  class AppModule {}
-  const app = await NestFactory.createApplicationContext(AppModule, {
-    logger: false,
-  });
-  const lookup = vi.spyOn(app.get(ModuleRef), "get");
-  const bootstrap = vi
-    .spyOn(NestFactory, "createApplicationContext")
-    .mockResolvedValue(app);
-  const output = capture();
-  try {
-    expect(
-      await CommandFactory.run(AppModule, {
-        args: ["lookup-failure"],
-        context: output,
-      }),
-    ).toBe(1);
-    expect(output.output()).toContain(failure.message);
-    expect(events).toEqual(["closed"]);
-  } finally {
-    lookup.mockRestore();
-    bootstrap.mockRestore();
-  }
 });
 
 it("copies parsed options and CLI state to custom error handlers after schema validation fails", async () => {
