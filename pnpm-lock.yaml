@@ -949,6 +949,9 @@ importers:
       '@nest-boot/config':
         specifier: workspace:^
         version: link:../config
+      node-jwe:
+        specifier: workspace:^
+        version: link:../node-jwe
     devDependencies:
       '@nest-boot/eslint':
         specifier: workspace:^
@@ -974,9 +977,6 @@ importers:
       eslint:
         specifier: ^9.39.3
         version: 9.39.3
-      jose:
-        specifier: ^6.1.3
-        version: 6.1.3
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2
@@ -2463,6 +2463,36 @@ importers:
       vitest:
         specifier: ^5.1.1
         version: 5.1.1
+
+  packages/node-jwe:
+    devDependencies:
+      '@nest-boot/eslint':
+        specifier: workspace:^
+        version: link:../eslint
+      '@nest-boot/tsconfig':
+        specifier: workspace:^
+        version: link:../tsconfig
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.0
+      '@vitest/coverage-v8':
+        specifier: ^5.1.1
+        version: 5.1.2
+      eslint:
+        specifier: ^9.39.3
+        version: 9.39.3
+      jose:
+        specifier: ^6.1.3
+        version: 6.2.12
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vite:
+        specifier: ^8.3.8
+        version: 8.3.8
+      vitest:
+        specifier: ^5.1.1
+        version: 5.1.2
 
   packages/queue:
     dependencies:

@@ -1,4 +1,4 @@
-import { compactDecrypt, CompactEncrypt } from "jose";
+import { compactDecrypt, CompactEncrypt } from "node-jwe";
 
 import type { CryptOptions } from "../interfaces/crypt-options.interface.js";
 import { deriveKey } from "../utils/derive-key.util.js";
