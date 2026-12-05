@@ -8,17 +8,24 @@ import {
   ZodValidationException,
   ZodValidationPipe,
 } from "../index.js";
+
 describe("ZodValidationPipe", () => {
-  it("can be constructed through Nest dependency injection", async () => {
-    const moduleRef = await Test.createTestingModule({
+  class UserDto {
+    @ZodField(z.email())
+    email!: string;
+  }
+
+  it("can be constructed through Nest dependency injection with default or explicit options", async () => {
+    const defaultModule = await Test.createTestingModule({
       providers: [ZodValidationPipe],
     }).compile();
-    expect(moduleRef.get(ZodValidationPipe)).toBeInstanceOf(ZodValidationPipe);
-    await moduleRef.close();
-  });
-  it("accepts options through its explicit injection token", async () => {
+    expect(defaultModule.get(ZodValidationPipe)).toBeInstanceOf(
+      ZodValidationPipe,
+    );
+    await defaultModule.close();
+
     const customError = new BadRequestException("Injected error");
-    const moduleRef = await Test.createTestingModule({
+    const configuredModule = await Test.createTestingModule({
       providers: [
         ZodValidationPipe,
         {
@@ -29,17 +36,14 @@ describe("ZodValidationPipe", () => {
         },
       ],
     }).compile();
-    class UserDto {
-      @ZodField(z.email())
-      email!: string;
-    }
     await expect(
-      moduleRef
+      configuredModule
         .get(ZodValidationPipe)
         .transform({ email: "invalid" }, { type: "body", metatype: UserDto }),
     ).rejects.toBe(customError);
-    await moduleRef.close();
+    await configuredModule.close();
   });
+
   it("parses decorated DTOs and passes unregistered values through", async () => {
     class QueryDto {
       @ZodField((z) => z.coerce.number().int().positive())
@@ -57,6 +61,7 @@ describe("ZodValidationPipe", () => {
       pipe.transform({ untouched: true }, { type: "custom" }),
     ).resolves.toEqual({ untouched: true });
   });
+
   it("supports async Zod refinements", async () => {
     class AsyncDto {
       @ZodField((z) =>
@@ -71,11 +76,8 @@ describe("ZodValidationPipe", () => {
       pipe.transform({ value: "valid" }, { type: "body", metatype: AsyncDto }),
     ).resolves.toEqual({ value: "valid" });
   });
-  it("throws a sanitized ZodValidationException by default", async () => {
-    class UserDto {
-      @ZodField(z.email())
-      email!: string;
-    }
+
+  it("throws a sanitized ZodValidationException by default and serializes symbol paths", async () => {
     const pipe = new ZodValidationPipe();
     try {
       await pipe.transform(
@@ -103,9 +105,8 @@ describe("ZodValidationPipe", () => {
         "private invalid value",
       );
     }
-  });
-  it("serializes symbol segments without exposing input values", () => {
-    const exception = new ZodValidationException(
+
+    const symbolException = new ZodValidationException(
       new z.ZodError([
         {
           code: "custom",
@@ -114,7 +115,7 @@ describe("ZodValidationPipe", () => {
         },
       ]),
     );
-    expect(exception.getResponse()).toMatchObject({
+    expect(symbolException.getResponse()).toMatchObject({
       validationErrors: [
         {
           code: "custom",
@@ -123,17 +124,5 @@ describe("ZodValidationPipe", () => {
         },
       ],
     });
-  });
-  it("supports custom exception factories", async () => {
-    class UserDto {
-      @ZodField(z.email())
-      email!: string;
-    }
-    const pipe = new ZodValidationPipe({
-      createValidationException: () => new BadRequestException("Custom error"),
-    });
-    await expect(
-      pipe.transform({ email: "invalid" }, { type: "body", metatype: UserDto }),
-    ).rejects.toMatchObject({ message: "Custom error" });
   });
 });
