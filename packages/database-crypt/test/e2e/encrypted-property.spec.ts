@@ -4,6 +4,7 @@ import { type Opt, t, wrap } from "@mikro-orm/core";
 import { Entity, PrimaryKey } from "@mikro-orm/decorators/legacy";
 import { MikroORM } from "@mikro-orm/pglite";
 import { CryptService } from "@nest-boot/crypt";
+import { vi } from "vitest";
 
 import { EncryptedProperty } from "../../src/index.js";
 
@@ -137,10 +138,15 @@ describe("EncryptedProperty PGlite persistence", () => {
       >(`SELECT ssn FROM user_record WHERE id = ?`, [user.id]);
     expect(unchangedRow.ssn).toBe(createdRow.ssn);
 
-    // Default query hides lazy encrypted columns; populate automatically decrypts them
+    // Default query hides lazy encrypted columns and performs zero crypto on flush
     em.clear();
+    const encryptSpy = vi.spyOn(CryptService.instance, "encryptSync");
+    const decryptSpy = vi.spyOn(CryptService.instance, "decryptSync");
     const loadedDefault = await em.findOneOrFail(UserRecord, user.id);
     expect(wrap(loadedDefault).toObject()).not.toHaveProperty("ssn");
+    await em.flush();
+    expect(encryptSpy).not.toHaveBeenCalled();
+    expect(decryptSpy).not.toHaveBeenCalled();
 
     const loadedPopulated = await em.findOneOrFail(UserRecord, user.id, {
       populate: ["ssn", "creditCard", "note"],
@@ -156,8 +162,12 @@ describe("EncryptedProperty PGlite persistence", () => {
       "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIn0..AA.AA.AA",
     );
 
-    // Unchanged flush after populate STILL does not trigger a phantom UPDATE
+    // Unchanged flush after populate performs zero decryptions (LRU cache hit) and no phantom UPDATE
+    decryptSpy.mockClear();
     await em.flush();
+    expect(decryptSpy).not.toHaveBeenCalled();
+    encryptSpy.mockRestore();
+    decryptSpy.mockRestore();
     const [afterPopulatedFlushRow] = await em
       .getConnection()
       .execute<

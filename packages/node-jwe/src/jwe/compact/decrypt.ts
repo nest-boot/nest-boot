@@ -1,4 +1,4 @@
-import { type KeyObject, randomBytes } from "node:crypto";
+import type { KeyObject } from "node:crypto";
 
 import {
   JOSEAlgNotAllowed,
@@ -28,6 +28,7 @@ import {
   prepareKey,
   prepareKeySync,
 } from "../../lib/keys.js";
+import { randomBytesSync } from "../../lib/random.js";
 import type {
   CompactDecryptResult,
   CompactJWEHeaderParameters,
@@ -242,7 +243,7 @@ export function compactDecryptSync(
     "decrypt",
   );
 
-  let cek: Uint8Array;
+  let cek: KeyObject | Uint8Array;
   try {
     cek = decryptKeyManagementSync(
       alg,
@@ -252,11 +253,12 @@ export function compactDecryptSync(
       parsedProt,
       options?.maxPBES2Count,
     );
-    if (
-      flattened.encrypted_key !== undefined &&
-      cek.byteLength << 3 !== encEntry.cekBits
-    ) {
-      cek = new Uint8Array(randomBytes(encEntry.cekBits >> 3));
+    const cekBits =
+      (cek instanceof Uint8Array
+        ? cek.byteLength
+        : (cek.symmetricKeySize ?? 0)) << 3;
+    if (flattened.encrypted_key !== undefined && cekBits !== encEntry.cekBits) {
+      cek = randomBytesSync(encEntry.cekBits >> 3);
     }
   } catch (error) {
     if (
@@ -266,7 +268,7 @@ export function compactDecryptSync(
     ) {
       throw error;
     }
-    cek = new Uint8Array(randomBytes(encEntry.cekBits >> 3));
+    cek = randomBytesSync(encEntry.cekBits >> 3);
   }
 
   let plaintext = decryptContentSync(encEntry, cek, ciphertext, iv, tag, aad);
@@ -349,7 +351,7 @@ export async function compactDecrypt(
     "decrypt",
   );
 
-  let cek: CryptoKey | Uint8Array;
+  let cek: CryptoKey | KeyObject | Uint8Array;
   try {
     cek = await decryptKeyManagementAsync(
       alg,
@@ -364,7 +366,7 @@ export async function compactDecrypt(
       cek instanceof Uint8Array &&
       cek.byteLength << 3 !== encEntry.cekBits
     ) {
-      cek = new Uint8Array(randomBytes(encEntry.cekBits >> 3));
+      cek = randomBytesSync(encEntry.cekBits >> 3);
     }
   } catch (error) {
     if (
@@ -374,7 +376,7 @@ export async function compactDecrypt(
     ) {
       throw error;
     }
-    cek = new Uint8Array(randomBytes(encEntry.cekBits >> 3));
+    cek = randomBytesSync(encEntry.cekBits >> 3);
   }
 
   let plaintext = await decryptContentAsync(

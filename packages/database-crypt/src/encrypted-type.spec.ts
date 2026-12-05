@@ -1,9 +1,11 @@
 import type { EntityProperty, Platform } from "@mikro-orm/core";
 import { CryptService } from "@nest-boot/crypt";
+import { vi } from "vitest";
 
 import { EncryptedType } from "./encrypted-type.js";
 
 const TEST_SECRET = "myTestSecretThatIsAtLeast32Chars!";
+const ROTATED_SECRET = "anotherSecretKeyAtLeast32Chars!!";
 const mockPlatform = {
   getTextTypeDeclarationSQL: () => "text",
   getVarcharTypeDeclarationSQL: (prop: EntityProperty) =>
@@ -11,7 +13,7 @@ const mockPlatform = {
 } as unknown as Platform;
 
 describe("EncryptedType", () => {
-  beforeAll(() => {
+  beforeEach(() => {
     CryptService.init(TEST_SECRET);
   });
 
@@ -68,23 +70,68 @@ describe("EncryptedType", () => {
     expect(scopedType.convertToJSValue(jwe2)).toBe("123-45-6789");
   });
 
-  it("compares JWE values by decrypted plaintext and handles nullish or unreadable ciphertexts", () => {
+  it("compares JWE values without redundant decryptions via bounded LRU cache and isolates rotated secrets", () => {
     const rootType = new EncryptedType();
-    const scopedType = new EncryptedType("user:ssn");
+    const scopedType = new EncryptedType("user:ssn", 2);
 
-    const a1 = scopedType.convertToDatabaseValue("same", mockPlatform);
-    const a2 = scopedType.convertToDatabaseValue("same", mockPlatform);
-    const b = scopedType.convertToDatabaseValue("different", mockPlatform);
+    // External JWE simulating a cold database row hydration
+    const externalJwe1 = CryptService.encryptSync("same", {
+      context: "user:ssn",
+    });
+    const externalJwe2 = CryptService.encryptSync("other", {
+      context: "user:ssn",
+    });
+    const decryptSpy = vi.spyOn(CryptService.instance, "decryptSync");
+
+    // Cold hydration decrypts once, second read hits LRU cache (promoting externalJwe1)
+    expect(scopedType.convertToJSValue(externalJwe1)).toBe("same");
+    expect(decryptSpy).toHaveBeenCalledTimes(1);
+    expect(scopedType.convertToJSValue(externalJwe2)).toBe("other");
+    expect(decryptSpy).toHaveBeenCalledTimes(2);
+    expect(scopedType.convertToJSValue(externalJwe1)).toBe("same");
+    expect(decryptSpy).toHaveBeenCalledTimes(2);
+
+    // Encrypting a snapshot evicts LRU entry (externalJwe2) and keeps externalJwe1 hot
+    const preparedJwe = scopedType.convertToDatabaseValue("same", mockPlatform);
+    decryptSpy.mockClear();
+    expect(scopedType.compareValues(externalJwe1, preparedJwe)).toBe(true);
+    expect(decryptSpy).not.toHaveBeenCalled();
+
+    // Evicted externalJwe2 re-decrypts cleanly when accessed again
+    expect(scopedType.convertToJSValue(externalJwe2)).toBe("other");
+    expect(decryptSpy).toHaveBeenCalledTimes(1);
+
+    // Oversize payloads (>16 KB JWE) bypass the cache without error
+    const largePlaintext = "x".repeat(13_000);
+    const largeJwe = scopedType.convertToDatabaseValue(
+      largePlaintext,
+      mockPlatform,
+    );
+    expect(largeJwe).toBeDefined();
+    decryptSpy.mockClear();
+    expect(scopedType.convertToJSValue(largeJwe)).toBe(largePlaintext);
+    expect(decryptSpy).toHaveBeenCalledTimes(1);
+
+    // Zero-capacity cache still works without retaining entries
+    const uncachedType = new EncryptedType("user:ssn", 0);
+    const uncachedJwe = uncachedType.convertToDatabaseValue("v", mockPlatform);
+    decryptSpy.mockClear();
+    expect(uncachedType.convertToJSValue(uncachedJwe)).toBe("v");
+    expect(decryptSpy).toHaveBeenCalledTimes(1);
+
+    // Standard comparison branches (identical ref, nullish, wrong scope, malformed)
     const wrongScope = rootType.convertToDatabaseValue("same", mockPlatform);
-
-    expect(scopedType.compareValues(a1, a1)).toBe(true);
+    expect(scopedType.compareValues(preparedJwe, preparedJwe)).toBe(true);
     expect(scopedType.compareValues(null, null)).toBe(true);
-    expect(scopedType.compareValues(a1, null)).toBe(false);
-    expect(scopedType.compareValues(undefined, a1)).toBe(false);
-    expect(scopedType.compareValues(a1, a2)).toBe(true);
-    expect(scopedType.compareValues(a1, b)).toBe(false);
-    expect(scopedType.compareValues(a1, wrongScope)).toBe(false);
-    expect(scopedType.compareValues("not-a-jwe", a1)).toBe(false);
+    expect(scopedType.compareValues(preparedJwe, null)).toBe(false);
+    expect(scopedType.compareValues(undefined, preparedJwe)).toBe(false);
+    expect(scopedType.compareValues(preparedJwe, externalJwe2)).toBe(false);
+    expect(scopedType.compareValues(preparedJwe, wrongScope)).toBe(false);
+    expect(scopedType.compareValues("not-a-jwe", preparedJwe)).toBe(false);
+
+    // Rotating CryptService.init() invalidates cached plaintexts from the previous service instance
+    CryptService.init(ROTATED_SECRET);
+    expect(() => scopedType.convertToJSValue(externalJwe1)).toThrow();
   });
 
   it("resolves column types from explicit columnTypes, explicit length, or unbounded text default", () => {

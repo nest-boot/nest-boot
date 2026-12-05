@@ -11,7 +11,6 @@ import {
   pbkdf2Sync,
   privateDecrypt,
   publicEncrypt,
-  randomBytes,
 } from "node:crypto";
 
 import {
@@ -38,6 +37,7 @@ import {
   encryptContentSync,
 } from "./content-encryption.js";
 import { isCryptoKey, prepareKey, prepareKeySync } from "./keys.js";
+import { randomBytesSync } from "./random.js";
 
 const encoder = new TextEncoder();
 const AES_KW_IV = Buffer.alloc(8, 0xa6);
@@ -127,12 +127,14 @@ function aesKwCipherName(
  */
 function aesKwWrapSync(
   kwBits: 128 | 192 | 256,
-  kek: Uint8Array,
+  kek: KeyObject | Uint8Array,
   cekToWrap: Uint8Array,
 ): Uint8Array {
-  if (kek.byteLength !== kwBits >> 3) {
+  const kekBytes =
+    kek instanceof Uint8Array ? kek.byteLength : (kek.symmetricKeySize ?? 0);
+  if (kekBytes !== kwBits >> 3) {
     throw new JWEInvalid(
-      `Invalid Key Encryption Key length. Expected ${kwBits} bits, got ${kek.byteLength << 3} bits`,
+      `Invalid Key Encryption Key length. Expected ${kwBits} bits, got ${kekBytes << 3} bits`,
     );
   }
   const cipher = createCipheriv(aesKwCipherName(kwBits), kek, AES_KW_IV);
@@ -153,12 +155,14 @@ function aesKwWrapSync(
  */
 function aesKwUnwrapSync(
   kwBits: 128 | 192 | 256,
-  kek: Uint8Array,
+  kek: KeyObject | Uint8Array,
   wrappedKey: Uint8Array,
 ): Uint8Array {
-  if (kek.byteLength !== kwBits >> 3) {
+  const kekBytes =
+    kek instanceof Uint8Array ? kek.byteLength : (kek.symmetricKeySize ?? 0);
+  if (kekBytes !== kwBits >> 3) {
     throw new JWEInvalid(
-      `Invalid Key Encryption Key length. Expected ${kwBits} bits, got ${kek.byteLength << 3} bits`,
+      `Invalid Key Encryption Key length. Expected ${kwBits} bits, got ${kekBytes << 3} bits`,
     );
   }
   const decipher = createDecipheriv(aesKwCipherName(kwBits), kek, AES_KW_IV);
@@ -333,26 +337,21 @@ export function encryptKeyManagementSync(
   providedCek?: Uint8Array,
   providedParameters: JWEKeyManagementHeaderParameters = {},
 ): [
-  cek: Uint8Array,
+  cek: KeyObject | Uint8Array,
   encryptedKey: Uint8Array | undefined,
   parameters: JWEHeaderParameters | undefined,
 ] {
   const entry = resolveJweAlgorithm(alg);
   if (entry.family === "dir") {
-    return [key as Uint8Array, undefined, undefined];
+    return [key, undefined, undefined];
   }
 
-  const makeCek = () =>
-    providedCek ?? new Uint8Array(randomBytes(enc.cekBits >> 3));
+  const makeCek = () => providedCek ?? randomBytesSync(enc.cekBits >> 3);
 
   switch (entry.family) {
     case "AES-KW": {
       const cek = makeCek();
-      return [
-        cek,
-        aesKwWrapSync(entry.kwBits, key as Uint8Array, cek),
-        undefined,
-      ];
+      return [cek, aesKwWrapSync(entry.kwBits, key, cek), undefined];
     }
     case "AES-GCMKW": {
       if (
@@ -366,7 +365,7 @@ export function encryptKeyManagementSync(
       const wrapped = encryptContentSync(
         gcmEnc,
         cek,
-        key as Uint8Array,
+        key,
         providedParameters.iv,
         new Uint8Array(0),
       );
@@ -382,16 +381,11 @@ export function encryptKeyManagementSync(
     case "PBKDF2": {
       const cek = makeCek();
       const p2c = providedParameters.p2c ?? 2048;
-      const p2s = providedParameters.p2s ?? new Uint8Array(randomBytes(16));
+      const p2s = providedParameters.p2s ?? randomBytesSync(16);
       const salt = buildPbes2Salt(alg, p2s, p2c);
+      const passBytes = key instanceof Uint8Array ? key : key.export();
       const derivedKek = new Uint8Array(
-        pbkdf2Sync(
-          key as Uint8Array,
-          salt,
-          p2c,
-          entry.kwBits >> 3,
-          entry.pbkdf2Digest,
-        ),
+        pbkdf2Sync(passBytes, salt, p2c, entry.kwBits >> 3, entry.pbkdf2Digest),
       );
       return [
         cek,
@@ -501,7 +495,7 @@ export async function encryptKeyManagementAsync(
   providedParameters: JWEKeyManagementHeaderParameters = {},
 ): Promise<
   [
-    cek: CryptoKey | Uint8Array,
+    cek: CryptoKey | KeyObject | Uint8Array,
     encryptedKey: Uint8Array | undefined,
     parameters: JWEHeaderParameters | undefined,
   ]
@@ -524,11 +518,10 @@ export async function encryptKeyManagementAsync(
 
   const entry = resolveJweAlgorithm(alg);
   if (entry.family === "dir") {
-    return [key as CryptoKey, undefined, undefined];
+    return [key, undefined, undefined];
   }
 
-  const makeCek = () =>
-    providedCek ?? new Uint8Array(randomBytes(enc.cekBits >> 3));
+  const makeCek = () => providedCek ?? randomBytesSync(enc.cekBits >> 3);
 
   switch (entry.family) {
     case "ECDH": {
@@ -674,7 +667,7 @@ export async function encryptKeyManagementAsync(
         throw new TypeError('"iv" must be an instance of Uint8Array');
       }
       const cek = makeCek();
-      const iv = providedParameters.iv ?? new Uint8Array(randomBytes(12));
+      const iv = providedParameters.iv ?? randomBytesSync(12);
       if (iv.byteLength !== 12) {
         throw new JWEInvalid("Invalid Initialization Vector length");
       }
@@ -702,7 +695,7 @@ export async function encryptKeyManagementAsync(
     case "PBKDF2": {
       const cek = makeCek();
       const p2c = providedParameters.p2c ?? 2048;
-      const p2s = providedParameters.p2s ?? new Uint8Array(randomBytes(16));
+      const p2s = providedParameters.p2s ?? randomBytesSync(16);
       const salt = buildPbes2Salt(alg, p2s, p2c);
       const derivedKek = new Uint8Array(
         await crypto.subtle.deriveBits(
@@ -742,17 +735,17 @@ export function decryptKeyManagementSync(
   encryptedKey: Uint8Array | undefined,
   joseHeader: JWEHeaderParameters,
   maxPBES2Count?: number,
-): Uint8Array {
+): KeyObject | Uint8Array {
   const entry = resolveJweAlgorithm(alg);
   if (entry.family === "dir") {
     assertNoEncryptedKey(encryptedKey);
-    return key as Uint8Array;
+    return key;
   }
 
   switch (entry.family) {
     case "AES-KW": {
       const ek = assertEncryptedKey(encryptedKey);
-      return aesKwUnwrapSync(entry.kwBits, key as Uint8Array, ek);
+      return aesKwUnwrapSync(entry.kwBits, key, ek);
     }
     case "AES-GCMKW": {
       const ek = assertEncryptedKey(encryptedKey);
@@ -769,14 +762,7 @@ export function decryptKeyManagementSync(
       const iv = decodeJweMember(joseHeader.iv, "iv");
       const tag = decodeJweMember(joseHeader.tag, "tag");
       const gcmEnc = resolveJweEncryption(alg.slice(0, -2));
-      return decryptContentSync(
-        gcmEnc,
-        key as Uint8Array,
-        ek,
-        iv,
-        tag,
-        new Uint8Array(0),
-      );
+      return decryptContentSync(gcmEnc, key, ek, iv, tag, new Uint8Array(0));
     }
     case "PBKDF2": {
       const ek = assertEncryptedKey(encryptedKey);
@@ -799,9 +785,10 @@ export function decryptKeyManagementSync(
       }
       const p2s = decodeJweMember(joseHeader.p2s, "p2s");
       const salt = buildPbes2Salt(alg, p2s, joseHeader.p2c);
+      const passBytes = key instanceof Uint8Array ? key : key.export();
       const derivedKek = new Uint8Array(
         pbkdf2Sync(
-          key as Uint8Array,
+          passBytes,
           salt,
           joseHeader.p2c,
           entry.kwBits >> 3,
@@ -872,7 +859,7 @@ export async function decryptKeyManagementAsync(
   encryptedKey: Uint8Array | undefined,
   joseHeader: JWEHeaderParameters,
   maxPBES2Count?: number,
-): Promise<CryptoKey | Uint8Array> {
+): Promise<CryptoKey | KeyObject | Uint8Array> {
   if (!isCryptoKey(key)) {
     return decryptKeyManagementSync(
       alg,

@@ -436,8 +436,12 @@ export function prepareKeySync(
   }
 
   if (key.type === "secret") {
-    const exported = new Uint8Array(key.export());
-    return { runtime: exported, resolved: exported };
+    return {
+      runtime: key,
+      get resolved() {
+        return new Uint8Array(key.export());
+      },
+    };
   }
   validateKeyObject(entry, key);
   return { runtime: key, resolved: key };

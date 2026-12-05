@@ -2,12 +2,14 @@ import {
   createCipheriv,
   createDecipheriv,
   createHmac,
-  randomBytes,
+  type KeyObject,
   timingSafeEqual,
 } from "node:crypto";
 
 import { JWEDecryptionFailed, JWEInvalid } from "../errors.js";
 import type { JweEncryptionDescriptor } from "./algorithms.js";
+import { isCryptoKey } from "./keys.js";
+import { randomBytesSync } from "./random.js";
 
 const MAX_INT32 = 2 ** 32;
 
@@ -49,14 +51,14 @@ function resolveIv(
     }
     return providedIv;
   }
-  return new Uint8Array(randomBytes(expectedIvBytes));
+  return randomBytesSync(expectedIvBytes);
 }
 
 /**
  * Synchronously encrypts JWE content using `AES-GCM` or `AES-CBC + HMAC-SHA2`.
  * @param enc - Content encryption descriptor.
  * @param plaintext - Plaintext bytes (already compressed when `"zip": "DEF"` is used).
- * @param cek - Raw Content Encryption Key bytes.
+ * @param cek - Content Encryption Key (`Uint8Array` or secret `KeyObject`).
  * @param providedIv - Optional explicit Initialization Vector bytes.
  * @param aad - Additional Authenticated Data bytes.
  * @returns Ciphertext, authentication tag, and initialization vector bytes.
@@ -64,12 +66,15 @@ function resolveIv(
 export function encryptContentSync(
   enc: JweEncryptionDescriptor,
   plaintext: Uint8Array,
-  cek: Uint8Array,
+  cek: KeyObject | Uint8Array,
   providedIv: Uint8Array | undefined,
   aad: Uint8Array,
 ): { ciphertext: Uint8Array; tag: Uint8Array; iv: Uint8Array } {
   const iv = resolveIv(enc, providedIv);
-  const actualCekBits = cek.byteLength << 3;
+  const actualCekBits =
+    (cek instanceof Uint8Array
+      ? cek.byteLength
+      : (cek.symmetricKeySize ?? 0)) << 3;
   if (actualCekBits !== enc.cekBits) {
     throw new JWEInvalid(
       `Invalid Content Encryption Key length. Expected ${enc.cekBits} bits, got ${actualCekBits} bits`,
@@ -88,9 +93,10 @@ export function encryptContentSync(
     return { ciphertext, tag, iv };
   }
 
+  const rawCek = cek instanceof Uint8Array ? cek : new Uint8Array(cek.export());
   const halfBytes = enc.cekBits >> 4;
-  const macKey = cek.subarray(0, halfBytes);
-  const encKey = cek.subarray(halfBytes);
+  const macKey = rawCek.subarray(0, halfBytes);
+  const encKey = rawCek.subarray(halfBytes);
   const cipher = createCipheriv(enc.cipher, encKey, iv);
   const part1 = cipher.update(plaintext);
   const part2 = cipher.final();
@@ -125,11 +131,11 @@ export function encryptContentSync(
 export async function encryptContentAsync(
   enc: JweEncryptionDescriptor,
   plaintext: Uint8Array,
-  cek: CryptoKey | Uint8Array,
+  cek: CryptoKey | KeyObject | Uint8Array,
   providedIv: Uint8Array | undefined,
   aad: Uint8Array,
 ): Promise<{ ciphertext: Uint8Array; tag: Uint8Array; iv: Uint8Array }> {
-  if (cek instanceof Uint8Array) {
+  if (!isCryptoKey(cek)) {
     return encryptContentSync(enc, plaintext, cek, providedIv, aad);
   }
   const iv = resolveIv(enc, providedIv);
@@ -164,7 +170,7 @@ export async function encryptContentAsync(
  */
 export function decryptContentSync(
   enc: JweEncryptionDescriptor,
-  cek: Uint8Array,
+  cek: KeyObject | Uint8Array,
   ciphertext: Uint8Array,
   iv: Uint8Array | undefined,
   tag: Uint8Array | undefined,
@@ -182,7 +188,10 @@ export function decryptContentSync(
   if (iv.byteLength !== enc.ivBits >> 3) {
     throw new JWEInvalid("Invalid Initialization Vector length");
   }
-  const actualCekBits = cek.byteLength << 3;
+  const actualCekBits =
+    (cek instanceof Uint8Array
+      ? cek.byteLength
+      : (cek.symmetricKeySize ?? 0)) << 3;
   if (actualCekBits !== enc.cekBits) {
     throw new JWEInvalid(
       `Invalid Content Encryption Key length. Expected ${enc.cekBits} bits, got ${actualCekBits} bits`,
@@ -207,12 +216,13 @@ export function decryptContentSync(
     }
   }
 
+  const rawCek = cek instanceof Uint8Array ? cek : new Uint8Array(cek.export());
   const halfBytes = enc.cekBits >> 4;
   if (tag.byteLength !== halfBytes) {
     throw new JWEDecryptionFailed();
   }
-  const macKey = cek.subarray(0, halfBytes);
-  const encKey = cek.subarray(halfBytes);
+  const macKey = rawCek.subarray(0, halfBytes);
+  const encKey = rawCek.subarray(halfBytes);
 
   const hmac = createHmac(enc.hmacDigest, macKey);
   hmac.update(aad);
@@ -249,13 +259,13 @@ export function decryptContentSync(
  */
 export async function decryptContentAsync(
   enc: JweEncryptionDescriptor,
-  cek: CryptoKey | Uint8Array,
+  cek: CryptoKey | KeyObject | Uint8Array,
   ciphertext: Uint8Array,
   iv: Uint8Array | undefined,
   tag: Uint8Array | undefined,
   aad: Uint8Array,
 ): Promise<Uint8Array> {
-  if (cek instanceof Uint8Array) {
+  if (!isCryptoKey(cek)) {
     return decryptContentSync(enc, cek, ciphertext, iv, tag, aad);
   }
   if (!iv) {

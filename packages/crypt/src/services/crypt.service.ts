@@ -1,10 +1,25 @@
-import { compactDecryptSync, CompactEncrypt } from "node-jwe";
+import { createSecretKey, type KeyObject } from "node:crypto";
+
+import {
+  compactDecryptSync,
+  CompactEncrypt,
+  type CompactJWEHeaderParameters,
+  type DecryptOptions,
+} from "node-jwe";
 
 import type { CryptOptions } from "../interfaces/crypt-options.interface.js";
 import { deriveKeySync } from "../utils/derive-key-sync.util.js";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
+const PROTECTED_HEADER: CompactJWEHeaderParameters = Object.freeze({
+  alg: "A256GCMKW",
+  enc: "A256GCM",
+});
+const DECRYPT_OPTIONS: DecryptOptions = {
+  keyManagementAlgorithms: ["A256GCMKW"],
+  contentEncryptionAlgorithms: ["A256GCM"],
+};
 
 /**
  * Service that provides synchronous and asynchronous encryption and decryption using Compact JWE.
@@ -107,15 +122,15 @@ export class CryptService {
    */
   private readonly secret: string;
   /**
-   * Cached root encryption key.
+   * Cached root encryption key object.
    * @internal
    */
-  private rootKey?: Uint8Array;
+  private rootKey?: KeyObject;
   /**
-   * Cached context-scoped encryption keys.
+   * Cached context-scoped encryption key objects.
    * @internal
    */
-  private readonly contextualKeys = new Map<string, Uint8Array>();
+  private readonly contextualKeys = new Map<string, KeyObject>();
 
   /**
    * Creates a new CryptService instance.
@@ -126,14 +141,14 @@ export class CryptService {
   }
 
   /**
-   * Gets or derives the cached 32-byte key synchronously for the root or specified context.
+   * Gets or derives the cached 32-byte `KeyObject` synchronously for the root or specified context.
    * @param options - Optional HKDF context configuration
-   * @returns Derived 32-byte encryption key
+   * @returns Derived 32-byte secret `KeyObject`
    */
-  private getDerivedKeySync(options?: CryptOptions): Uint8Array {
+  private getDerivedKeySync(options?: CryptOptions): KeyObject {
     const context = options?.context;
     if (context === undefined) {
-      return (this.rootKey ??= deriveKeySync(this.secret));
+      return (this.rootKey ??= createSecretKey(deriveKeySync(this.secret)));
     }
 
     if (typeof context !== "string" || !context.trim()) {
@@ -142,7 +157,7 @@ export class CryptService {
 
     let key = this.contextualKeys.get(context);
     if (!key) {
-      key = deriveKeySync(this.secret, context);
+      key = createSecretKey(deriveKeySync(this.secret, context));
       this.contextualKeys.set(context, key);
     }
 
@@ -160,7 +175,7 @@ export class CryptService {
     const key = this.getDerivedKeySync(options);
 
     return new CompactEncrypt(encoder.encode(value))
-      .setProtectedHeader({ alg: "A256GCMKW", enc: "A256GCM" })
+      .setProtectedHeader(PROTECTED_HEADER)
       .encryptSync(key);
   }
 
@@ -185,10 +200,7 @@ export class CryptService {
   decryptSync(value: string, options?: CryptOptions): string {
     const key = this.getDerivedKeySync(options);
 
-    const { plaintext } = compactDecryptSync(value, key, {
-      keyManagementAlgorithms: ["A256GCMKW"],
-      contentEncryptionAlgorithms: ["A256GCM"],
-    });
+    const { plaintext } = compactDecryptSync(value, key, DECRYPT_OPTIONS);
 
     return decoder.decode(plaintext);
   }
