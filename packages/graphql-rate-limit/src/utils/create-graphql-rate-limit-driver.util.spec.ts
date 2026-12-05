@@ -18,7 +18,6 @@ vi.mock("ioredis", () => ({
 }));
 
 describe("createGraphQLRateLimitDriver", () => {
-  const originalEnvironment = process.env;
   const options: GraphQLRateLimitOptions = {
     maxComplexity: 1000,
     defaultComplexity: 0,
@@ -29,16 +28,12 @@ describe("createGraphQLRateLimitDriver", () => {
   };
 
   beforeEach(() => {
-    process.env = { ...originalEnvironment };
-    delete process.env.REDIS_URL;
+    vi.stubEnv("REDIS_URL", "");
   });
 
   afterEach(() => {
+    vi.unstubAllEnvs();
     vi.clearAllMocks();
-  });
-
-  afterAll(() => {
-    process.env = originalEnvironment;
   });
 
   it("uses memory when no shared client or connection is configured", () => {
@@ -53,7 +48,7 @@ describe("createGraphQLRateLimitDriver", () => {
       defineCommand: vi.fn(),
       quit: vi.fn(),
     };
-    process.env.REDIS_URL = "invalid-url";
+    vi.stubEnv("REDIS_URL", "invalid-url");
 
     const driver = createGraphQLRateLimitDriver(
       options,
@@ -67,7 +62,7 @@ describe("createGraphQLRateLimitDriver", () => {
   });
 
   it("does not select Redis from REDIS_URL without a shared client", () => {
-    process.env.REDIS_URL = "invalid-url";
+    vi.stubEnv("REDIS_URL", "invalid-url");
 
     expect(createGraphQLRateLimitDriver(options)).toBeInstanceOf(
       MemoryGraphQLRateLimitDriver,
@@ -84,7 +79,7 @@ describe("createGraphQLRateLimitDriver", () => {
       defineCommand: vi.fn(),
       quit: vi.fn(),
     };
-    process.env.REDIS_URL = "redis://env.redis:6379/5";
+    vi.stubEnv("REDIS_URL", "redis://env.redis:6379/5");
 
     const driver = createGraphQLRateLimitDriver(
       { ...options, connection },
