@@ -1,5 +1,4 @@
 import { EntityManager, MikroORM } from "@mikro-orm/core";
-import * as auth from "@nest-boot/auth";
 import { AuthAbility, AuthModule, Workspace } from "@nest-boot/auth";
 import {
   Args,
@@ -165,9 +164,6 @@ it("checks the owner instance and workspace when reading field values", async ()
   const ability = new AuthAbility([
     { action: "read", subject: Issue, conditions: { id: "allowed" } },
   ]);
-  const authorization = vi
-    .spyOn(auth, "authorize")
-    .mockImplementation(ability.authorize.bind(ability));
   const app = await compile(
     CustomFieldModule,
     CustomFieldModule.forFeature([Issue]),
@@ -180,6 +176,7 @@ it("checks the owner instance and workspace when reading field values", async ()
     await RequestContext.run(
       async () => {
         RequestContext.set(Workspace, workspace);
+        RequestContext.set(AuthAbility, ability);
         await expect(service.read(issue, ["size"])).resolves.toEqual([null]);
         issue.id = "denied";
         await expect(service.read(issue, ["size"])).rejects.toMatchObject({
@@ -198,7 +195,6 @@ it("checks the owner instance and workspace when reading field values", async ()
     );
     expect(find).toHaveBeenCalledTimes(2);
   } finally {
-    authorization.mockRestore();
     await app.close();
   }
 });
@@ -209,9 +205,7 @@ it("batches field keys within each manager, workspace and resource type", async 
     CustomFieldModule.forFeature([Issue, Project]),
   );
   const ability = new AuthAbility([{ action: "read", subject: "all" }]);
-  const authorization = vi
-    .spyOn(auth, "authorize")
-    .mockImplementation(ability.authorize.bind(ability));
+  const authorization = vi.spyOn(ability, "authorize");
   try {
     const service = app.get(CustomFieldService);
     const alpha = new Workspace();
@@ -233,6 +227,7 @@ it("batches field keys within each manager, workspace and resource type", async 
     await RequestContext.run(
       async () => {
         RequestContext.set(Workspace, alpha);
+        RequestContext.set(AuthAbility, ability);
         const issues = Array.from({ length: 50 }, (_, i) =>
           Object.assign(new Issue(), {
             workspace: alpha,
