@@ -417,10 +417,10 @@ export class CloudProviderAccount {
   @PrimaryKey({ type: t.bigint })
   id!: string;
 
-  @EncryptedProperty({ type: t.string })
+  @EncryptedProperty()
   apiKey!: string;
 
-  @EncryptedProperty({ type: t.string, context: "cloud:api-secret" })
+  @EncryptedProperty({ context: "cloud:api-secret" })
   apiSecret!: string;
 }
 ```
@@ -440,7 +440,7 @@ const CryptDynamicModule = CryptModule.forRootAsync({
 });
 ```
 
-`CryptModule` 会验证 secret 至少包含 32 个字符并具有足够熵值。`@EncryptedProperty()` 默认把列标记为 `hidden: true` 和 `lazy: true`（常规查询既不传输也不解密密文，未 populate 时在 `flush()` 中零加解密开销），数据库列类型默认使用无长度上限的 `TEXT`（除非显式指定 `columnType` 或 `length`），并通过有界 LRU 缓存复用已验证的 `jwe -> plaintext` 映射，避免 `flush()` 快照比对时的重复解密与无意义的幻影 `UPDATE`。
+`CryptModule` 会验证 secret 至少包含 32 个字符并具有足够熵值。`@EncryptedProperty()` 默认把列标记为 `hidden: true` 和 `lazy: true`（常规查询既不传输也不解密密文，未 populate 时在 `flush()` 中零加解密开销），将数据库列类型固定为无长度上限的 `TEXT`（禁止自定义 `type`、`columnType`、`columnTypes` 与 `length`），并通过有界 LRU 缓存复用已验证的 `jwe -> plaintext` 映射，避免 `flush()` 快照比对时的重复解密与无意义的幻影 `UPDATE`。
 
 使用随机化认证加密时需注意其固有边界：数据库的 `UNIQUE` 唯一约束、普通索引和 `ORDER BY` 无法基于明文判重或排序（如需唯一性或精确检索，请配合独立的确定性 HMAC 盲索引列）；不要为加密列配置非空静态 SQL `DEFAULT`；除非明确需要序列化明文，否则不要覆盖 `hidden: false`，也不要在 `populate` 加密字段的查询上开启外部二级结果缓存（`cache: true`）。
 

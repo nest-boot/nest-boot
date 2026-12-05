@@ -15,13 +15,13 @@ class UserRecord {
   @PrimaryKey({ type: t.integer })
   id!: number;
 
-  @EncryptedProperty({ type: t.string, context: "user:ssn" })
+  @EncryptedProperty({ context: "user:ssn" })
   ssn!: string;
 
-  @EncryptedProperty({ type: t.string, context: "user:card" })
+  @EncryptedProperty({ context: "user:card" })
   creditCard!: string;
 
-  @EncryptedProperty({ type: t.string, nullable: true })
+  @EncryptedProperty({ nullable: true })
   note?: string | null;
 }
 
@@ -30,24 +30,24 @@ class BaseContextualEntity {
   @PrimaryKey({ type: t.integer })
   id!: number;
 
-  @EncryptedProperty({ type: t.string, context: "base:secret" })
+  @EncryptedProperty({ context: "base:secret" })
   secret!: string;
 }
 
 @Entity()
 class DerivedEntity extends BaseContextualEntity {
-  @EncryptedProperty({ type: t.string })
+  @EncryptedProperty()
   override secret: Opt<string> = "";
 
-  @EncryptedProperty({ type: t.string })
+  @EncryptedProperty()
   childSecret!: string;
 
-  @EncryptedProperty({ type: t.string, context: "dup:outer" })
+  @EncryptedProperty({ context: "dup:outer" })
   @EncryptedProperty()
   outerToken!: string;
 
-  @EncryptedProperty({ type: t.string })
-  @EncryptedProperty({ type: t.string, context: "dup:inner" })
+  @EncryptedProperty()
+  @EncryptedProperty({ context: "dup:inner" })
   innerToken!: string;
 }
 

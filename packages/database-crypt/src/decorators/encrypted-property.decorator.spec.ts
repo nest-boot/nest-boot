@@ -8,41 +8,86 @@ import {
 } from "@mikro-orm/core";
 import { Entity, PrimaryKey } from "@mikro-orm/decorators/legacy";
 
-import { EncryptedProperty, EncryptedType } from "../index.js";
+import {
+  EncryptedProperty,
+  type EncryptedPropertyOptions,
+  EncryptedType,
+} from "../index.js";
 
 @Entity()
 class ParentEntity {
   @PrimaryKey({ type: t.integer })
   id!: number;
 
-  @EncryptedProperty({ type: t.string, context: "parent:secret" })
+  @EncryptedProperty({ context: "parent:secret" })
   secret!: string;
 }
 
 @Entity()
 class ChildEntity extends ParentEntity {
-  @EncryptedProperty({ type: t.string })
+  @EncryptedProperty()
   override secret: Opt<string> = "";
 
-  @EncryptedProperty({ type: t.string, context: "stacked:outer" })
-  @EncryptedProperty({ type: t.string, hidden: false, lazy: false })
+  @EncryptedProperty({ context: "stacked:outer" })
+  @EncryptedProperty({ hidden: false, lazy: false })
   outerScoped!: string;
 
-  @EncryptedProperty({ type: t.string })
-  @EncryptedProperty({ type: t.string, context: "stacked:inner" })
+  @EncryptedProperty()
+  @EncryptedProperty({ context: "stacked:inner" })
   innerScoped!: string;
 }
 
+// Compile-time assertions verifying storage type options are forbidden on EncryptedPropertyOptions
+export const validOptions: EncryptedPropertyOptions<ParentEntity> = {
+  context: "parent:secret",
+  nullable: true,
+  lazy: false,
+};
+
+export const forbiddenType: EncryptedPropertyOptions<ParentEntity> = {
+  // @ts-expect-error EncryptedProperty fixes its storage type to text.
+  type: t.string,
+};
+
+export const forbiddenColumnType: EncryptedPropertyOptions<ParentEntity> = {
+  // @ts-expect-error EncryptedProperty fixes its storage type to text.
+  columnType: "varchar(255)",
+};
+
+export const forbiddenColumnTypes: EncryptedPropertyOptions<ParentEntity> = {
+  // @ts-expect-error EncryptedProperty fixes its storage type to text.
+  columnTypes: ["varchar(255)"],
+};
+
+export const forbiddenLength: EncryptedPropertyOptions<ParentEntity> = {
+  // @ts-expect-error EncryptedProperty fixes its storage type to text.
+  length: 255,
+};
+
 describe("EncryptedProperty (unit)", () => {
-  it("rejects symbol property keys and empty or non-string contexts", () => {
+  it("rejects symbol property keys, empty contexts, and forbidden storage type options", () => {
     expect(() => {
       EncryptedProperty()({}, Symbol("ssn"));
     }).toThrow(
       "EncryptedProperty decorator can only be used on string properties.",
     );
-    for (const context of ["", "   ", null as unknown as string]) {
+
+    for (const context of ["", "   ", 123 as unknown as string]) {
       expect(() => EncryptedProperty({ context })).toThrow(
         "EncryptedProperty context must be a non-empty string.",
+      );
+    }
+
+    for (const invalidOption of [
+      { type: t.string },
+      { columnType: "varchar(255)" },
+      { columnTypes: ["text"] },
+      { length: 255 },
+    ]) {
+      expect(() =>
+        EncryptedProperty(invalidOption as unknown as EncryptedPropertyOptions),
+      ).toThrow(
+        "EncryptedProperty fixes its storage type to text and does not accept type, columnType, columnTypes, or length.",
       );
     }
   });

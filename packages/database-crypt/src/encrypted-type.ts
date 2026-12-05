@@ -192,18 +192,12 @@ export class EncryptedType extends Type<
   }
 
   /**
-   * Defaults encrypted columns to unbounded `TEXT` unless an explicit `columnType` or `length` is configured.
+   * Fixes encrypted SQL columns to unbounded `TEXT`.
    * @param prop - Entity property metadata
    * @param platform - Target database platform
-   * @returns SQL column type declaration
+   * @returns SQL `TEXT` column type declaration
    */
   override getColumnType(prop: EntityProperty, platform: Platform): string {
-    if (prop.columnTypes?.[0]) {
-      return prop.columnTypes[0];
-    }
-    if (prop.length !== undefined) {
-      return platform.getVarcharTypeDeclarationSQL(prop);
-    }
     return platform.getTextTypeDeclarationSQL(prop);
   }
 }

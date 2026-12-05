@@ -213,6 +213,28 @@ class Book {
         description!: string;
       }
     `,
+    // EncryptedProperty omits storage type options and aligns nullable
+    /* typescript */ `
+      import { Entity } from "@mikro-orm/decorators/legacy";
+      import { EncryptedProperty } from "@nest-boot/database-crypt";
+
+      const sharedOptions = { context: "user:shared" };
+
+      @Entity()
+      class User {
+        @EncryptedProperty()
+        secret!: string;
+
+        @EncryptedProperty({ context: "user:token", lazy: false })
+        token!: string;
+
+        @EncryptedProperty({ nullable: true })
+        optionalSecret?: string | null;
+
+        @EncryptedProperty(sharedOptions)
+        sharedSecret!: string;
+      }
+    `,
     // Decimal and BigInt string storage are valid string configurations
     /* typescript */ `
       import { Entity, Property } from "@mikro-orm/decorators/legacy";
@@ -1449,19 +1471,79 @@ class User {
     // Custom property-like decorators should keep their decorator name
     {
       code: /* typescript */ `import { Entity } from "@mikro-orm/decorators/legacy";
+import { HashedProperty } from "@nest-boot/database-hash";
 @Entity()
 class User {
-  @EncryptedProperty({ type: t.float, length: 255 })
+  @HashedProperty({ type: t.float, length: 255 })
   secret!: string;
 }`,
       output: /* typescript */ `import { t } from "@mikro-orm/core";
 import { Entity } from "@mikro-orm/decorators/legacy";
+import { HashedProperty } from "@nest-boot/database-hash";
 @Entity()
 class User {
-  @EncryptedProperty({ type: t.string, length: 255 })
+  @HashedProperty({ type: t.string, length: 255 })
   secret!: string;
 }`,
       errors: [{ messageId: "alignPropertyDecoratorWithTsType" }],
+    },
+    {
+      code: /* typescript */ `import { t } from "@mikro-orm/core";
+import { Entity } from "@mikro-orm/decorators/legacy";
+import { EncryptedProperty } from "@nest-boot/database-crypt";
+const shared = { context: "user:shared" };
+@Entity()
+class User {
+  @EncryptedProperty({ type: t.string })
+  secret!: string;
+
+  @EncryptedProperty<User>()
+  inferredSecret!: string;
+
+  @EncryptedProperty()
+  nullableSecret?: string | null;
+
+  @EncryptedProperty<User>({ context: "user:key" })
+  contextualSecret!: string;
+
+  @EncryptedProperty<User>({ type: t.string, columnType: "text", columnTypes: ["text"], length: 255, context: "user:token", nullable: false })
+  token?: string | null;
+
+  @EncryptedProperty<User>(shared)
+  sharedSecret!: string;
+}`,
+      output: /* typescript */ `import { t } from "@mikro-orm/core";
+import { Entity } from "@mikro-orm/decorators/legacy";
+import { EncryptedProperty } from "@nest-boot/database-crypt";
+const shared = { context: "user:shared" };
+@Entity()
+class User {
+  @EncryptedProperty()
+  secret!: string;
+
+  @EncryptedProperty()
+  inferredSecret!: string;
+
+  @EncryptedProperty({ nullable: true })
+  nullableSecret?: string | null;
+
+  @EncryptedProperty({ context: "user:key" })
+  contextualSecret!: string;
+
+  @EncryptedProperty({ context: "user:token", nullable: true })
+  token?: string | null;
+
+  @EncryptedProperty(shared)
+  sharedSecret!: string;
+}`,
+      errors: [
+        { messageId: "alignEncryptedPropertyOptions" },
+        { messageId: "alignEncryptedPropertyOptions" },
+        { messageId: "alignEncryptedPropertyOptions" },
+        { messageId: "alignEncryptedPropertyOptions" },
+        { messageId: "alignEncryptedPropertyOptions" },
+        { messageId: "alignEncryptedPropertyOptions" },
+      ],
     },
     // Custom class types should remove unnecessary type config
     {

@@ -9,6 +9,13 @@ interface OwnEncryptedState {
   options: Record<string, unknown>;
 }
 
+const FORBIDDEN_TYPE_OPTIONS = [
+  "type",
+  "columnType",
+  "columnTypes",
+  "length",
+] as const;
+
 const OWN_ENCRYPTED_STATES = new WeakMap<
   object,
   Map<string, OwnEncryptedState>
@@ -17,27 +24,37 @@ const OWN_ENCRYPTED_STATES = new WeakMap<
 /**
  * Decorator that marks an entity string property for transparent JWE encryption at rest.
  * Values remain plaintext in JavaScript memory, are encrypted into Compact JWE strings
- * when persisted, and are automatically decrypted when the lazy property is populated.
+ * in a fixed `TEXT` column when persisted, and are automatically decrypted when populated.
  * @template T - Entity type owning the decorated property
- * @param options - MikroORM property options and optional HKDF context
+ * @param options - MikroORM property options (excluding storage type options) and optional HKDF context
  * @returns Property decorator configuring `EncryptedType` with `hidden: true` and `lazy: true` defaults
- * @throws {Error} If context is an empty string or the decorated target is a symbol property
+ * @throws {Error} If context is empty, a forbidden storage type option is supplied, or the target is a symbol property
  * @example
  * ```typescript
- * import { t } from '@mikro-orm/core';
  * import { Entity } from '@mikro-orm/decorators/legacy';
  * import { EncryptedProperty } from '@nest-boot/database-crypt';
  *
  * @Entity()
  * export class User {
- *   @EncryptedProperty({ type: t.string, context: 'user:ssn' })
+ *   @EncryptedProperty({ context: 'user:ssn' })
  *   ssn!: string;
  * }
  * ```
  */
 export function EncryptedProperty<T extends object>(
   options?: EncryptedPropertyOptions<T>,
-): PropertyDecorator {
+): (target: T, propertyKey: string | symbol) => void {
+  if (options) {
+    const rawOptions = options as Record<string, unknown>;
+    for (const key of FORBIDDEN_TYPE_OPTIONS) {
+      if (rawOptions[key] !== undefined) {
+        throw new Error(
+          "EncryptedProperty fixes its storage type to text and does not accept type, columnType, columnTypes, or length.",
+        );
+      }
+    }
+  }
+
   const { context, ...propertyOptions } = options ?? {};
   if (
     context !== undefined &&
@@ -46,7 +63,7 @@ export function EncryptedProperty<T extends object>(
     throw new Error("EncryptedProperty context must be a non-empty string.");
   }
 
-  return function (target: object, propertyKey: string | symbol) {
+  return function (target: T, propertyKey: string | symbol) {
     if (typeof propertyKey !== "string") {
       throw new Error(
         "EncryptedProperty decorator can only be used on string properties.",
@@ -80,6 +97,6 @@ export function EncryptedProperty<T extends object>(
     Property({
       ...(mergedOptions as PropertyOptions<T>),
       type: encryptedType,
-    })(target as T, propertyKey);
+    })(target, propertyKey);
   };
 }

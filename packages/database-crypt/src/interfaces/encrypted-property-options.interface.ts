@@ -2,11 +2,15 @@ import type { PropertyOptions } from "@mikro-orm/core";
 
 /**
  * Configuration options for the `@EncryptedProperty()` decorator.
+ * Storage column type is fixed to `text`; `type`, `columnType`, `columnTypes`, and `length` cannot be customized.
  * @template T - Entity type owning the decorated property
  */
 export interface EncryptedPropertyOptions<
   T extends object = object,
-> extends PropertyOptions<T> {
+> extends Omit<
+  PropertyOptions<T>,
+  "type" | "columnType" | "columnTypes" | "length"
+> {
   /**
    * Optional HKDF domain-separation context passed to `CryptService`.
    * When omitted, values are encrypted and decrypted using the root `CryptService` key.

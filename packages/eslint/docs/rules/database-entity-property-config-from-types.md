@@ -10,7 +10,7 @@
 
 <!-- end auto-generated rule header -->
 
-以 TypeScript 属性类型作为唯一事实来源，自动生成或对齐 MikroORM `@Entity()` 实体上的 `@Property`、`@PrimaryKey`、`@Enum`、`@SearchableProperty` 配置，并要求带有非空默认值的属性使用 `Opt<T>` 包装。
+以 TypeScript 属性类型作为唯一事实来源，自动生成或对齐 MikroORM `@Entity()` 实体上的 `@Property`、`@PrimaryKey`、`@Enum`、`@EncryptedProperty`、`@SearchableProperty` 配置，并要求带有非空默认值的属性使用 `Opt<T>` 包装。
 
 ## 设计意图
 

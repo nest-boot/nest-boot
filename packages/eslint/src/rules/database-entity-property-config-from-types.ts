@@ -44,6 +44,7 @@ interface RawPropertyEntry {
 export default createRule<
   [],
   | "alignPropertyDecoratorWithTsType"
+  | "alignEncryptedPropertyOptions"
   | "alignSearchablePropertyOptions"
   | "useEnumDecorator"
   | "useOptTypeForInitializedProperty"
@@ -63,6 +64,8 @@ export default createRule<
     messages: {
       alignPropertyDecoratorWithTsType:
         "@Property decorator should align with the TypeScript type (type and nullable).",
+      alignEncryptedPropertyOptions:
+        "@EncryptedProperty should infer its entity type from the class, align nullable and omit type, columnType, columnTypes and length.",
       alignSearchablePropertyOptions:
         "@SearchableProperty should infer its entity type from the class, align nullable and omit type, index, onCreate and onUpdate.",
       useEnumDecorator:
@@ -1801,6 +1804,17 @@ export default createRule<
                 "SearchableProperty",
           );
 
+          const encryptedDecorator = member.decorators.find(
+            (
+              decorator,
+            ): decorator is TSESTree.Decorator & {
+              expression: TSESTree.CallExpression;
+            } =>
+              decorator.expression.type === AST_NODE_TYPES.CallExpression &&
+              decoratorName(decorator.expression.callee) ===
+                "EncryptedProperty",
+          );
+
           // Check relation decorators (OneToOne, OneToMany, ManyToOne, ManyToMany)
           const hasRelationDecorator = member.decorators?.some(
             (decorator: TSESTree.Decorator) => {
@@ -1830,13 +1844,13 @@ export default createRule<
           const propertyLikeDecorators = [
             "Property",
             "PrimaryKey",
-            "EncryptedProperty",
             "HashedProperty",
           ];
 
           // Find property-like decorator
           const propertyLikeDecorator =
             searchableDecorator ??
+            encryptedDecorator ??
             member.decorators.find((decorator: TSESTree.Decorator) => {
               if (decorator.expression.type === AST_NODE_TYPES.CallExpression) {
                 return propertyLikeDecorators.includes(
@@ -2000,6 +2014,93 @@ export default createRule<
                     .map((option) => source.getText(option));
                   if (typeInfo.isNullable) {
                     options.push("nullable: true");
+                  }
+                  fixes.push(
+                    fixer.replaceText(argument, `{ ${options.join(", ")} }`),
+                  );
+                  return fixes;
+                },
+              });
+            }
+            return;
+          }
+
+          if (encryptedDecorator) {
+            const call = encryptedDecorator.expression;
+            const typeArguments = call.typeArguments;
+            const argument = call.arguments.at(0);
+            if (!argument) {
+              if (typeArguments || typeInfo.isNullable) {
+                context.report({
+                  node: encryptedDecorator,
+                  messageId: "alignEncryptedPropertyOptions",
+                  fix: (fixer) =>
+                    fixer.replaceText(
+                      call,
+                      `${source.getText(call.callee)}(${typeInfo.isNullable ? "{ nullable: true }" : ""})`,
+                    ),
+                });
+              }
+              return;
+            }
+            if (argument.type !== AST_NODE_TYPES.ObjectExpression) {
+              if (typeArguments) {
+                context.report({
+                  node: encryptedDecorator,
+                  messageId: "alignEncryptedPropertyOptions",
+                  fix: (fixer) => fixer.remove(typeArguments),
+                });
+              }
+              return;
+            }
+            const optionName = (option: TSESTree.ObjectLiteralElement) =>
+              option.type === AST_NODE_TYPES.Property
+                ? ASTUtils.getPropertyName(option)
+                : null;
+            const managed = new Set([
+              "type",
+              "columnType",
+              "columnTypes",
+              "length",
+            ]);
+            const nullableOption = argument.properties.findLast(
+              (option) => optionName(option) === "nullable",
+            );
+            const nullable =
+              nullableOption?.type === AST_NODE_TYPES.Property &&
+              nullableOption.value.type === AST_NODE_TYPES.Literal &&
+              nullableOption.value.value === true;
+            const hasManaged = argument.properties.some((option) =>
+              managed.has(optionName(option) ?? ""),
+            );
+            const alignOptions = hasManaged || nullable !== typeInfo.isNullable;
+            if (typeArguments || alignOptions) {
+              context.report({
+                node: encryptedDecorator,
+                messageId: "alignEncryptedPropertyOptions",
+                fix: (fixer) => {
+                  if (!alignOptions && typeArguments) {
+                    return fixer.remove(typeArguments);
+                  }
+                  const options = argument.properties
+                    .filter(
+                      (option) =>
+                        !managed.has(optionName(option) ?? "") &&
+                        optionName(option) !== "nullable",
+                    )
+                    .map((option) => source.getText(option));
+                  if (typeInfo.isNullable) {
+                    options.push("nullable: true");
+                  }
+                  if (options.length === 0) {
+                    return fixer.replaceText(
+                      call,
+                      `${source.getText(call.callee)}()`,
+                    );
+                  }
+                  const fixes: RuleFix[] = [];
+                  if (typeArguments) {
+                    fixes.push(fixer.remove(typeArguments));
                   }
                   fixes.push(
                     fixer.replaceText(argument, `{ ${options.join(", ")} }`),
@@ -2181,6 +2282,7 @@ export default createRule<
                           name != null &&
                           [
                             ...propertyLikeDecorators,
+                            "EncryptedProperty",
                             "SearchableProperty",
                             "Enum",
                             "OneToOne",

@@ -474,10 +474,10 @@ export class CloudProviderAccount {
   @PrimaryKey({ type: t.bigint })
   id!: string;
 
-  @EncryptedProperty({ type: t.string })
+  @EncryptedProperty()
   apiKey!: string;
 
-  @EncryptedProperty({ type: t.string, context: "cloud:api-secret" })
+  @EncryptedProperty({ context: "cloud:api-secret" })
   apiSecret!: string;
 }
 ```
@@ -497,7 +497,7 @@ const CryptDynamicModule = CryptModule.forRootAsync({
 });
 ```
 
-`CryptModule` validates that its secret is at least 32 characters and has sufficient entropy. `@EncryptedProperty()` marks the column `hidden: true` and `lazy: true` by default (so routine queries neither transfer nor decrypt ciphertext and incur zero crypto work on `flush()`), defaults its SQL storage type to unbounded `TEXT` (unless an explicit `columnType` or `length` is configured), and caches verified `jwe -> plaintext` pairs in a bounded LRU map so snapshot comparisons on `flush()` avoid redundant decryptions and phantom `UPDATE`s.
+`CryptModule` validates that its secret is at least 32 characters and has sufficient entropy. `@EncryptedProperty()` marks the column `hidden: true` and `lazy: true` by default (so routine queries neither transfer nor decrypt ciphertext and incur zero crypto work on `flush()`), fixes its SQL storage type to unbounded `TEXT` (disallowing custom `type`, `columnType`, `columnTypes`, and `length`), and caches verified `jwe -> plaintext` pairs in a bounded LRU map so snapshot comparisons on `flush()` avoid redundant decryptions and phantom `UPDATE`s.
 
 Keep in mind the inherent trade-offs of randomized authenticated encryption: database `UNIQUE` constraints, indexes, and `ORDER BY` cannot match or deduplicate plaintexts (pair with a deterministic HMAC blind-index column when exact lookup or uniqueness is needed); avoid non-null SQL `DEFAULT` clauses on encrypted columns; and avoid setting `hidden: false` or enabling external L2 result caching (`cache: true`) on queries that `populate` encrypted fields unless plaintext serialization is intentional.
 

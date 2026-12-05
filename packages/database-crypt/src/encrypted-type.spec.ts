@@ -134,21 +134,18 @@ describe("EncryptedType", () => {
     expect(() => scopedType.convertToJSValue(externalJwe1)).toThrow();
   });
 
-  it("resolves column types from explicit columnTypes, explicit length, or unbounded text default", () => {
+  it("always resolves SQL column type to unbounded text", () => {
     const type = new EncryptedType();
 
     expect(
       type.getColumnType(
-        { columnTypes: ["citext"] } as unknown as EntityProperty,
+        {
+          columnTypes: ["varchar(64)"],
+          length: 64,
+        } as unknown as EntityProperty,
         mockPlatform,
       ),
-    ).toBe("citext");
-    expect(
-      type.getColumnType(
-        { length: 512 } as unknown as EntityProperty,
-        mockPlatform,
-      ),
-    ).toBe("varchar(512)");
+    ).toBe("text");
     expect(type.getColumnType({} as EntityProperty, mockPlatform)).toBe("text");
   });
 });
