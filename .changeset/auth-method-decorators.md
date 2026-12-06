@@ -1,8 +1,8 @@
 ---
-"@nest-boot/auth": major
+"@nest-boot/auth": minor
 "@nest-boot/custom-field": patch
 "@nest-boot/file": patch
-"@nest-boot/mastra": major
+"@nest-boot/mastra": minor
 ---
 
 Replace `@Can` and `AuthGuard` route permission checking with `@PreAuthorize` / `@PostAuthorize` / `@GuardAuthorize` decorators and automatic global `AuthGuard` registration:
