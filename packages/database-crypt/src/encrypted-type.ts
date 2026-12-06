@@ -50,7 +50,24 @@ export class EncryptedType extends Type<
     value: string | null | undefined,
     _platform: Platform,
     transformContext?: TransformContext,
-  ): string | null | undefined {
+  ): string | null | undefined;
+  override convertToDatabaseValue(
+    value: boolean,
+    _platform: Platform,
+    transformContext: TransformContext & { fromQuery: true; key: "$exists" },
+  ): boolean;
+  override convertToDatabaseValue(
+    value: string | boolean | null | undefined,
+    _platform: Platform,
+    transformContext?: TransformContext,
+  ): string | boolean | null | undefined {
+    if (
+      transformContext?.fromQuery &&
+      transformContext.key === "$exists" &&
+      typeof value === "boolean"
+    ) {
+      return value;
+    }
     if (value == null) {
       return value;
     }

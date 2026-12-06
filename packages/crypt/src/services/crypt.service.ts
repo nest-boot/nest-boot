@@ -1,5 +1,3 @@
-import { createSecretKey, type KeyObject } from "node:crypto";
-
 import {
   compactDecryptSync,
   CompactEncrypt,
@@ -132,15 +130,6 @@ export class CryptService {
   }
 
   /**
-   * Validates an optional HKDF context and derives a transient 32-byte secret `KeyObject`.
-   * @param options - Optional HKDF context configuration
-   * @returns Derived 32-byte secret `KeyObject`
-   */
-  private deriveSecretKeySync(options?: CryptOptions): KeyObject {
-    return createSecretKey(deriveKey(this.secretBytes, options?.context));
-  }
-
-  /**
    * Synchronously encrypts a string value using JWE with `A256GCMKW` and `A256GCM`.
    * The secret is first derived using HKDF-SHA256.
    * @param value - The plaintext string to encrypt
@@ -148,7 +137,7 @@ export class CryptService {
    * @returns A JWE compact serialization string
    */
   encryptSync(value: string, options?: CryptOptions): string {
-    const key = this.deriveSecretKeySync(options);
+    const key = deriveKey(this.secretBytes, options?.context);
 
     return new CompactEncrypt(encoder.encode(value))
       .setProtectedHeader(PROTECTED_HEADER)
@@ -174,7 +163,7 @@ export class CryptService {
    * @returns The decrypted plaintext string
    */
   decryptSync(value: string, options?: CryptOptions): string {
-    const key = this.deriveSecretKeySync(options);
+    const key = deriveKey(this.secretBytes, options?.context);
 
     const { plaintext } = compactDecryptSync(value, key, DECRYPT_OPTIONS);
 

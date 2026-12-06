@@ -7,8 +7,6 @@ const TEST_SECRET = "myTestSecretThatIsAtLeast32Chars!";
 const ROTATED_SECRET = "anotherSecretKeyAtLeast32Chars!!";
 const mockPlatform = {
   getTextTypeDeclarationSQL: () => "text",
-  getVarcharTypeDeclarationSQL: (prop: EntityProperty) =>
-    `varchar(${prop.length ?? 255})`,
 } as unknown as Platform;
 
 describe("EncryptedType", () => {
@@ -46,6 +44,13 @@ describe("EncryptedType", () => {
         mode: "discovery",
       }),
     ).toBe("default-secret");
+    expect(
+      scopedType.convertToDatabaseValue(true, mockPlatform, {
+        fromQuery: true,
+        key: "$exists",
+        mode: "query",
+      }),
+    ).toBe(true);
 
     expect(() =>
       scopedType.convertToDatabaseValue("123-45-6789", mockPlatform, {

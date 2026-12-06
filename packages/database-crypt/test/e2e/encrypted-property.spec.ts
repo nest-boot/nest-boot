@@ -214,6 +214,17 @@ describe("EncryptedProperty PGlite persistence", () => {
     expect(foundNotNull.id).toBe(withNote.id);
     expect(foundNotNull.note).toBe("encrypted-note");
 
+    const foundExists = await em.findOneOrFail(
+      UserRecord,
+      { note: { $exists: true } },
+      { populate: ["note"] },
+    );
+    expect(foundExists.id).toBe(withNote.id);
+    const foundMissing = await em.findOneOrFail(UserRecord, {
+      note: { $exists: false },
+    });
+    expect(foundMissing.id).toBe(withNull.id);
+
     await expect(
       em.findOne(UserRecord, { ssn: "222-22-2222" }),
     ).rejects.toThrow(

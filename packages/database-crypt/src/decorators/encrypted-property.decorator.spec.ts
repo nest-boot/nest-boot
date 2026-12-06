@@ -32,33 +32,6 @@ class ChildEntity extends ParentEntity {
   lazySecret!: string;
 }
 
-// Compile-time assertions verifying storage type options are forbidden on EncryptedPropertyOptions
-export const validOptions: EncryptedPropertyOptions<ParentEntity> = {
-  context: "parent:secret",
-  nullable: true,
-  lazy: false,
-};
-
-export const forbiddenType: EncryptedPropertyOptions<ParentEntity> = {
-  // @ts-expect-error EncryptedProperty fixes its storage type to text.
-  type: t.string,
-};
-
-export const forbiddenColumnType: EncryptedPropertyOptions<ParentEntity> = {
-  // @ts-expect-error EncryptedProperty fixes its storage type to text.
-  columnType: "varchar(255)",
-};
-
-export const forbiddenColumnTypes: EncryptedPropertyOptions<ParentEntity> = {
-  // @ts-expect-error EncryptedProperty fixes its storage type to text.
-  columnTypes: ["varchar(255)"],
-};
-
-export const forbiddenLength: EncryptedPropertyOptions<ParentEntity> = {
-  // @ts-expect-error EncryptedProperty fixes its storage type to text.
-  length: 255,
-};
-
 describe("EncryptedProperty (unit)", () => {
   it("rejects symbol property keys, empty contexts, and forbidden storage type options", () => {
     expect(() => {
