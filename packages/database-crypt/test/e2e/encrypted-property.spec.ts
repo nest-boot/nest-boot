@@ -4,7 +4,6 @@ import { type Opt, t, wrap } from "@mikro-orm/core";
 import { Entity, PrimaryKey } from "@mikro-orm/decorators/legacy";
 import { MikroORM } from "@mikro-orm/pglite";
 import { CryptService } from "@nest-boot/crypt";
-import { vi } from "vitest";
 
 import { EncryptedProperty } from "../../src/index.js";
 
@@ -132,7 +131,6 @@ describe("EncryptedProperty PGlite persistence", () => {
 
     // Default query eagerly decrypts non-lazy encrypted columns while omitting opt-in lazy/hidden columns
     em.clear();
-    const decryptSpy = vi.spyOn(CryptService.instance, "decryptSync");
     const loadedDefault = await em.findOneOrFail(UserRecord, user.id);
     expect(loadedDefault.ssn).toBe("123-45-6789");
     expect(loadedDefault.creditCard).toBe("4111-1111-1111-1111");
@@ -156,11 +154,8 @@ describe("EncryptedProperty PGlite persistence", () => {
       "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIn0..AA.AA.AA",
     );
 
-    // Unchanged flush performs zero decryptions (LRU cache hit) and no phantom UPDATE
-    decryptSpy.mockClear();
+    // Unchanged flush produces no phantom UPDATE
     await em.flush();
-    expect(decryptSpy).not.toHaveBeenCalled();
-    decryptSpy.mockRestore();
     const [afterPopulatedFlushRow] = await em
       .getConnection()
       .execute<
