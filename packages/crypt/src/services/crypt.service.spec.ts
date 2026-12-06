@@ -19,11 +19,11 @@ describe("CryptService", () => {
     CryptService.init(TEST_SECRET);
     expect(CryptService.instance).toBeInstanceOf(CryptService);
 
-    const rootCipher = await CryptService.encrypt("Hello, World!");
-    expect(rootCipher).not.toBe("Hello, World!");
+    const rootCipher = await CryptService.encrypt("\uFEFFHello, World!");
+    expect(rootCipher).not.toBe("\uFEFFHello, World!");
     expect(rootCipher.split(".")).toHaveLength(5);
-    expect(await CryptService.decrypt(rootCipher)).toBe("Hello, World!");
-    expect(CryptService.decryptSync(rootCipher)).toBe("Hello, World!");
+    expect(await CryptService.decrypt(rootCipher)).toBe("\uFEFFHello, World!");
+    expect(CryptService.decryptSync(rootCipher)).toBe("\uFEFFHello, World!");
 
     const syncScoped = CryptService.encryptSync("secret-key", {
       context: "jwt",

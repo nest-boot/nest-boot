@@ -41,3 +41,9 @@ export const forbiddenDefaultRaw: EncryptedPropertyOptions<SecretEntity> = {
   // @ts-expect-error EncryptedProperty forbids raw SQL defaults.
   defaultRaw: "'plaintext'",
 };
+
+export const forbiddenConcurrencyCheck: EncryptedPropertyOptions<SecretEntity> =
+  {
+    // @ts-expect-error EncryptedProperty forbids optimistic concurrency checks.
+    concurrencyCheck: true,
+  };

@@ -164,7 +164,7 @@ export default createRule<
       alignSearchablePropertyOptions:
         "@SearchableProperty should infer its entity type from the class, align nullable and omit type, index, onCreate and onUpdate.",
       encryptedPropertyRequiresStringType:
-        "@EncryptedProperty requires a string-compatible property type.",
+        "@EncryptedProperty and EncryptedType require a string-compatible property type.",
       useEnumDecorator:
         "Enum types should use @Enum decorator instead of @Property decorator.",
       redundantNullableOpt:
@@ -1903,6 +1903,9 @@ export default createRule<
         return;
       }
 
+      const hasSpread = argument.properties.some(
+        (option) => option.type === AST_NODE_TYPES.SpreadElement,
+      );
       const optionName = (option: TSESTree.ObjectLiteralElement) =>
         option.type === AST_NODE_TYPES.Property
           ? ASTUtils.getPropertyName(option, source.getScope(option))
@@ -1910,16 +1913,24 @@ export default createRule<
       const nullableOption = argument.properties.findLast(
         (option) => optionName(option) === "nullable",
       );
-      const nullable =
+      const nullableValue =
         nullableOption?.type === AST_NODE_TYPES.Property &&
-        nullableOption.value.type === AST_NODE_TYPES.Literal &&
-        nullableOption.value.value === true;
+        nullableOption.value.type === AST_NODE_TYPES.Literal
+          ? nullableOption.value.value
+          : undefined;
+      const preserveNullableFalse =
+        hasSpread &&
+        typeInfo !== null &&
+        !typeInfo.isNullable &&
+        nullableOption !== undefined;
       const nullableAligned =
         typeInfo === null
           ? true
           : typeInfo.isNullable
-            ? nullable
-            : nullableOption === undefined;
+            ? nullableValue === true
+            : preserveNullableFalse
+              ? nullableValue === false
+              : nullableOption === undefined;
       const hasManaged = argument.properties.some((option) =>
         managedOptions.has(optionName(option) ?? ""),
       );
@@ -1949,6 +1960,8 @@ export default createRule<
             .map((option) => source.getText(option));
           if (typeInfo?.isNullable) {
             options.push("nullable: true");
+          } else if (preserveNullableFalse) {
+            options.push("nullable: false");
           }
           if (collapseEmptyObject && options.length === 0) {
             return fixer.replaceText(call, `${source.getText(call.callee)}()`);
@@ -2143,6 +2156,27 @@ export default createRule<
             continue;
           }
 
+          let hasStringCompatibleEncryptedType = false;
+          if (!enumDecorator && propertyDecorator) {
+            const parsedCandidate = parsePropertyDecorator(propertyDecorator);
+            if (
+              resolveColumnTypeSpec(
+                parsedCandidate.type,
+                parsedCandidate.typeNode,
+              ).canonical === "EncryptedType"
+            ) {
+              if (!isEncryptedPropertyStringCompatible(member)) {
+                context.report({
+                  node: member,
+                  messageId: "encryptedPropertyRequiresStringType",
+                });
+                continue;
+              }
+              hasStringCompatibleEncryptedType =
+                currentDecoratorName === "Property";
+            }
+          }
+
           if (!typeInfo) {
             continue;
           }
@@ -2202,83 +2236,64 @@ export default createRule<
           }
 
           // If it's an enum type and lacks @Enum, require @Enum unless @Property explicitly uses EncryptedType on a scalar string enum
-          if (typeInfo.isEnum) {
-            const parsedEnumProperty = propertyDecorator
-              ? parsePropertyDecorator(propertyDecorator)
-              : undefined;
-            const preservesEncryptedType =
-              parsedEnumProperty !== undefined &&
-              currentDecoratorName === "Property" &&
-              !typeInfo.isArray &&
-              resolveColumnTypeSpec(
-                parsedEnumProperty.type,
-                parsedEnumProperty.typeNode,
-              ).canonical === "EncryptedType" &&
-              isEncryptedPropertyStringCompatible(member);
-
-            if (!preservesEncryptedType) {
-              const enumRefFixes = (fixer: RuleFixer): RuleFix[] =>
-                typeInfo.typeReference &&
-                isTypeOnlyImportReference(source, typeInfo.typeReference)
-                  ? promoteTypeImportFixes(fixer, source, [
-                      typeInfo.typeReference,
-                    ])
-                  : [];
-              if (propertyDecorator && parsedEnumProperty) {
-                const propCall = propertyDecorator.expression;
-                const canCarryOptions =
-                  currentDecoratorName === "Property" &&
-                  propCall.arguments.length <= 1 &&
-                  (propCall.arguments.length === 0 ||
-                    (propCall.arguments[0].type ===
-                      AST_NODE_TYPES.ObjectExpression &&
-                      !propCall.arguments[0].properties.some(
-                        (option) =>
-                          option.type === AST_NODE_TYPES.SpreadElement,
-                      )));
-                const carriedProps = canCarryOptions
-                  ? parsedEnumProperty.otherProps.filter(
-                      (prop) =>
-                        prop.key !== "runtimeType" && prop.key !== "items",
-                    )
-                  : [];
-                context.report({
-                  node: propertyDecorator,
-                  messageId: "useEnumDecorator",
-                  fix: canCarryOptions
-                    ? (fixer) => {
-                        const newDecoratorText = buildEnumDecorator(
-                          typeInfo,
-                          carriedProps,
-                        );
-                        return [
-                          ...(hasEnumImport() ? [] : addEnumImport(fixer)),
-                          ...enumRefFixes(fixer),
-                          fixer.replaceText(
-                            propertyDecorator,
-                            newDecoratorText,
-                          ),
-                        ];
-                      }
-                    : undefined,
-                });
-                continue;
-              }
-
+          if (typeInfo.isEnum && !hasStringCompatibleEncryptedType) {
+            const enumRefFixes = (fixer: RuleFixer): RuleFix[] =>
+              typeInfo.typeReference &&
+              isTypeOnlyImportReference(source, typeInfo.typeReference)
+                ? promoteTypeImportFixes(fixer, source, [
+                    typeInfo.typeReference,
+                  ])
+                : [];
+            if (propertyDecorator) {
+              const propCall = propertyDecorator.expression;
+              const canCarryOptions =
+                currentDecoratorName === "Property" &&
+                propCall.arguments.length <= 1 &&
+                (propCall.arguments.length === 0 ||
+                  (propCall.arguments[0].type ===
+                    AST_NODE_TYPES.ObjectExpression &&
+                    !propCall.arguments[0].properties.some(
+                      (option) => option.type === AST_NODE_TYPES.SpreadElement,
+                    )));
+              const carriedProps = canCarryOptions
+                ? parsePropertyDecorator(propertyDecorator).otherProps.filter(
+                    (prop) =>
+                      prop.key !== "runtimeType" && prop.key !== "items",
+                  )
+                : [];
               context.report({
-                node: member,
+                node: propertyDecorator,
                 messageId: "useEnumDecorator",
-                fix: (fixer) => {
-                  const newDecoratorText = buildEnumDecorator(typeInfo);
-                  return [
-                    ...(hasEnumImport() ? [] : addEnumImport(fixer)),
-                    ...enumRefFixes(fixer),
-                    fixer.insertTextBefore(member, `${newDecoratorText}\n  `),
-                  ];
-                },
+                fix: canCarryOptions
+                  ? (fixer) => {
+                      const newDecoratorText = buildEnumDecorator(
+                        typeInfo,
+                        carriedProps,
+                      );
+                      return [
+                        ...(hasEnumImport() ? [] : addEnumImport(fixer)),
+                        ...enumRefFixes(fixer),
+                        fixer.replaceText(propertyDecorator, newDecoratorText),
+                      ];
+                    }
+                  : undefined,
               });
               continue;
             }
+
+            context.report({
+              node: member,
+              messageId: "useEnumDecorator",
+              fix: (fixer) => {
+                const newDecoratorText = buildEnumDecorator(typeInfo);
+                return [
+                  ...(hasEnumImport() ? [] : addEnumImport(fixer)),
+                  ...enumRefFixes(fixer),
+                  fixer.insertTextBefore(member, `${newDecoratorText}\n  `),
+                ];
+              },
+            });
+            continue;
           }
 
           // Non-enum type: if no @Property decorator, add one

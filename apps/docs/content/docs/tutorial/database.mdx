@@ -497,9 +497,9 @@ const CryptDynamicModule = CryptModule.forRootAsync({
 });
 ```
 
-`CryptModule` validates that its secret is at least 32 characters and has sufficient entropy. `@EncryptedProperty()` preserves MikroORM's standard `@Property()` defaults for loading and serialization, fixes its SQL storage type to unbounded `TEXT` (disallowing custom `type`, `columnType`, `columnTypes`, `length`, and `defaultRaw`), lifts non-null JavaScript defaults into `onCreate` so SQL DDL never emits plaintext `DEFAULT` clauses, and compares snapshots statelessly by decrypted plaintext so unchanged fields never trigger phantom `UPDATE`s on `flush()`.
+`CryptModule` validates that its secret is at least 32 characters and has sufficient entropy. `@EncryptedProperty()` preserves MikroORM's standard `@Property()` defaults for loading and serialization, fixes its SQL storage type to unbounded `TEXT` (disallowing custom `type`, `columnType`, `columnTypes`, `length`, `defaultRaw`, and `concurrencyCheck`), lifts non-null JavaScript defaults into `onCreate` so SQL DDL never emits plaintext `DEFAULT` clauses, and compares snapshots statelessly by decrypted plaintext so unchanged fields never trigger phantom `UPDATE`s on `flush()`.
 
-Keep in mind the inherent trade-offs of randomized authenticated encryption: database `UNIQUE` constraints, indexes, and `ORDER BY` cannot match or deduplicate plaintexts (pair with a deterministic HMAC blind-index column when exact lookup or uniqueness is needed), and set `{ lazy: true, hidden: true }` or avoid external L2 result caching (`cache: true`) when encrypted fields should not be serialized or cached in plaintext.
+Keep in mind the inherent trade-offs of randomized authenticated encryption: database `UNIQUE` constraints, indexes, and `ORDER BY` cannot match or deduplicate plaintexts (pair with a deterministic HMAC blind-index column when exact lookup or uniqueness is needed); set `{ lazy: true, hidden: true }` when encrypted fields should not be eagerly loaded or serialized; and pass `{ cache: false }` when querying encrypted fields if global L2 result caching is enabled.
 
 ## Hashed Properties
 

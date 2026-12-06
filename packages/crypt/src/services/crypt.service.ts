@@ -9,7 +9,7 @@ import type { CryptOptions } from "../interfaces/crypt-options.interface.js";
 import { deriveKey } from "../utils/derive-key.util.js";
 
 const encoder = new TextEncoder();
-const decoder = new TextDecoder();
+const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
 const PROTECTED_HEADER: CompactJWEHeaderParameters = Object.freeze({
   alg: "A256GCMKW",
   enc: "A256GCM",

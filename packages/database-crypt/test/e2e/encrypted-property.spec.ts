@@ -1,11 +1,11 @@
 import "reflect-metadata";
 
 import { type Opt, t, wrap } from "@mikro-orm/core";
-import { Entity, PrimaryKey } from "@mikro-orm/decorators/legacy";
+import { Entity, PrimaryKey, Property } from "@mikro-orm/decorators/legacy";
 import { MikroORM } from "@mikro-orm/pglite";
 import { CryptService } from "@nest-boot/crypt";
 
-import { EncryptedProperty } from "../../src/index.js";
+import { EncryptedProperty, EncryptedType } from "../../src/index.js";
 
 const TEST_SECRET = "myTestSecretThatIsAtLeast32Chars!";
 
@@ -40,6 +40,9 @@ class DerivedEntity extends BaseContextualEntity {
 
   @EncryptedProperty()
   childSecret!: string;
+
+  @EncryptedProperty({ nullable: true })
+  nullableDefault: string | null = "nullable-fallback";
 }
 
 describe("EncryptedProperty PGlite persistence", () => {
@@ -67,7 +70,7 @@ describe("EncryptedProperty PGlite persistence", () => {
 
   it("transparently encrypts on write, decrypts on read by default, honors opt-in lazy/hidden options, and avoids phantom updates on flush", async () => {
     const em = orm.em.fork();
-    const longNote = "long-secret-".repeat(60);
+    const longNote = "\uFEFF" + "long-secret-".repeat(60);
     const user = em.create(UserRecord, {
       ssn: "123-45-6789",
       creditCard: "4111-1111-1111-1111",
@@ -296,8 +299,21 @@ describe("EncryptedProperty PGlite persistence", () => {
       .execute<
         { secret: string }[]
       >(`SELECT secret FROM derived_entity WHERE id = ?`, [defaulted.id]);
+    expect(defaulted.nullableDefault).toBe("nullable-fallback");
     expect(defaultedRow.secret.split(".")).toHaveLength(5);
     expect(await CryptService.decrypt(defaultedRow.secret)).toBe("fallback");
+
+    const explicitNull = em.create(DerivedEntity, {
+      childSecret: "explicit-null",
+      nullableDefault: null,
+    });
+    await em.persist(explicitNull).flush();
+    em.clear();
+    const loadedExplicitNull = await em.findOneOrFail(
+      DerivedEntity,
+      explicitNull.id,
+    );
+    expect(loadedExplicitNull.nullableDefault).toBeNull();
 
     const upserted = await em.upsert(DerivedEntity, {
       id: defaulted.id + 100,
@@ -312,5 +328,27 @@ describe("EncryptedProperty PGlite persistence", () => {
         childSecret: "omits-secret",
       }),
     ).rejects.toThrow();
+
+    @Entity()
+    class DirectEncryptedWithBadDefault {
+      @PrimaryKey({ type: t.integer })
+      id!: number;
+
+      @Property({
+        type: EncryptedType,
+        columnType: "text",
+        defaultRaw: "'plaintext'",
+      })
+      secret!: string;
+    }
+
+    await expect(
+      MikroORM.init({
+        entities: [DirectEncryptedWithBadDefault],
+        dbName: "memory://",
+      }),
+    ).rejects.toThrow(
+      "Encrypted properties do not support non-null SQL defaultRaw values.",
+    );
   });
 });

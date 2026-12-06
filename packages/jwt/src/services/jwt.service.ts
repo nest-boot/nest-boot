@@ -198,6 +198,7 @@ export class JwtService {
         populate: ["privateKey"],
         orderBy: { createdAt: "desc" },
         connectionType: "write",
+        cache: false,
       },
     );
     if (existing) {

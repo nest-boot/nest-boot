@@ -63,6 +63,11 @@ describe("EncryptedProperty (unit)", () => {
         defaultRaw: "'plain'",
       } as unknown as EncryptedPropertyOptions),
     ).toThrow("EncryptedProperty does not accept defaultRaw.");
+    expect(() =>
+      EncryptedProperty({
+        concurrencyCheck: true,
+      } as unknown as EncryptedPropertyOptions),
+    ).toThrow("EncryptedProperty does not accept concurrencyCheck.");
   });
 
   it("registers EncryptedType with Property defaults, option overrides, and subclass isolation", () => {

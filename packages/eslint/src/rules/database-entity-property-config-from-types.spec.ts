@@ -292,6 +292,17 @@ class Book {
         nullableEncryptedEnumTier?: SecretKind | null;
       }
     `,
+    // Preserves explicit nullable overrides on @EncryptedProperty when an options spread is present
+    /* typescript */ `
+      import { Entity } from "@mikro-orm/decorators/legacy";
+      import { EncryptedProperty } from "@nest-boot/database-crypt";
+      const shared = { context: "user:shared", nullable: true };
+      @Entity()
+      class User {
+        @EncryptedProperty({ ...shared, nullable: false })
+        secret!: string;
+      }
+    `,
     // Decimal and BigInt string storage are valid string configurations
     /* typescript */ `
       import { Entity, Property } from "@mikro-orm/decorators/legacy";
@@ -1575,6 +1586,9 @@ class User {
 
   @EncryptedProperty(shared)
   validSharedSecret!: string;
+
+  @EncryptedProperty({ ...shared, type: t.string, nullable: false })
+  spreadNullableFalseSecret!: string;
 }`,
       output: /* typescript */ `import { t } from "@mikro-orm/core";
 import { Entity } from "@mikro-orm/decorators/legacy";
@@ -1606,8 +1620,12 @@ class User {
 
   @EncryptedProperty(shared)
   validSharedSecret!: string;
+
+  @EncryptedProperty({ ...shared, nullable: false })
+  spreadNullableFalseSecret!: string;
 }`,
       errors: [
+        { messageId: "alignEncryptedPropertyOptions" },
         { messageId: "alignEncryptedPropertyOptions" },
         { messageId: "alignEncryptedPropertyOptions" },
         { messageId: "alignEncryptedPropertyOptions" },
@@ -1757,7 +1775,7 @@ class User {
         { messageId: "alignPropertyDecoratorWithTsType" },
       ],
     },
-    // Replaces EncryptedType with @Enum when used on numeric enums
+    // Rejects EncryptedType in @Property on non-string-compatible or array fields without stripping encryption via autofix
     {
       code: /* typescript */ `import { Entity, Property } from "@mikro-orm/decorators/legacy";
 import { EncryptedType } from "@nest-boot/database-crypt";
@@ -1769,38 +1787,22 @@ enum NumericStatus {
 class User {
   @Property({ type: new EncryptedType("user:status") })
   status!: NumericStatus;
-}`,
-      output: /* typescript */ `import { Entity, Property, Enum } from "@mikro-orm/decorators/legacy";
-import { EncryptedType } from "@nest-boot/database-crypt";
-enum NumericStatus {
-  Active = 0,
-  Disabled = 1,
-}
-@Entity()
-class User {
-  @Enum({ items: () => NumericStatus })
-  status!: NumericStatus;
-}`,
-      errors: [{ messageId: "useEnumDecorator" }],
-    },
-    // Replaces EncryptedType in @Property when used on non-string fields
-    {
-      code: /* typescript */ `import { Entity, Property } from "@mikro-orm/decorators/legacy";
-import { EncryptedType } from "@nest-boot/database-crypt";
-@Entity()
-class User {
+
   @Property({ type: EncryptedType })
   count!: number;
+
+  @Property({ type: EncryptedType })
+  tags!: string[];
+
+  @Property({ type: EncryptedType })
+  unknownSecret!: unknown;
 }`,
-      output: /* typescript */ `import { t } from "@mikro-orm/core";
-import { Entity, Property } from "@mikro-orm/decorators/legacy";
-import { EncryptedType } from "@nest-boot/database-crypt";
-@Entity()
-class User {
-  @Property({ type: t.float })
-  count!: number;
-}`,
-      errors: [{ messageId: "alignPropertyDecoratorWithTsType" }],
+      errors: [
+        { messageId: "encryptedPropertyRequiresStringType" },
+        { messageId: "encryptedPropertyRequiresStringType" },
+        { messageId: "encryptedPropertyRequiresStringType" },
+        { messageId: "encryptedPropertyRequiresStringType" },
+      ],
     },
     // Rejects non-string property types on @EncryptedProperty without autofixing
     {

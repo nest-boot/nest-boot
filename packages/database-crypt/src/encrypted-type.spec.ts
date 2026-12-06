@@ -114,14 +114,23 @@ describe("EncryptedType", () => {
     expect(type.getColumnType({} as EntityProperty, mockPlatform)).toBe("text");
 
     const propWithDefault = {
+      name: "secret",
       default: "fallback",
     } as unknown as EntityProperty;
+    type.prop = propWithDefault;
+    expect(type.prop).toBe(propWithDefault);
     expect(type.getColumnType(propWithDefault, mockPlatform)).toBe("text");
     expect("default" in propWithDefault).toBe(false);
     expect(propWithDefault.onCreate?.({}, {} as never)).toBe("fallback");
+    expect(
+      propWithDefault.onCreate?.({ secret: null }, {} as never),
+    ).toBeNull();
+    type.prop = undefined;
+    expect(type.prop).toBeUndefined();
 
     const existingHook = () => "custom";
     const propWithHook = {
+      name: "secret",
       default: "fallback",
       onCreate: existingHook,
     } as unknown as EntityProperty;
@@ -134,13 +143,15 @@ describe("EncryptedType", () => {
         mockPlatform,
       ),
     ).toThrow(new TypeError("Encrypted property value must be a string."));
-    expect(() =>
-      type.getColumnType(
-        { defaultRaw: "'plaintext'" } as unknown as EntityProperty,
-        mockPlatform,
-      ),
-    ).toThrow(
+    expect(() => {
+      type.prop = { defaultRaw: "'plaintext'" } as unknown as EntityProperty;
+    }).toThrow(
       "Encrypted properties do not support non-null SQL defaultRaw values.",
+    );
+    expect(() => {
+      type.prop = { concurrencyCheck: true } as unknown as EntityProperty;
+    }).toThrow(
+      "Encrypted properties cannot be used as optimistic concurrency checks.",
     );
     expect(
       type.getColumnType(

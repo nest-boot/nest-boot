@@ -440,9 +440,9 @@ const CryptDynamicModule = CryptModule.forRootAsync({
 });
 ```
 
-`CryptModule` 会验证 secret 至少包含 32 个字符并具有足够熵值。`@EncryptedProperty()` 在加载与序列化上保持与标准 `@Property()` 一致的默认行为，将数据库列类型固定为无长度上限的 `TEXT`（禁止自定义 `type`、`columnType`、`columnTypes`、`length` 与 `defaultRaw`），将非空 JavaScript 默认值提升至 `onCreate` 以避免在 SQL DDL 中生成明文 `DEFAULT`，并以无状态方式按解密后的明文比对快照，避免 `flush()` 时产生无意义的幻影 `UPDATE`。
+`CryptModule` 会验证 secret 至少包含 32 个字符并具有足够熵值。`@EncryptedProperty()` 在加载与序列化上保持与标准 `@Property()` 一致的默认行为，将数据库列类型固定为无长度上限的 `TEXT`（禁止自定义 `type`、`columnType`、`columnTypes`、`length`、`defaultRaw` 与 `concurrencyCheck`），将非空 JavaScript 默认值提升至 `onCreate` 以避免在 SQL DDL 中生成明文 `DEFAULT`，并以无状态方式按解密后的明文比对快照，避免 `flush()` 时产生无意义的幻影 `UPDATE`。
 
-使用随机化认证加密时需注意其固有边界：数据库的 `UNIQUE` 唯一约束、普通索引和 `ORDER BY` 无法基于明文判重或排序（如需唯一性或精确检索，请配合独立的确定性 HMAC 盲索引列）；若不希望明文参与序列化或被写入外部二级结果缓存（`cache: true`），请显式配置 `{ lazy: true, hidden: true }`。
+使用随机化认证加密时需注意其固有边界：数据库的 `UNIQUE` 唯一约束、普通索引和 `ORDER BY` 无法基于明文判重或排序（如需唯一性或精确检索，请配合独立的确定性 HMAC 盲索引列）；若不希望明文默认加载或参与序列化，请显式配置 `{ lazy: true, hidden: true }`；若启用了全局二级结果缓存，查询加载加密字段时请显式传入 `{ cache: false }`。
 
 ## 哈希属性
 
