@@ -16,9 +16,9 @@ const FORBIDDEN_TYPE_OPTIONS = [
  * Values remain plaintext in JavaScript memory, are encrypted into Compact JWE strings
  * in a fixed `TEXT` column when persisted, and are automatically decrypted when read.
  * @template T - Entity type owning the decorated property
- * @param options - MikroORM property options (excluding storage type options) and optional HKDF context
+ * @param options - MikroORM property options (excluding storage type options and `defaultRaw`) and optional HKDF context
  * @returns Property decorator configuring `EncryptedType`
- * @throws {Error} If context is empty, a forbidden storage type option is supplied, or the target is a symbol property
+ * @throws {Error} If context is empty, a forbidden storage type or `defaultRaw` option is supplied, or the target is a symbol property
  * @example
  * ```typescript
  * import { Entity } from '@mikro-orm/decorators/legacy';

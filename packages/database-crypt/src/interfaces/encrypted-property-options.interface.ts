@@ -2,7 +2,7 @@ import type { PropertyOptions } from "@mikro-orm/core";
 
 /**
  * Configuration options for the `@EncryptedProperty()` decorator.
- * Storage column type is fixed to `text`; `type`, `columnType`, `columnTypes`, and `length` cannot be customized.
+ * Storage column type is fixed to `text`; `type`, `columnType`, `columnTypes`, `length`, and `defaultRaw` cannot be customized.
  * @template T - Entity type owning the decorated property
  */
 export interface EncryptedPropertyOptions<

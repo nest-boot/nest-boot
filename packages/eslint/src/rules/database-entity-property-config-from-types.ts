@@ -2201,79 +2201,84 @@ export default createRule<
             continue;
           }
 
-          const parsedPropertyConfig =
-            propertyDecorator !== undefined
+          // If it's an enum type and lacks @Enum, require @Enum unless @Property explicitly uses EncryptedType on a scalar string enum
+          if (typeInfo.isEnum) {
+            const parsedEnumProperty = propertyDecorator
               ? parsePropertyDecorator(propertyDecorator)
               : undefined;
-          const isStringCompatibleEncryptedTypeProperty =
-            parsedPropertyConfig !== undefined &&
-            currentDecoratorName === "Property" &&
-            !typeInfo.isArray &&
-            resolveColumnTypeSpec(
-              parsedPropertyConfig.type,
-              parsedPropertyConfig.typeNode,
-            ).canonical === "EncryptedType" &&
-            isEncryptedPropertyStringCompatible(member);
+            const preservesEncryptedType =
+              parsedEnumProperty !== undefined &&
+              currentDecoratorName === "Property" &&
+              !typeInfo.isArray &&
+              resolveColumnTypeSpec(
+                parsedEnumProperty.type,
+                parsedEnumProperty.typeNode,
+              ).canonical === "EncryptedType" &&
+              isEncryptedPropertyStringCompatible(member);
 
-          // If it's an enum type (without an explicit string-compatible EncryptedType) and lacks @Enum
-          if (typeInfo.isEnum && !isStringCompatibleEncryptedTypeProperty) {
-            const enumRefFixes = (fixer: RuleFixer): RuleFix[] =>
-              typeInfo.typeReference &&
-              isTypeOnlyImportReference(source, typeInfo.typeReference)
-                ? promoteTypeImportFixes(fixer, source, [
-                    typeInfo.typeReference,
-                  ])
-                : [];
-            if (propertyDecorator && parsedPropertyConfig) {
-              const propCall = propertyDecorator.expression;
-              const canCarryOptions =
-                currentDecoratorName === "Property" &&
-                propCall.arguments.length <= 1 &&
-                (propCall.arguments.length === 0 ||
-                  (propCall.arguments[0].type ===
-                    AST_NODE_TYPES.ObjectExpression &&
-                    !propCall.arguments[0].properties.some(
-                      (option) => option.type === AST_NODE_TYPES.SpreadElement,
-                    )));
-              const carriedProps = canCarryOptions
-                ? parsedPropertyConfig.otherProps.filter(
-                    (prop) =>
-                      prop.key !== "runtimeType" && prop.key !== "items",
-                  )
-                : [];
+            if (!preservesEncryptedType) {
+              const enumRefFixes = (fixer: RuleFixer): RuleFix[] =>
+                typeInfo.typeReference &&
+                isTypeOnlyImportReference(source, typeInfo.typeReference)
+                  ? promoteTypeImportFixes(fixer, source, [
+                      typeInfo.typeReference,
+                    ])
+                  : [];
+              if (propertyDecorator && parsedEnumProperty) {
+                const propCall = propertyDecorator.expression;
+                const canCarryOptions =
+                  currentDecoratorName === "Property" &&
+                  propCall.arguments.length <= 1 &&
+                  (propCall.arguments.length === 0 ||
+                    (propCall.arguments[0].type ===
+                      AST_NODE_TYPES.ObjectExpression &&
+                      !propCall.arguments[0].properties.some(
+                        (option) =>
+                          option.type === AST_NODE_TYPES.SpreadElement,
+                      )));
+                const carriedProps = canCarryOptions
+                  ? parsedEnumProperty.otherProps.filter(
+                      (prop) =>
+                        prop.key !== "runtimeType" && prop.key !== "items",
+                    )
+                  : [];
+                context.report({
+                  node: propertyDecorator,
+                  messageId: "useEnumDecorator",
+                  fix: canCarryOptions
+                    ? (fixer) => {
+                        const newDecoratorText = buildEnumDecorator(
+                          typeInfo,
+                          carriedProps,
+                        );
+                        return [
+                          ...(hasEnumImport() ? [] : addEnumImport(fixer)),
+                          ...enumRefFixes(fixer),
+                          fixer.replaceText(
+                            propertyDecorator,
+                            newDecoratorText,
+                          ),
+                        ];
+                      }
+                    : undefined,
+                });
+                continue;
+              }
+
               context.report({
-                node: propertyDecorator,
+                node: member,
                 messageId: "useEnumDecorator",
-                fix: canCarryOptions
-                  ? (fixer) => {
-                      const newDecoratorText = buildEnumDecorator(
-                        typeInfo,
-                        carriedProps,
-                      );
-                      return [
-                        ...(hasEnumImport() ? [] : addEnumImport(fixer)),
-                        ...enumRefFixes(fixer),
-                        fixer.replaceText(propertyDecorator, newDecoratorText),
-                      ];
-                    }
-                  : undefined,
+                fix: (fixer) => {
+                  const newDecoratorText = buildEnumDecorator(typeInfo);
+                  return [
+                    ...(hasEnumImport() ? [] : addEnumImport(fixer)),
+                    ...enumRefFixes(fixer),
+                    fixer.insertTextBefore(member, `${newDecoratorText}\n  `),
+                  ];
+                },
               });
               continue;
             }
-
-            context.report({
-              node: member,
-              messageId: "useEnumDecorator",
-              fix: (fixer) => {
-                const newDecoratorText = buildEnumDecorator(typeInfo);
-                return [
-                  ...(hasEnumImport() ? [] : addEnumImport(fixer)),
-                  ...enumRefFixes(fixer),
-                  fixer.insertTextBefore(member, `${newDecoratorText}\n  `),
-                ];
-              },
-            });
-            continue;
           }
 
           // Non-enum type: if no @Property decorator, add one
@@ -2369,9 +2374,8 @@ export default createRule<
           }
 
           // Check if existing decorator matches the type
-          const currentConfig =
-            parsedPropertyConfig ?? parsePropertyDecorator(propertyDecorator);
-          const effectiveTypeInfo = isStringCompatibleEncryptedTypeProperty
+          const currentConfig = parsePropertyDecorator(propertyDecorator);
+          const effectiveTypeInfo = typeInfo.isEnum
             ? { ...typeInfo, propertyType: "t.string" }
             : typeInfo;
           let expectedType = effectiveTypeInfo.propertyType;
