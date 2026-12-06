@@ -37,19 +37,6 @@ export class EncryptedType extends Type<
     }
     this.context = context;
     this.cryptOptions = context !== undefined ? { context } : undefined;
-
-    let currentProp: EntityProperty | undefined;
-    Object.defineProperty(this, "prop", {
-      configurable: true,
-      enumerable: true,
-      get: () => currentProp,
-      set: (prop: EntityProperty | undefined) => {
-        if (prop) {
-          this.validateAndNormalizeProperty(prop);
-        }
-        currentProp = prop;
-      },
-    });
   }
 
   /**
@@ -167,21 +154,6 @@ export class EncryptedType extends Type<
    * @returns SQL `TEXT` column type declaration
    */
   override getColumnType(prop: EntityProperty, platform: Platform): string {
-    this.validateAndNormalizeProperty(prop);
-    return platform.getTextTypeDeclarationSQL(prop);
-  }
-
-  private validateAndNormalizeProperty(prop: EntityProperty): void {
-    if (prop.concurrencyCheck) {
-      throw new Error(
-        "Encrypted properties cannot be used as optimistic concurrency checks.",
-      );
-    }
-    if (prop.defaultRaw !== undefined && prop.defaultRaw !== "null") {
-      throw new Error(
-        "Encrypted properties do not support non-null SQL defaultRaw values.",
-      );
-    }
     if (prop.default !== undefined && prop.default !== null) {
       const defaultValue = prop.default as unknown;
       if (typeof defaultValue !== "string") {
@@ -194,5 +166,6 @@ export class EncryptedType extends Type<
           : defaultValue;
       delete prop.default;
     }
+    return platform.getTextTypeDeclarationSQL(prop);
   }
 }

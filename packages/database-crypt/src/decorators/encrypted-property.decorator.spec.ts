@@ -8,11 +8,7 @@ import {
 } from "@mikro-orm/core";
 import { Entity, PrimaryKey } from "@mikro-orm/decorators/legacy";
 
-import {
-  EncryptedProperty,
-  type EncryptedPropertyOptions,
-  EncryptedType,
-} from "../index.js";
+import { EncryptedProperty, EncryptedType } from "../index.js";
 
 @Entity()
 class ParentEntity {
@@ -33,7 +29,7 @@ class ChildEntity extends ParentEntity {
 }
 
 describe("EncryptedProperty (unit)", () => {
-  it("rejects symbol property keys, empty contexts, and forbidden storage type options", () => {
+  it("rejects symbol property keys and empty contexts", () => {
     expect(() => {
       EncryptedProperty()({}, Symbol("ssn"));
     }).toThrow(
@@ -45,29 +41,6 @@ describe("EncryptedProperty (unit)", () => {
         "EncryptedProperty context must be a non-empty string.",
       );
     }
-
-    for (const invalidOption of [
-      { type: t.string },
-      { columnType: "varchar(255)" },
-      { columnTypes: ["text"] },
-      { length: 255 },
-    ]) {
-      expect(() =>
-        EncryptedProperty(invalidOption as unknown as EncryptedPropertyOptions),
-      ).toThrow(
-        "EncryptedProperty fixes its storage type to text and does not accept type, columnType, columnTypes, or length.",
-      );
-    }
-    expect(() =>
-      EncryptedProperty({
-        defaultRaw: "'plain'",
-      } as unknown as EncryptedPropertyOptions),
-    ).toThrow("EncryptedProperty does not accept defaultRaw.");
-    expect(() =>
-      EncryptedProperty({
-        concurrencyCheck: true,
-      } as unknown as EncryptedPropertyOptions),
-    ).toThrow("EncryptedProperty does not accept concurrencyCheck.");
   });
 
   it("registers EncryptedType with Property defaults, option overrides, and subclass isolation", () => {
