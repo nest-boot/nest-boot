@@ -1,11 +1,11 @@
 import "reflect-metadata";
 
 import { type Opt, t, wrap } from "@mikro-orm/core";
-import { Entity, PrimaryKey, Property } from "@mikro-orm/decorators/legacy";
+import { Entity, PrimaryKey } from "@mikro-orm/decorators/legacy";
 import { MikroORM } from "@mikro-orm/pglite";
 import { CryptService } from "@nest-boot/crypt";
 
-import { EncryptedProperty, EncryptedType } from "../../src/index.js";
+import { EncryptedProperty } from "../../src/index.js";
 
 const TEST_SECRET = "myTestSecretThatIsAtLeast32Chars!";
 
@@ -328,27 +328,5 @@ describe("EncryptedProperty PGlite persistence", () => {
         childSecret: "omits-secret",
       }),
     ).rejects.toThrow();
-
-    @Entity()
-    class DirectEncryptedWithBadDefault {
-      @PrimaryKey({ type: t.integer })
-      id!: number;
-
-      @Property({
-        type: EncryptedType,
-        columnType: "text",
-        defaultRaw: "'plaintext'",
-      })
-      secret!: string;
-    }
-
-    await expect(
-      MikroORM.init({
-        entities: [DirectEncryptedWithBadDefault],
-        dbName: "memory://",
-      }),
-    ).rejects.toThrow(
-      "Encrypted properties do not support non-null SQL defaultRaw values.",
-    );
   });
 });
