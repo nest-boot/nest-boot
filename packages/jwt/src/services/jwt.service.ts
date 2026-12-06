@@ -1,6 +1,5 @@
 import { EntityManager, type RequiredEntityData } from "@mikro-orm/core";
 import { ConfigService } from "@nest-boot/config";
-import { CryptService } from "@nest-boot/crypt";
 import {
   Inject,
   Injectable,
@@ -31,19 +30,16 @@ import { resolveJwksOptions } from "../utils/resolve-jwks-options.util.js";
 
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const jwtCryptOptions = { context: "jwt" } as const;
 
 /** Signs application tokens and publishes their public verification keys. */
 @Injectable()
 export class JwtService {
   private readonly issuer: string;
-  private readonly crypt: CryptService;
   private readonly jwks: ResolvedJwksOptions;
   private inflightKeyCreation?: Promise<Jwk>;
 
   constructor(
     private readonly em: EntityManager,
-    cryptService: CryptService,
     @Optional()
     @Inject(MODULE_OPTIONS_TOKEN)
     options: JwtModuleOptions = {},
@@ -60,7 +56,6 @@ export class JwtService {
     }
 
     this.issuer = issuer;
-    this.crypt = cryptService;
   }
 
   get jwksPath(): string {
@@ -190,10 +185,7 @@ export class JwtService {
     privateKey: CryptoKey;
   }> {
     const key = await this.findOrCreateSigningKey();
-    const privateKey = await importPKCS8(
-      await this.crypt.decrypt(key.privateKey, jwtCryptOptions),
-      key.publicKey.alg,
-    );
+    const privateKey = await importPKCS8(key.privateKey, key.publicKey.alg);
     return { key, privateKey };
   }
 
@@ -202,7 +194,12 @@ export class JwtService {
     const existing = await em.findOne(
       Jwk,
       { expiresAt: { $gt: new Date() } },
-      { orderBy: { createdAt: "desc" }, connectionType: "write" },
+      {
+        populate: ["privateKey"],
+        orderBy: { createdAt: "desc" },
+        connectionType: "write",
+        cache: false,
+      },
     );
     if (existing) {
       return existing;
@@ -231,15 +228,11 @@ export class JwtService {
       extractable: true,
     });
     const publicJwk = await exportJWK(publicKey);
-    const encryptedPrivateKey = await this.crypt.encrypt(
-      await exportPKCS8(privateKey),
-      jwtCryptOptions,
-    );
     const createdAt = new Date();
 
     return {
       publicKey: { ...publicJwk, alg },
-      privateKey: encryptedPrivateKey,
+      privateKey: await exportPKCS8(privateKey),
       createdAt,
       expiresAt: new Date(
         createdAt.getTime() + this.jwks.rotationInterval * 1000,

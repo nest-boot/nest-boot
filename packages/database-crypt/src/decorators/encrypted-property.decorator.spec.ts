@@ -1,91 +1,103 @@
 import "reflect-metadata";
 
-import { type EventArgs, t } from "@mikro-orm/core";
-import { CryptService } from "@nest-boot/crypt";
+import {
+  type EntityMetadata,
+  MetadataStorage,
+  type Opt,
+  t,
+} from "@mikro-orm/core";
+import { Entity, PrimaryKey } from "@mikro-orm/decorators/legacy";
 
-import { EncryptedProperty } from "../index.js";
+import {
+  EncryptedProperty,
+  type EncryptedPropertyOptions,
+  EncryptedType,
+} from "../index.js";
 
-const TEST_SECRET = "myTestSecretThatIsAtLeast32Chars!";
-
+@Entity()
 class ParentEntity {
-  @EncryptedProperty({ type: t.string })
-  parentSecret!: string;
+  @PrimaryKey({ type: t.integer })
+  id!: number;
+
+  @EncryptedProperty({ context: "parent:secret" })
+  secret!: string;
 }
 
+@Entity()
 class ChildEntity extends ParentEntity {
-  @EncryptedProperty({ type: t.string })
-  childSecret!: string;
+  @EncryptedProperty()
+  override secret: Opt<string> = "";
+
+  @EncryptedProperty({ context: "child:lazy", hidden: true, lazy: true })
+  lazySecret!: string;
 }
 
 describe("EncryptedProperty (unit)", () => {
-  beforeAll(() => {
-    CryptService.init(TEST_SECRET);
-  });
-
-  it("rejects symbol property keys and empty or non-string contexts", () => {
+  it("rejects symbol property keys, empty contexts, and forbidden storage type options", () => {
     expect(() => {
       EncryptedProperty()({}, Symbol("ssn"));
     }).toThrow(
       "EncryptedProperty decorator can only be used on string properties.",
     );
-    for (const context of ["", "   ", null as unknown as string]) {
+
+    for (const context of ["", "   ", 123 as unknown as string]) {
       expect(() => EncryptedProperty({ context })).toThrow(
         "EncryptedProperty context must be a non-empty string.",
       );
     }
+
+    for (const invalidOption of [
+      { type: t.string },
+      { columnType: "varchar(255)" },
+      { columnTypes: ["text"] },
+      { length: 255 },
+    ]) {
+      expect(() =>
+        EncryptedProperty(invalidOption as unknown as EncryptedPropertyOptions),
+      ).toThrow(
+        "EncryptedProperty fixes its storage type to text and does not accept type, columnType, columnTypes, or length.",
+      );
+    }
+    expect(() =>
+      EncryptedProperty({
+        defaultRaw: "'plain'",
+      } as unknown as EncryptedPropertyOptions),
+    ).toThrow("EncryptedProperty does not accept defaultRaw.");
+    expect(() =>
+      EncryptedProperty({
+        concurrencyCheck: true,
+      } as unknown as EncryptedPropertyOptions),
+    ).toThrow("EncryptedProperty does not accept concurrencyCheck.");
   });
 
-  it("attaches distinct __encryptProperties__ hooks across parent and child prototypes", () => {
+  it("registers EncryptedType with Property defaults, option overrides, and subclass isolation", () => {
+    const allMeta = Object.values(MetadataStorage.getMetadata());
+    const parentMeta = allMeta.find(
+      (meta): meta is EntityMetadata => meta.class === ParentEntity,
+    );
+    const childMeta = allMeta.find(
+      (meta): meta is EntityMetadata => meta.class === ChildEntity,
+    );
+    if (!parentMeta || !childMeta) {
+      throw new Error("Expected decorator metadata to be registered");
+    }
+
+    const parentSecret = parentMeta.properties.secret;
+    expect(parentSecret.hidden).toBeUndefined();
+    expect(parentSecret.lazy).toBeUndefined();
+    expect(parentSecret.type).toBeInstanceOf(EncryptedType);
+    expect((parentSecret.type as unknown as EncryptedType).context).toBe(
+      "parent:secret",
+    );
+
     expect(
-      Object.prototype.hasOwnProperty.call(
-        ParentEntity.prototype,
-        "__encryptProperties__",
-      ),
-    ).toBe(true);
+      (childMeta.properties.secret.type as unknown as EncryptedType).context,
+    ).toBeUndefined();
+    expect(childMeta.properties.lazySecret.hidden).toBe(true);
+    expect(childMeta.properties.lazySecret.lazy).toBe(true);
     expect(
-      Object.prototype.hasOwnProperty.call(
-        ChildEntity.prototype,
-        "__encryptProperties__",
-      ),
-    ).toBe(true);
-    expect(
-      typeof Reflect.get(ParentEntity.prototype, "__encryptProperties__"),
-    ).toBe("function");
-  });
-
-  it("skips non-strings, already-encrypted JWE values, missing changeSet, and prototypes without metadata", async () => {
-    const hook = Reflect.get(
-      ParentEntity.prototype,
-      "__encryptProperties__",
-    ) as (this: object, args: EventArgs<ParentEntity>) => Promise<void>;
-
-    const numericTarget = Object.assign(new ParentEntity(), {
-      parentSecret: 12345 as unknown as string,
-    });
-    await hook.call(numericTarget, {
-      changeSet: { payload: { parentSecret: 12345 } },
-    } as unknown as EventArgs<ParentEntity>);
-    expect(numericTarget.parentSecret).toBe(12345);
-
-    const encrypted = await CryptService.encrypt("secret");
-    const jweTarget = Object.assign(new ParentEntity(), {
-      parentSecret: encrypted,
-    });
-    await hook.call(jweTarget, {
-      changeSet: { payload: { parentSecret: encrypted } },
-    } as unknown as EventArgs<ParentEntity>);
-    expect(jweTarget.parentSecret).toBe(encrypted);
-
-    const noChangeSetTarget = Object.assign(new ParentEntity(), {
-      parentSecret: "plain",
-    });
-    await hook.call(noChangeSetTarget, {} as EventArgs<ParentEntity>);
-    expect(noChangeSetTarget.parentSecret).toBe("plain");
-
-    const bareInstance = Object.create({}) as Record<string, unknown>;
-    await hook.call(bareInstance, {
-      changeSet: { payload: { parentSecret: "plain" } },
-    } as unknown as EventArgs<ParentEntity>);
-    expect(bareInstance.parentSecret).toBeUndefined();
+      (childMeta.properties.lazySecret.type as unknown as EncryptedType)
+        .context,
+    ).toBe("child:lazy");
   });
 });

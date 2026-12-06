@@ -246,12 +246,12 @@ export class UserService {
 
 `EntityRepository` 保留 MikroORM `SqlEntityRepository` 的全部标准方法（`find`、`findOne`、`findAll`、`findAndCount`、`count`、`upsert`、`nativeDelete`、`createQueryBuilder` 等），不改动原生 `findOne` 语义，并新增或重写以下方法（同时 `@nest-boot/database` 将 MikroORM 全局默认 `findOneOrFailHandler` 配置为抛出 NestJS `NotFoundException`，使 `em.findOneOrFail()` 和 `ref.loadOrFail()` 默认同样返回 HTTP 404）：
 
-| 方法 | 描述 |
-| ------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `load(idOrEntity)` | 按当前上下文 `EntityManager` 与 `schema` 通过 DataLoader 批处理单个 `BaseEntity`（`id` 字符串或实体实例）查找；未找到或非 UUID 时返回 `null` |
-| `loadOrFail(idOrEntity, options?)` | 行为同 `load`，未找到时默认抛出 NestJS `NotFoundException`（可通过 `options.failHandler` 覆盖） |
-| `findOneOrFail(where, options?)` | 委托给原生 `SqlEntityRepository.findOneOrFail`，默认附加抛出 NestJS `NotFoundException` 的 `failHandler` |
-| `chunkById(where, options, callback)` | 按主键顺序分页/游标分块迭代实体，用于大数据集批处理（不支持传入 `offset` 和 `orderBy`） |
+| 方法                                  | 描述                                                                                                                                         |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `load(idOrEntity)`                    | 按当前上下文 `EntityManager` 与 `schema` 通过 DataLoader 批处理单个 `BaseEntity`（`id` 字符串或实体实例）查找；未找到或非 UUID 时返回 `null` |
+| `loadOrFail(idOrEntity, options?)`    | 行为同 `load`，未找到时默认抛出 NestJS `NotFoundException`（可通过 `options.failHandler` 覆盖）                                              |
+| `findOneOrFail(where, options?)`      | 委托给原生 `SqlEntityRepository.findOneOrFail`，默认附加抛出 NestJS `NotFoundException` 的 `failHandler`                                     |
+| `chunkById(where, options, callback)` | 按主键顺序分页/游标分块迭代实体，用于大数据集批处理（不支持传入 `offset` 和 `orderBy`）                                                      |
 
 ### 按非主键唯一列批量加载（`mixinLoadBy`）
 
@@ -417,15 +417,15 @@ export class CloudProviderAccount {
   @PrimaryKey({ type: t.bigint })
   id!: string;
 
-  @EncryptedProperty({ type: t.string })
+  @EncryptedProperty()
   apiKey!: string;
 
-  @EncryptedProperty({ type: t.string, context: "cloud:api-secret" })
+  @EncryptedProperty({ context: "cloud:api-secret" })
   apiSecret!: string;
 }
 ```
 
-字符串值会在创建和更新前自动加密；读取时显式加载该惰性列并通过 `CryptService.decrypt()` 解密（配置了 `context` 时需传入相同的 `{ context }`）。需要注册 `CryptModule`：
+字符串值在内存中始终保持明文，持久化落库时自动加密为紧凑 JWE 字符串，读取时自动解密还原为明文（对于仅需按需加载且不应参与序列化的高敏大字段凭证，可显式传入 `{ lazy: true, hidden: true }`）。由于 JWE 加密带有随机 IV，加密列支持 `null` / `{ $ne: null }` 过滤而不支持按明文等值查询。需要注册 `CryptModule`：
 
 ```typescript
 import { ConfigModule, ConfigService } from "@nest-boot/config";
@@ -440,7 +440,9 @@ const CryptDynamicModule = CryptModule.forRootAsync({
 });
 ```
 
-`CryptModule` 会验证 secret 至少包含 32 个字符并具有足够熵值。`@EncryptedProperty()` 默认把列标记为 hidden 和 lazy，并在 create/update 前加密字符串值。
+`CryptModule` 会验证 secret 至少包含 32 个字符并具有足够熵值。`@EncryptedProperty()` 在加载与序列化上保持与标准 `@Property()` 一致的默认行为，将数据库列类型固定为无长度上限的 `TEXT`（禁止自定义 `type`、`columnType`、`columnTypes`、`length`、`defaultRaw` 与 `concurrencyCheck`），将非空 JavaScript 默认值提升至 `onCreate` 以避免在 SQL DDL 中生成明文 `DEFAULT`，并以无状态方式按解密后的明文比对快照，避免 `flush()` 时产生无意义的幻影 `UPDATE`。
+
+使用随机化认证加密时需注意其固有边界：数据库的 `UNIQUE` 唯一约束、普通索引和 `ORDER BY` 无法基于明文判重或排序（如需唯一性或精确检索，请配合独立的确定性 HMAC 盲索引列）；若不希望明文默认加载或参与序列化，请显式配置 `{ lazy: true, hidden: true }`；若启用了全局二级结果缓存，查询加载加密字段时请显式传入 `{ cache: false }`。
 
 ## 哈希属性
 

@@ -5,6 +5,7 @@ import { promisify } from "node:util";
 
 import nestBoot from "@nest-boot/eslint";
 import app from "@nest-boot/eslint/app";
+import base from "@nest-boot/eslint/base";
 import eslintPlugin from "@nest-boot/eslint/eslint-plugin";
 import library from "@nest-boot/eslint/library";
 import recommended from "@nest-boot/eslint/recommended";
@@ -1357,5 +1358,78 @@ export { Query };
       "nest-boot/database-entity-property-definite-assignment",
     );
     expect(ruleIds.every((id) => id?.startsWith("nest-boot/"))).toBe(true);
+  });
+
+  it("enforces generic TypeScript and JSDoc rules without Nest Boot rules under @nest-boot/eslint/base", async () => {
+    await mkdir(join(fixtureDirectory, "test"), { recursive: true });
+    await Promise.all([
+      writeFile(
+        join(fixtureDirectory, "tsconfig.json"),
+        JSON.stringify({
+          compilerOptions: {
+            module: "NodeNext",
+            moduleResolution: "NodeNext",
+            strict: true,
+            target: "ES2023",
+          },
+          include: ["*.ts", "test/*.ts"],
+        }),
+      ),
+      writeFile(
+        join(fixtureDirectory, "generic.ts"),
+        [
+          'import { Query } from "@nestjs/graphql";',
+          "",
+          "const unusedValue = 42;",
+          "",
+          "/**",
+          " * Formats a label.",
+          " * @param {string} label - Input label.",
+          " * @returns Formatted label.",
+          " */",
+          "export async function formatLabel(label: string): Promise<string> {",
+          "  return label;",
+          "}",
+          "",
+          "export { Query };",
+          "",
+        ].join("\n"),
+      ),
+      writeFile(
+        join(fixtureDirectory, "test/sample.test.ts"),
+        [
+          "class Probe {",
+          "  ping(): boolean {",
+          "    return true;",
+          "  }",
+          "}",
+          "",
+          "export const allowedInGenericPreset = async (): Promise<() => boolean> =>",
+          "  new Probe().ping;",
+          "",
+        ].join("\n"),
+      ),
+    ]);
+
+    const eslint = new ESLint({
+      cwd: fixtureDirectory,
+      overrideConfig: base,
+      overrideConfigFile: true,
+    });
+
+    const results = await eslint.lintFiles([
+      join(fixtureDirectory, "generic.ts"),
+      join(fixtureDirectory, "test/sample.test.ts"),
+    ]);
+    const genericRuleIds =
+      results[0]?.messages.map((message) => message.ruleId) ?? [];
+
+    expect(genericRuleIds).toContain("@typescript-eslint/no-unused-vars");
+    expect(genericRuleIds).toContain("@typescript-eslint/require-await");
+    expect(genericRuleIds).toContain("jsdoc/no-types");
+    expect(genericRuleIds.some((id) => id?.startsWith("nest-boot/"))).toBe(
+      false,
+    );
+    expect(results[1]?.messages).toEqual([]);
   });
 });

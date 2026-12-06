@@ -294,12 +294,12 @@ etc.) without altering native `findOne` semantics, and adds or overrides the fol
 (while `@nest-boot/database` also sets MikroORM's default global `findOneOrFailHandler` to throw
 NestJS `NotFoundException` so `em.findOneOrFail()` and `ref.loadOrFail()` behave consistently):
 
-| Method | Description |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `load(idOrEntity)` | Batches single `BaseEntity` lookups (`id` string or entity instance) per contextual `EntityManager` via DataLoader; returns `null` for missing or non-UUID IDs |
-| `loadOrFail(idOrEntity, options?)` | Same as `load` but throws NestJS `NotFoundException` when missing (unless `options.failHandler` is set) |
-| `findOneOrFail(where, options?)` | Delegates to native `SqlEntityRepository.findOneOrFail` with a default `failHandler` throwing NestJS `NotFoundException` |
-| `chunkById(where, options, callback)` | Iterate entities in keyset-paginated chunks ordered by primary key (`offset` and `orderBy` excluded) |
+| Method                                | Description                                                                                                                                                    |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `load(idOrEntity)`                    | Batches single `BaseEntity` lookups (`id` string or entity instance) per contextual `EntityManager` via DataLoader; returns `null` for missing or non-UUID IDs |
+| `loadOrFail(idOrEntity, options?)`    | Same as `load` but throws NestJS `NotFoundException` when missing (unless `options.failHandler` is set)                                                        |
+| `findOneOrFail(where, options?)`      | Delegates to native `SqlEntityRepository.findOneOrFail` with a default `failHandler` throwing NestJS `NotFoundException`                                       |
+| `chunkById(where, options, callback)` | Iterate entities in keyset-paginated chunks ordered by primary key (`offset` and `orderBy` excluded)                                                           |
 
 ### Loading by Unique Columns (`mixinLoadBy`)
 
@@ -474,15 +474,15 @@ export class CloudProviderAccount {
   @PrimaryKey({ type: t.bigint })
   id!: string;
 
-  @EncryptedProperty({ type: t.string })
+  @EncryptedProperty()
   apiKey!: string;
 
-  @EncryptedProperty({ type: t.string, context: "cloud:api-secret" })
+  @EncryptedProperty({ context: "cloud:api-secret" })
   apiSecret!: string;
 }
 ```
 
-String values are automatically encrypted before create and update operations. Load lazy encrypted columns explicitly and decrypt them with `CryptService` (passing the matching `{ context }` when configured). Requires `CryptModule` to be registered:
+String values remain plaintext in memory, are transparently encrypted into Compact JWE strings when persisted, and are automatically decrypted when read (pass `{ lazy: true, hidden: true }` for large or high-sensitivity credentials that should only be loaded on demand and omitted from serialization). Because JWE encryption is randomized, encrypted columns can be filtered by `null` / `{ $ne: null }` rather than plaintext equality. Requires `CryptModule` to be registered:
 
 ```typescript
 import { ConfigModule, ConfigService } from "@nest-boot/config";
@@ -497,7 +497,9 @@ const CryptDynamicModule = CryptModule.forRootAsync({
 });
 ```
 
-`CryptModule` validates that its secret is at least 32 characters and has sufficient entropy. `@EncryptedProperty()` marks the column hidden and lazy by default and encrypts string values before create and update operations.
+`CryptModule` validates that its secret is at least 32 characters and has sufficient entropy. `@EncryptedProperty()` preserves MikroORM's standard `@Property()` defaults for loading and serialization, fixes its SQL storage type to unbounded `TEXT` (disallowing custom `type`, `columnType`, `columnTypes`, `length`, `defaultRaw`, and `concurrencyCheck`), lifts non-null JavaScript defaults into `onCreate` so SQL DDL never emits plaintext `DEFAULT` clauses, and compares snapshots statelessly by decrypted plaintext so unchanged fields never trigger phantom `UPDATE`s on `flush()`.
+
+Keep in mind the inherent trade-offs of randomized authenticated encryption: database `UNIQUE` constraints, indexes, and `ORDER BY` cannot match or deduplicate plaintexts (pair with a deterministic HMAC blind-index column when exact lookup or uniqueness is needed); set `{ lazy: true, hidden: true }` when encrypted fields should not be eagerly loaded or serialized; and pass `{ cache: false }` when querying encrypted fields if global L2 result caching is enabled.
 
 ## Hashed Properties
 
