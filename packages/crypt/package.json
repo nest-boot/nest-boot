@@ -83,6 +83,6 @@
   "dependencies": {
     "@nest-boot/common": "workspace:^",
     "@nest-boot/config": "workspace:^",
-    "node-jwe": "workspace:^"
+    "node-jwe": "^1.0.0"
   }
 }
