@@ -13,7 +13,6 @@ import { fileURLToPath } from "node:url";
 
 import * as jose from "jose";
 
-import * as subpathErrors from "../../src/errors.js";
 import {
   compactDecrypt,
   compactDecryptSync,
@@ -23,11 +22,8 @@ import {
   errors,
   type JWK,
 } from "../../src/index.js";
-import { compactDecrypt as compactDecryptSubpath } from "../../src/jwe/compact/decrypt.js";
-import { CompactEncrypt as CompactEncryptSubpath } from "../../src/jwe/compact/encrypt.js";
 import { decodeBase64url, isPlainObject } from "../../src/lib/base64url.js";
 import { randomBytesSync } from "../../src/lib/random.js";
-import { decodeProtectedHeader as decodeProtectedHeaderSubpath } from "../../src/util/decode-protected-header.js";
 
 const encoder = new TextEncoder();
 const plaintext = encoder.encode(
@@ -66,23 +62,13 @@ function makeTamperedJwe(
   ].join(".");
 }
 
-describe("node-jwe validation, error parity, compression, crit, and subpath exports", () => {
-  it("exports matching error hierarchy, subpath entrypoints, and internal buffer/base64url helpers", () => {
-    expect(errors).toEqual(subpathErrors);
-    expect(CompactEncrypt).toBe(CompactEncryptSubpath);
-    expect(compactDecrypt).toBe(compactDecryptSubpath);
-    expect(decodeProtectedHeader).toBe(decodeProtectedHeaderSubpath);
-
-    for (const specifier of [
-      "node-jwe",
-      "node-jwe/jwe/compact/encrypt",
-      "node-jwe/jwe/compact/decrypt",
-      "node-jwe/decode/protected-header",
-      "node-jwe/errors",
-    ]) {
+describe("node-jwe validation, error parity, compression, crit, and package exports", () => {
+  it("exports matching error hierarchy, root entrypoint, and internal buffer/base64url helpers", () => {
+    for (const specifier of ["node-jwe", "node-jwe/package.json"]) {
       const resolvedUrl = import.meta.resolve(specifier);
       expect(existsSync(fileURLToPath(resolvedUrl))).toBe(true);
     }
+    expect(() => import.meta.resolve("node-jwe/errors")).toThrow();
 
     const generic = new errors.JOSEError("generic");
     expect(generic.code).toBe("ERR_JOSE_GENERIC");

@@ -79,22 +79,6 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
-    "./jwe/compact/encrypt": {
-      "types": "./dist/jwe/compact/encrypt.d.ts",
-      "import": "./dist/jwe/compact/encrypt.js"
-    },
-    "./jwe/compact/decrypt": {
-      "types": "./dist/jwe/compact/decrypt.d.ts",
-      "import": "./dist/jwe/compact/decrypt.js"
-    },
-    "./decode/protected-header": {
-      "types": "./dist/util/decode-protected-header.d.ts",
-      "import": "./dist/util/decode-protected-header.js"
-    },
-    "./errors": {
-      "types": "./dist/errors.d.ts",
-      "import": "./dist/errors.js"
-    },
     "./package.json": "./package.json"
   }
 }
