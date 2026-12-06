@@ -13,7 +13,7 @@ export class Jwk extends BaseEntity {
   publicKey!: JWK & { alg: JwtAlgorithm };
 
   /** PKCS#8 private key material, transparently encrypted at rest. */
-  @EncryptedProperty({ context: "jwt" })
+  @EncryptedProperty({ context: "jwt", lazy: true, hidden: true })
   privateKey!: string;
 
   /** When this key stops signing new tokens. */

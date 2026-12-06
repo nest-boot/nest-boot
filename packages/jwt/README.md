@@ -26,7 +26,7 @@ JwtModule.forRoot({
 });
 ```
 
-The issuer defaults to `APP_URL`. Set `issuer` to override this value. Signing private keys are transparently encrypted at rest via `@EncryptedProperty({ context: "jwt" })` using
+The issuer defaults to `APP_URL`. Set `issuer` to override this value. Signing private keys are transparently encrypted at rest via `@EncryptedProperty({ context: "jwt", lazy: true, hidden: true })` using
 `CryptModule` (`CRYPT_SECRET` or `APP_SECRET`). Every application instance must share the same issuer and
 `CryptModule` secret.
 

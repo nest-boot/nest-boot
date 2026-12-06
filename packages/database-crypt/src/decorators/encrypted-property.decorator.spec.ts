@@ -28,8 +28,8 @@ class ChildEntity extends ParentEntity {
   @EncryptedProperty()
   override secret: Opt<string> = "";
 
-  @EncryptedProperty({ context: "child:visible", hidden: false, lazy: false })
-  visibleSecret!: string;
+  @EncryptedProperty({ context: "child:lazy", hidden: true, lazy: true })
+  lazySecret!: string;
 }
 
 // Compile-time assertions verifying storage type options are forbidden on EncryptedPropertyOptions
@@ -87,7 +87,7 @@ describe("EncryptedProperty (unit)", () => {
     }
   });
 
-  it("registers EncryptedType with hidden/lazy defaults, option overrides, and subclass isolation", () => {
+  it("registers EncryptedType with Property defaults, option overrides, and subclass isolation", () => {
     const allMeta = Object.values(MetadataStorage.getMetadata());
     const parentMeta = allMeta.find(
       (meta): meta is EntityMetadata => meta.class === ParentEntity,
@@ -100,8 +100,8 @@ describe("EncryptedProperty (unit)", () => {
     }
 
     const parentSecret = parentMeta.properties.secret;
-    expect(parentSecret.hidden).toBe(true);
-    expect(parentSecret.lazy).toBe(true);
+    expect(parentSecret.hidden).toBeUndefined();
+    expect(parentSecret.lazy).toBeUndefined();
     expect(parentSecret.type).toBeInstanceOf(EncryptedType);
     expect((parentSecret.type as unknown as EncryptedType).context).toBe(
       "parent:secret",
@@ -110,11 +110,11 @@ describe("EncryptedProperty (unit)", () => {
     expect(
       (childMeta.properties.secret.type as unknown as EncryptedType).context,
     ).toBeUndefined();
-    expect(childMeta.properties.visibleSecret.hidden).toBe(false);
-    expect(childMeta.properties.visibleSecret.lazy).toBe(false);
+    expect(childMeta.properties.lazySecret.hidden).toBe(true);
+    expect(childMeta.properties.lazySecret.lazy).toBe(true);
     expect(
-      (childMeta.properties.visibleSecret.type as unknown as EncryptedType)
+      (childMeta.properties.lazySecret.type as unknown as EncryptedType)
         .context,
-    ).toBe("child:visible");
+    ).toBe("child:lazy");
   });
 });

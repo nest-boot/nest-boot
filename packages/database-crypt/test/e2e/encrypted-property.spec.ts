@@ -21,7 +21,7 @@ class UserRecord {
   @EncryptedProperty({ context: "user:card" })
   creditCard!: string;
 
-  @EncryptedProperty({ nullable: true })
+  @EncryptedProperty({ nullable: true, lazy: true, hidden: true })
   note?: string | null;
 }
 
@@ -66,7 +66,7 @@ describe("EncryptedProperty PGlite persistence", () => {
     await orm.schema.clear();
   });
 
-  it("transparently encrypts on write, keeps plaintext in memory, avoids phantom updates on flush, and automatically decrypts on populate", async () => {
+  it("transparently encrypts on write, decrypts on read by default, honors opt-in lazy/hidden options, and avoids phantom updates on flush", async () => {
     const em = orm.em.fork();
     const longNote = "long-secret-".repeat(60);
     const user = em.create(UserRecord, {
@@ -130,21 +130,23 @@ describe("EncryptedProperty PGlite persistence", () => {
       >(`SELECT ssn FROM user_record WHERE id = ?`, [user.id]);
     expect(unchangedRow.ssn).toBe(createdRow.ssn);
 
-    // Default query hides lazy encrypted columns and performs zero crypto on flush
+    // Default query eagerly decrypts non-lazy encrypted columns while omitting opt-in lazy/hidden columns
     em.clear();
-    const encryptSpy = vi.spyOn(CryptService.instance, "encryptSync");
     const decryptSpy = vi.spyOn(CryptService.instance, "decryptSync");
     const loadedDefault = await em.findOneOrFail(UserRecord, user.id);
-    expect(wrap(loadedDefault).toObject()).not.toHaveProperty("ssn");
-    await em.flush();
-    expect(encryptSpy).not.toHaveBeenCalled();
-    expect(decryptSpy).not.toHaveBeenCalled();
-
-    const loadedPopulated = await em.findOneOrFail(UserRecord, user.id, {
-      populate: ["ssn", "creditCard", "note"],
+    expect(loadedDefault.ssn).toBe("123-45-6789");
+    expect(loadedDefault.creditCard).toBe("4111-1111-1111-1111");
+    expect(loadedDefault.note).toBeUndefined();
+    expect(wrap(loadedDefault).toObject()).toMatchObject({
+      ssn: "123-45-6789",
+      creditCard: "4111-1111-1111-1111",
     });
-    expect(loadedPopulated.ssn).toBe("123-45-6789");
-    expect(loadedPopulated.creditCard).toBe("4111-1111-1111-1111");
+    expect(wrap(loadedDefault).toObject()).not.toHaveProperty("note");
+
+    // Populating opt-in lazy column decrypts it on demand
+    const loadedPopulated = await em.findOneOrFail(UserRecord, user.id, {
+      populate: ["note"],
+    });
     expect(loadedPopulated.note).toBe(longNote);
 
     const loadedTwin = await em.findOneOrFail(UserRecord, twin.id, {
@@ -154,11 +156,10 @@ describe("EncryptedProperty PGlite persistence", () => {
       "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIn0..AA.AA.AA",
     );
 
-    // Unchanged flush after populate performs zero decryptions (LRU cache hit) and no phantom UPDATE
+    // Unchanged flush performs zero decryptions (LRU cache hit) and no phantom UPDATE
     decryptSpy.mockClear();
     await em.flush();
     expect(decryptSpy).not.toHaveBeenCalled();
-    encryptSpy.mockRestore();
     decryptSpy.mockRestore();
     const [afterPopulatedFlushRow] = await em
       .getConnection()
@@ -167,7 +168,7 @@ describe("EncryptedProperty PGlite persistence", () => {
       >(`SELECT ssn FROM user_record WHERE id = ?`, [user.id]);
     expect(afterPopulatedFlushRow.ssn).toBe(createdRow.ssn);
 
-    // Updating a populated field re-encrypts in DB and keeps plaintext in memory
+    // Updating an encrypted field re-encrypts in DB and keeps plaintext in memory
     wrap(loadedPopulated).assign({ ssn: "999-99-9999" });
     await em.flush();
     expect(loadedPopulated.ssn).toBe("999-99-9999");
@@ -183,9 +184,7 @@ describe("EncryptedProperty PGlite persistence", () => {
     ).toBe("999-99-9999");
 
     em.clear();
-    const reloaded = await em.findOneOrFail(UserRecord, user.id, {
-      populate: ["ssn"],
-    });
+    const reloaded = await em.findOneOrFail(UserRecord, user.id);
     expect(reloaded.ssn).toBe("999-99-9999");
   });
 
@@ -273,12 +272,8 @@ describe("EncryptedProperty PGlite persistence", () => {
     );
 
     em.clear();
-    const loadedBase = await em.findOneOrFail(BaseContextualEntity, base.id, {
-      populate: ["secret"],
-    });
-    const loadedDerived = await em.findOneOrFail(DerivedEntity, derived.id, {
-      populate: ["secret", "childSecret"],
-    });
+    const loadedBase = await em.findOneOrFail(BaseContextualEntity, base.id);
+    const loadedDerived = await em.findOneOrFail(DerivedEntity, derived.id);
     expect(loadedBase.secret).toBe("base-val");
     expect(loadedDerived.secret).toBe("derived-val");
     expect(loadedDerived.childSecret).toBe("child-val");

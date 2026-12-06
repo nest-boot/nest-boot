@@ -8,10 +8,12 @@ import { type CryptOptions, CryptService } from "@nest-boot/crypt";
 
 interface ServiceCacheState {
   service: CryptService;
-  entries: Map<string, string>;
+  hydrated: Map<string, string>;
+  prepared: Map<string, string>;
 }
 
 const DEFAULT_MAX_CACHE_ENTRIES = 2048;
+const MAX_PREPARED_CACHE_ENTRIES = 256;
 const MAX_CACHEABLE_JWE_LENGTH = 16_384;
 const PLAINTEXT_CACHES = new WeakMap<EncryptedType, ServiceCacheState>();
 
@@ -19,10 +21,10 @@ const PLAINTEXT_CACHES = new WeakMap<EncryptedType, ServiceCacheState>();
  * MikroORM custom property type that transparently encrypts string values into
  * Compact JWE tokens on write and decrypts them back to plaintext strings on read.
  *
- * Uses a bounded per-`CryptService` LRU cache (`jwe -> plaintext`) so MikroORM's
- * snapshot comparisons (`compareValues`) during `em.flush()` and repeated row
- * hydrations resolve in `O(1)` without redundant AES-GCM decryptions, while keeping
- * every `INSERT` / `UPDATE` non-deterministic with fresh random IVs and CEKs.
+ * Uses bounded per-`CryptService` LRU caches separating hydrated database ciphertexts
+ * from transient `flush()` snapshot candidates so `compareValues` and `mergeData`
+ * resolve in `O(1)` without redundant AES-GCM decryptions or cache pollution, while
+ * keeping every `INSERT` / `UPDATE` non-deterministic with fresh random IVs and CEKs.
  */
 export class EncryptedType extends Type<
   string | null | undefined,
@@ -33,11 +35,12 @@ export class EncryptedType extends Type<
 
   private readonly cryptOptions?: CryptOptions;
   private readonly maxCacheEntries: number;
+  private readonly maxPreparedEntries: number;
 
   /**
    * Creates a new `EncryptedType` bound to an optional HKDF domain-separation context.
    * @param context - Non-empty HKDF context string, or `undefined` for the root key
-   * @param maxCacheEntries - Maximum cached `jwe -> plaintext` entries per `CryptService` instance
+   * @param maxCacheEntries - Maximum cached hydrated `jwe -> plaintext` entries per `CryptService` instance
    */
   constructor(context?: string, maxCacheEntries = DEFAULT_MAX_CACHE_ENTRIES) {
     super();
@@ -50,42 +53,48 @@ export class EncryptedType extends Type<
     this.context = context;
     this.cryptOptions = context !== undefined ? { context } : undefined;
     this.maxCacheEntries = maxCacheEntries;
+    this.maxPreparedEntries = Math.min(
+      maxCacheEntries,
+      MAX_PREPARED_CACHE_ENTRIES,
+    );
   }
 
   /**
-   * Returns the bounded LRU `jwe -> plaintext` map scoped to a specific `CryptService` instance.
+   * Returns the bounded cache state scoped to a specific `CryptService` instance.
    * Scoping by `CryptService` via `WeakMap` guarantees instant invalidation and GC if `CryptService.init()` rotates keys.
    * @param service - Active `CryptService` instance
-   * @returns Bounded `Map<string, string>` for `service`
+   * @returns Cache state for `service`
    */
-  private getServiceCache(service: CryptService): Map<string, string> {
+  private getCacheState(service: CryptService): ServiceCacheState {
     let state = PLAINTEXT_CACHES.get(this);
     if (state?.service !== service) {
-      state = { service, entries: new Map<string, string>() };
+      state = {
+        service,
+        hydrated: new Map<string, string>(),
+        prepared: new Map<string, string>(),
+      };
       PLAINTEXT_CACHES.set(this, state);
     }
-    return state.entries;
+    return state;
   }
 
   /**
-   * Records a verified `jwe -> plaintext` pair in the bounded LRU cache when within size limits.
-   * @param service - `CryptService` instance that authenticated or produced `jwe`
-   * @param jwe - Compact JWE token
-   * @param plaintext - Corresponding UTF-8 plaintext string
+   * Inserts a `jwe -> plaintext` entry into a bounded `Map` using FIFO/LRU eviction.
+   * @param map - Target bounded map
+   * @param key - Compact JWE string
+   * @param value - Verified UTF-8 plaintext string
+   * @param maxEntries - Maximum capacity of `map`
    */
-  private rememberPlaintext(
-    service: CryptService,
-    jwe: string,
-    plaintext: string,
+  private setBoundedLru(
+    map: Map<string, string>,
+    key: string,
+    value: string,
+    maxEntries: number,
   ): void {
-    if (jwe.length > MAX_CACHEABLE_JWE_LENGTH || this.maxCacheEntries <= 0) {
-      return;
+    if (map.size >= maxEntries) {
+      map.delete(String(map.keys().next().value));
     }
-    const cache = this.getServiceCache(service);
-    if (cache.size >= this.maxCacheEntries) {
-      cache.delete(String(cache.keys().next().value));
-    }
-    cache.set(jwe, plaintext);
+    map.set(key, value);
   }
 
   /**
@@ -117,7 +126,14 @@ export class EncryptedType extends Type<
 
     const service = CryptService.instance;
     const jwe = service.encryptSync(value, this.cryptOptions);
-    this.rememberPlaintext(service, jwe, value);
+    if (jwe.length <= MAX_CACHEABLE_JWE_LENGTH && this.maxPreparedEntries > 0) {
+      this.setBoundedLru(
+        this.getCacheState(service).prepared,
+        jwe,
+        value,
+        this.maxPreparedEntries,
+      );
+    }
     return jwe;
   }
 
@@ -137,16 +153,27 @@ export class EncryptedType extends Type<
     }
 
     const service = CryptService.instance;
-    const cache = this.getServiceCache(service);
-    const cached = cache.get(value);
-    if (cached !== undefined) {
-      cache.delete(value);
-      cache.set(value, cached);
-      return cached;
+    const state = this.getCacheState(service);
+    const hydrated = state.hydrated.get(value);
+    if (hydrated !== undefined) {
+      state.hydrated.delete(value);
+      state.hydrated.set(value, hydrated);
+      return hydrated;
+    }
+    const prepared = state.prepared.get(value);
+    if (prepared !== undefined) {
+      return prepared;
     }
 
     const plaintext = service.decryptSync(value, this.cryptOptions);
-    this.rememberPlaintext(service, value, plaintext);
+    if (value.length <= MAX_CACHEABLE_JWE_LENGTH && this.maxCacheEntries > 0) {
+      this.setBoundedLru(
+        state.hydrated,
+        value,
+        plaintext,
+        this.maxCacheEntries,
+      );
+    }
     return plaintext;
   }
 
@@ -167,7 +194,7 @@ export class EncryptedType extends Type<
   }
 
   /**
-   * Compares two JWE database snapshots by their plaintexts (using the bounded LRU cache
+   * Compares two JWE database snapshots by their plaintexts (using the bounded LRU caches
    * to avoid AES-GCM decryptions during `em.flush()`) so randomized IVs never trigger
    * phantom `UPDATE` statements on unchanged entities.
    * @param a - Previous JWE snapshot value

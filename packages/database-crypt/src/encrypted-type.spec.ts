@@ -74,16 +74,19 @@ describe("EncryptedType", () => {
     const rootType = new EncryptedType();
     const scopedType = new EncryptedType("user:ssn", 2);
 
-    // External JWE simulating a cold database row hydration
+    // External JWEs simulating cold database row hydrations
     const externalJwe1 = CryptService.encryptSync("same", {
       context: "user:ssn",
     });
     const externalJwe2 = CryptService.encryptSync("other", {
       context: "user:ssn",
     });
+    const externalJwe3 = CryptService.encryptSync("third", {
+      context: "user:ssn",
+    });
     const decryptSpy = vi.spyOn(CryptService.instance, "decryptSync");
 
-    // Cold hydration decrypts once, second read hits LRU cache (promoting externalJwe1)
+    // Cold hydration decrypts once, second read hits hydrated LRU cache (promoting externalJwe1)
     expect(scopedType.convertToJSValue(externalJwe1)).toBe("same");
     expect(decryptSpy).toHaveBeenCalledTimes(1);
     expect(scopedType.convertToJSValue(externalJwe2)).toBe("other");
@@ -91,15 +94,24 @@ describe("EncryptedType", () => {
     expect(scopedType.convertToJSValue(externalJwe1)).toBe("same");
     expect(decryptSpy).toHaveBeenCalledTimes(2);
 
-    // Encrypting a snapshot evicts LRU entry (externalJwe2) and keeps externalJwe1 hot
-    const preparedJwe = scopedType.convertToDatabaseValue("same", mockPlatform);
+    // Repeated prepared snapshot candidates hit the separate prepared cache without evicting hydrated rows
+    let preparedJwe = "";
     decryptSpy.mockClear();
-    expect(scopedType.compareValues(externalJwe1, preparedJwe)).toBe(true);
+    for (let i = 0; i < 10; i++) {
+      preparedJwe =
+        scopedType.convertToDatabaseValue("same", mockPlatform) ?? "";
+      expect(scopedType.compareValues(externalJwe1, preparedJwe)).toBe(true);
+      expect(scopedType.compareValues(preparedJwe, externalJwe1)).toBe(true);
+    }
+    expect(scopedType.convertToJSValue(externalJwe1)).toBe("same");
+    expect(scopedType.convertToJSValue(externalJwe2)).toBe("other");
     expect(decryptSpy).not.toHaveBeenCalled();
 
-    // Evicted externalJwe2 re-decrypts cleanly when accessed again
-    expect(scopedType.convertToJSValue(externalJwe2)).toBe("other");
+    // Hydrating a 3rd external row evicts LRU hydrated entry (externalJwe1 was read before externalJwe2)
+    expect(scopedType.convertToJSValue(externalJwe3)).toBe("third");
     expect(decryptSpy).toHaveBeenCalledTimes(1);
+    expect(scopedType.convertToJSValue(externalJwe1)).toBe("same");
+    expect(decryptSpy).toHaveBeenCalledTimes(2);
 
     // Oversize payloads (>16 KB JWE) bypass the cache without error
     const largePlaintext = "x".repeat(13_000);

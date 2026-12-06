@@ -17,7 +17,7 @@ const FORBIDDEN_TYPE_OPTIONS = [
  * in a fixed `TEXT` column when persisted, and are automatically decrypted when populated.
  * @template T - Entity type owning the decorated property
  * @param options - MikroORM property options (excluding storage type options) and optional HKDF context
- * @returns Property decorator configuring `EncryptedType` with `hidden: true` and `lazy: true` defaults
+ * @returns Property decorator configuring `EncryptedType`
  * @throws {Error} If context is empty, a forbidden storage type option is supplied, or the target is a symbol property
  * @example
  * ```typescript
@@ -56,8 +56,6 @@ export function EncryptedProperty<T extends object>(
     }
 
     Property({
-      hidden: true,
-      lazy: true,
       ...(propertyOptions as PropertyOptions<T>),
       type: encryptedType,
     })(target, propertyKey);

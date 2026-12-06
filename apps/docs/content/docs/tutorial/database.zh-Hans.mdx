@@ -425,7 +425,7 @@ export class CloudProviderAccount {
 }
 ```
 
-字符串值在内存中始终保持明文，持久化落库时自动加密为紧凑 JWE 字符串，显式加载该惰性列（如 `{ populate: ["apiSecret"] }`）时自动解密还原为明文。由于 JWE 加密带有随机 IV，加密列支持 `null` / `{ $ne: null }` 过滤而不支持按明文等值查询。需要注册 `CryptModule`：
+字符串值在内存中始终保持明文，持久化落库时自动加密为紧凑 JWE 字符串，读取时自动解密还原为明文（对于仅需按需加载且不应参与序列化的高敏大字段凭证，可显式传入 `{ lazy: true, hidden: true }`）。由于 JWE 加密带有随机 IV，加密列支持 `null` / `{ $ne: null }` 过滤而不支持按明文等值查询。需要注册 `CryptModule`：
 
 ```typescript
 import { ConfigModule, ConfigService } from "@nest-boot/config";
@@ -440,9 +440,9 @@ const CryptDynamicModule = CryptModule.forRootAsync({
 });
 ```
 
-`CryptModule` 会验证 secret 至少包含 32 个字符并具有足够熵值。`@EncryptedProperty()` 默认把列标记为 `hidden: true` 和 `lazy: true`（常规查询既不传输也不解密密文，未 populate 时在 `flush()` 中零加解密开销），将数据库列类型固定为无长度上限的 `TEXT`（禁止自定义 `type`、`columnType`、`columnTypes` 与 `length`），并通过有界 LRU 缓存复用已验证的 `jwe -> plaintext` 映射，避免 `flush()` 快照比对时的重复解密与无意义的幻影 `UPDATE`。
+`CryptModule` 会验证 secret 至少包含 32 个字符并具有足够熵值。`@EncryptedProperty()` 在加载与序列化上保持与标准 `@Property()` 一致的默认行为，将数据库列类型固定为无长度上限的 `TEXT`（禁止自定义 `type`、`columnType`、`columnTypes` 与 `length`），并通过有界 LRU 缓存复用已验证的 `jwe -> plaintext` 映射，避免 `flush()` 快照比对时的重复解密与无意义的幻影 `UPDATE`。
 
-使用随机化认证加密时需注意其固有边界：数据库的 `UNIQUE` 唯一约束、普通索引和 `ORDER BY` 无法基于明文判重或排序（如需唯一性或精确检索，请配合独立的确定性 HMAC 盲索引列）；不要为加密列配置非空静态 SQL `DEFAULT`；除非明确需要序列化明文，否则不要覆盖 `hidden: false`，也不要在 `populate` 加密字段的查询上开启外部二级结果缓存（`cache: true`）。
+使用随机化认证加密时需注意其固有边界：数据库的 `UNIQUE` 唯一约束、普通索引和 `ORDER BY` 无法基于明文判重或排序（如需唯一性或精确检索，请配合独立的确定性 HMAC 盲索引列）；不要为加密列配置非空静态 SQL `DEFAULT`；若不希望明文参与序列化或被写入外部二级结果缓存（`cache: true`），请显式配置 `{ lazy: true, hidden: true }`。
 
 ## 哈希属性
 
