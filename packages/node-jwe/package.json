@@ -1,6 +1,6 @@
 {
   "name": "node-jwe",
-  "version": "0.1.0",
+  "version": "0.0.0",
   "repository": {
     "type": "git",
     "url": "https://github.com/nest-boot/nest-boot.git",
@@ -87,7 +87,7 @@
       "types": "./dist/jwe/compact/decrypt.d.ts",
       "import": "./dist/jwe/compact/decrypt.js"
     },
-    "./decode/protected_header": {
+    "./decode/protected-header": {
       "types": "./dist/util/decode-protected-header.d.ts",
       "import": "./dist/util/decode-protected-header.js"
     },

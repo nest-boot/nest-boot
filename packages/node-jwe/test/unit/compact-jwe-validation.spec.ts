@@ -77,7 +77,7 @@ describe("node-jwe validation, error parity, compression, crit, and subpath expo
       "node-jwe",
       "node-jwe/jwe/compact/encrypt",
       "node-jwe/jwe/compact/decrypt",
-      "node-jwe/decode/protected_header",
+      "node-jwe/decode/protected-header",
       "node-jwe/errors",
     ]) {
       const resolvedUrl = import.meta.resolve(specifier);

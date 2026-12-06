@@ -1,5 +1,5 @@
 ---
-"node-jwe": minor
+"node-jwe": patch
 "@nest-boot/eslint": minor
 "@nest-boot/crypt": minor
 "@nest-boot/database-crypt": minor
