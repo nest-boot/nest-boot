@@ -39,11 +39,13 @@ describe("EncryptedType", () => {
     expect(scopedType.convertToJSValue(null)).toBeNull();
     expect(scopedType.convertToJSValue(undefined)).toBeUndefined();
 
-    expect(
+    expect(() =>
       scopedType.convertToDatabaseValue("default-secret", mockPlatform, {
         mode: "discovery",
       }),
-    ).toBe("default-secret");
+    ).toThrow(
+      "Encrypted properties cannot infer or emit plaintext database defaults.",
+    );
     expect(
       scopedType.convertToDatabaseValue(true, mockPlatform, {
         fromQuery: true,
@@ -97,7 +99,7 @@ describe("EncryptedType", () => {
     expect(scopedType.compareValues(jwe1, jwe2)).toBe(false);
   });
 
-  it("always resolves SQL column type to unbounded text", () => {
+  it("always resolves SQL column type to unbounded text and lifts non-null defaults into onCreate", () => {
     const type = new EncryptedType();
 
     expect(
@@ -110,5 +112,41 @@ describe("EncryptedType", () => {
       ),
     ).toBe("text");
     expect(type.getColumnType({} as EntityProperty, mockPlatform)).toBe("text");
+
+    const propWithDefault = {
+      default: "fallback",
+    } as unknown as EntityProperty;
+    expect(type.getColumnType(propWithDefault, mockPlatform)).toBe("text");
+    expect("default" in propWithDefault).toBe(false);
+    expect(propWithDefault.onCreate?.({}, {} as never)).toBe("fallback");
+
+    const existingHook = () => "custom";
+    const propWithHook = {
+      default: "fallback",
+      onCreate: existingHook,
+    } as unknown as EntityProperty;
+    expect(type.getColumnType(propWithHook, mockPlatform)).toBe("text");
+    expect(propWithHook.onCreate).toBe(existingHook);
+
+    expect(() =>
+      type.getColumnType(
+        { default: 123 } as unknown as EntityProperty,
+        mockPlatform,
+      ),
+    ).toThrow(new TypeError("Encrypted property value must be a string."));
+    expect(() =>
+      type.getColumnType(
+        { defaultRaw: "'plaintext'" } as unknown as EntityProperty,
+        mockPlatform,
+      ),
+    ).toThrow(
+      "Encrypted properties do not support non-null SQL defaultRaw values.",
+    );
+    expect(
+      type.getColumnType(
+        { defaultRaw: "null", default: null } as unknown as EntityProperty,
+        mockPlatform,
+      ),
+    ).toBe("text");
   });
 });

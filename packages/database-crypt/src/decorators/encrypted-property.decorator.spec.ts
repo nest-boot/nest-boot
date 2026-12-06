@@ -58,6 +58,11 @@ describe("EncryptedProperty (unit)", () => {
         "EncryptedProperty fixes its storage type to text and does not accept type, columnType, columnTypes, or length.",
       );
     }
+    expect(() =>
+      EncryptedProperty({
+        defaultRaw: "'plain'",
+      } as unknown as EncryptedPropertyOptions),
+    ).toThrow("EncryptedProperty does not accept defaultRaw.");
   });
 
   it("registers EncryptedType with Property defaults, option overrides, and subclass isolation", () => {

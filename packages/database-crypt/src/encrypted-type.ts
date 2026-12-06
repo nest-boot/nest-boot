@@ -75,7 +75,9 @@ export class EncryptedType extends Type<
       throw new TypeError("Encrypted property value must be a string.");
     }
     if (transformContext?.mode === "discovery") {
-      return value;
+      throw new Error(
+        "Encrypted properties cannot infer or emit plaintext database defaults.",
+      );
     }
     if (transformContext?.mode === "query") {
       throw new Error(
@@ -145,12 +147,26 @@ export class EncryptedType extends Type<
   }
 
   /**
-   * Fixes encrypted SQL columns to unbounded `TEXT`.
+   * Fixes encrypted SQL columns to unbounded `TEXT` and suppresses plaintext SQL `DEFAULT`
+   * clauses by lifting any inferred or configured non-null JS default into `prop.onCreate`.
    * @param prop - Entity property metadata
    * @param platform - Target database platform
    * @returns SQL `TEXT` column type declaration
    */
   override getColumnType(prop: EntityProperty, platform: Platform): string {
+    if (prop.defaultRaw !== undefined && prop.defaultRaw !== "null") {
+      throw new Error(
+        "Encrypted properties do not support non-null SQL defaultRaw values.",
+      );
+    }
+    if (prop.default !== undefined && prop.default !== null) {
+      const defaultValue = prop.default as unknown;
+      if (typeof defaultValue !== "string") {
+        throw new TypeError("Encrypted property value must be a string.");
+      }
+      prop.onCreate ??= () => defaultValue;
+      delete prop.default;
+    }
     return platform.getTextTypeDeclarationSQL(prop);
   }
 }

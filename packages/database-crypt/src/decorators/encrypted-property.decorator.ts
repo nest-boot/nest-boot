@@ -43,6 +43,9 @@ export function EncryptedProperty<T extends object>(
         );
       }
     }
+    if (rawOptions.defaultRaw !== undefined) {
+      throw new Error("EncryptedProperty does not accept defaultRaw.");
+    }
   }
 
   const { context, ...propertyOptions } = options ?? {};

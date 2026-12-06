@@ -2201,8 +2201,22 @@ export default createRule<
             continue;
           }
 
-          // If it's an enum type but doesn't have @Enum decorator
-          if (typeInfo.isEnum) {
+          const parsedPropertyConfig =
+            propertyDecorator !== undefined
+              ? parsePropertyDecorator(propertyDecorator)
+              : undefined;
+          const isStringCompatibleEncryptedTypeProperty =
+            parsedPropertyConfig !== undefined &&
+            currentDecoratorName === "Property" &&
+            !typeInfo.isArray &&
+            resolveColumnTypeSpec(
+              parsedPropertyConfig.type,
+              parsedPropertyConfig.typeNode,
+            ).canonical === "EncryptedType" &&
+            isEncryptedPropertyStringCompatible(member);
+
+          // If it's an enum type (without an explicit string-compatible EncryptedType) and lacks @Enum
+          if (typeInfo.isEnum && !isStringCompatibleEncryptedTypeProperty) {
             const enumRefFixes = (fixer: RuleFixer): RuleFix[] =>
               typeInfo.typeReference &&
               isTypeOnlyImportReference(source, typeInfo.typeReference)
@@ -2210,7 +2224,7 @@ export default createRule<
                     typeInfo.typeReference,
                   ])
                 : [];
-            if (propertyDecorator) {
+            if (propertyDecorator && parsedPropertyConfig) {
               const propCall = propertyDecorator.expression;
               const canCarryOptions =
                 currentDecoratorName === "Property" &&
@@ -2222,7 +2236,7 @@ export default createRule<
                       (option) => option.type === AST_NODE_TYPES.SpreadElement,
                     )));
               const carriedProps = canCarryOptions
-                ? parsePropertyDecorator(propertyDecorator).otherProps.filter(
+                ? parsedPropertyConfig.otherProps.filter(
                     (prop) =>
                       prop.key !== "runtimeType" && prop.key !== "items",
                   )
@@ -2355,8 +2369,12 @@ export default createRule<
           }
 
           // Check if existing decorator matches the type
-          const currentConfig = parsePropertyDecorator(propertyDecorator);
-          let expectedType = typeInfo.propertyType;
+          const currentConfig =
+            parsedPropertyConfig ?? parsePropertyDecorator(propertyDecorator);
+          const effectiveTypeInfo = isStringCompatibleEncryptedTypeProperty
+            ? { ...typeInfo, propertyType: "t.string" }
+            : typeInfo;
+          let expectedType = effectiveTypeInfo.propertyType;
 
           // PrimaryKey number type expects t.integer
           if (
@@ -2465,7 +2483,7 @@ export default createRule<
             fix: (fixer) => {
               const newDecoratorText = resolveAlignedDecoratorText(
                 propertyDecorator,
-                typeInfo,
+                effectiveTypeInfo,
                 currentConfig,
                 currentDecoratorName ?? "Property",
               );

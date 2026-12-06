@@ -36,3 +36,8 @@ export const forbiddenLength: EncryptedPropertyOptions<SecretEntity> = {
   // @ts-expect-error EncryptedProperty fixes its storage type to text.
   length: 255,
 };
+
+export const forbiddenDefaultRaw: EncryptedPropertyOptions<SecretEntity> = {
+  // @ts-expect-error EncryptedProperty forbids raw SQL defaults.
+  defaultRaw: "'plaintext'",
+};

@@ -284,6 +284,12 @@ class Book {
 
         @Property({ type: crypt.EncryptedType })
         namespacedEncryptedType!: string;
+
+        @Property({ type: new EncryptedType("user:tier") })
+        encryptedEnumTier!: SecretKind;
+
+        @Property({ type: EncryptedType, nullable: true })
+        nullableEncryptedEnumTier?: SecretKind | null;
       }
     `,
     // Decimal and BigInt string storage are valid string configurations
@@ -1716,23 +1722,66 @@ class User {
 }`,
       errors: [{ messageId: "alignPropertyDecoratorWithTsType" }],
     },
-    // Preserves EncryptedType in @Property on string fields without importing t
+    // Preserves EncryptedType in @Property on string fields and string-valued enums without importing t
     {
       code: /* typescript */ `import { Entity, Property } from "@mikro-orm/decorators/legacy";
 import { EncryptedType } from "@nest-boot/database-crypt";
+enum SecretKind {
+  ApiKey = "api_key",
+  Token = "token",
+}
 @Entity()
 class User {
   @Property({ type: new EncryptedType("user:ssn") })
   ssn?: string;
+
+  @Property({ type: new EncryptedType("user:kind") })
+  kind?: SecretKind;
 }`,
       output: /* typescript */ `import { Entity, Property } from "@mikro-orm/decorators/legacy";
 import { EncryptedType } from "@nest-boot/database-crypt";
+enum SecretKind {
+  ApiKey = "api_key",
+  Token = "token",
+}
 @Entity()
 class User {
   @Property({ type: new EncryptedType("user:ssn"), nullable: true })
   ssn?: string;
+
+  @Property({ type: new EncryptedType("user:kind"), nullable: true })
+  kind?: SecretKind;
 }`,
-      errors: [{ messageId: "alignPropertyDecoratorWithTsType" }],
+      errors: [
+        { messageId: "alignPropertyDecoratorWithTsType" },
+        { messageId: "alignPropertyDecoratorWithTsType" },
+      ],
+    },
+    // Replaces EncryptedType with @Enum when used on numeric enums
+    {
+      code: /* typescript */ `import { Entity, Property } from "@mikro-orm/decorators/legacy";
+import { EncryptedType } from "@nest-boot/database-crypt";
+enum NumericStatus {
+  Active = 0,
+  Disabled = 1,
+}
+@Entity()
+class User {
+  @Property({ type: new EncryptedType("user:status") })
+  status!: NumericStatus;
+}`,
+      output: /* typescript */ `import { Entity, Property, Enum } from "@mikro-orm/decorators/legacy";
+import { EncryptedType } from "@nest-boot/database-crypt";
+enum NumericStatus {
+  Active = 0,
+  Disabled = 1,
+}
+@Entity()
+class User {
+  @Enum({ items: () => NumericStatus })
+  status!: NumericStatus;
+}`,
+      errors: [{ messageId: "useEnumDecorator" }],
     },
     // Replaces EncryptedType in @Property when used on non-string fields
     {

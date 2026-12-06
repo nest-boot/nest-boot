@@ -36,7 +36,7 @@ class BaseContextualEntity {
 @Entity()
 class DerivedEntity extends BaseContextualEntity {
   @EncryptedProperty()
-  override secret: Opt<string> = "";
+  override secret: Opt<string> = "fallback";
 
   @EncryptedProperty()
   childSecret!: string;
@@ -283,5 +283,34 @@ describe("EncryptedProperty PGlite persistence", () => {
     expect(loadedBase.secret).toBe("base-val");
     expect(loadedDerived.secret).toBe("derived-val");
     expect(loadedDerived.childSecret).toBe("child-val");
+
+    // Non-null JS initializers never emit plaintext SQL DEFAULT clauses, encrypt via onCreate,
+    // and reject raw em.insert calls that omit the non-null encrypted column.
+    const createSql = await orm.schema.getCreateSchemaSQL();
+    expect(createSql.toLowerCase()).not.toContain("default 'fallback'");
+
+    const defaulted = em.create(DerivedEntity, { childSecret: "from-create" });
+    await em.persist(defaulted).flush();
+    const [defaultedRow] = await em
+      .getConnection()
+      .execute<
+        { secret: string }[]
+      >(`SELECT secret FROM derived_entity WHERE id = ?`, [defaulted.id]);
+    expect(defaultedRow.secret.split(".")).toHaveLength(5);
+    expect(await CryptService.decrypt(defaultedRow.secret)).toBe("fallback");
+
+    const upserted = await em.upsert(DerivedEntity, {
+      id: defaulted.id + 100,
+      childSecret: "from-upsert",
+    });
+    em.clear();
+    const hydratedUpsert = await em.findOneOrFail(DerivedEntity, upserted.id);
+    expect(hydratedUpsert.secret).toBe("fallback");
+
+    await expect(
+      em.insert(DerivedEntity, {
+        childSecret: "omits-secret",
+      }),
+    ).rejects.toThrow();
   });
 });

@@ -9,7 +9,7 @@ export interface EncryptedPropertyOptions<
   T extends object = object,
 > extends Omit<
   PropertyOptions<T>,
-  "type" | "columnType" | "columnTypes" | "length"
+  "type" | "columnType" | "columnTypes" | "length" | "defaultRaw"
 > {
   /**
    * Optional HKDF domain-separation context passed to `CryptService`.
