@@ -104,6 +104,12 @@ exports 只提供 `import` 入口，不再提供 CommonJS `require` 入口。
   导入替换为 `@nest-boot/config`（`ConfigModule`、`ConfigService`、`registerAs`），将
   `ConditionalModule.registerWhen()` 迁移至 `@nest-boot/common` 的 `ConditionalModule`，并将
   `DatabaseModule.forRootAsync()` 中的 `driverHint` 统一改为 `driver`。
+- 移除 `main.ts` 中的 `app.useGlobalPipes(new ZodValidationPipe())`，改在 `AppModule` 中导入
+  `ValidatorModule`（或通过 `ValidatorModuleOptions` 调用 `ValidatorModule.forRoot(options)` /
+  `forRootAsync(options)`）。`ValidatorModule` 通过 `APP_PIPE` 注册全局验证管道，且已由
+  `AuthModule`、`FileModule` 与 `CustomFieldModule` 自动导入。`ZodValidationPipe`、
+  `ZodValidationPipeOptions` 与 `ZOD_VALIDATION_PIPE_OPTIONS` 不再从 `@nest-boot/validator`
+  对外公开导出。
 - `DatabaseModule`、`RedisModule` 与 `QueueModule` 默认（`healthCheck: true`）自动按条件挂载
   `HealthCheckModule` 并注册内部健康探针，`AppModule` 仅在自定义 `path`、`decorators` 或全局设置
   `enabled: false` 时才需调用 `HealthCheckModule.forRoot(options)` / `forRootAsync(options)`。

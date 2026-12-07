@@ -2,6 +2,7 @@ import { AuthModule } from "@nest-boot/auth";
 import { DatabaseModule } from "@nest-boot/database";
 import { GraphQLConnectionModule } from "@nest-boot/graphql-connection";
 import { ScheduleModule } from "@nest-boot/schedule";
+import { ValidatorModule } from "@nest-boot/validator";
 import { Module } from "@nestjs/common";
 import { DiscoveryModule, DiscoveryService } from "@nestjs/core";
 
@@ -22,6 +23,7 @@ import { createCustomFieldRootResolver } from "./utils/create-custom-field-root-
     AuthModule,
     GraphQLConnectionModule,
     ScheduleModule,
+    ValidatorModule,
     DatabaseModule.forFeature({ entities: [CustomFieldDefinition] }),
   ],
   providers: [

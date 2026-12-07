@@ -94,7 +94,6 @@ isolated, unscoped forks where necessary. The example configures `session` throu
 
 ```typescript
 import { Logger } from "@nest-boot/logger";
-import { ZodValidationPipe } from "@nest-boot/validator";
 import { NestFactory } from "@nestjs/core";
 
 async function bootstrap() {
@@ -104,7 +103,6 @@ async function bootstrap() {
   });
 
   app.useLogger(await app.resolve(Logger));
-  app.useGlobalPipes(new ZodValidationPipe());
   app.enableShutdownHooks();
 
   await app.listen(process.env.PORT ?? 4000);

@@ -9,6 +9,7 @@ import {
   RequestContextMiddleware,
   RequestContextModule,
 } from "@nest-boot/request-context";
+import { ValidatorModule } from "@nest-boot/validator";
 import { Inject, Module, type NestMiddleware } from "@nestjs/common";
 import { APP_GUARD, APP_INTERCEPTOR, ApplicationConfig } from "@nestjs/core";
 
@@ -65,6 +66,7 @@ import { workspaceProviders } from "./workspace/workspace.providers.js";
     HashModule,
     MailerModule,
     GraphQLConnectionModule,
+    ValidatorModule,
     DatabaseModule.forFeatureAsync({
       inject: [{ token: BASE_MODULE_OPTIONS_TOKEN, optional: true }],
       useFactory: (options: AuthModuleOptions = {}) => {

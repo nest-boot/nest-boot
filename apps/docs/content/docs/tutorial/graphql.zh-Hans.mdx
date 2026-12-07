@@ -151,8 +151,8 @@ export class UpdateUserInput extends ZodPartialType(
 ) {}
 ```
 
-按照[验证指南](/docs/tutorial/validator#启用-nestjs-验证)全局注册
-`ZodValidationPipe`。验证失败时，`GraphQLExceptionFilter` 会返回 Apollo 风格的
+按照[验证指南](/docs/tutorial/validator#启用-nestjs-验证)在根模块中导入
+`ValidatorModule`。验证失败时，`GraphQLExceptionFilter` 会返回 Apollo 风格的
 用户输入错误，并在 `extensions` 中保留字段级详情：
 
 ```json

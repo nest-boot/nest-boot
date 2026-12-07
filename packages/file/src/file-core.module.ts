@@ -7,6 +7,7 @@ import { createDynamicResolver } from "@nest-boot/graphql";
 import { JwtModule } from "@nest-boot/jwt";
 import { QueueModule } from "@nest-boot/queue";
 import { ScheduleModule } from "@nest-boot/schedule";
+import { ValidatorModule } from "@nest-boot/validator";
 import { Module } from "@nestjs/common";
 import { DiscoveryModule, DiscoveryService } from "@nestjs/core";
 
@@ -57,6 +58,7 @@ const redirectController = createDynamicController(FileRedirectController, {
     JwtModule,
     QueueModule,
     ScheduleModule,
+    ValidatorModule,
     DatabaseModule.forFeatureAsync({
       imports: [DiscoveryModule],
       inject: [DiscoveryService],

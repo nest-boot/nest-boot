@@ -4,6 +4,7 @@ import { GraphQLModule } from '@nest-boot/graphql';
 import { GraphQLLoggerModule } from '@nest-boot/graphql-logger';
 import { MetricsModule } from '@nest-boot/metrics';
 import { ScheduleModule } from '@nest-boot/schedule';
+import { ValidatorModule } from '@nest-boot/validator';
 import { Module } from '@nestjs/common';
 
 import { AgentModule } from '@/app/agent/agent.module.js';
@@ -33,6 +34,7 @@ import { WorkflowStateModule } from '@/app/workflow-state/workflow-state.module.
     MetricsModule,
     MastraDynamicModule,
     ScheduleModule,
+    ValidatorModule,
     WorkflowStateModule,
     ProjectModule,
     IssueModule,
