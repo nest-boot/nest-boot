@@ -2,12 +2,14 @@ import { Parent, ResolveField, Resolver } from "@nest-boot/graphql";
 
 import { SystemAccountService } from "../../admin/services/system-account.service.js";
 import { filterPermissionValues } from "../../common/utils/filter-permission-values.util.js";
+import { User } from "../../core/entities/user.entity.js";
+import { UserService } from "../../core/services/user.service.js";
 import { SystemApiKey } from "../dtos/system-api-key.object.js";
 import { SystemAccount } from "../entities/system-account.entity.js";
 import { SystemApiKeyPermission } from "../enums/system-api-key-permission.enum.js";
 import { resolveApiKeyRelation } from "../utils/resolve-api-key-relation.util.js";
 
-/** Authorized systemAccount details for system credentials. */
+/** Authorized systemAccount and user audit details for system credentials. */
 @Resolver(() => SystemApiKey)
 export class SystemApiKeyRelationResolver {
   /**
@@ -20,7 +22,11 @@ export class SystemApiKeyRelationResolver {
     return filterPermissionValues(key.permissions, SystemApiKeyPermission);
   }
 
-  constructor(private readonly systemAccountService: SystemAccountService) {}
+  constructor(
+    private readonly systemAccountService: SystemAccountService,
+    private readonly userService: UserService,
+  ) {}
+
   @ResolveField(() => SystemAccount, { nullable: true })
   async systemAccount(
     @Parent() key: SystemApiKey,
@@ -31,6 +37,27 @@ export class SystemApiKeyRelationResolver {
       SystemAccount,
       (id) => this.systemAccountService.getSystemAccount(id),
       false,
+    );
+  }
+
+  @ResolveField(() => User, { nullable: true })
+  async createdBy(@Parent() key: SystemApiKey): Promise<User | null> {
+    return await resolveApiKeyRelation(key, key.createdBy, User, (id) =>
+      this.userService.getUser(id),
+    );
+  }
+
+  @ResolveField(() => User, { nullable: true })
+  async lastModifiedBy(@Parent() key: SystemApiKey): Promise<User | null> {
+    return await resolveApiKeyRelation(key, key.lastModifiedBy, User, (id) =>
+      this.userService.getUser(id),
+    );
+  }
+
+  @ResolveField(() => User, { nullable: true })
+  async revokedBy(@Parent() key: SystemApiKey): Promise<User | null> {
+    return await resolveApiKeyRelation(key, key.revokedBy, User, (id) =>
+      this.userService.getUser(id),
     );
   }
 }

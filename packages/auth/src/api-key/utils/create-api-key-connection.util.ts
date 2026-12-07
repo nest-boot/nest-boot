@@ -16,12 +16,26 @@ import { ApiKey } from "../entities/api-key.entity.js";
  * Keeps GraphQL node types separate while querying the shared persistence entity.
  * Scoped services always add an owner discriminator and authorization conditions.
  * @param view - GraphQL credential type for this connection.
+ * @param actorScope - Audit actor target used by this credential scope.
  * @returns Scoped connection and pagination arguments backed by the API-key table.
  * @internal
  */
 export function createApiKeyConnection<Key extends ApiKeyObject>(
   view: Type<Key>,
+  actorScope: "user" | "workspace_member" = "user",
 ) {
+  const createdByTarget =
+    actorScope === "workspace_member"
+      ? "createdByWorkspaceMember"
+      : "createdByUser";
+  const lastModifiedByTarget =
+    actorScope === "workspace_member"
+      ? "lastModifiedByWorkspaceMember"
+      : "lastModifiedByUser";
+  const revokedByTarget =
+    actorScope === "workspace_member"
+      ? "revokedByWorkspaceMember"
+      : "revokedByUser";
   const fields = new Map<string, ConnectionFieldOptions<ApiKey>>([
     [
       "name",
@@ -35,10 +49,47 @@ export function createApiKeyConnection<Key extends ApiKeyObject>(
     ],
     ["prefix", { field: "prefix", type: "string", filterable: true }],
     [
+      "created_by_id",
+      {
+        field: "created_by_id",
+        replacement: createdByTarget,
+        type: "string",
+        filterable: true,
+      },
+    ],
+    [
+      "last_modified_by_id",
+      {
+        field: "last_modified_by_id",
+        replacement: lastModifiedByTarget,
+        type: "string",
+        filterable: true,
+      },
+    ],
+    [
+      "revoked_by_id",
+      {
+        field: "revoked_by_id",
+        replacement: revokedByTarget,
+        type: "string",
+        filterable: true,
+      },
+    ],
+    [
       "revoked_at",
       {
         field: "revoked_at",
         replacement: "revokedAt",
+        type: "date",
+        filterable: true,
+        sortable: true,
+      },
+    ],
+    [
+      "last_modified_at",
+      {
+        field: "last_modified_at",
+        replacement: "lastModifiedAt",
         type: "date",
         filterable: true,
         sortable: true,

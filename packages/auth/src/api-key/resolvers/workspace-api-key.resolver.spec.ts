@@ -53,11 +53,11 @@ describe("WorkspaceApiKeyResolver", () => {
     },
   );
 
-  it("delegates API-key updates and deletion to the auth service", async () => {
+  it("delegates API-key updates and revocation to the auth service", async () => {
     const apiKey = { id: "api_key_1" } as WorkspaceApiKey;
     const { resolver, apiKeyService } = createResolver({
       updateWorkspaceApiKey: vi.fn(async () => apiKey),
-      deleteWorkspaceApiKey: vi.fn(async () => apiKey),
+      revokeWorkspaceApiKey: vi.fn(async () => apiKey),
     });
 
     await expect(
@@ -66,7 +66,7 @@ describe("WorkspaceApiKeyResolver", () => {
         permissions: ["workspace:update"],
       }),
     ).resolves.toBe(apiKey);
-    await expect(resolver.deleteWorkspaceApiKey("api_key_1")).resolves.toBe(
+    await expect(resolver.revokeWorkspaceApiKey("api_key_1")).resolves.toBe(
       apiKey,
     );
     expect(apiKeyService.updateWorkspaceApiKey).toHaveBeenCalledWith(
@@ -76,7 +76,7 @@ describe("WorkspaceApiKeyResolver", () => {
         permissions: ["workspace:update"],
       },
     );
-    expect(apiKeyService.deleteWorkspaceApiKey).toHaveBeenCalledWith(
+    expect(apiKeyService.revokeWorkspaceApiKey).toHaveBeenCalledWith(
       "api_key_1",
     );
   });
@@ -90,7 +90,7 @@ describe("WorkspaceApiKeyResolver", () => {
 function createResolver(overrides: Partial<WorkspaceApiKeyService> = {}) {
   const apiKeyService = {
     createWorkspaceApiKey: vi.fn(),
-    deleteWorkspaceApiKey: vi.fn(),
+    revokeWorkspaceApiKey: vi.fn(),
     updateWorkspaceApiKey: vi.fn(),
     ...overrides,
   } as unknown as Mocked<WorkspaceApiKeyService>;

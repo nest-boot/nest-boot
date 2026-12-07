@@ -149,7 +149,7 @@ Apply the example's `Initial → generated schema migrations` before deployment.
 ### Operation naming changes
 
 Use `currentSession`,
-`createWorkspaceApiKey`, `updateWorkspaceApiKey` and `deleteWorkspaceApiKey`.
+`createWorkspaceApiKey`, `updateWorkspaceApiKey` and `revokeWorkspaceApiKey` (single-key `delete*ApiKey` operations are removed).
 Their old names are removed without aliases. Workspace deletion is only
 `deleteWorkspace`; `removeWorkspace` is no longer exposed. Update GraphQL documents,
 response-field access and generated types together.

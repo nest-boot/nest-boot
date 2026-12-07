@@ -251,22 +251,41 @@ describe("ApiKeyFormPage field authorization", () => {
     expect(onRevoke).not.toHaveBeenCalled();
   });
 
-  it("keeps deletion available for a revoked key without an editable field", async () => {
-    const onDelete = vi.fn();
+  it("renders a revoked key in a strictly read-only terminal state without Save, Revoke, or Delete actions", () => {
+    const onSave = vi.fn();
+    const onRevoke = vi.fn();
+    const read = SystemApiKeyPermission.USER__READ;
     render(
       <ApiKeyFormPage
         {...props}
         apiKey={{ ...apiKey, revokedAt: "2026-02-01T00:00:00.000Z" }}
-        {...access(["revokedAt"])}
-        onSave={vi.fn()}
-        onRevoke={vi.fn()}
-        onDelete={onDelete}
+        {...access(["name", "permissions", "revokedAt"])}
+        permissionOptions={[
+          {
+            value: read,
+            name: read,
+            description: "",
+          },
+        ]}
+        onSave={onSave}
+        onRevoke={onRevoke}
       />,
       { wrapper },
     );
+    expect(
+      screen.getByLabelText<HTMLInputElement>(apiKeyMessages.form.name.label)
+        .disabled,
+    ).toBe(true);
+    expect(
+      screen
+        .getByRole("checkbox", { name: read })
+        .getAttribute("aria-disabled"),
+    ).toBe("true");
     expect(screen.queryByRole("button", { name: /Save$/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Revoke$/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /Delete$/ }));
-    await waitFor(() => expect(onDelete).toHaveBeenCalledOnce());
+    expect(screen.queryByRole("button", { name: /Delete$/ })).toBeNull();
+    fireEvent.submit(document.querySelector("form")!);
+    expect(onSave).not.toHaveBeenCalled();
+    expect(onRevoke).not.toHaveBeenCalled();
   });
 });

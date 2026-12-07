@@ -16,7 +16,6 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 
-import { ApiKey } from "../../api-key/entities/api-key.entity.js";
 import { SystemAccount } from "../../api-key/entities/system-account.entity.js";
 import { resolveApiKeyPermissionCatalog } from "../../api-key/utils/resolve-api-key-permission-catalog.util.js";
 import { MODULE_OPTIONS_TOKEN } from "../../auth.constants.js";
@@ -183,7 +182,7 @@ export class SystemAccountService {
   }
 
   /**
-   * Deletes an account and revokes its retained audit keys atomically.
+   * Deletes an account and cascades deletion to its owned API keys.
    * @param id - Identifier of the target record.
    * @returns Metadata of the deleted system identity.
    */
@@ -201,14 +200,6 @@ export class SystemAccountService {
             throw new NotFoundException("System account not found");
           }
           authorize("write", account);
-          // System-key persistence is only registered when its feature is enabled.
-          if (resolveAuthFeatures(this.options).systemApiKey) {
-            await tx.nativeUpdate(
-              ApiKey,
-              { ownerType: "system_account", owner: account, revokedAt: null },
-              { revokedAt: new Date() },
-            );
-          }
           await tx.nativeDelete(SystemAccount, { id });
           return account;
         },

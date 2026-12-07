@@ -655,7 +655,7 @@ Auth stages `app.auth.user.id`, `app.auth.workspace_member.id`, `app.auth.worksp
 
 System API keys use the same `authenticated` role and can establish an authenticated workspace scope from effective account/key workspace grants without a user or member identity. Selection alone never establishes that scope. Anonymous requests, non-members and workspace keys selecting another workspace can still read explicitly public rows through a separate SELECT policy using `app.selected.workspace.id` and the public-row condition. The request database context is prepared before business transactions, without switching it per resource operation.
 
-All credential scopes share `api_key`. RLS checks the stored owner discriminator and ID: user keys match `app.auth.user.id`, member keys resolve their workspace to match `app.auth.workspace.id`, and system keys remain inaccessible through request-role SQL. Deleting an owner retains the key for audit; authentication freshly reloads the owner and rejects missing identities. Default privileges authorize table operations, while services hide credential hashes, prevent ownership changes and enforce application authorization.
+All credential scopes share `api_key`. RLS checks the stored owner discriminator and ID: user keys match `app.auth.user.id`, member keys resolve their workspace to match `app.auth.workspace.id`, and system keys remain inaccessible through request-role SQL. Deleting an owner cascades deletion to its owned keys through stored generated foreign keys; authentication freshly reloads the owner and rejects missing, disabled, or banned identities. Default privileges authorize table operations, while services hide credential hashes, prevent ownership changes and enforce application authorization.
 
 These are plain factories, not filters or decorators. Neither runtime nor CLI
 needs a custom discovery hook. Generate and apply migrations after changing
@@ -685,7 +685,7 @@ Failed writes leave request authorization unchanged. Updates to other users or
 members do not replace the caller's identity.
 
 The same commit boundary applies when editing the authenticating API key:
-permission changes refresh its abilities; disabling or deleting
+permission changes refresh its abilities; revoking
 it clears the entire request identity, without falling back to unrestricted user
 permissions. Successful `signOut()` also clears authentication immediately, while
 `updateCurrentUser()` reloads the persisted profile before subsequent operations.

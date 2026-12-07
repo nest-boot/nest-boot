@@ -23,12 +23,49 @@ export class WorkspaceApiKeyRelationResolver {
   constructor(
     private readonly workspaceMemberService: WorkspaceMemberService,
   ) {}
+
   @ResolveField(() => WorkspaceMember, { nullable: true })
   async member(
     @Parent() key: WorkspaceApiKey,
   ): Promise<WorkspaceMember | null> {
     return await resolveApiKeyRelation(key, key.member, WorkspaceMember, (id) =>
       this.workspaceMemberService.getWorkspaceMember(id),
+    );
+  }
+
+  @ResolveField(() => WorkspaceMember, { nullable: true })
+  async createdBy(
+    @Parent() key: WorkspaceApiKey,
+  ): Promise<WorkspaceMember | null> {
+    return await resolveApiKeyRelation(
+      key,
+      key.createdBy,
+      WorkspaceMember,
+      (id) => this.workspaceMemberService.getWorkspaceMember(id),
+    );
+  }
+
+  @ResolveField(() => WorkspaceMember, { nullable: true })
+  async lastModifiedBy(
+    @Parent() key: WorkspaceApiKey,
+  ): Promise<WorkspaceMember | null> {
+    return await resolveApiKeyRelation(
+      key,
+      key.lastModifiedBy,
+      WorkspaceMember,
+      (id) => this.workspaceMemberService.getWorkspaceMember(id),
+    );
+  }
+
+  @ResolveField(() => WorkspaceMember, { nullable: true })
+  async revokedBy(
+    @Parent() key: WorkspaceApiKey,
+  ): Promise<WorkspaceMember | null> {
+    return await resolveApiKeyRelation(
+      key,
+      key.revokedBy,
+      WorkspaceMember,
+      (id) => this.workspaceMemberService.getWorkspaceMember(id),
     );
   }
 }

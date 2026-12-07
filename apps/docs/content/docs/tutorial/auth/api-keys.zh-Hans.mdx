@@ -12,7 +12,7 @@ description: "使用带权限范围的 API Key 认证个人和工作区自动化
 
 个人 Key 管理使用 `user-api-key:read` 和 `user-api-key:write`；
 成员 Key 管理使用 `workspace-api-key:read` 和 `workspace-api-key:write`。
-`read` 允许查询，`write` 允许创建、更新、永久撤销和删除，二者不互相隐含。
+`read` 允许查询，`write` 允许创建、更新和永久撤销，二者不互相隐含。
 资源归属与可授予权限上限检查仍然生效。
 示例的两个用户角色均包含个人 Key 管理权限。API Key 请求只会获得权限取交集后明确
 授予的操作，不再无条件继承 `manage` 规则。
@@ -52,19 +52,19 @@ GraphQL 接口接收 `input.memberId`。用户只能为自己的 USER 成员或�
 创建和更新不能超出目标成员的有效权限或签发者授权范围。非空 Key 权限在运行时与
 所属成员当前权限取交集；`permissions: []` 则不额外限制，继承成员的完整当前权限。
 角色及权限后续变化同样会影响 Key。
-具备 `workspace-api-key:read` 或 `workspace-api-key:write` 时，可分别查看或删除同工作区
+具备 `workspace-api-key:read` 或 `workspace-api-key:write` 时，可分别查看、更新或撤销同工作区
 其他成员的 Key，仍受对象权限和当前凭证权限上限约束。明文只在创建时返回。
 
-`ApiKey.owner` 持久化多态归属，`WorkspaceApiKey.member` 视图提供成员引用；`memberId` 与派生的 `workspaceId` 仅用于 Service 内部授权，不作为 GraphQL 密钥字段输出。删除 member 后保留 Key 记录用于审计；删除或停用 member 后 Key 均无法认证。
+`ApiKey.owner` 持久化多态归属，`WorkspaceApiKey.member` 视图提供成员引用；`memberId` 与派生的 `workspaceId` 仅用于 Service 内部授权，不作为 GraphQL 密钥字段输出。移除 member 或删除所属工作区会通过外键级联删除其 API Key；停用 member 后其 Key 无法认证。
 角色和直接权限变更会在 Key 的下一次请求中生效。
 
-beta 示例保留 init，其余迁移按最终模型重新生成为 `Migration20261111092714`，
+beta 示例保留 init，其余迁移按最终模型重新生成为 `Migration20261124033228`，
 直接创建成员 Key 与服务账号约束，不再保留旧表转换迁移。业务项目的已有数据需单独迁移。
 
 ## 服务 API
 
-- `getUserApiKey`、`createUserApiKey`、`updateUserApiKey`、`revokeUserApiKey` 与 `deleteUserApiKey`；
-- `getWorkspaceApiKey`、`createWorkspaceApiKey`、`updateWorkspaceApiKey`、`revokeWorkspaceApiKey` 与 `deleteWorkspaceApiKey`；
+- `getUserApiKey`、`createUserApiKey`、`updateUserApiKey` 与 `revokeUserApiKey`；
+- `getWorkspaceApiKey`、`createWorkspaceApiKey`、`updateWorkspaceApiKey` 与 `revokeWorkspaceApiKey`；
 - `UserApiKeyService.getUserApiKeyConnection(user, args)` 与 `WorkspaceApiKeyService.getWorkspaceApiKeyConnection(workspace, args)` 返回连接分页；
   认证和使用时间更新由内部基础设施负责；业务代码使用两个管理 Service。
 
@@ -98,13 +98,13 @@ query Keys($userKeyId: ID!, $memberKeyId: ID!) {
 }
 ```
 
-创建和父字段查询仍显式传入所属用户或工作区；更新与删除只传资源 ID：
+创建和父字段查询仍显式传入所属用户或工作区；更新与撤销只传资源 ID：
 `updateUserApiKey(id, input)`、`updateWorkspaceApiKey(id, input)`、
-`deleteUserApiKey(id)`、`deleteWorkspaceApiKey(id)`。
+`revokeUserApiKey(id)`、`revokeWorkspaceApiKey(id)`（单条 `delete*ApiKey` 已移除；密钥仅在所属 `User`、`WorkspaceMember`、`Workspace` 或 `SystemAccount` 删除时由外键级联物理清理）。
 Service 从持久化记录解析归属，并从请求上下文检查当前用户、工作区、操作权限及授权上限，
 同时保留请求的原生 RLS。即使数据库返回了其他用户或工作区的记录，Service 仍会拒绝；
 被 RLS 隐藏的记录按不存在处理。工作区 mutation 统一命名为
-`createWorkspaceApiKey`、`updateWorkspaceApiKey`、`deleteWorkspaceApiKey`，
+`createWorkspaceApiKey`、`updateWorkspaceApiKey`、`revokeWorkspaceApiKey`，
 与 `*UserApiKey` 对称。旧的无作用域名称已移除。输入继续使用 `CreateUserApiKeyInput`、`UpdateUserApiKeyInput` 及对应的 `Workspace`、`System` 类型；每个作用域分别使用 `UserApiKey`、`WorkspaceApiKey`、`SystemApiKey` 类型及对应的连接、过滤、排序、创建结果和权限枚举，例如 `WorkspaceApiKeyConnection`、`WorkspaceApiKeyFilter`、`WorkspaceApiKeyOrder`、`CreateWorkspaceApiKeyResult`。
 
 示例数据库需执行 `Initial → generated schema migrations`。
@@ -196,17 +196,17 @@ Service 仍会校验每次写入，这份列表不能替代授权检查。
 
 白名单限制显式选择的权限，不会自动授予权限。请求权限仍必须符合 Key 所有者类型，并且不能
 超过签发者的有效权限。如果当前请求本身使用 API Key 认证，新建或更新的 Key 也不能
-获得当前 Key 没有的权限。读取、更新和删除现有 Key 时，其**已存储权限**也必须在
+获得当前 Key 没有的权限。读取、更新和撤销现有 Key 时，其**已存储权限**也必须在
 当前 Key 的权限范围内，不能通过将权限改成空数组绕过检查。列表在数据库查询阶段
-应用相同限制，分页总数也只计算范围内的 Key。受限凭证不能创建、读取、修改或删除
+应用相同限制，分页总数也只计算范围内的 Key。受限凭证不能创建、读取、修改或撤销
 继承完整 owner 权限的 Key，列表也会排除这些 Key。浏览器 Session 在常规 Ability 检查
 通过后，仍可管理所属范围内的全部 Key。
 更新时省略 `permissions` 会保留原值，传入 `null` 则会清空。
 
 使用 `revokeUserApiKey(id)`、`revokeWorkspaceApiKey(id)` 或 `revokeSystemApiKey(id)`
-永久撤销密钥。撤销只设置一次 `revokedAt`，保留原权限；重复调用不会覆盖首次撤销时间。
-密钥没有 `enabled` 字段，也不能重新启用。归属、写入能力、字段授权和凭证权限上限检查
-仍然生效。即使存储权限已下线或不再符合配置白名单，仍可撤销；显式替换权限时仍需校验新授权。
+永久撤销密钥。撤销只设置一次 `revokedAt`、`revokedBy`、`lastModifiedAt` 与 `lastModifiedBy`，并保留原权限；重复调用不会覆盖首次撤销时间与撤销人。
+一旦已撤销（`revokedAt !== null`），密钥即进入彻底只读终态，后续任何 `update*ApiKey` 调用都会返回 `API key is revoked`。密钥没有 `enabled` 字段、不能重新启用，也不提供单条删除 mutation。归属、写入能力、字段授权和凭证权限上限检查
+仍然生效。即使存储权限已下线或不再符合配置白名单，仍可撤销；对活跃密钥显式替换权限时仍需校验新授权。
 
 ## 传输方式
 
@@ -241,7 +241,7 @@ Service 在普通读取中排除密钥哈希，限制更新字段，不允许修
 
 ## 持久化
 
-三种 ApiKey 共用 `api_key`，通过 `owner_type`、`owner_id` 多态关联 owner；数据库约束阻止跨类型重复的凭证。
+三种 ApiKey 共用 `api_key`，通过 `owner_type`、`owner_id` 多态关联 owner，并为已启用的 owner 目标建立存储生成列级联外键；数据库约束阻止跨类型重复的凭证。
 
 ## 独立系统账户
 
@@ -261,7 +261,7 @@ mutation {
 
 将返回的 ID 作为 `input.systemAccountId` 传给 `createSystemApiKey(input)`。省略 ID 时，会在同一个事务内按密钥名称和有效权限创建系统账户及密钥，并额外检查账户创建权限；选择已有账户不会创建或修改该账户。创建结果为 `{ entity, apiKey }`。明文只在创建时返回一次，通过 `Authorization: Bearer <key>` 使用；后续查询不公开哈希或明文。程序调用使用 `SystemAccountService` 和 `SystemApiKeyService`；`SystemAccount.apiKeys` 提供游标分页。
 
-`apiKey.system` 支持 `defaultPrefix`、`defaultPermissions`、`allowedPermissions`，默认前缀为 `sys_`。有效权限取“账户当前权限 ∩ 密钥显式授权 ∩ 配置上限”，空权限列表不授予任何访问能力。禁用账户会使全部所属密钥失效；撤销、过期或删除密钥只影响该密钥。删除系统账户会在同一事务内撤销所属密钥，并保留密钥审计记录。认证不会伪造 User 或 WorkspaceMember 身份。
+`apiKey.system` 支持 `defaultPrefix`、`defaultPermissions`、`allowedPermissions`，默认前缀为 `sys_`。有效权限取“账户当前权限 ∩ 密钥显式授权 ∩ 配置上限”，空权限列表不授予任何访问能力。禁用账户会使全部所属密钥失效；撤销或过期只影响该密钥。删除系统账户会通过外键级联删除其所属密钥。认证不会伪造 User 或 WorkspaceMember 身份。
 
 内置平台权限为 `user:read`、`user:update`、`user:delete`、`workspace:read-any`、`workspace:update-any`、`workspace:delete-any`。用户操作仍经过 User Service 授权；平台工作区入口单独提供 `workspaces`、`platformWorkspace(id)`、`updatePlatformWorkspace(id, input)`、`deletePlatformWorkspace(id)`。关闭 workspace 后对应权限不生效，也不会自动开放业务表。
 
@@ -269,7 +269,7 @@ mutation {
 
 所有已认证凭证都使用 `authenticated` 数据库角色。Auth 设置 `app.auth.user.id`、`app.auth.workspace_member.id`、`app.auth.workspace.id` 和 `app.selected.workspace.id`，不传系统账户 ID，也不创建单独角色。系统凭证的有效工作区权限可以为所选目标建立认证作用域；空权限、仅用户权限或被配置上限排除的权限不能建立该作用域。私有策略使用认证作用域，公开读取策略可使用所选目标与公开行条件。显式空 Header 清除选择，未知 ID 不回退 Cookie，无效 ID 返回 400；关闭 workspace 功能时忽略两种选择器。
 
-多态 owner 不建立普通外键，也不使用自定义 owner 触发器。删除 User、WorkspaceMember、SystemAccount 或工作空间时，API Key 记录及原始归属 ID 保留用于审计。认证每次重新查询具体 owner；归属身份不存在、停用或被封禁时拒绝使用，失败认证不删除记录，也不更新使用时间。不提供访问时清理或定时清理。系统密钥审计查询仍返回元数据，已删除的关联账户返回 null。示例基线针对全新数据库生成。
+已启用的多态 owner 目标使用隐藏的 PostgreSQL `GENERATED ALWAYS AS (...) STORED` 存储生成列建立原生 `ON DELETE CASCADE` 外键，不使用自定义触发器。删除 User、WorkspaceMember、SystemAccount 或工作区时，所属 `api_key` 记录会由数据库外键级联删除；审计操作人采用按特性裁剪的 Exclusive Arc 可空外键列（`created_by_*`、`last_modified_by_*`、`revoked_by_*`，`ON DELETE SET NULL` + 数据库 `CHECK` 约束），在 GraphQL 中暴露经权限校验的 `createdBy`、`lastModifiedBy`、`revokedBy`（`UserApiKey` / `SystemApiKey` 为 `User`，`WorkspaceApiKey` 为 `WorkspaceMember`，不再裸露 `createdById` 标量）与 `lastModifiedAt`（`lastUsedAt` 使用追踪不会修改该时间），并支持连接过滤与排序别名（`created_by_id`、`last_modified_by_id`、`revoked_by_id`、`last_modified_at`）。认证每次重新查询具体 owner，归属身份停用、被封禁或不存在时拒绝使用且不更新使用时间。示例基线针对全新数据库生成。
 
 请求数据库角色无法直接访问系统账户和系统密钥，只能通过管理员会话调用管理服务。框架通过独立的内部写入记录已验证密钥的使用时间，目标固定为捕获的密钥 ID。
 

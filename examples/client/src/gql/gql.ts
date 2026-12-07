@@ -34,7 +34,6 @@ type Documents = {
   "\n  query getWorkspacesFromWorkspaceSwitcher(\n    $first: Int\n    $after: String\n    $before: String\n    $query: String\n    $orderBy: WorkspaceOrder\n  ) {\n    currentUser {\n      workspaces(\n        first: $first\n        after: $after\n        before: $before\n        query: $query\n        orderBy: $orderBy\n      ) {\n        edges {\n          node {\n            id\n            slug\n            name\n          }\n        }\n        pageInfo {\n          hasNextPage\n          hasPreviousPage\n          startCursor\n          endCursor\n        }\n      }\n    }\n  }\n": typeof types.GetWorkspacesFromWorkspaceSwitcherDocument;
   "\n  query getCurrentUserFromAuthenticatedRoute {\n    currentUser {\n      id\n      name\n      email\n      updatedAt\n      permissions\n    }\n    currentSession {\n      impersonatedById\n    }\n    currentAbilityRules {\n      actions\n      subjects\n      fields\n      conditions\n      inverted\n      reason\n    }\n  }\n": typeof types.GetCurrentUserFromAuthenticatedRouteDocument;
   "\n  mutation stopImpersonatingFromAuthenticatedRoute {\n    stopImpersonating {\n      id\n    }\n  }\n": typeof types.StopImpersonatingFromAuthenticatedRouteDocument;
-  "\n  mutation deleteUserApiKey($id: ID!) {\n    deleteUserApiKey(id: $id) {\n      id\n      name\n      start\n      prefix\n      revokedAt\n      permissions\n      createdAt\n      lastUsedAt\n      expiresAt\n    }\n  }\n": typeof types.DeleteUserApiKeyDocument;
   "\n  query getUserApiKeyDetails($id: ID!) {\n    userApiKeyPermissions {\n      permission\n      grantable\n      default\n    }\n    currentUser {\n      apiKey(id: $id) {\n        id\n        name\n        start\n        prefix\n        revokedAt\n        permissions\n        createdAt\n        updatedAt\n        lastUsedAt\n        expiresAt\n      }\n    }\n  }\n": typeof types.GetUserApiKeyDetailsDocument;
   "\n  query getUserApiKeyNeighbors(\n    $cursor: String!\n    $filter: UserApiKeyFilter\n    $orderBy: UserApiKeyOrder\n    $query: String\n  ) {\n    currentUser {\n      id\n      previous: apiKeys(\n        last: 1\n        before: $cursor\n        filter: $filter\n        orderBy: $orderBy\n        query: $query\n      ) {\n        edges {\n          cursor\n          node {\n            id\n          }\n        }\n      }\n      next: apiKeys(\n        first: 1\n        after: $cursor\n        filter: $filter\n        orderBy: $orderBy\n        query: $query\n      ) {\n        edges {\n          cursor\n          node {\n            id\n          }\n        }\n      }\n    }\n  }\n": typeof types.GetUserApiKeyNeighborsDocument;
   "\n  mutation createUserApiKey($input: CreateUserApiKeyInput!) {\n    createUserApiKey(input: $input) {\n      apiKey\n      entity {\n        id\n        name\n        start\n        prefix\n        revokedAt\n        permissions\n        createdAt\n        lastUsedAt\n        expiresAt\n      }\n    }\n  }\n": typeof types.CreateUserApiKeyDocument;
@@ -63,7 +62,6 @@ type Documents = {
   "\n  query WorkspaceAgentConversations($after: String) {\n    agentConversations(first: 20, after: $after) {\n      edges {\n        node {\n          id\n          title\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": typeof types.WorkspaceAgentConversationsDocument;
   "\n  mutation CreateAgentConversation {\n    createAgentConversation {\n      id\n    }\n  }\n": typeof types.CreateAgentConversationDocument;
   "\n  query AgentConversationHistory($id: ID!, $before: String) {\n    agentConversation(id: $id) {\n      id\n      messages(last: 40, before: $before) {\n        edges {\n          node {\n            id\n            role\n            parts\n          }\n        }\n        pageInfo {\n          startCursor\n          hasPreviousPage\n        }\n      }\n    }\n  }\n": typeof types.AgentConversationHistoryDocument;
-  "\n  mutation deleteWorkspaceApiKey($id: ID!) {\n    deleteWorkspaceApiKey(id: $id) {\n      id\n      name\n      start\n      prefix\n      revokedAt\n      permissions\n      createdAt\n      lastUsedAt\n      expiresAt\n    }\n  }\n": typeof types.DeleteWorkspaceApiKeyDocument;
   "\n  query getWorkspaceApiKeyDetails($id: ID!) {\n    workspaceApiKeyPermissions {\n      permission\n      grantable\n      default\n    }\n    selectedWorkspace {\n      apiKey(id: $id) {\n        member {\n          __typename\n\n          id\n          name\n        }\n        id\n        name\n        start\n        prefix\n        revokedAt\n        permissions\n        createdAt\n        updatedAt\n        lastUsedAt\n        expiresAt\n      }\n    }\n  }\n": typeof types.GetWorkspaceApiKeyDetailsDocument;
   "\n  query getWorkspaceApiKeyNeighbors(\n    $cursor: String!\n    $filter: WorkspaceApiKeyFilter\n    $orderBy: WorkspaceApiKeyOrder\n    $query: String\n  ) {\n    selectedWorkspace {\n      id\n    }\n    previous: workspaceApiKeys(\n      last: 1\n      before: $cursor\n      filter: $filter\n      orderBy: $orderBy\n      query: $query\n    ) {\n      edges {\n        cursor\n        node {\n          id\n        }\n      }\n    }\n    next: workspaceApiKeys(\n      first: 1\n      after: $cursor\n      filter: $filter\n      orderBy: $orderBy\n      query: $query\n    ) {\n      edges {\n        cursor\n        node {\n          id\n        }\n      }\n    }\n  }\n": typeof types.GetWorkspaceApiKeyNeighborsDocument;
   "\n  mutation createWorkspaceApiKey($input: CreateWorkspaceApiKeyInput!) {\n    createWorkspaceApiKey(input: $input) {\n      apiKey\n      entity {\n        id\n        name\n        start\n        prefix\n        revokedAt\n        permissions\n        createdAt\n        lastUsedAt\n        expiresAt\n      }\n    }\n  }\n": typeof types.CreateWorkspaceApiKeyDocument;
@@ -153,7 +151,6 @@ type Documents = {
   "\n  mutation createSystemApiKey($input: CreateSystemApiKeyInput!) {\n    createSystemApiKey(input: $input) {\n      apiKey\n      entity {\n        id\n      }\n    }\n  }\n": typeof types.CreateSystemApiKeyDocument;
   "\n  query systemApiKey($id: ID!) {\n    systemApiKey(id: $id) {\n      id\n      name\n      systemAccount {\n        __typename\n\n        id\n        name\n      }\n      revokedAt\n      permissions\n      prefix\n      start\n      createdAt\n      updatedAt\n      lastUsedAt\n      expiresAt\n    }\n  }\n": typeof types.SystemApiKeyDocument;
   "\n  mutation updateSystemApiKey($id: ID!, $input: UpdateSystemApiKeyInput!) {\n    updateSystemApiKey(id: $id, input: $input) {\n      id\n    }\n  }\n": typeof types.UpdateSystemApiKeyDocument;
-  "\n  mutation deleteSystemApiKey($id: ID!) {\n    deleteSystemApiKey(id: $id) {\n      id\n    }\n  }\n": typeof types.DeleteSystemApiKeyDocument;
   "\n  query systemKeyPermissionChoices($systemAccountId: ID, $apiKeyId: ID) {\n    systemApiKeyPermissions(\n      systemAccountId: $systemAccountId\n      apiKeyId: $apiKeyId\n    ) {\n      permission\n      grantable\n      default\n    }\n  }\n": typeof types.SystemKeyPermissionChoicesDocument;
   "\n  query systemKeyAccountChoices($after: String) {\n    systemAccounts(first: 100, after: $after, filter: { enabled: true }) {\n      edges {\n        node {\n          id\n          name\n          apiKeyPermissions {\n            permission\n            grantable\n            default\n          }\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": typeof types.SystemKeyAccountChoicesDocument;
   "\n  mutation revokeSystemApiKey($id: ID!) {\n    revokeSystemApiKey(id: $id) {\n      id\n      revokedAt\n    }\n  }\n": typeof types.RevokeSystemApiKeyDocument;
@@ -201,8 +198,6 @@ const documents: Documents = {
     types.GetCurrentUserFromAuthenticatedRouteDocument,
   "\n  mutation stopImpersonatingFromAuthenticatedRoute {\n    stopImpersonating {\n      id\n    }\n  }\n":
     types.StopImpersonatingFromAuthenticatedRouteDocument,
-  "\n  mutation deleteUserApiKey($id: ID!) {\n    deleteUserApiKey(id: $id) {\n      id\n      name\n      start\n      prefix\n      revokedAt\n      permissions\n      createdAt\n      lastUsedAt\n      expiresAt\n    }\n  }\n":
-    types.DeleteUserApiKeyDocument,
   "\n  query getUserApiKeyDetails($id: ID!) {\n    userApiKeyPermissions {\n      permission\n      grantable\n      default\n    }\n    currentUser {\n      apiKey(id: $id) {\n        id\n        name\n        start\n        prefix\n        revokedAt\n        permissions\n        createdAt\n        updatedAt\n        lastUsedAt\n        expiresAt\n      }\n    }\n  }\n":
     types.GetUserApiKeyDetailsDocument,
   "\n  query getUserApiKeyNeighbors(\n    $cursor: String!\n    $filter: UserApiKeyFilter\n    $orderBy: UserApiKeyOrder\n    $query: String\n  ) {\n    currentUser {\n      id\n      previous: apiKeys(\n        last: 1\n        before: $cursor\n        filter: $filter\n        orderBy: $orderBy\n        query: $query\n      ) {\n        edges {\n          cursor\n          node {\n            id\n          }\n        }\n      }\n      next: apiKeys(\n        first: 1\n        after: $cursor\n        filter: $filter\n        orderBy: $orderBy\n        query: $query\n      ) {\n        edges {\n          cursor\n          node {\n            id\n          }\n        }\n      }\n    }\n  }\n":
@@ -259,8 +254,6 @@ const documents: Documents = {
     types.CreateAgentConversationDocument,
   "\n  query AgentConversationHistory($id: ID!, $before: String) {\n    agentConversation(id: $id) {\n      id\n      messages(last: 40, before: $before) {\n        edges {\n          node {\n            id\n            role\n            parts\n          }\n        }\n        pageInfo {\n          startCursor\n          hasPreviousPage\n        }\n      }\n    }\n  }\n":
     types.AgentConversationHistoryDocument,
-  "\n  mutation deleteWorkspaceApiKey($id: ID!) {\n    deleteWorkspaceApiKey(id: $id) {\n      id\n      name\n      start\n      prefix\n      revokedAt\n      permissions\n      createdAt\n      lastUsedAt\n      expiresAt\n    }\n  }\n":
-    types.DeleteWorkspaceApiKeyDocument,
   "\n  query getWorkspaceApiKeyDetails($id: ID!) {\n    workspaceApiKeyPermissions {\n      permission\n      grantable\n      default\n    }\n    selectedWorkspace {\n      apiKey(id: $id) {\n        member {\n          __typename\n\n          id\n          name\n        }\n        id\n        name\n        start\n        prefix\n        revokedAt\n        permissions\n        createdAt\n        updatedAt\n        lastUsedAt\n        expiresAt\n      }\n    }\n  }\n":
     types.GetWorkspaceApiKeyDetailsDocument,
   "\n  query getWorkspaceApiKeyNeighbors(\n    $cursor: String!\n    $filter: WorkspaceApiKeyFilter\n    $orderBy: WorkspaceApiKeyOrder\n    $query: String\n  ) {\n    selectedWorkspace {\n      id\n    }\n    previous: workspaceApiKeys(\n      last: 1\n      before: $cursor\n      filter: $filter\n      orderBy: $orderBy\n      query: $query\n    ) {\n      edges {\n        cursor\n        node {\n          id\n        }\n      }\n    }\n    next: workspaceApiKeys(\n      first: 1\n      after: $cursor\n      filter: $filter\n      orderBy: $orderBy\n      query: $query\n    ) {\n      edges {\n        cursor\n        node {\n          id\n        }\n      }\n    }\n  }\n":
@@ -439,8 +432,6 @@ const documents: Documents = {
     types.SystemApiKeyDocument,
   "\n  mutation updateSystemApiKey($id: ID!, $input: UpdateSystemApiKeyInput!) {\n    updateSystemApiKey(id: $id, input: $input) {\n      id\n    }\n  }\n":
     types.UpdateSystemApiKeyDocument,
-  "\n  mutation deleteSystemApiKey($id: ID!) {\n    deleteSystemApiKey(id: $id) {\n      id\n    }\n  }\n":
-    types.DeleteSystemApiKeyDocument,
   "\n  query systemKeyPermissionChoices($systemAccountId: ID, $apiKeyId: ID) {\n    systemApiKeyPermissions(\n      systemAccountId: $systemAccountId\n      apiKeyId: $apiKeyId\n    ) {\n      permission\n      grantable\n      default\n    }\n  }\n":
     types.SystemKeyPermissionChoicesDocument,
   "\n  query systemKeyAccountChoices($after: String) {\n    systemAccounts(first: 100, after: $after, filter: { enabled: true }) {\n      edges {\n        node {\n          id\n          name\n          apiKeyPermissions {\n            permission\n            grantable\n            default\n          }\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n":
@@ -587,12 +578,6 @@ export function graphql(
 export function graphql(
   source: "\n  mutation stopImpersonatingFromAuthenticatedRoute {\n    stopImpersonating {\n      id\n    }\n  }\n",
 ): (typeof documents)["\n  mutation stopImpersonatingFromAuthenticatedRoute {\n    stopImpersonating {\n      id\n    }\n  }\n"];
-/**
- * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
- */
-export function graphql(
-  source: "\n  mutation deleteUserApiKey($id: ID!) {\n    deleteUserApiKey(id: $id) {\n      id\n      name\n      start\n      prefix\n      revokedAt\n      permissions\n      createdAt\n      lastUsedAt\n      expiresAt\n    }\n  }\n",
-): (typeof documents)["\n  mutation deleteUserApiKey($id: ID!) {\n    deleteUserApiKey(id: $id) {\n      id\n      name\n      start\n      prefix\n      revokedAt\n      permissions\n      createdAt\n      lastUsedAt\n      expiresAt\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
@@ -761,12 +746,6 @@ export function graphql(
 export function graphql(
   source: "\n  query AgentConversationHistory($id: ID!, $before: String) {\n    agentConversation(id: $id) {\n      id\n      messages(last: 40, before: $before) {\n        edges {\n          node {\n            id\n            role\n            parts\n          }\n        }\n        pageInfo {\n          startCursor\n          hasPreviousPage\n        }\n      }\n    }\n  }\n",
 ): (typeof documents)["\n  query AgentConversationHistory($id: ID!, $before: String) {\n    agentConversation(id: $id) {\n      id\n      messages(last: 40, before: $before) {\n        edges {\n          node {\n            id\n            role\n            parts\n          }\n        }\n        pageInfo {\n          startCursor\n          hasPreviousPage\n        }\n      }\n    }\n  }\n"];
-/**
- * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
- */
-export function graphql(
-  source: "\n  mutation deleteWorkspaceApiKey($id: ID!) {\n    deleteWorkspaceApiKey(id: $id) {\n      id\n      name\n      start\n      prefix\n      revokedAt\n      permissions\n      createdAt\n      lastUsedAt\n      expiresAt\n    }\n  }\n",
-): (typeof documents)["\n  mutation deleteWorkspaceApiKey($id: ID!) {\n    deleteWorkspaceApiKey(id: $id) {\n      id\n      name\n      start\n      prefix\n      revokedAt\n      permissions\n      createdAt\n      lastUsedAt\n      expiresAt\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
@@ -1301,12 +1280,6 @@ export function graphql(
 export function graphql(
   source: "\n  mutation updateSystemApiKey($id: ID!, $input: UpdateSystemApiKeyInput!) {\n    updateSystemApiKey(id: $id, input: $input) {\n      id\n    }\n  }\n",
 ): (typeof documents)["\n  mutation updateSystemApiKey($id: ID!, $input: UpdateSystemApiKeyInput!) {\n    updateSystemApiKey(id: $id, input: $input) {\n      id\n    }\n  }\n"];
-/**
- * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
- */
-export function graphql(
-  source: "\n  mutation deleteSystemApiKey($id: ID!) {\n    deleteSystemApiKey(id: $id) {\n      id\n    }\n  }\n",
-): (typeof documents)["\n  mutation deleteSystemApiKey($id: ID!) {\n    deleteSystemApiKey(id: $id) {\n      id\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

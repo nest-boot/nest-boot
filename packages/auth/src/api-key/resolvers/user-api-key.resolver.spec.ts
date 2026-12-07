@@ -66,11 +66,11 @@ describe("UserApiKeyResolver", () => {
     });
   });
 
-  it("delegates API-key updates and deletion to the auth service", async () => {
+  it("delegates API-key updates and revocation to the auth service", async () => {
     const apiKey = { id: "api_key_1" } as UserApiKey;
     const { resolver, apiKeyService } = createResolver({
       updateUserApiKey: vi.fn(async () => apiKey),
-      deleteUserApiKey: vi.fn(async () => apiKey),
+      revokeUserApiKey: vi.fn(async () => apiKey),
     });
 
     await expect(
@@ -79,12 +79,12 @@ describe("UserApiKeyResolver", () => {
         permissions: ["user:update"],
       }),
     ).resolves.toBe(apiKey);
-    await expect(resolver.deleteUserApiKey("api_key_1")).resolves.toBe(apiKey);
+    await expect(resolver.revokeUserApiKey("api_key_1")).resolves.toBe(apiKey);
     expect(apiKeyService.updateUserApiKey).toHaveBeenCalledWith("api_key_1", {
       name: "New",
       permissions: ["user:update"],
     });
-    expect(apiKeyService.deleteUserApiKey).toHaveBeenCalledWith("api_key_1");
+    expect(apiKeyService.revokeUserApiKey).toHaveBeenCalledWith("api_key_1");
   });
 });
 
@@ -96,7 +96,7 @@ describe("UserApiKeyResolver", () => {
 function createResolver(overrides: Partial<UserApiKeyService> = {}) {
   const apiKeyService = {
     createUserApiKey: vi.fn(),
-    deleteUserApiKey: vi.fn(),
+    revokeUserApiKey: vi.fn(),
     updateUserApiKey: vi.fn(),
     ...overrides,
   } as unknown as Mocked<UserApiKeyService>;

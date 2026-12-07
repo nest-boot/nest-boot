@@ -2594,7 +2594,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
   );
 
   it.each(['self', 'administrator'] as const)(
-    'preserves ownerless workspaces and key audit records through %s deletion',
+    'preserves ownerless workspaces and cascades owned API-key deletion through %s deletion',
     async (mode) => {
       const administrator = await createAuthenticatedUser(
         'Deletion Administrator',
@@ -2680,7 +2680,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
         await connection.execute('select id from api_key where id = ?', [
           deletedKey.entity.id,
         ]),
-      ).toEqual([{ id: deletedKey.entity.id }]);
+      ).toEqual([]);
 
       const [counts] = await migrationOrm.em.getConnection().execute<
         {
@@ -2710,7 +2710,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       );
       expect(counts).toEqual({
         accounts: 0,
-        api_keys: 1,
+        api_keys: 0,
         members: 0,
         sessions: 0,
         users: 0,
@@ -3535,7 +3535,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
   it.each(['user', 'workspace'] as const)(
     'revokes stale authorization after changing the authenticating %s key',
     async (scope) => {
-      for (const action of ['permissions', 'revoke', 'delete'] as const) {
+      for (const action of ['permissions', 'revoke'] as const) {
         const owner = await createAuthenticatedUser('Key authorization owner');
         const workspace = await createWorkspace(
           owner,
@@ -3556,11 +3556,9 @@ describe('Server application PostgreSQL integration (e2e)', () => {
             : await createWorkspaceApiKey(owner, workspace.id, input);
         const suffix = scope === 'user' ? 'UserApiKey' : 'WorkspaceApiKey';
         const first =
-          action === 'delete'
-            ? `delete${suffix}(id: $keyId)`
-            : action === 'revoke'
-              ? `revoke${suffix}(id: $keyId)`
-              : `update${suffix}(id: $keyId, input: { permissions: [${input.permissions[0]}] })`;
+          action === 'revoke'
+            ? `revoke${suffix}(id: $keyId)`
+            : `update${suffix}(id: $keyId, input: { permissions: [${input.permissions[0]}] })`;
         const response = await gql(
           `mutation ($keyId: ID!, $id: ID!) { first: ${first} { id } deleteWorkspace(id: $id) { id } }`,
           {
@@ -3582,12 +3580,11 @@ describe('Server application PostgreSQL integration (e2e)', () => {
         ).toEqual([{ id: workspace.id }]);
         const table = 'api_key';
         const rows = await migrationOrm.em.execute(
-          `select revoked_at, permissions, last_used_at from ${table} where id = ?`,
+          `select revoked_at, permissions, last_used_at, last_modified_at from ${table} where id = ?`,
           [key.entity.id],
         );
-        if (action === 'delete') {
-          expect(rows).toEqual([]);
-        } else if (action === 'revoke') {
+        expect(rows[0].last_modified_at).not.toBeNull();
+        if (action === 'revoke') {
           expect(rows[0].revoked_at).not.toBeNull();
           expect(rows[0].last_used_at).not.toBeNull();
         } else {
@@ -6698,10 +6695,10 @@ describe('Server application PostgreSQL integration (e2e)', () => {
   });
 
   it.each([false, true])(
-    'retains workspace-key audit records and rejects reuse after workspace deletion (following mutation: %s)',
+    'cascades workspace-key deletion and rejects reuse after workspace deletion (following mutation: %s)',
     async (followingMutation) => {
       const owner = await createAuthenticatedUser('Deleting key owner');
-      const workspace = await createWorkspace(owner, 'Key deletion audit');
+      const workspace = await createWorkspace(owner, 'Key deletion cascade');
       const key = await createWorkspaceApiKey(owner, workspace.id, {
         name: 'Deletion key',
         permissions: ['WORKSPACE__DELETE'],
@@ -6728,14 +6725,14 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       } else {
         expectNoGraphQLErrors(response);
       }
-      expect(await readKey()).toEqual([{ id: key.entity.id }]);
+      expect(await readKey()).toEqual([]);
       const rejected = await gql('query { selectedWorkspace { id } }', {
         bearerToken: key.apiKey,
         workspaceId: workspace.id,
       });
       expect(rejected.status).toBe(401);
       expect(rejected.body.message).toBe('Invalid API key');
-      expect(await readKey()).toEqual([{ id: key.entity.id }]);
+      expect(await readKey()).toEqual([]);
     },
   );
 
@@ -8522,23 +8519,23 @@ describe('Server application PostgreSQL integration (e2e)', () => {
               parent: 'currentUser',
               create: 'createUserApiKey',
               update: 'updateUserApiKey',
-              delete: 'deleteUserApiKey',
+              revoke: 'revokeUserApiKey',
             }
           : {
               parent: 'selectedWorkspace',
               create: 'createWorkspaceApiKey',
               update: 'updateWorkspaceApiKey',
-              delete: 'deleteWorkspaceApiKey',
+              revoke: 'revokeWorkspaceApiKey',
             };
       const queries = {
-        read: `query($id: ID!) { owner: ${names.parent} { result: apiKey(id: $id) { id permissions } } }`,
+        read: `query($id: ID!) { owner: ${names.parent} { result: apiKey(id: $id) { id permissions revokedAt lastModifiedAt createdBy { id } lastModifiedBy { id } revokedBy { id } } } }`,
         list:
           scope === 'user'
             ? `query { owner: currentUser { result: apiKeys(first: 100) { edges { node { id } } } } }`
             : `query { result: workspaceApiKeys(first: 100) { edges { node { id } } } }`,
         create: `mutation($input: Create${scope === 'user' ? 'User' : 'Workspace'}ApiKeyInput!) { result: ${names.create}(input: $input) { entity { id permissions } } }`,
         update: `mutation($id: ID!, $input: Update${scope === 'user' ? 'User' : 'Workspace'}ApiKeyInput!) { result: ${names.update}(id: $id, input: $input) { id permissions name } }`,
-        delete: `mutation($id: ID!) { result: ${names.delete}(id: $id) { id } }`,
+        revoke: `mutation($id: ID!) { result: ${names.revoke}(id: $id) { id revokedAt } }`,
       };
       const memberId = (
         await migrationOrm.em.execute<{ id: string }[]>(
@@ -8584,7 +8581,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
           }),
         );
         expectForbidden(
-          await call('delete', key.apiKey, { id: broader.entity.id }),
+          await call('revoke', key.apiKey, { id: broader.entity.id }),
         );
       }
       const inheritedList = await call('list', empty.apiKey);
@@ -8595,7 +8592,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
           : inheritedList.body.data.result
         ).edges,
       ).toHaveLength(4);
-      for (const operation of ['read', 'update', 'delete'] as const) {
+      for (const operation of ['read', 'update', 'revoke'] as const) {
         const result = await call(operation, manager.apiKey, {
           id: empty.entity.id,
           input: { name: 'Denied' },
@@ -8636,7 +8633,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
         }),
       );
       expectForbidden(
-        await call('delete', manager.apiKey, { id: broader.entity.id }),
+        await call('revoke', manager.apiKey, { id: broader.entity.id }),
       );
       expectForbidden(
         await call('create', manager.apiKey, {
@@ -8655,11 +8652,17 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       });
       expectNoGraphQLErrors(delegated);
       const id = delegated.body.data.result.entity.id as string;
+      const expectedActorId = scope === 'user' ? user.user.id : memberId;
       const visibleKey = await call('read', manager.apiKey, { id });
       expectNoGraphQLErrors(visibleKey);
       expect(visibleKey.body.data.owner.result).toMatchObject({
         id,
         permissions: ['WORKSPACE__UPDATE'],
+        revokedAt: null,
+        lastModifiedAt: expect.any(String),
+        createdBy: { id: expectedActorId },
+        lastModifiedBy: { id: expectedActorId },
+        revokedBy: null,
       });
       const renamed = await call('update', manager.apiKey, {
         id,
@@ -8667,7 +8670,13 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       });
       expectNoGraphQLErrors(renamed);
       expect(renamed.body.data.result.name).toBe('Renamed');
-      expectNoGraphQLErrors(await call('delete', manager.apiKey, { id }));
+      expectNoGraphQLErrors(await call('revoke', manager.apiKey, { id }));
+      const editAfterRevoke = await call('update', manager.apiKey, {
+        id,
+        input: { name: 'AfterRevoke' },
+      });
+      expectGraphQLError(editAfterRevoke);
+      expect(editAfterRevoke.body.errors[0].message).toBe('API key is revoked');
 
       const otherUser = await createAuthenticatedUser(`${scope} other owner`);
       const otherWorkspace = await createWorkspace(
@@ -8689,13 +8698,28 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       });
       expectNoGraphQLErrors(foreignKey);
       expect(foreignKey.body.data.owner.result).toBeNull();
-      const hiddenDeletion = await call('delete', manager.apiKey, {
+      const hiddenRevocation = await call('revoke', manager.apiKey, {
         id: otherKey.entity.id,
       });
-      expectGraphQLError(hiddenDeletion);
-      expect(hiddenDeletion.body.errors[0].extensions.code).toBe('NOT_FOUND');
+      expectGraphQLError(hiddenRevocation);
+      expect(hiddenRevocation.body.errors[0].extensions.code).toBe('NOT_FOUND');
 
-      // A browser session still manages every key owned by this user/workspace.
+      // A browser session still manages every key owned by this user/workspace and reads audit actors.
+      const sessionRead = await gql(queries.read, {
+        cookies: user.cookies,
+        workspaceId: workspace.id,
+        variables: { id },
+      });
+      expectNoGraphQLErrors(sessionRead);
+      expect(sessionRead.body.data.owner.result).toMatchObject({
+        id,
+        revokedAt: expect.any(String),
+        lastModifiedAt: expect.any(String),
+        createdBy: { id: expectedActorId },
+        lastModifiedBy: { id: expectedActorId },
+        revokedBy: { id: expectedActorId },
+      });
+
       const sessionList = await gql(queries.list, {
         cookies: user.cookies,
         workspaceId: workspace.id,
@@ -8706,7 +8730,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
           ? sessionList.body.data.owner.result
           : sessionList.body.data.result
         ).edges,
-      ).toHaveLength(4);
+      ).toHaveLength(5);
     },
   );
 

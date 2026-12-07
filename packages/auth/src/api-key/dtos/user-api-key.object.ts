@@ -31,6 +31,30 @@ export class UserApiKey extends ApiKeyObject {
     super.user = owner;
   }
 
+  /**
+   * Reference to the user who created this credential.
+   * @returns Creator user reference, or null.
+   */
+  get createdBy(): Ref<User> | null {
+    return this.createdByUser ?? null;
+  }
+
+  /**
+   * Reference to the user who last modified this credential.
+   * @returns Modifier user reference, or null.
+   */
+  get lastModifiedBy(): Ref<User> | null {
+    return this.lastModifiedByUser ?? null;
+  }
+
+  /**
+   * Reference to the user who permanently revoked this credential.
+   * @returns Revoker user reference, or null.
+   */
+  get revokedBy(): Ref<User> | null {
+    return this.revokedByUser ?? null;
+  }
+
   /** Operations allowed by this credential. */
   @Field(() => [UserApiKeyPermission])
   declare permissions: string[];

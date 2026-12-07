@@ -1,6 +1,5 @@
 {
   "create": {
-    "button": "Create API Key",
     "description": "Create a key for API access. The full key is shown only once.",
     "title": "Create API Key"
   },
@@ -8,7 +7,6 @@
     "copied": "Copied",
     "copy": "Copy API Key",
     "description": "Copy and store this key securely now. After leaving or refreshing this page, you will not be able to view the full key again.",
-    "title": "API Key Created",
     "warning": "Attention: This key will only be shown once!",
     "copy_failed": "Could not copy the key. Please select and copy it manually."
   },
@@ -61,10 +59,6 @@
     "description": "Update the display name and permissions for this API key.",
     "title": "API Key Details"
   },
-  "delete": {
-    "description": "Delete {{name}}? This action cannot be undone.",
-    "title": "Delete API Key"
-  },
   "status": {
     "active": "Active",
     "expired": "Expired",
@@ -86,11 +80,8 @@
   "toast": {
     "created_success": "API key created",
     "updated_success": "API key updated",
-    "deleted_success": "API key deleted",
     "revoked_success": "API key revoked"
   },
-  "details": "API Key",
-  "usage": "Usage",
   "revoke": {
     "action": "Revoke",
     "title": "Revoke API Key",

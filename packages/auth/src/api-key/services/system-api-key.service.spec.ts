@@ -1,5 +1,6 @@
+import { ref } from "@mikro-orm/core";
 import { RequestContext } from "@nest-boot/request-context";
-import { ForbiddenException } from "@nestjs/common";
+import { ForbiddenException, NotFoundException } from "@nestjs/common";
 
 import {
   apiKeyTest,
@@ -17,6 +18,7 @@ import { Session } from "../../core/entities/session.entity.js";
 import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
 import { SystemApiKey } from "../dtos/system-api-key.object.js";
+import { ApiKey } from "../entities/api-key.entity.js";
 import { SystemAccount } from "../entities/system-account.entity.js";
 import { SystemApiKeyService } from "./system-api-key.service.js";
 
@@ -105,3 +107,26 @@ apiKeyTest("checks an explicitly null expiration before creation", async () => {
   ).rejects.toBeInstanceOf(ForbiddenException);
   expect(em.persist.mock.calls).toHaveLength(0);
 });
+
+apiKeyTest(
+  "rejects permission inspection and updates when the owning system account is concurrently deleted or missing",
+  async () => {
+    const { em, account, service } = fixture("prefix");
+    const key = Object.assign(persistedEntity(new ApiKey()), {
+      owner: ref(SystemAccount, account),
+      name: "System key",
+    });
+    em.findOne.mockImplementation((entity: unknown) =>
+      Promise.resolve(entity === ApiKey ? key : null),
+    );
+    await expect(
+      service.getSystemApiKeyPermissions("missing-account"),
+    ).rejects.toThrow(new NotFoundException("System account not found"));
+    await expect(
+      service.getSystemApiKeyPermissions(undefined, key.id),
+    ).rejects.toThrow(new NotFoundException("System account not found"));
+    await expect(
+      service.updateSystemApiKey(key.id, { name: "Renamed" }),
+    ).rejects.toThrow(new NotFoundException("System account not found"));
+  },
+);

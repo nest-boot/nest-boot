@@ -86,7 +86,7 @@ describe("Auth request identity and persistence boundaries", () => {
   }
 
   /**
-   * Reads retained audit data independently of the request role.
+   * Reads persisted credential metadata independently of the request role.
    * @param id - Identifier of the stored credential.
    * @returns Credential reloaded through the base database role.
    */
@@ -96,7 +96,7 @@ describe("Auth request identity and persistence boundaries", () => {
     return await admin.findOneOrFail(ApiKey, id);
   }
 
-  const operations = ["update", "revoke", "delete"] as const;
+  const operations = ["update", "revoke"] as const;
   type Operation = (typeof operations)[number];
 
   /**
@@ -111,8 +111,6 @@ describe("Auth request identity and persistence boundaries", () => {
         return keys.updateUserApiKey(id, { permissions: ["user:read"] });
       case "revoke":
         return keys.revokeUserApiKey(id);
-      case "delete":
-        return keys.deleteUserApiKey(id);
     }
   }
 
@@ -185,13 +183,9 @@ describe("Auth request identity and persistence boundaries", () => {
           expect(RequestContext.get(ApiKey)).toBeUndefined();
           expect(RequestContext.get(User)).toBeUndefined();
           expect(em.getSessionContext()?.role).toBe("anonymous");
-          if (operation === "revoke") {
-            expect((await readStoredKey(key.id)).revokedAt).toEqual(
-              result.revokedAt,
-            );
-          } else {
-            expect(await orm.em.fork().count(ApiKey, key.id)).toBe(0);
-          }
+          expect((await readStoredKey(key.id)).revokedAt).toEqual(
+            result.revokedAt,
+          );
         }
       });
     },

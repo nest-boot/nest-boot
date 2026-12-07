@@ -209,16 +209,16 @@ describe("API-key authentication", () => {
     });
   }
   it.each(["user", "member", "system"] as const)(
-    "rejects a missing %s identity without updating or deleting its audit key",
+    "rejects a concurrently deleted %s identity without updating usage",
     async (kind) => {
       const { service, rows, identities, systemKey, em } = fixture();
       rows.user = kind === "user" ? rows.user : null;
       rows.member = kind === "member" ? rows.member : null;
       rows.system = kind === "system" ? systemKey : null;
       identities[kind] = null;
-      await expect(service.validate("retained-key")).rejects.toBeInstanceOf(
-        UnauthorizedException,
-      );
+      await expect(
+        service.validate("missing-owner-key"),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
       expect(em.nativeUpdate).not.toHaveBeenCalled();
     },
   );

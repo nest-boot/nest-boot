@@ -433,7 +433,7 @@ describe("independent system accounts with real persistence and authentication",
     ).toEqual(firstRevocation);
   });
 
-  it("retains system keys for audit after the creator and system account are deleted", async () => {
+  it("retains system keys when the creator is deleted and cascades deletion when the system account is deleted", async () => {
     const em = orm.em.fork();
     const creator = em.create(User, {
       name: "Creator",
@@ -462,18 +462,14 @@ describe("independent system accounts with real persistence and authentication",
     ).toMatchObject({ createdBy: null });
     await withKey(issued.apiKey, () => {
       expect(getCurrentApiKey()?.systemAccount?.id).toBe(issued.account.id);
-      expect(getCurrentApiKey()?.createdById).toBeNull();
+      expect(getCurrentApiKey()?.createdBy).toBeNull();
     });
     await asAdministrator((accounts) =>
       accounts.deleteSystemAccount(issued.account.id),
     );
-    expect(await em.count(ApiKey, issued.entity.id)).toBe(1);
-    expect(
-      (await em.findOneOrFail(ApiKey, issued.entity.id, { refresh: true }))
-        .revokedAt,
-    ).toBeInstanceOf(Date);
+    expect(await em.count(ApiKey, issued.entity.id)).toBe(0);
     await expect(withKey(issued.apiKey, () => null)).rejects.toThrow(
-      /API key is revoked/,
+      /Invalid API key/,
     );
   });
 
@@ -524,7 +520,7 @@ describe("independent system accounts with real persistence and authentication",
         /not found/i,
       );
     });
-    expect(await admin.count(ApiKey, memberKey.id)).toBe(1);
+    expect(await admin.count(ApiKey, memberKey.id)).toBe(0);
   });
 
   it("rejects missing accounts and keys and cannot delegate grants beyond a limited administrator", async () => {
@@ -555,7 +551,7 @@ describe("independent system accounts with real persistence and authentication",
         }),
       ).rejects.toThrow(/not found/i);
       await expect(
-        keys.deleteSystemApiKey("00000000-0000-4000-8000-999999999999"),
+        keys.revokeSystemApiKey("00000000-0000-4000-8000-999999999999"),
       ).rejects.toThrow(/not found/i);
     });
     const configuration: AuthModuleOptions = {
@@ -958,34 +954,34 @@ describe("independent system accounts with real persistence and authentication",
       { kind, removal: "ORM" },
     ]),
   )(
-    "retains $kind-key audit metadata after $removal deletion with a warm identity map",
+    "cascades $kind-key deletion after $removal owner deletion with a warm identity map",
     async ({ kind, removal }) => {
       const em = orm.em.fork();
       const tenant = em.create(Workspace, {
-        name: "Audit tenant",
-        slug: `audit-${kind.replaceAll("_", "-")}-${removal.toLowerCase()}`,
+        name: "Cascade tenant",
+        slug: `cascade-${kind.replaceAll("_", "-")}-${removal.toLowerCase()}`,
       });
       const owner =
         kind === "user"
           ? em.create(User, {
-              name: "Audit user",
+              name: "Cascade user",
               email: randomUUID() + "@example.test",
               emailVerified: true,
             })
           : kind === "system_account"
             ? em.create(SystemAccount, {
-                name: "Audit system",
+                name: "Cascade system",
                 permissions: ["user:read"],
               })
             : em.create(WorkspaceMember, {
                 workspace: tenant,
-                name: "Audit member",
+                name: "Cascade member",
                 user: null,
               });
       const plaintext = randomUUID();
       const credential = em.create(ApiKey, {
         owner,
-        name: "Retained audit key",
+        name: "Cascaded key",
         key: hashApiKey(plaintext),
       });
       await em.persist(credential).flush();
@@ -1008,19 +1004,7 @@ describe("independent system accounts with real persistence and authentication",
         await em.nativeDelete(WorkspaceMember, owner.id);
       }
       await expect(auth.validate(plaintext)).rejects.toThrow("Invalid API key");
-      const [audit] = await em.execute(
-        "select name, owner_type, owner_id::text, revoked_at, last_used_at from api_key where id = ?",
-        [credential.id],
-      );
-      expect(audit).toEqual({
-        name: "Retained audit key",
-        owner_type: ["workspace", "member"].includes(kind)
-          ? "workspace_member"
-          : kind,
-        owner_id: owner.id,
-        revoked_at: null,
-        last_used_at: null,
-      });
+      expect(await orm.em.fork().count(ApiKey, credential.id)).toBe(0);
     },
   );
   it("preserves the first revocation during concurrent requests and refreshes warmed authentication state", async () => {
@@ -1057,37 +1041,41 @@ describe("independent system accounts with real persistence and authentication",
     await expect(auth.validate(issued.apiKey)).rejects.toThrow(
       "API key is revoked",
     );
-    await asAdministrator(async (accounts, keys) => {
-      await keys.updateSystemApiKey(issued.entity.id, {
-        name: "Revoked audit key",
-        expiresAt: null,
-      });
-      await accounts.deleteSystemAccount(issued.account.id);
+    await asAdministrator(async (_accounts, keys) => {
+      await expect(
+        keys.updateSystemApiKey(issued.entity.id, {
+          name: "Revoked key",
+          expiresAt: null,
+        }),
+      ).rejects.toThrow("API key is revoked");
     });
-    const retained = await orm.em
-      .fork()
-      .findOneOrFail(ApiKey, issued.entity.id);
-    expect(retained).toMatchObject({
-      name: "Revoked audit key",
+    const updated = await orm.em.fork().findOneOrFail(ApiKey, issued.entity.id);
+    expect(updated).toMatchObject({
+      name: original.name,
       key: original.key,
       permissions: original.permissions,
       lastUsedAt: original.lastUsedAt,
       revokedAt: results[0].revokedAt,
     });
-    expect(retained.owner.id).toBe(issued.account.id);
-    expect(await orm.em.fork().count(ApiKey, issued.entity.id)).toBe(1);
+    expect(updated.revokedBy?.id).toBe(administrator.id);
+    expect(updated.owner.id).toBe(issued.account.id);
+    await asAdministrator((accounts) =>
+      accounts.deleteSystemAccount(issued.account.id),
+    );
+    expect(await orm.em.fork().count(ApiKey, issued.entity.id)).toBe(0);
   });
 
-  it("can revoke an unrevoked audit key even after direct deletion of its system account", async () => {
+  it("removes system keys on direct deletion of their system account", async () => {
     const issued = await issue(["user:read"]);
     await orm.em.fork().nativeDelete(SystemAccount, issued.account.id);
+    expect(await orm.em.fork().count(ApiKey, issued.entity.id)).toBe(0);
     await asAdministrator(async (_accounts, keys) => {
-      expect(
-        (await keys.revokeSystemApiKey(issued.entity.id)).revokedAt,
-      ).toBeInstanceOf(Date);
+      await expect(keys.revokeSystemApiKey(issued.entity.id)).rejects.toThrow(
+        "System account API key not found",
+      );
     });
     await expect(withKey(issued.apiKey, () => null)).rejects.toThrow(
-      "API key is revoked",
+      "Invalid API key",
     );
   });
 
@@ -1141,7 +1129,7 @@ describe("independent system accounts with real persistence and authentication",
     await expect(withKey(issued.apiKey, () => null)).resolves.toBeNull();
   });
 
-  it("rolls back account deletion and key revocation together with the surrounding transaction", async () => {
+  it("rolls back account deletion and cascaded key deletion together with the surrounding transaction", async () => {
     const issued = await issue(["user:read"]);
     await asAdministrator(async () => {
       const em = orm.em.fork({ useContext: false });
@@ -1152,13 +1140,7 @@ describe("independent system accounts with real persistence and authentication",
             tx,
             withAuthTestFeatures(options),
           ).deleteSystemAccount(issued.account.id);
-          expect(
-            (
-              await tx.findOneOrFail(ApiKey, issued.entity.id, {
-                refresh: true,
-              })
-            ).revokedAt,
-          ).toBeInstanceOf(Date);
+          expect(await tx.count(ApiKey, issued.entity.id)).toBe(0);
           throw new Error("Abort surrounding operation");
         }),
       ).rejects.toThrow("Abort surrounding operation");
@@ -1171,13 +1153,16 @@ describe("independent system accounts with real persistence and authentication",
     await expect(withKey(issued.apiKey, () => null)).resolves.toBeNull();
   });
 
-  it("allows audit metadata changes and revoking an orphan, but rejects grant changes", async () => {
+  it("cascades only keys matching the deleted system account discriminator even when UUIDs collide across owner types", async () => {
     const issued = await issue(["user:read"]);
-    const original = await orm.em
-      .fork()
-      .findOneOrFail(ApiKey, issued.entity.id);
     const unrelated = await issue(["user:read"]);
     const seed = orm.em.fork();
+    const collidingUser = seed.create(User, {
+      id: issued.account.id,
+      name: "Colliding UUID user",
+      email: randomUUID() + "@example.test",
+      emailVerified: true,
+    });
     const sibling = seed.create(ApiKey, {
       name: "Sibling credential",
       key: hashApiKey(randomUUID()),
@@ -1187,68 +1172,37 @@ describe("independent system accounts with real persistence and authentication",
     const otherScope = seed.create(ApiKey, {
       name: "Other owner type",
       key: hashApiKey(randomUUID()),
-      owner: administrator,
+      owner: collidingUser,
       permissions: [],
     });
-    await seed.persist([sibling, otherScope]).flush();
-    // Match the numeric owner ID across different types to prove discriminator isolation.
-    await seed.execute("update api_key set owner_id = ? where id = ?", [
-      issued.account.id,
-      otherScope.id,
-    ]);
+    await seed.persist([collidingUser, sibling, otherScope]).flush();
     await asAdministrator((accounts) =>
       accounts.deleteSystemAccount(issued.account.id),
     );
     const read = orm.em.fork();
     expect(await read.findOne(SystemAccount, issued.account.id)).toBeNull();
-    expect(
-      (await read.findOneOrFail(ApiKey, sibling.id)).revokedAt,
-    ).toBeInstanceOf(Date);
+    expect(await read.count(ApiKey, issued.entity.id)).toBe(0);
+    expect(await read.count(ApiKey, sibling.id)).toBe(0);
     for (const id of [unrelated.entity.id, otherScope.id]) {
       expect((await read.findOneOrFail(ApiKey, id)).revokedAt).toBeNull();
     }
     await expect(withKey(issued.apiKey, () => null)).rejects.toThrow(
-      "API key is revoked",
+      "Invalid API key",
     );
     await asAdministrator(async (_accounts, keys) => {
       await expect(
         keys.updateSystemApiKey(issued.entity.id, {
-          name: "Retained deployment",
+          name: "Deleted deployment",
         }),
-      ).resolves.toMatchObject({ name: "Retained deployment" });
-      await expect(
-        keys.revokeSystemApiKey(issued.entity.id),
-      ).resolves.toMatchObject({ revokedAt: expect.any(Date) });
-      for (const input of [
-        { permissions: [] },
-        { permissions: null },
-        { permissions: ["user:read"] },
-      ]) {
-        await expect(
-          keys.updateSystemApiKey(issued.entity.id, input),
-        ).rejects.toThrow("System account not found");
-      }
+      ).rejects.toThrow("System account API key not found");
+      await expect(keys.revokeSystemApiKey(issued.entity.id)).rejects.toThrow(
+        "System account API key not found",
+      );
     });
-    const retained = await orm.em
-      .fork()
-      .findOneOrFail(ApiKey, issued.entity.id);
-    expect(retained).toMatchObject({
-      name: "Retained deployment",
-      revokedAt: expect.any(Date),
-      key: original.key,
-      permissions: original.permissions,
-    });
-    expect(retained.owner.id).toBe(issued.account.id);
-    await expect(withKey(issued.apiKey, () => null)).rejects.toThrow(
-      "API key is revoked",
-    );
   });
 
-  it("still enforces field restrictions when updating an orphan's audit metadata", async () => {
+  it("enforces field restrictions when renaming a system key while still allowing revocation", async () => {
     const issued = await issue(["user:read"]);
-    await asAdministrator((accounts) =>
-      accounts.deleteSystemAccount(issued.account.id),
-    );
     const configuration: AuthModuleOptions = {
       ...options,
       buildAbility: ({ builder: { cannot } }) => {
@@ -1279,28 +1233,16 @@ describe("independent system accounts with real persistence and authentication",
   });
 
   it.each(["user", "workspace_member", "system_account"])(
-    "rejects a retained %s key with a missing owner without deleting its audit row",
+    "enforces foreign-key integrity for %s keys on insert",
     async (type) => {
       const em = orm.em.fork();
       const plaintext = randomUUID();
-      const [{ id }] = await em.execute<{ id: string }[]>(
-        "insert into api_key (id, name, key, owner_type, owner_id) values (gen_random_uuid(), 'Retained audit key', ?, ?, ?) returning id::text as id",
-        [hashApiKey(plaintext), type, "00000000-0000-4000-8000-999999999999"],
-      );
-      await expect(withKey(plaintext, () => null)).rejects.toThrow(
-        "Invalid API key",
-      );
-      const [audit] = await em.execute(
-        "select name, owner_type, owner_id::text, revoked_at, last_used_at from api_key where id = ?",
-        [id],
-      );
-      expect(audit).toEqual({
-        name: "Retained audit key",
-        owner_type: type,
-        owner_id: "00000000-0000-4000-8000-999999999999",
-        revoked_at: null,
-        last_used_at: null,
-      });
+      await expect(
+        em.execute(
+          "insert into api_key (id, name, key, owner_type, owner_id) values (gen_random_uuid(), 'Missing owner key', ?, ?, ?)",
+          [hashApiKey(plaintext), type, "00000000-0000-4000-8000-999999999999"],
+        ),
+      ).rejects.toThrow(/foreign key/i);
     },
   );
 });

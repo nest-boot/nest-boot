@@ -158,6 +158,9 @@ export async function verifyAuthFeatures(
       expected.owners.includes("WorkspaceMember"),
     );
     expect(!!mutations.revokeSystemApiKey).toBe(systemManagement);
+    expect(mutations.deleteUserApiKey).toBeUndefined();
+    expect(mutations.deleteWorkspaceApiKey).toBeUndefined();
+    expect(mutations.deleteSystemApiKey).toBeUndefined();
     expect(
       !!(schema.getType("User") as GraphQLObjectType).getFields().apiKeys,
     ).toBe(expected.owners.includes("User"));
@@ -177,6 +180,49 @@ export async function verifyAuthFeatures(
       expected.admin || expected.owners.includes("SystemAccount"),
     );
     expect(!!orm.getMetadata().find(WorkspaceMember)).toBe(expected.workspace);
+    if (expected.owners.length > 0) {
+      const expectedOwnerColumns = [
+        ...(expected.owners.includes("SystemAccount")
+          ? [{ column_name: "owner_system_account_id" }]
+          : []),
+        ...(expected.owners.includes("User")
+          ? [{ column_name: "owner_user_id" }]
+          : []),
+        ...(expected.owners.includes("WorkspaceMember")
+          ? [{ column_name: "owner_workspace_member_id" }]
+          : []),
+      ];
+      expect(
+        await orm.em.execute(
+          "select column_name from information_schema.columns where table_schema = 'public' and table_name = 'api_key' and column_name like 'owner_%_id' order by column_name",
+        ),
+      ).toEqual(expectedOwnerColumns);
+      const userActorEnabled =
+        expected.owners.includes("User") ||
+        expected.owners.includes("SystemAccount");
+      const workspaceActorEnabled = expected.owners.includes("WorkspaceMember");
+      const expectedActorColumns = [
+        ...(userActorEnabled ? [{ column_name: "created_by_user_id" }] : []),
+        ...(workspaceActorEnabled
+          ? [{ column_name: "created_by_workspace_member_id" }]
+          : []),
+        ...(userActorEnabled
+          ? [{ column_name: "last_modified_by_user_id" }]
+          : []),
+        ...(workspaceActorEnabled
+          ? [{ column_name: "last_modified_by_workspace_member_id" }]
+          : []),
+        ...(userActorEnabled ? [{ column_name: "revoked_by_user_id" }] : []),
+        ...(workspaceActorEnabled
+          ? [{ column_name: "revoked_by_workspace_member_id" }]
+          : []),
+      ];
+      expect(
+        await orm.em.execute(
+          "select column_name from information_schema.columns where table_schema = 'public' and table_name = 'api_key' and column_name like '%_by_%_id' order by column_name",
+        ),
+      ).toEqual(expectedActorColumns);
+    }
     for (const [token, enabled] of [
       [ApiKeyAuthenticationService, expected.owners.length > 0],
       [SystemAccountService, expected.admin],
@@ -457,7 +503,7 @@ export async function verifyAuthFeatures(
       await em.nativeUpdate(SystemAccount, account.id, { enabled: false });
       expect((await machineRequest()).status).toBe(401);
       await em.nativeDelete(SystemAccount, account.id);
-      expect(await em.count(ApiKey, key.id)).toBe(1);
+      expect(await em.count(ApiKey, key.id)).toBe(0);
     }
     // Disabled credential tables must not leave dangling deletion triggers on identities.
     await orm.em.fork().nativeDelete(User, body.user.id);

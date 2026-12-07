@@ -92,18 +92,6 @@ export class WorkspaceApiKeyResolver {
   }
 
   /**
-   * Deletes a credential owned by the current workspace.
-   * @param id - Identifier of the record to access.
-   * @returns Deleted API key metadata without the stored credential hash.
-   */
-  @Mutation(() => WorkspaceApiKey)
-  async deleteWorkspaceApiKey(
-    @Args("id", { type: () => ID }) id: string,
-  ): Promise<WorkspaceApiKey> {
-    return await this.apiKeyService.deleteWorkspaceApiKey(id);
-  }
-
-  /**
    * Lists credentials belonging to this member within the selected workspace.
    * @param member - Owning workspace identity.
    * @param args - Pagination, filtering and ordering arguments.

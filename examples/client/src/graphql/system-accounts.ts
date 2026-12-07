@@ -85,13 +85,6 @@ export const UPDATE_SYSTEM_API_KEY = graphql(`
     }
   }
 `);
-export const DELETE_SYSTEM_API_KEY = graphql(`
-  mutation deleteSystemApiKey($id: ID!) {
-    deleteSystemApiKey(id: $id) {
-      id
-    }
-  }
-`);
 
 export const SYSTEM_API_KEY_PERMISSIONS = graphql(`
   query systemKeyPermissionChoices($systemAccountId: ID, $apiKeyId: ID) {

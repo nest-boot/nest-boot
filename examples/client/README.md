@@ -148,7 +148,9 @@ The create page reveals the full
 key once in a success Card. Keep that secret in component state only, outside
 URLs and persistent storage; the creation mutation does not cache it. Details
 query through the current user/workspace and allow read-only viewing when the
-principal lacks write permission. Enable/disable and delete remain list actions.
+principal lacks write permission or after permanent revocation; active keys
+expose permanent revocation on their detail page, and lists have no inline
+enable/disable or delete actions.
 
 The Overview pages are `/user`, `/admin`, and `/workspaces/$workspaceSlug`.
 They show live resource counts and authorized management links, using default

@@ -39,7 +39,7 @@ describe("ApiKey identity accessors", () => {
     expect(key.owner.id).toBe(user.id);
   });
 
-  it("exposes system-account and nullable audit identifiers independently", () => {
+  it("exposes system-account and scope-matched audit references independently", () => {
     const account = persistedEntity(new SystemAccount());
     const key = Object.assign(persistedEntity(new ApiKey()), {
       owner: ref(SystemAccount, account),
@@ -49,10 +49,31 @@ describe("ApiKey identity accessors", () => {
     expect(key.systemAccountId).toBe(account.id);
     expect(key.user).toBeUndefined();
     expect(key.member).toBeUndefined();
-    expect(key.createdById).toBeNull();
+    expect(key.createdBy).toBeNull();
+    expect(key.lastModifiedBy).toBeNull();
+    expect(key.revokedBy).toBeNull();
     const administrator = persistedEntity(new User());
-    key.createdBy = ref(User, administrator);
-    expect(key.createdById).toBe(administrator.id);
+    key.createdByUser = ref(User, administrator);
+    key.lastModifiedByUser = ref(User, administrator);
+    key.revokedByUser = ref(User, administrator);
+    expect(key.createdBy?.id).toBe(administrator.id);
+    expect(key.lastModifiedBy?.id).toBe(administrator.id);
+    expect(key.revokedBy?.id).toBe(administrator.id);
     expect(key.systemAccountId).toBe(account.id);
+
+    const memberOwner = persistedEntity(new WorkspaceMember());
+    const memberActor = persistedEntity(new WorkspaceMember());
+    const memberKey = Object.assign(persistedEntity(new ApiKey()), {
+      owner: ref(WorkspaceMember, memberOwner),
+    });
+    expect(memberKey.createdBy).toBeNull();
+    expect(memberKey.lastModifiedBy).toBeNull();
+    expect(memberKey.revokedBy).toBeNull();
+    memberKey.createdByWorkspaceMember = ref(WorkspaceMember, memberActor);
+    memberKey.lastModifiedByWorkspaceMember = ref(WorkspaceMember, memberActor);
+    memberKey.revokedByWorkspaceMember = ref(WorkspaceMember, memberActor);
+    expect(memberKey.createdBy?.id).toBe(memberActor.id);
+    expect(memberKey.lastModifiedBy?.id).toBe(memberActor.id);
+    expect(memberKey.revokedBy?.id).toBe(memberActor.id);
   });
 });

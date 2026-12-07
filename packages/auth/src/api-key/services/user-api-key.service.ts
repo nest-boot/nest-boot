@@ -1,4 +1,9 @@
-import { EntityManager, type FilterQuery, Reference } from "@mikro-orm/core";
+import {
+  EntityManager,
+  type FilterQuery,
+  ref,
+  Reference,
+} from "@mikro-orm/core";
 import type { SqlEntityManager } from "@mikro-orm/sql";
 import {
   type ConnectionArgsInterface,
@@ -6,6 +11,7 @@ import {
   type ConnectionResult,
 } from "@nest-boot/graphql-connection";
 import {
+  BadRequestException,
   ForbiddenException,
   Inject,
   Injectable,
@@ -172,6 +178,9 @@ export class UserApiKeyService {
     authorize("write", UserApiKey);
     const apiKey = await this.findWritableApiKey(id);
     authorize("write", apiKey);
+    if (apiKey.revokedAt) {
+      throw new BadRequestException("API key is revoked");
+    }
     const user = this.unwrapUser(apiKey);
     const permissions =
       input.permissions === undefined
@@ -194,7 +203,9 @@ export class UserApiKeyService {
       this.assertUserPermissionCeiling(user, finalPermissions);
     }
     return toApiKeyView(
-      await this.apiKeyService.update(apiKey, input, permissions),
+      await this.apiKeyService.update(apiKey, input, permissions, {
+        user,
+      }),
     );
   }
 
@@ -208,20 +219,11 @@ export class UserApiKeyService {
     authorize("write", UserApiKey);
     const key = await this.findWritableApiKey(id);
     authorize("write", key);
-    return toApiKeyView(await this.apiKeyService.revoke(key));
-  }
-
-  /**
-   * Deletes an API key owned by the current user.
-   * @param id - Identifier of the record to access.
-   * @returns Deleted API key metadata without the stored credential hash.
-   */
-  async deleteUserApiKey(id: string): Promise<UserApiKey> {
-    assertApiKeyFeature(this.authOptions, "userApiKey");
-    authorize("write", UserApiKey);
-    const apiKey = await this.findWritableApiKey(id);
-    authorize("write", apiKey);
-    return toApiKeyView(await this.apiKeyService.delete(apiKey));
+    return toApiKeyView(
+      await this.apiKeyService.revoke(key, {
+        user: this.unwrapUser(key),
+      }),
+    );
   }
 
   private async createKey(
@@ -234,12 +236,16 @@ export class UserApiKeyService {
       permissions,
       this.authOptions.apiKey?.user?.defaultPrefix ?? "user_",
     );
+    const actorRef = ref(User, user);
+    const now = new Date();
     const entity = await this.em.transactional(
       async (em) => {
         const entity = em.create(ApiKey, {
           ...data,
           owner: user,
-          createdBy: user.id,
+          createdByUser: actorRef,
+          lastModifiedAt: now,
+          lastModifiedByUser: actorRef,
         });
         assertApiKeyOwner(entity, "user");
         this.apiKeyService.authorizeCreation(entity, options);

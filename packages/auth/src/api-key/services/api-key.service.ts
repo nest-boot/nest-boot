@@ -2,6 +2,7 @@ import {
   type EntityData,
   EntityManager,
   type FilterObject,
+  ref,
   TransactionContext,
 } from "@mikro-orm/core";
 import type { SqlEntityManager } from "@mikro-orm/sql";
@@ -15,7 +16,9 @@ import {
 
 import { authorize } from "../../common/utils/authorize.util.js";
 import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
+import { User } from "../../core/entities/user.entity.js";
 import { AuthContextService } from "../../core/services/auth-context.service.js";
+import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
 import { ApiKey } from "../entities/api-key.entity.js";
 import type { CreateApiKeyOptions } from "../interfaces/create-api-key-options.interface.js";
 import type { UpdateApiKeyOptions } from "../interfaces/update-api-key-options.interface.js";
@@ -23,6 +26,11 @@ import type { ApiKeyRecord } from "../types/api-key-record.type.js";
 import { generateApiKey } from "../utils/generate-api-key.util.js";
 import { hashApiKey } from "../utils/hash-api-key.util.js";
 import { isCurrentApiKey } from "../utils/is-current-api-key.util.js";
+
+interface ApiKeyActorInput {
+  user?: User | null;
+  workspaceMember?: WorkspaceMember | null;
+}
 
 /**
  * Shared credential authorization, persistence and request-identity synchronization.
@@ -97,12 +105,14 @@ export class ApiKeyService {
    * @param apiKey - API key whose metadata is being accessed.
    * @param input - Requested field values for the operation.
    * @param permissions - Permission names to apply.
+   * @param actor - Identity recorded as the latest management modifier.
    * @returns API key after its changes have been persisted.
    */
   async update<Key extends ApiKeyRecord>(
     apiKey: Key,
     input: UpdateApiKeyOptions,
     permissions: string[] | undefined,
+    actor?: ApiKeyActorInput,
   ): Promise<Key> {
     this.assertCurrentKeyCanChange(apiKey);
     this.assertExpiration(input.expiresAt);
@@ -116,21 +126,51 @@ export class ApiKeyService {
     for (const field of Object.keys(data)) {
       authorize("write", updated, field);
     }
+    if (apiKey.revokedAt) {
+      throw new BadRequestException("API key is revoked");
+    }
     if (Object.keys(data).length) {
       // Native writes have no ORM snapshot, so maintain derived name tokens explicitly.
       if (input.name !== undefined) {
         updated.searchableName = onFullTextCreate<ApiKey>("name")(updated);
       }
+      const lastModifiedAt = new Date();
+      const resolvedActor = this.resolveActor(apiKey.ownerType, actor);
+      updated.lastModifiedAt = lastModifiedAt;
+      if (apiKey.ownerType === "workspace_member") {
+        updated.lastModifiedByWorkspaceMember = resolvedActor.workspaceMember
+          ? ref(WorkspaceMember, resolvedActor.workspaceMember)
+          : null;
+      } else {
+        updated.lastModifiedByUser = resolvedActor.user
+          ? ref(User, resolvedActor.user)
+          : null;
+      }
       const row = await this.updateReturningTimestamp(
-        { id: apiKey.id, ownerType: apiKey.ownerType },
+        { id: apiKey.id, ownerType: apiKey.ownerType, revokedAt: null },
         {
           ...data,
+          lastModifiedAt,
+          ...(apiKey.ownerType === "workspace_member"
+            ? {
+                lastModifiedByWorkspaceMember:
+                  resolvedActor.workspaceMember?.id ?? null,
+              }
+            : { lastModifiedByUser: resolvedActor.user?.id ?? null }),
           ...(input.name !== undefined && {
             searchableName: updated.searchableName,
           }),
         },
       );
       if (!row) {
+        const persisted = await this.manager.findOne(
+          ApiKey,
+          { id: apiKey.id, ownerType: apiKey.ownerType },
+          { refresh: true, disableIdentityMap: true },
+        );
+        if (persisted?.revokedAt) {
+          throw new BadRequestException("API key is revoked");
+        }
         throw new NotFoundException("API key not found");
       }
       updated.updatedAt = row.updatedAt;
@@ -142,9 +182,13 @@ export class ApiKeyService {
   /**
    * Permanently revokes a key, publishing self-revocation only after persistence succeeds.
    * @param apiKey - Authorized credential to revoke.
-   * @returns Retained credential metadata with its original revocation time.
+   * @param actor - Identity recorded as the revoker when transitioning from active to revoked.
+   * @returns Retained credential metadata with its original revocation time and actor.
    */
-  async revoke<Key extends ApiKeyRecord>(apiKey: Key): Promise<Key> {
+  async revoke<Key extends ApiKeyRecord>(
+    apiKey: Key,
+    actor?: ApiKeyActorInput,
+  ): Promise<Key> {
     this.assertCurrentKeyCanChange(apiKey);
     authorize("write", apiKey, "revokedAt");
     if (apiKey.revokedAt) {
@@ -152,15 +196,50 @@ export class ApiKeyService {
       return apiKey;
     }
     const revokedAt = new Date();
-    const candidate = Object.assign(new ApiKey(), apiKey, { revokedAt });
+    const resolvedActor = this.resolveActor(apiKey.ownerType, actor);
+    const actorRefs =
+      apiKey.ownerType === "workspace_member"
+        ? {
+            revokedByWorkspaceMember: resolvedActor.workspaceMember
+              ? ref(WorkspaceMember, resolvedActor.workspaceMember)
+              : null,
+            lastModifiedByWorkspaceMember: resolvedActor.workspaceMember
+              ? ref(WorkspaceMember, resolvedActor.workspaceMember)
+              : null,
+          }
+        : {
+            revokedByUser: resolvedActor.user
+              ? ref(User, resolvedActor.user)
+              : null,
+            lastModifiedByUser: resolvedActor.user
+              ? ref(User, resolvedActor.user)
+              : null,
+          };
+    const candidate = Object.assign(new ApiKey(), apiKey, {
+      revokedAt,
+      lastModifiedAt: revokedAt,
+      ...actorRefs,
+    });
     authorize("write", candidate);
     authorize("write", candidate, "revokedAt");
-    // A conditional write preserves the first timestamp under concurrent revocation.
+    // A conditional write preserves the first timestamp and actor under concurrent revocation.
     const current = isCurrentApiKey(apiKey);
     const row = await this.updateReturningTimestamp(
       { id: apiKey.id, ownerType: apiKey.ownerType, revokedAt: null },
       {
         revokedAt,
+        lastModifiedAt: revokedAt,
+        ...(apiKey.ownerType === "workspace_member"
+          ? {
+              revokedByWorkspaceMember:
+                resolvedActor.workspaceMember?.id ?? null,
+              lastModifiedByWorkspaceMember:
+                resolvedActor.workspaceMember?.id ?? null,
+            }
+          : {
+              revokedByUser: resolvedActor.user?.id ?? null,
+              lastModifiedByUser: resolvedActor.user?.id ?? null,
+            }),
         ...(current && { lastUsedAt: revokedAt }),
       },
     );
@@ -179,6 +258,13 @@ export class ApiKeyService {
         throw new NotFoundException("API key not found");
       }
       candidate.revokedAt = persisted.revokedAt;
+      candidate.revokedByUser = persisted.revokedByUser ?? null;
+      candidate.revokedByWorkspaceMember =
+        persisted.revokedByWorkspaceMember ?? null;
+      (candidate as ApiKey).lastModifiedAt = persisted.lastModifiedAt ?? null;
+      candidate.lastModifiedByUser = persisted.lastModifiedByUser ?? null;
+      candidate.lastModifiedByWorkspaceMember =
+        persisted.lastModifiedByWorkspaceMember ?? null;
       candidate.updatedAt = persisted.updatedAt;
       candidate.lastUsedAt = persisted.lastUsedAt;
     }
@@ -186,17 +272,24 @@ export class ApiKeyService {
     return candidate;
   }
 
-  /**
-   * Revokes the request identity only after deletion succeeds.
-   * @param apiKey - API key whose metadata is being accessed.
-   * @returns Metadata of the deleted API key.
-   */
-  async delete<Key extends ApiKeyRecord>(apiKey: Key): Promise<Key> {
-    this.assertCurrentKeyCanChange(apiKey);
-    await this.manager.remove(apiKey).flush();
-    this.publish(apiKey, true);
-    return apiKey;
+  private resolveActor(
+    ownerType: ApiKeyRecord["ownerType"],
+    actor?: ApiKeyActorInput,
+  ): Required<ApiKeyActorInput> {
+    if (ownerType === "workspace_member") {
+      const workspaceMember =
+        actor?.workspaceMember !== undefined
+          ? actor.workspaceMember
+          : (RequestContext.get(WorkspaceMember) ?? null);
+      return { user: null, workspaceMember };
+    }
+    const user =
+      actor?.user !== undefined
+        ? actor.user
+        : (RequestContext.get(User) ?? null);
+    return { user, workspaceMember: null };
   }
+
   private async updateReturningTimestamp(
     where: FilterObject<ApiKey>,
     data: EntityData<ApiKey>,
@@ -221,12 +314,12 @@ export class ApiKeyService {
       this.em
     );
   }
-  private publish(apiKey: ApiKeyRecord, deleted = false): void {
+
+  private publish(apiKey: ApiKeyRecord): void {
     if (!isCurrentApiKey(apiKey)) {
       return;
     }
     if (
-      deleted ||
       apiKey.revokedAt ||
       (apiKey.expiresAt && apiKey.expiresAt <= new Date())
     ) {

@@ -1050,11 +1050,8 @@ type Mutation {
   deletePlatformWorkspace(id: ID!): Workspace!
   deleteProject(id: ID!): ID!
   deleteSystemAccount(id: ID!): SystemAccount!
-  deleteSystemApiKey(id: ID!): SystemApiKey!
   deleteUser(id: ID!): DeleteUserPayload!
-  deleteUserApiKey(id: ID!): UserApiKey!
   deleteWorkspace(id: ID!): DeleteWorkspacePayload!
-  deleteWorkspaceApiKey(id: ID!): WorkspaceApiKey!
   impersonateUser(id: ID!): User!
   leaveWorkspace: LeaveWorkspacePayload!
   linkCurrentUserAccount(input: AuthLinkSocialAccountInput!): AuthLinkSocialAccountResultType!
@@ -1547,7 +1544,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `prefix`, `revoked_at`, `last_used_at`, `created_at`
+    `name`, `prefix`, `created_by_id`, `last_modified_by_id`, `revoked_by_id`, `revoked_at`, `last_modified_at`, `last_used_at`, `created_at`
     """
     query: String
   ): SystemApiKeyConnection!
@@ -1624,7 +1621,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `prefix`, `revoked_at`, `last_used_at`, `created_at`
+    `name`, `prefix`, `created_by_id`, `last_modified_by_id`, `revoked_by_id`, `revoked_at`, `last_modified_at`, `last_used_at`, `created_at`
     """
     query: String
   ): WorkspaceApiKeyConnection!
@@ -1810,7 +1807,7 @@ type SystemAccount {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `prefix`, `revoked_at`, `last_used_at`, `created_at`
+    `name`, `prefix`, `created_by_id`, `last_modified_by_id`, `revoked_by_id`, `revoked_at`, `last_modified_at`, `last_used_at`, `created_at`
     """
     query: String
   ): SystemApiKeyConnection!
@@ -1877,14 +1874,17 @@ type SystemAccountPermissionOption {
 
 type SystemApiKey {
   createdAt: DateTime!
-  createdById: ID
+  createdBy: User
   expiresAt: DateTime
   id: ID!
+  lastModifiedAt: DateTime
+  lastModifiedBy: User
   lastUsedAt: DateTime
   name: String!
   permissions: [SystemApiKeyPermission!]!
   prefix: String
   revokedAt: DateTime
+  revokedBy: User
   start: String
   systemAccount: SystemAccount
   updatedAt: DateTime!
@@ -1908,7 +1908,7 @@ type SystemApiKeyEdge {
 
 """
 A filter for SystemApiKey that accepts MongoDB query syntax.
-Supported fields: name, prefix, revoked_at, last_used_at, created_at
+Supported fields: name, prefix, created_by_id, last_modified_by_id, revoked_by_id, revoked_at, last_modified_at, last_used_at, created_at
 """
 scalar SystemApiKeyFilter
 
@@ -1925,6 +1925,7 @@ input SystemApiKeyOrder {
 enum SystemApiKeyOrderField {
   CREATED_AT
   ID
+  LAST_MODIFIED_AT
   LAST_USED_AT
   REVOKED_AT
 }
@@ -2136,7 +2137,7 @@ type User {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `prefix`, `revoked_at`, `last_used_at`, `created_at`
+    `name`, `prefix`, `created_by_id`, `last_modified_by_id`, `revoked_by_id`, `revoked_at`, `last_modified_at`, `last_used_at`, `created_at`
     """
     query: String
   ): UserApiKeyConnection!
@@ -2240,14 +2241,17 @@ type User {
 
 type UserApiKey {
   createdAt: DateTime!
-  createdById: ID
+  createdBy: User
   expiresAt: DateTime
   id: ID!
+  lastModifiedAt: DateTime
+  lastModifiedBy: User
   lastUsedAt: DateTime
   name: String!
   permissions: [UserApiKeyPermission!]!
   prefix: String
   revokedAt: DateTime
+  revokedBy: User
   start: String
   updatedAt: DateTime!
   user: User
@@ -2271,7 +2275,7 @@ type UserApiKeyEdge {
 
 """
 A filter for UserApiKey that accepts MongoDB query syntax.
-Supported fields: name, prefix, revoked_at, last_used_at, created_at
+Supported fields: name, prefix, created_by_id, last_modified_by_id, revoked_by_id, revoked_at, last_modified_at, last_used_at, created_at
 """
 scalar UserApiKeyFilter
 
@@ -2288,6 +2292,7 @@ input UserApiKeyOrder {
 enum UserApiKeyOrderField {
   CREATED_AT
   ID
+  LAST_MODIFIED_AT
   LAST_USED_AT
   REVOKED_AT
 }
@@ -2652,15 +2657,18 @@ type Workspace {
 
 type WorkspaceApiKey {
   createdAt: DateTime!
-  createdById: ID
+  createdBy: WorkspaceMember
   expiresAt: DateTime
   id: ID!
+  lastModifiedAt: DateTime
+  lastModifiedBy: WorkspaceMember
   lastUsedAt: DateTime
   member: WorkspaceMember
   name: String!
   permissions: [WorkspaceApiKeyPermission!]!
   prefix: String
   revokedAt: DateTime
+  revokedBy: WorkspaceMember
   start: String
   updatedAt: DateTime!
 }
@@ -2683,7 +2691,7 @@ type WorkspaceApiKeyEdge {
 
 """
 A filter for WorkspaceApiKey that accepts MongoDB query syntax.
-Supported fields: name, prefix, revoked_at, last_used_at, created_at
+Supported fields: name, prefix, created_by_id, last_modified_by_id, revoked_by_id, revoked_at, last_modified_at, last_used_at, created_at
 """
 scalar WorkspaceApiKeyFilter
 
@@ -2700,6 +2708,7 @@ input WorkspaceApiKeyOrder {
 enum WorkspaceApiKeyOrderField {
   CREATED_AT
   ID
+  LAST_MODIFIED_AT
   LAST_USED_AT
   REVOKED_AT
 }
@@ -2871,7 +2880,7 @@ type WorkspaceMember {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `prefix`, `revoked_at`, `last_used_at`, `created_at`
+    `name`, `prefix`, `created_by_id`, `last_modified_by_id`, `revoked_by_id`, `revoked_at`, `last_modified_at`, `last_used_at`, `created_at`
     """
     query: String
   ): WorkspaceApiKeyConnection!

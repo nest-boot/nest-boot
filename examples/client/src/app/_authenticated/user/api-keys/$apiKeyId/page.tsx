@@ -21,22 +21,6 @@ import { authPermissionValues, getPermissionOptions } from "@/lib/permissions";
 import { isAccessDenied } from "@/lib/auth-errors";
 import type { ResourceNavigationQueryOptions } from "@/hooks/use-resource-navigation";
 
-const DELETE_USER_API_KEY = graphql(`
-  mutation deleteUserApiKey($id: ID!) {
-    deleteUserApiKey(id: $id) {
-      id
-      name
-      start
-      prefix
-      revokedAt
-      permissions
-      createdAt
-      lastUsedAt
-      expiresAt
-    }
-  }
-`);
-
 const GET_USER_API_KEY = graphql(`
   query getUserApiKeyDetails($id: ID!) {
     userApiKeyPermissions {
@@ -138,8 +122,6 @@ function ApiKeyDetailsPage() {
   const { apiKey, permissionOptions } = Route.useRouteContext();
   const ability = useAbility();
   const router = useRouter();
-  const navigate = Route.useNavigate();
-  const [deleteApiKey] = useMutation(DELETE_USER_API_KEY);
   const [revoke] = useMutation(REVOKE_USER_API_KEY);
   const [updateApiKey] = useMutation(UPDATE_USER_API_KEY);
   const [loadNeighbors] = useLazyQuery(GET_USER_API_KEY_NEIGHBORS, {
@@ -219,10 +201,6 @@ function ApiKeyDetailsPage() {
       onRevoke={async () => {
         await revoke({ variables: { id: apiKey.id } });
         await router.invalidate();
-      }}
-      onDelete={async () => {
-        await deleteApiKey({ variables: { id: apiKey.id } });
-        await navigate({ to: "/user/api-keys", search: backSearch });
       }}
       onSave={async (_values, changes) => {
         await updateApiKey({

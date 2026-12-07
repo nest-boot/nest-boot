@@ -53,10 +53,12 @@ apiKeyTest(
     expect(writeQuery.update).toHaveBeenCalledWith({
       name: "Renamed",
       searchableName: "renamed",
+      lastModifiedAt: expect.any(Date),
+      lastModifiedByUser: user.id,
     });
     expect(em.applyFilters).toHaveBeenCalledWith(
       ApiKey,
-      { id: record.id, ownerType: record.ownerType },
+      { id: record.id, ownerType: record.ownerType, revokedAt: null },
       {},
       "update",
     );
@@ -177,7 +179,140 @@ apiKeyTest(
   },
 );
 
-for (const operation of ["update", "revoke", "delete"] as const) {
+apiKeyTest(
+  "rejects updating an already revoked key or a key revoked concurrently during persistence",
+  async () => {
+    const { em, writeQuery } = createService();
+    const user = createTestUser();
+    const alreadyRevoked = Object.assign(new ApiKey(), {
+      owner: ref(User, user),
+      name: "Revoked",
+      revokedAt: new Date(),
+    });
+    await expect(
+      createTestApiKeyService(em).update(
+        alreadyRevoked,
+        { name: "Denied" },
+        undefined,
+      ),
+    ).rejects.toThrow("API key is revoked");
+    expect(writeQuery.execute.mock.calls).toHaveLength(0);
+
+    const active = Object.assign(new ApiKey(), {
+      owner: ref(User, user),
+      name: "Active",
+    });
+    writeQuery.execute.mockResolvedValueOnce(undefined);
+    em.findOne.mockResolvedValueOnce(
+      Object.assign(new ApiKey(), active, { revokedAt: new Date() }),
+    );
+    await expect(
+      createTestApiKeyService(em).update(
+        active,
+        { name: "Concurrent" },
+        undefined,
+      ),
+    ).rejects.toThrow("API key is revoked");
+  },
+);
+
+apiKeyTest(
+  "records workspace-member or null audit actors and preserves concurrent revocation metadata",
+  async () => {
+    const { em, writeQuery } = createService();
+    const memberOwner = Object.assign(new WorkspaceMember(), {
+      id: "member-owner",
+    });
+    const memberActor = Object.assign(new WorkspaceMember(), {
+      id: "member-actor",
+    });
+    const memberKey = Object.assign(new ApiKey(), {
+      owner: ref(WorkspaceMember, memberOwner),
+      name: "Workspace key",
+    });
+    writeQuery.execute.mockResolvedValueOnce({ updatedAt: new Date() });
+    const updatedWithActor = await createTestApiKeyService(em).update(
+      memberKey,
+      { name: "Updated by member" },
+      undefined,
+      { workspaceMember: memberActor },
+    );
+    expect(updatedWithActor.lastModifiedBy?.id).toBe(memberActor.id);
+
+    // Null actor when neither explicit actor nor RequestContext actor exists
+    writeQuery.execute.mockResolvedValueOnce({ updatedAt: new Date() });
+    const updatedWithoutActor = await createTestApiKeyService(em).update(
+      memberKey,
+      { name: "Updated anonymously" },
+      undefined,
+      { workspaceMember: null },
+    );
+    expect(updatedWithoutActor.lastModifiedBy).toBeNull();
+
+    // Concurrent revocation winner preserves first timestamp and actor
+    const firstRevokedAt = new Date("2026-03-01T00:00:00.000Z");
+    writeQuery.execute.mockResolvedValueOnce(undefined);
+    em.findOne.mockResolvedValueOnce(
+      Object.assign(new ApiKey(), memberKey, {
+        revokedAt: firstRevokedAt,
+        lastModifiedAt: null,
+        revokedByWorkspaceMember: ref(WorkspaceMember, memberActor),
+        lastModifiedByWorkspaceMember: ref(WorkspaceMember, memberActor),
+      }),
+    );
+    const concurrentlyRevoked =
+      await createTestApiKeyService(em).revoke(memberKey);
+    expect(concurrentlyRevoked.revokedAt).toEqual(firstRevokedAt);
+    expect(concurrentlyRevoked.lastModifiedAt).toBeNull();
+    expect(concurrentlyRevoked.revokedBy?.id).toBe(memberActor.id);
+    expect(concurrentlyRevoked.lastModifiedBy?.id).toBe(memberActor.id);
+
+    // User/system scope with omitted or explicit null user actor in update and revoke
+    RequestContext.delete(User);
+    RequestContext.delete(WorkspaceMember);
+    writeQuery.execute.mockResolvedValueOnce({ updatedAt: new Date() });
+    const revokedMemberWithActor = await createTestApiKeyService(em).revoke(
+      memberKey,
+      { workspaceMember: memberActor },
+    );
+    expect(revokedMemberWithActor.revokedBy?.id).toBe(memberActor.id);
+
+    writeQuery.execute.mockResolvedValueOnce({ updatedAt: new Date() });
+    const revokedMemberWithoutActor =
+      await createTestApiKeyService(em).revoke(memberKey);
+    expect(revokedMemberWithoutActor.revokedBy).toBeNull();
+
+    const systemOwner = Object.assign(new SystemAccount(), {
+      id: "sys-owner",
+    });
+    const systemKey = Object.assign(new ApiKey(), {
+      owner: ref(SystemAccount, systemOwner),
+      name: "System key",
+    });
+    writeQuery.execute.mockResolvedValueOnce({ updatedAt: new Date() });
+    const updatedSystemWithoutUser = await createTestApiKeyService(em).update(
+      systemKey,
+      { name: "System key v2" },
+      undefined,
+    );
+    expect(updatedSystemWithoutUser.lastModifiedBy).toBeNull();
+
+    writeQuery.execute.mockResolvedValueOnce({ updatedAt: new Date() });
+    const revokedSystemWithoutUser = await createTestApiKeyService(em).revoke(
+      systemKey,
+      { user: null },
+    );
+    expect(revokedSystemWithoutUser.revokedBy).toBeNull();
+    expect(revokedSystemWithoutUser.lastModifiedBy).toBeNull();
+
+    writeQuery.execute.mockResolvedValueOnce({ updatedAt: new Date() });
+    const revokedSystemFromEmptyContext =
+      await createTestApiKeyService(em).revoke(systemKey);
+    expect(revokedSystemFromEmptyContext.revokedBy).toBeNull();
+  },
+);
+
+for (const operation of ["update", "revoke"] as const) {
   apiKeyTest(
     `rejects self-${operation} in an external transaction before persistence`,
     async () => {
@@ -194,12 +329,11 @@ for (const operation of ["update", "revoke", "delete"] as const) {
       await expect(
         operation === "update"
           ? service.update(record, { name: "Denied" }, undefined)
-          : service[operation](record),
+          : service.revoke(record),
       ).rejects.toThrow(
         "Change the current API key outside an active transaction",
       );
       expect(writeQuery.execute.mock.calls).toHaveLength(0);
-      expect(em.remove.mock.calls).toHaveLength(0);
       expect(em.flush.mock.calls).toHaveLength(0);
       expect(record.name).toBe("Original");
       expect(getCurrentApiKey()).toBe(identity);

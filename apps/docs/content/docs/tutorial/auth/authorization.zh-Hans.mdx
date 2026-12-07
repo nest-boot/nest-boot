@@ -579,7 +579,7 @@ Auth 设置 `app.auth.user.id`、`app.auth.workspace_member.id`、`app.auth.work
 
 SystemApiKey 同样使用 `authenticated` 角色，根据账户、密钥和配置上限的有效工作区权限建立认证作用域，不创建用户或成员身份。单独选择工作区不会建立认证作用域。匿名请求、非成员用户和选择其他工作区的 WorkspaceApiKey，可以通过独立 SELECT 策略读取公开行：策略比较 `app.selected.workspace.id` 并检查公开标志。数据库上下文在业务事务开始前准备，不按资源操作切换。
 
-三种 Key 共用 `api_key` 表，RLS 通过多态 owner 区分用户、成员与系统账户。User、WorkspaceMember 的管理边界保持不变；SystemAccount 凭证由用户管理员通过会话管理，平台权限不自动开放业务表。删除归属身份后保留密钥审计记录；认证时确认 owner 仍存在，否则拒绝使用。
+三种 Key 共用 `api_key` 表，RLS 通过多态 owner 区分用户、成员与系统账户。User、WorkspaceMember 的管理边界保持不变；SystemAccount 凭证由用户管理员通过会话管理，平台权限不自动开放业务表。删除归属身份时通过存储生成列外键级联删除其密钥；认证时重新查询 owner，停用、封禁或不存在时拒绝使用。
 
 这几个函数不是 Filter 或装饰器，运行时与 CLI 都不需要额外 discovery 钩子。
 修改策略后需要生成并执行迁移；使用策略回调时保持元数据缓存关闭。
@@ -603,7 +603,7 @@ Auth 会刷新请求身份与 Ability。内部身份协调器统一使权限快�
 session context。写入失败时不更新请求授权。修改其他用户或成员不会替换调用者身份。
 
 修改当前用于认证的 API Key 也遵循相同的提交边界：权限变更会刷新 Ability，
-停用或删除会清空整个请求身份，不会回退到未受密钥限制的用户权限。
+撤销会清空整个请求身份，不会回退到未受密钥限制的用户权限。
 `signOut()` 成功后立即清空认证；`updateCurrentUser()` 会先重新读取已保存的资料，
 再执行后续操作。这些方法同样需要在已有事务之外调用。
 
