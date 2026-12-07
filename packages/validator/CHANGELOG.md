@@ -1,3 +1,19 @@
+## 8.1.0
+
+### Minor Changes
+
+- a8cb4be: Add `ValidatorModule` (`ValidatorModule.forRoot` / `ValidatorModule.forRootAsync` with `ValidatorModuleOptions`) to `@nest-boot/validator` to register the global Zod validation pipe via `APP_PIPE`, automatically import `ValidatorModule` in `AuthModule`, `FileModule`, and `CustomFieldModule`, and internalize `ZodValidationPipe`, `ZodValidationPipeOptions`, and `ZOD_VALIDATION_PIPE_OPTIONS`.
+
+### Patch Changes
+
+- f47d828: Reorganize internal implementations and type declarations under their library role directories while preserving the package entry points.
+- 6c8703e: Align library implementations with the shared ESLint preset while preserving package exports. Declare MikroORM reference options explicitly on auth entity relations.
+- Updated dependencies [97fad07]
+- Updated dependencies [6c8703e]
+- Updated dependencies [a246b76]
+- Updated dependencies [169da36]
+  - @nest-boot/common@8.1.0
+
 ## 8.0.7 (2026-10-10)
 
 ### 🚀 Features

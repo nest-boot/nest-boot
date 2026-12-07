@@ -1,0 +1,73 @@
+# @nest-boot/eslint
+
+## 8.1.0
+
+### Minor Changes
+
+- 5c2a6bf: Connection queries require exactly one of `first` or `last`, with a page size from 1 to 100. Use `after` with `first` or `before` with `last`. This also applies to Auth and job connections.
+  
+  Generated Connections provide a default complexity callback for queries and nested fields. The rate limiter reserves one point per requested edge and charges it per resolved edge, including for cursor-only selections. It also prices normalized filters. Invalid pagination reports `BAD_USER_INPUT` on the executed field.
+  
+  With Nest Boot's `GraphQLModule`, its `Query`, `Mutation`, `ResolveField`, and `Field` decorators use a return type's static `complexity` as a field default, including on Connection subclasses. Explicit field costs take precedence. Set field complexity explicitly for custom Connections that supply their own pagination cost.
+  
+  The `connectionComplexity` export has been removed from `@nest-boot/graphql-rate-limit`. Use the generated `Connection.complexity` or provide a field-level `complexity` callback for custom pagination.
+  
+  Complexity callbacks receive `resolved.result` during settlement. The Nest Boot GraphQL decorators and `defineComplexity` infer the result using the same rule as NestJS's `@Field` default value.
+  
+  The shared ESLint config enables `nest-boot/graphql-no-direct-nestjs-import`. Import public GraphQL APIs from `@nest-boot/graphql` to use the field decorators that register default complexity.
+- 2c12672: Switch `@nest-boot/crypt` to `node-jwe`, expose the generic `@nest-boot/eslint/base` preset, and upgrade `@nest-boot/database-crypt` to stateless bidirectional transparent encryption:
+  
+  - `@nest-boot/eslint`: export the framework-agnostic `@nest-boot/eslint/base` flat configuration preset (inherited by `@nest-boot/eslint/recommended`) without `nest-boot/*` domain or layout rules, recognize `EncryptedType` in `@Property()`, and align `nest-boot/database-entity-property-config-from-types` with `@EncryptedProperty()` omitting storage type options and requiring string-compatible property types.
+  - `@nest-boot/crypt`: switch `CryptService` from `jose` to `node-jwe`, remove `jose` from `peerDependencies`, remove the obsolete `isJwe` heuristic utility, namespace HKDF `info` under `"crypt"` / `"crypt:<context>"` with stateless on-demand key derivation for shared `APP_SECRET` domain separation, and add synchronous `encryptSync()` / `decryptSync()` APIs backed by `node:crypto` `hkdfSync`.
+  - `@nest-boot/database-crypt`: replace unidirectional `@BeforeCreate` / `@BeforeUpdate` hooks with a stateless MikroORM custom `EncryptedType` so `@EncryptedProperty()` transparently encrypts on write, automatically decrypts on read (matching `@Property()` loading and serialization defaults), keeps plaintext in JavaScript memory without caching plaintexts across operations, fixes SQL columns to unbounded `TEXT` (disallowing custom `type`, `columnType`, `columnTypes`, `length`, `defaultRaw`, and `concurrencyCheck`), lifts non-null defaults into `onCreate` (preserving explicit `null`s) so SQL DDL never emits plaintext `DEFAULT` clauses, and compares snapshots by decrypted plaintext in `compareValues()` to prevent phantom `UPDATE`s on `em.flush()`.
+  - `@nest-boot/jwt`: switch `Jwk.privateKey` to `@EncryptedProperty({ context: "jwt", lazy: true, hidden: true })` so verification queries avoid fetching encrypted private keys and signing key rotation encrypts and decrypts transparently via `CryptModule`.
+- dedddc3: Replace `EntityService`, `IdEntity`, `@InjectRepository`, and `getRepositoryToken` with `EntityRepository` (`load`, `loadOrFail`, `findOneOrFail`, `chunkById`), `mixinLoadBy` (`LoadablePropertyKey`, `WithLoadBy`), `@Repository(Entity)`, and `DatabaseModule.forFeature({ repositories })` / `forFeatureAsync({ repositories })` (constraining `EntityRepository`, `@Repository`, `ChunkByIdOptions`, and `IdOrEntity` to `BaseEntity`), configure `entityRepository: EntityRepository` and `findOneOrFailHandler` by default, and enforce `nest-boot/database-no-repository-lookup`, `nest-boot/database-repository-definition`, `nest-boot/database-repository-registration`, `nest-boot/database-prefer-repository` (covering all repository-provided methods), `app-structure/no-repository-export`, `entity-base-class`, and `Entry -> Service -> Repository -> Model` architectural boundaries in `@nest-boot/eslint`.
+- 06d04d6: Re-export DatabaseModule from synchronous and asynchronous database feature registrations. The recommended ESLint rule `nest-boot/database-no-redundant-module-import` uses this contract to remove redundant imports directly from module metadata.
+  
+  The app preset also reports database module re-exports from domain modules.
+  
+  Tests that replace the entire DatabaseModule through Nest’s overrideModule must switch to overriding the ORM provider when importing database features.
+- 91ff7b4: Enforce Nest Boot application layout, declaration naming, and domain import boundaries in the `@nest-boot/eslint/app` preset. The preset also checks runtime import cycles, decorator placement, and database access boundaries for controllers, resolvers, processors, commands, and schedulers.
+  
+  Resolve dependency checks relative to the application and keep type-aware lint rules scoped to TypeScript files.
+  
+  Enforce application file layout and class names for Nest Boot Mastra workflows, steps, agents, and tools.
+- 957ef00: Add the `@nest-boot/eslint/recommended` shared preset (inherited by `@nest-boot/eslint/app`, `@nest-boot/eslint/library`, and `@nest-boot/eslint/eslint-plugin`) and promote the `nest-boot/test-layout` rule to enforce test file naming (`*.spec.*`, `*.spec-d.*`, and Vitest entry suffix checks), `test/{integration,e2e}/` placement, and adjacent implementation stems for co-located tests.
+- 266f018: Split shared ESLint flat configuration presets into `@nest-boot/eslint/app` and `@nest-boot/eslint/library` subpath exports aligned with `@nest-boot/tsconfig`, and keep the root `@nest-boot/eslint` entry as a standard ESLint v9 plugin where `configs.recommended` enables only the `nest-boot/*` domain rules.
+- f47d828: Enforce library source layouts for published types, GraphQL DTOs, enums and Nest providers, and keep standalone helper functions out of module declarations. Place library modules and their optional matching module definitions at the source root.
+  
+  Require schema implementations and their colocated tests to follow the `schemas/*.schema.ts` layout in both the library and app presets.
+  
+  Check that library module definitions build their root registration with Nest’s `ConfigurableModuleBuilder` and root overrides delegate to that generated class. Keep independent constants in a separate `*.constants.ts` file.
+- 6c8703e: Apply implementation naming, role directory, runtime import cycle and MikroORM reference checks to the library preset. Standalone functions belong in matching utility files. Library decorators and constructor factories keep their public names and role-specific filenames.
+- e964374: Merge `@nest-boot/eslint-config` and `@nest-boot/eslint-plugin` into `@nest-boot/eslint`. Use `@nest-boot/eslint/app` or `@nest-boot/eslint/library` for the full shared flat configuration presets, or the root `@nest-boot/eslint` plugin export (`configs.recommended`) for Nest Boot custom rules only.
+- 98dca9a: Use `nest-boot/<domain>-<rule>` for every Nest Boot ESLint rule. Move `@nest-boot/entity-property-*` to `nest-boot/database-entity-property-*`, `@nest-boot/graphql-field-*` to `nest-boot/graphql-field-*`, and `@nest-boot/queue/processor-name` to `nest-boot/queue-processor-name` in rule settings, inline directives, and suppression files.
+  
+  To configure rules manually in a flat configuration, register the default export from `@nest-boot/eslint` under `"nest-boot"` (or spread `configs.recommended`).
+- c7caffb: Check constructor parameter names against their injected types in the recommended rules and add a dedicated `@nest-boot/eslint/eslint-plugin` preset. Share test conventions, ignore build and coverage directories, and apply type-aware rules only to TypeScript files.
+- a246b76: Unify Nest Boot modules around non-global singleton core modules, explicit per-module imports, and a new `@nest-boot/config` package:
+  
+  - Add `ConfigurableModuleBuilder` and `ConditionalModule` to `@nest-boot/common` so `XxxModule.forRoot(options)` / `XxxModule.forRootAsync(options)` configures options at most once per application, direct `XxxModule` imports share the same singleton `XxxCoreModule` providers, and `ConditionalModule.registerWhen()` conditionally mounts self-contained modules via Nest DI without deadlocking asynchronous configuration.
+  - Remove `@Global()` across all `@nest-boot/*` modules. Framework modules now import their `@nest-boot/*` dependencies internally, `forFeature` / `forFeatureAsync` methods self-import their host module, and application feature modules explicitly import the modules whose providers they inject.
+  - Add `@nest-boot/config` (`ConfigModule`, `ConfigService`, `registerAs`, and re-exported `@nestjs/config` utilities) with preset `.env` / `.testing.env` loading, variable expansion, caching, `forRoot` / `forRootAsync` overrides, and `forFeature` namespaced configuration factories.
+  - Add `QueueModule.forRoot` / `QueueModule.forRootAsync` (`QueueModuleOptions`) to `@nest-boot/queue` and resolve `REDIS_URL`, `QUEUE_PREFIX`, and `SCHEDULE_QUEUE_PREFIX` through `ConfigService` in `@nest-boot/queue` and `@nest-boot/schedule`.
+  - Unify `DatabaseModule.forRootAsync` top-level `driverHint` option to `driver` (matching `DatabaseModule.forRoot` and `@mikro-orm/nestjs`) and preserve it as the runtime driver fallback.
+  - Move `zod` (`^4.0.0`) from `dependencies` to `peerDependencies` in `@nest-boot/graphql-connection`.
+  - Update `@nest-boot/eslint` library and application structure rules to enforce `@nest-boot/common`'s `ConfigurableModuleBuilder` and allow root dynamic module definitions under `src/app/modules/*.module.ts`.
+
+### Patch Changes
+
+- f022724: Clarify `nest-boot/graphql-field-config-from-types` diagnostics by distinguishing missing `@Field` decorators from misaligned `@Field` configurations and mentioning `@HideField()` for properties excluded from the GraphQL schema.
+- 28bff9e: Preserve inherited MikroORM column metadata when a subclass redeclares a field for GraphQL.
+- 361f26f: Refactor `@nest-boot/eslint` onto the latest standard ESLint plugin toolchain (`@typescript-eslint/utils`, `@typescript-eslint/rule-tester`, `eslint-doc-generator`, and `eslint-plugin-eslint-plugin`), exporting a single standard ESLint v9 plugin object (`{ meta, rules, configs }`), removing custom fixer/decorator/barrel-origin wrappers, and generating verified rule documentation under `docs/rules/`. Also use TypeScript type information in `nest-boot/graphql-field-config-from-types` and `nest-boot/database-entity-property-config-from-types` for custom scalars, constructors, enum objects, instantiated MikroORM column types, `bigint`, and JSON-backed unions, and add explicit `@HideField()` decorators to non-GraphQL credential fields on `Account` and `Session` in `@nest-boot/auth`.
+- 9c7bf64: Switch `@nest-boot/hash` to Node.js native `node:crypto` Argon2id with stateless HKDF-SHA256 pepper derivation and remove `@nest-boot/database-hash`:
+  
+  - `@nest-boot/hash`: replace `@node-rs/argon2` with Node.js 24 built-in `node:crypto` `argon2` and `timingSafeEqual` (zero external native binary dependencies), derive 32-byte Argon2 peppers statelessly on demand via `hkdfSync` under the `"hash"` / `"hash:<context>"` `info` domain (`HashOptions`) for shared `APP_SECRET` domain separation, make `HashService` a pure `@Injectable()` service backed by `@nest-boot/config` `ConfigModule` / `ConfigService` (removing static singleton state, `create()`, and event-loop-blocking `*Sync` methods), return `false` safely on malformed or out-of-bounds PHC strings in `verify()`, and fix `estimateEntropy()` floating-point overflow on long secrets.
+  - `@nest-boot/eslint`: remove obsolete `@nest-boot/database-hash` (`HashedProperty`) references from entity property rules after removing `@nest-boot/database-hash`.
+- 121ca41: Report redundant MikroORM Opt wrappers on nullable entity properties and preserve nullability when fixing them. Align JavaScript Date properties with datetime columns.
+- d0fab4e: Replace standalone RLS policy factories with composable `BaseEntity` mixins and add composite tenant `ManyToOne` decorators:
+  
+  - `@nest-boot/database`: add `mixinSoftDelete` (`WithSoftDelete`), `mixinTenant`, and `@TenantManyToOne`; expose GraphQL `@ObjectType({ isAbstract: true })` and `@Field()` (`id`, `createdAt`, `updatedAt`) on `BaseEntity`; require `BaseEntity` on entity mixins and rename `Positioned` to `WithPosition`; bump `@mikro-orm/*` to `7.2.13`.
+  - `@nest-boot/auth`: add `mixinUser` (`WithUser`), `mixinWorkspace` (`WithWorkspace`), `mixinWorkspaceMember` (`WithWorkspaceMember`), `@UserManyToOne`, `@WorkspaceManyToOne`, and `@WorkspaceMemberManyToOne`.
+  - `@nest-boot/custom-field`: require `BaseEntity` in `mixinCustomFields`, mark generated abstract classes with `@ObjectType({ isAbstract: true })`, and adopt `mixinWorkspace`.
+  - `@nest-boot/eslint`: recognize `TenantManyToOne`, `UserManyToOne`, `WorkspaceManyToOne`, and `WorkspaceMemberManyToOne` as relation decorators in entity and GraphQL field rules.
