@@ -1,4 +1,4 @@
-import { STORAGE_TOKEN_META_KEY } from "../constants/storage.constants.js";
+import { STORAGE_TOKEN_META_KEY } from "../file.constants.js";
 
 /**
  * Removes internal temporary upload token metadata before copying to permanent storage.

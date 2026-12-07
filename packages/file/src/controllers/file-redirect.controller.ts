@@ -10,8 +10,8 @@ import {
 } from "@nestjs/common";
 import { HttpAdapterHost } from "@nestjs/core";
 
+import { MISSING_FILE_DOWNLOAD_SEGMENT } from "../file.constants.js";
 import { FileLinkService } from "../services/file-link.service.js";
-import { MISSING_FILE_DOWNLOAD_SEGMENT } from "../storage.constants.js";
 import { DEFAULT_FILE_PATH } from "../utils/resolve-download-path.util.js";
 
 /** Validates storage download requests and redirects to S3. */

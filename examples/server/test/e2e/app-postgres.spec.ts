@@ -4912,40 +4912,253 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     const other = await createWorkspace(owner, 'Other imports');
     const scope = { cookies: owner.cookies, workspaceId: workspace.id };
     const created = await gql(
-      'mutation { createFile(input: { originalSource: "http://127.0.0.1/private.png" }) { id status url } }',
+      'mutation { createWorkspaceFile(input: { originalSource: "http://127.0.0.1/private.png" }) { id status url } }',
       scope,
     );
     expectNoGraphQLErrors(created);
-    const { id } = created.body.data.createFile as { id: string };
+    const { id } = created.body.data.createWorkspaceFile as { id: string };
     const read = (workspaceId: string) =>
-      gql('query ($id: ID!) { file(id: $id) { status url } }', {
-        ...scope,
-        workspaceId,
-        variables: { id },
-      });
-    expect((await read(workspace.id)).body.data.file).toEqual({
+      gql(
+        'query ($id: ID!) { currentWorkspace { file(id: $id) { status url } } }',
+        {
+          ...scope,
+          workspaceId,
+          variables: { id },
+        },
+      );
+    expect((await read(workspace.id)).body.data.currentWorkspace.file).toEqual({
       status: 'PENDING',
       url: null,
     });
-    expect((await read(other.id)).body.data.file).toBeNull();
+    expect((await read(other.id)).body.data.currentWorkspace.file).toBeNull();
     await startWorker();
     await vi.waitFor(
       async () => {
-        expect((await read(workspace.id)).body.data.file).toEqual({
+        expect(
+          (await read(workspace.id)).body.data.currentWorkspace.file,
+        ).toEqual({
           status: 'FAILED',
           url: null,
         });
       },
       { timeout: 10000, interval: 150 },
     );
-    expect((await read(other.id)).body.data.file).toBeNull();
+    expect((await read(other.id)).body.data.currentWorkspace.file).toBeNull();
     expectNoGraphQLErrors(
-      await gql('mutation ($id: ID!) { deleteFile(id: $id) }', {
+      await gql('mutation ($id: ID!) { deleteWorkspaceFile(id: $id) }', {
         ...scope,
         variables: { id },
       }),
     );
-    expect((await read(workspace.id)).body.data.file).toBeNull();
+    expect(
+      (await read(workspace.id)).body.data.currentWorkspace.file,
+    ).toBeNull();
+  });
+
+  it('manages personal user files isolated from workspace files and purges objects when the user is deleted', async () => {
+    const owner = await createAuthenticatedUser('Personal file owner');
+    const peer = await createAuthenticatedUser('Personal file peer');
+    const workspace = await createWorkspace(owner, 'Personal file workspace');
+    const scope = { cookies: owner.cookies, workspaceId: workspace.id };
+
+    const uploadResult = await gql(
+      'mutation ($input: [TemporaryFileUploadInput!]!) { createTemporaryFileUploads(input: $input) { resourceUrl fields { name value } } }',
+      {
+        cookies: owner.cookies,
+        variables: {
+          input: [
+            { name: 'avatar.png', mimeType: 'image/png', fileSize: 8 },
+            { name: 'draft.txt', mimeType: 'text/plain', fileSize: 10 },
+          ],
+        },
+      },
+    );
+    expectNoGraphQLErrors(uploadResult);
+    const [avatarUpload, draftUpload] = uploadResult.body.data
+      .createTemporaryFileUploads as {
+      resourceUrl: string;
+      fields: { name: string; value: string }[];
+    }[];
+    const avatarPath = new URL(avatarUpload.resourceUrl).pathname;
+    const draftPath = new URL(draftUpload.resourceUrl).pathname;
+    imageFixtures.set(avatarPath, Buffer.from('avatar!!'));
+    temporaryImageTokens.set(
+      avatarPath,
+      avatarUpload.fields.find(
+        ({ name }) => name === 'x-amz-meta-storage-upload-token',
+      )?.value ?? '',
+    );
+    imageFixtures.set(draftPath, Buffer.from('user draft'));
+    temporaryImageTokens.set(
+      draftPath,
+      draftUpload.fields.find(
+        ({ name }) => name === 'x-amz-meta-storage-upload-token',
+      )?.value ?? '',
+    );
+
+    try {
+      const createdAvatar = await gql(
+        'mutation ($input: CreateUserFileInput!) { createUserFile(input: $input) { id status filename url } }',
+        {
+          ...scope,
+          variables: {
+            input: {
+              originalSource: avatarUpload.resourceUrl,
+              filename: 'avatar.png',
+            },
+          },
+        },
+      );
+      expectNoGraphQLErrors(createdAvatar);
+      const avatarId = createdAvatar.body.data.createUserFile.id as string;
+
+      const createdDraft = await gql(
+        'mutation ($input: CreateUserFileInput!) { createUserFile(input: $input) { id } }',
+        {
+          cookies: owner.cookies,
+          variables: {
+            input: {
+              originalSource: draftUpload.resourceUrl,
+              filename: 'draft.txt',
+            },
+          },
+        },
+      );
+      expectNoGraphQLErrors(createdDraft);
+      const draftId = createdDraft.body.data.createUserFile.id as string;
+
+      await startWorker();
+      const userFileQuery =
+        'query ($id: ID!) { currentUser { file(id: $id) { id status filename alt url isUsed user { id } } } }';
+      await vi.waitFor(
+        async () => {
+          const avatarRead = await gql(userFileQuery, {
+            ...scope,
+            variables: { id: avatarId },
+          });
+          const draftRead = await gql(userFileQuery, {
+            cookies: owner.cookies,
+            variables: { id: draftId },
+          });
+          expectNoGraphQLErrors(avatarRead);
+          expectNoGraphQLErrors(draftRead);
+          expect(avatarRead.body.data.currentUser.file.status).toBe('READY');
+          expect(draftRead.body.data.currentUser.file.status).toBe('READY');
+        },
+        { timeout: 10000, interval: 150 },
+      );
+
+      const readyAvatar = (
+        await gql(userFileQuery, {
+          ...scope,
+          variables: { id: avatarId },
+        })
+      ).body.data.currentUser.file as {
+        id: string;
+        url: string;
+        user: { id: string };
+      };
+      expect(readyAvatar.user.id).toBe(owner.user.id);
+      expect(readyAvatar.url).toContain(`#file=${avatarId}`);
+
+      // Personal files never leak into workspace file queries or to other users.
+      const crossScopeCheck = await gql(
+        `query ($id: ID!) {
+          currentUser { files(first: 10) { edges { node { id } } } }
+          currentWorkspace {
+            file(id: $id) { id }
+            files(first: 10) { edges { node { id } } }
+          }
+        }`,
+        { ...scope, variables: { id: avatarId } },
+      );
+      expectNoGraphQLErrors(crossScopeCheck);
+      expect(
+        crossScopeCheck.body.data.currentUser.files.edges.map(
+          ({ node }: { node: { id: string } }) => node.id,
+        ),
+      ).toEqual(expect.arrayContaining([avatarId, draftId]));
+      expect(crossScopeCheck.body.data.currentWorkspace).toEqual({
+        file: null,
+        files: { edges: [] },
+      });
+
+      const peerRead = await gql(userFileQuery, {
+        cookies: peer.cookies,
+        variables: { id: avatarId },
+      });
+      expectNoGraphQLErrors(peerRead);
+      expect(peerRead.body.data.currentUser.file).toBeNull();
+
+      const updated = await gql(
+        'mutation ($id: ID!, $input: UpdateUserFileInput!) { updateUserFile(id: $id, input: $input) { id filename alt } }',
+        {
+          cookies: owner.cookies,
+          variables: {
+            id: avatarId,
+            input: { filename: 'profile.png', alt: 'Profile picture' },
+          },
+        },
+      );
+      expectNoGraphQLErrors(updated);
+      expect(updated.body.data.updateUserFile).toEqual({
+        id: avatarId,
+        filename: 'profile.png',
+        alt: 'Profile picture',
+      });
+
+      const readyDraftUrl = (
+        await gql(userFileQuery, {
+          cookies: owner.cookies,
+          variables: { id: draftId },
+        })
+      ).body.data.currentUser.file.url as string;
+      const draftStoragePath = new URL(readyDraftUrl, baseUrl).pathname.replace(
+        '/api/files/',
+        '/example-uploads/',
+      );
+      const deletedDraft = await gql(
+        'mutation ($id: ID!) { deleteUserFile(id: $id) }',
+        { cookies: owner.cookies, variables: { id: draftId } },
+      );
+      expectNoGraphQLErrors(deletedDraft);
+      expect(deletedDraft.body.data.deleteUserFile).toBe(draftId);
+      await runRetentionSchedules(['FileRetentionScheduler.purgeDeletedFiles']);
+      expect(imageFixtures.has(draftStoragePath)).toBe(false);
+
+      const avatarStoragePath = new URL(
+        readyAvatar.url,
+        baseUrl,
+      ).pathname.replace('/api/files/', '/example-uploads/');
+      const avatarStorageKey = avatarStoragePath.replace(
+        '/example-uploads/',
+        '',
+      );
+      expectNoGraphQLErrors(
+        await gql('mutation { deleteCurrentUser { success } }', {
+          cookies: owner.cookies,
+        }),
+      );
+      expect(
+        await migrationOrm.em.execute(
+          'select user_id, workspace_id, status from file where storage_key = ?',
+          [avatarStorageKey],
+        ),
+      ).toEqual([{ user_id: null, workspace_id: null, status: 'ready' }]);
+      await runRetentionSchedules(['FileRetentionScheduler.purgeDeletedFiles']);
+      expect(imageFixtures.has(avatarStoragePath)).toBe(false);
+      expect(
+        await migrationOrm.em.execute(
+          'select 1 from file where storage_key = ?',
+          [avatarStorageKey],
+        ),
+      ).toEqual([]);
+    } finally {
+      imageFixtures.delete(avatarPath);
+      temporaryImageTokens.delete(avatarPath);
+      imageFixtures.delete(draftPath);
+      temporaryImageTokens.delete(draftPath);
+    }
   });
 
   it('signs issue and comment Markdown on GraphQL reads and stores stable addresses after edits', async () => {
@@ -5000,18 +5213,18 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       await startWorker();
       const read = () =>
         gql(
-          'query ($id: ID!) { file(id: $id) { id status filename mimeType size url } }',
+          'query ($id: ID!) { currentWorkspace { file(id: $id) { id status filename mimeType size url } } }',
           { ...fileScope, variables: { id } },
         );
       await vi.waitFor(
         async () => {
           const result = await read();
           expectNoGraphQLErrors(result);
-          expect(result.body.data.file.status).toBe('READY');
+          expect(result.body.data.currentWorkspace.file.status).toBe('READY');
         },
         { timeout: 10000, interval: 150 },
       );
-      return (await read()).body.data.file as {
+      return (await read()).body.data.currentWorkspace.file as {
         id: string;
         url: string;
         mimeType: string;
@@ -5021,16 +5234,16 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     };
     const createImage = async (imageScope: typeof scope) => {
       const result = await gql(
-        'mutation ($source: String!) { createFile(input: {originalSource: $source, filename: "screenshot.png"}) { id status url } }',
+        'mutation ($source: String!) { createWorkspaceFile(input: {originalSource: $source, filename: "screenshot.png"}) { id status url } }',
         { ...imageScope, variables: { source: upload.resourceUrl } },
       );
       expectNoGraphQLErrors(result);
-      expect(result.body.data.createFile).toMatchObject({
+      expect(result.body.data.createWorkspaceFile).toMatchObject({
         status: 'PENDING',
         url: null,
       });
       return await readReadyFile(
-        result.body.data.createFile.id as string,
+        result.body.data.createWorkspaceFile.id as string,
         imageScope,
       );
     };
@@ -5073,7 +5286,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expect(basename(storagePath)).toBe(`${fileId}.PNG`);
     expect(description).toBe(`![Screenshot](${downloadPath})\n`);
     const fileQuery =
-      'query ($id: ID!) { file(id: $id) { id filename mimeType size url isUsed } }';
+      'query ($id: ID!) { currentWorkspace { file(id: $id) { id filename mimeType size url isUsed } } }';
     const invalidFile = await gql(fileQuery, {
       ...scope,
       variables: { id: '123' },
@@ -5081,21 +5294,25 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expect(invalidFile.body.errors[0].extensions.code).toBe('BAD_REQUEST');
     const file = await gql(fileQuery, { ...scope, variables: { id: fileId } });
     expectNoGraphQLErrors(file);
-    expect(file.body.data.file).toMatchObject({
+    expect(file.body.data.currentWorkspace.file).toMatchObject({
       id: fileId,
       mimeType: 'image/png',
       size: image.length,
       isUsed: true,
     });
-    expect(file.body.data.file.url).toContain(`#file=${fileId}`);
+    expect(file.body.data.currentWorkspace.file.url).toContain(
+      `#file=${fileId}`,
+    );
     const list = await gql(
-      'query { files(first: 10) { edges { node { id } } } }',
+      'query { currentWorkspace { files(first: 10) { edges { node { id } } } } }',
       scope,
     );
     expectNoGraphQLErrors(list);
-    expect(list.body.data.files.edges).toEqual([{ node: { id: fileId } }]);
+    expect(list.body.data.currentWorkspace.files.edges).toEqual([
+      { node: { id: fileId } },
+    ]);
     const renamed = await gql(
-      'mutation ($id: ID!, $input: UpdateFileInput!) { updateFile(id: $id, input: $input) { id filename alt } }',
+      'mutation ($id: ID!, $input: UpdateWorkspaceFileInput!) { updateWorkspaceFile(id: $id, input: $input) { id filename alt } }',
       {
         ...scope,
         variables: {
@@ -5105,12 +5322,13 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       },
     );
     expectNoGraphQLErrors(renamed);
-    expect(renamed.body.data.updateFile).toEqual({
+    expect(renamed.body.data.updateWorkspaceFile).toEqual({
       id: fileId,
       filename: 'screenshot.png',
       alt: 'Screenshot',
     });
-    const deleteMutation = 'mutation ($id: ID!) { deleteFile(id: $id) }';
+    const deleteMutation =
+      'mutation ($id: ID!) { deleteWorkspaceFile(id: $id) }';
     const notes = Buffer.from('project note');
     const notesPath = new URL(textUpload.resourceUrl).pathname;
     const notesProof = textUpload.fields.find(
@@ -5119,7 +5337,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     imageFixtures.set(notesPath, notes);
     temporaryImageTokens.set(notesPath, notesProof?.value ?? '');
     const createdFile = await gql(
-      'mutation ($input: CreateFileInput!) { createFile(input: $input) { id filename mimeType size url } }',
+      'mutation ($input: CreateWorkspaceFileInput!) { createWorkspaceFile(input: $input) { id filename mimeType size url } }',
       {
         ...scope,
         variables: {
@@ -5132,7 +5350,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     );
     expectNoGraphQLErrors(createdFile);
     const readyNotes = await readReadyFile(
-      createdFile.body.data.createFile.id as string,
+      createdFile.body.data.createWorkspaceFile.id as string,
       scope,
     );
     expect(readyNotes).toMatchObject({
@@ -5140,7 +5358,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       mimeType: 'text/plain',
       size: notes.length,
     });
-    const standaloneId = createdFile.body.data.createFile.id as string;
+    const standaloneId = createdFile.body.data.createWorkspaceFile.id as string;
     expect(standaloneId).not.toBe(fileId);
     const scopedEm = migrationOrm.em.fork({
       session: {
@@ -5150,13 +5368,15 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     });
     const usageLists = await gql(
       `query {
-        used: files(first: 10, used: true) { edges { node { id isUsed } } }
-        unused: files(first: 10, used: false) { edges { node { id isUsed } } }
+        currentWorkspace {
+          used: files(first: 10, used: true) { edges { node { id isUsed } } }
+          unused: files(first: 10, used: false) { edges { node { id isUsed } } }
+        }
       }`,
       scope,
     );
     expectNoGraphQLErrors(usageLists);
-    expect(usageLists.body.data).toEqual({
+    expect(usageLists.body.data.currentWorkspace).toEqual({
       used: { edges: [{ node: { id: fileId, isUsed: true } }] },
       unused: { edges: [{ node: { id: standaloneId, isUsed: false } }] },
     });
@@ -5181,7 +5401,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
         variables: { id: standaloneId },
       });
       expectNoGraphQLErrors(deletion);
-      expect(deletion.body.data.deleteFile).toBe(standaloneId);
+      expect(deletion.body.data.deleteWorkspaceFile).toBe(standaloneId);
       await expect(
         runRetentionSchedules(['FileRetentionScheduler.purgeDeletedFiles']),
       ).rejects.toThrow('Could not clean up deleted files');
@@ -5194,13 +5414,13 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       variables: { id: standaloneId },
     });
     expectNoGraphQLErrors(deletedFile);
-    expect(deletedFile.body.data.file).toBeNull();
+    expect(deletedFile.body.data.currentWorkspace.file).toBeNull();
     const visibleFiles = await gql(
-      'query { files(first: 10) { edges { node { id } } } }',
+      'query { currentWorkspace { files(first: 10) { edges { node { id } } } } }',
       scope,
     );
     expectNoGraphQLErrors(visibleFiles);
-    expect(visibleFiles.body.data.files.edges).toEqual([
+    expect(visibleFiles.body.data.currentWorkspace.files.edges).toEqual([
       { node: { id: fileId } },
     ]);
     await expect(
@@ -5445,7 +5665,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       variables: { id: fileId },
     });
     expectNoGraphQLErrors(foreignFile);
-    expect(foreignFile.body.data.file).toBeNull();
+    expect(foreignFile.body.data.currentWorkspace.file).toBeNull();
     const [otherState] = await workspaceStates(otherScope);
     const otherAttachment = await gql(createIssueMutation, {
       ...otherScope,
@@ -5507,7 +5727,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
         variables: { id: otherFileId },
       });
       expectNoGraphQLErrors(usage);
-      expect(usage.body.data.file.isUsed).toBe(!permanent);
+      expect(usage.body.data.currentWorkspace.file.isUsed).toBe(!permanent);
     }
     expectNoGraphQLErrors(
       await gql(deleteMutation, {
@@ -5576,7 +5796,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       variables: { id: fileId },
     });
     expectNoGraphQLErrors(missingFile);
-    expect(missingFile.body.data.file).toBeNull();
+    expect(missingFile.body.data.currentWorkspace.file).toBeNull();
     const redirect = await request(baseUrl)
       .get(downloadPath)
       .query({ token: sessionToken })
@@ -5612,14 +5832,14 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expect((await fetch(redirect.headers.location)).status).toBe(404);
 
     const workspaceFile = await gql(
-      'mutation ($source: String!) { createFile(input: { originalSource: $source }) { id url } }',
+      'mutation ($source: String!) { createWorkspaceFile(input: { originalSource: $source }) { id url } }',
       { ...scope, variables: { source: textUpload.resourceUrl } },
     );
     expectNoGraphQLErrors(workspaceFile);
     const workspaceFilePath = new URL(
       (
         await readReadyFile(
-          workspaceFile.body.data.createFile.id as string,
+          workspaceFile.body.data.createWorkspaceFile.id as string,
           scope,
         )
       ).url,

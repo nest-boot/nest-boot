@@ -18,7 +18,6 @@ import { BadRequestException } from "@nestjs/common";
 
 import { DEFAULT_FILE_UPLOAD_LIMITS } from "../file-upload-limits.constants.js";
 import type { FileModuleOptions } from "../interfaces/file-module-options.interface.js";
-import type { UploadFileFromUrlOptions } from "../interfaces/upload-file-from-url-options.interface.js";
 import type { UploadFileOptions } from "../interfaces/upload-file-options.interface.js";
 import type { FileData } from "../types/file-data.type.js";
 import { fetchExternalFile } from "../utils/fetch-external-file.util.js";
@@ -53,15 +52,10 @@ const UUID_E = "9b2e5f1a-4c3d-4e8f-8a1b-2c3d4e5f6a7b";
  * Exercises the S3 preparation and copy independently of the file repository.
  * @param storage - Storage under test.
  * @param url - Signed or external source.
- * @param options - Upload constraints.
  * @returns The copied destination key.
  */
-async function copyFromUrl(
-  storage: FileStorageService,
-  url: string,
-  options: UploadFileFromUrlOptions = {},
-) {
-  const upload = await storage.prepareUpload({ url, options }, false);
+async function copyFromUrl(storage: FileStorageService, url: string) {
+  const upload = await storage.prepareUpload({ url }, false);
   await upload.copy();
   return upload.key;
 }
@@ -201,17 +195,16 @@ describe("FileStorageService", () => {
     );
   });
 
-  it("enforces 1 GB, maxFileSize, and allowedMimeTypes constraints when promoting temporary URLs", async () => {
+  it("enforces 1 GB and configured upload.limits constraints when promoting temporary URLs", async () => {
     const maxCopySize = 1_073_741_824;
     const signedQuery = freshAmzSignedQuery("valid");
     const validMeta = stagedTokenMetadata(signedQuery);
-    const { send, storage } = createStorage({
-      s3: {
-        bucket: "test-bucket",
-        endpointUrl: "http://s3.local:9000",
-        forcePathStyle: true,
-      },
-    });
+    const s3 = {
+      bucket: "test-bucket",
+      endpointUrl: "http://s3.local:9000",
+      forcePathStyle: true,
+    };
+    const { send, storage } = createStorage({ s3 });
     send
       .mockResolvedValueOnce({
         ETag: '"staged"',
@@ -224,26 +217,12 @@ describe("FileStorageService", () => {
         ContentLength: maxCopySize + 1,
         Metadata: validMeta,
       })
-      .mockResolvedValueOnce({ Metadata: validMeta })
-      .mockResolvedValueOnce({
-        ContentLength: 2048,
-        ContentType: "image/png",
-        Metadata: validMeta,
-      })
-      .mockResolvedValueOnce({
-        ContentLength: 512,
-        ContentType: "application/pdf",
-        Metadata: validMeta,
-      });
+      .mockResolvedValueOnce({ Metadata: validMeta });
 
     await expect(
       copyFromUrl(
         storage,
         `http://s3.local:9000/test-bucket/tmp/${UUID_A}.png${signedQuery}`,
-        {
-          allowedMimeTypes: ["image/*"],
-          maxFileSize: maxCopySize,
-        },
       ),
     ).resolves.toMatch(/^files\/\d{4}\/\d{2}\/\d{2}\/[0-9a-f-]{36}\.png$/);
     await expect(
@@ -258,18 +237,32 @@ describe("FileStorageService", () => {
         `http://s3.local:9000/test-bucket/tmp/${UUID_C}.bin${signedQuery}`,
       ),
     ).rejects.toThrow("did not return a content length");
+
+    const constrained = createStorage({
+      s3,
+      upload: { limits: [{ fileSize: 1024, mimeTypes: ["image/*"] }] },
+    });
+    constrained.send
+      .mockResolvedValueOnce({
+        ContentLength: 2048,
+        ContentType: "image/png",
+        Metadata: validMeta,
+      })
+      .mockResolvedValueOnce({
+        ContentLength: 512,
+        ContentType: "application/pdf",
+        Metadata: validMeta,
+      });
     await expect(
       copyFromUrl(
-        storage,
+        constrained.storage,
         `http://s3.local:9000/test-bucket/tmp/${UUID_D}.png${signedQuery}`,
-        { maxFileSize: 1024 },
       ),
     ).rejects.toThrow("Temporary file exceeds maximum size");
     await expect(
       copyFromUrl(
-        storage,
+        constrained.storage,
         `http://s3.local:9000/test-bucket/tmp/${UUID_E}.pdf${signedQuery}`,
-        { allowedMimeTypes: ["image/*"] },
       ),
     ).rejects.toThrow("does not meet the requirements");
   });
@@ -492,7 +485,7 @@ describe("FileStorageService", () => {
       ).toThrow("File size must be a positive byte count");
     });
 
-    it("enforces the 1 GB boundary before issuing a temporary upload form or fetching a URL", async () => {
+    it("enforces the 1 GB boundary on upload limits and temporary upload forms", async () => {
       const limit = { mimeTypes: ["video/*"], fileSize: 1_073_741_824 };
       const s3 = { bucket: "uploads" };
       expect(
@@ -526,12 +519,6 @@ describe("FileStorageService", () => {
         }),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(createPresignedPostMock).toHaveBeenCalledTimes(1);
-      await expect(
-        copyFromUrl(storage, "https://example.com/video.mp4", {
-          maxFileSize: limit.fileSize + 1,
-        }),
-      ).rejects.toThrow("1 GB");
-      expect(fetchExternalFileMock).not.toHaveBeenCalled();
     });
 
     it("stops oversized server buffers and streams during staging", async () => {
@@ -579,7 +566,7 @@ describe("FileStorageService", () => {
       ).rejects.toBeInstanceOf(BadRequestException);
     });
 
-    it("promotes verified UUIDv4 temporary S3 URLs onto fresh keys, honors extension overrides, and preserves headers", async () => {
+    it("promotes verified UUIDv4 temporary S3 URLs onto fresh keys and preserves headers", async () => {
       vi.useFakeTimers();
       vi.setSystemTime(new Date("2026-01-31T12:00:00.000Z"));
       const { send, storage } = createStorage({
@@ -611,19 +598,12 @@ describe("FileStorageService", () => {
 
       const tempResourceUrl = `http://s3.local:9000/uploads/tenant%28archive%29/tmp/${UUID_A}.jpeg${signedSearch}`;
       const firstKey = await copyFromUrl(storage, tempResourceUrl);
-      const secondKey = await copyFromUrl(storage, tempResourceUrl, {
-        extension: ".webp",
-      });
+      const secondKey = await copyFromUrl(storage, tempResourceUrl);
 
       expect(firstKey).toMatch(/^files\/2026\/01\/31\/[0-9a-f-]{36}\.jpeg$/);
       expect(firstKey).not.toBe(`files/2026/01/31/${UUID_A}.jpeg`);
-      expect(secondKey).toMatch(/^files\/2026\/01\/31\/[0-9a-f-]{36}\.webp$/);
+      expect(secondKey).toMatch(/^files\/2026\/01\/31\/[0-9a-f-]{36}\.jpeg$/);
       expect(secondKey).not.toBe(firstKey);
-      await expect(
-        copyFromUrl(storage, tempResourceUrl, {
-          extension: "bad/ext",
-        }),
-      ).rejects.toThrow("Invalid file extension");
 
       expect(fetchExternalFileMock).not.toHaveBeenCalled();
       expect(commandAt(send, 1, CopyObjectCommand).input).toEqual({
@@ -675,6 +655,16 @@ describe("FileStorageService", () => {
       const { send, storage } = createStorage({
         s3: { bucket: "uploads", rootPath: "tenant" },
         upload: {
+          limits: [
+            {
+              fileSize: 1024,
+              mimeTypes: [
+                "image/*",
+                "application/pdf",
+                "application/octet-stream",
+              ],
+            },
+          ],
           ssrf: { allowedHosts: ["*.corp.internal"] },
           timeout: 15_000,
         },
@@ -698,17 +688,11 @@ describe("FileStorageService", () => {
         .mockResolvedValueOnce({
           pathname: "/opaque/blob",
           stream: Readable.from(["raw-bytes"]),
-        })
-        .mockResolvedValueOnce({
-          contentType: "application/octet-stream",
-          pathname: "/custom",
-          stream: Readable.from([Buffer.from("custom-bytes")]),
         });
 
       const avatarKey = await copyFromUrl(
         storage,
         "https://avatars.example.com/u/12345",
-        { allowedMimeTypes: ["image/*"], maxFileSize: 1024 },
       );
       const pdfKey = await copyFromUrl(
         storage,
@@ -717,22 +701,14 @@ describe("FileStorageService", () => {
       const binKey = await copyFromUrl(
         storage,
         "https://cdn.example.com/opaque/blob",
-        { allowedMimeTypes: ["application/octet-stream"] },
-      );
-      const explicitKey = await copyFromUrl(
-        storage,
-        "https://cdn.example.com/custom",
-        { allowedMimeTypes: ["*/*"], extension: ".webp" },
       );
 
       expect(avatarKey).toMatch(/^files\/2026\/01\/31\/[^/]+\.jpe?g$/);
       expect(pdfKey).toMatch(/^files\/2026\/01\/31\/[^/]+\.pdf$/);
       expect(binKey).toMatch(/^files\/2026\/01\/31\/[^/]+\.bin$/);
-      expect(explicitKey).toMatch(/^files\/2026\/01\/31\/[^/]+\.webp$/);
       expect(fetchExternalFileMock).toHaveBeenCalledWith(
         "https://avatars.example.com/u/12345",
         expect.objectContaining({
-          maxFileSize: 1024,
           ssrf: expect.objectContaining({ enabled: true }),
           timeout: expect.any(Number) as number,
         }),
@@ -816,20 +792,7 @@ describe("FileStorageService", () => {
       ).rejects.toThrow("Invalid or expired temporary file URL");
       send.mockClear();
 
-      fetchExternalFileMock.mockResolvedValueOnce({
-        contentType: "application/pdf",
-        pathname: "/doc.pdf",
-        stream: Readable.from([Buffer.from("pdf")]),
-      });
-      await expect(
-        copyFromUrl(storage, "https://cdn.example.com/doc.pdf", {
-          allowedMimeTypes: ["!application/pdf"],
-        }),
-      ).rejects.toThrow(
-        "Storage upload allowedMimeTypes must not use negation",
-      );
-
-      // Default upload.limits rejects active HTML and opaque binaries during import when allowedMimeTypes is omitted
+      // Default upload.limits rejects active HTML and opaque binaries during import
       fetchExternalFileMock.mockResolvedValueOnce({
         contentType: "text/html",
         pathname: "/page.html",
@@ -838,13 +801,6 @@ describe("FileStorageService", () => {
       await expect(
         copyFromUrl(storage, "https://cdn.example.com/page.html"),
       ).rejects.toThrow("The remote file does not meet the requirements");
-      await expect(
-        copyFromUrl(storage, "https://cdn.example.com/a.png", {
-          maxFileSize: 0,
-        }),
-      ).rejects.toThrow(
-        "Storage upload maxFileSize must be an integer between 1 byte and 1 GB",
-      );
 
       fetchExternalFileMock.mockResolvedValueOnce({
         contentType: "image/png",
@@ -975,15 +931,6 @@ describe("FileStorageService", () => {
           timeout: -10,
         }),
       ).rejects.toThrow("Storage upload timeout must be a positive integer");
-      await expect(
-        copyFromUrl(
-          storage,
-          `http://s3.local:9000/uploads/tmp/${UUID_A}.png?X-Amz-Signature=1`,
-          {
-            timeout: 0,
-          },
-        ),
-      ).rejects.toThrow("Storage upload timeout must be a positive integer");
 
       const preAborted = new AbortController();
       preAborted.abort(new Error("Caller cancelled"));
@@ -1050,12 +997,9 @@ describe("FileStorageService", () => {
         copyFromUrl(
           storage,
           `http://s3.local:9000/uploads/tmp/${UUID_A}.png${validTimeoutQuery}`,
-          {
-            timeout: 400,
-          },
         ),
-      ).rejects.toThrow("Storage upload timed out after 400ms");
-      await vi.advanceTimersByTimeAsync(400);
+      ).rejects.toThrow("Storage upload timed out after 1000ms");
+      await vi.advanceTimersByTimeAsync(1_000);
       await copyAssertion;
 
       // Late CreateMultipartUpload finishing during cancellation is aborted cleanly
@@ -1094,10 +1038,9 @@ describe("FileStorageService", () => {
         copyFromUrl(
           storage,
           `http://s3.local:9000/uploads/tmp/${UUID_A}.png${validTimeoutQuery}`,
-          { timeout: 150 },
         ),
-      ).rejects.toThrow("Storage upload timed out after 150ms");
-      await vi.advanceTimersByTimeAsync(150);
+      ).rejects.toThrow("Storage upload timed out after 1000ms");
+      await vi.advanceTimersByTimeAsync(1_000);
       await stalledCredAssertion;
     });
   });

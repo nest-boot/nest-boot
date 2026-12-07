@@ -1,49 +1,40 @@
-import {
-  type EntityClass,
-  type EntityMetadata,
-  EntitySchema,
+import type {
+  EntityClass,
+  EntityMetadata,
   MetadataStorage,
-  type Platform,
-  Utils,
+  Platform,
 } from "@mikro-orm/core";
 
-import type { FileReferenceOwner } from "../interfaces/file-reference-owner.interface.js";
-import { File } from "../workspace/entities/file.entity.js";
-import { FileReference } from "../workspace/entities/file-reference.entity.js";
-import { configureWorkspaceFileMapping } from "../workspace/utils/configure-workspace-file-mapping.util.js";
+import { File } from "../entities/file.entity.js";
+import { FileReference } from "../entities/file-reference.entity.js";
+import type { FileMappingOptions } from "../interfaces/file-mapping-options.interface.js";
+import type { FileReferenceOwner } from "../types/file-reference-owner.type.js";
+import { configureFileMapping } from "./configure-file-mapping.util.js";
+import { createFileReferenceSchema } from "./create-file-reference-schema.util.js";
+import { createFileSchema } from "./create-file-schema.util.js";
 
 /**
  * Creates independent ORM schemas for this registration, with cascading owner and file foreign keys.
  * @param owners - Entity classes registered by feature modules.
+ * @param options - Enabled file ownership scopes.
  * @returns ORM entities and their post-discovery mapping for runtime and migration generation.
  */
 export function createFileMapping(
   owners: readonly EntityClass<FileReferenceOwner>[] = [],
+  options: FileMappingOptions = {},
 ) {
+  const scopes = {
+    user: options.user !== false,
+    workspace: options.workspace !== false,
+  };
   const ownerClasses = [...new Set(owners)].sort((a, b) =>
     a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
   );
+  const file = createFileSchema(scopes);
+  const reference = createFileReferenceSchema(ownerClasses, scopes);
 
-  // Each registration adds its own owner relations to the decorated reference schema.
-  const definition = Object.values(MetadataStorage.getMetadata()).find(
-    (entry) => entry.class === FileReference,
-  );
-  if (!definition) {
-    throw new Error("Missing FileReference entity metadata");
-  }
-  const reference = EntitySchema.fromMetadata(Utils.copy(definition, false));
-  for (const owner of ownerClasses) {
-    reference.addManyToOne(`owner${owner.name}`, owner.name, {
-      entity: () => owner,
-      ref: true,
-      hidden: true,
-      nullable: true,
-      index: true,
-      deleteRule: "cascade",
-    });
-  }
   return {
-    entities: [File, reference],
+    entities: [file, reference],
     discovery: {
       afterDiscovered(storage: MetadataStorage, platform: Platform) {
         const usage: EntityMetadata = storage.get(FileReference);
@@ -71,11 +62,12 @@ export function createFileMapping(
         });
         // Recompute the dirty-checking metadata now that the owner columns are generated.
         usage.sync();
-        configureWorkspaceFileMapping(
+        configureFileMapping(
           storage.get(File),
           usage,
           targets,
           platform,
+          scopes,
         );
       },
     },

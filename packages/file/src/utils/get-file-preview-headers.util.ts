@@ -1,4 +1,4 @@
-import { isSafeInlinePreviewMimeType } from "../constants/storage.constants.js";
+import { isSafeInlinePreviewMimeType } from "../file.constants.js";
 import { normalizeMimeType } from "./normalize-mime-type.util.js";
 
 /**

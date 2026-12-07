@@ -1,4 +1,4 @@
-import { File, FileService } from '@nest-boot/file';
+import { WorkspaceFile, WorkspaceFileService } from '@nest-boot/file';
 import { BaseTool, MastraAuthorize } from '@nest-boot/mastra';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
@@ -10,7 +10,7 @@ const inputSchema = toolPaginationSchema.extend({
   used: z.boolean().optional(),
 });
 
-@MastraAuthorize('read', File)
+@MastraAuthorize('read', WorkspaceFile)
 @Injectable()
 export class ListFilesTool extends BaseTool({
   description:
@@ -21,12 +21,12 @@ export class ListFilesTool extends BaseTool({
     nextCursor: z.string().nullable(),
   }),
 }) {
-  constructor(private readonly fileService: FileService) {
+  constructor(private readonly workspaceFileService: WorkspaceFileService) {
     super();
   }
 
   async execute(input: z.output<typeof inputSchema>) {
-    const page = await this.fileService.listFiles(input);
+    const page = await this.workspaceFileService.listWorkspaceFiles(input);
     return {
       files: page.edges.map(({ node }) => fileToolResultSchema.parse(node)),
       nextCursor: page.pageInfo.hasNextPage

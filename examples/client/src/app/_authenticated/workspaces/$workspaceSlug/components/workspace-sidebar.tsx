@@ -112,7 +112,7 @@ export const WorkspaceSidebar: FC<ComponentProps<typeof AppSidebar>> = ({
               },
             ]
           : []),
-        ...(ability.can("read", "File")
+        ...(ability.can("read", "WorkspaceFile")
           ? [
               {
                 title: t("file:title"),

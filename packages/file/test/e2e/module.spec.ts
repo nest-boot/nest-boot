@@ -28,7 +28,14 @@ import { type INestApplication, Module } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { z } from "zod";
 
-import { File, FileModule, FileService, FileStatus } from "../../src/index.js";
+import { STORAGE_TOKEN_META_KEY } from "../../src/file.constants.js";
+import {
+  File,
+  FileModule,
+  FileStatus,
+  WorkspaceFile,
+  WorkspaceFileService,
+} from "../../src/index.js";
 import { FileStorageService } from "../../src/services/file-storage.service.js";
 
 const requiredS3Env = [
@@ -69,16 +76,19 @@ class ServerUploadQueue extends BaseQueue {
 
 @Processor(ServerUploadQueue)
 class ServerUploadProcessor extends BaseProcessor {
-  constructor(private readonly fileService: FileService) {
+  constructor(private readonly workspaceFileService: WorkspaceFileService) {
     super();
   }
   async processUpload(job: Job<ServerUploadQueue, "upload">): Promise<string> {
-    const saved = await this.fileService.uploadFile(job.data.workspaceId, {
-      filename: "report.txt",
-      data: Readable.from(["permanent report"]),
-      contentType: "text/plain",
-      extension: "report.txt",
-    });
+    const saved = await this.workspaceFileService.uploadWorkspaceFile(
+      job.data.workspaceId,
+      {
+        filename: "report.txt",
+        data: Readable.from(["permanent report"]),
+        contentType: "text/plain",
+        extension: "report.txt",
+      },
+    );
     return saved.id;
   }
 }
@@ -114,12 +124,12 @@ class AppModule {}
 describeIfS3Configured("FileModule - e2e", () => {
   let app: INestApplication;
   let storage: FileStorageService;
-  let files: FileService;
+  let files: WorkspaceFileService;
   let em: EntityManager;
   let workspace: Workspace;
   const asFileCreator = <T>(
     run: () => Promise<T>,
-    ability = new AuthAbility([{ action: "create", subject: File }]),
+    ability = new AuthAbility([{ action: "create", subject: WorkspaceFile }]),
   ) =>
     RequestContext.run(
       () => {
@@ -140,7 +150,7 @@ describeIfS3Configured("FileModule - e2e", () => {
       { type: "test" },
     );
   const importUrl = (originalSource: string) =>
-    asFileCreator(() => files.importFile({ originalSource }));
+    asFileCreator(() => files.importWorkspaceFile({ originalSource }));
   const client = createSetupClient();
   const object = (key: string) => ({
     Bucket: getSetupBucket(),
@@ -157,7 +167,7 @@ describeIfS3Configured("FileModule - e2e", () => {
     app = module.createNestApplication();
     await app.init();
     storage = app.get(FileStorageService);
-    files = app.get(FileService);
+    files = app.get(WorkspaceFileService);
     const orm = app.get(MikroORM);
     await orm.em.execute("create role authenticated nologin");
     await orm.em.execute("create role anonymous nologin");
@@ -191,7 +201,7 @@ describeIfS3Configured("FileModule - e2e", () => {
     await app.close();
   }, 60_000);
 
-  it("uploads from an application queue through FileService without an Auth request", async () => {
+  it("uploads from an application queue through WorkspaceFileService without an Auth request", async () => {
     const queue = app.get(ServerUploadQueue);
     const job = await queue.add(
       "upload",
@@ -204,7 +214,7 @@ describeIfS3Configured("FileModule - e2e", () => {
     if (!permanentKey) {
       throw new Error("Expected a permanent S3 key");
     }
-    await expect(files.signFileUrl(file)).rejects.toThrow();
+    await expect(files.signWorkspaceFileUrl(file)).rejects.toThrow();
     expect(await em.fork().findOneOrFail(File, file.id)).toMatchObject({
       storageKey: permanentKey,
       size: 16,
@@ -219,7 +229,7 @@ describeIfS3Configured("FileModule - e2e", () => {
     expect(await stored.Body?.transformToString()).toBe("permanent report");
   }, 30_000);
 
-  it("stages client presigned POST uploads, previews resourceUrl, and promotes via importFile", async () => {
+  it("stages client presigned POST uploads, previews resourceUrl, and promotes via importWorkspaceFile", async () => {
     const upload = await storage.createTemporaryFileUploadUrl({
       name: "note.txt",
       fileSize: 12,
@@ -274,7 +284,7 @@ describeIfS3Configured("FileModule - e2e", () => {
       ContentLength: 12,
       ContentType: "text/plain",
     });
-    expect(permanentStat.Metadata).not.toHaveProperty("nb-staged-token");
+    expect(permanentStat.Metadata).not.toHaveProperty(STORAGE_TOKEN_META_KEY);
     await expect(
       (
         await client.send(new GetObjectCommand(object(permanentKey)))
@@ -349,13 +359,13 @@ describeIfS3Configured("FileModule - e2e", () => {
       const ability = new AuthAbility([
         {
           action: "create",
-          subject: File,
+          subject: WorkspaceFile,
           conditions: { mimeType: "image/png" },
         },
       ]);
       const imported = await asFileCreator(
         () =>
-          files.importFile(
+          files.importWorkspaceFile(
             {
               originalSource: `http://127.0.0.1:${String(addr.port)}/image.png`,
             },

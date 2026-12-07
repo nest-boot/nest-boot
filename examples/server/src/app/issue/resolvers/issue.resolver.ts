@@ -6,7 +6,7 @@ import {
   type Workspace,
   WorkspaceMember,
 } from '@nest-boot/auth';
-import { File } from '@nest-boot/file';
+import { WorkspaceFile } from '@nest-boot/file';
 import {
   Args,
   ID,
@@ -65,7 +65,7 @@ export class IssueResolver extends mixinTrashResolver(
     return description &&
       workspace?.id === issue.workspace.id &&
       can('read', Issue) &&
-      can('read', File)
+      can('read', WorkspaceFile)
       ? await this.fileMarkdownService.sign(description)
       : description;
   }

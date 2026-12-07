@@ -1,6 +1,10 @@
 import { LockMode } from '@mikro-orm/core';
 import { ConfigService } from '@nest-boot/config';
-import { type File, FileService } from '@nest-boot/file';
+import {
+  FileService,
+  type WorkspaceFile,
+  WorkspaceFileService,
+} from '@nest-boot/file';
 import { OrderDirection } from '@nest-boot/graphql-connection';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { chunk } from 'lodash-es';
@@ -23,6 +27,7 @@ const imageTypes = new Set([
 export class FileMarkdownService {
   constructor(
     private readonly fileService: FileService,
+    private readonly workspaceFileService: WorkspaceFileService,
     private readonly configService: ConfigService,
   ) {}
 
@@ -61,7 +66,7 @@ export class FileMarkdownService {
         await Promise.all(
           Array.from(files, async ([url, file]) => {
             const signed = file
-              ? await this.fileService.signFileUrl(file)
+              ? await this.workspaceFileService.signWorkspaceFileUrl(file)
               : null;
             return [url, signed ?? this.fileService.missingFileUrl] as const;
           }),
@@ -71,15 +76,13 @@ export class FileMarkdownService {
   }
 
   private async resolveImages(urls: string[], forSave = false) {
-    const references = new Map<string, { id: string; key?: string }>();
+    const references = new Map<string, { id: string; key: string }>();
     for (const url of urls) {
       if (url === this.fileService.missingFileUrl) {
         continue;
       }
-      // Previously stored Markdown used file:<uuid>. The next edit normalizes it.
-      const legacy = url.startsWith('file:');
       const key = this.fileService.parseFileUrl(url);
-      if (!legacy && !(key && this.isManagedUrl(url, key))) {
+      if (!(key && this.isManagedUrl(url, key))) {
         if (forSave && (await this.fileService.isTemporaryFile(url))) {
           throw new BadRequestException(
             'Create the file before referencing it in Markdown',
@@ -87,20 +90,18 @@ export class FileMarkdownService {
         }
         continue;
       }
-      const filename = key?.slice(key.lastIndexOf('/') + 1);
-      const id = uuidIdSchema.safeParse(
-        legacy ? url.slice(5) : filename?.split('.')[0],
-      );
+      const filename = key.slice(key.lastIndexOf('/') + 1);
+      const id = uuidIdSchema.safeParse(filename.split('.')[0]);
       if (!id.success) {
         throw new BadRequestException('Invalid image file reference');
       }
       references.set(url, { id: id.data.toLowerCase(), key });
     }
     const ids = [...new Set(Array.from(references.values(), ({ id }) => id))];
-    const byId = new Map<string, File>();
+    const byId = new Map<string, WorkspaceFile>();
     // Lock in ID order across batches when synchronizing references.
     for (const batch of chunk(ids.sort(), 100)) {
-      const page = await this.fileService.listFiles(
+      const page = await this.workspaceFileService.listWorkspaceFiles(
         {
           first: batch.length,
           orderBy: { field: 'id', direction: OrderDirection.ASC },
@@ -119,7 +120,7 @@ export class FileMarkdownService {
           file &&
           (!file.mimeType ||
             !imageTypes.has(file.mimeType) ||
-            (key !== undefined && key !== file.storageKey))
+            key !== file.storageKey)
         ) {
           throw new BadRequestException(
             'Image file is unavailable in this workspace',

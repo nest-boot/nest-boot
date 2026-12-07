@@ -1,8 +1,8 @@
 import { type EntityManager, ref, wrap } from "@mikro-orm/core";
 
-import type { FileReferenceOwner } from "../interfaces/file-reference-owner.interface.js";
-import { File } from "../workspace/entities/file.entity.js";
-import { FileReference } from "../workspace/entities/file-reference.entity.js";
+import { File } from "../entities/file.entity.js";
+import { FileReference } from "../entities/file-reference.entity.js";
+import type { FileReferenceOwner } from "../types/file-reference-owner.type.js";
 
 /**
  * Synchronizes all file references for an owner within its write transaction.

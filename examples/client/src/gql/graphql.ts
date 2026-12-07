@@ -60,11 +60,6 @@ export type Scalars = {
   /** A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format. */
   DateTime: { input: any; output: any };
   /**
-   * A filter for File that accepts MongoDB query syntax.
-   * Supported fields: filename, mimeType, createdAt
-   */
-  FileFilter: { input: any; output: any };
-  /**
    * A filter for Issue that accepts MongoDB query syntax.
    * Supported fields: number, archivedAt, trashedAt
    */
@@ -107,6 +102,11 @@ export type Scalars = {
    */
   UserApiKeyFilter: { input: any; output: any };
   /**
+   * A filter for UserFile that accepts MongoDB query syntax.
+   * Supported fields: filename, mimeType, createdAt
+   */
+  UserFileFilter: { input: any; output: any };
+  /**
    * A filter for User that accepts MongoDB query syntax.
    * Supported fields: name, email, created_at
    */
@@ -118,6 +118,11 @@ export type Scalars = {
    * Supported fields: name, prefix, created_by_id, last_modified_by_id, revoked_by_id, revoked_at, last_modified_at, last_used_at, created_at
    */
   WorkspaceApiKeyFilter: { input: any; output: any };
+  /**
+   * A filter for WorkspaceFile that accepts MongoDB query syntax.
+   * Supported fields: filename, mimeType, createdAt
+   */
+  WorkspaceFileFilter: { input: any; output: any };
   /**
    * A filter for Workspace that accepts MongoDB query syntax.
    * Supported fields: name, created_at
@@ -488,7 +493,7 @@ export type Comment = {
   body: Scalars["String"]["output"];
   createdAt: Scalars["DateTime"]["output"];
   createdBy?: Maybe<WorkspaceMember>;
-  files: FileConnection;
+  files: WorkspaceFileConnection;
   id: Scalars["ID"]["output"];
   issue: Issue;
   lastModifiedAt?: Maybe<Scalars["DateTime"]["output"]>;
@@ -499,10 +504,10 @@ export type Comment = {
 export type CommentFilesArgs = {
   after?: InputMaybe<Scalars["String"]["input"]>;
   before?: InputMaybe<Scalars["String"]["input"]>;
-  filter?: InputMaybe<Scalars["FileFilter"]["input"]>;
+  filter?: InputMaybe<Scalars["WorkspaceFileFilter"]["input"]>;
   first?: InputMaybe<Scalars["Int"]["input"]>;
   last?: InputMaybe<Scalars["Int"]["input"]>;
-  orderBy?: InputMaybe<FileOrder>;
+  orderBy?: InputMaybe<WorkspaceFileOrder>;
   query?: InputMaybe<Scalars["String"]["input"]>;
 };
 
@@ -577,12 +582,6 @@ export type CreateCustomFieldDefinitionInput = {
   writeRoles?: InputMaybe<Array<WorkspaceRole>>;
 };
 
-export type CreateFileInput = {
-  alt?: InputMaybe<Scalars["String"]["input"]>;
-  filename?: InputMaybe<Scalars["String"]["input"]>;
-  originalSource: Scalars["String"]["input"];
-};
-
 export type CreateIssueInput = {
   assigneeId?: InputMaybe<Scalars["ID"]["input"]>;
   customFields?: InputMaybe<Array<CustomFieldValueInput>>;
@@ -639,6 +638,12 @@ export type CreateUserApiKeyResult = {
   entity: UserApiKey;
 };
 
+export type CreateUserFileInput = {
+  alt?: InputMaybe<Scalars["String"]["input"]>;
+  filename?: InputMaybe<Scalars["String"]["input"]>;
+  originalSource: Scalars["String"]["input"];
+};
+
 export type CreateUserInput = {
   email: Scalars["String"]["input"];
   name: Scalars["String"]["input"];
@@ -671,6 +676,12 @@ export type CreateWorkspaceApiKeyResult = {
   __typename?: "CreateWorkspaceApiKeyResult";
   apiKey: Scalars["String"]["output"];
   entity: WorkspaceApiKey;
+};
+
+export type CreateWorkspaceFileInput = {
+  alt?: InputMaybe<Scalars["String"]["input"]>;
+  filename?: InputMaybe<Scalars["String"]["input"]>;
+  originalSource: Scalars["String"]["input"];
 };
 
 export type CreateWorkspaceInput = {
@@ -800,57 +811,6 @@ export type DeleteWorkspacePayload = {
   id: Scalars["ID"]["output"];
 };
 
-export type File = {
-  __typename?: "File";
-  alt?: Maybe<Scalars["String"]["output"]>;
-  createdAt: Scalars["DateTime"]["output"];
-  createdBy?: Maybe<WorkspaceMember>;
-  filename: Scalars["String"]["output"];
-  id: Scalars["ID"]["output"];
-  isUsed: Scalars["Boolean"]["output"];
-  lastModifiedAt?: Maybe<Scalars["DateTime"]["output"]>;
-  lastModifiedBy?: Maybe<WorkspaceMember>;
-  mimeType?: Maybe<Scalars["String"]["output"]>;
-  size?: Maybe<Scalars["Int"]["output"]>;
-  status: FileStatus;
-  updatedAt: Scalars["DateTime"]["output"];
-  url?: Maybe<Scalars["String"]["output"]>;
-};
-
-export type FileConnection = {
-  __typename?: "FileConnection";
-  /** A list of edges. */
-  edges: Array<FileEdge>;
-  /** Information to aid in pagination. */
-  pageInfo: PageInfo;
-};
-
-/** An auto-generated type which holds one File and a cursor during pagination. */
-export type FileEdge = {
-  __typename?: "FileEdge";
-  /** A cursor for use in pagination. */
-  cursor: Scalars["String"]["output"];
-  /** The item at the end of FileEdge. */
-  node: File;
-};
-
-/** Ordering options for file connections */
-export type FileOrder = {
-  /** The ordering direction. */
-  direction: OrderDirection;
-  /** The field to order files by. */
-  field: FileOrderField;
-};
-
-/** Properties by which file connections can be ordered. */
-export const FileOrderField = {
-  CREATED_AT: "CREATED_AT",
-  FILENAME: "FILENAME",
-  ID: "ID",
-} as const;
-
-export type FileOrderField =
-  (typeof FileOrderField)[keyof typeof FileOrderField];
 export const FileStatus = {
   DELETING: "DELETING",
   FAILED: "FAILED",
@@ -885,7 +845,7 @@ export type Issue = HasCustomFields & {
   customFields: Array<Maybe<CustomField>>;
   description?: Maybe<Scalars["String"]["output"]>;
   dueAt?: Maybe<Scalars["DateTime"]["output"]>;
-  files: FileConnection;
+  files: WorkspaceFileConnection;
   id: Scalars["ID"]["output"];
   labels: IssueLabelConnection;
   lastModifiedAt?: Maybe<Scalars["DateTime"]["output"]>;
@@ -922,10 +882,10 @@ export type IssueCustomFieldsArgs = {
 export type IssueFilesArgs = {
   after?: InputMaybe<Scalars["String"]["input"]>;
   before?: InputMaybe<Scalars["String"]["input"]>;
-  filter?: InputMaybe<Scalars["FileFilter"]["input"]>;
+  filter?: InputMaybe<Scalars["WorkspaceFileFilter"]["input"]>;
   first?: InputMaybe<Scalars["Int"]["input"]>;
   last?: InputMaybe<Scalars["Int"]["input"]>;
-  orderBy?: InputMaybe<FileOrder>;
+  orderBy?: InputMaybe<WorkspaceFileOrder>;
   query?: InputMaybe<Scalars["String"]["input"]>;
 };
 
@@ -1048,7 +1008,6 @@ export type Mutation = {
   createAgentSkill: AgentSkill;
   createComment: Comment;
   createCustomFieldDefinition: CustomFieldDefinition;
-  createFile: File;
   createIssue: Issue;
   createLabel: IssueLabel;
   createProject: Project;
@@ -1057,22 +1016,25 @@ export type Mutation = {
   createTemporaryFileUploads: Array<TemporaryFileUpload>;
   createUser: CreateUserPayload;
   createUserApiKey: CreateUserApiKeyResult;
+  createUserFile: UserFile;
   createWorkflowState: WorkflowState;
   createWorkspace: CreateWorkspacePayload;
   createWorkspaceApiKey: CreateWorkspaceApiKeyResult;
+  createWorkspaceFile: WorkspaceFile;
   createWorkspaceInvitation: CreateWorkspaceInvitationPayload;
   deleteAgentSkill: Scalars["ID"]["output"];
   deleteComment: Scalars["ID"]["output"];
   deleteCurrentUser: AuthDeleteUserResultType;
   deleteCustomFieldDefinition: Scalars["ID"]["output"];
-  deleteFile: Scalars["ID"]["output"];
   deleteIssue: Scalars["ID"]["output"];
   deleteLabel: Scalars["ID"]["output"];
   deletePlatformWorkspace: Workspace;
   deleteProject: Scalars["ID"]["output"];
   deleteSystemAccount: SystemAccount;
   deleteUser: DeleteUserPayload;
+  deleteUserFile: Scalars["ID"]["output"];
   deleteWorkspace: DeleteWorkspacePayload;
+  deleteWorkspaceFile: Scalars["ID"]["output"];
   impersonateUser: User;
   leaveWorkspace: LeaveWorkspacePayload;
   linkCurrentUserAccount: AuthLinkSocialAccountResultType;
@@ -1111,7 +1073,6 @@ export type Mutation = {
   updateComment: Comment;
   updateCurrentUser: Scalars["Boolean"]["output"];
   updateCustomFieldDefinition: CustomFieldDefinition;
-  updateFile: File;
   updateIssue: Issue;
   updateLabel: IssueLabel;
   updatePlatformWorkspace: Workspace;
@@ -1120,9 +1081,11 @@ export type Mutation = {
   updateSystemApiKey: SystemApiKey;
   updateUser: UpdateUserPayload;
   updateUserApiKey: UserApiKey;
+  updateUserFile: UserFile;
   updateWorkflowState: WorkflowState;
   updateWorkspace: UpdateWorkspacePayload;
   updateWorkspaceApiKey: WorkspaceApiKey;
+  updateWorkspaceFile: WorkspaceFile;
   updateWorkspaceMember?: Maybe<UpdateWorkspaceMemberPayload>;
 };
 
@@ -1171,10 +1134,6 @@ export type MutationCreateCustomFieldDefinitionArgs = {
   input: CreateCustomFieldDefinitionInput;
 };
 
-export type MutationCreateFileArgs = {
-  input: CreateFileInput;
-};
-
 export type MutationCreateIssueArgs = {
   input: CreateIssueInput;
 };
@@ -1207,6 +1166,10 @@ export type MutationCreateUserApiKeyArgs = {
   input: CreateUserApiKeyInput;
 };
 
+export type MutationCreateUserFileArgs = {
+  input: CreateUserFileInput;
+};
+
 export type MutationCreateWorkflowStateArgs = {
   input: CreateWorkflowStateInput;
 };
@@ -1217,6 +1180,10 @@ export type MutationCreateWorkspaceArgs = {
 
 export type MutationCreateWorkspaceApiKeyArgs = {
   input: CreateWorkspaceApiKeyInput;
+};
+
+export type MutationCreateWorkspaceFileArgs = {
+  input: CreateWorkspaceFileInput;
 };
 
 export type MutationCreateWorkspaceInvitationArgs = {
@@ -1236,10 +1203,6 @@ export type MutationDeleteCurrentUserArgs = {
 };
 
 export type MutationDeleteCustomFieldDefinitionArgs = {
-  id: Scalars["ID"]["input"];
-};
-
-export type MutationDeleteFileArgs = {
   id: Scalars["ID"]["input"];
 };
 
@@ -1268,7 +1231,15 @@ export type MutationDeleteUserArgs = {
   id: Scalars["ID"]["input"];
 };
 
+export type MutationDeleteUserFileArgs = {
+  id: Scalars["ID"]["input"];
+};
+
 export type MutationDeleteWorkspaceArgs = {
+  id: Scalars["ID"]["input"];
+};
+
+export type MutationDeleteWorkspaceFileArgs = {
   id: Scalars["ID"]["input"];
 };
 
@@ -1414,11 +1385,6 @@ export type MutationUpdateCustomFieldDefinitionArgs = {
   input: UpdateCustomFieldDefinitionInput;
 };
 
-export type MutationUpdateFileArgs = {
-  id: Scalars["ID"]["input"];
-  input: UpdateFileInput;
-};
-
 export type MutationUpdateIssueArgs = {
   id: Scalars["ID"]["input"];
   input: UpdateIssueInput;
@@ -1459,6 +1425,11 @@ export type MutationUpdateUserApiKeyArgs = {
   input: UpdateUserApiKeyInput;
 };
 
+export type MutationUpdateUserFileArgs = {
+  id: Scalars["ID"]["input"];
+  input: UpdateUserFileInput;
+};
+
 export type MutationUpdateWorkflowStateArgs = {
   id: Scalars["ID"]["input"];
   input: UpdateWorkflowStateInput;
@@ -1472,6 +1443,11 @@ export type MutationUpdateWorkspaceArgs = {
 export type MutationUpdateWorkspaceApiKeyArgs = {
   id: Scalars["ID"]["input"];
   input: UpdateWorkspaceApiKeyInput;
+};
+
+export type MutationUpdateWorkspaceFileArgs = {
+  id: Scalars["ID"]["input"];
+  input: UpdateWorkspaceFileInput;
 };
 
 export type MutationUpdateWorkspaceMemberArgs = {
@@ -1591,8 +1567,6 @@ export type Query = {
   currentWorkspaceMember?: Maybe<WorkspaceMember>;
   customFieldDefinition?: Maybe<CustomFieldDefinition>;
   customFieldDefinitions: CustomFieldDefinitionConnection;
-  file?: Maybe<File>;
-  files: FileConnection;
   issue: Issue;
   issues: IssueConnection;
   issuesCount: Count;
@@ -1674,21 +1648,6 @@ export type QueryCustomFieldDefinitionsArgs = {
   orderBy?: InputMaybe<CustomFieldDefinitionOrder>;
   ownerType: CustomFieldOwnerType;
   query?: InputMaybe<Scalars["String"]["input"]>;
-};
-
-export type QueryFileArgs = {
-  id: Scalars["ID"]["input"];
-};
-
-export type QueryFilesArgs = {
-  after?: InputMaybe<Scalars["String"]["input"]>;
-  before?: InputMaybe<Scalars["String"]["input"]>;
-  filter?: InputMaybe<Scalars["FileFilter"]["input"]>;
-  first?: InputMaybe<Scalars["Int"]["input"]>;
-  last?: InputMaybe<Scalars["Int"]["input"]>;
-  orderBy?: InputMaybe<FileOrder>;
-  query?: InputMaybe<Scalars["String"]["input"]>;
-  used?: InputMaybe<Scalars["Boolean"]["input"]>;
 };
 
 export type QueryIssueArgs = {
@@ -2152,11 +2111,6 @@ export type UpdateCustomFieldDefinitionInput = {
   writeRoles?: InputMaybe<Array<WorkspaceRole>>;
 };
 
-export type UpdateFileInput = {
-  alt?: InputMaybe<Scalars["String"]["input"]>;
-  filename?: InputMaybe<Scalars["String"]["input"]>;
-};
-
 export type UpdateIssueInput = {
   assigneeId?: InputMaybe<Scalars["ID"]["input"]>;
   customFields?: InputMaybe<Array<CustomFieldValueInput>>;
@@ -2199,6 +2153,11 @@ export type UpdateUserApiKeyInput = {
   permissions?: InputMaybe<Array<UserApiKeyPermission>>;
 };
 
+export type UpdateUserFileInput = {
+  alt?: InputMaybe<Scalars["String"]["input"]>;
+  filename?: InputMaybe<Scalars["String"]["input"]>;
+};
+
 export type UpdateUserInput = {
   email?: InputMaybe<Scalars["String"]["input"]>;
   emailVerified?: InputMaybe<Scalars["Boolean"]["input"]>;
@@ -2221,6 +2180,11 @@ export type UpdateWorkspaceApiKeyInput = {
   expiresAt?: InputMaybe<Scalars["DateTime"]["input"]>;
   name?: InputMaybe<Scalars["String"]["input"]>;
   permissions?: InputMaybe<Array<WorkspaceApiKeyPermission>>;
+};
+
+export type UpdateWorkspaceFileInput = {
+  alt?: InputMaybe<Scalars["String"]["input"]>;
+  filename?: InputMaybe<Scalars["String"]["input"]>;
 };
 
 export type UpdateWorkspaceInput = {
@@ -2255,6 +2219,8 @@ export type User = {
   createdAt: Scalars["DateTime"]["output"];
   email: Scalars["String"]["output"];
   emailVerified: Scalars["Boolean"]["output"];
+  file?: Maybe<UserFile>;
+  files: UserFileConnection;
   id: Scalars["ID"]["output"];
   image?: Maybe<Scalars["String"]["output"]>;
   invitations: WorkspaceInvitationConnection;
@@ -2288,6 +2254,21 @@ export type UserApiKeysArgs = {
   last?: InputMaybe<Scalars["Int"]["input"]>;
   orderBy?: InputMaybe<UserApiKeyOrder>;
   query?: InputMaybe<Scalars["String"]["input"]>;
+};
+
+export type UserFileArgs = {
+  id: Scalars["ID"]["input"];
+};
+
+export type UserFilesArgs = {
+  after?: InputMaybe<Scalars["String"]["input"]>;
+  before?: InputMaybe<Scalars["String"]["input"]>;
+  filter?: InputMaybe<Scalars["UserFileFilter"]["input"]>;
+  first?: InputMaybe<Scalars["Int"]["input"]>;
+  last?: InputMaybe<Scalars["Int"]["input"]>;
+  orderBy?: InputMaybe<UserFileOrder>;
+  query?: InputMaybe<Scalars["String"]["input"]>;
+  used?: InputMaybe<Scalars["Boolean"]["input"]>;
 };
 
 export type UserInvitationsArgs = {
@@ -2442,6 +2423,55 @@ export type UserEdge = {
   node: User;
 };
 
+export type UserFile = {
+  __typename?: "UserFile";
+  alt?: Maybe<Scalars["String"]["output"]>;
+  createdAt: Scalars["DateTime"]["output"];
+  filename: Scalars["String"]["output"];
+  id: Scalars["ID"]["output"];
+  isUsed: Scalars["Boolean"]["output"];
+  lastModifiedAt?: Maybe<Scalars["DateTime"]["output"]>;
+  mimeType?: Maybe<Scalars["String"]["output"]>;
+  size?: Maybe<Scalars["Int"]["output"]>;
+  status: FileStatus;
+  updatedAt: Scalars["DateTime"]["output"];
+  url?: Maybe<Scalars["String"]["output"]>;
+  user?: Maybe<User>;
+};
+
+export type UserFileConnection = {
+  __typename?: "UserFileConnection";
+  /** A list of edges. */
+  edges: Array<UserFileEdge>;
+  /** Information to aid in pagination. */
+  pageInfo: PageInfo;
+};
+
+export type UserFileEdge = {
+  __typename?: "UserFileEdge";
+  /** A cursor for use in pagination. */
+  cursor: Scalars["String"]["output"];
+  /** The item at the end of UserFileEdge. */
+  node: UserFile;
+};
+
+/** Ordering options for userfile connections */
+export type UserFileOrder = {
+  /** The ordering direction. */
+  direction: OrderDirection;
+  /** The field to order userfiles by. */
+  field: UserFileOrderField;
+};
+
+/** Properties by which userfile connections can be ordered. */
+export const UserFileOrderField = {
+  CREATED_AT: "CREATED_AT",
+  FILENAME: "FILENAME",
+  ID: "ID",
+} as const;
+
+export type UserFileOrderField =
+  (typeof UserFileOrderField)[keyof typeof UserFileOrderField];
 /** Ordering options for user connections */
 export type UserOrder = {
   /** The ordering direction. */
@@ -2582,6 +2612,8 @@ export type Workspace = {
   agentSkills: AgentSkillConnection;
   apiKey?: Maybe<WorkspaceApiKey>;
   createdAt: Scalars["DateTime"]["output"];
+  file?: Maybe<WorkspaceFile>;
+  files: WorkspaceFileConnection;
   id: Scalars["ID"]["output"];
   invitations: WorkspaceInvitationConnection;
   members: WorkspaceMemberConnection;
@@ -2604,6 +2636,21 @@ export type WorkspaceAgentSkillsArgs = {
 
 export type WorkspaceApiKeyArgs = {
   id: Scalars["ID"]["input"];
+};
+
+export type WorkspaceFileArgs = {
+  id: Scalars["ID"]["input"];
+};
+
+export type WorkspaceFilesArgs = {
+  after?: InputMaybe<Scalars["String"]["input"]>;
+  before?: InputMaybe<Scalars["String"]["input"]>;
+  filter?: InputMaybe<Scalars["WorkspaceFileFilter"]["input"]>;
+  first?: InputMaybe<Scalars["Int"]["input"]>;
+  last?: InputMaybe<Scalars["Int"]["input"]>;
+  orderBy?: InputMaybe<WorkspaceFileOrder>;
+  query?: InputMaybe<Scalars["String"]["input"]>;
+  used?: InputMaybe<Scalars["Boolean"]["input"]>;
 };
 
 export type WorkspaceInvitationsArgs = {
@@ -2740,6 +2787,56 @@ export type WorkspaceEdge = {
   node: Workspace;
 };
 
+export type WorkspaceFile = {
+  __typename?: "WorkspaceFile";
+  alt?: Maybe<Scalars["String"]["output"]>;
+  createdAt: Scalars["DateTime"]["output"];
+  createdBy?: Maybe<WorkspaceMember>;
+  filename: Scalars["String"]["output"];
+  id: Scalars["ID"]["output"];
+  isUsed: Scalars["Boolean"]["output"];
+  lastModifiedAt?: Maybe<Scalars["DateTime"]["output"]>;
+  lastModifiedBy?: Maybe<WorkspaceMember>;
+  mimeType?: Maybe<Scalars["String"]["output"]>;
+  size?: Maybe<Scalars["Int"]["output"]>;
+  status: FileStatus;
+  updatedAt: Scalars["DateTime"]["output"];
+  url?: Maybe<Scalars["String"]["output"]>;
+};
+
+export type WorkspaceFileConnection = {
+  __typename?: "WorkspaceFileConnection";
+  /** A list of edges. */
+  edges: Array<WorkspaceFileEdge>;
+  /** Information to aid in pagination. */
+  pageInfo: PageInfo;
+};
+
+export type WorkspaceFileEdge = {
+  __typename?: "WorkspaceFileEdge";
+  /** A cursor for use in pagination. */
+  cursor: Scalars["String"]["output"];
+  /** The item at the end of WorkspaceFileEdge. */
+  node: WorkspaceFile;
+};
+
+/** Ordering options for workspacefile connections */
+export type WorkspaceFileOrder = {
+  /** The ordering direction. */
+  direction: OrderDirection;
+  /** The field to order workspacefiles by. */
+  field: WorkspaceFileOrderField;
+};
+
+/** Properties by which workspacefile connections can be ordered. */
+export const WorkspaceFileOrderField = {
+  CREATED_AT: "CREATED_AT",
+  FILENAME: "FILENAME",
+  ID: "ID",
+} as const;
+
+export type WorkspaceFileOrderField =
+  (typeof WorkspaceFileOrderField)[keyof typeof WorkspaceFileOrderField];
 export type WorkspaceInvitation = {
   __typename?: "WorkspaceInvitation";
   createdAt: Scalars["DateTime"]["output"];
@@ -4012,12 +4109,12 @@ export type GetWorkspaceApiKeysQuery = {
 };
 
 export type CreateWorkspaceFileMutationVariables = Exact<{
-  input: CreateFileInput;
+  input: CreateWorkspaceFileInput;
 }>;
 
 export type CreateWorkspaceFileMutation = {
   __typename?: "Mutation";
-  createFile: { __typename?: "File"; id: string };
+  createWorkspaceFile: { __typename?: "WorkspaceFile"; id: string };
 };
 
 export type FileImportStatusQueryVariables = Exact<{
@@ -4026,10 +4123,14 @@ export type FileImportStatusQueryVariables = Exact<{
 
 export type FileImportStatusQuery = {
   __typename?: "Query";
-  file?: {
-    __typename?: "File";
-    status: FileStatus;
-    url?: string | null;
+  currentWorkspace?: {
+    __typename?: "Workspace";
+    id: string;
+    file?: {
+      __typename?: "WorkspaceFile";
+      status: FileStatus;
+      url?: string | null;
+    } | null;
   } | null;
 };
 
@@ -4040,37 +4141,41 @@ export type WorkspaceFilesQueryVariables = Exact<{
 
 export type WorkspaceFilesQuery = {
   __typename?: "Query";
-  files: {
-    __typename?: "FileConnection";
-    edges: Array<{
-      __typename?: "FileEdge";
-      node: {
-        __typename?: "File";
-        id: string;
-        filename: string;
-        url?: string | null;
-        mimeType?: string | null;
-        size?: number | null;
-        alt?: string | null;
-        isUsed: boolean;
+  currentWorkspace?: {
+    __typename?: "Workspace";
+    id: string;
+    files: {
+      __typename?: "WorkspaceFileConnection";
+      edges: Array<{
+        __typename?: "WorkspaceFileEdge";
+        node: {
+          __typename?: "WorkspaceFile";
+          id: string;
+          filename: string;
+          url?: string | null;
+          mimeType?: string | null;
+          size?: number | null;
+          alt?: string | null;
+          isUsed: boolean;
+        };
+      }>;
+      pageInfo: {
+        __typename?: "PageInfo";
+        hasNextPage: boolean;
+        endCursor?: string | null;
       };
-    }>;
-    pageInfo: {
-      __typename?: "PageInfo";
-      hasNextPage: boolean;
-      endCursor?: string | null;
     };
-  };
+  } | null;
 };
 
 export type UpdateWorkspaceFileMutationVariables = Exact<{
   id: Scalars["ID"]["input"];
-  input: UpdateFileInput;
+  input: UpdateWorkspaceFileInput;
 }>;
 
 export type UpdateWorkspaceFileMutation = {
   __typename?: "Mutation";
-  updateFile: { __typename?: "File"; id: string };
+  updateWorkspaceFile: { __typename?: "WorkspaceFile"; id: string };
 };
 
 export type DeleteWorkspaceFileMutationVariables = Exact<{
@@ -4079,7 +4184,7 @@ export type DeleteWorkspaceFileMutationVariables = Exact<{
 
 export type DeleteWorkspaceFileMutation = {
   __typename?: "Mutation";
-  deleteFile: string;
+  deleteWorkspaceFile: string;
 };
 
 export type CreateFormCustomFieldsQueryVariables = Exact<{
@@ -4139,11 +4244,11 @@ export type IssueCommentsQuery = {
             name: string;
           } | null;
           files?: {
-            __typename?: "FileConnection";
+            __typename?: "WorkspaceFileConnection";
             edges: Array<{
-              __typename?: "FileEdge";
+              __typename?: "WorkspaceFileEdge";
               node: {
-                __typename?: "File";
+                __typename?: "WorkspaceFile";
                 id: string;
                 filename: string;
                 url?: string | null;
@@ -4200,11 +4305,11 @@ export type IssueAttachmentsQuery = {
     __typename?: "Issue";
     id: string;
     files: {
-      __typename?: "FileConnection";
+      __typename?: "WorkspaceFileConnection";
       edges: Array<{
-        __typename?: "FileEdge";
+        __typename?: "WorkspaceFileEdge";
         node: {
-          __typename?: "File";
+          __typename?: "WorkspaceFile";
           id: string;
           filename: string;
           url?: string | null;
@@ -10959,7 +11064,7 @@ export const CreateWorkspaceFileDocument = {
             kind: "NonNullType",
             type: {
               kind: "NamedType",
-              name: { kind: "Name", value: "CreateFileInput" },
+              name: { kind: "Name", value: "CreateWorkspaceFileInput" },
             },
           },
         },
@@ -10969,7 +11074,7 @@ export const CreateWorkspaceFileDocument = {
         selections: [
           {
             kind: "Field",
-            name: { kind: "Name", value: "createFile" },
+            name: { kind: "Name", value: "createWorkspaceFile" },
             arguments: [
               {
                 kind: "Argument",
@@ -11017,22 +11122,35 @@ export const FileImportStatusDocument = {
         selections: [
           {
             kind: "Field",
-            name: { kind: "Name", value: "file" },
-            arguments: [
-              {
-                kind: "Argument",
-                name: { kind: "Name", value: "id" },
-                value: {
-                  kind: "Variable",
-                  name: { kind: "Name", value: "id" },
-                },
-              },
-            ],
+            name: { kind: "Name", value: "currentWorkspace" },
             selectionSet: {
               kind: "SelectionSet",
               selections: [
-                { kind: "Field", name: { kind: "Name", value: "status" } },
-                { kind: "Field", name: { kind: "Name", value: "url" } },
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "file" },
+                  arguments: [
+                    {
+                      kind: "Argument",
+                      name: { kind: "Name", value: "id" },
+                      value: {
+                        kind: "Variable",
+                        name: { kind: "Name", value: "id" },
+                      },
+                    },
+                  ],
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "status" },
+                      },
+                      { kind: "Field", name: { kind: "Name", value: "url" } },
+                    ],
+                  },
+                },
               ],
             },
           },
@@ -11071,92 +11189,102 @@ export const WorkspaceFilesDocument = {
         selections: [
           {
             kind: "Field",
-            name: { kind: "Name", value: "files" },
-            arguments: [
-              {
-                kind: "Argument",
-                name: { kind: "Name", value: "first" },
-                value: { kind: "IntValue", value: "20" },
-              },
-              {
-                kind: "Argument",
-                name: { kind: "Name", value: "after" },
-                value: {
-                  kind: "Variable",
-                  name: { kind: "Name", value: "after" },
-                },
-              },
-              {
-                kind: "Argument",
-                name: { kind: "Name", value: "used" },
-                value: {
-                  kind: "Variable",
-                  name: { kind: "Name", value: "used" },
-                },
-              },
-            ],
+            name: { kind: "Name", value: "currentWorkspace" },
             selectionSet: {
               kind: "SelectionSet",
               selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
                 {
                   kind: "Field",
-                  name: { kind: "Name", value: "edges" },
+                  name: { kind: "Name", value: "files" },
+                  arguments: [
+                    {
+                      kind: "Argument",
+                      name: { kind: "Name", value: "first" },
+                      value: { kind: "IntValue", value: "20" },
+                    },
+                    {
+                      kind: "Argument",
+                      name: { kind: "Name", value: "after" },
+                      value: {
+                        kind: "Variable",
+                        name: { kind: "Name", value: "after" },
+                      },
+                    },
+                    {
+                      kind: "Argument",
+                      name: { kind: "Name", value: "used" },
+                      value: {
+                        kind: "Variable",
+                        name: { kind: "Name", value: "used" },
+                      },
+                    },
+                  ],
                   selectionSet: {
                     kind: "SelectionSet",
                     selections: [
                       {
                         kind: "Field",
-                        name: { kind: "Name", value: "node" },
+                        name: { kind: "Name", value: "edges" },
                         selectionSet: {
                           kind: "SelectionSet",
                           selections: [
                             {
                               kind: "Field",
-                              name: { kind: "Name", value: "id" },
-                            },
-                            {
-                              kind: "Field",
-                              name: { kind: "Name", value: "filename" },
-                            },
-                            {
-                              kind: "Field",
-                              name: { kind: "Name", value: "url" },
-                            },
-                            {
-                              kind: "Field",
-                              name: { kind: "Name", value: "mimeType" },
-                            },
-                            {
-                              kind: "Field",
-                              name: { kind: "Name", value: "size" },
-                            },
-                            {
-                              kind: "Field",
-                              name: { kind: "Name", value: "alt" },
-                            },
-                            {
-                              kind: "Field",
-                              name: { kind: "Name", value: "isUsed" },
+                              name: { kind: "Name", value: "node" },
+                              selectionSet: {
+                                kind: "SelectionSet",
+                                selections: [
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "id" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "filename" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "url" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "mimeType" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "size" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "alt" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "isUsed" },
+                                  },
+                                ],
+                              },
                             },
                           ],
                         },
                       },
-                    ],
-                  },
-                },
-                {
-                  kind: "Field",
-                  name: { kind: "Name", value: "pageInfo" },
-                  selectionSet: {
-                    kind: "SelectionSet",
-                    selections: [
                       {
                         kind: "Field",
-                        name: { kind: "Name", value: "hasNextPage" },
-                      },
-                      {
-                        kind: "Field",
-                        name: { kind: "Name", value: "endCursor" },
+                        name: { kind: "Name", value: "pageInfo" },
+                        selectionSet: {
+                          kind: "SelectionSet",
+                          selections: [
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "hasNextPage" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "endCursor" },
+                            },
+                          ],
+                        },
                       },
                     ],
                   },
@@ -11195,7 +11323,7 @@ export const UpdateWorkspaceFileDocument = {
             kind: "NonNullType",
             type: {
               kind: "NamedType",
-              name: { kind: "Name", value: "UpdateFileInput" },
+              name: { kind: "Name", value: "UpdateWorkspaceFileInput" },
             },
           },
         },
@@ -11205,7 +11333,7 @@ export const UpdateWorkspaceFileDocument = {
         selections: [
           {
             kind: "Field",
-            name: { kind: "Name", value: "updateFile" },
+            name: { kind: "Name", value: "updateWorkspaceFile" },
             arguments: [
               {
                 kind: "Argument",
@@ -11261,7 +11389,7 @@ export const DeleteWorkspaceFileDocument = {
         selections: [
           {
             kind: "Field",
-            name: { kind: "Name", value: "deleteFile" },
+            name: { kind: "Name", value: "deleteWorkspaceFile" },
             arguments: [
               {
                 kind: "Argument",

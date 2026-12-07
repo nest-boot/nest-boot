@@ -1,5 +1,5 @@
 import { Entity } from "@mikro-orm/decorators/legacy";
-import { AuthModule, mixinWorkspace, Public } from "@nest-boot/auth";
+import { AuthModule, mixinUser, mixinWorkspace, Public } from "@nest-boot/auth";
 import { BaseEntity, DatabaseModule } from "@nest-boot/database";
 import {
   GraphQLForbiddenError,
@@ -20,10 +20,15 @@ import { APP_GUARD, Reflector } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 import request from "supertest";
 
-import { FileModule, FileService } from "../../src/index.js";
+import { FILE_REFERENCE_OWNERS } from "../../src/file.constants.js";
+import {
+  FileModule,
+  FileService,
+  UserFileService,
+  WorkspaceFileService,
+} from "../../src/index.js";
 import { TemporaryFileUploadResolver } from "../../src/resolvers/temporary-file-upload.resolver.js";
 import { FileStorageService } from "../../src/services/file-storage.service.js";
-import { FILE_REFERENCE_OWNERS } from "../../src/storage.constants.js";
 import { FileTestModule } from "../fixtures/file-test.module.js";
 
 const testStorage = {
@@ -64,8 +69,8 @@ class HealthQueryResolver {
   }
 }
 
-describe("Storage GraphQL registration", () => {
-  it("registers both reference owners and exposes files only on the GraphQL object", async () => {
+describe("FileModule GraphQL registration", () => {
+  it("registers user and workspace reference owners and exposes scoped file views without the ORM entity", async () => {
     @Entity()
     class InternalNote extends mixinWorkspace(BaseEntity) {}
 
@@ -73,11 +78,21 @@ describe("Storage GraphQL registration", () => {
     @Entity()
     class PublicNote extends mixinWorkspace(BaseEntity) {}
 
+    @ObjectType("PersonalDraft")
+    @Entity()
+    class PersonalDraft extends mixinUser(BaseEntity) {}
+
+    @Public()
     @Resolver()
     class NoteResolver {
       @Query(() => PublicNote)
       note() {
         return new PublicNote();
+      }
+
+      @Query(() => PersonalDraft)
+      draft() {
+        return new PersonalDraft();
       }
     }
 
@@ -86,8 +101,10 @@ describe("Storage GraphQL registration", () => {
         FileTestModule,
         AuthModule.forRoot({ workspace: { enabled: true } }),
         FileModule.forRoot(testStorage),
-        DatabaseModule.forFeature({ entities: [InternalNote, PublicNote] }),
-        FileModule.forFeature([InternalNote, PublicNote]),
+        DatabaseModule.forFeature({
+          entities: [InternalNote, PublicNote, PersonalDraft],
+        }),
+        FileModule.forFeature([InternalNote, PublicNote, PersonalDraft]),
         GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
       ],
       providers: [NoteResolver],
@@ -98,25 +115,87 @@ describe("Storage GraphQL registration", () => {
       expect(module.get(FILE_REFERENCE_OWNERS)).toEqual([
         InternalNote,
         PublicNote,
+        PersonalDraft,
       ]);
       const response = await request(app.getHttpServer())
         .post("/graphql")
         .send({
-          query:
-            '{ visible: __type(name: "PublishedNote") { fields { name } } internal: __type(name: "InternalNote") { name } file: __type(name: "File") { fields { name } } }',
+          query: `{
+            visible: __type(name: "PublishedNote") { fields { name type { ofType { name } } } }
+            personal: __type(name: "PersonalDraft") { fields { name type { ofType { name } } } }
+            internal: __type(name: "InternalNote") { name }
+            rawFile: __type(name: "File") { name }
+            userFile: __type(name: "UserFile") { fields { name } }
+            workspaceFile: __type(name: "WorkspaceFile") { fields { name } }
+            user: __type(name: "User") { fields { name } }
+            workspace: __type(name: "Workspace") { fields { name } }
+          }`,
         })
         .expect(200);
       expect(response.body.errors).toBeUndefined();
       expect(response.body.data.visible.fields).toContainEqual({
         name: "files",
+        type: { ofType: { name: "WorkspaceFileConnection" } },
+      });
+      expect(response.body.data.personal.fields).toContainEqual({
+        name: "files",
+        type: { ofType: { name: "UserFileConnection" } },
       });
       expect(response.body.data.internal).toBeNull();
-      expect(response.body.data.file.fields).not.toContainEqual({
+      expect(response.body.data.rawFile).toBeNull();
+      expect(response.body.data.userFile.fields).not.toContainEqual({
         name: "storageKey",
       });
-      expect(response.body.data.file.fields).toContainEqual({
+      expect(response.body.data.userFile.fields).not.toContainEqual({
+        name: "createdBy",
+      });
+      expect(response.body.data.userFile.fields).toContainEqual({
         name: "status",
       });
+      expect(response.body.data.workspaceFile.fields).not.toContainEqual({
+        name: "storageKey",
+      });
+      expect(response.body.data.workspaceFile.fields).toContainEqual({
+        name: "createdBy",
+      });
+      expect(response.body.data.user.fields).toEqual(
+        expect.arrayContaining([{ name: "file" }, { name: "files" }]),
+      );
+      expect(response.body.data.workspace.fields).toEqual(
+        expect.arrayContaining([{ name: "file" }, { name: "files" }]),
+      );
+
+      const emptyPage = {
+        edges: [],
+        pageInfo: {
+          hasNextPage: false,
+          hasPreviousPage: false,
+          startCursor: null,
+          endCursor: null,
+        },
+      };
+      const listWorkspaceSpy = vi
+        .spyOn(module.get(WorkspaceFileService), "listWorkspaceFiles")
+        .mockResolvedValue(emptyPage);
+      const listUserSpy = vi
+        .spyOn(module.get(UserFileService), "listUserFiles")
+        .mockResolvedValue(emptyPage);
+      const ownerFilesResponse = await request(app.getHttpServer())
+        .post("/graphql")
+        .send({
+          query: `{
+            note { files { edges { cursor } } }
+            draft { files { edges { cursor } } }
+          }`,
+        })
+        .expect(200);
+      expect(ownerFilesResponse.body.errors).toBeUndefined();
+      expect(ownerFilesResponse.body.data).toEqual({
+        note: { files: { edges: [] } },
+        draft: { files: { edges: [] } },
+      });
+      expect(listWorkspaceSpy).toHaveBeenCalledOnce();
+      expect(listUserSpy).toHaveBeenCalledOnce();
     } finally {
       await app.close();
     }
@@ -142,7 +221,7 @@ describe("Storage GraphQL registration", () => {
     }
   });
 
-  it("applies the global guard to uploads with default decorators", async () => {
+  it("applies the global guard to uploads with default decorators and omits workspace mutations without workspace Auth", async () => {
     const directRef = await Test.createTestingModule({
       imports: [
         FileTestModule,
@@ -173,15 +252,18 @@ describe("Storage GraphQL registration", () => {
       expect(directRef.get(TemporaryFileUploadResolver)).toBeInstanceOf(
         TemporaryFileUploadResolver,
       );
-      expect(
-        directRef.get(GraphQLSchemaHost).schema.getMutationType()?.getFields()
-          .createTemporaryFileUploads,
-      ).toBeDefined();
-
-      // Standalone uploads have no workspace file queries or mutations.
       const schema = directRef.get(GraphQLSchemaHost).schema;
-      expect(schema.getQueryType()?.getFields().files).toBeUndefined();
-      expect(schema.getMutationType()?.getFields().createFile).toBeUndefined();
+      expect(
+        schema.getMutationType()?.getFields().createTemporaryFileUploads,
+      ).toBeDefined();
+      expect(
+        schema.getMutationType()?.getFields().createUserFile,
+      ).toBeDefined();
+      // Without workspace Auth enabled, workspace file types and mutations are omitted.
+      expect(
+        schema.getMutationType()?.getFields().createWorkspaceFile,
+      ).toBeUndefined();
+      expect(schema.getType("WorkspaceFile")).toBeUndefined();
 
       // Default decorators=[] respects global APP_GUARD.
       const blocked = await request(directApp.getHttpServer())
@@ -194,6 +276,103 @@ describe("Storage GraphQL registration", () => {
       expect(blocked.body.errors?.[0]?.message).toBe("Upload guard blocked");
     } finally {
       await directApp.close();
+    }
+  });
+
+  it("ignores registered reference owners from a disabled scope while exposing the enabled scope", async () => {
+    @ObjectType("DisabledWorkspaceNote")
+    @Entity()
+    class DisabledWorkspaceNote extends mixinWorkspace(BaseEntity) {}
+
+    @ObjectType("EnabledUserNote")
+    @Entity()
+    class EnabledUserNote extends mixinUser(BaseEntity) {}
+
+    @Resolver()
+    class MixedScopeResolver {
+      @Query(() => DisabledWorkspaceNote)
+      workspaceNote() {
+        return new DisabledWorkspaceNote();
+      }
+
+      @Query(() => EnabledUserNote)
+      userNote() {
+        return new EnabledUserNote();
+      }
+    }
+
+    const scopedRef = await Test.createTestingModule({
+      imports: [
+        FileTestModule,
+        FileModule.forRoot({
+          ...testStorage,
+          workspace: { enabled: false },
+        }),
+        DatabaseModule.forFeature({
+          entities: [DisabledWorkspaceNote, EnabledUserNote],
+        }),
+        FileModule.forFeature([DisabledWorkspaceNote, EnabledUserNote]),
+        GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
+      ],
+      providers: [MixedScopeResolver],
+    }).compile();
+    const scopedApp = scopedRef.createNestApplication();
+    try {
+      await scopedApp.init();
+      const schema = scopedRef.get(GraphQLSchemaHost).schema;
+      expect(
+        schema.getMutationType()?.getFields().createUserFile,
+      ).toBeDefined();
+      expect(
+        schema.getMutationType()?.getFields().createWorkspaceFile,
+      ).toBeUndefined();
+      const userNoteFields = (
+        schema.getType("EnabledUserNote") as {
+          getFields(): Record<string, unknown>;
+        }
+      ).getFields();
+      const workspaceNoteFields = (
+        schema.getType("DisabledWorkspaceNote") as {
+          getFields(): Record<string, unknown>;
+        }
+      ).getFields();
+      expect(userNoteFields.files).toBeDefined();
+      expect(workspaceNoteFields.files).toBeUndefined();
+    } finally {
+      await scopedApp.close();
+    }
+  });
+
+  it("omits both user and workspace file GraphQL APIs when disabled in FileModuleOptions", async () => {
+    const standaloneRef = await Test.createTestingModule({
+      imports: [
+        FileTestModule,
+        FileModule.forRoot({
+          ...testStorage,
+          user: { enabled: false },
+          workspace: { enabled: false },
+        }),
+        GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
+      ],
+      providers: [HealthQueryResolver],
+    }).compile();
+    const standaloneApp = standaloneRef.createNestApplication();
+    try {
+      await standaloneApp.init();
+      const schema = standaloneRef.get(GraphQLSchemaHost).schema;
+      expect(
+        schema.getMutationType()?.getFields().createTemporaryFileUploads,
+      ).toBeDefined();
+      expect(
+        schema.getMutationType()?.getFields().createUserFile,
+      ).toBeUndefined();
+      expect(
+        schema.getMutationType()?.getFields().createWorkspaceFile,
+      ).toBeUndefined();
+      expect(schema.getType("UserFile")).toBeUndefined();
+      expect(schema.getType("WorkspaceFile")).toBeUndefined();
+    } finally {
+      await standaloneApp.close();
     }
   });
 
@@ -228,11 +407,6 @@ describe("Storage GraphQL registration", () => {
     decoratedApp.useLogger(false);
     try {
       await decoratedApp.init();
-      await request(decoratedApp.getHttpServer())
-        .post("/files")
-        .send({ files: [] })
-        .expect(404);
-
       const allowed = await request(decoratedApp.getHttpServer())
         .post("/graphql")
         .send({

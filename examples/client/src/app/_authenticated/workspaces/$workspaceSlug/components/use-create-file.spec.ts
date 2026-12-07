@@ -23,7 +23,9 @@ vi.mock("../contexts/selected-workspace-context", () => ({
 const source = new File(["hello"], "example.txt");
 beforeEach(() => {
   upload.mockResolvedValue("https://example.org/tmp/file");
-  submit.mockResolvedValue({ data: { createFile: { id: "accepted-id" } } });
+  submit.mockResolvedValue({
+    data: { createWorkspaceFile: { id: "accepted-id" } },
+  });
 });
 afterEach(() => {
   cleanup();
@@ -39,7 +41,12 @@ it.each(["network", "timeout"])(
     if (reason === "network") query.mockRejectedValueOnce(new Error("offline"));
     else
       query.mockResolvedValue({
-        data: { file: { status: "PENDING", url: null } },
+        data: {
+          currentWorkspace: {
+            id: "ws",
+            file: { status: "PENDING", url: null },
+          },
+        },
       });
 
     await act(async () => {
@@ -55,7 +62,12 @@ it.each(["network", "timeout"])(
     expect(query).toHaveBeenCalledTimes(checks);
 
     query.mockResolvedValue({
-      data: { file: { status: "READY", url: "/files/ready" } },
+      data: {
+        currentWorkspace: {
+          id: "ws",
+          file: { status: "READY", url: "/files/ready" },
+        },
+      },
     });
     await act(async () => {
       await expect(result.current.createFile()).resolves.toEqual({
@@ -75,7 +87,11 @@ it.each(["network", "timeout"])(
 );
 
 it("allows a fresh submission after a confirmed failure", async () => {
-  query.mockResolvedValue({ data: { file: { status: "FAILED", url: null } } });
+  query.mockResolvedValue({
+    data: {
+      currentWorkspace: { id: "ws", file: { status: "FAILED", url: null } },
+    },
+  });
   const { result } = renderHook(() => useCreateFile());
   await act(async () => {
     await expect(result.current.createFile(source)).rejects.toThrow(

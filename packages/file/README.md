@@ -1,17 +1,21 @@
 # @nest-boot/file
 
-`FileModule` manages files in a MikroORM database and an S3-compatible bucket. Import `FileModule` in each module that injects `FileService`. Configure `FileModule.forRoot(options)` or `forRootAsync(options)` at most once in the root module. The module imports JwtModule and uses the shared database and Auth configuration. Set the JWT issuer with `APP_URL`, or configure `JwtModule.forRoot({ issuer })` at the application root. Set `DATABASE_URL` and `APP_SECRET` (or configure their modules explicitly), and configure the bucket through `s3.bucket` or `S3_BUCKET`. Each explicit `s3` setting overrides its corresponding `S3_*` environment variable.
+`FileModule` manages user-owned and workspace-owned files in a MikroORM database and an S3-compatible bucket. Import `FileModule` in each module that injects `UserFileService`, `WorkspaceFileService` or `FileService`. Configure `FileModule.forRoot(options)` or `forRootAsync(options)` at most once in the root module. The module imports JwtModule and uses the shared database and Auth configuration. Set the JWT issuer with `APP_URL`, or configure `JwtModule.forRoot({ issuer })` at the application root. Set `DATABASE_URL` and `APP_SECRET` (or configure their modules explicitly), and configure the bucket through `s3.bucket` or `S3_BUCKET`. Each explicit `s3` setting overrides its corresponding `S3_*` environment variable.
 
 Browser uploads, Node.js streams and external URL imports all start in `tmp/`. Configure the bucket lifecycle to expire that prefix. Before copying an object to `files/YYYY/MM/DD/`, the module commits a `PENDING` File with its destination key. The copy uses the staged object's ETag. A failed copy or rolled-back owner edit leaves a record for the retention worker to clean up. A successful transaction publishes the File as `READY`.
 
 ```ts
 FileModule.forRoot({
   s3: { bucket: "project-files" },
+  user: { enabled: true },
+  workspace: { enabled: true },
   upload: {
     limits: [{ mimeTypes: ["image/*"], fileSize: "5MB" }],
   },
 });
 ```
+
+User-owned files (`UserFile`) are enabled by default (`user.enabled: false` disables them). Workspace-owned files (`WorkspaceFile`) are enabled automatically when workspace Auth is enabled (`workspace.enabled: false` disables them). CASL permissions use `UserFile` and `WorkspaceFile` as subject types; the internal `File` ORM entity is not exposed in GraphQL.
 
 All allowed MIME types default to `"1GB"` (1,073,741,824 bytes), the maximum per file. Set smaller limits in `upload.limits` using integer byte counts or size strings such as `"5MB"`.
 
@@ -19,46 +23,48 @@ All allowed MIME types default to `"1GB"` (1,073,741,824 bytes), the maximum per
 
 ## Asynchronous GraphQL imports
 
-`createFile(input: { originalSource, filename })` accepts a signed temporary URL or an external HTTP(S) URL and returns a file ID with status `PENDING`. Run the `file` worker with `nb queue start --queue file`. Run the `schedule` worker for recovery and retention. All processes must share a database, bucket and Redis queue prefix. Use `queue.prefix` to isolate file jobs and `queue.connection` to override the Redis connection from `REDIS_URL`.
+`createUserFile(input: { originalSource, filename })` and `createWorkspaceFile(input: { originalSource, filename })` accept a signed temporary URL or an external HTTP(S) URL and return a `UserFile` or `WorkspaceFile` with status `PENDING`. Run the `file` worker with `nb queue start --queue file`. Run the `schedule` worker for recovery and retention. All processes must share a database, bucket and Redis queue prefix. Use `queue.prefix` to isolate file jobs and `queue.connection` to override the Redis connection from `REDIS_URL`.
 
-Poll `file(id: $id) { status url }` in the same workspace. The worker marks the file `PROCESSING` while staging and copying. A successful copy publishes `READY` and enables the signed URL. Invalid sources and exhausted retries leave a queryable `FAILED` file. Delete it or submit a new import. Only ready files appear in lists and can be attached to other resources.
+Poll `currentUser { file(id: $id) { status url } }` or `currentWorkspace { file(id: $id) { status url } }` in the owning scope. The worker marks the file `PROCESSING` while staging and copying. A successful copy publishes `READY` and enables the signed URL. Invalid sources and exhausted retries leave a queryable `FAILED` file. Delete it or submit a new import. Only ready files appear in lists and can be attached to other resources.
 
 The database stores the import source until completion or deletion. Redis jobs contain only the file ID. A scheduled scan redelivers outstanding imports if dispatch was interrupted. Conditional create grants require inspecting source metadata before accepting the request. The worker verifies the staged object again before publishing. The external source is fetched once.
 
 ## Server-side uploads
 
-`uploadFile` accepts either a workspace ID or its entity. Inject `FileService` in a trusted server or queue processor to upload a stream or buffer. The method stages the data, creates the File, copies the object and returns the persisted `READY` file.
+`uploadUserFile` accepts a user ID or `User` entity, and `uploadWorkspaceFile` accepts a workspace ID or `Workspace` entity. Inject `UserFileService` or `WorkspaceFileService` in a trusted server or queue processor to upload a stream or buffer. Each method stages the data, creates the File, copies the object and returns the persisted `READY` file view.
 
 ```ts
-const saved = await fileService.uploadFile(workspace, {
+const saved = await workspaceFileService.uploadWorkspaceFile(workspace, {
   filename: "report.pdf",
   contentType: "application/pdf",
   data: pdfStream,
 });
 ```
 
-To import an external HTTP(S) URL or a signed temporary URL in an authenticated workspace, use `importFile`. The service checks create permission and applies the configured source, size and MIME type rules.
+To import an external HTTP(S) URL or a signed temporary URL in an authenticated request context, use `userFileService.importUserFile` or `workspaceFileService.importWorkspaceFile`. Each service checks create permission on `UserFile` or `WorkspaceFile` and applies the configured source, size and MIME type rules.
 
 ```ts
 const input = { originalSource: url, filename: "report.pdf" };
-const ready = await fileService.importFile(input);
-const pending = await fileService.importFile(input, { background: true });
+const ready = await workspaceFileService.importWorkspaceFile(input);
+const pending = await workspaceFileService.importWorkspaceFile(input, {
+  background: true,
+});
 ```
 
 The default call completes the import before returning. The background form persists a `PENDING` file and dispatches it to the file worker.
 
 ## Files and references
 
-File and FileReference belong to a workspace. Register owners with `FileModule.forFeature([Issue, Comment])`. Owner deletion cascades through database references. GraphQL object owners also receive a paginated `files` field. When saving an owner, call `replaceFileReferences(em, owner, ids)` in its transaction.
+Each `File` and `FileReference` belongs to either a `User` or a `Workspace` (`ON DELETE SET NULL` on `file` so S3 cleanup runs before row removal; `ON DELETE CASCADE` on `file_reference`). Register reference owners (`User`, `Workspace`, user-scoped entities or workspace-scoped entities) with `FileModule.forFeature([Issue, Comment])`. Owner deletion cascades through database foreign keys. Non-root GraphQL object owners also receive a paginated `files` field (`UserFileConnection!` or `WorkspaceFileConnection!`). When saving an owner, call `replaceFileReferences(em, owner, ids)` in its transaction; cross-scope references are rejected.
 
-For standalone MikroORM initialization and migrations, include both `entities` and `discovery` from `createFileMapping(owners)`.
+For standalone MikroORM initialization and migrations, include both `entities` and `discovery` from `createFileMapping(owners, { user, workspace })`.
 
 ## HTTP and GraphQL
 
-GraphQL exposes `createTemporaryFileUploads` for direct uploads and, with workspace Auth configured, queries and mutations for managed files. Temporary forms and signed downloads default to 24 hours. Use `upload.decorators` for the temporary upload mutation. Downloads use `/files/*` under the global prefix. Signed links carry the recorded file MIME type. The redirect accepts permanent file keys and applies the same inline preview policy as temporary uploads. Missing MIME types fall back to an `application/octet-stream` attachment. Missing files resolve to an empty HTTP 404 at `/files/404`.
+GraphQL exposes `createTemporaryFileUploads` for direct uploads, `User.file` / `User.files` with `createUserFile` / `updateUserFile` / `deleteUserFile` for personal files, and `Workspace.file` / `Workspace.files` with `createWorkspaceFile` / `updateWorkspaceFile` / `deleteWorkspaceFile` when workspace Auth is enabled. Temporary forms and signed downloads default to 24 hours. Use `upload.decorators` for the temporary upload mutation. Downloads use `/files/*` under the global prefix. Signed links carry the recorded file MIME type. The redirect accepts permanent file keys and applies the same inline preview policy as temporary uploads. Missing MIME types fall back to an `application/octet-stream` attachment. Missing files resolve to an empty HTTP 404 at `/files/404`.
 
-`listFiles(args, where?)` accepts an additional MikroORM filter. For example, `fileService.listFiles({ first: ids.length }, { id: { $in: ids } })` returns a connection for 1–100 file UUIDs. PostgreSQL RLS scopes the results to the authenticated database session.
+`listUserFiles(args, where?)` and `listWorkspaceFiles(args, where?)` accept an additional MikroORM filter. For example, `workspaceFileService.listWorkspaceFiles({ first: ids.length }, { id: { $in: ids } })` returns a connection for 1–100 file UUIDs. PostgreSQL RLS and explicit owner scope predicates isolate personal and workspace files even when both session variables are set.
 
-`getFile(fileIdOrEntity)` loads the file in the authenticated workspace and checks read access. It returns `null` for missing files, files from another workspace and files pending deletion. `signFileUrl(fileIdOrEntity)` reloads the file under RLS before signing for the current identity. It returns `null` if the file is invisible or unavailable for download. `updateFile(fileIdOrEntity, input)` accepts only `filename` and `alt` for a ready file. `deleteFile(fileIdOrEntity)` marks the file for cleanup and returns its ID. Both lock the database record in the authenticated workspace and check the caller’s permission on that record.
+`getUserFile` / `getWorkspaceFile` load the file in the authenticated scope and check read access, returning `null` for missing files, files from another owner or scope and files pending deletion. `signUserFileUrl` / `signWorkspaceFileUrl` reload the file under RLS before signing for the current identity. `updateUserFile` / `updateWorkspaceFile` accept only `filename` and `alt` for a ready file. `deleteUserFile` / `deleteWorkspaceFile` mark the file for cleanup and return its ID. Inject `FileService` for shared URL helpers (`getFileUrl`, `parseFileUrl`, `missingFileUrl`, `isTemporaryFile`).
 
 When using multiple object-storage modules in one application, allocate separate bucket prefixes and route paths.

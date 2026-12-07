@@ -7,8 +7,8 @@ import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-cont
 import { workspaceRequest } from "./workspace-form";
 
 const create = graphql(`
-  mutation CreateWorkspaceFile($input: CreateFileInput!) {
-    createFile(input: $input) {
+  mutation CreateWorkspaceFile($input: CreateWorkspaceFileInput!) {
+    createWorkspaceFile(input: $input) {
       id
     }
   }
@@ -16,9 +16,12 @@ const create = graphql(`
 
 const status = graphql(`
   query FileImportStatus($id: ID!) {
-    file(id: $id) {
-      status
-      url
+    currentWorkspace {
+      id
+      file(id: $id) {
+        status
+        url
+      }
     }
   }
 `);
@@ -61,7 +64,7 @@ export function useCreateFile() {
           context,
         });
         task.signal.throwIfAborted();
-        const id = result.data?.createFile.id;
+        const id = result.data?.createWorkspaceFile.id;
         if (!id) throw new Error("File import was not accepted");
         importFile = { id, filename: source.name, slug };
         setAccepted(importFile);
@@ -80,7 +83,7 @@ export function useCreateFile() {
           fetchPolicy: "no-cache",
         });
         task.signal.throwIfAborted();
-        const file = data?.file;
+        const file = data?.currentWorkspace?.file;
         if (!file || file.status === "FAILED" || file.status === "DELETING") {
           setAccepted(null);
           throw new Error("File import failed");
