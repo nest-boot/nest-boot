@@ -3322,6 +3322,40 @@
           "enumItems": [],
           "mappedType": "uuid"
         },
+        "canceled_at": {
+          "name": "canceled_at",
+          "type": "timestamptz(3)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 3,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "completed_at": {
+          "name": "completed_at",
+          "type": "timestamptz(3)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 3,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamptz(3)",
@@ -3406,6 +3440,23 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "datetime"
+        },
+        "estimate": {
+          "name": "estimate",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
         },
         "id": {
           "name": "id",
@@ -3525,6 +3576,23 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "uuid"
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamptz(3)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 3,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
         },
         "state_id": {
           "name": "state_id",
@@ -3681,6 +3749,16 @@
         }
       ],
       "checks": [
+        {
+          "name": "issue_estimate_check",
+          "expression": "estimate is null or (estimate >= 1 and estimate <= 100)",
+          "definition": "check (estimate is null or (estimate >= 1 and estimate <= 100))"
+        },
+        {
+          "name": "issue_lifecycle_timestamps_check",
+          "expression": "not (completed_at is not null and canceled_at is not null) and (completed_at is null or started_at is not null)",
+          "definition": "check (not (completed_at is not null and canceled_at is not null) and (completed_at is null or started_at is not null))"
+        },
         {
           "name": "issue_position_check",
           "expression": "position ~ '^[!-~]*[\"-~]$'",

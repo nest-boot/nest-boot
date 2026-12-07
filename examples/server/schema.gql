@@ -498,6 +498,9 @@ input CreateIssueInput {
 
   """Instant when the issue is due."""
   dueAt: DateTime
+
+  """Estimated effort in positive integer points (1 to 100)."""
+  estimate: Int
   priority: Int!
   projectId: ID
   stateId: ID!
@@ -736,6 +739,7 @@ type Issue implements HasCustomFields {
   archivedAt: DateTime
   archivedBy: WorkspaceMember
   assignee: WorkspaceMember
+  canceledAt: DateTime
   comments(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -766,12 +770,14 @@ type Issue implements HasCustomFields {
     """
     query: String
   ): CommentConnection!
+  completedAt: DateTime
   createdAt: DateTime!
   createdBy: WorkspaceMember
   customField(key: String!): CustomField
   customFields(keys: [String!]!): [CustomField]!
   description: String
   dueAt: DateTime
+  estimate: Int
   files(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -839,6 +845,7 @@ type Issue implements HasCustomFields {
   position: String!
   priority: Int!
   project: Project
+  startedAt: DateTime
   state: WorkflowState!
   title: String!
   trashedAt: DateTime
@@ -1916,6 +1923,9 @@ input UpdateIssueInput {
 
   """Instant when the issue is due."""
   dueAt: DateTime
+
+  """Estimated effort in positive integer points (1 to 100)."""
+  estimate: Int
   priority: Int
   projectId: ID
   stateId: ID

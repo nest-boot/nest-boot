@@ -365,6 +365,8 @@ Each created workspace receives its default workflow states in the workspace
 creation transaction. Issue creation increments the workspace's `IssueSequence`
 row in the same transaction as the insert. The displayed number starts at
 `#1`, is unique per workspace, and remains allocated after deletion.
+`Issue.estimate` accepts an optional integer effort value from `1` to `100`.
+Transitioning an issue across `WorkflowState.type` categories automatically maintains `startedAt`, `completedAt`, and `canceledAt` (recording when active work starts, when work finishes or is canceled, preserving earlier start timestamps when transitioning within active/done or from started to canceled, and clearing superseded completion/cancellation or reset timestamps).
 
 The example has two migrations:
 
@@ -425,3 +427,35 @@ The example client manages system keys under `/admin/api-keys` and accounts unde
 GraphQL key queries and lifecycle mutations use scoped `UserApiKey`, `WorkspaceApiKey`, and `SystemApiKey` objects, connections, and `Create*ApiKeyResult` payloads. Credential lists are available from `User`, `WorkspaceMember`, and `SystemAccount`, with `workspaceApiKeys` and `systemApiKeys` providing aggregates. Each key exposes its permission-checked owner relation (`user`, `member`, or `systemAccount`) and Exclusive Arc audit relations (`createdBy`, `lastModifiedBy`, `revokedBy`, alongside `lastModifiedAt`) without a generic owner union or raw `createdById` scalar.
 
 The example explicitly enables `admin`, `workspace`, the API-key master switch, and the `apiKey.user` / `apiKey.workspace` / `apiKey.system` scopes. These features are opt-in in AuthModule. System authentication requires the master switch and explicit `apiKey.system.enabled: true`; only management APIs additionally require administration. API keys have no single-key delete mutation and use a permanent `revokedAt` timestamp: `revoke*ApiKey` transitions a key into a strictly read-only terminal state (`Revoked` in the client, rejecting any subsequent `update*ApiKey` call), while physical row removal occurs via `ON DELETE CASCADE` when the owning identity is deleted.
+
+## TODO
+
+Planned Linear-parity capabilities, ordered by domain dependencies and daily workflow priority. By design, `Workspace` unifies the tenant and delivery-team boundary (no separate `Team` entity):
+
+### P0: Issue filtering, search, and execution model
+
+- [ ] **Multi-dimensional Issue filtering, sorting, and full-text search**: Extend `issueConnectionDefinition` with filters and sort fields for `state`, `assignee`, `project`, `priority`, `dueAt`, `labels`, `createdBy`, `createdAt`, and `updatedAt`; add PostgreSQL `tsvector` full-text search across `Issue`, `Project`, and `Comment` (plus `#<number>` lookup).
+- [x] **Estimation and state-lifecycle timestamps**: Add `estimate` on `Issue` and automatically maintain `startedAt`, `completedAt`, and `canceledAt` when transitioning across `WorkflowState.type` categories.
+- [ ] **Sub-issues and issue relations**: Add self-referential `parent` / `children` hierarchy (with cycle detection and sub-issue progress summaries) and typed issue relations (`blocks` / `blocked_by`, `relates_to`, and `duplicate_of` linked to `WorkflowStateType.DUPLICATE`).
+
+### P1: Activity history and collaboration notifications
+
+- [ ] **Immutable activity timeline (`IssueHistory`)**: Record actor-attributed field transitions (state, assignee, priority, due date, labels, project, parent) to render alongside comments on issue details.
+- [ ] **Subscribers, `@mention` parsing, and `Inbox` notifications**: Auto-subscribe creators, assignees, commenters, and `@`-mentioned members; add workspace-scoped `Inbox` notifications (unread/read, archive, snooze) with asynchronous email delivery via `@nest-boot/queue` and `@nest-boot/mailer`.
+- [ ] **Threaded comments and reactions**: Add `parent` reply threads and emoji reactions on `Comment`.
+
+### P2: Project planning, cycles, and documents
+
+- [ ] **Expanded `Project` planning model**: Add `status` (`Planned`, `In Progress`, `Paused`, `Completed`, `Canceled`), `lead`, `startDate`, `targetDate`, completion progress summaries, `ProjectMilestone` associations for issues, and a `ProjectUpdate` health feed (`On track`, `At risk`, `Off track`).
+- [ ] **`Cycle` time-boxed sprints**: Add workspace-scoped recurring `Cycle` periods (`number`, `startsAt`, `endsAt`) with `@nest-boot/schedule` jobs to create upcoming cycles and roll over unfinished issues.
+- [ ] **`Document` knowledge base**: Add workspace- and project-scoped Markdown `Document` entities integrated with `FileModule.forFeature` for tracked file references.
+
+### P3: Saved views, favorites, label groups, and triage
+
+- [ ] **`CustomView` and `Favorite`**: Persist filter and sort presets as personal or workspace-shared views (following `AgentSkill`'s personal-by-default / `shared: true` RLS model) with sidebar favorites.
+- [ ] **`Triage` intake workflow and label groups**: Activate `WorkflowStateType.TRIAGE` intake rules and actions (accept, decline, snooze) for inbound/API-created issues, and add mutually exclusive parent label groups for `IssueLabel`.
+
+### P4: Realtime sync, webhooks, and Git integration
+
+- [ ] **Realtime subscriptions / delta events**: Broadcast workspace-scoped resource changes over GraphQL Subscriptions or SSE backed by `@nest-boot/redis` Pub/Sub.
+- [ ] **Structured external `Attachment` links, outbound webhooks, and Git PR automation**: Store external URL/PR metadata attachments on issues; deliver signed outbound webhooks with encrypted secrets (`@nest-boot/database-crypt`) and retry queues (`@nest-boot/queue`); process inbound GitHub/GitLab webhooks to link `#<number>` pull requests and automatically transition `WorkflowState`.

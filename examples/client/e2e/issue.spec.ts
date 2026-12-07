@@ -24,9 +24,16 @@ test("numbers issues within the selected workspace", async ({ page }) => {
     await issues.click();
   }
 
-  async function createIssue(title: string, workspaceSelector: string) {
+  async function createIssue(
+    title: string,
+    workspaceSelector: string,
+    estimate?: number,
+  ) {
     await page.getByRole("button", { name: "New issue", exact: true }).click();
     await page.getByLabel("Title", { exact: true }).fill(title);
+    if (estimate != null) {
+      await page.getByLabel("Estimate", { exact: true }).fill(String(estimate));
+    }
     const [request] = await Promise.all([
       page.waitForRequest(
         (target) =>
@@ -39,20 +46,42 @@ test("numbers issues within the selected workspace", async ({ page }) => {
     await expect(page.getByText(title, { exact: true })).toBeVisible();
   }
 
-  await createIssue("Engineering issue", workspace.slug);
+  await createIssue("Engineering issue", workspace.slug, 5);
   await expect(page.getByText("#1", { exact: true })).toBeVisible();
+  const engineeringIssue = page.getByRole("listitem").filter({
+    has: page.getByRole("button", { name: "Edit #1" }),
+  });
+  await expect(
+    engineeringIssue.getByText("5 pts", { exact: true }),
+  ).toBeVisible();
   await createIssue("Platform issue", workspace.slug);
   await expect(page.getByText("#2", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Edit #1" }).click();
   await page.getByRole("combobox", { name: "Status", exact: true }).click();
   await page.getByRole("option", { name: "Done", exact: true }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  const engineeringIssue = page.getByRole("listitem").filter({
-    has: page.getByRole("button", { name: "Edit #1" }),
-  });
   await expect(
     engineeringIssue.getByText("Done", { exact: true }),
   ).toBeVisible();
+
+  await engineeringIssue
+    .getByRole("link", { name: "Engineering issue", exact: true })
+    .click();
+  await expect(page.getByText("Estimate", { exact: true })).toBeVisible();
+  await expect(page.getByText("5 pts", { exact: true })).toBeVisible();
+  await expect(page.getByText("Started", { exact: true })).toBeVisible();
+  await expect(page.getByText("Completed", { exact: true })).toBeVisible();
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: "Issues", exact: true })
+    .click();
+  await expect(engineeringIssue).toBeVisible();
+  await page.getByRole("button", { name: "Edit #1" }).click();
+  await page.getByLabel("Estimate", { exact: true }).fill("");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    engineeringIssue.getByText("5 pts", { exact: true }),
+  ).toHaveCount(0);
 
   await switchWorkspace(otherWorkspace);
   await createIssue("Other engineering issue", otherWorkspace.slug);

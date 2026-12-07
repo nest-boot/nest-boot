@@ -193,7 +193,7 @@ export class Migration20261124033228 extends Migration {
     );
 
     this.addSql(
-      `create table "issue" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null default (NULLIF(current_setting('app.auth.workspace_member.id'::text, true), ''::text))::uuid, "last_modified_at" timestamptz null, "last_modified_by_id" uuid null, "workspace_id" uuid not null, "archived_at" timestamptz null, "archived_by_id" uuid null, "trashed_at" timestamptz null, "trashed_by_id" uuid null, "position" text collate "C" not null, "custom_fields" jsonb not null default '{}', "number" int not null, "title" varchar(240) not null, "description" text null, "priority" int not null default 0, "due_at" timestamptz(3) null, "assignee_id" uuid null, "project_id" uuid null, "state_id" uuid not null, primary key ("id"));`,
+      `create table "issue" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null default (NULLIF(current_setting('app.auth.workspace_member.id'::text, true), ''::text))::uuid, "last_modified_at" timestamptz null, "last_modified_by_id" uuid null, "workspace_id" uuid not null, "archived_at" timestamptz null, "archived_by_id" uuid null, "trashed_at" timestamptz null, "trashed_by_id" uuid null, "position" text collate "C" not null, "custom_fields" jsonb not null default '{}', "number" int not null, "title" varchar(240) not null, "description" text null, "priority" int not null default 0, "estimate" int null, "due_at" timestamptz(3) null, "started_at" timestamptz(3) null, "completed_at" timestamptz(3) null, "canceled_at" timestamptz(3) null, "assignee_id" uuid null, "project_id" uuid null, "state_id" uuid not null, primary key ("id"));`,
     );
     this.addSql(
       `create index "issue_trashed_at_index" on "issue" ("trashed_at");`,
@@ -735,6 +735,12 @@ export class Migration20261124033228 extends Migration {
     );
     this.addSql(
       `alter table "issue" add constraint "issue_position_check" check (position ~ '^[!-~]*["-~]\$');`,
+    );
+    this.addSql(
+      `alter table "issue" add constraint "issue_lifecycle_timestamps_check" check (not (completed_at is not null and canceled_at is not null) and (completed_at is null or started_at is not null));`,
+    );
+    this.addSql(
+      `alter table "issue" add constraint "issue_estimate_check" check (estimate is null or (estimate >= 1 and estimate <= 100));`,
     );
     this.addSql(
       `create or replace function "issue_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,

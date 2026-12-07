@@ -77,6 +77,10 @@ const issuesQuery = graphql(`
           title
           description
           dueAt
+          estimate
+          startedAt
+          completedAt
+          canceledAt
           assignee {
             id
             name
@@ -514,6 +518,11 @@ function WorkspaceIssues({ workspaceSelector }: { workspaceSelector: string }) {
                     <span className="text-muted-foreground">
                       {stateName(node.state)}
                     </span>
+                    {node.estimate != null && (
+                      <span className="text-muted-foreground">
+                        {t("estimate_points", { count: node.estimate })}
+                      </span>
+                    )}
                     {node.assignee && <span>{node.assignee.name}</span>}
                     {node.dueAt && (
                       <time
@@ -741,12 +750,15 @@ function IssueEditor({
         }
         void submit(event, async (values) => {
           const deadline = formValue(values, "dueAt");
+          const rawEstimate = formValue(values, "estimate").trim();
+          const estimate = rawEstimate === "" ? null : Number(rawEstimate);
           const input = {
             title: formValue(values, "title"),
             description: formValue(values, "description") || null,
             stateId: formValue(values, "stateId"),
             projectId: projectId || null,
             assigneeId,
+            estimate,
             dueAt:
               deadline === localDueAt
                 ? originalDueAt
@@ -817,6 +829,20 @@ function IssueEditor({
               />
             </FormLayoutItem>
           )}
+          <FormLayoutItem span="1/2">
+            <Input
+              label={t("estimate")}
+              name="estimate"
+              type="number"
+              min={1}
+              max={100}
+              step={1}
+              inputMode="numeric"
+              defaultValue={
+                issue?.estimate == null ? "" : String(issue.estimate)
+              }
+            />
+          </FormLayoutItem>
           <FormLayoutItem span="1/2">
             <Input
               label={t("due_at_local", {

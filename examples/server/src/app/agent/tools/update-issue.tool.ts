@@ -13,6 +13,7 @@ import {
   issueToolResultSchema,
   toIssueToolResult,
 } from '../utils/to-issue-tool-result.util.js';
+// UpdateIssueInput inherits CreateIssueInput's @ZodField metadata (including estimate); only Date fields need ISO string overrides.
 const inputSchema = z.strictObject({
   id: uuidIdSchema,
   input: toZodSchema(UpdateIssueInput)
@@ -24,7 +25,7 @@ const inputSchema = z.strictObject({
 @Injectable()
 export class UpdateIssueTool extends BaseTool({
   description:
-    'Update the supplied fields on an issue. Set projectId to null to unlink it.',
+    'Update the supplied fields on an issue. Set projectId, assigneeId, dueAt, or estimate to null to unlink or clear them.',
   inputSchema,
   outputSchema: issueToolResultSchema,
 }) {

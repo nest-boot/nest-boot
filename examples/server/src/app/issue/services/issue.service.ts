@@ -49,6 +49,7 @@ import { Issue } from '../entities/issue.entity.js';
 import { IssueRepository } from '../repositories/issue.repository.js';
 import { IssueSequenceRepository } from '../repositories/issue-sequence.repository.js';
 import { generateInitialIssuePosition } from '../utils/generate-initial-issue-position.util.js';
+import { resolveIssueLifecycleTimestamps } from '../utils/resolve-issue-lifecycle-timestamps.util.js';
 
 @Injectable()
 export class IssueService {
@@ -217,11 +218,19 @@ export class IssueService {
         );
         const position = generateInitialIssuePosition(first?.position);
         const actor = getAuditActor();
+        const now = new Date();
+        const lifecycle = resolveIssueLifecycleTimestamps(
+          state.type,
+          { startedAt: null, completedAt: null, canceledAt: null },
+          now,
+        );
         const issue = this.issueRepository.create({
           createdBy: actor,
-          lastModifiedAt: new Date(),
+          lastModifiedAt: now,
           lastModifiedBy: actor,
           ...fields,
+          estimate: fields.estimate ?? null,
+          ...lifecycle,
           description: content.markdown,
           workspace: id,
           state,
@@ -273,9 +282,9 @@ export class IssueService {
             customFields,
             ...fields
           } = input;
-          const state =
+          const nextState =
             stateId === undefined
-              ? issue.state
+              ? issue.state.getEntity()
               : await this.workflowStateService.requireInWorkspace(
                   current.id,
                   stateId,
@@ -307,15 +316,22 @@ export class IssueService {
                   fileIds: description === null ? [] : undefined,
                 }
               : await this.fileMarkdownService.persist(description);
+          const now = new Date();
+          const lifecycle = resolveIssueLifecycleTimestamps(
+            nextState.type,
+            issue,
+            now,
+          );
           this.issueRepository.assign(
             issue,
             {
               ...fields,
+              ...lifecycle,
               description: content.markdown,
-              state,
+              state: nextState,
               project,
               assignee,
-              lastModifiedAt: new Date(),
+              lastModifiedAt: now,
               lastModifiedBy: getAuditActor(),
             },
             { ignoreUndefined: true },
