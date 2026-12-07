@@ -82,7 +82,6 @@ MikroORM 7.2 原生 RLS 使用请求 EntityManager 的 session 上下文。Auth 
 
 ```typescript
 import { Logger } from "@nest-boot/logger";
-import { ZodValidationPipe } from "@nest-boot/validator";
 import { NestFactory } from "@nestjs/core";
 
 async function bootstrap() {
@@ -92,7 +91,6 @@ async function bootstrap() {
   });
 
   app.useLogger(await app.resolve(Logger));
-  app.useGlobalPipes(new ZodValidationPipe());
   app.enableShutdownHooks();
 
   await app.listen(process.env.PORT ?? 4000);

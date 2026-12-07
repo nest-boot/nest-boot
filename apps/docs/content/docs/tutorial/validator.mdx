@@ -112,21 +112,19 @@ decorator to the derived DTO when it needs an object-level refinement.
 
 ## Enable NestJS validation
 
-Register `ZodValidationPipe` globally:
+Import `ValidatorModule` in your root module to register the global validation pipe via `APP_PIPE`:
 
 ```typescript
-import { ZodValidationPipe } from "@nest-boot/validator";
-import { NestFactory } from "@nestjs/core";
-import { AppModule } from "./app/app.module";
+import { ValidatorModule } from "@nest-boot/validator";
+import { Module } from "@nestjs/common";
 
-async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
-  app.useGlobalPipes(new ZodValidationPipe());
-  await app.listen(process.env.PORT ?? 4000);
-}
-
-void bootstrap();
+@Module({
+  imports: [ValidatorModule],
+})
+export class AppModule {}
 ```
+
+Built-in modules whose inputs use `ZodField` (such as `AuthModule`, `FileModule`, and `CustomFieldModule`) also import `ValidatorModule` automatically, and Nest deduplicates the underlying singleton pipe registration.
 
 The pipe validates only classes containing `ZodField` or `ZodObject` metadata. Other handler arguments pass through unchanged. It uses `safeParseAsync`, so asynchronous refinements are supported, and returns Zod's parsed output so coercions and transforms reach the controller.
 
@@ -150,25 +148,30 @@ the original Zod error is needed.
 }
 ```
 
-The exception can be customized:
+The exception can be customized with `ValidatorModule.forRoot` or `ValidatorModule.forRootAsync`:
 
 ```typescript
-import { BadRequestException } from "@nestjs/common";
-import { ZodValidationPipe } from "@nest-boot/validator";
+import { ValidatorModule } from "@nest-boot/validator";
+import { BadRequestException, Module } from "@nestjs/common";
 
-new ZodValidationPipe({
-  createValidationException: (error) =>
-    new BadRequestException({
-      message: "Invalid request",
-      validationErrors: error.issues.map((issue) => ({
-        code: issue.code,
-        field: issue.path.map((segment) =>
-          typeof segment === "symbol" ? segment.toString() : segment,
-        ),
-        message: issue.message,
-      })),
+@Module({
+  imports: [
+    ValidatorModule.forRoot({
+      createValidationException: (error) =>
+        new BadRequestException({
+          message: "Invalid request",
+          validationErrors: error.issues.map((issue) => ({
+            code: issue.code,
+            field: issue.path.map((segment) =>
+              typeof segment === "symbol" ? segment.toString() : segment,
+            ),
+            message: issue.message,
+          })),
+        }),
     }),
-});
+  ],
+})
+export class AppModule {}
 ```
 
 ## Object-level options

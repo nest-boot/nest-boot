@@ -151,7 +151,7 @@ export class UpdateUserInput extends ZodPartialType(
 ) {}
 ```
 
-Register `ZodValidationPipe` globally as described in the
+Import `ValidatorModule` in your root module as described in the
 [Validator guide](/docs/tutorial/validator#enable-nestjs-validation). When
 validation fails, `GraphQLExceptionFilter` returns an Apollo-style user input
 error while keeping field-level details in `extensions`:

@@ -7,13 +7,9 @@ import {
 } from "@nestjs/common";
 
 import { ZodValidationException } from "../exceptions/zod-validation.exception.js";
-import type { ZodValidationPipeOptions } from "../interfaces/zod-validation-pipe-options.interface.js";
+import type { ValidatorModuleOptions } from "../interfaces/validator-module-options.interface.js";
 import { getZodSchema } from "../schema/utils/get-zod-schema.util.js";
-
-/** Injection token for optional {@link ZodValidationPipeOptions}. */
-export const ZOD_VALIDATION_PIPE_OPTIONS = Symbol(
-  "ZOD_VALIDATION_PIPE_OPTIONS",
-);
+import { MODULE_OPTIONS_TOKEN } from "../validator.constants.js";
 
 /** Validates decorated NestJS handler arguments with their assembled schema. */
 @Injectable()
@@ -24,8 +20,8 @@ export class ZodValidationPipe implements PipeTransform {
    */
   constructor(
     @Optional()
-    @Inject(ZOD_VALIDATION_PIPE_OPTIONS)
-    private readonly options: ZodValidationPipeOptions = {},
+    @Inject(MODULE_OPTIONS_TOKEN)
+    private readonly options: ValidatorModuleOptions = {},
   ) {}
 
   /**

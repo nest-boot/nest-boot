@@ -1,7 +1,6 @@
 import { ConfigService } from '@nest-boot/config';
 import { JwtService } from '@nest-boot/jwt';
 import { Logger } from '@nest-boot/logger';
-import { ZodValidationPipe } from '@nest-boot/validator';
 import { RequestMethod } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 
@@ -32,8 +31,6 @@ async function bootstrap() {
   });
 
   app.useLogger(logger);
-
-  app.useGlobalPipes(new ZodValidationPipe());
 
   app.enableShutdownHooks();
 

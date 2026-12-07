@@ -2,12 +2,9 @@ import { BadRequestException } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { z } from "zod";
 
-import {
-  ZOD_VALIDATION_PIPE_OPTIONS,
-  ZodField,
-  ZodValidationException,
-  ZodValidationPipe,
-} from "../index.js";
+import { ZodField, ZodValidationException } from "../index.js";
+import { MODULE_OPTIONS_TOKEN } from "../validator.constants.js";
+import { ZodValidationPipe } from "./zod-validation.pipe.js";
 
 describe("ZodValidationPipe", () => {
   class UserDto {
@@ -29,7 +26,7 @@ describe("ZodValidationPipe", () => {
       providers: [
         ZodValidationPipe,
         {
-          provide: ZOD_VALIDATION_PIPE_OPTIONS,
+          provide: MODULE_OPTIONS_TOKEN,
           useValue: {
             createValidationException: () => customError,
           },

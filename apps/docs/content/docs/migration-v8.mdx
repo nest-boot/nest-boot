@@ -114,6 +114,12 @@ Queue job contracts now live in `readonly jobSchemas`, replacing BaseQueue's Dat
   imports with `@nest-boot/config` (`ConfigModule`, `ConfigService`, `registerAs`), replace
   `ConditionalModule.registerWhen()` with `ConditionalModule` from `@nest-boot/common`, and
   rename `driverHint` to `driver` in `DatabaseModule.forRootAsync()`.
+- Replace `app.useGlobalPipes(new ZodValidationPipe())` with `ValidatorModule` (or
+  `ValidatorModule.forRoot(options)` / `forRootAsync(options)` via `ValidatorModuleOptions`)
+  in `AppModule`. `ValidatorModule` registers the validation pipe via `APP_PIPE` and is
+  automatically imported by `AuthModule`, `FileModule`, and `CustomFieldModule`.
+  `ZodValidationPipe`, `ZodValidationPipeOptions`, and `ZOD_VALIDATION_PIPE_OPTIONS` are no
+  longer publicly exported from `@nest-boot/validator`.
 - `DatabaseModule`, `RedisModule`, and `QueueModule` now automatically mount `HealthCheckModule`
   and register internal health indicators by default (`healthCheck: true`), so `AppModule` only
   needs `HealthCheckModule.forRoot(options)` / `forRootAsync(options)` when customizing `path`,

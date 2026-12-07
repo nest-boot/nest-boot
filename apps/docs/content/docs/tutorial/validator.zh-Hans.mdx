@@ -106,21 +106,19 @@ refinement，请在派生 DTO 上添加新的 `@ZodObject` 装饰器。
 
 ## 启用 NestJS 验证
 
-全局注册 `ZodValidationPipe`：
+在根模块中导入 `ValidatorModule`，即可通过 `APP_PIPE` 注册全局验证管道：
 
 ```typescript
-import { ZodValidationPipe } from "@nest-boot/validator";
-import { NestFactory } from "@nestjs/core";
-import { AppModule } from "./app/app.module";
+import { ValidatorModule } from "@nest-boot/validator";
+import { Module } from "@nestjs/common";
 
-async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
-  app.useGlobalPipes(new ZodValidationPipe());
-  await app.listen(process.env.PORT ?? 4000);
-}
-
-void bootstrap();
+@Module({
+  imports: [ValidatorModule],
+})
+export class AppModule {}
 ```
+
+使用 `ZodField` 定义输入的内置模块（例如 `AuthModule`、`FileModule` 与 `CustomFieldModule`）也会自动导入 `ValidatorModule`，底层单例管道不会重复注册。
 
 Pipe 只验证包含 `ZodField` 或 `ZodObject` 元数据的类，其他参数保持原样通过。它使用 `safeParseAsync`，因此支持异步 refinement；同时会把 Zod 解析后的结果交给控制器，使 coercion 和 transform 生效。
 
@@ -144,25 +142,30 @@ Pipe 只验证包含 `ZodField` 或 `ZodObject` 元数据的类，其他参数�
 }
 ```
 
-也可以自定义异常：
+也可以通过 `ValidatorModule.forRoot` 或 `ValidatorModule.forRootAsync` 自定义异常：
 
 ```typescript
-import { BadRequestException } from "@nestjs/common";
-import { ZodValidationPipe } from "@nest-boot/validator";
+import { ValidatorModule } from "@nest-boot/validator";
+import { BadRequestException, Module } from "@nestjs/common";
 
-new ZodValidationPipe({
-  createValidationException: (error) =>
-    new BadRequestException({
-      message: "Invalid request",
-      validationErrors: error.issues.map((issue) => ({
-        code: issue.code,
-        field: issue.path.map((segment) =>
-          typeof segment === "symbol" ? segment.toString() : segment,
-        ),
-        message: issue.message,
-      })),
+@Module({
+  imports: [
+    ValidatorModule.forRoot({
+      createValidationException: (error) =>
+        new BadRequestException({
+          message: "Invalid request",
+          validationErrors: error.issues.map((issue) => ({
+            code: issue.code,
+            field: issue.path.map((segment) =>
+              typeof segment === "symbol" ? segment.toString() : segment,
+            ),
+            message: issue.message,
+          })),
+        }),
     }),
-});
+  ],
+})
+export class AppModule {}
 ```
 
 ## 对象级配置

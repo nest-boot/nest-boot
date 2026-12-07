@@ -1,11 +1,10 @@
 export * from "./decorators/index.js";
 export * from "./exceptions/zod-validation.exception.js";
+export type { ValidatorModuleOptions } from "./interfaces/validator-module-options.interface.js";
 export type { ZodClass } from "./interfaces/zod-class.interface.js";
 export type { ZodObjectOptions } from "./interfaces/zod-object-options.interface.js";
 export type { ZodValidationError } from "./interfaces/zod-validation-error.interface.js";
 export type { ZodValidationErrorResponse } from "./interfaces/zod-validation-error-response.interface.js";
-export type { ZodValidationPipeOptions } from "./interfaces/zod-validation-pipe-options.interface.js";
-export * from "./pipes/zod-validation.pipe.js";
 export { ZodIntersectionType } from "./schema/factories/zod-intersection-type.factory.js";
 export { ZodOmitType } from "./schema/factories/zod-omit-type.factory.js";
 export { ZodPartialType } from "./schema/factories/zod-partial-type.factory.js";
@@ -22,3 +21,4 @@ export type { ZodFieldSchemaFactory } from "./types/zod-field-schema-factory.typ
 export type { ZodMappedTypeFactory } from "./types/zod-mapped-type-factory.type.js";
 export type { ZodUnknownKeysMode } from "./types/zod-unknown-keys-mode.type.js";
 export type { ZodValidationExceptionFactory } from "./types/zod-validation-exception-factory.type.js";
+export { ValidatorModule } from "./validator.module.js";
