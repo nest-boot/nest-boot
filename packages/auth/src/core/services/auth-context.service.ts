@@ -11,7 +11,7 @@ import {
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
 import type { ApiKeyRecord } from "../../api-key/types/api-key-record.type.js";
 import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
-import { MODULE_OPTIONS_TOKEN } from "../../auth.module-definition.js";
+import { MODULE_OPTIONS_TOKEN } from "../../auth.constants.js";
 import { AuthAbility } from "../../common/auth.ability.js";
 import { invalidateRequestPermissions } from "../../common/utils/invalidate-request-permissions.util.js";
 import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";

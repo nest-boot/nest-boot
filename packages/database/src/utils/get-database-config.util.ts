@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 
 import type { Options } from "@mikro-orm/core";
+import type { ConfigService } from "@nest-boot/config";
 
 import type { DriverConfig } from "../interfaces/driver-config.interface.js";
 import type { HostConfig } from "../interfaces/host-config.interface.js";
@@ -21,14 +22,15 @@ import { normalizeHostname } from "./normalize-hostname.util.js";
  * `verify-full`. Modes that require a plaintext fallback are rejected because
  * one structured driver configuration cannot preserve that behavior.
  * Framework defaults are included, with metadata caching disabled.
- * @returns MikroORM options derived from environment variables
+ * @param configService - Nest Boot ConfigService instance.
+ * @returns MikroORM options derived from `ConfigService`.
  */
-export async function getDatabaseConfig(): Promise<
-  DriverConfig & HostConfig & Partial<Options>
-> {
+export async function getDatabaseConfig(
+  configService: ConfigService,
+): Promise<DriverConfig & HostConfig & Partial<Options>> {
   const baseConfig = loadDefaultConfig();
 
-  const databaseUrl = process.env.DATABASE_URL;
+  const databaseUrl = configService.get<string>("DATABASE_URL");
 
   if (databaseUrl) {
     const url = new URL(databaseUrl);

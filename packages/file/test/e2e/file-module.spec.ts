@@ -1,4 +1,5 @@
 import { S3Client } from "@aws-sdk/client-s3";
+import { ConfigModule } from "@nest-boot/config";
 import { Injectable, Module } from "@nestjs/common";
 import { Test, type TestingModule } from "@nestjs/testing";
 
@@ -200,6 +201,34 @@ describe("FileModule", () => {
     ).rejects.toThrow(
       "Storage credentials require both accessKeyId and secretAccessKey",
     );
+  });
+
+  it("reads S3 configuration through ConfigService instead of process.env directly", async () => {
+    vi.stubEnv("APP_SECRET", "short");
+    vi.stubEnv("S3_BUCKET", "ambient-bucket");
+
+    const module = await Test.createTestingModule({
+      imports: [
+        ConfigModule.forRoot({
+          ignoreEnvFile: true,
+          skipProcessEnv: true,
+          validate: () => ({
+            APP_SECRET:
+              "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_",
+            APP_URL: "https://config.example.com",
+            S3_BUCKET: "config-bucket",
+            S3_ROOT_PATH: "config-root",
+          }),
+        }),
+        FileTestModule,
+        FileModule,
+      ],
+    }).compile();
+    modules.push(module);
+    const storage = module.get(FileStorageService);
+
+    expect(storage.bucket).toBe("config-bucket");
+    expect(storage.rootPath).toBe("config-root");
   });
 
   /**

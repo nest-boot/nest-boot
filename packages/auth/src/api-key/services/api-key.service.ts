@@ -38,7 +38,7 @@ export class ApiKeyService {
    * Prepares shared credential fields without choosing an owner or authorizing persistence.
    * @param options - Configuration for this operation.
    * @param permissions - Permission names to apply.
-   * @param defaultPrefix - Prefix used when no custom prefix is supplied.
+   * @param defaultPrefix - Resolved scope default prefix.
    * @returns Plaintext API key and the credential fields to persist.
    */
   prepareCreation(

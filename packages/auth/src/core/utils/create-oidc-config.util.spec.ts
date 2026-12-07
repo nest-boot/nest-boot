@@ -1,49 +1,58 @@
+import { ConfigService } from "@nest-boot/config";
+
 import { createOidcConfig } from "./create-oidc-config.util.js";
 
-describe("createOidcConfig", () => {
-  beforeEach(() => {
-    delete process.env.AUTH_OIDC_CLIENT_ID;
-    delete process.env.AUTH_OIDC_CLIENT_SECRET;
-    delete process.env.AUTH_OIDC_DISCOVERY_URL;
-    delete process.env.AUTH_OIDC_DISABLE_SIGN_UP;
-    delete process.env.AUTH_OIDC_ENABLED;
-    delete process.env.AUTH_OIDC_PROMPT;
-    delete process.env.AUTH_OIDC_SCOPES;
-  });
+/**
+ * Builds an isolated `ConfigService` instance for unit tests.
+ * @param values - Configuration entries.
+ * @returns Isolated `ConfigService` instance.
+ */
+function createConfig(values: Record<string, unknown> = {}): ConfigService {
+  const configService = new ConfigService(values);
+  Reflect.set(configService, "skipProcessEnv", true);
+  return configService;
+}
 
-  it("should return undefined when OIDC env is not configured", () => {
-    expect(createOidcConfig(false)).toBeUndefined();
+describe("createOidcConfig", () => {
+  it("should return undefined when OIDC config is not set", () => {
+    expect(createOidcConfig(createConfig(), false)).toBeUndefined();
   });
 
   it("should return undefined when OIDC credentials are configured but AUTH_OIDC_ENABLED is unset", () => {
-    process.env.AUTH_OIDC_CLIENT_ID = "client-id";
-    process.env.AUTH_OIDC_CLIENT_SECRET = "client-secret";
-    process.env.AUTH_OIDC_DISCOVERY_URL =
-      "https://oidc.example.com/.well-known/openid-configuration";
+    const configService = createConfig({
+      AUTH_OIDC_CLIENT_ID: "client-id",
+      AUTH_OIDC_CLIENT_SECRET: "client-secret",
+      AUTH_OIDC_DISCOVERY_URL:
+        "https://oidc.example.com/.well-known/openid-configuration",
+    });
 
-    expect(createOidcConfig(false)).toBeUndefined();
+    expect(createOidcConfig(configService, false)).toBeUndefined();
   });
 
   it("should return undefined when AUTH_OIDC_ENABLED is false", () => {
-    process.env.AUTH_OIDC_ENABLED = "false";
-    process.env.AUTH_OIDC_CLIENT_ID = "client-id";
-    process.env.AUTH_OIDC_CLIENT_SECRET = "client-secret";
-    process.env.AUTH_OIDC_DISCOVERY_URL =
-      "https://oidc.example.com/.well-known/openid-configuration";
+    const configService = createConfig({
+      AUTH_OIDC_ENABLED: "false",
+      AUTH_OIDC_CLIENT_ID: "client-id",
+      AUTH_OIDC_CLIENT_SECRET: "client-secret",
+      AUTH_OIDC_DISCOVERY_URL:
+        "https://oidc.example.com/.well-known/openid-configuration",
+    });
 
-    expect(createOidcConfig(false)).toBeUndefined();
+    expect(createOidcConfig(configService, false)).toBeUndefined();
   });
 
-  it("should create OIDC config from env", () => {
-    process.env.AUTH_OIDC_ENABLED = "true";
-    process.env.AUTH_OIDC_CLIENT_ID = "client-id";
-    process.env.AUTH_OIDC_CLIENT_SECRET = "client-secret";
-    process.env.AUTH_OIDC_DISCOVERY_URL =
-      "https://oidc.example.com/.well-known/openid-configuration";
-    process.env.AUTH_OIDC_PROMPT = "login";
-    process.env.AUTH_OIDC_SCOPES = "openid, email,";
+  it("should create OIDC config from ConfigService", () => {
+    const configService = createConfig({
+      AUTH_OIDC_ENABLED: "true",
+      AUTH_OIDC_CLIENT_ID: "client-id",
+      AUTH_OIDC_CLIENT_SECRET: "client-secret",
+      AUTH_OIDC_DISCOVERY_URL:
+        "https://oidc.example.com/.well-known/openid-configuration",
+      AUTH_OIDC_PROMPT: "login",
+      AUTH_OIDC_SCOPES: "openid, email,",
+    });
 
-    expect(createOidcConfig(false)).toEqual({
+    expect(createOidcConfig(configService, false)).toEqual({
       clientId: "client-id",
       clientSecret: "client-secret",
       disableSignUp: false,
@@ -59,24 +68,28 @@ describe("createOidcConfig", () => {
     "AUTH_OIDC_CLIENT_SECRET",
     "AUTH_OIDC_DISCOVERY_URL",
   ])("rejects missing %s when OIDC is enabled", (envName) => {
-    process.env.AUTH_OIDC_ENABLED = "true";
-    process.env.AUTH_OIDC_CLIENT_ID = "client-id";
-    process.env.AUTH_OIDC_CLIENT_SECRET = "client-secret";
-    process.env.AUTH_OIDC_DISCOVERY_URL =
-      "https://oidc.example.com/.well-known/openid-configuration";
-    process.env[envName] = "";
+    const configService = createConfig({
+      AUTH_OIDC_ENABLED: "true",
+      AUTH_OIDC_CLIENT_ID: "client-id",
+      AUTH_OIDC_CLIENT_SECRET: "client-secret",
+      AUTH_OIDC_DISCOVERY_URL:
+        "https://oidc.example.com/.well-known/openid-configuration",
+      [envName]: "",
+    });
 
-    expect(() => createOidcConfig(false)).toThrow(envName);
+    expect(() => createOidcConfig(configService, false)).toThrow(envName);
   });
 
   it("should use default scopes and global signup disable", () => {
-    process.env.AUTH_OIDC_ENABLED = "true";
-    process.env.AUTH_OIDC_CLIENT_ID = "client-id";
-    process.env.AUTH_OIDC_CLIENT_SECRET = "client-secret";
-    process.env.AUTH_OIDC_DISCOVERY_URL =
-      "https://oidc.example.com/.well-known/openid-configuration";
+    const configService = createConfig({
+      AUTH_OIDC_ENABLED: "true",
+      AUTH_OIDC_CLIENT_ID: "client-id",
+      AUTH_OIDC_CLIENT_SECRET: "client-secret",
+      AUTH_OIDC_DISCOVERY_URL:
+        "https://oidc.example.com/.well-known/openid-configuration",
+    });
 
-    expect(createOidcConfig(true)).toEqual(
+    expect(createOidcConfig(configService, true)).toEqual(
       expect.objectContaining({
         disableSignUp: true,
         scopes: ["openid", "profile", "email"],
@@ -85,14 +98,16 @@ describe("createOidcConfig", () => {
   });
 
   it("should disable signup when AUTH_OIDC_DISABLE_SIGN_UP is true", () => {
-    process.env.AUTH_OIDC_ENABLED = "true";
-    process.env.AUTH_OIDC_CLIENT_ID = "client-id";
-    process.env.AUTH_OIDC_CLIENT_SECRET = "client-secret";
-    process.env.AUTH_OIDC_DISCOVERY_URL =
-      "https://oidc.example.com/.well-known/openid-configuration";
-    process.env.AUTH_OIDC_DISABLE_SIGN_UP = "true";
+    const configService = createConfig({
+      AUTH_OIDC_ENABLED: "true",
+      AUTH_OIDC_CLIENT_ID: "client-id",
+      AUTH_OIDC_CLIENT_SECRET: "client-secret",
+      AUTH_OIDC_DISCOVERY_URL:
+        "https://oidc.example.com/.well-known/openid-configuration",
+      AUTH_OIDC_DISABLE_SIGN_UP: "true",
+    });
 
-    expect(createOidcConfig(false)).toEqual(
+    expect(createOidcConfig(configService, false)).toEqual(
       expect.objectContaining({
         disableSignUp: true,
       }),

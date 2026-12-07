@@ -9,7 +9,7 @@ import {
   MemoryGraphQLRateLimitDriver,
   RedisGraphQLRateLimitDriver,
 } from "./drivers/index.js";
-import { OPTIONS_TOKEN } from "./graphql-rate-limit.constants.js";
+import { MODULE_OPTIONS_TOKEN } from "./graphql-rate-limit.constants.js";
 import { GraphQLRateLimitModule } from "./graphql-rate-limit.module.js";
 import { GraphQLRateLimitPlugin } from "./graphql-rate-limit.plugin.js";
 import type { GraphQLRateLimitOptions } from "./interfaces/index.js";
@@ -86,7 +86,8 @@ describe("GraphQLRateLimitModule", () => {
         MemoryGraphQLRateLimitDriver,
       );
 
-      const options = moduleRef.get<GraphQLRateLimitOptions>(OPTIONS_TOKEN);
+      const options =
+        moduleRef.get<GraphQLRateLimitOptions>(MODULE_OPTIONS_TOKEN);
       expect(options).toMatchObject({
         maxComplexity: 1000,
         maximumAvailable: 2000,

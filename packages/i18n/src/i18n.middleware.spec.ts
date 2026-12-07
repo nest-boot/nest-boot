@@ -43,10 +43,12 @@ describe("I18nMiddleware", () => {
       },
     );
 
-    const middleware = new I18nMiddleware(options);
+    const middleware = new I18nMiddleware(options, i18next);
     middleware.use(request, response, next);
 
+    expect(middleware.options).toBe(options);
     expect(mocks.handle).toHaveBeenCalledWith(i18next, options);
+    expect(mocks.handle.mock.calls[0]?.[1]).not.toBe(options);
     expect(mocks.setRequestContextValue).toHaveBeenCalledWith(
       I18N,
       requestI18n,
@@ -54,11 +56,27 @@ describe("I18nMiddleware", () => {
     expect(next).toHaveBeenCalledOnce();
   });
 
-  it("defaults options to an empty object when omitted", () => {
-    const customI18n = { name: "module-i18next" } as unknown as typeof i18next;
-    const middleware = new I18nMiddleware(undefined, customI18n);
+  it("defaults options to an empty object and falls back to default i18next when omitted", () => {
+    mocks.handle.mockReturnValue(vi.fn());
+
+    const middleware = new I18nMiddleware();
 
     expect(middleware.options).toEqual({});
-    expect(mocks.handle).toHaveBeenCalledWith(customI18n, {});
+    expect(mocks.handle).toHaveBeenCalledWith(i18next, {});
+  });
+
+  it("protects shared module options from in-place mutation by i18next-http-middleware", () => {
+    const sharedOptions = { fallbackLng: "en" };
+    mocks.handle.mockImplementation(
+      (_instance: unknown, passedOptions: Record<string, unknown>) => {
+        passedOptions.getPath = () => "/";
+        return vi.fn();
+      },
+    );
+
+    const middleware = new I18nMiddleware(sharedOptions, i18next);
+
+    expect(sharedOptions).toEqual({ fallbackLng: "en" });
+    expect(middleware.options).toEqual({ fallbackLng: "en" });
   });
 });

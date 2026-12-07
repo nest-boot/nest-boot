@@ -13,7 +13,7 @@ import { resolveBetterAuthOptions } from "./resolve-better-auth-options.util.js"
 
 /**
  * Constructs the single BetterAuth instance used by Nest providers.
- * @param options - Authentication module configuration.
+ * @param options - Resolved authentication module configuration.
  * @param orm - MikroORM instance used for persistence.
  * @param mailer - Mailer used to deliver authentication emails.
  * @param hashService - Service for hashing and verifying passwords.

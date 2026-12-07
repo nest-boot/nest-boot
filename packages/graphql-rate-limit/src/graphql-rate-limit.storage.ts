@@ -2,7 +2,7 @@ import type { BaseContext, GraphQLRequestContext } from "@apollo/server";
 import { Inject, Injectable } from "@nestjs/common";
 
 import { GraphQLRateLimitDriver } from "./drivers/index.js";
-import { OPTIONS_TOKEN } from "./graphql-rate-limit.constants.js";
+import { MODULE_OPTIONS_TOKEN } from "./graphql-rate-limit.constants.js";
 import type {
   CostThrottleStatus,
   GraphQLRateLimitOptions,
@@ -12,7 +12,7 @@ import type {
 export class GraphQLRateLimitStorage {
   constructor(
     private readonly graphQLRateLimitDriver: GraphQLRateLimitDriver,
-    @Inject(OPTIONS_TOKEN)
+    @Inject(MODULE_OPTIONS_TOKEN)
     private readonly options: GraphQLRateLimitOptions,
   ) {}
 

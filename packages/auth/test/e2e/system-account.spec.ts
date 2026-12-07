@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 
 import type { EventArgs } from "@mikro-orm/core";
 import { EntityManager, MikroORM } from "@mikro-orm/pglite";
-import { getDatabaseConfig } from "@nest-boot/database";
 import { REQUEST, RequestContext } from "@nest-boot/request-context";
 import type { Request } from "express";
 
@@ -55,10 +54,8 @@ describe("independent system accounts with real persistence and authentication",
   let otherWorkspace: Workspace;
 
   beforeAll(async () => {
-    const { metadataProvider } = await getDatabaseConfig();
     orm = await MikroORM.init({
       dbName: "memory://",
-      metadataProvider,
       metadataCache: { enabled: false },
       entities: [...entities, ...workspaceEntities],
     });

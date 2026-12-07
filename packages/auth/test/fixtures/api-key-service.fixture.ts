@@ -12,6 +12,7 @@ import type { AuthModuleOptions } from "../../src/core/interfaces/auth-module-op
 import * as assertCurrentUserUtil from "../../src/core/utils/assert-current-user.util.js";
 import * as assertCurrentWorkspaceUtil from "../../src/core/utils/assert-current-workspace.util.js";
 import * as assertCurrentWorkspaceMemberUtil from "../../src/core/utils/assert-current-workspace-member.util.js";
+import { resolveApiKeyOptions } from "../../src/core/utils/resolve-api-key-options.util.js";
 import { Workspace } from "../../src/workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../src/workspace/entities/workspace-member.entity.js";
 import { WorkspaceMemberService } from "../../src/workspace/services/workspace-member.service.js";
@@ -172,19 +173,24 @@ export function createService(
       .spyOn(abilityHelpers, "authorize")
       .mockImplementation(vi.fn()),
   };
+  const featureOptions = withAuthTestFeatures(options);
+  const resolvedOptions: AuthModuleOptions = {
+    ...featureOptions,
+    apiKey: resolveApiKeyOptions(featureOptions.apiKey),
+  };
   const userService = new UserApiKeyService(
     em,
-    withAuthTestFeatures(options),
-    createTestApiKeyService(em, withAuthTestFeatures(options)),
+    resolvedOptions,
+    createTestApiKeyService(em, resolvedOptions),
   );
   const workspaceService = new WorkspaceApiKeyService(
     em,
-    withAuthTestFeatures(options),
-    createTestApiKeyService(em, withAuthTestFeatures(options)),
+    resolvedOptions,
+    createTestApiKeyService(em, resolvedOptions),
     new WorkspaceMemberService(
       em,
-      withAuthTestFeatures(options),
-      createTestAuthContext(em, withAuthTestFeatures(options)),
+      resolvedOptions,
+      createTestAuthContext(em, resolvedOptions),
     ),
   );
   return {

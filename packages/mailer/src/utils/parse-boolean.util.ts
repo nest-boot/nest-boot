@@ -5,9 +5,12 @@
  * @returns Parsed boolean, or undefined when no value is configured.
  */
 export function parseBoolean(
-  value: string | undefined,
+  value: string | boolean | undefined,
   name: string,
 ): boolean | undefined {
+  if (typeof value === "boolean") {
+    return value;
+  }
   if (value === undefined || value === "") {
     return undefined;
   }

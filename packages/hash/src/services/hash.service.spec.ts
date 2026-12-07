@@ -16,7 +16,10 @@ describe("HashService", () => {
     vi.unstubAllEnvs();
   });
 
-  it("validates secret presence, minimum length, entropy, and env fallbacks on direct construction", async () => {
+  it("validates secret presence, minimum length, and entropy without reading process.env directly", () => {
+    vi.stubEnv("APP_SECRET", TEST_SECRET);
+    vi.stubEnv("HASH_SECRET", TEST_SECRET_ALT);
+
     expect(() => new HashService()).toThrow("Hash secret is required.");
     expect(() => new HashService({ secret: "short" })).toThrow(
       "Hash secret must be at least 32 characters long.",
@@ -24,15 +27,6 @@ describe("HashService", () => {
     expect(() => new HashService({ secret: "a".repeat(32) })).toThrow(
       "Hash secret appears low-entropy.",
     );
-
-    vi.stubEnv("APP_SECRET", TEST_SECRET);
-    const fromAppSecret = new HashService();
-    const hashed = await fromAppSecret.hash("password");
-    expect(await fromAppSecret.verify(hashed, "password")).toBe(true);
-
-    vi.stubEnv("HASH_SECRET", TEST_SECRET_ALT);
-    const fromHashSecret = new HashService();
-    expect(await fromHashSecret.verify(hashed, "password")).toBe(false);
   });
 
   it("hashes and verifies strings and Uint8Arrays with stateless HKDF pepper isolation across contexts and Argon2 variants", async () => {

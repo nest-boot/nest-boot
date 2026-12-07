@@ -4,7 +4,7 @@ import type { CryptModuleOptions } from "./interfaces/crypt-module-options.inter
 
 export const {
   ConfigurableModuleClass,
-  MODULE_OPTIONS_TOKEN,
+  MODULE_OPTIONS_TOKEN: BASE_MODULE_OPTIONS_TOKEN,
   OPTIONS_TYPE,
   ASYNC_OPTIONS_TYPE,
 } = new ConfigurableModuleBuilder<CryptModuleOptions>()

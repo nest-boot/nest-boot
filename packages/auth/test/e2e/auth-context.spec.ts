@@ -1,6 +1,5 @@
 import { EntityManager, ref } from "@mikro-orm/core";
 import { MikroORM } from "@mikro-orm/pglite";
-import { getDatabaseConfig } from "@nest-boot/database";
 import { RequestContext } from "@nest-boot/request-context";
 import { BadRequestException } from "@nestjs/common";
 
@@ -21,10 +20,8 @@ describe("Auth request identity and persistence boundaries", () => {
   let manager: AuthContextService;
   let keys: UserApiKeyService;
   beforeAll(async () => {
-    const { metadataProvider } = await getDatabaseConfig();
     orm = await MikroORM.init({
       dbName: "memory://",
-      metadataProvider,
       entities: [...entities, ...workspaceEntities],
       metadataCache: { enabled: false },
       context: () =>

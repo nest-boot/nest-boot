@@ -4,7 +4,7 @@ import type { QueueApiModuleOptions } from "./interfaces/queue-api-module-option
 
 export const {
   ConfigurableModuleClass,
-  MODULE_OPTIONS_TOKEN,
+  MODULE_OPTIONS_TOKEN: BASE_MODULE_OPTIONS_TOKEN,
   OPTIONS_TYPE,
   ASYNC_OPTIONS_TYPE,
 } = new ConfigurableModuleBuilder<QueueApiModuleOptions>()

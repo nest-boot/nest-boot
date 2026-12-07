@@ -1,21 +1,23 @@
+import type { ConfigService } from "@nest-boot/config";
+
 import { POSTGRES_PROTOCOLS } from "../mastra.constants.js";
 
 /**
  * Resolves a PostgreSQL connection string from `MASTRA_DATABASE_URL ?? DATABASE_URL`
  * when its protocol is `postgres:` or `postgresql:`.
- * @param mastraDatabaseUrl - Optional dedicated `MASTRA_DATABASE_URL` environment value
- * @param databaseUrl - Fallback `DATABASE_URL` environment value
+ * @param configService - Nest Boot ConfigService instance
  * @returns Trimmed PostgreSQL connection string, or `undefined` when absent or non-PostgreSQL
  */
 export function resolvePostgresDatabaseUrl(
-  mastraDatabaseUrl = process.env.MASTRA_DATABASE_URL,
-  databaseUrl = process.env.DATABASE_URL,
+  configService: ConfigService,
 ): string | undefined {
-  const trimmedMastraUrl = mastraDatabaseUrl?.trim();
+  const trimmedMastraUrl = configService
+    .get<string>("MASTRA_DATABASE_URL")
+    ?.trim();
   const candidate =
     trimmedMastraUrl && trimmedMastraUrl.length > 0
       ? trimmedMastraUrl
-      : databaseUrl?.trim();
+      : configService.get<string>("DATABASE_URL")?.trim();
   if (!candidate) {
     return undefined;
   }

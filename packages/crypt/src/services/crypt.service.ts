@@ -30,7 +30,7 @@ const DECRYPT_OPTIONS: DecryptOptions = {
  * import { CryptService } from '@nest-boot/crypt';
  *
  * // Initialize at application startup for static usage
- * CryptService.init(process.env.CRYPT_SECRET);
+ * CryptService.init(secret);
  *
  * // Use static synchronous or asynchronous methods
  * const encrypted = CryptService.encryptSync(data, { context: 'user:ssn' });
@@ -64,7 +64,7 @@ export class CryptService {
    * @example
    * ```typescript
    * // In your application bootstrap
-   * CryptService.init(process.env.CRYPT_SECRET);
+   * CryptService.init(secret);
    * ```
    */
   static init(secret: string): void {

@@ -1,6 +1,5 @@
 import { EntityManager } from "@mikro-orm/core";
 import { MikroORM } from "@mikro-orm/pglite";
-import { getDatabaseConfig } from "@nest-boot/database";
 import { RequestContext } from "@nest-boot/request-context";
 
 import { SystemAccountService } from "../../src/admin/services/system-account.service.js";
@@ -29,10 +28,8 @@ describe("atomic API key and service-account creation", () => {
   let workspace: Workspace;
   let member: WorkspaceMember;
   beforeAll(async () => {
-    const { metadataProvider } = await getDatabaseConfig();
     orm = await MikroORM.init({
       dbName: "memory://",
-      metadataProvider,
       metadataCache: { enabled: false },
       entities: [...entities, ...workspaceEntities],
       context: () =>

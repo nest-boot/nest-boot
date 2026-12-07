@@ -15,7 +15,7 @@ import { WorkspaceApiKey } from "../../api-key/dtos/workspace-api-key.object.js"
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
 import { SystemAccount } from "../../api-key/entities/system-account.entity.js";
 import { ApiKeyAuthenticationService } from "../../api-key/services/api-key-authentication.service.js";
-import { MODULE_OPTIONS_TOKEN } from "../../auth.module-definition.js";
+import { MODULE_OPTIONS_TOKEN } from "../../auth.constants.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
 import { SELECTED_WORKSPACE } from "../constants/auth.constants.js";

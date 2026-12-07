@@ -1,5 +1,5 @@
 import { BaseProcessor, type Job, Processor } from "@nest-boot/queue";
-import { Inject, Optional } from "@nestjs/common";
+import { Inject } from "@nestjs/common";
 import { UnrecoverableError } from "bullmq";
 
 import type { ScheduleModuleOptions } from "../interfaces/schedule-module-options.interface.js";
@@ -11,11 +11,10 @@ import { ScheduleRegistry } from "../schedule.registry.js";
 export class ScheduleProcessor extends BaseProcessor {
   constructor(
     private readonly scheduleRegistry: ScheduleRegistry,
-    @Optional()
     @Inject(MODULE_OPTIONS_TOKEN)
-    options?: ScheduleModuleOptions,
+    options: ScheduleModuleOptions,
   ) {
-    super({ concurrency: options?.concurrency ?? 1 });
+    super({ concurrency: options.concurrency });
   }
 
   async processRun(job: Job<ScheduleQueue, "run">) {

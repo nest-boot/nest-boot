@@ -1,0 +1,1 @@
+export const MODULE_OPTIONS_TOKEN = Symbol("CRYPT_MODULE_OPTIONS");

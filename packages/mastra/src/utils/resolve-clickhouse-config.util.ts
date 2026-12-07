@@ -1,16 +1,18 @@
+import type { ConfigService } from "@nest-boot/config";
+
 import { HTTP_PROTOCOLS } from "../mastra.constants.js";
 
 /**
  * Parses `MASTRA_CLICKHOUSE_URL` into connection options for `ObservabilityStorageClickhouseVNext`.
  * Supports `http:`, `https:`, `clickhouse:`, and `clickhouses:` URLs with optional credentials,
  * database pathname, and query parameters.
- * @param clickhouseUrl - Raw `MASTRA_CLICKHOUSE_URL` environment value
+ * @param configService - Nest Boot ConfigService instance
  * @returns Normalized ClickHouse URL and credentials, or `undefined` when absent or invalid
  */
 export function resolveClickhouseConfig(
-  clickhouseUrl = process.env.MASTRA_CLICKHOUSE_URL,
+  configService: ConfigService,
 ): { url: string; username: string; password: string } | undefined {
-  const trimmed = clickhouseUrl?.trim();
+  const trimmed = configService.get<string>("MASTRA_CLICKHOUSE_URL")?.trim();
   if (!trimmed) {
     return undefined;
   }

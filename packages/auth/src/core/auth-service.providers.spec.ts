@@ -13,7 +13,7 @@ import {
 } from "../../test/workspace-service.fixture.js";
 import { ApiKey } from "../api-key/entities/api-key.entity.js";
 import { ApiKeyAuthenticationService } from "../api-key/services/api-key-authentication.service.js";
-import { MODULE_OPTIONS_TOKEN } from "../auth.module-definition.js";
+import { MODULE_OPTIONS_TOKEN } from "../auth.constants.js";
 import { AuthAbility } from "../common/auth.ability.js";
 import { Workspace } from "../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../workspace/entities/workspace-member.entity.js";

@@ -28,12 +28,13 @@ import { ScheduleRegistry } from "./schedule.registry.js";
         options: ScheduleModuleOptions | undefined,
         configService: ConfigService,
       ): ScheduleModuleOptions => {
+        const rawOptions = options ?? {};
         const schedulePrefix = configService
           .get<string>("SCHEDULE_QUEUE_PREFIX")
           ?.trim();
         const queuePrefix = configService.get<string>("QUEUE_PREFIX")?.trim();
         const prefix =
-          options?.prefix ??
+          rawOptions.prefix ??
           (schedulePrefix !== undefined && schedulePrefix !== ""
             ? schedulePrefix
             : undefined) ??
@@ -41,12 +42,12 @@ import { ScheduleRegistry } from "./schedule.registry.js";
             ? queuePrefix
             : undefined);
         return {
-          ...options,
+          ...rawOptions,
+          concurrency: rawOptions.concurrency ?? 1,
           ...(prefix !== undefined ? { prefix } : {}),
         };
       },
     },
   ],
-  exports: [MODULE_OPTIONS_TOKEN],
 })
 export class ScheduleCoreModule {}

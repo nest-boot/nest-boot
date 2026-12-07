@@ -13,7 +13,7 @@ import { z } from "zod";
 
 import { ApiKeyAuthenticationService } from "../../api-key/services/api-key-authentication.service.js";
 import { extractApiKey } from "../../api-key/utils/extract-api-key.util.js";
-import { MODULE_OPTIONS_TOKEN } from "../../auth.module-definition.js";
+import { MODULE_OPTIONS_TOKEN } from "../../auth.constants.js";
 import { urlIdentifierSchema } from "../../common/constants/url-identifier.constants.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import type { AuthContextPatch } from "../interfaces/auth-context-patch.interface.js";

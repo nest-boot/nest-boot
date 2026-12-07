@@ -1,12 +1,25 @@
+import { ConfigService } from "@nest-boot/config";
 import { RequestContext } from "@nest-boot/request-context";
 
 import type { LoggerModuleOptions } from "../types/logger-module-options.type.js";
 import { createLoggerOptions } from "./create-logger-options.util.js";
 
+/**
+ * Creates an isolated ConfigService for the requested NODE_ENV value.
+ * @param nodeEnv - Optional NODE_ENV value to configure.
+ * @returns Isolated ConfigService instance.
+ */
+function createConfig(nodeEnv?: string): ConfigService {
+  const configService = new ConfigService(
+    nodeEnv !== undefined ? { NODE_ENV: nodeEnv } : {},
+  );
+  Reflect.set(configService, "skipProcessEnv", true);
+  return configService;
+}
+
 describe("createLoggerOptions", () => {
   afterEach(() => {
     vi.restoreAllMocks();
-    vi.unstubAllEnvs();
   });
 
   it("exposes only supported public logger options at the type level", () => {
@@ -33,19 +46,22 @@ describe("createLoggerOptions", () => {
     const customProps = vi.fn(() => ({ unsupported: true }));
     const customReceivedMessage = vi.fn(() => "unsupported-message");
 
-    const options = createLoggerOptions({
-      autoLogging: { ignore },
-      customLevels: { audit: 35 },
-      customProps,
-      customReceivedMessage,
-      enabled: false,
-      genReqId,
-      level: "silent",
-      serializers,
-      timestamp: false,
-      transport: { target: "pino-pretty" },
-      useOnlyCustomLevels: true,
-    } as unknown as LoggerModuleOptions);
+    const options = createLoggerOptions(
+      {
+        autoLogging: { ignore },
+        customLevels: { audit: 35 },
+        customProps,
+        customReceivedMessage,
+        enabled: false,
+        genReqId,
+        level: "silent",
+        serializers,
+        timestamp: false,
+        transport: { target: "pino-pretty" },
+        useOnlyCustomLevels: true,
+      } as unknown as LoggerModuleOptions,
+      createConfig("test"),
+    );
 
     expect(options.enabled).toBe(false);
     expect(options.redact).toEqual([
@@ -68,19 +84,23 @@ describe("createLoggerOptions", () => {
   });
 
   it("resolves default request id, bindings, and non-production x-logging autoLogging ignore", () => {
-    const options = createLoggerOptions();
+    const options = createLoggerOptions(undefined, createConfig("test"));
     const autoLogging = options.autoLogging as {
       ignore: (req: { headers: Record<string, string | undefined> }) => boolean;
     };
 
-    vi.stubEnv("NODE_ENV", "test");
     expect(autoLogging.ignore({ headers: { "x-logging": "false" } })).toBe(
       true,
     );
     expect(autoLogging.ignore({ headers: {} })).toBe(false);
 
-    vi.stubEnv("NODE_ENV", "production");
-    expect(autoLogging.ignore({ headers: { "x-logging": "false" } })).toBe(
+    const prodAutoLogging = createLoggerOptions(
+      undefined,
+      createConfig("production"),
+    ).autoLogging as {
+      ignore: (req: { headers: Record<string, string | undefined> }) => boolean;
+    };
+    expect(prodAutoLogging.ignore({ headers: { "x-logging": "false" } })).toBe(
       false,
     );
 
@@ -98,7 +118,10 @@ describe("createLoggerOptions", () => {
   });
 
   it("falls back to random UUID and empty props when RequestContext is inactive", () => {
-    const options = createLoggerOptions({ autoLogging: false });
+    const options = createLoggerOptions(
+      { autoLogging: false },
+      createConfig("test"),
+    );
 
     vi.spyOn(RequestContext, "isActive").mockReturnValue(false);
     vi.spyOn(RequestContext, "id", "get").mockReturnValue(

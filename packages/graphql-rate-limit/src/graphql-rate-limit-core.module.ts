@@ -1,5 +1,4 @@
 import { BaseContext, GraphQLRequestContext } from "@apollo/server";
-import { ConfigModule, ConfigService } from "@nest-boot/config";
 import { Module, type OnApplicationShutdown } from "@nestjs/common";
 import { ModuleRef, ModulesContainer } from "@nestjs/core";
 import { STATIC_CONTEXT } from "@nestjs/core/injector/constants.js";
@@ -7,8 +6,8 @@ import { Request } from "express";
 import { Redis } from "ioredis";
 
 import { GraphQLRateLimitDriver } from "./drivers/index.js";
-import { OPTIONS_TOKEN } from "./graphql-rate-limit.constants.js";
-import { MODULE_OPTIONS_TOKEN } from "./graphql-rate-limit.module-definition.js";
+import { MODULE_OPTIONS_TOKEN } from "./graphql-rate-limit.constants.js";
+import { BASE_MODULE_OPTIONS_TOKEN } from "./graphql-rate-limit.module-definition.js";
 import { GraphQLRateLimitPlugin } from "./graphql-rate-limit.plugin.js";
 import { GraphQLRateLimitStorage } from "./graphql-rate-limit.storage.js";
 import {
@@ -19,17 +18,15 @@ import { createGraphQLRateLimitDriver } from "./utils/create-graphql-rate-limit-
 
 /** Singleton core module hosting GraphQL rate limit plugin, storage, and driver. */
 @Module({
-  imports: [ConfigModule],
   providers: [
     GraphQLRateLimitPlugin,
     GraphQLRateLimitStorage,
     {
       provide: GraphQLRateLimitDriver,
       inject: [
-        OPTIONS_TOKEN,
+        MODULE_OPTIONS_TOKEN,
         ModulesContainer,
         { token: Redis, optional: true },
-        ConfigService,
       ],
       useFactory: async (
         options: GraphQLRateLimitOptions,
@@ -69,8 +66,8 @@ import { createGraphQLRateLimitDriver } from "./utils/create-graphql-rate-limit-
       },
     },
     {
-      provide: OPTIONS_TOKEN,
-      inject: [{ token: MODULE_OPTIONS_TOKEN, optional: true }],
+      provide: MODULE_OPTIONS_TOKEN,
+      inject: [{ token: BASE_MODULE_OPTIONS_TOKEN, optional: true }],
       useFactory: (
         options?: GraphQLRateLimitModuleOptions,
       ): GraphQLRateLimitOptions => {
@@ -100,7 +97,7 @@ import { createGraphQLRateLimitDriver } from "./utils/create-graphql-rate-limit-
       },
     },
   ],
-  exports: [GraphQLRateLimitDriver, OPTIONS_TOKEN],
+  exports: [GraphQLRateLimitDriver],
 })
 export class GraphQLRateLimitCoreModule implements OnApplicationShutdown {
   /**

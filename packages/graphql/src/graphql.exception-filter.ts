@@ -4,12 +4,16 @@ import {
   type ContextType,
   HttpException,
   HttpStatus,
+  Inject,
   Logger,
+  Optional,
 } from "@nestjs/common";
 import { BaseExceptionFilter } from "@nestjs/core";
 import { GqlExceptionFilter } from "@nestjs/graphql";
 import { GraphQLError } from "graphql";
 
+import { MODULE_OPTIONS_TOKEN } from "./graphql.constants.js";
+import type { GraphQLModuleOptions } from "./types/graphql-module-options.type.js";
 import { getExceptionMessage } from "./utils/get-exception-message.util.js";
 import { getValidationErrors } from "./utils/get-validation-errors.util.js";
 
@@ -26,14 +30,21 @@ export class GraphQLExceptionFilter
   implements GqlExceptionFilter
 {
   /** Whether to include debug information (stack traces, error details) in responses. */
-  private readonly debug = process.env.NODE_ENV !== "production";
+  private readonly debug: boolean;
 
   /**
    * Creates a new GraphQLExceptionFilter instance.
    * @param logger - NestJS logger for logging exceptions
+   * @param options - Resolved GraphQL module options
    */
-  constructor(private readonly logger: Logger) {
+  constructor(
+    private readonly logger: Logger,
+    @Optional()
+    @Inject(MODULE_OPTIONS_TOKEN)
+    options?: GraphQLModuleOptions | null,
+  ) {
     super();
+    this.debug = options?.debug ?? true;
   }
 
   /**

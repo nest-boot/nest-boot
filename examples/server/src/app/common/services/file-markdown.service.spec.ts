@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 
 import { LockMode } from '@mikro-orm/core';
 import { PgliteDriver } from '@mikro-orm/pglite';
+import { ConfigModule } from '@nest-boot/config';
 import { DatabaseModule } from '@nest-boot/database';
 import { type File, FileModule, FileService } from '@nest-boot/file';
 import { ApplicationConfig } from '@nestjs/core';
@@ -30,6 +31,7 @@ beforeAll(async () => {
   vi.stubEnv('APP_SECRET', randomBytes(32).toString('base64url'));
   moduleRef = await Test.createTestingModule({
     imports: [
+      ConfigModule.forRoot({ cache: false, ignoreEnvFile: true }),
       DatabaseModule.forRoot({
         driver: PgliteDriver,
         dbName: 'memory://',

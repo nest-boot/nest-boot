@@ -14,7 +14,7 @@ import {
   WorkspaceMember,
   WorkspaceRole,
 } from "@nest-boot/auth";
-import { BaseEntity, getDatabaseConfig } from "@nest-boot/database";
+import { BaseEntity } from "@nest-boot/database";
 import { ConnectionManager } from "@nest-boot/graphql-connection";
 import { RequestContext } from "@nest-boot/request-context";
 
@@ -46,10 +46,8 @@ class WorkspaceItem extends mixinCustomFields(BaseEntity) {
 
 let orm: MikroORM;
 beforeAll(async () => {
-  const { metadataProvider } = await getDatabaseConfig();
   orm = await MikroORM.init({
     dbName: "memory://",
-    metadataProvider,
     metadataCache: { enabled: false },
     namingStrategy: class extends UnderscoreNamingStrategy {
       override propertyToColumnName(name: string, object?: boolean) {

@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 
 import { EntityManager, ref } from "@mikro-orm/core";
 import { MikroORM } from "@mikro-orm/pglite";
-import { getDatabaseConfig } from "@nest-boot/database";
 import { CountPrecision } from "@nest-boot/graphql-connection";
 import { REQUEST, RequestContext, RESPONSE } from "@nest-boot/request-context";
 import { type FactoryProvider, ForbiddenException } from "@nestjs/common";
@@ -52,9 +51,7 @@ import { withAuthTestFeatures } from "../fixtures/enabled-auth-features.fixture.
 describe("Auth services and native RLS boundaries", () => {
   let orm: MikroORM;
   beforeAll(async () => {
-    const { metadataProvider } = await getDatabaseConfig();
     orm = await MikroORM.init({
-      metadataProvider,
       metadataCache: { enabled: false },
       dbName: "memory://",
       entities: [...entities, ...workspaceEntities],

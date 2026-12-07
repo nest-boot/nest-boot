@@ -11,7 +11,8 @@ import { Module } from "@nestjs/common";
 import { DiscoveryModule, DiscoveryService } from "@nestjs/core";
 
 import { FileRedirectController } from "./controllers/file-redirect.controller.js";
-import { MODULE_OPTIONS_TOKEN } from "./file.module-definition.js";
+import { MODULE_OPTIONS_TOKEN } from "./file.constants.js";
+import { BASE_MODULE_OPTIONS_TOKEN } from "./file.module-definition.js";
 import type { FileModuleOptions } from "./interfaces/file-module-options.interface.js";
 import type { FileReferenceOwner } from "./interfaces/file-reference-owner.interface.js";
 import { FileProcessor } from "./processors/file.processor.js";
@@ -24,22 +25,28 @@ import { FileLinkService } from "./services/file-link.service.js";
 import { FileStorageService } from "./services/file-storage.service.js";
 import { FILE_REFERENCE_OWNERS } from "./storage.constants.js";
 import { createFileMapping } from "./utils/create-file-mapping.util.js";
-import { resolveRedirectControllerOptions } from "./utils/resolve-redirect-controller-options.util.js";
-import { resolveUploadResolverOptions } from "./utils/resolve-upload-resolver-options.util.js";
+import { resolveFileOptions } from "./utils/resolve-file-options.util.js";
 import { FileResolver } from "./workspace/resolvers/file.resolver.js";
 
 const temporaryUploadResolver = createDynamicResolver(
   TemporaryFileUploadResolver,
   {
-    inject: [{ token: MODULE_OPTIONS_TOKEN, optional: true }],
-    useFactory: (options?: FileModuleOptions) =>
-      resolveUploadResolverOptions(options?.upload),
+    inject: [MODULE_OPTIONS_TOKEN],
+    useFactory: (options: FileModuleOptions) => ({
+      decorators: options.upload?.decorators ?? [],
+    }),
   },
 );
 
 const redirectController = createDynamicController(FileRedirectController, {
-  inject: [{ token: MODULE_OPTIONS_TOKEN, optional: true }],
-  useFactory: resolveRedirectControllerOptions,
+  inject: [MODULE_OPTIONS_TOKEN],
+  useFactory: (options: FileModuleOptions) =>
+    options.redirect?.enabled === false
+      ? { enabled: false }
+      : {
+          path: options.redirect?.path,
+          decorators: options.redirect?.decorators,
+        },
 });
 
 /** Shared file storage, resolvers, redirect controller and background workers. */
@@ -68,11 +75,14 @@ const redirectController = createDynamicController(FileRedirectController, {
   controllers: [redirectController.controller],
   providers: [
     {
-      provide: FileStorageService,
-      inject: [{ token: MODULE_OPTIONS_TOKEN, optional: true }, ConfigService],
-      useFactory: (options?: FileModuleOptions) =>
-        new FileStorageService(options),
+      provide: MODULE_OPTIONS_TOKEN,
+      inject: [
+        { token: BASE_MODULE_OPTIONS_TOKEN, optional: true },
+        ConfigService,
+      ],
+      useFactory: resolveFileOptions,
     },
+    FileStorageService,
     FileLinkService,
     FileRetentionScheduler,
     FileQueue,

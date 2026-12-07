@@ -1,21 +1,30 @@
 import { ConfigModule, ConfigService } from "@nest-boot/config";
 import { Module } from "@nestjs/common";
 
-import { MODULE_OPTIONS_TOKEN } from "./crypt.module-definition.js";
+import { MODULE_OPTIONS_TOKEN } from "./crypt.constants.js";
+import { BASE_MODULE_OPTIONS_TOKEN } from "./crypt.module-definition.js";
 import type { CryptModuleOptions } from "./interfaces/crypt-module-options.interface.js";
 import { CryptService } from "./services/crypt.service.js";
 import { estimateEntropy } from "./utils/estimate-entropy.util.js";
+import { resolveCryptOptions } from "./utils/resolve-crypt-options.util.js";
 
 /** Internal singleton core module providing {@link CryptService}. */
 @Module({
   imports: [ConfigModule],
   providers: [
     {
+      provide: MODULE_OPTIONS_TOKEN,
+      inject: [
+        { token: BASE_MODULE_OPTIONS_TOKEN, optional: true },
+        ConfigService,
+      ],
+      useFactory: resolveCryptOptions,
+    },
+    {
       provide: CryptService,
-      inject: [{ token: MODULE_OPTIONS_TOKEN, optional: true }, ConfigService],
-      useFactory: (options?: CryptModuleOptions) => {
-        const secret =
-          options?.secret ?? process.env.CRYPT_SECRET ?? process.env.APP_SECRET;
+      inject: [MODULE_OPTIONS_TOKEN],
+      useFactory: (options: CryptModuleOptions) => {
+        const { secret } = options;
 
         if (!secret) {
           throw new Error(

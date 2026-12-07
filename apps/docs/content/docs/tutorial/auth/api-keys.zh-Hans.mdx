@@ -116,7 +116,7 @@ Service 从持久化记录解析归属，并从请求上下文检查当前用户
 `lastUsedAt`。自定义前缀长度为 1–32 位，只能包含小写英文字母、数字、下划线和连字符，且首位必须是字母；用户密钥默认前缀为 `user_`，工作空间密钥为 `ws_`。生成的 Key 用于
 Bearer 请求头。
 
-前缀直接与随机字符串拼接，不会自动添加分隔符。优先级为创建参数 `prefix` → 对应 `apiKey.user.defaultPrefix` 或 `apiKey.workspace.defaultPrefix` → `API_KEY_PREFIX` 环境变量 → 内置默认值。修改配置只影响新创建的密钥。
+前缀直接与随机字符串拼接，不会自动添加分隔符。优先级为创建参数 `prefix` → 对应 `apiKey.user.defaultPrefix` 或 `apiKey.workspace.defaultPrefix` → 内置默认值。修改配置只影响新创建的密钥。
 
 ## 权限值
 

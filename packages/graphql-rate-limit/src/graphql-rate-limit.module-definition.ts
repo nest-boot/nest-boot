@@ -16,7 +16,7 @@ export const {
    * Module options injection token.
    * @internal
    */
-  MODULE_OPTIONS_TOKEN,
+  MODULE_OPTIONS_TOKEN: BASE_MODULE_OPTIONS_TOKEN,
   /**
    * Synchronous options type.
    * @internal

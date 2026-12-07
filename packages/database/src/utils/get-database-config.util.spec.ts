@@ -6,17 +6,29 @@ import { Configuration, DataloaderType, type Options } from "@mikro-orm/core";
 import { PgliteDriver } from "@mikro-orm/pglite";
 import { PostgreSqlDriver } from "@mikro-orm/postgresql";
 import { TsMorphMetadataProvider } from "@mikro-orm/reflection";
+import { ConfigService } from "@nest-boot/config";
 import { NotFoundException } from "@nestjs/common";
 
 import { EntityRepository } from "../repositories/entity.repository.js";
 import { getDatabaseConfig } from "./get-database-config.util.js";
 
-const ORIGINAL_ENV = process.env;
-
 interface TlsFilePaths {
   clientCert: string;
   clientKey: string;
   rootCert: string;
+}
+
+/**
+ * Creates a `ConfigService` instance for a given `DATABASE_URL` test value.
+ * @param databaseUrl - Optional `DATABASE_URL` string.
+ * @returns Configured `ConfigService` instance.
+ */
+function createConfigService(databaseUrl?: string): ConfigService {
+  const configService = new ConfigService(
+    databaseUrl === undefined ? {} : { DATABASE_URL: databaseUrl },
+  );
+  Reflect.set(configService, "skipProcessEnv", true);
+  return configService;
 }
 
 /**
@@ -46,20 +58,12 @@ async function withTlsFiles(
 }
 
 describe("getDatabaseConfig", () => {
-  beforeEach(() => {
-    process.env = { ...ORIGINAL_ENV };
-    delete process.env.DATABASE_URL;
-  });
-
-  afterAll(() => {
-    process.env = ORIGINAL_ENV;
-  });
-
   it("should load URL-based PostgreSQL config", async () => {
-    process.env.DATABASE_URL =
-      "postgresql://user%40example.com:p%40ss%2Fword@localhost:5432/app";
-
-    const config = await getDatabaseConfig();
+    const config = await getDatabaseConfig(
+      createConfigService(
+        "postgresql://user%40example.com:p%40ss%2Fword@localhost:5432/app",
+      ),
+    );
 
     expect(config).toMatchObject({
       colors: false,
@@ -105,10 +109,13 @@ describe("getDatabaseConfig", () => {
   });
 
   it("should load PostgreSQL query options", async () => {
-    process.env.DATABASE_URL =
-      "postgresql://user:pass@[2001:db8::1]:5432/app?schema=tenant&sslmode=require&application_name=nest-boot";
-
-    await expect(getDatabaseConfig()).resolves.toMatchObject({
+    await expect(
+      getDatabaseConfig(
+        createConfigService(
+          "postgresql://user:pass@[2001:db8::1]:5432/app?schema=tenant&sslmode=require&application_name=nest-boot",
+        ),
+      ),
+    ).resolves.toMatchObject({
       dbName: "app",
       driver: PostgreSqlDriver,
       driverOptions: {
@@ -126,9 +133,11 @@ describe("getDatabaseConfig", () => {
   });
 
   it("should load the postgres PostgreSQL URI form", async () => {
-    process.env.DATABASE_URL = "postgres://user:pass@localhost/app";
-
-    await expect(getDatabaseConfig()).resolves.toMatchObject({
+    await expect(
+      getDatabaseConfig(
+        createConfigService("postgres://user:pass@localhost/app"),
+      ),
+    ).resolves.toMatchObject({
       dbName: "app",
       driver: PostgreSqlDriver,
       host: "localhost",
@@ -138,18 +147,20 @@ describe("getDatabaseConfig", () => {
   });
 
   it("should load a file URL as persistent PGlite config", async () => {
-    process.env.DATABASE_URL = "file:///var/lib/nest-boot/app%20data.db";
-
-    await expect(getDatabaseConfig()).resolves.toMatchObject({
+    await expect(
+      getDatabaseConfig(
+        createConfigService("file:///var/lib/nest-boot/app%20data.db"),
+      ),
+    ).resolves.toMatchObject({
       dbName: "/var/lib/nest-boot/app data.db",
       driver: PgliteDriver,
     });
   });
 
   it("should load a memory URL as in-memory PGlite config", async () => {
-    process.env.DATABASE_URL = "memory://";
-
-    await expect(getDatabaseConfig()).resolves.toMatchObject({
+    await expect(
+      getDatabaseConfig(createConfigService("memory://")),
+    ).resolves.toMatchObject({
       dbName: "memory://",
       driver: PgliteDriver,
     });
@@ -162,9 +173,11 @@ describe("getDatabaseConfig", () => {
   ])(
     "should parse %s driver query option %s",
     async (protocol, query, expected) => {
-      process.env.DATABASE_URL = `${protocol}://user:pass@localhost/app?${query}`;
-
-      await expect(getDatabaseConfig()).resolves.toMatchObject({
+      await expect(
+        getDatabaseConfig(
+          createConfigService(`${protocol}://user:pass@localhost/app?${query}`),
+        ),
+      ).resolves.toMatchObject({
         driverOptions: {
           connection: expected,
         },
@@ -173,9 +186,9 @@ describe("getDatabaseConfig", () => {
   );
 
   it("should preserve omitted URL credentials and port", async () => {
-    process.env.DATABASE_URL = "postgresql://db.internal";
-
-    const config = await getDatabaseConfig();
+    const config = await getDatabaseConfig(
+      createConfigService("postgresql://db.internal"),
+    );
 
     expect(config).toMatchObject({
       dbName: undefined,
@@ -204,9 +217,10 @@ describe("getDatabaseConfig", () => {
       databaseUrl.searchParams.set("sslrootcert", rootCert);
       databaseUrl.searchParams.set("sslcert", clientCert);
       databaseUrl.searchParams.set("sslkey", clientKey);
-      process.env.DATABASE_URL = databaseUrl.href;
 
-      await expect(getDatabaseConfig()).resolves.toMatchObject({
+      await expect(
+        getDatabaseConfig(createConfigService(databaseUrl.href)),
+      ).resolves.toMatchObject({
         driverOptions: {
           connection: {
             ssl: {
@@ -227,9 +241,10 @@ describe("getDatabaseConfig", () => {
         const databaseUrl = new URL("postgresql://user:pass@localhost/app");
         databaseUrl.searchParams.set("sslmode", sslMode);
         databaseUrl.searchParams.set("sslrootcert", rootCert);
-        process.env.DATABASE_URL = databaseUrl.href;
 
-        const config = await getDatabaseConfig();
+        const config = await getDatabaseConfig(
+          createConfigService(databaseUrl.href),
+        );
         const connection = config.driverOptions?.connection as Record<
           string,
           unknown
@@ -253,21 +268,20 @@ describe("getDatabaseConfig", () => {
   ])(
     "should reject SSL fallback mode %s that structured options cannot express",
     async (databaseUrl, sslMode) => {
-      process.env.DATABASE_URL = databaseUrl;
-
-      await expect(getDatabaseConfig()).rejects.toThrow(
-        `Unsupported PostgreSQL sslmode: ${sslMode}`,
-      );
+      await expect(
+        getDatabaseConfig(createConfigService(databaseUrl)),
+      ).rejects.toThrow(`Unsupported PostgreSQL sslmode: ${sslMode}`);
     },
   );
 
   it("should require sslrootcert for PostgreSQL verify-ca", async () => {
-    process.env.DATABASE_URL =
-      "postgresql://user:pass@localhost/app?sslmode=verify-ca";
-
-    await expect(getDatabaseConfig()).rejects.toThrow(
-      "PostgreSQL sslmode=verify-ca requires sslrootcert",
-    );
+    await expect(
+      getDatabaseConfig(
+        createConfigService(
+          "postgresql://user:pass@localhost/app?sslmode=verify-ca",
+        ),
+      ),
+    ).rejects.toThrow("PostgreSQL sslmode=verify-ca requires sslrootcert");
   });
 
   it.each([
@@ -288,9 +302,9 @@ describe("getDatabaseConfig", () => {
       "Unsupported PostgreSQL sslmode: no-verify",
     ],
   ])("should reject non-standard database URL options", async (url, error) => {
-    process.env.DATABASE_URL = url;
-
-    await expect(getDatabaseConfig()).rejects.toThrow(error);
+    await expect(getDatabaseConfig(createConfigService(url))).rejects.toThrow(
+      error,
+    );
   });
 
   it.each([
@@ -298,23 +312,23 @@ describe("getDatabaseConfig", () => {
     "mysql2://localhost/app",
     "sqlite:///var/lib/app.db",
   ])("should reject non-standard database URL %s", async (databaseUrl) => {
-    process.env.DATABASE_URL = databaseUrl;
-
-    await expect(getDatabaseConfig()).rejects.toThrow(
+    await expect(
+      getDatabaseConfig(createConfigService(databaseUrl)),
+    ).rejects.toThrow(
       `Unsupported DATABASE_URL protocol: ${new URL(databaseUrl).protocol}`,
     );
   });
 
   it("should reject unsupported database URL protocols", async () => {
-    process.env.DATABASE_URL = "mongodb://localhost/app";
-
-    await expect(getDatabaseConfig()).rejects.toThrow(
-      "Unsupported DATABASE_URL protocol: mongodb:",
-    );
+    await expect(
+      getDatabaseConfig(createConfigService("mongodb://localhost/app")),
+    ).rejects.toThrow("Unsupported DATABASE_URL protocol: mongodb:");
   });
 
   it("should return undefined connection fields when DATABASE_URL is absent", async () => {
-    await expect(getDatabaseConfig()).resolves.toMatchObject({
+    await expect(
+      getDatabaseConfig(createConfigService()),
+    ).resolves.toMatchObject({
       dbName: undefined,
       driver: undefined,
       host: undefined,

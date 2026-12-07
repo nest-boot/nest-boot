@@ -47,8 +47,7 @@ GraphQL 应用还应使用 `@nestjs/graphql@^14` 与 `@nestjs/apollo@^14`；
 
 `@nest-boot/mikro-orm-hash` 已移除，不再提供实体装饰器替代品；请改用 `@Property({ type: t.text, hidden: true, lazy: true })` 存储摘要，并在服务层持久化实体前显式调用 `@nest-boot/hash` 的 `HashService` 完成哈希与验证（`HashService` 现改由 HKDF-SHA256 在 `"hash"` 域下派生 pepper，v7 直接使用原始密钥生成的旧哈希需重置或迁移重算）。
 
-将数据库配置函数的导入和调用从 `loadConfigFromEnv()` 改为
-`getDatabaseConfig()`，旧导出已移除。
+移除 `@nest-boot/database` 和 `@nest-boot/redis` 中的 `loadConfigFromEnv()` / `getDatabaseConfig()` 调用；`DatabaseModule` 和 `RedisModule` 会通过 `@nest-boot/config` 的 `ConfigService` 自动读取并解析 `DATABASE_URL` 与 `REDIS_URL`。
 
 模块类和配置类型分别改为 `DatabaseModule`、`DatabaseModuleOptions`，替代
 `MikroOrmModule`、`MikroOrmModuleOptions`。数据库集成仍使用 MikroORM；上游依赖和
@@ -115,6 +114,9 @@ exports 只提供 `import` 入口，不再提供 CommonJS `require` 入口。
 - 使用 `@nest-boot/mailer` 时，将 `nodemailer` 升级到 `^10.0.16`。
   Nodemailer 已自带 TypeScript 类型声明，请移除 `@types/nodemailer`。
 - 将 Apollo Playground 配置替换为 `graphiql`。
+- 移除从 `@nest-boot/graphql-rate-limit` 导入的
+  `GRAPHQL_COMPLEXITY_MODULE_OPTIONS_TOKEN`，统一通过
+  `GraphQLRateLimitModule.forRoot` / `forRootAsync` 配置限流选项。
 - 使用 MikroORM 时升级到版本 7，并从受支持的包入口（例如
   `@mikro-orm/sql` 和 `@mikro-orm/sqlite`）导入 SQL 类型与驱动。
 - 将 `@nest-boot/storage`、`@nest-boot/storage-graphql` 和更早的分阶段上传包迁移到
@@ -170,7 +172,8 @@ exports 只提供 `import` 入口，不再提供 CommonJS `require` 入口。
   ```
 
   默认权限省略时为空；上限省略时允许该作用域目录，`allowedPermissions: []`
-  则不允许授予任何权限。默认权限必须属于对应上限，详见 [API Key](./tutorial/auth/api-keys)。
+  则不允许授予任何权限。默认权限必须属于对应上限。`API_KEY_PREFIX` 环境变量已移除，请按作用域在
+  `apiKey.user`、`apiKey.workspace` 或 `apiKey.system` 下配置 `defaultPrefix`。详见 [API Key](./tutorial/auth/api-keys)。
 
 - 切换 TypeScript 模块解析后，重新生成文件和迁移，确保生成的导入带有有效的
   ESM 扩展名。

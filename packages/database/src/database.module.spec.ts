@@ -1,6 +1,7 @@
 import { DataloaderType, EntityManager, MikroORM } from "@mikro-orm/core";
 import { MikroOrmModule as BaseDatabaseModule } from "@mikro-orm/nestjs";
 import { PostgreSqlDriver } from "@mikro-orm/postgresql";
+import { ConfigService } from "@nest-boot/config";
 import { RequestContext } from "@nest-boot/request-context";
 import type { DynamicModule, FactoryProvider } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
@@ -21,12 +22,14 @@ import { resolveDatabaseOptions } from "./utils/resolve-database-options.util.js
 /**
  * Resolves root database options using a stubbed feature registry.
  * @param options - Explicit database module options.
+ * @param configService - Nest Boot ConfigService instance.
  * @param registry - Optional feature registry double.
  * @param registry.resolve - Resolver returning registered feature metadata.
  * @returns Resolved MikroORM options object.
  */
-function runResolveDatabaseOptions(
+async function runResolveDatabaseOptions(
   options: Parameters<typeof DatabaseModule.forRoot>[0],
+  configService = new ConfigService({}),
   registry: Pick<DatabaseFeatureRegistry, "resolve"> = {
     resolve: () =>
       Promise.resolve(
@@ -34,7 +37,11 @@ function runResolveDatabaseOptions(
       ),
   },
 ) {
-  return resolveDatabaseOptions(options, registry as DatabaseFeatureRegistry);
+  return await resolveDatabaseOptions(
+    options,
+    registry as DatabaseFeatureRegistry,
+    configService,
+  );
 }
 
 describe("DatabaseModule", () => {
@@ -82,36 +89,29 @@ describe("DatabaseModule", () => {
   });
 
   it("should not merge ambient database config into explicit connection options", async () => {
-    const databaseUrl = process.env.DATABASE_URL;
-    process.env.DATABASE_URL = "mongodb://ambient.example/ambient";
+    const configService = new ConfigService({
+      DATABASE_URL: "mongodb://ambient.example/ambient",
+    });
 
-    try {
-      const options = {
-        clientUrl: "postgresql://explicit.example/explicit",
-      };
-      const config = await runResolveDatabaseOptions(options);
+    const options = {
+      clientUrl: "postgresql://explicit.example/explicit",
+    };
+    const config = await runResolveDatabaseOptions(options, configService);
 
-      expect(config).toMatchObject({
-        clientUrl: "postgresql://explicit.example/explicit",
-      });
+    expect(config).toMatchObject({
+      clientUrl: "postgresql://explicit.example/explicit",
+    });
 
-      expect(config).not.toHaveProperty("host");
-      expect(config).not.toHaveProperty("dbName");
-      expect(config).toMatchObject({
-        dataloader: DataloaderType.ALL,
-        entityRepository: EntityRepository,
-        metadataCache: { enabled: false },
-        schemaGenerator: { ignoreSchema: ["mastra"] },
-        entities: ["dist/**/*.entity.js"],
-        entitiesTs: ["src/**/*.entity.ts"],
-      });
-    } finally {
-      if (databaseUrl === undefined) {
-        delete process.env.DATABASE_URL;
-      } else {
-        process.env.DATABASE_URL = databaseUrl;
-      }
-    }
+    expect(config).not.toHaveProperty("host");
+    expect(config).not.toHaveProperty("dbName");
+    expect(config).toMatchObject({
+      dataloader: DataloaderType.ALL,
+      entityRepository: EntityRepository,
+      metadataCache: { enabled: false },
+      schemaGenerator: { ignoreSchema: ["mastra"] },
+      entities: ["dist/**/*.entity.js"],
+      entitiesTs: ["src/**/*.entity.ts"],
+    });
   });
 
   it("should use explicit runtime entities for TypeScript discovery", async () => {
@@ -197,33 +197,28 @@ describe("DatabaseModule", () => {
   );
 
   it("should merge ambient database config with non-connection options", async () => {
-    const databaseUrl = process.env.DATABASE_URL;
-    process.env.DATABASE_URL =
-      "postgresql://user:pass@ambient.example:5432/ambient";
+    const configService = new ConfigService({
+      DATABASE_URL: "postgresql://user:pass@ambient.example:5432/ambient",
+    });
 
-    try {
-      await expect(
-        runResolveDatabaseOptions({
+    await expect(
+      runResolveDatabaseOptions(
+        {
           debug: true,
           driver: PostgreSqlDriver,
-        }),
-      ).resolves.toMatchObject({
-        dbName: "ambient",
-        metadataCache: { enabled: false },
-        debug: true,
-        driver: PostgreSqlDriver,
-        host: "ambient.example",
-        password: "pass",
-        port: 5432,
-        user: "user",
-      });
-    } finally {
-      if (databaseUrl === undefined) {
-        delete process.env.DATABASE_URL;
-      } else {
-        process.env.DATABASE_URL = databaseUrl;
-      }
-    }
+        },
+        configService,
+      ),
+    ).resolves.toMatchObject({
+      dbName: "ambient",
+      metadataCache: { enabled: false },
+      debug: true,
+      driver: PostgreSqlDriver,
+      host: "ambient.example",
+      password: "pass",
+      port: 5432,
+      user: "user",
+    });
   });
 
   it("should build isolated feature host modules and delegate middleware and storage registration", () => {
@@ -335,7 +330,7 @@ describe("DatabaseModule", () => {
     await moduleRef.close();
   });
 
-  it("should provide empty options when base options are missing", () => {
+  it("should resolve default module options synchronously without ORM side effects when base options are missing", () => {
     const providers = Reflect.getMetadata(
       "providers",
       DatabaseCoreModule,
@@ -344,13 +339,17 @@ describe("DatabaseModule", () => {
       (provider) => provider.provide === MODULE_OPTIONS_TOKEN,
     );
 
-    expect(optionsProvider.useFactory(undefined)).toEqual({});
+    expect(optionsProvider.useFactory(undefined)).toEqual({
+      healthCheck: true,
+    });
     expect(
       optionsProvider.useFactory({
         autoLoadEntities: true,
+        healthCheck: false,
       }),
     ).toEqual({
       autoLoadEntities: true,
+      healthCheck: false,
     });
   });
 

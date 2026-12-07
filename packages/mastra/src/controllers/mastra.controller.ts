@@ -28,7 +28,7 @@ import type { Request, Response } from "express";
 
 import {
   DEFAULT_MASTRA_SERVER_PREFIX,
-  MASTRA_MODULE_OPTIONS,
+  MODULE_OPTIONS_TOKEN,
 } from "../mastra.constants.js";
 import type { MastraModuleOptions } from "../types/mastra-module-options.type.js";
 import { getMastraRoutePath } from "../utils/get-mastra-route-path.util.js";
@@ -58,7 +58,7 @@ export class MastraController {
   private readonly serverEnabled: boolean;
 
   constructor(
-    @Inject(MASTRA_MODULE_OPTIONS)
+    @Inject(MODULE_OPTIONS_TOKEN)
     moduleOptions: MastraModuleOptions,
     @Inject(MASTRA_OPTIONS)
     private readonly options: MastraCoreModuleOptions,

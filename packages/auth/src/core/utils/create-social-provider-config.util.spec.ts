@@ -1,68 +1,123 @@
+import { ConfigService } from "@nest-boot/config";
+
 import { createSocialProviderConfig } from "./create-social-provider-config.util.js";
 
+/**
+ * Builds an isolated `ConfigService` instance for unit tests.
+ * @param values - Configuration entries.
+ * @returns Isolated `ConfigService` instance.
+ */
+function createConfig(values: Record<string, unknown> = {}): ConfigService {
+  const configService = new ConfigService(values);
+  Reflect.set(configService, "skipProcessEnv", true);
+  return configService;
+}
+
 describe("createSocialProviderConfig", () => {
-  beforeEach(() => {
-    delete process.env.AUTH_GITHUB_CLIENT_ID;
-    delete process.env.AUTH_GITHUB_CLIENT_SECRET;
-    delete process.env.AUTH_GITHUB_DISABLE_SIGN_UP;
-    delete process.env.AUTH_GITHUB_ENABLED;
-    delete process.env.AUTH_GOOGLE_CLIENT_ID;
-    delete process.env.AUTH_GOOGLE_CLIENT_SECRET;
-    delete process.env.AUTH_GOOGLE_DISABLE_SIGN_UP;
-    delete process.env.AUTH_GOOGLE_ENABLED;
+  it("should return undefined when provider config and options are not configured", () => {
+    expect(
+      createSocialProviderConfig(createConfig(), "google", false),
+    ).toBeUndefined();
   });
 
-  it("should return undefined when provider env and options are not configured", () => {
-    expect(createSocialProviderConfig("google", false)).toBeUndefined();
+  it("should return undefined when only provider signup disable is configured", () => {
+    expect(
+      createSocialProviderConfig(
+        createConfig({ AUTH_GOOGLE_DISABLE_SIGN_UP: "true" }),
+        "google",
+        false,
+      ),
+    ).toBeUndefined();
   });
 
-  it("should return undefined when only provider signup disable env is configured", () => {
-    process.env.AUTH_GOOGLE_DISABLE_SIGN_UP = "true";
-
-    expect(createSocialProviderConfig("google", false)).toBeUndefined();
-  });
-
-  it("should return undefined when provider credentials are configured but enabled env is unset", () => {
-    process.env.AUTH_GOOGLE_CLIENT_ID = "google-client-id";
-    process.env.AUTH_GOOGLE_CLIENT_SECRET = "google-client-secret";
-
-    expect(createSocialProviderConfig("google", false)).toBeUndefined();
-  });
-
-  it("should create Google config from env", () => {
-    process.env.AUTH_GOOGLE_ENABLED = "true";
-    process.env.AUTH_GOOGLE_CLIENT_ID = "google-client-id";
-    process.env.AUTH_GOOGLE_CLIENT_SECRET = "google-client-secret";
-
-    expect(createSocialProviderConfig("google", false)).toEqual({
-      clientId: "google-client-id",
-      clientSecret: "google-client-secret",
-      disableSignUp: false,
-      enabled: true,
+  it("should return undefined when provider credentials are configured but enabled is unset", () => {
+    const configService = createConfig({
+      AUTH_GOOGLE_CLIENT_ID: "google-client-id",
+      AUTH_GOOGLE_CLIENT_SECRET: "google-client-secret",
     });
-  });
-
-  it("should enable provider when provider enabled env is true", () => {
-    process.env.AUTH_GOOGLE_CLIENT_ID = "google-client-id";
-    process.env.AUTH_GOOGLE_CLIENT_SECRET = "google-client-secret";
-    process.env.AUTH_GOOGLE_ENABLED = "true";
-
-    expect(createSocialProviderConfig("google", false)).toEqual({
-      clientId: "google-client-id",
-      clientSecret: "google-client-secret",
-      disableSignUp: false,
-      enabled: true,
-    });
-  });
-
-  it("should disable provider when provider enabled env is false", () => {
-    process.env.AUTH_GOOGLE_ENABLED = "false";
 
     expect(
-      createSocialProviderConfig("google", false, {
+      createSocialProviderConfig(configService, "google", false),
+    ).toBeUndefined();
+  });
+
+  it("should create Google config from ConfigService", () => {
+    const configService = createConfig({
+      AUTH_GOOGLE_ENABLED: "true",
+      AUTH_GOOGLE_CLIENT_ID: "google-client-id",
+      AUTH_GOOGLE_CLIENT_SECRET: "google-client-secret",
+    });
+
+    expect(createSocialProviderConfig(configService, "google", false)).toEqual({
+      clientId: "google-client-id",
+      clientSecret: "google-client-secret",
+      disableSignUp: false,
+      enabled: true,
+    });
+  });
+
+  it("should enable provider when provider enabled config is true", () => {
+    const configService = createConfig({
+      AUTH_GOOGLE_CLIENT_ID: "google-client-id",
+      AUTH_GOOGLE_CLIENT_SECRET: "google-client-secret",
+      AUTH_GOOGLE_ENABLED: "true",
+    });
+
+    expect(createSocialProviderConfig(configService, "google", false)).toEqual({
+      clientId: "google-client-id",
+      clientSecret: "google-client-secret",
+      disableSignUp: false,
+      enabled: true,
+    });
+  });
+
+  it("should disable provider when provider enabled config is false", () => {
+    expect(
+      createSocialProviderConfig(
+        createConfig({ AUTH_GOOGLE_ENABLED: "false" }),
+        "google",
+        false,
+        {
+          clientId: "option-client-id",
+          clientSecret: "option-client-secret",
+          enabled: true,
+        },
+      ),
+    ).toEqual({
+      clientId: "option-client-id",
+      clientSecret: "option-client-secret",
+      enabled: false,
+    });
+  });
+
+  it("should not override option credentials when provider enabled config is unset", () => {
+    const configService = createConfig({
+      AUTH_GOOGLE_CLIENT_ID: "env-client-id",
+      AUTH_GOOGLE_CLIENT_SECRET: "env-client-secret",
+    });
+
+    expect(
+      createSocialProviderConfig(configService, "google", false, {
         clientId: "option-client-id",
         clientSecret: "option-client-secret",
-        enabled: true,
+      }),
+    ).toEqual({
+      clientId: "option-client-id",
+      clientSecret: "option-client-secret",
+    });
+  });
+
+  it("should not override option credentials when provider enabled config is false", () => {
+    const configService = createConfig({
+      AUTH_GOOGLE_ENABLED: "false",
+      AUTH_GOOGLE_CLIENT_ID: "env-client-id",
+      AUTH_GOOGLE_CLIENT_SECRET: "env-client-secret",
+    });
+
+    expect(
+      createSocialProviderConfig(configService, "google", false, {
+        clientId: "option-client-id",
+        clientSecret: "option-client-secret",
       }),
     ).toEqual({
       clientId: "option-client-id",
@@ -71,53 +126,25 @@ describe("createSocialProviderConfig", () => {
     });
   });
 
-  it("should not override option credentials when provider enabled env is unset", () => {
-    process.env.AUTH_GOOGLE_CLIENT_ID = "env-client-id";
-    process.env.AUTH_GOOGLE_CLIENT_SECRET = "env-client-secret";
+  it("should reject enabled provider config without credentials or options", () => {
+    expect(() =>
+      createSocialProviderConfig(
+        createConfig({ AUTH_GOOGLE_ENABLED: "true" }),
+        "google",
+        false,
+      ),
+    ).toThrow("AUTH_GOOGLE_CLIENT_ID");
+  });
 
-    expect(
-      createSocialProviderConfig("google", false, {
-        clientId: "option-client-id",
-        clientSecret: "option-client-secret",
-      }),
-    ).toEqual({
-      clientId: "option-client-id",
-      clientSecret: "option-client-secret",
+  it("should create GitHub config from ConfigService", () => {
+    const configService = createConfig({
+      AUTH_GITHUB_ENABLED: "true",
+      AUTH_GITHUB_CLIENT_ID: "github-client-id",
+      AUTH_GITHUB_CLIENT_SECRET: "github-client-secret",
+      AUTH_GITHUB_DISABLE_SIGN_UP: "true",
     });
-  });
 
-  it("should not override option credentials when provider enabled env is false", () => {
-    process.env.AUTH_GOOGLE_ENABLED = "false";
-    process.env.AUTH_GOOGLE_CLIENT_ID = "env-client-id";
-    process.env.AUTH_GOOGLE_CLIENT_SECRET = "env-client-secret";
-
-    expect(
-      createSocialProviderConfig("google", false, {
-        clientId: "option-client-id",
-        clientSecret: "option-client-secret",
-      }),
-    ).toEqual({
-      clientId: "option-client-id",
-      clientSecret: "option-client-secret",
-      enabled: false,
-    });
-  });
-
-  it("should reject enabled provider env without credentials or options", () => {
-    process.env.AUTH_GOOGLE_ENABLED = "true";
-
-    expect(() => createSocialProviderConfig("google", false)).toThrow(
-      "AUTH_GOOGLE_CLIENT_ID",
-    );
-  });
-
-  it("should create GitHub config from env", () => {
-    process.env.AUTH_GITHUB_ENABLED = "true";
-    process.env.AUTH_GITHUB_CLIENT_ID = "github-client-id";
-    process.env.AUTH_GITHUB_CLIENT_SECRET = "github-client-secret";
-    process.env.AUTH_GITHUB_DISABLE_SIGN_UP = "true";
-
-    expect(createSocialProviderConfig("github", false)).toEqual({
+    expect(createSocialProviderConfig(configService, "github", false)).toEqual({
       clientId: "github-client-id",
       clientSecret: "github-client-secret",
       disableSignUp: true,
@@ -127,7 +154,7 @@ describe("createSocialProviderConfig", () => {
 
   it("should merge options without dropping signup disable flags", () => {
     expect(
-      createSocialProviderConfig("google", true, {
+      createSocialProviderConfig(createConfig(), "google", true, {
         clientId: "option-client-id",
         clientSecret: "option-client-secret",
         scope: ["email"],
@@ -140,14 +167,17 @@ describe("createSocialProviderConfig", () => {
     });
   });
 
-  it("should apply provider signup disable env without requiring env credentials when options are configured", () => {
-    process.env.AUTH_GOOGLE_DISABLE_SIGN_UP = "true";
-
+  it("should apply provider signup disable config without requiring credentials when options are configured", () => {
     expect(
-      createSocialProviderConfig("google", false, {
-        clientId: "option-client-id",
-        clientSecret: "option-client-secret",
-      }),
+      createSocialProviderConfig(
+        createConfig({ AUTH_GOOGLE_DISABLE_SIGN_UP: "true" }),
+        "google",
+        false,
+        {
+          clientId: "option-client-id",
+          clientSecret: "option-client-secret",
+        },
+      ),
     ).toEqual({
       clientId: "option-client-id",
       clientSecret: "option-client-secret",
@@ -155,13 +185,15 @@ describe("createSocialProviderConfig", () => {
     });
   });
 
-  it("should prefer provider env credentials over option credentials", () => {
-    process.env.AUTH_GOOGLE_ENABLED = "true";
-    process.env.AUTH_GOOGLE_CLIENT_ID = "env-client-id";
-    process.env.AUTH_GOOGLE_CLIENT_SECRET = "env-client-secret";
+  it("should prefer provider ConfigService credentials over option credentials", () => {
+    const configService = createConfig({
+      AUTH_GOOGLE_ENABLED: "true",
+      AUTH_GOOGLE_CLIENT_ID: "env-client-id",
+      AUTH_GOOGLE_CLIENT_SECRET: "env-client-secret",
+    });
 
     expect(
-      createSocialProviderConfig("google", false, {
+      createSocialProviderConfig(configService, "google", false, {
         clientId: "option-client-id",
         clientSecret: "option-client-secret",
       }),
@@ -174,14 +206,19 @@ describe("createSocialProviderConfig", () => {
   });
 
   it("should preserve lazy provider configuration introduced by Better Auth 1.7", async () => {
-    process.env.AUTH_GOOGLE_DISABLE_SIGN_UP = "true";
+    const configService = createConfig({ AUTH_GOOGLE_DISABLE_SIGN_UP: "true" });
     const resolveOptions = vi.fn(() =>
       Promise.resolve({
         clientId: "option-client-id",
         clientSecret: "option-client-secret",
       }),
     );
-    const config = createSocialProviderConfig("google", false, resolveOptions);
+    const config = createSocialProviderConfig(
+      configService,
+      "google",
+      false,
+      resolveOptions,
+    );
 
     expect(config).toEqual(expect.any(Function));
     await expect((config as () => Promise<unknown>)()).resolves.toEqual({

@@ -5,49 +5,51 @@ import { Module, type OnApplicationShutdown } from "@nestjs/common";
 import { ModuleRef } from "@nestjs/core";
 import { Redis } from "ioredis";
 
+import { MODULE_OPTIONS_TOKEN } from "./redis.constants.js";
 import { RedisHealthIndicator } from "./redis.health-indicator.js";
-import { MODULE_OPTIONS_TOKEN } from "./redis.module-definition.js";
+import { BASE_MODULE_OPTIONS_TOKEN } from "./redis.module-definition.js";
 import type { RedisModuleOptions } from "./types/redis-module-options.type.js";
-import { loadConfigFromEnv } from "./utils/load-config-from-env.util.js";
+import { resolveRedisOptions } from "./utils/resolve-redis-options.util.js";
 
 /** Internal singleton core module owning the ioredis client and shutdown lifecycle. */
 @Module({
   imports: [
     ConfigModule,
     ConditionalModule.registerWhen(() => HealthCheckModule, {
-      inject: [{ token: MODULE_OPTIONS_TOKEN, optional: true }],
+      inject: [{ token: BASE_MODULE_OPTIONS_TOKEN, optional: true }],
       useFactory: (options?: RedisModuleOptions) =>
         options?.healthCheck !== false,
     }),
   ],
   providers: [
     {
+      provide: MODULE_OPTIONS_TOKEN,
+      inject: [
+        { token: BASE_MODULE_OPTIONS_TOKEN, optional: true },
+        ConfigService,
+      ],
+      useFactory: resolveRedisOptions,
+    },
+    {
       provide: Redis,
-      inject: [{ token: MODULE_OPTIONS_TOKEN, optional: true }, ConfigService],
-      useFactory: (options?: RedisModuleOptions) => {
-        const redisOptions = { ...options };
-        delete redisOptions.healthCheck;
-        return new Redis({
-          ...loadConfigFromEnv(),
-          ...redisOptions,
-        });
+      inject: [MODULE_OPTIONS_TOKEN],
+      useFactory: (options: RedisModuleOptions) => {
+        const connection: RedisModuleOptions = { ...options };
+        delete connection.healthCheck;
+        return new Redis(connection);
       },
     },
     {
       provide: RedisHealthIndicator,
-      inject: [
-        Redis,
-        { token: MODULE_OPTIONS_TOKEN, optional: true },
-        ModuleRef,
-      ],
+      inject: [Redis, MODULE_OPTIONS_TOKEN, ModuleRef],
       useFactory: (
         redis: Redis,
-        options: RedisModuleOptions | undefined,
+        options: RedisModuleOptions,
         moduleRef: ModuleRef,
       ): RedisHealthIndicator | null =>
-        options?.healthCheck === false
-          ? null
-          : new RedisHealthIndicator(redis, moduleRef),
+        options.healthCheck !== false
+          ? new RedisHealthIndicator(redis, moduleRef)
+          : null,
     },
   ],
   exports: [Redis],

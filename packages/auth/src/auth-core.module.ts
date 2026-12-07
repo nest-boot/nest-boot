@@ -9,7 +9,7 @@ import {
   RequestContextMiddleware,
   RequestContextModule,
 } from "@nest-boot/request-context";
-import { Inject, Module, type NestMiddleware, Optional } from "@nestjs/common";
+import { Inject, Module, type NestMiddleware } from "@nestjs/common";
 import { APP_GUARD, APP_INTERCEPTOR, ApplicationConfig } from "@nestjs/core";
 
 import { adminProviders } from "./admin/admin.providers.js";
@@ -23,7 +23,8 @@ import { SystemApiKeyService } from "./api-key/services/system-api-key.service.j
 import { UserApiKeyService } from "./api-key/services/user-api-key.service.js";
 import { WorkspaceApiKeyService } from "./api-key/services/workspace-api-key.service.js";
 import { createBaseApiKeySchema } from "./api-key/utils/create-base-api-key-schema.util.js";
-import { MODULE_OPTIONS_TOKEN } from "./auth.module-definition.js";
+import { MODULE_OPTIONS_TOKEN } from "./auth.constants.js";
+import { BASE_MODULE_OPTIONS_TOKEN } from "./auth.module-definition.js";
 import { AuthEnumRegistry } from "./core/auth-enum-registry.js";
 import { authServiceProviders } from "./core/auth-service.providers.js";
 import { AUTH_TOKEN } from "./core/constants/auth.constants.js";
@@ -46,6 +47,7 @@ import { UserService } from "./core/services/user.service.js";
 import { UserDeletionService } from "./core/services/user-deletion.service.js";
 import { createAuthInstance } from "./core/utils/create-auth-instance.util.js";
 import { resolveAuthFeatures } from "./core/utils/resolve-auth-features.util.js";
+import { resolveAuthModuleOptions } from "./core/utils/resolve-auth-module-options.util.js";
 import { Workspace } from "./workspace/entities/workspace.entity.js";
 import { WorkspaceInvitation } from "./workspace/entities/workspace-invitation.entity.js";
 import { WorkspaceMember } from "./workspace/entities/workspace-member.entity.js";
@@ -64,7 +66,7 @@ import { workspaceProviders } from "./workspace/workspace.providers.js";
     MailerModule,
     GraphQLConnectionModule,
     DatabaseModule.forFeatureAsync({
-      inject: [{ token: MODULE_OPTIONS_TOKEN, optional: true }],
+      inject: [{ token: BASE_MODULE_OPTIONS_TOKEN, optional: true }],
       useFactory: (options: AuthModuleOptions = {}) => {
         const features = resolveAuthFeatures(options);
         return {
@@ -94,10 +96,17 @@ import { workspaceProviders } from "./workspace/workspace.providers.js";
   ],
   providers: [
     {
+      provide: MODULE_OPTIONS_TOKEN,
+      inject: [
+        { token: BASE_MODULE_OPTIONS_TOKEN, optional: true },
+        ConfigService,
+      ],
+      useFactory: resolveAuthModuleOptions,
+    },
+    {
       provide: AuthEnumRegistry,
-      inject: [{ token: MODULE_OPTIONS_TOKEN, optional: true }, AUTH_TOKEN],
-      useFactory: (options: AuthModuleOptions = {}) =>
-        new AuthEnumRegistry(options),
+      inject: [MODULE_OPTIONS_TOKEN, AUTH_TOKEN],
+      useFactory: (options: AuthModuleOptions) => new AuthEnumRegistry(options),
     },
     AuthResolver,
     UserResolver,
@@ -126,19 +135,19 @@ import { workspaceProviders } from "./workspace/workspace.providers.js";
     {
       provide: AUTH_TOKEN,
       inject: [
-        { token: MODULE_OPTIONS_TOKEN, optional: true },
+        MODULE_OPTIONS_TOKEN,
         MikroORM,
         Mailer,
         HashService,
         UserDeletionService,
         AuthContextService,
         ApplicationConfig,
-        ConfigService,
       ],
       useFactory: createAuthInstance,
     },
   ],
   exports: [
+    MODULE_OPTIONS_TOKEN,
     ApiKeyService,
     AccountService,
     SystemAccountService,
@@ -157,13 +166,12 @@ import { workspaceProviders } from "./workspace/workspace.providers.js";
 export class AuthCoreModule {
   /**
    * Creates a new AuthCoreModule instance and mounts auth middlewares.
-   * @param options - Auth module configuration options
+   * @param options - Resolved auth module configuration options
    * @param middlewareManager - Middleware manager for registering auth middleware
    * @param authHandlerMiddleware - The dependency-injected auth endpoint handler
    * @param authMiddleware - The auth middleware instance
    */
   constructor(
-    @Optional()
     @Inject(MODULE_OPTIONS_TOKEN)
     private readonly options: AuthModuleOptions = {},
     private readonly middlewareManager: MiddlewareManager,

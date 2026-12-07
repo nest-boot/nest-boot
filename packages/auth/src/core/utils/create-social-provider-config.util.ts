@@ -1,3 +1,4 @@
+import type { ConfigService } from "@nest-boot/config";
 import type { BetterAuthOptions } from "better-auth";
 
 import { SOCIAL_PROVIDER_ENV_CONFIGS } from "../constants/social-provider.constants.js";
@@ -19,23 +20,30 @@ type ResolvedSocialProviderConfig<T extends SocialProviderId> = Exclude<
 >;
 
 /**
- * Returns provider options with environment credentials, or undefined when disabled.
+ * Returns provider options with configured credentials, or undefined when disabled.
+ * @template T - Social provider identifier literal.
+ * @param configService - Nest Boot ConfigService instance.
  * @param provider - Authentication provider identifier.
  * @param disableSignUp - Whether provider-based registration is disabled.
  * @param options - Configuration for this operation.
- * @returns Provider options with environment credentials, or undefined when disabled.
+ * @returns Provider options with configured credentials, or undefined when disabled.
  */
 export function createSocialProviderConfig<T extends SocialProviderId>(
+  configService: ConfigService,
   provider: T,
   disableSignUp: boolean,
   options?: SocialProviderConfig<T>,
 ): SocialProviderConfig<T> | undefined {
   const providerConfig = SOCIAL_PROVIDER_ENV_CONFIGS[provider];
-  const hasCredentialEnvConfig = hasSocialProviderCredentialEnvConfig(provider);
+  const hasCredentialEnvConfig = hasSocialProviderCredentialEnvConfig(
+    configService,
+    provider,
+  );
   const shouldDisableSignUp =
-    disableSignUp || isEnvTrue(providerConfig.disableSignUp);
-  const hasEnabledEnv = process.env[providerConfig.enabled] !== undefined;
-  const enabled = resolveSocialProviderEnabled(provider);
+    disableSignUp || isEnvTrue(configService, providerConfig.disableSignUp);
+  const hasEnabledEnv =
+    configService.get<string | boolean>(providerConfig.enabled) !== undefined;
+  const enabled = resolveSocialProviderEnabled(configService, provider);
   const shouldUseCredentialEnv = enabled && hasCredentialEnvConfig;
   const shouldCreateProvider = !!options || enabled;
 
@@ -47,6 +55,7 @@ export function createSocialProviderConfig<T extends SocialProviderId>(
     return (async () => {
       const resolvedOptions = (await options()) as SocialProviderConfig<T>;
       return createSocialProviderConfig(
+        configService,
         provider,
         disableSignUp,
         resolvedOptions,
@@ -56,7 +65,7 @@ export function createSocialProviderConfig<T extends SocialProviderId>(
 
   if (!shouldUseCredentialEnv) {
     if (!options) {
-      resolveRequiredSocialProviderEnv(provider, "clientId");
+      resolveRequiredSocialProviderEnv(configService, provider, "clientId");
     }
 
     return {
@@ -70,8 +79,16 @@ export function createSocialProviderConfig<T extends SocialProviderId>(
 
   return {
     ...options,
-    clientId: resolveRequiredSocialProviderEnv(provider, "clientId"),
-    clientSecret: resolveRequiredSocialProviderEnv(provider, "clientSecret"),
+    clientId: resolveRequiredSocialProviderEnv(
+      configService,
+      provider,
+      "clientId",
+    ),
+    clientSecret: resolveRequiredSocialProviderEnv(
+      configService,
+      provider,
+      "clientSecret",
+    ),
     ...(hasEnabledEnv ? { enabled } : {}),
     disableSignUp: shouldDisableSignUp || options?.disableSignUp === true,
   };

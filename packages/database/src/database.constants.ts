@@ -10,7 +10,7 @@ export const CONNECTION_TARGET_OPTION_KEYS = [
   "replicas",
 ] as const satisfies readonly (keyof DatabaseModuleOptions)[];
 
-export const MODULE_OPTIONS_TOKEN = Symbol("DatabaseModuleOptions");
+export const MODULE_OPTIONS_TOKEN = Symbol("DATABASE_MODULE_OPTIONS");
 
 export const DATABASE_FEATURE_REGISTRATION = Symbol(
   "DatabaseFeatureRegistration",

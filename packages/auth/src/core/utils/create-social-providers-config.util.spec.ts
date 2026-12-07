@@ -1,30 +1,34 @@
+import { ConfigService } from "@nest-boot/config";
+
 import { createSocialProvidersConfig } from "./create-social-providers-config.util.js";
 
+/**
+ * Builds an isolated `ConfigService` instance for unit tests.
+ * @param values - Configuration entries.
+ * @returns Isolated `ConfigService` instance.
+ */
+function createConfig(values: Record<string, unknown> = {}): ConfigService {
+  const configService = new ConfigService(values);
+  Reflect.set(configService, "skipProcessEnv", true);
+  return configService;
+}
+
 describe("createSocialProvidersConfig", () => {
-  beforeEach(() => {
-    delete process.env.AUTH_GITHUB_CLIENT_ID;
-    delete process.env.AUTH_GITHUB_CLIENT_SECRET;
-    delete process.env.AUTH_GITHUB_DISABLE_SIGN_UP;
-    delete process.env.AUTH_GITHUB_ENABLED;
-    delete process.env.AUTH_GOOGLE_CLIENT_ID;
-    delete process.env.AUTH_GOOGLE_CLIENT_SECRET;
-    delete process.env.AUTH_GOOGLE_DISABLE_SIGN_UP;
-    delete process.env.AUTH_GOOGLE_ENABLED;
+  it("should return undefined when provider config and options are not configured", () => {
+    expect(createSocialProvidersConfig(createConfig(), false)).toBeUndefined();
   });
 
-  it("should return undefined when provider env and options are not configured", () => {
-    expect(createSocialProvidersConfig(false)).toBeUndefined();
-  });
+  it("should create Google and GitHub configs from ConfigService", () => {
+    const configService = createConfig({
+      AUTH_GOOGLE_ENABLED: "true",
+      AUTH_GOOGLE_CLIENT_ID: "google-client-id",
+      AUTH_GOOGLE_CLIENT_SECRET: "google-client-secret",
+      AUTH_GITHUB_ENABLED: "true",
+      AUTH_GITHUB_CLIENT_ID: "github-client-id",
+      AUTH_GITHUB_CLIENT_SECRET: "github-client-secret",
+    });
 
-  it("should create Google and GitHub configs from env", () => {
-    process.env.AUTH_GOOGLE_ENABLED = "true";
-    process.env.AUTH_GOOGLE_CLIENT_ID = "google-client-id";
-    process.env.AUTH_GOOGLE_CLIENT_SECRET = "google-client-secret";
-    process.env.AUTH_GITHUB_ENABLED = "true";
-    process.env.AUTH_GITHUB_CLIENT_ID = "github-client-id";
-    process.env.AUTH_GITHUB_CLIENT_SECRET = "github-client-secret";
-
-    expect(createSocialProvidersConfig(false)).toEqual({
+    expect(createSocialProvidersConfig(configService, false)).toEqual({
       github: {
         clientId: "github-client-id",
         clientSecret: "github-client-secret",
@@ -42,7 +46,7 @@ describe("createSocialProvidersConfig", () => {
 
   it("should preserve custom providers from options", () => {
     expect(
-      createSocialProvidersConfig(true, {
+      createSocialProvidersConfig(createConfig(), true, {
         apple: {
           clientId: "apple-client-id",
           clientSecret: "apple-client-secret",
