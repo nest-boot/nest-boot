@@ -1,6 +1,6 @@
 import type { FactoryProvider, Type } from "@nestjs/common";
 
-import { MODULE_OPTIONS_TOKEN } from "../../auth.module-definition.js";
+import { MODULE_OPTIONS_TOKEN } from "../../auth.constants.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
 import { resolveAuthFeatures } from "../../core/utils/resolve-auth-features.util.js";
 
@@ -23,7 +23,7 @@ export function featureProvider<Instance, Args extends unknown[]>(
 } {
   return {
     provide: token,
-    inject: [{ token: MODULE_OPTIONS_TOKEN, optional: true }, ...inject],
+    inject: [MODULE_OPTIONS_TOKEN, ...inject],
     useFactory: (options: AuthModuleOptions = {}, ...args: Args) =>
       resolveAuthFeatures(options)[feature] ? factory(options, ...args) : null,
   };

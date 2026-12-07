@@ -139,7 +139,7 @@ describe("FileStorageService", () => {
         region: "us-east-1",
       },
     });
-    const links = new FileLinkService(storage, jwt);
+    const links = new FileLinkService(storage, jwt, {});
     const { internalClient } = storageClients(storage);
     const send = vi.fn((command: unknown) =>
       Promise.resolve(
@@ -287,7 +287,9 @@ describe("FileStorageService", () => {
       ["not a URL", false],
       ["ftp://bucket.s3.local/uploads/tmp/image.png", false],
     ])("recognizes %s as temporary: %s", async (keyOrUrl, expected) => {
-      const storage = new FileStorageService({ s3: { bucket: "uploads" } });
+      const storage = new FileStorageService({
+        s3: { bucket: "uploads" },
+      });
 
       await expect(storage.isTemporaryFile(keyOrUrl)).resolves.toBe(expected);
     });
@@ -554,7 +556,9 @@ describe("FileStorageService", () => {
     });
 
     it("rejects malformed temporary upload requests", async () => {
-      const storage = new FileStorageService({ s3: { bucket: "uploads" } });
+      const storage = new FileStorageService({
+        s3: { bucket: "uploads" },
+      });
 
       await expect(
         storage.createTemporaryFileUploadUrl(null as never),
@@ -1168,7 +1172,9 @@ describe("FileStorageService", () => {
       "Storage SSRF allowedHosts entries must be non-empty host or IP patterns",
     );
 
-    const storage = new FileStorageService({ s3: { bucket: "test-bucket" } });
+    const storage = new FileStorageService({
+      s3: { bucket: "test-bucket" },
+    });
     await expect(storage.deleteObject("/")).rejects.toThrow(
       "Storage path must not be empty",
     );

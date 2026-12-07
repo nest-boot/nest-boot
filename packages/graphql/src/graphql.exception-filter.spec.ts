@@ -5,9 +5,10 @@ import {
   HttpException,
   HttpStatus,
   InternalServerErrorException,
-  type Logger,
+  Logger,
 } from "@nestjs/common";
 import { BaseExceptionFilter } from "@nestjs/core";
+import { Test } from "@nestjs/testing";
 import { GraphQLError } from "graphql";
 import { z } from "zod";
 
@@ -26,25 +27,24 @@ function createHost(type: "graphql" | "http") {
 
 /**
  * Instantiates `GraphQLExceptionFilter` with a spy logger.
+ * @param debug - Whether debug details are enabled.
  * @returns Filter instance and spy for `logger.error`.
  */
-function createFilter() {
+function createFilter(debug = true) {
   const errorLog = vi.fn();
   return {
     errorLog,
-    filter: new GraphQLExceptionFilter({
-      error: errorLog,
-    } as unknown as Logger),
+    filter: new GraphQLExceptionFilter(
+      {
+        error: errorLog,
+      } as unknown as Logger,
+      { debug },
+    ),
   };
 }
 
 describe("GraphQLExceptionFilter", () => {
-  beforeEach(() => {
-    vi.stubEnv("NODE_ENV", "test");
-  });
-
   afterEach(() => {
-    vi.unstubAllEnvs();
     vi.restoreAllMocks();
   });
 
@@ -189,8 +189,7 @@ describe("GraphQLExceptionFilter", () => {
   });
 
   it("hides internal error details in production", () => {
-    vi.stubEnv("NODE_ENV", "production");
-    const { filter } = createFilter();
+    const { filter } = createFilter(false);
 
     for (const err of [
       new InternalServerErrorException("secret"),
@@ -224,5 +223,21 @@ describe("GraphQLExceptionFilter", () => {
     expect(filter.catch(httpError, httpHost)).toBeUndefined();
     expect(errorLog).toHaveBeenCalledWith("http boom", { err: httpError });
     expect(baseCatch).toHaveBeenCalledWith(httpError, httpHost);
+  });
+
+  it("resolves via Nest DI when MODULE_OPTIONS_TOKEN is omitted", async () => {
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        GraphQLExceptionFilter,
+        {
+          provide: Logger,
+          useValue: { error: vi.fn() },
+        },
+      ],
+    }).compile();
+
+    expect(moduleRef.get(GraphQLExceptionFilter)).toBeInstanceOf(
+      GraphQLExceptionFilter,
+    );
   });
 });

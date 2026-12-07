@@ -1,5 +1,6 @@
 import { EntityManager } from "@mikro-orm/core";
 import type { MikroOrmModuleOptions } from "@mikro-orm/nestjs";
+import type { ConfigService } from "@nest-boot/config";
 import { RequestContext } from "@nest-boot/request-context";
 import { Logger } from "@nestjs/common";
 
@@ -15,27 +16,31 @@ import { loadDefaultConfig } from "./load-default-config.util.js";
 import { registerRepositoryBinding } from "./register-repository-binding.util.js";
 
 /**
- * Resolves effective MikroORM configuration by combining environment defaults,
- * explicit root options, and registered feature entities/discovery hooks.
- * @param options - Explicit database module options (defaults to `{}`).
+ * Resolves effective MikroORM configuration by combining `ConfigService` defaults,
+ * root `DatabaseModuleOptions`, optional async driver fallback, and registered feature entries.
+ * @param options - Root database module options.
  * @param registry - Feature registry collecting `forFeature` and `forFeatureAsync` entries.
- * @param asyncDriver - Optional top-level `driver` from `DatabaseModule.forRootAsync` used as fallback when no driver is resolved.
+ * @param configService - Nest Boot ConfigService instance.
+ * @param asyncDriver - Optional top-level `driver` from `DatabaseModule.forRootAsync`.
  * @returns Resolved MikroORM options object.
  */
 export async function resolveDatabaseOptions(
-  options: DatabaseModuleOptions,
+  options: DatabaseModuleOptions | undefined,
   registry: DatabaseFeatureRegistry,
+  configService: ConfigService,
   asyncDriver?: DatabaseModuleOptions["driver"],
 ): Promise<MikroOrmModuleOptions> {
-  const ormOptions = { ...options };
-  delete ormOptions.session;
-  delete ormOptions.healthCheck;
-  const logger = new Logger("Database");
-  const envOptions = hasExplicitConnectionTarget(options)
+  const rawOptions = { ...options };
+  delete rawOptions.session;
+  delete rawOptions.healthCheck;
+  const envOptions = hasExplicitConnectionTarget(rawOptions)
     ? loadDefaultConfig()
-    : await getDatabaseConfig();
+    : await getDatabaseConfig(configService);
+  const logger = new Logger("Database");
 
-  const resolvedOptions = {
+  const resolvedOptions: MikroOrmModuleOptions = {
+    ...(asyncDriver ? { driver: asyncDriver } : {}),
+    ...envOptions,
     autoLoadEntities: true,
     registerRequestContext: false,
     context: () => {
@@ -46,36 +51,37 @@ export async function resolveDatabaseOptions(
     logger: (msg: string) => {
       logger.log(msg);
     },
-    ...(asyncDriver ? { driver: asyncDriver } : {}),
-    ...envOptions,
-    ...ormOptions,
+    ...rawOptions,
     extensions: [
       ...new Set([
         ...(envOptions.extensions ?? []),
-        ...(ormOptions.extensions ?? []),
+        ...(rawOptions.extensions ?? []),
       ]),
     ],
     metadataCache: {
       ...envOptions.metadataCache,
-      ...ormOptions.metadataCache,
+      ...rawOptions.metadataCache,
       enabled:
-        ormOptions.metadataCache?.enabled ??
+        rawOptions.metadataCache?.enabled ??
         envOptions.metadataCache?.enabled ??
         false,
     },
     schemaGenerator: {
       ...envOptions.schemaGenerator,
-      ...ormOptions.schemaGenerator,
-      ignoreSchema: ormOptions.schemaGenerator?.ignoreSchema ??
+      ...rawOptions.schemaGenerator,
+      ignoreSchema: rawOptions.schemaGenerator?.ignoreSchema ??
         envOptions.schemaGenerator?.ignoreSchema ?? ["mastra"],
     },
   };
 
-  if (options.entities !== undefined && options.entitiesTs === undefined) {
-    resolvedOptions.entitiesTs = options.entities;
+  if (
+    rawOptions.entities !== undefined &&
+    rawOptions.entitiesTs === undefined
+  ) {
+    resolvedOptions.entitiesTs = rawOptions.entities;
   }
 
-  const features = await registry.resolve(options.contextName);
+  const features = await registry.resolve(rawOptions.contextName);
   const repositories = features.flatMap(
     (feature) => feature.repositories ?? [],
   );

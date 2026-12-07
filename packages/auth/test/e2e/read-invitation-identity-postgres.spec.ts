@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 
 import { EntityManager, EntitySchema, MikroORM } from "@mikro-orm/core";
-import { getDatabaseConfig } from "@nest-boot/database";
+import { DatabaseModule, MIKRO_ORM_MODULE_OPTIONS } from "@nest-boot/database";
 import { RequestContext } from "@nest-boot/request-context";
+import { Test } from "@nestjs/testing";
 
 import { readInvitationIdentity } from "../../src/workspace/utils/read-invitation-identity.util.js";
 
@@ -16,7 +17,26 @@ describe.runIf(/^postgres(?:ql)?:/i.test(process.env.DATABASE_URL ?? ""))(
     const table = `"${schema}".lookup_record`;
     let orm: MikroORM;
     beforeAll(async () => {
-      const options = await getDatabaseConfig();
+      const configModuleRef = await Test.createTestingModule({
+        imports: [
+          DatabaseModule.forRoot({
+            entities: [
+              new EntitySchema({
+                name: "InvitationLookupProbe",
+                properties: { id: { type: "number", primary: true } },
+              }),
+            ],
+            entitiesTs: [],
+            preferTs: false,
+            schema,
+            pool: { min: 0, max: 1 },
+          }),
+        ],
+      }).compile();
+      const options = configModuleRef.get<Record<string, unknown>>(
+        MIKRO_ORM_MODULE_OPTIONS,
+      );
+      await configModuleRef.close();
       orm = await MikroORM.init({
         ...options,
         schema,
@@ -24,7 +44,7 @@ describe.runIf(/^postgres(?:ql)?:/i.test(process.env.DATABASE_URL ?? ""))(
         preferTs: false,
         pool: { min: 0, max: 1 },
         driverOptions: {
-          ...options.driverOptions,
+          ...(options.driverOptions as Record<string, unknown> | undefined),
           connectionTimeoutMillis: 1000,
         },
         entities: [

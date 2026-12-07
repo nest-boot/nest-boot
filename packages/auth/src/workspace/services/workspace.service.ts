@@ -20,11 +20,10 @@ import {
   Inject,
   Injectable,
   NotFoundException,
-  Optional,
 } from "@nestjs/common";
 
 import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
-import { MODULE_OPTIONS_TOKEN } from "../../auth.module-definition.js";
+import { MODULE_OPTIONS_TOKEN } from "../../auth.constants.js";
 import { urlIdentifierSchema } from "../../common/constants/url-identifier.constants.js";
 import { PostAuthorize } from "../../common/decorators/post-authorize.decorator.js";
 import { PreAuthorize } from "../../common/decorators/pre-authorize.decorator.js";
@@ -59,7 +58,6 @@ export class WorkspaceService {
   constructor(
     /** MikroORM entity manager used for workspace persistence. */
     protected readonly em: EntityManager,
-    @Optional()
     @Inject(MODULE_OPTIONS_TOKEN)
     private readonly authOptions: AuthModuleOptions = {},
     private readonly authContextService: AuthContextService,

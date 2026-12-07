@@ -64,7 +64,10 @@ import { trackPgliteOwnership } from "./utils/track-pglite-ownership.util.js";
     {
       provide: MODULE_OPTIONS_TOKEN,
       inject: [{ token: BASE_MODULE_OPTIONS_TOKEN, optional: true }],
-      useFactory: (options?: DatabaseModuleOptions) => options ?? {},
+      useFactory: (options?: DatabaseModuleOptions): DatabaseModuleOptions => ({
+        ...options,
+        healthCheck: options?.healthCheck ?? true,
+      }),
     },
     {
       provide: MIKRO_ORM_MODULE_OPTIONS,
@@ -74,12 +77,7 @@ import { trackPgliteOwnership } from "./utils/track-pglite-ownership.util.js";
         ConfigService,
         { token: DATABASE_ASYNC_DRIVER, optional: true },
       ],
-      useFactory: (
-        options: DatabaseModuleOptions,
-        registry: DatabaseFeatureRegistry,
-        _configService: ConfigService,
-        asyncDriver?: DatabaseModuleOptions["driver"],
-      ) => resolveDatabaseOptions(options, registry, asyncDriver),
+      useFactory: resolveDatabaseOptions,
     },
     {
       provide: MikroORM,
@@ -104,7 +102,6 @@ import { trackPgliteOwnership } from "./utils/track-pglite-ownership.util.js";
     },
   ],
   exports: [
-    MODULE_OPTIONS_TOKEN,
     MIKRO_ORM_MODULE_OPTIONS,
     MikroORM,
     EntityManager,

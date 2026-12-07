@@ -45,7 +45,7 @@ export class AppModule {}
 ```
 
 显式驱动使 MikroORM 7 能够为依赖注入注册驱动专用的 `EntityManager`。
-其他连接选项可以省略；模块会通过 `getDatabaseConfig()` 自动加载。它读取
+其他连接选项可以省略；模块会通过 `ConfigService` 自动读取
 `DATABASE_URL`，并解析为结构化 MikroORM 选项，而不会把 URL 交给数据库客户端
 解析。PostgreSQL 接受其文档定义的 `postgresql:` 和 `postgres:` URI 形式。
 PGlite 使用 `file:` 进行持久化存储，使用 `memory:` 创建内存数据库；其他协议名
@@ -59,16 +59,16 @@ PostgreSQL 的 TLS 文件参数使用 `sslrootcert`、`sslcert` 和 `sslkey`，�
 
 默认配置从 `dist/**/*.entity.js` 发现运行时实体，从 `src/**/*.entity.ts` 发现 TypeScript 实体，使用 `TsMorphMetadataProvider`，启用 MikroORM DataLoader，并把 migration 与 seeder 放在 `src/database`（构建后为 `dist/database`）下。
 
-元数据缓存默认关闭（`metadataCache: { enabled: false }`），模块注册与 `getDatabaseConfig()` 的 CLI 配置保持一致。每次 ORM 初始化都会重新发现实体元数据，启动可能稍慢，但不会在每次请求时重新发现，也不影响查询结果缓存。需要时可显式设置 `metadataCache: { enabled: true }`；仅设置缓存目录或格式不会开启缓存。
+元数据缓存默认关闭（`metadataCache: { enabled: false }`），模块注册与 `nb database` CLI 命令保持一致。每次 ORM 初始化都会重新发现实体元数据，启动可能稍慢，但不会在每次请求时重新发现，也不影响查询结果缓存。需要时可显式设置 `metadataCache: { enabled: true }`；仅设置缓存目录或格式不会开启缓存。
 
 MikroORM 7.2.0 的 JSON 元数据缓存不能完整保留策略回调；实体使用 `policies.using` 或 `policies.check` 函数时，请保持缓存关闭。
 
-Schema 生成器默认忽略 `mastra` schema（`schemaGenerator: { ignoreSchema: ["mastra"] }`），模块注册与 `getDatabaseConfig()` 保持一致，避免与业务共用同一 PostgreSQL 数据库时 MikroORM schema diff 误删 Mastra 表。仅传入部分 `schemaGenerator` 选项时会保留该默认值；如需覆盖，请显式设置 `schemaGenerator: { ignoreSchema: [...] }`（或 `[]`）。
+Schema 生成器默认忽略 `mastra` schema（`schemaGenerator: { ignoreSchema: ["mastra"] }`），避免与业务共用同一 PostgreSQL 数据库时 MikroORM schema diff 误删 Mastra 表。仅传入部分 `schemaGenerator` 选项时会保留该默认值；如需覆盖，请显式设置 `schemaGenerator: { ignoreSchema: [...] }`（或 `[]`）。
 
 ### 异步注册
 
 ```typescript
-import { getDatabaseConfig, DatabaseModule } from "@nest-boot/database";
+import { DatabaseModule } from "@nest-boot/database";
 import { PostgreSqlDriver } from "@mikro-orm/postgresql";
 
 @Module({
@@ -76,7 +76,6 @@ import { PostgreSqlDriver } from "@mikro-orm/postgresql";
     DatabaseModule.forRootAsync({
       driver: PostgreSqlDriver,
       useFactory: async () => ({
-        ...(await getDatabaseConfig()),
         debug: true,
       }),
     }),
@@ -446,7 +445,7 @@ const CryptDynamicModule = CryptModule.forRootAsync({
 
 ## 最佳实践
 
-1. **环境配置** — 运行时和 CLI 都使用 `getDatabaseConfig()` 保持配置同步。
+1. **共享配置** — 在 `AppModule` 中统一配置 `DatabaseModule.forRoot` / `forRootAsync`，让运行时与 `nb database` CLI 共享同一套基于 `@nest-boot/config` 的连接配置。
 
 2. **每个实体一个 Repository** — 为每个领域实体编写继承 `EntityRepository<Entity>` 并标注 `@Repository(Entity)` 的仓库类，通过 `DatabaseModule.forFeature({ repositories: [...] })` 注册并在服务中直接注入。
 

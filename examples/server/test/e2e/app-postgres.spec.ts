@@ -1523,7 +1523,7 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       actualQueryCost: 1,
       throttleStatus: {
         blocked: false,
-        maximumAvailable: 2_000,
+        maximumAvailable: 100_000,
         restoreRate: 100,
       },
     });

@@ -10,12 +10,11 @@ import {
   Inject,
   Injectable,
   NotFoundException,
-  Optional,
 } from "@nestjs/common";
 
 import { SystemAccountService } from "../../admin/services/system-account.service.js";
 import { assertSystemAccountAdministrator } from "../../admin/utils/assert-system-account-administrator.util.js";
-import { MODULE_OPTIONS_TOKEN } from "../../auth.module-definition.js";
+import { MODULE_OPTIONS_TOKEN } from "../../auth.constants.js";
 import { assertCanGrantPermissions } from "../../common/utils/assert-can-grant-permissions.util.js";
 import { assertPermissionCeiling } from "../../common/utils/assert-permission-ceiling.util.js";
 import { authorize } from "../../common/utils/authorize.util.js";
@@ -42,7 +41,6 @@ import { ApiKeyService } from "./api-key.service.js";
 export class SystemApiKeyService {
   constructor(
     private readonly em: EntityManager,
-    @Optional()
     @Inject(MODULE_OPTIONS_TOKEN)
     private readonly options: AuthModuleOptions = {},
     private readonly apiKeyService: ApiKeyService,
@@ -182,9 +180,7 @@ export class SystemApiKeyService {
     const { apiKey, data } = this.apiKeyService.prepareCreation(
       input,
       permissions,
-      this.options.apiKey?.system?.defaultPrefix ??
-        process.env.API_KEY_PREFIX ??
-        "sys_",
+      this.options.apiKey?.system?.defaultPrefix ?? "sys_",
     );
     return await runAuthQuery(this.em, (em) =>
       em.transactional(

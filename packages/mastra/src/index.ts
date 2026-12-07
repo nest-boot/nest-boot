@@ -21,7 +21,7 @@ export type {
 } from "./interfaces/index.js";
 export {
   DEFAULT_MASTRA_SERVER_PREFIX,
-  MASTRA_MODULE_OPTIONS,
+  MODULE_OPTIONS_TOKEN as MASTRA_MODULE_OPTIONS,
 } from "./mastra.constants.js";
 export { MastraManager } from "./mastra.manager.js";
 export { MastraModule } from "./mastra.module.js";

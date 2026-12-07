@@ -1,18 +1,16 @@
 import { BaseQueue, type Job, Queue } from "@nest-boot/queue";
-import { Inject, Optional } from "@nestjs/common";
+import { Inject } from "@nestjs/common";
 import { z } from "zod";
 
-import { MODULE_OPTIONS_TOKEN } from "../file.module-definition.js";
+import { MODULE_OPTIONS_TOKEN } from "../file.constants.js";
 import type { FileModuleOptions } from "../interfaces/file-module-options.interface.js";
 
 @Queue()
 export class FileQueue extends BaseQueue {
   readonly jobSchemas = { import: { data: z.object({ id: z.uuid() }) } };
 
-  constructor(
-    @Optional() @Inject(MODULE_OPTIONS_TOKEN) options?: FileModuleOptions,
-  ) {
-    super(options?.queue);
+  constructor(@Inject(MODULE_OPTIONS_TOKEN) options: FileModuleOptions) {
+    super(options.queue);
   }
 
   async enqueue(

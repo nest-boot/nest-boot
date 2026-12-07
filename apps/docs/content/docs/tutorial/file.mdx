@@ -18,7 +18,10 @@ mutation CreateUploads($input: [TemporaryFileUploadInput!]!) {
   createTemporaryFileUploads(input: $input) {
     url
     resourceUrl
-    fields { name value }
+    fields {
+      name
+      value
+    }
   }
 }
 ```

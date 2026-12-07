@@ -11,7 +11,7 @@ import {
 import { ApplicationConfig } from "@nestjs/core";
 
 import { DEFAULT_FILE_URL_EXPIRES_IN } from "../constants/storage.constants.js";
-import { MODULE_OPTIONS_TOKEN } from "../file.module-definition.js";
+import { MODULE_OPTIONS_TOKEN } from "../file.constants.js";
 import type { FileDownloadUrlOptions } from "../interfaces/file-download-url-options.interface.js";
 import type { FileModuleOptions } from "../interfaces/file-module-options.interface.js";
 import type { FileRedirectOptions } from "../interfaces/file-redirect-options.interface.js";
@@ -42,11 +42,11 @@ export class FileLinkService {
     private readonly fileStorageService: FileStorageService,
     @Inject(JwtService)
     private readonly jwtService: Pick<JwtService, "sign" | "verify">,
-    @Optional() @Inject(MODULE_OPTIONS_TOKEN) options?: FileModuleOptions,
+    @Inject(MODULE_OPTIONS_TOKEN) options: FileModuleOptions,
     @Optional()
     private readonly applicationConfig?: ApplicationConfig,
   ) {
-    const redirect = options?.redirect;
+    const redirect = options.redirect;
     this.redirectOptions =
       redirect?.enabled === false ? { enabled: false } : (redirect ?? {});
     this.downloadPath = resolveDownloadPath(this.redirectOptions.path);

@@ -1,8 +1,10 @@
+import { ConfigService } from "@nest-boot/config";
 import { Test } from "@nestjs/testing";
 
 import { CryptModule, CryptService } from "./index.js";
 
 const TEST_SECRET = "myTestSecretThatIsAtLeast32Chars!";
+const TEST_SECRET_ALT = "anotherSecretThatIsAtLeast32Char!";
 
 describe("CryptModule", () => {
   beforeEach(() => {
@@ -56,6 +58,26 @@ describe("CryptModule", () => {
     }
 
     vi.stubEnv("APP_SECRET", undefined);
+    const configService = new ConfigService({ CRYPT_SECRET: TEST_SECRET_ALT });
+    Reflect.set(configService, "skipProcessEnv", true);
+    const configOverrideRef = await Test.createTestingModule({
+      imports: [CryptModule],
+    })
+      .overrideProvider(ConfigService)
+      .useValue(configService)
+      .compile();
+    try {
+      const cryptService = configOverrideRef.get(CryptService);
+      const encrypted = await cryptService.encrypt("password", {
+        context: "user:ssn",
+      });
+      expect(
+        await cryptService.decrypt(encrypted, { context: "user:ssn" }),
+      ).toBe("password");
+    } finally {
+      await configOverrideRef.close();
+    }
+
     const asyncRef = await Test.createTestingModule({
       imports: [
         CryptModule.forRootAsync({

@@ -25,7 +25,9 @@ it("checks conditional create permissions against the inspected file before rese
     await orm.schema.create();
     const workspace = em.create(Workspace, { name: "Documents" });
     await em.flush();
-    const storage = new FileStorageService({ s3: { bucket: "test" } });
+    const storage = new FileStorageService({
+      s3: { bucket: "test" },
+    });
 
     const queue = Object.create(FileQueue.prototype) as FileQueue;
     vi.spyOn(queue, "enqueue").mockResolvedValue(undefined as never);
@@ -40,7 +42,7 @@ it("checks conditional create permissions against the inspected file before rese
       },
     });
     const service = new FileService(
-      new FileLinkService(storage, { sign: vi.fn(), verify: vi.fn() }),
+      new FileLinkService(storage, { sign: vi.fn(), verify: vi.fn() }, {}),
       imports,
       storage,
       requestEm,
@@ -147,11 +149,17 @@ it("isolates file queries, edits and signed links across workspaces until retent
       status: FileStatus.READY,
     });
     await em.flush();
-    const storage = new FileStorageService({ s3: { bucket: "test" } });
-    const links = new FileLinkService(storage, {
-      sign: vi.fn(),
-      verify: vi.fn(),
+    const storage = new FileStorageService({
+      s3: { bucket: "test" },
     });
+    const links = new FileLinkService(
+      storage,
+      {
+        sign: vi.fn(),
+        verify: vi.fn(),
+      },
+      {},
+    );
     const sign = vi
       .spyOn(links, "createFileDownloadUrl")
       .mockResolvedValue("/signed");
@@ -300,7 +308,9 @@ it("recovers a missed dispatch, retries transient failures, and never republishe
     await orm.schema.create();
     const workspace = em.create(Workspace, { name: "Imports" });
     await em.flush();
-    const storage = new FileStorageService({ s3: { bucket: "test" } });
+    const storage = new FileStorageService({
+      s3: { bucket: "test" },
+    });
     const queue = Object.create(FileQueue.prototype) as FileQueue;
     const enqueue = vi
       .spyOn(queue, "enqueue")

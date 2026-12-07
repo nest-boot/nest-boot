@@ -1,15 +1,11 @@
-import { AuthModuleOptions } from "../interfaces/auth-module-options.interface.js";
 import { estimateEntropy } from "./estimate-entropy.util.js";
 
 /**
- * Returns configured authentication secret.
- * @param options - Authentication module configuration.
- * @returns Configured authentication secret.
+ * Validates that an authentication secret is present, at least 32 characters long, and high-entropy.
+ * @param secret - Candidate authentication secret.
+ * @returns Validated authentication secret.
  */
-export function resolveSecret(options: AuthModuleOptions): string {
-  const secret =
-    options.secret ?? process.env.AUTH_SECRET ?? process.env.APP_SECRET;
-
+export function assertAuthSecret(secret?: string): string {
   if (!secret) {
     throw new Error(
       "Auth secret is required.\n" +

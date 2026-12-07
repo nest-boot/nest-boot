@@ -11,10 +11,9 @@ import {
   Injectable,
   Logger,
   NotFoundException,
-  Optional,
 } from "@nestjs/common";
 
-import { MODULE_OPTIONS_TOKEN } from "../../auth.module-definition.js";
+import { MODULE_OPTIONS_TOKEN } from "../../auth.constants.js";
 import { assertApiKeyPermissionCeiling } from "../../common/utils/assert-api-key-permission-ceiling.util.js";
 import { assertPermissionCeiling } from "../../common/utils/assert-permission-ceiling.util.js";
 import { authorize } from "../../common/utils/authorize.util.js";
@@ -54,7 +53,6 @@ export class UserApiKeyService {
   constructor(
     /** MikroORM entity manager used for API-key persistence. */
     protected readonly em: EntityManager,
-    @Optional()
     @Inject(MODULE_OPTIONS_TOKEN)
     private readonly authOptions: AuthModuleOptions = {},
     private readonly apiKeyService: ApiKeyService,
@@ -234,9 +232,7 @@ export class UserApiKeyService {
     const { apiKey, data } = this.apiKeyService.prepareCreation(
       options,
       permissions,
-      this.authOptions.apiKey?.user?.defaultPrefix ??
-        process.env.API_KEY_PREFIX ??
-        "user_",
+      this.authOptions.apiKey?.user?.defaultPrefix ?? "user_",
     );
     const entity = await this.em.transactional(
       async (em) => {

@@ -50,8 +50,7 @@ Replace these dependencies and their import paths:
 
 `@nest-boot/mikro-orm-hash` has been removed without an ORM decorator replacement; store digests in `@Property({ type: t.text, hidden: true, lazy: true })` columns and hash/verify credentials explicitly in services with `HashService` from `@nest-boot/hash` before persisting entities (`HashService` now derives Argon2 peppers via HKDF-SHA256 under `"hash"`, so pre-v8 raw-peppered hashes require re-hashing or password reset).
 
-Rename database configuration imports and calls from `loadConfigFromEnv()` to
-`getDatabaseConfig()`. The old export is removed.
+Remove `loadConfigFromEnv()` / `getDatabaseConfig()` calls in `@nest-boot/database` and `@nest-boot/redis`; `DatabaseModule` and `RedisModule` resolve `DATABASE_URL` and `REDIS_URL` automatically through `@nest-boot/config`'s `ConfigService`.
 
 Import `DatabaseModule` and `DatabaseModuleOptions` instead of
 `MikroOrmModule` and `MikroOrmModuleOptions`. The database integration continues
@@ -126,6 +125,9 @@ Queue job contracts now live in `readonly jobSchemas`, replacing BaseQueue's Dat
 - Upgrade `nodemailer` to `^10.0.16` when using `@nest-boot/mailer`.
   Nodemailer now includes TypeScript declarations; remove `@types/nodemailer`.
 - Replace Apollo Playground configuration with `graphiql`.
+- Remove `GRAPHQL_COMPLEXITY_MODULE_OPTIONS_TOKEN` imports from
+  `@nest-boot/graphql-rate-limit`; configure rate-limit options through
+  `GraphQLRateLimitModule.forRoot` / `forRootAsync`.
 - When using MikroORM, upgrade to version 7.2 and import SQL types and drivers
   from the supported package entry points such as `@mikro-orm/sql` and
   `@mikro-orm/sqlite`.
@@ -197,7 +199,9 @@ Queue job contracts now live in `readonly jobSchemas`, replacing BaseQueue's Dat
 
   Omitted defaults are empty; an omitted allowlist permits the scope catalog,
   while `allowedPermissions: []` permits no grants. Defaults must fit the
-  corresponding allowlist. See [API keys](./tutorial/auth/api-keys).
+  corresponding allowlist. The `API_KEY_PREFIX` environment variable has been
+  removed; configure `defaultPrefix` per scope under `apiKey.user`,
+  `apiKey.workspace`, or `apiKey.system`. See [API keys](./tutorial/auth/api-keys).
 
 - Rebuild generated files and migrations after switching TypeScript module
   resolution so generated imports include valid ESM extensions.

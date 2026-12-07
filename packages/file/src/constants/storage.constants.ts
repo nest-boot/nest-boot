@@ -2,6 +2,8 @@ import picomatch from "picomatch";
 
 export const DEFAULT_FILE_URL_EXPIRES_IN = 24 * 60 * 60;
 
+export const DEFAULT_UPLOAD_TIMEOUT_MS = 30_000;
+
 export const TEMPORARY_DIRECTORY = "tmp";
 
 export const STORAGE_TOKEN_META_KEY = "storage-upload-token";

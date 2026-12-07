@@ -4,7 +4,7 @@ import type { JwtModuleOptions } from "./interfaces/jwt-module-options.interface
 
 export const {
   ConfigurableModuleClass,
-  MODULE_OPTIONS_TOKEN,
+  MODULE_OPTIONS_TOKEN: BASE_MODULE_OPTIONS_TOKEN,
   OPTIONS_TYPE,
   ASYNC_OPTIONS_TYPE,
 } = new ConfigurableModuleBuilder<JwtModuleOptions>()

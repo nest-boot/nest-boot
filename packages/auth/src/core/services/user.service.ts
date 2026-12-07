@@ -17,7 +17,6 @@ import {
   Inject,
   Injectable,
   NotFoundException,
-  Optional,
 } from "@nestjs/common";
 
 import type { UserPermissionOption } from "../../admin/dtos/user-permission-option.object.js";
@@ -28,7 +27,7 @@ import type { ImpersonationOptions } from "../../admin/interfaces/impersonation-
 import type { UpdateUserOptions } from "../../admin/interfaces/update-user-options.interface.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
 import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
-import { MODULE_OPTIONS_TOKEN } from "../../auth.module-definition.js";
+import { MODULE_OPTIONS_TOKEN } from "../../auth.constants.js";
 import { PostAuthorize } from "../../common/decorators/post-authorize.decorator.js";
 import { PreAuthorize } from "../../common/decorators/pre-authorize.decorator.js";
 import { assertCanGrantPermissions } from "../../common/utils/assert-can-grant-permissions.util.js";
@@ -40,6 +39,8 @@ import { resolveRolePermissions } from "../../common/utils/resolve-role-permissi
 import { resolveUserPermissions } from "../../common/utils/resolve-user-permissions.util.js";
 import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
 import {
+  DEFAULT_MAX_PASSWORD_LENGTH,
+  DEFAULT_MIN_PASSWORD_LENGTH,
   DEFAULT_USER_ADMIN_ROLES,
   DEFAULT_USER_ROLE,
 } from "../constants/user.constants.js";
@@ -85,7 +86,6 @@ export class UserService {
   constructor(
     /** MikroORM entity manager used for authentication persistence. */
     private readonly em: EntityManager,
-    @Optional()
     @Inject(MODULE_OPTIONS_TOKEN)
     private readonly options: AuthModuleOptions = {},
     private readonly hashService: HashService,
@@ -105,8 +105,12 @@ export class UserService {
    */
   getPasswordPolicy(): PasswordPolicy {
     return {
-      minLength: this.options.emailAndPassword?.minPasswordLength ?? 8,
-      maxLength: this.options.emailAndPassword?.maxPasswordLength ?? 128,
+      minLength:
+        this.options.emailAndPassword?.minPasswordLength ??
+        DEFAULT_MIN_PASSWORD_LENGTH,
+      maxLength:
+        this.options.emailAndPassword?.maxPasswordLength ??
+        DEFAULT_MAX_PASSWORD_LENGTH,
     };
   }
 

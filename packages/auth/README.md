@@ -893,7 +893,7 @@ mutation {
 }
 ```
 
-Create its credential with `createSystemApiKey(input: { systemAccountId, name, permissions })` and send the returned plaintext as `Authorization: Bearer <key>`. The plaintext is returned once; metadata queries never return its hash or plaintext. The default prefix is `sys_`, configurable through `apiKey.system.defaultPrefix` (or `API_KEY_PREFIX`). Its `allowedPermissions` and `defaultPermissions` follow the existing scoped configuration shape.
+Create its credential with `createSystemApiKey(input: { systemAccountId, name, permissions })` and send the returned plaintext as `Authorization: Bearer <key>`. The plaintext is returned once; metadata queries never return its hash or plaintext. The default prefix is `sys_`, configurable through `apiKey.system.defaultPrefix`. Its `allowedPermissions` and `defaultPermissions` follow the existing scoped configuration shape.
 
 Omitting `systemAccountId` creates an account with the key's name and normalized
 grants in the same transaction. This requires both `system-account:write` and

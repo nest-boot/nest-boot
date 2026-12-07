@@ -1,3 +1,4 @@
+import { ConfigModule } from "@nest-boot/config";
 import { HealthCheckRegistry } from "@nest-boot/health-check";
 import { Test } from "@nestjs/testing";
 import { Redis } from "ioredis";
@@ -21,6 +22,7 @@ vi.mock("ioredis", () => ({
   Redis: mockRedis,
 }));
 
+import * as publicApi from "./index.js";
 import { RedisHealthIndicator } from "./redis.health-indicator.js";
 import { RedisModule } from "./redis.module.js";
 
@@ -32,6 +34,10 @@ describe("RedisModule", () => {
 
   afterEach(() => {
     vi.unstubAllEnvs();
+  });
+
+  it("does not publicly export loadConfigFromEnv", () => {
+    expect(publicApi).not.toHaveProperty("loadConfigFromEnv");
   });
 
   it("provides a Redis client, merges REDIS_URL with options, registers health indicator by default, and quits on shutdown", async () => {
@@ -84,6 +90,32 @@ describe("RedisModule", () => {
     expect(() =>
       moduleRef.get(HealthCheckRegistry, { strict: false }),
     ).toThrow();
+
+    await moduleRef.close();
+  });
+
+  it("resolves REDIS_URL through ConfigService instead of process.env directly", async () => {
+    vi.stubEnv("REDIS_URL", "redis://ambient.redis:6379/0");
+
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        ConfigModule.forRoot({
+          ignoreEnvFile: true,
+          skipProcessEnv: true,
+          validate: () => ({ REDIS_URL: "redis://config.redis:6382/3" }),
+        }),
+        RedisModule,
+      ],
+    }).compile();
+
+    expect(moduleRef.get(Redis)).toBe(mockRedisInstance);
+    expect(mockRedis).toHaveBeenCalledWith(
+      expect.objectContaining({
+        db: 3,
+        host: "config.redis",
+        port: 6382,
+      }),
+    );
 
     await moduleRef.close();
   });

@@ -60,7 +60,6 @@ function createServerEnv(): NodeJS.ProcessEnv {
   delete env.VITEST_WORKER_ID;
 
   env.NODE_ENV = "testing";
-  env.EXAMPLE_BROWSER_E2E = "true";
   env.QUEUE_PREFIX = databaseName;
   env.SCHEDULE_QUEUE_PREFIX = databaseName;
   env.S3_BUCKET ??= "default";

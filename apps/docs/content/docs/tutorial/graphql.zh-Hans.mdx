@@ -558,14 +558,23 @@ import { createDynamicResolver } from "@nest-boot/graphql";
 import { Module } from "@nestjs/common";
 
 const uploadResolver = createDynamicResolver(TemporaryFileUploadResolver, {
-  inject: [{ token: MODULE_OPTIONS_TOKEN, optional: true }],
-  useFactory: (options?: UploadGraphQLModuleOptions) => ({
-    decorators: options?.decorators ?? [],
+  inject: [MODULE_OPTIONS_TOKEN],
+  useFactory: (options: UploadGraphQLModuleOptions) => ({
+    decorators: options.decorators,
   }),
 });
 
 @Module({
   providers: [
+    {
+      provide: MODULE_OPTIONS_TOKEN,
+      inject: [{ token: BASE_MODULE_OPTIONS_TOKEN, optional: true }],
+      useFactory: (
+        options?: UploadGraphQLModuleOptions,
+      ): UploadGraphQLModuleOptions => ({
+        decorators: options?.decorators ?? [],
+      }),
+    },
     {
       provide: TemporaryFileUploadResolver,
       useClass: uploadResolver.resolver,

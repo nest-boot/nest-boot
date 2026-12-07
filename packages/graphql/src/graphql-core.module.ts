@@ -27,7 +27,19 @@ const graphqlOptionsModule = {
         { token: BASE_MODULE_OPTIONS_TOKEN, optional: true },
         ConfigService,
       ],
-      useFactory: (options?: GraphQLModuleOptions) => options ?? {},
+      useFactory: (
+        options: GraphQLModuleOptions | undefined,
+        configService: ConfigService,
+      ): GraphQLModuleOptions => ({
+        path: "/graphql",
+        useGlobalPrefix: true,
+        sortSchema: true,
+        graphiql: true,
+        ...options,
+        debug:
+          options?.debug ??
+          configService.get<string>("NODE_ENV") !== "production",
+      }),
     },
   ],
   exports: [GRAPHQL_RUNTIME_MODE, MODULE_OPTIONS_TOKEN],
@@ -45,7 +57,8 @@ const graphqlOptionsModule = {
         options?: GraphQLModuleOptions | null,
         isRuntimeMode?: boolean | null,
       ) => {
-        const resolvedOptions = options ?? {};
+        const resolvedOptions = { ...options };
+        delete resolvedOptions.debug;
         return {
           path: "/graphql",
           useGlobalPrefix: true,

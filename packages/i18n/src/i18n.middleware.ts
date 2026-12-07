@@ -10,8 +10,7 @@ import type { i18n } from "i18next";
 import i18next from "i18next";
 import * as middleware from "i18next-http-middleware";
 
-import { I18N } from "./i18n.constants.js";
-import { MODULE_OPTIONS_TOKEN } from "./i18n.module-definition.js";
+import { I18N, MODULE_OPTIONS_TOKEN } from "./i18n.constants.js";
 import type { I18nModuleOptions } from "./types/i18n-module-options.type.js";
 
 /**
@@ -31,7 +30,7 @@ export class I18nMiddleware implements NestMiddleware {
 
   /**
    * Creates a new I18nMiddleware instance.
-   * @param options - i18next initialization and middleware options
+   * @param options - Resolved i18next initialization and middleware options
    * @param i18nInstance - Configured i18next instance for the current module container
    */
   constructor(
@@ -42,7 +41,8 @@ export class I18nMiddleware implements NestMiddleware {
     @Inject(I18N)
     private readonly i18nInstance: i18n = i18next,
   ) {
-    this.handler = middleware.handle(this.i18nInstance, options);
+    this.options = options ?? {};
+    this.handler = middleware.handle(this.i18nInstance, { ...this.options });
   }
 
   /**

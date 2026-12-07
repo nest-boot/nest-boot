@@ -1,3 +1,4 @@
+import { ConfigModule } from "@nest-boot/config";
 import { Injectable, Module } from "@nestjs/common";
 import { Test, type TestingModule } from "@nestjs/testing";
 import type JSONTransport from "nodemailer/lib/json-transport/index.js";
@@ -100,6 +101,41 @@ describe("MailerModule", () => {
     );
   });
 
+  it("rejects invalid SMTP environment values", async () => {
+    vi.stubEnv("SMTP_PORT", "invalid");
+
+    await expect(compile(MailerModule)).rejects.toThrow(
+      "SMTP_PORT must be an integer between 1 and 65535",
+    );
+  });
+
+  it("reads SMTP configuration through ConfigService instead of process.env directly", async () => {
+    vi.stubEnv("SMTP_HOST", "ambient.example.com");
+    vi.stubEnv("SMTP_PORT", "invalid");
+
+    const module = await Test.createTestingModule({
+      imports: [
+        ConfigModule.forRoot({
+          ignoreEnvFile: true,
+          skipProcessEnv: true,
+          validate: () => ({
+            SMTP_HOST: "config.example.com",
+            SMTP_PORT: 2525,
+            SMTP_FROM: "Config <config@example.com>",
+          }),
+        }),
+        MailerModule,
+      ],
+    }).compile();
+    modules.push(module);
+    const mailer = module.get(Mailer);
+
+    expect(mailer.options).toMatchObject({
+      host: "config.example.com",
+      port: 2525,
+    });
+    expect(mailer._defaults.from).toBe("Config <config@example.com>");
+  });
   /**
    * Returns compiled Nest testing module.
    * @param mailerModule - Mailer module registration to test.

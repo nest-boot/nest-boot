@@ -22,7 +22,7 @@ describe("ScheduleProcessor", () => {
         value: "* * * * *",
       },
     });
-    const processor = new ScheduleProcessor(registry);
+    const processor = new ScheduleProcessor(registry, { concurrency: 1 });
 
     await processor.processRun({
       name: "run",
@@ -35,7 +35,7 @@ describe("ScheduleProcessor", () => {
 
   it("rejects jobs with no registered handler", async () => {
     const { get, registry } = createRegistry();
-    const processor = new ScheduleProcessor(registry);
+    const processor = new ScheduleProcessor(registry, { concurrency: 1 });
 
     await expect(
       processor.processRun({
@@ -47,14 +47,10 @@ describe("ScheduleProcessor", () => {
     expect(get).toHaveBeenCalledWith("Missing.run");
   });
 
-  it.each([undefined, 4])(
-    "uses configured or default worker concurrency (%s)",
-    (concurrency) => {
-      const processor = new ScheduleProcessor(
-        createRegistry().registry,
-        concurrency === undefined ? undefined : { concurrency },
-      );
-      expect(processor.workerOptions.concurrency).toBe(concurrency ?? 1);
-    },
-  );
+  it.each([1, 4])("uses resolved worker concurrency (%s)", (concurrency) => {
+    const processor = new ScheduleProcessor(createRegistry().registry, {
+      concurrency,
+    });
+    expect(processor.workerOptions.concurrency).toBe(concurrency);
+  });
 });

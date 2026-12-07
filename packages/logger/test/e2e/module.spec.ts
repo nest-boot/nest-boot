@@ -119,6 +119,19 @@ describe("LoggerModule - e2e", () => {
   });
 
   it("honors disabled logging across sync, async, and direct construction", async () => {
+    const syncOutput: string[] = [];
+    const syncLogger = await createConfiguredLogger({
+      enabled: false,
+      stream: createOutputStream(syncOutput),
+    });
+    syncLogger.log("outside request context");
+    await RequestContext.run(
+      () => {
+        syncLogger.log("inside queue context");
+      },
+      { type: "queue" },
+    );
+    expect(syncOutput).toEqual([]);
     const output: string[] = [];
     const useFactory = vi.fn(async (): Promise<LoggerModuleOptions> => {
       await Promise.resolve();

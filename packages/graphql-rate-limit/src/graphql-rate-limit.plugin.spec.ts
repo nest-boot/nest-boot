@@ -13,7 +13,7 @@ import {
 } from "graphql/index.js";
 import { getComplexity, simpleEstimator } from "graphql-query-complexity";
 
-import { OPTIONS_TOKEN } from "./graphql-rate-limit.constants.js";
+import { MODULE_OPTIONS_TOKEN } from "./graphql-rate-limit.constants.js";
 import { GraphQLRateLimitPlugin } from "./graphql-rate-limit.plugin.js";
 import { GraphQLRateLimitStorage } from "./graphql-rate-limit.storage.js";
 import {
@@ -442,7 +442,7 @@ describe("GraphQLRateLimitPlugin", () => {
         { provide: GraphQLRateLimitStorage, useValue: storage },
         { provide: GraphQLSchemaHost, useValue: schemaHost },
         {
-          provide: OPTIONS_TOKEN,
+          provide: MODULE_OPTIONS_TOKEN,
           useValue: {
             ...options,
             maxComplexity: 1,

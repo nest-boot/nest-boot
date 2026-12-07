@@ -52,7 +52,6 @@ describe("LoggerModule", () => {
     vi.restoreAllMocks();
     vi.clearAllMocks();
   });
-
   it.each(["direct", "forRoot", "forRootAsync"] as const)(
     "provides one configured pino-http middleware instance (%s)",
     async (mode) => {
@@ -91,7 +90,7 @@ describe("LoggerModule", () => {
   );
 
   it("registers RequestContext middleware for both HTTP and background contexts", async () => {
-    const module = new LoggerCoreModule();
+    const module = new LoggerCoreModule({});
     const registerMiddleware = vi
       .spyOn(RequestContext, "registerMiddleware")
       .mockImplementation(() => undefined);

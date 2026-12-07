@@ -1,6 +1,7 @@
 import { MikroORM } from "@mikro-orm/core";
 import { type MikroORM as PgliteORM, PgliteDriver } from "@mikro-orm/pglite";
 import { IS_PUBLIC_KEY, Public } from "@nest-boot/common";
+import { ConfigService } from "@nest-boot/config";
 import { CryptModule, CryptService } from "@nest-boot/crypt";
 import { DatabaseModule } from "@nest-boot/database";
 import {
@@ -35,6 +36,7 @@ import { Jwk } from "../../src/entities/jwk.entity.js";
 import type { JwtModuleOptions } from "../../src/interfaces/jwt-module-options.interface.js";
 import { JwtModule } from "../../src/jwt.module.js";
 import { JwtService } from "../../src/services/jwt.service.js";
+import { resolveJwtOptions } from "../../src/utils/resolve-jwt-options.util.js";
 
 class CustomJwksException extends Error {}
 
@@ -483,21 +485,34 @@ describe("standalone JWT module", () => {
       },
     };
     const url = await createApp(rotatedOptions);
+    const configService = app.get(ConfigService);
 
-    const longGraceSigner = new JwtService(sharedOrm.em, {
-      jwks: {
-        alg: "ES256",
-        rotationInterval: 10,
-        gracePeriod: 50,
-      },
-    });
+    const longGraceSigner = new JwtService(
+      sharedOrm.em,
+      resolveJwtOptions(
+        {
+          jwks: {
+            alg: "ES256",
+            rotationInterval: 10,
+            gracePeriod: 50,
+          },
+        },
+        configService,
+      ),
+    );
     const firstSigner = app.get(JwtService);
     const nextAlgOptions: JwtModuleOptions = {
       ...rotatedOptions,
       jwks: { ...rotatedOptions.jwks, alg: "ES512" },
     };
-    const secondSigner = new JwtService(sharedOrm.em, nextAlgOptions);
-    const thirdSigner = new JwtService(sharedOrm.em, nextAlgOptions);
+    const secondSigner = new JwtService(
+      sharedOrm.em,
+      resolveJwtOptions(nextAlgOptions, configService),
+    );
+    const thirdSigner = new JwtService(
+      sharedOrm.em,
+      resolveJwtOptions(nextAlgOptions, configService),
+    );
     const scope = { type: "test+jwt", audience: "test" };
     const claims = { ...scope, subject: "user:1", expiresIn: 20 };
     const otherType = { ...claims, type: "other+jwt" };
@@ -555,17 +570,28 @@ describe("standalone JWT module", () => {
       expect(firstKey.expiresAt.getTime()).toBe(start + 10_000);
       expect(await sharedOrm.em.fork().count(Jwk)).toBe(1);
 
-      const explicit = new JwtService(sharedOrm.em, {
-        ...rotatedOptions,
-        issuer: "https://explicit.example",
-      });
+      const explicit = new JwtService(
+        sharedOrm.em,
+        resolveJwtOptions(
+          {
+            ...rotatedOptions,
+            issuer: "https://explicit.example",
+          },
+          configService,
+        ),
+      );
       expect(decodeJwt(await explicit.sign({}, claims)).iss).toBe(
         "https://explicit.example",
       );
-      vi.stubEnv("APP_URL", undefined);
-      expect(() => new JwtService(sharedOrm.em, rotatedOptions)).toThrow(
-        "JWT issuer is required. Set issuer or APP_URL.",
-      );
+      const emptyConfig = new ConfigService({});
+      Reflect.set(emptyConfig, "skipProcessEnv", true);
+      expect(
+        () =>
+          new JwtService(
+            sharedOrm.em,
+            resolveJwtOptions(rotatedOptions, emptyConfig),
+          ),
+      ).toThrow("JWT issuer is required. Set issuer or APP_URL.");
 
       // Simulate clock advancing past key expiry while loading the selected key so sign() re-acquires a fresh ES512 key.
       vi.setSystemTime(start + 9_000);
@@ -694,9 +720,15 @@ describe("standalone JWT module", () => {
 
     const rlsFork = sharedOrm.em.fork({ useContext: true });
     rlsFork.setSessionContext({ variables: { "app.tenant_id": "t1" } });
-    const rlsJwt = new JwtService(rlsFork, {
-      issuer: "http://auth.example",
-    });
+    const rlsJwt = new JwtService(
+      rlsFork,
+      resolveJwtOptions(
+        {
+          issuer: "http://auth.example",
+        },
+        app.get(ConfigService),
+      ),
+    );
     await rlsFork.transactional(async () => {
       expect((await rlsJwt.getJwks()).keys).toHaveLength(1);
     });

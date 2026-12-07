@@ -1,11 +1,5 @@
 import { EntityManager, type RequiredEntityData } from "@mikro-orm/core";
-import { ConfigService } from "@nest-boot/config";
-import {
-  Inject,
-  Injectable,
-  Optional,
-  UnauthorizedException,
-} from "@nestjs/common";
+import { Inject, Injectable, UnauthorizedException } from "@nestjs/common";
 import {
   type CryptoKey,
   errors,
@@ -24,9 +18,8 @@ import { Jwk } from "../entities/jwk.entity.js";
 import type { JwtModuleOptions } from "../interfaces/jwt-module-options.interface.js";
 import type { JwtSignOptions } from "../interfaces/jwt-sign-options.interface.js";
 import type { JwtVerifyOptions } from "../interfaces/jwt-verify-options.interface.js";
-import { MODULE_OPTIONS_TOKEN } from "../jwt.module-definition.js";
+import { MODULE_OPTIONS_TOKEN } from "../jwt.constants.js";
 import type { ResolvedJwksOptions } from "../types/resolved-jwks-options.type.js";
-import { resolveJwksOptions } from "../utils/resolve-jwks-options.util.js";
 
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -40,22 +33,14 @@ export class JwtService {
 
   constructor(
     private readonly em: EntityManager,
-    @Optional()
     @Inject(MODULE_OPTIONS_TOKEN)
-    options: JwtModuleOptions = {},
-    @Optional()
-    configService?: ConfigService,
+    options: JwtModuleOptions,
   ) {
-    this.jwks = resolveJwksOptions(options.jwks);
-    const issuer =
-      options.issuer ??
-      configService?.get<string>("APP_URL") ??
-      process.env.APP_URL;
-    if (!issuer?.trim()) {
+    if (!options.issuer?.trim()) {
       throw new Error("JWT issuer is required. Set issuer or APP_URL.");
     }
-
-    this.issuer = issuer;
+    this.issuer = options.issuer;
+    this.jwks = options.jwks as ResolvedJwksOptions;
   }
 
   get jwksPath(): string {

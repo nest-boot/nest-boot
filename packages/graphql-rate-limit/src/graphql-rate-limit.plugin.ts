@@ -28,7 +28,7 @@ import {
   simpleEstimator,
 } from "graphql-query-complexity";
 
-import { OPTIONS_TOKEN } from "./graphql-rate-limit.constants.js";
+import { MODULE_OPTIONS_TOKEN } from "./graphql-rate-limit.constants.js";
 import { GraphQLRateLimitStorage } from "./graphql-rate-limit.storage.js";
 import type {
   CostResponse,
@@ -47,7 +47,8 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
   constructor(
     private readonly storage: GraphQLRateLimitStorage,
     private readonly moduleRef: ModuleRef,
-    @Inject(OPTIONS_TOKEN) private readonly options: GraphQLRateLimitOptions,
+    @Inject(MODULE_OPTIONS_TOKEN)
+    private readonly options: GraphQLRateLimitOptions,
   ) {
     this.defaultEstimator = simpleEstimator({
       defaultComplexity: options.defaultComplexity,

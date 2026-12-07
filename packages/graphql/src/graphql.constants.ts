@@ -1,1 +1,1 @@
-export const MODULE_OPTIONS_TOKEN = Symbol("GraphQLModuleOptions");
+export const MODULE_OPTIONS_TOKEN = Symbol("GRAPHQL_MODULE_OPTIONS");

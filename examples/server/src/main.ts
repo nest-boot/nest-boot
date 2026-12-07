@@ -1,3 +1,4 @@
+import { ConfigService } from '@nest-boot/config';
 import { JwtService } from '@nest-boot/jwt';
 import { Logger } from '@nest-boot/logger';
 import { ZodValidationPipe } from '@nest-boot/validator';
@@ -36,7 +37,8 @@ async function bootstrap() {
 
   app.enableShutdownHooks();
 
-  await app.listen(process.env.PORT ?? 4000);
+  const configService = app.get(ConfigService);
+  await app.listen(configService.get<string | number>('PORT', 4000));
 }
 
 void bootstrap();

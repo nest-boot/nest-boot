@@ -165,7 +165,9 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
       });
     }
     await attach(note);
-    const storage = new FileStorageService({ s3: { bucket: "test" } });
+    const storage = new FileStorageService({
+      s3: { bucket: "test" },
+    });
     const requestEm = em.fork({
       session: {
         role: "authenticated",
@@ -173,7 +175,7 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
       },
     });
     const files = new FileService(
-      new FileLinkService(storage, { sign: vi.fn(), verify: vi.fn() }),
+      new FileLinkService(storage, { sign: vi.fn(), verify: vi.fn() }, {}),
       new FileLifecycleService(
         storage,
         Object.create(FileQueue.prototype) as FileQueue,

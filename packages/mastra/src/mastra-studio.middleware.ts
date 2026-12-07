@@ -20,7 +20,7 @@ import { ApplicationConfig } from "@nestjs/core";
 import type { NextFunction, Request, Response, Router } from "express";
 import express from "express";
 
-import { MASTRA_MODULE_OPTIONS } from "./mastra.constants.js";
+import { MODULE_OPTIONS_TOKEN } from "./mastra.constants.js";
 import type { MastraModuleOptions } from "./types/mastra-module-options.type.js";
 import { isGlobalPrefixExcluded } from "./utils/is-global-prefix-excluded.util.js";
 import { looksLikeMissingAsset } from "./utils/looks-like-missing-asset.util.js";
@@ -41,7 +41,7 @@ export class MastraStudioMiddleware
   private router: Router | null | undefined;
 
   constructor(
-    @Inject(MASTRA_MODULE_OPTIONS)
+    @Inject(MODULE_OPTIONS_TOKEN)
     private readonly options: MastraModuleOptions,
     @Optional() private readonly applicationConfig?: ApplicationConfig,
   ) {}

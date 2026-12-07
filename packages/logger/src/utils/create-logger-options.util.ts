@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 
+import type { ConfigService } from "@nest-boot/config";
 import { RequestContext } from "@nest-boot/request-context";
 import type { Options } from "pino-http";
 
@@ -9,10 +10,12 @@ import type { LoggerModuleOptions } from "../types/logger-module-options.type.js
 /**
  * Returns pino options merged with Nest Boot logging defaults.
  * @param options - Configuration for this operation.
+ * @param configService - Nest Boot ConfigService instance.
  * @returns Pino options merged with Nest Boot logging defaults.
  */
 export function createLoggerOptions(
-  options: LoggerModuleOptions = {},
+  options: LoggerModuleOptions | undefined,
+  configService: ConfigService,
 ): Options {
   const {
     autoLogging,
@@ -23,12 +26,12 @@ export function createLoggerOptions(
     serializers,
     stream,
     timestamp,
-  } = options;
+  } = options ?? {};
 
   return {
     autoLogging: autoLogging ?? {
       ignore: (req) =>
-        process.env.NODE_ENV !== "production" &&
+        configService.get<string>("NODE_ENV") !== "production" &&
         req.headers["x-logging"] === "false",
     },
     enabled,

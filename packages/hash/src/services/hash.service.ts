@@ -6,10 +6,9 @@ import {
 } from "node:crypto";
 import { promisify } from "node:util";
 
-import { ConfigService } from "@nest-boot/config";
 import { Inject, Injectable, Optional } from "@nestjs/common";
 
-import { MODULE_OPTIONS_TOKEN } from "../hash.module-definition.js";
+import { MODULE_OPTIONS_TOKEN } from "../hash.constants.js";
 import type { HashModuleOptions } from "../interfaces/hash-module-options.interface.js";
 import type { HashOptions } from "../interfaces/hash-options.interface.js";
 import { deriveKey } from "../utils/derive-key.util.js";
@@ -52,23 +51,15 @@ export class HashService {
 
   /**
    * Creates a new HashService instance.
-   * @param options - Optional module options containing the secret key
-   * @param configService - Optional Nest Boot ConfigService for resolving `HASH_SECRET` or `APP_SECRET`
+   * @param options - Resolved module options containing the secret key
    * @throws {Error} If the resolved secret is missing, shorter than 32 characters, or low-entropy
    */
   constructor(
     @Optional()
     @Inject(MODULE_OPTIONS_TOKEN)
     options: HashModuleOptions = {},
-    @Optional()
-    configService?: ConfigService,
   ) {
-    const secret =
-      options.secret ??
-      configService?.get<string>("HASH_SECRET") ??
-      configService?.get<string>("APP_SECRET") ??
-      process.env.HASH_SECRET ??
-      process.env.APP_SECRET;
+    const { secret } = options;
 
     if (!secret) {
       throw new Error(

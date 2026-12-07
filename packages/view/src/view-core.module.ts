@@ -2,22 +2,26 @@ import { Module, type Provider } from "@nestjs/common";
 import { Liquid } from "liquidjs";
 
 import type { ViewModuleOptions } from "./types/view-module-options.type.js";
-import { MODULE_OPTIONS_TOKEN } from "./view.module-definition.js";
+import { resolveViewOptions } from "./utils/resolve-view-options.util.js";
+import { MODULE_OPTIONS_TOKEN } from "./view.constants.js";
+import { BASE_MODULE_OPTIONS_TOKEN } from "./view.module-definition.js";
+
+const viewOptionsProvider: Provider<ViewModuleOptions> = {
+  provide: MODULE_OPTIONS_TOKEN,
+  inject: [{ token: BASE_MODULE_OPTIONS_TOKEN, optional: true }],
+  useFactory: (options?: ViewModuleOptions): ViewModuleOptions =>
+    resolveViewOptions(options),
+};
 
 const liquidProvider: Provider<Liquid> = {
   provide: Liquid,
-  inject: [{ token: MODULE_OPTIONS_TOKEN, optional: true }],
-  useFactory: (options: ViewModuleOptions = {}) =>
-    new Liquid({
-      ...options,
-      outputEscape: options.outputEscape ?? "escape",
-      root: options.root ?? ["views/"],
-      partials: options.partials ?? ["views/partials/"],
-      layouts: options.layouts ?? ["views/layouts/"],
-      extname: options.extname ?? ".liquid",
-    }),
+  inject: [MODULE_OPTIONS_TOKEN],
+  useFactory: (options: ViewModuleOptions) => new Liquid(options),
 };
 
 /** Internal singleton core module providing the Liquid template engine. */
-@Module({ providers: [liquidProvider], exports: [liquidProvider] })
+@Module({
+  providers: [viewOptionsProvider, liquidProvider],
+  exports: [liquidProvider],
+})
 export class ViewCoreModule {}

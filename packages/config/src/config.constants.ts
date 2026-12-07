@@ -6,3 +6,6 @@ export const CONFIGURATION_LOADER = "CONFIGURATION_LOADER";
 
 /** Internal alias token pointing to the singleton `ConfigService` from `ConfigCoreModule`. */
 export const CONFIG_SERVICE_ALIAS = Symbol("CONFIG_SERVICE_ALIAS");
+
+/** Internal token for resolved `ConfigModule` options. */
+export const MODULE_OPTIONS_TOKEN = Symbol("CONFIG_MODULE_OPTIONS");

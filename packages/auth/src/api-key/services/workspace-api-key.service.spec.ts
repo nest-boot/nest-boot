@@ -1112,8 +1112,11 @@ describe("API-key management", () => {
     apiKeyTest(
       "creates a prefixed key and stores only its SHA-256 hash",
       async () => {
-        vi.stubEnv("API_KEY_PREFIX", "nb-");
-        const { em, service } = createService();
+        const { em, service } = createService({
+          apiKey: {
+            workspace: { defaultPrefix: "nb-" },
+          },
+        });
         const workspace = createTestWorkspace();
         const member = RequestContext.get(WorkspaceMember);
         if (!member) {
@@ -1774,15 +1777,6 @@ describe("API-key management", () => {
           await expect(
             service.createUserApiKey(user, { name: "Invalid", prefix }),
           ).rejects.toBeInstanceOf(BadRequestException);
-          // Environment variables cannot contain NUL (Node truncates at that byte).
-          if (!prefix.includes("\u0000")) {
-            vi.stubEnv("API_KEY_PREFIX", prefix);
-            await expect(
-              service.createUserApiKey(user, {
-                name: "Invalid environment prefix",
-              }),
-            ).rejects.toBeInstanceOf(BadRequestException);
-          }
         }
         expect(em.create).not.toHaveBeenCalled();
         expect(em.flush).not.toHaveBeenCalled();
@@ -1791,7 +1785,6 @@ describe("API-key management", () => {
     apiKeyTest(
       "isolates configured prefixes and lets explicit prefixes override defaults",
       async () => {
-        vi.stubEnv("API_KEY_PREFIX", "shared_");
         const { service } = createService({
           apiKey: {
             user: { defaultPrefix: "personal_" },
@@ -1836,7 +1829,7 @@ describe("API-key management", () => {
               name: "Fallback",
             })
           ).entity.prefix,
-        ).toBe("shared_");
+        ).toBe("ws_");
       },
     );
     apiKeyTest(
@@ -1863,7 +1856,6 @@ describe("API-key management", () => {
     apiKeyTest(
       "accepts valid prefix boundaries and uses owner-specific defaults",
       async () => {
-        vi.stubEnv("API_KEY_PREFIX", undefined);
         const { service } = createService();
         const user = createTestUser();
         const defaultKey = await service.createUserApiKey(user, {
@@ -1901,9 +1893,10 @@ describe("API-key management", () => {
             /^[A-Za-z0-9_-]{64}$/u,
           );
         }
-        vi.stubEnv("API_KEY_PREFIX", "invalid prefix");
         await expect(
-          service.createUserApiKey(user, {
+          createService({
+            apiKey: { user: { defaultPrefix: "invalid prefix" } },
+          }).service.createUserApiKey(user, {
             name: "Explicit override",
             prefix: "a1",
           }),

@@ -14,22 +14,18 @@ import {
 import { Upload } from "@aws-sdk/lib-storage";
 import { createPresignedPost } from "@aws-sdk/s3-presigned-post";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import {
-  BadRequestException,
-  Inject,
-  Injectable,
-  Optional,
-} from "@nestjs/common";
+import { BadRequestException, Inject, Injectable } from "@nestjs/common";
 import picomatch from "picomatch";
 import { v7 as uuidv7 } from "uuid";
 
 import {
   DEFAULT_FILE_URL_EXPIRES_IN,
+  DEFAULT_UPLOAD_TIMEOUT_MS,
   STORAGE_TOKEN_META_KEY,
   TEMPORARY_DIRECTORY,
 } from "../constants/storage.constants.js";
 import type { TemporaryFileUpload } from "../dtos/temporary-file-upload.object.js";
-import { MODULE_OPTIONS_TOKEN } from "../file.module-definition.js";
+import { MODULE_OPTIONS_TOKEN } from "../file.constants.js";
 import {
   DEFAULT_FILE_UPLOAD_LIMITS,
   MAX_FILE_SIZE,
@@ -61,7 +57,6 @@ import { isTemporaryFileKey } from "../utils/is-temporary-file-key.util.js";
 import { isValidLifetimeSeconds } from "../utils/is-valid-lifetime-seconds.util.js";
 import { isValidPathSegment } from "../utils/is-valid-path-segment.util.js";
 import { linkedAbortController } from "../utils/linked-abort-controller.util.js";
-import { loadS3OptionsFromEnv } from "../utils/load-s-3-options-from-env.util.js";
 import { normalizeBucketEndpointUrl } from "../utils/normalize-bucket-endpoint-url.util.js";
 import { normalizeExplicitExtension } from "../utils/normalize-explicit-extension.util.js";
 import { normalizeMimeType } from "../utils/normalize-mime-type.util.js";
@@ -76,8 +71,6 @@ import { resolveUploadExtension } from "../utils/resolve-upload-extension.util.j
 import { stripInternalUploadMetadata } from "../utils/strip-internal-upload-metadata.util.js";
 import { tokensEqual } from "../utils/tokens-equal.util.js";
 import { uploadBody } from "../utils/upload-body.util.js";
-
-const DEFAULT_UPLOAD_TIMEOUT_MS = 30_000;
 
 const PERMANENT_DIRECTORY = "files";
 
@@ -124,14 +117,13 @@ export class FileStorageService {
 
   /**
    * Creates a FileStorageService instance.
-   * @param options - S3 and upload configuration options.
+   * @param options - Resolved S3 and upload configuration options.
    */
   constructor(
-    @Optional()
     @Inject(MODULE_OPTIONS_TOKEN)
-    options?: FileModuleOptions,
+    options: FileModuleOptions,
   ) {
-    const s3 = loadS3OptionsFromEnv(options?.s3);
+    const s3 = options.s3 ?? {};
     if (!s3.bucket?.trim()) {
       throw new Error("Storage bucket is required; set s3.bucket or S3_BUCKET");
     }
@@ -186,7 +178,7 @@ export class FileStorageService {
             ),
           );
 
-    const upload = options?.upload;
+    const upload = options.upload;
     this.uploadExpiresIn = upload?.expiresIn ?? DEFAULT_FILE_URL_EXPIRES_IN;
     if (!isValidLifetimeSeconds(this.uploadExpiresIn)) {
       throw new Error(

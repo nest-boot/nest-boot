@@ -75,6 +75,6 @@ import { resolveQueueOptions } from "./utils/resolve-queue-options.util.js";
       },
     },
   ],
-  exports: [MODULE_OPTIONS_TOKEN, QUEUE_OPTIONS_BINDER, QueueManager],
+  exports: [QUEUE_OPTIONS_BINDER, QueueManager],
 })
 export class QueueCoreModule {}

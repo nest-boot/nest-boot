@@ -62,7 +62,7 @@ describe("ScheduleModule", () => {
           mode === "default" ? 1 : 3,
         );
         expect(module.get(MODULE_OPTIONS_TOKEN)).toEqual(
-          mode === "default" ? {} : options,
+          mode === "default" ? { concurrency: 1 } : options,
         );
         expect(createQueue).toHaveBeenCalledExactlyOnceWith(
           mode === "default"

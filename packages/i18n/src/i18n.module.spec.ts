@@ -6,7 +6,7 @@ import {
   MODULE_METADATA,
 } from "@nestjs/common/constants";
 
-import { I18N } from "./i18n.constants.js";
+import { I18N, MODULE_OPTIONS_TOKEN } from "./i18n.constants.js";
 import type { I18nMiddleware } from "./i18n.middleware.js";
 import { I18nModule } from "./i18n.module.js";
 import { I18nCoreModule } from "./i18n-core.module.js";
@@ -53,19 +53,23 @@ describe("I18nModule", () => {
     mocks.use.mockClear();
   });
 
-  it("is non-global and initializes a fresh i18next instance with defaults", async () => {
+  it("is non-global and initializes a fresh i18next instance with resolved defaults", async () => {
     const options: I18nModuleOptions = {
       lng: "de",
       resources: {
         de: { translation: { greeting: "Hallo" } },
       },
     };
-    const provider = getI18nProvider();
+    const optionsProvider = getProvider(MODULE_OPTIONS_TOKEN);
+    const provider = getProvider(I18N);
 
     expect(
       Reflect.getMetadata(GLOBAL_MODULE_METADATA, I18nModule),
     ).toBeUndefined();
-    const firstInstance = (await provider.useFactory()) as unknown;
+    const resolvedDefaults = optionsProvider.useFactory();
+    const firstInstance = (await provider.useFactory(
+      resolvedDefaults,
+    )) as unknown;
     expect(mocks.createInstance).toHaveBeenCalledOnce();
     expect(getDefaultI18nInstance()).toBe(firstInstance);
     expect(mocks.init).toHaveBeenCalledWith({
@@ -79,7 +83,10 @@ describe("I18nModule", () => {
     });
 
     mocks.init.mockClear();
-    const secondInstance = (await provider.useFactory(options)) as unknown;
+    const resolvedCustom = optionsProvider.useFactory(options);
+    const secondInstance = (await provider.useFactory(
+      resolvedCustom,
+    )) as unknown;
     expect(secondInstance).not.toBe(firstInstance);
     expect(getDefaultI18nInstance()).toBe(secondInstance);
     expect(mocks.init).toHaveBeenCalledWith({
@@ -102,16 +109,22 @@ describe("I18nModule", () => {
     const middlewareManager = { apply } as unknown as MiddlewareManager;
     const i18nMiddleware = {} as I18nMiddleware;
 
-    const bareModule = new I18nCoreModule(middlewareManager, i18nMiddleware);
+    const bareModule = new I18nCoreModule(
+      middlewareManager,
+      i18nMiddleware,
+      {} as never,
+    );
     bareModule.onApplicationShutdown();
 
     expect(apply).toHaveBeenCalledWith(i18nMiddleware);
     expect(dependencies).toHaveBeenCalledWith(RequestContextMiddleware);
     expect(forRoutes).toHaveBeenCalledWith("*");
 
-    const provider = getI18nProvider();
-    const firstInstance = await provider.useFactory();
-    const secondInstance = await provider.useFactory();
+    const optionsProvider = getProvider(MODULE_OPTIONS_TOKEN);
+    const provider = getProvider(I18N);
+    const resolvedDefaults = optionsProvider.useFactory();
+    const firstInstance = await provider.useFactory(resolvedDefaults);
+    const secondInstance = await provider.useFactory(resolvedDefaults);
 
     const firstModule = new I18nCoreModule(
       middlewareManager,
@@ -132,10 +145,11 @@ describe("I18nModule", () => {
 });
 
 /**
- * Returns factory provider that initializes i18next on I18nCoreModule.
- * @returns Factory provider that initializes i18next.
+ * Returns factory provider registered under `token` on I18nCoreModule.
+ * @param token - Provider injection token.
+ * @returns Matching factory provider on I18nCoreModule.
  */
-function getI18nProvider(): FactoryProvider<I18nModuleOptions> {
+function getProvider(token: symbol): FactoryProvider<I18nModuleOptions> {
   const providers = Reflect.getMetadata(
     MODULE_METADATA.PROVIDERS,
     I18nCoreModule,
@@ -145,11 +159,11 @@ function getI18nProvider(): FactoryProvider<I18nModuleOptions> {
       typeof candidate === "object" &&
       candidate !== null &&
       "provide" in candidate &&
-      candidate.provide === I18N,
+      candidate.provide === token,
   );
 
   if (!provider) {
-    throw new Error("Expected the i18n provider");
+    throw new Error(`Expected provider for ${String(token)}`);
   }
 
   return provider;

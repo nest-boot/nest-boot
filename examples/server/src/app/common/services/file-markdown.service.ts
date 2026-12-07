@@ -1,4 +1,5 @@
 import { LockMode } from '@mikro-orm/core';
+import { ConfigService } from '@nest-boot/config';
 import { type File, FileService } from '@nest-boot/file';
 import { OrderDirection } from '@nest-boot/graphql-connection';
 import { BadRequestException, Injectable } from '@nestjs/common';
@@ -20,7 +21,10 @@ const imageTypes = new Set([
 
 @Injectable()
 export class FileMarkdownService {
-  constructor(private readonly fileService: FileService) {}
+  constructor(
+    private readonly fileService: FileService,
+    private readonly configService: ConfigService,
+  ) {}
 
   async persist(
     value: string,
@@ -131,7 +135,10 @@ export class FileMarkdownService {
       return true;
     }
     const canonical = this.fileService.getFileUrl(key);
-    const origin = process.env.APP_URL ?? 'http://localhost:3000';
+    const origin = this.configService.get<string>(
+      'APP_URL',
+      'http://localhost:3000',
+    );
     return URL.parse(url)?.origin === URL.parse(canonical, origin)?.origin;
   }
 

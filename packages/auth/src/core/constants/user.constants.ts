@@ -3,6 +3,12 @@ import type { AuthModuleRoles } from "../types/auth-module-roles.type.js";
 /** Role assigned to users by default. */
 export const DEFAULT_USER_ROLE = "user";
 
+/** Minimum credential password length enforced by default. */
+export const DEFAULT_MIN_PASSWORD_LENGTH = 8;
+
+/** Maximum credential password length enforced by default. */
+export const DEFAULT_MAX_PASSWORD_LENGTH = 128;
+
 /** Roles classified as administrators by default. */
 export const DEFAULT_USER_ADMIN_ROLES = ["admin"] as const;
 

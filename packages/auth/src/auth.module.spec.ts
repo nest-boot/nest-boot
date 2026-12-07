@@ -7,7 +7,7 @@ import {
   RequestContext,
   RequestContextMiddleware,
 } from "@nest-boot/request-context";
-import { type OnModuleInit } from "@nestjs/common";
+import { type DynamicModule, type OnModuleInit } from "@nestjs/common";
 import { MODULE_METADATA } from "@nestjs/common/constants";
 import { APP_GUARD, ApplicationConfig } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
@@ -15,7 +15,9 @@ import { Test } from "@nestjs/testing";
 import { createTestAuthContext } from "../test/fixtures/auth-context.fixture.js";
 import { withAuthTestFeatures } from "../test/fixtures/enabled-auth-features.fixture.js";
 import { WorkspaceApiKeyService } from "./api-key/services/workspace-api-key.service.js";
-import { MODULE_OPTIONS_TOKEN } from "./auth.module-definition.js";
+import { MODULE_OPTIONS_TOKEN } from "./auth.constants.js";
+import { AuthModule } from "./auth.module.js";
+import { BASE_MODULE_OPTIONS_TOKEN } from "./auth.module-definition.js";
 import { AuthCoreModule } from "./auth-core.module.js";
 import { AUTH_TOKEN } from "./core/constants/auth.constants.js";
 import {
@@ -114,7 +116,28 @@ function getAuthProvider() {
     MODULE_METADATA.PROVIDERS,
     AuthCoreModule,
   ) as any[];
-  return providers.find((provider) => provider.provide === AUTH_TOKEN);
+  const optionsProvider = providers.find(
+    (item) => item.provide === MODULE_OPTIONS_TOKEN,
+  );
+  const provider = providers.find((item) => item.provide === AUTH_TOKEN);
+  return {
+    ...provider,
+    useFactory: (...args: unknown[]) => {
+      const resolvedOptions = optionsProvider.useFactory(
+        args[0],
+        new ConfigService(),
+      );
+      return provider.useFactory(
+        resolvedOptions,
+        args[1],
+        args[2],
+        args[3],
+        args[4],
+        args[5],
+        args[6],
+      );
+    },
+  };
 }
 
 /**
@@ -259,6 +282,10 @@ describe("AuthModule", () => {
     expect(providers).toContainEqual(
       expect.objectContaining({ provide: WorkspaceInvitationService }),
     );
+    expect(
+      (AuthModule.forRoot({}).imports?.[0] as DynamicModule).exports,
+    ).toContain(BASE_MODULE_OPTIONS_TOKEN);
+    expect(exports).toContain(MODULE_OPTIONS_TOKEN);
     expect(exports).toContain(UserService);
     expect(exports).toContain(WorkspaceApiKeyService);
     expect(exports).toContain(AuthGuard);
@@ -350,6 +377,56 @@ describe("AuthModule", () => {
     );
     expect(mockBetterAuth).toHaveBeenCalledOnce();
   });
+  it("should register synchronous options", () => {
+    const options = { workspace: { enabled: true }, secret };
+    const dynamicModule = AuthModule.forRoot(options);
+    const hostModule = dynamicModule.imports?.[0] as DynamicModule;
+    expect(dynamicModule.module).toBe(AuthModule);
+    expect(hostModule.providers).toEqual(
+      expect.arrayContaining([
+        {
+          provide: BASE_MODULE_OPTIONS_TOKEN,
+          useValue: options,
+        },
+      ]),
+    );
+  });
+  it("should register asynchronous options without wrapping the factory", async () => {
+    const useFactory = vi.fn(() =>
+      Promise.resolve({
+        workspace: { enabled: true },
+        secret,
+      }),
+    );
+    const dynamicModule = AuthModule.forRootAsync({
+      useFactory,
+    });
+    const hostModule = dynamicModule.imports?.[0] as DynamicModule;
+    const optionsProvider = (hostModule.providers as any[])?.find(
+      (provider) =>
+        typeof provider === "object" &&
+        provider !== null &&
+        "provide" in provider &&
+        provider.provide === BASE_MODULE_OPTIONS_TOKEN,
+    );
+    expect(dynamicModule.module).toBe(AuthModule);
+    expect(optionsProvider).toEqual(
+      expect.objectContaining({
+        inject: [],
+        provide: BASE_MODULE_OPTIONS_TOKEN,
+        useFactory: expect.any(Function),
+      }),
+    );
+    if (!optionsProvider || !("useFactory" in optionsProvider)) {
+      throw new TypeError("Auth module options provider is unavailable");
+    }
+    await expect(optionsProvider.useFactory()).resolves.toEqual({
+      workspace: { enabled: true },
+      secret,
+    });
+    expect(useFactory).toHaveBeenCalledTimes(1);
+    expect(optionsProvider.useFactory).toBe(useFactory);
+  });
   it("should create better-auth with validated options and MikroORM adapter", () => {
     process.env.AUTH_URL = "https://auth.example.com";
     const orm = {
@@ -395,14 +472,13 @@ describe("AuthModule", () => {
     );
     expect(mockBetterAuth.mock.calls[0]?.[0]).not.toHaveProperty("account");
     expect(authProvider.inject).toEqual([
-      { token: MODULE_OPTIONS_TOKEN, optional: true },
+      MODULE_OPTIONS_TOKEN,
       MikroORM,
       Mailer,
       HashService,
       UserDeletionService,
       AuthContextService,
       ApplicationConfig,
-      ConfigService,
     ]);
   });
   it("initializes one backend after the host configures its global prefix", async () => {
@@ -489,6 +565,45 @@ describe("AuthModule", () => {
     expect(mockBetterAuth.mock.calls[0]?.[0].session).toBe(options.session);
     expect(mockBetterAuth.mock.calls[0]?.[0].trustedOrigins).toBe(
       options.trustedOrigins,
+    );
+  });
+  it("resolves auth configuration through injected ConfigService instead of process.env directly", () => {
+    process.env.APP_NAME = "Ambient app";
+    process.env.AUTH_URL = "https://ambient.example.com";
+    const configService = new ConfigService({
+      APP_NAME: "ConfigService app",
+      AUTH_SECRET: secret,
+      AUTH_URL: "https://config-service.example.com",
+    });
+    Reflect.set(configService, "skipProcessEnv", true);
+    const providers = Reflect.getMetadata(
+      MODULE_METADATA.PROVIDERS,
+      AuthCoreModule,
+    ) as any[];
+    const rawOptionsProvider = providers.find(
+      (provider) => provider.provide === MODULE_OPTIONS_TOKEN,
+    );
+    const rawAuthProvider = providers.find(
+      (provider) => provider.provide === AUTH_TOKEN,
+    );
+    expect(rawOptionsProvider.inject).toContain(ConfigService);
+    expect(rawAuthProvider.inject).not.toContain(ConfigService);
+    const resolvedOptions = rawOptionsProvider.useFactory({}, configService);
+    rawAuthProvider.useFactory(
+      resolvedOptions,
+      { em: {} },
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    );
+    expect(mockBetterAuth).toHaveBeenCalledWith(
+      expect.objectContaining({
+        appName: "ConfigService app",
+        baseURL: "https://config-service.example.com",
+        secret,
+      }),
     );
   });
   it("preserves hyphenated lifecycle roles in the auth adapter configuration", () => {
@@ -1125,6 +1240,8 @@ describe("AuthModule", () => {
         emailAndPassword: {
           disableSignUp: false,
           enabled: true,
+          maxPasswordLength: 128,
+          minPasswordLength: 8,
           password: {
             hash: expect.any(Function),
             verify: expect.any(Function),
@@ -1609,6 +1726,7 @@ describe("AuthModule", () => {
           disableSignUp: true,
           enabled: true,
           maxPasswordLength: 128,
+          minPasswordLength: 8,
           password: {
             hash: expect.any(Function),
             verify: expect.any(Function),
