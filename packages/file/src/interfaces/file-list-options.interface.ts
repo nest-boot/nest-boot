@@ -1,6 +1,6 @@
 import type { LockMode } from "@mikro-orm/core";
 
-import type { FileReferenceOwner } from "./file-reference-owner.interface.js";
+import type { FileReferenceOwner } from "../types/file-reference-owner.type.js";
 
 export interface FileListOptions {
   owner?: FileReferenceOwner;

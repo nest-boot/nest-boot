@@ -13,14 +13,14 @@ export interface FileUploadOptions {
   expiresIn?: number;
 
   /**
-   * Default timeout in milliseconds for server-side upload operations
-   * (`uploadFile` and `uploadFileFromUrl`). Defaults to 30,000 ms.
+   * Default timeout in milliseconds for server-side uploads and URL imports.
+   * Defaults to 30,000 ms.
    */
   timeout?: number;
 
   /**
-   * Ordered MIME type and byte-size rules enforced on `createTemporaryFileUploadUrl`
-   * and by default on `uploadFileFromUrl` (first matching MIME rule wins).
+   * Ordered MIME type and byte-size rules enforced on temporary upload URLs,
+   * server-side uploads, and URL imports (first matching MIME rule wins).
    * Defaults to `DEFAULT_FILE_UPLOAD_LIMITS`.
    */
   limits?: readonly FileUploadLimit[];

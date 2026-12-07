@@ -6,7 +6,7 @@
     "url": "https://github.com/nest-boot/nest-boot.git",
     "directory": "packages/file"
   },
-  "description": "Database-backed file management with S3 staging, workspace references, and GraphQL.",
+  "description": "Database-backed user and workspace file management with S3 staging, file references, and GraphQL.",
   "author": {
     "name": "Xudong Huang",
     "email": "me@huangxudong.com",

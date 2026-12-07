@@ -1,4 +1,4 @@
-import { TEMPORARY_DIRECTORY } from "../constants/storage.constants.js";
+import { TEMPORARY_DIRECTORY } from "../file.constants.js";
 
 const TEMPORARY_FILENAME_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[47][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(?:\.[^/\\]+)?$/i;

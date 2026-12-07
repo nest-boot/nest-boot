@@ -1,24 +1,28 @@
-import { File, FileService, FileStatus } from '@nest-boot/file';
+import {
+  FileStatus,
+  WorkspaceFile,
+  WorkspaceFileService,
+} from '@nest-boot/file';
 import { Test } from '@nestjs/testing';
 
 import { CreateFileTool } from './create-file.tool.js';
 import { GetFileTool } from './get-file.tool.js';
 
 it('returns an accepted import and reads its status before its metadata is available', async () => {
-  const file = Object.assign(new File(), {
+  const file = Object.assign(new WorkspaceFile(), {
     id: '6636648d-0c03-405c-aca4-bdef0dd88af9',
     filename: 'report.pdf',
     status: FileStatus.PENDING,
   });
   const files = {
-    importFile: vi.fn().mockResolvedValue(file),
-    getFile: vi.fn().mockResolvedValue(file),
+    importWorkspaceFile: vi.fn().mockResolvedValue(file),
+    getWorkspaceFile: vi.fn().mockResolvedValue(file),
   };
   const moduleRef = await Test.createTestingModule({
     providers: [
       CreateFileTool,
       GetFileTool,
-      { provide: FileService, useValue: files },
+      { provide: WorkspaceFileService, useValue: files },
     ],
   }).compile();
   try {
@@ -30,7 +34,7 @@ it('returns an accepted import and reads its status before its metadata is avail
       mimeType: null,
       size: null,
     });
-    expect(files.importFile).toHaveBeenCalledExactlyOnceWith(input, {
+    expect(files.importWorkspaceFile).toHaveBeenCalledExactlyOnceWith(input, {
       background: true,
     });
     file.status = FileStatus.PROCESSING;

@@ -1,6 +1,6 @@
 import { AuthModule } from '@nest-boot/auth';
 import { ConfigModule, ConfigService } from '@nest-boot/config';
-import { File } from '@nest-boot/file';
+import { UserFile, WorkspaceFile } from '@nest-boot/file';
 import { Mailer } from '@nest-boot/mailer';
 import { RequestContext } from '@nest-boot/request-context';
 
@@ -31,7 +31,10 @@ export const AuthDynamicModule = AuthModule.forRootAsync({
       'http://localhost:3000',
     );
     return {
-      buildAbility: ({ builder, workspace, permissions }) => {
+      buildAbility: ({ builder, user, workspace, permissions }) => {
+        if (user) {
+          builder.can(['read', 'create', 'update', 'delete'], UserFile);
+        }
         if (!workspace) {
           return;
         }
@@ -49,7 +52,7 @@ export const AuthDynamicModule = AuthModule.forRootAsync({
             WorkflowState,
             IssueLabel,
             Comment,
-            File,
+            WorkspaceFile,
           ]);
         }
         if (permissions.includes('project-management:write')) {
@@ -59,7 +62,7 @@ export const AuthDynamicModule = AuthModule.forRootAsync({
             AgentSkill,
             IssueLabel,
             Comment,
-            File,
+            WorkspaceFile,
           ]);
           builder.can('update', [
             Issue,
@@ -67,7 +70,7 @@ export const AuthDynamicModule = AuthModule.forRootAsync({
             AgentSkill,
             IssueLabel,
             Comment,
-            File,
+            WorkspaceFile,
           ]);
           builder.can('delete', [
             Issue,
@@ -75,7 +78,7 @@ export const AuthDynamicModule = AuthModule.forRootAsync({
             AgentSkill,
             IssueLabel,
             Comment,
-            File,
+            WorkspaceFile,
           ]);
         }
       },

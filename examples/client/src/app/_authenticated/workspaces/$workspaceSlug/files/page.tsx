@@ -27,39 +27,44 @@ import type { WorkspaceFilesQuery } from "@/gql/graphql";
 
 const filesQuery = graphql(`
   query WorkspaceFiles($after: String, $used: Boolean) {
-    files(first: 20, after: $after, used: $used) {
-      edges {
-        node {
-          id
-          filename
-          url
-          mimeType
-          size
-          alt
-          isUsed
+    currentWorkspace {
+      id
+      files(first: 20, after: $after, used: $used) {
+        edges {
+          node {
+            id
+            filename
+            url
+            mimeType
+            size
+            alt
+            isUsed
+          }
         }
-      }
-      pageInfo {
-        hasNextPage
-        endCursor
+        pageInfo {
+          hasNextPage
+          endCursor
+        }
       }
     }
   }
 `);
 const updateFile = graphql(`
-  mutation UpdateWorkspaceFile($id: ID!, $input: UpdateFileInput!) {
-    updateFile(id: $id, input: $input) {
+  mutation UpdateWorkspaceFile($id: ID!, $input: UpdateWorkspaceFileInput!) {
+    updateWorkspaceFile(id: $id, input: $input) {
       id
     }
   }
 `);
 const deleteFile = graphql(`
   mutation DeleteWorkspaceFile($id: ID!) {
-    deleteFile(id: $id)
+    deleteWorkspaceFile(id: $id)
   }
 `);
 
-type WorkspaceFile = WorkspaceFilesQuery["files"]["edges"][number]["node"];
+type WorkspaceFile = NonNullable<
+  WorkspaceFilesQuery["currentWorkspace"]
+>["files"]["edges"][number]["node"];
 type Usage = "all" | "used" | "unused";
 
 export const Route = createFileRoute(
@@ -76,7 +81,7 @@ function FilesPage() {
     <Page title={t("title")}>
       <PageLayout>
         <PageLayoutSection>
-          {ability.can("read", "File") ? (
+          {ability.can("read", "WorkspaceFile") ? (
             <WorkspaceFiles key={workspace.id} />
           ) : (
             <p>{t("read_denied")}</p>
@@ -105,6 +110,7 @@ function WorkspaceFiles() {
     fetchPolicy: "no-cache",
   });
   const [remove, { loading: removing }] = useMutation(deleteFile, { context });
+  const files = data?.currentWorkspace?.files;
   const sizeFormat = new Intl.NumberFormat(i18n.resolvedLanguage, {
     style: "unit",
     unit: "kilobyte",
@@ -154,7 +160,7 @@ function WorkspaceFiles() {
             }
           }}
         />
-        {ability.can("create", "File") && (
+        {ability.can("create", "WorkspaceFile") && (
           <Button onClick={() => setEditing(null)}>{t("new_file")}</Button>
         )}
       </div>
@@ -172,11 +178,11 @@ function WorkspaceFiles() {
       {loading && <p role="status">{t("loading")}</p>}
       {error && <p role="alert">{t("load_failed")}</p>}
       {removeFailed && <p role="alert">{t("delete_failed")}</p>}
-      {data && (
+      {files && (
         <>
-          {data.files.edges.length === 0 && <p>{t("empty")}</p>}
+          {files.edges.length === 0 && <p>{t("empty")}</p>}
           <ul className="divide-y rounded-md border empty:hidden">
-            {data.files.edges.map(({ node }) => (
+            {files.edges.map(({ node }) => (
               <li
                 key={node.id}
                 className="flex flex-wrap items-center justify-between gap-3 p-3"
@@ -199,12 +205,12 @@ function WorkspaceFiles() {
                   </p>
                 </div>
                 <div className="flex gap-1">
-                  {ability.can("update", "File") && (
+                  {ability.can("update", "WorkspaceFile") && (
                     <Button variant="ghost" onClick={() => setEditing(node)}>
                       {t("common:action.edit")}
                     </Button>
                   )}
-                  {ability.can("delete", "File") && (
+                  {ability.can("delete", "WorkspaceFile") && (
                     <Button
                       variant="ghost"
                       disabled={removing}
@@ -220,7 +226,7 @@ function WorkspaceFiles() {
           <ConnectionNavigation
             cursors={cursors}
             setCursors={setCursors}
-            pageInfo={data.files.pageInfo}
+            pageInfo={files.pageInfo}
           />
         </>
       )}

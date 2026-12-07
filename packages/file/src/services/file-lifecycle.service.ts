@@ -1,22 +1,23 @@
 import { basename } from "node:path";
 
-import { EntityManager, LockMode } from "@mikro-orm/core";
+import { EntityManager, type FilterQuery, LockMode } from "@mikro-orm/core";
 import type { AuthAbility } from "@nest-boot/auth";
-import { BadRequestException, Injectable, Logger } from "@nestjs/common";
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  type Type,
+} from "@nestjs/common";
 import { UnrecoverableError } from "bullmq";
 
+import { File } from "../entities/file.entity.js";
 import { FileStatus } from "../enums/file-status.enum.js";
 import type { PreparedFileUpload } from "../interfaces/prepared-file-upload.interface.js";
+import type { FileObject } from "../objects/file.object.js";
 import { FileQueue } from "../queues/file.queue.js";
 import type { FileUploadSource } from "../types/file-upload-source.type.js";
-import { File } from "../workspace/entities/file.entity.js";
 import { FileStorageService } from "./file-storage.service.js";
 
-const importable = {
-  workspace: { $ne: null },
-  originalSource: { $ne: null },
-  status: { $in: [FileStatus.PENDING, FileStatus.PROCESSING] },
-};
 const filters = { activeFile: false };
 
 /** Publishes staged files, recovers queued imports and purges discarded objects. */
@@ -30,7 +31,7 @@ export class FileLifecycleService {
   /**
    * Stages the source, reserves its key and publishes the file before returning.
    * @param em - An existing transaction can promote an already-staged URL.
-   * @param file - New file with its workspace set.
+   * @param file - New file with its owning user or workspace set.
    * @param source - Server data or a URL to import.
    * @param authorizeCreate - Checks the inspected file before reserving its key.
    * @returns The ready file with its permanent storage key.
@@ -41,8 +42,10 @@ export class FileLifecycleService {
     source: FileUploadSource,
     authorizeCreate?: (file: File) => void,
   ): Promise<File & { storageKey: string }> {
-    if (!file.workspace) {
-      throw new TypeError("A workspace is required to create a file");
+    if (Boolean(file.user) === Boolean(file.workspace)) {
+      throw new TypeError(
+        "Exactly one user or workspace owner is required to create a file",
+      );
     }
     const upload = await this.fileStorageService.prepareUpload(
       source,
@@ -79,16 +82,23 @@ export class FileLifecycleService {
       : await em.transactional(publishPending, { clear: true });
   }
 
-  async submitImport(
+  async submitImport<TView extends FileObject>(
     em: EntityManager,
     file: File,
     url: string,
     ability: AuthAbility,
+    subjectType: Type<TView>,
+    toView: (file: File) => TView,
   ): Promise<File> {
+    if (Boolean(file.user) === Boolean(file.workspace)) {
+      throw new TypeError(
+        "Exactly one user or workspace owner is required to create a file",
+      );
+    }
     file.createdAt = new Date();
     let originalSource = url;
     // Conditional grants must be checked against inspected bytes in the caller's authorization context.
-    if (!ability.canUnrestricted("create", File)) {
+    if (!ability.canUnrestricted("create", subjectType)) {
       const upload = await this.fileStorageService.prepareUpload(
         { url },
         false,
@@ -96,7 +106,7 @@ export class FileLifecycleService {
       );
       this.assignMetadata(file, upload);
       file.status = FileStatus.READY;
-      ability.authorize("create", file);
+      ability.authorize("create", toView(file));
       originalSource = upload.stagedUrl ?? url;
     }
     file.status = FileStatus.PENDING;
@@ -122,7 +132,11 @@ export class FileLifecycleService {
     id: string,
     lastAttempt: boolean,
   ): Promise<void> {
-    const where = { id, ...importable };
+    const importable = this.importableCriteria(em);
+    if (!importable) {
+      return;
+    }
+    const where: FilterQuery<File> = { $and: [{ id }, importable] };
     const claimed = await em.nativeUpdate(
       File,
       where,
@@ -199,15 +213,23 @@ export class FileLifecycleService {
   }
 
   async reconcileImports(em: EntityManager): Promise<void> {
+    const importable = this.importableCriteria(em);
+    if (!importable) {
+      return;
+    }
     const cutoff = new Date(Date.now() - 60_000);
     let cursor: string | undefined;
     for (;;) {
       const files: Pick<File, "id">[] = await em.find(
         File,
         {
-          ...importable,
-          updatedAt: { $lt: cutoff },
-          ...(cursor && { id: { $gt: cursor } }),
+          $and: [
+            importable,
+            {
+              updatedAt: { $lt: cutoff },
+              ...(cursor && { id: { $gt: cursor } }),
+            },
+          ],
         },
         { fields: ["id"], filters, orderBy: { id: "asc" }, limit: 100 },
       );
@@ -216,7 +238,7 @@ export class FileLifecycleService {
         if ((await job.getState()) === "failed") {
           await em.nativeUpdate(
             File,
-            { id, ...importable },
+            { $and: [{ id }, importable] },
             { status: FileStatus.FAILED, originalSource: null },
             { filters },
           );
@@ -234,7 +256,11 @@ export class FileLifecycleService {
    * @param em - Entity manager for the operation.
    */
   async purgeDeletedFiles(em: EntityManager): Promise<void> {
-    const where = File.purgeCriteria(new Date(Date.now() - 86_400_000));
+    const scopes = this.resolveScopes(em);
+    if (!scopes) {
+      return;
+    }
+    const where = File.purgeCriteria(new Date(Date.now() - 86_400_000), scopes);
     const files = await em.find(File, where, {
       fields: ["id"],
       filters,
@@ -268,6 +294,37 @@ export class FileLifecycleService {
     if (failures.length) {
       throw new AggregateError(failures, "Could not clean up deleted files");
     }
+  }
+
+  private resolveScopes(
+    em: EntityManager,
+  ): { user: boolean; workspace: boolean } | null {
+    const metadata = em.getMetadata();
+    if (!metadata.has(File)) {
+      return null;
+    }
+    const file = metadata.get(File);
+    const user = "user" in file.properties;
+    const workspace = "workspace" in file.properties;
+    return user || workspace ? { user, workspace } : null;
+  }
+
+  private importableCriteria(em: EntityManager): FilterQuery<File> | null {
+    const scopes = this.resolveScopes(em);
+    if (!scopes) {
+      return null;
+    }
+    const ownerCondition: FilterQuery<File> =
+      scopes.user && scopes.workspace
+        ? { $or: [{ user: { $ne: null } }, { workspace: { $ne: null } }] }
+        : scopes.user
+          ? { user: { $ne: null } }
+          : { workspace: { $ne: null } };
+    return {
+      ...ownerCondition,
+      originalSource: { $ne: null },
+      status: { $in: [FileStatus.PENDING, FileStatus.PROCESSING] },
+    };
   }
 
   private assignMetadata(file: File, upload: PreparedFileUpload): void {

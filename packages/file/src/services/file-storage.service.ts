@@ -18,14 +18,14 @@ import { BadRequestException, Inject, Injectable } from "@nestjs/common";
 import picomatch from "picomatch";
 import { v7 as uuidv7 } from "uuid";
 
+import type { TemporaryFileUpload } from "../dtos/temporary-file-upload.object.js";
 import {
   DEFAULT_FILE_URL_EXPIRES_IN,
   DEFAULT_UPLOAD_TIMEOUT_MS,
+  MODULE_OPTIONS_TOKEN,
   STORAGE_TOKEN_META_KEY,
   TEMPORARY_DIRECTORY,
-} from "../constants/storage.constants.js";
-import type { TemporaryFileUpload } from "../dtos/temporary-file-upload.object.js";
-import { MODULE_OPTIONS_TOKEN } from "../file.constants.js";
+} from "../file.constants.js";
 import {
   DEFAULT_FILE_UPLOAD_LIMITS,
   MAX_FILE_SIZE,
@@ -35,7 +35,6 @@ import type { CompiledSsrfPolicy } from "../interfaces/compiled-ssrf-policy.inte
 import type { FileModuleOptions } from "../interfaces/file-module-options.interface.js";
 import type { FileUploadLimit } from "../interfaces/file-upload-limit.interface.js";
 import type { PreparedFileUpload } from "../interfaces/prepared-file-upload.interface.js";
-import type { UploadFileFromUrlOptions } from "../interfaces/upload-file-from-url-options.interface.js";
 import type { UploadFileOptions } from "../interfaces/upload-file-options.interface.js";
 import type { FileData } from "../types/file-data.type.js";
 import type { FileUploadSource } from "../types/file-upload-source.type.js";
@@ -58,7 +57,6 @@ import { isValidLifetimeSeconds } from "../utils/is-valid-lifetime-seconds.util.
 import { isValidPathSegment } from "../utils/is-valid-path-segment.util.js";
 import { linkedAbortController } from "../utils/linked-abort-controller.util.js";
 import { normalizeBucketEndpointUrl } from "../utils/normalize-bucket-endpoint-url.util.js";
-import { normalizeExplicitExtension } from "../utils/normalize-explicit-extension.util.js";
 import { normalizeMimeType } from "../utils/normalize-mime-type.util.js";
 import { normalizeStoragePath } from "../utils/normalize-storage-path.util.js";
 import { parseFileSize } from "../utils/parse-file-size.util.js";
@@ -375,25 +373,18 @@ export class FileStorageService {
     inTransaction: boolean,
     destination?: { id: string; date: Date },
   ): Promise<PreparedFileUpload> {
-    const options: UploadFileFromUrlOptions = source.options ?? {};
+    const uploadOptions = "data" in source ? source.options : undefined;
     const explicitExtension =
-      options.extension === undefined
+      uploadOptions?.extension === undefined
         ? undefined
-        : normalizeExplicitExtension(options.extension);
-    if (
-      options.maxFileSize !== undefined &&
-      (!Number.isInteger(options.maxFileSize) ||
-        options.maxFileSize < 1 ||
-        options.maxFileSize > MAX_FILE_SIZE)
-    ) {
-      throw new BadRequestException(
-        "Storage upload maxFileSize must be an integer between 1 byte and 1 GB",
-      );
-    }
+        : resolveUploadExtension(
+            uploadOptions.contentType,
+            uploadOptions.extension,
+          );
 
     return await this.withUploadTimeout(
-      options.signal,
-      options.timeout,
+      uploadOptions?.signal,
+      uploadOptions?.timeout,
       async (abortSignal, timeoutMs) => {
         const deadline = Date.now() + timeoutMs;
         let stagedUrl: string | undefined;
@@ -410,7 +401,6 @@ export class FileStorageService {
           if ("url" in source) {
             const temporary = await this.stageExternalFile(
               source.url,
-              options,
               abortSignal,
               deadline,
               destination !== undefined,
@@ -418,16 +408,17 @@ export class FileStorageService {
             staged = temporary.key;
             stagedUrl = temporary.url;
           } else {
-            staged = await this.stageFile(source.data, {
-              ...source.options,
-              signal: abortSignal,
-            });
+            staged = await this.stageFile(
+              source.data,
+              source.options,
+              abortSignal,
+            );
           }
         }
         const upload = await this.prepareCopy(
           staged,
-          options,
           explicitExtension,
+          uploadOptions?.signal,
           abortSignal,
           deadline,
           destination,
@@ -439,7 +430,6 @@ export class FileStorageService {
 
   private async stageExternalFile(
     url: string,
-    options: UploadFileFromUrlOptions,
     abortSignal: AbortSignal,
     deadline: number,
     resumable: boolean,
@@ -447,15 +437,11 @@ export class FileStorageService {
     const remainingTimeoutMs = Math.max(1, deadline - Date.now());
     let resolvedContentType: string | undefined;
     const fetched = await fetchExternalFile(url, {
-      ...(options.maxFileSize === undefined
-        ? {}
-        : { maxFileSize: options.maxFileSize }),
       resolveMaxFileSize: ({ contentType, pathname }) => {
         const effectiveType = resolveExternalContentType(contentType, pathname);
         resolvedContentType = effectiveType;
-        return this.resolveUploadSourceLimits(
+        return this.resolveUploadSourceLimit(
           effectiveType,
-          options,
           "The remote file does not meet the requirements",
         );
       },
@@ -469,18 +455,13 @@ export class FileStorageService {
         resolvedContentType ??
         resolveExternalContentType(fetched.contentType, fetched.pathname);
       if (resolvedContentType === undefined) {
-        this.resolveUploadSourceLimits(
+        this.resolveUploadSourceLimit(
           contentType,
-          options,
           "The remote file does not meet the requirements",
         );
       }
 
-      const extension = resolveExternalExtension(
-        contentType,
-        fetched.pathname,
-        options.extension,
-      );
+      const extension = resolveExternalExtension(contentType, fetched.pathname);
       const nonEmptyStream = await ensureNonEmptyStream(fetched.stream);
       const key = `${TEMPORARY_DIRECTORY}/${uuidv7()}.${extension}`;
       abortSignal.throwIfAborted();
@@ -520,32 +501,32 @@ export class FileStorageService {
    * Uploads server-side data directly into `tmp/<uuid>.<ext>`.
    * @param data - File content as a string, buffer view, iterable, or stream.
    * @param options - Content type, optional extension, and S3 write options.
+   * @param abortSignal - Deadline-bounded abort signal for the staging write.
    * @returns Canonical storage-relative temporary key (for example `"tmp/<uuid>.png"`).
    */
   private async stageFile(
     data: FileData,
     options: UploadFileOptions,
+    abortSignal: AbortSignal,
   ): Promise<string> {
-    const { contentType, extension, ...writeOptions } = options;
+    const { contentType, extension, ...restOptions } = options;
+    delete restOptions.signal;
+    delete restOptions.timeout;
     const resolvedExtension = resolveUploadExtension(contentType, extension);
     const key = `${TEMPORARY_DIRECTORY}/${uuidv7()}.${resolvedExtension}`;
 
-    const maxBytes = this.resolveUploadSourceLimits(
+    const maxBytes = this.resolveUploadSourceLimit(
       resolveExternalContentType(normalizeMimeType(contentType), key),
-      {},
       "The uploaded file does not meet the requirements",
     );
-    const { signal, timeout, ...restOptions } = writeOptions;
-    await this.withUploadTimeout(signal, timeout, async (abortSignal) => {
-      await this.putObjectStream(
-        key,
-        data,
-        contentType,
-        restOptions,
-        abortSignal,
-        maxBytes,
-      );
-    });
+    await this.putObjectStream(
+      key,
+      data,
+      contentType,
+      restOptions,
+      abortSignal,
+      maxBytes,
+    );
     return key;
   }
 
@@ -728,46 +709,21 @@ export class FileStorageService {
     );
   }
 
-  private resolveUploadSourceLimits(
+  private resolveUploadSourceLimit(
     contentType: string,
-    constraints: Pick<
-      UploadFileFromUrlOptions,
-      "allowedMimeTypes" | "maxFileSize"
-    >,
     errorMessage: string,
   ): number {
-    const normalizedType = normalizeMimeType(contentType);
-    const matchedRule = this.matchUploadLimit(normalizedType);
-
-    if (constraints.allowedMimeTypes !== undefined) {
-      const patterns = constraints.allowedMimeTypes
-        .map((pattern) => pattern.trim())
-        .filter(Boolean);
-      if (patterns.some((pattern) => pattern.startsWith("!"))) {
-        throw new BadRequestException(
-          "Storage upload allowedMimeTypes must not use negation",
-        );
-      }
-      const matchesOverride =
-        patterns.length > 0 &&
-        picomatch(patterns, { nocase: true, nonegate: true })(normalizedType);
-      if (!matchesOverride) {
-        throw new BadRequestException(errorMessage);
-      }
-      return constraints.maxFileSize ?? matchedRule?.fileSize ?? MAX_FILE_SIZE;
-    }
-
+    const matchedRule = this.matchUploadLimit(normalizeMimeType(contentType));
     if (!matchedRule) {
       throw new BadRequestException(errorMessage);
     }
-
-    return constraints.maxFileSize ?? matchedRule.fileSize;
+    return matchedRule.fileSize;
   }
 
   private async prepareCopy(
     staged: MatchedTemporarySource | string,
-    constraints: UploadFileFromUrlOptions,
     explicitExtension: string | undefined,
+    callerSignal: AbortSignal | undefined,
     abortSignal: AbortSignal,
     deadline: number,
     target?: { id: string; date: Date },
@@ -813,9 +769,8 @@ export class FileStorageService {
         : undefined,
       fromKey,
     );
-    const effectiveMaxSize = this.resolveUploadSourceLimits(
+    const effectiveMaxSize = this.resolveUploadSourceLimit(
       contentType,
-      constraints,
       "The uploaded file does not meet the requirements",
     );
     if (sourceMetadata.ContentLength > effectiveMaxSize) {
@@ -869,7 +824,7 @@ export class FileStorageService {
         if (remaining <= 0) {
           throw new Error("Storage upload timed out before promotion");
         }
-        await this.withUploadTimeout(constraints.signal, remaining, (signal) =>
+        await this.withUploadTimeout(callerSignal, remaining, (signal) =>
           this.internalClient.send(command, { abortSignal: signal }),
         );
       },

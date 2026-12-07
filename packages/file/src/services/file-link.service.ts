@@ -10,12 +10,14 @@ import {
 } from "@nestjs/common";
 import { ApplicationConfig } from "@nestjs/core";
 
-import { DEFAULT_FILE_URL_EXPIRES_IN } from "../constants/storage.constants.js";
-import { MODULE_OPTIONS_TOKEN } from "../file.constants.js";
+import {
+  DEFAULT_FILE_URL_EXPIRES_IN,
+  MISSING_FILE_DOWNLOAD_SEGMENT,
+  MODULE_OPTIONS_TOKEN,
+} from "../file.constants.js";
 import type { FileDownloadUrlOptions } from "../interfaces/file-download-url-options.interface.js";
 import type { FileModuleOptions } from "../interfaces/file-module-options.interface.js";
 import type { FileRedirectOptions } from "../interfaces/file-redirect-options.interface.js";
-import { MISSING_FILE_DOWNLOAD_SEGMENT } from "../storage.constants.js";
 import { encodeStoragePath } from "../utils/encode-storage-path.util.js";
 import { getFilePreviewHeaders } from "../utils/get-file-preview-headers.util.js";
 import { isPermanentFileKey } from "../utils/is-permanent-file-key.util.js";

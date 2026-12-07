@@ -386,8 +386,8 @@ type Comment {
     """Returns the elements that come before the specified cursor."""
     before: String
 
-    """Filter files using MongoDB query syntax."""
-    filter: FileFilter
+    """Filter workspacefiles using MongoDB query syntax."""
+    filter: WorkspaceFileFilter
 
     """
     Returns up to the first `n` elements from the list. Use a value from 1 to 100.
@@ -399,8 +399,8 @@ type Comment {
     """
     last: Int
 
-    """Ordering options for the returned files."""
-    orderBy: FileOrder
+    """Ordering options for the returned workspacefiles."""
+    orderBy: WorkspaceFileOrder
 
     """
     Apply one or multiple filters to the query.
@@ -408,7 +408,7 @@ type Comment {
     `filename`, `mimeType`, `createdAt`
     """
     query: String
-  ): FileConnection!
+  ): WorkspaceFileConnection!
   id: ID!
   issue: Issue!
   lastModifiedAt: DateTime
@@ -491,12 +491,6 @@ input CreateCustomFieldDefinitionInput {
   writeRoles: [WorkspaceRole!]
 }
 
-input CreateFileInput {
-  alt: String
-  filename: String
-  originalSource: String!
-}
-
 input CreateIssueInput {
   assigneeId: ID
   customFields: [CustomFieldValueInput!]
@@ -552,6 +546,12 @@ type CreateUserApiKeyResult {
   entity: UserApiKey!
 }
 
+input CreateUserFileInput {
+  alt: String
+  filename: String
+  originalSource: String!
+}
+
 input CreateUserInput {
   email: String!
   name: String!
@@ -582,6 +582,12 @@ input CreateWorkspaceApiKeyInput {
 type CreateWorkspaceApiKeyResult {
   apiKey: String!
   entity: WorkspaceApiKey!
+}
+
+input CreateWorkspaceFileInput {
+  alt: String
+  filename: String
+  originalSource: String!
 }
 
 input CreateWorkspaceInput {
@@ -713,63 +719,6 @@ type DeleteWorkspacePayload {
   id: ID!
 }
 
-type File {
-  alt: String
-  createdAt: DateTime!
-  createdBy: WorkspaceMember
-  filename: String!
-  id: ID!
-  isUsed: Boolean!
-  lastModifiedAt: DateTime
-  lastModifiedBy: WorkspaceMember
-  mimeType: String
-  size: Int
-  status: FileStatus!
-  updatedAt: DateTime!
-  url: String
-}
-
-type FileConnection {
-  """A list of edges."""
-  edges: [FileEdge!]!
-
-  """Information to aid in pagination."""
-  pageInfo: PageInfo!
-}
-
-"""
-An auto-generated type which holds one File and a cursor during pagination.
-"""
-type FileEdge {
-  """A cursor for use in pagination."""
-  cursor: String!
-
-  """The item at the end of FileEdge."""
-  node: File!
-}
-
-"""
-A filter for File that accepts MongoDB query syntax.
-Supported fields: filename, mimeType, createdAt
-"""
-scalar FileFilter
-
-"""Ordering options for file connections"""
-input FileOrder {
-  """The ordering direction."""
-  direction: OrderDirection!
-
-  """The field to order files by."""
-  field: FileOrderField!
-}
-
-"""Properties by which file connections can be ordered."""
-enum FileOrderField {
-  CREATED_AT
-  FILENAME
-  ID
-}
-
 enum FileStatus {
   DELETING
   FAILED
@@ -830,8 +779,8 @@ type Issue implements HasCustomFields {
     """Returns the elements that come before the specified cursor."""
     before: String
 
-    """Filter files using MongoDB query syntax."""
-    filter: FileFilter
+    """Filter workspacefiles using MongoDB query syntax."""
+    filter: WorkspaceFileFilter
 
     """
     Returns up to the first `n` elements from the list. Use a value from 1 to 100.
@@ -843,8 +792,8 @@ type Issue implements HasCustomFields {
     """
     last: Int
 
-    """Ordering options for the returned files."""
-    orderBy: FileOrder
+    """Ordering options for the returned workspacefiles."""
+    orderBy: WorkspaceFileOrder
 
     """
     Apply one or multiple filters to the query.
@@ -852,7 +801,7 @@ type Issue implements HasCustomFields {
     `filename`, `mimeType`, `createdAt`
     """
     query: String
-  ): FileConnection!
+  ): WorkspaceFileConnection!
   id: ID!
   labels(
     """Returns the elements that come after the specified cursor."""
@@ -1027,7 +976,6 @@ type Mutation {
   createAgentSkill(input: CreateAgentSkillInput!): AgentSkill!
   createComment(input: CreateCommentInput!): Comment!
   createCustomFieldDefinition(input: CreateCustomFieldDefinitionInput!): CustomFieldDefinition!
-  createFile(input: CreateFileInput!): File!
   createIssue(input: CreateIssueInput!): Issue!
   createLabel(input: CreateLabelInput!): IssueLabel!
   createProject(input: CreateProjectInput!): Project!
@@ -1036,22 +984,25 @@ type Mutation {
   createTemporaryFileUploads(input: [TemporaryFileUploadInput!]!): [TemporaryFileUpload!]!
   createUser(input: CreateUserInput!): CreateUserPayload!
   createUserApiKey(input: CreateUserApiKeyInput!): CreateUserApiKeyResult!
+  createUserFile(input: CreateUserFileInput!): UserFile!
   createWorkflowState(input: CreateWorkflowStateInput!): WorkflowState!
   createWorkspace(input: CreateWorkspaceInput!): CreateWorkspacePayload!
   createWorkspaceApiKey(input: CreateWorkspaceApiKeyInput!): CreateWorkspaceApiKeyResult!
+  createWorkspaceFile(input: CreateWorkspaceFileInput!): WorkspaceFile!
   createWorkspaceInvitation(input: CreateWorkspaceInvitationInput!): CreateWorkspaceInvitationPayload!
   deleteAgentSkill(id: ID!): ID!
   deleteComment(id: ID!): ID!
   deleteCurrentUser(input: AuthDeleteUserInput = {}): AuthDeleteUserResultType!
   deleteCustomFieldDefinition(id: ID!): ID!
-  deleteFile(id: ID!): ID!
   deleteIssue(id: ID!, permanentlyDelete: Boolean! = false): ID!
   deleteLabel(id: ID!): ID!
   deletePlatformWorkspace(id: ID!): Workspace!
   deleteProject(id: ID!): ID!
   deleteSystemAccount(id: ID!): SystemAccount!
   deleteUser(id: ID!): DeleteUserPayload!
+  deleteUserFile(id: ID!): ID!
   deleteWorkspace(id: ID!): DeleteWorkspacePayload!
+  deleteWorkspaceFile(id: ID!): ID!
   impersonateUser(id: ID!): User!
   leaveWorkspace: LeaveWorkspacePayload!
   linkCurrentUserAccount(input: AuthLinkSocialAccountInput!): AuthLinkSocialAccountResultType!
@@ -1090,7 +1041,6 @@ type Mutation {
   updateComment(id: ID!, input: UpdateCommentInput!): Comment!
   updateCurrentUser(input: AuthUpdateUserInput!): Boolean!
   updateCustomFieldDefinition(input: UpdateCustomFieldDefinitionInput!): CustomFieldDefinition!
-  updateFile(id: ID!, input: UpdateFileInput!): File!
   updateIssue(id: ID!, input: UpdateIssueInput!): Issue!
   updateLabel(id: ID!, input: UpdateLabelInput!): IssueLabel!
   updatePlatformWorkspace(id: ID!, input: UpdateWorkspaceInput!): Workspace!
@@ -1099,9 +1049,11 @@ type Mutation {
   updateSystemApiKey(id: ID!, input: UpdateSystemApiKeyInput!): SystemApiKey!
   updateUser(id: ID!, input: UpdateUserInput!): UpdateUserPayload!
   updateUserApiKey(id: ID!, input: UpdateUserApiKeyInput!): UserApiKey!
+  updateUserFile(id: ID!, input: UpdateUserFileInput!): UserFile!
   updateWorkflowState(id: ID!, input: UpdateWorkflowStateInput!): WorkflowState!
   updateWorkspace(id: ID!, input: UpdateWorkspaceInput!): UpdateWorkspacePayload!
   updateWorkspaceApiKey(id: ID!, input: UpdateWorkspaceApiKeyInput!): WorkspaceApiKey!
+  updateWorkspaceFile(id: ID!, input: UpdateWorkspaceFileInput!): WorkspaceFile!
   updateWorkspaceMember(id: ID!, input: UpdateWorkspaceMemberInput!): UpdateWorkspaceMemberPayload
 }
 
@@ -1317,38 +1269,6 @@ type Query {
     """
     query: String
   ): CustomFieldDefinitionConnection!
-  file(id: ID!): File
-  files(
-    """Returns the elements that come after the specified cursor."""
-    after: String
-
-    """Returns the elements that come before the specified cursor."""
-    before: String
-
-    """Filter files using MongoDB query syntax."""
-    filter: FileFilter
-
-    """
-    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
-    """
-    first: Int
-
-    """
-    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
-    """
-    last: Int
-
-    """Ordering options for the returned files."""
-    orderBy: FileOrder
-
-    """
-    Apply one or multiple filters to the query.
-    Supported filter parameters:
-    `filename`, `mimeType`, `createdAt`
-    """
-    query: String
-    used: Boolean
-  ): FileConnection!
   issue(id: ID!): Issue!
   issues(
     """Returns the elements that come after the specified cursor."""
@@ -1989,11 +1909,6 @@ input UpdateCustomFieldDefinitionInput {
   writeRoles: [WorkspaceRole!]
 }
 
-input UpdateFileInput {
-  alt: String
-  filename: String
-}
-
 input UpdateIssueInput {
   assigneeId: ID
   customFields: [CustomFieldValueInput!]
@@ -2037,6 +1952,11 @@ input UpdateUserApiKeyInput {
   permissions: [UserApiKeyPermission!]
 }
 
+input UpdateUserFileInput {
+  alt: String
+  filename: String
+}
+
 input UpdateUserInput {
   email: String
   emailVerified: Boolean
@@ -2058,6 +1978,11 @@ input UpdateWorkspaceApiKeyInput {
   expiresAt: DateTime
   name: String
   permissions: [WorkspaceApiKeyPermission!]
+}
+
+input UpdateWorkspaceFileInput {
+  alt: String
+  filename: String
 }
 
 input UpdateWorkspaceInput {
@@ -2147,6 +2072,38 @@ type User {
   createdAt: DateTime!
   email: String!
   emailVerified: Boolean!
+  file(id: ID!): UserFile
+  files(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter userfiles using MongoDB query syntax."""
+    filter: UserFileFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned userfiles."""
+    orderBy: UserFileOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `filename`, `mimeType`, `createdAt`
+    """
+    query: String
+    used: Boolean
+  ): UserFileConnection!
   id: ID!
   image: String
   invitations(
@@ -2364,6 +2321,59 @@ type UserEdge {
   node: User!
 }
 
+type UserFile {
+  alt: String
+  createdAt: DateTime!
+  filename: String!
+  id: ID!
+  isUsed: Boolean!
+  lastModifiedAt: DateTime
+  mimeType: String
+  size: Int
+  status: FileStatus!
+  updatedAt: DateTime!
+  url: String
+  user: User
+}
+
+type UserFileConnection {
+  """A list of edges."""
+  edges: [UserFileEdge!]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+}
+
+type UserFileEdge {
+  """A cursor for use in pagination."""
+  cursor: String!
+
+  """The item at the end of UserFileEdge."""
+  node: UserFile!
+}
+
+"""
+A filter for UserFile that accepts MongoDB query syntax.
+Supported fields: filename, mimeType, createdAt
+"""
+scalar UserFileFilter
+
+"""Ordering options for userfile connections"""
+input UserFileOrder {
+  """The ordering direction."""
+  direction: OrderDirection!
+
+  """The field to order userfiles by."""
+  field: UserFileOrderField!
+}
+
+"""Properties by which userfile connections can be ordered."""
+enum UserFileOrderField {
+  CREATED_AT
+  FILENAME
+  ID
+}
+
 """
 A filter for User that accepts MongoDB query syntax.
 Supported fields: name, email, created_at
@@ -2554,6 +2564,38 @@ type Workspace {
   ): AgentSkillConnection!
   apiKey(id: ID!): WorkspaceApiKey
   createdAt: DateTime!
+  file(id: ID!): WorkspaceFile
+  files(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter workspacefiles using MongoDB query syntax."""
+    filter: WorkspaceFileFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned workspacefiles."""
+    orderBy: WorkspaceFileOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `filename`, `mimeType`, `createdAt`
+    """
+    query: String
+    used: Boolean
+  ): WorkspaceFileConnection!
   id: ID!
   invitations(
     """Returns the elements that come after the specified cursor."""
@@ -2755,6 +2797,60 @@ type WorkspaceEdge {
 
   """The item at the end of WorkspaceEdge."""
   node: Workspace!
+}
+
+type WorkspaceFile {
+  alt: String
+  createdAt: DateTime!
+  createdBy: WorkspaceMember
+  filename: String!
+  id: ID!
+  isUsed: Boolean!
+  lastModifiedAt: DateTime
+  lastModifiedBy: WorkspaceMember
+  mimeType: String
+  size: Int
+  status: FileStatus!
+  updatedAt: DateTime!
+  url: String
+}
+
+type WorkspaceFileConnection {
+  """A list of edges."""
+  edges: [WorkspaceFileEdge!]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+}
+
+type WorkspaceFileEdge {
+  """A cursor for use in pagination."""
+  cursor: String!
+
+  """The item at the end of WorkspaceFileEdge."""
+  node: WorkspaceFile!
+}
+
+"""
+A filter for WorkspaceFile that accepts MongoDB query syntax.
+Supported fields: filename, mimeType, createdAt
+"""
+scalar WorkspaceFileFilter
+
+"""Ordering options for workspacefile connections"""
+input WorkspaceFileOrder {
+  """The ordering direction."""
+  direction: OrderDirection!
+
+  """The field to order workspacefiles by."""
+  field: WorkspaceFileOrderField!
+}
+
+"""Properties by which workspacefile connections can be ordered."""
+enum WorkspaceFileOrderField {
+  CREATED_AT
+  FILENAME
+  ID
 }
 
 """

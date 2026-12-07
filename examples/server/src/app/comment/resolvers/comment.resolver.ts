@@ -4,7 +4,7 @@ import {
   PreAuthorize,
   type Workspace,
 } from '@nest-boot/auth';
-import { File } from '@nest-boot/file';
+import { WorkspaceFile } from '@nest-boot/file';
 import {
   Args,
   ID,
@@ -41,7 +41,7 @@ export class CommentResolver extends mixinAuditResolver() {
   ): Promise<string> {
     return workspace?.id === comment.workspace.id &&
       can('read', Comment) &&
-      can('read', File)
+      can('read', WorkspaceFile)
       ? await this.fileMarkdownService.sign(comment.body)
       : comment.body;
   }

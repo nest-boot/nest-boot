@@ -123,7 +123,9 @@ function IssueDetails({ issueId }: { issueId: string }) {
                   editable={writable && ability.can("update", "Issue")}
                 />
               )}
-              {ability.can("read", "File") && <IssueFiles issueId={issueId} />}
+              {ability.can("read", "WorkspaceFile") && (
+                <IssueFiles issueId={issueId} />
+              )}
             </PageLayoutSection>
           </>
         )}

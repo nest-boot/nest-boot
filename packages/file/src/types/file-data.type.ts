@@ -1,4 +1,4 @@
-/** Data accepted by {@link FileService.uploadFile}. */
+/** Data accepted by {@link UserFileService.uploadUserFile} and {@link WorkspaceFileService.uploadWorkspaceFile}. */
 export type FileData =
   | string
   | NodeJS.ArrayBufferView

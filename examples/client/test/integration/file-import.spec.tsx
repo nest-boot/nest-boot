@@ -24,7 +24,7 @@ it.each(["en", "zh"] as const)(
     const originalSource = "https://example.org/tmp/image.png";
     upload.mockReset().mockResolvedValue(originalSource);
     const accepted = vi.fn(() => ({
-      data: { createFile: { id: "accepted-id" } },
+      data: { createWorkspaceFile: { id: "accepted-id" } },
     }));
     const read = {
       query: FileImportStatusDocument,
@@ -44,7 +44,12 @@ it.each(["en", "zh"] as const)(
           {
             request: read,
             result: {
-              data: { file: { status: "READY", url: "/files/image.png" } },
+              data: {
+                currentWorkspace: {
+                  id: "ws",
+                  file: { status: "READY", url: "/files/image.png" },
+                },
+              },
             },
           },
         ]}

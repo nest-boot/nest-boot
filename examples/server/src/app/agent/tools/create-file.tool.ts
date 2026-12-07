@@ -1,4 +1,8 @@
-import { CreateFileInput, File, FileService } from '@nest-boot/file';
+import {
+  CreateWorkspaceFileInput,
+  WorkspaceFile,
+  WorkspaceFileService,
+} from '@nest-boot/file';
 import { BaseTool, MastraAuthorize } from '@nest-boot/mastra';
 import { toZodSchema } from '@nest-boot/validator';
 import { Injectable } from '@nestjs/common';
@@ -6,9 +10,9 @@ import type { z } from 'zod';
 
 import { fileToolResultSchema } from '../schemas/file-tool-result.schema.js';
 
-const inputSchema = toZodSchema(CreateFileInput).strict();
+const inputSchema = toZodSchema(CreateWorkspaceFileInput).strict();
 
-@MastraAuthorize('create', File)
+@MastraAuthorize('create', WorkspaceFile)
 @Injectable()
 export class CreateFileTool extends BaseTool({
   description:
@@ -16,14 +20,17 @@ export class CreateFileTool extends BaseTool({
   inputSchema,
   outputSchema: fileToolResultSchema,
 }) {
-  constructor(private readonly fileService: FileService) {
+  constructor(private readonly workspaceFileService: WorkspaceFileService) {
     super();
   }
 
   async execute(input: z.output<typeof inputSchema>) {
-    const resource = await this.fileService.importFile(input, {
-      background: true,
-    });
+    const resource = await this.workspaceFileService.importWorkspaceFile(
+      input,
+      {
+        background: true,
+      },
+    );
     return fileToolResultSchema.parse(resource);
   }
 }

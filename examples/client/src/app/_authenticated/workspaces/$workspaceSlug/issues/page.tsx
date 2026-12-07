@@ -782,7 +782,7 @@ function IssueEditor({
               label={t("description")}
               name="description"
               initialValue={issue?.description ?? ""}
-              canUpload={ability.can("create", "File")}
+              canUpload={ability.can("create", "WorkspaceFile")}
               onUploading={setUploading}
             />
           </FormLayoutItem>

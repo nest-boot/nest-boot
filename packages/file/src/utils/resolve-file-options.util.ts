@@ -3,7 +3,7 @@ import type { ConfigService } from "@nest-boot/config";
 import {
   DEFAULT_FILE_URL_EXPIRES_IN,
   DEFAULT_UPLOAD_TIMEOUT_MS,
-} from "../constants/storage.constants.js";
+} from "../file.constants.js";
 import { DEFAULT_FILE_UPLOAD_LIMITS } from "../file-upload-limits.constants.js";
 import type { FileModuleOptions } from "../interfaces/file-module-options.interface.js";
 import { resolveRedirectControllerOptions } from "./resolve-redirect-controller-options.util.js";

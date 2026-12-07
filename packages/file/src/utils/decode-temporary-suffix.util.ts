@@ -1,6 +1,6 @@
 import { BadRequestException } from "@nestjs/common";
 
-import { TEMPORARY_DIRECTORY } from "../constants/storage.constants.js";
+import { TEMPORARY_DIRECTORY } from "../file.constants.js";
 import { isTemporaryFileKey } from "./is-temporary-file-key.util.js";
 
 /**

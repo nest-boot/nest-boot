@@ -176,11 +176,18 @@ test("submits a workspace file with the staged upload URL", async ({
       });
     } else if (operation === "CreateWorkspaceFile") {
       await route.fulfill({
-        json: { data: { createFile: { id: "test-file" } } },
+        json: { data: { createWorkspaceFile: { id: "test-file" } } },
       });
     } else if (operation === "FileImportStatus") {
       await route.fulfill({
-        json: { data: { file: { status: "READY", url: resourceUrl } } },
+        json: {
+          data: {
+            currentWorkspace: {
+              id: workspace.id,
+              file: { status: "READY", url: resourceUrl },
+            },
+          },
+        },
       });
     } else await route.continue();
   });

@@ -4,22 +4,14 @@ import {
   EntityManager,
   type FilterQuery,
   LockMode,
-  ref,
   wrap,
 } from "@mikro-orm/core";
 import type { SqlEntityManager } from "@mikro-orm/sql";
-import {
-  ApiKey,
-  authorize,
-  getAuthAbility,
-  PostAuthorize,
-  PreAuthorize,
-  User,
-  Workspace,
-  WorkspaceMember,
-} from "@nest-boot/auth";
+import { ApiKey, authorize, getAuthAbility, User } from "@nest-boot/auth";
 import type { IdOrEntity } from "@nest-boot/database";
 import {
+  type ConnectionArgsInterface,
+  type ConnectionInterface,
   ConnectionManager,
   type ConnectionResult,
   OrderDirection,
@@ -29,23 +21,28 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  type Type,
   UnauthorizedException,
 } from "@nestjs/common";
 
+import { File } from "../entities/file.entity.js";
+import { FileReference } from "../entities/file-reference.entity.js";
 import { FileStatus } from "../enums/file-status.enum.js";
+import type { BaseCreateFileInput } from "../inputs/base-create-file.input.js";
+import type { BaseFileFieldsInput } from "../inputs/base-file-fields.input.js";
 import type { FileListOptions } from "../interfaces/file-list-options.interface.js";
 import type { UploadFileInput } from "../interfaces/upload-file-input.interface.js";
-import type { CreateFileInput } from "../workspace/dtos/create-file.input.js";
-import { FileConnection } from "../workspace/dtos/file.connection.js";
-import type { UpdateFileInput } from "../workspace/dtos/update-file.input.js";
-import type { WorkspaceFileConnectionArgs } from "../workspace/dtos/workspace-file-connection.args.js";
-import { File } from "../workspace/entities/file.entity.js";
-import { FileReference } from "../workspace/entities/file-reference.entity.js";
-import { filenameSchema } from "../workspace/schemas/filename.schema.js";
-import { requireWorkspace } from "../workspace/utils/require-workspace.util.js";
+import type { FileObject } from "../objects/file.object.js";
+import { filenameSchema } from "../schemas/filename.schema.js";
 import { FileLifecycleService } from "./file-lifecycle.service.js";
 import { FileLinkService } from "./file-link.service.js";
 import { FileStorageService } from "./file-storage.service.js";
+
+interface ScopedFileConfig<TView extends FileObject> {
+  subjectType: Type<TView>;
+  scopeWhere: FilterQuery<File>;
+  toView: (file: File) => TView;
+}
 
 @Injectable()
 export class FileService {
@@ -55,21 +52,6 @@ export class FileService {
     private readonly fileStorageService: FileStorageService,
     private readonly em: EntityManager,
   ) {}
-
-  async uploadFile(workspace: IdOrEntity<Workspace>, input: UploadFileInput) {
-    const { filename, data, ...options } = input;
-    const parsed = filenameSchema.safeParse(filename);
-    if (!parsed.success) {
-      throw new BadRequestException("Invalid filename");
-    }
-    const file = this.newFile(workspace);
-    file.filename = parsed.data;
-    return await this.fileLifecycleService.createReadyFile(
-      this.em.fork(),
-      file,
-      { data, options },
-    );
-  }
 
   getFileUrl(key: string): string {
     return this.fileLinkService.getFileDownloadUrl(key);
@@ -87,12 +69,33 @@ export class FileService {
     return this.fileStorageService.isTemporaryFile(keyOrUrl);
   }
 
-  @PreAuthorize("read", File)
-  async listFiles(
-    args: WorkspaceFileConnectionArgs,
+  async uploadScopedFile<TView extends FileObject>(
+    file: File,
+    input: UploadFileInput,
+    toView: (file: File) => TView,
+  ): Promise<TView & { storageKey: string }> {
+    const { filename, data, ...options } = input;
+    const parsed = filenameSchema.safeParse(filename);
+    if (!parsed.success) {
+      throw new BadRequestException("Invalid filename");
+    }
+    file.filename = parsed.data;
+    const ready = await this.fileLifecycleService.createReadyFile(
+      this.em.fork(),
+      file,
+      { data, options },
+    );
+    return Object.assign(toView(ready), { storageKey: ready.storageKey });
+  }
+
+  async listScopedFiles<TView extends FileObject>(
+    config: ScopedFileConfig<TView> & {
+      connection: Type<ConnectionInterface<File>>;
+    },
+    args: ConnectionArgsInterface<File> & { used?: boolean },
     where: FilterQuery<File> = {},
     { owner, lockMode }: FileListOptions = {},
-  ): Promise<ConnectionResult<File>> {
+  ): Promise<ConnectionResult<TView>> {
     const { used, ...connectionArgs } = args;
     if (owner) {
       authorize("read", owner);
@@ -109,7 +112,7 @@ export class FileService {
           .toRaw()
       : undefined;
     const page = await new ConnectionManager(manager).find(
-      FileConnection,
+      config.connection,
       {
         ...connectionArgs,
         orderBy: args.orderBy ?? {
@@ -121,6 +124,7 @@ export class FileService {
         lockMode,
         where: {
           $and: [
+            config.scopeWhere,
             where,
             {
               ...(used == null ? {} : { isUsed: used }),
@@ -130,24 +134,32 @@ export class FileService {
         },
       },
     );
-    for (const { node } of page.edges) {
+    const edges = page.edges.map((edge) => {
+      const node = config.toView(edge.node);
       authorize("read", node);
-    }
-    return page;
+      return { cursor: edge.cursor, node };
+    });
+    return {
+      pageInfo: page.pageInfo,
+      edges,
+    };
   }
 
-  @PreAuthorize("read", File)
-  @PostAuthorize("read")
-  async getFile(fileIdOrEntity: IdOrEntity<File>): Promise<File | null> {
-    const where = this.fileWhere(fileIdOrEntity);
-    return await this.authenticatedEm.findOne(File, where, {
+  async getScopedFile<TView extends FileObject>(
+    config: ScopedFileConfig<TView>,
+    fileIdOrEntity: IdOrEntity<File> | TView,
+  ): Promise<TView | null> {
+    const where: FilterQuery<File> = {
+      $and: [this.fileWhere(fileIdOrEntity), config.scopeWhere],
+    };
+    const file = await this.authenticatedEm.findOne(File, where, {
       filters: { activeFile: false },
       refresh: true,
     });
+    return file ? config.toView(file) : null;
   }
 
-  async signFileUrl(fileIdOrEntity: IdOrEntity<File>): Promise<string | null> {
-    const file = await this.getFile(fileIdOrEntity);
+  async signScopedFileUrl(file: FileObject | null): Promise<string | null> {
     if (file?.status !== FileStatus.READY || !file.storageKey) {
       return null;
     }
@@ -171,24 +183,37 @@ export class FileService {
     return `${url}#file=${file.id}`;
   }
 
-  importFile(
-    input: CreateFileInput,
+  async importScopedFile<TView extends FileObject>(
+    config: {
+      createFile: () => File;
+      subjectType: Type<TView>;
+      toView: (file: File) => TView;
+    },
+    input: BaseCreateFileInput,
     options?: { background?: false },
-  ): Promise<File & { storageKey: string }>;
-  importFile(
-    input: CreateFileInput,
+  ): Promise<TView & { storageKey: string }>;
+
+  async importScopedFile<TView extends FileObject>(
+    config: {
+      createFile: () => File;
+      subjectType: Type<TView>;
+      toView: (file: File) => TView;
+    },
+    input: BaseCreateFileInput,
     options: { background?: boolean },
-  ): Promise<File>;
-  @PreAuthorize("create", File)
-  async importFile(
-    input: CreateFileInput,
+  ): Promise<TView>;
+
+  async importScopedFile<TView extends FileObject>(
+    config: {
+      createFile: () => File;
+      subjectType: Type<TView>;
+      toView: (file: File) => TView;
+    },
+    input: BaseCreateFileInput,
     options: { background?: boolean } = {},
-  ) {
+  ): Promise<TView> {
     const ability = getAuthAbility();
-    const workspace = requireWorkspace(
-      (RequestContext.isActive() ? RequestContext.get(Workspace) : undefined) ??
-        null,
-    );
+    const file = config.createFile();
     const em = this.authenticatedEm;
 
     const sourceName = basename(
@@ -200,7 +225,6 @@ export class FileService {
     } catch {
       // Keep the original path segment when it has invalid percent encoding.
     }
-    const file = this.newFile(workspace);
     file.alt = input.alt ?? null;
     const name =
       input.filename ?? (filename.success ? filename.data : undefined);
@@ -209,51 +233,71 @@ export class FileService {
     }
     if (options.background === true) {
       file.filename ??= file.id;
-      return await this.fileLifecycleService.submitImport(
+      const submitted = await this.fileLifecycleService.submitImport(
         em,
         file,
         input.originalSource,
         ability,
+        config.subjectType,
+        config.toView,
       );
+      return config.toView(submitted);
     }
-    return await this.fileLifecycleService.createReadyFile(
+    const ready = await this.fileLifecycleService.createReadyFile(
       em.fork(),
       file,
       { url: input.originalSource },
       (inspected) => {
-        ability.authorize("create", inspected);
+        ability.authorize("create", config.toView(inspected));
       },
     );
+    return Object.assign(config.toView(ready), {
+      storageKey: ready.storageKey,
+    });
   }
 
-  @PreAuthorize("update", File)
-  async updateFile(
-    fileIdOrEntity: IdOrEntity<File>,
-    input: UpdateFileInput,
-  ): Promise<File> {
-    return await this.authenticatedEm.transactional(
+  async updateScopedFile<TView extends FileObject>(
+    config: ScopedFileConfig<TView> & { applyAudit?: (file: File) => void },
+    fileIdOrEntity: IdOrEntity<File> | TView,
+    input: BaseFileFieldsInput,
+  ): Promise<TView> {
+    const updated = await this.authenticatedEm.transactional(
       async (em) => {
-        const file = await this.lockFileForWrite(em, fileIdOrEntity, "update");
-        return em.assign(
+        const file = await this.lockFileForWrite(
+          em,
+          config,
+          fileIdOrEntity,
+          "update",
+        );
+        em.assign(
           file,
           {
             filename: input.filename,
             alt: input.alt,
             lastModifiedAt: new Date(),
-            lastModifiedBy: this.auditActor,
           },
           { ignoreUndefined: true },
         );
+        config.applyAudit?.(file);
+        return file;
       },
       { clear: true },
     );
+    return config.toView(updated);
   }
 
-  @PreAuthorize("delete", File)
-  async deleteFile(fileIdOrEntity: IdOrEntity<File>): Promise<string> {
+  async deleteScopedFile<TView extends FileObject>(
+    config: ScopedFileConfig<TView>,
+    fileIdOrEntity: IdOrEntity<File> | TView,
+  ): Promise<string> {
     return await this.authenticatedEm.transactional(
       async (em) => {
-        const file = await this.lockFileForWrite(em, fileIdOrEntity, "delete");
+        const file = await this.lockFileForWrite(
+          em,
+          config,
+          fileIdOrEntity,
+          "delete",
+        );
         file.status = FileStatus.DELETING;
         file.originalSource = null;
         return file.id;
@@ -269,26 +313,7 @@ export class FileService {
     return this.em;
   }
 
-  private newFile(workspace: IdOrEntity<Workspace>): File {
-    const file = new File();
-    file.workspace = ref(
-      Workspace,
-      typeof workspace === "string" ? workspace : workspace.id,
-    );
-    file.createdBy = this.auditActor;
-    file.lastModifiedAt = new Date();
-    file.lastModifiedBy = file.createdBy;
-    return file;
-  }
-
-  private get auditActor() {
-    const member = RequestContext.isActive()
-      ? RequestContext.get(WorkspaceMember)
-      : undefined;
-    return member ? ref(member) : null;
-  }
-
-  private fileWhere(fileIdOrEntity: IdOrEntity<File>) {
+  private fileWhere(fileIdOrEntity: IdOrEntity<File> | FileObject) {
     return {
       id:
         typeof fileIdOrEntity === "string" ? fileIdOrEntity : fileIdOrEntity.id,
@@ -296,19 +321,24 @@ export class FileService {
     };
   }
 
-  private async lockFileForWrite(
+  private async lockFileForWrite<TView extends FileObject>(
     em: EntityManager,
-    fileIdOrEntity: IdOrEntity<File>,
+    config: ScopedFileConfig<TView>,
+    fileIdOrEntity: IdOrEntity<File> | TView,
     action: "update" | "delete",
   ) {
-    const file = await em.findOne(File, this.fileWhere(fileIdOrEntity), {
-      filters: { activeFile: action === "update" },
-      lockMode: LockMode.PESSIMISTIC_WRITE,
-    });
+    const file = await em.findOne(
+      File,
+      { $and: [this.fileWhere(fileIdOrEntity), config.scopeWhere] },
+      {
+        filters: { activeFile: action === "update" },
+        lockMode: LockMode.PESSIMISTIC_WRITE,
+      },
+    );
     if (!file) {
       throw new NotFoundException("File not found");
     }
-    authorize(action, file);
+    authorize(action, config.toView(file));
     return file;
   }
 }

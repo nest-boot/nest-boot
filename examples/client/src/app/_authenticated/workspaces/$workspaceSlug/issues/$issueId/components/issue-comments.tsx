@@ -99,7 +99,7 @@ export function IssueComments({
     variables: {
       issueId,
       after: cursors.at(-1),
-      showFiles: ability.can("read", "File"),
+      showFiles: ability.can("read", "WorkspaceFile"),
     },
     context,
     fetchPolicy: "no-cache",
@@ -266,7 +266,7 @@ function CommentEditor({
           label={t("comment_body")}
           initialValue={comment?.body}
           required
-          canUpload={ability.can("create", "File")}
+          canUpload={ability.can("create", "WorkspaceFile")}
           onUploading={setUploading}
         />
         {failed && <p role="alert">{t("comment_save_failed")}</p>}
