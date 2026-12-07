@@ -129,14 +129,4 @@ export class SystemApiKeyResolver {
   revokeSystemApiKey(@Args("id", { type: () => ID }) id: string) {
     return this.systemApiKeyService.revokeSystemApiKey(id);
   }
-
-  /**
-   * Deletes one system credential.
-   * @param id - Identifier of the target record.
-   * @returns Metadata of the revoked credential.
-   */
-  @Mutation(() => SystemApiKey)
-  deleteSystemApiKey(@Args("id", { type: () => ID }) id: string) {
-    return this.systemApiKeyService.deleteSystemApiKey(id);
-  }
 }

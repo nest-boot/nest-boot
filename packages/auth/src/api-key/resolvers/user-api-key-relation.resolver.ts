@@ -21,9 +21,31 @@ export class UserApiKeyRelationResolver {
   }
 
   constructor(private readonly userService: UserService) {}
+
   @ResolveField(() => User, { nullable: true })
   async user(@Parent() key: UserApiKey): Promise<User | null> {
     return await resolveApiKeyRelation(key, key.user, User, (id) =>
+      this.userService.getUser(id),
+    );
+  }
+
+  @ResolveField(() => User, { nullable: true })
+  async createdBy(@Parent() key: UserApiKey): Promise<User | null> {
+    return await resolveApiKeyRelation(key, key.createdBy, User, (id) =>
+      this.userService.getUser(id),
+    );
+  }
+
+  @ResolveField(() => User, { nullable: true })
+  async lastModifiedBy(@Parent() key: UserApiKey): Promise<User | null> {
+    return await resolveApiKeyRelation(key, key.lastModifiedBy, User, (id) =>
+      this.userService.getUser(id),
+    );
+  }
+
+  @ResolveField(() => User, { nullable: true })
+  async revokedBy(@Parent() key: UserApiKey): Promise<User | null> {
+    return await resolveApiKeyRelation(key, key.revokedBy, User, (id) =>
       this.userService.getUser(id),
     );
   }

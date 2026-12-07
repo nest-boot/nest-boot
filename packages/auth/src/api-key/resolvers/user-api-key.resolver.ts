@@ -84,18 +84,6 @@ export class UserApiKeyResolver {
   }
 
   /**
-   * Deletes a credential owned by the current user.
-   * @param id - Identifier of the record to access.
-   * @returns Deleted API key metadata without the stored credential hash.
-   */
-  @Mutation(() => UserApiKey)
-  async deleteUserApiKey(
-    @Args("id", { type: () => ID }) id: string,
-  ): Promise<UserApiKey> {
-    return await this.apiKeyService.deleteUserApiKey(id);
-  }
-
-  /**
    * Returns an accessible API key owned by the parent user.
    * @param user - The user whose account is being accessed.
    * @param id - Identifier of the record to access.

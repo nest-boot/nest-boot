@@ -283,10 +283,10 @@ describe("auth GraphQL schema", () => {
     if (!mutations) {
       throw new Error("Mutation type is missing");
     }
-    for (const [scope, relation, identity] of [
-      ["User", "user", "User"],
-      ["Workspace", "member", "WorkspaceMember"],
-      ["System", "systemAccount", "SystemAccount"],
+    for (const [scope, relation, identity, actorIdentity] of [
+      ["User", "user", "User", "User"],
+      ["Workspace", "member", "WorkspaceMember", "WorkspaceMember"],
+      ["System", "systemAccount", "SystemAccount", "User"],
     ]) {
       expect(mutations[`create${scope}ApiKey`].type.toString()).toBe(
         `Create${scope}ApiKeyResult!`,
@@ -294,9 +294,10 @@ describe("auth GraphQL schema", () => {
       expect(mutations[`update${scope}ApiKey`].type.toString()).toBe(
         `${scope}ApiKey!`,
       );
-      expect(mutations[`delete${scope}ApiKey`].type.toString()).toBe(
+      expect(mutations[`revoke${scope}ApiKey`].type.toString()).toBe(
         `${scope}ApiKey!`,
       );
+      expect(mutations).not.toHaveProperty(`delete${scope}ApiKey`);
       const edgeFields = (
         schema.getType(`${scope}ApiKeyEdge`) as GraphQLObjectType
       ).getFields();
@@ -306,6 +307,10 @@ describe("auth GraphQL schema", () => {
         schema.getType(`${scope}ApiKey`) as GraphQLObjectType
       ).getFields();
       expect(fields[relation].type.toString()).toBe(identity);
+      expect(fields.createdBy.type.toString()).toBe(actorIdentity);
+      expect(fields.lastModifiedBy.type.toString()).toBe(actorIdentity);
+      expect(fields.revokedBy.type.toString()).toBe(actorIdentity);
+      expect(fields.lastModifiedAt.type.toString()).toBe("DateTime");
       for (const field of [
         "owner",
         "ownerId",
@@ -313,6 +318,13 @@ describe("auth GraphQL schema", () => {
         "memberId",
         "workspaceId",
         "systemAccountId",
+        "createdById",
+        "createdByUser",
+        "createdByWorkspaceMember",
+        "lastModifiedByUser",
+        "lastModifiedByWorkspaceMember",
+        "revokedByUser",
+        "revokedByWorkspaceMember",
         "key",
       ]) {
         expect(fields).not.toHaveProperty(field);
@@ -336,6 +348,16 @@ describe("auth GraphQL schema", () => {
         ).getFields(),
       ),
     ).toEqual(["name", "email", "status"]);
+    expect(mutations.createWorkspaceApiKey?.type.toString()).toBe(
+      "CreateWorkspaceApiKeyResult!",
+    );
+    expect(mutations.updateWorkspaceApiKey?.type.toString()).toBe(
+      "WorkspaceApiKey!",
+    );
+    expect(mutations.revokeWorkspaceApiKey?.type.toString()).toBe(
+      "WorkspaceApiKey!",
+    );
+    expect(mutations).not.toHaveProperty("deleteWorkspaceApiKey");
     expect(
       (schema.getType("AuthSignInResultType") as GraphQLObjectType)
         .getFields()

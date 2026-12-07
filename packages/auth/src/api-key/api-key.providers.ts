@@ -91,8 +91,8 @@ export const apiKeyProviders: Provider[] = [
   featureProvider(
     SystemApiKeyRelationResolver,
     "systemApiKeyManagement",
-    [SystemAccountService],
-    (_options, identities: SystemAccountService) =>
-      new SystemApiKeyRelationResolver(identities),
+    [SystemAccountService, UserService],
+    (_options, identities: SystemAccountService, users: UserService) =>
+      new SystemApiKeyRelationResolver(identities, users),
   ),
 ];

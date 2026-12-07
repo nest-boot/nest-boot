@@ -71,7 +71,6 @@ interface ApiKeyFormPageProps<Permission extends CredentialPermission> {
   defaultPermissions?: ReadonlyArray<Permission>;
   canRevoke?: boolean;
   onRevoke?: () => Promise<void>;
-  onDelete?: () => Promise<void>;
   onSave: (
     input: {
       name: string;
@@ -106,14 +105,15 @@ export function ApiKeyFormPage<Permission extends CredentialPermission>({
   onSave,
   canRevoke = canWrite,
   onRevoke,
-  onDelete,
 }: ApiKeyFormPageProps<Permission>) {
   const { t } = useTranslation();
-  const canSave = canWrite && (!apiKey || canEditName || canEditPermissions);
+  const isRevoked = Boolean(apiKey?.revokedAt);
+  const canSave =
+    canWrite && !isRevoked && (!apiKey || canEditName || canEditPermissions);
   const formId = useId();
   const { secret } = useCreatedApiKey();
   const createdKey = apiKey ? secret : undefined;
-  const [pendingAction, setPendingAction] = useState<"revoke" | "delete">();
+  const [pendingRevoke, setPendingRevoke] = useState(false);
   const [ownerType, setOwnerType] = useState<"you" | "serviceAccount">("you");
   const systemOwner = systemAccountOptions !== undefined;
   const accountOptions = systemAccountOptions ?? memberOptions;
@@ -158,7 +158,7 @@ export function ApiKeyFormPage<Permission extends CredentialPermission>({
     },
 
     onSubmit: async ({ value, formApi }) => {
-      if (!canSave || pendingAction) return;
+      if (!canSave || pendingRevoke) return;
       if (
         memberOptions &&
         ownerType === "serviceAccount" &&
@@ -236,35 +236,35 @@ export function ApiKeyFormPage<Permission extends CredentialPermission>({
     getFormErrorMessage(state.errors),
   );
 
-  const handleAction = async (action: "revoke" | "delete") => {
-    if (!apiKey || !canWrite || submitting || pendingAction) return;
-    const operation = action === "delete" ? onDelete : onRevoke;
-    if (!operation) return;
-    setPendingAction(action);
+  const handleRevoke = async () => {
+    if (
+      !apiKey ||
+      isRevoked ||
+      !canWrite ||
+      !canRevoke ||
+      !onRevoke ||
+      submitting ||
+      pendingRevoke
+    )
+      return;
+    setPendingRevoke(true);
     try {
       if (
         !(await alertDialog({
-          title: t(`api-key:${action}.title`),
-          description: t(`api-key:${action}.description`, {
+          title: t("api-key:revoke.title"),
+          description: t("api-key:revoke.description", {
             name: apiKey.name,
           }),
           cancelText: t("action.cancel"),
-          confirmText:
-            action === "delete"
-              ? t("action.delete")
-              : t("api-key:revoke.action"),
+          confirmText: t("api-key:revoke.action"),
           variant: "destructive",
         }))
       )
         return;
-      await operation();
+      await onRevoke();
       toast.add({
         type: "success",
-        title: t(
-          action === "delete"
-            ? "api-key:toast.deleted_success"
-            : "api-key:toast.revoked_success",
-        ),
+        title: t("api-key:toast.revoked_success"),
       });
     } catch (error) {
       toast.add({
@@ -275,7 +275,7 @@ export function ApiKeyFormPage<Permission extends CredentialPermission>({
             : t("api-key:form.save_failed"),
       });
     } finally {
-      setPendingAction(undefined);
+      setPendingRevoke(false);
     }
   };
 
@@ -294,30 +294,15 @@ export function ApiKeyFormPage<Permission extends CredentialPermission>({
       ]}
       paginationActions={createdKey ? undefined : paginationActions}
       secondaryActions={
-        apiKey && canWrite
+        apiKey && canWrite && onRevoke && canRevoke && !isRevoked
           ? [
-              ...(onRevoke && canRevoke && !apiKey.revokedAt
-                ? [
-                    {
-                      label: t("api-key:revoke.action"),
-                      destructive: true,
-                      disabled: submitting || !!pendingAction,
-                      loading: pendingAction === "revoke",
-                      onAction: () => handleAction("revoke"),
-                    },
-                  ]
-                : []),
-              ...(onDelete
-                ? [
-                    {
-                      label: t("action.delete"),
-                      destructive: true,
-                      disabled: submitting || !!pendingAction,
-                      loading: pendingAction === "delete",
-                      onAction: () => handleAction("delete"),
-                    },
-                  ]
-                : []),
+              {
+                label: t("api-key:revoke.action"),
+                destructive: true,
+                disabled: submitting || pendingRevoke,
+                loading: pendingRevoke,
+                onAction: () => handleRevoke(),
+              },
             ]
           : undefined
       }
@@ -326,7 +311,7 @@ export function ApiKeyFormPage<Permission extends CredentialPermission>({
         id={formId}
         noValidate
         onSubmit={(event) => {
-          void submitForm(event, form, !canSave || !!pendingAction);
+          void submitForm(event, form, !canSave || pendingRevoke);
         }}
       >
         <PageLayout>
@@ -354,7 +339,7 @@ export function ApiKeyFormPage<Permission extends CredentialPermission>({
                           setOwnerType(value);
                           form.setErrorMap({ onSubmit: undefined });
                         }}
-                        disabled={!canWrite || submitting || !!pendingAction}
+                        disabled={!canWrite || submitting || pendingRevoke}
                         canSelectServiceAccount={
                           canCreateWorkspaceServiceAccount ||
                           memberOptions.length > 0
@@ -377,7 +362,10 @@ export function ApiKeyFormPage<Permission extends CredentialPermission>({
                           label={t("api-key:form.name.label")}
                           placeholder={t("api-key:form.name.placeholder")}
                           disabled={
-                            !canEditName || submitting || !!pendingAction
+                            isRevoked ||
+                            !canEditName ||
+                            submitting ||
+                            pendingRevoke
                           }
                         />
                       )}
@@ -413,7 +401,7 @@ export function ApiKeyFormPage<Permission extends CredentialPermission>({
                                   );
                               }}
                               disabled={
-                                !canWrite || submitting || !!pendingAction
+                                !canWrite || submitting || pendingRevoke
                               }
                               canCreate={canCreateAccount}
                             />
@@ -461,7 +449,10 @@ export function ApiKeyFormPage<Permission extends CredentialPermission>({
                           value={field.state.value}
                           onChange={field.handleChange}
                           disabled={
-                            !canEditPermissions || submitting || !!pendingAction
+                            isRevoked ||
+                            !canEditPermissions ||
+                            submitting ||
+                            pendingRevoke
                           }
                         />
                       )}
@@ -484,7 +475,7 @@ export function ApiKeyFormPage<Permission extends CredentialPermission>({
                   <SubmitButton
                     formApi={form}
                     form={formId}
-                    disabled={!!pendingAction}
+                    disabled={pendingRevoke}
                   >
                     {t(apiKey ? "action.save" : "action.create")}
                   </SubmitButton>

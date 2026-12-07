@@ -1,19 +1,43 @@
 import { type Opt, type Ref, ref, Reference, t } from "@mikro-orm/core";
-import {
-  Entity,
-  Index,
-  ManyToOne,
-  Property,
-} from "@mikro-orm/decorators/legacy";
+import { Check, Entity, Index, Property } from "@mikro-orm/decorators/legacy";
 import { SearchableProperty } from "@nest-boot/database";
 
 import { User } from "../../core/entities/user.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
+import { quoteSqlIdentifier } from "../utils/quote-sql-identifier.util.js";
 import { BaseApiKey } from "./base-api-key.entity.js";
 import { SystemAccount } from "./system-account.entity.js";
 
 /** Shared credential entity with a feature-specific abstract owner mapping. */
 @Entity()
+@Check<typeof ApiKey>({
+  name: "api_key_revoked_by_check",
+  expression: (columns) => {
+    const actors = [
+      columns.revokedByUser,
+      columns.revokedByWorkspaceMember,
+    ].flatMap((column) =>
+      column ? [`${quoteSqlIdentifier(column)} is null`] : [],
+    );
+    const condition =
+      actors.length === 1 ? actors[0] : `(${actors.join(" and ")})`;
+    return `${quoteSqlIdentifier(columns.revokedAt)} is not null or ${condition}`;
+  },
+})
+@Check<typeof ApiKey>({
+  name: "api_key_last_modified_by_check",
+  expression: (columns) => {
+    const actors = [
+      columns.lastModifiedByUser,
+      columns.lastModifiedByWorkspaceMember,
+    ].flatMap((column) =>
+      column ? [`${quoteSqlIdentifier(column)} is null`] : [],
+    );
+    const condition =
+      actors.length === 1 ? actors[0] : `(${actors.join(" and ")})`;
+    return `${quoteSqlIdentifier(columns.lastModifiedAt)} is not null or ${condition}`;
+  },
+})
 @Index({ properties: ["owner"] })
 @Index({ properties: ["key"] })
 @Index({ properties: ["prefix"] })
@@ -23,7 +47,7 @@ export class ApiKey extends BaseApiKey {
    * Polymorphic owner discriminator, maintained by the owner relation.
    * @returns Concrete kind of the polymorphic credential owner.
    */
-  @Property({ type: t.string, persist: false, fieldName: "owner_type" })
+  @Property({ type: t.string, persist: false })
   get ownerType(): Opt<"user" | "workspace_member" | "system_account"> {
     const owner = Reference.unwrapReference<
       User | WorkspaceMember | SystemAccount
@@ -75,16 +99,34 @@ export class ApiKey extends BaseApiKey {
       : undefined;
   }
 
-  /** Administrator or user recorded for audit, independent of credential ownership. */
-  @ManyToOne(() => User, { ref: true, nullable: true, deleteRule: "set null" })
-  createdBy?: Ref<User> | null = null;
+  /**
+   * Scope-appropriate creator reference (`User` or `WorkspaceMember`).
+   * @returns Creator reference for this credential scope, or null.
+   */
+  get createdBy(): Ref<User> | Ref<WorkspaceMember> | null {
+    return this.ownerType === "workspace_member"
+      ? (this.createdByWorkspaceMember ?? null)
+      : (this.createdByUser ?? null);
+  }
 
   /**
-   * Identifier of the creator retained for audit until that user is deleted.
-   * @returns Creator identifier, or null when it is unavailable.
+   * Scope-appropriate modifier reference (`User` or `WorkspaceMember`).
+   * @returns Latest modifier reference for this credential scope, or null.
    */
-  get createdById(): string | null {
-    return this.createdBy?.id ?? null;
+  get lastModifiedBy(): Ref<User> | Ref<WorkspaceMember> | null {
+    return this.ownerType === "workspace_member"
+      ? (this.lastModifiedByWorkspaceMember ?? null)
+      : (this.lastModifiedByUser ?? null);
+  }
+
+  /**
+   * Scope-appropriate revoker reference (`User` or `WorkspaceMember`).
+   * @returns Revoker reference for this credential scope, or null.
+   */
+  get revokedBy(): Ref<User> | Ref<WorkspaceMember> | null {
+    return this.ownerType === "workspace_member"
+      ? (this.revokedByWorkspaceMember ?? null)
+      : (this.revokedByUser ?? null);
   }
 
   /**
@@ -142,6 +184,10 @@ export class ApiKey extends BaseApiKey {
   /** SHA-256 hash of the complete plaintext API key. */
   @Property({ type: t.text, unique: true })
   key!: string;
+
+  /** Timestamp of the latest management change; unaffected by credential usage tracking. */
+  @Property({ type: t.datetime, nullable: true })
+  lastModifiedAt: Date | null = null;
 
   /** Permanent revocation timestamp; null means the key has not been revoked. */
   @Property({ type: t.datetime, nullable: true })

@@ -105,7 +105,7 @@ describe("resolveApiKeyRelation", () => {
     }
   });
 
-  it("returns null when a retained audit record has no populated identity", async () => {
+  it("returns null when a credential view has no populated identity", async () => {
     const read = vi.fn();
     await expect(
       resolveApiKeyRelation(

@@ -133,7 +133,7 @@ GraphQL 验证错误使用 `BAD_USER_INPUT`，字段详情位于
 ### 操作命名调整
 
 使用 `currentSession`、
-`createWorkspaceApiKey`、`updateWorkspaceApiKey`、`deleteWorkspaceApiKey`。
+`createWorkspaceApiKey`、`updateWorkspaceApiKey`、`revokeWorkspaceApiKey`（单条 `delete*ApiKey` 已移除）。
 旧名称不保留别名；删除工作区只使用 `deleteWorkspace`，`removeWorkspace` 已移除。
 客户端需同步更新 GraphQL 文档、返回字段访问与生成类型。
 

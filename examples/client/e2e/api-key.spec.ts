@@ -608,20 +608,6 @@ async function exerciseApiKeyLifecycle(
   // A non-link cell opens the same detail route as the name link.
   await row.getByRole("cell").nth(2).click();
   await expect(page).toHaveURL(new URL(detailPath!, listUrl).href);
-  await clickPageAction(page, "Revoke");
-  await page
-    .getByRole("alertdialog")
-    .getByRole("button", { name: "Revoke", exact: true })
-    .click();
-  await expect(page.getByText("Revoked", { exact: true })).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Enable", exact: true }),
-  ).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { name: "Revoke", exact: true }),
-  ).toHaveCount(0);
-
-  await page.reload();
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue(
     names.name,
   );
@@ -676,21 +662,33 @@ async function exerciseApiKeyLifecycle(
   await renamedRow
     .getByRole("link", { name: names.renamedName, exact: true })
     .click();
-  await clickPageAction(page, "Delete");
+  await clickPageAction(page, "Revoke");
   await page
     .getByRole("alertdialog")
     .getByRole("button", { name: "Cancel", exact: true })
     .click();
   await expect(page).toHaveURL(new URL(detailPath!, listUrl).href);
-  await clickPageAction(page, "Delete");
+  await expect(page.getByText("Active", { exact: true })).toBeVisible();
+  await clickPageAction(page, "Revoke");
   await page
     .getByRole("alertdialog")
-    .getByRole("button", { name: "Delete", exact: true })
+    .getByRole("button", { name: "Revoke", exact: true })
     .click();
-  await expect(page).toHaveURL((url) => url.pathname === listUrl.pathname);
-  await expect(renamedRow).not.toBeVisible();
-  // Deleted and invalid IDs do not render an editor or stale cached data.
-  await page.goto(detailPath!);
+  await expect(page.getByText("Revoked", { exact: true })).toBeVisible();
+  for (const buttonName of ["Enable", "Revoke", "Delete", "Save"]) {
+    await expect(
+      page.getByRole("button", { name: buttonName, exact: true }),
+    ).toHaveCount(0);
+  }
+
+  await page.reload();
+  await expect(page.getByLabel("Name", { exact: true })).toBeDisabled();
+  await expect(
+    getPermissionCheckbox(page, `${scope}_API_KEY__READ`),
+  ).toBeDisabled();
+
+  // Unknown and invalid IDs do not render an editor or stale cached data.
+  await page.goto(`${listUrl}/00000000-0000-4000-8000-000000000001`);
   await expect(page).toHaveURL((url) => url.pathname === listUrl.pathname);
   await page.goto(`${listUrl}/000000000000000001`);
   await expect(page).toHaveURL((url) => url.pathname === listUrl.pathname);

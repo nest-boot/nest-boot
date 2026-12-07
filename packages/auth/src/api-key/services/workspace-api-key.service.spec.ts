@@ -170,11 +170,10 @@ describe("API-key management", () => {
           ).rejects.toThrow("Unrestricted API keys");
           await expect(
             scope === "user"
-              ? service.deleteUserApiKey(target.id)
-              : service.deleteWorkspaceApiKey(target.id),
+              ? service.revokeUserApiKey(target.id)
+              : service.revokeWorkspaceApiKey(target.id),
           ).rejects.toThrow("Unrestricted API keys");
           expect(em.flush).not.toHaveBeenCalled();
-          expect(em.remove).not.toHaveBeenCalled();
         },
       );
     }
@@ -646,7 +645,7 @@ describe("API-key management", () => {
       );
       for (const reason of ["catalog", "owner"] as const) {
         apiKeyTest(
-          `allows revoking a ${scope} key with stale ${reason} grants without weakening its grants`,
+          `allows renaming and revoking an active ${scope} key with stale ${reason} grants without weakening its grants`,
           async () => {
             const options: AuthModuleOptions =
               reason === "catalog"
@@ -696,6 +695,13 @@ describe("API-key management", () => {
               scope === "user"
                 ? service.revokeUserApiKey
                 : service.revokeWorkspaceApiKey;
+            await expect(
+              update(key.id, { name: "Active rename" }),
+            ).resolves.toMatchObject({ name: "Active rename" });
+            await expect(
+              update(key.id, { expiresAt: new Date(Date.now() + 60000) }),
+            ).rejects.toThrow();
+            await expect(update(key.id, { permissions })).rejects.toThrow();
             const revoked = await revoke(key.id);
             expect(revoked).toMatchObject({
               id: key.id,
@@ -710,16 +716,9 @@ describe("API-key management", () => {
               }),
             );
             expect(key.permissions).toEqual(permissions);
-            expect(writeQuery.execute).toHaveBeenCalledOnce();
-            expect(em.flush).not.toHaveBeenCalled();
             await expect(
-              update(key.id, { name: "Audit rename" }),
-            ).resolves.toMatchObject({ name: "Audit rename" });
-            await expect(
-              update(key.id, { expiresAt: new Date(Date.now() + 60000) }),
-            ).rejects.toThrow();
-            await expect(update(key.id, { permissions })).rejects.toThrow();
-            expect(revoked.revokedAt).toBeInstanceOf(Date);
+              update(key.id, { name: "Post-revoke rename" }),
+            ).rejects.toThrow("API key is revoked");
             expect(writeQuery.execute).toHaveBeenCalledTimes(2);
             expect(em.flush).not.toHaveBeenCalled();
           },
@@ -745,15 +744,15 @@ describe("API-key management", () => {
             scope === "user"
               ? service.updateUserApiKey(key.id, input)
               : service.updateWorkspaceApiKey(key.id, input);
-          const remove = () =>
+          const revoke = () =>
             scope === "user"
-              ? service.deleteUserApiKey(key.id)
-              : service.deleteWorkspaceApiKey(key.id);
+              ? service.revokeUserApiKey(key.id)
+              : service.revokeWorkspaceApiKey(key.id);
           em.findOne.mockResolvedValue(null);
           await expect(update({ name: "Missing" })).rejects.toThrow(
             "API key not found",
           );
-          await expect(remove()).rejects.toThrow("API key not found");
+          await expect(revoke()).rejects.toThrow("API key not found");
           em.findOne.mockResolvedValue(key);
           const original = { name: key.name, expiresAt: key.expiresAt };
           await expect(
@@ -782,7 +781,7 @@ describe("API-key management", () => {
           expect(em.flush).not.toHaveBeenCalled();
         },
       );
-      for (const operation of ["permissions", "revoke", "delete"] as const) {
+      for (const operation of ["permissions", "revoke"] as const) {
         apiKeyTest(
           `publishes ${scope} credential ${operation} changes only after commit`,
           async () => {
@@ -816,21 +815,15 @@ describe("API-key management", () => {
               scope === "user"
                 ? service.updateUserApiKey
                 : service.updateWorkspaceApiKey;
-            const remove =
-              scope === "user"
-                ? service.deleteUserApiKey
-                : service.deleteWorkspaceApiKey;
             const invoke = () =>
-              operation === "delete"
-                ? remove(key.id)
-                : operation === "revoke"
-                  ? (scope === "user"
-                      ? service.revokeUserApiKey
-                      : service.revokeWorkspaceApiKey)(key.id)
-                  : update(key.id, { permissions: ["workspace:read"] });
-            const persistence =
-              operation === "delete" ? em.flush : writeQuery.execute;
-            persistence.mockRejectedValueOnce(new Error("Commit failed"));
+              operation === "revoke"
+                ? (scope === "user"
+                    ? service.revokeUserApiKey
+                    : service.revokeWorkspaceApiKey)(key.id)
+                : update(key.id, { permissions: ["workspace:read"] });
+            writeQuery.execute.mockRejectedValueOnce(
+              new Error("Commit failed"),
+            );
             await expect(invoke()).rejects.toThrow("Commit failed");
             expect(RequestContext.get(ApiKey)).toMatchObject(toApiKeyView(key));
             expect(key.revokedAt).toBeNull();
@@ -847,17 +840,10 @@ describe("API-key management", () => {
               );
               expect(em.setSessionContext).not.toHaveBeenCalled();
             };
-            if (operation === "delete") {
-              em.flush.mockImplementationOnce(() => {
-                beforeCommit();
-                return Promise.resolve();
-              });
-            } else {
-              writeQuery.execute.mockImplementationOnce(() => {
-                beforeCommit();
-                return Promise.resolve({ updatedAt: new Date() });
-              });
-            }
+            writeQuery.execute.mockImplementationOnce(() => {
+              beforeCommit();
+              return Promise.resolve({ updatedAt: new Date() });
+            });
             const changed = await invoke();
             if (operation === "revoke") {
               expect(changed.lastUsedAt).toBeInstanceOf(Date);
@@ -892,7 +878,7 @@ describe("API-key management", () => {
           },
         );
       }
-      for (const action of ["update", "delete"] as const) {
+      for (const action of ["update", "revoke"] as const) {
         apiKeyTest(
           `checks ${scope} ${action} ability against the loaded API key`,
           async () => {
@@ -918,11 +904,11 @@ describe("API-key management", () => {
               scope === "user"
                 ? action === "update"
                   ? () => service.updateUserApiKey(key.id, { name: "Denied" })
-                  : () => service.deleteUserApiKey(key.id)
+                  : () => service.revokeUserApiKey(key.id)
                 : action === "update"
                   ? () =>
                       service.updateWorkspaceApiKey(key.id, { name: "Denied" })
-                  : () => service.deleteWorkspaceApiKey(key.id);
+                  : () => service.revokeWorkspaceApiKey(key.id);
             await expect(operation()).rejects.toBeInstanceOf(
               ForbiddenException,
             );
@@ -933,20 +919,19 @@ describe("API-key management", () => {
             expect(assertion).toHaveBeenLastCalledWith("write", key);
             expect(key.name).not.toBe("Denied");
             expect(em.flush).not.toHaveBeenCalled();
-            expect(em.remove).not.toHaveBeenCalled();
           },
         );
       }
     }
     apiKeyTest(
-      "keeps update/delete in the request RLS context and excludes the credential hash",
+      "keeps update/revoke in the request RLS context and excludes the credential hash",
       async () => {
         const { service, em } = createService();
         const context = mockRlsContext(em);
         const key = createTestApiKey();
         em.findOne.mockResolvedValue(key);
         await service.updateWorkspaceApiKey(key.id, { name: "Scoped update" });
-        await service.deleteWorkspaceApiKey(key.id);
+        await service.revokeWorkspaceApiKey(key.id);
         expect(em.findOne).toHaveBeenCalledWith(
           ApiKey,
           { id: key.id, ownerType: "workspace_member" },
@@ -995,15 +980,14 @@ describe("API-key management", () => {
             owner instanceof User
               ? () => service.updateUserApiKey(key.id, { name: "Denied" })
               : () => service.updateWorkspaceApiKey(key.id, { name: "Denied" });
-          const remove =
+          const revoke =
             owner instanceof User
-              ? () => service.deleteUserApiKey(key.id)
-              : () => service.deleteWorkspaceApiKey(key.id);
+              ? () => service.revokeUserApiKey(key.id)
+              : () => service.revokeWorkspaceApiKey(key.id);
           await expect(update()).rejects.toBeInstanceOf(ForbiddenException);
-          await expect(remove()).rejects.toBeInstanceOf(ForbiddenException);
+          await expect(revoke()).rejects.toBeInstanceOf(ForbiddenException);
         }
         expect(em.flush).not.toHaveBeenCalled();
-        expect(em.remove).not.toHaveBeenCalled();
       },
     );
     apiKeyTest(
@@ -1540,7 +1524,6 @@ describe("API-key management", () => {
         });
         em.findOne.mockResolvedValue(targetKey);
         const authenticatingKey = Object.assign(persistedEntity(new ApiKey()), {
-          workspace: null,
           user: ref(User, createTestUser()),
           permissions: ["workspace:update"],
         });
@@ -1650,9 +1633,10 @@ describe("API-key management", () => {
           permissions: target.permissions,
           updatedAt: expect.any(Date),
         });
-        expect(await service.deleteWorkspaceApiKey(target.id)).toEqual(
-          toApiKeyView(target),
-        );
+        expect(await service.revokeWorkspaceApiKey(target.id)).toMatchObject({
+          id: target.id,
+          revokedAt: expect.any(Date),
+        });
         expect(authorization.assertCurrentWorkspaceMember).toHaveBeenCalledWith(
           account,
         );
@@ -1677,7 +1661,7 @@ describe("API-key management", () => {
         await expect(
           service.updateWorkspaceApiKey(target.id, { permissions: [] }),
         ).rejects.toThrow(ForbiddenException);
-        await expect(service.deleteWorkspaceApiKey(target.id)).rejects.toThrow(
+        await expect(service.revokeWorkspaceApiKey(target.id)).rejects.toThrow(
           ForbiddenException,
         );
         const find = vi
@@ -1711,7 +1695,6 @@ describe("API-key management", () => {
             name: "Wrong owner",
           }),
         ).rejects.toThrow(ForbiddenException);
-        expect(em.remove).not.toHaveBeenCalled();
         expect(em.flush).not.toHaveBeenCalled();
       },
     );
@@ -2000,7 +1983,7 @@ describe("API-key management", () => {
           }),
         ).rejects.toBeInstanceOf(ForbiddenException);
         await expect(
-          service.deleteWorkspaceApiKey(apiKey.id),
+          service.revokeWorkspaceApiKey(apiKey.id),
         ).rejects.toBeInstanceOf(ForbiddenException);
         expect(em.findOne).not.toHaveBeenCalled();
         expect(em.flush).not.toHaveBeenCalled();
@@ -2026,7 +2009,7 @@ describe("API-key management", () => {
         ).rejects.toBeInstanceOf(ForbiddenException);
       },
     );
-    apiKeyTest("updates and deletes accessible keys", async () => {
+    apiKeyTest("updates and revokes accessible keys", async () => {
       const { em, service } = createService();
       const apiKey = createTestApiKey();
       em.findOne.mockResolvedValue(apiKey);
@@ -2043,6 +2026,8 @@ describe("API-key management", () => {
         expiresAt,
         permissions,
       });
+      expect(updated.lastModifiedBy?.id).toBe(createTestWorkspaceMember().id);
+      expect(updated.lastModifiedAt).toBeInstanceOf(Date);
       expect(apiKey.name).toBe("Deploy key");
       expect(apiKey.expiresAt).toBeNull();
       const persisted = Object.assign(persistedEntity(new ApiKey()), apiKey, {
@@ -2052,9 +2037,17 @@ describe("API-key management", () => {
         updatedAt: updated.updatedAt,
       });
       em.findOne.mockResolvedValue(persisted);
-      expect(await service.deleteWorkspaceApiKey(apiKey.id)).toEqual(updated);
-      expect(em.remove).toHaveBeenCalledWith(persisted);
-      expect(em.flush).toHaveBeenCalledOnce();
+      const revoked = await service.revokeWorkspaceApiKey(apiKey.id);
+      expect(revoked.revokedAt).toBeInstanceOf(Date);
+      expect(revoked.revokedBy?.id).toBe(createTestWorkspaceMember().id);
+      em.findOne.mockResolvedValue(
+        Object.assign(persistedEntity(new ApiKey()), persisted, {
+          revokedAt: revoked.revokedAt,
+        }),
+      );
+      await expect(
+        service.updateWorkspaceApiKey(apiKey.id, { name: "Denied" }),
+      ).rejects.toThrow("API key is revoked");
     });
   });
 });

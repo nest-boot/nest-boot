@@ -7,7 +7,6 @@ import { refreshAfterMutation } from "@/lib/refresh-after-mutation";
 import { SystemApiKeyPermission } from "@/gql/graphql";
 import { ApiKeyFormPage } from "@/components/api-key-form-page";
 import {
-  DELETE_SYSTEM_API_KEY,
   REVOKE_SYSTEM_API_KEY,
   SYSTEM_API_KEY_DETAILS,
   SYSTEM_API_KEY_PERMISSIONS,
@@ -61,7 +60,6 @@ function Details() {
   const { apiKey, permissionOptions } = Route.useRouteContext();
   const ability = useAbility();
   const router = useRouter();
-  const navigate = Route.useNavigate();
   const user = useAuthUserContext();
   const { backSearch } = useResourceNavigation({
     key: [user.id, ...adminApiKeysResourceKey],
@@ -69,7 +67,6 @@ function Details() {
   });
   const [update] = useMutation(UPDATE_SYSTEM_API_KEY);
   const [revoke] = useMutation(REVOKE_SYSTEM_API_KEY);
-  const [remove] = useMutation(DELETE_SYSTEM_API_KEY);
   return (
     <ApiKeyFormPage
       ownerName={
@@ -115,13 +112,6 @@ function Details() {
       onRevoke={async () => {
         await revoke({ variables: { id: apiKey.id } });
         await refreshAfterMutation(() => router.invalidate());
-      }}
-      onDelete={async () => {
-        await remove({ variables: { id: apiKey.id } });
-        await navigate({
-          to: "/admin/api-keys",
-          search: backSearch,
-        });
       }}
     />
   );

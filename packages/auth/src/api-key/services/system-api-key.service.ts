@@ -1,4 +1,4 @@
-import { EntityManager, LockMode } from "@mikro-orm/core";
+import { EntityManager, LockMode, ref } from "@mikro-orm/core";
 import type { SqlEntityManager } from "@mikro-orm/sql";
 import {
   type ConnectionArgsInterface,
@@ -20,6 +20,7 @@ import { assertPermissionCeiling } from "../../common/utils/assert-permission-ce
 import { authorize } from "../../common/utils/authorize.util.js";
 import { canGrantPermissions } from "../../common/utils/can-grant-permissions.util.js";
 import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
+import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
 import { SystemApiKeyConnection } from "../dtos/system-api-key.connection.js";
 import { SystemApiKey } from "../dtos/system-api-key.object.js";
@@ -80,7 +81,7 @@ export class SystemApiKeyService {
       const account = ownerId
         ? await em.findOne(SystemAccount, ownerId)
         : undefined;
-      if (ownerId && !account && !apiKeyId) {
+      if (ownerId && !account) {
         throw new NotFoundException("System account not found");
       }
       if (account && systemAccountId) {
@@ -94,7 +95,6 @@ export class SystemApiKeyService {
         permission,
         default: catalog.defaults.includes(permission),
         grantable:
-          (!ownerId || !!account) &&
           catalog.allowed.includes(permission) &&
           (!account || account.permissions.includes(permission)) &&
           canGrantPermissions(this.options, "user", [permission]),
@@ -204,10 +204,14 @@ export class SystemApiKeyService {
             account.permissions,
             "API key permissions exceed system account permissions",
           );
+          const actorRef = ref(User, user);
+          const now = new Date();
           const entity = tx.create(ApiKey, {
             ...data,
             owner: account,
-            createdBy: user.id,
+            createdByUser: actorRef,
+            lastModifiedAt: now,
+            lastModifiedByUser: actorRef,
           });
           assertApiKeyOwner(entity, "system_account");
           this.apiKeyService.authorizeCreation(entity, input);
@@ -229,7 +233,7 @@ export class SystemApiKeyService {
     id: string,
     input: UpdateApiKeyOptions,
   ): Promise<SystemApiKey> {
-    this.assertAccess("write");
+    const user = this.assertAccess("write");
     const permissions =
       input.permissions === undefined
         ? undefined
@@ -256,25 +260,25 @@ export class SystemApiKeyService {
             lockMode: LockMode.PESSIMISTIC_WRITE,
             refresh: true,
           });
+          if (!account) {
+            throw new NotFoundException("System account not found");
+          }
           // Lock owners before keys, matching account deletion, then read current grants.
           // A key loaded before the account lock can contain an obsolete delegation ceiling.
           const key = await tx.findOne(
             ApiKey,
-            { id, ownerType: "system_account", owner: located.owner },
+            { id, ownerType: "system_account", owner: account },
             { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
           );
           if (!key) {
             throw new NotFoundException("System account API key not found");
           }
-          // Retained audit keys can be renamed after account deletion.
-          // Changing their grants still requires a live owner.
-          if (!account && permissions !== undefined) {
-            throw new NotFoundException("System account not found");
+          assertApiKeyOwner(key, "system_account");
+          authorize("write", key);
+          if (key.revokedAt) {
+            throw new BadRequestException("API key is revoked");
           }
-          if (
-            account &&
-            (permissions !== undefined || input.expiresAt !== undefined)
-          ) {
+          if (permissions !== undefined || input.expiresAt !== undefined) {
             const grants =
               permissions ??
               normalizeApiKeyPermissions(
@@ -289,12 +293,11 @@ export class SystemApiKeyService {
               "API key permissions exceed system account permissions",
             );
           }
-          assertApiKeyOwner(key, "system_account");
-          authorize("write", key);
           const updated = await this.apiKeyService.update(
             key,
             input,
             permissions,
+            { user },
           );
           return toApiKeyView(updated);
         },
@@ -304,12 +307,12 @@ export class SystemApiKeyService {
   }
 
   /**
-   * Permanently revokes a system key, including one whose owner no longer exists.
+   * Permanently revokes a system key while retaining its revoked metadata.
    * @param id - Identifier of the credential.
-   * @returns Retained audit metadata with its revocation timestamp.
+   * @returns Revoked credential metadata with its revocation timestamp.
    */
   async revokeSystemApiKey(id: string): Promise<SystemApiKey> {
-    this.assertAccess("write");
+    const user = this.assertAccess("write");
     return await runAuthQuery(this.em, async (em) => {
       const key = await em.findOne(
         ApiKey,
@@ -321,29 +324,7 @@ export class SystemApiKeyService {
       }
       assertApiKeyOwner(key, "system_account");
       authorize("write", key);
-      return toApiKeyView(await this.apiKeyService.revoke(key));
-    });
-  }
-
-  /**
-   * Deletes one system key without affecting user or member credentials.
-   * @param id - Identifier of the target record.
-   * @returns Metadata of the deleted credential.
-   */
-  async deleteSystemApiKey(id: string): Promise<SystemApiKey> {
-    this.assertAccess("write");
-    return await runAuthQuery(this.em, async (em) => {
-      const key = await em.findOne(ApiKey, {
-        id,
-        ownerType: "system_account",
-      });
-      if (!key) {
-        throw new NotFoundException("System account API key not found");
-      }
-      assertApiKeyOwner(key, "system_account");
-      authorize("write", key);
-      await this.apiKeyService.delete(key);
-      return toApiKeyView(key);
+      return toApiKeyView(await this.apiKeyService.revoke(key, { user }));
     });
   }
 

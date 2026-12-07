@@ -149,7 +149,6 @@ export function createService(
     transactional: vi.fn(),
     flush: vi.fn(),
     persist: vi.fn(),
-    remove: vi.fn().mockReturnThis(),
   } as unknown as Mocked<EntityManager>;
   em.persist.mockReturnValue(em);
   em.transactional.mockImplementation(async (callback) => await callback(em));
@@ -218,9 +217,6 @@ export function createService(
       revokeUserApiKey: userService.revokeUserApiKey.bind(userService),
       revokeWorkspaceApiKey:
         workspaceService.revokeWorkspaceApiKey.bind(workspaceService),
-      deleteUserApiKey: userService.deleteUserApiKey.bind(userService),
-      deleteWorkspaceApiKey:
-        workspaceService.deleteWorkspaceApiKey.bind(workspaceService),
     },
   };
 }

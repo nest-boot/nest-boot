@@ -14,7 +14,7 @@ export class UserDeletionService {
 
   /**
    * Deletes one user and its foreign-key dependants atomically.
-   * Workspaces and API-key audit records survive user deletion.
+   * Workspaces and independent system or service accounts survive user deletion.
    * When the injected manager has a session, root deletion retains RLS and the
    * built-in foreign keys cascade deletion to auth dependants.
    * @param userId - Identifier of the user that owns the resource.

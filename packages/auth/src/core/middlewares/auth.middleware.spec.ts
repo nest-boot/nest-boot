@@ -241,7 +241,6 @@ describe("AuthMiddleware", () => {
         new UserApiKey(persistedEntity(new ApiKey())),
         {
           user,
-          workspace: null,
           permissions: ["user:read", "Workspace:UPDATE"],
         },
       );

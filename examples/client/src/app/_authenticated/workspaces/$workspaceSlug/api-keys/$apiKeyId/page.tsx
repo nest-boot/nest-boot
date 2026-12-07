@@ -24,22 +24,6 @@ import {
 import { isAccessDenied } from "@/lib/auth-errors";
 import type { ResourceNavigationQueryOptions } from "@/hooks/use-resource-navigation";
 
-const DELETE_WORKSPACE_API_KEY = graphql(`
-  mutation deleteWorkspaceApiKey($id: ID!) {
-    deleteWorkspaceApiKey(id: $id) {
-      id
-      name
-      start
-      prefix
-      revokedAt
-      permissions
-      createdAt
-      lastUsedAt
-      expiresAt
-    }
-  }
-`);
-
 const GET_WORKSPACE_API_KEY = graphql(`
   query getWorkspaceApiKeyDetails($id: ID!) {
     workspaceApiKeyPermissions {
@@ -163,8 +147,6 @@ function ApiKeyDetailsPage() {
   const { apiKey, permissionOptions } = Route.useRouteContext();
   const ability = useAbility();
   const router = useRouter();
-  const navigate = Route.useNavigate();
-  const [deleteApiKey] = useMutation(DELETE_WORKSPACE_API_KEY);
   const [revoke] = useMutation(REVOKE_WORKSPACE_API_KEY);
   const [updateApiKey] = useMutation(UPDATE_WORKSPACE_API_KEY);
   const [loadNeighbors] = useLazyQuery(GET_WORKSPACE_API_KEY_NEIGHBORS, {
@@ -254,14 +236,6 @@ function ApiKeyDetailsPage() {
       onRevoke={async () => {
         await revoke({ variables: { id: apiKey.id } });
         await router.invalidate();
-      }}
-      onDelete={async () => {
-        await deleteApiKey({ variables: { id: apiKey.id } });
-        await navigate({
-          to: "/workspaces/$workspaceSlug/api-keys",
-          params: { workspaceSlug },
-          search: backSearch,
-        });
       }}
       onSave={async (_values, changes) => {
         await updateApiKey({

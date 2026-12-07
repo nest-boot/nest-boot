@@ -360,7 +360,7 @@ inherit the owning user's or member's complete current permissions. Non-empty
 key permissions intersect with the owner's grants. Existing empty-permission
 keys follow the same rule. Configured `allowedPermissions` limits explicit
 selections; it does not cap inherited owner grants. Restricted credentials
-cannot create, read, change, or delete keys that inherit all owner permissions;
+cannot create, read, change, or revoke keys that inherit all owner permissions;
 their connection queries also exclude inherited keys.
 
 ## Service account permissions
@@ -378,7 +378,7 @@ its separate `workspace-api-key:read` and `workspace-api-key:write` permissions.
 
 ## Scoped management writes
 
-Ordinary API-key update/delete, user update/delete and role/permission setters,
+Ordinary API-key update/revoke, user update/delete and role/permission setters,
 workspace update/delete, and member update/remove and role/permission setters
 retain the request EntityManager's native RLS session. They also retain Service
 ability checks, current-user/workspace ownership checks, permission ceilings,
@@ -393,12 +393,12 @@ disabling/removing a creator checks the same member write ability as other membe
 Any current member may leave, including the last creator; the workspace is retained.
 Creator roles can be assigned or replaced through `setWorkspaceMemberRoles`, subject to
 `workspace-member:set-roles` ability and permission-grant checks. Multiple owners are allowed; no
-dedicated ownership-transfer operation is provided. API-key update/delete checks both the entity
+dedicated ownership-transfer operation is provided. API-key update/revoke checks both the entity
 type and the loaded instance so conditional abilities remain enforced.
 
 API-key writes use `updateUserApiKey(id, input)`,
-`updateWorkspaceApiKey(id, input)`, `deleteUserApiKey(id)` and
-`deleteWorkspaceApiKey(id)`. The stored owner determines authorization and
+`updateWorkspaceApiKey(id, input)`, `revokeUserApiKey(id)` and
+`revokeWorkspaceApiKey(id)`. The stored owner determines authorization and
 permission normalization. User and member management methods accept either an
 ID or an entity; `updateWorkspace(id, input)` and `deleteWorkspace(id)`
 also accept their existing entity arguments. Passing an ID does not require an
@@ -408,9 +408,9 @@ Apply the example's `Initial → generated schema migrations` before using
 these write paths. Custom applications must supply equivalent grants and RLS
 policies for their own data-isolation requirements. Default table privileges do not protect individual columns; Services exclude credential hashes and reject API-key ownership changes.
 Workspace deletion permanently removes the selected workspace through the request's
-RLS-scoped manager. Foreign keys cascade to members and invitations. Users and API-key audit records remain. There is no deletion-specific database
+RLS-scoped manager. Foreign keys cascade to members, workspace-member API keys, and invitations. Users remain. There is no deletion-specific database
 context or restore operation. Successful deletion clears the request's workspace
-identity and ability. Keys whose member was deleted retain their metadata and usage timestamps for audit, but cannot authenticate.
+identity and ability.
 
 Request identity tokens use the entity classes `User`, `Session`, `ApiKey`,
 `Workspace` and `WorkspaceMember`. The independent target uses the
@@ -450,7 +450,7 @@ permissions by default. Application `buildAbility` callbacks use native CASL and
 check the unified effective `permissions` before declaring custom rules.
 
 Scoped user deletion authorizes the root DELETE with Service checks and RLS;
-accounts, sessions (including impersonation sessions), memberships and sent invitations are removed atomically by foreign-key cascades. All API-key records remain in `api_key` for audit, including keys belonging to deleted users or members. Authentication reloads the concrete owner and rejects credentials whose owner no longer exists. Workspaces and independent system accounts survive.
+accounts, sessions (including impersonation sessions), personal API keys, memberships (and their workspace-member API keys), and sent invitations are removed atomically by foreign-key cascades. Workspaces, other members' keys, and independent service or system accounts survive.
 Generate and apply these constraints; child deletes can be silently filtered by RLS.
 Authentication bootstrap,
 creation, invitation acceptance, impersonation and credential administration
@@ -809,13 +809,13 @@ and usage tracking.
 
 This is a breaking schema change; no deprecated aliases are retained:
 
-| Removed name         | Replacement             |
-| -------------------- | ----------------------- |
-| `createApiKey`       | `createWorkspaceApiKey` |
-| `updateApiKey`       | `updateWorkspaceApiKey` |
-| `deleteApiKey`       | `deleteWorkspaceApiKey` |
-| `currentAuthSession` | `currentSession`        |
-| `removeWorkspace`    | `deleteWorkspace`       |
+| Removed name                     | Replacement                                                         |
+| -------------------------------- | ------------------------------------------------------------------- |
+| `createApiKey`                   | `createWorkspaceApiKey`                                             |
+| `updateApiKey`                   | `updateWorkspaceApiKey`                                             |
+| `deleteApiKey` / `delete*ApiKey` | `revokeUserApiKey` / `revokeWorkspaceApiKey` / `revokeSystemApiKey` |
+| `currentAuthSession`             | `currentSession`                                                    |
+| `removeWorkspace`                | `deleteWorkspace`                                                   |
 
 GraphQL exposes `UserApiKey`, `WorkspaceApiKey`, and `SystemApiKey`. Each scope has its own connection/filter/order, `Create*ApiKeyResult`, inputs and permission enum. For example, `WorkspaceApiKey.permissions` uses `WorkspaceApiKeyPermission` for both input and output. Services validate grants against that scope’s catalog and delegation ceiling; stored permission identifiers remain unchanged.
 
@@ -903,11 +903,11 @@ account state. A failed creation can be retried with edited fields without leavi
 an account behind. Both owner-creation services use native `REQUIRED` transaction
 propagation to join the credential transaction.
 
-System-key grants are the intersection of the account's current permissions, the key's explicit permissions and the configured key allowlist. An empty system-key grant list grants nothing. Disabling the account invalidates every owned key on subsequent requests; revoking, expiring or deleting one key affects that key. System authentication creates no User, WorkspaceMember or selected-workspace identity.
+System-key grants are the intersection of the account's current permissions, the key's explicit permissions and the configured key allowlist. An empty system-key grant list grants nothing. Disabling the account invalidates every owned key on subsequent requests; revoking or expiring one key affects that key. System authentication creates no User, WorkspaceMember or selected-workspace identity.
 
 The built-in system catalog is `user:read`, `user:update`, `user:delete`, `workspace:read-any`, `workspace:update-any`, and `workspace:delete-any`. Existing user operations enforce their User ability grants. Workspace platform operations are separate: `workspaces`, `platformWorkspace(id)`, `updatePlatformWorkspace(id, input)`, and `deletePlatformWorkspace(id)`. Ordinary membership-scoped APIs retain their existing checks. Workspace grants are ineffective when workspace features are disabled. No system grant automatically authorizes arbitrary business tables.
 
-Polymorphic relations have no native owner FK or custom owner triggers. Deleting User, WorkspaceMember, SystemAccount or a workspace retains API-key records and their stored owner identifiers for audit. Authentication reloads the concrete owner with a fresh database query and rejects missing, disabled or banned identities. Failed authentication does not delete the record or update its usage timestamps. There is no lazy or scheduled cleanup. System-key audit queries retain metadata and return a null related account when it has been deleted. With system credentials enabled, `SystemAccountService.deleteSystemAccount` revokes the account's keys and deletes the account in one transaction. Retained keys can be renamed, revoked or explicitly deleted; changing their grants requires an existing account. Direct ORM/SQL owner deletion still leaves keys unusable through the missing-owner authentication check.
+Enabled API-key owner targets add hidden PostgreSQL `GENERATED ALWAYS AS (...) STORED` columns with native `ON DELETE CASCADE` foreign keys (and no custom triggers). Deleting a `User`, `WorkspaceMember`, `SystemAccount`, or `Workspace` cascades deletion to its owned `api_key` rows. Audit actor references use feature-gated Exclusive Arc nullable foreign-key columns (`created_by_user_id` / `last_modified_by_user_id` / `revoked_by_user_id` and `created_by_workspace_member_id` / `last_modified_by_workspace_member_id` / `revoked_by_workspace_member_id`) with `ON DELETE SET NULL` and database `CHECK` constraints (`api_key_actor_scope_check`, `api_key_last_modified_by_check`, `api_key_revoked_by_check`), so deleting an actor never cascade-deletes keys owned by another member, workspace service account, or system account. GraphQL exposes permission-checked `createdBy`, `lastModifiedBy`, and `revokedBy` (`User` on `UserApiKey` and `SystemApiKey`, `WorkspaceMember` on `WorkspaceApiKey`, without a raw `createdById` scalar) alongside `lastModifiedAt` (updated only on creation, metadata updates, and first revocation—never on `lastUsedAt` usage tracking), plus connection filter aliases `created_by_id`, `last_modified_by_id`, `revoked_by_id` and filterable/sortable `last_modified_at`. Authentication reloads the concrete owner with a fresh database query and rejects missing, disabled, or banned identities without updating usage timestamps.
 
 System credentials and accounts are unavailable to request-role SQL; their management services require an administrator session. The framework records successful key usage through an isolated writer restricted to the captured key ID.
 
@@ -917,11 +917,11 @@ GraphQL permission field resolvers omit stored values absent from the current en
 
 API-key editors submit only changed permission fields. Metadata-only user/workspace key updates preserve retired grants, while expiration changes still validate permission ceilings. Role grantability and role assignment use the same enabled-feature permission set as the issuer, so disabled credential features do not prevent delegating otherwise authorized admin or workspace-owner roles.
 
-API keys use `revokedAt: Date | null` instead of an `enabled` column or field. `revokeUserApiKey`, `revokeWorkspaceApiKey` and `revokeSystemApiKey` record the first server-generated revocation timestamp and retain the row for audit. Revocation is permanent and idempotent, including under concurrent calls; update inputs expose neither `enabled` nor `revokedAt`, so clients cannot clear the timestamp to restore a key. Revoking the authenticating credential clears request authorization only after the database write succeeds. Authentication refreshes stored key state before accepting it. The client shows Revoked and offers no enable/disable toggle. Explicit deletion remains a separate operation.
+API keys use `revokedAt: Date | null` instead of an `enabled` column or single-key deletion mutations (`deleteUserApiKey`, `deleteWorkspaceApiKey`, and `deleteSystemApiKey` are removed). `revokeUserApiKey`, `revokeWorkspaceApiKey` and `revokeSystemApiKey` record the first server-generated revocation timestamp and actor (`revokedBy` and `lastModifiedAt` / `lastModifiedBy`) and retain the row for audit until its owning identity is deleted. Revocation is permanent, idempotent under concurrent calls, and places the key in a strictly read-only terminal state: any subsequent `update*ApiKey` call is rejected with `API key is revoked`, and update inputs expose neither `enabled` nor `revokedAt`. Revoking the authenticating credential clears request authorization only after the database write succeeds. Authentication refreshes stored key state before accepting it. The client renders revoked keys as read-only and offers neither an enable/disable toggle nor a single-key delete action.
 
 Persistence services and the injected `ApiKeyService` work with native `ApiKey` records, including native records queried without their hash. Owner validation narrows only the polymorphic relation. Public service results are projected into `UserApiKey`, `WorkspaceApiKey` or `SystemApiKey` DTOs, while committed request identities store detached `ApiKey` entities without their `key` hash directly in `RequestContext`. Use these concrete DTO types or `ApiKey` directly instead of the removed identity alias `ApiKeyMetadata<T>`.
 
-Services publish request identity changes directly after successful persistence. Updating, revoking or deleting the authenticating API key requires execution outside externally owned transactions, matching the restrictions for current User/WorkspaceMember authorization changes and workspace exit. Administrative revocation of the current session and platform changes to the selected workspace follow the same rule, including transactions without RLS. Other credentials and workspaces can still be changed inside transactions. There is no transaction subscriber, deferred identity queue or Nest event bus.
+Services publish request identity changes directly after successful persistence. Updating or revoking the authenticating API key requires execution outside externally owned transactions, matching the restrictions for current User/WorkspaceMember authorization changes and workspace exit. Administrative revocation of the current session and platform changes to the selected workspace follow the same rule, including transactions without RLS. Other credentials and workspaces can still be changed inside transactions. There is no transaction subscriber, deferred identity queue or Nest event bus.
 
 All three key creation paths authorize the resulting record, mandatory name/grant fields, and any supplied expiration or prefix before persisting. Omitted optional fields use server defaults without requiring write access to override them.
 

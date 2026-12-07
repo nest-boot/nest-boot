@@ -779,6 +779,18 @@ describe("Auth services and native RLS boundaries", () => {
       roles: ["owner"],
       name: "WorkspaceMember profile",
     });
+    const otherMember = admin.create(WorkspaceMember, {
+      workspace,
+      user: other,
+      roles: ["member"],
+      name: "Other member profile",
+    });
+    const serviceAccountMember = admin.create(WorkspaceMember, {
+      workspace,
+      user: null,
+      roles: ["member"],
+      name: "Service account profile",
+    });
     const invitation = admin.create(WorkspaceInvitation, {
       workspace,
       inviter: target,
@@ -810,11 +822,25 @@ describe("Auth services and native RLS boundaries", () => {
     });
     const memberKey = admin.create(ApiKey, {
       owner: member,
+      createdByWorkspaceMember: member,
       name: "Workspace key",
+      key: randomUUID(),
+    });
+    const otherMemberKey = admin.create(ApiKey, {
+      owner: otherMember,
+      createdByWorkspaceMember: otherMember,
+      name: "Other member key",
+      key: randomUUID(),
+    });
+    const serviceAccountKey = admin.create(ApiKey, {
+      owner: serviceAccountMember,
+      createdByWorkspaceMember: member,
+      name: "Service account key",
       key: randomUUID(),
     });
     const key = admin.create(ApiKey, {
       owner: target,
+      createdByUser: target,
       name: "Personal",
       key: randomUUID(),
     });
@@ -827,12 +853,16 @@ describe("Auth services and native RLS boundaries", () => {
       .persist([
         workspace,
         member,
+        otherMember,
+        serviceAccountMember,
         invitation,
         account,
         session,
         impersonation,
         unrelatedSession,
         memberKey,
+        otherMemberKey,
+        serviceAccountKey,
         key,
         otherKey,
       ])
@@ -889,11 +919,14 @@ describe("Auth services and native RLS boundaries", () => {
       await expect(
         scoped(administrator.id).transactional(async (em) => {
           expect(await em.nativeDelete(User, target.id)).toBe(1);
+          expect(await em.count(ApiKey, key.id)).toBe(0);
+          expect(await em.count(ApiKey, memberKey.id)).toBe(0);
           throw new Error("Rollback cascade");
         }),
       ).rejects.toThrow("Rollback cascade");
       expect(await admin.count(User, target.id)).toBe(1);
       expect(await admin.count(ApiKey, key.id)).toBe(1);
+      expect(await admin.count(ApiKey, memberKey.id)).toBe(1);
       expect(await admin.count(Session, impersonation.id)).toBe(1);
       expect(await scoped(administrator.id).nativeDelete(User, target.id)).toBe(
         1,
@@ -905,6 +938,8 @@ describe("Auth services and native RLS boundaries", () => {
         [Session, impersonation.id],
         [WorkspaceMember, member.id],
         [WorkspaceInvitation, invitation.id],
+        [ApiKey, key.id],
+        [ApiKey, memberKey.id],
       ] as const) {
         expect(
           await admin.count<{
@@ -913,8 +948,15 @@ describe("Auth services and native RLS boundaries", () => {
         ).toBe(0);
       }
       expect(await admin.count(ApiKey, otherKey.id)).toBe(1);
-      expect(await admin.count(ApiKey, key.id)).toBe(1);
-      expect(await admin.count(ApiKey, memberKey.id)).toBe(1);
+      expect(await admin.count(ApiKey, otherMemberKey.id)).toBe(1);
+      expect(await admin.count(ApiKey, serviceAccountKey.id)).toBe(1);
+      expect(
+        (
+          await admin.findOneOrFail(ApiKey, serviceAccountKey.id, {
+            refresh: true,
+          })
+        ).createdBy,
+      ).toBeNull();
       expect(await admin.count(Session, unrelatedSession.id)).toBe(1);
       const retainedWorkspace = await admin.findOneOrFail(
         Workspace,
@@ -922,9 +964,11 @@ describe("Auth services and native RLS boundaries", () => {
         { refresh: true },
       );
       expect(retainedWorkspace.name).toBe("Deletion fixture");
-      expect(await admin.count(WorkspaceMember, { workspace })).toBe(0);
+      expect(await admin.count(WorkspaceMember, { workspace })).toBe(2);
     } finally {
-      await admin.nativeDelete(WorkspaceMember, member.id);
+      await admin.nativeDelete(WorkspaceMember, {
+        id: [member.id, otherMember.id, serviceAccountMember.id],
+      });
       await admin.nativeDelete(User, {
         id: [administrator.id, target.id, other.id],
       });
@@ -1563,7 +1607,7 @@ describe("Auth services and native RLS boundaries", () => {
           }),
         ).rejects.toThrow("Unrestricted API keys");
         await expect(
-          service.deleteWorkspaceApiKey(inherited.id),
+          service.revokeWorkspaceApiKey(inherited.id),
         ).rejects.toThrow("Unrestricted API keys");
         stageIdentity({ apiKey: inherited });
         createTestAuthContext(
@@ -1780,7 +1824,7 @@ describe("Auth services and native RLS boundaries", () => {
     });
 
     it.each(["user", "workspace_member"])(
-      "combines %s-key RLS with required ownership columns and no owner foreign key",
+      "combines %s-key RLS with required ownership columns and cascading owner foreign keys",
       async (ownerType) => {
         const table = "api_key";
         const em = orm.em.fork();
@@ -1806,18 +1850,19 @@ describe("Auth services and native RLS boundaries", () => {
             ["No owner", randomUUID()],
           ),
         ).rejects.toThrow(/not-null constraint/i);
-        const retainedId =
+        const missingOwnerKeyId =
           ownerType === "user"
             ? "00000000-0000-4000-8000-000000900199"
             : "00000000-0000-4000-8000-000000900200";
-        await insertKey(
-          em,
-          retainedId,
-          ownerType,
-          "00000000-0000-4000-8000-000999999999",
-        );
-        expect(await em.count(ApiKey, retainedId)).toBe(1);
-        await em.nativeDelete(ApiKey, retainedId);
+        await expect(
+          insertKey(
+            em,
+            missingOwnerKeyId,
+            ownerType,
+            "00000000-0000-4000-8000-000999999999",
+          ),
+        ).rejects.toThrow(/foreign key/i);
+        expect(await em.count(ApiKey, missingOwnerKeyId)).toBe(0);
         const otherType = ownerType === "user" ? "workspace_member" : "user";
         expect(
           await em.execute(
@@ -1825,31 +1870,61 @@ describe("Auth services and native RLS boundaries", () => {
             [table, otherType + "_id"],
           ),
         ).toEqual([]);
+        expect(
+          await em.execute(
+            "select column_name, is_generated from information_schema.columns where table_name = ? and column_name = ?",
+            [table, `owner_${ownerType}_id`],
+          ),
+        ).toEqual([
+          { column_name: `owner_${ownerType}_id`, is_generated: "ALWAYS" },
+        ]);
       },
     );
 
-    it("retains member-key audit records after workspace deletion", async () => {
+    it("cascades member-key deletion when a member or workspace is deleted under RLS", async () => {
       const em = orm.em.fork();
       const workspace = em.create(Workspace, {
         name: "Cascade workspace",
         slug: "cascade-workspace",
       });
-      const key = em.create(ApiKey, {
-        owner: ref(
-          WorkspaceMember,
-          em.create(WorkspaceMember, {
-            workspace,
-            name: "Cascade member",
-            user: null,
-          }),
-        ),
-        name: "Cascade key",
+      const removedMember = em.create(WorkspaceMember, {
+        workspace,
+        name: "Removed member",
+        user: null,
+      });
+      const survivingMember = em.create(WorkspaceMember, {
+        workspace,
+        name: "Surviving member",
+        user: null,
+      });
+      const removedKey = em.create(ApiKey, {
+        owner: ref(WorkspaceMember, removedMember),
+        name: "Removed member key",
         key: randomUUID(),
       });
-      await em.persist(key).flush();
-      expect(await em.count(ApiKey, key.id)).toBe(1);
-      await em.nativeDelete(Workspace, workspace.id, { filters: false });
-      expect(await em.count(ApiKey, key.id)).toBe(1);
+      const survivingKey = em.create(ApiKey, {
+        owner: ref(WorkspaceMember, survivingMember),
+        name: "Surviving member key",
+        key: randomUUID(),
+      });
+      await em.persist([removedKey, survivingKey]).flush();
+      const rlsWorkspace = orm.em.fork({
+        session: {
+          role: "authenticated",
+          variables: {
+            "app.auth.user.id": userId,
+            "app.auth.workspace.id": workspace.id,
+            "app.auth.workspace_member.id": "",
+          },
+        },
+      });
+      expect(
+        await rlsWorkspace.nativeDelete(WorkspaceMember, removedMember.id),
+      ).toBe(1);
+      expect(await em.count(ApiKey, removedKey.id)).toBe(0);
+      expect(await em.count(ApiKey, survivingKey.id)).toBe(1);
+      expect(await rlsWorkspace.nativeDelete(Workspace, workspace.id)).toBe(1);
+      expect(await em.count(ApiKey, survivingKey.id)).toBe(0);
     });
 
     it.each([

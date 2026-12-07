@@ -62,8 +62,8 @@ export class ApiKeyAuthenticationService {
       if (apiKey.expiresAt && apiKey.expiresAt <= new Date()) {
         throw new UnauthorizedException("API key has expired");
       }
-      // Owner rows may have been deleted. Re-read them rather than trusting an
-      // uninitialized reference or an identity-map entry retained by this manager.
+      // Re-read the concrete owner to validate live status flags rather than trusting
+      // an uninitialized reference or a stale identity-map entry in this manager.
       const ownerId = apiKey.owner?.id;
       if (!ownerId) {
         throw new UnauthorizedException("Invalid API key");
@@ -151,7 +151,7 @@ export class ApiKeyAuthenticationService {
   }
 
   /**
-   * Records successful use for the credential's concrete owner type. Deleted keys remain deleted.
+   * Records successful use for the credential's concrete owner type without recreating removed rows.
    * @param apiKey - API key whose metadata is being accessed.
    * @returns Key metadata after recording its last-used timestamp.
    */

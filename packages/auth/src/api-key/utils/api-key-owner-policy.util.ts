@@ -1,4 +1,7 @@
-import type { PolicyDef } from "@mikro-orm/core";
+import type { PolicyCallback, PolicyDef } from "@mikro-orm/core";
+
+import { quoteSqlIdentifier } from "./quote-sql-identifier.util.js";
+import { resolveApiKeyOwnerColumns } from "./resolve-api-key-owner-columns.util.js";
 
 /**
  * Restricts request-role access to user and selected-workspace credentials.
@@ -7,10 +10,17 @@ import type { PolicyDef } from "@mikro-orm/core";
  * @returns Identical owner predicates for reads and writes.
  */
 export function apiKeyOwnerPolicy(workspace: boolean): PolicyDef {
-  const user = `("owner_type" = 'user' AND "owner_id" = nullif(current_setting('app.auth.user.id', true), '')::uuid)`;
-  const predicate = workspace
-    ? `(${user} OR ("owner_type" = 'workspace_member' AND nullif(current_setting('app.auth.workspace_member.id', true), '') IS NOT NULL AND EXISTS (SELECT 1 FROM "workspace_member" WHERE "workspace_member"."id" = "owner_id" AND "workspace_member"."workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid)))`
-    : user;
+  const predicate: PolicyCallback<Record<string, string>> = (columns) => {
+    const { ownerType: rawOwnerType, ownerId: rawOwnerId } =
+      resolveApiKeyOwnerColumns(columns);
+    const ownerType = quoteSqlIdentifier(rawOwnerType);
+    const ownerId = quoteSqlIdentifier(rawOwnerId);
+    const user = `(${ownerType} = 'user' AND ${ownerId} = nullif(current_setting('app.auth.user.id', true), '')::uuid)`;
+    return workspace
+      ? `(${user} OR (${ownerType} = 'workspace_member' AND nullif(current_setting('app.auth.workspace_member.id', true), '') IS NOT NULL AND EXISTS (SELECT 1 FROM "workspace_member" WHERE "workspace_member"."id" = ${ownerId} AND "workspace_member"."workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid)))`
+      : user;
+  };
+
   return {
     command: "all",
     roles: ["authenticated"],

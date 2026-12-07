@@ -98,12 +98,12 @@ export type Scalars = {
   SystemAccountFilter: { input: any; output: any };
   /**
    * A filter for SystemApiKey that accepts MongoDB query syntax.
-   * Supported fields: name, prefix, revoked_at, last_used_at, created_at
+   * Supported fields: name, prefix, created_by_id, last_modified_by_id, revoked_by_id, revoked_at, last_modified_at, last_used_at, created_at
    */
   SystemApiKeyFilter: { input: any; output: any };
   /**
    * A filter for UserApiKey that accepts MongoDB query syntax.
-   * Supported fields: name, prefix, revoked_at, last_used_at, created_at
+   * Supported fields: name, prefix, created_by_id, last_modified_by_id, revoked_by_id, revoked_at, last_modified_at, last_used_at, created_at
    */
   UserApiKeyFilter: { input: any; output: any };
   /**
@@ -115,7 +115,7 @@ export type Scalars = {
   WorkflowStateFilter: { input: any; output: any };
   /**
    * A filter for WorkspaceApiKey that accepts MongoDB query syntax.
-   * Supported fields: name, prefix, revoked_at, last_used_at, created_at
+   * Supported fields: name, prefix, created_by_id, last_modified_by_id, revoked_by_id, revoked_at, last_modified_at, last_used_at, created_at
    */
   WorkspaceApiKeyFilter: { input: any; output: any };
   /**
@@ -1071,11 +1071,8 @@ export type Mutation = {
   deletePlatformWorkspace: Workspace;
   deleteProject: Scalars["ID"]["output"];
   deleteSystemAccount: SystemAccount;
-  deleteSystemApiKey: SystemApiKey;
   deleteUser: DeleteUserPayload;
-  deleteUserApiKey: UserApiKey;
   deleteWorkspace: DeleteWorkspacePayload;
-  deleteWorkspaceApiKey: WorkspaceApiKey;
   impersonateUser: User;
   leaveWorkspace: LeaveWorkspacePayload;
   linkCurrentUserAccount: AuthLinkSocialAccountResultType;
@@ -1267,23 +1264,11 @@ export type MutationDeleteSystemAccountArgs = {
   id: Scalars["ID"]["input"];
 };
 
-export type MutationDeleteSystemApiKeyArgs = {
-  id: Scalars["ID"]["input"];
-};
-
 export type MutationDeleteUserArgs = {
   id: Scalars["ID"]["input"];
 };
 
-export type MutationDeleteUserApiKeyArgs = {
-  id: Scalars["ID"]["input"];
-};
-
 export type MutationDeleteWorkspaceArgs = {
-  id: Scalars["ID"]["input"];
-};
-
-export type MutationDeleteWorkspaceApiKeyArgs = {
   id: Scalars["ID"]["input"];
 };
 
@@ -2051,14 +2036,17 @@ export type SystemAccountPermissionOption = {
 export type SystemApiKey = {
   __typename?: "SystemApiKey";
   createdAt: Scalars["DateTime"]["output"];
-  createdById?: Maybe<Scalars["ID"]["output"]>;
+  createdBy?: Maybe<User>;
   expiresAt?: Maybe<Scalars["DateTime"]["output"]>;
   id: Scalars["ID"]["output"];
+  lastModifiedAt?: Maybe<Scalars["DateTime"]["output"]>;
+  lastModifiedBy?: Maybe<User>;
   lastUsedAt?: Maybe<Scalars["DateTime"]["output"]>;
   name: Scalars["String"]["output"];
   permissions: Array<SystemApiKeyPermission>;
   prefix?: Maybe<Scalars["String"]["output"]>;
   revokedAt?: Maybe<Scalars["DateTime"]["output"]>;
+  revokedBy?: Maybe<User>;
   start?: Maybe<Scalars["String"]["output"]>;
   systemAccount?: Maybe<SystemAccount>;
   updatedAt: Scalars["DateTime"]["output"];
@@ -2092,6 +2080,7 @@ export type SystemApiKeyOrder = {
 export const SystemApiKeyOrderField = {
   CREATED_AT: "CREATED_AT",
   ID: "ID",
+  LAST_MODIFIED_AT: "LAST_MODIFIED_AT",
   LAST_USED_AT: "LAST_USED_AT",
   REVOKED_AT: "REVOKED_AT",
 } as const;
@@ -2334,14 +2323,17 @@ export type UserWorkspacesArgs = {
 export type UserApiKey = {
   __typename?: "UserApiKey";
   createdAt: Scalars["DateTime"]["output"];
-  createdById?: Maybe<Scalars["ID"]["output"]>;
+  createdBy?: Maybe<User>;
   expiresAt?: Maybe<Scalars["DateTime"]["output"]>;
   id: Scalars["ID"]["output"];
+  lastModifiedAt?: Maybe<Scalars["DateTime"]["output"]>;
+  lastModifiedBy?: Maybe<User>;
   lastUsedAt?: Maybe<Scalars["DateTime"]["output"]>;
   name: Scalars["String"]["output"];
   permissions: Array<UserApiKeyPermission>;
   prefix?: Maybe<Scalars["String"]["output"]>;
   revokedAt?: Maybe<Scalars["DateTime"]["output"]>;
+  revokedBy?: Maybe<User>;
   start?: Maybe<Scalars["String"]["output"]>;
   updatedAt: Scalars["DateTime"]["output"];
   user?: Maybe<User>;
@@ -2375,6 +2367,7 @@ export type UserApiKeyOrder = {
 export const UserApiKeyOrderField = {
   CREATED_AT: "CREATED_AT",
   ID: "ID",
+  LAST_MODIFIED_AT: "LAST_MODIFIED_AT",
   LAST_USED_AT: "LAST_USED_AT",
   REVOKED_AT: "REVOKED_AT",
 } as const;
@@ -2651,15 +2644,18 @@ export type WorkspaceStatesArgs = {
 export type WorkspaceApiKey = {
   __typename?: "WorkspaceApiKey";
   createdAt: Scalars["DateTime"]["output"];
-  createdById?: Maybe<Scalars["ID"]["output"]>;
+  createdBy?: Maybe<WorkspaceMember>;
   expiresAt?: Maybe<Scalars["DateTime"]["output"]>;
   id: Scalars["ID"]["output"];
+  lastModifiedAt?: Maybe<Scalars["DateTime"]["output"]>;
+  lastModifiedBy?: Maybe<WorkspaceMember>;
   lastUsedAt?: Maybe<Scalars["DateTime"]["output"]>;
   member?: Maybe<WorkspaceMember>;
   name: Scalars["String"]["output"];
   permissions: Array<WorkspaceApiKeyPermission>;
   prefix?: Maybe<Scalars["String"]["output"]>;
   revokedAt?: Maybe<Scalars["DateTime"]["output"]>;
+  revokedBy?: Maybe<WorkspaceMember>;
   start?: Maybe<Scalars["String"]["output"]>;
   updatedAt: Scalars["DateTime"]["output"];
 };
@@ -2692,6 +2688,7 @@ export type WorkspaceApiKeyOrder = {
 export const WorkspaceApiKeyOrderField = {
   CREATED_AT: "CREATED_AT",
   ID: "ID",
+  LAST_MODIFIED_AT: "LAST_MODIFIED_AT",
   LAST_USED_AT: "LAST_USED_AT",
   REVOKED_AT: "REVOKED_AT",
 } as const;
@@ -3323,26 +3320,6 @@ export type StopImpersonatingFromAuthenticatedRouteMutation = {
   stopImpersonating?: { __typename?: "User"; id: string } | null;
 };
 
-export type DeleteUserApiKeyMutationVariables = Exact<{
-  id: Scalars["ID"]["input"];
-}>;
-
-export type DeleteUserApiKeyMutation = {
-  __typename?: "Mutation";
-  deleteUserApiKey: {
-    __typename?: "UserApiKey";
-    id: string;
-    name: string;
-    start?: string | null;
-    prefix?: string | null;
-    revokedAt?: any | null;
-    permissions: Array<UserApiKeyPermission>;
-    createdAt: any;
-    lastUsedAt?: any | null;
-    expiresAt?: any | null;
-  };
-};
-
 export type GetUserApiKeyDetailsQueryVariables = Exact<{
   id: Scalars["ID"]["input"];
 }>;
@@ -3868,26 +3845,6 @@ export type AgentConversationHistoryQuery = {
       };
     };
   } | null;
-};
-
-export type DeleteWorkspaceApiKeyMutationVariables = Exact<{
-  id: Scalars["ID"]["input"];
-}>;
-
-export type DeleteWorkspaceApiKeyMutation = {
-  __typename?: "Mutation";
-  deleteWorkspaceApiKey: {
-    __typename?: "WorkspaceApiKey";
-    id: string;
-    name: string;
-    start?: string | null;
-    prefix?: string | null;
-    revokedAt?: any | null;
-    permissions: Array<WorkspaceApiKeyPermission>;
-    createdAt: any;
-    lastUsedAt?: any | null;
-    expiresAt?: any | null;
-  };
 };
 
 export type GetWorkspaceApiKeyDetailsQueryVariables = Exact<{
@@ -5453,15 +5410,6 @@ export type UpdateSystemApiKeyMutationVariables = Exact<{
 export type UpdateSystemApiKeyMutation = {
   __typename?: "Mutation";
   updateSystemApiKey: { __typename?: "SystemApiKey"; id: string };
-};
-
-export type DeleteSystemApiKeyMutationVariables = Exact<{
-  id: Scalars["ID"]["input"];
-}>;
-
-export type DeleteSystemApiKeyMutation = {
-  __typename?: "Mutation";
-  deleteSystemApiKey: { __typename?: "SystemApiKey"; id: string };
 };
 
 export type SystemKeyPermissionChoicesQueryVariables = Exact<{
@@ -7645,62 +7593,6 @@ export const StopImpersonatingFromAuthenticatedRouteDocument = {
 } as unknown as DocumentNode<
   StopImpersonatingFromAuthenticatedRouteMutation,
   StopImpersonatingFromAuthenticatedRouteMutationVariables
->;
-export const DeleteUserApiKeyDocument = {
-  kind: "Document",
-  definitions: [
-    {
-      kind: "OperationDefinition",
-      operation: "mutation",
-      name: { kind: "Name", value: "deleteUserApiKey" },
-      variableDefinitions: [
-        {
-          kind: "VariableDefinition",
-          variable: { kind: "Variable", name: { kind: "Name", value: "id" } },
-          type: {
-            kind: "NonNullType",
-            type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
-          },
-        },
-      ],
-      selectionSet: {
-        kind: "SelectionSet",
-        selections: [
-          {
-            kind: "Field",
-            name: { kind: "Name", value: "deleteUserApiKey" },
-            arguments: [
-              {
-                kind: "Argument",
-                name: { kind: "Name", value: "id" },
-                value: {
-                  kind: "Variable",
-                  name: { kind: "Name", value: "id" },
-                },
-              },
-            ],
-            selectionSet: {
-              kind: "SelectionSet",
-              selections: [
-                { kind: "Field", name: { kind: "Name", value: "id" } },
-                { kind: "Field", name: { kind: "Name", value: "name" } },
-                { kind: "Field", name: { kind: "Name", value: "start" } },
-                { kind: "Field", name: { kind: "Name", value: "prefix" } },
-                { kind: "Field", name: { kind: "Name", value: "revokedAt" } },
-                { kind: "Field", name: { kind: "Name", value: "permissions" } },
-                { kind: "Field", name: { kind: "Name", value: "createdAt" } },
-                { kind: "Field", name: { kind: "Name", value: "lastUsedAt" } },
-                { kind: "Field", name: { kind: "Name", value: "expiresAt" } },
-              ],
-            },
-          },
-        ],
-      },
-    },
-  ],
-} as unknown as DocumentNode<
-  DeleteUserApiKeyMutation,
-  DeleteUserApiKeyMutationVariables
 >;
 export const GetUserApiKeyDetailsDocument = {
   kind: "Document",
@@ -10191,62 +10083,6 @@ export const AgentConversationHistoryDocument = {
 } as unknown as DocumentNode<
   AgentConversationHistoryQuery,
   AgentConversationHistoryQueryVariables
->;
-export const DeleteWorkspaceApiKeyDocument = {
-  kind: "Document",
-  definitions: [
-    {
-      kind: "OperationDefinition",
-      operation: "mutation",
-      name: { kind: "Name", value: "deleteWorkspaceApiKey" },
-      variableDefinitions: [
-        {
-          kind: "VariableDefinition",
-          variable: { kind: "Variable", name: { kind: "Name", value: "id" } },
-          type: {
-            kind: "NonNullType",
-            type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
-          },
-        },
-      ],
-      selectionSet: {
-        kind: "SelectionSet",
-        selections: [
-          {
-            kind: "Field",
-            name: { kind: "Name", value: "deleteWorkspaceApiKey" },
-            arguments: [
-              {
-                kind: "Argument",
-                name: { kind: "Name", value: "id" },
-                value: {
-                  kind: "Variable",
-                  name: { kind: "Name", value: "id" },
-                },
-              },
-            ],
-            selectionSet: {
-              kind: "SelectionSet",
-              selections: [
-                { kind: "Field", name: { kind: "Name", value: "id" } },
-                { kind: "Field", name: { kind: "Name", value: "name" } },
-                { kind: "Field", name: { kind: "Name", value: "start" } },
-                { kind: "Field", name: { kind: "Name", value: "prefix" } },
-                { kind: "Field", name: { kind: "Name", value: "revokedAt" } },
-                { kind: "Field", name: { kind: "Name", value: "permissions" } },
-                { kind: "Field", name: { kind: "Name", value: "createdAt" } },
-                { kind: "Field", name: { kind: "Name", value: "lastUsedAt" } },
-                { kind: "Field", name: { kind: "Name", value: "expiresAt" } },
-              ],
-            },
-          },
-        ],
-      },
-    },
-  ],
-} as unknown as DocumentNode<
-  DeleteWorkspaceApiKeyMutation,
-  DeleteWorkspaceApiKeyMutationVariables
 >;
 export const GetWorkspaceApiKeyDetailsDocument = {
   kind: "Document",
@@ -17680,54 +17516,6 @@ export const UpdateSystemApiKeyDocument = {
 } as unknown as DocumentNode<
   UpdateSystemApiKeyMutation,
   UpdateSystemApiKeyMutationVariables
->;
-export const DeleteSystemApiKeyDocument = {
-  kind: "Document",
-  definitions: [
-    {
-      kind: "OperationDefinition",
-      operation: "mutation",
-      name: { kind: "Name", value: "deleteSystemApiKey" },
-      variableDefinitions: [
-        {
-          kind: "VariableDefinition",
-          variable: { kind: "Variable", name: { kind: "Name", value: "id" } },
-          type: {
-            kind: "NonNullType",
-            type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
-          },
-        },
-      ],
-      selectionSet: {
-        kind: "SelectionSet",
-        selections: [
-          {
-            kind: "Field",
-            name: { kind: "Name", value: "deleteSystemApiKey" },
-            arguments: [
-              {
-                kind: "Argument",
-                name: { kind: "Name", value: "id" },
-                value: {
-                  kind: "Variable",
-                  name: { kind: "Name", value: "id" },
-                },
-              },
-            ],
-            selectionSet: {
-              kind: "SelectionSet",
-              selections: [
-                { kind: "Field", name: { kind: "Name", value: "id" } },
-              ],
-            },
-          },
-        ],
-      },
-    },
-  ],
-} as unknown as DocumentNode<
-  DeleteSystemApiKeyMutation,
-  DeleteSystemApiKeyMutationVariables
 >;
 export const SystemKeyPermissionChoicesDocument = {
   kind: "Document",

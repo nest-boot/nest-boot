@@ -37,9 +37,6 @@ describe("Credential-free query result types", () => {
       Awaited<ReturnType<Service["updateUserApiKey"]>>
     >().toEqualTypeOf<Result>();
     expectTypeOf<
-      Awaited<ReturnType<Service["deleteUserApiKey"]>>
-    >().toEqualTypeOf<Result>();
-    expectTypeOf<
       Awaited<ReturnType<Service["revokeUserApiKey"]>>
     >().toEqualTypeOf<Result>();
     expectTypeOf<
@@ -59,9 +56,6 @@ describe("Credential-free query result types", () => {
     >().toEqualTypeOf<Result | null>();
     expectTypeOf<
       Awaited<ReturnType<Service["updateWorkspaceApiKey"]>>
-    >().toEqualTypeOf<Result>();
-    expectTypeOf<
-      Awaited<ReturnType<Service["deleteWorkspaceApiKey"]>>
     >().toEqualTypeOf<Result>();
     expectTypeOf<
       Awaited<ReturnType<Service["revokeWorkspaceApiKey"]>>
@@ -84,9 +78,6 @@ describe("Credential-free query result types", () => {
     >().toEqualTypeOf<Result | null>();
     expectTypeOf<
       Awaited<ReturnType<Service["updateSystemApiKey"]>>
-    >().toEqualTypeOf<Result>();
-    expectTypeOf<
-      Awaited<ReturnType<Service["deleteSystemApiKey"]>>
     >().toEqualTypeOf<Result>();
     expectTypeOf<
       Awaited<ReturnType<Service["revokeSystemApiKey"]>>

@@ -21,6 +21,9 @@ export abstract class ApiKeyObject {
   /** Public credential prefix. */
   @Field(() => String, { nullable: true })
   declare prefix?: string | null;
+  /** Latest management change timestamp; unaffected by credential usage tracking. */
+  @Field(() => Date, { nullable: true })
+  declare lastModifiedAt: Date | null;
   /** Permanent revocation timestamp. */
   @Field(() => Date, { nullable: true })
   declare revokedAt: Date | null;
@@ -39,9 +42,24 @@ export abstract class ApiKeyObject {
   /** Optional expiration. */
   @Field(() => Date, { nullable: true })
   declare expiresAt?: Date | null;
-  /** Creator identifier retained while the creating user exists. */
-  @Field(() => ID, { nullable: true })
-  declare createdById: string | null;
+  /** Internal user creator reference for personal and system credentials. */
+  @HideField()
+  declare createdByUser?: Ref<User> | null;
+  /** Internal workspace-member creator reference for workspace credentials. */
+  @HideField()
+  declare createdByWorkspaceMember?: Ref<WorkspaceMember> | null;
+  /** Internal user modifier reference for personal and system credentials. */
+  @HideField()
+  declare lastModifiedByUser?: Ref<User> | null;
+  /** Internal workspace-member modifier reference for workspace credentials. */
+  @HideField()
+  declare lastModifiedByWorkspaceMember?: Ref<WorkspaceMember> | null;
+  /** Internal user revoker reference for personal and system credentials. */
+  @HideField()
+  declare revokedByUser?: Ref<User> | null;
+  /** Internal workspace-member revoker reference for workspace credentials. */
+  @HideField()
+  declare revokedByWorkspaceMember?: Ref<WorkspaceMember> | null;
   /** Internal reference for authorized identity resolution; never exposed as a GraphQL owner union. */
   @HideField()
   declare owner: Ref<User | WorkspaceMember | SystemAccount>;
@@ -57,12 +75,18 @@ export abstract class ApiKeyObject {
         name,
         start,
         prefix,
+        lastModifiedAt,
         revokedAt,
         createdAt,
         updatedAt,
         lastUsedAt,
         expiresAt,
-        createdById,
+        createdByUser,
+        createdByWorkspaceMember,
+        lastModifiedByUser,
+        lastModifiedByWorkspaceMember,
+        revokedByUser,
+        revokedByWorkspaceMember,
         owner,
       } = data;
       Object.assign(this, {
@@ -70,12 +94,18 @@ export abstract class ApiKeyObject {
         name,
         start,
         prefix,
+        lastModifiedAt: lastModifiedAt ?? null,
         revokedAt,
         createdAt,
         updatedAt,
         lastUsedAt,
         expiresAt,
-        createdById,
+        createdByUser: createdByUser ?? null,
+        createdByWorkspaceMember: createdByWorkspaceMember ?? null,
+        lastModifiedByUser: lastModifiedByUser ?? null,
+        lastModifiedByWorkspaceMember: lastModifiedByWorkspaceMember ?? null,
+        revokedByUser: revokedByUser ?? null,
+        revokedByWorkspaceMember: revokedByWorkspaceMember ?? null,
         owner,
         permissions: [...data.permissions],
       });

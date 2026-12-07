@@ -2,6 +2,7 @@ import {
   EntityManager,
   type FilterObject,
   raw,
+  ref,
   Reference,
 } from "@mikro-orm/core";
 import type { SqlEntityManager } from "@mikro-orm/sql";
@@ -12,6 +13,7 @@ import {
 } from "@nest-boot/graphql-connection";
 import { RequestContext } from "@nest-boot/request-context";
 import {
+  BadRequestException,
   ForbiddenException,
   Inject,
   Injectable,
@@ -201,6 +203,9 @@ export class WorkspaceApiKeyService {
     authorize("write", WorkspaceApiKey);
     const apiKey = await this.findWritableApiKey(id);
     authorize("write", apiKey);
+    if (apiKey.revokedAt) {
+      throw new BadRequestException("API key is revoked");
+    }
     const permissions =
       input.permissions === undefined
         ? undefined
@@ -225,7 +230,9 @@ export class WorkspaceApiKeyService {
       );
     }
     return toApiKeyView(
-      await this.apiKeyService.update(apiKey, input, permissions),
+      await this.apiKeyService.update(apiKey, input, permissions, {
+        workspaceMember: this.currentActorMember(),
+      }),
     );
   }
 
@@ -239,20 +246,11 @@ export class WorkspaceApiKeyService {
     authorize("write", WorkspaceApiKey);
     const key = await this.findWritableApiKey(id);
     authorize("write", key);
-    return toApiKeyView(await this.apiKeyService.revoke(key));
-  }
-
-  /**
-   * Deletes a member-owned key in the selected workspace.
-   * @param id - Identifier of the record to access.
-   * @returns Deleted API key metadata without the stored credential hash.
-   */
-  async deleteWorkspaceApiKey(id: string): Promise<WorkspaceApiKey> {
-    assertApiKeyFeature(this.authOptions, "workspaceApiKey");
-    authorize("write", WorkspaceApiKey);
-    const apiKey = await this.findWritableApiKey(id);
-    authorize("write", apiKey);
-    return toApiKeyView(await this.apiKeyService.delete(apiKey));
+    return toApiKeyView(
+      await this.apiKeyService.revoke(key, {
+        workspaceMember: this.currentActorMember(),
+      }),
+    );
   }
 
   private async getCreationWorkspaceMember(
@@ -312,10 +310,15 @@ export class WorkspaceApiKeyService {
                 permissions.length ? { roles: [], permissions } : {},
               );
         this.assertWorkspaceMemberPermissionCeiling(member, permissions);
+        const actor = this.currentActorMember();
+        const actorRef = actor ? ref(WorkspaceMember, actor) : null;
+        const now = new Date();
         const entity = em.create(ApiKey, {
           ...data,
           owner: member,
-          createdBy: RequestContext.get(User)?.id ?? null,
+          createdByWorkspaceMember: actorRef,
+          lastModifiedAt: now,
+          lastModifiedByWorkspaceMember: actorRef,
         });
         assertApiKeyOwner(entity, "workspace_member");
         this.apiKeyService.authorizeCreation(entity, options);
@@ -460,5 +463,9 @@ export class WorkspaceApiKeyService {
       "workspace",
       permissions.length ? permissions : ownerPermissions,
     );
+  }
+
+  private currentActorMember(): WorkspaceMember | null {
+    return RequestContext.get(WorkspaceMember) ?? null;
   }
 }
