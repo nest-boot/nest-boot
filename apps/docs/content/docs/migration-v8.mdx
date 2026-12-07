@@ -47,7 +47,8 @@ Replace these dependencies and their import paths:
 | ---------------------------- | --------------------------- |
 | `@nest-boot/mikro-orm`       | `@nest-boot/database`       |
 | `@nest-boot/mikro-orm-crypt` | `@nest-boot/database-crypt` |
-| `@nest-boot/mikro-orm-hash`  | `@nest-boot/database-hash`  |
+
+`@nest-boot/mikro-orm-hash` has been removed without an ORM decorator replacement; store digests in `@Property({ type: t.text, hidden: true, lazy: true })` columns and hash/verify credentials explicitly in services with `HashService` from `@nest-boot/hash` before persisting entities (`HashService` now derives Argon2 peppers via HKDF-SHA256 under `"hash"`, so pre-v8 raw-peppered hashes require re-hashing or password reset).
 
 Rename database configuration imports and calls from `loadConfigFromEnv()` to
 `getDatabaseConfig()`. The old export is removed.

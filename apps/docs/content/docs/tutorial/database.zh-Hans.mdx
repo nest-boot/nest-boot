@@ -444,31 +444,6 @@ const CryptDynamicModule = CryptModule.forRootAsync({
 
 使用随机化认证加密时需注意其固有边界：数据库的 `UNIQUE` 唯一约束、普通索引和 `ORDER BY` 无法基于明文判重或排序（如需唯一性或精确检索，请配合独立的确定性 HMAC 盲索引列）；若不希望明文默认加载或参与序列化，请显式配置 `{ lazy: true, hidden: true }`；若启用了全局二级结果缓存，查询加载加密字段时请显式传入 `{ cache: false }`。
 
-## 哈希属性
-
-`@nest-boot/database-hash` 模块提供 `@HashedProperty()` 装饰器，使用 `@nest-boot/hash` 实现透明字段哈希：
-
-```bash
-pnpm add @nest-boot/database-hash @nest-boot/hash
-```
-
-```typescript
-import { t } from "@mikro-orm/core";
-import { Entity, PrimaryKey } from "@mikro-orm/decorators/legacy";
-import { HashedProperty } from "@nest-boot/database-hash";
-
-@Entity()
-export class User {
-  @PrimaryKey({ type: t.bigint })
-  id!: string;
-
-  @HashedProperty()
-  password!: string;
-}
-```
-
-值会在 create/update 前自动哈希。装饰器默认把列标记为 hidden 和 lazy，遇到已有 Argon2 值时不会重复哈希。实体 hook 运行前必须初始化 `HashModule`。
-
 ## 最佳实践
 
 1. **环境配置** — 运行时和 CLI 都使用 `getDatabaseConfig()` 保持配置同步。

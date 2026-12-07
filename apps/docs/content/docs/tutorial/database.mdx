@@ -501,31 +501,6 @@ const CryptDynamicModule = CryptModule.forRootAsync({
 
 Keep in mind the inherent trade-offs of randomized authenticated encryption: database `UNIQUE` constraints, indexes, and `ORDER BY` cannot match or deduplicate plaintexts (pair with a deterministic HMAC blind-index column when exact lookup or uniqueness is needed); set `{ lazy: true, hidden: true }` when encrypted fields should not be eagerly loaded or serialized; and pass `{ cache: false }` when querying encrypted fields if global L2 result caching is enabled.
 
-## Hashed Properties
-
-The `@nest-boot/database-hash` module provides the `@HashedProperty()` decorator for transparent field hashing using the `@nest-boot/hash` module:
-
-```bash
-pnpm add @nest-boot/database-hash @nest-boot/hash
-```
-
-```typescript
-import { t } from "@mikro-orm/core";
-import { Entity, PrimaryKey } from "@mikro-orm/decorators/legacy";
-import { HashedProperty } from "@nest-boot/database-hash";
-
-@Entity()
-export class User {
-  @PrimaryKey({ type: t.bigint })
-  id!: string;
-
-  @HashedProperty()
-  password!: string;
-}
-```
-
-Values are automatically hashed before create and update operations. The decorator marks the column hidden and lazy by default and does not hash an existing Argon2 value again. `HashModule` must be initialized before entity hooks run.
-
 ## Best Practices
 
 1. **Environment Config** — Use `getDatabaseConfig()` for both runtime and CLI configuration to keep them in sync.

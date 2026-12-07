@@ -5,7 +5,6 @@
 "@nest-boot/custom-field": patch
 "@nest-boot/database": patch
 "@nest-boot/database-crypt": patch
-"@nest-boot/database-hash": patch
 "@nest-boot/graphql": patch
 "@nest-boot/graphql-connection": patch
 "@nest-boot/graphql-rate-limit": patch
