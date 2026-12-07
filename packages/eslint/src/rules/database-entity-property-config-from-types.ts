@@ -58,7 +58,6 @@ const DECORATOR_MODULES = [
   "@nest-boot/auth",
   "@nest-boot/database",
   CRYPT_MODULE,
-  "@nest-boot/database-hash",
 ] as const;
 
 const RELATION_DECORATORS = new Set([
@@ -72,11 +71,7 @@ const RELATION_DECORATORS = new Set([
   "WorkspaceMemberManyToOne",
 ]);
 
-const PROPERTY_LIKE_DECORATORS = new Set([
-  "Property",
-  "PrimaryKey",
-  "HashedProperty",
-]);
+const PROPERTY_LIKE_DECORATORS = new Set(["Property", "PrimaryKey"]);
 
 const INHERITED_ENTITY_DECORATORS = new Set([
   ...PROPERTY_LIKE_DECORATORS,
@@ -1478,13 +1473,8 @@ export default createRule<
       info: TypeInfo,
       otherProps: RawPropertyEntry[] = [],
       decoratorName = "Property",
-      customReference?: string,
     ): string => {
-      const binding =
-        customReference ??
-        (["Property", "PrimaryKey"].includes(decoratorName)
-          ? decoratorBinding(decoratorName)
-          : decoratorName);
+      const binding = decoratorBinding(decoratorName);
       const options: string[] = [];
 
       // If there is a propertyType configuration, add type
@@ -1520,7 +1510,6 @@ export default createRule<
     };
 
     const resolveAlignedDecoratorText = (
-      propertyDecorator: CallDecorator,
       info: TypeInfo,
       currentConfig: {
         type: string | null;
@@ -1598,9 +1587,6 @@ export default createRule<
         finalInfo,
         currentConfig.otherProps,
         decoratorName,
-        !["Property", "PrimaryKey"].includes(decoratorName)
-          ? source.getText(propertyDecorator.expression.callee)
-          : undefined,
       );
     };
 
@@ -2500,23 +2486,18 @@ export default createRule<
             node: member,
             messageId: "alignPropertyDecoratorWithTsType",
             fix: (fixer) => {
+              const decoratorName = currentDecoratorName ?? "Property";
               const newDecoratorText = resolveAlignedDecoratorText(
-                propertyDecorator,
                 effectiveTypeInfo,
                 currentConfig,
-                currentDecoratorName ?? "Property",
+                decoratorName,
               );
               const usesTypes = newDecoratorText.includes(
                 `${coreBinding("t")}.`,
               );
               return [
                 fixer.replaceText(propertyDecorator, newDecoratorText),
-                ...(currentDecoratorName !== null &&
-                ["Property", "PrimaryKey"].includes(currentDecoratorName)
-                  ? importFixes(fixer, DECORATORS_MODULE, [
-                      currentDecoratorName,
-                    ])
-                  : []),
+                ...importFixes(fixer, DECORATORS_MODULE, [decoratorName]),
                 ...(usesTypes ? importFixes(fixer, CORE_MODULE, ["t"]) : []),
               ];
             },

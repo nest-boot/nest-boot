@@ -51,11 +51,6 @@ class Book { @EncryptedProperty({ ...shared }) secret!: string; }`,
       errors: [{ messageId: "noSpread" }],
     },
     {
-      code: `import { HashedProperty } from "@nest-boot/database-hash";
-class Book { @HashedProperty({ ...shared }) password!: string; }`,
-      errors: [{ messageId: "noSpread" }],
-    },
-    {
       code: `import { Property } from "@mikro-orm/decorators/legacy";
 class Book { @Property(...shared) title!: string; }`,
       errors: [{ messageId: "noSpread" }],

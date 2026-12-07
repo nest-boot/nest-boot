@@ -1536,22 +1536,20 @@ class User {
 }`,
       errors: [{ messageId: "alignPropertyDecoratorWithTsType" }],
     },
-    // Custom property-like decorators should keep their decorator name
+    // PrimaryKey string fields should preserve PrimaryKey decorator and options
     {
-      code: /* typescript */ `import { Entity } from "@mikro-orm/decorators/legacy";
-import { HashedProperty } from "@nest-boot/database-hash";
+      code: /* typescript */ `import { Entity, PrimaryKey } from "@mikro-orm/decorators/legacy";
 @Entity()
 class User {
-  @HashedProperty({ type: t.float, length: 255 })
-  secret!: string;
+  @PrimaryKey({ type: t.float, length: 255 })
+  id!: string;
 }`,
       output: /* typescript */ `import { t } from "@mikro-orm/core";
-import { Entity } from "@mikro-orm/decorators/legacy";
-import { HashedProperty } from "@nest-boot/database-hash";
+import { Entity, PrimaryKey } from "@mikro-orm/decorators/legacy";
 @Entity()
 class User {
-  @HashedProperty({ type: t.string, length: 255 })
-  secret!: string;
+  @PrimaryKey({ type: t.string, length: 255 })
+  id!: string;
 }`,
       errors: [{ messageId: "alignPropertyDecoratorWithTsType" }],
     },

@@ -7,7 +7,6 @@ const decoratorModules = [
   "@mikro-orm/decorators/legacy",
   "@nest-boot/database",
   "@nest-boot/database-crypt",
-  "@nest-boot/database-hash",
 ];
 
 const fieldDecorators = new Set([
@@ -22,7 +21,6 @@ const fieldDecorators = new Set([
   "Index",
   "Unique",
   "EncryptedProperty",
-  "HashedProperty",
   "SearchableProperty",
 ]);
 

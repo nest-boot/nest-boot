@@ -44,7 +44,8 @@ GraphQL 应用还应使用 `@nestjs/graphql@^14` 与 `@nestjs/apollo@^14`；
 | ---------------------------- | --------------------------- |
 | `@nest-boot/mikro-orm`       | `@nest-boot/database`       |
 | `@nest-boot/mikro-orm-crypt` | `@nest-boot/database-crypt` |
-| `@nest-boot/mikro-orm-hash`  | `@nest-boot/database-hash`  |
+
+`@nest-boot/mikro-orm-hash` 已移除，不再提供实体装饰器替代品；请改用 `@Property({ type: t.text, hidden: true, lazy: true })` 存储摘要，并在服务层持久化实体前显式调用 `@nest-boot/hash` 的 `HashService` 完成哈希与验证（`HashService` 现改由 HKDF-SHA256 在 `"hash"` 域下派生 pepper，v7 直接使用原始密钥生成的旧哈希需重置或迁移重算）。
 
 将数据库配置函数的导入和调用从 `loadConfigFromEnv()` 改为
 `getDatabaseConfig()`，旧导出已移除。

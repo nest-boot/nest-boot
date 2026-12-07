@@ -11,7 +11,6 @@ const decoratorModules = [
   "@mikro-orm/decorators/legacy",
   "@nest-boot/database",
   "@nest-boot/database-crypt",
-  "@nest-boot/database-hash",
 ];
 
 const trackedPropertyDecorators = new Set([
@@ -22,7 +21,6 @@ const trackedPropertyDecorators = new Set([
   "ManyToOne",
   "ManyToMany",
   "EncryptedProperty",
-  "HashedProperty",
   "SearchableProperty",
 ]);
 

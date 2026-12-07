@@ -3,7 +3,7 @@ title: "Hash"
 description: "Secure password hashing and verification."
 ---
 
-The `@nest-boot/hash` module provides password hashing and verification using Argon2. A secret (pepper) is required when the Nest module initializes.
+The `@nest-boot/hash` module provides asynchronous password hashing and verification using Node.js native Argon2id (`node:crypto`) with HKDF-SHA256 pepper derivation. `HashModule` imports `ConfigModule` from `@nest-boot/config` internally and requires a secret on initialization.
 
 ## Installation
 
@@ -28,8 +28,15 @@ export class AppModule {}
 You can also pass the secret explicitly:
 
 ```typescript
-HashModule.forRoot({
-  secret: process.env.HASH_SECRET,
+import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { HashModule } from "@nest-boot/hash";
+
+const HashDynamicModule = HashModule.forRootAsync({
+  imports: [ConfigModule],
+  inject: [ConfigService],
+  useFactory: (configService: ConfigService) => ({
+    secret: configService.getOrThrow("HASH_SECRET"),
+  }),
 });
 ```
 
@@ -50,11 +57,11 @@ export class AuthService {
   constructor(private readonly hashService: HashService) {}
 
   async hashPassword(password: string): Promise<string> {
-    return this.hashService.hash(password);
+    return await this.hashService.hash(password);
   }
 
   async verifyPassword(password: string, hash: string): Promise<boolean> {
-    return this.hashService.verify(hash, password);
+    return await this.hashService.verify(hash, password);
   }
 }
 
@@ -65,8 +72,17 @@ export class AuthService {
 export class AuthFeatureModule {}
 ```
 
-`verify()` always receives the stored hash first and the plaintext value second. Synchronous `hashSync()` and `verifySync()` variants are also available.
+`verify()` always receives the stored PHC hash string first and the plaintext value second, resolving to `false` for malformed, unsupported, out-of-bounds, or non-matching hashes. Validate password policies and invoke `hash()` in your service layer outside database transactions before persisting entities.
 
-## MikroORM Integration
+### Domain Separation (`context`)
 
-Use the `@HashedProperty()` decorator from `@nest-boot/database-hash` for automatic field hashing. See the [MikroORM tutorial](/docs/tutorial/database#hashed-properties) for details.
+Pass an optional `{ context }` (`HashOptions`) to derive an isolated 256-bit pepper on demand via the HKDF `info` parameter (`"hash"` by default, or `"hash:<context>"` when `context` is set). Sharing `APP_SECRET` with `CryptModule` remains cryptographically isolated (`"hash"` vs `"crypt"`), and hashes created under one `context` fail verification under the root pepper or a different `context`:
+
+```typescript
+const hashedPin = await this.hashService.hash(pin, {
+  context: "user:pin",
+});
+const isValid = await this.hashService.verify(hashedPin, pin, {
+  context: "user:pin",
+});
+```
