@@ -3,7 +3,6 @@ import {
   type FilterQuery,
   LoadStrategy,
   LockMode,
-  raw,
 } from '@mikro-orm/core';
 import type { SqlEntityManager } from '@mikro-orm/sql';
 import {
@@ -17,6 +16,7 @@ import {
 import { CustomFieldService } from '@nest-boot/custom-field';
 import { generatePositions } from '@nest-boot/database';
 import { replaceFileReferences } from '@nest-boot/file';
+import { GraphQLBadUserInputError } from '@nest-boot/graphql';
 import { ConnectionManager } from '@nest-boot/graphql-connection';
 import {
   BadRequestException,
@@ -26,8 +26,9 @@ import {
 } from '@nestjs/common';
 import { v7 as uuidv7 } from 'uuid';
 
-import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 import { FileMarkdownService } from '@/app/common/services/file-markdown.service.js';
+import { assertValidFilterUuids } from '@/app/common/utils/assert-valid-filter-uuids.util.js';
+import { extractQueryFieldValues } from '@/app/common/utils/extract-query-field-values.util.js';
 import { getAuditActor } from '@/app/common/utils/get-audit-actor.util.js';
 import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
 import { retryOnDeadlock } from '@/app/common/utils/retry-on-deadlock.util.js';
@@ -37,6 +38,7 @@ import { IssueLabel } from '@/app/issue-label/entities/issue-label.entity.js';
 import type { Project } from '@/app/project/entities/project.entity.js';
 import { ProjectService } from '@/app/project/services/project.service.js';
 import type { WorkflowState } from '@/app/workflow-state/entities/workflow-state.entity.js';
+import { WorkflowStateType } from '@/app/workflow-state/enums/workflow-state-type.enum.js';
 import { WorkflowStateService } from '@/app/workflow-state/services/workflow-state.service.js';
 
 import type { CreateIssueInput } from '../dtos/create-issue.input.js';
@@ -49,7 +51,30 @@ import { Issue } from '../entities/issue.entity.js';
 import { IssueRepository } from '../repositories/issue.repository.js';
 import { IssueSequenceRepository } from '../repositories/issue-sequence.repository.js';
 import { generateInitialIssuePosition } from '../utils/generate-initial-issue-position.util.js';
+import { hasIssueLabelFilter } from '../utils/has-issue-label-filter.util.js';
+import { normalizeIssueSearchQuery } from '../utils/normalize-issue-search-query.util.js';
 import { resolveIssueLifecycleTimestamps } from '../utils/resolve-issue-lifecycle-timestamps.util.js';
+
+const ISSUE_RELATION_UUID_PATHS = [
+  'state.id',
+  'assignee.id',
+  'project.id',
+  'createdBy.id',
+] as const;
+
+const ISSUE_QUERY_UUID_FIELDS = [
+  'stateId',
+  'assigneeId',
+  'projectId',
+  'createdById',
+  'labelId',
+] as const;
+
+const WORKFLOW_STATE_TYPES = new Set<string>(Object.values(WorkflowStateType));
+const INT32_FIELDS = ['number', 'priority', 'estimate'] as const;
+const QUERY_VALIDATED_FIELDS = new Set<string>(['stateType', ...INT32_FIELDS]);
+const MIN_POSTGRES_INT4 = -2_147_483_648;
+const MAX_POSTGRES_INT4 = 2_147_483_647;
 
 @Injectable()
 export class IssueService {
@@ -66,13 +91,18 @@ export class IssueService {
 
   @PreAuthorize('read', Issue)
   async listIssues(workspace: Workspace | null, args: IssueConnectionArgs) {
-    return await this.findIssuePage(this.issuesWhere(workspace, args), args);
+    const prepared = this.prepareIssueArgs(args);
+    return await this.findIssuePage(
+      this.issuesWhere(workspace, prepared),
+      prepared,
+    );
   }
 
   @PreAuthorize('read', Issue)
   async countIssues(workspace: Workspace | null, args: IssueCountArgs) {
-    return await this.cm.count(IssueConnection, args, {
-      where: this.issuesWhere(workspace, args),
+    const prepared = this.prepareIssueArgs(args);
+    return await this.cm.count(IssueConnection, prepared, {
+      where: this.issuesWhere(workspace, prepared),
     });
   }
 
@@ -82,11 +112,7 @@ export class IssueService {
   ): FilterQuery<Issue> {
     const { id } = requireWorkspace(workspace);
     return {
-      $and: [
-        { workspace: id },
-        this.issueVisibility(args),
-        this.issueSearch(id, args),
-      ],
+      $and: [{ workspace: id }, this.issueVisibility(args)],
     };
   }
 
@@ -97,14 +123,15 @@ export class IssueService {
     args: IssueConnectionArgs,
   ) {
     const { id: workspaceId } = requireWorkspace(workspace);
+    const prepared = this.prepareIssueArgs(args);
     return await this.findIssuePage(
       {
         $and: [
-          this.issuesWhere(workspace, args),
+          this.issuesWhere(workspace, prepared),
           { project: { id: project.id, workspace: workspaceId } },
         ],
       },
-      args,
+      prepared,
     );
   }
 
@@ -115,50 +142,136 @@ export class IssueService {
     args: IssueConnectionArgs,
   ) {
     const { id: workspaceId } = requireWorkspace(workspace);
+    const prepared = this.prepareIssueArgs(args);
     return await this.findIssuePage(
       {
         $and: [
-          this.issuesWhere(workspace, args),
+          this.issuesWhere(workspace, prepared),
           { state: { id: state.id, workspace: workspaceId } },
         ],
       },
-      args,
+      prepared,
     );
   }
 
-  private issueSearch(
-    workspaceId: string,
-    { search, labelId }: IssueCountArgs,
-  ): FilterQuery<Issue> {
-    const where: FilterQuery<Issue> = {};
-    const keyword = search?.trim();
-    if (keyword) {
-      if (keyword.length > 240) {
-        throw new BadRequestException('Search must be at most 240 characters');
-      }
-      const match = `%${keyword.replace(/[\\%_]/g, '\\$&')}%`;
-      const number = /^#?([1-9]\d{0,9})$/.exec(keyword)?.[1];
-      where.$or = [
-        { title: { $ilike: match } },
-        { description: { $ilike: match } },
-        ...(number && Number(number) <= 2_147_483_647
-          ? [{ number: Number(number) }]
-          : []),
-      ];
-    }
-    if (labelId != null) {
-      if (!uuidIdSchema.safeParse(labelId).success) {
-        throw new BadRequestException('Invalid label ID');
-      }
+  private prepareIssueArgs<T extends IssueCountArgs>(args: T): T {
+    const query = normalizeIssueSearchQuery(args.query);
+    if (hasIssueLabelFilter(args.filter, query)) {
       authorize('read', IssueLabel);
-      where.id = {
-        $in: raw(
-          'select issue_id from issue_label where workspace_id = ? and label_id = ?',
-          [workspaceId, labelId],
-        ),
-      };
     }
-    return where;
+    assertValidFilterUuids(
+      args.filter,
+      ISSUE_RELATION_UUID_PATHS,
+      query,
+      ISSUE_QUERY_UUID_FIELDS,
+    );
+    this.assertValidIssueFilterValues(args.filter);
+    if (query) {
+      this.assertValidIssueQueryClauses(query);
+    }
+    return { ...args, query };
+  }
+
+  private assertValidIssueFilterValues(filter: unknown): void {
+    if (!filter || typeof filter !== 'object' || Array.isArray(filter)) {
+      return;
+    }
+    const record = filter as Record<string, unknown>;
+    const state = record.state;
+    if (
+      state &&
+      typeof state === 'object' &&
+      !Array.isArray(state) &&
+      Object.hasOwn(state, 'type')
+    ) {
+      this.assertFilterOperands(
+        (state as Record<string, unknown>).type,
+        (value) => {
+          if (typeof value !== 'string' || !WORKFLOW_STATE_TYPES.has(value)) {
+            throw new GraphQLBadUserInputError(
+              'Invalid workflow state type filter',
+            );
+          }
+        },
+      );
+    }
+    for (const field of INT32_FIELDS) {
+      if (Object.hasOwn(record, field)) {
+        this.assertFilterOperands(record[field], (value) => {
+          if (
+            typeof value !== 'number' ||
+            !Number.isSafeInteger(value) ||
+            value < MIN_POSTGRES_INT4 ||
+            value > MAX_POSTGRES_INT4
+          ) {
+            throw new GraphQLBadUserInputError(
+              `Integer filter out of range for ${field}`,
+            );
+          }
+        });
+      }
+    }
+    for (const branchKey of ['$and', '$or'] as const) {
+      const branches = record[branchKey];
+      if (Array.isArray(branches)) {
+        for (const branch of branches) {
+          this.assertValidIssueFilterValues(branch);
+        }
+      }
+    }
+    this.assertValidIssueFilterValues(record.$not);
+  }
+
+  private assertFilterOperands(
+    leaf: unknown,
+    validate: (value: unknown) => void,
+  ): void {
+    if (leaf == null) {
+      return;
+    }
+    if (typeof leaf !== 'object' || Array.isArray(leaf)) {
+      validate(leaf);
+      return;
+    }
+    for (const operand of Object.values(leaf as Record<string, unknown>)) {
+      if (Array.isArray(operand)) {
+        for (const item of operand) {
+          if (item != null) {
+            validate(item);
+          }
+        }
+      } else if (operand != null) {
+        validate(operand);
+      }
+    }
+  }
+
+  private assertValidIssueQueryClauses(query: string): void {
+    const clauses = extractQueryFieldValues(query, QUERY_VALIDATED_FIELDS);
+    for (const { field, value, quoted } of clauses) {
+      if (field === 'stateType') {
+        if ((quoted || value !== 'null') && !WORKFLOW_STATE_TYPES.has(value)) {
+          throw new GraphQLBadUserInputError(
+            'Invalid workflow state type filter',
+          );
+        }
+        continue;
+      }
+      if (!quoted && value === 'null') {
+        continue;
+      }
+      const parsed = Number(value);
+      if (
+        !value.trim() ||
+        !Number.isSafeInteger(parsed) ||
+        parsed < MIN_POSTGRES_INT4 ||
+        parsed > MAX_POSTGRES_INT4
+      ) {
+        throw new GraphQLBadUserInputError(
+          `Integer filter out of range for ${field}`,
+        );
+      }
+    }
   }
 
   private issueVisibility({

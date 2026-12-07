@@ -1,4 +1,4 @@
-import { ArgsType, Field, ID } from '@nest-boot/graphql';
+import { ArgsType, Field } from '@nest-boot/graphql';
 
 import { issueConnectionDefinition } from '../connections/issue.connection-definition.js';
 
@@ -9,13 +9,4 @@ export class IssueCountArgs extends issueConnectionDefinition.CountArgs {
 
   @Field(() => Boolean, { defaultValue: false })
   includeTrashed = false;
-
-  @Field(() => String, {
-    nullable: true,
-    description: 'Match title, description, or issue number.',
-  })
-  search?: string | null;
-
-  @Field(() => ID, { nullable: true })
-  labelId?: string | null;
 }

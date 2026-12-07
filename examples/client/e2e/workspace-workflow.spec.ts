@@ -79,7 +79,7 @@ test("customizes the workflow, assigns a dated issue, and filters by content and
     "This local time does not exist in your time zone.",
   );
   await deadline.fill("2027-02-28T23:30:45.123");
-  await page.getByRole("combobox", { name: "Assignee" }).click();
+  await page.getByRole("combobox", { name: "Assignee", exact: true }).click();
   await page
     .getByRole("option", { name: currentWorkspaceMember.name, exact: true })
     .click();

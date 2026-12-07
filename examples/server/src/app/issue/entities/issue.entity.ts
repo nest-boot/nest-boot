@@ -1,8 +1,15 @@
-import { type Opt, type Ref, t } from '@mikro-orm/core';
+import {
+  Collection,
+  type EntityName,
+  type Opt,
+  type Ref,
+  t,
+} from '@mikro-orm/core';
 import {
   Check,
   Entity,
   ManyToOne,
+  OneToMany,
   Property,
   Unique,
 } from '@mikro-orm/decorators/legacy';
@@ -12,12 +19,17 @@ import {
   WorkspaceMember,
 } from '@nest-boot/auth';
 import { HasCustomFields, mixinCustomFields } from '@nest-boot/custom-field';
-import { BaseEntity, mixinPosition } from '@nest-boot/database';
-import { Field, Int, ObjectType } from '@nest-boot/graphql';
+import {
+  BaseEntity,
+  mixinPosition,
+  SearchableProperty,
+} from '@nest-boot/database';
+import { Field, HideField, Int, ObjectType } from '@nest-boot/graphql';
 
 import { mixinArchive } from '@/app/common/utils/mixin-archive.util.js';
 import { mixinAudit } from '@/app/common/utils/mixin-audit.util.js';
 import { mixinTrash } from '@/app/common/utils/mixin-trash.util.js';
+import type { IssueLabelAssignment } from '@/app/issue-label/entities/issue-label-assignment.entity.js';
 import { Project } from '@/app/project/entities/project.entity.js';
 import { WorkflowState } from '@/app/workflow-state/entities/workflow-state.entity.js';
 
@@ -50,6 +62,13 @@ export class Issue extends mixinCustomFields(
   @Field(() => String, { nullable: true })
   @Property({ type: t.text, nullable: true })
   description: string | null = null;
+
+  @SearchableProperty({
+    properties: ['title', 'description'],
+    nullable: true,
+  })
+  @HideField()
+  searchableText: string | null = null;
 
   @Field(() => Int)
   @Property({ type: t.integer, default: 0 })
@@ -93,4 +112,11 @@ export class Issue extends mixinCustomFields(
     foreignKeyName: 'issue_workspace_state_foreign',
   })
   state!: Ref<WorkflowState>;
+
+  @OneToMany(
+    () => 'IssueLabelAssignment' as unknown as EntityName<IssueLabelAssignment>,
+    (assignment) => assignment.issue,
+    { hidden: true },
+  )
+  labelAssignments = new Collection<IssueLabelAssignment>(this);
 }

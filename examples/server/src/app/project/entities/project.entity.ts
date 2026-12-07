@@ -2,8 +2,8 @@ import { t } from '@mikro-orm/core';
 import { Entity, Property } from '@mikro-orm/decorators/legacy';
 import { mixinWorkspace } from '@nest-boot/auth';
 import { HasCustomFields, mixinCustomFields } from '@nest-boot/custom-field';
-import { BaseEntity } from '@nest-boot/database';
-import { Field, ObjectType } from '@nest-boot/graphql';
+import { BaseEntity, SearchableProperty } from '@nest-boot/database';
+import { Field, HideField, ObjectType } from '@nest-boot/graphql';
 
 import { mixinArchive } from '@/app/common/utils/mixin-archive.util.js';
 import { mixinAudit } from '@/app/common/utils/mixin-audit.util.js';
@@ -21,4 +21,11 @@ export class Project extends mixinCustomFields(
   @Field(() => String, { nullable: true })
   @Property({ type: t.text, nullable: true })
   description: string | null = null;
+
+  @SearchableProperty({
+    properties: ['name', 'description'],
+    nullable: true,
+  })
+  @HideField()
+  searchableText: string | null = null;
 }

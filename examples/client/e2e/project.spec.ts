@@ -191,3 +191,34 @@ test("issue and project pagination only requests the list", async ({
     await expect(page.getByText(countLabel, { exact: true })).toBeVisible();
   }
 });
+
+test("searches projects by full-text across name and description", async ({
+  page,
+}) => {
+  await signInAsE2eAdministrator(page);
+  const workspace = await createWorkspaceByApi(page, "Project search");
+  const headers = { "x-workspace": workspace.slug };
+  for (const input of [
+    { name: "Search Engine", description: "PostgreSQL tsvector indexing" },
+    { name: "Billing Portal", description: "Subscription invoices" },
+  ]) {
+    await graphqlRequest(
+      page.request,
+      "mutation ($input: CreateProjectInput!) { createProject(input: $input) { id } }",
+      { input },
+      headers,
+    );
+  }
+  await page.goto(`/workspaces/${workspace.slug}/projects`);
+  await expect(page.getByText("2 projects", { exact: true })).toBeVisible();
+
+  await page.getByLabel("Search projects", { exact: true }).fill("tsvector");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page.getByText("1 project", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Search Engine", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Billing Portal", exact: true }),
+  ).toHaveCount(0);
+});

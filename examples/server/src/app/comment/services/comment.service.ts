@@ -18,6 +18,7 @@ import {
 } from '@nestjs/common';
 
 import { FileMarkdownService } from '@/app/common/services/file-markdown.service.js';
+import { assertValidFilterUuids } from '@/app/common/utils/assert-valid-filter-uuids.util.js';
 import { getAuditActor } from '@/app/common/utils/get-audit-actor.util.js';
 import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
 import type { Issue } from '@/app/issue/entities/issue.entity.js';
@@ -47,6 +48,9 @@ export class CommentService {
     args: CommentConnectionArgs,
   ) {
     const { id } = requireWorkspace(workspace);
+    assertValidFilterUuids(args.filter, ['createdBy.id'], args.query, [
+      'createdById',
+    ]);
     return await this.cm.find(
       CommentConnection,
       {

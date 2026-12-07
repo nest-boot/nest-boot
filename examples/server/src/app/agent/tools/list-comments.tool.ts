@@ -12,14 +12,17 @@ import { commentToolResultSchema } from '../schemas/comment-tool-result.schema.j
 import { toolPaginationSchema } from '../schemas/tool-pagination.schema.js';
 import { getAgentWorkspace } from '../utils/get-agent-workspace.util.js';
 
-const inputSchema = toolPaginationSchema.extend({ issueId: uuidIdSchema });
+const inputSchema = toolPaginationSchema.extend({
+  issueId: uuidIdSchema,
+  query: z.string().trim().min(1).max(240).optional(),
+});
 
 @MastraAuthorize('read', Comment)
 @MastraAuthorize('read', Issue)
 @Injectable()
 export class ListCommentsTool extends BaseTool({
   description:
-    'List a page of comments in the current workspace. Requires an issue ID.',
+    'List a page of comments in the current workspace, with optional full-text query search. Requires an issue ID.',
   inputSchema,
   outputSchema: z.object({
     comments: z.array(commentToolResultSchema),

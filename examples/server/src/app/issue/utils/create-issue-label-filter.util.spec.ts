@@ -1,0 +1,137 @@
+import { GraphQLBadUserInputError } from '@nest-boot/graphql';
+
+import { createIssueLabelFilter } from './create-issue-label-filter.util.js';
+
+describe('createIssueLabelFilter', () => {
+  const labelA = '01900000-0000-7000-8000-000000000001';
+  const labelB = '01900000-0000-7000-8000-000000000002';
+
+  it('builds collection quantifier filters for $eq and $ne including null', () => {
+    expect(
+      createIssueLabelFilter({
+        field: 'labelId',
+        operator: '$eq',
+        value: labelA,
+      }),
+    ).toEqual({ labelAssignments: { $some: { label: { id: labelA } } } });
+    expect(
+      createIssueLabelFilter({
+        field: 'labelId',
+        operator: '$eq',
+        value: null,
+      }),
+    ).toEqual({ labelAssignments: { $none: {} } });
+    expect(
+      createIssueLabelFilter({
+        field: 'labelId',
+        operator: '$ne',
+        value: labelA,
+      }),
+    ).toEqual({ labelAssignments: { $none: { label: { id: labelA } } } });
+    expect(
+      createIssueLabelFilter({
+        field: 'labelId',
+        operator: '$ne',
+        value: null,
+      }),
+    ).toEqual({ labelAssignments: { $some: {} } });
+  });
+
+  it('handles $in and $nin arrays with empty, null-only, and deduplicated UUID sets', () => {
+    expect(
+      createIssueLabelFilter({
+        field: 'labelId',
+        operator: '$in',
+        value: [],
+      }),
+    ).toEqual({ labelAssignments: { $some: { label: { id: { $in: [] } } } } });
+    expect(
+      createIssueLabelFilter({
+        field: 'labelId',
+        operator: '$in',
+        value: [null],
+      }),
+    ).toEqual({ labelAssignments: { $none: {} } });
+    expect(
+      createIssueLabelFilter({
+        field: 'labelId',
+        operator: '$in',
+        value: [labelA, labelB, labelA],
+      }),
+    ).toEqual({
+      labelAssignments: { $some: { label: { id: { $in: [labelA, labelB] } } } },
+    });
+    expect(
+      createIssueLabelFilter({
+        field: 'labelId',
+        operator: '$in',
+        value: [labelA, null],
+      }),
+    ).toEqual({
+      $or: [
+        { labelAssignments: { $some: { label: { id: { $in: [labelA] } } } } },
+        { labelAssignments: { $none: {} } },
+      ],
+    });
+
+    expect(
+      createIssueLabelFilter({
+        field: 'labelId',
+        operator: '$nin',
+        value: [],
+      }),
+    ).toEqual({ labelAssignments: { $none: { label: { id: { $in: [] } } } } });
+    expect(
+      createIssueLabelFilter({
+        field: 'labelId',
+        operator: '$nin',
+        value: [null],
+      }),
+    ).toEqual({ labelAssignments: { $some: {} } });
+    expect(
+      createIssueLabelFilter({
+        field: 'labelId',
+        operator: '$nin',
+        value: [labelA, labelB],
+      }),
+    ).toEqual({
+      labelAssignments: { $none: { label: { id: { $in: [labelA, labelB] } } } },
+    });
+    expect(
+      createIssueLabelFilter({
+        field: 'labelId',
+        operator: '$nin',
+        value: [labelA, null],
+      }),
+    ).toEqual({
+      $and: [
+        { labelAssignments: { $some: {} } },
+        { labelAssignments: { $none: { label: { id: { $in: [labelA] } } } } },
+      ],
+    });
+  });
+
+  it('rejects invalid UUIDs and unsupported operators', () => {
+    expect(() =>
+      createIssueLabelFilter({
+        field: 'labelId',
+        operator: '$eq',
+        value: 'bad',
+      }),
+    ).toThrow(GraphQLBadUserInputError);
+    expect(() =>
+      createIssueLabelFilter({
+        field: 'labelId',
+        operator: '$in',
+        value: [labelA, 'bad'],
+      }),
+    ).toThrow(GraphQLBadUserInputError);
+    expect(() =>
+      createIssueLabelFilter({
+        field: 'labelId',
+        operator: '$prefix',
+        value: labelA,
+      }),
+    ).toThrow(GraphQLBadUserInputError);
+  });
+});

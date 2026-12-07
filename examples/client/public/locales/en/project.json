@@ -28,6 +28,8 @@
   "project_in_trash": "This project is in the trash.",
   "read_denied": "You do not have access to projects.",
   "restore_project": "Restore project",
+  "search_action": "Search",
+  "search_projects": "Search projects",
   "title": "Projects",
   "edit_project": "Edit project",
   "update_failed": "Could not save the project. Check your changes and try again.",

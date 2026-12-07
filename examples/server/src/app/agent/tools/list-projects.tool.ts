@@ -10,6 +10,7 @@ import { getAgentWorkspace } from '../utils/get-agent-workspace.util.js';
 
 const inputSchema = z.strictObject({
   name: z.string().trim().min(1).max(120).optional(),
+  query: z.string().trim().min(1).max(240).optional(),
   includeArchived: z.boolean().default(false),
   includeTrashed: z.boolean().default(false),
   first: z.number().int().min(1).max(25).default(10),
@@ -20,7 +21,7 @@ const inputSchema = z.strictObject({
 @Injectable()
 export class ListProjectsTool extends BaseTool({
   description:
-    'List one page of projects in the workspace. Optionally filter by exact project name.',
+    'List one page of projects in the workspace. Optionally search full-text across name/description or filter by exact project name.',
   inputSchema,
   outputSchema: z.object({
     projects: z.array(
