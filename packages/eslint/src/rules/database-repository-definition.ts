@@ -15,10 +15,12 @@ import {
   getOptionalParserServices,
   isBoundImportedSymbol,
   isOwnDatabaseClass,
-  resolveCanonicalClassSymbol,
-  resolveReferencedClassName,
   unwrapExpression,
 } from "../utils/database.js";
+import {
+  resolveCanonicalClassSymbol,
+  resolveReferencedClassName,
+} from "../utils/database-repository.js";
 
 const validIdentifierPattern =
   /^[$_\p{ID_Start}][$\u200c\u200d\p{ID_Continue}]*$/u;

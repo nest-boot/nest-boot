@@ -38,10 +38,36 @@ function isRegularFile(filePath) {
   return statSync(filePath, { throwIfNoEntry: false })?.isFile() === true;
 }
 
-function hasAdjacentImplementation(stem) {
+function hasExactImplementation(candidateStem) {
   return implementationExtensions.some((extension) =>
-    isRegularFile(`${stem}${extension}`),
+    isRegularFile(`${candidateStem}${extension}`),
   );
+}
+
+const topicSegmentPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+function hasAdjacentImplementation(stem) {
+  if (hasExactImplementation(stem)) {
+    return true;
+  }
+
+  const directory = dirname(stem);
+  const name = basename(stem);
+  const segments = name.split(".");
+  const minSegments = segments[0] === "" ? 2 : 1;
+  if (
+    segments.length <= minSegments ||
+    segments.slice(minSegments - 1).some((segment) => segment.length === 0)
+  ) {
+    return false;
+  }
+
+  const topic = segments[segments.length - 1];
+  if (!topic || !topicSegmentPattern.test(topic)) {
+    return false;
+  }
+
+  return hasExactImplementation(join(directory, segments.slice(0, -1).join(".")));
 }
 
 function findPackageRoot(cwd, physicalFilename) {

@@ -4,19 +4,10 @@ import {
   LoadStrategy,
   LockMode,
 } from '@mikro-orm/core';
-import type { SqlEntityManager } from '@mikro-orm/sql';
-import {
-  authorize,
-  PreAuthorize,
-  type Workspace,
-  WorkspaceMember,
-  WorkspaceMemberStatus,
-  WorkspaceMemberType,
-} from '@nest-boot/auth';
+import { authorize, PreAuthorize, type Workspace } from '@nest-boot/auth';
 import { CustomFieldService } from '@nest-boot/custom-field';
 import { generatePositions } from '@nest-boot/database';
 import { replaceFileReferences } from '@nest-boot/file';
-import { GraphQLBadUserInputError } from '@nest-boot/graphql';
 import { ConnectionManager } from '@nest-boot/graphql-connection';
 import {
   BadRequestException,
@@ -24,21 +15,16 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { v7 as uuidv7 } from 'uuid';
 
 import { FileMarkdownService } from '@/app/common/services/file-markdown.service.js';
-import { assertValidFilterUuids } from '@/app/common/utils/assert-valid-filter-uuids.util.js';
-import { extractQueryFieldValues } from '@/app/common/utils/extract-query-field-values.util.js';
 import { getAuditActor } from '@/app/common/utils/get-audit-actor.util.js';
 import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
 import { retryOnDeadlock } from '@/app/common/utils/retry-on-deadlock.util.js';
 import { trashCutoff } from '@/app/common/utils/trash-cutoff.util.js';
 import { trashVisibility } from '@/app/common/utils/trash-visibility.util.js';
-import { IssueLabel } from '@/app/issue-label/entities/issue-label.entity.js';
 import type { Project } from '@/app/project/entities/project.entity.js';
 import { ProjectService } from '@/app/project/services/project.service.js';
 import type { WorkflowState } from '@/app/workflow-state/entities/workflow-state.entity.js';
-import { WorkflowStateType } from '@/app/workflow-state/enums/workflow-state-type.enum.js';
 import { WorkflowStateService } from '@/app/workflow-state/services/workflow-state.service.js';
 
 import type { CreateIssueInput } from '../dtos/create-issue.input.js';
@@ -50,31 +36,10 @@ import type { UpdateIssueInput } from '../dtos/update-issue.input.js';
 import { Issue } from '../entities/issue.entity.js';
 import { IssueRepository } from '../repositories/issue.repository.js';
 import { IssueSequenceRepository } from '../repositories/issue-sequence.repository.js';
+import { findIssueAssignee } from '../utils/find-issue-assignee.util.js';
 import { generateInitialIssuePosition } from '../utils/generate-initial-issue-position.util.js';
-import { hasIssueLabelFilter } from '../utils/has-issue-label-filter.util.js';
-import { normalizeIssueSearchQuery } from '../utils/normalize-issue-search-query.util.js';
+import { prepareIssueArgs } from '../utils/prepare-issue-args.util.js';
 import { resolveIssueLifecycleTimestamps } from '../utils/resolve-issue-lifecycle-timestamps.util.js';
-
-const ISSUE_RELATION_UUID_PATHS = [
-  'state.id',
-  'assignee.id',
-  'project.id',
-  'createdBy.id',
-] as const;
-
-const ISSUE_QUERY_UUID_FIELDS = [
-  'stateId',
-  'assigneeId',
-  'projectId',
-  'createdById',
-  'labelId',
-] as const;
-
-const WORKFLOW_STATE_TYPES = new Set<string>(Object.values(WorkflowStateType));
-const INT32_FIELDS = ['number', 'priority', 'estimate'] as const;
-const QUERY_VALIDATED_FIELDS = new Set<string>(['stateType', ...INT32_FIELDS]);
-const MIN_POSTGRES_INT4 = -2_147_483_648;
-const MAX_POSTGRES_INT4 = 2_147_483_647;
 
 @Injectable()
 export class IssueService {
@@ -91,7 +56,7 @@ export class IssueService {
 
   @PreAuthorize('read', Issue)
   async listIssues(workspace: Workspace | null, args: IssueConnectionArgs) {
-    const prepared = this.prepareIssueArgs(args);
+    const prepared = prepareIssueArgs(args);
     return await this.findIssuePage(
       this.issuesWhere(workspace, prepared),
       prepared,
@@ -100,7 +65,7 @@ export class IssueService {
 
   @PreAuthorize('read', Issue)
   async countIssues(workspace: Workspace | null, args: IssueCountArgs) {
-    const prepared = this.prepareIssueArgs(args);
+    const prepared = prepareIssueArgs(args);
     return await this.cm.count(IssueConnection, prepared, {
       where: this.issuesWhere(workspace, prepared),
     });
@@ -123,7 +88,7 @@ export class IssueService {
     args: IssueConnectionArgs,
   ) {
     const { id: workspaceId } = requireWorkspace(workspace);
-    const prepared = this.prepareIssueArgs(args);
+    const prepared = prepareIssueArgs(args);
     return await this.findIssuePage(
       {
         $and: [
@@ -142,7 +107,7 @@ export class IssueService {
     args: IssueConnectionArgs,
   ) {
     const { id: workspaceId } = requireWorkspace(workspace);
-    const prepared = this.prepareIssueArgs(args);
+    const prepared = prepareIssueArgs(args);
     return await this.findIssuePage(
       {
         $and: [
@@ -152,126 +117,6 @@ export class IssueService {
       },
       prepared,
     );
-  }
-
-  private prepareIssueArgs<T extends IssueCountArgs>(args: T): T {
-    const query = normalizeIssueSearchQuery(args.query);
-    if (hasIssueLabelFilter(args.filter, query)) {
-      authorize('read', IssueLabel);
-    }
-    assertValidFilterUuids(
-      args.filter,
-      ISSUE_RELATION_UUID_PATHS,
-      query,
-      ISSUE_QUERY_UUID_FIELDS,
-    );
-    this.assertValidIssueFilterValues(args.filter);
-    if (query) {
-      this.assertValidIssueQueryClauses(query);
-    }
-    return { ...args, query };
-  }
-
-  private assertValidIssueFilterValues(filter: unknown): void {
-    if (!filter || typeof filter !== 'object' || Array.isArray(filter)) {
-      return;
-    }
-    const record = filter as Record<string, unknown>;
-    const state = record.state;
-    if (
-      state &&
-      typeof state === 'object' &&
-      !Array.isArray(state) &&
-      Object.hasOwn(state, 'type')
-    ) {
-      this.assertFilterOperands(
-        (state as Record<string, unknown>).type,
-        (value) => {
-          if (typeof value !== 'string' || !WORKFLOW_STATE_TYPES.has(value)) {
-            throw new GraphQLBadUserInputError(
-              'Invalid workflow state type filter',
-            );
-          }
-        },
-      );
-    }
-    for (const field of INT32_FIELDS) {
-      if (Object.hasOwn(record, field)) {
-        this.assertFilterOperands(record[field], (value) => {
-          if (
-            typeof value !== 'number' ||
-            !Number.isSafeInteger(value) ||
-            value < MIN_POSTGRES_INT4 ||
-            value > MAX_POSTGRES_INT4
-          ) {
-            throw new GraphQLBadUserInputError(
-              `Integer filter out of range for ${field}`,
-            );
-          }
-        });
-      }
-    }
-    for (const branchKey of ['$and', '$or'] as const) {
-      const branches = record[branchKey];
-      if (Array.isArray(branches)) {
-        for (const branch of branches) {
-          this.assertValidIssueFilterValues(branch);
-        }
-      }
-    }
-    this.assertValidIssueFilterValues(record.$not);
-  }
-
-  private assertFilterOperands(
-    leaf: unknown,
-    validate: (value: unknown) => void,
-  ): void {
-    if (leaf == null) {
-      return;
-    }
-    if (typeof leaf !== 'object' || Array.isArray(leaf)) {
-      validate(leaf);
-      return;
-    }
-    for (const operand of Object.values(leaf as Record<string, unknown>)) {
-      if (Array.isArray(operand)) {
-        for (const item of operand) {
-          if (item != null) {
-            validate(item);
-          }
-        }
-      } else if (operand != null) {
-        validate(operand);
-      }
-    }
-  }
-
-  private assertValidIssueQueryClauses(query: string): void {
-    const clauses = extractQueryFieldValues(query, QUERY_VALIDATED_FIELDS);
-    for (const { field, value, quoted } of clauses) {
-      if (field === 'stateType') {
-        if ((quoted || value !== 'null') && !WORKFLOW_STATE_TYPES.has(value)) {
-          throw new GraphQLBadUserInputError(
-            'Invalid workflow state type filter',
-          );
-        }
-        continue;
-      }
-      if (!quoted && value === 'null') {
-        continue;
-      }
-      const parsed = Number(value);
-      if (
-        !value.trim() ||
-        !Number.isSafeInteger(parsed) ||
-        parsed < MIN_POSTGRES_INT4 ||
-        parsed > MAX_POSTGRES_INT4
-      ) {
-        throw new GraphQLBadUserInputError(
-          `Integer filter out of range for ${field}`,
-        );
-      }
-    }
   }
 
   private issueVisibility({
@@ -318,13 +163,13 @@ export class IssueService {
           id,
           projectId,
         );
-        const assignee = await this.findAssignee(em, id, assigneeId);
+        const assignee = await findIssueAssignee(em, id, assigneeId);
         const content =
           description == null
             ? { markdown: description, fileIds: [] }
             : await this.fileMarkdownService.persist(description);
         // Incrementing the sequence also acquires the workspace's issue ordering lock.
-        const number = await this.nextNumber(em, id);
+        const number = await this.issueSequenceRepository.nextNumber(id);
         const first = await this.issueRepository.findOne(
           { workspace: id },
           { fields: ['position'], orderBy: { position: 'asc' } },
@@ -413,7 +258,7 @@ export class IssueService {
             assigneeId === undefined ||
             assigneeId === (issue.assignee?.id ?? null)
               ? issue.assignee
-              : await this.findAssignee(em, current.id, assigneeId);
+              : await findIssueAssignee(em, current.id, assigneeId);
           if (customFields?.length) {
             await this.customFieldService.applyValueChanges(
               em,
@@ -620,47 +465,6 @@ export class IssueService {
       throw new ConflictException('Restore this issue before editing it');
     }
     return issue;
-  }
-
-  private async nextNumber(em: EntityManager, workspaceId: string) {
-    const { last_number } = await (em as SqlEntityManager).execute<{
-      last_number: number;
-    }>(
-      `insert into issue_sequence (id, workspace_id, last_number)
-       values (?, ?, 1)
-       on conflict (workspace_id) do update
-       set last_number = issue_sequence.last_number + 1
-       returning last_number`,
-      [uuidv7(), workspaceId],
-      'get',
-    );
-    return last_number;
-  }
-
-  private async findAssignee(
-    em: EntityManager,
-    workspaceId: string,
-    id?: string | null,
-  ) {
-    if (id == null) {
-      return null;
-    }
-    const assignee = await em.findOne(
-      WorkspaceMember,
-      {
-        id,
-        workspace: workspaceId,
-        status: WorkspaceMemberStatus.ACTIVE,
-        type: WorkspaceMemberType.USER,
-      },
-      { lockMode: LockMode.PESSIMISTIC_READ },
-    );
-    if (!assignee) {
-      throw new BadRequestException(
-        'Assignee is unavailable in this workspace',
-      );
-    }
-    return assignee;
   }
 
   private async findIssue(

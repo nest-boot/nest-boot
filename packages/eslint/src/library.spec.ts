@@ -5,13 +5,18 @@ import { join } from "node:path";
 import tsParser from "@typescript-eslint/parser";
 import { Linter } from "eslint";
 
+import base from "./base.js";
+import nestBoot from "./index.js";
 import library from "./library.js";
 import structure from "./library-structure-config.js";
-import recommended from "./recommended.js";
 
 describe("@nest-boot/eslint/library", () => {
-  it("inherits recommended and adds library structure rules in order", () => {
-    expect(library).toEqual([...recommended, ...structure]);
+  it("inherits base, recommended plugin rules, and library structure rules in order", () => {
+    expect(library).toEqual([
+      ...base,
+      ...nestBoot.configs.recommended,
+      ...structure,
+    ]);
   });
 });
 
@@ -48,6 +53,10 @@ describe("library source layout", () => {
       "src/domain/repositories/catalog.repository.ts",
       "export class CatalogRepository {}",
     ],
+    [
+      "src/domain/services/catalog.service.ts",
+      "function normalize() {} export class CatalogService {}",
+    ],
     ["src/domain/types/row-id.type.ts", "export type RowId = string"],
     ["src/domain/interfaces/record.interface.ts", "export interface Record {}"],
     [
@@ -63,8 +72,16 @@ describe("library source layout", () => {
       "export function formatId(id: string): string; export function formatId(id: string) { return id; }",
     ],
     [
+      "src/domain/utils/format-id.util.ts",
+      "const trim = (id: string) => id.trim(); export function formatId(id: string) { return trim(id); }",
+    ],
+    [
       "src/domain/decorators/object-type.decorator.ts",
       "export function ObjectType() { return (target: object) => target; }",
+    ],
+    [
+      "src/domain/decorators/object-type.decorator.ts",
+      "function bridge() {} export function ObjectType() { return (target: object) => target; }",
     ],
     [
       "src/domain/tools/base.tool.ts",
@@ -74,6 +91,10 @@ describe("library source layout", () => {
       "src/domain/utils/index.ts",
       'export { formatId } from "./format-id.util.js"',
     ],
+    ["src/domain/services/catalog.service.mutations.spec.ts", "export {};"],
+    ["src/domain/services/catalog.service.type.spec-d.ts", "export {};"],
+    ["src/domain/services/catalog.service.module.spec.ts", "export {};"],
+    ["src/index.type.spec-d.ts", "export {};"],
     [
       "src/domain/example.spec.ts",
       "function helperOne() {} function helperTwo() {}",
@@ -192,7 +213,7 @@ describe("library source layout", () => {
     ],
     [
       "src/decorators/object-type.decorator.ts",
-      "function bridge() {} export function ObjectType() {}",
+      "export function bridge() {} export function ObjectType() {}",
       "library-structure/declarations",
     ],
     [
@@ -208,6 +229,11 @@ describe("library source layout", () => {
     [
       "src/domain/utils/format-id.util.ts",
       "export const id = 1;",
+      "library-structure/declarations",
+    ],
+    [
+      "src/domain/utils/format-id.util.ts",
+      "function formatId() {}",
       "library-structure/declarations",
     ],
     [
@@ -234,6 +260,11 @@ describe("library source layout", () => {
       "src/domain/repositories/wrong.repository.ts",
       "export class CatalogRepository {}",
       "library-structure/declarations",
+    ],
+    [
+      "src/domain/services/wrong.mutations.spec.ts",
+      "export {};",
+      "check-file/filename-naming-convention",
     ],
     [
       "src/repositories/wrong.ts",

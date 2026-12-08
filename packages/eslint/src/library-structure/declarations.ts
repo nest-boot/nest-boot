@@ -8,7 +8,10 @@ import {
 import { kebabCase, upperFirst } from "lodash-es";
 
 import { classRole } from "../structure/class-role.js";
-import { declarationBinding } from "../structure/declaration-binding.js";
+import {
+  collectLocalExports,
+  declarationBinding,
+} from "../structure/declaration-binding.js";
 import { hasImportedDecorator } from "../structure/imported-reference.js";
 import {
   entryDirectories,
@@ -21,6 +24,11 @@ const providerDirectories = {
   repository: "repositories",
   service: "services",
 };
+
+type FunctionNode =
+  | TSESTree.FunctionDeclaration
+  | TSESTree.FunctionExpression
+  | TSESTree.ArrowFunctionExpression;
 
 /** Library entry points may re-export symbols. Their defining files own the declarations. */
 export const libraryDeclarations: TSESLint.RuleModule<
@@ -40,8 +48,13 @@ export const libraryDeclarations: TSESLint.RuleModule<
   },
   create(context) {
     const filename = basename(context.filename);
+    const isModuleFile =
+      filename.endsWith(".module.ts") ||
+      filename.endsWith(".module-definition.ts");
+    const localExports = collectLocalExports(context.sourceCode.ast);
+
     /**
-     *
+     * Checks whether a top-level declaration matches its expected role filename.
      * @param node - Top-level declaration to report.
      * @param name - Local declaration name.
      * @param role - Expected filename extension.
@@ -58,10 +71,10 @@ export const libraryDeclarations: TSESLint.RuleModule<
       const stem =
         suffix && name.endsWith(suffix) ? name.slice(0, -suffix.length) : name;
       // Keep the established spellings used by package and module names.
-      const basename = kebabCase(
+      const base = kebabCase(
         stem.replaceAll("GraphQL", "Graphql").replaceAll("OAuth", "Oauth"),
       ).replace(/\bi-18-n\b/g, "i18n");
-      const expected = role ? `${basename}.${role}.ts` : `${basename}.ts`;
+      const expected = role ? `${base}.${role}.ts` : `${base}.ts`;
       if (filename !== expected) {
         context.report({
           node,
@@ -73,6 +86,7 @@ export const libraryDeclarations: TSESLint.RuleModule<
         });
       }
     }
+
     /**
      * Matches each top-level class to its provider, model or plain class file.
      * @param node - Class declaration or bound class expression.
@@ -144,37 +158,13 @@ export const libraryDeclarations: TSESLint.RuleModule<
         check(node, name, "", "");
       }
     }
-    let implementations = 0;
-    let hasFunction = false;
 
     /**
-     * Checks the file owning a standalone class or function implementation.
-     * @param node - Implementation to place.
+     * Validates a primary standalone function against its expected role and filename.
+     * @param node - Function node to inspect.
+     * @param name - Resolved function name.
      */
-    function implementation(
-      node:
-        | TSESTree.ClassDeclaration
-        | TSESTree.ClassExpression
-        | TSESTree.FunctionDeclaration
-        | TSESTree.FunctionExpression
-        | TSESTree.ArrowFunctionExpression,
-    ): void {
-      const { name, topLevel } = declarationBinding(node);
-      if (!topLevel) {
-        return;
-      }
-      implementations++;
-      if (implementations > 1) {
-        context.report({ node, messageId: "single", data: { name } });
-      }
-      if (
-        node.type === AST_NODE_TYPES.ClassDeclaration ||
-        node.type === AST_NODE_TYPES.ClassExpression
-      ) {
-        checkClass(node, node.id?.name ?? name);
-        return;
-      }
-      hasFunction = true;
+    function checkPrimaryFunction(node: FunctionNode, name: string): void {
       const role = filename.split(".").at(-2) ?? "";
       if (/^[A-Z]/.test(name)) {
         if (role === "decorator" || role === "factory") {
@@ -206,6 +196,50 @@ export const libraryDeclarations: TSESLint.RuleModule<
       }
       check(node, name, "util", "utils");
     }
+
+    let primaryImplementations = 0;
+    let exportedFunctions = 0;
+    const privateFunctions: { node: FunctionNode; name: string }[] = [];
+
+    /**
+     * Checks the file owning a standalone class or function implementation.
+     * @param node - Implementation to place.
+     */
+    function implementation(
+      node: TSESTree.ClassDeclaration | TSESTree.ClassExpression | FunctionNode,
+    ): void {
+      const { name, topLevel, exported } = declarationBinding(
+        node,
+        localExports,
+      );
+      if (!topLevel) {
+        return;
+      }
+      if (
+        node.type === AST_NODE_TYPES.ClassDeclaration ||
+        node.type === AST_NODE_TYPES.ClassExpression
+      ) {
+        primaryImplementations++;
+        if (primaryImplementations > 1) {
+          context.report({ node, messageId: "single", data: { name } });
+        }
+        checkClass(node, node.id?.name ?? name);
+        return;
+      }
+      if (!exported && !isModuleFile) {
+        privateFunctions.push({ node, name });
+        return;
+      }
+      primaryImplementations++;
+      if (exported) {
+        exportedFunctions++;
+      }
+      if (primaryImplementations > 1) {
+        context.report({ node, messageId: "single", data: { name } });
+      }
+      checkPrimaryFunction(node, name);
+    }
+
     return {
       FunctionDeclaration: implementation,
       FunctionExpression: implementation,
@@ -213,13 +247,24 @@ export const libraryDeclarations: TSESLint.RuleModule<
       ClassDeclaration: implementation,
       ClassExpression: implementation,
       "Program:exit"(node) {
-        if (!hasFunction && filename.endsWith(".util.ts")) {
+        if (primaryImplementations === 0) {
+          for (const [index, helper] of privateFunctions.entries()) {
+            if (index > 0) {
+              context.report({
+                node: helper.node,
+                messageId: "single",
+                data: { name: helper.name },
+              });
+            }
+            checkPrimaryFunction(helper.node, helper.name);
+          }
+        }
+        if (exportedFunctions === 0 && filename.endsWith(".util.ts")) {
           context.report({ node, messageId: "missing" });
         }
       },
       Program(program) {
         const values = new Set<string>();
-        const localExports = new Set<string>();
         for (const statement of program.body) {
           // A merged type and value (such as a permission enum object) share a defining file.
           const declaration =
@@ -230,16 +275,6 @@ export const libraryDeclarations: TSESLint.RuleModule<
             for (const { id } of declaration.declarations) {
               if (id.type === AST_NODE_TYPES.Identifier) {
                 values.add(id.name);
-              }
-            }
-          }
-          if (
-            statement.type === AST_NODE_TYPES.ExportNamedDeclaration &&
-            !statement.source
-          ) {
-            for (const specifier of statement.specifiers) {
-              if (specifier.local.type === AST_NODE_TYPES.Identifier) {
-                localExports.add(specifier.local.name);
               }
             }
           }

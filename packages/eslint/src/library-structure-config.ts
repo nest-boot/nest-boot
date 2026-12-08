@@ -55,10 +55,13 @@ const modelDirectories = {
   types: "type",
 };
 
+const segment = "+([^.])";
+
 const structure: Linter.Config[] = [
   {
     name: "@nest-boot/eslint/library/file-layout",
     files: ["src/**/*.ts"],
+    ignores: [`**/index.${segment}.{spec,spec-d}.ts`],
     plugins: { "check-file": checkFile },
     rules: {
       "check-file/filename-blocklist": [
@@ -68,9 +71,12 @@ const structure: Linter.Config[] = [
       "check-file/folder-match-with-fex": [
         "error",
         Object.fromEntries(
-          Object.entries(directories).map(([suffix, directory]) => [
-            `*.${suffix}{,.spec,.spec-d}.ts`,
-            `**/src/**/${directory}/`,
+          Object.entries(directories).flatMap(([suffix, directory]) => [
+            [`*.${suffix}.ts`, `**/src/**/${directory}/`],
+            [
+              `${segment}.${suffix}{,.${segment}}.{spec,spec-d}.ts`,
+              `**/src/**/${directory}/`,
+            ],
           ]),
         ),
       ],
@@ -78,7 +84,11 @@ const structure: Linter.Config[] = [
   },
   {
     name: "@nest-boot/eslint/library/module-location",
-    files: ["src/*/**/*.{module,module-definition}{,.spec,.spec-d}.ts"],
+    files: [
+      "src/*/**/*.{module,module-definition}.ts",
+      `src/*/**/${segment}.{module,module-definition}{,.${segment}}.{spec,spec-d}.ts`,
+    ],
+    ignores: ["**/index.{module,module-definition}.{spec,spec-d}.ts"],
     rules: {
       "no-restricted-syntax": [
         "error",
@@ -103,15 +113,28 @@ const structure: Linter.Config[] = [
   {
     name: "@nest-boot/eslint/library/model-filenames",
     files: ["src/**/*.ts"],
-    ignores: ["**/index.ts", "**/index.spec.ts", "**/*.d.ts"],
+    ignores: [
+      "**/index.ts",
+      `**/index{,.${segment}}.{spec,spec-d}.ts`,
+      "**/*.d.ts",
+    ],
     rules: {
       "check-file/filename-naming-convention": [
         "error",
         Object.fromEntries(
           Object.entries(modelDirectories).flatMap(([directory, role]) => [
-            [`**/src/**/${directory}/!(*.spec|*.spec-d).ts`, `*.${role}`],
-            [`**/src/**/${directory}/*.spec.ts`, `*.${role}.spec`],
-            [`**/src/**/${directory}/*.spec-d.ts`, `*.${role}.spec-d`],
+            [
+              `**/src/**/${directory}/!(*.spec|*.spec-d).ts`,
+              `${segment}.${role}`,
+            ],
+            [
+              `**/src/**/${directory}/*.spec.ts`,
+              `${segment}.${role}{,.${segment}}.spec`,
+            ],
+            [
+              `**/src/**/${directory}/*.spec-d.ts`,
+              `${segment}.${role}{,.${segment}}.spec-d`,
+            ],
           ]),
         ),
       ],

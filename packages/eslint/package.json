@@ -45,10 +45,6 @@
       "types": "./dist/library.d.ts",
       "import": "./dist/library.js"
     },
-    "./recommended": {
-      "types": "./dist/recommended.d.ts",
-      "import": "./dist/recommended.js"
-    },
     "./package.json": "./package.json"
   },
   "scripts": {

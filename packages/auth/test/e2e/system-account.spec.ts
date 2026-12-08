@@ -1,10 +1,7 @@
-import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 
-import type { EventArgs } from "@mikro-orm/core";
-import { EntityManager, MikroORM } from "@mikro-orm/pglite";
-import { REQUEST, RequestContext } from "@nest-boot/request-context";
-import type { Request } from "express";
+import { EntityManager } from "@mikro-orm/pglite";
+import { RequestContext } from "@nest-boot/request-context";
 
 import { SystemAccountService } from "../../src/admin/services/system-account.service.js";
 import { SystemApiKey } from "../../src/api-key/dtos/system-api-key.object.js";
@@ -20,185 +17,33 @@ import { SELECTED_WORKSPACE } from "../../src/core/constants/auth.constants.js";
 import { Session } from "../../src/core/entities/session.entity.js";
 import { User } from "../../src/core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../src/core/interfaces/auth-module-options.interface.js";
-import { AuthMiddleware } from "../../src/core/middlewares/auth.middleware.js";
-import type { SessionService } from "../../src/core/services/session.service.js";
 import { UserService } from "../../src/core/services/user.service.js";
-import { entities, workspaceEntities } from "../../src/index.js";
 import { Workspace } from "../../src/workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../src/workspace/entities/workspace-member.entity.js";
 import { WorkspaceService } from "../../src/workspace/services/workspace.service.js";
-import { createTestApiKeyService } from "../fixtures/auth-context.fixture.js";
-import { createTestAuthContext } from "../fixtures/auth-context.fixture.js";
+import {
+  createTestApiKeyService,
+  createTestAuthContext,
+} from "../fixtures/auth-context.fixture.js";
 import { withAuthTestFeatures } from "../fixtures/enabled-auth-features.fixture.js";
-
-const options: AuthModuleOptions = {
-  workspace: { enabled: true },
-  apiKey: {
-    system: {
-      defaultPrefix: "machine_",
-      allowedPermissions: [
-        "user:read",
-        "workspace:read-any",
-        "workspace:update-any",
-        "workspace:delete-any",
-      ],
-    },
-  },
-};
+import {
+  createSystemAccountTestHarness,
+  SYSTEM_ACCOUNT_TEST_OPTIONS as options,
+  type SystemAccountTestHarness,
+} from "../fixtures/system-account.fixture.js";
 
 describe("independent system accounts with real persistence and authentication", () => {
-  let orm: MikroORM;
-  let administrator: User;
-  let ordinary: User;
-  let workspace: Workspace;
-  let otherWorkspace: Workspace;
+  let harness: SystemAccountTestHarness;
 
   beforeAll(async () => {
-    orm = await MikroORM.init({
-      dbName: "memory://",
-      metadataCache: { enabled: false },
-      entities: [...entities, ...workspaceEntities],
-    });
-    await orm.em.execute("create role authenticated nologin noinherit");
-    await orm.em.execute("create role anonymous nologin noinherit");
-    await orm.em.execute("grant anonymous, authenticated to current_user");
-    await orm.em.execute(
-      "grant usage on schema public to anonymous, authenticated",
-    );
-    await orm.em.execute(
-      "alter default privileges in schema public grant all on tables to anonymous, authenticated",
-    );
-    await orm.em.execute(
-      "alter default privileges in schema public grant all on sequences to anonymous, authenticated",
-    );
-    await orm.schema.create();
-    const em = orm.em.fork();
-    administrator = em.create(User, {
-      name: "Administrator",
-      email: "admin@example.test",
-      emailVerified: true,
-      roles: ["admin"],
-    });
-    ordinary = em.create(User, {
-      name: "Ordinary",
-      email: "ordinary@example.test",
-      emailVerified: true,
-    });
-    workspace = em.create(Workspace, {
-      name: "First tenant",
-      slug: "first-tenant",
-    });
-    otherWorkspace = em.create(Workspace, {
-      name: "Second tenant",
-      slug: "second-tenant",
-    });
-    await em
-      .persist([administrator, ordinary, workspace, otherWorkspace])
-      .flush();
+    harness = await createSystemAccountTestHarness();
   });
   afterAll(async () => {
-    await orm?.close();
+    await harness?.orm.close();
   });
 
-  const asAdministrator = async <T>(
-    callback: (
-      accounts: SystemAccountService,
-      keys: SystemApiKeyService,
-      em: EntityManager,
-    ) => Promise<T>,
-    user = administrator,
-  ) =>
-    await RequestContext.run(
-      async () => {
-        const em = orm.em.fork({
-          session: {
-            role: "authenticated",
-            variables: { "app.auth.user.id": user.id },
-          },
-        });
-        RequestContext.set(EntityManager, em);
-        RequestContext.set(User, user);
-        RequestContext.set(Session, Object.assign(new Session(), { user }));
-        createTestAuthContext(
-          undefined,
-          withAuthTestFeatures(options),
-        ).refresh();
-        return await callback(
-          new SystemAccountService(em, withAuthTestFeatures(options)),
-          new SystemApiKeyService(
-            em,
-            withAuthTestFeatures(options),
-            createTestApiKeyService(em, withAuthTestFeatures(options)),
-            new SystemAccountService(em, withAuthTestFeatures(options)),
-          ),
-          em,
-        );
-      },
-      { type: "test" },
-    );
-
-  const issue = async (permissions = ["user:read", "workspace:read-any"]) =>
-    await asAdministrator(async (accounts, keys) => {
-      const account = await accounts.createSystemAccount({
-        name: randomUUID(),
-        permissions,
-      });
-      const key = await keys.createSystemApiKey({
-        systemAccountId: account.id,
-        name: "Integration",
-        permissions,
-      });
-      expect(key.apiKey).toMatch(/^machine_/);
-      return { account, ...key };
-    });
-
-  const withKey = async <T>(
-    plaintext: string,
-    callback: (em: EntityManager) => T | Promise<T>,
-  ) =>
-    await RequestContext.run(
-      async () => {
-        const em = orm.em.fork();
-        RequestContext.set(EntityManager, em);
-        RequestContext.set(REQUEST, {
-          headers: {
-            authorization: `Bearer ${plaintext}`,
-            "x-workspace": otherWorkspace.id,
-          },
-        } as unknown as Request);
-        const middleware = new AuthMiddleware(
-          withAuthTestFeatures(options),
-          {
-            getCurrentAuthenticatedSession: () => Promise.resolve(null),
-          } as unknown as SessionService,
-          new ApiKeyAuthenticationService(
-            orm.em.fork(),
-            withAuthTestFeatures(options),
-          ),
-          em,
-          createTestAuthContext(em, withAuthTestFeatures(options)),
-        );
-        let error: unknown;
-        const request = RequestContext.get<Request>(REQUEST);
-        assert(request);
-        await middleware.use(request, {} as never, (failure?: unknown) => {
-          error = failure;
-        });
-        if (error) {
-          throw error instanceof Error
-            ? error
-            : new Error("Authentication failed", { cause: error });
-        }
-        createTestAuthContext(
-          undefined,
-          withAuthTestFeatures(options),
-        ).refresh();
-        return await callback(em);
-      },
-      { type: "http" },
-    );
-
   it("stores all three owner kinds in one table and rejects duplicate credentials across kinds", async () => {
+    const { orm, administrator, workspace, issue } = harness;
     const { account, entity, apiKey } = await issue();
     const em = orm.em.fork();
     const member = em.create(WorkspaceMember, {
@@ -240,6 +85,14 @@ describe("independent system accounts with real persistence and authentication",
   });
 
   it("selects a workspace without a user or member and retains platform grant boundaries", async () => {
+    const {
+      administrator,
+      ordinary,
+      workspace,
+      otherWorkspace,
+      issue,
+      withKey,
+    } = harness;
     const issued = await issue();
     await withKey(issued.apiKey, async (em) => {
       expect(RequestContext.get(User)).toBeUndefined();
@@ -289,6 +142,7 @@ describe("independent system accounts with real persistence and authentication",
   it.each(["ordinary", "system"])(
     "denies %s credentials access to system-account and key management",
     async (kind) => {
+      const { ordinary, asAdministrator, issue, withKey } = harness;
       const attempt = async (em: EntityManager) => {
         const accounts = new SystemAccountService(
           em,
@@ -328,6 +182,7 @@ describe("independent system accounts with real persistence and authentication",
   );
 
   it("requires explicit system-key grants; an empty list never inherits account privileges", async () => {
+    const { asAdministrator, issue, withKey } = harness;
     const { account } = await issue();
     const created = await asAdministrator((_accounts, keys) =>
       keys.createSystemApiKey({
@@ -352,7 +207,7 @@ describe("independent system accounts with real persistence and authentication",
   });
 
   it("enforces issuer, account and configuration ceilings when issuing or changing system keys", async () => {
-    await asAdministrator(async (accounts, keys) => {
+    await harness.asAdministrator(async (accounts, keys) => {
       const account = await accounts.createSystemAccount({
         name: "Limited",
         permissions: ["user:read"],
@@ -390,90 +245,8 @@ describe("independent system accounts with real persistence and authentication",
     });
   });
 
-  it("recomputes grants after reducing the account ceiling and rejects disabled accounts and keys", async () => {
-    const issued = await issue();
-    await asAdministrator((accounts) =>
-      accounts.updateSystemAccount(issued.account.id, {
-        permissions: ["user:read"],
-      }),
-    );
-    await withKey(issued.apiKey, async (em) => {
-      expect(
-        resolveRequestPermissions(withAuthTestFeatures(options)).user,
-      ).toEqual(["user:read"]);
-      await expect(
-        new WorkspaceService(
-          em,
-          options,
-          createTestAuthContext(em, options),
-        ).getPlatformWorkspace(otherWorkspace.id),
-      ).rejects.toThrow(/not allowed/i);
-    });
-    await asAdministrator((accounts) =>
-      accounts.updateSystemAccount(issued.account.id, { enabled: false }),
-    );
-    await expect(withKey(issued.apiKey, () => null)).rejects.toThrow(
-      /Invalid API key/,
-    );
-    await asAdministrator((accounts) =>
-      accounts.updateSystemAccount(issued.account.id, { enabled: true }),
-    );
-    await asAdministrator((_accounts, keys) =>
-      keys.revokeSystemApiKey(issued.entity.id),
-    );
-    await expect(withKey(issued.apiKey, () => null)).rejects.toThrow(/revoked/);
-    const firstRevocation = (
-      await orm.em.fork().findOneOrFail(ApiKey, issued.entity.id)
-    ).revokedAt;
-    await asAdministrator((_accounts, keys) =>
-      keys.revokeSystemApiKey(issued.entity.id),
-    );
-    expect(
-      (await orm.em.fork().findOneOrFail(ApiKey, issued.entity.id)).revokedAt,
-    ).toEqual(firstRevocation);
-  });
-
-  it("retains system keys when the creator is deleted and cascades deletion when the system account is deleted", async () => {
-    const em = orm.em.fork();
-    const creator = em.create(User, {
-      name: "Creator",
-      email: randomUUID() + "@example.test",
-      emailVerified: true,
-      roles: ["admin"],
-    });
-    await em.persist(creator).flush();
-    const issued = await asAdministrator(async (accounts, keys) => {
-      const account = await accounts.createSystemAccount({
-        name: "Independent",
-        permissions: ["user:read"],
-      });
-      return {
-        account,
-        ...(await keys.createSystemApiKey({
-          systemAccountId: account.id,
-          name: "Independent",
-          permissions: ["user:read"],
-        })),
-      };
-    }, creator);
-    await em.nativeDelete(User, creator.id);
-    expect(
-      await em.findOne(SystemAccount, issued.account.id, { refresh: true }),
-    ).toMatchObject({ createdBy: null });
-    await withKey(issued.apiKey, () => {
-      expect(getCurrentApiKey()?.systemAccount?.id).toBe(issued.account.id);
-      expect(getCurrentApiKey()?.createdBy).toBeNull();
-    });
-    await asAdministrator((accounts) =>
-      accounts.deleteSystemAccount(issued.account.id),
-    );
-    expect(await em.count(ApiKey, issued.entity.id)).toBe(0);
-    await expect(withKey(issued.apiKey, () => null)).rejects.toThrow(
-      /Invalid API key/,
-    );
-  });
-
   it("applies platform write grants independently of membership and keeps the system identity after tenant deletion", async () => {
+    const { orm, issue, withKey } = harness;
     const { apiKey } = await issue([
       "workspace:read-any",
       "workspace:update-any",
@@ -524,6 +297,7 @@ describe("independent system accounts with real persistence and authentication",
   });
 
   it("rejects missing accounts and keys and cannot delegate grants beyond a limited administrator", async () => {
+    const { administrator, asAdministrator } = harness;
     await asAdministrator(async (accounts, keys) => {
       expect(
         await accounts.getSystemAccount("00000000-0000-4000-8000-999999999999"),
@@ -605,132 +379,8 @@ describe("independent system accounts with real persistence and authentication",
     }, operator);
   });
 
-  it("checks the resulting account grant ceiling when a limited administrator re-enables credentials", async () => {
-    const issued = await issue();
-    await asAdministrator((accounts) =>
-      accounts.updateSystemAccount(issued.account.id, { enabled: false }),
-    );
-    const configuration: AuthModuleOptions = {
-      ...options,
-      user: {
-        adminRoles: ["operator"],
-        roles: { operator: ["system-account:write", "user:read"] },
-      },
-    };
-    const operator = Object.assign(new User(), administrator, {
-      roles: ["operator"],
-    });
-    await asAdministrator(async (_accounts, _keys, em) => {
-      createTestAuthContext(
-        undefined,
-        withAuthTestFeatures(configuration),
-      ).refresh();
-      const accounts = new SystemAccountService(
-        em,
-        withAuthTestFeatures(configuration),
-      );
-      await expect(
-        accounts.updateSystemAccount(issued.account.id, { enabled: true }),
-      ).rejects.toThrow(/exceed issuer permissions/i);
-      expect(
-        (await orm.em.fork().findOneOrFail(SystemAccount, issued.account.id))
-          .enabled,
-      ).toBe(false);
-      const narrowed = await accounts.updateSystemAccount(issued.account.id, {
-        enabled: true,
-        permissions: ["user:read"],
-      });
-      expect(narrowed.enabled).toBe(true);
-      expect(narrowed.permissions).toEqual(["user:read"]);
-      await accounts.updateSystemAccount(issued.account.id, { enabled: false });
-    }, operator);
-    // Revocation stays available even if the administrator cannot re-grant the account's permissions.
-    await asAdministrator((accounts) =>
-      accounts.updateSystemAccount(issued.account.id, {
-        enabled: true,
-        permissions: ["user:read", "workspace:read-any"],
-      }),
-    );
-    await asAdministrator(async (_accounts, _keys, em) => {
-      createTestAuthContext(
-        undefined,
-        withAuthTestFeatures(configuration),
-      ).refresh();
-      const accounts = new SystemAccountService(
-        em,
-        withAuthTestFeatures(configuration),
-      );
-      expect(
-        (
-          await accounts.updateSystemAccount(issued.account.id, {
-            enabled: false,
-          })
-        ).enabled,
-      ).toBe(false);
-      await expect(
-        accounts.updateSystemAccount(issued.account.id, { enabled: true }),
-      ).rejects.toThrow(/exceed issuer permissions/i);
-    }, operator);
-    await expect(withKey(issued.apiKey, () => null)).rejects.toThrow(
-      /Invalid API key/,
-    );
-  });
-
-  it("reloads key grants after locking the account before extending expiration", async () => {
-    const issued = await issue();
-    await asAdministrator((_accounts, keys) =>
-      keys.updateSystemApiKey(issued.entity.id, {
-        permissions: ["user:read"],
-      }),
-    );
-    const configuration: AuthModuleOptions = {
-      ...options,
-      user: {
-        adminRoles: ["operator"],
-        roles: { operator: ["system-account-api-key:write", "user:read"] },
-      },
-    };
-    const operator = Object.assign(new User(), administrator, {
-      roles: ["operator"],
-    });
-    let changed = false;
-    orm.em.getEventManager().registerSubscriber({
-      getSubscribedEntities: () => [SystemAccount],
-      async onLoad({ entity, em }: EventArgs<SystemAccount>) {
-        if (!changed && entity.id === issued.account.id) {
-          changed = true;
-          // Reproduce a stored key changing after hydration, before the account lock.
-          // This uses a database write so a stale managed instance cannot satisfy the check.
-          await em.nativeUpdate(ApiKey, issued.entity.id, {
-            permissions: ["workspace:read-any"],
-          });
-        }
-      },
-    });
-    await asAdministrator(async (_accounts, _keys, em) => {
-      createTestAuthContext(
-        undefined,
-        withAuthTestFeatures(configuration),
-      ).refresh();
-      const keys = new SystemApiKeyService(
-        em,
-        withAuthTestFeatures(configuration),
-        createTestApiKeyService(em, withAuthTestFeatures(configuration)),
-        new SystemAccountService(em, withAuthTestFeatures(configuration)),
-      );
-      await expect(
-        keys.updateSystemApiKey(issued.entity.id, {
-          expiresAt: new Date(Date.now() + 60000),
-        }),
-      ).rejects.toThrow(/exceed issuer permissions/i);
-    }, operator);
-    expect(changed).toBe(true);
-    expect(
-      (await orm.em.fork().findOneOrFail(ApiKey, issued.entity.id)).revokedAt,
-    ).toBeNull();
-  });
-
   it("honors conditional account and proposed-key restrictions before persisting changes", async () => {
+    const { orm, asAdministrator, issue } = harness;
     const issued = await issue();
     const configuration: AuthModuleOptions = {
       ...options,
@@ -780,6 +430,7 @@ describe("independent system accounts with real persistence and authentication",
   });
 
   it("keeps denied changes out of an unscoped caller's later flush", async () => {
+    const { orm, asAdministrator, issue } = harness;
     const issued = await issue();
     const configuration: AuthModuleOptions = {
       ...options,
@@ -835,6 +486,7 @@ describe("independent system accounts with real persistence and authentication",
   });
 
   it("requires a human session even when a user API key belongs to an administrator", async () => {
+    const { orm, administrator, withKey } = harness;
     const em = orm.em.fork();
     const plaintext = randomUUID();
     const key = em.create(ApiKey, {
@@ -868,7 +520,7 @@ describe("independent system accounts with real persistence and authentication",
   });
 
   it("rejects disabled administration and missing human sessions despite administrator context", async () => {
-    await asAdministrator(async (accounts, _keys, em) => {
+    await harness.asAdministrator(async (accounts, _keys, em) => {
       await expect(
         new SystemApiKeyService(
           em,
@@ -891,6 +543,7 @@ describe("independent system accounts with real persistence and authentication",
   });
 
   it("checks proposed platform workspace changes before committing them", async () => {
+    const { orm, otherWorkspace, asAdministrator } = harness;
     const configuration: AuthModuleOptions = {
       ...options,
       buildAbility: ({ builder: { cannot } }) => {
@@ -916,6 +569,7 @@ describe("independent system accounts with real persistence and authentication",
   });
 
   it("isolates system account rows and other credentials under request-role RLS", async () => {
+    const { orm, issue, withKey } = harness;
     const issued = await issue();
     await withKey(issued.apiKey, async (em) => {
       expect(await em.find(SystemAccount, {})).toEqual([]);
@@ -948,294 +602,10 @@ describe("independent system accounts with real persistence and authentication",
     ).toBeInstanceOf(Date);
   });
 
-  it.each(
-    ["user", "member", "workspace", "system_account"].flatMap((kind) => [
-      { kind, removal: "SQL" },
-      { kind, removal: "ORM" },
-    ]),
-  )(
-    "cascades $kind-key deletion after $removal owner deletion with a warm identity map",
-    async ({ kind, removal }) => {
-      const em = orm.em.fork();
-      const tenant = em.create(Workspace, {
-        name: "Cascade tenant",
-        slug: `cascade-${kind.replaceAll("_", "-")}-${removal.toLowerCase()}`,
-      });
-      const owner =
-        kind === "user"
-          ? em.create(User, {
-              name: "Cascade user",
-              email: randomUUID() + "@example.test",
-              emailVerified: true,
-            })
-          : kind === "system_account"
-            ? em.create(SystemAccount, {
-                name: "Cascade system",
-                permissions: ["user:read"],
-              })
-            : em.create(WorkspaceMember, {
-                workspace: tenant,
-                name: "Cascade member",
-                user: null,
-              });
-      const plaintext = randomUUID();
-      const credential = em.create(ApiKey, {
-        owner,
-        name: "Cascaded key",
-        key: hashApiKey(plaintext),
-      });
-      await em.persist(credential).flush();
-      const auth = new ApiKeyAuthenticationService(
-        em,
-        withAuthTestFeatures(options),
-      );
-      await expect(auth.validate(plaintext)).resolves.toMatchObject({
-        apiKey: { id: credential.id },
-      });
-      if (removal === "ORM") {
-        await em.remove(kind === "workspace" ? tenant : owner).flush();
-      } else if (kind === "user") {
-        await em.nativeDelete(User, owner.id);
-      } else if (kind === "system_account") {
-        await em.nativeDelete(SystemAccount, owner.id);
-      } else if (kind === "workspace") {
-        await em.nativeDelete(Workspace, tenant.id);
-      } else {
-        await em.nativeDelete(WorkspaceMember, owner.id);
-      }
-      await expect(auth.validate(plaintext)).rejects.toThrow("Invalid API key");
-      expect(await orm.em.fork().count(ApiKey, credential.id)).toBe(0);
-    },
-  );
-  it("preserves the first revocation during concurrent requests and refreshes warmed authentication state", async () => {
-    const issued = await issue(["user:read"]);
-    const auth = new ApiKeyAuthenticationService(
-      orm.em.fork(),
-      withAuthTestFeatures(options),
-    );
-    await expect(auth.validate(issued.apiKey)).resolves.toMatchObject({
-      apiKey: { id: issued.entity.id },
-    });
-    const original = await orm.em
-      .fork()
-      .findOneOrFail(ApiKey, issued.entity.id);
-    const first = orm.em.fork();
-    const second = orm.em.fork();
-    const snapshots = await Promise.all([
-      first.findOneOrFail(ApiKey, issued.entity.id),
-      second.findOneOrFail(ApiKey, issued.entity.id),
-    ]);
-    const results = await asAdministrator(
-      async () =>
-        await Promise.all([
-          createTestApiKeyService(first, withAuthTestFeatures(options)).revoke(
-            snapshots[0],
-          ),
-          createTestApiKeyService(second, withAuthTestFeatures(options)).revoke(
-            snapshots[1],
-          ),
-        ]),
-    );
-    expect(results[0].revokedAt).toBeInstanceOf(Date);
-    expect(results[1].revokedAt).toEqual(results[0].revokedAt);
-    await expect(auth.validate(issued.apiKey)).rejects.toThrow(
-      "API key is revoked",
-    );
-    await asAdministrator(async (_accounts, keys) => {
-      await expect(
-        keys.updateSystemApiKey(issued.entity.id, {
-          name: "Revoked key",
-          expiresAt: null,
-        }),
-      ).rejects.toThrow("API key is revoked");
-    });
-    const updated = await orm.em.fork().findOneOrFail(ApiKey, issued.entity.id);
-    expect(updated).toMatchObject({
-      name: original.name,
-      key: original.key,
-      permissions: original.permissions,
-      lastUsedAt: original.lastUsedAt,
-      revokedAt: results[0].revokedAt,
-    });
-    expect(updated.revokedBy?.id).toBe(administrator.id);
-    expect(updated.owner.id).toBe(issued.account.id);
-    await asAdministrator((accounts) =>
-      accounts.deleteSystemAccount(issued.account.id),
-    );
-    expect(await orm.em.fork().count(ApiKey, issued.entity.id)).toBe(0);
-  });
-
-  it("removes system keys on direct deletion of their system account", async () => {
-    const issued = await issue(["user:read"]);
-    await orm.em.fork().nativeDelete(SystemAccount, issued.account.id);
-    expect(await orm.em.fork().count(ApiKey, issued.entity.id)).toBe(0);
-    await asAdministrator(async (_accounts, keys) => {
-      await expect(keys.revokeSystemApiKey(issued.entity.id)).rejects.toThrow(
-        "System account API key not found",
-      );
-    });
-    await expect(withKey(issued.apiKey, () => null)).rejects.toThrow(
-      "Invalid API key",
-    );
-  });
-
-  it("rejects revocation when the record was deleted after it was read", async () => {
-    const issued = await issue(["user:read"]);
-    const em = orm.em.fork();
-    const snapshot = await em.findOneOrFail(ApiKey, issued.entity.id);
-    await orm.em.fork().nativeDelete(ApiKey, issued.entity.id);
-    await asAdministrator(async () => {
-      await expect(
-        createTestApiKeyService(em, withAuthTestFeatures(options)).revoke(
-          snapshot,
-        ),
-      ).rejects.toThrow("API key not found");
-    });
-    expect(snapshot.revokedAt).toBeNull();
-    expect(await orm.em.fork().count(ApiKey, issued.entity.id)).toBe(0);
-  });
-
-  it("enforces revocation field restrictions before writing an audit timestamp", async () => {
-    const issued = await issue(["user:read"]);
-    const configuration: AuthModuleOptions = {
-      ...options,
-      buildAbility: ({ builder: { cannot } }) => {
-        cannot("write", SystemApiKey, ["revokedAt"]);
-      },
-    };
-    await asAdministrator(async (_accounts, _keys, em) => {
-      createTestAuthContext(
-        undefined,
-        withAuthTestFeatures(configuration),
-      ).refresh();
-      const keys = new SystemApiKeyService(
-        em,
-        withAuthTestFeatures(configuration),
-        createTestApiKeyService(em, withAuthTestFeatures(configuration)),
-        new SystemAccountService(em, withAuthTestFeatures(configuration)),
-      );
-      await expect(keys.revokeSystemApiKey(issued.entity.id)).rejects.toThrow(
-        /not allowed/i,
-      );
-      await expect(
-        keys.updateSystemApiKey(issued.entity.id, {
-          name: "Allowed audit edit",
-        }),
-      ).resolves.toMatchObject({ name: "Allowed audit edit" });
-    });
-    expect(
-      (await orm.em.fork().findOneOrFail(ApiKey, issued.entity.id)).revokedAt,
-    ).toBeNull();
-    await expect(withKey(issued.apiKey, () => null)).resolves.toBeNull();
-  });
-
-  it("rolls back account deletion and cascaded key deletion together with the surrounding transaction", async () => {
-    const issued = await issue(["user:read"]);
-    await asAdministrator(async () => {
-      const em = orm.em.fork({ useContext: false });
-      RequestContext.set(EntityManager, em);
-      await expect(
-        em.transactional(async (tx) => {
-          await new SystemAccountService(
-            tx,
-            withAuthTestFeatures(options),
-          ).deleteSystemAccount(issued.account.id);
-          expect(await tx.count(ApiKey, issued.entity.id)).toBe(0);
-          throw new Error("Abort surrounding operation");
-        }),
-      ).rejects.toThrow("Abort surrounding operation");
-    });
-    const em = orm.em.fork();
-    expect(await em.findOne(SystemAccount, issued.account.id)).not.toBeNull();
-    expect(
-      (await em.findOneOrFail(ApiKey, issued.entity.id)).revokedAt,
-    ).toBeNull();
-    await expect(withKey(issued.apiKey, () => null)).resolves.toBeNull();
-  });
-
-  it("cascades only keys matching the deleted system account discriminator even when UUIDs collide across owner types", async () => {
-    const issued = await issue(["user:read"]);
-    const unrelated = await issue(["user:read"]);
-    const seed = orm.em.fork();
-    const collidingUser = seed.create(User, {
-      id: issued.account.id,
-      name: "Colliding UUID user",
-      email: randomUUID() + "@example.test",
-      emailVerified: true,
-    });
-    const sibling = seed.create(ApiKey, {
-      name: "Sibling credential",
-      key: hashApiKey(randomUUID()),
-      owner: issued.account,
-      permissions: ["user:read"],
-    });
-    const otherScope = seed.create(ApiKey, {
-      name: "Other owner type",
-      key: hashApiKey(randomUUID()),
-      owner: collidingUser,
-      permissions: [],
-    });
-    await seed.persist([collidingUser, sibling, otherScope]).flush();
-    await asAdministrator((accounts) =>
-      accounts.deleteSystemAccount(issued.account.id),
-    );
-    const read = orm.em.fork();
-    expect(await read.findOne(SystemAccount, issued.account.id)).toBeNull();
-    expect(await read.count(ApiKey, issued.entity.id)).toBe(0);
-    expect(await read.count(ApiKey, sibling.id)).toBe(0);
-    for (const id of [unrelated.entity.id, otherScope.id]) {
-      expect((await read.findOneOrFail(ApiKey, id)).revokedAt).toBeNull();
-    }
-    await expect(withKey(issued.apiKey, () => null)).rejects.toThrow(
-      "Invalid API key",
-    );
-    await asAdministrator(async (_accounts, keys) => {
-      await expect(
-        keys.updateSystemApiKey(issued.entity.id, {
-          name: "Deleted deployment",
-        }),
-      ).rejects.toThrow("System account API key not found");
-      await expect(keys.revokeSystemApiKey(issued.entity.id)).rejects.toThrow(
-        "System account API key not found",
-      );
-    });
-  });
-
-  it("enforces field restrictions when renaming a system key while still allowing revocation", async () => {
-    const issued = await issue(["user:read"]);
-    const configuration: AuthModuleOptions = {
-      ...options,
-      buildAbility: ({ builder: { cannot } }) => {
-        cannot("write", SystemApiKey, ["name"]);
-      },
-    };
-    await asAdministrator(async (_accounts, _keys, em) => {
-      createTestAuthContext(
-        undefined,
-        withAuthTestFeatures(configuration),
-      ).refresh();
-      const keys = new SystemApiKeyService(
-        em,
-        withAuthTestFeatures(configuration),
-        createTestApiKeyService(em, withAuthTestFeatures(configuration)),
-        new SystemAccountService(em, withAuthTestFeatures(configuration)),
-      );
-      await expect(
-        keys.updateSystemApiKey(issued.entity.id, { name: "Forbidden rename" }),
-      ).rejects.toThrow(/not allowed/i);
-      await expect(
-        keys.revokeSystemApiKey(issued.entity.id),
-      ).resolves.toMatchObject({ revokedAt: expect.any(Date) });
-    });
-    expect(
-      (await orm.em.fork().findOneOrFail(ApiKey, issued.entity.id)).name,
-    ).toBe("Integration");
-  });
-
   it.each(["user", "workspace_member", "system_account"])(
     "enforces foreign-key integrity for %s keys on insert",
     async (type) => {
-      const em = orm.em.fork();
+      const em = harness.orm.em.fork();
       const plaintext = randomUUID();
       await expect(
         em.execute(

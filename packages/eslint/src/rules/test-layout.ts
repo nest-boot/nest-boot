@@ -62,13 +62,46 @@ function isRegularFile(filePath: string): boolean {
 }
 
 /**
- * Checks whether an adjacent implementation file shares the test stem.
+ * Checks whether an exact candidate stem has an adjacent implementation file.
+ * @param candidateStem - File path without test suffix and extension.
+ * @returns `true` when an implementation file exists for `candidateStem`.
+ */
+function hasExactImplementation(candidateStem: string): boolean {
+  return implementationExtensions.some((extension) =>
+    isRegularFile(`${candidateStem}${extension}`),
+  );
+}
+
+const topicSegmentPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/**
+ * Checks whether an adjacent implementation file matches `stem` directly or via a single kebab-case topic suffix.
  * @param stem - File path without its test suffix and extension.
  * @returns `true` when a matching implementation file exists alongside the test.
  */
 function hasAdjacentImplementation(stem: string): boolean {
-  return implementationExtensions.some((extension) =>
-    isRegularFile(`${stem}${extension}`),
+  if (hasExactImplementation(stem)) {
+    return true;
+  }
+
+  const directory = dirname(stem);
+  const name = basename(stem);
+  const segments = name.split(".");
+  const minSegments = segments[0] === "" ? 2 : 1;
+  if (
+    segments.length <= minSegments ||
+    segments.slice(minSegments - 1).some((segment) => segment.length === 0)
+  ) {
+    return false;
+  }
+
+  const topic = segments[segments.length - 1];
+  if (!topic || !topicSegmentPattern.test(topic)) {
+    return false;
+  }
+
+  return hasExactImplementation(
+    join(directory, segments.slice(0, -1).join(".")),
   );
 }
 

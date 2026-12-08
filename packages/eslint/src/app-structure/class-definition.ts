@@ -8,7 +8,10 @@ import {
 import { camelCase, kebabCase, upperFirst } from "lodash-es";
 
 import { classRole } from "../structure/class-role.js";
-import { declarationBinding } from "../structure/declaration-binding.js";
+import {
+  collectLocalExports,
+  declarationBinding,
+} from "../structure/declaration-binding.js";
 import {
   entryDirectories,
   mastraDirectories,
@@ -78,27 +81,18 @@ export const classDefinition: TSESLint.RuleModule<
   create(context) {
     const filename = basename(context.filename);
     const fileRole = filename.split(".").at(-2) ?? "";
+    const localExports = collectLocalExports(context.sourceCode.ast);
     let foundRole = false;
     let classCount = 0;
-    let functionCount = 0;
+    let exportedFunctionCount = 0;
+    const privateFunctions: { node: FunctionNode; name: string }[] = [];
 
     /**
-     * Checks utility function count and naming.
+     * Validates a primary utility function's camelCase name and `utils/<kebab>.util.ts` filename.
      * @param node - Function declaration or expression.
+     * @param name - Resolved binding name.
      */
-    function checkFunction(node: FunctionNode): void {
-      const { name, topLevel } = declarationBinding(node);
-      if (!topLevel) {
-        return;
-      }
-      functionCount++;
-      if (classCount || functionCount > 1) {
-        context.report({
-          node,
-          messageId: "single",
-          data: { name: name || "this function" },
-        });
-      }
+    function validateUtilityFunction(node: FunctionNode, name: string): void {
       if (!/^[a-z][a-zA-Z0-9]*$/.test(name)) {
         context.report({ node, messageId: "utilName" });
         return;
@@ -114,13 +108,40 @@ export const classDefinition: TSESLint.RuleModule<
     }
 
     /**
+     * Checks utility function count, export visibility, and naming.
+     * @param node - Function declaration or expression.
+     */
+    function checkFunction(node: FunctionNode): void {
+      const { name, topLevel, exported } = declarationBinding(
+        node,
+        localExports,
+      );
+      if (!topLevel) {
+        return;
+      }
+      if (!exported && fileRole !== "module") {
+        privateFunctions.push({ node, name });
+        return;
+      }
+      exportedFunctionCount++;
+      if (classCount || exportedFunctionCount > 1) {
+        context.report({
+          node,
+          messageId: "single",
+          data: { name: name || "this function" },
+        });
+      }
+      validateUtilityFunction(node, name);
+    }
+
+    /**
      * Checks the class name and the corresponding filename.
      * @param node - Class declaration or expression.
      */
     function checkClass(node: ClassNode): void {
-      const name = node.id?.name ?? declarationBinding(node).name;
+      const name = node.id?.name ?? declarationBinding(node, localExports).name;
       classCount++;
-      if (functionCount) {
+      if (exportedFunctionCount || classCount > 1) {
         context.report({
           node,
           messageId: "single",
@@ -210,6 +231,7 @@ export const classDefinition: TSESLint.RuleModule<
         return;
       }
     }
+
     return {
       ClassDeclaration: checkClass,
       ClassExpression: checkClass,
@@ -217,7 +239,19 @@ export const classDefinition: TSESLint.RuleModule<
       FunctionExpression: checkFunction,
       ArrowFunctionExpression: checkFunction,
       "Program:exit"(node) {
-        if (fileRole === "util" && !functionCount) {
+        if (!classCount && !exportedFunctionCount) {
+          for (const [index, helper] of privateFunctions.entries()) {
+            if (index > 0) {
+              context.report({
+                node: helper.node,
+                messageId: "single",
+                data: { name: helper.name || "this function" },
+              });
+            }
+            validateUtilityFunction(helper.node, helper.name);
+          }
+        }
+        if (fileRole === "util" && !exportedFunctionCount) {
           context.report({
             node,
             messageId: "utilMissing",

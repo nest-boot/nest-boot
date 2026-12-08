@@ -1,6 +1,4 @@
-import { randomBytes } from "node:crypto";
-
-import { EntityManager, Reference } from "@mikro-orm/core";
+import { EntityManager } from "@mikro-orm/core";
 import type { EntityManager as SqlEntityManager } from "@mikro-orm/sql";
 import {
   type ConnectionArgsInterface,
@@ -13,7 +11,6 @@ import { HashService } from "@nest-boot/hash";
 import { RequestContext } from "@nest-boot/request-context";
 import {
   BadRequestException,
-  ForbiddenException,
   Inject,
   Injectable,
   NotFoundException,
@@ -25,8 +22,6 @@ import type { BanUserOptions } from "../../admin/interfaces/ban-user-options.int
 import type { CreateUserOptions } from "../../admin/interfaces/create-user-options.interface.js";
 import type { ImpersonationOptions } from "../../admin/interfaces/impersonation-options.interface.js";
 import type { UpdateUserOptions } from "../../admin/interfaces/update-user-options.interface.js";
-import { ApiKey } from "../../api-key/entities/api-key.entity.js";
-import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
 import { MODULE_OPTIONS_TOKEN } from "../../auth.constants.js";
 import { PostAuthorize } from "../../common/decorators/post-authorize.decorator.js";
 import { PreAuthorize } from "../../common/decorators/pre-authorize.decorator.js";
@@ -46,30 +41,57 @@ import {
 } from "../constants/user.constants.js";
 import type { PasswordPolicy } from "../dtos/password-policy.object.js";
 import { UserConnection } from "../dtos/user.connection.js";
-import { Account } from "../entities/account.entity.js";
 import { Session } from "../entities/session.entity.js";
 import { User } from "../entities/user.entity.js";
 import type { AuthModuleOptions } from "../interfaces/auth-module-options.interface.js";
 import type { AuthenticatedSession } from "../interfaces/authenticated-session.interface.js";
 import type { UserHasPermissionsOptions } from "../interfaces/user-has-permissions-options.interface.js";
-import { RevokedAuthenticationException } from "../revoked-authentication.exception.js";
 import type { AuthModuleRoles } from "../types/auth-module-roles.type.js";
-import { assertCurrentSession } from "../utils/assert-current-session.util.js";
 import { assertCurrentUser } from "../utils/assert-current-user.util.js";
+import { banAuthUser } from "../utils/ban-auth-user.util.js";
+import { createCredentialAuthUser } from "../utils/create-credential-auth-user.util.js";
+import { impersonateAuthUser } from "../utils/impersonate-auth-user.util.js";
 import { listAuthPermissions } from "../utils/list-auth-permissions.util.js";
 import { normalizeAuthPermissions } from "../utils/normalize-auth-permissions.util.js";
 import { normalizeAuthRoles } from "../utils/normalize-auth-roles.util.js";
+import { setCredentialAuthUserPassword } from "../utils/set-credential-auth-user-password.util.js";
+import { stopImpersonatingAuthUser } from "../utils/stop-impersonating-auth-user.util.js";
 import { AuthContextService } from "./auth-context.service.js";
 import { UserDeletionService } from "./user-deletion.service.js";
 
-const CREDENTIAL_ISSUER = "local:credential";
-const CREDENTIAL_PROVIDER_ID = "credential";
 const MUTABLE_USER_FIELDS = new Set([
   "email",
   "emailVerified",
   "image",
   "name",
 ]);
+
+/**
+ * Validates and normalizes mutable profile fields for a user update.
+ * @param input - Requested field values for the user update.
+ * @returns Normalized fields ready to assign onto the user entity.
+ */
+function createUserUpdateData(
+  input: UpdateUserOptions,
+): Record<string, unknown> {
+  const unsupportedFields = Object.keys(input).filter(
+    (field) => !MUTABLE_USER_FIELDS.has(field),
+  );
+  if (unsupportedFields.length > 0) {
+    throw new BadRequestException(
+      `User update contains unsupported fields: ${unsupportedFields.join(", ")}`,
+    );
+  }
+
+  return {
+    ...Object.fromEntries(
+      Object.entries(input).filter(([, value]) => value !== undefined),
+    ),
+    ...(input.email === undefined
+      ? {}
+      : { email: input.email.trim().toLowerCase() }),
+  };
+}
 
 /** User management implemented with the built-in MikroORM entities. */
 @Injectable()
@@ -126,52 +148,12 @@ export class UserService {
       (input.permissions === undefined || ability.can("set-permissions", User)),
   )
   async createUser(input: CreateUserOptions): Promise<User> {
-    return await runAuthQuery(this.em, async (em) => {
-      this.assertPasswordLength(input.password);
-      const permissions = this.normalizePermissions(input.permissions ?? []);
-      const roles = this.normalizeRoles(input.roles ?? [this.defaultRole]);
-      assertCanGrantPermissions(this.options, "user", [
-        ...resolveRolePermissions(this.options, "user", roles),
-        ...permissions,
-      ]);
-      const email = input.email.trim().toLowerCase();
-
-      const password = await this.hashPassword(input.password);
-
-      return await em.transactional(
-        async (em) => {
-          const user = em.create(User, {
-            email,
-            emailVerified: false,
-            name: input.name,
-            permissions,
-            roles,
-          });
-          authorize("create", user);
-          if (input.roles !== undefined) {
-            authorize("set-roles", user);
-          }
-          if (input.permissions !== undefined) {
-            authorize("set-permissions", user);
-          }
-          em.persist(user);
-          await em.flush();
-
-          const userId = String(user.id);
-          const account = em.create(Account, {
-            accountId: userId,
-            issuer: CREDENTIAL_ISSUER,
-            password,
-            providerId: CREDENTIAL_PROVIDER_ID,
-            user,
-          });
-          em.persist(account);
-          await em.flush();
-          return user;
-        },
-        { clear: true },
-      );
-    });
+    return await createCredentialAuthUser(
+      this.em,
+      this.options,
+      this.hashService,
+      input,
+    );
   }
 
   /**
@@ -213,7 +195,7 @@ export class UserService {
   ): Promise<User> {
     user = await this.resolveUser(user);
     authorize("update", user);
-    const data = this.createUserUpdateData(input);
+    const data = createUserUpdateData(input);
     if (input.email !== undefined || input.emailVerified !== undefined) {
       authorize("set-email", user);
     }
@@ -404,56 +386,7 @@ export class UserService {
       const user = await this.resolveUser(target, em);
       authorize("ban", user);
       this.assertIdentityRevocationCanCommit(user);
-      const banExpiresAt =
-        input.banExpiresIn === undefined
-          ? null
-          : new Date(Date.now() + input.banExpiresIn * 1000);
-      if (
-        input.banExpiresIn !== undefined &&
-        (!Number.isSafeInteger(input.banExpiresIn) ||
-          input.banExpiresIn <= 0 ||
-          Number.isNaN(banExpiresAt?.getTime()))
-      ) {
-        throw new BadRequestException(
-          "Ban duration must be a positive integer number of seconds",
-        );
-      }
-      const previous = {
-        banned: user.banned,
-        banReason: user.banReason,
-        banExpiresAt: user.banExpiresAt,
-      };
-      user.banned = true;
-      user.banReason = input.banReason ?? null;
-      user.banExpiresAt = banExpiresAt;
-      const apiKey = getCurrentApiKey();
-
-      try {
-        await em.transactional(
-          async (em) => {
-            // Persist the final use in the same transaction before revoking identity.
-            if (apiKey?.ownerType === "user" && apiKey.user?.id === user.id) {
-              const now = new Date();
-              await em.nativeUpdate(
-                ApiKey,
-                { id: apiKey.id },
-                {
-                  lastUsedAt: now,
-                  updatedAt: now,
-                },
-              );
-            }
-            await em.nativeDelete(Session, {
-              $or: [{ user: String(user.id) }, { impersonatedBy: user }],
-            });
-            await em.persist(user).flush();
-          },
-          { clear: true },
-        );
-      } catch (error) {
-        Object.assign(user, previous);
-        throw error;
-      }
+      await banAuthUser(em, user, input);
       if (this.affectsCurrentAuthentication(user)) {
         this.authContextService.clear();
       }
@@ -505,25 +438,13 @@ export class UserService {
     assertCurrentUser(administrator);
     return await runAuthQuery(this.em, async (em) => {
       const user = await this.resolveUser(target, em);
-      authorize("impersonate", user);
-      if (this.isAdmin(user)) {
-        authorize("impersonate-admin", user);
-      }
-      if (this.isActivelyBanned(user)) {
-        throw new ForbiddenException("Banned users cannot be impersonated");
-      }
-      const session = await em.transactional(
-        async (em) => {
-          const session = this.createSession(em, user, {
-            ...input,
-            impersonatedBy: administrator,
-          });
-          await em.persist(session).flush();
-          return session;
-        },
-        { clear: true },
+      return await impersonateAuthUser(
+        em,
+        this.options,
+        administrator,
+        user,
+        input,
       );
-      return { session, user };
     });
   }
 
@@ -537,54 +458,22 @@ export class UserService {
     currentSession: Session,
     input: ImpersonationOptions = {},
   ): Promise<AuthenticatedSession | null> {
-    return await runAuthQuery(this.em, async (em) => {
-      assertCurrentSession(currentSession);
-      const impersonatedByReference = currentSession.impersonatedBy;
-      if (!impersonatedByReference) {
-        return null;
-      }
-
-      this.assertIdentityRevocationCanCommit(
-        Reference.unwrapReference(impersonatedByReference),
-      );
-      const result = await em.transactional(
-        async (em) => {
-          const impersonatedBy = Reference.unwrapReference<User>(
-            impersonatedByReference,
-          );
-          const administrator = await em.findOne(
-            User,
-            { id: String(impersonatedBy.id) },
-            { filters: false },
-          );
-          if (!administrator) {
-            return null;
-          }
-          if (this.isActivelyBanned(administrator)) {
-            await em.remove(currentSession).flush();
-            return "banned-administrator" as const;
-          }
-
-          const session = this.createSession(em, administrator, input);
-          em.remove(currentSession).persist(session);
-          await em.flush();
-          return { session, user: administrator };
-        },
-        { clear: true },
-      );
-      // A missing administrator has already cascaded deletion to this session.
-      if (result === null) {
-        this.authContextService.clear();
-      }
-      // Publish the committed revocation even when restoration returns an error.
-      if (result === "banned-administrator") {
-        this.authContextService.clear();
-        throw new RevokedAuthenticationException(
-          "Banned administrators cannot restore their session",
-        );
-      }
-      return result;
-    });
+    return await runAuthQuery(
+      this.em,
+      async (em) =>
+        await stopImpersonatingAuthUser(
+          em,
+          this.options,
+          currentSession,
+          input,
+          (user) => {
+            this.assertIdentityRevocationCanCommit(user);
+          },
+          () => {
+            this.authContextService.clear();
+          },
+        ),
+    );
   }
 
   /**
@@ -620,37 +509,12 @@ export class UserService {
     await runAuthQuery(this.em, async (em) => {
       const user = await this.resolveUser(target, em);
       authorize("set-password", user);
-      this.assertPasswordLength(newPassword);
-      const password = await this.hashPassword(newPassword);
-      await em.transactional(
-        async (em) => {
-          const account = await em.findOne(
-            Account,
-            {
-              issuer: CREDENTIAL_ISSUER,
-              accountId: String(user.id),
-              providerId: CREDENTIAL_PROVIDER_ID,
-              user: String(user.id),
-            },
-            { filters: false },
-          );
-
-          if (account) {
-            account.password = password;
-          } else {
-            em.persist(
-              em.create(Account, {
-                accountId: String(user.id),
-                issuer: CREDENTIAL_ISSUER,
-                password,
-                providerId: CREDENTIAL_PROVIDER_ID,
-                user,
-              }),
-            );
-          }
-          await em.flush();
-        },
-        { clear: true },
+      await setCredentialAuthUserPassword(
+        em,
+        this.options,
+        this.hashService,
+        user,
+        newPassword,
       );
     });
   }
@@ -690,28 +554,6 @@ export class UserService {
     return normalizeAuthPermissions(permissions, this.permissions, "User");
   }
 
-  private createUserUpdateData(
-    input: UpdateUserOptions,
-  ): Record<string, unknown> {
-    const unsupportedFields = Object.keys(input).filter(
-      (field) => !MUTABLE_USER_FIELDS.has(field),
-    );
-    if (unsupportedFields.length > 0) {
-      throw new BadRequestException(
-        `User update contains unsupported fields: ${unsupportedFields.join(", ")}`,
-      );
-    }
-
-    return {
-      ...Object.fromEntries(
-        Object.entries(input).filter(([, value]) => value !== undefined),
-      ),
-      ...(input.email === undefined
-        ? {}
-        : { email: input.email.trim().toLowerCase() }),
-    };
-  }
-
   private get roles(): AuthModuleRoles {
     return resolveAuthCatalog(this.options, "user").roles;
   }
@@ -722,51 +564,6 @@ export class UserService {
 
   private get permissions(): readonly string[] {
     return resolveAuthCatalog(this.options, "user").permissions;
-  }
-
-  private createSession(
-    em: EntityManager,
-    user: User,
-    input: ImpersonationOptions & { impersonatedBy?: User },
-  ): Session {
-    const expiresIn = this.options.session?.expiresIn ?? 60 * 60 * 24 * 7;
-    return em.create(Session, {
-      expiresAt: new Date(Date.now() + expiresIn * 1000),
-      impersonatedBy: input.impersonatedBy ?? null,
-      ipAddress: input.ipAddress ?? null,
-      token: randomBytes(32).toString("base64url"),
-      userAgent: input.userAgent ?? null,
-      user,
-    });
-  }
-
-  private async hashPassword(password: string): Promise<string> {
-    return await (
-      this.options.emailAndPassword?.password?.hash ??
-      ((value: string) => this.hashService.hash(value))
-    )(password);
-  }
-
-  private assertPasswordLength(password: string): void {
-    const { minLength: minimum, maxLength: maximum } = this.getPasswordPolicy();
-
-    if (password.length < minimum) {
-      throw new BadRequestException(
-        `Password must contain at least ${String(minimum)} characters`,
-      );
-    }
-    if (password.length > maximum) {
-      throw new BadRequestException(
-        `Password must contain at most ${String(maximum)} characters`,
-      );
-    }
-  }
-
-  private isActivelyBanned(user: User): boolean {
-    return (
-      user.banned &&
-      (!user.banExpiresAt || user.banExpiresAt.getTime() > Date.now())
-    );
   }
 
   private syncCurrentUser(user: User): void {

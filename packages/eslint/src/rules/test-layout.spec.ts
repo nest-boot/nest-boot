@@ -87,6 +87,12 @@ describe("nest-boot/test-layout", () => {
       mkdirSync(join(cwd, "scripts"), { recursive: true });
       writeFileSync(join(cwd, "package.json"), "{}");
       writeFileSync(join(cwd, "src/service.ts"), "export const s = 1;");
+      writeFileSync(join(cwd, "src/foo.ts"), "export const foo = 1;");
+      writeFileSync(
+        join(cwd, "src/foo.service.ts"),
+        "export class FooService {}",
+      );
+      writeFileSync(join(cwd, ".eslintrc.js"), "export default [];");
       writeFileSync(
         join(cwd, "src/button.tsx"),
         "export const Button = () => null;",
@@ -102,6 +108,11 @@ describe("nest-boot/test-layout", () => {
       const cases = [
         ["src/service.spec.ts", "export const ok: boolean = true;"],
         ["src/service.spec-d.ts", "export type Ok = string;"],
+        ["src/foo.read.spec.ts", "export const ok: boolean = true;"],
+        ["src/foo.read-edge.spec.ts", "export const ok: boolean = true;"],
+        ["src/foo.types.spec-d.ts", "export type Ok = string;"],
+        ["src/foo.service.read.spec.ts", "export const ok: boolean = true;"],
+        [".eslintrc.rules.spec.js", "export const ok = true;"],
         ["src/button.spec.tsx", "export const view = <div />;"],
         ["src/button.spec-d.ts", "export type Props = { label?: string };"],
         ["src/view.spec.jsx", "export const view = <div />;"],
@@ -365,6 +376,16 @@ describe("nest-boot/test-layout", () => {
     ["test/unit/foo.spec.ts", "export {};", "testDirectory"],
     ["test/foo.spec-d.ts", "export {};", "typeTestDirectory"],
     ["src/foo.spec.ts", "export {};", "missingUnitImplementation"],
+    ["src/foo..spec.ts", "export {};", "missingUnitImplementation"],
+    ["src/missing.read.spec.ts", "export {};", "missingUnitImplementation"],
+    ["src/impl.read.edge.spec.ts", "export {};", "missingUnitImplementation"],
+    ["src/impl.ReadEdge.spec.ts", "export {};", "missingUnitImplementation"],
+    ["src/impl.read_edge.spec.ts", "export {};", "missingUnitImplementation"],
+    [
+      "src/impl.read.edge.spec-d.ts",
+      "export {};",
+      "missingTypeTestImplementation",
+    ],
     ["src/foo.spec-d.ts", "export {};", "missingTypeTestImplementation"],
     ["src/foo.test.ts", "export {};", "testSuffix"],
     ["test/e2e/foo.e2e-spec.ts", "export {};", "e2eSpecSuffix"],
@@ -413,6 +434,7 @@ describe("nest-boot/test-layout", () => {
       mkdirSync(join(cwd, "test/integration"), { recursive: true });
       mkdirSync(join(cwd, "test/e2e"), { recursive: true });
       writeFileSync(join(cwd, "package.json"), "{}");
+      writeFileSync(join(cwd, "src/impl.ts"), "export const impl = 1;");
 
       const linter = new TSESLint.Linter({ cwd });
       const messages = linter.verify(source, defaultConfig, {

@@ -14,14 +14,16 @@ import {
   DATABASE_MODULE,
   findImportedCallDecorator,
   findObjectProperty,
-  findTsRepositoryDecoratorCall,
   getOptionalParserServices,
   isBoundImportedSymbol,
+  resolveIdentifierVariable,
+} from "../utils/database.js";
+import {
+  findTsRepositoryDecoratorCall,
   isRepositoryClassReference,
   resolveCanonicalClassSymbol,
-  resolveIdentifierVariable,
   resolveReferencedClassName,
-} from "../utils/database.js";
+} from "../utils/database-repository.js";
 
 interface ResolvedTargetEntity {
   repositoryName: string;

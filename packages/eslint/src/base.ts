@@ -14,9 +14,15 @@ const typescriptTestFiles = [
   "**/*.{spec,spec-d,test,test-d}.{ts,tsx,mts,cts}",
 ];
 
+/** Tests and fixtures across TypeScript and JavaScript allow larger suites. */
+const testFiles = [
+  "**/test/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+  "**/*.{spec,spec-d,test,test-d}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+];
+
 /**
  * Shared generic ESLint flat configuration preset with JavaScript, TypeScript,
- * JSX, JSDoc, import sorting, and Prettier rules, without Nest Boot domain rules.
+ * JSX, JSDoc, import sorting, Prettier, and line-count rules, without Nest Boot domain rules.
  */
 const base: Linter.Config[] = defineConfig([
   globalIgnores(["dist/", "coverage/"], "@nest-boot/eslint/base/ignores"),
@@ -42,6 +48,14 @@ const base: Linter.Config[] = defineConfig([
     },
     rules: {
       curly: ["error", "all"],
+      "max-lines": [
+        "error",
+        {
+          max: 500,
+          skipBlankLines: true,
+          skipComments: true,
+        },
+      ],
       "no-void": "off",
       "simple-import-sort/imports": "error",
       "simple-import-sort/exports": "error",
@@ -96,6 +110,20 @@ const base: Linter.Config[] = defineConfig([
       // Vitest mocks can simulate async methods and be passed to assertions.
       "@typescript-eslint/require-await": "off",
       "@typescript-eslint/unbound-method": "off",
+    },
+  },
+  {
+    name: "@nest-boot/eslint/base/tests",
+    files: testFiles,
+    rules: {
+      "max-lines": [
+        "error",
+        {
+          max: 1000,
+          skipBlankLines: true,
+          skipComments: true,
+        },
+      ],
     },
   },
   {

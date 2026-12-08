@@ -1,21 +1,11 @@
-import { extname } from "node:path";
-import { Readable } from "node:stream";
-
 import {
-  AbortMultipartUploadCommand,
-  CopyObjectCommand,
-  CreateMultipartUploadCommand,
   DeleteObjectCommand,
   GetObjectCommand,
   type GetObjectCommandInput,
-  HeadObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
-import { Upload } from "@aws-sdk/lib-storage";
-import { createPresignedPost } from "@aws-sdk/s3-presigned-post";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { BadRequestException, Inject, Injectable } from "@nestjs/common";
-import picomatch from "picomatch";
 import { v7 as uuidv7 } from "uuid";
 
 import type { TemporaryFileUpload } from "../dtos/temporary-file-upload.object.js";
@@ -26,58 +16,35 @@ import {
   STORAGE_TOKEN_META_KEY,
   TEMPORARY_DIRECTORY,
 } from "../file.constants.js";
-import {
-  DEFAULT_FILE_UPLOAD_LIMITS,
-  MAX_FILE_SIZE,
-} from "../file-upload-limits.constants.js";
 import type { TemporaryFileUploadInput } from "../inputs/temporary-file-upload.input.js";
 import type { CompiledSsrfPolicy } from "../interfaces/compiled-ssrf-policy.interface.js";
+import type { CompiledUploadLimit } from "../interfaces/compiled-upload-limit.interface.js";
 import type { FileModuleOptions } from "../interfaces/file-module-options.interface.js";
-import type { FileUploadLimit } from "../interfaces/file-upload-limit.interface.js";
+import type { MatchedTemporarySource } from "../interfaces/matched-temporary-source.interface.js";
 import type { PreparedFileUpload } from "../interfaces/prepared-file-upload.interface.js";
 import type { UploadFileOptions } from "../interfaces/upload-file-options.interface.js";
 import type { FileData } from "../types/file-data.type.js";
 import type { FileUploadSource } from "../types/file-upload-source.type.js";
-import { asError } from "../utils/as-error.util.js";
-import { assertUnexpiredPresignedQuery } from "../utils/assert-unexpired-presigned-query.util.js";
 import { compileSsrfPolicy } from "../utils/compile-ssrf-policy.util.js";
-import { createS3ClientConfig } from "../utils/create-s-3-client-config.util.js";
-import { decodeTemporarySuffix } from "../utils/decode-temporary-suffix.util.js";
-import { destroyReadableSafely } from "../utils/destroy-readable-safely.util.js";
-import { encodeStoragePath } from "../utils/encode-storage-path.util.js";
+import { compileUploadLimits } from "../utils/compile-upload-limits.util.js";
+import { createPresignedTemporaryUpload } from "../utils/create-presigned-temporary-upload.util.js";
 import { ensureNonEmptyStream } from "../utils/ensure-non-empty-stream.util.js";
-import { ensureTrailingSlash } from "../utils/ensure-trailing-slash.util.js";
 import { fetchExternalFile } from "../utils/fetch-external-file.util.js";
-import { formatUtcDate } from "../utils/format-utc-date.util.js";
-import { getFilePreviewHeaders } from "../utils/get-file-preview-headers.util.js";
 import { hashTemporaryResourceQuery } from "../utils/hash-temporary-resource-query.util.js";
-import { isS3NotFoundError } from "../utils/is-s-3-not-found-error.util.js";
 import { isTemporaryFileKey } from "../utils/is-temporary-file-key.util.js";
 import { isValidLifetimeSeconds } from "../utils/is-valid-lifetime-seconds.util.js";
-import { isValidPathSegment } from "../utils/is-valid-path-segment.util.js";
-import { linkedAbortController } from "../utils/linked-abort-controller.util.js";
-import { normalizeBucketEndpointUrl } from "../utils/normalize-bucket-endpoint-url.util.js";
+import { matchTemporaryResourceUrl } from "../utils/match-temporary-resource-url.util.js";
 import { normalizeMimeType } from "../utils/normalize-mime-type.util.js";
-import { normalizeStoragePath } from "../utils/normalize-storage-path.util.js";
-import { parseFileSize } from "../utils/parse-file-size.util.js";
-import { raceWithAbortSignal } from "../utils/race-with-abort-signal.util.js";
+import { prepareTemporaryCopy } from "../utils/prepare-temporary-copy.util.js";
+import { putObjectStream } from "../utils/put-object-stream.util.js";
 import { resolveExternalContentType } from "../utils/resolve-external-content-type.util.js";
 import { resolveExternalExtension } from "../utils/resolve-external-extension.util.js";
+import { resolveObjectKey } from "../utils/resolve-object-key.util.js";
 import { resolveS3PrefixBaseUrl } from "../utils/resolve-s-3-prefix-base-url.util.js";
-import { resolveSafeContentDisposition } from "../utils/resolve-safe-content-disposition.util.js";
+import { resolveS3StorageClients } from "../utils/resolve-s-3-storage-clients.util.js";
 import { resolveUploadExtension } from "../utils/resolve-upload-extension.util.js";
-import { stripInternalUploadMetadata } from "../utils/strip-internal-upload-metadata.util.js";
-import { tokensEqual } from "../utils/tokens-equal.util.js";
-import { uploadBody } from "../utils/upload-body.util.js";
-
-const PERMANENT_DIRECTORY = "files";
-
-const STORAGE_TOKEN_META_HEADER = `x-amz-meta-${STORAGE_TOKEN_META_KEY}`;
-
-interface CompiledUploadLimit {
-  fileSize: number;
-  matchesMimeType: (mimeType: string) => boolean;
-}
+import { resolveUploadSourceLimit } from "../utils/resolve-upload-source-limit.util.js";
+import { runWithUploadTimeout } from "../utils/run-with-upload-timeout.util.js";
 
 interface InternalPresignGetOptions extends Omit<
   GetObjectCommandInput,
@@ -85,11 +52,6 @@ interface InternalPresignGetOptions extends Omit<
 > {
   expiresIn: number;
   signingDate?: Date;
-}
-
-interface MatchedTemporarySource {
-  key: string;
-  queryDigest: string;
 }
 
 /**
@@ -121,60 +83,14 @@ export class FileStorageService {
     @Inject(MODULE_OPTIONS_TOKEN)
     options: FileModuleOptions,
   ) {
-    const s3 = options.s3 ?? {};
-    if (!s3.bucket?.trim()) {
-      throw new Error("Storage bucket is required; set s3.bucket or S3_BUCKET");
-    }
-    if (Boolean(s3.accessKeyId) !== Boolean(s3.secretAccessKey)) {
-      throw new Error(
-        "Storage credentials require both accessKeyId and secretAccessKey",
-      );
-    }
-    if (s3.bucketEndpoint && !s3.endpointUrl) {
-      throw new Error("Storage bucketEndpoint requires endpointUrl");
-    }
-
-    const bucketEndpoint = s3.bucketEndpoint ?? false;
-    const endpointUrl = normalizeBucketEndpointUrl(
-      s3.endpointUrl,
-      bucketEndpoint,
-    );
-    const internalBucketEndpoint = s3.internalBucketEndpoint ?? bucketEndpoint;
-    const internalEndpointUrl = normalizeBucketEndpointUrl(
-      s3.internalEndpointUrl ?? s3.endpointUrl,
-      internalBucketEndpoint,
-    );
-
-    if (internalBucketEndpoint && !internalEndpointUrl) {
-      throw new Error(
-        "Storage internalBucketEndpoint requires internalEndpointUrl or endpointUrl",
-      );
-    }
-
-    this.bucket = s3.bucket.trim();
-    this.endpointUrl = endpointUrl;
-    this.rootPath = normalizeStoragePath(s3.rootPath ?? "");
-
-    this.client = new S3Client(
-      createS3ClientConfig(s3, endpointUrl, bucketEndpoint),
-    );
-    this.clientBucket =
-      bucketEndpoint && endpointUrl ? endpointUrl : this.bucket;
-    this.internalClientBucket =
-      internalBucketEndpoint && internalEndpointUrl
-        ? internalEndpointUrl
-        : this.bucket;
-    this.internalClient =
-      internalEndpointUrl === endpointUrl &&
-      internalBucketEndpoint === bucketEndpoint
-        ? this.client
-        : new S3Client(
-            createS3ClientConfig(
-              s3,
-              internalEndpointUrl,
-              internalBucketEndpoint,
-            ),
-          );
+    const resolvedClients = resolveS3StorageClients(options.s3);
+    this.bucket = resolvedClients.bucket;
+    this.client = resolvedClients.client;
+    this.clientBucket = resolvedClients.clientBucket;
+    this.endpointUrl = resolvedClients.endpointUrl;
+    this.internalClient = resolvedClients.internalClient;
+    this.internalClientBucket = resolvedClients.internalClientBucket;
+    this.rootPath = resolvedClients.rootPath;
 
     const upload = options.upload;
     this.uploadExpiresIn = upload?.expiresIn ?? DEFAULT_FILE_URL_EXPIRES_IN;
@@ -187,47 +103,7 @@ export class FileStorageService {
     if (!Number.isSafeInteger(this.uploadTimeout) || this.uploadTimeout < 1) {
       throw new Error("Storage upload timeout must be a positive integer");
     }
-    const configuredLimits = upload?.limits ?? DEFAULT_FILE_UPLOAD_LIMITS;
-    if (!Array.isArray(configuredLimits)) {
-      throw new Error("Storage upload limits must be an array");
-    }
-    this.uploadLimits = (configuredLimits as readonly FileUploadLimit[]).map(
-      (limit) => {
-        const fileSize = parseFileSize(limit.fileSize);
-        if (fileSize > MAX_FILE_SIZE) {
-          throw new Error(
-            "Storage upload limit fileSize must be an integer between 1 byte and 1 GB",
-          );
-        }
-        const rawPatterns: readonly unknown[] = Array.isArray(limit.mimeTypes)
-          ? limit.mimeTypes
-          : [""];
-        if (
-          rawPatterns.some(
-            (pattern) => typeof pattern !== "string" || !pattern.trim(),
-          )
-        ) {
-          throw new Error(
-            "Storage upload limit mimeTypes must contain non-empty patterns",
-          );
-        }
-        const patterns = (rawPatterns as readonly string[]).map((pattern) =>
-          pattern.trim(),
-        );
-        if (patterns.some((pattern) => pattern.startsWith("!"))) {
-          throw new Error(
-            "Storage upload limit mimeTypes must not use negation",
-          );
-        }
-        return {
-          fileSize,
-          matchesMimeType:
-            patterns.length > 0
-              ? picomatch(patterns, { nocase: true, nonegate: true })
-              : () => false,
-        };
-      },
-    );
+    this.uploadLimits = compileUploadLimits(upload?.limits);
     this.ssrfPolicy = compileSsrfPolicy(upload?.ssrf);
   }
 
@@ -259,80 +135,16 @@ export class FileStorageService {
   async createTemporaryFileUploadUrl(
     file: TemporaryFileUploadInput,
   ): Promise<TemporaryFileUpload> {
-    if (
-      typeof file !== "object" ||
-      file === null ||
-      typeof file.name !== "string" ||
-      !file.name.trim() ||
-      typeof file.mimeType !== "string" ||
-      !file.mimeType.trim() ||
-      typeof file.fileSize !== "number" ||
-      !Number.isSafeInteger(file.fileSize) ||
-      file.fileSize < 1
-    ) {
-      throw new BadRequestException("Invalid temporary file upload request");
-    }
-
-    const extension = extname(file.name);
-    if (extension.includes("/") || extension.includes("\\")) {
-      throw new BadRequestException("Invalid temporary file upload request");
-    }
-
-    const normalizedMimeType = normalizeMimeType(file.mimeType);
-    const limit = this.matchUploadLimit(normalizedMimeType);
-    if (!limit || file.fileSize > limit.fileSize) {
-      throw new BadRequestException(
-        "The uploaded file does not meet the requirements",
-      );
-    }
-
-    const preview = getFilePreviewHeaders(normalizedMimeType);
-    const key = `${TEMPORARY_DIRECTORY}/${uuidv7()}${extension}`;
-    const resourceUrl = await this.presignGetObject(key, {
+    return await createPresignedTemporaryUpload({
+      bucket: this.bucket,
+      client: this.client,
+      clientBucket: this.clientBucket,
+      endpointUrl: this.endpointUrl,
       expiresIn: this.uploadExpiresIn,
-      ResponseCacheControl: "no-store",
-      ...preview,
+      file,
+      rootPath: this.rootPath,
+      uploadLimits: this.uploadLimits,
     });
-    const promotionToken = hashTemporaryResourceQuery(
-      new URL(resourceUrl).search,
-    );
-    const objectKey = this.objectKey(key);
-    const presigned = await createPresignedPost(this.client, {
-      Bucket: this.bucket,
-      Key: objectKey,
-      Expires: this.uploadExpiresIn,
-      Conditions: [
-        ["eq", "$bucket", this.bucket],
-        ["eq", "$key", objectKey],
-        ["content-length-range", 1, limit.fileSize],
-        ["eq", "$Cache-Control", "no-store"],
-        ["eq", "$Content-Disposition", preview.ResponseContentDisposition],
-        ["eq", "$Content-Type", preview.ResponseContentType],
-        ["eq", "$success_action_status", "201"],
-        ["eq", `$${STORAGE_TOKEN_META_HEADER}`, promotionToken],
-      ],
-      Fields: {
-        "Cache-Control": "no-store",
-        "Content-Disposition": preview.ResponseContentDisposition,
-        "Content-Type": preview.ResponseContentType,
-        success_action_status: "201",
-        [STORAGE_TOKEN_META_HEADER]: promotionToken,
-      },
-    });
-
-    return {
-      url:
-        this.client.config.bucketEndpoint && this.endpointUrl
-          ? ensureTrailingSlash(this.endpointUrl)
-          : presigned.url,
-      resourceUrl,
-      fields: [
-        { name: "key", value: presigned.fields.key },
-        ...Object.entries(presigned.fields)
-          .filter(([name]) => name !== "key")
-          .map(([name, value]) => ({ name, value })),
-      ],
-    };
   }
 
   /**
@@ -352,9 +164,10 @@ export class FileStorageService {
     }
 
     return (
-      (await this.matchOwnTemporaryUrl(
+      (await matchTemporaryResourceUrl(
         keyOrUrl,
         AbortSignal.timeout(this.uploadTimeout),
+        () => this.getTmpBaseUrls(),
       )) !== undefined
     );
   }
@@ -382,7 +195,8 @@ export class FileStorageService {
             uploadOptions.extension,
           );
 
-    return await this.withUploadTimeout(
+    return await runWithUploadTimeout(
+      this.uploadTimeout,
       uploadOptions?.signal,
       uploadOptions?.timeout,
       async (abortSignal, timeoutMs) => {
@@ -390,7 +204,11 @@ export class FileStorageService {
         let stagedUrl: string | undefined;
         let staged: string | MatchedTemporarySource | undefined;
         if ("url" in source) {
-          staged = await this.matchOwnTemporaryUrl(source.url, abortSignal);
+          staged = await matchTemporaryResourceUrl(
+            source.url,
+            abortSignal,
+            () => this.getTmpBaseUrls(),
+          );
         }
         if (!staged) {
           if (inTransaction) {
@@ -415,14 +233,19 @@ export class FileStorageService {
             );
           }
         }
-        const upload = await this.prepareCopy(
-          staged,
-          explicitExtension,
-          uploadOptions?.signal,
+        const upload = await prepareTemporaryCopy({
           abortSignal,
+          bucket: this.bucket,
+          callerSignal: uploadOptions?.signal,
           deadline,
-          destination,
-        );
+          explicitExtension,
+          internalClient: this.internalClient,
+          internalClientBucket: this.internalClientBucket,
+          rootPath: this.rootPath,
+          staged,
+          target: destination,
+          uploadLimits: this.uploadLimits,
+        });
         return { ...upload, ...(stagedUrl && { stagedUrl }) };
       },
     );
@@ -440,7 +263,8 @@ export class FileStorageService {
       resolveMaxFileSize: ({ contentType, pathname }) => {
         const effectiveType = resolveExternalContentType(contentType, pathname);
         resolvedContentType = effectiveType;
-        return this.resolveUploadSourceLimit(
+        return resolveUploadSourceLimit(
+          this.uploadLimits,
           effectiveType,
           "The remote file does not meet the requirements",
         );
@@ -455,7 +279,8 @@ export class FileStorageService {
         resolvedContentType ??
         resolveExternalContentType(fetched.contentType, fetched.pathname);
       if (resolvedContentType === undefined) {
-        this.resolveUploadSourceLimit(
+        resolveUploadSourceLimit(
+          this.uploadLimits,
           contentType,
           "The remote file does not meet the requirements",
         );
@@ -473,11 +298,13 @@ export class FileStorageService {
             ResponseContentDisposition: "attachment",
           })
         : undefined;
-      await this.putObjectStream(
-        key,
-        nonEmptyStream,
+      await putObjectStream({
+        bucket: this.internalClientBucket,
+        client: this.internalClient,
         contentType,
-        resourceUrl
+        data: nonEmptyStream,
+        objectKey: this.objectKey(key),
+        options: resourceUrl
           ? {
               Metadata: {
                 [STORAGE_TOKEN_META_KEY]: hashTemporaryResourceQuery(
@@ -486,8 +313,8 @@ export class FileStorageService {
               },
             }
           : {},
-        abortSignal,
-      );
+        signal: abortSignal,
+      });
       return { key, url: resourceUrl };
     } catch (error) {
       if (!fetched.stream.destroyed) {
@@ -515,322 +342,30 @@ export class FileStorageService {
     const resolvedExtension = resolveUploadExtension(contentType, extension);
     const key = `${TEMPORARY_DIRECTORY}/${uuidv7()}.${resolvedExtension}`;
 
-    const maxBytes = this.resolveUploadSourceLimit(
+    const maxBytes = resolveUploadSourceLimit(
+      this.uploadLimits,
       resolveExternalContentType(normalizeMimeType(contentType), key),
       "The uploaded file does not meet the requirements",
     );
-    await this.putObjectStream(
-      key,
-      data,
+    await putObjectStream({
+      bucket: this.internalClientBucket,
+      client: this.internalClient,
       contentType,
-      restOptions,
-      abortSignal,
+      data,
       maxBytes,
-    );
+      objectKey: this.objectKey(key),
+      options: restOptions,
+      signal: abortSignal,
+    });
     return key;
   }
 
-  private async putObjectStream(
-    key: string,
-    data: FileData,
-    contentType: string,
-    options: Omit<
-      UploadFileOptions,
-      "contentType" | "extension" | "signal" | "timeout"
-    >,
-    signal?: AbortSignal,
-    maxBytes?: number,
-  ): Promise<void> {
-    const {
-      encoding,
-      leavePartsOnError,
-      partSize,
-      queueSize,
-      ...putObjectOptions
-    } = options;
-    const objectKey = this.objectKey(key);
-    const body = uploadBody(data, encoding, maxBytes);
-    if (body instanceof Readable && body.errored) {
-      throw asError(body.errored);
-    }
-    const { controller, dispose } = linkedAbortController(signal);
-    const destroySourceOnAbort = () => {
-      const abortError = asError(
-        controller.signal.reason ?? new Error("Upload aborted."),
-      );
-      if (body instanceof Readable) {
-        destroyReadableSafely(body, abortError);
-      }
-      if (data instanceof Readable && data !== body) {
-        destroyReadableSafely(data, abortError);
-      }
-    };
-    if (controller.signal.aborted) {
-      destroySourceOnAbort();
-      dispose();
-      throw asError(controller.signal.reason ?? new Error("Upload aborted."));
-    }
-    controller.signal.addEventListener("abort", destroySourceOnAbort, {
-      once: true,
-    });
-
-    let multipartAborted = false;
-    const cancellableClient = {
-      config: this.internalClient.config,
-      send: async (
-        command: unknown,
-        requestOptions?: { abortSignal?: AbortSignal },
-      ) => {
-        if (command instanceof AbortMultipartUploadCommand) {
-          multipartAborted = true;
-          return await this.internalClient.send(command, requestOptions);
-        }
-        if (command instanceof CreateMultipartUploadCommand) {
-          const { controller: initController, dispose: disposeInit } =
-            linkedAbortController(undefined, 10_000);
-          const createPromise = this.internalClient.send(command, {
-            ...requestOptions,
-            abortSignal: initController.signal,
-          });
-          createPromise.then(
-            (res) => {
-              disposeInit();
-              if (
-                controller.signal.aborted &&
-                !leavePartsOnError &&
-                !multipartAborted &&
-                res.UploadId
-              ) {
-                multipartAborted = true;
-                void this.internalClient
-                  .send(
-                    new AbortMultipartUploadCommand({
-                      Bucket: this.internalClientBucket,
-                      Key: objectKey,
-                      UploadId: res.UploadId,
-                    }),
-                  )
-                  .catch(() => undefined);
-              }
-            },
-            () => {
-              disposeInit();
-            },
-          );
-          return await createPromise;
-        }
-        return await this.internalClient.send(
-          command as Parameters<S3Client["send"]>[0],
-          {
-            ...requestOptions,
-            abortSignal: controller.signal,
-          },
-        );
-      },
-    } as S3Client;
-
-    const safeDisposition = resolveSafeContentDisposition(
-      contentType,
-      putObjectOptions.ContentDisposition,
-    );
-    const upload = new Upload({
-      client: cancellableClient,
-      params: {
-        ...putObjectOptions,
-        Bucket: this.internalClientBucket,
-        CacheControl: putObjectOptions.CacheControl ?? "no-store",
-        ...(safeDisposition ? { ContentDisposition: safeDisposition } : {}),
-        Key: objectKey,
-        Body: body,
-        ContentType: contentType,
-      },
-      abortController: controller,
-      leavePartsOnError,
-      partSize,
-      queueSize,
-    });
-
-    try {
-      await upload.done();
-    } finally {
-      controller.signal.removeEventListener("abort", destroySourceOnAbort);
-      dispose();
-    }
-  }
-
-  private resolveUploadTimeout(override?: number): number {
-    if (override === undefined) {
-      return this.uploadTimeout;
-    }
-    if (!Number.isSafeInteger(override) || override < 1) {
-      throw new BadRequestException(
-        "Storage upload timeout must be a positive integer",
-      );
-    }
-    return override;
-  }
-
-  private async withUploadTimeout<T>(
-    signal: AbortSignal | undefined,
-    timeoutOverride: number | undefined,
-    operation: (abortSignal: AbortSignal, timeoutMs: number) => Promise<T>,
-  ): Promise<T> {
-    const timeoutMs = this.resolveUploadTimeout(timeoutOverride);
-    const timeoutError = new Error(
-      `Storage upload timed out after ${String(timeoutMs)}ms`,
-    );
-    const { controller, dispose } = linkedAbortController(
-      signal,
-      timeoutMs,
-      timeoutError,
-    );
-
-    try {
-      return await raceWithAbortSignal(
-        operation(controller.signal, timeoutMs),
-        controller.signal,
-      );
-    } catch (error) {
-      if (
-        controller.signal.reason === timeoutError &&
-        !(error instanceof BadRequestException)
-      ) {
-        throw timeoutError;
-      }
-      throw error;
-    } finally {
-      dispose();
-    }
-  }
-
-  private matchUploadLimit(mimeType: string): CompiledUploadLimit | undefined {
-    return this.uploadLimits.find((candidate) =>
-      candidate.matchesMimeType(mimeType),
-    );
-  }
-
-  private resolveUploadSourceLimit(
-    contentType: string,
-    errorMessage: string,
-  ): number {
-    const matchedRule = this.matchUploadLimit(normalizeMimeType(contentType));
-    if (!matchedRule) {
-      throw new BadRequestException(errorMessage);
-    }
-    return matchedRule.fileSize;
-  }
-
-  private async prepareCopy(
-    staged: MatchedTemporarySource | string,
-    explicitExtension: string | undefined,
-    callerSignal: AbortSignal | undefined,
-    abortSignal: AbortSignal,
-    deadline: number,
-    target?: { id: string; date: Date },
-  ) {
-    const fromKey = typeof staged === "string" ? staged : staged.key;
-    const source = this.objectKey(fromKey);
-    let sourceMetadata;
-    try {
-      sourceMetadata = await this.internalClient.send(
-        new HeadObjectCommand({
-          Bucket: this.internalClientBucket,
-          Key: source,
-        }),
-        { abortSignal },
-      );
-    } catch (error: unknown) {
-      if (isS3NotFoundError(error)) {
-        throw new BadRequestException("Temporary file not found");
-      }
-      throw error;
-    }
-
-    const storedToken = sourceMetadata.Metadata?.[STORAGE_TOKEN_META_KEY];
-    if (
-      typeof staged !== "string" &&
-      (typeof storedToken !== "string" ||
-        !tokensEqual(storedToken, staged.queryDigest))
-    ) {
-      throw new BadRequestException("Invalid or expired temporary file URL");
-    }
-
-    if (sourceMetadata.ContentLength === undefined) {
-      throw new Error(`S3 did not return a content length for ${fromKey}`);
-    }
-
-    if (sourceMetadata.ContentLength > MAX_FILE_SIZE) {
-      throw new BadRequestException("File exceeds the 1 GB limit");
-    }
-
-    const contentType = resolveExternalContentType(
-      sourceMetadata.ContentType
-        ? normalizeMimeType(sourceMetadata.ContentType)
-        : undefined,
-      fromKey,
-    );
-    const effectiveMaxSize = this.resolveUploadSourceLimit(
-      contentType,
-      "The uploaded file does not meet the requirements",
-    );
-    if (sourceMetadata.ContentLength > effectiveMaxSize) {
-      throw new BadRequestException("Temporary file exceeds maximum size");
-    }
-
-    const stagedExtension = extname(fromKey).replace(/^\.+/, "");
-    const resolvedExtension =
-      explicitExtension ??
-      (stagedExtension && isValidPathSegment(stagedExtension)
-        ? stagedExtension
-        : resolveExternalExtension(contentType, fromKey));
-    const id = target?.id ?? uuidv7();
-    const toKey = `${PERMANENT_DIRECTORY}/${formatUtcDate(target?.date ?? new Date())}/${id}.${resolvedExtension}`;
-    const destination = this.objectKey(toKey);
-    const copySource = `${this.bucket}/${encodeStoragePath(source)}`;
-    const copyDisposition = resolveSafeContentDisposition(
-      contentType,
-      sourceMetadata.ContentDisposition,
-    );
-
-    if (!sourceMetadata.ETag) {
-      throw new Error("S3 did not return an ETag for the temporary file");
-    }
-    const command = new CopyObjectCommand({
-      Bucket: this.internalClientBucket,
-      CacheControl: sourceMetadata.CacheControl ?? "no-store",
-      ...(copyDisposition ? { ContentDisposition: copyDisposition } : {}),
-      ...(sourceMetadata.ContentEncoding
-        ? { ContentEncoding: sourceMetadata.ContentEncoding }
-        : {}),
-      ...(sourceMetadata.ContentLanguage
-        ? { ContentLanguage: sourceMetadata.ContentLanguage }
-        : {}),
-      ContentType: contentType,
-      CopySource: copySource,
-      CopySourceIfMatch: sourceMetadata.ETag,
-      Key: destination,
-      ...(stripInternalUploadMetadata(sourceMetadata.Metadata)
-        ? { Metadata: stripInternalUploadMetadata(sourceMetadata.Metadata) }
-        : {}),
-      MetadataDirective: "REPLACE",
-    });
-    return {
-      id,
-      key: toKey,
-      contentType,
-      size: sourceMetadata.ContentLength,
-      copy: async () => {
-        const remaining = deadline - Date.now();
-        if (remaining <= 0) {
-          throw new Error("Storage upload timed out before promotion");
-        }
-        await this.withUploadTimeout(callerSignal, remaining, (signal) =>
-          this.internalClient.send(command, { abortSignal: signal }),
-        );
-      },
-    };
-  }
-
+  /**
+   * Generates a presigned GET URL for a managed storage object.
+   * @param key - Canonical storage-relative object key.
+   * @param options - Presign lifetime, optional signing date, and GET response overrides.
+   * @returns Presigned GET URL string.
+   */
   async presignGetObject(
     key: string,
     options: InternalPresignGetOptions,
@@ -884,65 +419,7 @@ export class FileStorageService {
     return await this.tmpBaseUrlsPromise;
   }
 
-  // Matches only unexpired presigned GET `resourceUrl`s for managed keys under `tmp/`,
-  // verified via the S3-stored query commitment across replicas and STS credential rotations.
-  private async matchOwnTemporaryUrl(
-    url: string,
-    abortSignal: AbortSignal,
-  ): Promise<MatchedTemporarySource | undefined> {
-    if (abortSignal.aborted) {
-      throw asError(abortSignal.reason ?? new Error("Upload aborted."));
-    }
-    if (url.startsWith("/")) {
-      throw new BadRequestException("Invalid file source URL");
-    }
-
-    let parsed: URL;
-    try {
-      parsed = new URL(url);
-    } catch {
-      throw new BadRequestException("Invalid file source URL");
-    }
-
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-      throw new BadRequestException("Invalid file source URL");
-    }
-
-    const { clientBase, internalBase } = await raceWithAbortSignal(
-      this.getTmpBaseUrls(),
-      abortSignal,
-    );
-
-    if (
-      parsed.origin === clientBase.origin &&
-      parsed.pathname.startsWith(clientBase.pathname)
-    ) {
-      const key = decodeTemporarySuffix(
-        parsed.pathname.slice(clientBase.pathname.length),
-      );
-      assertUnexpiredPresignedQuery(parsed);
-      return {
-        key,
-        queryDigest: hashTemporaryResourceQuery(parsed.search),
-      };
-    }
-
-    if (
-      parsed.origin === internalBase?.origin &&
-      parsed.pathname.startsWith(internalBase.pathname)
-    ) {
-      throw new BadRequestException("Invalid or expired temporary file URL");
-    }
-
-    return undefined;
-  }
-
   private objectKey(path: string): string {
-    const relative = normalizeStoragePath(path);
-    if (!relative) {
-      throw new TypeError("Storage path must not be empty");
-    }
-
-    return this.rootPath ? `${this.rootPath}/${relative}` : relative;
+    return resolveObjectKey(this.rootPath, path);
   }
 }
