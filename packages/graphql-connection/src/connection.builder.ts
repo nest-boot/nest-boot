@@ -33,7 +33,12 @@ import {
  *
  * const { Connection, ConnectionArgs } = new ConnectionBuilder(User)
  *   .addField({ field: "name", type: "string", filterable: true, sortable: true })
- *   .addField({ field: "createdAt", type: "date", sortable: true })
+ *   .addField({
+ *     field: "created_at",
+ *     replacement: "createdAt",
+ *     type: "date",
+ *     sortable: true,
+ *   })
  *   .build();
  *
  * // Use in resolver
@@ -105,7 +110,8 @@ export class ConnectionBuilder<Entity extends BaseEntity> {
    * Fields can be configured for filtering, sorting, and searching.
    * The field type determines what filter operators are available.
    * @template Type - The field type ("string", "number", "boolean", or "date")
-   * @template Field - The field path in the entity
+   * @template Field - The target entity path in the entity
+   * @template FieldName - The `snake_case` connection field name
    * @param options - The field configuration options
    * @returns The builder instance for method chaining
    * @example
@@ -113,14 +119,25 @@ export class ConnectionBuilder<Entity extends BaseEntity> {
    * builder
    *   .addField({ field: "name", type: "string", filterable: true, searchable: true })
    *   .addField({ field: "age", type: "number", filterable: true, sortable: true })
-   *   .addField({ field: "isActive", type: "boolean", filterable: true })
-   *   .addField({ field: "createdAt", type: "date", sortable: true });
+   *   .addField({
+   *     field: "is_active",
+   *     replacement: "isActive",
+   *     type: "boolean",
+   *     filterable: true,
+   *   })
+   *   .addField({
+   *     field: "created_at",
+   *     replacement: "createdAt",
+   *     type: "date",
+   *     sortable: true,
+   *   });
    * ```
    */
   addField<
     Type extends "string" | "number" | "boolean" | "date" = never,
     Field extends string = never,
-  >(options: FieldOptions<Entity, Type, Field>): this {
+    FieldName extends string = never,
+  >(options: FieldOptions<Entity, Type, Field, FieldName>): this {
     this.fieldOptionsMap.set(options.field, options);
     return this;
   }

@@ -4,9 +4,9 @@ import { hasIssueLabelFilter } from './has-issue-label-filter.util.js';
 describe('hasIssueLabelFilter', () => {
   const labelId = '01900000-0000-7000-8000-000000000001';
 
-  it('detects labelAssignments or labelId filters at any nesting depth', () => {
+  it('detects labelAssignments or label_id filters at any nesting depth', () => {
     const labelFilter = createIssueLabelFilter({
-      field: 'labelId',
+      field: 'label_id',
       operator: '$eq',
       value: labelId,
     });
@@ -16,7 +16,7 @@ describe('hasIssueLabelFilter', () => {
         $and: [{ priority: 1 }, { $or: [{ $not: labelFilter }] }],
       }),
     ).toBe(true);
-    expect(hasIssueLabelFilter({ labelId })).toBe(true);
+    expect(hasIssueLabelFilter({ label_id: labelId })).toBe(true);
   });
 
   it('ignores non-label filters', () => {
@@ -28,10 +28,10 @@ describe('hasIssueLabelFilter', () => {
     expect(hasIssueLabelFilter(null)).toBe(false);
   });
 
-  it('detects unquoted labelId clauses in search queries while ignoring quoted text', () => {
-    expect(hasIssueLabelFilter(null, `labelId:${labelId}`)).toBe(true);
-    expect(hasIssueLabelFilter(null, `(-labelId:${labelId})`)).toBe(true);
-    expect(hasIssueLabelFilter(null, '"labelId:not-a-filter"')).toBe(false);
-    expect(hasIssueLabelFilter(null, 'mylabelId:value')).toBe(false);
+  it('detects unquoted label_id clauses in search queries while ignoring quoted text', () => {
+    expect(hasIssueLabelFilter(null, `label_id:${labelId}`)).toBe(true);
+    expect(hasIssueLabelFilter(null, `(-label_id:${labelId})`)).toBe(true);
+    expect(hasIssueLabelFilter(null, '"label_id:not-a-filter"')).toBe(false);
+    expect(hasIssueLabelFilter(null, 'mylabel_id:value')).toBe(false);
   });
 });

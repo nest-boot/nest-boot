@@ -5,7 +5,7 @@ import { WorkflowStateType } from '@/app/workflow-state/enums/workflow-state-typ
 
 const WORKFLOW_STATE_TYPES = new Set<string>(Object.values(WorkflowStateType));
 const QUERY_VALIDATED_FIELDS = new Set<string>([
-  'stateType',
+  'state_type',
   'number',
   'priority',
   'estimate',
@@ -14,13 +14,13 @@ const MIN_POSTGRES_INT4 = -2_147_483_648;
 const MAX_POSTGRES_INT4 = 2_147_483_647;
 
 /**
- * Validates `stateType` and PostgreSQL int4 query clauses in an issue search expression.
+ * Validates `state_type` and PostgreSQL int4 query clauses in an issue search expression.
  * @param query - Normalized `search-syntax` query string.
  */
 export function assertValidIssueQueryClauses(query: string): void {
   const clauses = extractQueryFieldValues(query, QUERY_VALIDATED_FIELDS);
   for (const { field, value, quoted } of clauses) {
-    if (field === 'stateType') {
+    if (field === 'state_type') {
       if ((quoted || value !== 'null') && !WORKFLOW_STATE_TYPES.has(value)) {
         throw new GraphQLBadUserInputError(
           'Invalid workflow state type filter',

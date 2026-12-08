@@ -49,7 +49,7 @@ export class CommentService {
   ) {
     const { id } = requireWorkspace(workspace);
     assertValidFilterUuids(args.filter, ['createdBy.id'], args.query, [
-      'createdById',
+      'created_by_id',
     ]);
     return await this.cm.find(
       CommentConnection,

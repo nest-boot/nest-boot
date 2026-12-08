@@ -144,14 +144,15 @@ describe("ConnectionBuilder", () => {
         fulltext: "searchableTitle",
       })
       .addField({
-        field: "authorName",
+        field: "author_name",
         type: "string",
         replacement: "author.name",
         filterable: true,
         sortable: true,
       })
       .addField({
-        field: "publishedAt",
+        field: "published_at",
+        replacement: "publishedAt",
         type: "date",
         filterable: false,
         sortable: true,
@@ -179,8 +180,8 @@ describe("ConnectionBuilder", () => {
     expect(metadata.entityClass).toBe(BuilderBookEntity);
     expect([...metadata.fieldOptionsMap.keys()]).toEqual([
       "title",
-      "authorName",
-      "publishedAt",
+      "author_name",
+      "published_at",
     ]);
     expect(
       result.filterQuerySchema.parse({
@@ -190,7 +191,7 @@ describe("ConnectionBuilder", () => {
       searchableTitle: { $fulltext: "你好 世界 hello" },
     });
     expect(
-      result.Filter.parseValue(JSON.stringify({ authorName: { $eq: "Ada" } })),
+      result.Filter.parseValue(JSON.stringify({ author_name: { $eq: "Ada" } })),
     ).toEqual({
       author: { name: { $eq: "Ada" } },
     });

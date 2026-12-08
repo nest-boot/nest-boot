@@ -34,12 +34,12 @@ export type Scalars = {
   AccountFilter: { input: any; output: any };
   /**
    * A filter for AgentConversation that accepts MongoDB query syntax.
-   * Supported fields: updatedAt
+   * Supported fields: updated_at
    */
   AgentConversationFilter: { input: any; output: any };
   /**
    * A filter for AgentMessage that accepts MongoDB query syntax.
-   * Supported fields: createdAt
+   * Supported fields: created_at
    */
   AgentMessageFilter: { input: any; output: any };
   /**
@@ -49,7 +49,7 @@ export type Scalars = {
   AgentSkillFilter: { input: any; output: any };
   /**
    * A filter for Comment that accepts MongoDB query syntax.
-   * Supported fields: body, createdById, createdAt, updatedAt
+   * Supported fields: body, created_by_id, created_at, updated_at
    */
   CommentFilter: { input: any; output: any };
   /**
@@ -61,7 +61,7 @@ export type Scalars = {
   DateTime: { input: any; output: any };
   /**
    * A filter for Issue that accepts MongoDB query syntax.
-   * Supported fields: number, title, priority, estimate, dueAt, startedAt, completedAt, canceledAt, stateId, stateType, assigneeId, projectId, labelId, createdById, createdAt, updatedAt, lastModifiedAt, archivedAt, trashedAt
+   * Supported fields: number, title, priority, estimate, due_at, started_at, completed_at, canceled_at, state_id, state_type, assignee_id, project_id, label_id, created_by_id, created_at, updated_at, last_modified_at, archived_at, trashed_at
    */
   IssueFilter: { input: any; output: any };
   /**
@@ -78,7 +78,7 @@ export type Scalars = {
   };
   /**
    * A filter for Project that accepts MongoDB query syntax.
-   * Supported fields: name, createdAt, updatedAt, archivedAt, trashedAt
+   * Supported fields: name, created_at, updated_at, archived_at, trashed_at
    */
   ProjectFilter: { input: any; output: any };
   /**
@@ -103,7 +103,7 @@ export type Scalars = {
   UserApiKeyFilter: { input: any; output: any };
   /**
    * A filter for UserFile that accepts MongoDB query syntax.
-   * Supported fields: filename, mimeType, createdAt
+   * Supported fields: filename, mime_type, created_at
    */
   UserFileFilter: { input: any; output: any };
   /**
@@ -120,7 +120,7 @@ export type Scalars = {
   WorkspaceApiKeyFilter: { input: any; output: any };
   /**
    * A filter for WorkspaceFile that accepts MongoDB query syntax.
-   * Supported fields: filename, mimeType, createdAt
+   * Supported fields: filename, mime_type, created_at
    */
   WorkspaceFileFilter: { input: any; output: any };
   /**

@@ -17,11 +17,11 @@ const ISSUE_RELATION_UUID_PATHS = [
 ] as const;
 
 const ISSUE_QUERY_UUID_FIELDS = [
-  'stateId',
-  'assigneeId',
-  'projectId',
-  'createdById',
-  'labelId',
+  'state_id',
+  'assignee_id',
+  'project_id',
+  'created_by_id',
+  'label_id',
 ] as const;
 
 /**

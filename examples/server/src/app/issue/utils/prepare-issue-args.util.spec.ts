@@ -40,13 +40,13 @@ describe('prepareIssueArgs', () => {
         includeArchived: false,
         includeTrashed: false,
         filter: { state: { id: validId } },
-        query: `labelId:${validId}`,
+        query: `label_id:${validId}`,
       }),
     ).toEqual({
       includeArchived: false,
       includeTrashed: false,
       filter: { state: { id: validId } },
-      query: `labelId:${validId}`,
+      query: `label_id:${validId}`,
     });
     expect(authorize).toHaveBeenCalledExactlyOnceWith('read', IssueLabel);
   });

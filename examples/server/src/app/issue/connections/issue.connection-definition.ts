@@ -37,82 +37,99 @@ export const issueConnectionDefinition = new ConnectionBuilder(Issue)
     filterable: true,
   })
   .addField({
-    field: 'dueAt',
+    field: 'due_at',
+    replacement: 'dueAt',
     type: 'date',
     sortable: true,
     filterable: true,
   })
   .addField({
-    field: 'startedAt',
+    field: 'started_at',
+    replacement: 'startedAt',
     type: 'date',
     sortable: true,
     filterable: true,
   })
   .addField({
-    field: 'completedAt',
+    field: 'completed_at',
+    replacement: 'completedAt',
     type: 'date',
     sortable: true,
     filterable: true,
   })
   .addField({
-    field: 'canceledAt',
+    field: 'canceled_at',
+    replacement: 'canceledAt',
     type: 'date',
     sortable: true,
     filterable: true,
   })
   .addField({
-    field: 'stateId',
+    field: 'state_id',
     replacement: 'state.id',
     type: 'string',
     filterable: true,
   })
   .addField({
-    field: 'stateType',
+    field: 'state_type',
     replacement: 'state.type',
     type: 'string',
     filterable: true,
   })
   .addField({
-    field: 'assigneeId',
+    field: 'assignee_id',
     replacement: 'assignee.id',
     type: 'string',
     filterable: true,
   })
   .addField({
-    field: 'projectId',
+    field: 'project_id',
     replacement: 'project.id',
     type: 'string',
     filterable: true,
   })
   .addField({
-    field: 'labelId',
+    field: 'label_id',
     replacement: createIssueLabelFilter,
     type: 'string',
     filterable: true,
   })
   .addField({
-    field: 'createdById',
+    field: 'created_by_id',
     replacement: 'createdBy.id',
     type: 'string',
     filterable: true,
   })
   .addField({
-    field: 'createdAt',
+    field: 'created_at',
+    replacement: 'createdAt',
     type: 'date',
     sortable: true,
     filterable: true,
   })
   .addField({
-    field: 'updatedAt',
+    field: 'updated_at',
+    replacement: 'updatedAt',
     type: 'date',
     sortable: true,
     filterable: true,
   })
   .addField({
-    field: 'lastModifiedAt',
+    field: 'last_modified_at',
+    replacement: 'lastModifiedAt',
     type: 'date',
     filterable: true,
   })
-  .addField({ field: 'archivedAt', type: 'date', filterable: true })
-  .addField({ field: 'trashedAt', type: 'date', filterable: true })
+  .addField({
+    field: 'archived_at',
+    replacement: 'archivedAt',
+    type: 'date',
+    filterable: true,
+  })
+  .addField({
+    field: 'trashed_at',
+    replacement: 'trashedAt',
+    type: 'date',
+    filterable: true,
+  })
   .build();

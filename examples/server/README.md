@@ -297,7 +297,7 @@ defaulting to `false`. `projects` accepts `includeTrashed`.
 An issue with both timestamps set is treated as deleted.
 
 The trash view supplies `includeTrashed: true` and passes
-`{ "trashedAt": { "$ne": null } }` as the `filter` variable. Filters narrow
+`{ "trashed_at": { "$ne": null } }` as the `filter` variable. Filters narrow
 the visible scope and apply before pagination. Records beyond the 30-day
 recovery period are omitted from lists while they await cleanup.
 
@@ -435,7 +435,7 @@ Planned Linear-parity capabilities, ordered by domain dependencies and daily wor
 
 ### P0: Issue filtering, search, and execution model
 
-- [x] **Multi-dimensional Issue filtering, sorting, and full-text search**: Extend `issueConnectionDefinition` with filters and sort fields for `stateId`, `stateType`, `assigneeId`, `projectId`, `labelId`, `priority`, `estimate`, `dueAt`, `startedAt`, `completedAt`, `canceledAt`, `createdById`, `createdAt`, and `updatedAt`; add PostgreSQL `tsvector` full-text search across `Issue`, `Project`, and `Comment` (plus `#<number>` lookup).
+- [x] **Multi-dimensional Issue filtering, sorting, and full-text search**: Extend `issueConnectionDefinition` with filters and sort fields for `state_id`, `state_type`, `assignee_id`, `project_id`, `label_id`, `priority`, `estimate`, `due_at`, `started_at`, `completed_at`, `canceled_at`, `created_by_id`, `created_at`, and `updated_at`; add PostgreSQL `tsvector` full-text search across `Issue`, `Project`, and `Comment` (plus `#<number>` lookup).
 - [x] **Estimation and state-lifecycle timestamps**: Add `estimate` on `Issue` and automatically maintain `startedAt`, `completedAt`, and `canceledAt` when transitioning across `WorkflowState.type` categories.
 - [ ] **Sub-issues and issue relations**: Add self-referential `parent` / `children` hierarchy (with cycle detection and sub-issue progress summaries) and typed issue relations (`blocks` / `blocked_by`, `relates_to`, and `duplicate_of` linked to `WorkflowStateType.DUPLICATE`).
 

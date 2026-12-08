@@ -8,7 +8,12 @@ import type { Issue } from '../entities/issue.entity.js';
 
 type IssueLabelFilterBaseArgs = Parameters<
   NonNullable<
-    ReplacementFunctionFieldOptions<Issue, 'string', 'labelId'>['replacement']
+    ReplacementFunctionFieldOptions<
+      Issue,
+      'string',
+      never,
+      'label_id'
+    >['replacement']
   >
 >[0];
 
@@ -17,8 +22,8 @@ type IssueLabelFilterArgs = Omit<IssueLabelFilterBaseArgs, 'value'> & {
 };
 
 /**
- * Translates `IssueFilter.labelId` comparisons into MikroORM `$some`/`$none` filters over `labelAssignments`.
- * @param args - Parsed comparison operator and operand value for `labelId`.
+ * Translates `IssueFilter.label_id` comparisons into MikroORM `$some`/`$none` filters over `labelAssignments`.
+ * @param args - Parsed comparison operator and operand value for `label_id`.
  * @returns A MikroORM filter condition for `Issue`.
  */
 export function createIssueLabelFilter(
@@ -104,6 +109,6 @@ export function createIssueLabelFilter(
   }
 
   throw new GraphQLBadUserInputError(
-    `Unsupported labelId operator: ${operator}`,
+    `Unsupported label_id operator: ${operator}`,
   );
 }

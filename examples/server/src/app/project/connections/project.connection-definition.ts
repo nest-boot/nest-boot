@@ -12,17 +12,29 @@ export const projectConnectionDefinition = new ConnectionBuilder(Project)
     fulltext: 'searchableText',
   })
   .addField({
-    field: 'createdAt',
+    field: 'created_at',
+    replacement: 'createdAt',
     type: 'date',
     sortable: true,
     filterable: true,
   })
   .addField({
-    field: 'updatedAt',
+    field: 'updated_at',
+    replacement: 'updatedAt',
     type: 'date',
     sortable: true,
     filterable: true,
   })
-  .addField({ field: 'archivedAt', type: 'date', filterable: true })
-  .addField({ field: 'trashedAt', type: 'date', filterable: true })
+  .addField({
+    field: 'archived_at',
+    replacement: 'archivedAt',
+    type: 'date',
+    filterable: true,
+  })
+  .addField({
+    field: 'trashed_at',
+    replacement: 'trashedAt',
+    type: 'date',
+    filterable: true,
+  })
   .build();

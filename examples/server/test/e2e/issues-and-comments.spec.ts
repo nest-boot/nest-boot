@@ -405,7 +405,7 @@ describe('Issues and comments (e2e)', () => {
       );
     const includeArchived = { includeArchived: true };
     const includeTrashed = { includeTrashed: true };
-    const deletedFilter = { filter: { trashedAt: { $ne: null } } };
+    const deletedFilter = { filter: { trashed_at: { $ne: null } } };
     const trashView = { ...includeTrashed, ...deletedFilter };
     const node = { node: { id } };
     expect((await list()).body.data.issues.edges).toEqual([]);
@@ -426,7 +426,7 @@ describe('Issues and comments (e2e)', () => {
       'query ($filter: IssueFilter) { issuesCount(includeArchived: true, filter: $filter) { count precision } }',
       {
         ...options,
-        variables: { filter: { archivedAt: { $ne: null } } },
+        variables: { filter: { archived_at: { $ne: null } } },
       },
     );
     expectNoGraphQLErrors(countOnly);

@@ -239,8 +239,8 @@ const sortDirections: Record<IssueSortField, "ASC" | "DESC"> = {
 
 const issueViewFilters = {
   ACTIVE: null,
-  ARCHIVED: { archivedAt: { $ne: null } },
-  DELETED: { trashedAt: { $ne: null } },
+  ARCHIVED: { archived_at: { $ne: null } },
+  DELETED: { trashed_at: { $ne: null } },
 };
 
 function WorkspaceIssues({ workspaceSelector }: { workspaceSelector: string }) {
@@ -266,24 +266,24 @@ function WorkspaceIssues({ workspaceSelector }: { workspaceSelector: string }) {
   const mergedFilter: Record<string, unknown> = {
     ...(issueViewFilters[view] ?? {}),
     ...(filterState.stateId !== null && {
-      stateId: { $eq: filterState.stateId },
+      state_id: { $eq: filterState.stateId },
     }),
     ...(filterState.priority !== null && {
       priority: { $eq: Number(filterState.priority) },
     }),
     ...(filterState.assignee !== null && {
-      assigneeId: {
+      assignee_id: {
         $eq:
           filterState.assignee === "unassigned" ? null : filterState.assignee,
       },
     }),
     ...(filterState.project !== null && {
-      projectId: {
+      project_id: {
         $eq: filterState.project === "none" ? null : filterState.project,
       },
     }),
     ...(filterState.label !== null && {
-      labelId: {
+      label_id: {
         $eq: filterState.label === "none" ? null : filterState.label,
       },
     }),
