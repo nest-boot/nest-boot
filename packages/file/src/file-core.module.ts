@@ -29,7 +29,10 @@ import { FileRetentionScheduler } from "./schedulers/file-retention.scheduler.js
 import { FileService } from "./services/file.service.js";
 import { FileLifecycleService } from "./services/file-lifecycle.service.js";
 import { FileLinkService } from "./services/file-link.service.js";
+import { FilePromotionService } from "./services/file-promotion.service.js";
 import { FileStorageService } from "./services/file-storage.service.js";
+import { FileStorageClientService } from "./services/file-storage-client.service.js";
+import { FileTemporaryUploadService } from "./services/file-temporary-upload.service.js";
 import { UserFileService } from "./services/user-file.service.js";
 import { WorkspaceFileService } from "./services/workspace-file.service.js";
 import type { FileReferenceOwner } from "./types/file-reference-owner.type.js";
@@ -106,6 +109,9 @@ const redirectController = createDynamicController(FileRedirectController, {
       ],
       useFactory: resolveFileOptions,
     },
+    FileStorageClientService,
+    FileTemporaryUploadService,
+    FilePromotionService,
     FileStorageService,
     FileLinkService,
     FileRetentionScheduler,

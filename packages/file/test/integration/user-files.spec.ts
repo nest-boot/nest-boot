@@ -67,7 +67,7 @@ it("isolates user files from other users and from workspace files even when both
     });
     await em.flush();
 
-    const storage = new FileStorageService({ s3: { bucket: "test" } });
+    const storage = FileStorageService.fromOptions({ s3: { bucket: "test" } });
     const links = new FileLinkService(
       storage,
       {

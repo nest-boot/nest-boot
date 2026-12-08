@@ -28,7 +28,7 @@ function createLinks(
   config?: ApplicationConfig,
   jwt: Pick<JwtService, "sign" | "verify"> = { sign: vi.fn(), verify: vi.fn() },
 ) {
-  const storage = new FileStorageService({
+  const storage = FileStorageService.fromOptions({
     s3: { rootPath: "", bucketEndpoint: false, ...options.s3 },
   });
   return new FileLinkService(storage, jwt, options, config);
