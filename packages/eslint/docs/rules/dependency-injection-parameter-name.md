@@ -8,9 +8,9 @@
 
 <!-- end auto-generated rule header -->
 
-Nest 构造器中按类注入的参数使用对应的类名转成的小驼峰名称，例如 `IssueService` 对应 `issueService`。规则通过 TypeScript 确认依赖是一个类。对于导入的类，使用当前文件的导入名，例如 `import { Mailer as NewMailer } from "@nest-boot/mailer"` 对应 `newMailer`。普通类的构造器，以及没有类注入令牌的接口和基本类型参数，都不受这条规则约束。
+Requires class-injected NestJS constructor parameters to use the `camelCase` name derived from their class name—for example, `IssueService` becomes `issueService`. The rule uses TypeScript type information to verify that a dependency is a class. For aliased class imports, the local import identifier in the current file is used (for example, `import { Mailer as NewMailer } from "@nest-boot/mailer"` becomes `newMailer`). Constructors on plain non-provider classes, as well as interface or primitive parameters without a class injection token, are unaffected.
 
-应用和库预设都启用此规则。显式使用类作为注入令牌时，按令牌在当前文件中的名称命名。字符串、Symbol、仓储令牌和指定上下文的 ORM 令牌可使用各自的参数名。
+Both the `app` and `library` presets enable this rule. When a class is explicitly passed to `@Inject(Token)`, the parameter name follows the local name of `Token` in the current file. String tokens, Symbol tokens, repository tokens, and context-named ORM tokens may use custom parameter names.
 
 ## Options
 
@@ -22,7 +22,7 @@ Nest 构造器中按类注入的参数使用对应的类名转成的小驼峰名
 
 <!-- end auto-generated rule options list -->
 
-`recommended` 配置提供 `em`（`EntityManager`）、`orm`（`MikroORM`）和 `cm`（`ConnectionManager`）。项目可以在预设后提供自己的 `aliases`，以当前文件中的依赖名为键，列出希望生效的全部别名。
+The `recommended` configuration maps `EntityManager` to `em`, `MikroORM` to `orm`, and `ConnectionManager` to `cm`. Projects can override `aliases` after spreading a preset, listing all desired aliases keyed by the local dependency name in the file:
 
 ```js
 {

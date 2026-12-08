@@ -10,9 +10,9 @@
 
 <!-- end auto-generated rule header -->
 
-以 TypeScript 属性类型作为唯一事实来源，自动生成或修正 `@ObjectType()`、`@InputType()`、`@ArgsType()` 类上的 `@Field` 返回类型回调与 `nullable` 配置（含列表元素可空性 `items` / `itemsAndList`），并强制显式声明 `@HideField()` 等排除边界。
+Uses TypeScript property types as the single source of truth to generate and synchronize `@Field` return-type callbacks and `nullable` options (including list element nullability `items` and `itemsAndList`) on `@ObjectType()`, `@InputType()`, and `@ArgsType()` classes, while requiring explicit exclusion decorators such as `@HideField()` for non-exposed properties.
 
-对于不暴露到 GraphQL Schema 的内部属性（如敏感凭据或仅服务端使用的持久化字段），须添加 `@HideField()`（或通过 `decorators` 选项配置忽略装饰器）以显式排除检查。
+Internal properties that must not be exposed in the GraphQL schema (such as credentials or server-only persistence fields) must carry `@HideField()` (or a decorator configured as `"ignore"` / `"remove"` via the `decorators` option).
 
 ## Options
 
@@ -24,7 +24,7 @@
 
 <!-- end auto-generated rule options list -->
 
-可以通过 `decorators` 选项自定义特定装饰器的处理策略（`"remove"` 自动移除多余的 `@Field`，`"ignore"` 跳过该属性检查）。
+Customize how sibling property decorators are handled via `decorators` (`"remove"` automatically strips redundant `@Field` decorators; `"ignore"` skips checking the property).
 
 ## Examples
 

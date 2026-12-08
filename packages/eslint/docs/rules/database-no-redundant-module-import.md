@@ -8,7 +8,7 @@
 
 <!-- end auto-generated rule header -->
 
-当同一个 `@Module` 已在 `imports` 中调用 `DatabaseModule.forFeature()` 或 `forFeatureAsync()` 时，移除重复的 `DatabaseModule`。如果该模块还在 `exports` 中重新导出 `DatabaseModule`，则保留直接导入。`app` 预设另有一条规则，禁止业务模块在 `@Module.exports` 中公开数据库模块。修改模块的公开接口需要手动处理。
+Removes a redundant direct `DatabaseModule` entry from `@Module({ imports })` when the same module already registers `DatabaseModule.forFeature()` or `DatabaseModule.forFeatureAsync()`. If the module also re-exports `DatabaseModule` in `exports`, the direct import is preserved (note that the `app` preset enforces a separate rule disallowing domain modules from re-exporting `DatabaseModule`; updating a module's public exports requires manual review).
 
 ## Examples
 

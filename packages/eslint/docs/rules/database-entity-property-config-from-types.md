@@ -10,17 +10,17 @@
 
 <!-- end auto-generated rule header -->
 
-以 TypeScript 属性类型作为唯一事实来源，自动生成或对齐 MikroORM `@Entity()` 实体上的 `@Property`、`@PrimaryKey`、`@Enum`、`@EncryptedProperty`、`@SearchableProperty` 配置，并要求带有非空默认值的属性使用 `Opt<T>` 包装。
+Derives and aligns `@Property`, `@PrimaryKey`, `@Enum`, `@EncryptedProperty`, and `@SearchableProperty` decorator options on MikroORM `@Entity()` classes directly from TypeScript property types as the single source of truth, and requires `Opt<T>` on non-nullable properties with default initializers.
 
-## 设计意图
+## Rationale
 
-TypeScript 类型在编译后完全擦除，`reflect-metadata` 无法保留联合类型、数组元素类型与可空性。本规则在 Lint 阶段把 TS 属性类型确定性地同步到 MikroORM 运行时装饰器上，防止 TS 类型与数据库列类型或 `NOT NULL` 约束发生静默漂移，同时支持通过 `eslint --fix` 自动补齐装饰器与运行时导入。
+TypeScript types are erased at compile time, and `reflect-metadata` cannot preserve union types, array element types, or nullability. This rule deterministically synchronizes TypeScript property types with MikroORM runtime decorators at lint time—preventing silent drift between TypeScript annotations, database column types, and `NOT NULL` constraints—and automatically adds or updates decorators and runtime imports via `eslint --fix`.
 
-可空属性在 MikroORM 的 `em.create()` 输入中已经是选填的。日期字段可以声明为 `dueDate: string | null = null` 并使用 `@Property({ type: t.date, nullable: true })`。对这类字段使用 `Opt<string> | null` 会产生冗余，写成 `Opt<string | null>` 还会在严格模式下丢失 `null`。规则支持自动修复。非空且有默认值的属性可以继续使用 `Opt<T>`。
+Nullable properties are already optional in MikroORM's `em.create()` input types. Declare calendar-date fields such as `dueDate: string | null = null` with `@Property({ type: t.date, nullable: true })`. Wrapping nullable fields as `Opt<string> | null` is redundant, and `Opt<string | null>` drops `null` under strict mode; the rule autofixes both forms. Non-nullable properties with default initializers continue to use `Opt<T>`.
 
-MikroORM 7 的 `t.date` 和 `t.time` 会读取为字符串。需要保存具体时刻时，使用 `dueAt: Date | null = null` 和 `@Property({ type: t.datetime, nullable: true })`。
+MikroORM 7 hydrates `t.date` and `t.time` columns as `string` values. When storing an exact instant in time, declare `dueAt: Date | null = null` with `@Property({ type: t.datetime, nullable: true })`.
 
-`@EncryptedProperty()` 仅允许标注非空类型为字符串兼容类型（如 `string`、字符串字面量联合、模板字面量类型、字符串枚举、`Opt<string>`）的属性，并自动从实体类推导泛型、对齐 `nullable` 且移除受管的 `type`、`columnType`、`columnTypes`、`length` 选项；`@Property` 中显式配置的 `@nest-boot/database-crypt` `EncryptedType`（或 `new EncryptedType(...)`）同样作为合法字符串列类型保留。
+`@EncryptedProperty()` is restricted to properties whose non-nullish type is string-compatible (`string`, string literal unions, template literal types, string enums, or `Opt<string>`). The rule infers the owning entity generic automatically, aligns `nullable`, and removes managed `type`, `columnType`, `columnTypes`, and `length` options. Explicit `EncryptedType` (or `new EncryptedType(...)`) from `@nest-boot/database-crypt` configured inside `@Property` is likewise recognized as a valid string column type.
 
 ## Examples
 

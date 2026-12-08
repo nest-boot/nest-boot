@@ -8,7 +8,7 @@
 
 <!-- end auto-generated rule header -->
 
-当实体已经定义了 `@Repository(Entity)` 仓储类时，禁止在服务或工具中通过 `EntityManager` 直接调用仓储层已提供的方法（包括 `find*`、`count*`、`create`、`assign`、`getReference`、`populate`、`canPopulate`、`map`、`merge`、`insert*`、`upsert*`、`nativeUpdate`、`nativeDelete`、`createQueryBuilder`、`qb`），应注入对应仓储类（或调用所属域 Service）；`persist`、`remove`、`flush`、`transactional` 等仅存在于 `EntityManager` 的工作单元方法仍直接通过 `EntityManager` 调用；未单独定义仓储类的实体、`*.repository.ts`、仓储类与 `EventSubscriber` 实现类内部及测试文件也会跳过检查。
+When an entity defines a `@Repository(Entity)` repository class, disallows calling repository-provided methods directly through `EntityManager` in services or utilities—including `find*`, `count*`, `create`, `assign`, `getReference`, `populate`, `canPopulate`, `map`, `merge`, `insert*`, `upsert*`, `nativeUpdate`, `nativeDelete`, `createQueryBuilder`, and `qb`. Inject the entity's repository class (or call its owning domain Service) instead. Unit-of-work operations that exist only on `EntityManager` (`persist`, `remove`, `flush`, `transactional`, etc.) continue to be called on `EntityManager`. Entities without a custom repository class, `*.repository.ts` files, repository subclasses, `EventSubscriber` implementations, and test files are skipped.
 
 ## Examples
 
