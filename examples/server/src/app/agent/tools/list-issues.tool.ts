@@ -19,6 +19,10 @@ import {
 const issueOrderMappings = {
   NUMBER: { field: 'number', defaultDirection: OrderDirection.DESC },
   POSITION: { field: 'position', defaultDirection: OrderDirection.ASC },
+  SUB_ISSUE_POSITION: {
+    field: 'subIssuePosition',
+    defaultDirection: OrderDirection.ASC,
+  },
   PRIORITY: { field: 'priority', defaultDirection: OrderDirection.ASC },
   ESTIMATE: { field: 'estimate', defaultDirection: OrderDirection.DESC },
   DUE_AT: { field: 'dueAt', defaultDirection: OrderDirection.ASC },
@@ -40,6 +44,7 @@ const inputSchema = issueQueryToolFilterSchema.extend({
     .enum([
       'NUMBER',
       'POSITION',
+      'SUB_ISSUE_POSITION',
       'PRIORITY',
       'ESTIMATE',
       'DUE_AT',
@@ -98,7 +103,12 @@ export class ListIssuesTool extends BaseTool({
             field: orderConfig.field,
             direction: orderDirection ?? orderConfig.defaultDirection,
           }
-        : undefined,
+        : typeof input.parentId === 'string'
+          ? {
+              field: 'subIssuePosition',
+              direction: orderDirection ?? OrderDirection.ASC,
+            }
+          : undefined,
       filter: buildIssueToolFilter(input, {
         includeProject: typeof projectId !== 'string',
       }),

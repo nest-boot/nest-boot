@@ -8,6 +8,7 @@ import {
 import {
   Check,
   Entity,
+  Index,
   ManyToOne,
   OneToMany,
   Property,
@@ -44,6 +45,17 @@ import { WorkflowState } from '@/app/workflow-state/entities/workflow-state.enti
   expression:
     'not (completed_at is not null and canceled_at is not null) and (completed_at is null or started_at is not null)',
 })
+@Check({
+  name: 'issue_no_self_parent_check',
+  expression: 'parent_id is null or parent_id <> id',
+})
+@Check({
+  name: 'issue_sub_issue_position_check',
+  expression:
+    "(parent_id is null and sub_issue_position is null) or (parent_id is not null and sub_issue_position is not null and sub_issue_position ~ '^[!-~]*[\"-~]$')",
+})
+@Index({ properties: ['parent'] })
+@Unique({ properties: ['parent', 'subIssuePosition'] })
 @Unique({ properties: ['workspace', 'number'] })
 @Unique({ properties: ['workspace', 'position'] })
 export class Issue extends mixinCustomFields(
@@ -112,6 +124,17 @@ export class Issue extends mixinCustomFields(
     foreignKeyName: 'issue_workspace_state_foreign',
   })
   state!: Ref<WorkflowState>;
+
+  @WorkspaceManyToOne(() => Issue, {
+    foreignKeyName: 'issue_workspace_parent_foreign',
+    nullable: true,
+    deleteRule: 'no action',
+  })
+  parent: Ref<Issue> | null = null;
+
+  @Field(() => String, { nullable: true })
+  @Property({ type: t.text, collation: 'C', nullable: true })
+  subIssuePosition: string | null = null;
 
   @OneToMany(
     () => 'IssueLabelAssignment' as unknown as EntityName<IssueLabelAssignment>,

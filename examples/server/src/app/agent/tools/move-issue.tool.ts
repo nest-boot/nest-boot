@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 import { MoveIssueInput } from '@/app/issue/dtos/move-issue.input.js';
 import { Issue } from '@/app/issue/entities/issue.entity.js';
-import { IssueService } from '@/app/issue/services/issue.service.js';
+import { IssueOrderService } from '@/app/issue/services/issue-order.service.js';
 
 import { getAgentWorkspace } from '../utils/get-agent-workspace.util.js';
 import {
@@ -26,12 +26,12 @@ export class MoveIssueTool extends BaseTool({
   inputSchema,
   outputSchema: issueToolResultSchema,
 }) {
-  constructor(private readonly issueService: IssueService) {
+  constructor(private readonly issueOrderService: IssueOrderService) {
     super();
   }
 
   async execute(input: z.output<typeof inputSchema>) {
-    const issue = await this.issueService.moveIssue(
+    const issue = await this.issueOrderService.moveIssue(
       getAgentWorkspace(),
       input.id,
       input.input,

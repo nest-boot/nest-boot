@@ -10,6 +10,7 @@ export const issueQueryToolFilterSchema = z.strictObject({
   stateType: z.enum(WorkflowStateType).optional(),
   assigneeId: uuidIdSchema.nullable().optional(),
   projectId: uuidIdSchema.nullable().optional(),
+  parentId: uuidIdSchema.nullable().optional(),
   labelId: uuidIdSchema.nullable().optional(),
   createdById: uuidIdSchema.optional(),
   priority: z.number().int().min(0).max(4).optional(),

@@ -41,6 +41,7 @@ export class WorkspaceAgent extends BaseAgent {
         'Use listWorkflowStates to find valid issue states. Use listIssueAssignees to find a workspace member before assigning an issue. Treat issue due dates as calendar dates in YYYY-MM-DD format.',
         'When issue state is unspecified, choose Backlog or the first available state. Use priority 0 when unspecified.',
         'Look up resource IDs when the user supplies a name or issue number. For example, resolve #42 through listIssues with number 42.',
+        'Use listIssues with parentId to list sub-issues, moveSubIssue to reorder sibling sub-issues, and listIssueRelations, createIssueRelation, updateIssueRelation, or deleteIssueRelation for issue links.',
         'Create at most one issue and one project per turn. Report a change only after the corresponding tool succeeds.',
         'Use listLabels with an issue ID before changing its labels. Preserve existing labels unless asked to remove them.',
         'Use count tools for totals. Read more pages only when needed for the answer.',

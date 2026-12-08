@@ -3551,6 +3551,23 @@
           "enumItems": [],
           "mappedType": "integer"
         },
+        "parent_id": {
+          "name": "parent_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": true,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
         "position": {
           "name": "position",
           "type": "text",
@@ -3652,6 +3669,23 @@
           "enumItems": [],
           "mappedType": "uuid"
         },
+        "sub_issue_position": {
+          "name": "sub_issue_position",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": "C",
+          "enumItems": [],
+          "mappedType": "text"
+        },
         "title": {
           "name": "title",
           "type": "varchar(240)",
@@ -3749,6 +3783,22 @@
           "type": "gin"
         },
         {
+          "columnNames": ["parent_id", "workspace_id"],
+          "composite": true,
+          "constraint": false,
+          "keyName": "issue_parent_id_workspace_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": ["parent_id", "workspace_id", "sub_issue_position"],
+          "composite": true,
+          "constraint": true,
+          "keyName": "issue_parent_id_workspace_id_sub_issue_position_unique",
+          "primary": false,
+          "unique": true
+        },
+        {
           "columnNames": ["id"],
           "composite": false,
           "constraint": true,
@@ -3810,10 +3860,20 @@
           "definition": "check (not (completed_at is not null and canceled_at is not null) and (completed_at is null or started_at is not null))"
         },
         {
+          "name": "issue_no_self_parent_check",
+          "expression": "parent_id is null or parent_id <> id",
+          "definition": "check (parent_id is null or parent_id <> id)"
+        },
+        {
           "name": "issue_position_check",
           "expression": "position ~ '^[!-~]*[\"-~]$'",
           "definition": "check (position ~ '^[!-~]*[\"-~]$')",
           "columnName": "position"
+        },
+        {
+          "name": "issue_sub_issue_position_check",
+          "expression": "(parent_id is null and sub_issue_position is null) or (parent_id is not null and sub_issue_position is not null and sub_issue_position ~ '^[!-~]*[\"-~]$')",
+          "definition": "check ((parent_id is null and sub_issue_position is null) or (parent_id is not null and sub_issue_position is not null and sub_issue_position ~ '^[!-~]*[\"-~]$'))"
         }
       ],
       "triggers": [
@@ -3901,6 +3961,13 @@
           "referencedColumnNames": ["id"],
           "referencedTableName": "public.workspace",
           "deleteRule": "cascade"
+        },
+        "issue_workspace_parent_foreign": {
+          "columnNames": ["parent_id", "workspace_id"],
+          "constraintName": "issue_workspace_parent_foreign",
+          "localTableName": "public.issue",
+          "referencedColumnNames": ["id", "workspace_id"],
+          "referencedTableName": "public.issue"
         },
         "issue_workspace_project_foreign": {
           "columnNames": ["project_id", "workspace_id"],
@@ -4118,6 +4185,325 @@
       "policies": [
         {
           "name": "issue_label_all_policy",
+          "command": "all",
+          "type": "permissive",
+          "roles": ["authenticated"],
+          "using": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid",
+          "check": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid"
+        }
+      ],
+      "rlsEnabled": true
+    },
+    {
+      "name": "issue_relation",
+      "schema": "public",
+      "columns": {
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamptz(3)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 3,
+          "precision": null,
+          "scale": null,
+          "default": "statement_timestamp()",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "created_by_id": {
+          "name": "created_by_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace_member.id'::text, true), ''::text))::uuid",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": true,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "issue_id": {
+          "name": "issue_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": true,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "last_modified_at": {
+          "name": "last_modified_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "last_modified_by_id": {
+          "name": "last_modified_by_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "related_issue_id": {
+          "name": "related_issue_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": ["BLOCKS", "DUPLICATE", "RELATED"],
+          "mappedType": "enum"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamptz(3)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 3,
+          "precision": null,
+          "scale": null,
+          "default": "statement_timestamp()",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": true,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        }
+      },
+      "indexes": [
+        {
+          "columnNames": [
+            "issue_id",
+            "workspace_id",
+            "related_issue_id",
+            "type"
+          ],
+          "composite": true,
+          "constraint": true,
+          "keyName": "issue_relation_issue_id_workspace_id_related_issu_0daf9_unique",
+          "primary": false,
+          "unique": true
+        },
+        {
+          "columnNames": ["issue_id", "workspace_id"],
+          "composite": true,
+          "constraint": false,
+          "keyName": "issue_relation_issue_id_workspace_id_unique",
+          "primary": false,
+          "unique": true,
+          "where": "type = 'DUPLICATE'"
+        },
+        {
+          "columnNames": ["id"],
+          "composite": false,
+          "constraint": true,
+          "keyName": "issue_relation_pkey",
+          "primary": true,
+          "unique": true
+        },
+        {
+          "columnNames": ["related_issue_id", "workspace_id"],
+          "composite": true,
+          "constraint": false,
+          "keyName": "issue_relation_related_issue_id_workspace_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": ["workspace_id", "id"],
+          "composite": true,
+          "constraint": true,
+          "keyName": "issue_relation_workspace_id_id_unique",
+          "primary": false,
+          "unique": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "issue_relation_distinct_issues_check",
+          "expression": "issue_id <> related_issue_id",
+          "definition": "check (issue_id <> related_issue_id)"
+        },
+        {
+          "name": "issue_relation_symmetric_order_check",
+          "expression": "type <> 'RELATED' or issue_id < related_issue_id",
+          "definition": "check (type <> 'RELATED' or issue_id < related_issue_id)"
+        },
+        {
+          "name": "issue_relation_type_check",
+          "expression": "\"type\" in ('BLOCKS', 'DUPLICATE', 'RELATED')",
+          "definition": "check (\"type\" in ('BLOCKS', 'DUPLICATE', 'RELATED'))",
+          "columnName": "type"
+        }
+      ],
+      "triggers": [
+        {
+          "name": "set_last_modified_by",
+          "timing": "before",
+          "events": ["insert", "update"],
+          "forEach": "row",
+          "body": "if new.\"last_modified_at\" is not null and (tg_op = 'INSERT' or new.\"last_modified_at\" is distinct from old.\"last_modified_at\") and (tg_op = 'INSERT' and new.\"last_modified_by_id\" is null or tg_op = 'UPDATE' and new.\"last_modified_by_id\" is not distinct from old.\"last_modified_by_id\") then new.\"last_modified_by_id\" := coalesce(nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid, new.\"last_modified_by_id\"); end if; return new;"
+        },
+        {
+          "name": "set_updated_at",
+          "timing": "before",
+          "events": ["update"],
+          "forEach": "row",
+          "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+        },
+        {
+          "name": "set_workspace",
+          "timing": "before",
+          "events": ["insert"],
+          "forEach": "row",
+          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
+        }
+      ],
+      "foreignKeys": {
+        "issue_relation_created_by_id_foreign": {
+          "columnNames": ["created_by_id"],
+          "constraintName": "issue_relation_created_by_id_foreign",
+          "localTableName": "public.issue_relation",
+          "referencedColumnNames": ["id"],
+          "referencedTableName": "public.workspace_member",
+          "deleteRule": "set null"
+        },
+        "issue_relation_last_modified_by_id_foreign": {
+          "columnNames": ["last_modified_by_id"],
+          "constraintName": "issue_relation_last_modified_by_id_foreign",
+          "localTableName": "public.issue_relation",
+          "referencedColumnNames": ["id"],
+          "referencedTableName": "public.workspace_member",
+          "deleteRule": "set null"
+        },
+        "issue_relation_workspace_id_foreign": {
+          "columnNames": ["workspace_id"],
+          "constraintName": "issue_relation_workspace_id_foreign",
+          "localTableName": "public.issue_relation",
+          "referencedColumnNames": ["id"],
+          "referencedTableName": "public.workspace",
+          "deleteRule": "cascade"
+        },
+        "issue_relation_workspace_issue_foreign": {
+          "columnNames": ["issue_id", "workspace_id"],
+          "constraintName": "issue_relation_workspace_issue_foreign",
+          "localTableName": "public.issue_relation",
+          "referencedColumnNames": ["id", "workspace_id"],
+          "referencedTableName": "public.issue",
+          "deleteRule": "cascade"
+        },
+        "issue_relation_workspace_related_issue_foreign": {
+          "columnNames": ["related_issue_id", "workspace_id"],
+          "constraintName": "issue_relation_workspace_related_issue_foreign",
+          "localTableName": "public.issue_relation",
+          "referencedColumnNames": ["id", "workspace_id"],
+          "referencedTableName": "public.issue",
+          "deleteRule": "cascade"
+        }
+      },
+      "comment": null,
+      "policies": [
+        {
+          "name": "issue_relation_all_policy",
           "command": "all",
           "type": "permissive",
           "roles": ["authenticated"],

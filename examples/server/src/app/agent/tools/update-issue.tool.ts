@@ -25,7 +25,7 @@ const inputSchema = z.strictObject({
 @Injectable()
 export class UpdateIssueTool extends BaseTool({
   description:
-    'Update the supplied fields on an issue. Set projectId, assigneeId, dueAt, or estimate to null to unlink or clear them.',
+    'Update the supplied fields on an issue. Set projectId, parentId, assigneeId, dueAt, or estimate to null to unlink or clear them.',
   inputSchema,
   outputSchema: issueToolResultSchema,
 }) {

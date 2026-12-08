@@ -1,3 +1,4 @@
+import { LockMode } from '@mikro-orm/core';
 import { EntityRepository, Repository } from '@nest-boot/database';
 import { v7 as uuidv7 } from 'uuid';
 
@@ -23,5 +24,19 @@ export class IssueSequenceRepository extends EntityRepository<IssueSequence> {
       'get',
     );
     return last_number;
+  }
+
+  /**
+   * Acquires a transaction-scoped pessimistic write lock on the workspace sequence row
+   * to serialize concurrent hierarchy, ordering, and relation graph mutations.
+   * @param workspaceId - The current workspace ID.
+   * @returns True when the workspace sequence row exists and is locked.
+   */
+  async lockWorkspace(workspaceId: string): Promise<boolean> {
+    const sequence = await this.findOne(
+      { workspace: workspaceId },
+      { fields: ['id'], lockMode: LockMode.PESSIMISTIC_WRITE },
+    );
+    return sequence !== null;
   }
 }

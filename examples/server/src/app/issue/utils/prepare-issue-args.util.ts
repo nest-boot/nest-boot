@@ -13,6 +13,7 @@ const ISSUE_RELATION_UUID_PATHS = [
   'state.id',
   'assignee.id',
   'project.id',
+  'parent.id',
   'createdBy.id',
 ] as const;
 
@@ -20,6 +21,7 @@ const ISSUE_QUERY_UUID_FIELDS = [
   'state_id',
   'assignee_id',
   'project_id',
+  'parent_id',
   'created_by_id',
   'label_id',
 ] as const;

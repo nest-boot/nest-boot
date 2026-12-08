@@ -1,0 +1,251 @@
+import { useMutation, useQuery } from "@apollo/client/react";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { Link } from "@/components/link";
+import { Button } from "@/components/thread-ui/button";
+import { graphql } from "@/gql";
+import { ConnectionNavigation } from "../../../components/connection-navigation";
+import { workspaceRequest } from "../../../components/workspace-form";
+import { useSelectedWorkspaceContext } from "../../../contexts/selected-workspace-context";
+import { useIssueStateName } from "../../components/use-issue-state-name";
+import { IssueRelationForm } from "./issue-relation-form";
+import { toRelationPerspective } from "./issue-relation-perspective";
+import type { EditableRelationItem } from "./issue-relation-form";
+import type { RelationPerspective } from "./issue-relation-perspective";
+
+const issueRelationsQuery = graphql(`
+  query IssueRelations($issueId: ID!, $after: String, $inverseAfter: String) {
+    issue(id: $issueId) {
+      id
+      relations(first: 20, after: $after) {
+        edges {
+          node {
+            id
+            type
+            relatedIssue {
+              id
+              number
+              title
+              state {
+                id
+                name
+                type
+              }
+            }
+          }
+        }
+        pageInfo {
+          hasNextPage
+          endCursor
+        }
+      }
+      inverseRelations(first: 20, after: $inverseAfter) {
+        edges {
+          node {
+            id
+            type
+            issue {
+              id
+              number
+              title
+              state {
+                id
+                name
+                type
+              }
+            }
+          }
+        }
+        pageInfo {
+          hasNextPage
+          endCursor
+        }
+      }
+    }
+  }
+`);
+
+const deleteIssueRelationMutation = graphql(`
+  mutation DeleteIssueRelation($id: ID!) {
+    deleteIssueRelation(id: $id)
+  }
+`);
+
+export function IssueRelations({
+  issueId,
+  editable,
+  onChanged,
+}: {
+  issueId: string;
+  editable: boolean;
+  onChanged: () => Promise<void>;
+}) {
+  const { t } = useTranslation("issue");
+  const stateName = useIssueStateName();
+  const workspace = useSelectedWorkspaceContext();
+  const context = workspaceRequest(workspace.slug);
+  const [cursors, setCursors] = useState<Array<string | null>>([null]);
+  const [inverseCursors, setInverseCursors] = useState<Array<string | null>>([
+    null,
+  ]);
+  const [editing, setEditing] = useState<EditableRelationItem | null>();
+  const [actionFailed, setActionFailed] = useState(false);
+
+  const { data, loading, error, refetch } = useQuery(issueRelationsQuery, {
+    variables: {
+      issueId,
+      after: cursors.at(-1),
+      inverseAfter: inverseCursors.at(-1),
+    },
+    context,
+    fetchPolicy: "no-cache",
+  });
+  const [remove, { loading: removing }] = useMutation(
+    deleteIssueRelationMutation,
+    { context },
+  );
+
+  function labelForPerspective(perspective: RelationPerspective): string {
+    switch (perspective) {
+      case "BLOCKS":
+        return t("relation_blocks");
+      case "BLOCKED_BY":
+        return t("relation_blocked_by");
+      case "RELATED":
+        return t("relation_related");
+      case "DUPLICATE":
+        return t("relation_duplicate");
+      case "DUPLICATED_BY":
+        return t("relation_duplicated_by");
+    }
+  }
+
+  const outgoing = data?.issue.relations;
+  const incoming = data?.issue.inverseRelations;
+  const items: Array<EditableRelationItem> = [
+    ...(outgoing?.edges.map<EditableRelationItem>(({ node }) => {
+      const perspectiveType = toRelationPerspective(node.type, "outgoing");
+      return {
+        id: node.id,
+        label: labelForPerspective(perspectiveType),
+        perspectiveType,
+        target: node.relatedIssue,
+      };
+    }) ?? []),
+    ...(incoming?.edges.map<EditableRelationItem>(({ node }) => {
+      const perspectiveType = toRelationPerspective(node.type, "incoming");
+      return {
+        id: node.id,
+        label: labelForPerspective(perspectiveType),
+        perspectiveType,
+        target: node.issue,
+      };
+    }) ?? []),
+  ];
+
+  async function removeRelation(id: string) {
+    setActionFailed(false);
+    try {
+      await remove({ variables: { id } });
+      if (editing?.id === id) {
+        setEditing(undefined);
+      }
+      await Promise.all([refetch(), onChanged()]);
+    } catch {
+      setActionFailed(true);
+    }
+  }
+
+  return (
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-medium">{t("relations")}</h2>
+        {editable && editing === undefined && (
+          <Button size="sm" variant="outline" onClick={() => setEditing(null)}>
+            {t("add_relation")}
+          </Button>
+        )}
+      </div>
+      {loading && <p role="status">{t("loading")}</p>}
+      {error && <p role="alert">{t("relation_load_failed")}</p>}
+      {actionFailed && <p role="alert">{t("relation_save_failed")}</p>}
+      {editing !== undefined && (
+        <IssueRelationForm
+          key={editing?.id ?? "new"}
+          issueId={issueId}
+          relation={editing}
+          onCancel={() => setEditing(undefined)}
+          onSaved={async () => {
+            setEditing(undefined);
+            await Promise.all([refetch(), onChanged()]);
+          }}
+        />
+      )}
+      {outgoing && incoming && (
+        <>
+          {items.length === 0 &&
+          cursors.length === 1 &&
+          inverseCursors.length === 1 ? (
+            <p className="text-muted-foreground text-sm">{t("no_relations")}</p>
+          ) : (
+            <ul className="space-y-2">
+              {items.map((item) => (
+                <li
+                  key={item.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm"
+                >
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="text-muted-foreground text-xs">
+                      {item.label} · {stateName(item.target.state)}
+                    </div>
+                    <Link
+                      className="block truncate hover:underline"
+                      to="/workspaces/$workspaceSlug/issues/$issueId"
+                      params={{
+                        workspaceSlug: workspace.slug,
+                        issueId: item.target.id,
+                      }}
+                    >
+                      #{item.target.number} · {item.target.title}
+                    </Link>
+                  </div>
+                  {editable && (
+                    <div className="flex flex-wrap gap-1">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={removing}
+                        onClick={() => setEditing(item)}
+                      >
+                        {t("edit_relation")}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={removing}
+                        onClick={() => void removeRelation(item.id)}
+                      >
+                        {t("remove_relation")}
+                      </Button>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          <ConnectionNavigation
+            cursors={cursors}
+            setCursors={setCursors}
+            pageInfo={outgoing.pageInfo}
+          />
+          <ConnectionNavigation
+            cursors={inverseCursors}
+            setCursors={setInverseCursors}
+            pageInfo={incoming.pageInfo}
+          />
+        </>
+      )}
+    </section>
+  );
+}

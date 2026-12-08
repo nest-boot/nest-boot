@@ -633,5 +633,113 @@ describe('Agent tools (e2e)', () => {
         ]),
       },
     ]);
+
+    const subIssue1 = await runTools(
+      [
+        {
+          name: 'createIssue',
+          arguments: {
+            title: 'Agent sub-issue 1',
+            stateId,
+            parentId: home.issueId,
+            priority: 0,
+          },
+        },
+      ],
+      writer.apiKey,
+    );
+    const subIssue2 = await runTools(
+      [
+        {
+          name: 'createIssue',
+          arguments: {
+            title: 'Agent sub-issue 2',
+            stateId,
+            parentId: home.issueId,
+            priority: 0,
+          },
+        },
+      ],
+      writer.apiKey,
+    );
+    const subId1 = (subIssue1.outputs?.[0] as { id: string } | undefined)?.id;
+    const subId2 = (subIssue2.outputs?.[0] as { id: string } | undefined)?.id;
+    expect(subId1).toEqual(expect.any(String));
+    expect(subId2).toEqual(expect.any(String));
+
+    const hierarchyAndRelations = await runTools(
+      [
+        {
+          name: 'moveSubIssue',
+          arguments: { id: subId2, input: { beforeId: subId1 } },
+        },
+        { name: 'listIssues', arguments: { parentId: home.issueId } },
+        {
+          name: 'createIssueRelation',
+          arguments: {
+            issueId: subId1,
+            relatedIssueId: neighborId,
+            type: 'RELATED',
+          },
+        },
+      ],
+      writer.apiKey,
+    );
+    expect(
+      (
+        hierarchyAndRelations.outputs?.[1] as
+          | { issues: { id: string }[] }
+          | undefined
+      )?.issues.map((item) => item.id),
+    ).toEqual([subId2, subId1]);
+    const agentRelationId = (
+      hierarchyAndRelations.outputs?.[2] as { id: string } | undefined
+    )?.id;
+    expect(agentRelationId).toEqual(expect.any(String));
+
+    const relationUpdates = await runTools(
+      [
+        {
+          name: 'updateIssueRelation',
+          arguments: {
+            id: agentRelationId,
+            input: {
+              issueId: neighborId,
+              relatedIssueId: subId1,
+              type: 'BLOCKS',
+            },
+          },
+        },
+        { name: 'listIssueRelations', arguments: { issueId: subId1 } },
+        { name: 'deleteIssueRelation', arguments: { id: agentRelationId } },
+        {
+          name: 'updateIssue',
+          arguments: { id: subId1, input: { parentId: null } },
+        },
+      ],
+      writer.apiKey,
+    );
+    expect(relationUpdates.outputs?.[0]).toEqual({
+      id: agentRelationId,
+      type: 'BLOCKS',
+      issueId: neighborId,
+      relatedIssueId: subId1,
+    });
+    expect(relationUpdates.outputs?.[1]).toMatchObject({
+      inverseRelations: [
+        expect.objectContaining({
+          id: agentRelationId,
+          type: 'BLOCKS',
+          issueId: neighborId,
+          relatedIssueId: subId1,
+        }),
+      ],
+    });
+    expect(relationUpdates.outputs?.[2]).toEqual({ id: agentRelationId });
+    expect(relationUpdates.outputs?.[3]).toMatchObject({
+      id: subId1,
+      parentId: null,
+      subIssuePosition: null,
+    });
   });
 });

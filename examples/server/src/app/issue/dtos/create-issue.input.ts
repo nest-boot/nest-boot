@@ -24,6 +24,10 @@ export class CreateIssueInput extends mixinCustomFieldsInput() {
 
   @Field(() => ID, { nullable: true })
   @ZodField(uuidIdSchema.nullable().optional())
+  parentId?: string | null;
+
+  @Field(() => ID, { nullable: true })
+  @ZodField(uuidIdSchema.nullable().optional())
   assigneeId?: string | null;
 
   @Field(() => Date, {

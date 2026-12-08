@@ -165,6 +165,25 @@ export class WorkflowStateService {
     return state;
   }
 
+  async findFirstByTypes(
+    workspaceId: string,
+    types: readonly WorkflowStateType[],
+  ): Promise<WorkflowState | null> {
+    const states = await this.workflowStateRepository.find(
+      {
+        workspace: workspaceId,
+        archivedAt: null,
+        type: { $in: [...types] },
+      },
+      { orderBy: { position: 'asc', id: 'asc' } },
+    );
+    return (
+      types
+        .map((type) => states.find((state) => state.type === type))
+        .find((state) => state !== undefined) ?? null
+    );
+  }
+
   private requireAvailableName(states: WorkflowState[], name: string): void {
     if (
       states.some((state) => state.name.toLowerCase() === name.toLowerCase())

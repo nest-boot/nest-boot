@@ -1,11 +1,11 @@
 import { Cron } from '@nest-boot/schedule';
 import { Injectable } from '@nestjs/common';
 
-import { IssueService } from '../services/issue.service.js';
+import { IssueLifecycleService } from '../services/issue-lifecycle.service.js';
 
 @Injectable()
 export class IssueRetentionScheduler {
-  constructor(private readonly issueService: IssueService) {}
+  constructor(private readonly issueLifecycleService: IssueLifecycleService) {}
 
   @Cron('0 * * * *', {
     timezone: 'UTC',
@@ -14,6 +14,6 @@ export class IssueRetentionScheduler {
     removeOnFail: 100,
   })
   async purgeDeletedIssues(): Promise<void> {
-    await this.issueService.purgeDeletedIssues();
+    await this.issueLifecycleService.purgeDeletedIssues();
   }
 }

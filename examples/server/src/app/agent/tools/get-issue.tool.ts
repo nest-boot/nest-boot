@@ -11,13 +11,14 @@ import {
   issueToolResultSchema,
   toIssueToolResult,
 } from '../utils/to-issue-tool-result.util.js';
+
 const inputSchema = z.strictObject({ id: uuidIdSchema });
 
 @MastraAuthorize('read', Issue)
 @Injectable()
 export class GetIssueTool extends BaseTool({
   description:
-    'Get an issue by ID, including its description, state, and project.',
+    'Get an issue by ID, including its description, state, project, and parentId.',
   inputSchema,
   outputSchema: issueToolResultSchema.extend({
     description: z.string().nullable(),
@@ -28,10 +29,11 @@ export class GetIssueTool extends BaseTool({
   }
 
   async execute(input: z.output<typeof inputSchema>) {
-    const issue = await this.issueService.getIssue(
-      getAgentWorkspace(),
-      input.id,
-    );
-    return { ...toIssueToolResult(issue), description: issue.description };
+    const workspace = getAgentWorkspace();
+    const issue = await this.issueService.getIssue(workspace, input.id);
+    return {
+      ...toIssueToolResult(issue),
+      description: issue.description,
+    };
   }
 }

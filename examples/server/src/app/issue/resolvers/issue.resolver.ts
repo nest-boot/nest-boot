@@ -31,10 +31,15 @@ import { CreateIssueInput } from '../dtos/create-issue.input.js';
 import { IssueConnection } from '../dtos/issue.connection.js';
 import { IssueConnectionArgs } from '../dtos/issue-connection.args.js';
 import { IssueCountArgs } from '../dtos/issue-count.args.js';
+import { IssueRelationConnection } from '../dtos/issue-relation.connection.js';
+import { IssueRelationConnectionArgs } from '../dtos/issue-relation-connection.args.js';
 import { MoveIssueInput } from '../dtos/move-issue.input.js';
 import { UpdateIssueInput } from '../dtos/update-issue.input.js';
 import { Issue } from '../entities/issue.entity.js';
 import { IssueService } from '../services/issue.service.js';
+import { IssueLifecycleService } from '../services/issue-lifecycle.service.js';
+import { IssueOrderService } from '../services/issue-order.service.js';
+import { IssueRelationService } from '../services/issue-relation.service.js';
 
 @Resolver(() => Issue)
 export class IssueResolver extends mixinTrashResolver(
@@ -42,6 +47,9 @@ export class IssueResolver extends mixinTrashResolver(
 ) {
   constructor(
     private readonly issueService: IssueService,
+    private readonly issueLifecycleService: IssueLifecycleService,
+    private readonly issueOrderService: IssueOrderService,
+    private readonly issueRelationService: IssueRelationService,
     private readonly fileMarkdownService: FileMarkdownService,
   ) {
     super();
@@ -83,6 +91,56 @@ export class IssueResolver extends mixinTrashResolver(
   @ResolveField(() => Project, { nullable: true })
   project(@Parent() issue: Issue): Project | null {
     return issue.project?.getEntity() ?? null;
+  }
+
+  @PreAuthorize('read', Issue)
+  @ResolveField(() => Issue, { nullable: true })
+  async parent(@Parent() issue: Issue): Promise<Issue | null> {
+    if (!issue.parent) {
+      return null;
+    }
+    const parent = await issue.parent.load({
+      dataloader: true,
+      populate: ['state', 'project'],
+    });
+    return parent && !parent.trashedAt ? parent : null;
+  }
+
+  @ResolveField(() => IssueConnection)
+  async children(
+    @AuthWorkspace() workspace: Workspace | null,
+    @Parent() issue: Issue,
+    @Args() args: IssueConnectionArgs,
+  ) {
+    return await this.issueService.listSubIssues(workspace, issue, args);
+  }
+
+  @ResolveField(() => IssueRelationConnection)
+  async relations(
+    @AuthWorkspace() workspace: Workspace | null,
+    @Parent() issue: Issue,
+    @Args() args: IssueRelationConnectionArgs,
+  ) {
+    return await this.issueRelationService.listIssueRelations(
+      workspace,
+      issue,
+      'outgoing',
+      args,
+    );
+  }
+
+  @ResolveField(() => IssueRelationConnection)
+  async inverseRelations(
+    @AuthWorkspace() workspace: Workspace | null,
+    @Parent() issue: Issue,
+    @Args() args: IssueRelationConnectionArgs,
+  ) {
+    return await this.issueRelationService.listIssueRelations(
+      workspace,
+      issue,
+      'incoming',
+      args,
+    );
   }
 
   @PreAuthorize('read', Issue)
@@ -138,7 +196,17 @@ export class IssueResolver extends mixinTrashResolver(
     @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
     @Args('input') input: MoveIssueInput,
   ) {
-    return await this.issueService.moveIssue(workspace, id, input);
+    return await this.issueOrderService.moveIssue(workspace, id, input);
+  }
+
+  @PreAuthorize('update', Issue)
+  @Mutation(() => Issue)
+  async moveSubIssue(
+    @AuthWorkspace() workspace: Workspace | null,
+    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
+    @Args('input') input: MoveIssueInput,
+  ) {
+    return await this.issueOrderService.moveSubIssue(workspace, id, input);
   }
 
   @PreAuthorize('update', Issue)
@@ -147,7 +215,7 @@ export class IssueResolver extends mixinTrashResolver(
     @AuthWorkspace() workspace: Workspace | null,
     @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
   ) {
-    return await this.issueService.archiveIssue(workspace, id);
+    return await this.issueLifecycleService.archiveIssue(workspace, id);
   }
 
   @PreAuthorize('update', Issue)
@@ -156,7 +224,7 @@ export class IssueResolver extends mixinTrashResolver(
     @AuthWorkspace() workspace: Workspace | null,
     @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
   ) {
-    return await this.issueService.unarchiveIssue(workspace, id);
+    return await this.issueLifecycleService.unarchiveIssue(workspace, id);
   }
 
   @PreAuthorize('delete', Issue)
@@ -167,7 +235,7 @@ export class IssueResolver extends mixinTrashResolver(
     @Args('permanentlyDelete', { type: () => Boolean, defaultValue: false })
     permanentlyDelete: boolean,
   ) {
-    return await this.issueService.deleteIssue(
+    return await this.issueLifecycleService.deleteIssue(
       workspace,
       id,
       permanentlyDelete,

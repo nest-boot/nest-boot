@@ -30,6 +30,7 @@ import {
 import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context";
 import { IssueAssigneeSelect } from "./components/issue-assignee-select";
 import { IssueListFilters } from "./components/issue-list-filters";
+import { IssueParentSelect } from "./components/issue-parent-select";
 import { useIssueStateName } from "./components/use-issue-state-name";
 import type { IssueFilterState } from "./components/issue-list-filters";
 import type { MoveIssueInput, WorkspaceIssueListQuery } from "@/gql/graphql";
@@ -90,6 +91,11 @@ const issuesQuery = graphql(`
             name
           }
           priority
+          parent {
+            id
+            number
+            title
+          }
           project {
             id
             name
@@ -583,6 +589,20 @@ function WorkspaceIssues({ workspaceSelector }: { workspaceSelector: string }) {
                         {t("estimate_points", { count: node.estimate })}
                       </span>
                     )}
+                    {node.parent && (
+                      <Link
+                        className="text-muted-foreground text-xs underline"
+                        to="/workspaces/$workspaceSlug/issues/$issueId"
+                        params={{
+                          workspaceSlug: workspace.slug,
+                          issueId: node.parent.id,
+                        }}
+                      >
+                        {t("parent_badge", {
+                          identifier: `#${node.parent.number}`,
+                        })}
+                      </Link>
+                    )}
                     {node.assignee && <span>{node.assignee.name}</span>}
                     {node.dueAt && (
                       <time
@@ -748,6 +768,7 @@ function IssueEditor({
   const [create] = useMutation(createIssueMutation, { context: request });
   const [update] = useMutation(updateIssueMutation, { context: request });
   const [projectId, setProjectId] = useState(issue?.project?.id ?? "");
+  const [parentId, setParentId] = useState<string | null>();
   const [assigneeId, setAssigneeId] = useState<string | null>();
   const [projectLoadFailed, setProjectLoadFailed] = useState(false);
   const projects = useQuery(projectChoicesQuery, {
@@ -817,6 +838,7 @@ function IssueEditor({
             description: formValue(values, "description") || null,
             stateId: formValue(values, "stateId"),
             projectId: projectId || null,
+            parentId: issue ? parentId : (parentId ?? null),
             assigneeId,
             estimate,
             dueAt:
@@ -948,6 +970,14 @@ function IssueEditor({
                   {t("project:load_more")}
                 </Button>
               )}
+          </FormLayoutItem>
+          <FormLayoutItem>
+            <IssueParentSelect
+              currentIssueId={issue?.id}
+              parent={issue?.parent}
+              disabled={pending}
+              onChange={setParentId}
+            />
           </FormLayoutItem>
           {!issue && <CustomFieldInputs fields={fields} />}
           <FormLayoutItem>

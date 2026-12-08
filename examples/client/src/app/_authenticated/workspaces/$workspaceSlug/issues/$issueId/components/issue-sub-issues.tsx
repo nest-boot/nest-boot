@@ -1,0 +1,300 @@
+import { useMutation, useQuery } from "@apollo/client/react";
+import { ArrowDown, ArrowUp, GripVertical } from "lucide-react";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { Link } from "@/components/link";
+import { Button } from "@/components/thread-ui/button";
+import { graphql } from "@/gql";
+import { ConnectionNavigation } from "../../../components/connection-navigation";
+import { workspaceRequest } from "../../../components/workspace-form";
+import { useSelectedWorkspaceContext } from "../../../contexts/selected-workspace-context";
+import { useIssueStateName } from "../../components/use-issue-state-name";
+import { SubIssueCreator } from "./sub-issue-creator";
+import type { MoveIssueInput } from "@/gql/graphql";
+
+const subIssuesQuery = graphql(`
+  query IssueSubIssues($issueId: ID!, $after: String) {
+    issue(id: $issueId) {
+      id
+      summaryChildren: children(first: 100) {
+        edges {
+          node {
+            id
+            state {
+              type
+            }
+          }
+        }
+      }
+      children(first: 20, after: $after) {
+        edges {
+          node {
+            id
+            number
+            title
+            state {
+              id
+              name
+              type
+            }
+          }
+        }
+        pageInfo {
+          hasNextPage
+          endCursor
+        }
+      }
+    }
+  }
+`);
+
+const unlinkSubIssueMutation = graphql(`
+  mutation UnlinkSubIssue($id: ID!, $input: UpdateIssueInput!) {
+    updateIssue(id: $id, input: $input) {
+      id
+    }
+  }
+`);
+
+const moveSubIssueMutation = graphql(`
+  mutation MoveSubIssue($id: ID!, $input: MoveIssueInput!) {
+    moveSubIssue(id: $id, input: $input) {
+      id
+    }
+  }
+`);
+
+export function IssueSubIssues({
+  issueId,
+  editable,
+  canCreate,
+  onChanged,
+}: {
+  issueId: string;
+  editable: boolean;
+  canCreate: boolean;
+  onChanged: () => Promise<void>;
+}) {
+  const { t } = useTranslation("issue");
+  const stateName = useIssueStateName();
+  const workspace = useSelectedWorkspaceContext();
+  const context = workspaceRequest(workspace.slug);
+  const [cursors, setCursors] = useState<Array<string | null>>([null]);
+  const [adding, setAdding] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const [draggingSubIssue, setDraggingSubIssue] = useState<string>();
+  const [reordering, setReordering] = useState(false);
+  const [actionFailed, setActionFailed] = useState(false);
+
+  const { data, loading, error, refetch } = useQuery(subIssuesQuery, {
+    variables: { issueId, after: cursors.at(-1) },
+    context,
+    fetchPolicy: "no-cache",
+  });
+  const [unlink, { loading: unlinking }] = useMutation(unlinkSubIssueMutation, {
+    context,
+  });
+  const [moveSubIssue] = useMutation(moveSubIssueMutation, { context });
+
+  const page = data?.issue.children;
+  const summaryEdges = data?.issue.summaryChildren.edges;
+  const totalCount = summaryEdges?.length ?? 0;
+  const completedCount =
+    summaryEdges?.filter(({ node }) => node.state.type === "COMPLETED")
+      .length ?? 0;
+  const actionPending = unlinking || reordering;
+
+  async function removeSubIssue(subIssueId: string) {
+    setActionFailed(false);
+    try {
+      await unlink({
+        variables: { id: subIssueId, input: { parentId: null } },
+      });
+      await Promise.all([refetch(), onChanged()]);
+    } catch {
+      setActionFailed(true);
+    }
+  }
+
+  async function reorderSubIssue(subIssueId: string, input: MoveIssueInput) {
+    setReordering(true);
+    setActionFailed(false);
+    try {
+      await moveSubIssue({ variables: { id: subIssueId, input } });
+      await refetch();
+    } catch {
+      setActionFailed(true);
+    } finally {
+      setReordering(false);
+    }
+  }
+
+  return (
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-baseline gap-2">
+          <h2 className="font-medium">{t("sub_issues")}</h2>
+          {totalCount > 0 && (
+            <span className="text-muted-foreground text-sm">
+              {t("sub_issue_progress", {
+                completed: completedCount,
+                total: totalCount,
+              })}
+            </span>
+          )}
+        </div>
+        {canCreate && !adding && (
+          <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
+            {t("add_sub_issue")}
+          </Button>
+        )}
+      </div>
+      {loading && <p role="status">{t("loading")}</p>}
+      {error && <p role="alert">{t("load_failed")}</p>}
+      {actionFailed && <p role="alert">{t("sub_issue_save_failed")}</p>}
+      {adding && (
+        <SubIssueCreator
+          key={revision}
+          parentId={issueId}
+          onCancel={() => setAdding(false)}
+          onCreated={async () => {
+            setRevision((previous) => previous + 1);
+            setAdding(false);
+            await Promise.all([refetch(), onChanged()]);
+          }}
+        />
+      )}
+      {page && (
+        <>
+          {page.edges.length === 0 && cursors.length === 1 ? (
+            <p className="text-muted-foreground text-sm">
+              {t("no_sub_issues")}
+            </p>
+          ) : (
+            <ul className="divide-y rounded-md border">
+              {page.edges.map(({ node }, index) => (
+                <li
+                  key={node.id}
+                  className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 text-sm"
+                  onDragOver={(event) => {
+                    if (
+                      editable &&
+                      !actionPending &&
+                      draggingSubIssue &&
+                      draggingSubIssue !== node.id
+                    ) {
+                      event.preventDefault();
+                    }
+                  }}
+                  onDrop={(event) => {
+                    if (
+                      !editable ||
+                      actionPending ||
+                      !draggingSubIssue ||
+                      draggingSubIssue === node.id
+                    ) {
+                      return;
+                    }
+                    event.preventDefault();
+                    const rect = event.currentTarget.getBoundingClientRect();
+                    const placeBefore =
+                      event.clientY < rect.top + rect.height / 2;
+                    setDraggingSubIssue(undefined);
+                    void reorderSubIssue(
+                      draggingSubIssue,
+                      placeBefore
+                        ? { beforeId: node.id }
+                        : { afterId: node.id },
+                    );
+                  }}
+                >
+                  {editable && (
+                    <span
+                      draggable={!actionPending}
+                      title={t("drag_issue_to_reorder")}
+                      className="text-muted-foreground cursor-grab active:cursor-grabbing"
+                      onDragStart={(event) => {
+                        event.dataTransfer.effectAllowed = "move";
+                        event.dataTransfer.setData("text/plain", node.id);
+                        setDraggingSubIssue(node.id);
+                      }}
+                      onDragEnd={() => setDraggingSubIssue(undefined)}
+                    >
+                      <GripVertical className="size-4" aria-hidden />
+                    </span>
+                  )}
+                  <span className="text-muted-foreground">#{node.number}</span>
+                  <Link
+                    className="min-w-0 flex-1 truncate font-medium hover:underline"
+                    to="/workspaces/$workspaceSlug/issues/$issueId"
+                    params={{
+                      workspaceSlug: workspace.slug,
+                      issueId: node.id,
+                    }}
+                  >
+                    {node.title}
+                  </Link>
+                  <span className="text-muted-foreground text-xs">
+                    {stateName(node.state)}
+                  </span>
+                  {editable && page.edges.length > 1 && (
+                    <div className="flex items-center gap-1">
+                      <Button
+                        size="icon-sm"
+                        variant="ghost"
+                        disabled={actionPending || index === 0}
+                        aria-label={t("move_issue_up", {
+                          identifier: `#${node.number}`,
+                        })}
+                        onClick={() =>
+                          void reorderSubIssue(node.id, {
+                            beforeId: page.edges[index - 1].node.id,
+                          })
+                        }
+                      >
+                        <ArrowUp aria-hidden />
+                      </Button>
+                      <Button
+                        size="icon-sm"
+                        variant="ghost"
+                        disabled={
+                          actionPending || index === page.edges.length - 1
+                        }
+                        aria-label={t("move_issue_down", {
+                          identifier: `#${node.number}`,
+                        })}
+                        onClick={() =>
+                          void reorderSubIssue(node.id, {
+                            afterId: page.edges[index + 1].node.id,
+                          })
+                        }
+                      >
+                        <ArrowDown aria-hidden />
+                      </Button>
+                    </div>
+                  )}
+                  {editable && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={actionPending}
+                      onClick={() => void removeSubIssue(node.id)}
+                    >
+                      {t("remove_sub_issue")}
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          <ConnectionNavigation
+            cursors={cursors}
+            setCursors={setCursors}
+            pageInfo={page.pageInfo}
+          />
+        </>
+      )}
+    </section>
+  );
+}
