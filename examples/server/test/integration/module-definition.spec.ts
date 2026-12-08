@@ -323,6 +323,18 @@ describe('one implementation per file', () => {
     ],
     ['dtos/issue.dto.ts', 'export class IssueDto {}'],
     ['policy.ts', 'export class Policy {}'],
+    [
+      'utils/format-key.util.ts',
+      'const other = () => 1; export function formatKey() { return other(); }',
+    ],
+    [
+      'services/issue.service.ts',
+      'function helper() {} export class IssueService {}',
+    ],
+    [
+      'services/issue.service.ts',
+      'export class IssueService {} function helper() {}',
+    ],
   ])('accepts %s: %s', async (path, code) => {
     const [result] = await lint.lintText(code, {
       filePath: `src/app/issue/${path}`,
@@ -333,7 +345,7 @@ describe('one implementation per file', () => {
   it.each([
     [
       'utils/format-key.util.ts',
-      'export function formatKey() {} const other = () => 1;',
+      'export function formatKey() {} export const other = () => 1;',
       'single',
     ],
     [
@@ -344,14 +356,15 @@ describe('one implementation per file', () => {
     ['utils/format-key.util.ts', 'export default () => 1;', 'utilName'],
     ['utils/wrong.util.ts', 'export function formatKey() {}', 'utilFile'],
     ['utils/format-key.util.ts', 'export const formatKey = 1;', 'utilMissing'],
+    ['utils/format-key.util.ts', 'function formatKey() {}', 'utilMissing'],
     [
       'services/issue.service.ts',
-      'function helper() {} export class IssueService {}',
+      'export function helper() {} export class IssueService {}',
       'single',
     ],
     [
       'services/issue.service.ts',
-      'export class IssueService {} function helper() {}',
+      'export class IssueService {} export function helper() {}',
       'single',
     ],
     [
