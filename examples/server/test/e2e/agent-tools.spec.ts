@@ -662,8 +662,10 @@ describe('Agent tools (e2e)', () => {
       ],
       writer.apiKey,
     );
-    const subId1 = (subIssue1.outputs[0] as { id: string }).id;
-    const subId2 = (subIssue2.outputs[0] as { id: string }).id;
+    const subId1 = (subIssue1.outputs?.[0] as { id: string } | undefined)?.id;
+    const subId2 = (subIssue2.outputs?.[0] as { id: string } | undefined)?.id;
+    expect(subId1).toEqual(expect.any(String));
+    expect(subId2).toEqual(expect.any(String));
 
     const hierarchyAndRelations = await runTools(
       [
@@ -685,11 +687,15 @@ describe('Agent tools (e2e)', () => {
     );
     expect(
       (
-        hierarchyAndRelations.outputs[1] as { issues: { id: string }[] }
-      ).issues.map((item) => item.id),
+        hierarchyAndRelations.outputs?.[1] as
+          | { issues: { id: string }[] }
+          | undefined
+      )?.issues.map((item) => item.id),
     ).toEqual([subId2, subId1]);
-    const agentRelationId = (hierarchyAndRelations.outputs[2] as { id: string })
-      .id;
+    const agentRelationId = (
+      hierarchyAndRelations.outputs?.[2] as { id: string } | undefined
+    )?.id;
+    expect(agentRelationId).toEqual(expect.any(String));
 
     const relationUpdates = await runTools(
       [
@@ -713,13 +719,13 @@ describe('Agent tools (e2e)', () => {
       ],
       writer.apiKey,
     );
-    expect(relationUpdates.outputs[0]).toEqual({
+    expect(relationUpdates.outputs?.[0]).toEqual({
       id: agentRelationId,
       type: 'BLOCKS',
       issueId: neighborId,
       relatedIssueId: subId1,
     });
-    expect(relationUpdates.outputs[1]).toMatchObject({
+    expect(relationUpdates.outputs?.[1]).toMatchObject({
       inverseRelations: [
         expect.objectContaining({
           id: agentRelationId,
@@ -729,8 +735,8 @@ describe('Agent tools (e2e)', () => {
         }),
       ],
     });
-    expect(relationUpdates.outputs[2]).toEqual({ id: agentRelationId });
-    expect(relationUpdates.outputs[3]).toMatchObject({
+    expect(relationUpdates.outputs?.[2]).toEqual({ id: agentRelationId });
+    expect(relationUpdates.outputs?.[3]).toMatchObject({
       id: subId1,
       parentId: null,
       subIssuePosition: null,
