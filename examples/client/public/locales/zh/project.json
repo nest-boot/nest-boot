@@ -27,6 +27,8 @@
   "project_in_trash": "此项目在回收站中。",
   "read_denied": "你没有访问项目的权限。",
   "restore_project": "恢复项目",
+  "search_action": "搜索",
+  "search_projects": "搜索项目",
   "title": "项目",
   "edit_project": "编辑项目",
   "update_failed": "无法保存项目，请检查修改后重试。",

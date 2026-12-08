@@ -2030,6 +2030,22 @@
           "enumItems": [],
           "mappedType": "uuid"
         },
+        "searchable_body": {
+          "name": "searchable_body",
+          "type": "tsvector",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": []
+        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamptz(3)",
@@ -2081,6 +2097,15 @@
           "keyName": "comment_pkey",
           "primary": true,
           "unique": true
+        },
+        {
+          "columnNames": ["searchable_body"],
+          "composite": false,
+          "constraint": false,
+          "keyName": "comment_searchable_body_index",
+          "primary": false,
+          "unique": false,
+          "type": "fulltext"
         },
         {
           "columnNames": ["workspace_id", "id"],
@@ -3577,6 +3602,22 @@
           "enumItems": [],
           "mappedType": "uuid"
         },
+        "searchable_text": {
+          "name": "searchable_text",
+          "type": "tsvector",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": []
+        },
         "started_at": {
           "name": "started_at",
           "type": "timestamptz(3)",
@@ -3714,6 +3755,15 @@
           "keyName": "issue_pkey",
           "primary": true,
           "unique": true
+        },
+        {
+          "columnNames": ["searchable_text"],
+          "composite": false,
+          "constraint": false,
+          "keyName": "issue_searchable_text_index",
+          "primary": false,
+          "unique": false,
+          "type": "fulltext"
         },
         {
           "columnNames": ["trashed_at"],
@@ -4801,6 +4851,22 @@
           "enumItems": [],
           "mappedType": "text"
         },
+        "searchable_text": {
+          "name": "searchable_text",
+          "type": "tsvector",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": []
+        },
         "trashed_at": {
           "name": "trashed_at",
           "type": "timestamptz(6)",
@@ -4887,6 +4953,15 @@
           "keyName": "project_pkey",
           "primary": true,
           "unique": true
+        },
+        {
+          "columnNames": ["searchable_text"],
+          "composite": false,
+          "constraint": false,
+          "keyName": "project_searchable_text_index",
+          "primary": false,
+          "unique": false,
+          "type": "fulltext"
         },
         {
           "columnNames": ["trashed_at"],

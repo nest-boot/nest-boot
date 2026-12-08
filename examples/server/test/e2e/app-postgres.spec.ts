@@ -17,6 +17,7 @@ import { basename } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 
+import type { Migration } from '@mikro-orm/migrations';
 import {
   EntitySchema,
   MikroORM,
@@ -119,12 +120,10 @@ interface WorkspaceFixture {
 
 type AdminOrm = Awaited<ReturnType<typeof adminOrm>>;
 
-interface MigrationInstance {
-  getQueries(): string[];
-  up(): Promise<void> | void;
-}
-
-type MigrationConstructor = new () => MigrationInstance;
+type MigrationConstructor = new (
+  driver: ReturnType<AdminOrm['em']['getDriver']>,
+  config: AdminOrm['config'],
+) => Migration;
 
 describe('Server application PostgreSQL integration (e2e)', () => {
   let migrationOrm: AdminOrm;
@@ -692,6 +691,10 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     const readContent = await runTools(
       [
         { name: 'listComments', arguments: { issueId: home.issueId } },
+        {
+          name: 'listComments',
+          arguments: { issueId: home.issueId, query: 'deployment' },
+        },
         { name: 'getLabel', arguments: { id: labelId } },
         { name: 'listFiles', arguments: {} },
       ],
@@ -710,6 +713,10 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       expect(readContent.available).not.toContain(name);
     }
     expect(readContent.outputs).toEqual([
+      {
+        comments: [expect.objectContaining({ body: discussion })],
+        nextCursor: null,
+      },
       {
         comments: [expect.objectContaining({ body: discussion })],
         nextCursor: null,
@@ -811,6 +818,41 @@ describe('Server application PostgreSQL integration (e2e)', () => {
         ],
         nextCursor: null,
       },
+    ]);
+    const projectSearch = await runTools(
+      [
+        {
+          name: 'listIssues',
+          arguments: {
+            query: '#1',
+            stateType: 'COMPLETED',
+            labelId,
+            assigneeId: null,
+            priority: 0,
+            estimate: 5,
+            orderBy: 'ESTIMATE',
+          },
+        },
+        {
+          name: 'countIssues',
+          arguments: { stateType: 'COMPLETED', labelId, estimate: 5 },
+        },
+        { name: 'listProjects', arguments: { query: 'release' } },
+        { name: 'countProjects', arguments: { query: 'release' } },
+      ],
+      reader.apiKey,
+    );
+    expect(projectSearch.outputs).toEqual([
+      {
+        issues: [expect.objectContaining({ id: home.issueId })],
+        nextCursor: null,
+      },
+      { count: 1, precision: 'EXACT' },
+      {
+        projects: [expect.objectContaining({ id: home.projectId })],
+        nextCursor: null,
+      },
+      { count: 1, precision: 'EXACT' },
     ]);
     const lifecycle = await runTools(
       [
@@ -6370,14 +6412,14 @@ describe('Server application PostgreSQL integration (e2e)', () => {
         },
       ),
     );
-    expectNoGraphQLErrors(
-      await gql(issueCreate, {
-        ...scope,
-        variables: {
-          input: { ...fields, title: 'Review 100x rollout', projectId: null },
-        },
-      }),
-    );
+    const rollout100xRes = await gql(issueCreate, {
+      ...scope,
+      variables: {
+        input: { ...fields, title: 'Review 100x rollout', projectId: null },
+      },
+    });
+    expectNoGraphQLErrors(rollout100xRes);
+    const rollout100xId = rollout100xRes.body.data.createIssue.id as string;
     const label = await gql(
       'mutation { createLabel(input: { name: "Release", color: "#2563eb" }) { id } }',
       scope,
@@ -6394,8 +6436,11 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       ),
     );
     const stateIssues = await gql(
-      'query ($label: ID!) { selectedWorkspace { states(first: 10) { edges { node { id issues(first: 1, labelId: $label, search: "100%") { edges { node { id } } } } } } } }',
-      { ...scope, variables: { label: labelId } },
+      'query ($filter: IssueFilter, $query: String) { selectedWorkspace { states(first: 10) { edges { node { id issues(first: 1, filter: $filter, query: $query) { edges { node { id } } } } } } } }',
+      {
+        ...scope,
+        variables: { filter: { labelId }, query: '100%' },
+      },
     );
     expectNoGraphQLErrors(stateIssues);
     const statePages = stateIssues.body.data.selectedWorkspace.states.edges as {
@@ -6410,17 +6455,17 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       ),
     ).toEqual([{ stateId, issueId }]);
     const filter =
-      'query ($label: ID, $search: String!) { issues(first: 10, labelId: $label, search: $search) { edges { node { id } } } issuesCount(labelId: $label, search: $search) { count } }';
-    for (const [search, filterLabel, ids] of [
+      'query ($filter: IssueFilter, $query: String) { issues(first: 10, filter: $filter, query: $query) { edges { node { id } } } issuesCount(filter: $filter, query: $query) { count } }';
+    for (const [query, issueFilter, ids] of [
       ['100%', null, [issueId]],
-      ['rollout', labelId, [issueId]],
-      ['#1', labelId, [issueId]],
-      ['#1', randomUUID(), []],
-      ['% missing', labelId, []],
+      ['rollout', { labelId }, [issueId]],
+      ['#1', { labelId }, [issueId]],
+      ['#1', { labelId: randomUUID() }, []],
+      ['% missing', { labelId }, []],
     ] as const) {
       const matches = await gql(filter, {
         ...scope,
-        variables: { label: filterLabel, search },
+        variables: { filter: issueFilter, query },
       });
       expectNoGraphQLErrors(matches);
       expect(matches.body.data.issues.edges).toEqual(
@@ -6428,6 +6473,166 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       );
       expect(matches.body.data.issuesCount.count).toBe(ids.length);
     }
+
+    // Verify multi-dimensional filtering, full-text search across Issue/Project/Comment, sorting, and label ACLs.
+    const secondIssueRes = await gql(issueCreate, {
+      ...scope,
+      variables: {
+        input: {
+          title: 'Plan capacity',
+          description: 'Runbook notes for database failover',
+          priority: 1,
+          estimate: 8,
+          dueAt: '2027-01-15T12:00:00.000Z',
+          stateId: inProgressState.id,
+          projectId: null,
+          assigneeId: null,
+        },
+      },
+    });
+    expectNoGraphQLErrors(secondIssueRes);
+    const secondIssueId = secondIssueRes.body.data.createIssue.id as string;
+
+    for (const [variables, expectedIds] of [
+      [{ query: 'failover' }, [secondIssueId]],
+      [{ query: 'stateType:"STARTED" failover' }, [secondIssueId]],
+      [{ query: 'priority: 1' }, [secondIssueId]],
+      [{ query: 'estimate:>=8' }, [secondIssueId]],
+      [{ filter: { stateType: { $in: ['STARTED'] } } }, [secondIssueId]],
+      [
+        { filter: { assigneeId: { $eq: null } } },
+        [secondIssueId, rollout100xId],
+      ],
+      [{ filter: { assigneeId: assignee.id, stateId } }, [issueId]],
+      [{ filter: { projectId: { $eq: null }, priority: 1 } }, [secondIssueId]],
+      [{ filter: { estimate: { $gte: 8 } } }, [secondIssueId]],
+      [
+        { filter: { labelId: { $ne: labelId } } },
+        [secondIssueId, rollout100xId],
+      ],
+      [{ filter: { labelId: { $eq: null } } }, [secondIssueId, rollout100xId]],
+      [
+        {
+          filter: {
+            createdById: { $ne: null },
+            dueAt: { $lt: '2027-02-01T00:00:00.000Z' },
+          },
+        },
+        [secondIssueId],
+      ],
+    ] as const) {
+      const filtered = await gql(filter, { ...scope, variables });
+      expectNoGraphQLErrors(filtered);
+      expect(filtered.body.data.issues.edges).toEqual(
+        expectedIds.map((id) => ({ node: { id } })),
+      );
+      expect(filtered.body.data.issuesCount.count).toBe(expectedIds.length);
+    }
+
+    const sortedByEstimate = await gql(
+      'query { issues(first: 10, orderBy: { field: ESTIMATE, direction: DESC }) { edges { node { id estimate } } } }',
+      scope,
+    );
+    expectNoGraphQLErrors(sortedByEstimate);
+    expect(
+      sortedByEstimate.body.data.issues.edges.map(
+        ({ node }: { node: { id: string } }) => node.id,
+      )[0],
+    ).toBe(secondIssueId);
+
+    for (const badVars of [
+      { filter: { stateId: 'not-a-uuid' } },
+      { filter: { stateType: 'INVALID_CATEGORY' } },
+      { filter: { priority: 999999999999 } },
+      { filter: { labelId: 'not-a-uuid' } },
+      { query: 'stateType:"INVALID_CATEGORY"' },
+      { query: 'priority:1.5' },
+      { query: 'number:1e20' },
+      { query: 'priority:"999999999999"' },
+      { query: 'stateId:"null"' },
+      { query: `stateId:"${issueId}\\"not-a-uuid"` },
+    ]) {
+      const invalidFilterRes = await gql(filter, {
+        ...scope,
+        variables: badVars,
+      });
+      expect(invalidFilterRes.body.errors?.[0].extensions.code).toBe(
+        'BAD_USER_INPUT',
+      );
+    }
+
+    const issueOnlyKey = await createWorkspaceApiKey(owner, home.id, {
+      name: 'Issue manager without label read',
+      permissions: ['ISSUE__MANAGE'],
+    });
+    for (const labelAttempt of [
+      { filter: { labelId } },
+      { query: `labelId:${labelId}` },
+    ]) {
+      const denied = await gql(filter, {
+        workspaceId: home.id,
+        bearerToken: issueOnlyKey.apiKey,
+        variables: labelAttempt,
+      });
+      expect(denied.body.errors?.[0].extensions.code).toBe('FORBIDDEN');
+    }
+
+    const commentCreated = await gql(
+      'mutation ($input: CreateCommentInput!) { createComment(input: $input) { id } }',
+      {
+        ...scope,
+        variables: {
+          input: {
+            issueId: secondIssueId,
+            body: 'Investigated primary failover telemetry',
+          },
+        },
+      },
+    );
+    expectNoGraphQLErrors(commentCreated);
+    const commentId = commentCreated.body.data.createComment.id as string;
+    const commentSearch = await gql(
+      'query ($id: ID!, $q: String!) { issue(id: $id) { comments(first: 10, query: $q) { edges { node { id } } } } }',
+      { ...scope, variables: { id: secondIssueId, q: 'telemetry' } },
+    );
+    expectNoGraphQLErrors(commentSearch);
+    expect(commentSearch.body.data.issue.comments.edges).toEqual([
+      { node: { id: commentId } },
+    ]);
+    expectNoGraphQLErrors(
+      await gql(
+        'mutation ($id: ID!, $input: UpdateCommentInput!) { updateComment(id: $id, input: $input) { id } }',
+        {
+          ...scope,
+          variables: {
+            id: commentId,
+            input: { body: 'Resolved replica latency spike' },
+          },
+        },
+      ),
+    );
+    const updatedCommentSearch = await gql(
+      'query ($id: ID!, $old: String!, $fresh: String!) { issue(id: $id) { stale: comments(first: 10, query: $old) { edges { node { id } } } updated: comments(first: 10, query: $fresh) { edges { node { id } } } } }',
+      {
+        ...scope,
+        variables: { id: secondIssueId, old: 'telemetry', fresh: 'replica' },
+      },
+    );
+    expectNoGraphQLErrors(updatedCommentSearch);
+    expect(updatedCommentSearch.body.data.issue).toEqual({
+      stale: { edges: [] },
+      updated: { edges: [{ node: { id: commentId } }] },
+    });
+
+    const projectSearchRes = await gql(
+      'query ($q: String!) { projects(first: 10, query: $q) { edges { node { id } } } projectsCount(query: $q) { count } }',
+      { ...scope, variables: { q: 'Launch' } },
+    );
+    expectNoGraphQLErrors(projectSearchRes);
+    expect(projectSearchRes.body.data.projects.edges).toEqual([
+      { node: { id: projectId } },
+    ]);
+    expect(projectSearchRes.body.data.projectsCount.count).toBe(1);
     const cleared = await gql(
       'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { assignee { id } dueAt estimate } }',
       {
@@ -6447,8 +6652,23 @@ describe('Server application PostgreSQL integration (e2e)', () => {
 
     const edit =
       'mutation ($id: ID!, $input: UpdateProjectInput!) { updateProject(id: $id, input: $input) { name } }';
-    const change = { id: projectId, input: { name: 'Updated launch' } };
+    const change = {
+      id: projectId,
+      input: {
+        name: 'Updated launch',
+        description: 'PostgreSQL search rollout',
+      },
+    };
     expectNoGraphQLErrors(await gql(edit, { ...scope, variables: change }));
+    const editedProjectSearch = await gql(
+      'query ($q: String!) { projects(first: 10, query: $q) { edges { node { id } } } projectsCount(query: $q) { count } }',
+      { ...scope, variables: { q: 'PostgreSQL' } },
+    );
+    expectNoGraphQLErrors(editedProjectSearch);
+    expect(editedProjectSearch.body.data.projects.edges).toEqual([
+      { node: { id: projectId } },
+    ]);
+    expect(editedProjectSearch.body.data.projectsCount.count).toBe(1);
     const archive =
       'mutation ($id: ID!) { archiveProject(id: $id) { archivedAt archivedBy { id } trashedAt } }';
     expect(
@@ -10759,11 +10979,14 @@ async function applyMigrations(orm: AdminOrm) {
       throw new Error(`Migration class not found in ${file}`);
     }
 
-    const migration = new Migration();
-
-    await migration.up();
+    const migration = new Migration(orm.em.getDriver(), orm.config);
 
     await orm.em.transactional(async (em) => {
+      const tx = em.getTransactionContext();
+      if (tx) {
+        migration.setTransactionContext(tx);
+      }
+      await migration.up();
       for (const statement of migration.getQueries()) {
         await em.execute(statement);
       }

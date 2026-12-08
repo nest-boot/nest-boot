@@ -1,28 +1,56 @@
 import { OrderDirection } from '@nest-boot/graphql-connection';
 import { BaseTool, MastraAuthorize } from '@nest-boot/mastra';
-import { Injectable } from '@nestjs/common';
-import { NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { z } from 'zod';
 
-import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 import type { IssueConnectionArgs } from '@/app/issue/dtos/issue-connection.args.js';
 import { Issue } from '@/app/issue/entities/issue.entity.js';
 import { IssueService } from '@/app/issue/services/issue.service.js';
 import { ProjectService } from '@/app/project/services/project.service.js';
 
+import { issueQueryToolFilterSchema } from '../schemas/issue-query-tool-filter.schema.js';
+import { buildIssueToolFilter } from '../utils/build-issue-tool-filter.util.js';
 import { getAgentWorkspace } from '../utils/get-agent-workspace.util.js';
 import {
   issueToolResultSchema,
   toIssueToolResult,
 } from '../utils/to-issue-tool-result.util.js';
-const inputSchema = z.strictObject({
-  projectId: uuidIdSchema.optional(),
-  number: z.number().int().positive().optional(),
-  search: z.string().trim().max(240).optional(),
-  labelId: uuidIdSchema.optional(),
-  orderBy: z.enum(['NUMBER', 'POSITION']).optional(),
-  includeArchived: z.boolean().default(false),
-  includeTrashed: z.boolean().default(false),
+
+const issueOrderMappings = {
+  NUMBER: { field: 'number', defaultDirection: OrderDirection.DESC },
+  POSITION: { field: 'position', defaultDirection: OrderDirection.ASC },
+  PRIORITY: { field: 'priority', defaultDirection: OrderDirection.ASC },
+  ESTIMATE: { field: 'estimate', defaultDirection: OrderDirection.DESC },
+  DUE_AT: { field: 'dueAt', defaultDirection: OrderDirection.ASC },
+  STARTED_AT: { field: 'startedAt', defaultDirection: OrderDirection.DESC },
+  COMPLETED_AT: { field: 'completedAt', defaultDirection: OrderDirection.DESC },
+  CANCELED_AT: { field: 'canceledAt', defaultDirection: OrderDirection.DESC },
+  CREATED_AT: { field: 'createdAt', defaultDirection: OrderDirection.DESC },
+  UPDATED_AT: { field: 'updatedAt', defaultDirection: OrderDirection.DESC },
+} satisfies Record<
+  string,
+  {
+    field: NonNullable<IssueConnectionArgs['orderBy']>['field'];
+    defaultDirection: OrderDirection;
+  }
+>;
+
+const inputSchema = issueQueryToolFilterSchema.extend({
+  orderBy: z
+    .enum([
+      'NUMBER',
+      'POSITION',
+      'PRIORITY',
+      'ESTIMATE',
+      'DUE_AT',
+      'STARTED_AT',
+      'COMPLETED_AT',
+      'CANCELED_AT',
+      'CREATED_AT',
+      'UPDATED_AT',
+    ])
+    .optional(),
+  orderDirection: z.enum(OrderDirection).optional(),
   first: z.number().int().min(1).max(25).default(10),
   after: z.string().min(1).max(2000).optional(),
 });
@@ -31,7 +59,7 @@ const inputSchema = z.strictObject({
 @Injectable()
 export class ListIssuesTool extends BaseTool({
   description:
-    'List a page of workspace issues. Filter by issue number or project ID. Use POSITION for the workspace manual order.',
+    'List a page of workspace issues with optional full-text query, status/assignee/project/label/priority/estimate filters, and sorting. Use POSITION for the workspace manual order.',
   inputSchema,
   outputSchema: z.object({
     issues: z.array(issueToolResultSchema),
@@ -47,19 +75,37 @@ export class ListIssuesTool extends BaseTool({
 
   async execute(input: z.output<typeof inputSchema>) {
     const workspace = getAgentWorkspace();
-    const { projectId, number, orderBy, ...pagination } = input;
+    const {
+      projectId,
+      orderBy,
+      orderDirection,
+      query,
+      includeArchived,
+      includeTrashed,
+      first,
+      after,
+    } = input;
+    const orderConfig =
+      orderBy == null ? undefined : issueOrderMappings[orderBy];
     const args: IssueConnectionArgs = {
-      ...pagination,
-      orderBy:
-        orderBy == null
-          ? undefined
-          : orderBy === 'POSITION'
-            ? { field: 'position', direction: OrderDirection.ASC }
-            : { field: 'number', direction: OrderDirection.DESC },
-      filter: number === undefined ? undefined : { number: { $eq: number } },
+      query,
+      includeArchived,
+      includeTrashed,
+      first,
+      after,
+      orderBy: orderConfig
+        ? {
+            field: orderConfig.field,
+            direction: orderDirection ?? orderConfig.defaultDirection,
+          }
+        : undefined,
+      filter: buildIssueToolFilter(input, {
+        includeProject: typeof projectId !== 'string',
+      }),
     };
+
     let page;
-    if (!projectId) {
+    if (typeof projectId !== 'string') {
       page = await this.issueService.listIssues(workspace, args);
     } else {
       const project = await this.projectService.get(workspace, projectId);

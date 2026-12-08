@@ -10,6 +10,51 @@ import { graphql } from "@/gql";
 import { formValue, workspaceRequest } from "../../components/workspace-form";
 import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context";
 
+export interface IssueFilterState {
+  stateId: string | null;
+  priority: string | null;
+  assignee: string | null;
+  project: string | null;
+  label: string | null;
+}
+
+const membersQuery = graphql(`
+  query IssueFilterMembers($after: String, $filter: WorkspaceMemberFilter) {
+    selectedWorkspace {
+      id
+      members(first: 30, after: $after, filter: $filter) {
+        edges {
+          node {
+            id
+            name
+          }
+        }
+        pageInfo {
+          hasNextPage
+          endCursor
+        }
+      }
+    }
+  }
+`);
+
+const projectsQuery = graphql(`
+  query IssueFilterProjects($after: String) {
+    projects(first: 30, after: $after) {
+      edges {
+        node {
+          id
+          name
+        }
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+    }
+  }
+`);
+
 const labelsQuery = graphql(`
   query IssueFilterLabels($after: String) {
     labels(first: 30, after: $after) {
@@ -28,31 +73,114 @@ const labelsQuery = graphql(`
 `);
 
 export function IssueListFilters({
-  labelId,
+  search,
+  filters,
+  stateOptions,
   onSearch,
-  onLabelChange,
+  onFiltersChange,
+  onClear,
 }: {
-  labelId: string | null;
+  search: string;
+  filters: IssueFilterState;
+  stateOptions: Array<{ value: string; label: string }>;
   onSearch: (search: string) => void;
-  onLabelChange: (labelId: string | null) => void;
+  onFiltersChange: (next: IssueFilterState) => void;
+  onClear: () => void;
 }) {
-  const { t } = useTranslation("issue");
+  const { t } = useTranslation(["issue", "project"]);
   const workspace = useSelectedWorkspaceContext();
   const ability = useAbility();
+  const request = workspaceRequest(workspace.slug);
+
+  const canReadMembers = ability.can("read", "WorkspaceMember");
+  const canReadProjects = ability.can("read", "Project");
   const canReadLabels = ability.can("read", "IssueLabel");
-  const [loadFailed, setLoadFailed] = useState(false);
-  const { data, error, loading, fetchMore } = useQuery(labelsQuery, {
-    context: workspaceRequest(workspace.slug),
+
+  const [membersLoadFailed, setMembersLoadFailed] = useState(false);
+  const [projectsLoadFailed, setProjectsLoadFailed] = useState(false);
+  const [labelsLoadFailed, setLabelsLoadFailed] = useState(false);
+
+  const membersQueryResult = useQuery(membersQuery, {
+    variables: { filter: { type: { $eq: "USER" }, status: { $eq: "ACTIVE" } } },
+    context: request,
+    fetchPolicy: "no-cache",
+    skip: !canReadMembers,
+  });
+  const projectsQueryResult = useQuery(projectsQuery, {
+    context: request,
+    fetchPolicy: "no-cache",
+    skip: !canReadProjects,
+  });
+  const labelsQueryResult = useQuery(labelsQuery, {
+    context: request,
     fetchPolicy: "no-cache",
     skip: !canReadLabels,
   });
-  const page = data?.labels;
-  const next = page?.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
 
-  async function loadMore(after: string) {
-    setLoadFailed(false);
+  const membersPage = membersQueryResult.data?.selectedWorkspace?.members;
+  const nextMembersCursor = membersPage?.pageInfo.hasNextPage
+    ? membersPage.pageInfo.endCursor
+    : null;
+  const projectsPage = projectsQueryResult.data?.projects;
+  const nextProjectsCursor = projectsPage?.pageInfo.hasNextPage
+    ? projectsPage.pageInfo.endCursor
+    : null;
+  const labelsPage = labelsQueryResult.data?.labels;
+  const nextLabelsCursor = labelsPage?.pageInfo.hasNextPage
+    ? labelsPage.pageInfo.endCursor
+    : null;
+
+  async function loadMoreMembers(after: string) {
+    setMembersLoadFailed(false);
     try {
-      await fetchMore({
+      await membersQueryResult.fetchMore({
+        variables: { after },
+        updateQuery: (previous, { fetchMoreResult }) => {
+          const next = fetchMoreResult.selectedWorkspace;
+          if (!next) return previous;
+          return {
+            selectedWorkspace: {
+              ...next,
+              members: {
+                ...next.members,
+                edges: [
+                  ...(previous.selectedWorkspace?.members.edges ?? []),
+                  ...next.members.edges,
+                ],
+              },
+            },
+          };
+        },
+      });
+    } catch {
+      setMembersLoadFailed(true);
+    }
+  }
+
+  async function loadMoreProjects(after: string) {
+    setProjectsLoadFailed(false);
+    try {
+      await projectsQueryResult.fetchMore({
+        variables: { after },
+        updateQuery: (previous, { fetchMoreResult }) => ({
+          projects: {
+            ...fetchMoreResult.projects,
+            edges: [
+              ...previous.projects.edges,
+              ...fetchMoreResult.projects.edges,
+            ],
+          },
+        }),
+      });
+    } catch {
+      setProjectsLoadFailed(true);
+    }
+  }
+
+  async function loadMoreLabels(after: string) {
+    setLabelsLoadFailed(false);
+    try {
+      await labelsQueryResult.fetchMore({
         variables: { after },
         updateQuery: (previous, { fetchMoreResult }) => ({
           labels: {
@@ -62,62 +190,196 @@ export function IssueListFilters({
         }),
       });
     } catch {
-      setLoadFailed(true);
+      setLabelsLoadFailed(true);
     }
   }
 
+  const hasActiveFilter =
+    Boolean(search) ||
+    filters.stateId !== null ||
+    filters.priority !== null ||
+    filters.assignee !== null ||
+    filters.project !== null ||
+    filters.label !== null;
+
   return (
-    <div className="flex flex-wrap items-end gap-3">
-      <form
-        className="flex flex-wrap items-end gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          onSearch(
-            formValue(new FormData(event.currentTarget), "search").trim(),
-          );
-        }}
-      >
-        <Input
-          name="search"
-          type="search"
-          label={t("search_issues")}
-          maxLength={240}
-        />
-        <Button variant="outline" type="submit">
-          {t("search_action")}
-        </Button>
-      </form>
-      {canReadLabels && (
-        <>
-          <Select<string>
-            className="w-auto min-w-40"
-            label={t("filter_label")}
-            value={labelId ?? "all"}
-            items={[
-              { value: "all", label: t("all_labels") },
-              ...(page?.edges.map(({ node }) => ({
-                value: node.id,
-                label: node.name,
-              })) ?? []),
-            ]}
-            onValueChange={(id) => {
-              if (id) onLabelChange(id === "all" ? null : id);
-            }}
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-end gap-3">
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSearch(
+              formValue(new FormData(event.currentTarget), "search").trim(),
+            );
+          }}
+        >
+          <Input
+            key={search}
+            name="search"
+            type="search"
+            label={t("search_issues")}
+            maxLength={240}
+            defaultValue={search}
           />
-          {next && (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={loading}
-              onClick={() => void loadMore(next)}
-            >
-              {t("load_more_labels")}
-            </Button>
-          )}
-          {(loadFailed || error) && (
-            <p role="alert">{t("labels_load_failed")}</p>
-          )}
-        </>
+          <Button variant="outline" type="submit">
+            {t("search_action")}
+          </Button>
+        </form>
+        <Select<string>
+          className="w-auto min-w-40"
+          label={t("filter_status")}
+          value={filters.stateId ?? "all"}
+          items={[{ value: "all", label: t("all_statuses") }, ...stateOptions]}
+          onValueChange={(value) => {
+            if (value) {
+              onFiltersChange({
+                ...filters,
+                stateId: value === "all" ? null : value,
+              });
+            }
+          }}
+        />
+        <Select<string>
+          className="w-auto min-w-40"
+          label={t("filter_priority")}
+          value={filters.priority ?? "all"}
+          items={[
+            { value: "all", label: t("all_priorities") },
+            { value: "1", label: t("priority_urgent") },
+            { value: "2", label: t("priority_high") },
+            { value: "3", label: t("priority_medium") },
+            { value: "4", label: t("priority_low") },
+            { value: "0", label: t("priority_none") },
+          ]}
+          onValueChange={(value) => {
+            if (value) {
+              onFiltersChange({
+                ...filters,
+                priority: value === "all" ? null : value,
+              });
+            }
+          }}
+        />
+        {canReadMembers && (
+          <>
+            <Select<string>
+              className="w-auto min-w-40"
+              label={t("filter_assignee")}
+              value={filters.assignee ?? "all"}
+              items={[
+                { value: "all", label: t("all_assignees") },
+                { value: "unassigned", label: t("unassigned") },
+                ...(membersPage?.edges.map(({ node }) => ({
+                  value: node.id,
+                  label: node.name,
+                })) ?? []),
+              ]}
+              onValueChange={(value) => {
+                if (value) {
+                  onFiltersChange({
+                    ...filters,
+                    assignee: value === "all" ? null : value,
+                  });
+                }
+              }}
+            />
+            {nextMembersCursor && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={membersQueryResult.loading}
+                onClick={() => void loadMoreMembers(nextMembersCursor)}
+              >
+                {t("load_more_assignees")}
+              </Button>
+            )}
+          </>
+        )}
+        {canReadProjects && (
+          <>
+            <Select<string>
+              className="w-auto min-w-40"
+              label={t("filter_project")}
+              value={filters.project ?? "all"}
+              items={[
+                { value: "all", label: t("all_projects") },
+                { value: "none", label: t("project:no_project") },
+                ...(projectsPage?.edges.map(({ node }) => ({
+                  value: node.id,
+                  label: node.name,
+                })) ?? []),
+              ]}
+              onValueChange={(value) => {
+                if (value) {
+                  onFiltersChange({
+                    ...filters,
+                    project: value === "all" ? null : value,
+                  });
+                }
+              }}
+            />
+            {nextProjectsCursor && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={projectsQueryResult.loading}
+                onClick={() => void loadMoreProjects(nextProjectsCursor)}
+              >
+                {t("load_more_projects")}
+              </Button>
+            )}
+          </>
+        )}
+        {canReadLabels && (
+          <>
+            <Select<string>
+              className="w-auto min-w-40"
+              label={t("filter_label")}
+              value={filters.label ?? "all"}
+              items={[
+                { value: "all", label: t("all_labels") },
+                { value: "none", label: t("no_label") },
+                ...(labelsPage?.edges.map(({ node }) => ({
+                  value: node.id,
+                  label: node.name,
+                })) ?? []),
+              ]}
+              onValueChange={(value) => {
+                if (value) {
+                  onFiltersChange({
+                    ...filters,
+                    label: value === "all" ? null : value,
+                  });
+                }
+              }}
+            />
+            {nextLabelsCursor && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={labelsQueryResult.loading}
+                onClick={() => void loadMoreLabels(nextLabelsCursor)}
+              >
+                {t("load_more_labels")}
+              </Button>
+            )}
+          </>
+        )}
+        {hasActiveFilter && (
+          <Button variant="ghost" type="button" onClick={onClear}>
+            {t("clear_filters")}
+          </Button>
+        )}
+      </div>
+      {(membersLoadFailed || membersQueryResult.error) && (
+        <p role="alert">{t("assignees_load_failed")}</p>
+      )}
+      {(projectsLoadFailed || projectsQueryResult.error) && (
+        <p role="alert">{t("projects_load_failed")}</p>
+      )}
+      {(labelsLoadFailed || labelsQueryResult.error) && (
+        <p role="alert">{t("labels_load_failed")}</p>
       )}
     </div>
   );

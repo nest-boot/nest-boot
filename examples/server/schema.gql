@@ -437,7 +437,7 @@ type CommentEdge {
 
 """
 A filter for Comment that accepts MongoDB query syntax.
-Supported fields: createdAt
+Supported fields: body, createdById, createdAt, updatedAt
 """
 scalar CommentFilter
 
@@ -454,6 +454,7 @@ input CommentOrder {
 enum CommentOrderField {
   CREATED_AT
   ID
+  UPDATED_AT
 }
 
 type Count {
@@ -766,7 +767,7 @@ type Issue implements HasCustomFields {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `createdAt`
+    `body`, `createdById`, `createdAt`, `updatedAt`
     """
     query: String
   ): CommentConnection!
@@ -874,7 +875,7 @@ type IssueEdge {
 
 """
 A filter for Issue that accepts MongoDB query syntax.
-Supported fields: number, archivedAt, trashedAt
+Supported fields: number, title, priority, estimate, dueAt, startedAt, completedAt, canceledAt, stateId, stateType, assigneeId, projectId, labelId, createdById, createdAt, updatedAt, lastModifiedAt, archivedAt, trashedAt
 """
 scalar IssueFilter
 
@@ -941,9 +942,18 @@ input IssueOrder {
 
 """Properties by which issue connections can be ordered."""
 enum IssueOrderField {
+  CANCELED_AT
+  COMPLETED_AT
+  CREATED_AT
+  DUE_AT
+  ESTIMATE
   ID
   NUMBER
   POSITION
+  PRIORITY
+  STARTED_AT
+  TITLE
+  UPDATED_AT
 }
 
 """
@@ -1113,7 +1123,6 @@ type Project implements HasCustomFields {
     first: Int
     includeArchived: Boolean! = false
     includeTrashed: Boolean! = false
-    labelId: ID
 
     """
     Returns up to the last `n` elements from the list. Use a value from 1 to 100.
@@ -1126,12 +1135,9 @@ type Project implements HasCustomFields {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `archivedAt`, `trashedAt`
+    `number`, `title`, `priority`, `estimate`, `dueAt`, `startedAt`, `completedAt`, `canceledAt`, `stateId`, `stateType`, `assigneeId`, `projectId`, `labelId`, `createdById`, `createdAt`, `updatedAt`, `lastModifiedAt`, `archivedAt`, `trashedAt`
     """
     query: String
-
-    """Match title, description, or issue number."""
-    search: String
   ): IssueConnection!
   lastModifiedAt: DateTime
   lastModifiedBy: WorkspaceMember
@@ -1162,7 +1168,7 @@ type ProjectEdge {
 
 """
 A filter for Project that accepts MongoDB query syntax.
-Supported fields: name, archivedAt, trashedAt
+Supported fields: name, createdAt, updatedAt, archivedAt, trashedAt
 """
 scalar ProjectFilter
 
@@ -1177,8 +1183,10 @@ input ProjectOrder {
 
 """Properties by which project connections can be ordered."""
 enum ProjectOrderField {
+  CREATED_AT
   ID
   NAME
+  UPDATED_AT
 }
 
 type Query {
@@ -1293,7 +1301,6 @@ type Query {
     first: Int
     includeArchived: Boolean! = false
     includeTrashed: Boolean! = false
-    labelId: ID
 
     """
     Returns up to the last `n` elements from the list. Use a value from 1 to 100.
@@ -1306,29 +1313,22 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `archivedAt`, `trashedAt`
+    `number`, `title`, `priority`, `estimate`, `dueAt`, `startedAt`, `completedAt`, `canceledAt`, `stateId`, `stateType`, `assigneeId`, `projectId`, `labelId`, `createdById`, `createdAt`, `updatedAt`, `lastModifiedAt`, `archivedAt`, `trashedAt`
     """
     query: String
-
-    """Match title, description, or issue number."""
-    search: String
   ): IssueConnection!
   issuesCount(
     """Filter issues using MongoDB query syntax."""
     filter: IssueFilter
     includeArchived: Boolean! = false
     includeTrashed: Boolean! = false
-    labelId: ID
 
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `archivedAt`, `trashedAt`
+    `number`, `title`, `priority`, `estimate`, `dueAt`, `startedAt`, `completedAt`, `canceledAt`, `stateId`, `stateType`, `assigneeId`, `projectId`, `labelId`, `createdById`, `createdAt`, `updatedAt`, `lastModifiedAt`, `archivedAt`, `trashedAt`
     """
     query: String
-
-    """Match title, description, or issue number."""
-    search: String
   ): Count!
   label(id: ID!): IssueLabel
   labels(
@@ -1392,7 +1392,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `archivedAt`, `trashedAt`
+    `name`, `createdAt`, `updatedAt`, `archivedAt`, `trashedAt`
     """
     query: String
   ): ProjectConnection!
@@ -1405,7 +1405,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `archivedAt`, `trashedAt`
+    `name`, `createdAt`, `updatedAt`, `archivedAt`, `trashedAt`
     """
     query: String
   ): Count!
@@ -2468,7 +2468,6 @@ type WorkflowState {
     first: Int
     includeArchived: Boolean! = false
     includeTrashed: Boolean! = false
-    labelId: ID
 
     """
     Returns up to the last `n` elements from the list. Use a value from 1 to 100.
@@ -2481,12 +2480,9 @@ type WorkflowState {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `archivedAt`, `trashedAt`
+    `number`, `title`, `priority`, `estimate`, `dueAt`, `startedAt`, `completedAt`, `canceledAt`, `stateId`, `stateType`, `assigneeId`, `projectId`, `labelId`, `createdById`, `createdAt`, `updatedAt`, `lastModifiedAt`, `archivedAt`, `trashedAt`
     """
     query: String
-
-    """Match title, description, or issue number."""
-    search: String
   ): IssueConnection!
   name: String!
   position: String!

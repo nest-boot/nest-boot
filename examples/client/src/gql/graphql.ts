@@ -49,7 +49,7 @@ export type Scalars = {
   AgentSkillFilter: { input: any; output: any };
   /**
    * A filter for Comment that accepts MongoDB query syntax.
-   * Supported fields: createdAt
+   * Supported fields: body, createdById, createdAt, updatedAt
    */
   CommentFilter: { input: any; output: any };
   /**
@@ -61,7 +61,7 @@ export type Scalars = {
   DateTime: { input: any; output: any };
   /**
    * A filter for Issue that accepts MongoDB query syntax.
-   * Supported fields: number, archivedAt, trashedAt
+   * Supported fields: number, title, priority, estimate, dueAt, startedAt, completedAt, canceledAt, stateId, stateType, assigneeId, projectId, labelId, createdById, createdAt, updatedAt, lastModifiedAt, archivedAt, trashedAt
    */
   IssueFilter: { input: any; output: any };
   /**
@@ -78,7 +78,7 @@ export type Scalars = {
   };
   /**
    * A filter for Project that accepts MongoDB query syntax.
-   * Supported fields: name, archivedAt, trashedAt
+   * Supported fields: name, createdAt, updatedAt, archivedAt, trashedAt
    */
   ProjectFilter: { input: any; output: any };
   /**
@@ -540,6 +540,7 @@ export type CommentOrder = {
 export const CommentOrderField = {
   CREATED_AT: "CREATED_AT",
   ID: "ID",
+  UPDATED_AT: "UPDATED_AT",
 } as const;
 
 export type CommentOrderField =
@@ -978,9 +979,18 @@ export type IssueOrder = {
 
 /** Properties by which issue connections can be ordered. */
 export const IssueOrderField = {
+  CANCELED_AT: "CANCELED_AT",
+  COMPLETED_AT: "COMPLETED_AT",
+  CREATED_AT: "CREATED_AT",
+  DUE_AT: "DUE_AT",
+  ESTIMATE: "ESTIMATE",
   ID: "ID",
   NUMBER: "NUMBER",
   POSITION: "POSITION",
+  PRIORITY: "PRIORITY",
+  STARTED_AT: "STARTED_AT",
+  TITLE: "TITLE",
+  UPDATED_AT: "UPDATED_AT",
 } as const;
 
 export type IssueOrderField =
@@ -1519,11 +1529,9 @@ export type ProjectIssuesArgs = {
   first?: InputMaybe<Scalars["Int"]["input"]>;
   includeArchived?: Scalars["Boolean"]["input"];
   includeTrashed?: Scalars["Boolean"]["input"];
-  labelId?: InputMaybe<Scalars["ID"]["input"]>;
   last?: InputMaybe<Scalars["Int"]["input"]>;
   orderBy?: InputMaybe<IssueOrder>;
   query?: InputMaybe<Scalars["String"]["input"]>;
-  search?: InputMaybe<Scalars["String"]["input"]>;
 };
 
 export type ProjectConnection = {
@@ -1553,8 +1561,10 @@ export type ProjectOrder = {
 
 /** Properties by which project connections can be ordered. */
 export const ProjectOrderField = {
+  CREATED_AT: "CREATED_AT",
   ID: "ID",
   NAME: "NAME",
+  UPDATED_AT: "UPDATED_AT",
 } as const;
 
 export type ProjectOrderField =
@@ -1667,20 +1677,16 @@ export type QueryIssuesArgs = {
   first?: InputMaybe<Scalars["Int"]["input"]>;
   includeArchived?: Scalars["Boolean"]["input"];
   includeTrashed?: Scalars["Boolean"]["input"];
-  labelId?: InputMaybe<Scalars["ID"]["input"]>;
   last?: InputMaybe<Scalars["Int"]["input"]>;
   orderBy?: InputMaybe<IssueOrder>;
   query?: InputMaybe<Scalars["String"]["input"]>;
-  search?: InputMaybe<Scalars["String"]["input"]>;
 };
 
 export type QueryIssuesCountArgs = {
   filter?: InputMaybe<Scalars["IssueFilter"]["input"]>;
   includeArchived?: Scalars["Boolean"]["input"];
   includeTrashed?: Scalars["Boolean"]["input"];
-  labelId?: InputMaybe<Scalars["ID"]["input"]>;
   query?: InputMaybe<Scalars["String"]["input"]>;
-  search?: InputMaybe<Scalars["String"]["input"]>;
 };
 
 export type QueryLabelArgs = {
@@ -2563,11 +2569,9 @@ export type WorkflowStateIssuesArgs = {
   first?: InputMaybe<Scalars["Int"]["input"]>;
   includeArchived?: Scalars["Boolean"]["input"];
   includeTrashed?: Scalars["Boolean"]["input"];
-  labelId?: InputMaybe<Scalars["ID"]["input"]>;
   last?: InputMaybe<Scalars["Int"]["input"]>;
   orderBy?: InputMaybe<IssueOrder>;
   query?: InputMaybe<Scalars["String"]["input"]>;
-  search?: InputMaybe<Scalars["String"]["input"]>;
 };
 
 export type WorkflowStateConnection = {
@@ -4453,6 +4457,51 @@ export type IssueAssigneeChoicesQuery = {
   } | null;
 };
 
+export type IssueFilterMembersQueryVariables = Exact<{
+  after?: InputMaybe<Scalars["String"]["input"]>;
+  filter?: InputMaybe<Scalars["WorkspaceMemberFilter"]["input"]>;
+}>;
+
+export type IssueFilterMembersQuery = {
+  __typename?: "Query";
+  selectedWorkspace?: {
+    __typename?: "Workspace";
+    id: string;
+    members: {
+      __typename?: "WorkspaceMemberConnection";
+      edges: Array<{
+        __typename?: "WorkspaceMemberEdge";
+        node: { __typename?: "WorkspaceMember"; id: string; name: string };
+      }>;
+      pageInfo: {
+        __typename?: "PageInfo";
+        hasNextPage: boolean;
+        endCursor?: string | null;
+      };
+    };
+  } | null;
+};
+
+export type IssueFilterProjectsQueryVariables = Exact<{
+  after?: InputMaybe<Scalars["String"]["input"]>;
+}>;
+
+export type IssueFilterProjectsQuery = {
+  __typename?: "Query";
+  projects: {
+    __typename?: "ProjectConnection";
+    edges: Array<{
+      __typename?: "ProjectEdge";
+      node: { __typename?: "Project"; id: string; name: string };
+    }>;
+    pageInfo: {
+      __typename?: "PageInfo";
+      hasNextPage: boolean;
+      endCursor?: string | null;
+    };
+  };
+};
+
 export type IssueFilterLabelsQueryVariables = Exact<{
   after?: InputMaybe<Scalars["String"]["input"]>;
 }>;
@@ -4503,8 +4552,7 @@ export type WorkspaceIssueListQueryVariables = Exact<{
   includeArchived: Scalars["Boolean"]["input"];
   includeTrashed: Scalars["Boolean"]["input"];
   filter?: InputMaybe<Scalars["IssueFilter"]["input"]>;
-  search?: InputMaybe<Scalars["String"]["input"]>;
-  labelId?: InputMaybe<Scalars["ID"]["input"]>;
+  query?: InputMaybe<Scalars["String"]["input"]>;
 }>;
 
 export type WorkspaceIssueListQuery = {
@@ -4551,8 +4599,7 @@ export type WorkspaceIssueCountQueryVariables = Exact<{
   includeArchived: Scalars["Boolean"]["input"];
   includeTrashed: Scalars["Boolean"]["input"];
   filter?: InputMaybe<Scalars["IssueFilter"]["input"]>;
-  search?: InputMaybe<Scalars["String"]["input"]>;
-  labelId?: InputMaybe<Scalars["ID"]["input"]>;
+  query?: InputMaybe<Scalars["String"]["input"]>;
 }>;
 
 export type WorkspaceIssueCountQuery = {
@@ -5045,6 +5092,7 @@ export type WorkspaceProjectsQueryVariables = Exact<{
   includeTrashed: Scalars["Boolean"]["input"];
   includeArchived: Scalars["Boolean"]["input"];
   filter?: InputMaybe<Scalars["ProjectFilter"]["input"]>;
+  query?: InputMaybe<Scalars["String"]["input"]>;
 }>;
 
 export type WorkspaceProjectsQuery = {
@@ -5072,6 +5120,7 @@ export type WorkspaceProjectCountQueryVariables = Exact<{
   includeTrashed: Scalars["Boolean"]["input"];
   includeArchived: Scalars["Boolean"]["input"];
   filter?: InputMaybe<Scalars["ProjectFilter"]["input"]>;
+  query?: InputMaybe<Scalars["String"]["input"]>;
 }>;
 
 export type WorkspaceProjectCountQuery = {
@@ -12570,6 +12619,225 @@ export const IssueAssigneeChoicesDocument = {
   IssueAssigneeChoicesQuery,
   IssueAssigneeChoicesQueryVariables
 >;
+export const IssueFilterMembersDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "query",
+      name: { kind: "Name", value: "IssueFilterMembers" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "after" },
+          },
+          type: { kind: "NamedType", name: { kind: "Name", value: "String" } },
+        },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "filter" },
+          },
+          type: {
+            kind: "NamedType",
+            name: { kind: "Name", value: "WorkspaceMemberFilter" },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "selectedWorkspace" },
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "members" },
+                  arguments: [
+                    {
+                      kind: "Argument",
+                      name: { kind: "Name", value: "first" },
+                      value: { kind: "IntValue", value: "30" },
+                    },
+                    {
+                      kind: "Argument",
+                      name: { kind: "Name", value: "after" },
+                      value: {
+                        kind: "Variable",
+                        name: { kind: "Name", value: "after" },
+                      },
+                    },
+                    {
+                      kind: "Argument",
+                      name: { kind: "Name", value: "filter" },
+                      value: {
+                        kind: "Variable",
+                        name: { kind: "Name", value: "filter" },
+                      },
+                    },
+                  ],
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "edges" },
+                        selectionSet: {
+                          kind: "SelectionSet",
+                          selections: [
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "node" },
+                              selectionSet: {
+                                kind: "SelectionSet",
+                                selections: [
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "id" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "name" },
+                                  },
+                                ],
+                              },
+                            },
+                          ],
+                        },
+                      },
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "pageInfo" },
+                        selectionSet: {
+                          kind: "SelectionSet",
+                          selections: [
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "hasNextPage" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "endCursor" },
+                            },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  IssueFilterMembersQuery,
+  IssueFilterMembersQueryVariables
+>;
+export const IssueFilterProjectsDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "query",
+      name: { kind: "Name", value: "IssueFilterProjects" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "after" },
+          },
+          type: { kind: "NamedType", name: { kind: "Name", value: "String" } },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "projects" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "first" },
+                value: { kind: "IntValue", value: "30" },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "after" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "after" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "edges" },
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "node" },
+                        selectionSet: {
+                          kind: "SelectionSet",
+                          selections: [
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "id" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "name" },
+                            },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "pageInfo" },
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "hasNextPage" },
+                      },
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "endCursor" },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  IssueFilterProjectsQuery,
+  IssueFilterProjectsQueryVariables
+>;
 export const IssueFilterLabelsDocument = {
   kind: "Document",
   definitions: [
@@ -12812,17 +13080,9 @@ export const WorkspaceIssueListDocument = {
           kind: "VariableDefinition",
           variable: {
             kind: "Variable",
-            name: { kind: "Name", value: "search" },
+            name: { kind: "Name", value: "query" },
           },
           type: { kind: "NamedType", name: { kind: "Name", value: "String" } },
-        },
-        {
-          kind: "VariableDefinition",
-          variable: {
-            kind: "Variable",
-            name: { kind: "Name", value: "labelId" },
-          },
-          type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
         },
       ],
       selectionSet: {
@@ -12858,18 +13118,10 @@ export const WorkspaceIssueListDocument = {
               },
               {
                 kind: "Argument",
-                name: { kind: "Name", value: "search" },
+                name: { kind: "Name", value: "query" },
                 value: {
                   kind: "Variable",
-                  name: { kind: "Name", value: "search" },
-                },
-              },
-              {
-                kind: "Argument",
-                name: { kind: "Name", value: "labelId" },
-                value: {
-                  kind: "Variable",
-                  name: { kind: "Name", value: "labelId" },
+                  name: { kind: "Name", value: "query" },
                 },
               },
               {
@@ -13089,17 +13341,9 @@ export const WorkspaceIssueCountDocument = {
           kind: "VariableDefinition",
           variable: {
             kind: "Variable",
-            name: { kind: "Name", value: "search" },
+            name: { kind: "Name", value: "query" },
           },
           type: { kind: "NamedType", name: { kind: "Name", value: "String" } },
-        },
-        {
-          kind: "VariableDefinition",
-          variable: {
-            kind: "Variable",
-            name: { kind: "Name", value: "labelId" },
-          },
-          type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
         },
       ],
       selectionSet: {
@@ -13135,18 +13379,10 @@ export const WorkspaceIssueCountDocument = {
               },
               {
                 kind: "Argument",
-                name: { kind: "Name", value: "search" },
+                name: { kind: "Name", value: "query" },
                 value: {
                   kind: "Variable",
-                  name: { kind: "Name", value: "search" },
-                },
-              },
-              {
-                kind: "Argument",
-                name: { kind: "Name", value: "labelId" },
-                value: {
-                  kind: "Variable",
-                  name: { kind: "Name", value: "labelId" },
+                  name: { kind: "Name", value: "query" },
                 },
               },
             ],
@@ -15552,6 +15788,14 @@ export const WorkspaceProjectsDocument = {
             name: { kind: "Name", value: "ProjectFilter" },
           },
         },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "query" },
+          },
+          type: { kind: "NamedType", name: { kind: "Name", value: "String" } },
+        },
       ],
       selectionSet: {
         kind: "SelectionSet",
@@ -15595,6 +15839,14 @@ export const WorkspaceProjectsDocument = {
                 value: {
                   kind: "Variable",
                   name: { kind: "Name", value: "filter" },
+                },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "query" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "query" },
                 },
               },
             ],
@@ -15706,6 +15958,14 @@ export const WorkspaceProjectCountDocument = {
             name: { kind: "Name", value: "ProjectFilter" },
           },
         },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "query" },
+          },
+          type: { kind: "NamedType", name: { kind: "Name", value: "String" } },
+        },
       ],
       selectionSet: {
         kind: "SelectionSet",
@@ -15736,6 +15996,14 @@ export const WorkspaceProjectCountDocument = {
                 value: {
                   kind: "Variable",
                   name: { kind: "Name", value: "filter" },
+                },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "query" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "query" },
                 },
               },
             ],

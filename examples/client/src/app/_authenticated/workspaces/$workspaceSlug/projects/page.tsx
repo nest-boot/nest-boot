@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "@/components/link";
 import { alertDialog } from "@/components/thread-ui/alert-dialog";
 import { Button } from "@/components/thread-ui/button";
+import { Input } from "@/components/thread-ui/input";
 import { Page } from "@/components/thread-ui/page";
 import {
   PageLayout,
@@ -15,6 +16,7 @@ import { useAbility } from "@/contexts/ability-context";
 import { graphql } from "@/gql";
 import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context";
 import { ConnectionNavigation } from "../components/connection-navigation";
+import { formValue } from "../components/workspace-form";
 import { ProjectForm } from "./components/project-form";
 
 const projectPageQuery = graphql(`
@@ -23,6 +25,7 @@ const projectPageQuery = graphql(`
     $includeTrashed: Boolean!
     $includeArchived: Boolean!
     $filter: ProjectFilter
+    $query: String
   ) {
     projects(
       first: 30
@@ -30,6 +33,7 @@ const projectPageQuery = graphql(`
       includeTrashed: $includeTrashed
       includeArchived: $includeArchived
       filter: $filter
+      query: $query
     ) {
       edges {
         node {
@@ -51,11 +55,13 @@ const projectsCountQuery = graphql(`
     $includeTrashed: Boolean!
     $includeArchived: Boolean!
     $filter: ProjectFilter
+    $query: String
   ) {
     projectsCount(
       includeTrashed: $includeTrashed
       includeArchived: $includeArchived
       filter: $filter
+      query: $query
     ) {
       count
       precision
@@ -117,6 +123,7 @@ function WorkspaceProjects() {
   const [view, setView] = useState<"active" | "archive" | "trash">("active");
   const trashOpen = view === "trash";
   const archiveOpen = view === "archive";
+  const [search, setSearch] = useState("");
   const [actionPending, setActionPending] = useState(false);
   const [actionFailed, setActionFailed] = useState(false);
   const [cursors, setCursors] = useState<Array<string | null>>([null]);
@@ -124,6 +131,7 @@ function WorkspaceProjects() {
   const filters = {
     includeTrashed: trashOpen,
     includeArchived: archiveOpen,
+    query: search || null,
     filter: trashOpen
       ? { trashedAt: { $ne: null } }
       : archiveOpen
@@ -210,6 +218,28 @@ function WorkspaceProjects() {
           {t("deleted_projects")}
         </Button>
       </div>
+      <form
+        className="flex flex-wrap items-end gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setSearch(
+            formValue(new FormData(event.currentTarget), "search").trim(),
+          );
+          setCursors([null]);
+        }}
+      >
+        <Input
+          key={search}
+          name="search"
+          type="search"
+          label={t("search_projects")}
+          maxLength={240}
+          defaultValue={search}
+        />
+        <Button variant="outline" type="submit">
+          {t("search_action")}
+        </Button>
+      </form>
       {count && (
         <p className="text-muted-foreground text-sm" aria-live="polite">
           {count.precision === "AT_LEAST"

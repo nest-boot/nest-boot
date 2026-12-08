@@ -10,6 +10,7 @@ import { getAgentWorkspace } from '../utils/get-agent-workspace.util.js';
 
 const inputSchema = z.strictObject({
   name: z.string().trim().min(1).max(120).optional(),
+  query: z.string().trim().min(1).max(240).optional(),
   includeArchived: z.boolean().default(false),
   includeTrashed: z.boolean().default(false),
 });
@@ -18,7 +19,7 @@ const inputSchema = z.strictObject({
 @Injectable()
 export class CountProjectsTool extends BaseTool({
   description:
-    'Count projects in the workspace with the same filters as listProjects.',
+    'Count projects in the workspace with the same query, name, and visibility filters as listProjects.',
   inputSchema,
   outputSchema: z.object({
     count: z.number().int().nonnegative(),

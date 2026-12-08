@@ -31,6 +31,7 @@ import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-cont
 import { IssueAssigneeSelect } from "./components/issue-assignee-select";
 import { IssueListFilters } from "./components/issue-list-filters";
 import { useIssueStateName } from "./components/use-issue-state-name";
+import type { IssueFilterState } from "./components/issue-list-filters";
 import type { MoveIssueInput, WorkspaceIssueListQuery } from "@/gql/graphql";
 
 const workspaceStatesQuery = graphql(`
@@ -57,15 +58,13 @@ const issuesQuery = graphql(`
     $includeArchived: Boolean!
     $includeTrashed: Boolean!
     $filter: IssueFilter
-    $search: String
-    $labelId: ID
+    $query: String
   ) {
     issues(
       includeArchived: $includeArchived
       includeTrashed: $includeTrashed
       filter: $filter
-      search: $search
-      labelId: $labelId
+      query: $query
       first: 30
       after: $after
       orderBy: $orderBy
@@ -109,15 +108,13 @@ const issuesCountQuery = graphql(`
     $includeArchived: Boolean!
     $includeTrashed: Boolean!
     $filter: IssueFilter
-    $search: String
-    $labelId: ID
+    $query: String
   ) {
     issuesCount(
       includeArchived: $includeArchived
       includeTrashed: $includeTrashed
       filter: $filter
-      search: $search
-      labelId: $labelId
+      query: $query
     ) {
       count
       precision
@@ -213,6 +210,32 @@ function IssuesPage() {
 
 type ListedIssue = WorkspaceIssueListQuery["issues"]["edges"][number]["node"];
 type IssueView = "ACTIVE" | "ARCHIVED" | "DELETED";
+type IssueSortField =
+  | "NUMBER"
+  | "POSITION"
+  | "PRIORITY"
+  | "ESTIMATE"
+  | "DUE_AT"
+  | "UPDATED_AT"
+  | "CREATED_AT";
+
+const emptyFilterState: IssueFilterState = {
+  stateId: null,
+  priority: null,
+  assignee: null,
+  project: null,
+  label: null,
+};
+
+const sortDirections: Record<IssueSortField, "ASC" | "DESC"> = {
+  NUMBER: "DESC",
+  POSITION: "ASC",
+  PRIORITY: "ASC",
+  ESTIMATE: "DESC",
+  DUE_AT: "ASC",
+  UPDATED_AT: "DESC",
+  CREATED_AT: "DESC",
+};
 
 const issueViewFilters = {
   ACTIVE: null,
@@ -229,8 +252,9 @@ function WorkspaceIssues({ workspaceSelector }: { workspaceSelector: string }) {
   const [cursors, setCursors] = useState<Array<string | null>>([null]);
   const [view, setView] = useState<IssueView>("ACTIVE");
   const [search, setSearch] = useState("");
-  const [labelId, setLabelId] = useState<string | null>(null);
-  const [sort, setSort] = useState<"NUMBER" | "POSITION">("NUMBER");
+  const [filterState, setFilterState] =
+    useState<IssueFilterState>(emptyFilterState);
+  const [sort, setSort] = useState<IssueSortField>("NUMBER");
   const [draggingIssue, setDraggingIssue] = useState<string>();
   const [actionPending, setActionPending] = useState(false);
   const [actionFailed, setActionFailed] = useState(false);
@@ -239,18 +263,42 @@ function WorkspaceIssues({ workspaceSelector }: { workspaceSelector: string }) {
     context: request,
     fetchPolicy: "no-cache",
   });
+  const mergedFilter: Record<string, unknown> = {
+    ...(issueViewFilters[view] ?? {}),
+    ...(filterState.stateId !== null && {
+      stateId: { $eq: filterState.stateId },
+    }),
+    ...(filterState.priority !== null && {
+      priority: { $eq: Number(filterState.priority) },
+    }),
+    ...(filterState.assignee !== null && {
+      assigneeId: {
+        $eq:
+          filterState.assignee === "unassigned" ? null : filterState.assignee,
+      },
+    }),
+    ...(filterState.project !== null && {
+      projectId: {
+        $eq: filterState.project === "none" ? null : filterState.project,
+      },
+    }),
+    ...(filterState.label !== null && {
+      labelId: {
+        $eq: filterState.label === "none" ? null : filterState.label,
+      },
+    }),
+  };
   const filters = {
     includeArchived: view === "ARCHIVED",
     includeTrashed: view === "DELETED",
-    filter: issueViewFilters[view],
-    search: search || null,
-    labelId,
+    filter: Object.keys(mergedFilter).length > 0 ? mergedFilter : null,
+    query: search || null,
   };
   const { data, loading, error, refetch } = useQuery(issuesQuery, {
     variables: {
       ...filters,
       after: cursors.at(-1),
-      orderBy: { field: sort, direction: sort === "POSITION" ? "ASC" : "DESC" },
+      orderBy: { field: sort, direction: sortDirections[sort] },
     },
     context: request,
     fetchPolicy: "no-cache",
@@ -357,12 +405,17 @@ function WorkspaceIssues({ workspaceSelector }: { workspaceSelector: string }) {
             }
           }}
         />
-        <Select
+        <Select<IssueSortField>
           aria-label={t("sort_issues")}
           className="w-auto min-w-40"
           items={[
             { value: "NUMBER", label: t("sort_by_number") },
             { value: "POSITION", label: t("sort_manually") },
+            { value: "PRIORITY", label: t("sort_by_priority") },
+            { value: "ESTIMATE", label: t("sort_by_estimate") },
+            { value: "DUE_AT", label: t("sort_by_due_at") },
+            { value: "UPDATED_AT", label: t("sort_by_updated_at") },
+            { value: "CREATED_AT", label: t("sort_by_created_at") },
           ]}
           value={sort}
           disabled={actionPending}
@@ -383,13 +436,20 @@ function WorkspaceIssues({ workspaceSelector }: { workspaceSelector: string }) {
         )}
       </div>
       <IssueListFilters
-        labelId={labelId}
+        search={search}
+        filters={filterState}
+        stateOptions={stateOptions}
         onSearch={(value) => {
           setSearch(value);
           setCursors([null]);
         }}
-        onLabelChange={(value) => {
-          setLabelId(value);
+        onFiltersChange={(next) => {
+          setFilterState(next);
+          setCursors([null]);
+        }}
+        onClear={() => {
+          setSearch("");
+          setFilterState(emptyFilterState);
           setCursors([null]);
         }}
       />

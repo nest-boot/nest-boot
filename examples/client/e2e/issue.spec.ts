@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { signInAsE2eAdministrator } from "./utils/auth";
+import { graphqlRequest } from "./utils/graphql";
 import { createWorkspaceByApi } from "./utils/workspace";
 
 test("numbers issues within the selected workspace", async ({ page }) => {
@@ -135,4 +136,152 @@ test("restores issues from the archive and trash", async ({ page }) => {
   await expect(issue).toHaveCount(0);
   await selectView("Active");
   await expect(issue).toContainText("#1");
+});
+
+test("searches, filters across dimensions, and sorts issues", async ({
+  page,
+}) => {
+  await signInAsE2eAdministrator(page);
+  const workspace = await createWorkspaceByApi(page, "Issue search and filter");
+  const headers = { "x-workspace": workspace.slug };
+  const { selectedWorkspace } = await graphqlRequest<{
+    selectedWorkspace: {
+      states: { edges: Array<{ node: { id: string; type: string } }> };
+    };
+  }>(
+    page.request,
+    "query { selectedWorkspace { states(first: 20) { edges { node { id type } } } } }",
+    {},
+    headers,
+  );
+  const todoStateId = selectedWorkspace.states.edges.find(
+    ({ node }) => node.type === "UNSTARTED",
+  )!.node.id;
+  const startedStateId = selectedWorkspace.states.edges.find(
+    ({ node }) => node.type === "STARTED",
+  )!.node.id;
+
+  const { createProject } = await graphqlRequest<{
+    createProject: { id: string };
+  }>(
+    page.request,
+    "mutation ($input: CreateProjectInput!) { createProject(input: $input) { id } }",
+    { input: { name: "Core Platform" } },
+    headers,
+  );
+  const { createLabel } = await graphqlRequest<{
+    createLabel: { id: string };
+  }>(
+    page.request,
+    "mutation ($input: CreateLabelInput!) { createLabel(input: $input) { id } }",
+    { input: { name: "Backend", color: "#2563eb" } },
+    headers,
+  );
+  const { createIssue: alpha } = await graphqlRequest<{
+    createIssue: { id: string };
+  }>(
+    page.request,
+    "mutation ($input: CreateIssueInput!) { createIssue(input: $input) { id } }",
+    {
+      input: {
+        title: "Alpha API task",
+        description: "Configure PostgreSQL fulltext index",
+        stateId: todoStateId,
+        priority: 4,
+        estimate: 2,
+        projectId: createProject.id,
+      },
+    },
+    headers,
+  );
+  await graphqlRequest(
+    page.request,
+    "mutation ($input: CreateIssueInput!) { createIssue(input: $input) { id } }",
+    {
+      input: {
+        title: "Beta urgent fix",
+        description: "Repair webhook signature verifier",
+        stateId: startedStateId,
+        priority: 1,
+        estimate: 8,
+      },
+    },
+    headers,
+  );
+  await graphqlRequest(
+    page.request,
+    "mutation ($input: SetIssueLabelsInput!) { setIssueLabels(input: $input) { id } }",
+    { input: { issueId: alpha.id, labelIds: [createLabel.id] } },
+    headers,
+  );
+
+  await page.goto(`/workspaces/${workspace.slug}/issues`);
+  await expect(page.getByText("2 issues", { exact: true })).toBeVisible();
+
+  await page.getByLabel("Search issues", { exact: true }).fill("fulltext");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page.getByText("1 issue", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Alpha API task", exact: true }),
+  ).toBeVisible();
+
+  await page
+    .getByRole("button", { name: "Clear filters", exact: true })
+    .click();
+  await expect(page.getByText("2 issues", { exact: true })).toBeVisible();
+
+  await page.getByLabel("Search issues", { exact: true }).fill("#2");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page.getByText("1 issue", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Beta urgent fix", exact: true }),
+  ).toBeVisible();
+
+  await page
+    .getByRole("button", { name: "Clear filters", exact: true })
+    .click();
+  await page
+    .getByRole("combobox", { name: "Filter by status", exact: true })
+    .click();
+  await page.getByRole("option", { name: "In progress", exact: true }).click();
+  await page
+    .getByRole("combobox", { name: "Filter by priority", exact: true })
+    .click();
+  await page.getByRole("option", { name: "Urgent", exact: true }).click();
+  await page
+    .getByRole("combobox", { name: "Filter by assignee", exact: true })
+    .click();
+  await page.getByRole("option", { name: "Unassigned", exact: true }).click();
+  await page
+    .getByRole("combobox", { name: "Filter by project", exact: true })
+    .click();
+  await page.getByRole("option", { name: "No project", exact: true }).click();
+  await expect(page.getByText("1 issue", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Beta urgent fix", exact: true }),
+  ).toBeVisible();
+
+  await page
+    .getByRole("button", { name: "Clear filters", exact: true })
+    .click();
+  await page
+    .getByRole("combobox", { name: "Filter by label", exact: true })
+    .click();
+  await page.getByRole("option", { name: "Backend", exact: true }).click();
+  await expect(page.getByText("1 issue", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Alpha API task", exact: true }),
+  ).toBeVisible();
+
+  await page
+    .getByRole("button", { name: "Clear filters", exact: true })
+    .click();
+  await page
+    .getByRole("combobox", { name: "Sort issues", exact: true })
+    .click();
+  await page.getByRole("option", { name: "Priority", exact: true }).click();
+  const rows = page.getByRole("listitem").filter({
+    has: page.getByRole("link", { name: /^(Alpha API task|Beta urgent fix)$/ }),
+  });
+  await expect(rows).toHaveText([/Beta urgent fix/, /Alpha API task/]);
 });
