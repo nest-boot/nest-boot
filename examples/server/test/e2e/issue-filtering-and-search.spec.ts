@@ -394,7 +394,7 @@ describe('Issue filtering, search, estimates, and workflow states (e2e)', () => 
       'query ($filter: IssueFilter, $query: String) { selectedWorkspace { states(first: 10) { edges { node { id issues(first: 1, filter: $filter, query: $query) { edges { node { id } } } } } } } }',
       {
         ...scope,
-        variables: { filter: { labelId }, query: '100%' },
+        variables: { filter: { label_id: labelId }, query: '100%' },
       },
     );
     expectNoGraphQLErrors(stateIssues);
@@ -413,10 +413,10 @@ describe('Issue filtering, search, estimates, and workflow states (e2e)', () => 
       'query ($filter: IssueFilter, $query: String) { issues(first: 10, filter: $filter, query: $query) { edges { node { id } } } issuesCount(filter: $filter, query: $query) { count } }';
     for (const [query, issueFilter, ids] of [
       ['100%', null, [issueId]],
-      ['rollout', { labelId }, [issueId]],
-      ['#1', { labelId }, [issueId]],
-      ['#1', { labelId: randomUUID() }, []],
-      ['% missing', { labelId }, []],
+      ['rollout', { label_id: labelId }, [issueId]],
+      ['#1', { label_id: labelId }, [issueId]],
+      ['#1', { label_id: randomUUID() }, []],
+      ['% missing', { label_id: labelId }, []],
     ] as const) {
       const matches = await gql(filter, {
         ...scope,
@@ -450,27 +450,27 @@ describe('Issue filtering, search, estimates, and workflow states (e2e)', () => 
 
     for (const [variables, expectedIds] of [
       [{ query: 'failover' }, [secondIssueId]],
-      [{ query: 'stateType:"STARTED" failover' }, [secondIssueId]],
+      [{ query: 'state_type:"STARTED" failover' }, [secondIssueId]],
       [{ query: 'priority: 1' }, [secondIssueId]],
       [{ query: 'estimate:>=8' }, [secondIssueId]],
-      [{ filter: { stateType: { $in: ['STARTED'] } } }, [secondIssueId]],
+      [{ filter: { state_type: { $in: ['STARTED'] } } }, [secondIssueId]],
       [
-        { filter: { assigneeId: { $eq: null } } },
+        { filter: { assignee_id: { $eq: null } } },
         [secondIssueId, rollout100xId],
       ],
-      [{ filter: { assigneeId: assignee.id, stateId } }, [issueId]],
-      [{ filter: { projectId: { $eq: null }, priority: 1 } }, [secondIssueId]],
+      [{ filter: { assignee_id: assignee.id, state_id: stateId } }, [issueId]],
+      [{ filter: { project_id: { $eq: null }, priority: 1 } }, [secondIssueId]],
       [{ filter: { estimate: { $gte: 8 } } }, [secondIssueId]],
       [
-        { filter: { labelId: { $ne: labelId } } },
+        { filter: { label_id: { $ne: labelId } } },
         [secondIssueId, rollout100xId],
       ],
-      [{ filter: { labelId: { $eq: null } } }, [secondIssueId, rollout100xId]],
+      [{ filter: { label_id: { $eq: null } } }, [secondIssueId, rollout100xId]],
       [
         {
           filter: {
-            createdById: { $ne: null },
-            dueAt: { $lt: '2027-02-01T00:00:00.000Z' },
+            created_by_id: { $ne: null },
+            due_at: { $lt: '2027-02-01T00:00:00.000Z' },
           },
         },
         [secondIssueId],
@@ -496,16 +496,16 @@ describe('Issue filtering, search, estimates, and workflow states (e2e)', () => 
     ).toBe(secondIssueId);
 
     for (const badVars of [
-      { filter: { stateId: 'not-a-uuid' } },
-      { filter: { stateType: 'INVALID_CATEGORY' } },
+      { filter: { state_id: 'not-a-uuid' } },
+      { filter: { state_type: 'INVALID_CATEGORY' } },
       { filter: { priority: 999999999999 } },
-      { filter: { labelId: 'not-a-uuid' } },
-      { query: 'stateType:"INVALID_CATEGORY"' },
+      { filter: { label_id: 'not-a-uuid' } },
+      { query: 'state_type:"INVALID_CATEGORY"' },
       { query: 'priority:1.5' },
       { query: 'number:1e20' },
       { query: 'priority:"999999999999"' },
-      { query: 'stateId:"null"' },
-      { query: `stateId:"${issueId}\\"not-a-uuid"` },
+      { query: 'state_id:"null"' },
+      { query: `state_id:"${issueId}\\"not-a-uuid"` },
     ]) {
       const invalidFilterRes = await gql(filter, {
         ...scope,
@@ -521,8 +521,8 @@ describe('Issue filtering, search, estimates, and workflow states (e2e)', () => 
       permissions: ['ISSUE__MANAGE'],
     });
     for (const labelAttempt of [
-      { filter: { labelId } },
-      { query: `labelId:${labelId}` },
+      { filter: { label_id: labelId } },
+      { query: `label_id:${labelId}` },
     ]) {
       const denied = await gql(filter, {
         workspaceId: home.id,

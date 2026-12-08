@@ -133,9 +133,9 @@ function WorkspaceProjects() {
     includeArchived: archiveOpen,
     query: search || null,
     filter: trashOpen
-      ? { trashedAt: { $ne: null } }
+      ? { trashed_at: { $ne: null } }
       : archiveOpen
-        ? { archivedAt: { $ne: null } }
+        ? { archived_at: { $ne: null } }
         : null,
   };
   const { data, loading, error, refetch } = useQuery(projectPageQuery, {

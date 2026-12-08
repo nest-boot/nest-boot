@@ -11,6 +11,17 @@ type IssueQueryToolFilterInput = Omit<
   'query' | 'includeArchived' | 'includeTrashed'
 >;
 
+const TOOL_FILTER_FIELD_MAP = [
+  ['number', 'number'],
+  ['stateId', 'state_id'],
+  ['stateType', 'state_type'],
+  ['assigneeId', 'assignee_id'],
+  ['labelId', 'label_id'],
+  ['createdById', 'created_by_id'],
+  ['priority', 'priority'],
+  ['estimate', 'estimate'],
+] as const;
+
 /**
  * Converts flat Mastra issue query arguments into a validated `IssueFilter` query object.
  * @param input - Structured issue filter arguments from agent tools.
@@ -25,24 +36,15 @@ export function buildIssueToolFilter(
   const { includeProject = true } = options;
   const rawFilter: Record<string, unknown> = {};
 
-  for (const field of [
-    'number',
-    'stateId',
-    'stateType',
-    'assigneeId',
-    'labelId',
-    'createdById',
-    'priority',
-    'estimate',
-  ] as const) {
-    const value = input[field];
+  for (const [inputKey, filterField] of TOOL_FILTER_FIELD_MAP) {
+    const value = input[inputKey];
     if (value !== undefined) {
-      rawFilter[field] = { $eq: value };
+      rawFilter[filterField] = { $eq: value };
     }
   }
 
   if (includeProject && input.projectId !== undefined) {
-    rawFilter.projectId = { $eq: input.projectId };
+    rawFilter.project_id = { $eq: input.projectId };
   }
 
   if (Object.keys(rawFilter).length === 0) {

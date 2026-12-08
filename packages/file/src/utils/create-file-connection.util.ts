@@ -30,11 +30,20 @@ export function createFileConnection<TView extends FileObject>(
         filterable: true,
       },
     ],
-    ["mimeType", { field: "mimeType", type: "string", filterable: true }],
     [
-      "createdAt",
+      "mime_type",
       {
-        field: "createdAt",
+        field: "mime_type",
+        replacement: "mimeType",
+        type: "string",
+        filterable: true,
+      },
+    ],
+    [
+      "created_at",
+      {
+        field: "created_at",
+        replacement: "createdAt",
         type: "date",
         sortable: true,
         filterable: true,

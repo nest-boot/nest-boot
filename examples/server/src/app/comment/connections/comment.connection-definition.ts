@@ -11,19 +11,21 @@ export const commentConnectionDefinition = new ConnectionBuilder(Comment)
     fulltext: 'searchableBody',
   })
   .addField({
-    field: 'createdById',
+    field: 'created_by_id',
     replacement: 'createdBy.id',
     type: 'string',
     filterable: true,
   })
   .addField({
-    field: 'createdAt',
+    field: 'created_at',
+    replacement: 'createdAt',
     type: 'date',
     sortable: true,
     filterable: true,
   })
   .addField({
-    field: 'updatedAt',
+    field: 'updated_at',
+    replacement: 'updatedAt',
     type: 'date',
     sortable: true,
     filterable: true,

@@ -1,3 +1,4 @@
+import type { SnakeCaseIdentifier } from "@nest-boot/common";
 import type {
   FieldType,
   ReplacementFieldOptions as FilterReplacementFieldOptions,
@@ -9,15 +10,19 @@ import type { SortableFieldOptions } from "../interfaces/sortable-field-options.
 /**
  * Options for a field with a replacement property path.
  *
- * Use this when the GraphQL field name differs from the entity property path.
+ * Use this when the `snake_case` connection field name differs from the entity property path.
  * @template Entity - The entity type
  * @template Type - The field type
- * @template Field - The GraphQL field name
+ * @template Field - The target entity property path
+ * @template FieldName - The `snake_case` connection field name
  */
 export type ReplacementFieldOptions<
   Entity extends object,
   Type extends FieldType = never,
   Field extends string = never,
+  FieldName extends string = never,
 > = FilterReplacementFieldOptions<Entity, Type, Field> &
   BaseFieldOptions &
-  SortableFieldOptions;
+  SortableFieldOptions & {
+    field: FieldName & SnakeCaseIdentifier<FieldName>;
+  };

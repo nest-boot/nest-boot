@@ -3,18 +3,18 @@ import { GraphQLBadUserInputError } from '@nest-boot/graphql';
 import { assertValidIssueQueryClauses } from './assert-valid-issue-query-clauses.util.js';
 
 describe('assertValidIssueQueryClauses', () => {
-  it('accepts valid stateType and int32 clauses including unquoted null', () => {
+  it('accepts valid state_type and int32 clauses including unquoted null', () => {
     expect(() => {
       assertValidIssueQueryClauses(
-        'stateType:STARTED,COMPLETED priority:null estimate:>=5 number:42 "stateType:INVALID"',
+        'state_type:STARTED,COMPLETED priority:null estimate:>=5 number:42 "state_type:INVALID"',
       );
     }).not.toThrow();
   });
 
-  it('rejects invalid stateType values, quoted null, floats, and out-of-range integers', () => {
+  it('rejects invalid state_type values, quoted null, floats, and out-of-range integers', () => {
     for (const invalid of [
-      'stateType:INVALID',
-      'stateType:"null"',
+      'state_type:INVALID',
+      'state_type:"null"',
       'priority:"null"',
       'priority:1.5',
       'number:1e20',

@@ -10,7 +10,8 @@ import type { SimpleFieldOptions } from "./simple-field-options.type.js";
  * This is the type used when adding fields to a ConnectionBuilder.
  * @template Entity - The entity type
  * @template Type - The field type
- * @template Field - The GraphQL field name (for replacement options)
+ * @template Field - The target entity property path
+ * @template FieldName - The `snake_case` connection field name
  * @example Simple field
  * ```typescript
  * const options: FieldOptions<User, "string"> = {
@@ -22,8 +23,8 @@ import type { SimpleFieldOptions } from "./simple-field-options.type.js";
  * ```
  * @example Replacement field
  * ```typescript
- * const options: FieldOptions<User, "string", "authorName"> = {
- *   field: "authorName",
+ * const options: FieldOptions<User, "string", "author.name", "author_name"> = {
+ *   field: "author_name",
  *   type: "string",
  *   replacement: "author.name",
  *   filterable: true,
@@ -34,7 +35,8 @@ export type FieldOptions<
   Entity extends object,
   Type extends FieldType = never,
   Field extends string = never,
+  FieldName extends string = never,
 > =
-  | SimpleFieldOptions<Entity, Type, Field>
-  | ReplacementFieldOptions<Entity, Type, Field>
-  | ReplacementFunctionFieldOptions<Entity, Type, Field>;
+  | SimpleFieldOptions<Entity, Type, Field, FieldName>
+  | ReplacementFieldOptions<Entity, Type, Field, FieldName>
+  | ReplacementFunctionFieldOptions<Entity, Type, Field, FieldName>;

@@ -7,5 +7,8 @@ export * from "./interfaces/dynamic-controller.interface.js";
 export * from "./interfaces/dynamic-controller-factory-options.interface.js";
 export * from "./interfaces/dynamic-controller-options.interface.js";
 export * from "./types/conditional-module-loader.type.js";
+export * from "./types/kebab-case-identifier.type.js";
+export * from "./types/lowercase-identifier.type.js";
+export * from "./types/snake-case-identifier.type.js";
 export { createDynamicController } from "./utils/create-dynamic-controller.util.js";
 export * from "./utils/with-dynamic-controller.util.js";

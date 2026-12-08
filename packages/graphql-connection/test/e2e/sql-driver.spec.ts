@@ -675,7 +675,12 @@ describe("GraphQL connection and official SQL driver integration", () => {
       { id: fixtureId(5), title: "Also unused", lastUsedAt: null },
     ]);
     const { Connection } = new ConnectionBuilder(ConnectionBook)
-      .addField({ field: "lastUsedAt", type: "date", sortable: true })
+      .addField({
+        field: "last_used_at",
+        replacement: "lastUsedAt",
+        type: "date",
+        sortable: true,
+      })
       .build();
     const manager = new ConnectionManager(em);
 

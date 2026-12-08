@@ -1,4 +1,4 @@
-import type { LowercaseIdentifier } from "./lowercase-identifier.type.js";
+import type { KebabCaseIdentifier } from "@nest-boot/common";
 
 /** Validates a lowercase role literal with single hyphens, but no underscores. */
 export type RoleName<Value extends string> = Value extends
@@ -6,4 +6,4 @@ export type RoleName<Value extends string> = Value extends
   | "false"
   | "null"
   ? never
-  : LowercaseIdentifier<Value, "-">;
+  : KebabCaseIdentifier<Value>;
