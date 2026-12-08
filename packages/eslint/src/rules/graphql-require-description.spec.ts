@@ -172,31 +172,6 @@ ruleTester.run("graphql-require-description", rule, {
         });
       }
     `,
-    // Test files are skipped by default
-    {
-      filename: "src/app/issue/issue.resolver.spec.ts",
-      code: /* typescript */ `
-        import { Field, ObjectType } from "@nest-boot/graphql";
-
-        @ObjectType()
-        class Fixture {
-          @Field(() => String)
-          name!: string;
-        }
-      `,
-    },
-    {
-      filename: "test/e2e/fixtures/graphql.fixture.ts",
-      code: /* typescript */ `
-        import { Field, ObjectType } from "@nest-boot/graphql";
-
-        @ObjectType()
-        class E2eFixture {
-          @Field(() => String)
-          name!: string;
-        }
-      `,
-    },
   ],
   invalid: [
     {
@@ -356,24 +331,6 @@ ruleTester.run("graphql-require-description", rule, {
           messageId: "missingDescription",
           data: { target: "GraphQLScalarType" },
         },
-      ],
-    },
-    // checkTestFiles: true enforces descriptions even inside *.spec.ts
-    {
-      filename: "src/app/issue/issue.resolver.spec.ts",
-      options: [{ checkTestFiles: true }],
-      code: /* typescript */ `
-        import { Field, ObjectType } from "@nest-boot/graphql";
-
-        @ObjectType()
-        class Fixture {
-          @Field(() => String)
-          name!: string;
-        }
-      `,
-      errors: [
-        { messageId: "missingDescription", data: { target: "@ObjectType" } },
-        { messageId: "missingDescription", data: { target: "@Field" } },
       ],
     },
   ],

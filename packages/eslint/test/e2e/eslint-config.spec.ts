@@ -407,6 +407,8 @@ describe("eslint config consumer integration", () => {
         "test/integration/bar.spec.ts":
           "export const validIntegration = true;\n",
         "test/e2e/baz.spec.ts": "export const validE2e = true;\n",
+        "test/e2e/graphql-fixture.spec.ts":
+          'import { Field, ObjectType } from "@nest-boot/graphql";\n\n@ObjectType()\nexport class FixtureBook {\n  @Field(() => String)\n  title!: string;\n}\n',
         "test/foo.spec.ts": "export const invalidTestDir = true;\n",
         "src/orphan.spec.ts": "export const orphanSpec = true;\n",
         "src/foo.test.ts": "export const wrongSuffix = true;\n",
@@ -452,6 +454,7 @@ describe("eslint config consumer integration", () => {
         "test/e2e/large.spec.ts",
         "test/integration/bar.spec.ts",
         "test/e2e/baz.spec.ts",
+        "test/e2e/graphql-fixture.spec.ts",
       ]) {
         expect(getResult(cleanFile)?.messages, cleanFile).toEqual([]);
       }

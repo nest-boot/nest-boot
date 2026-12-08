@@ -12,16 +12,10 @@ import {
   findStaticProperty,
   hasOpaqueSpread,
   isFunctionLike,
-  isIgnoredTestFile,
   isStringLikeLiteral,
   resolveConstExpression,
   resolveStaticEnumMembers,
 } from "./graphql-require-description/ast-helpers.js";
-
-/** Rule options for `nest-boot/graphql-require-description`. */
-export interface GraphqlRequireDescriptionOptions {
-  checkTestFiles?: boolean;
-}
 
 /** Diagnostic message IDs reported by `nest-boot/graphql-require-description`. */
 export type GraphqlRequireDescriptionMessageId =
@@ -47,10 +41,7 @@ function isNullishNode(node: TSESTree.Node): boolean {
   );
 }
 
-export default createRule<
-  [GraphqlRequireDescriptionOptions],
-  GraphqlRequireDescriptionMessageId
->({
+export default createRule<[], GraphqlRequireDescriptionMessageId>({
   name: "graphql-require-description",
   meta: {
     type: "problem",
@@ -59,20 +50,7 @@ export default createRule<
         "require non-empty GraphQL descriptions on types, fields, operations, arguments, enums, unions, and scalars",
       recommended: true,
     },
-    defaultOptions: [{}],
-    schema: [
-      {
-        type: "object",
-        properties: {
-          checkTestFiles: {
-            type: "boolean",
-            description:
-              "Whether to enforce GraphQL descriptions in test and fixture files.",
-          },
-        },
-        additionalProperties: false,
-      },
-    ],
+    schema: [],
     messages: {
       missingDescription:
         "GraphQL {{target}} requires a non-empty `description` option.",
@@ -85,11 +63,7 @@ export default createRule<
         "GraphQL enum member '{{memberName}}' requires a non-empty `description` in `valuesMap`.",
     },
   },
-  create(context, [{ checkTestFiles = false }]) {
-    if (!checkTestFiles && isIgnoredTestFile(context.cwd, context.filename)) {
-      return {};
-    }
-
+  create(context) {
     const source = context.sourceCode;
 
     /**

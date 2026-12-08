@@ -1,28 +1,9 @@
-import { relative, resolve } from "node:path";
-
 import {
   AST_NODE_TYPES,
   ASTUtils,
   type TSESTree,
 } from "@typescript-eslint/utils";
 import { Scope, type SourceCode } from "@typescript-eslint/utils/ts-eslint";
-
-/**
- * Checks whether a relative file path belongs to tests or test fixtures.
- * @param cwd - Current working directory of the ESLint run.
- * @param filename - File path being linted.
- * @returns True when the file is a test or test fixture file.
- */
-export function isIgnoredTestFile(cwd: string, filename: string): boolean {
-  const normalized = relative(cwd, resolve(cwd, filename)).replaceAll(
-    "\\",
-    "/",
-  );
-  return (
-    /(?:^|\/)test\//.test(normalized) ||
-    /\.(?:spec|test|spec-d|test-d)\.[cm]?[jt]sx?$/.test(normalized)
-  );
-}
 
 /**
  * Unwraps TypeScript type assertions, `satisfies`, and non-null expressions.

@@ -2,28 +2,18 @@
 
 📝 Require non-empty GraphQL descriptions on types, fields, operations, arguments, enums, unions, and scalars.
 
-💼 This rule is enabled in the ✅ `recommended` config.
+🚫 This rule is _disabled_ in the ✅ `recommended` config.
 
 <!-- end auto-generated rule header -->
 
-要求所有暴露到 GraphQL Schema 的元素均提供非空 `description`，以保证生成的 SDL 与 GraphQL 自省文档 100% 完整：
+Require a non-empty `description` on every GraphQL schema-producing declaration so generated SDL files and introspection documentation achieve 100% coverage:
 
-- 类型装饰器：`@ObjectType()`、`@InterfaceType()`、`@InputType()`（标注 `isAbstract: true` 的抽象基类不会直接生成到 Schema，可省略类级 `description`，但其上的 `@Field()` 仍需提供 `description`）。
-- 字段与操作装饰器：`@Field()`、`@Query()`、`@Mutation()`、`@Subscription()`、`@ResolveField()`。
-- 具名参数装饰器：`@Args("id", { ... })` 或 `@Args({ name: "id", ... })`（展开整个 `@ArgsType()` 类的 `@Args()` 或 `@Args({ type: () => MyArgs })` 由该 `@ArgsType()` 类上的 `@Field()` 提供描述）。
-- 枚举、联合与自定义标量：`registerEnumType()`（同时要求类级 `description` 与枚举成员 `valuesMap` 描述）、`createUnionType()`、`@Scalar()` 类（`description` 属性或 getter）以及 `new GraphQLScalarType()`。
+- Type decorators: `@ObjectType()`, `@InterfaceType()`, and `@InputType()`. Abstract base classes decorated with `{ isAbstract: true }` are not emitted as standalone GraphQL types and may omit the class-level `description`, while their `@Field()` properties still require descriptions.
+- Field and operation decorators: `@Field()`, `@Query()`, `@Mutation()`, `@Subscription()`, and `@ResolveField()`.
+- Named argument decorators: `@Args("id", { ... })` and `@Args({ name: "id", ... })`. Flattened `@ArgsType()` containers (`@Args()` or `@Args({ type: () => MyArgs })`) take their argument descriptions from the `@Field()` declarations on the `@ArgsType()` class.
+- Enums, unions, and custom scalars: `registerEnumType()` (requiring both the enum `description` and `valuesMap` member descriptions), `createUnionType()`, `@Scalar()` classes (`description` property or getter), and `new GraphQLScalarType()`.
 
-默认跳过 `test/` 目录与 `*.spec.*` / `*.spec-d.*` 测试文件中的临时 fixture 类型（可通过 `checkTestFiles: true` 显式开启）。
-
-## Options
-
-<!-- begin auto-generated rule options list -->
-
-| Name             | Description                                                        | Type    |
-| :--------------- | :----------------------------------------------------------------- | :------ |
-| `checkTestFiles` | Whether to enforce GraphQL descriptions in test and fixture files. | Boolean |
-
-<!-- end auto-generated rule options list -->
+`nestBoot.configs.recommended` disables this rule for test and fixture files (`**/test/**` and `**/*.{spec,spec-d,test,test-d}.*`) via ESLint flat config `files` overrides; customize the file scope directly in your ESLint configuration when needed.
 
 ## Examples
 
