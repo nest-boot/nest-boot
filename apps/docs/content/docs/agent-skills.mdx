@@ -1,0 +1,71 @@
+---
+title: "AI Agent Skills"
+description: "Install and maintain official Nest Boot v8 AI Agent Skills from nest-boot/nest-boot."
+---
+
+Official AI Agent Skills for Nest Boot v8 live under [`.agents/skills/`](https://github.com/nest-boot/nest-boot/tree/main/.agents/skills) in the `nest-boot/nest-boot` monorepo, superseding the deprecated `nest-boot/skills` repository.
+
+## Installation
+
+Install all official skills into your project's universal `.agents/skills/` directory (discovered automatically by Codex, Antigravity, and compatible AI coding agents):
+
+```bash
+npx skills add https://github.com/nest-boot/nest-boot \
+  --agent universal \
+  --copy \
+  -y
+```
+
+Install one or more specific skills with `--skill`:
+
+```bash
+npx skills add https://github.com/nest-boot/nest-boot \
+  --skill nest-boot-module-design nest-boot-database \
+  --agent universal \
+  --copy \
+  -y
+```
+
+### Migrating from `nest-boot/skills`
+
+`nest-boot/skills` is deprecated. `nest-boot-skill-maintainer` has been unified into `nest-boot-maintainer`, and new v8 package skills (`nest-boot-auth`, `nest-boot-validator`, `nest-boot-file`, `nest-boot-custom-field`, `nest-boot-mastra`) have been added alongside updated v8 guidance for `nest-boot-database`, `nest-boot-row-level-security`, `nest-boot-graphql`, `nest-boot-queue`, `nest-boot-module-design`, `nest-boot-logger`, `nest-boot-temporary-directory`, `nest-boot-domain-renaming`, and `nodejs-streaming`.
+
+Remove retired skill entries and reinstall from `nest-boot/nest-boot` so `skills-lock.json` tracks the main monorepo:
+
+```bash
+npx skills remove nest-boot-skill-maintainer -y
+npx skills add https://github.com/nest-boot/nest-boot \
+  --agent universal \
+  --copy \
+  -y
+```
+
+## Available Skills
+
+| Skill                           | Focus                                                                                                                                                |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nest-boot-module-design`       | `@nest-boot/eslint/app` & `library` domain layout, layer boundaries, `ConfigModule`, `CommandFactory` (`nb`), and Vitest layout                      |
+| `nest-boot-database`            | `@nest-boot/database`, `@nest-boot/database-crypt`, UUIDv7 `BaseEntity`, `Ref<T>`, `@Repository(Entity)` / `EntityRepository`, and `nb database` CLI |
+| `nest-boot-row-level-security`  | Native MikroORM 7.2 PostgreSQL/PGlite RLS policies, `app.auth.*` session variables, `mixinWorkspace` / `@WorkspaceManyToOne`, and scoped forks       |
+| `nest-boot-auth`                | `@nest-boot/auth` Better Auth, Workspaces, three-tier API keys (`UserApiKey`, `WorkspaceApiKey`, `SystemApiKey`), and CASL authorization             |
+| `nest-boot-validator`           | `@nest-boot/validator` Zod v4 `@ZodField`, `@ZodObject`, `ZodPartialType`, and `toZodSchema`                                                         |
+| `nest-boot-graphql`             | `@nest-boot/graphql`, `snake_case` `ConnectionBuilder`, standalone `Count`, and `@nest-boot/graphql-rate-limit` complexity budgets                   |
+| `nest-boot-queue`               | `@nest-boot/queue`, `@nest-boot/queue-api`, and `@nest-boot/schedule` (`BaseQueue`, `BaseProcessor`, `@Cron`, `nb queue start`)                      |
+| `nest-boot-file`                | `@nest-boot/file` staged S3 uploads (`createTemporaryFileUploads`), `FileReference` / `replaceFileReferences`, and JWT download redirects            |
+| `nest-boot-custom-field`        | `@nest-boot/custom-field` workspace field definitions, `readRoles` / `writeRoles` rules, and transactional `applyValueChanges`                       |
+| `nest-boot-mastra`              | `@nest-boot/mastra` `BaseAgent`, `@MastraAuthorize` tools/workflows, AI SDK v7 UI streaming, and RLS-backed conversation memory                      |
+| `nest-boot-logger`              | `@nest-boot/logger` transient Pino `Logger`, `RequestContext` `assign()`, and credential redaction                                                   |
+| `nest-boot-temporary-directory` | `@nest-boot/temporary-directory` request-scoped scratch directories and streaming boundary resolution                                                |
+| `nest-boot-domain-renaming`     | End-to-end data-preserving renames across code, repositories, migrations, RLS policies, GraphQL, queues, and client codegen                          |
+| `nodejs-streaming`              | Bounded-memory Node.js Streams & Web Streams pipelines, byte caps, retries, `AbortSignal` deadlines, and concurrency budgets                         |
+| `nest-boot-maintainer`          | Unified maintenance workflow for `@nest-boot/*` packages, documentation, and `.agents/skills/*` in `nest-boot/nest-boot`                             |
+
+## Developing Skills in `nest-boot/nest-boot`
+
+When working directly inside `nest-boot/nest-boot`, coding agents automatically load `.agents/skills/*` from the repository root. After editing any skill or frontmatter description, synchronize the root `README.md` table and run deterministic validation:
+
+```bash
+pnpm skills:readme
+pnpm skills:check
+pnpm format:check
+```

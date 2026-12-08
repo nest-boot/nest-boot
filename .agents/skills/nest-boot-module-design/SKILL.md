@@ -1,0 +1,53 @@
+---
+name: nest-boot-module-design
+description: Design, scaffold, split, or refactor Nest Boot v8 and NestJS 12 application modules, library packages, CLI entrypoints, environment configuration, and test layouts. Use when setting up ESM/tsconfig/ESLint presets, creating a new domain module under src/app, organizing entities/repositories/services/resolvers/controllers/DTOs/enums/utils, splitting oversized files (over 500 lines), configuring ConfigModule/CommandModule/HealthCheckModule, or organizing unit, integration, and E2E Vitest suites. For cross-layer renames across code, GraphQL, and migrations, use nest-boot-domain-renaming instead.
+---
+
+# Nest Boot v8 Module & Application Design
+
+Build and refactor Nest Boot v8 modules around explicit domain ownership, non-global singleton module imports, and the structural boundaries enforced by `@nest-boot/eslint`.
+
+## Runtime Baseline
+
+Verify the host project's `package.json`, `tsconfig.json`, and `eslint.config.*` first:
+
+- **Runtime**: Node.js `>=24.21.0`, native ESM (`"type": "module"`, `.js` relative/alias imports), TypeScript `^6.0.0`, NestJS `^12.0.0`, Express `^5.3.0`, Vitest `^5.1.1`.
+- **TSConfig presets**: `@nest-boot/tsconfig/app.json` + `app.build.json` for applications (`@/*` mapped to `src/*`); `@nest-boot/tsconfig/library.json` + `library.build.json` for publishable packages.
+- **ESLint presets**: `@nest-boot/eslint/app` for applications, `@nest-boot/eslint/library` for packages, `@nest-boot/eslint/base` for generic TypeScript workspaces.
+
+## Core Architectural Principles
+
+1. **Direct singleton module imports (no `@Global()` wrapper modules).**
+   Nest Boot infrastructure modules (`ConfigModule`, `DatabaseModule`, `LoggerModule`, `GraphQLConnectionModule`, `QueueModule`, `TemporaryDirectoryModule`, `AuthModule`, `FileModule`, `ValidatorModule`) share a singleton core via `ConfigurableModuleBuilder`. Configure root options at most once in `AppModule` (or `src/app/modules/*.module.ts` dynamic module constants) via `.forRoot(...)` / `.forRootAsync(...)`, and import the static module class directly in every feature module that injects its providers. Never create custom `@Global()` wrapper modules to bypass explicit `imports`.
+
+2. **Strict four-layer dependency direction (`Entry -> Service -> Repository -> Entity/DTO`).**
+   - **Entries** (`controllers/`, `resolvers/`, `processors/`, `commands/`, `schedulers/`) handle transport, CLI, or background triggers and delegate to Services. Entries never import `*Repository`, `EntityManager`, or `ConnectionManager` directly.
+   - **Services** (`services/`) own domain policies, CASL authorization (`@PreAuthorize`, `authorize`), and transaction boundaries (`em.transactional`). Services never import Entries.
+   - **Repositories** (`repositories/`) are module-private single-entity persistence collaborators (`@Repository(Entity) class XRepository extends EntityRepository<X>`). Domain modules never export Repositories (`app-structure/no-repository-export`) or re-export `DatabaseModule`.
+   - **Models** (`entities/`, `dtos/`, `enums/`, `schemas/`) hold persistence/contract definitions and never import Repositories, Services, or Entries.
+
+3. **One primary declaration per file and first-principles splitting under the 500-line limit.**
+   `@nest-boot/eslint` enforces `max-lines: 500` on source files (`1000` on test/fixture files, excluding blanks and comments) and at most one class or one exported utility function per file. When a Service approaches 500 lines, split along cohesive sub-domain responsibilities (for example `IssueService`, `IssueOrderService`, `IssueLifecycleService`, `IssueRelationService`) and sink raw SQL / recursive CTEs into the entity's `EntityRepository`—never dump database-touching procedural scripts into `utils/` just to game line counts. Keep `utils/*.util.ts` strictly pure and stateless.
+
+4. **Explicit imports without barrel files in applications.**
+   `index.ts` files are forbidden under `src/app/**` (`check-file/no-index`). Use relative imports (`./...`, `../...`) within the same domain module, and `@/app/<domain>/.../<file>.js` across domains (and from `src/app/app.module.ts`). Avoid runtime import cycles across domains (`import type` is safe).
+
+5. **Constructor DI parameter naming.**
+   Match injected constructor parameter names to camelCase of the class name, using the standard short aliases enforced by `nest-boot/dependency-injection-parameter-name`: `em: EntityManager`, `orm: MikroORM`, `cm: ConnectionManager`.
+
+6. **Unified `AppModule` across HTTP, CLI, and REPL.**
+   `src/cli.ts` runs `await CommandFactory.run(AppModule)` via `@nest-boot/command` (`nb <command>`), sharing identical `ConfigModule`, entity discovery, queue registration, and `RequestContext` middlewares with `src/main.ts`. `DatabaseModule` and `QueueModule` automatically mount `HealthCheckModule` (`GET /health` or `/api/health`) unless `healthCheck: false` is set.
+
+## Test Organization
+
+`@nest-boot/eslint` (`nest-boot/test-layout`) enforces test boundaries and naming (`*.spec.ts` for runtime tests, `*.spec-d.ts` for compile-time type tests; `*.test.*` and `*.e2e-spec.*` are disallowed):
+
+- **Unit tests (`unit` Vitest project)**: Colocated beside the implementation in `src/` (`foo.service.spec.ts`, or topic-split `foo.service.<topic>.spec.ts` with a single `kebab-case` segment), mocking infrastructure collaborators.
+- **Integration tests (`integration` Vitest project)**: Placed under `test/integration/*.spec.ts` for multi-component or module-wiring verification without external services.
+- **End-to-end tests (`e2e` Vitest project)**: Placed under `test/e2e/*.spec.ts` for full Nest modules, HTTP/GraphQL/CLI entrypoints, and real PostgreSQL, Redis, S3, or SMTP services. Tests inside `src/database/**` are prohibited.
+
+## References
+
+- [Application & Library Directory Layout](references/project-structure.md) — Exact `@nest-boot/eslint/app` and `@nest-boot/eslint/library` role directories, file suffixes, and module wiring examples.
+- [v8 Runtime, Config, CLI & Infrastructure Modules](references/v8-usage.md) — `tsconfig`, `eslint.config.mjs`, `ConfigModule`, `CommandFactory` (`nb`), `ConditionalModule`, and health checks.
+- [DTOs, Types, Interfaces & Enums](references/types-and-enums.md) — Runtime classes vs compile-time types, `@nest-boot/validator` Zod DTOs, and `enums/*.enum.ts` rules.

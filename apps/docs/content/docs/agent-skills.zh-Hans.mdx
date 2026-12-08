@@ -1,0 +1,71 @@
+---
+title: "AI Agent Skills"
+description: "从 nest-boot/nest-boot 安装与维护官方 Nest Boot v8 AI Agent Skills。"
+---
+
+Nest Boot v8 官方 AI Agent Skills 统一维护在 `nest-boot/nest-boot` 主仓库的 [`.agents/skills/`](https://github.com/nest-boot/nest-boot/tree/main/.agents/skills) 目录下（原独立仓库 `nest-boot/skills` 已废弃并合入主仓）。
+
+## 安装方式
+
+在消费项目根目录将全部官方 Skills 安装到通用的 `.agents/skills/` 目录（Codex、Antigravity 等编码 Agent 均可原生自动识别）：
+
+```bash
+npx skills add https://github.com/nest-boot/nest-boot \
+  --agent universal \
+  --copy \
+  -y
+```
+
+按需安装指定的一个或多个 Skill：
+
+```bash
+npx skills add https://github.com/nest-boot/nest-boot \
+  --skill nest-boot-module-design nest-boot-database \
+  --agent universal \
+  --copy \
+  -y
+```
+
+### 从旧仓库 `nest-boot/skills` 迁移
+
+`nest-boot/skills` 现已废弃：`nest-boot-skill-maintainer` 已合并至单仓版 `nest-boot-maintainer`，新增了 `nest-boot-auth`、`nest-boot-validator`、`nest-boot-file`、`nest-boot-custom-field`、`nest-boot-mastra` 五个 v8 核心包技能，并将 `nest-boot-database`、`nest-boot-row-level-security`、`nest-boot-graphql`、`nest-boot-queue`、`nest-boot-module-design`、`nest-boot-logger`、`nest-boot-temporary-directory`、`nest-boot-domain-renaming` 与 `nodejs-streaming` 全面对齐至最新 v8 实现。
+
+请先移除已退役的旧名称，再从 `nest-boot/nest-boot` 重新安装，使 `skills-lock.json` 指向主仓库：
+
+```bash
+npx skills remove nest-boot-skill-maintainer -y
+npx skills add https://github.com/nest-boot/nest-boot \
+  --agent universal \
+  --copy \
+  -y
+```
+
+## Skills 目录概览
+
+| Skill                           | 核心覆盖范围                                                                                                                                       |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nest-boot-module-design`       | `@nest-boot/eslint/app` 与 `library` 目录分层边界、`ConfigModule`、`CommandFactory`（`nb`）及 Vitest 测试分层                                      |
+| `nest-boot-database`            | `@nest-boot/database`、`@nest-boot/database-crypt`、UUIDv7 `BaseEntity`、`Ref<T>`、`@Repository(Entity)` / `EntityRepository` 与 `nb database` CLI |
+| `nest-boot-row-level-security`  | MikroORM 7.2 原生 PostgreSQL/PGlite RLS 策略、`app.auth.*` 会话变量、`mixinWorkspace` / `@WorkspaceManyToOne` 与后台任务作用域 fork                |
+| `nest-boot-auth`                | `@nest-boot/auth` Better Auth、工作区多租户、三级 API Key（`UserApiKey`、`WorkspaceApiKey`、`SystemApiKey`）与 CASL 鉴权                           |
+| `nest-boot-validator`           | `@nest-boot/validator` Zod v4 `@ZodField`、`@ZodObject`、`ZodPartialType` 与 `toZodSchema`                                                         |
+| `nest-boot-graphql`             | `@nest-boot/graphql`、`snake_case` `ConnectionBuilder`、独立 `Count` 查询与 `@nest-boot/graphql-rate-limit` 复杂度预算                             |
+| `nest-boot-queue`               | `@nest-boot/queue`、`@nest-boot/queue-api` 与 `@nest-boot/schedule`（`BaseQueue`、`BaseProcessor`、`@Cron`、`nb queue start`）                     |
+| `nest-boot-file`                | `@nest-boot/file` S3 直传暂存（`createTemporaryFileUploads`）、`FileReference` / `replaceFileReferences` 与 JWT 下载重定向                         |
+| `nest-boot-custom-field`        | `@nest-boot/custom-field` 工作区动态字段定义、`readRoles` / `writeRoles` 子集约束与事务内 `applyValueChanges`                                      |
+| `nest-boot-mastra`              | `@nest-boot/mastra` `BaseAgent`、`@MastraAuthorize` 工具/工作流、AI SDK v7 流式会话与 RLS 对话记忆持久化                                           |
+| `nest-boot-logger`              | `@nest-boot/logger` 瞬态 Pino `Logger`、`RequestContext` `assign()` 上下文绑定与敏感信息脱敏                                                       |
+| `nest-boot-temporary-directory` | `@nest-boot/temporary-directory` 请求级临时目录生命周期与流式回调边界解析                                                                          |
+| `nest-boot-domain-renaming`     | 跨源码、Repository、数据保留型迁移、RLS、GraphQL、队列与客户端 codegen 的完整领域重命名工作流                                                      |
+| `nodejs-streaming`              | 内存有界的 Node.js Streams 与 Web Streams 管道、字节上限、串行重试、`AbortSignal` 超时取消与并发预算                                               |
+| `nest-boot-maintainer`          | `nest-boot/nest-boot` 单仓统一的 `@nest-boot/*` 框架修复、双语文档与 `.agents/skills/*` 维护工作流                                                 |
+
+## 在主仓库中开发与校验 Skills
+
+在 `nest-boot/nest-boot` 中开发时，编码 Agent 会自动加载根目录下的 `.agents/skills/*`。修改任意 Skill、参考文档或 `SKILL.md` frontmatter 后，运行以下命令同步根目录 `README.md` 表格并执行完整性校验：
+
+```bash
+pnpm skills:readme
+pnpm skills:check
+pnpm format:check
+```

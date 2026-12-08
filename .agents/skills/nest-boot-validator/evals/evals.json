@@ -1,0 +1,27 @@
+{
+  "skill_name": "nest-boot-validator",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "帮我在 Nest Boot v8 中写一个 CreateCycleInput 和 UpdateCycleInput（GraphQL InputType）：name 必填去首尾空格（1-100 字符），startsAt 和 endsAt 是 ISO 时间字符串且必须满足 startsAt < endsAt，description 可选可置空；同时要在 Mastra Agent Tool 里直接复用 UpdateCycleInput 的校验 schema。",
+      "expected_output": "Imports ValidatorModule at root, defines CreateCycleInput with @InputType + @Field + @ZodField (.nullish() on description) + @ZodObject({ configure }) for startsAt < endsAt, derives UpdateCycleInput via ZodPartialType(CreateCycleInput, PartialType) with an updated cross-field @ZodObject refinement when both dates are present, and reuses toZodSchema(UpdateCycleInput).strict() in the tool.",
+      "files": [],
+      "expectations": [
+        "Uses @ZodField and @ZodObject({ configure }) from @nest-boot/validator without class-validator or class-transformer",
+        "Uses .nullish() on description so GraphQL callers can either omit it or pass null",
+        "Derives UpdateCycleInput via ZodPartialType(CreateCycleInput, PartialType) and notes that parent @ZodObject({ configure }) refinements are not inherited automatically",
+        "Reuses toZodSchema(UpdateCycleInput) for the Mastra tool input schema"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "A controller method expects `input instanceof CreateWebhookDto` to be true and reads an undecorated helper property `source = 'api'` off the validated body, but after enabling `ValidatorModule` both checks stopped working. Why?",
+      "expected_output": "Explains that ValidatorModule's global ZodValidationPipe runs safeParseAsync and returns a plain validated JavaScript object containing only @ZodField-decorated properties (stripping undecorated keys by default), not a DTO class instance.",
+      "files": [],
+      "expectations": [
+        "Explains that @nest-boot/validator outputs a plain object from Zod safeParseAsync rather than a class instance",
+        "Explains that undecorated properties are excluded from the compiled Zod schema and stripped unless declared with @ZodField"
+      ]
+    }
+  ]
+}

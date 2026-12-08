@@ -1,0 +1,86 @@
+# Entities, Mixins, Search, Vectors & Encryption
+
+## `BaseEntity` & Property Typing Rules
+
+`@nest-boot/eslint` (`database-entity-property-config-from-types`, `database-entity-property-definite-assignment`, `entity-base-class`, `to-one-relation-reference`) derives MikroORM decorator metadata directly from TypeScript property types:
+
+- Non-null uninitialized columns use `!` (`title!: string`); columns with a database/hook default or initializer use `Opt<T>` (`count: Opt<number> = 0`).
+- Nullable columns use `T | null` (never `Opt<T> | null`) and `@Property({ type: t.string, nullable: true })`.
+- Do not spread shared option objects (`...opts`) inside `@Property(...)` decorators.
+
+```ts
+import { Collection, type Opt, type Ref, t } from "@mikro-orm/core";
+import {
+  Check,
+  Entity,
+  Enum,
+  Index,
+  OneToMany,
+  Property,
+  Unique,
+} from "@mikro-orm/decorators/legacy";
+import { WorkspaceManyToOne, mixinWorkspace } from "@nest-boot/auth";
+import {
+  BaseEntity,
+  mixinPosition,
+  onFullTextCreate,
+  onFullTextUpdate,
+  SearchableProperty,
+} from "@nest-boot/database";
+import { Field, Int, ObjectType } from "@nest-boot/graphql";
+
+import { Project } from "@/app/project/entities/project.entity.js";
+
+import { IssuePriority } from "../enums/issue-priority.enum.js";
+
+@ObjectType()
+@Entity()
+@Unique({ properties: ["workspace", "number"] })
+@Check({
+  name: "issue_estimate_range",
+  expression: "estimate is null or (estimate >= 1 and estimate <= 100)",
+})
+export class Issue extends mixinPosition(mixinWorkspace(BaseEntity)) {
+  @Field(() => Int)
+  @Property({ type: t.integer })
+  number!: number;
+
+  @Field(() => String)
+  @Property({ type: t.string })
+  title!: string;
+
+  @Field(() => String, { nullable: true })
+  @Property({ type: t.text, nullable: true })
+  description: string | null = null;
+
+  @Field(() => IssuePriority)
+  @Enum(() => IssuePriority)
+  priority: Opt<IssuePriority> = IssuePriority.NO_PRIORITY;
+
+  @Field(() => Int, { nullable: true })
+  @Property({ type: t.integer, nullable: true })
+  estimate: number | null = null;
+
+  @WorkspaceManyToOne(() => Project, { nullable: true, deleteRule: "set null" })
+  project: Ref<Project> | null = null;
+
+  @Index({ type: "fulltext" })
+  @SearchableProperty({ properties: ["title", "description"], nullable: true })
+  searchableText: string | null = null;
+}
+```
+
+## Built-In Entity Mixins & Helpers
+
+- **Fractional ordering (`mixinPosition` & `generatePositions`)**:
+  `mixinPosition(BaseEntity)` adds `position: string` (`TEXT COLLATE "C"` with ASCII Base-94 check constraint). Allocate keys between neighbors with `const [pos] = generatePositions(prevPos, nextPos)` (or `generatePositions(prev, next, count)` for bulk inserts). Custom secondary sort columns (such as `subIssuePosition`) should also specify `columnType: 'text collate "C"'`.
+- **Soft delete (`mixinSoftDelete`)**:
+  `mixinSoftDelete(BaseEntity)` adds indexed `deletedAt: Date | null` and attaches restrictive RLS policies hiding soft-deleted rows and blocking physical `DELETE`. Pass `{ policies: false }` if regular authenticated users need recycle-bin access to query and restore deleted rows.
+- **Multi-tenant scoping (`mixinTenant` & `@TenantManyToOne`)**:
+  For custom tenant models outside `@nest-boot/auth`, `mixinTenant(BaseEntity, { property: { entity: () => Tenant, name: "tenant" } })` adds the tenant `Ref`, composite `UNIQUE (tenant_id, id)`, `BEFORE INSERT` default from `app.tenant.id`, and RLS policy. Pair with `@TenantManyToOne(() => Target)` to enforce same-tenant composite foreign keys `(target_id, tenant_id) -> (id, tenant_id)`. (When using `@nest-boot/auth`, prefer `mixinWorkspace` / `mixinUser` / `mixinWorkspaceMember` and `@WorkspaceManyToOne` / `@UserManyToOne`; see `nest-boot-row-level-security`.)
+- **Full-text search (`@SearchableProperty`)**:
+  Maintains a pre-tokenized `tsvector` column from the listed source properties (`tokenizer`, `onFullTextCreate`, `onFullTextUpdate`). Pair with `@Index({ type: "fulltext" })` and `ConnectionBuilder.addField({ ..., fulltext: "searchableText" })`.
+- **pgvector (`VectorType`)**:
+  Map vector embeddings with `@Property({ type: new VectorType(1536), nullable: true }) embedding: number[] | null = null;`. Enable `CREATE EXTENSION IF NOT EXISTS vector;` in an explicit migration before creating vector tables or HNSW indexes.
+- **At-rest field encryption (`@EncryptedProperty` from `@nest-boot/database-crypt`)**:
+  Encrypts sensitive strings (webhook secrets, OAuth tokens) as Compact JWE in a `TEXT` column using `CryptModule` (`CRYPT_SECRET` or `APP_SECRET` >= 32 chars; optional `{ context: "webhook-secret" }` HKDF domain separation). Encrypted columns cannot be filtered by plaintext value (only `null` / `{ $ne: null }`).

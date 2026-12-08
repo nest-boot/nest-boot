@@ -1,0 +1,28 @@
+{
+  "skill_name": "nest-boot-domain-renaming",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "我们要把 Nest Boot v8 项目里的 Ticket 领域整体重命名为 Issue（数据库生产环境已经有几十万条 ticket、comment.ticket_id 和关联的 FileModule 文件引用，不能丢数据），同时有一个对外公开的旧 REST Webhook header `X-Ticket-Signature` 暂时不能改。请给出完整的重命名步骤和迁移注意事项。",
+      "expected_output": "Separates the internal/GraphQL/DB Ticket -> Issue rename from the protected external X-Ticket-Signature header, renames src/app/ticket -> src/app/issue with git mv and @nest-boot/eslint/app role conventions, rewrites the generated nb database migration to use ALTER TABLE RENAME + polymorphic file_reference owner_type update instead of DROP/CREATE, regenerates schema.gql and client codegen, and verifies with nb database migration check.",
+      "files": [],
+      "expectations": [
+        "Explicitly preserves external X-Ticket-Signature wire contract while renaming internal domain directories, classes, Repository, CASL permissions, and GraphQL types",
+        "Uses git mv across src/app/issue/ role directories and updates constructor DI parameter names",
+        "Warns that MikroORM diff may generate DROP/CREATE and rewrites the new migration to use ALTER TABLE/COLUMN RENAME plus updating polymorphic file_reference owner_type rows without editing old migrations",
+        "Verifies zero schema drift with nb database migration up + nb database migration check on a database containing pre-rename rows, and regenerates schema.gql + client codegen"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "We renamed `IssueRelationType.RELATES_TO` and `DUPLICATE_OF` to `RELATED` and `DUPLICATE` across our Nest Boot v8 server and React client. What exact database constraints, migrations, GraphQL artifacts, and client files need to be updated and checked?",
+      "expected_output": "Lists enum definition + registerEnumType, @Check / partial @Unique index expressions on IssueRelation entity, data backfill + constraint update in a new nb database migration, nb database migration check, schema.gql, client GraphQL codegen, i18n locale keys, and unit/E2E tests.",
+      "files": [],
+      "expectations": [
+        "Updates enums/issue-relation-type.enum.ts, entity @Check and partial @Unique where expressions, and backfills existing stored enum values in the migration",
+        "Regenerates schema.gql and client GraphQL codegen rather than hand-editing generated client files",
+        "Audits stale enum strings across i18n locale JSON files, agent tool schemas, and unit/E2E tests"
+      ]
+    }
+  ]
+}

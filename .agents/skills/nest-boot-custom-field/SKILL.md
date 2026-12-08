@@ -1,0 +1,41 @@
+---
+name: nest-boot-custom-field
+description: Add workspace-scoped dynamic custom fields, role-restricted field definitions, and transactional JSONB value validation to domain entities with @nest-boot/custom-field in Nest Boot v8. Use when registering CustomFieldModule and CustomFieldModule.forFeature([Owner]), composing mixinCustomFields / HasCustomFields and mixinCustomFieldsInput, enforcing readRoles/writeRoles subset and required-field rules, calling CustomFieldService.applyValueChanges inside transactions, or querying customField / customFields jsonValue in GraphQL.
+---
+
+# Nest Boot v8 Dynamic Custom Fields (`@nest-boot/custom-field`)
+
+`@nest-boot/custom-field` (`^8.1.0`) provides workspace- and `ownerType`-scoped custom field definitions (`CustomFieldDefinition`), RE2-safe and Shopify-bounded value validation across 16 scalar/list types, role-based field visibility/mutability, GraphQL field resolvers, and background value cleanup.
+
+## Core Principles
+
+1. **Register `CustomFieldModule` at root and `CustomFieldModule.forFeature([Owner])` per domain.**
+   - Import `CustomFieldModule` in `AppModule` (auto-registers `CustomFieldDefinition`, root GraphQL definition queries/mutations, `CustomFieldOwnerType` enum derived from registered owner class names such as `ISSUE` / `PROJECT`, and `CustomFieldRetentionScheduler`).
+   - In each domain module whose entity supports custom fields, import `CustomFieldModule` and `CustomFieldModule.forFeature([Issue])`.
+
+2. **Compose `mixinCustomFields` (`HasCustomFields`) on the entity and `mixinCustomFieldsInput` on DTOs.**
+   - Entity: `@ObjectType({ implements: () => [HasCustomFields] }) @Entity() export class Issue extends mixinCustomFields(mixinWorkspace(BaseEntity))` — adds a `GIN`-indexed `customFields` JSONB column (`defaultRaw: "'{}'::jsonb"`) keyed internally by `CustomFieldDefinition.id`.
+   - Input DTOs: `export class CreateIssueInput extends mixinCustomFieldsInput()` (adds `customFields?: CustomFieldValueInput[] | null` validated by `changesSchema.nullish()`), and `UpdateIssueInput extends ZodPartialType(CreateIssueInput, PartialType)`.
+
+3. **Grant unconditional `manage` ability for definition writes and respect `readRoles` / `writeRoles` invariants.**
+   - Reading definitions (`customFieldDefinitions(ownerType: ISSUE, first: 50)`) requires `read` on the owner entity class.
+   - Creating, updating, or deleting a `CustomFieldDefinition` requires **`getAuthAbility().authorizeUnrestricted("manage", OwnerClass)`**—a field- or condition-restricted grant is rejected.
+   - `readRoles` and `writeRoles` (`WorkspaceRole[] | null`):
+     - `null` grants access to all workspace roles with read/write ability on the owner instance; `[]` grants **no** roles (and removing the last active role from config fails closed to `[]`, never escalating to `null`).
+     - **Subset invariant**: When both are set, `writeRoles` must be a subset of `readRoles` (`BadRequestException` otherwise).
+     - **Required-field invariant**: Definitions with `validations.required: true` **must** keep `readRoles: null` and `writeRoles: null` so service accounts and all writers can initialize required fields on creation.
+     - **`options` vs `regex` mutual exclusivity**: On `TEXT` / `TEXT_LIST` / `TEXTAREA`, `validations.options` (dropdown choices, `TEXT` / `TEXT_LIST` only) and `validations.regex` (`TEXT` / `TEXTAREA` only, evaluated with linear-time `re2js`) cannot both be set.
+
+4. **Always call `customFieldService.applyValueChanges` inside `em.transactional(...)`.**
+   - `applyValueChanges(em, owner, "create" | "update", customFields ?? [])` **throws** if called outside an active transaction.
+   - On `"create"`, always invoke `applyValueChanges` even when `input.customFields` is omitted or empty so `validations.required` definitions are enforced!
+   - On `"update"`, pass `customFields` when supplied (`value: null` clears an optional field; omitting keys preserves existing values; all required definitions on the owner remain enforced).
+
+5. **Write values as GraphQL `String`, read typed values via `jsonValue`, and run `schedule` workers.**
+   - Inputs pass `CustomFieldValueInput` (`{ key, value }` or `{ definitionId, value }`, strictly `key` XOR `definitionId`) with `value` encoded as a GraphQL `String` (plain strings for text/textarea/date/datetime/url, `"0"`/`"false"` for numbers/booleans, JSON strings for `*_LIST`, `MONEY`, and `JSON`).
+   - GraphQL reads expose `customField(key: "...") { jsonValue }` and `customFields(keys: [...]) { key type jsonValue }` (max 128 keys; charges `max(1, keys.length * (1 + childComplexity))` complexity points; unreadable fields resolve to `null`).
+   - Deleting a definition sets `deletedAt` (immediately hiding values and freeing `key` for reuse), while `CustomFieldRetentionScheduler` (`nb queue start --queue schedule`) strips deleted definition IDs from owner JSONB rows in bounded batches of 100 before hard-deleting the definition.
+
+## References
+
+- [Entity/DTO Wiring, 16 Field Types, Limits & Transaction Flow](references/definitions-values-and-limits.md) — Complete `Issue` + `IssueService` wiring, all 16 `CustomFieldType` formats and Shopify limits, and cleanup mechanics.

@@ -1,0 +1,28 @@
+{
+  "skill_name": "nest-boot-maintainer",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "我们在业务项目里发现 @nest-boot/graphql-connection 的某个边界条件有问题，同时发现 .agents/skills/nest-boot-graphql 里的示例漏写了一个注意事项，还想顺便更新官方文档。现在 nest-boot/skills 已经废弃合入主仓了，我应该怎么路由、修改和本地验证后提 PR？",
+      "expected_output": "Routes all three changes (packages/graphql-connection fix + test + changeset, apps/docs bilingual update, and .agents/skills/nest-boot-graphql update) into one coordinated branch/PR on nest-boot/nest-boot, runs package build/typecheck/lint/test, docs typecheck/lint/build, and pnpm skills:readme + pnpm skills:check, and waits for explicit user confirmation if authorization was not yet given.",
+      "files": [],
+      "expectations": [
+        "Targets nest-boot/nest-boot as the single upstream repository for packages/*, apps/docs/*, and .agents/skills/* (noting nest-boot/skills is deprecated)",
+        "Includes a failing-then-passing regression test in packages/graphql-connection plus a Changeset for the publishable package fix",
+        "Updates bilingual docs (apps/docs/*.mdx and *.zh-Hans.mdx) and runs pnpm --filter @nest-boot/docs typecheck, lint, and pnpm build:docs",
+        "Updates .agents/skills/nest-boot-graphql and runs pnpm skills:readme, pnpm skills:check, and pnpm format:check"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "We customized `.agents/skills/nest-boot-database` locally in our company SaaS repo while upgrading to v8: two changes fix general `@Repository(Entity)` guidance, and one change hardcodes our internal ` acme_tenant_id ` column convention. How should we upstream this?",
+      "expected_output": "Separates generalizable @Repository(Entity) improvements from company-private acme_tenant_id rules (keeping private conventions local), strips all company identifiers/URLs, ports the general improvements to .agents/skills/nest-boot-database in nest-boot/nest-boot with updated evals, runs pnpm skills:readme and pnpm skills:check, and re-syncs the consumer repo from nest-boot/nest-boot after merge.",
+      "files": [],
+      "expectations": [
+        "Keeps company-specific acme_tenant_id conventions local and only upstreams sanitized, general @nest-boot/database guidance",
+        "Ports changes into .agents/skills/nest-boot-database/ inside nest-boot/nest-boot and validates with pnpm skills:readme and pnpm skills:check",
+        "Instructs syncing the consumer repo after merge via npx skills add https://github.com/nest-boot/nest-boot"
+      ]
+    }
+  ]
+}

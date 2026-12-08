@@ -1,0 +1,100 @@
+# v8 Runtime, Config, CLI & Infrastructure Modules
+
+## ESM, TypeScript 6 & ESLint v9 Setup
+
+`package.json` must declare `"type": "module"` and Node.js `>=24.21.0`. Install compiler and test type peers alongside `@nest-boot/tsconfig`: `typescript@^6`, `@types/node@^24`, and `vitest@^5.1.1`.
+
+`tsconfig.json` (application):
+
+```json
+{
+  "extends": "@nest-boot/tsconfig/app.json"
+}
+```
+
+`tsconfig.build.json` (application):
+
+```json
+{
+  "extends": "@nest-boot/tsconfig/app.build.json"
+}
+```
+
+`eslint.config.mjs` (application):
+
+```js
+import app from "@nest-boot/eslint/app";
+
+export default [...app];
+```
+
+## Environment Configuration (`@nest-boot/config`)
+
+`ConfigModule` loads `.testing.env` when `NODE_ENV === "testing"` and `.env` otherwise, with `expandVariables: true` and `cache: true`.
+
+- Import `ConfigModule` directly in any feature module that injects `ConfigService`.
+- Use `ConfigModule.forRoot({ validationSchema })` in `AppModule` when validating startup variables with Zod, or `ConfigModule.forFeature(registerAs("billing", () => ({ ... })))` for typed namespaced slices.
+- Conditional module registration uses `ConditionalModule.registerWhen` from `@nest-boot/common`:
+
+```ts
+import { ConditionalModule } from "@nest-boot/common";
+import { ConfigModule, ConfigService } from "@nest-boot/config";
+
+ConditionalModule.registerWhen(() => MetricsModule, {
+  imports: [ConfigModule],
+  inject: [ConfigService],
+  useFactory: (config: ConfigService) =>
+    config.get("METRICS_ENABLED") === "true",
+});
+```
+
+## CLI Commands (`@nest-boot/command`)
+
+Create `src/cli.ts` sharing `AppModule` with `src/main.ts`:
+
+```ts
+import { CommandFactory } from "@nest-boot/command";
+
+import { AppModule } from "./app/app.module.js";
+
+await CommandFactory.run(AppModule);
+```
+
+Custom commands extend `BaseCommand`, live in `src/app/<domain>/commands/<stem>.command.ts`, and run inside an automatic `RequestContext` (`type: "command"`):
+
+```ts
+import { BaseCommand, Command, Option } from "@nest-boot/command";
+
+import { SyncService } from "../services/sync.service.js";
+
+@Command({
+  paths: [["sync", "run"]],
+  usage: { description: "Synchronize external catalog entries" },
+})
+export class SyncRunCommand extends BaseCommand {
+  dryRun = Option.Boolean("--dry-run", false);
+
+  constructor(private readonly syncService: SyncService) {
+    super();
+  }
+
+  async execute(): Promise<void> {
+    await this.syncService.run({ dryRun: this.dryRun });
+  }
+}
+```
+
+Invoke commands with space-separated subcommands via the `nb` binary:
+
+```bash
+pnpm exec nb --help
+pnpm exec nb database migration up
+pnpm exec nb database migration check
+pnpm exec nb queue start --queue file --queue schedule
+```
+
+For compiled production deployments (`NODE_ENV=production`), `nb` (or `node dist/cli.js`) executes `dist/cli.js`.
+
+## Automatic Health Checks (`@nest-boot/health-check`)
+
+`DatabaseModule` and `QueueModule` (including `ScheduleModule`) automatically mount `HealthCheckModule` and register `"database"` and `"queue.<name>"` health indicators at `GET /health` (or `GET /api/health` when a global prefix `api` is configured, marked `@Public()`). Pass `healthCheck: false` in `forRoot` options only when disabling built-in probes intentionally.

@@ -1,0 +1,27 @@
+{
+  "skill_name": "nest-boot-mastra",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "我们要在 Nest Boot v8 应用里接入 @nest-boot/mastra 做一个工作区 AI 助手：只读权限的 API Key（只有 project-management:read）对话时不能看到或调用创建/删除 Issue 的工具，有写权限的成员才能调用，并且支持通过 POST /api/agent/chat 流式返回 AI SDK v7 消息。请给出目录结构、Tool、Agent 和 Controller 的关键实现。",
+      "expected_output": "Places files under agents/, tools/, and controllers/ per @nest-boot/eslint/app, decorates write tools with @MastraAuthorize('create', Issue) and reuses toZodSchema(CreateIssueInput).strict() delegating to IssueService, extends BaseAgent, and streams handleChatStream (version: 'v7') via pipeUIMessageStreamToResponse with disconnect + timeout AbortSignal.",
+      "files": [],
+      "expectations": [
+        "Places Agent in agents/*.agent.ts, Tools in tools/*.tool.ts, and Controller in controllers/*.controller.ts",
+        "Uses BaseTool({ ... }) factory + @MastraAuthorize('create', Issue) so BaseAgent automatically hides write tools from read-only callers",
+        "Reuses toZodSchema(...) from @nest-boot/validator and delegates persistence/RLS/CASL checks to IssueService rather than querying repositories directly in the tool",
+        "Streams via handleChatStream (version: 'v7') and pipeUIMessageStreamToResponse with client-disconnect + timeout AbortSignal"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Why did NestJS startup hang or treat our `BaseWorkflow` provider strangely when we forgot `.commit()` at the end of `this.then(stepA).then(stepB)`, and should we configure `server: { port: 4111, cors: true }` on `MastraModule.forRoot`?",
+      "expected_output": "Explains that Mastra workflows define a `.then(...)` builder method which NestJS's async DI container mistakes for a Promise Thenable until `this.commit()` replaces `.then` with a non-callable sentinel, and explains that standalone Hono server options like port/cors are forbidden because NestJS owns HTTP/auth (use headless default or Nest-mounted server: true / { prefix }).",
+      "files": [],
+      "expectations": [
+        "Explains that BaseWorkflow.commit() finalizes the workflow graph and neutralizes .then so Nest DI does not treat the workflow instance as a Promise Thenable",
+        "Explains that standalone Hono server options (port, host, cors, auth) are rejected in @nest-boot/mastra because NestJS owns HTTP routing and GuardAuthorize security"
+      ]
+    }
+  ]
+}

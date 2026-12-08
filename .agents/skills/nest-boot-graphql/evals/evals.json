@@ -1,0 +1,38 @@
+{
+  "skill_name": "nest-boot-graphql",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "帮我给 Article 实体加一个支持游标分页、按 author_id / published_at 筛选、按标题全文搜索和排序的 GraphQL Connection 查询，并且前端还需要展示匹配文章总数。请按 Nest Boot v8 最新规范写出 connection-definition、DTO、Service 和 Resolver。",
+      "expected_output": "Uses ConnectionBuilder with lowercase snake_case field keys, ConnectionManager.find (requiring first or last, without totalCount or info), and a standalone articlesCount query returning Count via ConnectionManager.count.",
+      "files": [],
+      "expectations": [
+        "Imports all GraphQL decorators from @nest-boot/graphql rather than @nestjs/graphql",
+        "Uses lowercase snake_case field names (author_id, published_at, title) in ConnectionBuilder.addField",
+        "Exposes counts via a standalone @Query(() => Count) backed by cm.count(ArticleConnection, args, ...) instead of totalCount or { info } on Connection",
+        "Places ConnectionManager calls inside ArticleService rather than injecting ConnectionManager directly in ArticleResolver"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Our workspace issue list page query `issues(first: 30)` started failing with HTTP 429 `TOO_MANY_REQUESTS: Query is too complex: 1412. Maximum allowed complexity: 1000` right after we added `children(first: 20) { edges { node { id title state { id name } } } }` inside the list item fragment. Also, on the issue detail page we wrote `relations(first: 1, query: \"type:DUPLICATE\")`. How should both queries be designed in Nest Boot v8?",
+      "expected_output": "Explains @nest-boot/graphql-rate-limit's static reservation formula (multiplying child connection cost across 30 parent items), removes nested 1:N children from the list query in favor of fetching children on the detail page, and switches programmatic type filtering from query to structured filter.",
+      "files": [],
+      "expectations": [
+        "Explains how @nest-boot/graphql-rate-limit reserves baseCost + limit * (1 + childComplexity) recursively up to maxComplexity: 1000",
+        "Removes nested 1:N connection children(...) from the 30-item list query and loads children on the issue detail view instead",
+        "Replaces programmatic query: \"type:DUPLICATE\" with typed filter: { type: \"DUPLICATE\" } (or $eq), reserving query for user search inputs"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Write CreateProjectInput and UpdateProjectInput for @nest-boot/graphql in v8 where name is required (1-120 chars), targetDate is optional/nullable, and UpdateProjectInput makes all fields optional while keeping runtime validation.",
+      "expected_output": "Uses @InputType and @Field(() => ...) from @nest-boot/graphql paired with @ZodField and ZodPartialType(CreateProjectInput, PartialType) from @nest-boot/validator.",
+      "files": [],
+      "expectations": [
+        "Uses @ZodField and ZodPartialType(CreateProjectInput, PartialType) from @nest-boot/validator instead of class-validator",
+        "Uses explicit @Field(() => String) type arrow functions and .nullish() for nullable optional fields"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "skill_name": "nest-boot-queue",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "帮我在 Nest Boot v8 里创建一个 WebhookDeliveryQueue 和对应的 Processor，支持 deliver-event（带返回值 statusCode）和 cleanup-logs（无返回值）两个任务，还要加一个每小时触发的 WebhookCleanupScheduler。请写出完整代码、Module 注册以及启动 Worker 的 CLI 命令。",
+      "expected_output": "Defines @Queue() WebhookDeliveryQueue with un-widened Zod jobSchemas, @Processor(WebhookDeliveryQueue) WebhookDeliveryProcessor with processDeliverEvent and processCleanupLogs delegating to a Service, @Cron('0 * * * *') WebhookCleanupScheduler, imports QueueModule in the feature module and ScheduleModule in AppModule, and starts workers via nb queue start.",
+      "files": [],
+      "expectations": [
+        "Imports QueueModule in the feature module declaring WebhookDeliveryQueue and registers both Queue and Processor in providers",
+        "Names the processor WebhookDeliveryProcessor (matching nest-boot/queue-processor-name) with processDeliverEvent and processCleanupLogs methods",
+        "Keeps jobSchemas un-widened without relying on Zod transform/default payload mutation",
+        "Uses space-separated CLI command nb queue start --queue webhook-delivery --queue schedule (not queue:start)"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "We want to add @nest-boot/queue-api so workspace members can query the progress of their workspace export jobs in GraphQL. Do we need to register JobEntity in mikro-orm.config.ts or write an RLS policy on the job table?",
+      "expected_output": "Explains that QueueApiModule auto-registers JobEntity via DatabaseModule.forFeature (no mikro-orm.config.ts), requires @QueueVisible() + workspaceId in job.data + running the job queue worker, and enforces ownership in JobService without PostgreSQL RLS.",
+      "files": [],
+      "expectations": [
+        "Explains that QueueApiModule auto-registers JobEntity via DatabaseModule.forFeature and no mikro-orm.config.ts is needed",
+        "Decorates the target queue with @QueueVisible() and includes workspaceId in job.data for workspace-scoped visibility",
+        "Notes that the job queue worker must run (nb queue start / --queue job) and that JobService enforces user/workspace/system authorization without RLS on the job table"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,106 @@
+# Module Configuration, Roles, Permissions & CASL `buildAbility`
+
+## 1. Configuring `AuthModule` (`src/app/modules/auth.module.ts`)
+
+Permission identifiers must match `/^[a-z][a-z0-9-]*:[a-z][a-z0-9-]*$/` (exposed in GraphQL enums as `RESOURCE_NAME__ACTION_NAME`, e.g. `issue:manage` -> `ISSUE__MANAGE`).
+
+```ts
+import { AuthModule } from "@nest-boot/auth";
+import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { MailerModule, MailerService } from "@nest-boot/mailer";
+
+import { Issue } from "@/app/issue/entities/issue.entity.js";
+import { Project } from "@/app/project/entities/project.entity.js";
+
+export const AuthDynamicModule = AuthModule.forRootAsync({
+  imports: [ConfigModule, MailerModule],
+  inject: [ConfigService, MailerService],
+  useFactory: (config: ConfigService, mailer: MailerService) => ({
+    baseURL: config.getOrThrow<string>("APP_URL"),
+    admin: { enabled: true },
+    workspace: {
+      enabled: true,
+      roles: {
+        owner: {
+          permissions: [
+            "workspace:read",
+            "workspace:update",
+            "workspace:delete",
+            "workspace-member:read",
+            "workspace-member:write",
+            "workspace-member:set-roles",
+            "workspace-member:set-permissions",
+            "workspace-member:invite",
+            "workspace-service-account:read",
+            "workspace-service-account:write",
+            "workspace-api-key:read",
+            "workspace-api-key:write",
+            "project-management:read",
+            "project-management:write",
+            "issue:manage",
+            "project:manage",
+          ],
+        },
+        member: {
+          permissions: [
+            "workspace:read",
+            "workspace-member:read",
+            "project-management:read",
+            "project-management:write",
+          ],
+        },
+      },
+      sendWorkspaceInvitationEmail: async ({ email, url, workspace }) => {
+        await mailer.sendMail({
+          to: email,
+          subject: `Join ${workspace.name}`,
+          text: `Accept your invitation: ${url}`,
+        });
+      },
+    },
+    apiKey: {
+      enabled: true,
+      user: { enabled: true },
+      workspace: { enabled: true },
+      system: { enabled: true },
+    },
+    buildAbility: ({ builder, permissions, workspace, member }) => {
+      if (!workspace) {
+        return;
+      }
+      if (permissions.includes("project-management:read")) {
+        builder.can("read", [Issue, Project]);
+      }
+      if (permissions.includes("project-management:write")) {
+        builder.can(["create", "update", "delete"], [Issue, Project]);
+      }
+      if (permissions.includes("issue:manage") && member) {
+        builder.can("manage", Issue);
+      }
+      if (permissions.includes("project:manage") && member) {
+        builder.can("manage", Project);
+      }
+    },
+  }),
+});
+```
+
+## 2. Authorization Decorators & Imperative Checks
+
+| API                                                            | Stage & When to Use                                                                                                                                       |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@Public()`                                                    | Marks a Controller route or GraphQL `@Query`/`@Mutation` accessible without a 401 session/API key (`AuthAbility` still builds anonymous rules).           |
+| `@GuardAuthorize(action, Subject)`                             | NestJS `CanActivate` guard stage (runs before pipes/interceptors; stackable with top-down `AND` semantics).                                               |
+| `@PreAuthorize(action, Subject \| predicate)`                  | Synchronous fast-path wrapper on Service, Resolver (`@Query`, `@Mutation`, `@ResolveField`), or Controller methods; preserves DataLoader batching.        |
+| `authorize(action, entityInstance, field?)`                    | Imperative check inside a Service after loading an entity row; throws `ForbiddenException` when conditional CASL rules reject the instance.               |
+| `can(action, subject, field?)`                                 | Boolean check without throwing (for example, conditionally signing private Markdown file links).                                                          |
+| `getAuthAbility().authorizeUnrestricted(action, SubjectClass)` | Requires an unconditional, non-field-restricted grant on the entire resource type (used for schema-level actions like managing `CustomFieldDefinition`s). |
+| `@PostAuthorize(action \| predicate)`                          | Read-only post-return check (`null`/`undefined` passes through; **never** use on write mutations).                                                        |
+
+## 3. Parameter Decorators & RLS Mixins
+
+- **Transport parameter decorators**: `@AuthUser()`, `@AuthSession()`, `@AuthApiKey()`, `@AuthWorkspace()`, `@AuthWorkspaceMember()`, `@SelectedWorkspace()`.
+- **Domain entity RLS mixins**:
+  - `mixinWorkspace(BaseEntity)` + `@WorkspaceManyToOne(() => Target, { nullable?, deleteRule? })` (`app.auth.workspace.id`)
+  - `mixinUser(BaseEntity)` + `@UserManyToOne(() => Target, ...)` (`app.auth.user.id`)
+  - `mixinWorkspaceMember(BaseEntity)` + `@WorkspaceMemberManyToOne(() => Target, ...)` (`app.auth.workspace_member.id`)

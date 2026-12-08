@@ -1,11 +1,11 @@
 name: API or framework improvement
-description: Propose a broadly useful capability or design improvement for @nest-boot packages.
+description: Propose a broadly useful capability, design improvement, or official AI agent skill enhancement for @nest-boot.
 title: "[Proposal]: "
 body:
   - type: input
     id: packages
     attributes:
-      label: Affected packages
+      label: Affected packages or skills
       placeholder: "@nest-boot/middleware"
     validations:
       required: true

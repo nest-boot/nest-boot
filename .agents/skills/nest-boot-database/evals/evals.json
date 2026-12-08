@@ -1,0 +1,40 @@
+{
+  "skill_name": "nest-boot-database",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "帮我在 Nest Boot v8 项目里新建一个 Comment 实体和数据访问层：属于某个 Issue 和 Workspace，带软删除或回收站时间戳、正文全文检索，还要在 CommentService 里支持按游标批量扫描清理过期评论。请给出 Entity、Repository、Module 注册和迁移命令。",
+      "expected_output": "Defines Comment extending BaseEntity (with workspace/issue Ref<T> associations and @SearchableProperty), CommentRepository decorated with @Repository(Comment) extending EntityRepository<Comment>, DatabaseModule.forFeature({ repositories: [CommentRepository] }), chunkById batch iteration, and nb database migration create/up/check commands.",
+      "files": [],
+      "expectations": [
+        "Extends BaseEntity (UUIDv7 id) and types to-one relations as Ref<T> with ref: true (or @WorkspaceManyToOne)",
+        "Declares @Repository(Comment) class CommentRepository extends EntityRepository<Comment> without @Injectable() and without EntityService",
+        "Registers CommentRepository via DatabaseModule.forFeature({ repositories: [CommentRepository] }) and does not export CommentRepository",
+        "Uses commentRepository.chunkById(...) for keyset-paginated batch cleanup and nb database migration create / up / check instead of mikro-orm CLI"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "We are migrating an older service that extends EntityService<Project>, uses @InjectRepository(Project) in another service, and has a mikro-orm.config.ts calling getDatabaseConfig() and withAuthDatabaseConfig(). How should this be rewritten for Nest Boot v8?",
+      "expected_output": "Removes EntityService, @InjectRepository, and mikro-orm.config.ts, replacing them with @Repository(Project) extending EntityRepository<Project>, DatabaseModule.forFeature({ repositories: [ProjectRepository] }), plain @Injectable() ProjectService, and src/cli.ts with nb database commands.",
+      "files": [],
+      "expectations": [
+        "States explicitly that EntityService, @InjectRepository, getRepositoryToken, getDatabaseConfig, withAuthDatabaseConfig, and mikro-orm.config.ts are removed in v8",
+        "Replaces data access with @Repository(Project) ProjectRepository extends EntityRepository<Project> injected directly by class token",
+        "Calls query/mutation helpers on ProjectRepository while keeping persist/remove/flush/transactional on EntityManager",
+        "Replaces @mikro-orm/cli commands with nb database migration ... powered by CommandFactory.run(AppModule)"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "How do I store encrypted webhook signing secrets and support drag-and-drop fractional ordering on a WebhookEndpoint entity in @nest-boot/database?",
+      "expected_output": "Composes mixinPosition(BaseEntity) with generatePositions() for fractional ordering and uses @EncryptedProperty() from @nest-boot/database-crypt backed by CryptModule for the signing secret.",
+      "files": [],
+      "expectations": [
+        "Uses mixinPosition(BaseEntity) and generatePositions(previous, next) from @nest-boot/database for C-collation Base-94 sort keys",
+        "Uses @EncryptedProperty({ context: ... }) from @nest-boot/database-crypt with CryptModule configured",
+        "Notes that encrypted columns cannot be queried by plaintext equality"
+      ]
+    }
+  ]
+}
