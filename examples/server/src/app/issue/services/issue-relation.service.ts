@@ -1,6 +1,5 @@
 import { EntityManager, LockMode } from '@mikro-orm/core';
 import { authorize, PreAuthorize, type Workspace } from '@nest-boot/auth';
-import { GraphQLBadUserInputError } from '@nest-boot/graphql';
 import {
   ConnectionManager,
   OrderDirection,
@@ -12,7 +11,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
-import { extractQueryFieldValues } from '@/app/common/utils/extract-query-field-values.util.js';
 import { getAuditActor } from '@/app/common/utils/get-audit-actor.util.js';
 import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
 import { retryOnDeadlock } from '@/app/common/utils/retry-on-deadlock.util.js';
@@ -31,11 +29,7 @@ import { IssueRelationRepository } from '../repositories/issue-relation.reposito
 import { IssueSequenceRepository } from '../repositories/issue-sequence.repository.js';
 import { assertValidIssueRelationFilter } from '../utils/assert-valid-issue-relation-filter.util.js';
 import { canonicalizeIssueRelation } from '../utils/canonicalize-issue-relation.util.js';
-import { hasIssueRelationPath } from '../utils/has-issue-relation-path.util.js';
 import { resolveIssueLifecycleTimestamps } from '../utils/resolve-issue-lifecycle-timestamps.util.js';
-
-const ISSUE_RELATION_TYPES = new Set<string>(Object.values(IssueRelationType));
-const RELATION_QUERY_FIELDS = new Set<string>(['type']);
 
 @Injectable()
 export class IssueRelationService {
@@ -56,19 +50,7 @@ export class IssueRelationService {
     args: IssueRelationConnectionArgs,
   ) {
     const { id: workspaceId } = requireWorkspace(workspace);
-    assertValidIssueRelationFilter(args.filter);
-    if (args.query) {
-      for (const { value, quoted } of extractQueryFieldValues(
-        args.query,
-        RELATION_QUERY_FIELDS,
-      )) {
-        if ((quoted || value !== 'null') && !ISSUE_RELATION_TYPES.has(value)) {
-          throw new GraphQLBadUserInputError(
-            'Invalid issue relation type filter',
-          );
-        }
-      }
-    }
+    assertValidIssueRelationFilter(args.filter, args.query);
     return await this.cm.find(
       IssueRelationConnection,
       {
@@ -108,7 +90,7 @@ export class IssueRelationService {
     return await retryOnDeadlock(() =>
       this.em.transactional(
         async (em) => {
-          await this.lockWorkspaceIssueGraph(current.id);
+          await this.requireLockedWorkspace(current.id);
           const { subjectIssue, otherIssue } = await this.loadRelationEndpoints(
             current.id,
             input.issueId,
@@ -118,7 +100,6 @@ export class IssueRelationService {
             canonicalizeIssueRelation(subjectIssue, otherIssue, input.type);
 
           await this.validateAndApplyRelationEffects(
-            em,
             current.id,
             sourceIssue,
             targetIssue,
@@ -126,11 +107,10 @@ export class IssueRelationService {
           );
 
           const actor = getAuditActor();
-          const now = new Date();
           const relation = this.issueRelationRepository.create({
             workspace: current.id,
             createdBy: actor,
-            lastModifiedAt: now,
+            lastModifiedAt: new Date(),
             lastModifiedBy: actor,
             type: canonicalType,
             issue: sourceIssue,
@@ -153,8 +133,8 @@ export class IssueRelationService {
     const current = requireWorkspace(workspace);
     return await retryOnDeadlock(() =>
       this.em.transactional(
-        async (em) => {
-          await this.lockWorkspaceIssueGraph(current.id);
+        async () => {
+          await this.requireLockedWorkspace(current.id);
           const relation = await this.issueRelationRepository.findOne(
             { id, workspace: current.id },
             {
@@ -194,7 +174,6 @@ export class IssueRelationService {
           }
 
           await this.validateAndApplyRelationEffects(
-            em,
             current.id,
             sourceIssue,
             targetIssue,
@@ -202,12 +181,11 @@ export class IssueRelationService {
             relation.id,
           );
 
-          const now = new Date();
           this.issueRelationRepository.assign(relation, {
             type: canonicalType,
             issue: sourceIssue,
             relatedIssue: targetIssue,
-            lastModifiedAt: now,
+            lastModifiedAt: new Date(),
             lastModifiedBy: getAuditActor(),
           });
           return relation;
@@ -244,12 +222,8 @@ export class IssueRelationService {
     });
   }
 
-  private async lockWorkspaceIssueGraph(workspaceId: string): Promise<void> {
-    const sequence = await this.issueSequenceRepository.findOne(
-      { workspace: workspaceId },
-      { lockMode: LockMode.PESSIMISTIC_WRITE },
-    );
-    if (!sequence) {
+  private async requireLockedWorkspace(workspaceId: string): Promise<void> {
+    if (!(await this.issueSequenceRepository.lockWorkspace(workspaceId))) {
       throw new NotFoundException('Issue not found');
     }
   }
@@ -289,7 +263,6 @@ export class IssueRelationService {
   }
 
   private async validateAndApplyRelationEffects(
-    em: EntityManager,
     workspaceId: string,
     sourceIssue: Issue,
     targetIssue: Issue,
@@ -309,14 +282,13 @@ export class IssueRelationService {
 
     if (canonicalType === IssueRelationType.BLOCKS) {
       if (
-        await hasIssueRelationPath(
-          em,
+        await this.issueRelationRepository.hasDirectedPath({
           workspaceId,
-          IssueRelationType.BLOCKS,
-          targetIssue.id,
-          sourceIssue.id,
+          type: IssueRelationType.BLOCKS,
+          startIssueId: targetIssue.id,
+          targetIssueId: sourceIssue.id,
           excludeRelationId,
-        )
+        })
       ) {
         throw new BadRequestException(
           'Blocking issue relations cannot contain cycles',
@@ -338,14 +310,13 @@ export class IssueRelationService {
         );
       }
       if (
-        await hasIssueRelationPath(
-          em,
+        await this.issueRelationRepository.hasDirectedPath({
           workspaceId,
-          IssueRelationType.DUPLICATE,
-          targetIssue.id,
-          sourceIssue.id,
+          type: IssueRelationType.DUPLICATE,
+          startIssueId: targetIssue.id,
+          targetIssueId: sourceIssue.id,
           excludeRelationId,
-        )
+        })
       ) {
         throw new BadRequestException(
           'Duplicate issue relations cannot contain cycles',

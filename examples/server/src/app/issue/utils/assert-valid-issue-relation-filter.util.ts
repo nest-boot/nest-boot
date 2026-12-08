@@ -1,8 +1,11 @@
 import { GraphQLBadUserInputError } from '@nest-boot/graphql';
 
+import { extractQueryFieldValues } from '@/app/common/utils/extract-query-field-values.util.js';
+
 import { IssueRelationType } from '../enums/issue-relation-type.enum.js';
 
 const ISSUE_RELATION_TYPES = new Set<string>(Object.values(IssueRelationType));
+const RELATION_QUERY_FIELDS = new Set<string>(['type']);
 
 /**
  * Validates scalar or operator-wrapped filter leaf operands.
@@ -34,10 +37,10 @@ function assertOperands(
 }
 
 /**
- * Recursively validates `type` enum operands on an `IssueRelationFilter` object.
- * @param filter - Parsed connection filter object.
+ * Recursively validates `type` enum operands on an `IssueRelationFilter` node.
+ * @param filter - Parsed connection filter branch or leaf object.
  */
-export function assertValidIssueRelationFilter(filter: unknown): void {
+function visitRelationFilter(filter: unknown): void {
   if (!filter || typeof filter !== 'object' || Array.isArray(filter)) {
     return;
   }
@@ -55,9 +58,33 @@ export function assertValidIssueRelationFilter(filter: unknown): void {
     const branches = record[branchKey];
     if (Array.isArray(branches)) {
       for (const branch of branches) {
-        assertValidIssueRelationFilter(branch);
+        visitRelationFilter(branch);
       }
     }
   }
-  assertValidIssueRelationFilter(record.$not);
+  visitRelationFilter(record.$not);
+}
+
+/**
+ * Validates `type` enum values across both `IssueRelationFilter` and `query` syntax.
+ * @param filter - Parsed connection filter object.
+ * @param query - Optional structured search query string.
+ */
+export function assertValidIssueRelationFilter(
+  filter: unknown,
+  query?: string | null,
+): void {
+  visitRelationFilter(filter);
+  if (query) {
+    for (const { value, quoted } of extractQueryFieldValues(
+      query,
+      RELATION_QUERY_FIELDS,
+    )) {
+      if ((quoted || value !== 'null') && !ISSUE_RELATION_TYPES.has(value)) {
+        throw new GraphQLBadUserInputError(
+          'Invalid issue relation type filter',
+        );
+      }
+    }
+  }
 }

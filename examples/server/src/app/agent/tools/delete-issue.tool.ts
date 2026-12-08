@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 import { Issue } from '@/app/issue/entities/issue.entity.js';
-import { IssueService } from '@/app/issue/services/issue.service.js';
+import { IssueLifecycleService } from '@/app/issue/services/issue-lifecycle.service.js';
 
 import { getAgentWorkspace } from '../utils/get-agent-workspace.util.js';
 
@@ -17,12 +17,12 @@ export class DeleteIssueTool extends BaseTool({
   inputSchema,
   outputSchema: z.object({ id: uuidIdSchema }),
 }) {
-  constructor(private readonly issueService: IssueService) {
+  constructor(private readonly issueLifecycleService: IssueLifecycleService) {
     super();
   }
 
   async execute(input: z.output<typeof inputSchema>) {
-    const id = await this.issueService.deleteIssue(
+    const id = await this.issueLifecycleService.deleteIssue(
       getAgentWorkspace(),
       input.id,
       false,

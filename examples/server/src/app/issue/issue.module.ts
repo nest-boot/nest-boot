@@ -20,6 +20,8 @@ import { ProjectIssuesResolver } from './resolvers/project-issues.resolver.js';
 import { WorkflowStateIssuesResolver } from './resolvers/workflow-state-issues.resolver.js';
 import { IssueRetentionScheduler } from './schedulers/issue-retention.scheduler.js';
 import { IssueService } from './services/issue.service.js';
+import { IssueLifecycleService } from './services/issue-lifecycle.service.js';
+import { IssueOrderService } from './services/issue-order.service.js';
 import { IssueRelationService } from './services/issue-relation.service.js';
 
 @Module({
@@ -43,6 +45,8 @@ import { IssueRelationService } from './services/issue-relation.service.js';
   ],
   providers: [
     IssueService,
+    IssueLifecycleService,
+    IssueOrderService,
     IssueRelationService,
     IssueResolver,
     IssueRelationResolver,
@@ -50,6 +54,11 @@ import { IssueRelationService } from './services/issue-relation.service.js';
     WorkflowStateIssuesResolver,
     IssueRetentionScheduler,
   ],
-  exports: [IssueService, IssueRelationService],
+  exports: [
+    IssueService,
+    IssueLifecycleService,
+    IssueOrderService,
+    IssueRelationService,
+  ],
 })
 export class IssueModule {}

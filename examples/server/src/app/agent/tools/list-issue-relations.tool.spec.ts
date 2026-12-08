@@ -18,17 +18,53 @@ const emptyConnection = {
   pageInfo: { hasNextPage: false, endCursor: null },
 };
 
+/**
+ * Executes `ListIssueRelationsTool` inside a workspace-scoped `RequestContext` with mocked services.
+ * @param listIssueRelations - Mock implementation for `IssueRelationService.listIssueRelations`.
+ * @param input - Tool execution input payload.
+ * @returns Tool execution output along with the mock workspace and target issue.
+ */
+async function runWithMockServices(
+  listIssueRelations: ReturnType<typeof vi.fn>,
+  input: Parameters<ListIssueRelationsTool['execute']>[0],
+) {
+  const workspace = Object.assign(new Workspace(), { id: workspaceId });
+  const issue = { id: issueId };
+  const moduleRef = await Test.createTestingModule({
+    providers: [
+      ListIssueRelationsTool,
+      {
+        provide: IssueService,
+        useValue: { getIssue: vi.fn().mockResolvedValue(issue) },
+      },
+      {
+        provide: IssueRelationService,
+        useValue: { listIssueRelations },
+      },
+    ],
+  }).compile();
+
+  try {
+    const context = new RequestContext({ type: 'http' });
+    context.set(Workspace, workspace);
+    const result = await RequestContext.run(
+      () => moduleRef.get(ListIssueRelationsTool).execute(input),
+      context,
+    );
+    return { result, workspace, issue };
+  } finally {
+    await moduleRef.close();
+  }
+}
+
 describe('ListIssueRelationsTool', () => {
   it('routes after to outgoing relations and inverseAfter to incoming relations independently', async () => {
-    const workspace = Object.assign(new Workspace(), { id: workspaceId });
-    const issue = { id: issueId };
     const outgoingRelation = {
       id: relationId,
       type: IssueRelationType.BLOCKS,
       issue: { id: issueId },
       relatedIssue: { id: relatedIssueId },
     };
-
     const listIssueRelations = vi
       .fn()
       .mockResolvedValueOnce({
@@ -37,116 +73,66 @@ describe('ListIssueRelationsTool', () => {
       })
       .mockResolvedValueOnce(emptyConnection);
 
-    const moduleRef = await Test.createTestingModule({
-      providers: [
-        ListIssueRelationsTool,
+    const { result, workspace, issue } = await runWithMockServices(
+      listIssueRelations,
+      {
+        issueId,
+        first: 5,
+        after: 'cursor-out-1',
+        inverseAfter: 'cursor-in-1',
+      },
+    );
+
+    expect(listIssueRelations).toHaveBeenNthCalledWith(
+      1,
+      workspace,
+      issue,
+      'outgoing',
+      { first: 5, after: 'cursor-out-1', filter: undefined },
+    );
+    expect(listIssueRelations).toHaveBeenNthCalledWith(
+      2,
+      workspace,
+      issue,
+      'incoming',
+      { first: 5, after: 'cursor-in-1', filter: undefined },
+    );
+    expect(result).toEqual({
+      relations: [
         {
-          provide: IssueService,
-          useValue: { getIssue: vi.fn().mockResolvedValue(issue) },
-        },
-        {
-          provide: IssueRelationService,
-          useValue: { listIssueRelations },
+          id: relationId,
+          type: IssueRelationType.BLOCKS,
+          issueId,
+          relatedIssueId,
         },
       ],
-    }).compile();
-
-    try {
-      const context = new RequestContext({ type: 'http' });
-      context.set(Workspace, workspace);
-
-      const result = await RequestContext.run(
-        () =>
-          moduleRef.get(ListIssueRelationsTool).execute({
-            issueId,
-            first: 5,
-            after: 'cursor-out-1',
-            inverseAfter: 'cursor-in-1',
-          }),
-        context,
-      );
-
-      expect(listIssueRelations).toHaveBeenNthCalledWith(
-        1,
-        workspace,
-        issue,
-        'outgoing',
-        { first: 5, after: 'cursor-out-1', filter: undefined },
-      );
-      expect(listIssueRelations).toHaveBeenNthCalledWith(
-        2,
-        workspace,
-        issue,
-        'incoming',
-        { first: 5, after: 'cursor-in-1', filter: undefined },
-      );
-      expect(result).toEqual({
-        relations: [
-          {
-            id: relationId,
-            type: IssueRelationType.BLOCKS,
-            issueId,
-            relatedIssueId,
-          },
-        ],
-        nextCursor: 'cursor-out-2',
-        inverseRelations: [],
-        inverseNextCursor: null,
-      });
-    } finally {
-      await moduleRef.close();
-    }
+      nextCursor: 'cursor-out-2',
+      inverseRelations: [],
+      inverseNextCursor: null,
+    });
   });
 
-  it('does not forward an outgoing after cursor to incoming relations when direction is omitted', async () => {
-    const workspace = Object.assign(new Workspace(), { id: workspaceId });
-    const issue = { id: issueId };
+  it('skips the unselected direction and parses type filters when direction and type are provided', async () => {
     const listIssueRelations = vi.fn().mockResolvedValue(emptyConnection);
 
-    const moduleRef = await Test.createTestingModule({
-      providers: [
-        ListIssueRelationsTool,
-        {
-          provide: IssueService,
-          useValue: { getIssue: vi.fn().mockResolvedValue(issue) },
-        },
-        {
-          provide: IssueRelationService,
-          useValue: { listIssueRelations },
-        },
-      ],
-    }).compile();
+    const { workspace, issue } = await runWithMockServices(listIssueRelations, {
+      issueId,
+      direction: 'INCOMING',
+      type: IssueRelationType.DUPLICATE,
+      first: 10,
+      after: 'ignored-outgoing-cursor',
+      inverseAfter: 'cursor-in-only',
+    });
 
-    try {
-      const context = new RequestContext({ type: 'http' });
-      context.set(Workspace, workspace);
-
-      await RequestContext.run(
-        () =>
-          moduleRef.get(ListIssueRelationsTool).execute({
-            issueId,
-            first: 10,
-            after: 'cursor-out-only',
-          }),
-        context,
-      );
-
-      expect(listIssueRelations).toHaveBeenNthCalledWith(
-        1,
-        workspace,
-        issue,
-        'outgoing',
-        { first: 10, after: 'cursor-out-only', filter: undefined },
-      );
-      expect(listIssueRelations).toHaveBeenNthCalledWith(
-        2,
-        workspace,
-        issue,
-        'incoming',
-        { first: 10, after: undefined, filter: undefined },
-      );
-    } finally {
-      await moduleRef.close();
-    }
+    expect(listIssueRelations).toHaveBeenCalledExactlyOnceWith(
+      workspace,
+      issue,
+      'incoming',
+      {
+        first: 10,
+        after: 'cursor-in-only',
+        filter: { type: { $eq: IssueRelationType.DUPLICATE } },
+      },
+    );
   });
 });

@@ -30,6 +30,7 @@ import {
 import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context";
 import { IssueAssigneeSelect } from "./components/issue-assignee-select";
 import { IssueListFilters } from "./components/issue-list-filters";
+import { IssueParentSelect } from "./components/issue-parent-select";
 import { useIssueStateName } from "./components/use-issue-state-name";
 import type { IssueFilterState } from "./components/issue-list-filters";
 import type { MoveIssueInput, WorkspaceIssueListQuery } from "@/gql/graphql";
@@ -174,23 +175,6 @@ const projectChoicesQuery = graphql(`
         node {
           id
           name
-        }
-      }
-      pageInfo {
-        hasNextPage
-        endCursor
-      }
-    }
-  }
-`);
-const parentChoicesQuery = graphql(`
-  query IssueParentChoices($after: String) {
-    issues(first: 30, after: $after) {
-      edges {
-        node {
-          id
-          number
-          title
         }
       }
       pageInfo {
@@ -785,16 +769,9 @@ function IssueEditor({
   const [update] = useMutation(updateIssueMutation, { context: request });
   const [projectId, setProjectId] = useState(issue?.project?.id ?? "");
   const [parentId, setParentId] = useState<string | null>();
-  const selectedParentId =
-    parentId === undefined ? (issue?.parent?.id ?? "") : (parentId ?? "");
   const [assigneeId, setAssigneeId] = useState<string | null>();
   const [projectLoadFailed, setProjectLoadFailed] = useState(false);
-  const [parentLoadFailed, setParentLoadFailed] = useState(false);
   const projects = useQuery(projectChoicesQuery, {
-    context: request,
-    fetchPolicy: "no-cache",
-  });
-  const parents = useQuery(parentChoicesQuery, {
     context: request,
     fetchPolicy: "no-cache",
   });
@@ -811,42 +788,6 @@ function IssueEditor({
     !projectOptions.some(({ value }) => value === issue.project?.id)
   ) {
     projectOptions.push({ value: issue.project.id, label: issue.project.name });
-  }
-  const parentPage = parents.data?.issues;
-  const parentOptions = [
-    { value: "none", label: t("no_parent") },
-    ...(parentPage?.edges
-      .filter(({ node }) => node.id !== issue?.id)
-      .map(({ node }) => ({
-        value: node.id,
-        label: `#${node.number} · ${node.title}`,
-      })) ?? []),
-  ];
-  if (
-    issue?.parent &&
-    !parentOptions.some(({ value }) => value === issue.parent?.id)
-  ) {
-    parentOptions.push({
-      value: issue.parent.id,
-      label: `#${issue.parent.number} · ${issue.parent.title}`,
-    });
-  }
-
-  async function loadMoreParents(after: string) {
-    setParentLoadFailed(false);
-    try {
-      await parents.fetchMore({
-        variables: { after },
-        updateQuery: (previous, { fetchMoreResult }) => ({
-          issues: {
-            ...fetchMoreResult.issues,
-            edges: [...previous.issues.edges, ...fetchMoreResult.issues.edges],
-          },
-        }),
-      });
-    } catch {
-      setParentLoadFailed(true);
-    }
   }
 
   async function loadMoreProjects(after: string) {
@@ -1031,32 +972,12 @@ function IssueEditor({
               )}
           </FormLayoutItem>
           <FormLayoutItem>
-            <Select<string>
-              label={t("parent_issue")}
-              value={selectedParentId || "none"}
-              onValueChange={(value) =>
-                setParentId(value === "none" ? null : value || null)
-              }
-              disabled={pending || parents.loading}
-              items={parentOptions}
+            <IssueParentSelect
+              currentIssueId={issue?.id}
+              parent={issue?.parent}
+              disabled={pending}
+              onChange={setParentId}
             />
-            {(parents.error || parentLoadFailed) && (
-              <p role="alert">{t("load_failed")}</p>
-            )}
-            {parentPage?.pageInfo.hasNextPage &&
-              parentPage.pageInfo.endCursor && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={pending || parents.loading}
-                  onClick={() => {
-                    const after = parentPage.pageInfo.endCursor;
-                    if (after) void loadMoreParents(after);
-                  }}
-                >
-                  {t("load_more_issues")}
-                </Button>
-              )}
           </FormLayoutItem>
           {!issue && <CustomFieldInputs fields={fields} />}
           <FormLayoutItem>

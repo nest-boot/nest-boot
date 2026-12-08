@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 import { Issue } from '@/app/issue/entities/issue.entity.js';
-import { IssueService } from '@/app/issue/services/issue.service.js';
+import { IssueLifecycleService } from '@/app/issue/services/issue-lifecycle.service.js';
 
 import { getAgentWorkspace } from '../utils/get-agent-workspace.util.js';
 import {
@@ -20,12 +20,12 @@ export class ArchiveIssueTool extends BaseTool({
   inputSchema,
   outputSchema: issueToolResultSchema,
 }) {
-  constructor(private readonly issueService: IssueService) {
+  constructor(private readonly issueLifecycleService: IssueLifecycleService) {
     super();
   }
 
   async execute(input: z.output<typeof inputSchema>) {
-    const issue = await this.issueService.archiveIssue(
+    const issue = await this.issueLifecycleService.archiveIssue(
       getAgentWorkspace(),
       input.id,
     );

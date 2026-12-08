@@ -81,21 +81,22 @@ type Documents = {
   "\n  query AssignedIssueLabels($issueId: ID!) {\n    issue(id: $issueId) {\n      id\n      labels(first: 100) {\n        edges {\n          node {\n            id\n            name\n            color\n          }\n        }\n      }\n    }\n  }\n": typeof types.AssignedIssueLabelsDocument;
   "\n  query IssueLabelChoices($after: String) {\n    labels(first: 20, after: $after) {\n      edges {\n        node {\n          id\n          name\n          color\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": typeof types.IssueLabelChoicesDocument;
   "\n  mutation AssignIssueLabels($input: SetIssueLabelsInput!) {\n    setIssueLabels(input: $input) {\n      id\n      name\n      color\n    }\n  }\n": typeof types.AssignIssueLabelsDocument;
-  "\n  query IssueRelations($issueId: ID!, $after: String, $inverseAfter: String) {\n    issue(id: $issueId) {\n      id\n      relations(first: 20, after: $after) {\n        edges {\n          node {\n            id\n            type\n            relatedIssue {\n              id\n              number\n              title\n              state {\n                id\n                name\n                type\n              }\n            }\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n      inverseRelations(first: 20, after: $inverseAfter) {\n        edges {\n          node {\n            id\n            type\n            issue {\n              id\n              number\n              title\n              state {\n                id\n                name\n                type\n              }\n            }\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n": typeof types.IssueRelationsDocument;
   "\n  query IssueRelationTargetChoices($after: String, $query: String) {\n    issues(first: 20, after: $after, query: $query) {\n      edges {\n        node {\n          id\n          number\n          title\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": typeof types.IssueRelationTargetChoicesDocument;
   "\n  mutation CreateIssueRelation($input: CreateIssueRelationInput!) {\n    createIssueRelation(input: $input) {\n      id\n    }\n  }\n": typeof types.CreateIssueRelationDocument;
   "\n  mutation UpdateIssueRelation($id: ID!, $input: UpdateIssueRelationInput!) {\n    updateIssueRelation(id: $id, input: $input) {\n      id\n    }\n  }\n": typeof types.UpdateIssueRelationDocument;
+  "\n  query IssueRelations($issueId: ID!, $after: String, $inverseAfter: String) {\n    issue(id: $issueId) {\n      id\n      relations(first: 20, after: $after) {\n        edges {\n          node {\n            id\n            type\n            relatedIssue {\n              id\n              number\n              title\n              state {\n                id\n                name\n                type\n              }\n            }\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n      inverseRelations(first: 20, after: $inverseAfter) {\n        edges {\n          node {\n            id\n            type\n            issue {\n              id\n              number\n              title\n              state {\n                id\n                name\n                type\n              }\n            }\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n": typeof types.IssueRelationsDocument;
   "\n  mutation DeleteIssueRelation($id: ID!) {\n    deleteIssueRelation(id: $id)\n  }\n": typeof types.DeleteIssueRelationDocument;
   "\n  query IssueSubIssues($issueId: ID!, $after: String) {\n    issue(id: $issueId) {\n      id\n      summaryChildren: children(first: 100) {\n        edges {\n          node {\n            id\n            state {\n              type\n            }\n          }\n        }\n      }\n      children(first: 20, after: $after) {\n        edges {\n          node {\n            id\n            number\n            title\n            state {\n              id\n              name\n              type\n            }\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n": typeof types.IssueSubIssuesDocument;
-  "\n  query SubIssueWorkspaceStates {\n    selectedWorkspace {\n      id\n      states(first: 100) {\n        edges {\n          node {\n            id\n            type\n            name\n          }\n        }\n      }\n    }\n  }\n": typeof types.SubIssueWorkspaceStatesDocument;
-  "\n  mutation CreateSubIssue($input: CreateIssueInput!) {\n    createIssue(input: $input) {\n      id\n    }\n  }\n": typeof types.CreateSubIssueDocument;
   "\n  mutation UnlinkSubIssue($id: ID!, $input: UpdateIssueInput!) {\n    updateIssue(id: $id, input: $input) {\n      id\n    }\n  }\n": typeof types.UnlinkSubIssueDocument;
   "\n  mutation MoveSubIssue($id: ID!, $input: MoveIssueInput!) {\n    moveSubIssue(id: $id, input: $input) {\n      id\n    }\n  }\n": typeof types.MoveSubIssueDocument;
+  "\n  query SubIssueWorkspaceStates {\n    selectedWorkspace {\n      id\n      states(first: 100) {\n        edges {\n          node {\n            id\n            type\n            name\n          }\n        }\n      }\n    }\n  }\n": typeof types.SubIssueWorkspaceStatesDocument;
+  "\n  mutation CreateSubIssue($input: CreateIssueInput!) {\n    createIssue(input: $input) {\n      id\n    }\n  }\n": typeof types.CreateSubIssueDocument;
   "\n  query IssueDetails($id: ID!, $duplicateFilter: IssueRelationFilter) {\n    issue(id: $id) {\n      id\n      title\n      number\n      description\n      archivedAt\n      trashedAt\n      dueAt\n      estimate\n      startedAt\n      completedAt\n      canceledAt\n      parent {\n        id\n        number\n        title\n      }\n      duplicateRelations: relations(first: 1, filter: $duplicateFilter) {\n        edges {\n          node {\n            id\n            relatedIssue {\n              id\n              number\n              title\n            }\n          }\n        }\n      }\n      assignee {\n        id\n        name\n      }\n      state {\n        id\n        name\n        type\n      }\n    }\n  }\n": typeof types.IssueDetailsDocument;
   "\n  query IssueAssigneeChoices($after: String, $filter: WorkspaceMemberFilter) {\n    selectedWorkspace {\n      id\n      members(first: 30, after: $after, filter: $filter) {\n        edges {\n          node {\n            id\n            name\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n": typeof types.IssueAssigneeChoicesDocument;
   "\n  query IssueFilterMembers($after: String, $filter: WorkspaceMemberFilter) {\n    selectedWorkspace {\n      id\n      members(first: 30, after: $after, filter: $filter) {\n        edges {\n          node {\n            id\n            name\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n": typeof types.IssueFilterMembersDocument;
   "\n  query IssueFilterProjects($after: String) {\n    projects(first: 30, after: $after) {\n      edges {\n        node {\n          id\n          name\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": typeof types.IssueFilterProjectsDocument;
   "\n  query IssueFilterLabels($after: String) {\n    labels(first: 30, after: $after) {\n      edges {\n        node {\n          id\n          name\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": typeof types.IssueFilterLabelsDocument;
+  "\n  query IssueParentChoices($after: String) {\n    issues(first: 30, after: $after) {\n      edges {\n        node {\n          id\n          number\n          title\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": typeof types.IssueParentChoicesDocument;
   "\n  query IssueWorkspaceStates {\n    selectedWorkspace {\n      id\n      states(first: 100) {\n        edges {\n          node {\n            id\n            type\n            name\n          }\n        }\n      }\n    }\n  }\n": typeof types.IssueWorkspaceStatesDocument;
   "\n  query WorkspaceIssueList(\n    $after: String\n    $orderBy: IssueOrder!\n    $includeArchived: Boolean!\n    $includeTrashed: Boolean!\n    $filter: IssueFilter\n    $query: String\n  ) {\n    issues(\n      includeArchived: $includeArchived\n      includeTrashed: $includeTrashed\n      filter: $filter\n      query: $query\n      first: 30\n      after: $after\n      orderBy: $orderBy\n    ) {\n      edges {\n        node {\n          id\n          number\n          title\n          description\n          dueAt\n          estimate\n          startedAt\n          completedAt\n          canceledAt\n          assignee {\n            id\n            name\n          }\n          state {\n            id\n            type\n            name\n          }\n          priority\n          parent {\n            id\n            number\n            title\n          }\n          project {\n            id\n            name\n          }\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": typeof types.WorkspaceIssueListDocument;
   "\n  query WorkspaceIssueCount(\n    $includeArchived: Boolean!\n    $includeTrashed: Boolean!\n    $filter: IssueFilter\n    $query: String\n  ) {\n    issuesCount(\n      includeArchived: $includeArchived\n      includeTrashed: $includeTrashed\n      filter: $filter\n      query: $query\n    ) {\n      count\n      precision\n    }\n  }\n": typeof types.WorkspaceIssueCountDocument;
@@ -106,7 +107,6 @@ type Documents = {
   "\n  mutation UnarchiveIssue($id: ID!) {\n    unarchiveIssue(id: $id) {\n      id\n    }\n  }\n": typeof types.UnarchiveIssueDocument;
   "\n  mutation DeleteIssue($id: ID!) {\n    deleteIssue(id: $id)\n  }\n": typeof types.DeleteIssueDocument;
   "\n  query IssueProjectChoices($after: String) {\n    projects(first: 30, after: $after) {\n      edges {\n        node {\n          id\n          name\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": typeof types.IssueProjectChoicesDocument;
-  "\n  query IssueParentChoices($after: String) {\n    issues(first: 30, after: $after) {\n      edges {\n        node {\n          id\n          number\n          title\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": typeof types.IssueParentChoicesDocument;
   "\n  query WorkspaceLabels($after: String) {\n    labels(first: 20, after: $after) {\n      edges {\n        node {\n          id\n          name\n          color\n          description\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": typeof types.WorkspaceLabelsDocument;
   "\n  mutation CreateWorkspaceLabel($input: CreateLabelInput!) {\n    createLabel(input: $input) {\n      id\n    }\n  }\n": typeof types.CreateWorkspaceLabelDocument;
   "\n  mutation UpdateWorkspaceLabel($id: ID!, $input: UpdateLabelInput!) {\n    updateLabel(id: $id, input: $input) {\n      id\n    }\n  }\n": typeof types.UpdateWorkspaceLabelDocument;
@@ -305,26 +305,26 @@ const documents: Documents = {
     types.IssueLabelChoicesDocument,
   "\n  mutation AssignIssueLabels($input: SetIssueLabelsInput!) {\n    setIssueLabels(input: $input) {\n      id\n      name\n      color\n    }\n  }\n":
     types.AssignIssueLabelsDocument,
-  "\n  query IssueRelations($issueId: ID!, $after: String, $inverseAfter: String) {\n    issue(id: $issueId) {\n      id\n      relations(first: 20, after: $after) {\n        edges {\n          node {\n            id\n            type\n            relatedIssue {\n              id\n              number\n              title\n              state {\n                id\n                name\n                type\n              }\n            }\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n      inverseRelations(first: 20, after: $inverseAfter) {\n        edges {\n          node {\n            id\n            type\n            issue {\n              id\n              number\n              title\n              state {\n                id\n                name\n                type\n              }\n            }\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n":
-    types.IssueRelationsDocument,
   "\n  query IssueRelationTargetChoices($after: String, $query: String) {\n    issues(first: 20, after: $after, query: $query) {\n      edges {\n        node {\n          id\n          number\n          title\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n":
     types.IssueRelationTargetChoicesDocument,
   "\n  mutation CreateIssueRelation($input: CreateIssueRelationInput!) {\n    createIssueRelation(input: $input) {\n      id\n    }\n  }\n":
     types.CreateIssueRelationDocument,
   "\n  mutation UpdateIssueRelation($id: ID!, $input: UpdateIssueRelationInput!) {\n    updateIssueRelation(id: $id, input: $input) {\n      id\n    }\n  }\n":
     types.UpdateIssueRelationDocument,
+  "\n  query IssueRelations($issueId: ID!, $after: String, $inverseAfter: String) {\n    issue(id: $issueId) {\n      id\n      relations(first: 20, after: $after) {\n        edges {\n          node {\n            id\n            type\n            relatedIssue {\n              id\n              number\n              title\n              state {\n                id\n                name\n                type\n              }\n            }\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n      inverseRelations(first: 20, after: $inverseAfter) {\n        edges {\n          node {\n            id\n            type\n            issue {\n              id\n              number\n              title\n              state {\n                id\n                name\n                type\n              }\n            }\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n":
+    types.IssueRelationsDocument,
   "\n  mutation DeleteIssueRelation($id: ID!) {\n    deleteIssueRelation(id: $id)\n  }\n":
     types.DeleteIssueRelationDocument,
   "\n  query IssueSubIssues($issueId: ID!, $after: String) {\n    issue(id: $issueId) {\n      id\n      summaryChildren: children(first: 100) {\n        edges {\n          node {\n            id\n            state {\n              type\n            }\n          }\n        }\n      }\n      children(first: 20, after: $after) {\n        edges {\n          node {\n            id\n            number\n            title\n            state {\n              id\n              name\n              type\n            }\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n":
     types.IssueSubIssuesDocument,
-  "\n  query SubIssueWorkspaceStates {\n    selectedWorkspace {\n      id\n      states(first: 100) {\n        edges {\n          node {\n            id\n            type\n            name\n          }\n        }\n      }\n    }\n  }\n":
-    types.SubIssueWorkspaceStatesDocument,
-  "\n  mutation CreateSubIssue($input: CreateIssueInput!) {\n    createIssue(input: $input) {\n      id\n    }\n  }\n":
-    types.CreateSubIssueDocument,
   "\n  mutation UnlinkSubIssue($id: ID!, $input: UpdateIssueInput!) {\n    updateIssue(id: $id, input: $input) {\n      id\n    }\n  }\n":
     types.UnlinkSubIssueDocument,
   "\n  mutation MoveSubIssue($id: ID!, $input: MoveIssueInput!) {\n    moveSubIssue(id: $id, input: $input) {\n      id\n    }\n  }\n":
     types.MoveSubIssueDocument,
+  "\n  query SubIssueWorkspaceStates {\n    selectedWorkspace {\n      id\n      states(first: 100) {\n        edges {\n          node {\n            id\n            type\n            name\n          }\n        }\n      }\n    }\n  }\n":
+    types.SubIssueWorkspaceStatesDocument,
+  "\n  mutation CreateSubIssue($input: CreateIssueInput!) {\n    createIssue(input: $input) {\n      id\n    }\n  }\n":
+    types.CreateSubIssueDocument,
   "\n  query IssueDetails($id: ID!, $duplicateFilter: IssueRelationFilter) {\n    issue(id: $id) {\n      id\n      title\n      number\n      description\n      archivedAt\n      trashedAt\n      dueAt\n      estimate\n      startedAt\n      completedAt\n      canceledAt\n      parent {\n        id\n        number\n        title\n      }\n      duplicateRelations: relations(first: 1, filter: $duplicateFilter) {\n        edges {\n          node {\n            id\n            relatedIssue {\n              id\n              number\n              title\n            }\n          }\n        }\n      }\n      assignee {\n        id\n        name\n      }\n      state {\n        id\n        name\n        type\n      }\n    }\n  }\n":
     types.IssueDetailsDocument,
   "\n  query IssueAssigneeChoices($after: String, $filter: WorkspaceMemberFilter) {\n    selectedWorkspace {\n      id\n      members(first: 30, after: $after, filter: $filter) {\n        edges {\n          node {\n            id\n            name\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n":
@@ -335,6 +335,8 @@ const documents: Documents = {
     types.IssueFilterProjectsDocument,
   "\n  query IssueFilterLabels($after: String) {\n    labels(first: 30, after: $after) {\n      edges {\n        node {\n          id\n          name\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n":
     types.IssueFilterLabelsDocument,
+  "\n  query IssueParentChoices($after: String) {\n    issues(first: 30, after: $after) {\n      edges {\n        node {\n          id\n          number\n          title\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n":
+    types.IssueParentChoicesDocument,
   "\n  query IssueWorkspaceStates {\n    selectedWorkspace {\n      id\n      states(first: 100) {\n        edges {\n          node {\n            id\n            type\n            name\n          }\n        }\n      }\n    }\n  }\n":
     types.IssueWorkspaceStatesDocument,
   "\n  query WorkspaceIssueList(\n    $after: String\n    $orderBy: IssueOrder!\n    $includeArchived: Boolean!\n    $includeTrashed: Boolean!\n    $filter: IssueFilter\n    $query: String\n  ) {\n    issues(\n      includeArchived: $includeArchived\n      includeTrashed: $includeTrashed\n      filter: $filter\n      query: $query\n      first: 30\n      after: $after\n      orderBy: $orderBy\n    ) {\n      edges {\n        node {\n          id\n          number\n          title\n          description\n          dueAt\n          estimate\n          startedAt\n          completedAt\n          canceledAt\n          assignee {\n            id\n            name\n          }\n          state {\n            id\n            type\n            name\n          }\n          priority\n          parent {\n            id\n            number\n            title\n          }\n          project {\n            id\n            name\n          }\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n":
@@ -355,8 +357,6 @@ const documents: Documents = {
     types.DeleteIssueDocument,
   "\n  query IssueProjectChoices($after: String) {\n    projects(first: 30, after: $after) {\n      edges {\n        node {\n          id\n          name\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n":
     types.IssueProjectChoicesDocument,
-  "\n  query IssueParentChoices($after: String) {\n    issues(first: 30, after: $after) {\n      edges {\n        node {\n          id\n          number\n          title\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n":
-    types.IssueParentChoicesDocument,
   "\n  query WorkspaceLabels($after: String) {\n    labels(first: 20, after: $after) {\n      edges {\n        node {\n          id\n          name\n          color\n          description\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n":
     types.WorkspaceLabelsDocument,
   "\n  mutation CreateWorkspaceLabel($input: CreateLabelInput!) {\n    createLabel(input: $input) {\n      id\n    }\n  }\n":
@@ -903,12 +903,6 @@ export function graphql(
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(
-  source: "\n  query IssueRelations($issueId: ID!, $after: String, $inverseAfter: String) {\n    issue(id: $issueId) {\n      id\n      relations(first: 20, after: $after) {\n        edges {\n          node {\n            id\n            type\n            relatedIssue {\n              id\n              number\n              title\n              state {\n                id\n                name\n                type\n              }\n            }\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n      inverseRelations(first: 20, after: $inverseAfter) {\n        edges {\n          node {\n            id\n            type\n            issue {\n              id\n              number\n              title\n              state {\n                id\n                name\n                type\n              }\n            }\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n",
-): (typeof documents)["\n  query IssueRelations($issueId: ID!, $after: String, $inverseAfter: String) {\n    issue(id: $issueId) {\n      id\n      relations(first: 20, after: $after) {\n        edges {\n          node {\n            id\n            type\n            relatedIssue {\n              id\n              number\n              title\n              state {\n                id\n                name\n                type\n              }\n            }\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n      inverseRelations(first: 20, after: $inverseAfter) {\n        edges {\n          node {\n            id\n            type\n            issue {\n              id\n              number\n              title\n              state {\n                id\n                name\n                type\n              }\n            }\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n"];
-/**
- * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
- */
-export function graphql(
   source: "\n  query IssueRelationTargetChoices($after: String, $query: String) {\n    issues(first: 20, after: $after, query: $query) {\n      edges {\n        node {\n          id\n          number\n          title\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n",
 ): (typeof documents)["\n  query IssueRelationTargetChoices($after: String, $query: String) {\n    issues(first: 20, after: $after, query: $query) {\n      edges {\n        node {\n          id\n          number\n          title\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n"];
 /**
@@ -927,6 +921,12 @@ export function graphql(
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(
+  source: "\n  query IssueRelations($issueId: ID!, $after: String, $inverseAfter: String) {\n    issue(id: $issueId) {\n      id\n      relations(first: 20, after: $after) {\n        edges {\n          node {\n            id\n            type\n            relatedIssue {\n              id\n              number\n              title\n              state {\n                id\n                name\n                type\n              }\n            }\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n      inverseRelations(first: 20, after: $inverseAfter) {\n        edges {\n          node {\n            id\n            type\n            issue {\n              id\n              number\n              title\n              state {\n                id\n                name\n                type\n              }\n            }\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n",
+): (typeof documents)["\n  query IssueRelations($issueId: ID!, $after: String, $inverseAfter: String) {\n    issue(id: $issueId) {\n      id\n      relations(first: 20, after: $after) {\n        edges {\n          node {\n            id\n            type\n            relatedIssue {\n              id\n              number\n              title\n              state {\n                id\n                name\n                type\n              }\n            }\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n      inverseRelations(first: 20, after: $inverseAfter) {\n        edges {\n          node {\n            id\n            type\n            issue {\n              id\n              number\n              title\n              state {\n                id\n                name\n                type\n              }\n            }\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
   source: "\n  mutation DeleteIssueRelation($id: ID!) {\n    deleteIssueRelation(id: $id)\n  }\n",
 ): (typeof documents)["\n  mutation DeleteIssueRelation($id: ID!) {\n    deleteIssueRelation(id: $id)\n  }\n"];
 /**
@@ -939,18 +939,6 @@ export function graphql(
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(
-  source: "\n  query SubIssueWorkspaceStates {\n    selectedWorkspace {\n      id\n      states(first: 100) {\n        edges {\n          node {\n            id\n            type\n            name\n          }\n        }\n      }\n    }\n  }\n",
-): (typeof documents)["\n  query SubIssueWorkspaceStates {\n    selectedWorkspace {\n      id\n      states(first: 100) {\n        edges {\n          node {\n            id\n            type\n            name\n          }\n        }\n      }\n    }\n  }\n"];
-/**
- * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
- */
-export function graphql(
-  source: "\n  mutation CreateSubIssue($input: CreateIssueInput!) {\n    createIssue(input: $input) {\n      id\n    }\n  }\n",
-): (typeof documents)["\n  mutation CreateSubIssue($input: CreateIssueInput!) {\n    createIssue(input: $input) {\n      id\n    }\n  }\n"];
-/**
- * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
- */
-export function graphql(
   source: "\n  mutation UnlinkSubIssue($id: ID!, $input: UpdateIssueInput!) {\n    updateIssue(id: $id, input: $input) {\n      id\n    }\n  }\n",
 ): (typeof documents)["\n  mutation UnlinkSubIssue($id: ID!, $input: UpdateIssueInput!) {\n    updateIssue(id: $id, input: $input) {\n      id\n    }\n  }\n"];
 /**
@@ -959,6 +947,18 @@ export function graphql(
 export function graphql(
   source: "\n  mutation MoveSubIssue($id: ID!, $input: MoveIssueInput!) {\n    moveSubIssue(id: $id, input: $input) {\n      id\n    }\n  }\n",
 ): (typeof documents)["\n  mutation MoveSubIssue($id: ID!, $input: MoveIssueInput!) {\n    moveSubIssue(id: $id, input: $input) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  query SubIssueWorkspaceStates {\n    selectedWorkspace {\n      id\n      states(first: 100) {\n        edges {\n          node {\n            id\n            type\n            name\n          }\n        }\n      }\n    }\n  }\n",
+): (typeof documents)["\n  query SubIssueWorkspaceStates {\n    selectedWorkspace {\n      id\n      states(first: 100) {\n        edges {\n          node {\n            id\n            type\n            name\n          }\n        }\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  mutation CreateSubIssue($input: CreateIssueInput!) {\n    createIssue(input: $input) {\n      id\n    }\n  }\n",
+): (typeof documents)["\n  mutation CreateSubIssue($input: CreateIssueInput!) {\n    createIssue(input: $input) {\n      id\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
@@ -989,6 +989,12 @@ export function graphql(
 export function graphql(
   source: "\n  query IssueFilterLabels($after: String) {\n    labels(first: 30, after: $after) {\n      edges {\n        node {\n          id\n          name\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n",
 ): (typeof documents)["\n  query IssueFilterLabels($after: String) {\n    labels(first: 30, after: $after) {\n      edges {\n        node {\n          id\n          name\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  query IssueParentChoices($after: String) {\n    issues(first: 30, after: $after) {\n      edges {\n        node {\n          id\n          number\n          title\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n",
+): (typeof documents)["\n  query IssueParentChoices($after: String) {\n    issues(first: 30, after: $after) {\n      edges {\n        node {\n          id\n          number\n          title\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
@@ -1049,12 +1055,6 @@ export function graphql(
 export function graphql(
   source: "\n  query IssueProjectChoices($after: String) {\n    projects(first: 30, after: $after) {\n      edges {\n        node {\n          id\n          name\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n",
 ): (typeof documents)["\n  query IssueProjectChoices($after: String) {\n    projects(first: 30, after: $after) {\n      edges {\n        node {\n          id\n          name\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n"];
-/**
- * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
- */
-export function graphql(
-  source: "\n  query IssueParentChoices($after: String) {\n    issues(first: 30, after: $after) {\n      edges {\n        node {\n          id\n          number\n          title\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n",
-): (typeof documents)["\n  query IssueParentChoices($after: String) {\n    issues(first: 30, after: $after) {\n      edges {\n        node {\n          id\n          number\n          title\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

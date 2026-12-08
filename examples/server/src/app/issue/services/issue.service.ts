@@ -4,8 +4,14 @@ import {
   LoadStrategy,
   LockMode,
 } from '@mikro-orm/core';
-import type { SqlEntityManager } from '@mikro-orm/sql';
-import { authorize, PreAuthorize, type Workspace } from '@nest-boot/auth';
+import {
+  authorize,
+  PreAuthorize,
+  type Workspace,
+  WorkspaceMember,
+  WorkspaceMemberStatus,
+  WorkspaceMemberType,
+} from '@nest-boot/auth';
 import { CustomFieldService } from '@nest-boot/custom-field';
 import { replaceFileReferences } from '@nest-boot/file';
 import {
@@ -22,33 +28,27 @@ import {
 import { getAuditActor } from '@/app/common/utils/get-audit-actor.util.js';
 import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
 import { retryOnDeadlock } from '@/app/common/utils/retry-on-deadlock.util.js';
-import { trashCutoff } from '@/app/common/utils/trash-cutoff.util.js';
 import { trashVisibility } from '@/app/common/utils/trash-visibility.util.js';
 import { FileMarkdownService } from '@/app/file-markdown/services/file-markdown.service.js';
 import type { Project } from '@/app/project/entities/project.entity.js';
 import { ProjectService } from '@/app/project/services/project.service.js';
 import type { WorkflowState } from '@/app/workflow-state/entities/workflow-state.entity.js';
+import { WorkflowStateType } from '@/app/workflow-state/enums/workflow-state-type.enum.js';
 import { WorkflowStateService } from '@/app/workflow-state/services/workflow-state.service.js';
 
 import type { CreateIssueInput } from '../dtos/create-issue.input.js';
 import { IssueConnection } from '../dtos/issue.connection.js';
 import type { IssueConnectionArgs } from '../dtos/issue-connection.args.js';
 import type { IssueCountArgs } from '../dtos/issue-count.args.js';
-import type { MoveIssueInput } from '../dtos/move-issue.input.js';
 import type { UpdateIssueInput } from '../dtos/update-issue.input.js';
 import { Issue } from '../entities/issue.entity.js';
+import { IssueRelationType } from '../enums/issue-relation-type.enum.js';
 import { IssueRepository } from '../repositories/issue.repository.js';
 import { IssueRelationRepository } from '../repositories/issue-relation.repository.js';
 import { IssueSequenceRepository } from '../repositories/issue-sequence.repository.js';
-import { findIssueAssignee } from '../utils/find-issue-assignee.util.js';
-import { generateInitialIssuePosition } from '../utils/generate-initial-issue-position.util.js';
-import { generateNextSubIssuePosition } from '../utils/generate-next-sub-issue-position.util.js';
-import { moveIssuePosition } from '../utils/move-issue-position.util.js';
-import { moveSubIssuePosition } from '../utils/move-sub-issue-position.util.js';
 import { prepareIssueArgs } from '../utils/prepare-issue-args.util.js';
 import { resolveIssueLifecycleTimestamps } from '../utils/resolve-issue-lifecycle-timestamps.util.js';
-import { resolveParentIssue } from '../utils/resolve-parent-issue.util.js';
-import { updateIssueRecord } from '../utils/update-issue-record.util.js';
+import { IssueOrderService } from './issue-order.service.js';
 
 @Injectable()
 export class IssueService {
@@ -57,6 +57,7 @@ export class IssueService {
     private readonly issueRepository: IssueRepository,
     private readonly issueRelationRepository: IssueRelationRepository,
     private readonly issueSequenceRepository: IssueSequenceRepository,
+    private readonly issueOrderService: IssueOrderService,
     private readonly customFieldService: CustomFieldService,
     private readonly cm: ConnectionManager,
     private readonly fileMarkdownService: FileMarkdownService,
@@ -79,19 +80,6 @@ export class IssueService {
     return await this.cm.count(IssueConnection, prepared, {
       where: this.issuesWhere(workspace, prepared),
     });
-  }
-
-  private issuesWhere(
-    workspace: Workspace | null,
-    args: IssueCountArgs,
-  ): FilterQuery<Issue> {
-    const { id } = requireWorkspace(workspace);
-    return {
-      $and: [
-        { workspace: id },
-        trashVisibility(args.includeTrashed, args.includeArchived),
-      ],
-    };
   }
 
   @PreAuthorize('read', Issue)
@@ -157,16 +145,6 @@ export class IssueService {
     );
   }
 
-  private async findIssuePage(
-    where: FilterQuery<Issue>,
-    args: IssueConnectionArgs,
-  ) {
-    return await this.cm.find(IssueConnection, args, {
-      where,
-      populate: ['state', 'project'],
-    });
-  }
-
   @PreAuthorize('read', Issue)
   async getIssue(workspace: Workspace | null, id: string) {
     const current = requireWorkspace(workspace);
@@ -201,21 +179,12 @@ export class IssueService {
               ? { markdown: description, fileIds: [] }
               : await this.fileMarkdownService.persist(description);
           const number = await this.issueSequenceRepository.nextNumber(id);
-          const parent = await resolveParentIssue(
-            em,
-            this.issueRepository,
-            id,
-            parentId,
-          );
-          const assignee = await findIssueAssignee(em, id, assigneeId);
-          const first = await this.issueRepository.findOne(
-            { workspace: id },
-            { fields: ['position'], orderBy: { position: 'asc' } },
-          );
-          const position = generateInitialIssuePosition(first?.position);
+          const parent = await this.resolveParentIssue(id, parentId);
+          const assignee = await this.findAssignee(em, id, assigneeId);
+          const position =
+            await this.issueOrderService.allocateInitialPosition(id);
           const subIssuePosition = parent
-            ? await generateNextSubIssuePosition(
-                this.issueRepository,
+            ? await this.issueOrderService.allocateNextSubIssuePosition(
                 id,
                 parent.id,
               )
@@ -271,8 +240,11 @@ export class IssueService {
     return await retryOnDeadlock(() =>
       this.em.transactional(
         async (em) => {
-          if (input.parentId !== undefined) {
-            await this.lockWorkspaceIssueGraph(current.id);
+          if (
+            input.parentId !== undefined &&
+            !(await this.issueSequenceRepository.lockWorkspace(current.id))
+          ) {
+            throw new NotFoundException('Issue not found');
           }
           const issue = await this.findIssue(
             current.id,
@@ -280,191 +252,107 @@ export class IssueService {
             LockMode.PESSIMISTIC_WRITE,
           );
           authorize('update', issue);
-          return await updateIssueRecord(
-            {
+          if (issue.archivedAt || issue.trashedAt) {
+            throw new ConflictException('Restore this issue before editing it');
+          }
+
+          const {
+            stateId,
+            projectId,
+            parentId,
+            assigneeId,
+            description,
+            customFields,
+            ...fields
+          } = input;
+          const nextState =
+            stateId === undefined
+              ? issue.state.getEntity()
+              : await this.workflowStateService.requireInWorkspace(
+                  current.id,
+                  stateId,
+                );
+          const project =
+            projectId === undefined || projectId === (issue.project?.id ?? null)
+              ? issue.project
+              : await this.projectService.requireAssignable(
+                  current.id,
+                  projectId,
+                );
+          const parentChanged =
+            parentId !== undefined && parentId !== (issue.parent?.id ?? null);
+          const resolvedParent = parentChanged
+            ? await this.resolveParentIssue(current.id, parentId, issue.id)
+            : undefined;
+          const subIssuePosition = parentChanged
+            ? resolvedParent
+              ? await this.issueOrderService.allocateNextSubIssuePosition(
+                  current.id,
+                  resolvedParent.id,
+                )
+              : null
+            : issue.subIssuePosition;
+          const assignee =
+            assigneeId === undefined ||
+            assigneeId === (issue.assignee?.id ?? null)
+              ? issue.assignee
+              : await this.findAssignee(em, current.id, assigneeId);
+          if (customFields?.length) {
+            await this.customFieldService.applyValueChanges(
               em,
-              issueRepository: this.issueRepository,
-              issueRelationRepository: this.issueRelationRepository,
-              customFieldService: this.customFieldService,
-              fileMarkdownService: this.fileMarkdownService,
-              projectService: this.projectService,
-              workflowStateService: this.workflowStateService,
-            },
-            current.id,
+              issue,
+              'update',
+              customFields,
+            );
+          }
+          const content =
+            description == null
+              ? {
+                  markdown: description,
+                  fileIds: description === null ? [] : undefined,
+                }
+              : await this.fileMarkdownService.persist(description);
+          const now = new Date();
+          const lifecycle = resolveIssueLifecycleTimestamps(
+            nextState.type,
             issue,
-            input,
+            now,
           );
+          this.issueRepository.assign(
+            issue,
+            {
+              ...fields,
+              ...lifecycle,
+              description: content.markdown,
+              state: nextState,
+              project,
+              parent: parentChanged ? resolvedParent : issue.parent,
+              subIssuePosition,
+              assignee,
+              lastModifiedAt: now,
+              lastModifiedBy: getAuditActor(),
+            },
+            { ignoreUndefined: true },
+          );
+          if (
+            stateId !== undefined &&
+            nextState.type !== WorkflowStateType.DUPLICATE &&
+            nextState.type !== WorkflowStateType.CANCELED
+          ) {
+            await this.issueRelationRepository.nativeDelete({
+              workspace: current.id,
+              issue: { id: issue.id, workspace: current.id },
+              type: IssueRelationType.DUPLICATE,
+            });
+          }
+          if (content.fileIds !== undefined) {
+            await replaceFileReferences(em, issue, content.fileIds);
+          }
+          return issue;
         },
         { clear: true },
       ),
     );
-  }
-
-  @PreAuthorize('update', Issue)
-  async moveIssue(
-    workspace: Workspace | null,
-    id: string,
-    input: MoveIssueInput,
-  ) {
-    const { id: workspaceId } = requireWorkspace(workspace);
-    const anchorId = input.beforeId ?? input.afterId;
-    if (
-      !anchorId ||
-      (input.beforeId != null && input.afterId != null) ||
-      anchorId === id
-    ) {
-      throw new BadRequestException('Provide one other issue as a move anchor');
-    }
-    return await this.em.transactional(async () => {
-      await this.lockWorkspaceIssueGraph(workspaceId);
-      const issue = await this.findIssue(
-        workspaceId,
-        id,
-        LockMode.PESSIMISTIC_WRITE,
-      );
-      return await moveIssuePosition(
-        this.issueRepository,
-        workspaceId,
-        issue,
-        input,
-      );
-    });
-  }
-
-  @PreAuthorize('update', Issue)
-  async moveSubIssue(
-    workspace: Workspace | null,
-    id: string,
-    input: MoveIssueInput,
-  ) {
-    const { id: workspaceId } = requireWorkspace(workspace);
-    const anchorId = input.beforeId ?? input.afterId;
-    if (
-      !anchorId ||
-      (input.beforeId != null && input.afterId != null) ||
-      anchorId === id
-    ) {
-      throw new BadRequestException(
-        'Provide one sibling sub-issue as a move anchor',
-      );
-    }
-    return await retryOnDeadlock(() =>
-      this.em.transactional(async () => {
-        await this.lockWorkspaceIssueGraph(workspaceId);
-        const issue = await this.findIssue(
-          workspaceId,
-          id,
-          LockMode.PESSIMISTIC_WRITE,
-        );
-        authorize('update', issue);
-        return await moveSubIssuePosition(
-          this.issueRepository,
-          workspaceId,
-          issue,
-          input,
-        );
-      }),
-    );
-  }
-
-  @PreAuthorize('update', Issue)
-  async archiveIssue(workspace: Workspace | null, id: string) {
-    const current = requireWorkspace(workspace);
-    return await this.em.transactional(async () => {
-      const issue = await this.findIssue(
-        current.id,
-        id,
-        LockMode.PESSIMISTIC_WRITE,
-      );
-      if (issue.trashedAt) {
-        throw new ConflictException('Restore this issue before archiving it');
-      }
-      if (!issue.archivedAt) {
-        const actor = getAuditActor();
-        issue.archivedAt = new Date();
-        issue.archivedBy = actor;
-        issue.lastModifiedAt = new Date();
-        issue.lastModifiedBy = actor;
-      }
-      return issue;
-    });
-  }
-
-  @PreAuthorize('update', Issue)
-  async unarchiveIssue(workspace: Workspace | null, id: string) {
-    const current = requireWorkspace(workspace);
-    return await this.em.transactional(async () => {
-      const issue = await this.findIssue(
-        current.id,
-        id,
-        LockMode.PESSIMISTIC_WRITE,
-      );
-      if (issue.trashedAt && issue.trashedAt <= trashCutoff()) {
-        throw new ConflictException('The issue recovery period has expired');
-      }
-      if (issue.archivedAt || issue.trashedAt) {
-        issue.archivedAt = null;
-        issue.archivedBy = null;
-        issue.trashedAt = null;
-        issue.trashedBy = null;
-        issue.lastModifiedAt = new Date();
-        issue.lastModifiedBy = getAuditActor();
-      }
-      return issue;
-    });
-  }
-
-  @PreAuthorize('delete', Issue)
-  async deleteIssue(
-    workspace: Workspace | null,
-    id: string,
-    permanentlyDelete: boolean,
-  ) {
-    const current = requireWorkspace(workspace);
-    if (permanentlyDelete) {
-      authorize('update', current);
-    }
-    return await this.em.transactional(async (em) => {
-      const issue = await this.findIssue(
-        current.id,
-        id,
-        LockMode.PESSIMISTIC_WRITE,
-      );
-      if (permanentlyDelete) {
-        await (em as SqlEntityManager).execute(
-          'update issue set parent_id = null, sub_issue_position = null where workspace_id = ? and parent_id = ?',
-          [current.id, issue.id],
-          'run',
-        );
-        em.remove(issue);
-      } else if (!issue.trashedAt) {
-        const actor = getAuditActor();
-        issue.trashedAt = new Date();
-        issue.trashedBy = actor;
-        issue.lastModifiedAt = new Date();
-        issue.lastModifiedBy = actor;
-      }
-      return issue.id;
-    });
-  }
-
-  async purgeDeletedIssues(): Promise<void> {
-    await this.em.transactional(async (em) => {
-      const issues = await this.issueRepository.find(
-        { trashedAt: { $lte: trashCutoff() } },
-        { fields: ['id'], lockMode: LockMode.PESSIMISTIC_WRITE },
-      );
-      if (issues.length === 0) {
-        return;
-      }
-      const ids = issues.map(({ id }) => id);
-      await (em as SqlEntityManager).execute(
-        'update issue set parent_id = null, sub_issue_position = null where parent_id = any(?::uuid[])',
-        [`{${ids.join(',')}}`],
-        'run',
-      );
-      await this.issueRepository.nativeDelete({ id: { $in: ids } });
-    });
   }
 
   async requireWritableIssue(workspaceId: string, id: string): Promise<Issue> {
@@ -479,6 +367,29 @@ export class IssueService {
       throw new ConflictException('Restore this issue before editing it');
     }
     return issue;
+  }
+
+  private issuesWhere(
+    workspace: Workspace | null,
+    args: IssueCountArgs,
+  ): FilterQuery<Issue> {
+    const { id } = requireWorkspace(workspace);
+    return {
+      $and: [
+        { workspace: id },
+        trashVisibility(args.includeTrashed, args.includeArchived),
+      ],
+    };
+  }
+
+  private async findIssuePage(
+    where: FilterQuery<Issue>,
+    args: IssueConnectionArgs,
+  ) {
+    return await this.cm.find(IssueConnection, args, {
+      where,
+      populate: ['state', 'project'],
+    });
   }
 
   private async findIssue(
@@ -500,13 +411,68 @@ export class IssueService {
     return issue;
   }
 
-  private async lockWorkspaceIssueGraph(workspaceId: string): Promise<void> {
-    const sequence = await this.issueSequenceRepository.findOne(
-      { workspace: workspaceId },
-      { lockMode: LockMode.PESSIMISTIC_WRITE },
-    );
-    if (!sequence) {
-      throw new NotFoundException('Issue not found');
+  private async resolveParentIssue(
+    workspaceId: string,
+    parentId: string | null | undefined,
+    currentIssueId?: string,
+  ): Promise<Issue | null> {
+    if (parentId == null) {
+      return null;
     }
+    if (currentIssueId && parentId === currentIssueId) {
+      throw new BadRequestException('Issue hierarchy cannot contain cycles');
+    }
+    const parent = await this.issueRepository.findOne(
+      {
+        id: parentId,
+        workspace: workspaceId,
+        archivedAt: null,
+        trashedAt: null,
+      },
+      { lockMode: LockMode.PESSIMISTIC_READ },
+    );
+    if (!parent) {
+      throw new BadRequestException(
+        'Parent issue is unavailable in this workspace',
+      );
+    }
+    if (
+      currentIssueId &&
+      parent.parent?.id != null &&
+      (await this.issueRepository.hasAncestorPath(
+        workspaceId,
+        parent.parent.id,
+        currentIssueId,
+      ))
+    ) {
+      throw new BadRequestException('Issue hierarchy cannot contain cycles');
+    }
+    return parent;
+  }
+
+  private async findAssignee(
+    em: EntityManager,
+    workspaceId: string,
+    id?: string | null,
+  ): Promise<WorkspaceMember | null> {
+    if (id == null) {
+      return null;
+    }
+    const assignee = await em.findOne(
+      WorkspaceMember,
+      {
+        id,
+        workspace: workspaceId,
+        status: WorkspaceMemberStatus.ACTIVE,
+        type: WorkspaceMemberType.USER,
+      },
+      { lockMode: LockMode.PESSIMISTIC_READ },
+    );
+    if (!assignee) {
+      throw new BadRequestException(
+        'Assignee is unavailable in this workspace',
+      );
+    }
+    return assignee;
   }
 }
