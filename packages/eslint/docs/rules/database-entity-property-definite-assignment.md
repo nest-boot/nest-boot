@@ -8,7 +8,7 @@
 
 <!-- end auto-generated rule header -->
 
-要求 MikroORM `@Entity()` 实体中无初始值的非可选持久化属性添加确定赋值断言（`!`）。
+Requires definite assignment assertions (`!`) on non-optional persisted properties without initializers in MikroORM `@Entity()` classes.
 
 ## Examples
 

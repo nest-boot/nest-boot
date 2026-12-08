@@ -8,7 +8,7 @@
 
 <!-- end auto-generated rule header -->
 
-要求 `@ObjectType()`、`@InputType()`、`@ArgsType()` 类中带有 `@Field` 且无初始值的非可选属性使用确定赋值断言（`!`）。
+Requires definite assignment assertions (`!`) on non-optional `@Field`-decorated properties without initializers in `@ObjectType()`, `@InputType()`, and `@ArgsType()` classes.
 
 ## Examples
 

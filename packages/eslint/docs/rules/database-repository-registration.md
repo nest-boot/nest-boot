@@ -10,11 +10,11 @@
 
 <!-- end auto-generated rule header -->
 
-禁止将自定义 Repository 直接加入 `@Module({ providers })`（此类 provider 须通过 `DatabaseModule.forFeature({ repositories })` 工厂创建），并在同一个 `DatabaseModule.forFeature()` 中自动移除已被 `repositories` 覆盖的冗余 `entities` 声明。
+Disallows registering custom `EntityRepository` classes directly in `@Module({ providers })` (they must be created through the `DatabaseModule.forFeature({ repositories })` factory) and automatically removes redundant `entities` entries already covered by `repositories` within the same `DatabaseModule.forFeature()` call.
 
-## 常见错误说明
+## Why Direct Provider Registration Fails
 
-直接写 `providers: [UserRepository]` 会导致 Nest 在启动时无法解析底层 `(em, entityName)` 构造参数并抛出注入异常，应统一通过 `DatabaseModule.forFeature({ repositories: [UserRepository] })` 注册与导出。
+Listing `providers: [UserRepository]` causes NestJS to instantiate the repository directly without MikroORM's `(em, entityName)` constructor arguments, throwing a dependency-injection error at startup. Register and export repositories exclusively via `DatabaseModule.forFeature({ repositories: [UserRepository] })`.
 
 ## Examples
 

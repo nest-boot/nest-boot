@@ -8,7 +8,7 @@
 
 <!-- end auto-generated rule header -->
 
-统一在自定义 Repository 类上继承 `EntityRepository`、标注 `@Repository(Entity)` 并保持类名为 `${Entity}Repository`，禁止 `@Entity({ repository })` 与 `@Injectable()`。
+Requires custom repository classes to extend `EntityRepository<Entity>`, carry `@Repository(Entity)`, and be named `${Entity}Repository`, while disallowing `@Entity({ repository })` and `@Injectable()`.
 
 ## Examples
 

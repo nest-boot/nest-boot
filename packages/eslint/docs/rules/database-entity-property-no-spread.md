@@ -6,7 +6,7 @@
 
 <!-- end auto-generated rule header -->
 
-要求 MikroORM 实体字段装饰器显式列出每一项配置，禁止通过对象展开（`...shared`）隐式混入配置。
+Requires MikroORM entity field decorators to list every option explicitly instead of spreading shared configuration objects (`...shared`).
 
 ## Examples
 

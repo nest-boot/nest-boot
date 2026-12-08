@@ -8,7 +8,7 @@
 
 <!-- end auto-generated rule header -->
 
-统一使用继承自 `@nest-boot/database` `EntityRepository` 并标注 `@Repository(Entity)` 的自定义 Repository 类进行直接构造注入，禁止使用 `@InjectRepository()`、`getRepositoryToken()` 以及 `em.getRepository()` / `em.repo()`。
+Requires direct constructor injection of custom Repository classes extending `EntityRepository` from `@nest-boot/database` and decorated with `@Repository(Entity)`, disallowing `@InjectRepository()`, `getRepositoryToken()`, `em.getRepository()`, and `em.repo()`.
 
 ## Examples
 
