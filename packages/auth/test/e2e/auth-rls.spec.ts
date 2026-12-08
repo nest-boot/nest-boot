@@ -15,6 +15,7 @@ import { UserDeletionService } from "../../src/core/services/user-deletion.servi
 import { createAuthInstance } from "../../src/core/utils/create-auth-instance.util.js";
 import {
   Account,
+  AdminUserService,
   AuthMiddleware,
   type AuthModuleOptions,
   AuthService,
@@ -509,11 +510,19 @@ describe("Auth services and native RLS boundaries", () => {
     async (operation) => {
       await orm.em.fork().transactional(async (em) => {
         expect(em.getSessionContext()).toBeUndefined();
+        const authContext = createTestAuthContext(em, withAuthTestFeatures({}));
         const service = new AuthService(
           {},
-          createTestAuthContext(em, withAuthTestFeatures({})),
+          authContext,
           {} as never,
           {} as never,
+        );
+        const adminUsers = new AdminUserService(
+          em,
+          withAuthTestFeatures({}),
+          {} as never,
+          {} as never,
+          authContext,
         );
         const invoke = () =>
           operation === "sign-in"
@@ -530,10 +539,10 @@ describe("Auth services and native RLS boundaries", () => {
                     password: "password",
                   })
                 : operation === "impersonate"
-                  ? service.impersonateUser(
+                  ? adminUsers.impersonateUserSession(
                       "00000000-0000-4000-8000-000000000123",
                     )
-                  : service.stopImpersonating();
+                  : adminUsers.stopImpersonatingSession();
         await expect(invoke()).rejects.toThrow(
           "Change request authentication outside an active transaction",
         );

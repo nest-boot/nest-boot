@@ -1,4 +1,4 @@
-/** Options for creating a user through `UserService`. */
+/** Options for creating a user through `AdminUserService`. */
 export interface CreateUserOptions {
   /** User email address. */
   email: string;

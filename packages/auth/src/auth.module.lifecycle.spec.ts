@@ -1,19 +1,136 @@
 import { MikroORM } from "@mikro-orm/core";
+import { ConfigService } from "@nest-boot/config";
+import { MiddlewareManager } from "@nest-boot/middleware";
 import {
   RequestContext,
   RequestContextMiddleware,
 } from "@nest-boot/request-context";
+import { Test } from "@nestjs/testing";
 
 import { createTestAuthContext } from "../test/fixtures/auth-context.fixture.js";
-import {
-  AUTH_TEST_SECRET as secret,
-  clearAuthTestEnv,
-  createAuthModule,
-  createMiddlewareManager,
-  getAuthProvider,
-} from "../test/fixtures/auth-module.fixture.js";
+import { MODULE_OPTIONS_TOKEN } from "./auth.constants.js";
+import { AuthCoreModule } from "./auth-core.module.js";
+import { AUTH_TOKEN } from "./core/constants/auth.constants.js";
 import { User } from "./core/entities/user.entity.js";
+import type { AuthModuleOptions } from "./core/interfaces/auth-module-options.interface.js";
 import { AuthMiddleware } from "./core/middlewares/auth.middleware.js";
+import { AuthHandlerMiddleware } from "./core/middlewares/auth-handler.middleware.js";
+import { createAuthInstance } from "./core/utils/create-auth-instance.util.js";
+import { resolveAuthModuleOptions } from "./core/utils/resolve-auth-module-options.util.js";
+
+const secret =
+  "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_abcdefghijklmnopqrstuvwxyz";
+
+/**
+ * Clears environment variables read by AuthModule option resolution.
+ */
+function clearAuthTestEnv(): void {
+  for (const key of Object.keys(process.env)) {
+    if (
+      key.startsWith("AUTH_") ||
+      key === "APP_NAME" ||
+      key === "APP_SECRET" ||
+      key === "APP_URL"
+    ) {
+      Reflect.deleteProperty(process.env, key);
+    }
+  }
+}
+
+/**
+ * Returns factory wrapper resolving module options and creating a Better Auth instance.
+ * @returns Factory object matching the AUTH_TOKEN provider shape.
+ */
+function getAuthProvider() {
+  return {
+    useFactory: (options?: unknown, ...rest: unknown[]) =>
+      (createAuthInstance as (...params: unknown[]) => unknown)(
+        resolveAuthModuleOptions(
+          options as AuthModuleOptions,
+          new ConfigService(),
+        ),
+        ...rest,
+      ),
+  };
+}
+
+/**
+ * Returns middleware manager and proxies that record registrations.
+ * @returns Middleware manager and proxies that record registrations.
+ */
+function createMiddlewareManager() {
+  const authProxy = {
+    disableGlobalExcludeRoutes: vi.fn(),
+    forRoutes: vi.fn(),
+  };
+  const middlewareProxy = {
+    after: vi.fn(),
+    before: vi.fn(),
+    dependencies: vi.fn(),
+    exclude: vi.fn(),
+    forRoutes: vi.fn(),
+  };
+  authProxy.disableGlobalExcludeRoutes.mockReturnValue(authProxy);
+  authProxy.forRoutes.mockReturnValue(authProxy);
+  middlewareProxy.after.mockReturnValue(middlewareProxy);
+  middlewareProxy.before.mockReturnValue(middlewareProxy);
+  middlewareProxy.dependencies.mockReturnValue(middlewareProxy);
+  middlewareProxy.exclude.mockReturnValue(middlewareProxy);
+  middlewareProxy.forRoutes.mockReturnValue(middlewareProxy);
+  const middlewareManager = {
+    apply: vi.fn((middleware) =>
+      middleware instanceof AuthHandlerMiddleware ? authProxy : middlewareProxy,
+    ),
+    globalExclude: vi.fn(),
+  };
+  return {
+    authProxy,
+    middlewareManager,
+    middlewareProxy,
+  };
+}
+
+/**
+ * Returns authentication module and middleware resolved from the test container.
+ * @param auth - Configured Better Auth instance.
+ * @param options - Configuration for this operation.
+ * @param middlewareManager - Manager that registers request middleware.
+ * @param authMiddleware - Middleware that populates the request identity.
+ * @returns Authentication module and middleware resolved from the test container.
+ */
+async function createAuthModule(
+  auth: unknown,
+  options: unknown,
+  middlewareManager: unknown,
+  authMiddleware: AuthMiddleware,
+) {
+  const moduleRef = await Test.createTestingModule({
+    providers: [
+      AuthCoreModule,
+      {
+        provide: AUTH_TOKEN,
+        useValue: auth,
+      },
+      {
+        provide: MODULE_OPTIONS_TOKEN,
+        useValue: options,
+      },
+      {
+        provide: MiddlewareManager,
+        useValue: middlewareManager,
+      },
+      {
+        provide: AuthMiddleware,
+        useValue: authMiddleware,
+      },
+      AuthHandlerMiddleware,
+    ],
+  }).compile();
+  return {
+    authModule: moduleRef.get(AuthCoreModule),
+    authHandlerMiddleware: moduleRef.get(AuthHandlerMiddleware),
+  };
+}
 
 const {
   mockBetterAuth,

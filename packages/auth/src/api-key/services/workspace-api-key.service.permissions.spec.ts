@@ -39,105 +39,84 @@ describe("API-key management permissions", () => {
     vi.unstubAllEnvs();
   });
 
-  for (const scope of (["user", "workspace"] as const).filter(
-    (_row, index) => index === 1,
-  )) {
-    apiKeyTest(
-      `checks conditional read restrictions on the loaded ${scope} key`,
-      async () => {
-        const options: AuthModuleOptions = {
-          workspace: { enabled: true },
-          buildAbility: ({ builder: { cannot } }) => {
-            cannot("read", UserApiKey, { revokedAt: { $ne: null } });
-            cannot("read", WorkspaceApiKey, { revokedAt: { $ne: null } });
-          },
-        };
-        const { service, em, authorization } = createService(options);
-        vi.mocked(authorization.authorize).mockRestore();
-        const user = Object.assign(createTestUser(), { roles: ["admin"] });
-        stageIdentity({ user });
-        createTestAuthContext(
-          undefined,
-          withAuthTestFeatures(options),
-        ).refresh();
-        const key = Object.assign(persistedEntity(new ApiKey()), {
-          id: "conditional-key",
-          key: "already-hydrated-key-hash",
-          permissions: [],
-          owner:
-            scope === "user"
-              ? ref(User, user)
-              : ref(WorkspaceMember, createTestWorkspaceMember()),
+  apiKeyTest(
+    "checks conditional read restrictions on the loaded workspace key",
+    async () => {
+      const options: AuthModuleOptions = {
+        workspace: { enabled: true },
+        buildAbility: ({ builder: { cannot } }) => {
+          cannot("read", UserApiKey, { revokedAt: { $ne: null } });
+          cannot("read", WorkspaceApiKey, { revokedAt: { $ne: null } });
+        },
+      };
+      const { service, em, authorization } = createService(options);
+      vi.mocked(authorization.authorize).mockRestore();
+      const user = Object.assign(createTestUser(), { roles: ["admin"] });
+      stageIdentity({ user });
+      createTestAuthContext(undefined, withAuthTestFeatures(options)).refresh();
+      const key = Object.assign(persistedEntity(new ApiKey()), {
+        id: "conditional-key",
+        key: "already-hydrated-key-hash",
+        permissions: [],
+        owner: ref(WorkspaceMember, createTestWorkspaceMember()),
+      });
+      const read = () =>
+        service.getWorkspaceApiKey(key.id, createTestWorkspace());
+      em.findOne.mockResolvedValue(key);
+      expect(await read()).toEqual(toApiKeyView(key));
+      expect(await read()).not.toHaveProperty("key");
+      expect(key.key).toBe("already-hydrated-key-hash");
+      key.revokedAt = new Date();
+      await expect(read()).rejects.toThrow(ForbiddenException);
+      em.findOne.mockResolvedValue(null);
+      await expect(read()).resolves.toBeNull();
+    },
+  );
+  apiKeyTest(
+    "rejects a workspace connection page containing a conditionally denied key without changing pagination",
+    async () => {
+      const options: AuthModuleOptions = {
+        workspace: { enabled: true },
+        buildAbility: ({ builder: { cannot } }) => {
+          cannot("read", UserApiKey, { revokedAt: { $ne: null } });
+          cannot("read", WorkspaceApiKey, { revokedAt: { $ne: null } });
+        },
+      };
+      const { service, authorization } = createService(options);
+      vi.mocked(authorization.authorize).mockRestore();
+      const user = Object.assign(createTestUser(), { roles: ["admin"] });
+      stageIdentity({ user });
+      createTestAuthContext(undefined, withAuthTestFeatures(options)).refresh();
+      const key = Object.assign(persistedEntity(new ApiKey()), {
+        owner: ref(WorkspaceMember, createTestWorkspaceMember()),
+      });
+      const result = {
+        edges: [{ cursor: "cursor", node: key }],
+        pageInfo: { hasNextPage: true, endCursor: "cursor" },
+      };
+      vi.spyOn(ConnectionManager.prototype, "find").mockResolvedValue(
+        result as never,
+      );
+      const read = () =>
+        service.getWorkspaceApiKeyConnection(createTestWorkspace(), {
+          first: 1,
         });
-        const read = () =>
-          scope === "user"
-            ? service.getUserApiKey(key.id, user)
-            : service.getWorkspaceApiKey(key.id, createTestWorkspace());
-        em.findOne.mockResolvedValue(key);
-        expect(await read()).toEqual(toApiKeyView(key));
-        expect(await read()).not.toHaveProperty("key");
-        expect(key.key).toBe("already-hydrated-key-hash");
-        key.revokedAt = new Date();
-        await expect(read()).rejects.toThrow(ForbiddenException);
-        em.findOne.mockResolvedValue(null);
-        await expect(read()).resolves.toBeNull();
-      },
-    );
-    apiKeyTest(
-      `rejects a ${scope} connection page containing a conditionally denied key without changing pagination`,
-      async () => {
-        const options: AuthModuleOptions = {
-          workspace: { enabled: true },
-          buildAbility: ({ builder: { cannot } }) => {
-            cannot("read", UserApiKey, { revokedAt: { $ne: null } });
-            cannot("read", WorkspaceApiKey, { revokedAt: { $ne: null } });
-          },
-        };
-        const { service, authorization } = createService(options);
-        vi.mocked(authorization.authorize).mockRestore();
-        const user = Object.assign(createTestUser(), { roles: ["admin"] });
-        stageIdentity({ user });
-        createTestAuthContext(
-          undefined,
-          withAuthTestFeatures(options),
-        ).refresh();
-        const key = Object.assign(persistedEntity(new ApiKey()), {
-          owner:
-            scope === "user"
-              ? ref(User, user)
-              : ref(WorkspaceMember, createTestWorkspaceMember()),
-        });
-        const result = {
-          edges: [{ cursor: "cursor", node: key }],
-
-          pageInfo: { hasNextPage: true, endCursor: "cursor" },
-        };
-        vi.spyOn(ConnectionManager.prototype, "find").mockResolvedValue(
-          result as never,
-        );
-        const read = () =>
-          scope === "user"
-            ? service.getUserApiKeyConnection(user, { first: 1 })
-            : service.getWorkspaceApiKeyConnection(createTestWorkspace(), {
-                first: 1,
-              });
-        await expect(read()).resolves.toEqual({
-          ...result,
-          edges: result.edges.map((edge) => ({
-            ...edge,
-            node: toApiKeyView(edge.node),
-          })),
-        });
-        key.revokedAt = new Date();
-        await expect(read()).rejects.toThrow(ForbiddenException);
-        expect(result.edges).toHaveLength(1);
-        expect(result.pageInfo).toEqual({
-          hasNextPage: true,
-          endCursor: "cursor",
-        });
-      },
-    );
-  }
+      await expect(read()).resolves.toEqual({
+        ...result,
+        edges: result.edges.map((edge) => ({
+          ...edge,
+          node: toApiKeyView(edge.node),
+        })),
+      });
+      key.revokedAt = new Date();
+      await expect(read()).rejects.toThrow(ForbiddenException);
+      expect(result.edges).toHaveLength(1);
+      expect(result.pageInfo).toEqual({
+        hasNextPage: true,
+        endCursor: "cursor",
+      });
+    },
+  );
   apiKeyTest(
     "preserves mixed-case grants when creating and updating either key type",
     async () => {
@@ -741,74 +720,16 @@ describe("API-key management permissions", () => {
     },
   );
   describe("conditional service authorization", () => {
-    it.each(
-      (
-        [
-          "user",
-          "workspace",
-          "member",
-          "invitation",
-          "user-key",
-          "member-key",
-        ] as const
-      ).filter((_row, index) => index === 5),
-    )("checks proposed %s fields before creation", async (kind) => {
-      await withIdentity(
-        async ({
-          em,
-          user,
-          workspace,
-          workspaceMemberService,
-          workspaceInvitationService,
-          workspaceService,
-          userService,
-          userApiKeyService,
-          workspaceApiKeyService,
-        }) => {
-          em.findOne.mockResolvedValue(null);
-          const create = () =>
-            kind === "user"
-              ? userService.createUser({
-                  name: "blocked",
-                  email: "new@example.com",
-                  password: "valid-password",
-                })
-              : kind === "workspace"
-                ? workspaceService.createWorkspace(user, {
-                    name: "blocked",
-                    slug: "blocked",
-                  })
-                : kind === "member"
-                  ? workspaceMemberService.addWorkspaceMember(
-                      workspace,
-                      Object.assign(persistedEntity(new User()), {
-                        id: "invitee",
-                        name: "blocked",
-                        email: "new@example.com",
-                      }),
-                    )
-                  : kind === "invitation"
-                    ? workspaceInvitationService.createWorkspaceInvitation(
-                        workspace,
-                        user,
-                        {
-                          email: "blocked@example.com",
-                        },
-                      )
-                    : kind === "user-key"
-                      ? userApiKeyService.createUserApiKey(user, {
-                          name: "blocked",
-                        })
-                      : workspaceApiKeyService.createWorkspaceApiKey(
-                          workspace,
-                          {
-                            name: "blocked",
-                          },
-                        );
-          await expect(create()).rejects.toThrow(ForbiddenException);
-          expect(em.persist).not.toHaveBeenCalled();
-        },
-      );
+    it("checks proposed member-key fields before creation", async () => {
+      await withIdentity(async ({ em, workspace, workspaceApiKeyService }) => {
+        em.findOne.mockResolvedValue(null);
+        await expect(
+          workspaceApiKeyService.createWorkspaceApiKey(workspace, {
+            name: "blocked",
+          }),
+        ).rejects.toThrow(ForbiddenException);
+        expect(em.persist).not.toHaveBeenCalled();
+      });
     });
   });
 

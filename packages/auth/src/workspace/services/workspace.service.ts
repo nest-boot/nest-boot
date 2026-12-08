@@ -45,6 +45,7 @@ import { WorkspaceMember } from "../entities/workspace-member.entity.js";
 import type { CreateWorkspaceOptions } from "../interfaces/create-workspace-options.interface.js";
 import type { UpdateWorkspaceOptions } from "../interfaces/update-workspace-options.interface.js";
 import { getCurrentWorkspaceMember } from "../utils/get-current-workspace-member.util.js";
+import { lockWorkspace } from "../utils/lock-workspace.util.js";
 
 /** Workspace queries and lifecycle operations. */
 @Injectable()
@@ -520,7 +521,7 @@ export class WorkspaceService {
     }
     await this.em.transactional(
       async (em) => {
-        await this.lockWorkspace(em, workspace);
+        await lockWorkspace(em, workspace);
         authorize("delete", workspace);
         const count = await em.nativeDelete(Workspace, {
           id: workspace.id,
@@ -550,18 +551,6 @@ export class WorkspaceService {
       status: "ACTIVE",
       user,
       workspace,
-    });
-  }
-
-  private async lockWorkspace(
-    em: EntityManager,
-    workspace: Workspace,
-  ): Promise<void> {
-    await em.refreshOrFail(workspace, {
-      filters: false,
-      lockMode: LockMode.PESSIMISTIC_WRITE,
-      populate: [],
-      failHandler: () => new NotFoundException("Workspace not found"),
     });
   }
 

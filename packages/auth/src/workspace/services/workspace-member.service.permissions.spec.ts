@@ -7,14 +7,14 @@ import { createTestAuthContext } from "../../../test/fixtures/auth-context.fixtu
 import { withIdentity } from "../../../test/fixtures/conditional-authorization.fixture.js";
 import { withAuthTestFeatures } from "../../../test/fixtures/enabled-auth-features.fixture.js";
 import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture.js";
-import { restoreAuthorization } from "../../../test/mock-authorization.js";
-import { mockRlsContext } from "../../../test/mock-rls-context.js";
 import {
   createTestUser,
   createTestWorkspace,
   createTestWorkspaceMember,
   createWorkspaceServices,
-} from "../../../test/workspace-service.fixture.js";
+} from "../../../test/fixtures/workspace-service.fixture.js";
+import { restoreAuthorization } from "../../../test/mock-authorization.js";
+import { mockRlsContext } from "../../../test/mock-rls-context.js";
 import type { ApiKeyObject } from "../../api-key/dtos/api-key.object.js";
 import { UserApiKey } from "../../api-key/dtos/user-api-key.object.js";
 import { WorkspaceApiKey } from "../../api-key/dtos/workspace-api-key.object.js";
@@ -24,7 +24,6 @@ import { assertCanGrantPermissions } from "../../common/utils/assert-can-grant-p
 import { canGrantPermissions } from "../../common/utils/can-grant-permissions.util.js";
 import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
 import { SELECTED_WORKSPACE } from "../../core/constants/auth.constants.js";
-import { Session } from "../../core/entities/session.entity.js";
 import { User } from "../../core/entities/user.entity.js";
 import {
   DEFAULT_WORKSPACE_PERMISSIONS,
@@ -547,21 +546,13 @@ describe("conditional authorization", () => {
   });
 
   describe("conditional service authorization", () => {
-    it.each(
-      (["member", "workspace"] as const).filter((_row, index) => index === 0),
-    )("checks current %s reads against the context instance", async (kind) => {
-      await withIdentity(({ workspaceMemberService, workspaceService }) => {
-        const entity =
-          kind === "member"
-            ? RequestContext.get(WorkspaceMember)
-            : RequestContext.get<Workspace | null>(SELECTED_WORKSPACE);
+    it("checks current member reads against the context instance", async () => {
+      await withIdentity(({ workspaceMemberService }) => {
+        const entity = RequestContext.get(WorkspaceMember);
         if (!entity) {
           throw new Error("Missing test identity");
         }
-        const read = () =>
-          kind === "member"
-            ? workspaceMemberService.getCurrentWorkspaceMember()
-            : workspaceService.getCurrentWorkspace();
+        const read = () => workspaceMemberService.getCurrentWorkspaceMember();
         expect(read()).toBe(entity);
         entity.id = "blocked";
         expect(() => read()).toThrow(ForbiddenException);
@@ -571,7 +562,7 @@ describe("conditional authorization", () => {
           new AuthAbility([
             {
               action: "read",
-              subject: kind === "member" ? "WorkspaceMember" : "Workspace",
+              subject: "WorkspaceMember",
               inverted: true,
             },
           ]),
@@ -608,279 +599,76 @@ describe("conditional authorization", () => {
       });
     });
 
-    it.each(
-      (
-        [
-          "member",
-          "user-invitation",
-          "workspace-invitation",
-          "workspace",
-        ] as const
-      ).filter((_row, index) => index === 0),
-    )(
-      "enforces the ownership or ability boundary for a single %s read",
-      async (kind) => {
-        await withIdentity(
-          async ({
-            workspaceMemberService,
-            workspaceInvitationService,
-            workspaceService,
-            em,
-            user,
-            workspace,
-          }) => {
-            const entity = Object.assign(
-              kind === "member"
-                ? persistedEntity(new WorkspaceMember())
-                : kind === "workspace"
-                  ? persistedEntity(new Workspace())
-                  : persistedEntity(new WorkspaceInvitation()),
-              { id: "blocked", workspace, email: user.email },
-            );
-            em.findOne.mockResolvedValue(entity);
-            const read = () =>
-              kind === "member"
-                ? workspaceMemberService.getWorkspaceMember(entity.id)
-                : kind === "workspace"
-                  ? workspaceService.findOne({ id: entity.id })
-                  : kind === "user-invitation"
-                    ? workspaceInvitationService.getWorkspaceInvitationByUser(
-                        entity.id,
-                        user,
-                      )
-                    : workspaceInvitationService.getWorkspaceInvitationByWorkspace(
-                        entity.id,
-                        workspace,
-                      );
-            if (kind === "user-invitation") {
-              await expect(read()).resolves.toBe(entity);
-              expect(em.findOne).toHaveBeenLastCalledWith(WorkspaceInvitation, {
-                id: entity.id,
-                email: user.email.toLowerCase(),
-              });
-            } else {
-              await expect(read()).rejects.toThrow(ForbiddenException);
-            }
-            em.findOne.mockResolvedValue(null);
-            await expect(read()).resolves.toBeNull();
-          },
-        );
-      },
-    );
-
-    it.each(
-      (
-        [
-          "member",
-          "user-invitation",
-          "workspace-invitation",
-          "user",
-          "workspace",
-          "session",
-        ] as const
-      ).filter((_row, index) => index === 0),
-    )(
-      "uses the ownership or instance-ability boundary for %s connections",
-      async (kind) => {
-        await withIdentity(
-          async ({
-            workspaceMemberService,
-            workspaceInvitationService,
-            workspaceService,
-            userService,
-            sessionService,
-            user,
-            workspace,
-          }) => {
-            const Entity =
-              kind === "member"
-                ? WorkspaceMember
-                : kind === "user"
-                  ? User
-                  : kind === "workspace"
-                    ? Workspace
-                    : kind === "session"
-                      ? Session
-                      : WorkspaceInvitation;
-            const node = Object.assign(new Entity(), { id: "allowed" });
-            const result = {
-              edges: [{ node, cursor: "cursor" }],
-              pageInfo: { hasNextPage: true },
-            };
-            vi.spyOn(ConnectionManager.prototype, "find").mockResolvedValue(
-              result as never,
-            );
-            const read = () =>
-              kind === "member"
-                ? workspaceMemberService.getWorkspaceMemberConnectionByWorkspace(
-                    workspace,
-                    {
-                      first: 1,
-                    },
-                  )
-                : kind === "user"
-                  ? userService.getUserConnection({ first: 1 })
-                  : kind === "workspace"
-                    ? workspaceService.getWorkspaceConnectionByUser(user, {
-                        first: 1,
-                      })
-                    : kind === "session"
-                      ? sessionService.getSessionConnectionByUser(
-                          Object.assign(persistedEntity(new User()), {
-                            id: "other",
-                          }),
-                          { first: 1 },
-                        )
-                      : kind === "user-invitation"
-                        ? workspaceInvitationService.getWorkspaceInvitationConnectionByUser(
-                            user,
-                            {
-                              first: 1,
-                            },
-                          )
-                        : workspaceInvitationService.getWorkspaceInvitationConnectionByWorkspace(
-                            workspace,
-                            { first: 1 },
-                          );
-            await expect(read()).resolves.toEqual({
-              ...result,
-              edges: result.edges.map((edge) => ({
-                ...edge,
-                node: omitCredentials(edge.node, [
-                  "key",
-                  "token",
-                  "password",
-                  "accessToken",
-                  "refreshToken",
-                  "idToken",
-                ]),
-              })),
-            });
-            node.id = "blocked";
-            if (kind === "workspace") {
-              await expect(read()).resolves.toEqual({
-                ...result,
-                edges: result.edges.map((edge) => ({
-                  ...edge,
-                  node: omitCredentials(edge.node, [
-                    "key",
-                    "token",
-                    "password",
-                    "accessToken",
-                    "refreshToken",
-                    "idToken",
-                  ]),
-                })),
-              });
-              expect(ConnectionManager.prototype.find).toHaveBeenLastCalledWith(
-                expect.anything(),
-                { first: 1 },
-                expect.objectContaining({
-                  where: expect.objectContaining({ id: expect.anything() }),
-                }),
-              );
-            } else if (kind === "user-invitation") {
-              await expect(read()).resolves.toEqual({
-                ...result,
-                edges: result.edges.map((edge) => ({
-                  ...edge,
-                  node: omitCredentials(edge.node, [
-                    "key",
-                    "token",
-                    "password",
-                    "accessToken",
-                    "refreshToken",
-                    "idToken",
-                  ]),
-                })),
-              });
-              expect(ConnectionManager.prototype.find).toHaveBeenLastCalledWith(
-                expect.anything(),
-                { first: 1 },
-                expect.objectContaining({
-                  where: expect.objectContaining({
-                    email: user.email.toLowerCase(),
-                    status: "pending",
-                  }),
-                }),
-              );
-            } else {
-              await expect(read()).rejects.toThrow(ForbiddenException);
-            }
-            expect(result.edges).toHaveLength(1);
-          },
-        );
-      },
-    );
-
-    it.each(
-      (
-        [
-          "user",
-          "workspace",
-          "member",
-          "invitation",
-          "user-key",
-          "member-key",
-        ] as const
-      ).filter((_row, index) => index === 2),
-    )("checks proposed %s fields before creation", async (kind) => {
+    it("enforces the ownership or ability boundary for a single member read", async () => {
       await withIdentity(
-        async ({
-          em,
-          user,
-          workspace,
-          workspaceMemberService,
-          workspaceInvitationService,
-          workspaceService,
-          userService,
-          userApiKeyService,
-          workspaceApiKeyService,
-        }) => {
+        async ({ workspaceMemberService, em, user, workspace }) => {
+          const entity = Object.assign(persistedEntity(new WorkspaceMember()), {
+            id: "blocked",
+            workspace,
+            email: user.email,
+          });
+          em.findOne.mockResolvedValue(entity);
+          await expect(
+            workspaceMemberService.getWorkspaceMember(entity.id),
+          ).rejects.toThrow(ForbiddenException);
           em.findOne.mockResolvedValue(null);
-          const create = () =>
-            kind === "user"
-              ? userService.createUser({
-                  name: "blocked",
-                  email: "new@example.com",
-                  password: "valid-password",
-                })
-              : kind === "workspace"
-                ? workspaceService.createWorkspace(user, {
-                    name: "blocked",
-                    slug: "blocked",
-                  })
-                : kind === "member"
-                  ? workspaceMemberService.addWorkspaceMember(
-                      workspace,
-                      Object.assign(persistedEntity(new User()), {
-                        id: "invitee",
-                        name: "blocked",
-                        email: "new@example.com",
-                      }),
-                    )
-                  : kind === "invitation"
-                    ? workspaceInvitationService.createWorkspaceInvitation(
-                        workspace,
-                        user,
-                        {
-                          email: "blocked@example.com",
-                        },
-                      )
-                    : kind === "user-key"
-                      ? userApiKeyService.createUserApiKey(user, {
-                          name: "blocked",
-                        })
-                      : workspaceApiKeyService.createWorkspaceApiKey(
-                          workspace,
-                          {
-                            name: "blocked",
-                          },
-                        );
-          await expect(create()).rejects.toThrow(ForbiddenException);
-          expect(em.persist).not.toHaveBeenCalled();
+          await expect(
+            workspaceMemberService.getWorkspaceMember(entity.id),
+          ).resolves.toBeNull();
         },
       );
+    });
+
+    it("uses the ownership or instance-ability boundary for member connections", async () => {
+      await withIdentity(async ({ workspaceMemberService, workspace }) => {
+        const node = Object.assign(new WorkspaceMember(), { id: "allowed" });
+        const result = {
+          edges: [{ node, cursor: "cursor" }],
+          pageInfo: { hasNextPage: true },
+        };
+        vi.spyOn(ConnectionManager.prototype, "find").mockResolvedValue(
+          result as never,
+        );
+        const read = () =>
+          workspaceMemberService.getWorkspaceMemberConnectionByWorkspace(
+            workspace,
+            { first: 1 },
+          );
+        await expect(read()).resolves.toEqual({
+          ...result,
+          edges: result.edges.map((edge) => ({
+            ...edge,
+            node: omitCredentials(edge.node, [
+              "key",
+              "token",
+              "password",
+              "accessToken",
+              "refreshToken",
+              "idToken",
+            ]),
+          })),
+        });
+        node.id = "blocked";
+        await expect(read()).rejects.toThrow(ForbiddenException);
+        expect(result.edges).toHaveLength(1);
+      });
+    });
+
+    it("checks proposed member fields before creation", async () => {
+      await withIdentity(async ({ em, workspace, workspaceMemberService }) => {
+        em.findOne.mockResolvedValue(null);
+        await expect(
+          workspaceMemberService.addWorkspaceMember(
+            workspace,
+            Object.assign(persistedEntity(new User()), {
+              id: "invitee",
+              name: "blocked",
+              email: "new@example.com",
+            }),
+          ),
+        ).rejects.toThrow(ForbiddenException);
+        expect(em.persist).not.toHaveBeenCalled();
+      });
     });
   });
 });

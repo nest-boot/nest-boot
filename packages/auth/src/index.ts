@@ -30,6 +30,7 @@ export * from "./admin/interfaces/update-user-options.interface.js";
 export * from "./admin/resolvers/admin-session.resolver.js";
 export * from "./admin/resolvers/admin-user.resolver.js";
 export * from "./admin/resolvers/system-account.resolver.js";
+export * from "./admin/services/admin-user.service.js";
 export * from "./admin/services/system-account.service.js";
 export * from "./api-key/constants/system-account.constants.js";
 export * from "./api-key/decorators/auth-api-key.decorator.js";

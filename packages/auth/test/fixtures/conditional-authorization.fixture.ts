@@ -10,11 +10,11 @@ import { UserService } from "../../src/core/services/user.service.js";
 import { Workspace } from "../../src/workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../src/workspace/entities/workspace-member.entity.js";
 import { WorkspaceMemberService } from "../../src/workspace/services/workspace-member.service.js";
-import { createWorkspaceServices } from "../workspace-service.fixture.js";
 import { createTestApiKeyService } from "./auth-context.fixture.js";
 import { createTestAuthContext } from "./auth-context.fixture.js";
 import { withAuthTestFeatures } from "./enabled-auth-features.fixture.js";
 import { persistedEntity } from "./persisted-entity.fixture.js";
+import { createWorkspaceServices } from "./workspace-service.fixture.js";
 
 /**
  * Runs a test with the fixture's user and workspace identity.
@@ -109,12 +109,6 @@ function fixture() {
     userService: new UserService(
       result.em,
       withAuthTestFeatures({ workspace: { enabled: true } }),
-      { hash: vi.fn().mockResolvedValue("hash") } as never,
-      {} as never,
-      createTestAuthContext(
-        result.em,
-        withAuthTestFeatures({ workspace: { enabled: true } }),
-      ),
     ),
     sessionService: new SessionService(
       {},

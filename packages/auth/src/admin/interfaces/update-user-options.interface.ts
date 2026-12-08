@@ -1,4 +1,4 @@
-/** Fields accepted when updating a user through `UserService`. */
+/** Fields accepted when updating a user through `AdminUserService`. */
 export interface UpdateUserOptions {
   /** New email address. */
   email?: string;

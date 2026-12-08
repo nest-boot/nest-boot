@@ -5,22 +5,21 @@ import { ForbiddenException } from "@nestjs/common";
 
 import { withIdentity } from "../../../test/fixtures/conditional-authorization.fixture.js";
 import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture.js";
-import { restoreAuthorization } from "../../../test/mock-authorization.js";
-import { mockRlsContext } from "../../../test/mock-rls-context.js";
 import {
   createTestUser,
   createTestWorkspace,
   createTestWorkspaceInvitation,
   createTestWorkspaceMember,
   createWorkspaceServices,
-} from "../../../test/workspace-service.fixture.js";
+} from "../../../test/fixtures/workspace-service.fixture.js";
+import { restoreAuthorization } from "../../../test/mock-authorization.js";
+import { mockRlsContext } from "../../../test/mock-rls-context.js";
 import type { ApiKeyObject } from "../../api-key/dtos/api-key.object.js";
 import { WorkspaceApiKey } from "../../api-key/dtos/workspace-api-key.object.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
 import { AuthAbility } from "../../common/auth.ability.js";
 import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
 import { SELECTED_WORKSPACE } from "../../core/constants/auth.constants.js";
-import { Session } from "../../core/entities/session.entity.js";
 import { User } from "../../core/entities/user.entity.js";
 import { WorkspaceInvitationConnection } from "../dtos/workspace-invitation.connection.js";
 import { Workspace } from "../entities/workspace.entity.js";
@@ -681,50 +680,26 @@ describe("read authorization", () => {
 
 describe("conditional authorization", () => {
   describe("conditional service authorization", () => {
-    it.each(
-      (
-        [
-          "member",
-          "user-invitation",
-          "workspace-invitation",
-          "workspace",
-        ] as const
-      ).filter((_row, index) => index === 1 || index === 2),
-    )(
+    it.each(["user-invitation", "workspace-invitation"] as const)(
       "enforces the ownership or ability boundary for a single %s read",
       async (kind) => {
         await withIdentity(
-          async ({
-            workspaceMemberService,
-            workspaceInvitationService,
-            workspaceService,
-            em,
-            user,
-            workspace,
-          }) => {
+          async ({ workspaceInvitationService, em, user, workspace }) => {
             const entity = Object.assign(
-              kind === "member"
-                ? persistedEntity(new WorkspaceMember())
-                : kind === "workspace"
-                  ? persistedEntity(new Workspace())
-                  : persistedEntity(new WorkspaceInvitation()),
+              persistedEntity(new WorkspaceInvitation()),
               { id: "blocked", workspace, email: user.email },
             );
             em.findOne.mockResolvedValue(entity);
             const read = () =>
-              kind === "member"
-                ? workspaceMemberService.getWorkspaceMember(entity.id)
-                : kind === "workspace"
-                  ? workspaceService.findOne({ id: entity.id })
-                  : kind === "user-invitation"
-                    ? workspaceInvitationService.getWorkspaceInvitationByUser(
-                        entity.id,
-                        user,
-                      )
-                    : workspaceInvitationService.getWorkspaceInvitationByWorkspace(
-                        entity.id,
-                        workspace,
-                      );
+              kind === "user-invitation"
+                ? workspaceInvitationService.getWorkspaceInvitationByUser(
+                    entity.id,
+                    user,
+                  )
+                : workspaceInvitationService.getWorkspaceInvitationByWorkspace(
+                    entity.id,
+                    workspace,
+                  );
             if (kind === "user-invitation") {
               await expect(read()).resolves.toBe(entity);
               expect(em.findOne).toHaveBeenLastCalledWith(WorkspaceInvitation, {
@@ -740,41 +715,14 @@ describe("conditional authorization", () => {
         );
       },
     );
-    it.each(
-      (
-        [
-          "member",
-          "user-invitation",
-          "workspace-invitation",
-          "user",
-          "workspace",
-          "session",
-        ] as const
-      ).filter((_row, index) => index === 1 || index === 2),
-    )(
+    it.each(["user-invitation", "workspace-invitation"] as const)(
       "uses the ownership or instance-ability boundary for %s connections",
       async (kind) => {
         await withIdentity(
-          async ({
-            workspaceMemberService,
-            workspaceInvitationService,
-            workspaceService,
-            userService,
-            sessionService,
-            user,
-            workspace,
-          }) => {
-            const Entity =
-              kind === "member"
-                ? WorkspaceMember
-                : kind === "user"
-                  ? User
-                  : kind === "workspace"
-                    ? Workspace
-                    : kind === "session"
-                      ? Session
-                      : WorkspaceInvitation;
-            const node = Object.assign(new Entity(), { id: "allowed" });
+          async ({ workspaceInvitationService, user, workspace }) => {
+            const node = Object.assign(new WorkspaceInvitation(), {
+              id: "allowed",
+            });
             const result = {
               edges: [{ node, cursor: "cursor" }],
               pageInfo: { hasNextPage: true },
@@ -783,37 +731,15 @@ describe("conditional authorization", () => {
               result as never,
             );
             const read = () =>
-              kind === "member"
-                ? workspaceMemberService.getWorkspaceMemberConnectionByWorkspace(
-                    workspace,
-                    {
-                      first: 1,
-                    },
+              kind === "user-invitation"
+                ? workspaceInvitationService.getWorkspaceInvitationConnectionByUser(
+                    user,
+                    { first: 1 },
                   )
-                : kind === "user"
-                  ? userService.getUserConnection({ first: 1 })
-                  : kind === "workspace"
-                    ? workspaceService.getWorkspaceConnectionByUser(user, {
-                        first: 1,
-                      })
-                    : kind === "session"
-                      ? sessionService.getSessionConnectionByUser(
-                          Object.assign(persistedEntity(new User()), {
-                            id: "other",
-                          }),
-                          { first: 1 },
-                        )
-                      : kind === "user-invitation"
-                        ? workspaceInvitationService.getWorkspaceInvitationConnectionByUser(
-                            user,
-                            {
-                              first: 1,
-                            },
-                          )
-                        : workspaceInvitationService.getWorkspaceInvitationConnectionByWorkspace(
-                            workspace,
-                            { first: 1 },
-                          );
+                : workspaceInvitationService.getWorkspaceInvitationConnectionByWorkspace(
+                    workspace,
+                    { first: 1 },
+                  );
             await expect(read()).resolves.toEqual({
               ...result,
               edges: result.edges.map((edge) => ({
@@ -829,29 +755,7 @@ describe("conditional authorization", () => {
               })),
             });
             node.id = "blocked";
-            if (kind === "workspace") {
-              await expect(read()).resolves.toEqual({
-                ...result,
-                edges: result.edges.map((edge) => ({
-                  ...edge,
-                  node: omitCredentials(edge.node, [
-                    "key",
-                    "token",
-                    "password",
-                    "accessToken",
-                    "refreshToken",
-                    "idToken",
-                  ]),
-                })),
-              });
-              expect(ConnectionManager.prototype.find).toHaveBeenLastCalledWith(
-                expect.anything(),
-                { first: 1 },
-                expect.objectContaining({
-                  where: expect.objectContaining({ id: expect.anything() }),
-                }),
-              );
-            } else if (kind === "user-invitation") {
+            if (kind === "user-invitation") {
               await expect(read()).resolves.toEqual({
                 ...result,
                 edges: result.edges.map((edge) => ({

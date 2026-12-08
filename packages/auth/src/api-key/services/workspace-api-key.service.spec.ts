@@ -131,48 +131,35 @@ describe("API-key management", () => {
         expect(created.entity.member).toBe(member);
       },
     );
-    for (const scope of (["user", "member"] as const).filter(
-      (_row, index) => index === 1,
-    )) {
-      apiKeyTest(
-        `prevents a restricted ${scope} key from creating or managing inherited keys`,
-        async () => {
-          const { service, em } = createService();
-          const member = createTestWorkspaceMember();
-          const user = createTestUser();
-          const Key = scope === "user" ? UserApiKey : WorkspaceApiKey;
-          const target = Object.assign(new Key(), {
-            ...(scope === "user" ? { user } : { member }),
+    apiKeyTest(
+      "prevents a restricted member key from creating or managing inherited keys",
+      async () => {
+        const { service, em } = createService();
+        const member = createTestWorkspaceMember();
+        const target = Object.assign(new WorkspaceApiKey(), {
+          member,
+          permissions: [],
+        });
+        em.findOne.mockResolvedValue(target);
+        stageIdentity({
+          apiKey: Object.assign(new ApiKey(), {
+            member,
+            permissions: ["workspace:read"],
+          }),
+        });
+        await expect(
+          service.createWorkspaceApiKey(createTestWorkspace(), {
+            name: "Broader",
+            member,
             permissions: [],
-          });
-          em.findOne.mockResolvedValue(target);
-          stageIdentity({
-            apiKey: Object.assign(new ApiKey(), {
-              ...(scope === "user" ? { user } : { member }),
-              permissions: ["workspace:read"],
-            }),
-          });
-          await expect(
-            scope === "user"
-              ? service.createUserApiKey(user, {
-                  name: "Broader",
-                  permissions: [],
-                })
-              : service.createWorkspaceApiKey(createTestWorkspace(), {
-                  name: "Broader",
-                  member,
-                  permissions: [],
-                }),
-          ).rejects.toThrow("Unrestricted API keys");
-          await expect(
-            scope === "user"
-              ? service.revokeUserApiKey(target.id)
-              : service.revokeWorkspaceApiKey(target.id),
-          ).rejects.toThrow("Unrestricted API keys");
-          expect(em.flush).not.toHaveBeenCalled();
-        },
-      );
-    }
+          }),
+        ).rejects.toThrow("Unrestricted API keys");
+        await expect(service.revokeWorkspaceApiKey(target.id)).rejects.toThrow(
+          "Unrestricted API keys",
+        );
+        expect(em.flush).not.toHaveBeenCalled();
+      },
+    );
     for (const source of ["explicit", "default"]) {
       apiKeyTest(
         `rejects ${source} grants above the target service account even when the issuer has them`,

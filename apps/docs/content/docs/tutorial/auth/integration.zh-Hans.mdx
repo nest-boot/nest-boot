@@ -9,14 +9,15 @@ description: "将 Auth 服务接入传输适配器与 RequestContext。"
 | ----------------------------------------------- | ------------------------------------------------------ |
 | `AuthService`                                   | 身份认证、邮箱验证、密码找回、用户资料与 provider 账号 |
 | `SessionService`                                | 会话解析、按用户分页、模拟登录者关联、自助与管理员撤销 |
-| `UserService`                                   | 用户管理、权限、封禁、模拟登录和密码                   |
+| `UserService`                                   | 核心用户查询、密码策略、有效权限计算与管理员身份判定   |
+| `AdminUserService`                              | 用户管理、角色/权限授予、封禁、模拟登录和密码（需启用 `admin.enabled`） |
 | `AccountService`                                | 当前用户会话的安全账号连接查询                         |
 | `WorkspaceService`                              | 工作区查询与生命周期管理                               |
 | `WorkspaceMemberService`                        | 成员查询、分页、资料、角色、权限及加入/退出            |
 | `WorkspaceInvitationService`                    | 邀请查询、分页、创建、接受、拒绝及取消                 |
 | `UserApiKeyService` 和 `WorkspaceApiKeyService` | 各自作用域的 API Key 生命周期和连接查询                |
 
-`UserService`、`AccountService`、`WorkspaceService`、`WorkspaceMemberService` 和 `WorkspaceInvitationService` 直接操作 `AuthModule` 内置的 MikroORM 实体，
+`UserService`、`AdminUserService`、`AccountService`、`WorkspaceService`、`WorkspaceMemberService` 和 `WorkspaceInvitationService` 直接操作 `AuthModule` 内置的 MikroORM 实体，
 不依赖 Better Auth 的 admin 或 organization 插件。
 
 ```typescript
@@ -26,6 +27,7 @@ export class AccountApplicationService {
     private readonly authService: AuthService,
     private readonly sessionService: SessionService,
     private readonly userService: UserService,
+    private readonly adminUserService: AdminUserService,
     private readonly accountService: AccountService,
     private readonly workspaceService: WorkspaceService,
     private readonly workspaceMemberService: WorkspaceMemberService,
@@ -59,7 +61,7 @@ Auth 内置 `User`、`Account`、`Session`、`Verification`、`Workspace`、
 应用的 HTTP、REPL 和 CLI 入口导入相同模块，通过 `nb database` 执行数据库命令，
 不再需要独立的 MikroORM 配置文件。自定义字段请使用独立业务关联实体与额外字段 Resolver。
 关联目标直接导入内置实体，不要重新声明或注册同名实体。`User.members` 已移除，
-请通过 `WorkspaceMemberService` 查询成员关系。工作区服务与 resolver 仅在功能开启后可用。
+请通过 `WorkspaceMemberService` 查询成员关系。管理服务（`AdminUserService`、`SystemAccountService`）与工作区服务及对应 resolver 仅在各自功能开关开启后可用。
 
 ## 传输适配器
 

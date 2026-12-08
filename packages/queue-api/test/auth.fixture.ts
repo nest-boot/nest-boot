@@ -14,13 +14,7 @@ export class MockAuthModule {}
 export function createAuthServices(em: EntityManager = {} as EntityManager) {
   const options = { workspace: { enabled: true } };
   return {
-    users: new UserService(
-      em,
-      { workspace: { enabled: true } },
-      {} as ConstructorParameters<typeof UserService>[2],
-      { deleteUser: () => Promise.resolve(null) },
-      undefined as unknown as ConstructorParameters<typeof UserService>[4],
-    ),
+    users: new UserService(em, options),
     workspaces: new WorkspaceService(
       em,
       options,

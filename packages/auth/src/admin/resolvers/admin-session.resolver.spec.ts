@@ -3,8 +3,8 @@ import type { Mocked } from "vitest";
 
 import { type Session } from "../../core/entities/session.entity.js";
 import { type User } from "../../core/entities/user.entity.js";
-import { type AuthService } from "../../core/services/auth.service.js";
 import { type SessionService } from "../../core/services/session.service.js";
+import { type AdminUserService } from "../services/admin-user.service.js";
 import { AdminSessionResolver } from "./admin-session.resolver.js";
 
 describe("AdminSessionResolver", () => {
@@ -44,7 +44,7 @@ describe("AdminSessionResolver", () => {
   it("does not change cookies when there is no impersonation to restore", async () => {
     const { resolver, sessionService } = createResolver(
       { setSessionCookie: vi.fn() },
-      { stopImpersonating: vi.fn(async () => null) },
+      { stopImpersonatingSession: vi.fn(async () => null) },
     );
     await expect(resolver.stopImpersonating()).resolves.toBeNull();
     expect(sessionService.setSessionCookie).not.toHaveBeenCalled();
@@ -72,44 +72,49 @@ describe("AdminSessionResolver", () => {
     );
   });
 
-  it("starts and stops impersonation while selecting each created session", async () => {
+  it("starts and stops impersonation through AdminUserService", async () => {
     const administrator = { id: "admin-1" } as User;
     const target = { id: "user-1" } as User;
-    const { resolver, authService, sessionService } = createResolver(
+    const { resolver, adminUserService, sessionService } = createResolver(
       {
         setSessionCookie: vi.fn(async () => undefined),
       },
       {
-        impersonateUser: vi.fn(async () => target),
-        stopImpersonating: vi.fn(async () => administrator),
+        impersonateUserSession: vi.fn(async () => target),
+        stopImpersonatingSession: vi.fn(async () => administrator),
       },
     );
 
     await expect(resolver.impersonateUser(target.id)).resolves.toBe(target);
-    expect(authService.impersonateUser).toHaveBeenCalledWith(target.id);
+    expect(adminUserService.impersonateUserSession).toHaveBeenCalledWith(
+      target.id,
+    );
     expect(sessionService.setSessionCookie).not.toHaveBeenCalled();
 
     await expect(resolver.stopImpersonating()).resolves.toBe(administrator);
-    expect(authService.stopImpersonating).toHaveBeenCalledWith();
+    expect(adminUserService.stopImpersonatingSession).toHaveBeenCalledWith();
   });
 });
+
 /**
  * Returns test resolver and its mocked dependencies.
  * @param sessionOverrides - Session service methods replaced for this test.
- * @param authOverrides - Authentication service methods replaced for this test.
+ * @param adminOverrides - AdminUserService methods replaced for this test.
  * @returns Test resolver and its mocked dependencies.
  */
 function createResolver(
   sessionOverrides: Partial<SessionService> = {},
-  authOverrides: Partial<AuthService> = {},
+  adminOverrides: Partial<AdminUserService> = {},
 ) {
   const sessionService = {
     ...sessionOverrides,
   } as unknown as Mocked<SessionService>;
-  const authService = { ...authOverrides } as unknown as Mocked<AuthService>;
+  const adminUserService = {
+    ...adminOverrides,
+  } as unknown as Mocked<AdminUserService>;
   return {
-    resolver: new AdminSessionResolver(sessionService, authService),
+    resolver: new AdminSessionResolver(sessionService, adminUserService),
     sessionService,
-    authService,
+    adminUserService,
   };
 }

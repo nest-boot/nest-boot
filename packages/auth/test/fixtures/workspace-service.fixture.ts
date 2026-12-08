@@ -1,17 +1,18 @@
 import { EntityManager } from "@mikro-orm/core";
 import type { Mocked } from "vitest";
 
-import { User } from "../src/core/entities/user.entity.js";
-import type { AuthModuleOptions } from "../src/core/interfaces/auth-module-options.interface.js";
-import { Workspace } from "../src/workspace/entities/workspace.entity.js";
-import { WorkspaceInvitation } from "../src/workspace/entities/workspace-invitation.entity.js";
-import { WorkspaceMember } from "../src/workspace/entities/workspace-member.entity.js";
-import { WorkspaceService } from "../src/workspace/services/workspace.service.js";
-import { WorkspaceInvitationService } from "../src/workspace/services/workspace-invitation.service.js";
-import { WorkspaceMemberService } from "../src/workspace/services/workspace-member.service.js";
-import { createTestAuthContext } from "./fixtures/auth-context.fixture.js";
-import { persistedEntity } from "./fixtures/persisted-entity.fixture.js";
-import { mockAuthorization } from "./mock-authorization.js";
+import { User } from "../../src/core/entities/user.entity.js";
+import type { AuthModuleOptions } from "../../src/core/interfaces/auth-module-options.interface.js";
+import { Workspace } from "../../src/workspace/entities/workspace.entity.js";
+import { WorkspaceInvitation } from "../../src/workspace/entities/workspace-invitation.entity.js";
+import { WorkspaceMember } from "../../src/workspace/entities/workspace-member.entity.js";
+import { WorkspaceService } from "../../src/workspace/services/workspace.service.js";
+import { WorkspaceInvitationService } from "../../src/workspace/services/workspace-invitation.service.js";
+import { WorkspaceMemberService } from "../../src/workspace/services/workspace-member.service.js";
+import { mockAuthorization } from "../mock-authorization.js";
+import { createTestAuthContext } from "./auth-context.fixture.js";
+import { persistedEntity } from "./persisted-entity.fixture.js";
+
 /**
  * Returns workspace fixture with deterministic identifiers.
  * @returns Workspace fixture with deterministic identifiers.
@@ -22,6 +23,7 @@ export function createTestWorkspace(): Workspace {
     name: "Acme",
   });
 }
+
 /**
  * Returns member fixture with deterministic identifiers.
  * @returns WorkspaceMember fixture with deterministic identifiers.
@@ -37,6 +39,7 @@ export function createTestWorkspaceMember(): WorkspaceMember {
     } as WorkspaceMember["workspace"],
   });
 }
+
 /**
  * Returns user fixture with deterministic identifiers.
  * @returns User fixture with deterministic identifiers.
@@ -44,6 +47,7 @@ export function createTestWorkspaceMember(): WorkspaceMember {
 export function createTestUser(): User {
   return persistedEntity(new User());
 }
+
 /**
  * Returns invitation fixture with deterministic identifiers.
  * @returns WorkspaceInvitation fixture with deterministic identifiers.
@@ -56,6 +60,7 @@ export function createTestWorkspaceInvitation(): WorkspaceInvitation {
     } as WorkspaceInvitation["workspace"],
   });
 }
+
 /**
  * Returns workspace and member services with their persistence and authorization mocks.
  * @param workspace - Workspace role and permission configuration for the fixture.
@@ -111,18 +116,15 @@ export function createWorkspaceServices(
     buildAbility: workspace.buildAbility,
   } as unknown as AuthModuleOptions;
   const authorization = mockAuthorization();
+  const authContext = createTestAuthContext(em, options);
   return {
     authorization,
     em,
-    workspaceService: new WorkspaceService(
-      em,
-      options,
-      createTestAuthContext(em, options),
-    ),
+    workspaceService: new WorkspaceService(em, options, authContext),
     workspaceMemberService: new WorkspaceMemberService(
       em,
       options,
-      createTestAuthContext(em, options),
+      authContext,
     ),
     workspaceInvitationService: new WorkspaceInvitationService(em, options),
   };

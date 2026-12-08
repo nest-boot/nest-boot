@@ -1,14 +1,75 @@
 import { MikroORM } from "@mikro-orm/core";
+import { ConfigService } from "@nest-boot/config";
 
 import { createTestAuthContext } from "../test/fixtures/auth-context.fixture.js";
-import {
-  AUTH_TEST_SECRET as secret,
-  clearAuthTestEnv,
-  getAuthProvider,
-  setGithubEnv,
-  setGoogleEnv,
-  setOidcEnv,
-} from "../test/fixtures/auth-module.fixture.js";
+import type { AuthModuleOptions } from "./core/interfaces/auth-module-options.interface.js";
+import { createAuthInstance } from "./core/utils/create-auth-instance.util.js";
+import { resolveAuthModuleOptions } from "./core/utils/resolve-auth-module-options.util.js";
+
+const secret =
+  "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_abcdefghijklmnopqrstuvwxyz";
+
+/**
+ * Clears environment variables read by AuthModule option resolution.
+ */
+function clearAuthTestEnv(): void {
+  for (const key of Object.keys(process.env)) {
+    if (
+      key.startsWith("AUTH_") ||
+      key === "APP_NAME" ||
+      key === "APP_SECRET" ||
+      key === "APP_URL"
+    ) {
+      Reflect.deleteProperty(process.env, key);
+    }
+  }
+}
+
+/**
+ * Returns factory wrapper resolving module options and creating a Better Auth instance.
+ * @returns Factory object matching the AUTH_TOKEN provider shape.
+ */
+function getAuthProvider() {
+  return {
+    useFactory: (options?: unknown, ...rest: unknown[]) =>
+      (createAuthInstance as (...params: unknown[]) => unknown)(
+        resolveAuthModuleOptions(
+          options as AuthModuleOptions,
+          new ConfigService(),
+        ),
+        ...rest,
+      ),
+  };
+}
+
+/**
+ * Sets the environment required to enable the OIDC test provider.
+ */
+function setOidcEnv(): void {
+  process.env.AUTH_OIDC_ENABLED = "true";
+  process.env.AUTH_OIDC_CLIENT_ID = "oidc-client-id";
+  process.env.AUTH_OIDC_CLIENT_SECRET = "oidc-client-secret";
+  process.env.AUTH_OIDC_DISCOVERY_URL =
+    "https://oidc.example.com/.well-known/openid-configuration";
+}
+
+/**
+ * Sets the environment required to enable the Google test provider.
+ */
+function setGoogleEnv(): void {
+  process.env.AUTH_GOOGLE_ENABLED = "true";
+  process.env.AUTH_GOOGLE_CLIENT_ID = "google-client-id";
+  process.env.AUTH_GOOGLE_CLIENT_SECRET = "google-client-secret";
+}
+
+/**
+ * Sets the environment required to enable the GitHub test provider.
+ */
+function setGithubEnv(): void {
+  process.env.AUTH_GITHUB_ENABLED = "true";
+  process.env.AUTH_GITHUB_CLIENT_ID = "github-client-id";
+  process.env.AUTH_GITHUB_CLIENT_SECRET = "github-client-secret";
+}
 
 const { mockBetterAuth, mockGenericOAuth, mockMikroOrmAdapter } = vi.hoisted(
   () => ({

@@ -72,42 +72,6 @@ export class AuthService {
   }
 
   /**
-   * Starts impersonation and adopts its identity before returning application fields.
-   * @param id - Identifier of the record to access.
-   * @returns User represented by the new impersonation session.
-   */
-  async impersonateUser(id: string): Promise<User> {
-    this.authContextService.assertCanChange();
-    const result = await this.userService.impersonateUser(
-      this.getCurrentUser(),
-      id,
-    );
-    return await this.adoptSession(result.session.token);
-  }
-
-  /**
-   * Restores the administrator and its abilities/RLS scope in the same request.
-   * @returns Restored administrator, or null when there was no impersonation session.
-   */
-  async stopImpersonating(): Promise<User | null> {
-    this.authContextService.assertCanChange();
-    const session = RequestContext.isActive()
-      ? RequestContext.get(Session)
-      : null;
-    if (!session) {
-      throw new ForbiddenException("A user session is required");
-    }
-    const result = await this.userService.stopImpersonating(session);
-    return result ? await this.adoptSession(result.session.token) : null;
-  }
-
-  private async adoptSession(token: string): Promise<User> {
-    const user = await this.authContextService.adoptSession(token);
-    await this.sessionService.setSessionCookie(token);
-    return user;
-  }
-
-  /**
    * Registers a user without exposing relations that require a session.
    * @param options - Configuration for this operation.
    * @returns Created user's identifier and optional session token.

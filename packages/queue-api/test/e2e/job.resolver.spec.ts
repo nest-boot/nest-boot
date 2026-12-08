@@ -134,13 +134,7 @@ describe("scoped Job GraphQL API", () => {
         ],
       );
     }
-    const users = new UserService(
-      orm.em,
-      authOptions,
-      {} as ConstructorParameters<typeof UserService>[2],
-      { deleteUser: () => Promise.resolve(null) },
-      undefined as unknown as ConstructorParameters<typeof UserService>[4],
-    );
+    const users = new UserService(orm.em, authOptions);
     const workspaces = new WorkspaceService(
       orm.em,
       authOptions,

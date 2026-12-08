@@ -67,7 +67,7 @@ HttpOnly browser cookie. A UI should identify the current session and avoid
 presenting it as an ordinary remote-device revoke action.
 
 `setSessionCookie()` writes the signed browser cookies through the request-scoped
-`cookies()` store and expires cached session and account cookies. `AuthService.impersonateUser(id)` and `stopImpersonating()` coordinate this with
+`cookies()` store and expires cached session and account cookies. `AdminUserService.impersonateUserSession(target)` and `stopImpersonatingSession()` coordinate this with `impersonateUser()` / `stopImpersonating()`
 session creation/restoration and refresh the current request's user, session,
 workspace membership, abilities and RLS before returning. Nested mutation fields
 therefore use the new identity, not the identity from the original cookie.

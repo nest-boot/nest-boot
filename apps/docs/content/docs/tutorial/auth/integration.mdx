@@ -10,14 +10,15 @@ service that owns the required domain:
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
 | `AuthService`                                    | Authentication, email verification, password recovery, profiles, and provider accounts           |
 | `SessionService`                                 | Session resolution, parent-user connections, impersonator lookup, and self/admin revocation      |
-| `UserService`                                    | User administration, permissions, bans, impersonation, and passwords                             |
+| `UserService`                                    | Core user queries, password policy, effective permissions, and administrator classification      |
+| `AdminUserService`                               | User administration, role/permission grants, bans, impersonation, and passwords (`admin.enabled`) |
 | `AccountService`                                 | Safe account connections for the owning user session                                             |
 | `WorkspaceService`                               | Workspace queries and lifecycle operations                                                       |
 | `WorkspaceMemberService`                         | WorkspaceMember queries, connections, profiles, roles, permissions, adding/removing, and leaving |
 | `WorkspaceInvitationService`                     | WorkspaceInvitation queries, connections, creation, acceptance, rejection, and cancellation      |
 | `UserApiKeyService` and `WorkspaceApiKeyService` | Scoped API-key lifecycle and connections                                                         |
 
-`UserService`, `AccountService`, `WorkspaceService`, `WorkspaceMemberService` and `WorkspaceInvitationService` operate directly on the MikroORM entities
+`UserService`, `AdminUserService`, `AccountService`, `WorkspaceService`, `WorkspaceMemberService` and `WorkspaceInvitationService` operate directly on the MikroORM entities
 provided by `AuthModule`; they do not require Better Auth's admin or
 organization plugins.
 
@@ -28,6 +29,7 @@ export class AccountApplicationService {
     private readonly authService: AuthService,
     private readonly sessionService: SessionService,
     private readonly userService: UserService,
+    private readonly adminUserService: AdminUserService,
     private readonly accountService: AccountService,
     private readonly workspaceService: WorkspaceService,
     private readonly workspaceMemberService: WorkspaceMemberService,
@@ -46,7 +48,9 @@ export class AccountModule {}
 
 ## Built-in entities and GraphQL
 
-`AuthModule` registers base authentication services and resolvers. Workspace services
+`AuthModule` registers base authentication services and resolvers. Administration
+services and resolvers (`AdminUserService`, `SystemAccountService`) require
+`admin: { enabled: true }`; workspace services
 and resolvers require `workspace: { enabled: true }`. Remove
 `AuthGraphQLModule` and import entities, inputs, payloads and connections from
 `@nest-boot/auth`. Configure your GraphQL module and `AuthModule.forRoot()`;

@@ -1,12 +1,11 @@
 import { REQUEST, RequestContext, RESPONSE } from "@nest-boot/request-context";
 
-import {
-  createAuthServiceApi as createApi,
-  createAuthServiceTest,
-} from "../../../test/fixtures/auth-service.fixture.js";
 import { Session } from "../entities/session.entity.js";
 import { User } from "../entities/user.entity.js";
 import { AuthService } from "./auth.service.js";
+import type { AuthContextService } from "./auth-context.service.js";
+import type { SessionService } from "./session.service.js";
+import type { UserService } from "./user.service.js";
 
 const requestHeaders = vi.hoisted(
   () => new Headers({ cookie: "session=value" }),
@@ -17,10 +16,76 @@ vi.mock("@nest-boot/request-context", async (importOriginal) => ({
   headers: () => requestHeaders,
 }));
 
-const createService = (
-  api = createApi(),
-  socialProviders: { id: string; name: string }[] = [],
-) => createAuthServiceTest(requestHeaders, api, socialProviders);
+/**
+ * Returns mock Better Auth API methods for AuthService identity tests.
+ * @returns Mock Better Auth API methods.
+ */
+function createApi() {
+  return {
+    accountInfo: vi.fn(),
+    changeEmail: vi.fn(),
+    changePassword: vi.fn(),
+    deleteUser: vi.fn(),
+    getAccessToken: vi.fn(),
+    listUserAccounts: vi.fn(),
+    linkSocialAccount: vi.fn(),
+    refreshToken: vi.fn(),
+    requestPasswordReset: vi.fn(),
+    resetPassword: vi.fn(),
+    sendVerificationEmail: vi.fn(),
+    setPassword: vi.fn(),
+    signInEmail: vi.fn(),
+    signInSocial: vi.fn(),
+    signOut: vi.fn(),
+    signUpEmail: vi.fn(),
+    unlinkAccount: vi.fn(),
+    updateUser: vi.fn(),
+    verifyPassword: vi.fn(),
+  };
+}
+
+/**
+ * Creates a self-contained AuthService test harness for request identity tests.
+ * @param api - Mock Better Auth API implementation.
+ * @returns AuthService instance and mocked collaborators.
+ */
+function createService(api = createApi()) {
+  const em = {
+    findOneOrFail: vi.fn(),
+  };
+  const authContextService = {
+    assertCanChange: vi.fn(),
+    clear: vi.fn(),
+    reloadUser: vi.fn(),
+    revalidateSession: vi.fn(),
+    adoptSession: vi.fn(),
+    loadRegisteredUser: vi.fn((id: string) => em.findOneOrFail(User, { id })),
+  };
+  const userService = {
+    getPasswordPolicy: vi.fn(),
+  };
+  const sessionService = {
+    setSessionCookie: vi.fn(),
+    getCurrentSessionHeaders: vi.fn().mockResolvedValue(requestHeaders),
+  };
+
+  return Promise.resolve({
+    api,
+    authContextService,
+    em,
+    sessionService,
+    userService,
+    service: new AuthService(
+      {
+        $context: Promise.resolve({ socialProviders: [] }),
+        api,
+      },
+      authContextService as unknown as AuthContextService,
+      userService as unknown as UserService,
+      sessionService as unknown as SessionService,
+    ),
+  });
+}
 
 describe("password policy", () => {
   it.each([
@@ -183,6 +248,7 @@ describe("current user identity", () => {
       }, context);
     },
   );
+
   it.each(["signOut", "updateCurrentUser", "changeCurrentUserEmail"] as const)(
     "publishes %s identity changes only after a successful response",
     async (method) => {
@@ -226,16 +292,10 @@ describe("current user identity", () => {
     },
   );
 
-  it.each([
-    "sign-in",
-    "social-sign-in",
-    "sign-up",
-    "impersonate",
-    "stop-impersonating",
-  ] as const)(
+  it.each(["sign-in", "social-sign-in", "sign-up"] as const)(
     "rejects an active transaction before %s can issue a session or cookie",
     async (operation) => {
-      const { service, api, authContextService, userService, sessionService } =
+      const { service, api, authContextService, sessionService } =
         await createService();
       authContextService.assertCanChange.mockImplementation(() => {
         throw new Error("Active transaction");
@@ -248,22 +308,16 @@ describe("current user identity", () => {
             })
           : operation === "social-sign-in"
             ? service.signInSocialEntity({ provider: "github" })
-            : operation === "sign-up"
-              ? service.signUpPayload({
-                  email: "user@example.com",
-                  name: "User",
-                  password: "password",
-                })
-              : operation === "impersonate"
-                ? service.impersonateUser("other")
-                : service.stopImpersonating();
+            : service.signUpPayload({
+                email: "user@example.com",
+                name: "User",
+                password: "password",
+              });
       await expect(invoke()).rejects.toThrow("Active transaction");
       for (const call of [
         api.signInEmail,
         api.signInSocial,
         api.signUpEmail,
-        userService.impersonateUser,
-        userService.stopImpersonating,
         authContextService.adoptSession,
         sessionService.setSessionCookie,
       ]) {
@@ -300,74 +354,6 @@ describe("current user identity", () => {
     });
     await service.deleteCurrentUser({ token: "valid-deletion-token" });
     expect(authContextService.clear).toHaveBeenCalledOnce();
-  });
-
-  it("adopts impersonation and restored identities before writing cookies", async () => {
-    const { service, userService, sessionService, authContextService } =
-      await createService();
-    const administrator = Object.assign(new User(), { id: "admin" });
-    const target = Object.assign(new User(), { id: "target" });
-    const session = Object.assign(new Session(), { token: "impersonated" });
-    const restored = Object.assign(new Session(), { token: "restored" });
-    userService.impersonateUser.mockResolvedValue({ user: target, session });
-    userService.stopImpersonating.mockResolvedValue({
-      user: administrator,
-      session: restored,
-    });
-    authContextService.adoptSession.mockImplementation((token) => {
-      const user = token === session.token ? target : administrator;
-      RequestContext.set(User, user);
-      RequestContext.set(Session, token === session.token ? session : restored);
-      return Promise.resolve(user);
-    });
-    sessionService.setSessionCookie.mockImplementation((token) => {
-      expect(RequestContext.get(Session)?.token).toBe(token);
-      expect(authContextService.adoptSession).toHaveBeenCalledTimes(
-        token === session.token ? 1 : 2,
-      );
-      return Promise.resolve();
-    });
-    await RequestContext.run(
-      async () => {
-        RequestContext.set(User, administrator);
-        await expect(service.impersonateUser(target.id)).resolves.toBe(target);
-        expect(userService.impersonateUser).toHaveBeenCalledWith(
-          administrator,
-          target.id,
-        );
-        await expect(service.stopImpersonating()).resolves.toBe(administrator);
-        expect(userService.stopImpersonating).toHaveBeenCalledWith(session);
-        expect(RequestContext.get(User)).toBe(administrator);
-        expect(sessionService.setSessionCookie).toHaveBeenNthCalledWith(
-          1,
-          session.token,
-        );
-        expect(sessionService.setSessionCookie).toHaveBeenNthCalledWith(
-          2,
-          restored.token,
-        );
-      },
-      { type: "test" },
-    );
-  });
-
-  it("does not adopt a session when stopping impersonation yields none", async () => {
-    const { service, userService, sessionService, authContextService } =
-      await createService();
-    await expect(service.stopImpersonating()).rejects.toThrow(
-      "A user session is required",
-    );
-    expect(userService.stopImpersonating).not.toHaveBeenCalled();
-    userService.stopImpersonating.mockResolvedValue(null);
-    await RequestContext.run(
-      async () => {
-        RequestContext.set(Session, new Session());
-        await expect(service.stopImpersonating()).resolves.toBeNull();
-      },
-      { type: "test" },
-    );
-    expect(authContextService.adoptSession).not.toHaveBeenCalled();
-    expect(sessionService.setSessionCookie).not.toHaveBeenCalled();
   });
 
   it("returns a minimal registration payload without loading or authenticating the user", async () => {
@@ -454,6 +440,7 @@ describe("current user identity", () => {
     ).toBeNull();
     expect(authContextService.adoptSession).toHaveBeenCalledOnce();
   });
+
   it("requires and returns the request's user identity in AuthService", async () => {
     const { service } = await createService();
     expect(() => service.getCurrentUser()).toThrow(

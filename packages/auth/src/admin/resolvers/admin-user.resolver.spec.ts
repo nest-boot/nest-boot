@@ -3,20 +3,20 @@ import { type Mocked } from "vitest";
 
 import { User } from "../../core/entities/user.entity.js";
 import { type UserService } from "../../core/services/user.service.js";
+import { type AdminUserService } from "../services/admin-user.service.js";
 import { AdminUserResolver } from "./admin-user.resolver.js";
 
 describe("AdminUserResolver", () => {
   it("returns only identifiers after administrative writes", async () => {
     const user = { id: "created-user", name: "Private profile" } as User;
-    const service = {
+    const { resolver, adminUserService } = createResolver({
       createUser: vi.fn().mockResolvedValue(user),
       updateUser: vi.fn().mockResolvedValue(user),
       setUserRoles: vi.fn().mockResolvedValue(user),
       setUserPermissions: vi.fn().mockResolvedValue(user),
       banUser: vi.fn().mockResolvedValue(user),
       unbanUser: vi.fn().mockResolvedValue(user),
-    };
-    const { resolver } = createResolver(service);
+    });
     const input = {
       email: "new@example.com",
       name: "New",
@@ -32,55 +32,66 @@ describe("AdminUserResolver", () => {
     ]) {
       await expect(result).resolves.toEqual({ id: user.id });
     }
-    expect(service.createUser).toHaveBeenCalledWith(input);
-    expect(service.updateUser).toHaveBeenCalledWith(user.id, {
+    expect(adminUserService.createUser).toHaveBeenCalledWith(input);
+    expect(adminUserService.updateUser).toHaveBeenCalledWith(user.id, {
       name: "Updated",
     });
-    expect(service.banUser).toHaveBeenCalledWith(user.id, {
+    expect(adminUserService.banUser).toHaveBeenCalledWith(user.id, {
       banReason: "Test",
       banExpiresIn: 60,
     });
-    expect(service.unbanUser).toHaveBeenCalledWith(user.id);
+    expect(adminUserService.unbanUser).toHaveBeenCalledWith(user.id);
   });
 
-  it("delegates deletion to UserService.deleteUser", async () => {
+  it("delegates deletion to AdminUserService.deleteUser", async () => {
     const user = { id: "user-1", name: "Deleted user" } as User;
-    const { resolver, service } = createResolver({
-      getUser: vi.fn(async () => user),
-      deleteUser: vi.fn(async () => user),
-    });
+    const { resolver, adminUserService, userService } = createResolver(
+      { deleteUser: vi.fn(async () => user) },
+      { getUser: vi.fn(async () => user) },
+    );
     await expect(resolver.deleteUser(user.id)).resolves.toEqual({
       id: user.id,
     });
-    expect(service.getUser).not.toHaveBeenCalled();
-    expect(service.deleteUser).toHaveBeenCalledWith(user.id);
+    expect(userService.getUser).not.toHaveBeenCalled();
+    expect(adminUserService.deleteUser).toHaveBeenCalledWith(user.id);
   });
 
   it("propagates a missing-user error from the deletion service", async () => {
-    const { resolver, service } = createResolver({
-      getUser: vi.fn(async () => null),
-      deleteUser: vi.fn().mockRejectedValue(new NotFoundException()),
-    });
+    const { resolver, adminUserService } = createResolver(
+      { deleteUser: vi.fn().mockRejectedValue(new NotFoundException()) },
+      { getUser: vi.fn(async () => null) },
+    );
     await expect(resolver.deleteUser("missing")).rejects.toBeInstanceOf(
       NotFoundException,
     );
-    expect(service.deleteUser).toHaveBeenCalledWith("missing");
+    expect(adminUserService.deleteUser).toHaveBeenCalledWith("missing");
   });
 
-  it("delegates user connection pagination", async () => {
+  it("delegates user lookup, pagination, and count queries to UserService", async () => {
+    const user = { id: "user-1" } as User;
     const connection = { nodes: [], edges: [], pageInfo: {} };
-    const { resolver, service } = createResolver({
-      getUserConnection: vi.fn().mockResolvedValue(connection),
-    });
+    const count = { count: 1, precision: "EXACT" as const };
+    const { resolver, userService } = createResolver(
+      {},
+      {
+        getUser: vi.fn().mockResolvedValue(user),
+        getUserConnection: vi.fn().mockResolvedValue(connection),
+        getUserCount: vi.fn().mockResolvedValue(count),
+      },
+    );
     const args = { first: 10, after: "cursor", query: "alice" };
     await expect(resolver.users(args)).resolves.toBe(connection);
-    expect(service.getUserConnection).toHaveBeenCalledWith(args);
+    await expect(resolver.usersCount({})).resolves.toBe(count);
+    await expect(resolver.user(user.id)).resolves.toBe(user);
+    expect(userService.getUserConnection).toHaveBeenCalledWith(args);
+    expect(userService.getUserCount).toHaveBeenCalledWith({});
+    expect(userService.getUser).toHaveBeenCalledWith(user.id);
   });
 
-  it("updates permissions through UserService", async () => {
+  it("updates permissions and password through AdminUserService", async () => {
     const user = { id: "user-1" } as User;
-    const { resolver, service } = createResolver({
-      getUser: vi.fn(async () => user),
+    const { resolver, adminUserService } = createResolver({
+      setUserPassword: vi.fn(async () => undefined),
       setUserPermissions: vi.fn(async () => user),
     });
     await expect(
@@ -88,17 +99,23 @@ describe("AdminUserResolver", () => {
         permissions: ["user:read"],
       }),
     ).resolves.toEqual({ id: user.id });
-    expect(service.setUserPermissions).toHaveBeenCalledWith(user.id, [
+    expect(adminUserService.setUserPermissions).toHaveBeenCalledWith(user.id, [
       "user:read",
     ]);
+    await expect(
+      resolver.setUserPassword(user.id, { password: "new-password" }),
+    ).resolves.toBe(true);
+    expect(adminUserService.setUserPassword).toHaveBeenCalledWith(
+      user.id,
+      "new-password",
+    );
   });
 
   it("lists configured roles and updates a user role", async () => {
     const user = { id: "user-1" } as User;
     const roles = [{ role: "admin", grantable: false }];
     const permissions = [{ permission: "user:read", grantable: true }];
-    const { resolver, service } = createResolver({
-      getUser: vi.fn(async () => user),
+    const { resolver, adminUserService } = createResolver({
       listPermissions: vi.fn(() => permissions),
       listRoles: vi.fn(() => roles),
       setUserRoles: vi.fn(async () => user),
@@ -108,15 +125,27 @@ describe("AdminUserResolver", () => {
     await expect(
       resolver.setUserRoles(user.id, { roles: ["admin"] }),
     ).resolves.toEqual({ id: user.id });
-    expect(service.setUserRoles).toHaveBeenCalledWith(user.id, ["admin"]);
+    expect(adminUserService.setUserRoles).toHaveBeenCalledWith(user.id, [
+      "admin",
+    ]);
   });
 });
+
 /**
- *
- * @param overrides - User service methods replaced for this test.
+ * Creates an AdminUserResolver with mocked AdminUserService and UserService dependencies.
+ * @param adminOverrides - AdminUserService methods replaced for this test.
+ * @param userOverrides - UserService methods replaced for this test.
  * @returns Resolver and its mocked dependencies.
  */
-function createResolver(overrides: Partial<UserService> = {}) {
-  const service = overrides as Mocked<UserService>;
-  return { service, resolver: new AdminUserResolver(service) };
+function createResolver(
+  adminOverrides: Partial<AdminUserService> = {},
+  userOverrides: Partial<UserService> = {},
+) {
+  const adminUserService = adminOverrides as Mocked<AdminUserService>;
+  const userService = userOverrides as Mocked<UserService>;
+  return {
+    adminUserService,
+    userService,
+    resolver: new AdminUserResolver(adminUserService, userService),
+  };
 }

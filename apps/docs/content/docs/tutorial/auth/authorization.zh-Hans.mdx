@@ -281,16 +281,16 @@ Nest 的枚举元数据属于进程级注册。同一进程内并行运行的 Au
 
 权限目录和角色定义来自 `user.permissions`、`user.roles`、
 `workspace.permissions` 与 `workspace.roles`，不使用独立的角色服务保存或管理。
-`UserService` 与 `WorkspaceMemberService` 负责向传输层提供配置目录并校验角色赋值。
+`AdminUserService` 与 `WorkspaceMemberService` 负责向传输层提供配置目录并校验角色赋值。
 
 `listRoles()` 返回 `{ role, grantable }`，`listPermissions()` 返回
 `{ permission, grantable }`，标记基于当前请求计算。Service 保留配置中的原值，
 GraphQL 将这些值序列化为枚举名称。
 
 ```typescript
-const userRoles = userService.listRoles();
-const userPermissions = userService.listPermissions();
-await userService.setUserRoles(user, ["admin", "auditor"]);
+const userRoles = adminUserService.listRoles();
+const userPermissions = adminUserService.listPermissions();
+await adminUserService.setUserRoles(user, ["admin", "auditor"]);
 
 const workspaceRoles = workspaceMemberService.listRoles();
 const workspacePermissions = workspaceMemberService.listPermissions();
@@ -467,7 +467,7 @@ Auth 自动映射内置权限。业务扩展显式检查有效授权，例如
 
 ## Service 授权边界
 
-`UserService`、`SessionService`、`WorkspaceService`、`WorkspaceMemberService`、
+`UserService`、`AdminUserService`、`SessionService`、`WorkspaceService`、`WorkspaceMemberService`、
 `WorkspaceInvitationService` 与 `UserApiKeyService` 和 `WorkspaceApiKeyService` 会在读取或修改认证数据前强制校验
 权限。Resolver 和 Controller 上的装饰器用于提前拒绝并声明接口意图，但不是安全边界；
 即使遗漏装饰器，受保护的 Service 操作也不会变成公开操作。

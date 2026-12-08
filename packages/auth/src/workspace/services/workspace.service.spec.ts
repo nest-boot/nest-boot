@@ -14,7 +14,7 @@ import {
   createTestWorkspaceInvitation,
   createTestWorkspaceMember,
   createWorkspaceServices,
-} from "../../../test/workspace-service.fixture.js";
+} from "../../../test/fixtures/workspace-service.fixture.js";
 import type { ApiKeyObject } from "../../api-key/dtos/api-key.object.js";
 import { UserApiKey } from "../../api-key/dtos/user-api-key.object.js";
 import { WorkspaceApiKey } from "../../api-key/dtos/workspace-api-key.object.js";
