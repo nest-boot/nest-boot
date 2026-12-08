@@ -471,74 +471,76 @@ export class IssueService {
   @PreAuthorize('create', Issue)
   async createIssue(workspace: Workspace | null, input: CreateIssueInput) {
     const { id } = requireWorkspace(workspace);
-    return await this.em.transactional(
-      async (em) => {
-        const {
-          stateId,
-          projectId,
-          parentId,
-          assigneeId,
-          description,
-          customFields,
-          ...fields
-        } = input;
-        const state = await this.workflowStateService.requireInWorkspace(
-          id,
-          stateId,
-        );
-        const project = await this.projectService.requireAssignable(
-          id,
-          projectId,
-        );
-        const parent = await this.resolveParentIssue(em, id, parentId);
-        const assignee = await this.findAssignee(em, id, assigneeId);
-        const content =
-          description == null
-            ? { markdown: description, fileIds: [] }
-            : await this.fileMarkdownService.persist(description);
-        // Incrementing the sequence also acquires the workspace's issue ordering lock.
-        const number = await this.nextNumber(em, id);
-        const first = await this.issueRepository.findOne(
-          { workspace: id },
-          { fields: ['position'], orderBy: { position: 'asc' } },
-        );
-        const position = generateInitialIssuePosition(first?.position);
-        const actor = getAuditActor();
-        const now = new Date();
-        const lifecycle = resolveIssueLifecycleTimestamps(
-          state.type,
-          { startedAt: null, completedAt: null, canceledAt: null },
-          now,
-        );
-        const issue = this.issueRepository.create({
-          createdBy: actor,
-          lastModifiedAt: now,
-          lastModifiedBy: actor,
-          ...fields,
-          estimate: fields.estimate ?? null,
-          ...lifecycle,
-          description: content.markdown,
-          workspace: id,
-          state,
-          project,
-          parent,
-          assignee,
-          number,
-          position,
-        });
-        await this.customFieldService.applyValueChanges(
-          em,
-          issue,
-          'create',
-          customFields ?? [],
-        );
-        em.persist(issue);
-        if (content.fileIds.length) {
-          await replaceFileReferences(em, issue, content.fileIds);
-        }
-        return issue;
-      },
-      { clear: true },
+    return await retryOnDeadlock(() =>
+      this.em.transactional(
+        async (em) => {
+          const {
+            stateId,
+            projectId,
+            parentId,
+            assigneeId,
+            description,
+            customFields,
+            ...fields
+          } = input;
+          const state = await this.workflowStateService.requireInWorkspace(
+            id,
+            stateId,
+          );
+          const project = await this.projectService.requireAssignable(
+            id,
+            projectId,
+          );
+          const content =
+            description == null
+              ? { markdown: description, fileIds: [] }
+              : await this.fileMarkdownService.persist(description);
+          // Incrementing the sequence also acquires the workspace's issue ordering lock before locking parent/assignee rows.
+          const number = await this.nextNumber(em, id);
+          const parent = await this.resolveParentIssue(em, id, parentId);
+          const assignee = await this.findAssignee(em, id, assigneeId);
+          const first = await this.issueRepository.findOne(
+            { workspace: id },
+            { fields: ['position'], orderBy: { position: 'asc' } },
+          );
+          const position = generateInitialIssuePosition(first?.position);
+          const actor = getAuditActor();
+          const now = new Date();
+          const lifecycle = resolveIssueLifecycleTimestamps(
+            state.type,
+            { startedAt: null, completedAt: null, canceledAt: null },
+            now,
+          );
+          const issue = this.issueRepository.create({
+            createdBy: actor,
+            lastModifiedAt: now,
+            lastModifiedBy: actor,
+            ...fields,
+            estimate: fields.estimate ?? null,
+            ...lifecycle,
+            description: content.markdown,
+            workspace: id,
+            state,
+            project,
+            parent,
+            assignee,
+            number,
+            position,
+          });
+          await this.customFieldService.applyValueChanges(
+            em,
+            issue,
+            'create',
+            customFields ?? [],
+          );
+          em.persist(issue);
+          if (content.fileIds.length) {
+            await replaceFileReferences(em, issue, content.fileIds);
+          }
+          return issue;
+        },
+        { clear: true },
+      ),
     );
   }
 

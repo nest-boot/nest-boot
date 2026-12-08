@@ -333,12 +333,27 @@ test("manages sub-issues and typed issue relations", async ({ page }) => {
     },
     headers,
   );
+  await graphqlRequest(
+    page.request,
+    "mutation ($input: CreateCustomFieldDefinitionInput!) { createCustomFieldDefinition(input: $input) { id } }",
+    {
+      input: {
+        ownerType: "ISSUE",
+        key: "ticket_code",
+        name: "Ticket code",
+        type: "TEXT",
+        validations: { required: true },
+      },
+    },
+    headers,
+  );
 
   await page.goto(`/workspaces/${workspace.slug}/issues/${parentIssue.id}`);
   await page
     .getByRole("button", { name: "Add sub-issue", exact: true })
     .click();
   await page.getByLabel("Sub-issue title", { exact: true }).fill("Child task");
+  await page.getByLabel("Ticket code").fill("SUB-1");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("0/1 sub-issues", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Child task" })).toBeVisible();
@@ -355,13 +370,31 @@ test("manages sub-issues and typed issue relations", async ({ page }) => {
   });
   await expect(childRow.getByText("Parent #1", { exact: true })).toBeVisible();
 
+  await graphqlRequest(
+    page.request,
+    "mutation ($id: ID!) { deleteIssue(id: $id) }",
+    { id: parentIssue.id },
+    headers,
+  );
+  await page.reload();
+
   await page.getByRole("button", { name: "Edit #3" }).click();
   await page.getByRole("combobox", { name: "Status", exact: true }).click();
   await page.getByRole("option", { name: "Done", exact: true }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Edit #3" })).toBeVisible();
+
+  await graphqlRequest(
+    page.request,
+    "mutation ($id: ID!) { unarchiveIssue(id: $id) { id } }",
+    { id: parentIssue.id },
+    headers,
+  );
+  await page.reload();
   await expect(
     parentRow.getByText("1/1 sub-issues", { exact: true }),
   ).toBeVisible();
+  await expect(childRow.getByText("Parent #1", { exact: true })).toBeVisible();
 
   await page.goto(`/workspaces/${workspace.slug}/issues/${dupCandidate.id}`);
   await page.getByRole("button", { name: "Add relation", exact: true }).click();

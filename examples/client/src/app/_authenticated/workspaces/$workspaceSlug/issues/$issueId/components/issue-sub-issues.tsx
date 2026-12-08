@@ -10,12 +10,14 @@ import { Select } from "@/components/thread-ui/select";
 import { FieldSet } from "@/components/ui/field";
 import { graphql } from "@/gql";
 import { ConnectionNavigation } from "../../../components/connection-navigation";
+import { CustomFieldInputs } from "../../../components/custom-field-inputs";
 import {
   formValue,
   useFormRequest,
   workspaceRequest,
 } from "../../../components/workspace-form";
 import { useSelectedWorkspaceContext } from "../../../contexts/selected-workspace-context";
+import { useCustomFieldForm } from "../../../hooks/use-custom-field-form";
 import { useIssueStateName } from "../../components/use-issue-state-name";
 
 const subIssuesQuery = graphql(`
@@ -228,6 +230,7 @@ function SubIssueCreator({
   const stateName = useIssueStateName();
   const workspace = useSelectedWorkspaceContext();
   const context = workspaceRequest(workspace.slug);
+  const fields = useCustomFieldForm(workspace.slug, "ISSUE", false);
   const { pending, failed, submit } = useFormRequest();
   const [create] = useMutation(createSubIssueMutation, { context });
   const workspaceStates = useQuery(workspaceStatesForSubIssueQuery, {
@@ -250,7 +253,13 @@ function SubIssueCreator({
     <form
       className="rounded-md border p-3"
       onSubmit={(event) => {
+        if (!fields.ready) {
+          event.preventDefault();
+          return;
+        }
         void submit(event, async (values) => {
+          const customFields = fields.validateAndCollectValues(values);
+          if (!customFields) return;
           await create({
             variables: {
               input: {
@@ -258,6 +267,7 @@ function SubIssueCreator({
                 stateId: formValue(values, "stateId"),
                 parentId,
                 priority: 0,
+                customFields,
               },
             },
           });
@@ -285,6 +295,7 @@ function SubIssueCreator({
               />
             </FormLayoutItem>
           )}
+          <CustomFieldInputs fields={fields} />
           {failed && (
             <FormLayoutItem>
               <p role="alert">{t("sub_issue_save_failed")}</p>
@@ -294,7 +305,7 @@ function SubIssueCreator({
             <div className="flex gap-2">
               <Button
                 type="submit"
-                disabled={pending || stateOptions.length === 0}
+                disabled={pending || stateOptions.length === 0 || !fields.ready}
               >
                 {t("common:action.save")}
               </Button>

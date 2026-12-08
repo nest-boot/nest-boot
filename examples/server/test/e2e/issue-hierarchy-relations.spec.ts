@@ -569,6 +569,35 @@ describe('Issue sub-issues hierarchy and typed relations (e2e)', () => {
       }),
     );
 
+    const [concurrentChild, concurrentParentUpdate] = await Promise.all([
+      gql(
+        'mutation ($input: CreateIssueInput!) { createIssue(input: $input) { id parent { id } } }',
+        {
+          ...scope,
+          variables: {
+            input: {
+              title: 'Concurrent child',
+              stateId: todoState.id,
+              parentId: parent.id,
+              priority: 0,
+            },
+          },
+        },
+      ),
+      gql(
+        'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { id title } }',
+        {
+          ...scope,
+          variables: {
+            id: parent.id,
+            input: { title: 'Parent concurrently updated' },
+          },
+        },
+      ),
+    ]);
+    expectNoGraphQLErrors(concurrentChild);
+    expectNoGraphQLErrors(concurrentParentUpdate);
+
     // Permanently deleting a parent clears child's parent_id while preserving the child
     expectNoGraphQLErrors(
       await gql(

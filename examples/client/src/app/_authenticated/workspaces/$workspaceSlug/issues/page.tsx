@@ -796,7 +796,9 @@ function IssueEditor({
   const [create] = useMutation(createIssueMutation, { context: request });
   const [update] = useMutation(updateIssueMutation, { context: request });
   const [projectId, setProjectId] = useState(issue?.project?.id ?? "");
-  const [parentId, setParentId] = useState(issue?.parent?.id ?? "");
+  const [parentId, setParentId] = useState<string | null>();
+  const selectedParentId =
+    parentId === undefined ? (issue?.parent?.id ?? "") : (parentId ?? "");
   const [assigneeId, setAssigneeId] = useState<string | null>();
   const [projectLoadFailed, setProjectLoadFailed] = useState(false);
   const [parentLoadFailed, setParentLoadFailed] = useState(false);
@@ -907,7 +909,7 @@ function IssueEditor({
             description: formValue(values, "description") || null,
             stateId: formValue(values, "stateId"),
             projectId: projectId || null,
-            parentId: parentId || null,
+            parentId: issue ? parentId : (parentId ?? null),
             assigneeId,
             estimate,
             dueAt:
@@ -1043,9 +1045,9 @@ function IssueEditor({
           <FormLayoutItem>
             <Select<string>
               label={t("parent_issue")}
-              value={parentId || "none"}
+              value={selectedParentId || "none"}
               onValueChange={(value) =>
-                setParentId(value === "none" ? "" : (value ?? ""))
+                setParentId(value === "none" ? null : value || null)
               }
               disabled={pending || parents.loading}
               items={parentOptions}
