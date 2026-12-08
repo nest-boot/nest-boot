@@ -278,7 +278,7 @@
           "timing": "before",
           "events": ["update"],
           "forEach": "row",
-          "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+          "body": "new.\"updated_at\" := statement_timestamp(); return new"
         }
       ],
       "foreignKeys": {
@@ -298,7 +298,7 @@
           "command": "select",
           "type": "permissive",
           "roles": ["authenticated"],
-          "using": "\"user_id\" = nullif(current_setting('app.auth.user.id', true), '')::uuid"
+          "using": "(user_id = (NULLIF(current_setting('app.auth.user.id'::text, true), ''::text))::uuid)"
         }
       ],
       "rlsEnabled": true
@@ -460,14 +460,14 @@
           "timing": "before",
           "events": ["update"],
           "forEach": "row",
-          "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+          "body": "new.\"updated_at\" := statement_timestamp(); return new"
         },
         {
           "name": "set_workspace",
           "timing": "before",
           "events": ["insert"],
           "forEach": "row",
-          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
+          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new"
         }
       ],
       "foreignKeys": {
@@ -487,8 +487,8 @@
           "command": "all",
           "type": "permissive",
           "roles": ["authenticated"],
-          "using": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid",
-          "check": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid"
+          "using": "(workspace_id = (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid)",
+          "check": "(workspace_id = (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid)"
         }
       ],
       "rlsEnabled": true
@@ -650,14 +650,14 @@
           "timing": "before",
           "events": ["update"],
           "forEach": "row",
-          "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+          "body": "new.\"updated_at\" := statement_timestamp(); return new"
         },
         {
           "name": "set_workspace",
           "timing": "before",
           "events": ["insert"],
           "forEach": "row",
-          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
+          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new"
         }
       ],
       "foreignKeys": {
@@ -677,8 +677,8 @@
           "command": "all",
           "type": "permissive",
           "roles": ["authenticated"],
-          "using": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid",
-          "check": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid"
+          "using": "(workspace_id = (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid)",
+          "check": "(workspace_id = (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid)"
         }
       ],
       "rlsEnabled": true
@@ -879,14 +879,14 @@
           "timing": "before",
           "events": ["update"],
           "forEach": "row",
-          "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+          "body": "new.\"updated_at\" := statement_timestamp(); return new"
         },
         {
           "name": "set_workspace",
           "timing": "before",
           "events": ["insert"],
           "forEach": "row",
-          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
+          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new"
         }
       ],
       "foreignKeys": {
@@ -914,8 +914,8 @@
           "command": "all",
           "type": "permissive",
           "roles": ["authenticated"],
-          "using": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid",
-          "check": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid"
+          "using": "(workspace_id = (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid)",
+          "check": "(workspace_id = (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid)"
         }
       ],
       "rlsEnabled": true
@@ -1161,7 +1161,7 @@
           "keyName": "agent_skill_workspace_id_name_unique",
           "primary": false,
           "unique": true,
-          "where": "member_id is null"
+          "where": "member_id IS NULL"
         }
       ],
       "checks": [],
@@ -1171,21 +1171,21 @@
           "timing": "before",
           "events": ["insert", "update"],
           "forEach": "row",
-          "body": "if new.\"last_modified_at\" is not null and (tg_op = 'INSERT' or new.\"last_modified_at\" is distinct from old.\"last_modified_at\") and (tg_op = 'INSERT' and new.\"last_modified_by_id\" is null or tg_op = 'UPDATE' and new.\"last_modified_by_id\" is not distinct from old.\"last_modified_by_id\") then new.\"last_modified_by_id\" := coalesce(nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid, new.\"last_modified_by_id\"); end if; return new;"
+          "body": "if new.\"last_modified_at\" is not null and (tg_op = 'INSERT' or new.\"last_modified_at\" is distinct from old.\"last_modified_at\") and (tg_op = 'INSERT' and new.\"last_modified_by_id\" is null or tg_op = 'UPDATE' and new.\"last_modified_by_id\" is not distinct from old.\"last_modified_by_id\") then new.\"last_modified_by_id\" := coalesce(nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid, new.\"last_modified_by_id\"); end if; return new"
         },
         {
           "name": "set_updated_at",
           "timing": "before",
           "events": ["update"],
           "forEach": "row",
-          "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+          "body": "new.\"updated_at\" := statement_timestamp(); return new"
         },
         {
           "name": "set_workspace",
           "timing": "before",
           "events": ["insert"],
           "forEach": "row",
-          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
+          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new"
         }
       ],
       "foreignKeys": {
@@ -1229,16 +1229,16 @@
           "command": "all",
           "type": "permissive",
           "roles": ["authenticated"],
-          "using": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid",
-          "check": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid"
+          "using": "(workspace_id = (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid)",
+          "check": "(workspace_id = (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid)"
         },
         {
           "name": "agent_skill_member_scope",
           "command": "all",
           "type": "restrictive",
           "roles": ["authenticated"],
-          "using": "member_id is null or (member_id = nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid and exists (select 1 from public.workspace_member where workspace_member.id = agent_skill.member_id and workspace_member.workspace_id = agent_skill.workspace_id))",
-          "check": "member_id is null or (member_id = nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid and exists (select 1 from public.workspace_member where workspace_member.id = agent_skill.member_id and workspace_member.workspace_id = agent_skill.workspace_id))"
+          "using": "((member_id IS NULL) OR ((member_id = (NULLIF(current_setting('app.auth.workspace_member.id'::text, true), ''::text))::uuid) AND (EXISTS ( SELECT 1\n   FROM workspace_member\n  WHERE ((workspace_member.id = agent_skill.member_id) AND (workspace_member.workspace_id = agent_skill.workspace_id))))))",
+          "check": "((member_id IS NULL) OR ((member_id = (NULLIF(current_setting('app.auth.workspace_member.id'::text, true), ''::text))::uuid) AND (EXISTS ( SELECT 1\n   FROM workspace_member\n  WHERE ((workspace_member.id = agent_skill.member_id) AND (workspace_member.workspace_id = agent_skill.workspace_id))))))"
         }
       ],
       "rlsEnabled": true
@@ -1467,7 +1467,7 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "uuid",
-          "generated": "(case when \"owner_type\" = 'system_account' then \"owner_id\" else null end) stored"
+          "generated": "\nCASE\n    WHEN ((owner_type)::text = 'system_account'::text) THEN owner_id\n    ELSE NULL::uuid\nEND stored"
         },
         "owner_type": {
           "name": "owner_type",
@@ -1477,14 +1477,14 @@
           "primary": false,
           "nullable": false,
           "unique": false,
-          "length": 255,
+          "length": null,
           "precision": null,
           "scale": null,
           "default": null,
           "comment": null,
           "collation": null,
-          "enumItems": [],
-          "mappedType": "string"
+          "enumItems": ["user", "system_account", "workspace_member"],
+          "mappedType": "enum"
         },
         "owner_user_id": {
           "name": "owner_user_id",
@@ -1502,7 +1502,7 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "uuid",
-          "generated": "(case when \"owner_type\" = 'user' then \"owner_id\" else null end) stored"
+          "generated": "\nCASE\n    WHEN ((owner_type)::text = 'user'::text) THEN owner_id\n    ELSE NULL::uuid\nEND stored"
         },
         "owner_workspace_member_id": {
           "name": "owner_workspace_member_id",
@@ -1520,7 +1520,7 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "uuid",
-          "generated": "(case when \"owner_type\" = 'workspace_member' then \"owner_id\" else null end) stored"
+          "generated": "\nCASE\n    WHEN ((owner_type)::text = 'workspace_member'::text) THEN owner_id\n    ELSE NULL::uuid\nEND stored"
         },
         "permissions": {
           "name": "permissions",
@@ -1786,29 +1786,33 @@
           "keyName": "api_key_searchable_name_index",
           "primary": false,
           "unique": false,
-          "type": "fulltext"
+          "type": "gin"
         }
       ],
       "checks": [
         {
           "name": "api_key_actor_scope_check",
-          "expression": "(\"owner_type\" = 'workspace_member' and \"created_by_user_id\" is null and \"last_modified_by_user_id\" is null and \"revoked_by_user_id\" is null) or (\"owner_type\" <> 'workspace_member' and \"created_by_workspace_member_id\" is null and \"last_modified_by_workspace_member_id\" is null and \"revoked_by_workspace_member_id\" is null)",
-          "definition": "check ((\"owner_type\" = 'workspace_member' and \"created_by_user_id\" is null and \"last_modified_by_user_id\" is null and \"revoked_by_user_id\" is null) or (\"owner_type\" <> 'workspace_member' and \"created_by_workspace_member_id\" is null and \"last_modified_by_workspace_member_id\" is null and \"revoked_by_workspace_member_id\" is null))"
+          "expression": "((owner_type = 'workspace_member'::text) AND (created_by_user_id IS NULL) AND (last_modified_by_user_id IS NULL) AND (revoked_by_user_id IS NULL)) OR ((owner_type <> 'workspace_member'::text) AND (created_by_workspace_member_id IS NULL) AND (last_modified_by_workspace_member_id IS NULL) AND (revoked_by_workspace_member_id IS NULL))",
+          "definition": "CHECK (((((owner_type)::text = 'workspace_member'::text) AND (created_by_user_id IS NULL) AND (last_modified_by_user_id IS NULL) AND (revoked_by_user_id IS NULL)) OR (((owner_type)::text <> 'workspace_member'::text) AND (created_by_workspace_member_id IS NULL) AND (last_modified_by_workspace_member_id IS NULL) AND (revoked_by_workspace_member_id IS NULL))))",
+          "columnName": "created_by_user_id"
         },
         {
           "name": "api_key_last_modified_by_check",
-          "expression": "\"last_modified_at\" is not null or (\"last_modified_by_user_id\" is null and \"last_modified_by_workspace_member_id\" is null)",
-          "definition": "check (\"last_modified_at\" is not null or (\"last_modified_by_user_id\" is null and \"last_modified_by_workspace_member_id\" is null))"
+          "expression": "(last_modified_at IS NOT NULL) OR ((last_modified_by_user_id IS NULL) AND (last_modified_by_workspace_member_id IS NULL))",
+          "definition": "CHECK (((last_modified_at IS NOT NULL) OR ((last_modified_by_user_id IS NULL) AND (last_modified_by_workspace_member_id IS NULL))))",
+          "columnName": "last_modified_at"
         },
         {
           "name": "api_key_owner_type_check",
           "expression": "\"owner_type\" in ('user', 'system_account', 'workspace_member')",
-          "definition": "check (\"owner_type\" in ('user', 'system_account', 'workspace_member'))"
+          "definition": "check (\"owner_type\" in ('user', 'system_account', 'workspace_member'))",
+          "columnName": "owner_type"
         },
         {
           "name": "api_key_revoked_by_check",
-          "expression": "\"revoked_at\" is not null or (\"revoked_by_user_id\" is null and \"revoked_by_workspace_member_id\" is null)",
-          "definition": "check (\"revoked_at\" is not null or (\"revoked_by_user_id\" is null and \"revoked_by_workspace_member_id\" is null))"
+          "expression": "(revoked_at IS NOT NULL) OR ((revoked_by_user_id IS NULL) AND (revoked_by_workspace_member_id IS NULL))",
+          "definition": "CHECK (((revoked_at IS NOT NULL) OR ((revoked_by_user_id IS NULL) AND (revoked_by_workspace_member_id IS NULL))))",
+          "columnName": "revoked_at"
         }
       ],
       "triggers": [
@@ -1817,7 +1821,7 @@
           "timing": "before",
           "events": ["update"],
           "forEach": "row",
-          "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+          "body": "new.\"updated_at\" := statement_timestamp(); return new"
         }
       ],
       "foreignKeys": {
@@ -1901,8 +1905,8 @@
           "command": "all",
           "type": "permissive",
           "roles": ["authenticated"],
-          "using": "((\"owner_type\" = 'user' AND \"owner_id\" = nullif(current_setting('app.auth.user.id', true), '')::uuid) OR (\"owner_type\" = 'workspace_member' AND nullif(current_setting('app.auth.workspace_member.id', true), '') IS NOT NULL AND EXISTS (SELECT 1 FROM \"workspace_member\" WHERE \"workspace_member\".\"id\" = \"owner_id\" AND \"workspace_member\".\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid)))",
-          "check": "((\"owner_type\" = 'user' AND \"owner_id\" = nullif(current_setting('app.auth.user.id', true), '')::uuid) OR (\"owner_type\" = 'workspace_member' AND nullif(current_setting('app.auth.workspace_member.id', true), '') IS NOT NULL AND EXISTS (SELECT 1 FROM \"workspace_member\" WHERE \"workspace_member\".\"id\" = \"owner_id\" AND \"workspace_member\".\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid)))"
+          "using": "((((owner_type)::text = 'user'::text) AND (owner_id = (NULLIF(current_setting('app.auth.user.id'::text, true), ''::text))::uuid)) OR (((owner_type)::text = 'workspace_member'::text) AND (NULLIF(current_setting('app.auth.workspace_member.id'::text, true), ''::text) IS NOT NULL) AND (EXISTS ( SELECT 1\n   FROM workspace_member\n  WHERE ((workspace_member.id = api_key.owner_id) AND (workspace_member.workspace_id = (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid))))))",
+          "check": "((((owner_type)::text = 'user'::text) AND (owner_id = (NULLIF(current_setting('app.auth.user.id'::text, true), ''::text))::uuid)) OR (((owner_type)::text = 'workspace_member'::text) AND (NULLIF(current_setting('app.auth.workspace_member.id'::text, true), ''::text) IS NOT NULL) AND (EXISTS ( SELECT 1\n   FROM workspace_member\n  WHERE ((workspace_member.id = api_key.owner_id) AND (workspace_member.workspace_id = (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid))))))"
         }
       ],
       "rlsEnabled": true
@@ -2105,7 +2109,7 @@
           "keyName": "comment_searchable_body_index",
           "primary": false,
           "unique": false,
-          "type": "fulltext"
+          "type": "gin"
         },
         {
           "columnNames": ["workspace_id", "id"],
@@ -2123,21 +2127,21 @@
           "timing": "before",
           "events": ["insert", "update"],
           "forEach": "row",
-          "body": "if new.\"last_modified_at\" is not null and (tg_op = 'INSERT' or new.\"last_modified_at\" is distinct from old.\"last_modified_at\") and (tg_op = 'INSERT' and new.\"last_modified_by_id\" is null or tg_op = 'UPDATE' and new.\"last_modified_by_id\" is not distinct from old.\"last_modified_by_id\") then new.\"last_modified_by_id\" := coalesce(nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid, new.\"last_modified_by_id\"); end if; return new;"
+          "body": "if new.\"last_modified_at\" is not null and (tg_op = 'INSERT' or new.\"last_modified_at\" is distinct from old.\"last_modified_at\") and (tg_op = 'INSERT' and new.\"last_modified_by_id\" is null or tg_op = 'UPDATE' and new.\"last_modified_by_id\" is not distinct from old.\"last_modified_by_id\") then new.\"last_modified_by_id\" := coalesce(nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid, new.\"last_modified_by_id\"); end if; return new"
         },
         {
           "name": "set_updated_at",
           "timing": "before",
           "events": ["update"],
           "forEach": "row",
-          "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+          "body": "new.\"updated_at\" := statement_timestamp(); return new"
         },
         {
           "name": "set_workspace",
           "timing": "before",
           "events": ["insert"],
           "forEach": "row",
-          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
+          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new"
         }
       ],
       "foreignKeys": {
@@ -2181,8 +2185,8 @@
           "command": "all",
           "type": "permissive",
           "roles": ["authenticated"],
-          "using": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid",
-          "check": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid"
+          "using": "(workspace_id = (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid)",
+          "check": "(workspace_id = (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid)"
         }
       ],
       "rlsEnabled": true
@@ -2455,7 +2459,7 @@
           "keyName": "custom_field_definition_id_index",
           "primary": false,
           "unique": false,
-          "where": "\"deleted_at\" is not null"
+          "where": "deleted_at IS NOT NULL"
         },
         {
           "columnNames": ["id"],
@@ -2480,14 +2484,14 @@
           "keyName": "custom_field_definition_workspace_id_owner_type_key_unique",
           "primary": false,
           "unique": true,
-          "where": "\"deleted_at\" is null"
+          "where": "deleted_at IS NULL"
         }
       ],
       "checks": [
         {
           "name": "custom_field_definition_key_check",
-          "expression": "key ~ '^[a-z][a-z0-9_]{0,63}$'",
-          "definition": "check (key ~ '^[a-z][a-z0-9_]{0,63}$')",
+          "expression": "key ~ '^[a-z][a-z0-9_]{0,63}$'::text",
+          "definition": "CHECK ((key ~ '^[a-z][a-z0-9_]{0,63}$'::text))",
           "columnName": "key"
         },
         {
@@ -2503,14 +2507,14 @@
           "timing": "before",
           "events": ["update"],
           "forEach": "row",
-          "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+          "body": "new.\"updated_at\" := statement_timestamp(); return new"
         },
         {
           "name": "set_workspace",
           "timing": "before",
           "events": ["insert"],
           "forEach": "row",
-          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
+          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new"
         }
       ],
       "foreignKeys": {
@@ -2530,8 +2534,8 @@
           "command": "all",
           "type": "permissive",
           "roles": ["authenticated"],
-          "using": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid",
-          "check": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid"
+          "using": "(workspace_id = (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid)",
+          "check": "(workspace_id = (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid)"
         }
       ],
       "rlsEnabled": true
@@ -2804,7 +2808,7 @@
           "keyName": "file_id_index",
           "primary": false,
           "unique": false,
-          "where": "((\"user_id\" is null and \"workspace_id\" is null) or \"status\" != 'ready')"
+          "where": "((user_id IS NULL) AND (workspace_id IS NULL)) OR (status <> 'ready'::text)"
         },
         {
           "columnNames": ["id"],
@@ -2858,8 +2862,9 @@
       "checks": [
         {
           "name": "file_owner_check",
-          "expression": "num_nonnulls(\"user_id\", \"workspace_id\") <= 1",
-          "definition": "check (num_nonnulls(\"user_id\", \"workspace_id\") <= 1)"
+          "expression": "num_nonnulls(user_id, workspace_id) <= 1",
+          "definition": "CHECK ((num_nonnulls(user_id, workspace_id) <= 1))",
+          "columnName": "user_id"
         },
         {
           "name": "file_status_check",
@@ -2869,8 +2874,9 @@
         },
         {
           "name": "file_user_audit_check",
-          "expression": "\"user_id\" is null or (\"created_by_id\" is null and \"last_modified_by_id\" is null)",
-          "definition": "check (\"user_id\" is null or (\"created_by_id\" is null and \"last_modified_by_id\" is null))"
+          "expression": "(user_id IS NULL) OR ((created_by_id IS NULL) AND (last_modified_by_id IS NULL))",
+          "definition": "CHECK (((user_id IS NULL) OR ((created_by_id IS NULL) AND (last_modified_by_id IS NULL))))",
+          "columnName": "created_by_id"
         }
       ],
       "triggers": [
@@ -2879,21 +2885,21 @@
           "timing": "before",
           "events": ["update"],
           "forEach": "row",
-          "body": "if (new.\"user_id\" is not null and new.\"user_id\" is distinct from old.\"user_id\") or (new.\"workspace_id\" is not null and new.\"workspace_id\" is distinct from old.\"workspace_id\") then raise exception 'File owner cannot be changed' using errcode = '42501'; end if; return new;"
+          "body": "if (new.\"user_id\" is not null and new.\"user_id\" is distinct from old.\"user_id\") or (new.\"workspace_id\" is not null and new.\"workspace_id\" is distinct from old.\"workspace_id\") then raise exception 'File owner cannot be changed' using errcode = '42501'; end if; return new"
         },
         {
           "name": "set_last_modified_by",
           "timing": "before",
           "events": ["insert", "update"],
           "forEach": "row",
-          "body": "if new.\"workspace_id\" is not null and new.\"last_modified_at\" is not null and (tg_op = 'INSERT' or new.\"last_modified_at\" is distinct from old.\"last_modified_at\") and (tg_op = 'INSERT' and new.\"last_modified_by_id\" is null or tg_op = 'UPDATE' and new.\"last_modified_by_id\" is not distinct from old.\"last_modified_by_id\") then new.\"last_modified_by_id\" := coalesce(nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid, new.\"last_modified_by_id\"); end if; return new;"
+          "body": "if new.\"workspace_id\" is not null and new.\"last_modified_at\" is not null and (tg_op = 'INSERT' or new.\"last_modified_at\" is distinct from old.\"last_modified_at\") and (tg_op = 'INSERT' and new.\"last_modified_by_id\" is null or tg_op = 'UPDATE' and new.\"last_modified_by_id\" is not distinct from old.\"last_modified_by_id\") then new.\"last_modified_by_id\" := coalesce(nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid, new.\"last_modified_by_id\"); end if; return new"
         },
         {
           "name": "set_updated_at",
           "timing": "before",
           "events": ["update"],
           "forEach": "row",
-          "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+          "body": "new.\"updated_at\" := statement_timestamp(); return new"
         }
       ],
       "foreignKeys": {
@@ -2937,8 +2943,8 @@
           "command": "all",
           "type": "permissive",
           "roles": ["authenticated"],
-          "using": "((\"user_id\" = nullif(current_setting('app.auth.user.id', true), '')::uuid and \"workspace_id\" is null) or (\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid and \"user_id\" is null))",
-          "check": "((\"user_id\" = nullif(current_setting('app.auth.user.id', true), '')::uuid and \"workspace_id\" is null) or (\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid and \"user_id\" is null))"
+          "using": "(((user_id = (NULLIF(current_setting('app.auth.user.id'::text, true), ''::text))::uuid) AND (workspace_id IS NULL)) OR ((workspace_id = (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid) AND (user_id IS NULL)))",
+          "check": "(((user_id = (NULLIF(current_setting('app.auth.user.id'::text, true), ''::text))::uuid) AND (workspace_id IS NULL)) OR ((workspace_id = (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid) AND (user_id IS NULL)))"
         },
         {
           "name": "file_delete_worker_only",
@@ -2952,7 +2958,7 @@
           "command": "update",
           "type": "restrictive",
           "roles": ["authenticated"],
-          "using": "\"status\" <> 'deleting'",
+          "using": "(status <> 'deleting'::text)",
           "check": "true"
         }
       ],
@@ -3029,7 +3035,7 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "uuid",
-          "generated": "(case when \"owner_type\" = 'comment' then \"owner_id\" else null end) stored"
+          "generated": "\nCASE\n    WHEN (owner_type = 'comment'::text) THEN owner_id\n    ELSE NULL::uuid\nEND stored"
         },
         "owner_id": {
           "name": "owner_id",
@@ -3064,7 +3070,7 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "uuid",
-          "generated": "(case when \"owner_type\" = 'issue' then \"owner_id\" else null end) stored"
+          "generated": "\nCASE\n    WHEN (owner_type = 'issue'::text) THEN owner_id\n    ELSE NULL::uuid\nEND stored"
         },
         "owner_type": {
           "name": "owner_type",
@@ -3080,8 +3086,8 @@
           "default": null,
           "comment": null,
           "collation": null,
-          "enumItems": [],
-          "mappedType": "text"
+          "enumItems": ["comment", "issue"],
+          "mappedType": "enum"
         },
         "updated_at": {
           "name": "updated_at",
@@ -3204,13 +3210,15 @@
       "checks": [
         {
           "name": "file_reference_owner_scope_check",
-          "expression": "num_nonnulls(\"user_id\", \"workspace_id\") = 1",
-          "definition": "check (num_nonnulls(\"user_id\", \"workspace_id\") = 1)"
+          "expression": "num_nonnulls(user_id, workspace_id) = 1",
+          "definition": "CHECK ((num_nonnulls(user_id, workspace_id) = 1))",
+          "columnName": "user_id"
         },
         {
           "name": "file_reference_owner_type_check",
           "expression": "\"owner_type\" in ('comment', 'issue')",
-          "definition": "check (\"owner_type\" in ('comment', 'issue'))"
+          "definition": "check (\"owner_type\" in ('comment', 'issue'))",
+          "columnName": "owner_type"
         }
       ],
       "triggers": [
@@ -3219,14 +3227,14 @@
           "timing": "before",
           "events": ["update"],
           "forEach": "row",
-          "body": "if new.\"user_id\" is distinct from old.\"user_id\" or new.\"workspace_id\" is distinct from old.\"workspace_id\" then raise exception 'File reference owner cannot be changed' using errcode = '42501'; end if; return new;"
+          "body": "if new.\"user_id\" is distinct from old.\"user_id\" or new.\"workspace_id\" is distinct from old.\"workspace_id\" then raise exception 'File reference owner cannot be changed' using errcode = '42501'; end if; return new"
         },
         {
           "name": "set_updated_at",
           "timing": "before",
           "events": ["update"],
           "forEach": "row",
-          "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+          "body": "new.\"updated_at\" := statement_timestamp(); return new"
         }
       ],
       "foreignKeys": {
@@ -3278,8 +3286,8 @@
           "command": "all",
           "type": "permissive",
           "roles": ["authenticated"],
-          "using": "((\"user_id\" = nullif(current_setting('app.auth.user.id', true), '')::uuid and \"workspace_id\" is null) or (\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid and \"user_id\" is null))",
-          "check": "((\"user_id\" = nullif(current_setting('app.auth.user.id', true), '')::uuid and \"workspace_id\" is null) or (\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid and \"user_id\" is null))"
+          "using": "(((user_id = (NULLIF(current_setting('app.auth.user.id'::text, true), ''::text))::uuid) AND (workspace_id IS NULL)) OR ((workspace_id = (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid) AND (user_id IS NULL)))",
+          "check": "(((user_id = (NULLIF(current_setting('app.auth.user.id'::text, true), ''::text))::uuid) AND (workspace_id IS NULL)) OR ((workspace_id = (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid) AND (user_id IS NULL)))"
         },
         {
           "name": "file_reference_target_scope",
@@ -3287,7 +3295,7 @@
           "type": "restrictive",
           "roles": ["authenticated"],
           "using": "true",
-          "check": "exists (\n      select 1 from \"public\".\"file\"\n      where \"file\".\"id\" = \"file_reference\".\"file_id\" and \"file\".\"status\" = 'ready'\n        and ((\"file_reference\".\"user_id\" is not null and \"file_reference\".\"workspace_id\" is null and \"file\".\"user_id\" = \"file_reference\".\"user_id\") or (\"file_reference\".\"workspace_id\" is not null and \"file_reference\".\"user_id\" is null and \"file\".\"workspace_id\" = \"file_reference\".\"workspace_id\"))\n      for share of \"file\"\n    ) and ((\"owner_type\" = 'comment' and exists (\n      select 1 from \"public\".\"comment\" as target\n      where target.\"id\" = \"file_reference\".\"owner_id\"\n        and \"file_reference\".\"workspace_id\" is not null and \"file_reference\".\"user_id\" is null and target.\"workspace_id\" = \"file_reference\".\"workspace_id\"\n    )) or (\"owner_type\" = 'issue' and exists (\n      select 1 from \"public\".\"issue\" as target\n      where target.\"id\" = \"file_reference\".\"owner_id\"\n        and \"file_reference\".\"workspace_id\" is not null and \"file_reference\".\"user_id\" is null and target.\"workspace_id\" = \"file_reference\".\"workspace_id\"\n    )))"
+          "check": "((EXISTS ( SELECT 1\n   FROM file\n  WHERE ((file.id = file_reference.file_id) AND (file.status = 'ready'::text) AND (((file_reference.user_id IS NOT NULL) AND (file_reference.workspace_id IS NULL) AND (file.user_id = file_reference.user_id)) OR ((file_reference.workspace_id IS NOT NULL) AND (file_reference.user_id IS NULL) AND (file.workspace_id = file_reference.workspace_id))))\n FOR SHARE OF file)) AND (((owner_type = 'comment'::text) AND (EXISTS ( SELECT 1\n   FROM comment target\n  WHERE ((target.id = file_reference.owner_id) AND (file_reference.workspace_id IS NOT NULL) AND (file_reference.user_id IS NULL) AND (target.workspace_id = file_reference.workspace_id))))) OR ((owner_type = 'issue'::text) AND (EXISTS ( SELECT 1\n   FROM issue target\n  WHERE ((target.id = file_reference.owner_id) AND (file_reference.workspace_id IS NOT NULL) AND (file_reference.user_id IS NULL) AND (target.workspace_id = file_reference.workspace_id)))))))"
         }
       ],
       "rlsEnabled": true
@@ -3551,6 +3559,23 @@
           "enumItems": [],
           "mappedType": "integer"
         },
+        "parent_id": {
+          "name": "parent_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
         "position": {
           "name": "position",
           "type": "text",
@@ -3749,6 +3774,14 @@
           "type": "gin"
         },
         {
+          "columnNames": ["parent_id", "workspace_id"],
+          "composite": true,
+          "constraint": false,
+          "keyName": "issue_parent_id_workspace_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
           "columnNames": ["id"],
           "composite": false,
           "constraint": true,
@@ -3763,7 +3796,7 @@
           "keyName": "issue_searchable_text_index",
           "primary": false,
           "unique": false,
-          "type": "fulltext"
+          "type": "gin"
         },
         {
           "columnNames": ["trashed_at"],
@@ -3795,24 +3828,33 @@
           "constraint": true,
           "keyName": "issue_workspace_id_position_unique",
           "primary": false,
-          "unique": true
+          "unique": true,
+          "expression": "CREATE UNIQUE INDEX issue_workspace_id_position_unique ON public.issue USING btree (workspace_id, \"position\")"
         }
       ],
       "checks": [
         {
           "name": "issue_estimate_check",
-          "expression": "estimate is null or (estimate >= 1 and estimate <= 100)",
-          "definition": "check (estimate is null or (estimate >= 1 and estimate <= 100))"
+          "expression": "(estimate IS NULL) OR ((estimate >= 1) AND (estimate <= 100))",
+          "definition": "CHECK (((estimate IS NULL) OR ((estimate >= 1) AND (estimate <= 100))))",
+          "columnName": "estimate"
         },
         {
           "name": "issue_lifecycle_timestamps_check",
-          "expression": "not (completed_at is not null and canceled_at is not null) and (completed_at is null or started_at is not null)",
-          "definition": "check (not (completed_at is not null and canceled_at is not null) and (completed_at is null or started_at is not null))"
+          "expression": "(NOT ((completed_at IS NOT NULL) AND (canceled_at IS NOT NULL))) AND ((completed_at IS NULL) OR (started_at IS NOT NULL))",
+          "definition": "CHECK (((NOT ((completed_at IS NOT NULL) AND (canceled_at IS NOT NULL))) AND ((completed_at IS NULL) OR (started_at IS NOT NULL))))",
+          "columnName": "canceled_at"
+        },
+        {
+          "name": "issue_no_self_parent_check",
+          "expression": "(parent_id IS NULL) OR (parent_id <> id)",
+          "definition": "CHECK (((parent_id IS NULL) OR (parent_id <> id)))",
+          "columnName": "id"
         },
         {
           "name": "issue_position_check",
-          "expression": "position ~ '^[!-~]*[\"-~]$'",
-          "definition": "check (position ~ '^[!-~]*[\"-~]$')",
+          "expression": "\"position\" ~ '^[!-~]*[\"-~]$'::text",
+          "definition": "CHECK ((\"position\" ~ '^[!-~]*[\"-~]$'::text))",
           "columnName": "position"
         }
       ],
@@ -3822,35 +3864,35 @@
           "timing": "before",
           "events": ["insert", "update"],
           "forEach": "row",
-          "body": "if new.\"archived_at\" is null then new.\"archived_by_id\" := null; elsif (tg_op = 'INSERT' or old.\"archived_at\" is null) and new.\"archived_by_id\" is null then new.\"archived_by_id\" := nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid; end if; return new;"
+          "body": "if new.\"archived_at\" is null then new.\"archived_by_id\" := null; elsif (tg_op = 'INSERT' or old.\"archived_at\" is null) and new.\"archived_by_id\" is null then new.\"archived_by_id\" := nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid; end if; return new"
         },
         {
           "name": "set_last_modified_by",
           "timing": "before",
           "events": ["insert", "update"],
           "forEach": "row",
-          "body": "if new.\"last_modified_at\" is not null and (tg_op = 'INSERT' or new.\"last_modified_at\" is distinct from old.\"last_modified_at\") and (tg_op = 'INSERT' and new.\"last_modified_by_id\" is null or tg_op = 'UPDATE' and new.\"last_modified_by_id\" is not distinct from old.\"last_modified_by_id\") then new.\"last_modified_by_id\" := coalesce(nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid, new.\"last_modified_by_id\"); end if; return new;"
+          "body": "if new.\"last_modified_at\" is not null and (tg_op = 'INSERT' or new.\"last_modified_at\" is distinct from old.\"last_modified_at\") and (tg_op = 'INSERT' and new.\"last_modified_by_id\" is null or tg_op = 'UPDATE' and new.\"last_modified_by_id\" is not distinct from old.\"last_modified_by_id\") then new.\"last_modified_by_id\" := coalesce(nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid, new.\"last_modified_by_id\"); end if; return new"
         },
         {
           "name": "set_trashed_by",
           "timing": "before",
           "events": ["insert", "update"],
           "forEach": "row",
-          "body": "if new.\"trashed_at\" is null then new.\"trashed_by_id\" := null; elsif (tg_op = 'INSERT' or old.\"trashed_at\" is null) and new.\"trashed_by_id\" is null then new.\"trashed_by_id\" := nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid; end if; return new;"
+          "body": "if new.\"trashed_at\" is null then new.\"trashed_by_id\" := null; elsif (tg_op = 'INSERT' or old.\"trashed_at\" is null) and new.\"trashed_by_id\" is null then new.\"trashed_by_id\" := nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid; end if; return new"
         },
         {
           "name": "set_updated_at",
           "timing": "before",
           "events": ["update"],
           "forEach": "row",
-          "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+          "body": "new.\"updated_at\" := statement_timestamp(); return new"
         },
         {
           "name": "set_workspace",
           "timing": "before",
           "events": ["insert"],
           "forEach": "row",
-          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
+          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new"
         }
       ],
       "foreignKeys": {
@@ -3902,6 +3944,13 @@
           "referencedTableName": "public.workspace",
           "deleteRule": "cascade"
         },
+        "issue_workspace_parent_foreign": {
+          "columnNames": ["parent_id", "workspace_id"],
+          "constraintName": "issue_workspace_parent_foreign",
+          "localTableName": "public.issue",
+          "referencedColumnNames": ["id", "workspace_id"],
+          "referencedTableName": "public.issue"
+        },
         "issue_workspace_project_foreign": {
           "columnNames": ["project_id", "workspace_id"],
           "constraintName": "issue_workspace_project_foreign",
@@ -3924,8 +3973,8 @@
           "command": "all",
           "type": "permissive",
           "roles": ["authenticated"],
-          "using": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid",
-          "check": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid"
+          "using": "(workspace_id = (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid)",
+          "check": "(workspace_id = (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid)"
         }
       ],
       "rlsEnabled": true
@@ -4078,14 +4127,14 @@
           "timing": "before",
           "events": ["update"],
           "forEach": "row",
-          "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+          "body": "new.\"updated_at\" := statement_timestamp(); return new"
         },
         {
           "name": "set_workspace",
           "timing": "before",
           "events": ["insert"],
           "forEach": "row",
-          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
+          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new"
         }
       ],
       "foreignKeys": {
@@ -4121,8 +4170,329 @@
           "command": "all",
           "type": "permissive",
           "roles": ["authenticated"],
-          "using": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid",
-          "check": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid"
+          "using": "(workspace_id = (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid)",
+          "check": "(workspace_id = (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid)"
+        }
+      ],
+      "rlsEnabled": true
+    },
+    {
+      "name": "issue_relation",
+      "schema": "public",
+      "columns": {
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamptz(3)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 3,
+          "precision": null,
+          "scale": null,
+          "default": "statement_timestamp()",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "created_by_id": {
+          "name": "created_by_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace_member.id'::text, true), ''::text))::uuid",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": true,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "issue_id": {
+          "name": "issue_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": true,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "last_modified_at": {
+          "name": "last_modified_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "last_modified_by_id": {
+          "name": "last_modified_by_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "related_issue_id": {
+          "name": "related_issue_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": ["BLOCKS", "RELATES_TO", "DUPLICATE_OF"],
+          "mappedType": "enum"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamptz(3)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 3,
+          "precision": null,
+          "scale": null,
+          "default": "statement_timestamp()",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": true,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        }
+      },
+      "indexes": [
+        {
+          "columnNames": [
+            "issue_id",
+            "workspace_id",
+            "related_issue_id",
+            "type"
+          ],
+          "composite": true,
+          "constraint": true,
+          "keyName": "issue_relation_issue_id_workspace_id_related_issu_0daf9_unique",
+          "primary": false,
+          "unique": true
+        },
+        {
+          "columnNames": ["issue_id", "workspace_id"],
+          "composite": true,
+          "constraint": false,
+          "keyName": "issue_relation_issue_id_workspace_id_unique",
+          "primary": false,
+          "unique": true,
+          "where": "type = 'DUPLICATE_OF'::text"
+        },
+        {
+          "columnNames": ["id"],
+          "composite": false,
+          "constraint": true,
+          "keyName": "issue_relation_pkey",
+          "primary": true,
+          "unique": true
+        },
+        {
+          "columnNames": ["related_issue_id", "workspace_id"],
+          "composite": true,
+          "constraint": false,
+          "keyName": "issue_relation_related_issue_id_workspace_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": ["workspace_id", "id"],
+          "composite": true,
+          "constraint": true,
+          "keyName": "issue_relation_workspace_id_id_unique",
+          "primary": false,
+          "unique": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "issue_relation_distinct_issues_check",
+          "expression": "issue_id <> related_issue_id",
+          "definition": "CHECK ((issue_id <> related_issue_id))",
+          "columnName": "issue_id"
+        },
+        {
+          "name": "issue_relation_symmetric_order_check",
+          "expression": "(type <> 'RELATES_TO'::text) OR (issue_id < related_issue_id)",
+          "definition": "CHECK (((type <> 'RELATES_TO'::text) OR (issue_id < related_issue_id)))",
+          "columnName": "issue_id"
+        },
+        {
+          "name": "issue_relation_type_check",
+          "expression": "\"type\" in ('BLOCKS', 'RELATES_TO', 'DUPLICATE_OF')",
+          "definition": "check (\"type\" in ('BLOCKS', 'RELATES_TO', 'DUPLICATE_OF'))",
+          "columnName": "type"
+        }
+      ],
+      "triggers": [
+        {
+          "name": "set_last_modified_by",
+          "timing": "before",
+          "events": ["insert", "update"],
+          "forEach": "row",
+          "body": "if new.\"last_modified_at\" is not null and (tg_op = 'INSERT' or new.\"last_modified_at\" is distinct from old.\"last_modified_at\") and (tg_op = 'INSERT' and new.\"last_modified_by_id\" is null or tg_op = 'UPDATE' and new.\"last_modified_by_id\" is not distinct from old.\"last_modified_by_id\") then new.\"last_modified_by_id\" := coalesce(nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid, new.\"last_modified_by_id\"); end if; return new"
+        },
+        {
+          "name": "set_updated_at",
+          "timing": "before",
+          "events": ["update"],
+          "forEach": "row",
+          "body": "new.\"updated_at\" := statement_timestamp(); return new"
+        },
+        {
+          "name": "set_workspace",
+          "timing": "before",
+          "events": ["insert"],
+          "forEach": "row",
+          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new"
+        }
+      ],
+      "foreignKeys": {
+        "issue_relation_created_by_id_foreign": {
+          "columnNames": ["created_by_id"],
+          "constraintName": "issue_relation_created_by_id_foreign",
+          "localTableName": "public.issue_relation",
+          "referencedColumnNames": ["id"],
+          "referencedTableName": "public.workspace_member",
+          "deleteRule": "set null"
+        },
+        "issue_relation_last_modified_by_id_foreign": {
+          "columnNames": ["last_modified_by_id"],
+          "constraintName": "issue_relation_last_modified_by_id_foreign",
+          "localTableName": "public.issue_relation",
+          "referencedColumnNames": ["id"],
+          "referencedTableName": "public.workspace_member",
+          "deleteRule": "set null"
+        },
+        "issue_relation_workspace_id_foreign": {
+          "columnNames": ["workspace_id"],
+          "constraintName": "issue_relation_workspace_id_foreign",
+          "localTableName": "public.issue_relation",
+          "referencedColumnNames": ["id"],
+          "referencedTableName": "public.workspace",
+          "deleteRule": "cascade"
+        },
+        "issue_relation_workspace_issue_foreign": {
+          "columnNames": ["issue_id", "workspace_id"],
+          "constraintName": "issue_relation_workspace_issue_foreign",
+          "localTableName": "public.issue_relation",
+          "referencedColumnNames": ["id", "workspace_id"],
+          "referencedTableName": "public.issue",
+          "deleteRule": "cascade"
+        },
+        "issue_relation_workspace_related_issue_foreign": {
+          "columnNames": ["related_issue_id", "workspace_id"],
+          "constraintName": "issue_relation_workspace_related_issue_foreign",
+          "localTableName": "public.issue_relation",
+          "referencedColumnNames": ["id", "workspace_id"],
+          "referencedTableName": "public.issue",
+          "deleteRule": "cascade"
+        }
+      },
+      "comment": null,
+      "policies": [
+        {
+          "name": "issue_relation_all_policy",
+          "command": "all",
+          "type": "permissive",
+          "roles": ["authenticated"],
+          "using": "(workspace_id = (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid)",
+          "check": "(workspace_id = (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid)"
         }
       ],
       "rlsEnabled": true
@@ -4250,14 +4620,14 @@
           "timing": "before",
           "events": ["update"],
           "forEach": "row",
-          "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+          "body": "new.\"updated_at\" := statement_timestamp(); return new"
         },
         {
           "name": "set_workspace",
           "timing": "before",
           "events": ["insert"],
           "forEach": "row",
-          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
+          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new"
         }
       ],
       "foreignKeys": {
@@ -4277,8 +4647,8 @@
           "command": "all",
           "type": "permissive",
           "roles": ["authenticated"],
-          "using": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid",
-          "check": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid"
+          "using": "(workspace_id = (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid)",
+          "check": "(workspace_id = (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid)"
         }
       ],
       "rlsEnabled": true
@@ -4407,7 +4777,7 @@
           "timing": "before",
           "events": ["update"],
           "forEach": "row",
-          "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+          "body": "new.\"updated_at\" := statement_timestamp(); return new"
         }
       ],
       "foreignKeys": {},
@@ -4621,21 +4991,21 @@
           "timing": "before",
           "events": ["insert", "update"],
           "forEach": "row",
-          "body": "if new.\"last_modified_at\" is not null and (tg_op = 'INSERT' or new.\"last_modified_at\" is distinct from old.\"last_modified_at\") and (tg_op = 'INSERT' and new.\"last_modified_by_id\" is null or tg_op = 'UPDATE' and new.\"last_modified_by_id\" is not distinct from old.\"last_modified_by_id\") then new.\"last_modified_by_id\" := coalesce(nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid, new.\"last_modified_by_id\"); end if; return new;"
+          "body": "if new.\"last_modified_at\" is not null and (tg_op = 'INSERT' or new.\"last_modified_at\" is distinct from old.\"last_modified_at\") and (tg_op = 'INSERT' and new.\"last_modified_by_id\" is null or tg_op = 'UPDATE' and new.\"last_modified_by_id\" is not distinct from old.\"last_modified_by_id\") then new.\"last_modified_by_id\" := coalesce(nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid, new.\"last_modified_by_id\"); end if; return new"
         },
         {
           "name": "set_updated_at",
           "timing": "before",
           "events": ["update"],
           "forEach": "row",
-          "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+          "body": "new.\"updated_at\" := statement_timestamp(); return new"
         },
         {
           "name": "set_workspace",
           "timing": "before",
           "events": ["insert"],
           "forEach": "row",
-          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
+          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new"
         }
       ],
       "foreignKeys": {
@@ -4671,8 +5041,8 @@
           "command": "all",
           "type": "permissive",
           "roles": ["authenticated"],
-          "using": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid",
-          "check": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid"
+          "using": "(workspace_id = (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid)",
+          "check": "(workspace_id = (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid)"
         }
       ],
       "rlsEnabled": true
@@ -4961,7 +5331,7 @@
           "keyName": "project_searchable_text_index",
           "primary": false,
           "unique": false,
-          "type": "fulltext"
+          "type": "gin"
         },
         {
           "columnNames": ["trashed_at"],
@@ -4987,35 +5357,35 @@
           "timing": "before",
           "events": ["insert", "update"],
           "forEach": "row",
-          "body": "if new.\"archived_at\" is null then new.\"archived_by_id\" := null; elsif (tg_op = 'INSERT' or old.\"archived_at\" is null) and new.\"archived_by_id\" is null then new.\"archived_by_id\" := nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid; end if; return new;"
+          "body": "if new.\"archived_at\" is null then new.\"archived_by_id\" := null; elsif (tg_op = 'INSERT' or old.\"archived_at\" is null) and new.\"archived_by_id\" is null then new.\"archived_by_id\" := nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid; end if; return new"
         },
         {
           "name": "set_last_modified_by",
           "timing": "before",
           "events": ["insert", "update"],
           "forEach": "row",
-          "body": "if new.\"last_modified_at\" is not null and (tg_op = 'INSERT' or new.\"last_modified_at\" is distinct from old.\"last_modified_at\") and (tg_op = 'INSERT' and new.\"last_modified_by_id\" is null or tg_op = 'UPDATE' and new.\"last_modified_by_id\" is not distinct from old.\"last_modified_by_id\") then new.\"last_modified_by_id\" := coalesce(nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid, new.\"last_modified_by_id\"); end if; return new;"
+          "body": "if new.\"last_modified_at\" is not null and (tg_op = 'INSERT' or new.\"last_modified_at\" is distinct from old.\"last_modified_at\") and (tg_op = 'INSERT' and new.\"last_modified_by_id\" is null or tg_op = 'UPDATE' and new.\"last_modified_by_id\" is not distinct from old.\"last_modified_by_id\") then new.\"last_modified_by_id\" := coalesce(nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid, new.\"last_modified_by_id\"); end if; return new"
         },
         {
           "name": "set_trashed_by",
           "timing": "before",
           "events": ["insert", "update"],
           "forEach": "row",
-          "body": "if new.\"trashed_at\" is null then new.\"trashed_by_id\" := null; elsif (tg_op = 'INSERT' or old.\"trashed_at\" is null) and new.\"trashed_by_id\" is null then new.\"trashed_by_id\" := nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid; end if; return new;"
+          "body": "if new.\"trashed_at\" is null then new.\"trashed_by_id\" := null; elsif (tg_op = 'INSERT' or old.\"trashed_at\" is null) and new.\"trashed_by_id\" is null then new.\"trashed_by_id\" := nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid; end if; return new"
         },
         {
           "name": "set_updated_at",
           "timing": "before",
           "events": ["update"],
           "forEach": "row",
-          "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+          "body": "new.\"updated_at\" := statement_timestamp(); return new"
         },
         {
           "name": "set_workspace",
           "timing": "before",
           "events": ["insert"],
           "forEach": "row",
-          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
+          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new"
         }
       ],
       "foreignKeys": {
@@ -5067,8 +5437,8 @@
           "command": "all",
           "type": "permissive",
           "roles": ["authenticated"],
-          "using": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid",
-          "check": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid"
+          "using": "(workspace_id = (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid)",
+          "check": "(workspace_id = (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid)"
         }
       ],
       "rlsEnabled": true
@@ -5264,7 +5634,7 @@
           "timing": "before",
           "events": ["update"],
           "forEach": "row",
-          "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+          "body": "new.\"updated_at\" := statement_timestamp(); return new"
         }
       ],
       "foreignKeys": {
@@ -5461,7 +5831,7 @@
           "keyName": "system_account_searchable_name_index",
           "primary": false,
           "unique": false,
-          "type": "fulltext"
+          "type": "gin"
         }
       ],
       "checks": [],
@@ -5471,7 +5841,7 @@
           "timing": "before",
           "events": ["update"],
           "forEach": "row",
-          "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+          "body": "new.\"updated_at\" := statement_timestamp(); return new"
         }
       ],
       "foreignKeys": {
@@ -5754,7 +6124,7 @@
           "keyName": "user_searchable_name_index",
           "primary": false,
           "unique": false,
-          "type": "fulltext"
+          "type": "gin"
         }
       ],
       "checks": [],
@@ -5764,7 +6134,7 @@
           "timing": "before",
           "events": ["update"],
           "forEach": "row",
-          "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+          "body": "new.\"updated_at\" := statement_timestamp(); return new"
         }
       ],
       "foreignKeys": {},
@@ -5927,7 +6297,7 @@
           "timing": "before",
           "events": ["update"],
           "forEach": "row",
-          "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+          "body": "new.\"updated_at\" := statement_timestamp(); return new"
         }
       ],
       "foreignKeys": {},
@@ -6148,8 +6518,8 @@
       "checks": [
         {
           "name": "workflow_state_position_check",
-          "expression": "position ~ '^[!-~]*[\"-~]$'",
-          "definition": "check (position ~ '^[!-~]*[\"-~]$')",
+          "expression": "\"position\" ~ '^[!-~]*[\"-~]$'::text",
+          "definition": "CHECK ((\"position\" ~ '^[!-~]*[\"-~]$'::text))",
           "columnName": "position"
         },
         {
@@ -6165,14 +6535,14 @@
           "timing": "before",
           "events": ["update"],
           "forEach": "row",
-          "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+          "body": "new.\"updated_at\" := statement_timestamp(); return new"
         },
         {
           "name": "set_workspace",
           "timing": "before",
           "events": ["insert"],
           "forEach": "row",
-          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
+          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new"
         }
       ],
       "foreignKeys": {
@@ -6192,8 +6562,8 @@
           "command": "all",
           "type": "permissive",
           "roles": ["authenticated"],
-          "using": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid",
-          "check": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid"
+          "using": "(workspace_id = (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid)",
+          "check": "(workspace_id = (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid)"
         }
       ],
       "rlsEnabled": true
@@ -6328,7 +6698,7 @@
           "keyName": "workspace_searchable_name_index",
           "primary": false,
           "unique": false,
-          "type": "fulltext"
+          "type": "gin"
         },
         {
           "columnNames": ["slug"],
@@ -6342,8 +6712,8 @@
       "checks": [
         {
           "name": "workspace_slug_check",
-          "expression": "char_length(\"slug\") >= 3 and char_length(\"slug\") <= 30 and \"slug\" collate \"C\" ~ '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'",
-          "definition": "check (char_length(\"slug\") >= 3 and char_length(\"slug\") <= 30 and \"slug\" collate \"C\" ~ '^[a-z][a-z0-9]*(-[a-z0-9]+)*$')",
+          "expression": "(char_length(slug) >= 3) AND (char_length(slug) <= 30) AND ((slug COLLATE \"C\") ~ '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'::text)",
+          "definition": "CHECK (((char_length(slug) >= 3) AND (char_length(slug) <= 30) AND ((slug COLLATE \"C\") ~ '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'::text)))",
           "columnName": "slug"
         }
       ],
@@ -6353,7 +6723,7 @@
           "timing": "before",
           "events": ["update"],
           "forEach": "row",
-          "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+          "body": "new.\"updated_at\" := statement_timestamp(); return new"
         }
       ],
       "foreignKeys": {},
@@ -6364,7 +6734,7 @@
           "command": "delete",
           "type": "permissive",
           "roles": ["authenticated"],
-          "using": "\"id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid"
+          "using": "(id = (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid)"
         },
         {
           "name": "workspace_select_policy",
@@ -6378,8 +6748,8 @@
           "command": "update",
           "type": "permissive",
           "roles": ["authenticated"],
-          "using": "\"id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid",
-          "check": "\"id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid"
+          "using": "(id = (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid)",
+          "check": "(id = (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid)"
         }
       ],
       "rlsEnabled": true
@@ -6566,7 +6936,7 @@
           "keyName": "workspace_invitation_email_workspace_id_unique",
           "primary": false,
           "unique": true,
-          "where": "\"status\" = 'pending'"
+          "where": "status = 'pending'::text"
         },
         {
           "columnNames": ["id"],
@@ -6607,7 +6977,7 @@
           "timing": "before",
           "events": ["update"],
           "forEach": "row",
-          "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+          "body": "new.\"updated_at\" := statement_timestamp(); return new"
         }
       ],
       "foreignKeys": {
@@ -6637,15 +7007,15 @@
           "command": "all",
           "type": "permissive",
           "roles": ["authenticated"],
-          "using": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid",
-          "check": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid"
+          "using": "(workspace_id = (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid)",
+          "check": "(workspace_id = (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid)"
         },
         {
           "name": "workspace_invitation_recipient_select_policy",
           "command": "select",
           "type": "permissive",
           "roles": ["authenticated"],
-          "using": "\"email\" = (select lower(\"recipient\".\"email\") from \"user\" as \"recipient\" where \"recipient\".\"id\" = nullif(current_setting('app.auth.user.id', true), '')::uuid)"
+          "using": "((email)::text = ( SELECT lower((recipient.email)::text) AS lower\n   FROM \"user\" recipient\n  WHERE (recipient.id = (NULLIF(current_setting('app.auth.user.id'::text, true), ''::text))::uuid)))"
         }
       ],
       "rlsEnabled": true
@@ -6805,7 +7175,7 @@
           "collation": null,
           "enumItems": ["USER", "SERVICE_ACCOUNT"],
           "mappedType": "enum",
-          "generated": "(case when \"user_id\" is null then 'SERVICE_ACCOUNT' else 'USER' end) stored"
+          "generated": "\nCASE\n    WHEN (user_id IS NULL) THEN 'SERVICE_ACCOUNT'::text\n    ELSE 'USER'::text\nEND stored"
         },
         "updated_at": {
           "name": "updated_at",
@@ -6883,7 +7253,7 @@
           "keyName": "workspace_member_searchable_name_index",
           "primary": false,
           "unique": false,
-          "type": "fulltext"
+          "type": "gin"
         },
         {
           "columnNames": ["user_id"],
@@ -6930,7 +7300,7 @@
           "timing": "before",
           "events": ["update"],
           "forEach": "row",
-          "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+          "body": "new.\"updated_at\" := statement_timestamp(); return new"
         }
       ],
       "foreignKeys": {
@@ -6960,15 +7330,15 @@
           "command": "all",
           "type": "permissive",
           "roles": ["authenticated"],
-          "using": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid",
-          "check": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid"
+          "using": "(workspace_id = (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid)",
+          "check": "(workspace_id = (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid)"
         },
         {
           "name": "workspace_member_select_policy",
           "command": "select",
           "type": "permissive",
           "roles": ["authenticated"],
-          "using": "\"user_id\" = nullif(current_setting('app.auth.user.id', true), '')::uuid"
+          "using": "(user_id = (NULLIF(current_setting('app.auth.user.id'::text, true), ''::text))::uuid)"
         }
       ],
       "rlsEnabled": true

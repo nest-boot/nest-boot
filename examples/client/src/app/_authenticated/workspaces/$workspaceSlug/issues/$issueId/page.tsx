@@ -17,6 +17,8 @@ import { useIssueStateName } from "../components/use-issue-state-name";
 import { IssueComments } from "./components/issue-comments";
 import { IssueFiles } from "./components/issue-files";
 import { IssueLabels } from "./components/issue-labels";
+import { IssueRelations } from "./components/issue-relations";
+import { IssueSubIssues } from "./components/issue-sub-issues";
 
 const issueQuery = graphql(`
   query IssueDetails($id: ID!) {
@@ -32,6 +34,23 @@ const issueQuery = graphql(`
       startedAt
       completedAt
       canceledAt
+      parent {
+        id
+        number
+        title
+      }
+      duplicateOf {
+        id
+        number
+        title
+      }
+      subIssueSummary {
+        total
+        completed
+        started
+        unstarted
+        canceled
+      }
       assignee {
         id
         name
@@ -63,7 +82,7 @@ function IssueDetails({ issueId }: { issueId: string }) {
   const workspace = useSelectedWorkspaceContext();
   const ability = useAbility();
   const canRead = ability.can("read", "Issue");
-  const { data, loading, error } = useQuery(issueQuery, {
+  const { data, loading, error, refetch } = useQuery(issueQuery, {
     variables: { id: issueId },
     context: workspaceRequest(workspace.slug),
     fetchPolicy: "no-cache",
@@ -99,6 +118,40 @@ function IssueDetails({ issueId }: { issueId: string }) {
                 <dt className="text-muted-foreground">{t("assignee")}</dt>
                 <dd>{issue.assignee?.name ?? t("unassigned")}</dd>
               </div>
+              {issue.parent && (
+                <div>
+                  <dt className="text-muted-foreground">{t("parent_issue")}</dt>
+                  <dd>
+                    <Link
+                      className="underline"
+                      to="/workspaces/$workspaceSlug/issues/$issueId"
+                      params={{
+                        workspaceSlug: workspace.slug,
+                        issueId: issue.parent.id,
+                      }}
+                    >
+                      #{issue.parent.number} · {issue.parent.title}
+                    </Link>
+                  </dd>
+                </div>
+              )}
+              {issue.duplicateOf && (
+                <div>
+                  <dt className="text-muted-foreground">{t("duplicate_of")}</dt>
+                  <dd>
+                    <Link
+                      className="underline"
+                      to="/workspaces/$workspaceSlug/issues/$issueId"
+                      params={{
+                        workspaceSlug: workspace.slug,
+                        issueId: issue.duplicateOf.id,
+                      }}
+                    >
+                      #{issue.duplicateOf.number} · {issue.duplicateOf.title}
+                    </Link>
+                  </dd>
+                </div>
+              )}
               {issue.estimate != null && (
                 <div>
                   <dt className="text-muted-foreground">{t("estimate")}</dt>
@@ -151,22 +204,41 @@ function IssueDetails({ issueId }: { issueId: string }) {
         </PageLayoutSection>
         {issue && (
           <>
-            {(ability.can("read", "Comment") ||
-              (writable && ability.can("create", "Comment"))) && (
-              <PageLayoutSection span="2/3">
-                <IssueComments issueId={issueId} writable={writable} />
-              </PageLayoutSection>
-            )}
-            <PageLayoutSection span="1/3">
-              {ability.can("read", "IssueLabel") && (
-                <IssueLabels
+            <PageLayoutSection span="2/3">
+              <div className="space-y-6">
+                <IssueSubIssues
                   issueId={issueId}
                   editable={writable && ability.can("update", "Issue")}
+                  canCreate={writable && ability.can("create", "Issue")}
+                  onChanged={async () => {
+                    await refetch();
+                  }}
                 />
-              )}
-              {ability.can("read", "WorkspaceFile") && (
-                <IssueFiles issueId={issueId} />
-              )}
+                {(ability.can("read", "Comment") ||
+                  (writable && ability.can("create", "Comment"))) && (
+                  <IssueComments issueId={issueId} writable={writable} />
+                )}
+              </div>
+            </PageLayoutSection>
+            <PageLayoutSection span="1/3">
+              <div className="space-y-6">
+                <IssueRelations
+                  issueId={issueId}
+                  editable={writable && ability.can("update", "Issue")}
+                  onChanged={async () => {
+                    await refetch();
+                  }}
+                />
+                {ability.can("read", "IssueLabel") && (
+                  <IssueLabels
+                    issueId={issueId}
+                    editable={writable && ability.can("update", "Issue")}
+                  />
+                )}
+                {ability.can("read", "WorkspaceFile") && (
+                  <IssueFiles issueId={issueId} />
+                )}
+              </div>
             </PageLayoutSection>
           </>
         )}

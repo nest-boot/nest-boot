@@ -285,3 +285,117 @@ test("searches, filters across dimensions, and sorts issues", async ({
   });
   await expect(rows).toHaveText([/Beta urgent fix/, /Alpha API task/]);
 });
+
+test("manages sub-issues and typed issue relations", async ({ page }) => {
+  await signInAsE2eAdministrator(page);
+  const workspace = await createWorkspaceByApi(page, "Hierarchy and relations");
+  const headers = { "x-workspace": workspace.slug };
+
+  await graphqlRequest(
+    page.request,
+    "mutation ($input: CreateWorkflowStateInput!) { createWorkflowState(input: $input) { id } }",
+    { input: { type: "DUPLICATE", name: "Duplicate" } },
+    headers,
+  );
+  const { selectedWorkspace } = await graphqlRequest<{
+    selectedWorkspace: {
+      states: { edges: Array<{ node: { id: string; type: string } }> };
+    };
+  }>(
+    page.request,
+    "query { selectedWorkspace { states(first: 20) { edges { node { id type } } } } }",
+    {},
+    headers,
+  );
+  const todoStateId = selectedWorkspace.states.edges.find(
+    ({ node }) => node.type === "UNSTARTED",
+  )!.node.id;
+
+  const { createIssue: parentIssue } = await graphqlRequest<{
+    createIssue: { id: string };
+  }>(
+    page.request,
+    "mutation ($input: CreateIssueInput!) { createIssue(input: $input) { id } }",
+    { input: { title: "Parent epic", stateId: todoStateId, priority: 1 } },
+    headers,
+  );
+  const { createIssue: dupCandidate } = await graphqlRequest<{
+    createIssue: { id: string };
+  }>(
+    page.request,
+    "mutation ($input: CreateIssueInput!) { createIssue(input: $input) { id } }",
+    {
+      input: {
+        title: "Duplicate candidate",
+        stateId: todoStateId,
+        priority: 2,
+      },
+    },
+    headers,
+  );
+
+  await page.goto(`/workspaces/${workspace.slug}/issues/${parentIssue.id}`);
+  await page
+    .getByRole("button", { name: "Add sub-issue", exact: true })
+    .click();
+  await page.getByLabel("Sub-issue title", { exact: true }).fill("Child task");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("0/1 sub-issues", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Child task" })).toBeVisible();
+
+  await page.goto(`/workspaces/${workspace.slug}/issues`);
+  const parentRow = page.getByRole("listitem").filter({
+    has: page.getByRole("button", { name: "Edit #1" }),
+  });
+  await expect(
+    parentRow.getByText("0/1 sub-issues", { exact: true }),
+  ).toBeVisible();
+  const childRow = page.getByRole("listitem").filter({
+    has: page.getByRole("button", { name: "Edit #3" }),
+  });
+  await expect(childRow.getByText("Parent #1", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Edit #3" }).click();
+  await page.getByRole("combobox", { name: "Status", exact: true }).click();
+  await page.getByRole("option", { name: "Done", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    parentRow.getByText("1/1 sub-issues", { exact: true }),
+  ).toBeVisible();
+
+  await page.goto(`/workspaces/${workspace.slug}/issues/${dupCandidate.id}`);
+  await page.getByRole("button", { name: "Add relation", exact: true }).click();
+  await page
+    .getByRole("combobox", { name: "Relation type", exact: true })
+    .click();
+  await page.getByRole("option", { name: "Duplicate of", exact: true }).click();
+  await page
+    .getByRole("combobox", { name: "Target issue", exact: true })
+    .click();
+  await page
+    .getByRole("option", { name: "#1 · Parent epic", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+
+  await expect(
+    page.getByText("Duplicate", { exact: true }).first(),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "#1 · Parent epic" }).first(),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "#1 · Parent epic" }).first().click();
+  await expect(page).toHaveURL(
+    new RegExp(`/workspaces/${workspace.slug}/issues/${parentIssue.id}$`),
+  );
+  await expect(page.getByText(/Duplicated by · Duplicate/)).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "#2 · Duplicate candidate" }),
+  ).toBeVisible();
+
+  await page
+    .getByRole("button", { name: "Remove relation", exact: true })
+    .click();
+  await expect(
+    page.getByText("No relations yet.", { exact: true }),
+  ).toBeVisible();
+});

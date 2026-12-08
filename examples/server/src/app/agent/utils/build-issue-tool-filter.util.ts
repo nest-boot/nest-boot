@@ -30,6 +30,7 @@ export function buildIssueToolFilter(
     'stateId',
     'stateType',
     'assigneeId',
+    'parentId',
     'labelId',
     'createdById',
     'priority',

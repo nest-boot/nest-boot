@@ -17,10 +17,18 @@ const inputSchema = z.strictObject({ id: uuidIdSchema });
 @Injectable()
 export class GetIssueTool extends BaseTool({
   description:
-    'Get an issue by ID, including its description, state, and project.',
+    'Get an issue by ID, including its description, state, project, parentId, subIssueSummary, and duplicateOfId.',
   inputSchema,
   outputSchema: issueToolResultSchema.extend({
     description: z.string().nullable(),
+    subIssueSummary: z.object({
+      total: z.number().int().nonnegative(),
+      completed: z.number().int().nonnegative(),
+      started: z.number().int().nonnegative(),
+      unstarted: z.number().int().nonnegative(),
+      canceled: z.number().int().nonnegative(),
+    }),
+    duplicateOfId: uuidIdSchema.nullable(),
   }),
 }) {
   constructor(private readonly issueService: IssueService) {
@@ -28,10 +36,17 @@ export class GetIssueTool extends BaseTool({
   }
 
   async execute(input: z.output<typeof inputSchema>) {
-    const issue = await this.issueService.getIssue(
-      getAgentWorkspace(),
-      input.id,
-    );
-    return { ...toIssueToolResult(issue), description: issue.description };
+    const workspace = getAgentWorkspace();
+    const issue = await this.issueService.getIssue(workspace, input.id);
+    const [subIssueSummary, duplicateOf] = await Promise.all([
+      this.issueService.getSubIssueSummary(workspace, issue),
+      this.issueService.getDuplicateOfIssue(workspace, issue),
+    ]);
+    return {
+      ...toIssueToolResult(issue),
+      description: issue.description,
+      subIssueSummary,
+      duplicateOfId: duplicateOf?.id ?? null,
+    };
   }
 }

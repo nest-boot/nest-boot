@@ -85,6 +85,12 @@ export const issueConnectionDefinition = new ConnectionBuilder(Issue)
     filterable: true,
   })
   .addField({
+    field: 'parentId',
+    replacement: 'parent.id',
+    type: 'string',
+    filterable: true,
+  })
+  .addField({
     field: 'labelId',
     replacement: createIssueLabelFilter,
     type: 'string',

@@ -1,0 +1,310 @@
+import { useMutation, useQuery } from "@apollo/client/react";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { Link } from "@/components/link";
+import { Button } from "@/components/thread-ui/button";
+import { FormLayout, FormLayoutItem } from "@/components/thread-ui/form-layout";
+import { Input } from "@/components/thread-ui/input";
+import { Select } from "@/components/thread-ui/select";
+import { FieldSet } from "@/components/ui/field";
+import { graphql } from "@/gql";
+import { ConnectionNavigation } from "../../../components/connection-navigation";
+import {
+  formValue,
+  useFormRequest,
+  workspaceRequest,
+} from "../../../components/workspace-form";
+import { useSelectedWorkspaceContext } from "../../../contexts/selected-workspace-context";
+import { useIssueStateName } from "../../components/use-issue-state-name";
+
+const subIssuesQuery = graphql(`
+  query IssueSubIssues($issueId: ID!, $after: String) {
+    issue(id: $issueId) {
+      id
+      subIssueSummary {
+        total
+        completed
+        started
+        unstarted
+        canceled
+      }
+      children(first: 20, after: $after) {
+        edges {
+          node {
+            id
+            number
+            title
+            state {
+              id
+              name
+              type
+            }
+          }
+        }
+        pageInfo {
+          hasNextPage
+          endCursor
+        }
+      }
+    }
+  }
+`);
+
+const workspaceStatesForSubIssueQuery = graphql(`
+  query SubIssueWorkspaceStates {
+    selectedWorkspace {
+      id
+      states(first: 100) {
+        edges {
+          node {
+            id
+            type
+            name
+          }
+        }
+      }
+    }
+  }
+`);
+
+const createSubIssueMutation = graphql(`
+  mutation CreateSubIssue($input: CreateIssueInput!) {
+    createIssue(input: $input) {
+      id
+    }
+  }
+`);
+
+const unlinkSubIssueMutation = graphql(`
+  mutation UnlinkSubIssue($id: ID!, $input: UpdateIssueInput!) {
+    updateIssue(id: $id, input: $input) {
+      id
+    }
+  }
+`);
+
+export function IssueSubIssues({
+  issueId,
+  editable,
+  canCreate,
+  onChanged,
+}: {
+  issueId: string;
+  editable: boolean;
+  canCreate: boolean;
+  onChanged: () => Promise<void>;
+}) {
+  const { t } = useTranslation(["issue", "common"]);
+  const stateName = useIssueStateName();
+  const workspace = useSelectedWorkspaceContext();
+  const context = workspaceRequest(workspace.slug);
+  const [cursors, setCursors] = useState<Array<string | null>>([null]);
+  const [adding, setAdding] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const [actionFailed, setActionFailed] = useState(false);
+
+  const { data, loading, error, refetch } = useQuery(subIssuesQuery, {
+    variables: { issueId, after: cursors.at(-1) },
+    context,
+    fetchPolicy: "no-cache",
+  });
+  const [unlink, { loading: unlinking }] = useMutation(unlinkSubIssueMutation, {
+    context,
+  });
+
+  const page = data?.issue.children;
+  const summary = data?.issue.subIssueSummary;
+
+  async function removeSubIssue(subIssueId: string) {
+    setActionFailed(false);
+    try {
+      await unlink({
+        variables: { id: subIssueId, input: { parentId: null } },
+      });
+      await Promise.all([refetch(), onChanged()]);
+    } catch {
+      setActionFailed(true);
+    }
+  }
+
+  return (
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-baseline gap-2">
+          <h2 className="font-medium">{t("sub_issues")}</h2>
+          {summary && summary.total > 0 && (
+            <span className="text-muted-foreground text-sm">
+              {t("sub_issue_progress", {
+                completed: summary.completed,
+                total: summary.total,
+              })}
+            </span>
+          )}
+        </div>
+        {canCreate && !adding && (
+          <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
+            {t("add_sub_issue")}
+          </Button>
+        )}
+      </div>
+      {loading && <p role="status">{t("loading")}</p>}
+      {error && <p role="alert">{t("load_failed")}</p>}
+      {actionFailed && <p role="alert">{t("sub_issue_save_failed")}</p>}
+      {adding && (
+        <SubIssueCreator
+          key={revision}
+          parentId={issueId}
+          onCancel={() => setAdding(false)}
+          onCreated={async () => {
+            setRevision((previous) => previous + 1);
+            setAdding(false);
+            await Promise.all([refetch(), onChanged()]);
+          }}
+        />
+      )}
+      {page && (
+        <>
+          {page.edges.length === 0 && cursors.length === 1 ? (
+            <p className="text-muted-foreground text-sm">
+              {t("no_sub_issues")}
+            </p>
+          ) : (
+            <ul className="divide-y rounded-md border">
+              {page.edges.map(({ node }) => (
+                <li
+                  key={node.id}
+                  className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 text-sm"
+                >
+                  <span className="text-muted-foreground">#{node.number}</span>
+                  <Link
+                    className="min-w-0 flex-1 wrap-break-word hover:underline"
+                    to="/workspaces/$workspaceSlug/issues/$issueId"
+                    params={{
+                      workspaceSlug: workspace.slug,
+                      issueId: node.id,
+                    }}
+                  >
+                    {node.title}
+                  </Link>
+                  <span className="text-muted-foreground">
+                    {stateName(node.state)}
+                  </span>
+                  {editable && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={unlinking}
+                      onClick={() => void removeSubIssue(node.id)}
+                    >
+                      {t("remove_sub_issue")}
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          <ConnectionNavigation
+            cursors={cursors}
+            setCursors={setCursors}
+            pageInfo={page.pageInfo}
+          />
+        </>
+      )}
+    </section>
+  );
+}
+
+function SubIssueCreator({
+  parentId,
+  onCreated,
+  onCancel,
+}: {
+  parentId: string;
+  onCreated: () => Promise<void>;
+  onCancel: () => void;
+}) {
+  const { t } = useTranslation(["issue", "common"]);
+  const stateName = useIssueStateName();
+  const workspace = useSelectedWorkspaceContext();
+  const context = workspaceRequest(workspace.slug);
+  const { pending, failed, submit } = useFormRequest();
+  const [create] = useMutation(createSubIssueMutation, { context });
+  const workspaceStates = useQuery(workspaceStatesForSubIssueQuery, {
+    context,
+    fetchPolicy: "no-cache",
+  });
+  const states =
+    workspaceStates.data?.selectedWorkspace?.states.edges.map(
+      ({ node }) => node,
+    ) ?? [];
+  const stateOptions = states.map((state) => ({
+    value: state.id,
+    label: stateName(state),
+  }));
+  const defaultStateId =
+    states.find(({ type }) => type === "UNSTARTED")?.id ??
+    stateOptions[0]?.value;
+
+  return (
+    <form
+      className="rounded-md border p-3"
+      onSubmit={(event) => {
+        void submit(event, async (values) => {
+          await create({
+            variables: {
+              input: {
+                title: formValue(values, "title"),
+                stateId: formValue(values, "stateId"),
+                parentId,
+                priority: 0,
+              },
+            },
+          });
+          await onCreated();
+        });
+      }}
+    >
+      <FieldSet disabled={pending || workspaceStates.loading}>
+        <FormLayout>
+          <FormLayoutItem>
+            <Input
+              label={t("sub_issue_title")}
+              name="title"
+              required
+              maxLength={240}
+            />
+          </FormLayoutItem>
+          {stateOptions.length > 0 && (
+            <FormLayoutItem>
+              <Select<string>
+                label={t("status")}
+                name="stateId"
+                defaultValue={defaultStateId}
+                items={stateOptions}
+              />
+            </FormLayoutItem>
+          )}
+          {failed && (
+            <FormLayoutItem>
+              <p role="alert">{t("sub_issue_save_failed")}</p>
+            </FormLayoutItem>
+          )}
+          <FormLayoutItem>
+            <div className="flex gap-2">
+              <Button
+                type="submit"
+                disabled={pending || stateOptions.length === 0}
+              >
+                {t("common:action.save")}
+              </Button>
+              <Button type="button" variant="outline" onClick={onCancel}>
+                {t("common:action.cancel")}
+              </Button>
+            </div>
+          </FormLayoutItem>
+        </FormLayout>
+      </FieldSet>
+    </form>
+  );
+}

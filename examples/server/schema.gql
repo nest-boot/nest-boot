@@ -502,10 +502,24 @@ input CreateIssueInput {
 
   """Estimated effort in positive integer points (1 to 100)."""
   estimate: Int
+  parentId: ID
   priority: Int!
   projectId: ID
   stateId: ID!
   title: String!
+}
+
+input CreateIssueRelationInput {
+  issueId: ID!
+  relatedIssueId: ID!
+  type: CreateIssueRelationType!
+}
+
+enum CreateIssueRelationType {
+  BLOCKED_BY
+  BLOCKS
+  DUPLICATE_OF
+  RELATES_TO
 }
 
 input CreateLabelInput {
@@ -741,6 +755,38 @@ type Issue implements HasCustomFields {
   archivedBy: WorkspaceMember
   assignee: WorkspaceMember
   canceledAt: DateTime
+  children(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter issues using MongoDB query syntax."""
+    filter: IssueFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+    includeArchived: Boolean! = false
+    includeTrashed: Boolean! = false
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned issues."""
+    orderBy: IssueOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `number`, `title`, `priority`, `estimate`, `dueAt`, `startedAt`, `completedAt`, `canceledAt`, `stateId`, `stateType`, `assigneeId`, `projectId`, `parentId`, `labelId`, `createdById`, `createdAt`, `updatedAt`, `lastModifiedAt`, `archivedAt`, `trashedAt`
+    """
+    query: String
+  ): IssueConnection!
   comments(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -778,6 +824,7 @@ type Issue implements HasCustomFields {
   customFields(keys: [String!]!): [CustomField]!
   description: String
   dueAt: DateTime
+  duplicateOf: Issue
   estimate: Int
   files(
     """Returns the elements that come after the specified cursor."""
@@ -810,6 +857,36 @@ type Issue implements HasCustomFields {
     query: String
   ): WorkspaceFileConnection!
   id: ID!
+  inverseRelations(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter issuerelations using MongoDB query syntax."""
+    filter: IssueRelationFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned issuerelations."""
+    orderBy: IssueRelationOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `type`, `createdAt`, `updatedAt`
+    """
+    query: String
+  ): IssueRelationConnection!
   labels(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -843,11 +920,43 @@ type Issue implements HasCustomFields {
   lastModifiedAt: DateTime
   lastModifiedBy: WorkspaceMember
   number: Int!
+  parent: Issue
   position: String!
   priority: Int!
   project: Project
+  relations(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter issuerelations using MongoDB query syntax."""
+    filter: IssueRelationFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned issuerelations."""
+    orderBy: IssueRelationOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `type`, `createdAt`, `updatedAt`
+    """
+    query: String
+  ): IssueRelationConnection!
   startedAt: DateTime
   state: WorkflowState!
+  subIssueSummary: IssueSubIssueSummary!
   title: String!
   trashedAt: DateTime
   trashedBy: WorkspaceMember
@@ -875,7 +984,7 @@ type IssueEdge {
 
 """
 A filter for Issue that accepts MongoDB query syntax.
-Supported fields: number, title, priority, estimate, dueAt, startedAt, completedAt, canceledAt, stateId, stateType, assigneeId, projectId, labelId, createdById, createdAt, updatedAt, lastModifiedAt, archivedAt, trashedAt
+Supported fields: number, title, priority, estimate, dueAt, startedAt, completedAt, canceledAt, stateId, stateType, assigneeId, projectId, parentId, labelId, createdById, createdAt, updatedAt, lastModifiedAt, archivedAt, trashedAt
 """
 scalar IssueFilter
 
@@ -956,6 +1065,73 @@ enum IssueOrderField {
   UPDATED_AT
 }
 
+type IssueRelation {
+  createdAt: DateTime!
+  createdBy: WorkspaceMember
+  id: ID!
+  issue: Issue!
+  lastModifiedAt: DateTime
+  lastModifiedBy: WorkspaceMember
+  relatedIssue: Issue!
+  type: IssueRelationType!
+  updatedAt: DateTime!
+}
+
+type IssueRelationConnection {
+  """A list of edges."""
+  edges: [IssueRelationEdge!]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+}
+
+"""
+An auto-generated type which holds one IssueRelation and a cursor during pagination.
+"""
+type IssueRelationEdge {
+  """A cursor for use in pagination."""
+  cursor: String!
+
+  """The item at the end of IssueRelationEdge."""
+  node: IssueRelation!
+}
+
+"""
+A filter for IssueRelation that accepts MongoDB query syntax.
+Supported fields: type, createdAt, updatedAt
+"""
+scalar IssueRelationFilter
+
+"""Ordering options for issuerelation connections"""
+input IssueRelationOrder {
+  """The ordering direction."""
+  direction: OrderDirection!
+
+  """The field to order issuerelations by."""
+  field: IssueRelationOrderField!
+}
+
+"""Properties by which issuerelation connections can be ordered."""
+enum IssueRelationOrderField {
+  CREATED_AT
+  ID
+  UPDATED_AT
+}
+
+enum IssueRelationType {
+  BLOCKS
+  DUPLICATE_OF
+  RELATES_TO
+}
+
+type IssueSubIssueSummary {
+  canceled: Int!
+  completed: Int!
+  started: Int!
+  total: Int!
+  unstarted: Int!
+}
+
 """
 The `JSON` scalar type represents JSON values as specified by [ECMA-404](http://www.ecma-international.org/publications/files/ECMA-ST/ECMA-404.pdf).
 """
@@ -994,6 +1170,7 @@ type Mutation {
   createComment(input: CreateCommentInput!): Comment!
   createCustomFieldDefinition(input: CreateCustomFieldDefinitionInput!): CustomFieldDefinition!
   createIssue(input: CreateIssueInput!): Issue!
+  createIssueRelation(input: CreateIssueRelationInput!): IssueRelation!
   createLabel(input: CreateLabelInput!): IssueLabel!
   createProject(input: CreateProjectInput!): Project!
   createSystemAccount(input: CreateSystemAccountInput!): SystemAccount!
@@ -1012,6 +1189,7 @@ type Mutation {
   deleteCurrentUser(input: AuthDeleteUserInput = {}): AuthDeleteUserResultType!
   deleteCustomFieldDefinition(id: ID!): ID!
   deleteIssue(id: ID!, permanentlyDelete: Boolean! = false): ID!
+  deleteIssueRelation(id: ID!): ID!
   deleteLabel(id: ID!): ID!
   deletePlatformWorkspace(id: ID!): Workspace!
   deleteProject(id: ID!): ID!
@@ -1135,7 +1313,7 @@ type Project implements HasCustomFields {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `title`, `priority`, `estimate`, `dueAt`, `startedAt`, `completedAt`, `canceledAt`, `stateId`, `stateType`, `assigneeId`, `projectId`, `labelId`, `createdById`, `createdAt`, `updatedAt`, `lastModifiedAt`, `archivedAt`, `trashedAt`
+    `number`, `title`, `priority`, `estimate`, `dueAt`, `startedAt`, `completedAt`, `canceledAt`, `stateId`, `stateType`, `assigneeId`, `projectId`, `parentId`, `labelId`, `createdById`, `createdAt`, `updatedAt`, `lastModifiedAt`, `archivedAt`, `trashedAt`
     """
     query: String
   ): IssueConnection!
@@ -1313,7 +1491,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `title`, `priority`, `estimate`, `dueAt`, `startedAt`, `completedAt`, `canceledAt`, `stateId`, `stateType`, `assigneeId`, `projectId`, `labelId`, `createdById`, `createdAt`, `updatedAt`, `lastModifiedAt`, `archivedAt`, `trashedAt`
+    `number`, `title`, `priority`, `estimate`, `dueAt`, `startedAt`, `completedAt`, `canceledAt`, `stateId`, `stateType`, `assigneeId`, `projectId`, `parentId`, `labelId`, `createdById`, `createdAt`, `updatedAt`, `lastModifiedAt`, `archivedAt`, `trashedAt`
     """
     query: String
   ): IssueConnection!
@@ -1326,7 +1504,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `title`, `priority`, `estimate`, `dueAt`, `startedAt`, `completedAt`, `canceledAt`, `stateId`, `stateType`, `assigneeId`, `projectId`, `labelId`, `createdById`, `createdAt`, `updatedAt`, `lastModifiedAt`, `archivedAt`, `trashedAt`
+    `number`, `title`, `priority`, `estimate`, `dueAt`, `startedAt`, `completedAt`, `canceledAt`, `stateId`, `stateType`, `assigneeId`, `projectId`, `parentId`, `labelId`, `createdById`, `createdAt`, `updatedAt`, `lastModifiedAt`, `archivedAt`, `trashedAt`
     """
     query: String
   ): Count!
@@ -1926,6 +2104,7 @@ input UpdateIssueInput {
 
   """Estimated effort in positive integer points (1 to 100)."""
   estimate: Int
+  parentId: ID
   priority: Int
   projectId: ID
   stateId: ID
@@ -2480,7 +2659,7 @@ type WorkflowState {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `title`, `priority`, `estimate`, `dueAt`, `startedAt`, `completedAt`, `canceledAt`, `stateId`, `stateType`, `assigneeId`, `projectId`, `labelId`, `createdById`, `createdAt`, `updatedAt`, `lastModifiedAt`, `archivedAt`, `trashedAt`
+    `number`, `title`, `priority`, `estimate`, `dueAt`, `startedAt`, `completedAt`, `canceledAt`, `stateId`, `stateType`, `assigneeId`, `projectId`, `parentId`, `labelId`, `createdById`, `createdAt`, `updatedAt`, `lastModifiedAt`, `archivedAt`, `trashedAt`
     """
     query: String
   ): IssueConnection!

@@ -9,12 +9,14 @@ import { CountProjectsTool } from '../tools/count-projects.tool.js';
 import { CreateCommentTool } from '../tools/create-comment.tool.js';
 import { CreateFileTool } from '../tools/create-file.tool.js';
 import { CreateIssueTool } from '../tools/create-issue.tool.js';
+import { CreateIssueRelationTool } from '../tools/create-issue-relation.tool.js';
 import { CreateLabelTool } from '../tools/create-label.tool.js';
 import { CreateProjectTool } from '../tools/create-project.tool.js';
 import { CreateWorkflowStateTool } from '../tools/create-workflow-state.tool.js';
 import { DeleteCommentTool } from '../tools/delete-comment.tool.js';
 import { DeleteFileTool } from '../tools/delete-file.tool.js';
 import { DeleteIssueTool } from '../tools/delete-issue.tool.js';
+import { DeleteIssueRelationTool } from '../tools/delete-issue-relation.tool.js';
 import { DeleteLabelTool } from '../tools/delete-label.tool.js';
 import { DeleteProjectTool } from '../tools/delete-project.tool.js';
 import { GetCommentTool } from '../tools/get-comment.tool.js';
@@ -25,6 +27,7 @@ import { GetProjectTool } from '../tools/get-project.tool.js';
 import { ListCommentsTool } from '../tools/list-comments.tool.js';
 import { ListFilesTool } from '../tools/list-files.tool.js';
 import { ListIssueAssigneesTool } from '../tools/list-issue-assignees.tool.js';
+import { ListIssueRelationsTool } from '../tools/list-issue-relations.tool.js';
 import { ListIssuesTool } from '../tools/list-issues.tool.js';
 import { ListLabelsTool } from '../tools/list-labels.tool.js';
 import { ListProjectsTool } from '../tools/list-projects.tool.js';
@@ -51,12 +54,14 @@ export class WorkspaceToolsService {
     createComment: CreateCommentTool,
     createFile: CreateFileTool,
     createIssue: CreateIssueTool,
+    createIssueRelation: CreateIssueRelationTool,
     createLabel: CreateLabelTool,
     createProject: CreateProjectTool,
     createWorkflowState: CreateWorkflowStateTool,
     deleteComment: DeleteCommentTool,
     deleteFile: DeleteFileTool,
     deleteIssue: DeleteIssueTool,
+    deleteIssueRelation: DeleteIssueRelationTool,
     deleteLabel: DeleteLabelTool,
     deleteProject: DeleteProjectTool,
     getComment: GetCommentTool,
@@ -67,6 +72,7 @@ export class WorkspaceToolsService {
     listComments: ListCommentsTool,
     listFiles: ListFilesTool,
     listIssueAssignees: ListIssueAssigneesTool,
+    listIssueRelations: ListIssueRelationsTool,
     listIssues: ListIssuesTool,
     listLabels: ListLabelsTool,
     listProjects: ListProjectsTool,

@@ -17,7 +17,11 @@ import { CustomFieldService } from '@nest-boot/custom-field';
 import { generatePositions } from '@nest-boot/database';
 import { replaceFileReferences } from '@nest-boot/file';
 import { GraphQLBadUserInputError } from '@nest-boot/graphql';
-import { ConnectionManager } from '@nest-boot/graphql-connection';
+import {
+  ConnectionManager,
+  OrderDirection,
+} from '@nest-boot/graphql-connection';
+import { RequestContext } from '@nest-boot/request-context';
 import {
   BadRequestException,
   ConflictException,
@@ -42,13 +46,21 @@ import { WorkflowStateType } from '@/app/workflow-state/enums/workflow-state-typ
 import { WorkflowStateService } from '@/app/workflow-state/services/workflow-state.service.js';
 
 import type { CreateIssueInput } from '../dtos/create-issue.input.js';
+import type { CreateIssueRelationInput } from '../dtos/create-issue-relation.input.js';
 import { IssueConnection } from '../dtos/issue.connection.js';
 import type { IssueConnectionArgs } from '../dtos/issue-connection.args.js';
 import type { IssueCountArgs } from '../dtos/issue-count.args.js';
+import { IssueRelationConnection } from '../dtos/issue-relation.connection.js';
+import type { IssueRelationConnectionArgs } from '../dtos/issue-relation-connection.args.js';
+import type { IssueSubIssueSummary } from '../dtos/issue-sub-issue-summary.object.js';
 import type { MoveIssueInput } from '../dtos/move-issue.input.js';
 import type { UpdateIssueInput } from '../dtos/update-issue.input.js';
 import { Issue } from '../entities/issue.entity.js';
+import { IssueRelation } from '../entities/issue-relation.entity.js';
+import { CreateIssueRelationType } from '../enums/create-issue-relation-type.enum.js';
+import { IssueRelationType } from '../enums/issue-relation-type.enum.js';
 import { IssueRepository } from '../repositories/issue.repository.js';
+import { IssueRelationRepository } from '../repositories/issue-relation.repository.js';
 import { IssueSequenceRepository } from '../repositories/issue-sequence.repository.js';
 import { generateInitialIssuePosition } from '../utils/generate-initial-issue-position.util.js';
 import { hasIssueLabelFilter } from '../utils/has-issue-label-filter.util.js';
@@ -59,6 +71,7 @@ const ISSUE_RELATION_UUID_PATHS = [
   'state.id',
   'assignee.id',
   'project.id',
+  'parent.id',
   'createdBy.id',
 ] as const;
 
@@ -66,21 +79,31 @@ const ISSUE_QUERY_UUID_FIELDS = [
   'stateId',
   'assigneeId',
   'projectId',
+  'parentId',
   'createdById',
   'labelId',
 ] as const;
 
 const WORKFLOW_STATE_TYPES = new Set<string>(Object.values(WorkflowStateType));
+const ISSUE_RELATION_TYPES = new Set<string>(Object.values(IssueRelationType));
+const RELATION_QUERY_FIELDS = new Set<string>(['type']);
+const SUB_ISSUE_SUMMARY_BATCH = Symbol('issue-sub-issue-summary-batch');
 const INT32_FIELDS = ['number', 'priority', 'estimate'] as const;
 const QUERY_VALIDATED_FIELDS = new Set<string>(['stateType', ...INT32_FIELDS]);
 const MIN_POSTGRES_INT4 = -2_147_483_648;
 const MAX_POSTGRES_INT4 = 2_147_483_647;
+
+interface SubIssueSummaryCallbacks {
+  resolve: (summary: IssueSubIssueSummary) => void;
+  reject: (error: unknown) => void;
+}
 
 @Injectable()
 export class IssueService {
   constructor(
     private readonly em: EntityManager,
     private readonly issueRepository: IssueRepository,
+    private readonly issueRelationRepository: IssueRelationRepository,
     private readonly issueSequenceRepository: IssueSequenceRepository,
     private readonly customFieldService: CustomFieldService,
     private readonly cm: ConnectionManager,
@@ -151,6 +174,154 @@ export class IssueService {
         ],
       },
       prepared,
+    );
+  }
+
+  @PreAuthorize('read', Issue)
+  async listSubIssues(
+    workspace: Workspace | null,
+    parent: Issue,
+    args: IssueConnectionArgs,
+  ) {
+    const { id: workspaceId } = requireWorkspace(workspace);
+    const prepared = this.prepareIssueArgs(args);
+    return await this.findIssuePage(
+      {
+        $and: [
+          this.issuesWhere(workspace, prepared),
+          { parent: { id: parent.id, workspace: workspaceId } },
+        ],
+      },
+      {
+        ...prepared,
+        orderBy: prepared.orderBy ?? {
+          field: 'position',
+          direction: OrderDirection.ASC,
+        },
+      },
+    );
+  }
+
+  @PreAuthorize('read', Issue)
+  async getSubIssueSummary(
+    workspace: Workspace | null,
+    issue: Issue,
+  ): Promise<IssueSubIssueSummary> {
+    const { id: workspaceId } = requireWorkspace(workspace);
+    if (!RequestContext.isActive()) {
+      const summaries = await this.fetchSubIssueSummaries(workspaceId, [
+        issue.id,
+      ]);
+      return (
+        summaries.get(issue.id) ?? {
+          total: 0,
+          completed: 0,
+          started: 0,
+          unstarted: 0,
+          canceled: 0,
+        }
+      );
+    }
+
+    let workspaceBatches = RequestContext.get<
+      Map<string, Map<string, SubIssueSummaryCallbacks[]>>
+    >(SUB_ISSUE_SUMMARY_BATCH);
+    if (!workspaceBatches) {
+      workspaceBatches = new Map();
+      RequestContext.set(SUB_ISSUE_SUMMARY_BATCH, workspaceBatches);
+      queueMicrotask(() => {
+        const pending = RequestContext.get<
+          Map<string, Map<string, SubIssueSummaryCallbacks[]>>
+        >(SUB_ISSUE_SUMMARY_BATCH);
+        RequestContext.delete(SUB_ISSUE_SUMMARY_BATCH);
+        if (!pending) {
+          return;
+        }
+        for (const [targetWorkspaceId, issueRequests] of pending.entries()) {
+          void this.flushSubIssueSummaryBatch(targetWorkspaceId, issueRequests);
+        }
+      });
+    }
+
+    let issueRequests = workspaceBatches.get(workspaceId);
+    if (!issueRequests) {
+      issueRequests = new Map();
+      workspaceBatches.set(workspaceId, issueRequests);
+    }
+
+    const callbacks = issueRequests.get(issue.id) ?? [];
+    issueRequests.set(issue.id, callbacks);
+
+    return await new Promise<IssueSubIssueSummary>((resolve, reject) => {
+      callbacks.push({ resolve, reject });
+    });
+  }
+
+  @PreAuthorize('read', Issue)
+  async getDuplicateOfIssue(
+    workspace: Workspace | null,
+    issue: Issue,
+  ): Promise<Issue | null> {
+    const { id: workspaceId } = requireWorkspace(workspace);
+    const relation = await this.issueRelationRepository.findOne(
+      {
+        workspace: workspaceId,
+        type: IssueRelationType.DUPLICATE_OF,
+        issue: { id: issue.id, workspace: workspaceId },
+        relatedIssue: { trashedAt: null },
+      },
+      {
+        populate: ['relatedIssue.state', 'relatedIssue.project'],
+        strategy: LoadStrategy.SELECT_IN,
+      },
+    );
+    return relation ? relation.relatedIssue.getEntity() : null;
+  }
+
+  @PreAuthorize('read', Issue)
+  async listIssueRelations(
+    workspace: Workspace | null,
+    issue: Issue,
+    direction: 'outgoing' | 'incoming',
+    args: IssueRelationConnectionArgs,
+  ) {
+    const { id: workspaceId } = requireWorkspace(workspace);
+    this.assertValidIssueRelationFilter(args.filter);
+    if (args.query) {
+      for (const { value, quoted } of extractQueryFieldValues(
+        args.query,
+        RELATION_QUERY_FIELDS,
+      )) {
+        if ((quoted || value !== 'null') && !ISSUE_RELATION_TYPES.has(value)) {
+          throw new GraphQLBadUserInputError(
+            'Invalid issue relation type filter',
+          );
+        }
+      }
+    }
+    return await this.cm.find(
+      IssueRelationConnection,
+      {
+        ...args,
+        orderBy: args.orderBy ?? {
+          field: 'createdAt',
+          direction: OrderDirection.ASC,
+        },
+      },
+      {
+        where:
+          direction === 'outgoing'
+            ? {
+                workspace: workspaceId,
+                issue: { id: issue.id, workspace: workspaceId },
+                relatedIssue: { trashedAt: null },
+              }
+            : {
+                workspace: workspaceId,
+                relatedIssue: { id: issue.id, workspace: workspaceId },
+                issue: { trashedAt: null },
+              },
+      },
     );
   }
 
@@ -305,6 +476,7 @@ export class IssueService {
         const {
           stateId,
           projectId,
+          parentId,
           assigneeId,
           description,
           customFields,
@@ -318,6 +490,7 @@ export class IssueService {
           id,
           projectId,
         );
+        const parent = await this.resolveParentIssue(em, id, parentId);
         const assignee = await this.findAssignee(em, id, assigneeId);
         const content =
           description == null
@@ -348,6 +521,7 @@ export class IssueService {
           workspace: id,
           state,
           project,
+          parent,
           assignee,
           number,
           position,
@@ -378,6 +552,9 @@ export class IssueService {
     return await retryOnDeadlock(() =>
       this.em.transactional(
         async (em) => {
+          if (input.parentId != null) {
+            await this.lockWorkspaceIssueGraph(current.id);
+          }
           const issue = await this.findIssue(
             current.id,
             id,
@@ -390,6 +567,7 @@ export class IssueService {
           const {
             stateId,
             projectId,
+            parentId,
             assigneeId,
             description,
             customFields,
@@ -408,6 +586,15 @@ export class IssueService {
               : await this.projectService.requireAssignable(
                   current.id,
                   projectId,
+                );
+          const parent =
+            parentId === undefined || parentId === (issue.parent?.id ?? null)
+              ? issue.parent
+              : await this.resolveParentIssue(
+                  em,
+                  current.id,
+                  parentId,
+                  issue.id,
                 );
           const assignee =
             assigneeId === undefined ||
@@ -443,12 +630,24 @@ export class IssueService {
               description: content.markdown,
               state: nextState,
               project,
+              parent,
               assignee,
               lastModifiedAt: now,
               lastModifiedBy: getAuditActor(),
             },
             { ignoreUndefined: true },
           );
+          if (
+            stateId !== undefined &&
+            nextState.type !== WorkflowStateType.DUPLICATE &&
+            nextState.type !== WorkflowStateType.CANCELED
+          ) {
+            await this.issueRelationRepository.nativeDelete({
+              workspace: current.id,
+              issue: { id: issue.id, workspace: current.id },
+              type: IssueRelationType.DUPLICATE_OF,
+            });
+          }
           if (content.fileIds !== undefined) {
             await replaceFileReferences(em, issue, content.fileIds);
           }
@@ -573,6 +772,177 @@ export class IssueService {
     });
   }
 
+  @PreAuthorize('update', Issue)
+  async createIssueRelation(
+    workspace: Workspace | null,
+    input: CreateIssueRelationInput,
+  ): Promise<IssueRelation> {
+    const current = requireWorkspace(workspace);
+    if (input.issueId === input.relatedIssueId) {
+      throw new BadRequestException('An issue cannot be related to itself');
+    }
+
+    return await retryOnDeadlock(() =>
+      this.em.transactional(
+        async (em) => {
+          await this.lockWorkspaceIssueGraph(current.id);
+          const issues = await this.issueRepository.find(
+            {
+              workspace: current.id,
+              id: { $in: [input.issueId, input.relatedIssueId] },
+            },
+            {
+              populate: ['state', 'project'],
+              lockMode: LockMode.PESSIMISTIC_WRITE,
+              orderBy: { id: 'asc' },
+            },
+          );
+          const subjectIssue = issues.find((item) => item.id === input.issueId);
+          const otherIssue = issues.find(
+            (item) => item.id === input.relatedIssueId,
+          );
+          if (!subjectIssue) {
+            throw new NotFoundException('Issue not found');
+          }
+          authorize('update', subjectIssue);
+          if (subjectIssue.archivedAt || subjectIssue.trashedAt) {
+            throw new ConflictException('Restore this issue before editing it');
+          }
+          if (!otherIssue || otherIssue.archivedAt || otherIssue.trashedAt) {
+            throw new BadRequestException(
+              'Related issue is unavailable in this workspace',
+            );
+          }
+
+          const { sourceIssue, targetIssue, canonicalType } =
+            this.canonicalizeIssueRelation(
+              subjectIssue,
+              otherIssue,
+              input.type,
+            );
+
+          const duplicate = await this.issueRelationRepository.findOne({
+            workspace: current.id,
+            issue: { id: sourceIssue.id, workspace: current.id },
+            relatedIssue: { id: targetIssue.id, workspace: current.id },
+            type: canonicalType,
+          });
+          if (duplicate) {
+            throw new ConflictException('This issue relation already exists');
+          }
+
+          if (canonicalType === IssueRelationType.BLOCKS) {
+            if (
+              await this.hasRelationPath(
+                em,
+                current.id,
+                IssueRelationType.BLOCKS,
+                targetIssue.id,
+                sourceIssue.id,
+              )
+            ) {
+              throw new BadRequestException(
+                'Blocking issue relations cannot contain cycles',
+              );
+            }
+          } else if (canonicalType === IssueRelationType.DUPLICATE_OF) {
+            const existingDuplicate =
+              await this.issueRelationRepository.findOne({
+                workspace: current.id,
+                issue: { id: sourceIssue.id, workspace: current.id },
+                type: IssueRelationType.DUPLICATE_OF,
+              });
+            if (existingDuplicate) {
+              throw new ConflictException(
+                'This issue is already marked as a duplicate',
+              );
+            }
+            if (
+              await this.hasRelationPath(
+                em,
+                current.id,
+                IssueRelationType.DUPLICATE_OF,
+                targetIssue.id,
+                sourceIssue.id,
+              )
+            ) {
+              throw new BadRequestException(
+                'Duplicate issue relations cannot contain cycles',
+              );
+            }
+
+            const targetState =
+              await this.workflowStateService.findFirstByTypes(current.id, [
+                WorkflowStateType.DUPLICATE,
+                WorkflowStateType.CANCELED,
+              ]);
+            const currentStateType = sourceIssue.state.getEntity().type;
+            if (
+              targetState &&
+              currentStateType !== WorkflowStateType.DUPLICATE &&
+              (targetState.type === WorkflowStateType.DUPLICATE ||
+                currentStateType !== WorkflowStateType.CANCELED)
+            ) {
+              const now = new Date();
+              this.issueRepository.assign(sourceIssue, {
+                state: targetState,
+                ...resolveIssueLifecycleTimestamps(
+                  targetState.type,
+                  sourceIssue,
+                  now,
+                ),
+                lastModifiedAt: now,
+                lastModifiedBy: getAuditActor(),
+              });
+            }
+          }
+
+          const actor = getAuditActor();
+          const now = new Date();
+          const relation = this.issueRelationRepository.create({
+            workspace: current.id,
+            createdBy: actor,
+            lastModifiedAt: now,
+            lastModifiedBy: actor,
+            type: canonicalType,
+            issue: sourceIssue,
+            relatedIssue: targetIssue,
+          });
+          em.persist(relation);
+          return relation;
+        },
+        { clear: true },
+      ),
+    );
+  }
+
+  @PreAuthorize('update', Issue)
+  async deleteIssueRelation(workspace: Workspace | null, id: string) {
+    const current = requireWorkspace(workspace);
+    return await this.em.transactional(async (em) => {
+      const relation = await this.issueRelationRepository.findOne(
+        { id, workspace: current.id },
+        {
+          populate: ['issue', 'relatedIssue'],
+          lockMode: LockMode.PESSIMISTIC_WRITE,
+        },
+      );
+      if (!relation) {
+        throw new NotFoundException('Issue relation not found');
+      }
+      const source = relation.issue.getEntity();
+      const target = relation.relatedIssue.getEntity();
+      const sourceInactive = !!(source.archivedAt ?? source.trashedAt);
+      const targetInactive = !!(target.archivedAt ?? target.trashedAt);
+      if (sourceInactive && targetInactive) {
+        throw new ConflictException('Restore this issue before editing it');
+      }
+      authorize('update', sourceInactive ? target : source);
+      em.remove(relation);
+      return relation.id;
+    });
+  }
+
   @PreAuthorize('delete', Issue)
   async deleteIssue(
     workspace: Workspace | null,
@@ -590,6 +960,12 @@ export class IssueService {
         LockMode.PESSIMISTIC_WRITE,
       );
       if (permanentlyDelete) {
+        // Clear composite self-parent references before removing the parent row.
+        await (em as SqlEntityManager).execute(
+          'update issue set parent_id = null where workspace_id = ? and parent_id = ?',
+          [current.id, issue.id],
+          'run',
+        );
         em.remove(issue);
       } else if (!issue.trashedAt) {
         const actor = getAuditActor();
@@ -603,8 +979,21 @@ export class IssueService {
   }
 
   async purgeDeletedIssues(): Promise<void> {
-    await this.issueRepository.nativeDelete({
-      trashedAt: { $lte: trashCutoff() },
+    await this.em.transactional(async (em) => {
+      const issues = await this.issueRepository.find(
+        { trashedAt: { $lte: trashCutoff() } },
+        { fields: ['id'], lockMode: LockMode.PESSIMISTIC_WRITE },
+      );
+      if (issues.length === 0) {
+        return;
+      }
+      const ids = issues.map(({ id }) => id);
+      await (em as SqlEntityManager).execute(
+        'update issue set parent_id = null where parent_id = any(?::uuid[])',
+        [`{${ids.join(',')}}`],
+        'run',
+      );
+      await this.issueRepository.nativeDelete({ id: { $in: ids } });
     });
   }
 
@@ -680,5 +1069,236 @@ export class IssueService {
       throw new NotFoundException('Issue not found');
     }
     return issue;
+  }
+
+  private assertValidIssueRelationFilter(filter: unknown): void {
+    if (!filter || typeof filter !== 'object' || Array.isArray(filter)) {
+      return;
+    }
+    const record = filter as Record<string, unknown>;
+    if (Object.hasOwn(record, 'type')) {
+      this.assertFilterOperands(record.type, (value) => {
+        if (typeof value !== 'string' || !ISSUE_RELATION_TYPES.has(value)) {
+          throw new GraphQLBadUserInputError(
+            'Invalid issue relation type filter',
+          );
+        }
+      });
+    }
+    for (const branchKey of ['$and', '$or'] as const) {
+      const branches = record[branchKey];
+      if (Array.isArray(branches)) {
+        for (const branch of branches) {
+          this.assertValidIssueRelationFilter(branch);
+        }
+      }
+    }
+    this.assertValidIssueRelationFilter(record.$not);
+  }
+
+  private async lockWorkspaceIssueGraph(workspaceId: string): Promise<void> {
+    const sequence = await this.issueSequenceRepository.findOne(
+      { workspace: workspaceId },
+      { lockMode: LockMode.PESSIMISTIC_WRITE },
+    );
+    if (!sequence) {
+      throw new NotFoundException('Issue not found');
+    }
+  }
+
+  private async resolveParentIssue(
+    em: EntityManager,
+    workspaceId: string,
+    parentId: string | null | undefined,
+    currentIssueId?: string,
+  ): Promise<Issue | null> {
+    if (parentId == null) {
+      return null;
+    }
+    if (currentIssueId && parentId === currentIssueId) {
+      throw new BadRequestException('Issue hierarchy cannot contain cycles');
+    }
+    const parent = await this.issueRepository.findOne(
+      {
+        id: parentId,
+        workspace: workspaceId,
+        archivedAt: null,
+        trashedAt: null,
+      },
+      { lockMode: LockMode.PESSIMISTIC_READ },
+    );
+    if (!parent) {
+      throw new BadRequestException(
+        'Parent issue is unavailable in this workspace',
+      );
+    }
+    if (currentIssueId) {
+      const visited = new Set<string>([currentIssueId]);
+      let cursorId: string | null = parent.parent?.id ?? null;
+      while (cursorId != null) {
+        if (visited.has(cursorId)) {
+          throw new BadRequestException(
+            'Issue hierarchy cannot contain cycles',
+          );
+        }
+        visited.add(cursorId);
+        const row = await (em as SqlEntityManager).execute<{
+          parent_id: string | null;
+        }>(
+          'select parent_id from issue where workspace_id = ? and id = ?',
+          [workspaceId, cursorId],
+          'get',
+        );
+        cursorId = row?.parent_id ?? null;
+      }
+    }
+    return parent;
+  }
+
+  private canonicalizeIssueRelation(
+    subjectIssue: Issue,
+    otherIssue: Issue,
+    type: CreateIssueRelationType,
+  ): {
+    sourceIssue: Issue;
+    targetIssue: Issue;
+    canonicalType: IssueRelationType;
+  } {
+    switch (type) {
+      case CreateIssueRelationType.BLOCKS:
+        return {
+          sourceIssue: subjectIssue,
+          targetIssue: otherIssue,
+          canonicalType: IssueRelationType.BLOCKS,
+        };
+      case CreateIssueRelationType.BLOCKED_BY:
+        return {
+          sourceIssue: otherIssue,
+          targetIssue: subjectIssue,
+          canonicalType: IssueRelationType.BLOCKS,
+        };
+      case CreateIssueRelationType.RELATES_TO:
+        return subjectIssue.id.toLowerCase() < otherIssue.id.toLowerCase()
+          ? {
+              sourceIssue: subjectIssue,
+              targetIssue: otherIssue,
+              canonicalType: IssueRelationType.RELATES_TO,
+            }
+          : {
+              sourceIssue: otherIssue,
+              targetIssue: subjectIssue,
+              canonicalType: IssueRelationType.RELATES_TO,
+            };
+      case CreateIssueRelationType.DUPLICATE_OF:
+        return {
+          sourceIssue: subjectIssue,
+          targetIssue: otherIssue,
+          canonicalType: IssueRelationType.DUPLICATE_OF,
+        };
+    }
+  }
+
+  private async hasRelationPath(
+    em: EntityManager,
+    workspaceId: string,
+    type: IssueRelationType,
+    startIssueId: string,
+    targetIssueId: string,
+  ): Promise<boolean> {
+    const row = await (em as SqlEntityManager).execute<{ found: number }>(
+      `with recursive reachable (issue_id) as (
+         select ?::uuid
+         union
+         select r.related_issue_id
+         from issue_relation r
+         inner join reachable rec on r.issue_id = rec.issue_id
+         where r.workspace_id = ?
+           and r.type = ?
+       )
+       select 1 as found
+       from reachable
+       where issue_id = ?::uuid
+       limit 1`,
+      [startIssueId, workspaceId, type, targetIssueId],
+      'get',
+    );
+    return row?.found === 1;
+  }
+
+  private async flushSubIssueSummaryBatch(
+    workspaceId: string,
+    issueRequests: Map<string, SubIssueSummaryCallbacks[]>,
+  ): Promise<void> {
+    try {
+      const summaries = await this.fetchSubIssueSummaries(workspaceId, [
+        ...issueRequests.keys(),
+      ]);
+      for (const [issueId, callbacks] of issueRequests.entries()) {
+        const summary = summaries.get(issueId) ?? {
+          total: 0,
+          completed: 0,
+          started: 0,
+          unstarted: 0,
+          canceled: 0,
+        };
+        for (const callback of callbacks) {
+          callback.resolve(summary);
+        }
+      }
+    } catch (error) {
+      for (const callbacks of issueRequests.values()) {
+        for (const callback of callbacks) {
+          callback.reject(error);
+        }
+      }
+    }
+  }
+
+  private async fetchSubIssueSummaries(
+    workspaceId: string,
+    parentIds: readonly string[],
+  ): Promise<Map<string, IssueSubIssueSummary>> {
+    const map = new Map<string, IssueSubIssueSummary>();
+    if (parentIds.length === 0) {
+      return map;
+    }
+    const rows = await (this.em as SqlEntityManager).execute<
+      {
+        parent_id: string;
+        total: number;
+        completed: number;
+        started: number;
+        unstarted: number;
+        canceled: number;
+      }[]
+    >(
+      `select
+         i.parent_id,
+         count(*)::int as total,
+         count(*) filter (where ws.type = 'COMPLETED')::int as completed,
+         count(*) filter (where ws.type = 'STARTED')::int as started,
+         count(*) filter (where ws.type in ('TRIAGE', 'BACKLOG', 'UNSTARTED'))::int as unstarted,
+         count(*) filter (where ws.type in ('CANCELED', 'DUPLICATE'))::int as canceled
+       from issue i
+       inner join workflow_state ws
+         on ws.id = i.state_id and ws.workspace_id = i.workspace_id
+       where i.workspace_id = ?
+         and i.parent_id = any(?::uuid[])
+         and i.archived_at is null
+         and i.trashed_at is null
+       group by i.parent_id`,
+      [workspaceId, `{${parentIds.join(',')}}`],
+      'all',
+    );
+    for (const row of rows) {
+      map.set(row.parent_id, {
+        total: row.total,
+        completed: row.completed,
+        started: row.started,
+        unstarted: row.unstarted,
+        canceled: row.canceled,
+      });
+    }
+    return map;
   }
 }
