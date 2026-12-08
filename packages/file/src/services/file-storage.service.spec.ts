@@ -120,7 +120,7 @@ describe("FileStorageService", () => {
         key: `files/2026/01/31/${UUID_A}.txt`,
       }),
     };
-    const storage = new FileStorageService({
+    const storage = FileStorageService.fromOptions({
       s3: {
         bucket: "uploads",
         bucketEndpoint: true,
@@ -277,7 +277,7 @@ describe("FileStorageService", () => {
       ["not a URL", false],
       ["ftp://bucket.s3.local/uploads/tmp/image.png", false],
     ])("recognizes %s as temporary: %s", async (keyOrUrl, expected) => {
-      const storage = new FileStorageService({
+      const storage = FileStorageService.fromOptions({
         s3: { bucket: "uploads" },
       });
 
@@ -302,7 +302,7 @@ describe("FileStorageService", () => {
         getSignedUrlMock.mockResolvedValueOnce(
           "https://bucket.s3.local/uploads/tmp/generated?X-Amz-Signature=1",
         );
-        const storage = new FileStorageService({
+        const storage = FileStorageService.fromOptions({
           s3: { bucket: "uploads" },
           upload: { limits: [{ fileSize: 1024, mimeTypes: patterns }] },
         });
@@ -350,7 +350,7 @@ describe("FileStorageService", () => {
         .mockResolvedValueOnce(
           "https://bucket.s3.local/uploads/tenant/tmp/vector.svg?X-Amz-Signature=signed-svg",
         );
-      const storage = new FileStorageService({
+      const storage = FileStorageService.fromOptions({
         s3: { bucket: "uploads", rootPath: "tenant" },
         upload: {
           expiresIn: 120,
@@ -408,7 +408,7 @@ describe("FileStorageService", () => {
         "https://bucket.s3.local/uploads/tmp/generated.pdf?X-Amz-Signature=1",
       );
 
-      const defaultStorage = new FileStorageService({
+      const defaultStorage = FileStorageService.fromOptions({
         s3: { bucket: "uploads" },
       });
       await expect(
@@ -447,7 +447,7 @@ describe("FileStorageService", () => {
       ).rejects.toThrow("The uploaded file does not meet the requirements");
 
       // First matching MIME rule wins even when a broader rule appears later
-      const customizedStorage = new FileStorageService({
+      const customizedStorage = FileStorageService.fromOptions({
         s3: { bucket: "uploads" },
         upload: {
           limits: [
@@ -473,24 +473,22 @@ describe("FileStorageService", () => {
     });
 
     it("rejects an unknown size unit instead of accepting the numeric prefix", () => {
-      expect(
-        () =>
-          new FileStorageService({
-            s3: { bucket: "uploads" },
-            upload: { limits: [{ mimeTypes: ["image/*"], fileSize: "5MBB" }] },
-          }),
+      expect(() =>
+        FileStorageService.fromOptions({
+          s3: { bucket: "uploads" },
+          upload: { limits: [{ mimeTypes: ["image/*"], fileSize: "5MBB" }] },
+        }),
       ).toThrow("File size must be a positive byte count");
     });
 
     it("enforces the 1 GB boundary on upload limits and temporary upload forms", async () => {
       const limit = { mimeTypes: ["video/*"], fileSize: 1_073_741_824 };
       const s3 = { bucket: "uploads" };
-      expect(
-        () =>
-          new FileStorageService({
-            s3,
-            upload: { limits: [{ ...limit, fileSize: limit.fileSize + 1 }] },
-          }),
+      expect(() =>
+        FileStorageService.fromOptions({
+          s3,
+          upload: { limits: [{ ...limit, fileSize: limit.fileSize + 1 }] },
+        }),
       ).toThrow("1 GB");
       const { storage } = createStorage({ s3, upload: { limits: [limit] } });
       const input = {
@@ -519,7 +517,7 @@ describe("FileStorageService", () => {
     });
 
     it("rejects malformed temporary upload requests", async () => {
-      const storage = new FileStorageService({
+      const storage = FileStorageService.fromOptions({
         s3: { bucket: "uploads" },
       });
 
@@ -544,76 +542,67 @@ describe("FileStorageService", () => {
   });
 
   it("validates storage and upload options in constructor", async () => {
-    expect(() => new FileStorageService({})).toThrow(
+    expect(() => FileStorageService.fromOptions({})).toThrow(
       "Storage bucket is required",
     );
-    expect(
-      () =>
-        new FileStorageService({
-          s3: { bucket: "test-bucket", bucketEndpoint: true },
-        }),
+    expect(() =>
+      FileStorageService.fromOptions({
+        s3: { bucket: "test-bucket", bucketEndpoint: true },
+      }),
     ).toThrow("bucketEndpoint requires endpointUrl");
-    expect(
-      () =>
-        new FileStorageService({
-          s3: { bucket: "test-bucket", internalBucketEndpoint: true },
-        }),
+    expect(() =>
+      FileStorageService.fromOptions({
+        s3: { bucket: "test-bucket", internalBucketEndpoint: true },
+      }),
     ).toThrow("internalBucketEndpoint requires");
-    expect(
-      () =>
-        new FileStorageService({
-          s3: { bucket: "test-bucket" },
-          upload: { expiresIn: 0 },
-        }),
+    expect(() =>
+      FileStorageService.fromOptions({
+        s3: { bucket: "test-bucket" },
+        upload: { expiresIn: 0 },
+      }),
     ).toThrow("Storage upload expiry must be between 1 and 604800 seconds");
-    expect(
-      () =>
-        new FileStorageService({
-          s3: { bucket: "test-bucket" },
-          upload: { timeout: 0 },
-        }),
+    expect(() =>
+      FileStorageService.fromOptions({
+        s3: { bucket: "test-bucket" },
+        upload: { timeout: 0 },
+      }),
     ).toThrow("Storage upload timeout must be a positive integer");
-    expect(
-      () =>
-        new FileStorageService({
-          s3: { bucket: "test-bucket" },
-          upload: { limits: "bad" as never },
-        }),
+    expect(() =>
+      FileStorageService.fromOptions({
+        s3: { bucket: "test-bucket" },
+        upload: { limits: "bad" as never },
+      }),
     ).toThrow("Storage upload limits must be an array");
-    expect(
-      () =>
-        new FileStorageService({
-          s3: { bucket: "test-bucket" },
-          upload: { limits: [{ fileSize: 0, mimeTypes: ["image/*"] }] },
-        }),
+    expect(() =>
+      FileStorageService.fromOptions({
+        s3: { bucket: "test-bucket" },
+        upload: { limits: [{ fileSize: 0, mimeTypes: ["image/*"] }] },
+      }),
     ).toThrow("File size must be a positive byte count");
-    expect(
-      () =>
-        new FileStorageService({
-          s3: { bucket: "test-bucket" },
-          upload: { limits: [{ fileSize: 1024, mimeTypes: ["   "] }] },
-        }),
+    expect(() =>
+      FileStorageService.fromOptions({
+        s3: { bucket: "test-bucket" },
+        upload: { limits: [{ fileSize: 1024, mimeTypes: ["   "] }] },
+      }),
     ).toThrow("Storage upload limit mimeTypes must contain non-empty patterns");
-    expect(
-      () =>
-        new FileStorageService({
-          s3: { bucket: "test-bucket" },
-          upload: {
-            limits: [{ fileSize: 1024, mimeTypes: ["!image/svg+xml"] }],
-          },
-        }),
+    expect(() =>
+      FileStorageService.fromOptions({
+        s3: { bucket: "test-bucket" },
+        upload: {
+          limits: [{ fileSize: 1024, mimeTypes: ["!image/svg+xml"] }],
+        },
+      }),
     ).toThrow("Storage upload limit mimeTypes must not use negation");
-    expect(
-      () =>
-        new FileStorageService({
-          s3: { bucket: "test-bucket" },
-          upload: { ssrf: { allowedHosts: [""] } },
-        }),
+    expect(() =>
+      FileStorageService.fromOptions({
+        s3: { bucket: "test-bucket" },
+        upload: { ssrf: { allowedHosts: [""] } },
+      }),
     ).toThrow(
       "Storage SSRF allowedHosts entries must be non-empty host or IP patterns",
     );
 
-    const storage = new FileStorageService({
+    const storage = FileStorageService.fromOptions({
       s3: { bucket: "test-bucket" },
     });
     await expect(storage.deleteObject("/")).rejects.toThrow(
@@ -644,7 +633,7 @@ function createStorage(options: FileModuleOptions): {
   send: MockSend;
   storage: FileStorageService;
 } {
-  const storage = new FileStorageService({
+  const storage = FileStorageService.fromOptions({
     ...options,
     s3: { region: "us-east-1", ...options.s3 },
   });
@@ -670,10 +659,14 @@ function storageClients(storage: FileStorageService): {
   client: S3Client;
   internalClient: S3Client;
 } {
-  return storage as unknown as {
-    client: S3Client;
-    internalClient: S3Client;
-  };
+  return (
+    storage as unknown as {
+      fileStorageClientService: {
+        client: S3Client;
+        internalClient: S3Client;
+      };
+    }
+  ).fileStorageClientService;
 }
 
 /**

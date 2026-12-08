@@ -4,8 +4,12 @@ import { Injectable, Module } from "@nestjs/common";
 import { Test, type TestingModule } from "@nestjs/testing";
 
 import { FileModule } from "../../src/file.module.js";
+import * as publicApi from "../../src/index.js";
 import { FileService } from "../../src/index.js";
+import { FilePromotionService } from "../../src/services/file-promotion.service.js";
 import { FileStorageService } from "../../src/services/file-storage.service.js";
+import { FileStorageClientService } from "../../src/services/file-storage-client.service.js";
+import { FileTemporaryUploadService } from "../../src/services/file-temporary-upload.service.js";
 import { FileTestModule } from "../fixtures/file-test.module.js";
 
 @Injectable()
@@ -113,6 +117,19 @@ describe("FileModule", () => {
     expect(internalClient.config.forcePathStyle).toBe(false);
     expect(storage.bucket).toBe("registered-bucket");
     expect(storage.rootPath).toBe("tenant");
+    expect(module.get(FileStorageClientService)).toBeInstanceOf(
+      FileStorageClientService,
+    );
+    expect(module.get(FileTemporaryUploadService)).toBeInstanceOf(
+      FileTemporaryUploadService,
+    );
+    expect(module.get(FilePromotionService)).toBeInstanceOf(
+      FilePromotionService,
+    );
+    expect("FileStorageService" in publicApi).toBe(false);
+    expect("FileStorageClientService" in publicApi).toBe(false);
+    expect("FileTemporaryUploadService" in publicApi).toBe(false);
+    expect("FilePromotionService" in publicApi).toBe(false);
     expect(() => module.get(S3Client)).toThrow();
   });
 
@@ -262,8 +279,12 @@ function storageClients(storage: FileStorageService): {
   client: S3Client;
   internalClient: S3Client;
 } {
-  return storage as unknown as {
-    client: S3Client;
-    internalClient: S3Client;
-  };
+  return (
+    storage as unknown as {
+      fileStorageClientService: {
+        client: S3Client;
+        internalClient: S3Client;
+      };
+    }
+  ).fileStorageClientService;
 }

@@ -609,7 +609,7 @@ function createStorage(options: FileModuleOptions): {
   send: MockSend;
   storage: FileStorageService;
 } {
-  const storage = new FileStorageService({
+  const storage = FileStorageService.fromOptions({
     ...options,
     s3: { region: "us-east-1", ...options.s3 },
   });
@@ -635,10 +635,14 @@ function storageClients(storage: FileStorageService): {
   client: S3Client;
   internalClient: S3Client;
 } {
-  return storage as unknown as {
-    client: S3Client;
-    internalClient: S3Client;
-  };
+  return (
+    storage as unknown as {
+      fileStorageClientService: {
+        client: S3Client;
+        internalClient: S3Client;
+      };
+    }
+  ).fileStorageClientService;
 }
 
 /**

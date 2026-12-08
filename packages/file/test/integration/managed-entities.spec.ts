@@ -308,7 +308,7 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
     );
     await expect(attach(draft, file)).rejects.toThrow(/row-level security/i);
 
-    const storage = new FileStorageService({ s3: { bucket: "test" } });
+    const storage = FileStorageService.fromOptions({ s3: { bucket: "test" } });
     const requestEm = em.fork({
       session: {
         role: "authenticated",
@@ -434,7 +434,7 @@ it("supports user-only schema mapping without registering Workspace or Workspace
       (await em.findOneOrFail(File, file.id, { refresh: true })).isUsed,
     ).toBe(false);
 
-    const storage = new FileStorageService({ s3: { bucket: "test" } });
+    const storage = FileStorageService.fromOptions({ s3: { bucket: "test" } });
     const queue = Object.create(FileQueue.prototype) as FileQueue;
     const lifecycle = new FileLifecycleService(storage, queue);
     await lifecycle.reconcileImports(em);
@@ -450,7 +450,7 @@ it("supports user-only schema mapping without registering Workspace or Workspace
     entities: [UserBookmark],
   });
   try {
-    const storage = new FileStorageService({ s3: { bucket: "test" } });
+    const storage = FileStorageService.fromOptions({ s3: { bucket: "test" } });
     const queue = Object.create(FileQueue.prototype) as FileQueue;
     const lifecycle = new FileLifecycleService(storage, queue);
     await lifecycle.reconcileImports(unmappedOrm.em.fork());
