@@ -1,5 +1,6 @@
 import { type Opt, type Ref, t } from '@mikro-orm/core';
 import {
+  Check,
   Entity,
   ManyToOne,
   Property,
@@ -22,6 +23,15 @@ import { WorkflowState } from '@/app/workflow-state/entities/workflow-state.enti
 
 @ObjectType({ implements: () => [HasCustomFields] })
 @Entity()
+@Check({
+  name: 'issue_estimate_check',
+  expression: 'estimate is null or (estimate >= 1 and estimate <= 100)',
+})
+@Check({
+  name: 'issue_lifecycle_timestamps_check',
+  expression:
+    'not (completed_at is not null and canceled_at is not null) and (completed_at is null or started_at is not null)',
+})
 @Unique({ properties: ['workspace', 'number'] })
 @Unique({ properties: ['workspace', 'position'] })
 export class Issue extends mixinCustomFields(
@@ -45,9 +55,25 @@ export class Issue extends mixinCustomFields(
   @Property({ type: t.integer, default: 0 })
   priority: Opt<number> = 0;
 
+  @Field(() => Int, { nullable: true })
+  @Property({ type: t.integer, nullable: true })
+  estimate: number | null = null;
+
   @Field(() => Date, { nullable: true })
   @Property({ type: t.datetime, length: 3, nullable: true })
   dueAt: Date | null = null;
+
+  @Field(() => Date, { nullable: true })
+  @Property({ type: t.datetime, length: 3, nullable: true })
+  startedAt: Date | null = null;
+
+  @Field(() => Date, { nullable: true })
+  @Property({ type: t.datetime, length: 3, nullable: true })
+  completedAt: Date | null = null;
+
+  @Field(() => Date, { nullable: true })
+  @Property({ type: t.datetime, length: 3, nullable: true })
+  canceledAt: Date | null = null;
 
   @ManyToOne(() => WorkspaceMember, {
     ref: true,

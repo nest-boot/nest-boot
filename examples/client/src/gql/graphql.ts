@@ -588,6 +588,8 @@ export type CreateIssueInput = {
   description?: InputMaybe<Scalars["String"]["input"]>;
   /** Instant when the issue is due. */
   dueAt?: InputMaybe<Scalars["DateTime"]["input"]>;
+  /** Estimated effort in positive integer points (1 to 100). */
+  estimate?: InputMaybe<Scalars["Int"]["input"]>;
   priority: Scalars["Int"]["input"];
   projectId?: InputMaybe<Scalars["ID"]["input"]>;
   stateId: Scalars["ID"]["input"];
@@ -838,13 +840,16 @@ export type Issue = HasCustomFields & {
   archivedAt?: Maybe<Scalars["DateTime"]["output"]>;
   archivedBy?: Maybe<WorkspaceMember>;
   assignee?: Maybe<WorkspaceMember>;
+  canceledAt?: Maybe<Scalars["DateTime"]["output"]>;
   comments: CommentConnection;
+  completedAt?: Maybe<Scalars["DateTime"]["output"]>;
   createdAt: Scalars["DateTime"]["output"];
   createdBy?: Maybe<WorkspaceMember>;
   customField?: Maybe<CustomField>;
   customFields: Array<Maybe<CustomField>>;
   description?: Maybe<Scalars["String"]["output"]>;
   dueAt?: Maybe<Scalars["DateTime"]["output"]>;
+  estimate?: Maybe<Scalars["Int"]["output"]>;
   files: WorkspaceFileConnection;
   id: Scalars["ID"]["output"];
   labels: IssueLabelConnection;
@@ -854,6 +859,7 @@ export type Issue = HasCustomFields & {
   position: Scalars["String"]["output"];
   priority: Scalars["Int"]["output"];
   project?: Maybe<Project>;
+  startedAt?: Maybe<Scalars["DateTime"]["output"]>;
   state: WorkflowState;
   title: Scalars["String"]["output"];
   trashedAt?: Maybe<Scalars["DateTime"]["output"]>;
@@ -2117,6 +2123,8 @@ export type UpdateIssueInput = {
   description?: InputMaybe<Scalars["String"]["input"]>;
   /** Instant when the issue is due. */
   dueAt?: InputMaybe<Scalars["DateTime"]["input"]>;
+  /** Estimated effort in positive integer points (1 to 100). */
+  estimate?: InputMaybe<Scalars["Int"]["input"]>;
   priority?: InputMaybe<Scalars["Int"]["input"]>;
   projectId?: InputMaybe<Scalars["ID"]["input"]>;
   stateId?: InputMaybe<Scalars["ID"]["input"]>;
@@ -4402,6 +4410,10 @@ export type IssueDetailsQuery = {
     archivedAt?: any | null;
     trashedAt?: any | null;
     dueAt?: any | null;
+    estimate?: number | null;
+    startedAt?: any | null;
+    completedAt?: any | null;
+    canceledAt?: any | null;
     assignee?: {
       __typename?: "WorkspaceMember";
       id: string;
@@ -4508,6 +4520,10 @@ export type WorkspaceIssueListQuery = {
         title: string;
         description?: string | null;
         dueAt?: any | null;
+        estimate?: number | null;
+        startedAt?: any | null;
+        completedAt?: any | null;
+        canceledAt?: any | null;
         priority: number;
         assignee?: {
           __typename?: "WorkspaceMember";
@@ -12395,6 +12411,10 @@ export const IssueDetailsDocument = {
                 { kind: "Field", name: { kind: "Name", value: "archivedAt" } },
                 { kind: "Field", name: { kind: "Name", value: "trashedAt" } },
                 { kind: "Field", name: { kind: "Name", value: "dueAt" } },
+                { kind: "Field", name: { kind: "Name", value: "estimate" } },
+                { kind: "Field", name: { kind: "Name", value: "startedAt" } },
+                { kind: "Field", name: { kind: "Name", value: "completedAt" } },
+                { kind: "Field", name: { kind: "Name", value: "canceledAt" } },
                 {
                   kind: "Field",
                   name: { kind: "Name", value: "assignee" },
@@ -12908,6 +12928,22 @@ export const WorkspaceIssueListDocument = {
                             {
                               kind: "Field",
                               name: { kind: "Name", value: "dueAt" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "estimate" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "startedAt" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "completedAt" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "canceledAt" },
                             },
                             {
                               kind: "Field",

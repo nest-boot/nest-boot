@@ -717,6 +717,12 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       expect.objectContaining({ id: labelId }),
       { files: [], nextCursor: null },
     ]);
+    const workspaceScope = {
+      workspaceId: workspace.id,
+      cookies: owner.cookies,
+    };
+    const [{ id: stateId }, , , { id: doneStateId }] =
+      await workspaceStates(workspaceScope);
     const update = await runTools(
       [
         {
@@ -727,29 +733,52 @@ describe('Server application PostgreSQL integration (e2e)', () => {
               title: 'Release notes',
               projectId: null,
               dueAt: '2027-02-28T23:30:45.123-08:00',
+              estimate: 5,
             },
           },
         },
         { name: 'getIssue', arguments: { id: home.issueId } },
+        {
+          name: 'updateIssue',
+          arguments: {
+            id: home.issueId,
+            input: { stateId: doneStateId },
+          },
+        },
       ],
       writer.apiKey,
     );
     expect(update.available).toContain('updateIssue');
-    expect(update.outputs).toEqual(
-      Array.from({ length: 2 }, () =>
-        expect.objectContaining({
-          id: home.issueId,
-          title: 'Release notes',
-          projectId: null,
-          dueAt: '2027-03-01T07:30:45.123Z',
-        }),
-      ),
-    );
-    const workspaceScope = {
-      workspaceId: workspace.id,
-      cookies: owner.cookies,
-    };
-    const [{ id: stateId }] = await workspaceStates(workspaceScope);
+    expect(update.outputs).toEqual([
+      expect.objectContaining({
+        id: home.issueId,
+        title: 'Release notes',
+        projectId: null,
+        dueAt: '2027-03-01T07:30:45.123Z',
+        estimate: 5,
+        startedAt: null,
+        completedAt: null,
+        canceledAt: null,
+      }),
+      expect.objectContaining({
+        id: home.issueId,
+        title: 'Release notes',
+        projectId: null,
+        dueAt: '2027-03-01T07:30:45.123Z',
+        estimate: 5,
+        startedAt: null,
+        completedAt: null,
+        canceledAt: null,
+      }),
+      expect.objectContaining({
+        id: home.issueId,
+        stateId: doneStateId,
+        estimate: 5,
+        startedAt: expect.any(String),
+        completedAt: expect.any(String),
+        canceledAt: null,
+      }),
+    ]);
     const anchor = await gql(
       'mutation($input: CreateIssueInput!) { createIssue(input: $input) { id } }',
       {
@@ -6171,6 +6200,14 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expect(orderedTypes.at(0)).toBe('TRIAGE');
     expect(orderedTypes.at(-1)).toBe('DUPLICATE');
 
+    const backlogState = states.find((state) => state.type === 'BACKLOG');
+    const inProgressState = states.find((state) => state.type === 'STARTED');
+    const doneState = states.find((state) => state.type === 'COMPLETED');
+    const canceledState = states.find((state) => state.type === 'CANCELED');
+    assert.ok(
+      backlogState && inProgressState && doneState && canceledState,
+      'Expected default workflow states',
+    );
     const project = await gql(
       'mutation { createProject(input: { name: "Launch" }) { id } }',
       scope,
@@ -6178,14 +6215,24 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     expectNoGraphQLErrors(project);
     const projectId = project.body.data.createProject.id as string;
     const issueCreate =
-      'mutation($input: CreateIssueInput!) { createIssue(input: $input) { id dueAt assignee { id } } }';
+      'mutation($input: CreateIssueInput!) { createIssue(input: $input) { id estimate dueAt startedAt completedAt canceledAt assignee { id } } }';
     const fields = {
       title: 'Review 100% rollout',
       priority: 0,
+      estimate: 5,
       dueAt: '2027-02-28T23:30:45.123-08:00',
       stateId,
       projectId,
     };
+    for (const badEstimate of [0, -1, 101]) {
+      const invalidEstimate = await gql(issueCreate, {
+        ...scope,
+        variables: { input: { ...fields, estimate: badEstimate } },
+      });
+      expect(invalidEstimate.body.errors?.[0].extensions.code).toBe(
+        'BAD_USER_INPUT',
+      );
+    }
     const wrongAssignee = await gql(issueCreate, {
       ...scope,
       variables: { input: { ...fields, assigneeId: foreignId } },
@@ -6199,9 +6246,130 @@ describe('Server application PostgreSQL integration (e2e)', () => {
     const issueId = issue.body.data.createIssue.id as string;
     expect(issue.body.data.createIssue).toEqual({
       id: issueId,
+      estimate: 5,
       dueAt: '2027-03-01T07:30:45.123Z',
+      startedAt: null,
+      completedAt: null,
+      canceledAt: null,
       assignee: { id: assignee.id },
     });
+    await expect(
+      migrationOrm.em.execute('update issue set estimate = 0 where id = ?', [
+        issueId,
+      ]),
+    ).rejects.toThrow('issue_estimate_check');
+    const started = await gql(
+      'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { estimate startedAt completedAt canceledAt } }',
+      {
+        ...scope,
+        variables: { id: issueId, input: { stateId: inProgressState.id } },
+      },
+    );
+    expectNoGraphQLErrors(started);
+    expect(started.body.data.updateIssue).toEqual({
+      estimate: 5,
+      startedAt: expect.any(String),
+      completedAt: null,
+      canceledAt: null,
+    });
+    const startedAt = started.body.data.updateIssue.startedAt as string;
+    const completed = await gql(
+      'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { estimate startedAt completedAt canceledAt } }',
+      {
+        ...scope,
+        variables: { id: issueId, input: { stateId: doneState.id } },
+      },
+    );
+    expectNoGraphQLErrors(completed);
+    expect(completed.body.data.updateIssue).toEqual({
+      estimate: 5,
+      startedAt,
+      completedAt: expect.any(String),
+      canceledAt: null,
+    });
+    const reopened = await gql(
+      'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { startedAt completedAt canceledAt } }',
+      {
+        ...scope,
+        variables: { id: issueId, input: { stateId: inProgressState.id } },
+      },
+    );
+    expectNoGraphQLErrors(reopened);
+    expect(reopened.body.data.updateIssue).toEqual({
+      startedAt,
+      completedAt: null,
+      canceledAt: null,
+    });
+    const canceled = await gql(
+      'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { startedAt completedAt canceledAt } }',
+      {
+        ...scope,
+        variables: { id: issueId, input: { stateId: canceledState.id } },
+      },
+    );
+    expectNoGraphQLErrors(canceled);
+    expect(canceled.body.data.updateIssue).toEqual({
+      startedAt,
+      completedAt: null,
+      canceledAt: expect.any(String),
+    });
+    const resetBacklog = await gql(
+      'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { startedAt completedAt canceledAt } }',
+      {
+        ...scope,
+        variables: { id: issueId, input: { stateId: backlogState.id } },
+      },
+    );
+    expectNoGraphQLErrors(resetBacklog);
+    expect(resetBacklog.body.data.updateIssue).toEqual({
+      startedAt: null,
+      completedAt: null,
+      canceledAt: null,
+    });
+    const directCanceled = await gql(
+      'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { startedAt completedAt canceledAt } }',
+      {
+        ...scope,
+        variables: { id: issueId, input: { stateId: canceledState.id } },
+      },
+    );
+    expectNoGraphQLErrors(directCanceled);
+    expect(directCanceled.body.data.updateIssue).toEqual({
+      startedAt: null,
+      completedAt: null,
+      canceledAt: expect.any(String),
+    });
+    const preservedCanceledAt = directCanceled.body.data.updateIssue
+      .canceledAt as string;
+    const archivedIssue = await gql(
+      'mutation ($id: ID!) { archiveIssue(id: $id) { startedAt completedAt canceledAt } }',
+      { ...scope, variables: { id: issueId } },
+    );
+    expectNoGraphQLErrors(archivedIssue);
+    expect(archivedIssue.body.data.archiveIssue).toEqual({
+      startedAt: null,
+      completedAt: null,
+      canceledAt: preservedCanceledAt,
+    });
+    const unarchivedIssue = await gql(
+      'mutation ($id: ID!) { unarchiveIssue(id: $id) { startedAt completedAt canceledAt } }',
+      { ...scope, variables: { id: issueId } },
+    );
+    expectNoGraphQLErrors(unarchivedIssue);
+    expect(unarchivedIssue.body.data.unarchiveIssue).toEqual({
+      startedAt: null,
+      completedAt: null,
+      canceledAt: preservedCanceledAt,
+    });
+    expectNoGraphQLErrors(
+      await gql(
+        'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { startedAt completedAt canceledAt } }',
+        {
+          ...scope,
+          variables: { id: issueId, input: { stateId } },
+        },
+      ),
+    );
     expectNoGraphQLErrors(
       await gql(issueCreate, {
         ...scope,
@@ -6261,16 +6429,20 @@ describe('Server application PostgreSQL integration (e2e)', () => {
       expect(matches.body.data.issuesCount.count).toBe(ids.length);
     }
     const cleared = await gql(
-      'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { assignee { id } dueAt } }',
+      'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { assignee { id } dueAt estimate } }',
       {
         ...scope,
-        variables: { id: issueId, input: { assigneeId: null, dueAt: null } },
+        variables: {
+          id: issueId,
+          input: { assigneeId: null, dueAt: null, estimate: null },
+        },
       },
     );
     expectNoGraphQLErrors(cleared);
     expect(cleared.body.data.updateIssue).toEqual({
       assignee: null,
       dueAt: null,
+      estimate: null,
     });
 
     const edit =

@@ -28,6 +28,10 @@ const issueQuery = graphql(`
       archivedAt
       trashedAt
       dueAt
+      estimate
+      startedAt
+      completedAt
+      canceledAt
       assignee {
         id
         name
@@ -67,6 +71,10 @@ function IssueDetails({ issueId }: { issueId: string }) {
   });
   const issue = data?.issue;
   const writable = !!issue && !issue.archivedAt && !issue.trashedAt;
+  const dateTimeFormat = new Intl.DateTimeFormat(i18n.resolvedLanguage, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
   return (
     <Page title={issue ? `#${issue.number} · ${issue.title}` : t("details")}>
       <PageLayout>
@@ -91,15 +99,48 @@ function IssueDetails({ issueId }: { issueId: string }) {
                 <dt className="text-muted-foreground">{t("assignee")}</dt>
                 <dd>{issue.assignee?.name ?? t("unassigned")}</dd>
               </div>
+              {issue.estimate != null && (
+                <div>
+                  <dt className="text-muted-foreground">{t("estimate")}</dt>
+                  <dd>{t("estimate_points", { count: issue.estimate })}</dd>
+                </div>
+              )}
               {issue.dueAt && (
                 <div>
                   <dt className="text-muted-foreground">{t("due_at")}</dt>
                   <dd>
                     <time dateTime={issue.dueAt}>
-                      {new Intl.DateTimeFormat(i18n.resolvedLanguage, {
-                        dateStyle: "medium",
-                        timeStyle: "short",
-                      }).format(new Date(issue.dueAt))}
+                      {dateTimeFormat.format(new Date(issue.dueAt))}
+                    </time>
+                  </dd>
+                </div>
+              )}
+              {issue.startedAt && (
+                <div>
+                  <dt className="text-muted-foreground">{t("started_at")}</dt>
+                  <dd>
+                    <time dateTime={issue.startedAt}>
+                      {dateTimeFormat.format(new Date(issue.startedAt))}
+                    </time>
+                  </dd>
+                </div>
+              )}
+              {issue.completedAt && (
+                <div>
+                  <dt className="text-muted-foreground">{t("completed_at")}</dt>
+                  <dd>
+                    <time dateTime={issue.completedAt}>
+                      {dateTimeFormat.format(new Date(issue.completedAt))}
+                    </time>
+                  </dd>
+                </div>
+              )}
+              {issue.canceledAt && (
+                <div>
+                  <dt className="text-muted-foreground">{t("canceled_at")}</dt>
+                  <dd>
+                    <time dateTime={issue.canceledAt}>
+                      {dateTimeFormat.format(new Date(issue.canceledAt))}
                     </time>
                   </dd>
                 </div>

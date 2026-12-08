@@ -36,4 +36,11 @@ export class CreateIssueInput extends mixinCustomFieldsInput() {
   @Field(() => Int)
   @ZodField((z) => z.number().int().min(0).max(4))
   priority!: number;
+
+  @Field(() => Int, {
+    nullable: true,
+    description: 'Estimated effort in positive integer points (1 to 100).',
+  })
+  @ZodField((z) => z.number().int().min(1).max(100).nullish())
+  estimate?: number | null;
 }
