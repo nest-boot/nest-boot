@@ -3,7 +3,13 @@
  * Regenerates or checks the generated AI Agent Skills table in root README.md
  * from `.agents/skills/<name>/SKILL.md` YAML frontmatter.
  */
-import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import {
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
@@ -333,11 +339,24 @@ export async function runCli(argv) {
   return 0;
 }
 
-const isMain =
-  process.argv[1] &&
-  resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url));
+/**
+ * Checks whether a module is the Node CLI entrypoint, resolving symlinks safely.
+ * @param {string} metaUrl - The module's `import.meta.url`.
+ * @returns {boolean} True when executed directly as the main script.
+ */
+export function isMainModule(metaUrl) {
+  if (!process.argv[1]) {
+    return false;
+  }
+  const modulePath = fileURLToPath(metaUrl);
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(modulePath);
+  } catch {
+    return resolve(process.argv[1]) === resolve(modulePath);
+  }
+}
 
-if (isMain) {
+if (isMainModule(import.meta.url)) {
   runCli(process.argv.slice(2)).then(
     (code) => {
       process.exitCode = code;

@@ -6,13 +6,13 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import process from "node:process";
-import { fileURLToPath } from "node:url";
 
 import {
   collectSkills,
   END_MARKER,
   escapeCell,
   formatMarkdown,
+  isMainModule,
   renderTable,
   replaceGeneratedTable,
   START_MARKER,
@@ -400,11 +400,7 @@ export async function main(argv) {
   return 0;
 }
 
-const isMain =
-  process.argv[1] &&
-  resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url));
-
-if (isMain) {
+if (isMainModule(import.meta.url)) {
   main(process.argv.slice(2)).then(
     (code) => {
       process.exitCode = code;
