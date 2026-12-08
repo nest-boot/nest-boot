@@ -1,10 +1,5 @@
 import { subject } from "@casl/ability";
-import {
-  EntityManager,
-  type FilterObject,
-  LockMode,
-  Reference,
-} from "@mikro-orm/core";
+import { EntityManager, type FilterObject, Reference } from "@mikro-orm/core";
 import type { SqlEntityManager } from "@mikro-orm/sql";
 import {
   type ConnectionArgsInterface,
@@ -15,17 +10,17 @@ import {
 } from "@nest-boot/graphql-connection";
 import { RequestContext } from "@nest-boot/request-context";
 import {
-  BadRequestException,
   ForbiddenException,
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from "@nestjs/common";
 
+import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
 import { MODULE_OPTIONS_TOKEN } from "../../auth.constants.js";
 import { PostAuthorize } from "../../common/decorators/post-authorize.decorator.js";
 import { PreAuthorize } from "../../common/decorators/pre-authorize.decorator.js";
-import { assertCanGrantPermissions } from "../../common/utils/assert-can-grant-permissions.util.js";
 import { authorize } from "../../common/utils/authorize.util.js";
 import { can } from "../../common/utils/can.util.js";
 import { canGrantPermissions } from "../../common/utils/can-grant-permissions.util.js";
@@ -40,10 +35,8 @@ import type { AuthModuleOptions } from "../../core/interfaces/auth-module-option
 import { AuthContextService } from "../../core/services/auth-context.service.js";
 import type { AuthModuleRoles } from "../../core/types/auth-module-roles.type.js";
 import { assertCurrentWorkspace } from "../../core/utils/assert-current-workspace.util.js";
-import { assertCurrentWorkspaceMember } from "../../core/utils/assert-current-workspace-member.util.js";
 import { assertUserSession } from "../../core/utils/assert-user-session.util.js";
 import { listAuthPermissions } from "../../core/utils/list-auth-permissions.util.js";
-import { normalizeAuthPermissions } from "../../core/utils/normalize-auth-permissions.util.js";
 import { WorkspaceMemberConnection } from "../dtos/workspace-member.connection.js";
 import type { WorkspacePermissionOption } from "../dtos/workspace-permission-option.object.js";
 import type { WorkspaceRoleOption } from "../dtos/workspace-role-option.object.js";
@@ -54,13 +47,8 @@ import { WorkspaceMemberType } from "../enums/workspace-member-type.enum.js";
 import type { AddWorkspaceMemberOptions } from "../interfaces/add-workspace-member-options.interface.js";
 import type { UpdateWorkspaceMemberOptions } from "../interfaces/update-workspace-member-options.interface.js";
 import type { WorkspaceHasPermissionsOptions } from "../interfaces/workspace-has-permissions-options.interface.js";
-import { createWorkspaceServiceAccountMember } from "../utils/create-workspace-service-account-member.util.js";
-import { createWorkspaceUserMember } from "../utils/create-workspace-user-member.util.js";
 import { getCurrentWorkspaceMember } from "../utils/get-current-workspace-member.util.js";
-import { mutateLockedWorkspaceMember } from "../utils/mutate-locked-workspace-member.util.js";
-import { normalizeWorkspaceGrantedRoles } from "../utils/normalize-workspace-granted-roles.util.js";
-import { resolveWorkspaceMemberUser } from "../utils/resolve-workspace-member-user.util.js";
-import { updateWorkspaceMemberProfile } from "../utils/update-workspace-member-profile.util.js";
+import { WorkspaceMemberMutationService } from "./workspace-member-mutation.service.js";
 
 /** Workspace membership queries, profile management, and authorization. */
 @Injectable()
@@ -70,13 +58,20 @@ export class WorkspaceMemberService {
    * @param em - Entity manager used for persistence.
    * @param authOptions - Authentication module configuration.
    * @param authContextService - Internal authentication context coordinator.
+   * @param workspaceMemberMutationService - Internal collaborator for membership mutations.
    */
   constructor(
     /** MikroORM entity manager used for workspace persistence. */
     protected readonly em: EntityManager,
     @Inject(MODULE_OPTIONS_TOKEN)
     private readonly authOptions: AuthModuleOptions = {},
-    private readonly authContextService: AuthContextService,
+    authContextService: AuthContextService,
+    @Optional()
+    private readonly workspaceMemberMutationService: WorkspaceMemberMutationService = new WorkspaceMemberMutationService(
+      em,
+      authOptions,
+      authContextService,
+    ),
   ) {}
 
   /**
@@ -164,12 +159,11 @@ export class WorkspaceMemberService {
     user: User,
   ): Promise<WorkspaceMember | null> {
     assertUserSession(user);
-    const member = await this.em.findOne(WorkspaceMember, {
+    return await this.em.findOne(WorkspaceMember, {
       status: "ACTIVE",
       user,
       workspace,
     });
-    return member;
   }
 
   /**
@@ -195,7 +189,41 @@ export class WorkspaceMemberService {
    * @returns User associated with the membership, or null for a service account.
    */
   async getWorkspaceMemberUser(member: WorkspaceMember): Promise<User | null> {
-    return await resolveWorkspaceMemberUser(this.em, member);
+    if (member.type === "SERVICE_ACCOUNT") {
+      return null;
+    }
+    const workspace = Reference.unwrapReference(member.workspace);
+    const actor = RequestContext.isActive() ? RequestContext.get(User) : null;
+    const actorId = actor?.id;
+    const ownWorkspaceMember =
+      !getCurrentApiKey() &&
+      actorId !== undefined &&
+      member.user?.id === actorId;
+    if (!ownWorkspaceMember) {
+      assertCurrentWorkspace(workspace);
+      authorize("read", User);
+    }
+    const current = await this.em.findOne(
+      WorkspaceMember,
+      {
+        id: member.id,
+        workspace,
+        ...(ownWorkspaceMember ? { user: actorId } : {}),
+      },
+      { refresh: true },
+    );
+    if (!current?.user?.id) {
+      return null;
+    }
+    const user = await this.em.findOne(
+      User,
+      { id: current.user.id },
+      { refresh: true },
+    );
+    if (user && !ownWorkspaceMember) {
+      authorize("read", user);
+    }
+    return user;
   }
 
   /**
@@ -210,9 +238,7 @@ export class WorkspaceMemberService {
     user: User,
     input: AddWorkspaceMemberOptions = {},
   ): Promise<WorkspaceMember> {
-    return await createWorkspaceUserMember(
-      this.em,
-      this.authOptions,
+    return await this.workspaceMemberMutationService.addWorkspaceMember(
       workspace,
       user,
       input,
@@ -231,9 +257,7 @@ export class WorkspaceMemberService {
     name: string,
     input: AddWorkspaceMemberOptions = {},
   ): Promise<WorkspaceMember> {
-    return await createWorkspaceServiceAccountMember(
-      this.em,
-      this.authOptions,
+    return await this.workspaceMemberMutationService.addWorkspaceServiceAccount(
       workspace,
       name,
       input,
@@ -298,23 +322,6 @@ export class WorkspaceMemberService {
     });
   }
 
-  private async resolveWorkspaceMember(
-    member: WorkspaceMember | string,
-  ): Promise<WorkspaceMember> {
-    if (typeof member !== "string") {
-      return member;
-    }
-    const entity = await this.em.findOne(
-      WorkspaceMember,
-      { id: member },
-      { populate: ["workspace"], refresh: true },
-    );
-    if (!entity) {
-      throw new NotFoundException("Workspace member not found");
-    }
-    return entity;
-  }
-
   /**
    * Updates workspace-visible member profile fields and active state.
    * @param member - The workspace membership to inspect or change.
@@ -326,17 +333,10 @@ export class WorkspaceMemberService {
     member: WorkspaceMember | string,
     input: UpdateWorkspaceMemberOptions,
   ): Promise<WorkspaceMember> {
-    const resolved = await this.resolveWorkspaceMember(member);
-    const updated = await updateWorkspaceMemberProfile(
-      this.em,
-      resolved,
+    return await this.workspaceMemberMutationService.updateWorkspaceMember(
+      member,
       input,
-      (target) => {
-        this.assertAuthorizationCanCommit(target);
-      },
     );
-    this.syncCurrentMember(updated);
-    return updated;
   }
 
   /**
@@ -350,24 +350,10 @@ export class WorkspaceMemberService {
     member: WorkspaceMember | string,
     roleNames: string | readonly string[],
   ): Promise<WorkspaceMember> {
-    const resolved = await this.resolveWorkspaceMember(member);
-    const workspace = this.unwrapWorkspace(resolved);
-    assertCurrentWorkspace(workspace);
-    authorize("set-roles", resolved);
-    const roles = normalizeWorkspaceGrantedRoles(this.authOptions, roleNames);
-
-    this.assertAuthorizationCanCommit(resolved);
-    const updated = await mutateLockedWorkspaceMember({
-      em: this.em,
-      workspace,
-      member: resolved,
-      action: "set-roles",
-      mutate: (_tx, lockedWorkspaceMember) => {
-        lockedWorkspaceMember.roles = roles;
-      },
-    });
-    this.syncCurrentMember(updated);
-    return updated;
+    return await this.workspaceMemberMutationService.setWorkspaceMemberRoles(
+      member,
+      roleNames,
+    );
   }
 
   /**
@@ -381,36 +367,10 @@ export class WorkspaceMemberService {
     member: WorkspaceMember | string,
     permissions: readonly string[],
   ): Promise<WorkspaceMember> {
-    const resolved = await this.resolveWorkspaceMember(member);
-    const workspace = this.unwrapWorkspace(resolved);
-    assertCurrentWorkspace(workspace);
-    authorize("set-permissions", resolved);
-    const normalizedPermissions = this.normalizePermissions(permissions);
-    assertCanGrantPermissions(
-      this.authOptions,
-      "workspace",
-      normalizedPermissions,
+    return await this.workspaceMemberMutationService.setWorkspaceMemberPermissions(
+      member,
+      permissions,
     );
-    this.assertAuthorizationCanCommit(resolved);
-    const updated = await mutateLockedWorkspaceMember({
-      em: this.em,
-      workspace,
-      member: resolved,
-      action: "set-permissions",
-      refresh: true,
-      mutate: (_tx, lockedWorkspaceMember) => {
-        lockedWorkspaceMember.permissions = normalizedPermissions;
-      },
-    });
-    this.syncCurrentMember(updated);
-    return updated;
-  }
-
-  private isCurrentWorkspaceMember(member: WorkspaceMember): boolean {
-    const current = RequestContext.isActive()
-      ? RequestContext.get(WorkspaceMember)
-      : null;
-    return !!current && current.id === member.id;
   }
 
   /**
@@ -422,19 +382,8 @@ export class WorkspaceMemberService {
   async removeWorkspaceMember(
     member: WorkspaceMember | string,
   ): Promise<WorkspaceMember> {
-    member = await this.resolveWorkspaceMember(member);
-    const workspace = this.unwrapWorkspace(member);
-    assertCurrentWorkspace(workspace);
-    authorize("write", member);
-    if (this.isCurrentWorkspaceMember(member)) {
-      throw new ForbiddenException("You are not allowed to remove yourself");
-    }
-    return await this.removeWorkspaceMemberRecord(
-      workspace,
+    return await this.workspaceMemberMutationService.removeWorkspaceMember(
       member,
-      (lockedWorkspaceMember) => {
-        authorize("write", lockedWorkspaceMember);
-      },
     );
   }
 
@@ -444,32 +393,7 @@ export class WorkspaceMemberService {
    * @returns WorkspaceMembership removed from the current user's workspace.
    */
   async leaveWorkspace(member: WorkspaceMember): Promise<WorkspaceMember> {
-    assertCurrentWorkspaceMember(member);
-    const user = RequestContext.get(User);
-    if (!user) {
-      throw new ForbiddenException("A user identity is required");
-    }
-    assertUserSession(user);
-    if (member.user?.id !== user.id) {
-      throw new ForbiddenException("The membership belongs to another user");
-    }
-    const workspace = this.unwrapWorkspace(member);
-    assertCurrentWorkspace(workspace);
-    // Session context can only be restaged after the removal's top-level commit.
-    if (this.em.isInTransaction()) {
-      throw new BadRequestException(
-        "Leave the workspace outside an active transaction",
-      );
-    }
-    const removed = await this.removeWorkspaceMemberRecord(
-      workspace,
-      member,
-      (lockedWorkspaceMember) => {
-        assertCurrentWorkspaceMember(lockedWorkspaceMember);
-      },
-    );
-    this.authContextService.clearMember();
-    return removed;
+    return await this.workspaceMemberMutationService.leaveWorkspace(member);
   }
 
   /**
@@ -543,66 +467,11 @@ export class WorkspaceMemberService {
     return resolveWorkspaceMemberPermissions(this.authOptions, member);
   }
 
-  private normalizePermissions(permissions: readonly string[]): string[] {
-    return normalizeAuthPermissions(
-      permissions,
-      this.permissions,
-      "Workspace member",
-    );
-  }
-
-  private async removeWorkspaceMemberRecord(
-    workspace: Workspace,
-    member: WorkspaceMember,
-    assertAccess: (member: WorkspaceMember) => void,
-  ): Promise<WorkspaceMember> {
-    return await this.em.transactional(
-      async (em) => {
-        const lockedWorkspaceMember = await em.findOne(
-          WorkspaceMember,
-          { id: member.id, workspace },
-          { lockMode: LockMode.PESSIMISTIC_WRITE },
-        );
-        if (!lockedWorkspaceMember) {
-          throw new NotFoundException("Workspace member not found");
-        }
-        assertAccess(lockedWorkspaceMember);
-
-        await em.remove(lockedWorkspaceMember).flush();
-        return lockedWorkspaceMember;
-      },
-      { clear: true },
-    );
-  }
-
   private get roles(): AuthModuleRoles {
     return resolveAuthCatalog(this.authOptions, "workspace").roles;
   }
 
   private get permissions(): readonly string[] {
     return resolveAuthCatalog(this.authOptions, "workspace").permissions;
-  }
-
-  private unwrapWorkspace(member: WorkspaceMember): Workspace {
-    return Reference.unwrapReference(member.workspace);
-  }
-
-  private syncCurrentMember(member: WorkspaceMember): void {
-    if (!this.isCurrentWorkspaceMember(member)) {
-      return;
-    }
-    if (member.status !== "ACTIVE") {
-      this.authContextService.clearMember();
-    } else {
-      this.authContextService.update({ member });
-    }
-  }
-
-  private assertAuthorizationCanCommit(member: WorkspaceMember): void {
-    if (this.isCurrentWorkspaceMember(member) && this.em.isInTransaction()) {
-      throw new BadRequestException(
-        "Change your own membership outside an active transaction",
-      );
-    }
   }
 }

@@ -17,6 +17,7 @@ import { Injectable } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import type { GraphQLInputObjectType, GraphQLObjectType } from "graphql";
 
+import { AdminUserService } from "../../src/admin/services/admin-user.service.js";
 import { SystemAccountService } from "../../src/admin/services/system-account.service.js";
 import { SystemApiKey } from "../../src/api-key/dtos/system-api-key.object.js";
 import { UserApiKey } from "../../src/api-key/dtos/user-api-key.object.js";
@@ -225,6 +226,7 @@ export async function verifyAuthFeatures(
     }
     for (const [token, enabled] of [
       [ApiKeyAuthenticationService, expected.owners.length > 0],
+      [AdminUserService, expected.admin],
       [SystemAccountService, expected.admin],
       [UserApiKeyService, expected.owners.includes("User")],
       [WorkspaceApiKeyService, expected.owners.includes("WorkspaceMember")],

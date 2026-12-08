@@ -25,15 +25,20 @@ import { UpdateUserInput } from "../dtos/update-user.input.js";
 import { UpdateUserPayload } from "../dtos/update-user-payload.object.js";
 import { UserPermissionOption } from "../dtos/user-permission-option.object.js";
 import { UserRoleOption } from "../dtos/user-role-option.object.js";
+import { AdminUserService } from "../services/admin-user.service.js";
 
 /** Optional user administration API. */
 @Resolver(() => User)
 export class AdminUserResolver {
   /**
    * Creates this resolver.
-   * @param userService - Authorized user administration.
+   * @param adminUserService - Authorized user administration mutations and grant catalogs.
+   * @param userService - Authorized user read queries.
    */
-  constructor(private readonly userService: UserService) {}
+  constructor(
+    private readonly adminUserService: AdminUserService,
+    private readonly userService: UserService,
+  ) {}
 
   /**
    * Lists configured user roles with the current principal's grant availability.
@@ -41,7 +46,7 @@ export class AdminUserResolver {
    */
   @Query(() => [UserRoleOption])
   userRoles(): UserRoleOption[] {
-    return this.userService.listRoles();
+    return this.adminUserService.listRoles();
   }
 
   /**
@@ -50,7 +55,7 @@ export class AdminUserResolver {
    */
   @Query(() => [UserPermissionOption])
   userPermissions(): UserPermissionOption[] {
-    return this.userService.listPermissions();
+    return this.adminUserService.listPermissions();
   }
 
   /**
@@ -97,7 +102,7 @@ export class AdminUserResolver {
   async createUser(
     @Args("input") input: CreateUserInput,
   ): Promise<CreateUserPayload> {
-    const user = await this.userService.createUser(input);
+    const user = await this.adminUserService.createUser(input);
     return { id: user.id };
   }
 
@@ -112,7 +117,7 @@ export class AdminUserResolver {
     @Args("id", { type: () => ID }) id: string,
     @Args("input") input: UpdateUserInput,
   ): Promise<UpdateUserPayload> {
-    const user = await this.userService.updateUser(id, { ...input });
+    const user = await this.adminUserService.updateUser(id, { ...input });
     return { id: user.id };
   }
 
@@ -127,7 +132,7 @@ export class AdminUserResolver {
     @Args("id", { type: () => ID }) id: string,
     @Args("input") input: SetUserPermissionsInput,
   ): Promise<SetUserPermissionsPayload> {
-    const user = await this.userService.setUserPermissions(
+    const user = await this.adminUserService.setUserPermissions(
       id,
       input.permissions,
     );
@@ -145,7 +150,7 @@ export class AdminUserResolver {
     @Args("id", { type: () => ID }) id: string,
     @Args("input") input: SetUserRolesInput,
   ): Promise<SetUserRolesPayload> {
-    const user = await this.userService.setUserRoles(id, input.roles);
+    const user = await this.adminUserService.setUserRoles(id, input.roles);
     return { id: user.id };
   }
 
@@ -160,7 +165,7 @@ export class AdminUserResolver {
     @Args("id", { type: () => ID }) id: string,
     @Args("input", { nullable: true, defaultValue: {} }) input?: BanUserInput,
   ): Promise<BanUserPayload> {
-    const user = await this.userService.banUser(id, {
+    const user = await this.adminUserService.banUser(id, {
       banExpiresIn: input?.expiresIn,
       banReason: input?.reason,
     });
@@ -176,7 +181,7 @@ export class AdminUserResolver {
   async unbanUser(
     @Args("id", { type: () => ID }) id: string,
   ): Promise<UnbanUserPayload> {
-    const user = await this.userService.unbanUser(id);
+    const user = await this.adminUserService.unbanUser(id);
     return { id: user.id };
   }
 
@@ -191,7 +196,7 @@ export class AdminUserResolver {
     @Args("id", { type: () => ID }) id: string,
     @Args("input") input: SetUserPasswordInput,
   ): Promise<boolean> {
-    await this.userService.setUserPassword(id, input.password);
+    await this.adminUserService.setUserPassword(id, input.password);
     return true;
   }
 
@@ -204,7 +209,7 @@ export class AdminUserResolver {
   async deleteUser(
     @Args("id", { type: () => ID }) id: string,
   ): Promise<DeleteUserPayload> {
-    const user = await this.userService.deleteUser(id);
+    const user = await this.adminUserService.deleteUser(id);
     return { id: user.id };
   }
 }

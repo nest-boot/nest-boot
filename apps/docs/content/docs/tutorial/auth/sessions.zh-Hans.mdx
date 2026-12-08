@@ -60,7 +60,7 @@ token 仅在服务端内部和 HttpOnly Cookie 中使用。UI 应识别当前会
 普通远程设备提供撤销操作。
 
 `setSessionCookie()` 会通过请求级 `cookies()` 存储写入已签名的浏览器 Cookie，同时清除缓存
-的会话与账号 Cookie。`AuthService.impersonateUser(id)` 与 `stopImpersonating()` 统一协调
+的会话与账号 Cookie。`AdminUserService.impersonateUserSession(target)` 与 `stopImpersonatingSession()` 统一协调 `impersonateUser()` / `stopImpersonating()` 的
 会话创建或恢复，并在返回前刷新当前请求的用户、会话、工作区成员、Ability 和 RLS。
 因此 mutation 的嵌套字段使用新身份，而不是原 Cookie 对应的身份。
 

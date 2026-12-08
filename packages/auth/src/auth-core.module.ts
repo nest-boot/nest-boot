@@ -14,6 +14,7 @@ import { Inject, Module, type NestMiddleware } from "@nestjs/common";
 import { APP_GUARD, APP_INTERCEPTOR, ApplicationConfig } from "@nestjs/core";
 
 import { adminProviders } from "./admin/admin.providers.js";
+import { AdminUserService } from "./admin/services/admin-user.service.js";
 import { SystemAccountService } from "./admin/services/system-account.service.js";
 import { apiKeyProviders } from "./api-key/api-key.providers.js";
 import { ApiKey } from "./api-key/entities/api-key.entity.js";
@@ -150,6 +151,7 @@ import { workspaceProviders } from "./workspace/workspace.providers.js";
   ],
   exports: [
     MODULE_OPTIONS_TOKEN,
+    AdminUserService,
     ApiKeyService,
     AccountService,
     SystemAccountService,

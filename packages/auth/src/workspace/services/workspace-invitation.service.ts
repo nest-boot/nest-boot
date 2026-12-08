@@ -7,11 +7,11 @@ import {
 } from "@nest-boot/graphql-connection";
 import { RequestContext } from "@nest-boot/request-context";
 import {
-  BadRequestException,
   ForbiddenException,
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from "@nestjs/common";
 
 import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
@@ -20,10 +20,8 @@ import { PostAuthorize } from "../../common/decorators/post-authorize.decorator.
 import { PreAuthorize } from "../../common/decorators/pre-authorize.decorator.js";
 import { authorize } from "../../common/utils/authorize.util.js";
 import { can } from "../../common/utils/can.util.js";
-import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
 import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
-import { assertCurrentUser } from "../../core/utils/assert-current-user.util.js";
 import { assertCurrentWorkspace } from "../../core/utils/assert-current-workspace.util.js";
 import { assertUserSession } from "../../core/utils/assert-user-session.util.js";
 import { WorkspaceInvitationConnection } from "../dtos/workspace-invitation.connection.js";
@@ -31,9 +29,7 @@ import { Workspace } from "../entities/workspace.entity.js";
 import { WorkspaceInvitation } from "../entities/workspace-invitation.entity.js";
 import type { AcceptWorkspaceInvitationResult } from "../interfaces/accept-workspace-invitation-result.interface.js";
 import type { CreateWorkspaceInvitationOptions } from "../interfaces/create-workspace-invitation-options.interface.js";
-import { acceptWorkspaceInvitationRecord } from "../utils/accept-workspace-invitation-record.util.js";
-import { createWorkspaceInvitationRecord } from "../utils/create-workspace-invitation-record.util.js";
-import { readInvitationIdentity } from "../utils/read-invitation-identity.util.js";
+import { WorkspaceInvitationLifecycleService } from "./workspace-invitation-lifecycle.service.js";
 
 /** Workspace invitation queries and lifecycle operations. */
 @Injectable()
@@ -42,12 +38,18 @@ export class WorkspaceInvitationService {
    * Creates a workspace invitation domain service.
    * @param em - Entity manager used for persistence.
    * @param authOptions - Authentication module configuration.
+   * @param workspaceInvitationLifecycleService - Internal collaborator for invitation creation and status transitions.
    */
   constructor(
     /** MikroORM entity manager used for workspace persistence. */
     protected readonly em: EntityManager,
     @Inject(MODULE_OPTIONS_TOKEN)
-    private readonly authOptions: AuthModuleOptions = {},
+    authOptions: AuthModuleOptions = {},
+    @Optional()
+    private readonly workspaceInvitationLifecycleService: WorkspaceInvitationLifecycleService = new WorkspaceInvitationLifecycleService(
+      em,
+      authOptions,
+    ),
   ) {}
 
   /**
@@ -65,15 +67,12 @@ export class WorkspaceInvitationService {
     input: CreateWorkspaceInvitationOptions,
     request?: Request,
   ): Promise<WorkspaceInvitation> {
-    return await createWorkspaceInvitationRecord({
-      em: this.em,
-      authOptions: this.authOptions,
+    return await this.workspaceInvitationLifecycleService.createWorkspaceInvitation(
       workspace,
       inviter,
       input,
       request,
-      resolveUserId: this.getUserIdForWorkspaceInvitation.bind(this),
-    });
+    );
   }
 
   /**
@@ -86,22 +85,16 @@ export class WorkspaceInvitationService {
    * @returns Identifier of the user with the invitation email, or null.
    * @internal
    */
-  @PreAuthorize("write", WorkspaceInvitation)
   async getUserIdForWorkspaceInvitation(
     workspace: Workspace,
     inviter: User,
     email: string,
   ): Promise<string | null> {
-    assertCurrentWorkspace(workspace);
-    assertCurrentUser(inviter);
-    return await readInvitationIdentity(this.em, async (em) => {
-      const user = await em.findOne(
-        User,
-        { email: email.trim().toLowerCase() },
-        { fields: ["id"], filters: false },
-      );
-      return user ? String(user.id) : null;
-    });
+    return await this.workspaceInvitationLifecycleService.getUserIdForWorkspaceInvitation(
+      workspace,
+      inviter,
+      email,
+    );
   }
 
   /**
@@ -206,7 +199,7 @@ export class WorkspaceInvitationService {
     ) {
       return;
     }
-    assertCurrentWorkspace(this.unwrapWorkspaceInvitationWorkspace(invitation));
+    assertCurrentWorkspace(Reference.unwrapReference(invitation.workspace));
     authorize("read", invitation);
   }
 
@@ -221,11 +214,10 @@ export class WorkspaceInvitationService {
     user: User,
   ): Promise<WorkspaceInvitation | null> {
     assertUserSession(user);
-    const invitation = await this.em.findOne(WorkspaceInvitation, {
+    return await this.em.findOne(WorkspaceInvitation, {
       id,
       email: user.email.toLowerCase(),
     });
-    return invitation;
   }
 
   /**
@@ -282,7 +274,7 @@ export class WorkspaceInvitationService {
   ): Promise<ConnectionResult<WorkspaceInvitation>> {
     assertUserSession(user);
     const now = new Date();
-    const connection = await new ConnectionManager(
+    return await new ConnectionManager(
       this.em as SqlEntityManager,
     ).find<WorkspaceInvitation>(WorkspaceInvitationConnection, args, {
       where: {
@@ -291,7 +283,6 @@ export class WorkspaceInvitationService {
         status: "pending",
       },
     });
-    return connection;
   }
 
   /**
@@ -304,9 +295,7 @@ export class WorkspaceInvitationService {
     user: User,
     invitationId: string,
   ): Promise<AcceptWorkspaceInvitationResult | null> {
-    return await acceptWorkspaceInvitationRecord(
-      this.em,
-      this.authOptions,
+    return await this.workspaceInvitationLifecycleService.acceptWorkspaceInvitation(
       user,
       invitationId,
     );
@@ -321,27 +310,9 @@ export class WorkspaceInvitationService {
   async cancelWorkspaceInvitation(
     invitation: WorkspaceInvitation | string,
   ): Promise<WorkspaceInvitation> {
-    invitation = await this.resolveWorkspaceInvitationForAction(invitation);
-    const workspace = this.unwrapWorkspaceInvitationWorkspace(invitation);
-    assertCurrentWorkspace(workspace);
-    authorize("write", invitation);
-    if (invitation.status !== "pending") {
-      throw new BadRequestException("Workspace invitation is not pending");
-    }
-    const updated = await this.em.nativeUpdate(
-      WorkspaceInvitation,
-      {
-        id: invitation.id,
-        status: "pending",
-        workspace,
-      },
-      { status: "canceled" },
+    return await this.workspaceInvitationLifecycleService.cancelWorkspaceInvitation(
+      invitation,
     );
-    if (updated !== 1) {
-      throw new BadRequestException("Workspace invitation is not pending");
-    }
-    invitation.status = "canceled";
-    return invitation;
   }
 
   /**
@@ -354,58 +325,9 @@ export class WorkspaceInvitationService {
     user: User,
     invitation: WorkspaceInvitation | string,
   ): Promise<WorkspaceInvitation> {
-    return await runAuthQuery(this.em, async (em) => {
-      assertUserSession(user);
-      invitation = await this.resolveWorkspaceInvitationForAction(
-        invitation,
-        em,
-      );
-      if (invitation.email.toLowerCase() !== user.email.trim().toLowerCase()) {
-        throw new ForbiddenException(
-          "Workspace invitation belongs to another email address",
-        );
-      }
-      if (invitation.status !== "pending") {
-        throw new BadRequestException("Workspace invitation is not pending");
-      }
-      const updated = await em.nativeUpdate(
-        WorkspaceInvitation,
-        {
-          email: user.email.trim().toLowerCase(),
-          id: invitation.id,
-          status: "pending",
-        },
-        { status: "rejected" },
-      );
-      if (updated !== 1) {
-        throw new BadRequestException("Workspace invitation is not pending");
-      }
-      invitation.status = "rejected";
-      return invitation;
-    });
-  }
-
-  private async resolveWorkspaceInvitationForAction(
-    invitation: WorkspaceInvitation | string,
-    em: EntityManager = this.em,
-  ): Promise<WorkspaceInvitation> {
-    if (typeof invitation !== "string") {
-      return invitation;
-    }
-    const entity = await em.findOne(
-      WorkspaceInvitation,
-      { id: invitation },
-      { populate: ["workspace"], refresh: true },
+    return await this.workspaceInvitationLifecycleService.rejectWorkspaceInvitation(
+      user,
+      invitation,
     );
-    if (!entity) {
-      throw new NotFoundException("Workspace invitation not found");
-    }
-    return entity;
-  }
-
-  private unwrapWorkspaceInvitationWorkspace(
-    invitation: WorkspaceInvitation,
-  ): Workspace {
-    return Reference.unwrapReference(invitation.workspace);
   }
 }

@@ -320,7 +320,7 @@ the registration so a later application can use a different configuration.
 
 Permission catalogs and role definitions come from `user.permissions`,
 `user.roles`, `workspace.permissions`, and `workspace.roles`; they are not
-stored or managed by a separate role service. `UserService` and
+stored or managed by a separate role service. `AdminUserService` and
 `WorkspaceMemberService` expose the configured catalogs to transports and validate
 role assignments.
 
@@ -329,9 +329,9 @@ role assignments.
 original configured values; GraphQL serializes them as enum names.
 
 ```typescript
-const userRoles = userService.listRoles();
-const userPermissions = userService.listPermissions();
-await userService.setUserRoles(user, ["admin", "auditor"]);
+const userRoles = adminUserService.listRoles();
+const userPermissions = adminUserService.listPermissions();
+await adminUserService.setUserRoles(user, ["admin", "auditor"]);
 
 const workspaceRoles = workspaceMemberService.listRoles();
 const workspacePermissions = workspaceMemberService.listPermissions();
@@ -523,7 +523,7 @@ rehydrates the final serialized rules instead of maintaining another mapping.
 
 ## Service Authorization Boundary
 
-`UserService`, `SessionService`, `WorkspaceService`, `WorkspaceMemberService`,
+`UserService`, `AdminUserService`, `SessionService`, `WorkspaceService`, `WorkspaceMemberService`,
 `WorkspaceInvitationService`, and `UserApiKeyService` and `WorkspaceApiKeyService` enforce their permissions
 before reading or mutating authentication data. Resolver and controller
 decorators provide early rejection and declare intent, but they are not the

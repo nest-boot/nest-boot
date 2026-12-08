@@ -705,71 +705,16 @@ describe("API-key management", () => {
   });
 });
 describe("conditional service authorization", () => {
-  it.each(
-    (
-      [
-        "user",
-        "workspace",
-        "member",
-        "invitation",
-        "user-key",
-        "member-key",
-      ] as const
-    ).filter((_row, index) => index === 4),
-  )("checks proposed %s fields before creation", async (kind) => {
-    await withIdentity(
-      async ({
-        em,
-        user,
-        workspace,
-        workspaceMemberService,
-        workspaceInvitationService,
-        workspaceService,
-        userService,
-        userApiKeyService,
-        workspaceApiKeyService,
-      }) => {
-        em.findOne.mockResolvedValue(null);
-        const create = () =>
-          kind === "user"
-            ? userService.createUser({
-                name: "blocked",
-                email: "new@example.com",
-                password: "valid-password",
-              })
-            : kind === "workspace"
-              ? workspaceService.createWorkspace(user, {
-                  name: "blocked",
-                  slug: "blocked",
-                })
-              : kind === "member"
-                ? workspaceMemberService.addWorkspaceMember(
-                    workspace,
-                    Object.assign(new User(), {
-                      id: "invitee",
-                      name: "blocked",
-                      email: "new@example.com",
-                    }),
-                  )
-                : kind === "invitation"
-                  ? workspaceInvitationService.createWorkspaceInvitation(
-                      workspace,
-                      user,
-                      {
-                        email: "blocked@example.com",
-                      },
-                    )
-                  : kind === "user-key"
-                    ? userApiKeyService.createUserApiKey(user, {
-                        name: "blocked",
-                      })
-                    : workspaceApiKeyService.createWorkspaceApiKey(workspace, {
-                        name: "blocked",
-                      });
-        await expect(create()).rejects.toThrow(ForbiddenException);
-        expect(em.persist).not.toHaveBeenCalled();
-      },
-    );
+  it("checks proposed user-key fields before creation", async () => {
+    await withIdentity(async ({ em, user, userApiKeyService }) => {
+      em.findOne.mockResolvedValue(null);
+      await expect(
+        userApiKeyService.createUserApiKey(user, {
+          name: "blocked",
+        }),
+      ).rejects.toThrow(ForbiddenException);
+      expect(em.persist).not.toHaveBeenCalled();
+    });
   });
 });
 

@@ -12,9 +12,6 @@ import type { ApiKeyObject } from "../../api-key/dtos/api-key.object.js";
 import { WorkspaceApiKey } from "../../api-key/dtos/workspace-api-key.object.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
 import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
-import { Workspace } from "../../workspace/entities/workspace.entity.js";
-import { WorkspaceInvitation } from "../../workspace/entities/workspace-invitation.entity.js";
-import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
 import { SessionConnection } from "../dtos/session.connection.js";
 import { Session } from "../entities/session.entity.js";
 import { User } from "../entities/user.entity.js";
@@ -347,148 +344,40 @@ describe("session management", () => {
 
 describe("conditional authorization", () => {
   describe("conditional service authorization", () => {
-    it.each(
-      (
-        [
-          "member",
-          "user-invitation",
-          "workspace-invitation",
-          "user",
-          "workspace",
-          "session",
-        ] as const
-      ).filter((_row, index) => index === 5),
-    )(
-      "uses the ownership or instance-ability boundary for %s connections",
-      async (kind) => {
-        await withIdentity(
-          async ({
-            workspaceMemberService,
-            workspaceInvitationService,
-            workspaceService,
-            userService,
-            sessionService,
-            user,
-            workspace,
-          }) => {
-            const Entity =
-              kind === "member"
-                ? WorkspaceMember
-                : kind === "user"
-                  ? User
-                  : kind === "workspace"
-                    ? Workspace
-                    : kind === "session"
-                      ? Session
-                      : WorkspaceInvitation;
-            const node = Object.assign(new Entity(), { id: "allowed" });
-            const result = {
-              edges: [{ node, cursor: "cursor" }],
-              pageInfo: { hasNextPage: true },
-            };
-            vi.spyOn(ConnectionManager.prototype, "find").mockResolvedValue(
-              result as never,
-            );
-            const read = () =>
-              kind === "member"
-                ? workspaceMemberService.getWorkspaceMemberConnectionByWorkspace(
-                    workspace,
-                    {
-                      first: 1,
-                    },
-                  )
-                : kind === "user"
-                  ? userService.getUserConnection({ first: 1 })
-                  : kind === "workspace"
-                    ? workspaceService.getWorkspaceConnectionByUser(user, {
-                        first: 1,
-                      })
-                    : kind === "session"
-                      ? sessionService.getSessionConnectionByUser(
-                          Object.assign(new User(), { id: "other" }),
-                          { first: 1 },
-                        )
-                      : kind === "user-invitation"
-                        ? workspaceInvitationService.getWorkspaceInvitationConnectionByUser(
-                            user,
-                            {
-                              first: 1,
-                            },
-                          )
-                        : workspaceInvitationService.getWorkspaceInvitationConnectionByWorkspace(
-                            workspace,
-                            { first: 1 },
-                          );
-            await expect(read()).resolves.toEqual({
-              ...result,
-              edges: result.edges.map((edge) => ({
-                ...edge,
-                node: omitCredentials(edge.node, [
-                  "key",
-                  "token",
-                  "password",
-                  "accessToken",
-                  "refreshToken",
-                  "idToken",
-                ]),
-              })),
-            });
-            node.id = "blocked";
-            if (kind === "workspace") {
-              await expect(read()).resolves.toEqual({
-                ...result,
-                edges: result.edges.map((edge) => ({
-                  ...edge,
-                  node: omitCredentials(edge.node, [
-                    "key",
-                    "token",
-                    "password",
-                    "accessToken",
-                    "refreshToken",
-                    "idToken",
-                  ]),
-                })),
-              });
-              expect(ConnectionManager.prototype.find).toHaveBeenLastCalledWith(
-                expect.anything(),
-                { first: 1 },
-                expect.objectContaining({
-                  where: expect.objectContaining({ id: expect.anything() }),
-                }),
-              );
-            } else if (kind === "user-invitation") {
-              await expect(read()).resolves.toEqual({
-                ...result,
-                edges: result.edges.map((edge) => ({
-                  ...edge,
-                  node: omitCredentials(edge.node, [
-                    "key",
-                    "token",
-                    "password",
-                    "accessToken",
-                    "refreshToken",
-                    "idToken",
-                  ]),
-                })),
-              });
-              expect(ConnectionManager.prototype.find).toHaveBeenLastCalledWith(
-                expect.anything(),
-                { first: 1 },
-                expect.objectContaining({
-                  where: expect.objectContaining({
-                    email: user.email.toLowerCase(),
-                    status: "pending",
-                  }),
-                }),
-              );
-            } else {
-              await expect(read()).rejects.toThrow(ForbiddenException);
-            }
-            expect(result.edges).toHaveLength(1);
-          },
+    it("uses the ownership or instance-ability boundary for session connections", async () => {
+      await withIdentity(async ({ sessionService }) => {
+        const node = Object.assign(new Session(), { id: "allowed" });
+        const result = {
+          edges: [{ node, cursor: "cursor" }],
+          pageInfo: { hasNextPage: true },
+        };
+        vi.spyOn(ConnectionManager.prototype, "find").mockResolvedValue(
+          result as never,
         );
-      },
-    );
+        const read = () =>
+          sessionService.getSessionConnectionByUser(
+            Object.assign(new User(), { id: "other" }),
+            { first: 1 },
+          );
+        await expect(read()).resolves.toEqual({
+          ...result,
+          edges: result.edges.map((edge) => ({
+            ...edge,
+            node: omitCredentials(edge.node, [
+              "key",
+              "token",
+              "password",
+              "accessToken",
+              "refreshToken",
+              "idToken",
+            ]),
+          })),
+        });
+        node.id = "blocked";
+        await expect(read()).rejects.toThrow(ForbiddenException);
+        expect(result.edges).toHaveLength(1);
+      });
+    });
     it.each(["one", "all"] as const)(
       "checks every session before administrative %s revocation",
       async (scope) => {

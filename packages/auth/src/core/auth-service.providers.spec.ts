@@ -5,12 +5,14 @@ import type { Type } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 
 import { withAuthTestFeatures } from "../../test/fixtures/enabled-auth-features.fixture.js";
-import { mockAuthorization } from "../../test/mock-authorization.js";
 import {
   createTestWorkspace,
   createTestWorkspaceMember,
   createWorkspaceServices,
-} from "../../test/workspace-service.fixture.js";
+} from "../../test/fixtures/workspace-service.fixture.js";
+import { mockAuthorization } from "../../test/mock-authorization.js";
+import { adminProviders } from "../admin/admin.providers.js";
+import { AdminUserService } from "../admin/services/admin-user.service.js";
 import { ApiKey } from "../api-key/entities/api-key.entity.js";
 import { ApiKeyAuthenticationService } from "../api-key/services/api-key-authentication.service.js";
 import { MODULE_OPTIONS_TOKEN } from "../auth.constants.js";
@@ -25,7 +27,6 @@ import { Session } from "./entities/session.entity.js";
 import { User } from "./entities/user.entity.js";
 import type { AuthModuleOptions } from "./interfaces/auth-module-options.interface.js";
 import { AuthContextService } from "./services/auth-context.service.js";
-import { UserService } from "./services/user.service.js";
 import { UserDeletionService } from "./services/user-deletion.service.js";
 
 describe("auth service execution boundaries", () => {
@@ -110,8 +111,10 @@ describe("auth service execution boundaries", () => {
       if (state === "failure") {
         isolated.flush.mockRejectedValueOnce(new Error("Commit failed"));
       }
-      const type = UserService;
-      const service = await createProvider(type, em, {});
+      const type = AdminUserService;
+      const service = await createProvider(type, em, {
+        admin: { enabled: true },
+      });
       await RequestContext.run(
         async () => {
           RequestContext.set(EntityManager, em);
@@ -311,6 +314,7 @@ async function createProvider<T>(
   const module = await Test.createTestingModule({
     providers: [
       ...authServiceProviders,
+      ...adminProviders,
       AuthContextService,
       { provide: EntityManager, useValue: em },
       { provide: MODULE_OPTIONS_TOKEN, useValue: options },

@@ -120,9 +120,6 @@ describe("independent system accounts with real persistence and authentication",
       const users = await new UserService(
         em,
         withAuthTestFeatures(options),
-        {} as never,
-        {} as never,
-        createTestAuthContext(em, withAuthTestFeatures(options)),
       ).getUserConnection({ first: 100 });
       expect(users.edges.map(({ node }) => node.id)).toEqual(
         expect.arrayContaining([administrator.id, ordinary.id]),

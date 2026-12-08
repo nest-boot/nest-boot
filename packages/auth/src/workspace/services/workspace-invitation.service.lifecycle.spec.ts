@@ -9,7 +9,7 @@ import {
   createTestWorkspaceInvitation,
   createTestWorkspaceMember,
   createWorkspaceServices,
-} from "../../../test/workspace-service.fixture.js";
+} from "../../../test/fixtures/workspace-service.fixture.js";
 import { User } from "../../core/entities/user.entity.js";
 import { WorkspaceInvitation } from "../entities/workspace-invitation.entity.js";
 import { WorkspaceMember } from "../entities/workspace-member.entity.js";
@@ -742,71 +742,17 @@ describe("conditional lifecycle authorization", () => {
         });
       },
     );
-    it.each(
-      (
-        [
-          "user",
-          "workspace",
-          "member",
-          "invitation",
-          "user-key",
-          "member-key",
-        ] as const
-      ).filter((_row, index) => index === 3),
-    )("checks proposed %s fields before creation", async (kind) => {
+    it("checks proposed invitation fields before creation", async () => {
       await withIdentity(
-        async ({
-          em,
-          user,
-          workspace,
-          workspaceMemberService,
-          workspaceInvitationService,
-          workspaceService,
-          userService,
-          userApiKeyService,
-          workspaceApiKeyService,
-        }) => {
+        async ({ em, user, workspace, workspaceInvitationService }) => {
           em.findOne.mockResolvedValue(null);
-          const create = () =>
-            kind === "user"
-              ? userService.createUser({
-                  name: "blocked",
-                  email: "new@example.com",
-                  password: "valid-password",
-                })
-              : kind === "workspace"
-                ? workspaceService.createWorkspace(user, {
-                    name: "blocked",
-                    slug: "blocked",
-                  })
-                : kind === "member"
-                  ? workspaceMemberService.addWorkspaceMember(
-                      workspace,
-                      Object.assign(persistedEntity(new User()), {
-                        id: "invitee",
-                        name: "blocked",
-                        email: "new@example.com",
-                      }),
-                    )
-                  : kind === "invitation"
-                    ? workspaceInvitationService.createWorkspaceInvitation(
-                        workspace,
-                        user,
-                        {
-                          email: "blocked@example.com",
-                        },
-                      )
-                    : kind === "user-key"
-                      ? userApiKeyService.createUserApiKey(user, {
-                          name: "blocked",
-                        })
-                      : workspaceApiKeyService.createWorkspaceApiKey(
-                          workspace,
-                          {
-                            name: "blocked",
-                          },
-                        );
-          await expect(create()).rejects.toThrow(ForbiddenException);
+          await expect(
+            workspaceInvitationService.createWorkspaceInvitation(
+              workspace,
+              user,
+              { email: "blocked@example.com" },
+            ),
+          ).rejects.toThrow(ForbiddenException);
           expect(em.persist).not.toHaveBeenCalled();
         },
       );

@@ -9,6 +9,7 @@ import { ApiKeyAuthenticationService } from "../../src/api-key/services/api-key-
 import { UserDeletionService } from "../../src/core/services/user-deletion.service.js";
 import {
   Account,
+  AdminUserService,
   AuthMiddleware,
   type AuthModuleOptions,
   Session,
@@ -609,9 +610,6 @@ describe("Auth services and native RLS user boundaries", () => {
     const service = new UserService(
       scoped(viewer.id),
       withAuthTestFeatures(options),
-      {} as never,
-      {} as never,
-      createTestAuthContext(scoped(viewer.id), withAuthTestFeatures(options)),
     );
     await RequestContext.run(
       async () => {
@@ -688,7 +686,7 @@ describe("Auth services and native RLS user boundaries", () => {
         variables: { "app.auth.user.id": actor.id },
       },
     });
-    const users = new UserService(
+    const users = new AdminUserService(
       em,
       withAuthTestFeatures(options),
       {} as never,

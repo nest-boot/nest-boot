@@ -1,8 +1,10 @@
-import {
-  createAuthServiceApi as createApi,
-  createAuthServiceTest,
-  withAuthServiceResponse as withResponse,
-} from "../../../test/fixtures/auth-service.fixture.js";
+import { REQUEST, RequestContext, RESPONSE } from "@nest-boot/request-context";
+import type { Mock } from "vitest";
+
+import { AuthService } from "./auth.service.js";
+import type { AuthContextService } from "./auth-context.service.js";
+import type { SessionService } from "./session.service.js";
+import type { UserService } from "./user.service.js";
 
 const requestHeaders = vi.hoisted(
   () => new Headers({ cookie: "session=value" }),
@@ -13,10 +15,93 @@ vi.mock("@nest-boot/request-context", async (importOriginal) => ({
   headers: () => requestHeaders,
 }));
 
-const createService = (
+/**
+ * Returns mock Better Auth API methods for AuthService unit tests.
+ * @returns Mock Better Auth API methods.
+ */
+function createApi() {
+  return {
+    accountInfo: vi.fn(),
+    changeEmail: vi.fn(),
+    changePassword: vi.fn(),
+    deleteUser: vi.fn(),
+    getAccessToken: vi.fn(),
+    listUserAccounts: vi.fn(),
+    linkSocialAccount: vi.fn(),
+    refreshToken: vi.fn(),
+    requestPasswordReset: vi.fn(),
+    resetPassword: vi.fn(),
+    sendVerificationEmail: vi.fn(),
+    setPassword: vi.fn(),
+    signInEmail: vi.fn(),
+    signInSocial: vi.fn(),
+    signOut: vi.fn(),
+    signUpEmail: vi.fn(),
+    unlinkAccount: vi.fn(),
+    updateUser: vi.fn(),
+    verifyPassword: vi.fn(),
+  };
+}
+
+/**
+ * Creates a self-contained AuthService test harness without Nest module bootstrap.
+ * @param api - Mock Better Auth API implementation.
+ * @param socialProviders - Configured social OAuth providers.
+ * @returns AuthService instance and mocked collaborators.
+ */
+function createService(
   api = createApi(),
   socialProviders: { id: string; name: string }[] = [],
-) => createAuthServiceTest(requestHeaders, api, socialProviders);
+) {
+  const authContextService = {
+    assertCanChange: vi.fn(),
+    clear: vi.fn(),
+    reloadUser: vi.fn(),
+    revalidateSession: vi.fn(),
+    adoptSession: vi.fn(),
+    loadRegisteredUser: vi.fn(),
+  };
+  const userService = {
+    getPasswordPolicy: vi.fn(),
+  };
+  const sessionService = {
+    getCurrentSessionHeaders: vi.fn().mockResolvedValue(requestHeaders),
+  };
+  return Promise.resolve({
+    api,
+    authContextService,
+    sessionService,
+    userService,
+    service: new AuthService(
+      {
+        $context: Promise.resolve({ socialProviders }),
+        api,
+      },
+      authContextService as unknown as AuthContextService,
+      userService as unknown as UserService,
+      sessionService as unknown as SessionService,
+    ),
+  });
+}
+
+/**
+ * Returns callback result and the spy recording response headers.
+ * @param callback - Work to execute in the supplied context.
+ * @returns Callback result and the spy recording response headers.
+ */
+async function withResponse<T>(
+  callback: () => Promise<T>,
+): Promise<{ appendHeader: Mock; result: T }> {
+  const appendHeader: Mock = vi.fn();
+  const context = new RequestContext({ type: "http" });
+  context.set(REQUEST, { headers: {} });
+  context.set(RESPONSE, { appendHeader });
+
+  return {
+    appendHeader,
+    result: await RequestContext.run(callback, context),
+  };
+}
 
 describe("AuthService", () => {
   it("lists the configured social and generic OAuth providers", async () => {

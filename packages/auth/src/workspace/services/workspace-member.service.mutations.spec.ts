@@ -5,14 +5,14 @@ import { BadRequestException, ForbiddenException } from "@nestjs/common";
 import { createTestAuthContext } from "../../../test/fixtures/auth-context.fixture.js";
 import { withAuthTestFeatures } from "../../../test/fixtures/enabled-auth-features.fixture.js";
 import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture.js";
-import { restoreAuthorization } from "../../../test/mock-authorization.js";
-import { mockRlsContext } from "../../../test/mock-rls-context.js";
 import {
   createTestUser,
   createTestWorkspace,
   createTestWorkspaceMember,
   createWorkspaceServices,
-} from "../../../test/workspace-service.fixture.js";
+} from "../../../test/fixtures/workspace-service.fixture.js";
+import { restoreAuthorization } from "../../../test/mock-authorization.js";
+import { mockRlsContext } from "../../../test/mock-rls-context.js";
 import type { ApiKeyObject } from "../../api-key/dtos/api-key.object.js";
 import { WorkspaceApiKey } from "../../api-key/dtos/workspace-api-key.object.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";

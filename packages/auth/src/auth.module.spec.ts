@@ -1,18 +1,22 @@
+import assert from "node:assert/strict";
+
 import { MikroORM } from "@mikro-orm/core";
 import { ConfigService } from "@nest-boot/config";
 import { HashService } from "@nest-boot/hash";
 import { Mailer } from "@nest-boot/mailer";
-import { type DynamicModule, type OnModuleInit } from "@nestjs/common";
+import {
+  type DynamicModule,
+  type FactoryProvider,
+  type OnModuleInit,
+} from "@nestjs/common";
 import { MODULE_METADATA } from "@nestjs/common/constants";
 import { APP_GUARD, ApplicationConfig } from "@nestjs/core";
 
 import { createTestAuthContext } from "../test/fixtures/auth-context.fixture.js";
-import {
-  AUTH_TEST_SECRET as secret,
-  clearAuthTestEnv,
-  getAuthProvider,
-} from "../test/fixtures/auth-module.fixture.js";
 import { withAuthTestFeatures } from "../test/fixtures/enabled-auth-features.fixture.js";
+import { AdminUserService } from "./admin/services/admin-user.service.js";
+import { AdminUserCredentialService } from "./admin/services/admin-user-credential.service.js";
+import { AdminUserModerationService } from "./admin/services/admin-user-moderation.service.js";
 import { WorkspaceApiKeyService } from "./api-key/services/workspace-api-key.service.js";
 import { MODULE_OPTIONS_TOKEN } from "./auth.constants.js";
 import { AuthModule } from "./auth.module.js";
@@ -30,9 +34,58 @@ import { AuthContextService } from "./core/services/auth-context.service.js";
 import { SessionService } from "./core/services/session.service.js";
 import { UserService } from "./core/services/user.service.js";
 import { UserDeletionService } from "./core/services/user-deletion.service.js";
+import * as authExports from "./index.js";
 import { WorkspaceService } from "./workspace/services/workspace.service.js";
 import { WorkspaceInvitationService } from "./workspace/services/workspace-invitation.service.js";
+import { WorkspaceInvitationLifecycleService } from "./workspace/services/workspace-invitation-lifecycle.service.js";
 import { WorkspaceMemberService } from "./workspace/services/workspace-member.service.js";
+import { WorkspaceMemberMutationService } from "./workspace/services/workspace-member-mutation.service.js";
+
+const secret =
+  "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_abcdefghijklmnopqrstuvwxyz";
+
+/**
+ * Clears environment variables read by AuthModule option resolution.
+ */
+function clearAuthTestEnv(): void {
+  for (const key of Object.keys(process.env)) {
+    if (
+      key.startsWith("AUTH_") ||
+      key === "APP_NAME" ||
+      key === "APP_SECRET" ||
+      key === "APP_URL"
+    ) {
+      Reflect.deleteProperty(process.env, key);
+    }
+  }
+}
+
+/**
+ * Returns provider from AuthCoreModule metadata that constructs Better Auth.
+ * @returns Provider wrapping AuthCoreModule's option and instance factories.
+ */
+function getAuthProvider(): FactoryProvider {
+  const providers = Reflect.getMetadata(
+    MODULE_METADATA.PROVIDERS,
+    AuthCoreModule,
+  ) as FactoryProvider[];
+  const optionsProvider = providers.find(
+    (item) => item?.provide === MODULE_OPTIONS_TOKEN,
+  );
+  const provider = providers.find((item) => item?.provide === AUTH_TOKEN);
+  assert(optionsProvider);
+  assert(provider);
+  return {
+    ...provider,
+    useFactory: (...args: unknown[]) => {
+      const resolvedOptions = optionsProvider.useFactory(
+        args[0],
+        new ConfigService(),
+      );
+      return provider.useFactory(resolvedOptions, ...args.slice(1));
+    },
+  };
+}
 
 const { mockBetterAuth, mockGenericOAuth, mockMikroOrmAdapter } = vi.hoisted(
   () => ({
@@ -87,6 +140,15 @@ describe("AuthModule", () => {
     });
     expect(providers).toContain(AuthHandlerMiddleware);
     expect(providers).toContainEqual(UserService);
+    expect(providers).toContainEqual(
+      expect.objectContaining({ provide: AdminUserService }),
+    );
+    expect(providers).toContainEqual(
+      expect.objectContaining({ provide: AdminUserCredentialService }),
+    );
+    expect(providers).toContainEqual(
+      expect.objectContaining({ provide: AdminUserModerationService }),
+    );
     expect(providers).toContain(UserDeletionService);
     expect(providers).toContainEqual(
       expect.objectContaining({ provide: WorkspaceApiKeyService }),
@@ -97,7 +159,15 @@ describe("AuthModule", () => {
       expect.objectContaining({ provide: WorkspaceService }),
     );
     expect(providers).toContainEqual(
+      expect.objectContaining({ provide: WorkspaceMemberMutationService }),
+    );
+    expect(providers).toContainEqual(
       expect.objectContaining({ provide: WorkspaceMemberService }),
+    );
+    expect(providers).toContainEqual(
+      expect.objectContaining({
+        provide: WorkspaceInvitationLifecycleService,
+      }),
     );
     expect(providers).toContainEqual(
       expect.objectContaining({ provide: WorkspaceInvitationService }),
@@ -106,14 +176,26 @@ describe("AuthModule", () => {
       (AuthModule.forRoot({}).imports?.[0] as DynamicModule).exports,
     ).toContain(BASE_MODULE_OPTIONS_TOKEN);
     expect(exports).toContain(MODULE_OPTIONS_TOKEN);
+    expect(exports).toContain(AdminUserService);
     expect(exports).toContain(UserService);
+    expect(exports).not.toContain(AdminUserCredentialService);
+    expect(exports).not.toContain(AdminUserModerationService);
     expect(exports).toContain(WorkspaceApiKeyService);
     expect(exports).toContain(AuthGuard);
     expect(exports).toContain(AuthService);
     expect(exports).toContain(SessionService);
     expect(exports).toContain(WorkspaceService);
     expect(exports).toContain(WorkspaceMemberService);
+    expect(exports).not.toContain(WorkspaceMemberMutationService);
     expect(exports).toContain(WorkspaceInvitationService);
+    expect(exports).not.toContain(WorkspaceInvitationLifecycleService);
+    expect(authExports).toHaveProperty("AdminUserService", AdminUserService);
+    expect(authExports).not.toHaveProperty("AdminUserCredentialService");
+    expect(authExports).not.toHaveProperty("AdminUserModerationService");
+    expect(authExports).not.toHaveProperty("WorkspaceMemberMutationService");
+    expect(authExports).not.toHaveProperty(
+      "WorkspaceInvitationLifecycleService",
+    );
   });
 
   it.each([undefined, {}, { enabled: false }])(

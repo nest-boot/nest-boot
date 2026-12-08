@@ -139,8 +139,8 @@ deletion. Better Auth continues to use `userId`; the adapter translates it.
 
 Service methods use explicit domain names without deprecated aliases:
 
-- `UserService.setUserRoles` replaces roles, while `setUserPermissions` replaces
-  direct grants. `getEffectiveUserPermissions` and
+- `AdminUserService.setUserRoles` replaces roles, while `setUserPermissions` replaces
+  direct grants. `UserService.getEffectiveUserPermissions` and
   `WorkspaceMemberService.getEffectiveWorkspaceMemberPermissions` include role-derived grants.
 - `UserApiKeyService`, `WorkspaceApiKeyService` and `SystemApiKeyService` use
   scope-specific `create*ApiKey`, `update*ApiKey`, `revoke*ApiKey`, `delete*ApiKey`
@@ -153,7 +153,7 @@ Service methods use explicit domain names without deprecated aliases:
 - `SessionService.setSessionCookie` writes response cookies without changing the
   current request's identity, abilities, or RLS scope.
 - `AuthService.updateCurrentUser` and `deleteCurrentUser` are self-service flows;
-  `UserService.updateUser` and `deleteUser` still target a specified user.
+  `AdminUserService.updateUser` and `deleteUser` target a specified user when administration is enabled.
   `AuthService.getAccountInfo` reads provider account information server-side.
 - Session-bound Auth and Session service operations require the verified request
   session and reject API keys. Upstream calls use its signed session cookie;
@@ -253,7 +253,7 @@ connection definition is required. Its GraphQL transport exposes these connectio
 - [x] Add module-level API-key defaults and grant limits, and prevent an
       authenticating API key from delegating permissions it does not have.
 - [x] Enforce user and workspace abilities inside authorization-sensitive
-      `UserService`, `WorkspaceService`, `WorkspaceMemberService`,
+      `UserService`, `AdminUserService`, `WorkspaceService`, `WorkspaceMemberService`,
       `WorkspaceInvitationService`, and `UserApiKeyService` and `WorkspaceApiKeyService` operations, so
       direct service injection cannot bypass Resolver or Controller metadata.
       Authentication middleware primitives remain internal identity-resolution
@@ -309,8 +309,10 @@ the authenticated `{ user, session }` pair; `listCurrentUserSessions()` replaces
 `listSessions()`. Both retain their infrastructure-owned authentication context.
 Better Auth API names, configuration keys, and input properties are unchanged.
 
-User bans and identity impersonation remain user-administration workflows in
-`UserService`; `AuthService` still coordinates identity adoption and cookies.
+User creation, profile/password/role/permission administration, bans, and identity
+impersonation live in `AdminUserService` (registered only when `admin.enabled` is true),
+while `UserService` retains core RLS-scoped user queries, password policy, and
+effective permission inspection.
 `WorkspaceMemberService` owns member lookups, pagination, profile updates, roles,
 permissions, adding/removing members, and leaving a workspace.
 `WorkspaceInvitationService` owns invitation lookups, pagination, creation,
@@ -474,7 +476,7 @@ so later operations cannot reuse the departed membership.
 
 Inject services through `AuthModule` so Nest provides the configured dependencies. Explicit persistence boundaries remain part of the service implementation.
 
-`AuthService.impersonateUser(id)` and `stopImpersonating()` coordinate session
+`AdminUserService.impersonateUserSession(id)` and `stopImpersonatingSession()` coordinate session
 creation/restoration, authenticate the resulting session, refresh request user,
 workspace membership, abilities and RLS, then write browser cookies. GraphQL uses
 these entry points so nested fields see the new identity in the same mutation.
@@ -677,7 +679,7 @@ options and mark the current principal's grant ceiling, including API-key restri
 They do not authorize changes to a particular target. Disable unavailable new grants
 in the UI and validate complete replacement lists; mutation Services still enforce
 target-specific abilities. `workspaceAssignableRoles` has been removed.
-`UserService` and `WorkspaceMemberService` expose these same option shapes through
+`AdminUserService` and `WorkspaceMemberService` expose these same option shapes through
 `listRoles()` and `listPermissions()`, using configured string values internally.
 The previous `AuthRole { name, permissions }` catalog shape is no longer exposed.
 
@@ -795,8 +797,8 @@ User/session administration, invitation cancellation/rejection pass target IDs t
 Services enforce the operation's own permissions; a separate read-operation
 permission is not required merely to invoke a mutation.
 
-Impersonation mutations delegate to `AuthService.impersonateUser(id)` and
-`stopImpersonating()`. They refresh request identity, abilities and native RLS
+Impersonation mutations delegate to `AdminUserService.impersonateUserSession(id)` and
+`stopImpersonatingSession()`. They refresh request identity, abilities and native RLS
 before nested fields resolve, in addition to updating browser cookies.
 
 Domain Services use injected `this.em` throughout. `AuthModule` infrastructure

@@ -2,8 +2,8 @@ import { Args, ID, Mutation, Resolver } from "@nest-boot/graphql";
 
 import { Session } from "../../core/entities/session.entity.js";
 import { User } from "../../core/entities/user.entity.js";
-import { AuthService } from "../../core/services/auth.service.js";
 import { SessionService } from "../../core/services/session.service.js";
+import { AdminUserService } from "../services/admin-user.service.js";
 
 /** Optional session administration and impersonation. */
 @Resolver(() => Session)
@@ -11,11 +11,11 @@ export class AdminSessionResolver {
   /**
    * Creates this resolver.
    * @param sessionService - Authorized session administration.
-   * @param authService - Impersonation lifecycle.
+   * @param adminUserService - Administrative impersonation lifecycle.
    */
   constructor(
     private readonly sessionService: SessionService,
-    private readonly authService: AuthService,
+    private readonly adminUserService: AdminUserService,
   ) {}
 
   /**
@@ -54,7 +54,7 @@ export class AdminSessionResolver {
   async impersonateUser(
     @Args("id", { type: () => ID }) id: string,
   ): Promise<User> {
-    return await this.authService.impersonateUser(id);
+    return await this.adminUserService.impersonateUserSession(id);
   }
 
   /**
@@ -63,6 +63,6 @@ export class AdminSessionResolver {
    */
   @Mutation(() => User, { nullable: true })
   async stopImpersonating(): Promise<User | null> {
-    return await this.authService.stopImpersonating();
+    return await this.adminUserService.stopImpersonatingSession();
   }
 }
