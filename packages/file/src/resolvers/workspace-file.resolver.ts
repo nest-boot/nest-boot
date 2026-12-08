@@ -26,7 +26,11 @@ import { WorkspaceFileService } from "../services/workspace-file.service.js";
 export class WorkspaceFileResolver {
   constructor(private readonly workspaceFileService: WorkspaceFileService) {}
 
-  @ResolveField(() => String, { nullable: true })
+  @ResolveField(() => String, {
+    nullable: true,
+    description:
+      "Short-lived signed download URL for the workspace file. Null unless `status` is `READY`.",
+  })
   async url(@Parent() file: WorkspaceFile) {
     if (file.status !== FileStatus.READY) {
       return null;
@@ -34,31 +38,68 @@ export class WorkspaceFileResolver {
     return await this.workspaceFileService.signWorkspaceFileUrl(file);
   }
 
-  @Mutation(() => WorkspaceFile)
-  async createWorkspaceFile(@Args("input") input: CreateWorkspaceFileInput) {
+  @Mutation(() => WorkspaceFile, {
+    description:
+      "Imports a staged source URL into a workspace-owned managed file and schedules background ingestion.",
+  })
+  async createWorkspaceFile(
+    @Args("input", {
+      description:
+        "The source URL and optional display metadata for the workspace file.",
+    })
+    input: CreateWorkspaceFileInput,
+  ) {
     return await this.workspaceFileService.importWorkspaceFile(input, {
       background: true,
     });
   }
 
-  @Mutation(() => WorkspaceFile)
+  @Mutation(() => WorkspaceFile, {
+    description:
+      "Updates the display filename or alternative text of a workspace-owned file.",
+  })
   async updateWorkspaceFile(
-    @Args("id", { type: () => ID }, new ParseUUIDPipe())
+    @Args(
+      "id",
+      {
+        type: () => ID,
+        description: "The UUID of the workspace file to update.",
+      },
+      new ParseUUIDPipe(),
+    )
     id: string,
-    @Args("input") input: UpdateWorkspaceFileInput,
+    @Args("input", {
+      description:
+        "The partial metadata fields to update on the workspace file.",
+    })
+    input: UpdateWorkspaceFileInput,
   ) {
     return await this.workspaceFileService.updateWorkspaceFile(id, input);
   }
 
-  @Mutation(() => ID)
+  @Mutation(() => ID, {
+    description:
+      "Marks an unreferenced workspace-owned file for deletion and background storage cleanup, returning its UUID.",
+  })
   async deleteWorkspaceFile(
-    @Args("id", { type: () => ID }, new ParseUUIDPipe())
+    @Args(
+      "id",
+      {
+        type: () => ID,
+        description: "The UUID of the workspace file to delete.",
+      },
+      new ParseUUIDPipe(),
+    )
     id: string,
   ) {
     return await this.workspaceFileService.deleteWorkspaceFile(id);
   }
 
-  @ResolveField(() => WorkspaceMember, { nullable: true })
+  @ResolveField(() => WorkspaceMember, {
+    nullable: true,
+    description:
+      "The workspace member who created the file. Null if created by a system process or if the member is not readable by the caller.",
+  })
   async createdBy(
     @Parent() entity: WorkspaceFile,
     @AuthWorkspace() workspace: Workspace | null,
@@ -67,7 +108,11 @@ export class WorkspaceFileResolver {
     return await this.resolveActor(entity.createdBy, workspace, member);
   }
 
-  @ResolveField(() => WorkspaceMember, { nullable: true })
+  @ResolveField(() => WorkspaceMember, {
+    nullable: true,
+    description:
+      "The workspace member who last modified the file metadata. Null if never modified or if the member is not readable by the caller.",
+  })
   async lastModifiedBy(
     @Parent() entity: WorkspaceFile,
     @AuthWorkspace() workspace: Workspace | null,

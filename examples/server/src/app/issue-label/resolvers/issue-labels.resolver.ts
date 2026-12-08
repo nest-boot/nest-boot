@@ -11,7 +11,10 @@ import { IssueLabelService } from '../services/issue-label.service.js';
 export class IssueLabelsResolver {
   constructor(private readonly issueLabelService: IssueLabelService) {}
 
-  @ResolveField(() => IssueLabelConnection)
+  @ResolveField(() => IssueLabelConnection, {
+    description:
+      'Labels assigned to this issue, ordered by `name` ascending by default.',
+  })
   async labels(
     @AuthWorkspace() workspace: Workspace | null,
     @Parent() issue: Issue,

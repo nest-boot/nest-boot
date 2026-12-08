@@ -15,7 +15,14 @@ import {
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
-import { isEnumType } from "graphql";
+import {
+  isEnumType,
+  isInputObjectType,
+  isIntrospectionType,
+  isObjectType,
+  isScalarType,
+  isSpecifiedScalarType,
+} from "graphql";
 import request from "supertest";
 
 import { JobProcessor } from "../../src/processors/job.processor.js";
@@ -138,6 +145,44 @@ it.each([true, false])(
           ? orderField.getValues().map(({ name }) => name)
           : [],
       ).toEqual(["CREATED_AT"]);
+      for (const type of Object.values(schema.getTypeMap())) {
+        if (isIntrospectionType(type) || isSpecifiedScalarType(type)) {
+          continue;
+        }
+        if (type.name !== "Query" && type.name !== "Mutation") {
+          expect(type.description, `Type ${type.name}`).toBeTruthy();
+        }
+        if (isObjectType(type)) {
+          for (const field of Object.values(type.getFields())) {
+            expect(
+              field.description,
+              `Field ${type.name}.${field.name}`,
+            ).toBeTruthy();
+            for (const arg of field.args) {
+              expect(
+                arg.description,
+                `Arg ${type.name}.${field.name}(${arg.name})`,
+              ).toBeTruthy();
+            }
+          }
+        } else if (isInputObjectType(type)) {
+          for (const field of Object.values(type.getFields())) {
+            expect(
+              field.description,
+              `InputField ${type.name}.${field.name}`,
+            ).toBeTruthy();
+          }
+        } else if (isEnumType(type)) {
+          for (const value of type.getValues()) {
+            expect(
+              value.description,
+              `EnumValue ${type.name}.${value.name}`,
+            ).toBeTruthy();
+          }
+        } else if (isScalarType(type)) {
+          expect(type.description, `Scalar ${type.name}`).toBeTruthy();
+        }
+      }
     } finally {
       await app.close();
     }

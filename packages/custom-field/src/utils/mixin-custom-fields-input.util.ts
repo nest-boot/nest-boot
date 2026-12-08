@@ -17,7 +17,11 @@ export function mixinCustomFieldsInput<T extends object = object>(
   const Parent: Type<object> = base ?? class {};
   @InputType({ isAbstract: true })
   class CustomFieldsInputMixin extends Parent implements CustomFieldsInput {
-    @Field(() => [CustomFieldValueInput], { nullable: true })
+    @Field(() => [CustomFieldValueInput], {
+      nullable: true,
+      description:
+        "Custom field values to set or clear on the resource. Omitted custom fields remain unchanged on updates.",
+    })
     @ZodField(changesSchema.nullish())
     customFields?: CustomFieldValueInput[] | null;
   }

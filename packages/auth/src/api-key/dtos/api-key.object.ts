@@ -10,37 +10,69 @@ import type { ApiKeyData } from "../types/api-key-data.type.js";
 @ObjectType({ isAbstract: true })
 export abstract class ApiKeyObject {
   /** Stable credential identifier. */
-  @Field(() => ID)
+  @Field(() => ID, {
+    description: "The API key's unique UUIDv7 identifier.",
+  })
   declare id: string;
   /** Display name. */
-  @Field(() => String)
+  @Field(() => String, {
+    description: "Human-readable label identifying the API key.",
+  })
   declare name: string;
   /** Recognizable beginning of the credential. */
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description:
+      "Non-secret leading characters of the API key shown for identification, or null if unavailable.",
+  })
   declare start?: string | null;
   /** Public credential prefix. */
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description:
+      "Public prefix prepended to the API key token (such as `nb_`), or null if none was configured.",
+  })
   declare prefix?: string | null;
   /** Latest management change timestamp; unaffected by credential usage tracking. */
-  @Field(() => Date, { nullable: true })
+  @Field(() => Date, {
+    nullable: true,
+    description:
+      "When the API key's metadata or permissions were last modified, in UTC. Null if unmodified since creation; unaffected by key usage.",
+  })
   declare lastModifiedAt: Date | null;
   /** Permanent revocation timestamp. */
-  @Field(() => Date, { nullable: true })
+  @Field(() => Date, {
+    nullable: true,
+    description:
+      "When the API key was permanently revoked, in UTC. Null while active; revoked keys cannot be re-enabled.",
+  })
   declare revokedAt: Date | null;
   /** Owner-specific grants, exposed with the concrete DTO's enum. */
   @HideField()
   declare permissions: string[];
   /** Credential creation time. */
-  @Field(() => Date)
+  @Field(() => Date, {
+    description: "When the API key was created, in UTC.",
+  })
   declare createdAt: Date;
   /** Last metadata change. */
-  @Field(() => Date)
+  @Field(() => Date, {
+    description: "When the API key record was last updated, in UTC.",
+  })
   declare updatedAt: Date;
   /** Last successful use. */
-  @Field(() => Date, { nullable: true })
+  @Field(() => Date, {
+    nullable: true,
+    description:
+      "When the API key was last used to authenticate a request, in UTC. Null if never used.",
+  })
   declare lastUsedAt?: Date | null;
   /** Optional expiration. */
-  @Field(() => Date, { nullable: true })
+  @Field(() => Date, {
+    nullable: true,
+    description:
+      "When the API key expires and stops authenticating requests, in UTC. Null if the key does not expire.",
+  })
   declare expiresAt?: Date | null;
   /** Internal user creator reference for personal and system credentials. */
   @HideField()

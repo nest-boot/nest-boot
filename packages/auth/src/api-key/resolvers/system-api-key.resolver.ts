@@ -34,7 +34,10 @@ export class SystemApiKeyResolver {
    * @param account - Owning system account.
    * @returns Configured permission choices bounded by account and issuer.
    */
-  @ResolveField(() => [SystemApiKeyPermissionOption])
+  @ResolveField(() => [SystemApiKeyPermissionOption], {
+    description:
+      "API key permission options available within this system account's permission ceiling.",
+  })
   apiKeyPermissions(@Parent() account: SystemAccount) {
     return this.systemApiKeyService.getSystemApiKeyPermissions(account.id);
   }
@@ -45,11 +48,24 @@ export class SystemApiKeyResolver {
    * @param apiKeyId - Optional key whose account bounds the available grants.
    * @returns Permission options bounded by configuration and issuer grants.
    */
-  @Query(() => [SystemApiKeyPermissionOption])
+  @Query(() => [SystemApiKeyPermissionOption], {
+    description:
+      "Lists permission options available when creating or editing a system-account API key.",
+  })
   systemApiKeyPermissions(
-    @Args("systemAccountId", { type: () => ID, nullable: true })
+    @Args("systemAccountId", {
+      type: () => ID,
+      nullable: true,
+      description:
+        "Optional `SystemAccount` UUID bounding the returned grantable permissions.",
+    })
     systemAccountId?: string,
-    @Args("apiKeyId", { type: () => ID, nullable: true })
+    @Args("apiKeyId", {
+      type: () => ID,
+      nullable: true,
+      description:
+        "Optional existing `SystemApiKey` UUID whose owning system account bounds the returned grantable permissions.",
+    })
     apiKeyId?: string,
   ) {
     return this.systemApiKeyService.getSystemApiKeyPermissions(
@@ -63,7 +79,10 @@ export class SystemApiKeyResolver {
    * @param args - Cursor pagination, filtering and ordering arguments.
    * @returns Authorized system credential metadata without hashes.
    */
-  @Query(() => SystemApiKeyConnection)
+  @Query(() => SystemApiKeyConnection, {
+    description:
+      "Lists system-account API keys across platform system accounts, with secret key hashes omitted.",
+  })
   systemApiKeys(
     @Args({ type: () => SystemApiKeyConnectionArgs })
     args: ConnectionArgsInterface<ApiKey>,
@@ -77,7 +96,10 @@ export class SystemApiKeyResolver {
    * @param args - Cursor pagination, ordering and filtering arguments.
    * @returns Page of credential metadata belonging to the parent system account.
    */
-  @ResolveField(() => SystemApiKeyConnection)
+  @ResolveField(() => SystemApiKeyConnection, {
+    description:
+      "API keys owned by this system account, including active and revoked keys.",
+  })
   apiKeys(
     @Parent() account: SystemAccount,
     @Args({ type: () => SystemApiKeyConnectionArgs })
@@ -91,8 +113,18 @@ export class SystemApiKeyResolver {
    * @param id - Identifier of the target record.
    * @returns Credential metadata, or null when it is unavailable.
    */
-  @Query(() => SystemApiKey, { nullable: true })
-  systemApiKey(@Args("id", { type: () => ID }) id: string) {
+  @Query(() => SystemApiKey, {
+    nullable: true,
+    description:
+      "Finds public metadata for a system-account API key by UUID, or returns null if not found.",
+  })
+  systemApiKey(
+    @Args("id", {
+      type: () => ID,
+      description: "UUID of the system-account API key to fetch.",
+    })
+    id: string,
+  ) {
     return this.systemApiKeyService.getSystemApiKey(id);
   }
 
@@ -101,8 +133,17 @@ export class SystemApiKeyResolver {
    * @param input - Requested metadata and permission changes.
    * @returns Created credential with its one-time plaintext key.
    */
-  @Mutation(() => CreateSystemApiKeyResult)
-  createSystemApiKey(@Args("input") input: CreateSystemApiKeyInput) {
+  @Mutation(() => CreateSystemApiKeyResult, {
+    description:
+      "Issues a new system-account API key and returns its plaintext token once.",
+  })
+  createSystemApiKey(
+    @Args("input", {
+      description:
+        "Owning system account (optional), display name, expiration, prefix, and permissions.",
+    })
+    input: CreateSystemApiKeyInput,
+  ) {
     return this.systemApiKeyService.createSystemApiKey(input);
   }
 
@@ -112,10 +153,20 @@ export class SystemApiKeyResolver {
    * @param input - Requested metadata and permission changes.
    * @returns Updated credential metadata without its hash.
    */
-  @Mutation(() => SystemApiKey)
+  @Mutation(() => SystemApiKey, {
+    description:
+      "Updates the display name, expiration, or permissions of an active system-account API key.",
+  })
   updateSystemApiKey(
-    @Args("id", { type: () => ID }) id: string,
-    @Args("input") input: UpdateSystemApiKeyInput,
+    @Args("id", {
+      type: () => ID,
+      description: "UUID of the system-account API key to update.",
+    })
+    id: string,
+    @Args("input", {
+      description: "Partial changes to apply to the system API key.",
+    })
+    input: UpdateSystemApiKeyInput,
   ) {
     return this.systemApiKeyService.updateSystemApiKey(id, input);
   }
@@ -125,8 +176,17 @@ export class SystemApiKeyResolver {
    * @param id - Identifier of the credential.
    * @returns Retained credential metadata.
    */
-  @Mutation(() => SystemApiKey)
-  revokeSystemApiKey(@Args("id", { type: () => ID }) id: string) {
+  @Mutation(() => SystemApiKey, {
+    description:
+      "Permanently revokes a system-account API key while retaining its audit metadata.",
+  })
+  revokeSystemApiKey(
+    @Args("id", {
+      type: () => ID,
+      description: "UUID of the system-account API key to revoke.",
+    })
+    id: string,
+  ) {
     return this.systemApiKeyService.revokeSystemApiKey(id);
   }
 }

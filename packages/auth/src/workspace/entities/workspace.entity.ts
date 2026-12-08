@@ -15,7 +15,11 @@ import { urlIdentifierCheckExpression } from "../../common/utils/url-identifier-
 import { WorkspaceMember } from "./workspace-member.entity.js";
 
 /** Built-in Workspace entity with authentication persistence and access policies. */
-@ObjectType({ isAbstract: true })
+@ObjectType({
+  isAbstract: true,
+  description:
+    "An isolated multi-tenant workspace containing members, invitations, files, and domain resources.",
+})
 @Entity({
   policies: [
     {
@@ -46,17 +50,24 @@ import { WorkspaceMember } from "./workspace-member.entity.js";
 @Index({ properties: ["createdAt"] })
 export class Workspace extends BaseEntity {
   /** Primary key (UUID v7, auto-generated). */
-  @Field(() => ID)
+  @Field(() => ID, {
+    description: "The workspace's unique UUIDv7 identifier.",
+  })
   declare id: Opt<string>;
 
   /** Workspace display name. */
   @Property({ type: t.string })
-  @Field(() => String)
+  @Field(() => String, {
+    description: "Human-readable display name of the workspace.",
+  })
   name!: string;
 
   /** Unique workspace identifier for URL paths. */
   @Property({ type: t.text, unique: true, onCreate: generateUrlIdentifier })
-  @Field(() => String)
+  @Field(() => String, {
+    description:
+      "Unique URL-safe slug identifying the workspace in URLs and headers.",
+  })
   slug!: Opt<string>;
 
   /** Tokenized display name used only for indexed search. */
@@ -65,11 +76,15 @@ export class Workspace extends BaseEntity {
   searchableName?: string | null;
 
   /** Timestamp when the workspace was created. */
-  @Field(() => Date)
+  @Field(() => Date, {
+    description: "When the workspace was created, in UTC.",
+  })
   declare createdAt: Opt<Date>;
 
   /** Timestamp of the last update. */
-  @Field(() => Date)
+  @Field(() => Date, {
+    description: "When the workspace record was last updated, in UTC.",
+  })
   declare updatedAt: Opt<Date>;
 
   /** WorkspaceMembers of this workspace; reads retain the caller's RLS scope. */

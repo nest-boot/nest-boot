@@ -35,10 +35,18 @@ export class WorkspaceApiKeyConnectionResolver {
    * @param id - Identifier of the record to access.
    * @returns Accessible API key metadata, or null if unavailable.
    */
-  @ResolveField(() => WorkspaceApiKey, { nullable: true })
+  @ResolveField(() => WorkspaceApiKey, {
+    nullable: true,
+    description:
+      "Finds a workspace API key belonging to this workspace by UUID, or returns null if not found.",
+  })
   async apiKey(
     @Parent() workspace: Workspace,
-    @Args("id", { type: () => ID }) id: string,
+    @Args("id", {
+      type: () => ID,
+      description: "UUID of the workspace API key to fetch.",
+    })
+    id: string,
   ): Promise<WorkspaceApiKey | null> {
     return await this.apiKeyService.getWorkspaceApiKey(id, workspace);
   }
@@ -49,7 +57,10 @@ export class WorkspaceApiKeyConnectionResolver {
    * @param args - Pagination, filtering, and ordering arguments.
    * @returns Paginated API key metadata with credential hashes omitted.
    */
-  @Query(() => WorkspaceApiKeyConnection)
+  @Query(() => WorkspaceApiKeyConnection, {
+    description:
+      "Lists workspace API keys across members of the selected workspace, with secret key hashes omitted.",
+  })
   async workspaceApiKeys(
     @SelectedWorkspace() workspace: Workspace,
     @Args({ type: () => WorkspaceApiKeyConnectionArgs })

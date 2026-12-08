@@ -4,6 +4,10 @@ import { ReferencedWorkspaceFileConnectionArgs } from "./referenced-workspace-fi
 
 @ArgsType()
 export class WorkspaceFileConnectionArgs extends ReferencedWorkspaceFileConnectionArgs {
-  @Field(() => Boolean, { nullable: true })
+  @Field(() => Boolean, {
+    nullable: true,
+    description:
+      "Optional filter by reference status: `true` returns only files referenced by a workspace resource, `false` returns only unreferenced files, and omitting it returns both.",
+  })
   used?: boolean;
 }

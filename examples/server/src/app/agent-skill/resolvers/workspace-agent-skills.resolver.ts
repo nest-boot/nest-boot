@@ -9,7 +9,10 @@ import { AgentSkillService } from '../services/agent-skill.service.js';
 export class WorkspaceAgentSkillsResolver {
   constructor(private readonly agentSkillService: AgentSkillService) {}
 
-  @ResolveField(() => AgentSkillConnection)
+  @ResolveField(() => AgentSkillConnection, {
+    description:
+      'Workspace-shared AI assistant skills available to all members of this workspace.',
+  })
   async agentSkills(
     @AuthWorkspace() workspace: Workspace | null,
     @Parent() parent: Workspace,

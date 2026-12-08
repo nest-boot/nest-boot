@@ -7,11 +7,17 @@ import { Field, HideField, ObjectType } from '@nest-boot/graphql';
 import { mixinAudit } from '@/app/common/utils/mixin-audit.util.js';
 import { Issue } from '@/app/issue/entities/issue.entity.js';
 
-@ObjectType()
+@ObjectType({
+  description:
+    'A Markdown discussion message posted on an issue in a workspace.',
+})
 @Entity()
 @Index({ properties: ['issue', 'createdAt'] })
 export class Comment extends mixinWorkspace(mixinAudit(BaseEntity)) {
-  @Field(() => String)
+  @Field(() => String, {
+    description:
+      'The comment’s message body in Markdown, with embedded workspace file URLs signed on read.',
+  })
   @Property({ type: t.text })
   body!: string;
 

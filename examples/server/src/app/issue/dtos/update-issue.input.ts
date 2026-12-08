@@ -3,7 +3,10 @@ import { ZodPartialType } from '@nest-boot/validator';
 
 import { CreateIssueInput } from './create-issue.input.js';
 
-@InputType()
+@InputType({
+  description:
+    'The changes to apply to an existing active issue. Omit a field to keep its current value; pass null on nullable associations or attributes (`description`, `projectId`, `parentId`, `assigneeId`, `dueAt`, `estimate`) to clear them.',
+})
 export class UpdateIssueInput extends ZodPartialType(
   CreateIssueInput,
   PartialType,

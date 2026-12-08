@@ -15,7 +15,10 @@ export class WorkspaceApiKeyRelationResolver {
    * @param key - Identity or credential whose stored grants are being presented.
    * @returns Serializable permission values without mutating effective grants.
    */
-  @ResolveField(() => [WorkspaceApiKeyPermission])
+  @ResolveField(() => [WorkspaceApiKeyPermission], {
+    description:
+      "Scoped workspace permissions granted to this API key (an empty list inherits the owning member's allowed permissions).",
+  })
   permissions(@Parent() key: WorkspaceApiKey): WorkspaceApiKeyPermission[] {
     return filterPermissionValues(key.permissions, WorkspaceApiKeyPermission);
   }
@@ -24,7 +27,11 @@ export class WorkspaceApiKeyRelationResolver {
     private readonly workspaceMemberService: WorkspaceMemberService,
   ) {}
 
-  @ResolveField(() => WorkspaceMember, { nullable: true })
+  @ResolveField(() => WorkspaceMember, {
+    nullable: true,
+    description:
+      "The `WorkspaceMember` (typically a service account) that owns this API key, or null if unreadable.",
+  })
   async member(
     @Parent() key: WorkspaceApiKey,
   ): Promise<WorkspaceMember | null> {
@@ -33,7 +40,11 @@ export class WorkspaceApiKeyRelationResolver {
     );
   }
 
-  @ResolveField(() => WorkspaceMember, { nullable: true })
+  @ResolveField(() => WorkspaceMember, {
+    nullable: true,
+    description:
+      "The workspace member who created this API key, or null if removed or unreadable.",
+  })
   async createdBy(
     @Parent() key: WorkspaceApiKey,
   ): Promise<WorkspaceMember | null> {
@@ -45,7 +56,11 @@ export class WorkspaceApiKeyRelationResolver {
     );
   }
 
-  @ResolveField(() => WorkspaceMember, { nullable: true })
+  @ResolveField(() => WorkspaceMember, {
+    nullable: true,
+    description:
+      "The workspace member who last modified this API key, or null if unmodified or unreadable.",
+  })
   async lastModifiedBy(
     @Parent() key: WorkspaceApiKey,
   ): Promise<WorkspaceMember | null> {
@@ -57,7 +72,11 @@ export class WorkspaceApiKeyRelationResolver {
     );
   }
 
-  @ResolveField(() => WorkspaceMember, { nullable: true })
+  @ResolveField(() => WorkspaceMember, {
+    nullable: true,
+    description:
+      "The workspace member who permanently revoked this API key, or null while active or if unreadable.",
+  })
   async revokedBy(
     @Parent() key: WorkspaceApiKey,
   ): Promise<WorkspaceMember | null> {

@@ -6,37 +6,66 @@ import { FileStatus } from "../enums/file-status.enum.js";
 /** Shared public file metadata projected from the persistence File entity. */
 @ObjectType({ isAbstract: true })
 export abstract class FileObject {
-  @Field(() => ID)
+  @Field(() => ID, {
+    description: "The file's unique UUIDv7 identifier.",
+  })
   declare id: string;
 
-  @Field(() => Date, { nullable: true })
+  @Field(() => Date, {
+    nullable: true,
+    description:
+      "When the file metadata was last modified, in UTC. Null if never modified after creation.",
+  })
   lastModifiedAt: Date | null = null;
 
-  @Field(() => String)
+  @Field(() => String, {
+    description: "Original or updated display file name including extension.",
+  })
   declare filename: string;
 
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description:
+      "Detected MIME media type of the stored file (such as `image/png`). Null until ingestion finishes.",
+  })
   mimeType: string | null = null;
 
-  @Field(() => Int, { nullable: true })
+  @Field(() => Int, {
+    nullable: true,
+    description:
+      "Size of the stored file in bytes. Null until ingestion finishes.",
+  })
   size: number | null = null;
 
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description:
+      "Optional alternative text describing the file for accessibility. Null if unset.",
+  })
   alt: string | null = null;
 
   @HideField()
   storageKey: string | null = null;
 
-  @Field(() => FileStatus)
+  @Field(() => FileStatus, {
+    description: "Current ingestion or deletion lifecycle status of the file.",
+  })
   declare status: FileStatus;
 
-  @Field(() => Boolean)
+  @Field(() => Boolean, {
+    description:
+      "Whether at least one domain resource currently holds an active reference to this file.",
+  })
   isUsed = false;
 
-  @Field(() => Date)
+  @Field(() => Date, {
+    description: "When the file record was created, in UTC.",
+  })
   declare createdAt: Date;
 
-  @Field(() => Date)
+  @Field(() => Date, {
+    description: "When the file record was last updated, in UTC.",
+  })
   declare updatedAt: Date;
 
   constructor(file?: File) {

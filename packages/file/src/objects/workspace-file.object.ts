@@ -6,7 +6,11 @@ import type { File } from "../entities/file.entity.js";
 import { FileObject } from "./file.object.js";
 
 /** Workspace-owned authorization and GraphQL view of a persisted File. */
-@ObjectType({ isAbstract: true })
+@ObjectType({
+  isAbstract: true,
+  description:
+    "A managed file owned by a workspace, with lifecycle status, reference tracking, member audit actors, and signed download URL.",
+})
 export class WorkspaceFile extends FileObject {
   @HideField()
   declare workspace: Ref<Workspace>;

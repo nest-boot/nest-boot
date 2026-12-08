@@ -7,19 +7,47 @@ import { CustomFieldType } from "../enums/custom-field-type.enum.js";
 @InputType({ isAbstract: true })
 export abstract class CustomFieldDefinitionInput {
   abstract ownerType: string;
-  @Field(() => String) key!: string;
-  @Field(() => String) name!: string;
-  @Field(() => String, { nullable: true }) description?: string | null;
-  @Field(() => CustomFieldType) type!: CustomFieldType;
-  @Field(() => GraphQLJSONObject, { nullable: true }) validations?: Record<
-    string,
-    unknown
-  > | null;
-  @Field(() => [WorkspaceRole], { nullable: true }) readRoles?:
-    | WorkspaceRole[]
-    | null;
-  @Field(() => [WorkspaceRole], { nullable: true }) writeRoles?:
-    | WorkspaceRole[]
-    | null;
-  @Field(() => String, { nullable: true }) position?: string | null;
+  @Field(() => String, {
+    description:
+      "Machine-readable snake_case field key matching `^[a-z][a-z0-9_]{0,63}$`, unique per workspace and `ownerType`.",
+  })
+  key!: string;
+  @Field(() => String, {
+    description: "Human-readable display name for the custom field.",
+  })
+  name!: string;
+  @Field(() => String, {
+    nullable: true,
+    description:
+      "Optional help text explaining the custom field's purpose and expected input.",
+  })
+  description?: string | null;
+  @Field(() => CustomFieldType, {
+    description: "Immutable data type for values stored on this custom field.",
+  })
+  type!: CustomFieldType;
+  @Field(() => GraphQLJSONObject, {
+    nullable: true,
+    description:
+      "Optional JSON object of type-specific validation rules (such as `required`, `min`, `max`, `regex`, or `choices`).",
+  })
+  validations?: Record<string, unknown> | null;
+  @Field(() => [WorkspaceRole], {
+    nullable: true,
+    description:
+      "Workspace roles allowed to read this custom field, or null to allow all workspace roles.",
+  })
+  readRoles?: WorkspaceRole[] | null;
+  @Field(() => [WorkspaceRole], {
+    nullable: true,
+    description:
+      "Workspace roles allowed to write this custom field (must be a subset of `readRoles`), or null to allow all workspace roles.",
+  })
+  writeRoles?: WorkspaceRole[] | null;
+  @Field(() => String, {
+    nullable: true,
+    description:
+      "Optional lexicographical sort key controlling display order among custom fields of the same `ownerType`.",
+  })
+  position?: string | null;
 }

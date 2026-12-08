@@ -22,26 +22,40 @@ import { User } from "./user.entity.js";
     },
   ],
 })
-@ObjectType()
+@ObjectType({
+  description:
+    "An authentication credential or external identity provider account linked to a user.",
+})
 @Unique({ properties: ["issuer", "accountId"] })
 export class Account extends BaseEntity {
   /** Primary key (UUID v7, auto-generated). */
-  @Field(() => ID)
+  @Field(() => ID, {
+    description: "The linked account record's unique UUIDv7 identifier.",
+  })
   declare id: Opt<string>;
 
   /** Provider-scoped account identifier. */
   @Property({ type: t.text })
-  @Field(() => ID)
+  @Field(() => ID, {
+    description:
+      "Subject or account identifier issued by the authentication provider.",
+  })
   accountId!: string;
 
   /** Stable issuer namespace used together with {@link accountId}. */
   @Property({ type: t.text })
-  @Field(() => String)
+  @Field(() => String, {
+    description:
+      "Stable issuer URI or namespace disambiguating `accountId` across providers.",
+  })
   issuer!: string;
 
   /** Authentication provider identifier (e.g. `"google"`, `"credential"`). */
   @Property({ type: t.text })
-  @Field(() => ID)
+  @Field(() => ID, {
+    description:
+      "Identifier of the configured authentication provider (such as `credential` or `google`).",
+  })
   providerId!: string;
 
   /** User that owns this record. */
@@ -90,18 +104,25 @@ export class Account extends BaseEntity {
   password?: string;
 
   /** Timestamp when the account was created. */
-  @Field(() => Date)
+  @Field(() => Date, {
+    description: "When the linked account was created, in UTC.",
+  })
   declare createdAt: Opt<Date>;
 
   /** Timestamp of the last update. */
-  @Field(() => Date)
+  @Field(() => Date, {
+    description: "When the linked account was last updated, in UTC.",
+  })
   declare updatedAt: Opt<Date>;
 
   /**
    * Granted OAuth scopes; credentials are intentionally not GraphQL fields.
    * @returns Nonempty scopes parsed from the provider's scope string.
    */
-  @Field(() => [String])
+  @Field(() => [String], {
+    description:
+      "OAuth or OpenID Connect scopes granted by the external provider.",
+  })
   get scopes(): Opt<string[]> {
     return this.scope?.split(/[,\s]+/).filter(Boolean) ?? [];
   }

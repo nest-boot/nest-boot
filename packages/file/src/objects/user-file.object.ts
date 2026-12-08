@@ -6,7 +6,11 @@ import type { File } from "../entities/file.entity.js";
 import { FileObject } from "./file.object.js";
 
 /** User-owned authorization and GraphQL view of a persisted File. */
-@ObjectType({ isAbstract: true })
+@ObjectType({
+  isAbstract: true,
+  description:
+    "A managed file owned by a user account, with lifecycle status, reference tracking, and signed download URL.",
+})
 export class UserFile extends FileObject {
   @HideField()
   declare user: Ref<User>;

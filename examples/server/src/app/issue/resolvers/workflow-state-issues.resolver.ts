@@ -11,7 +11,10 @@ import { IssueService } from '../services/issue.service.js';
 export class WorkflowStateIssuesResolver {
   constructor(private readonly issueService: IssueService) {}
 
-  @ResolveField(() => IssueConnection)
+  @ResolveField(() => IssueConnection, {
+    description:
+      'Issues currently in this workflow state, with cursor pagination and optional filters. Archived and trashed issues are excluded unless requested.',
+  })
   async issues(
     @AuthWorkspace() workspace: Workspace | null,
     @Parent() state: WorkflowState,

@@ -17,7 +17,11 @@ import type { AuthWorkspaceInvitationStatus } from "../types/auth-workspace-invi
 import { Workspace } from "./workspace.entity.js";
 
 /** Built-in WorkspaceInvitation entity with authentication persistence and access policies. */
-@ObjectType({ isAbstract: true })
+@ObjectType({
+  isAbstract: true,
+  description:
+    "An email invitation authorizing a recipient to join a workspace with pre-assigned roles.",
+})
 @Entity({
   policies: [
     {
@@ -48,23 +52,34 @@ import { Workspace } from "./workspace.entity.js";
 })
 export class WorkspaceInvitation extends BaseEntity {
   /** Primary key (UUID v7, auto-generated). */
-  @Field(() => ID)
+  @Field(() => ID, {
+    description: "The workspace invitation's unique UUIDv7 identifier.",
+  })
   declare id: Opt<string>;
 
   /** Email address allowed to accept the invitation. */
   @Property({
     type: t.string,
   })
-  @Field(() => String)
+  @Field(() => String, {
+    description:
+      "Email address of the invited recipient allowed to accept the invitation.",
+  })
   email!: string;
 
   /** Roles granted to the member after acceptance. */
   @Property({ type: t.array, defaultRaw: "'{member}'" })
-  @Field(() => [WorkspaceRole])
+  @Field(() => [WorkspaceRole], {
+    description:
+      "Workspace roles that will be assigned to the member when the invitation is accepted.",
+  })
   roles: Opt<string[]> = ["member"];
 
   /** WorkspaceInvitation lifecycle status. */
-  @Field(() => WorkspaceInvitationStatus)
+  @Field(() => WorkspaceInvitationStatus, {
+    description:
+      "Current status of the invitation (`PENDING`, `ACCEPTED`, `REJECTED`, or `CANCELED`).",
+  })
   @Enum({
     items: () => WorkspaceInvitationStatus,
     default: WorkspaceInvitationStatus.PENDING,
@@ -76,11 +91,16 @@ export class WorkspaceInvitation extends BaseEntity {
   @Property({
     type: t.datetime,
   })
-  @Field(() => Date)
+  @Field(() => Date, {
+    description:
+      "When the invitation expires and can no longer be accepted, in UTC.",
+  })
   expiresAt!: Date;
 
   /** Timestamp when the invitation was created. */
-  @Field(() => Date)
+  @Field(() => Date, {
+    description: "When the invitation was created, in UTC.",
+  })
   declare createdAt: Opt<Date>;
 
   /** User that created the invitation. */
@@ -103,7 +123,9 @@ export class WorkspaceInvitation extends BaseEntity {
    * Workspace identifier available to serialized authorization conditions.
    * @returns Identifier of the associated workspace.
    */
-  @Field(() => ID)
+  @Field(() => ID, {
+    description: "UUID of the workspace to which the recipient was invited.",
+  })
   get workspaceId(): Opt<string> {
     return this.workspace.id;
   }

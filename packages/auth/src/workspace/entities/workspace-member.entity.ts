@@ -21,7 +21,11 @@ import type { AuthWorkspaceMemberType } from "../types/auth-workspace-member-typ
 import { Workspace } from "./workspace.entity.js";
 
 /** Built-in WorkspaceMember entity with authentication persistence and access policies. */
-@ObjectType({ isAbstract: true })
+@ObjectType({
+  isAbstract: true,
+  description:
+    "A user membership or non-interactive service-account principal within a workspace.",
+})
 @Entity({
   policies: [
     // Allow users to read their own memberships across workspaces without granting writes.
@@ -47,12 +51,17 @@ import { Workspace } from "./workspace.entity.js";
 @Index({ properties: ["workspace"] })
 export class WorkspaceMember extends BaseEntity {
   /** Primary key (UUID v7, auto-generated). */
-  @Field(() => ID)
+  @Field(() => ID, {
+    description: "The workspace member's unique UUIDv7 identifier.",
+  })
   declare id: Opt<string>;
 
   /** Display name shared inside this workspace, independent of the user profile. */
   @Property({ type: t.string })
-  @Field(() => String)
+  @Field(() => String, {
+    description:
+      "Display name of the member inside this workspace, independent of the global user profile.",
+  })
   name!: string;
 
   /** Tokenized display name used only for indexed search. */
@@ -62,16 +71,25 @@ export class WorkspaceMember extends BaseEntity {
 
   /** Non-unique contact email shared inside this workspace, independent of login identity. */
   @Property({ type: t.string, nullable: true })
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description:
+      "Contact email address shared inside this workspace, or null if unset (such as on service accounts).",
+  })
   email?: string | null = null;
 
   /** WorkspaceMember roles used to resolve workspace permissions. */
   @Property({ type: t.array, defaultRaw: "'{member}'" })
-  @Field(() => [WorkspaceRole])
+  @Field(() => [WorkspaceRole], {
+    description: "Workspace roles assigned to this member.",
+  })
   roles: Opt<string[]> = ["member"];
 
   /** Whether this member represents a login user or a service account. */
-  @Field(() => WorkspaceMemberType)
+  @Field(() => WorkspaceMemberType, {
+    description:
+      "Whether this member represents a human login user (`USER`) or an automation identity (`SERVICE_ACCOUNT`).",
+  })
   @Enum({
     items: () => WorkspaceMemberType,
     generated: (columns) =>
@@ -84,7 +102,9 @@ export class WorkspaceMember extends BaseEntity {
   type!: Opt<AuthWorkspaceMemberType>;
 
   /** WorkspaceMember lifecycle status. */
-  @Field(() => WorkspaceMemberStatus)
+  @Field(() => WorkspaceMemberStatus, {
+    description: "Whether the workspace member is `ACTIVE` or `DISABLED`.",
+  })
   @Enum({
     items: () => WorkspaceMemberStatus,
     default: WorkspaceMemberStatus.ACTIVE,
@@ -93,15 +113,22 @@ export class WorkspaceMember extends BaseEntity {
 
   /** Additional permissions granted inside the workspace. */
   @Property({ type: t.array, defaultRaw: "'{}'" })
-  @Field(() => [WorkspacePermission])
+  @Field(() => [WorkspacePermission], {
+    description:
+      "Additional explicit workspace permission overrides granted to this member.",
+  })
   permissions: Opt<string[]> = [];
 
   /** Timestamp when the membership was created. */
-  @Field(() => Date)
+  @Field(() => Date, {
+    description: "When the workspace membership was created, in UTC.",
+  })
   declare createdAt: Opt<Date>;
 
   /** Timestamp of the last update. */
-  @Field(() => Date)
+  @Field(() => Date, {
+    description: "When the workspace membership was last updated, in UTC.",
+  })
   declare updatedAt: Opt<Date>;
 
   /** Login user; service accounts have no user. */
@@ -125,7 +152,9 @@ export class WorkspaceMember extends BaseEntity {
    * Workspace identifier available to serialized authorization conditions.
    * @returns Identifier of the associated workspace.
    */
-  @Field(() => ID)
+  @Field(() => ID, {
+    description: "UUID of the workspace that owns this member.",
+  })
   get workspaceId(): Opt<string> {
     return this.workspace.id;
   }

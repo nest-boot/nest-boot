@@ -39,7 +39,10 @@ export class WorkspaceMemberResolver {
    * @param member - Identity or credential whose stored grants are being presented.
    * @returns Serializable permission values without mutating effective grants.
    */
-  @ResolveField(() => [WorkspacePermission])
+  @ResolveField(() => [WorkspacePermission], {
+    description:
+      "Additional explicit workspace permission overrides granted to this member.",
+  })
   permissions(@Parent() member: WorkspaceMember): WorkspacePermission[] {
     return filterPermissionValues(member.permissions, WorkspacePermission);
   }
@@ -55,7 +58,11 @@ export class WorkspaceMemberResolver {
    * @param member - The workspace membership to inspect or change.
    * @returns Matching user, or null if unavailable.
    */
-  @ResolveField(() => User, { nullable: true })
+  @ResolveField(() => User, {
+    nullable: true,
+    description:
+      "The linked platform `User` account for `USER` memberships, or null for `SERVICE_ACCOUNT` members or when unreadable.",
+  })
   async user(@Parent() member: WorkspaceMember): Promise<User | null> {
     return await this.workspaceMemberService.getWorkspaceMemberUser(member);
   }
@@ -64,7 +71,10 @@ export class WorkspaceMemberResolver {
    * Lists configured workspace roles with the current principal's grant availability.
    * @returns Workspace role choices and whether each may be granted.
    */
-  @Query(() => [WorkspaceRoleOption])
+  @Query(() => [WorkspaceRoleOption], {
+    description:
+      "Lists configured workspace roles and whether the current caller can assign each role.",
+  })
   workspaceRoles(): WorkspaceRoleOption[] {
     return this.workspaceMemberService.listRoles();
   }
@@ -73,7 +83,10 @@ export class WorkspaceMemberResolver {
    * Lists configured workspace permissions with the current principal's grant availability.
    * @returns Workspace permission choices and whether each may be granted.
    */
-  @Query(() => [WorkspacePermissionOption])
+  @Query(() => [WorkspacePermissionOption], {
+    description:
+      "Lists configured workspace permissions and whether the current caller can grant each permission.",
+  })
   workspacePermissions(): WorkspacePermissionOption[] {
     return this.workspaceMemberService.listPermissions();
   }
@@ -84,7 +97,11 @@ export class WorkspaceMemberResolver {
    * @returns Current workspace member, or null when no member was resolved.
    */
   @Public()
-  @Query(() => WorkspaceMember, { nullable: true })
+  @Query(() => WorkspaceMember, {
+    nullable: true,
+    description:
+      "Returns the `WorkspaceMember` representing the current caller in the selected workspace, or null if none is active.",
+  })
   currentWorkspaceMember(
     @AuthWorkspaceMember() member: WorkspaceMember | null,
   ): WorkspaceMember | null {
@@ -96,9 +113,17 @@ export class WorkspaceMemberResolver {
    * @param id - Workspace member ID.
    * @returns Matching workspace member, or null when not found.
    */
-  @Query(() => WorkspaceMember, { nullable: true })
+  @Query(() => WorkspaceMember, {
+    nullable: true,
+    description:
+      "Finds a workspace member in the selected workspace by UUID, or returns null if not found.",
+  })
   async workspaceMember(
-    @Args("id", { type: () => ID }) id: string,
+    @Args("id", {
+      type: () => ID,
+      description: "UUID of the workspace member to fetch.",
+    })
+    id: string,
   ): Promise<WorkspaceMember | null> {
     return await this.workspaceMemberService.getWorkspaceMember(id);
   }
@@ -109,10 +134,17 @@ export class WorkspaceMemberResolver {
    * @param input - Input for adding a member.
    * @returns Newly created member identifier.
    */
-  @Mutation(() => AddWorkspaceMemberPayload)
+  @Mutation(() => AddWorkspaceMemberPayload, {
+    description:
+      "Directly adds an existing user (by email) or creates a service-account member in the selected workspace.",
+  })
   async addWorkspaceMember(
     @SelectedWorkspace() workspace: Workspace,
-    @Args("input") input: AddWorkspaceMemberInput,
+    @Args("input", {
+      description:
+        "Member type, user email or service-account name, and initial roles or permissions.",
+    })
+    input: AddWorkspaceMemberInput,
   ): Promise<AddWorkspaceMemberPayload> {
     if (input.type === WorkspaceMemberType.SERVICE_ACCOUNT) {
       if (!input.name || input.email != null) {
@@ -145,10 +177,21 @@ export class WorkspaceMemberResolver {
    * @param input - WorkspaceMember update input.
    * @returns Updated member identifier.
    */
-  @Mutation(() => UpdateWorkspaceMemberPayload, { nullable: true })
+  @Mutation(() => UpdateWorkspaceMemberPayload, {
+    nullable: true,
+    description:
+      "Updates a workspace member's workspace-scoped display name, contact email, or active status.",
+  })
   async updateWorkspaceMember(
-    @Args("id", { type: () => ID }) id: string,
-    @Args("input") input: UpdateWorkspaceMemberInput,
+    @Args("id", {
+      type: () => ID,
+      description: "UUID of the workspace member to update.",
+    })
+    id: string,
+    @Args("input", {
+      description: "Partial workspace member fields to update.",
+    })
+    input: UpdateWorkspaceMemberInput,
   ): Promise<UpdateWorkspaceMemberPayload | null> {
     const member = await this.workspaceMemberService.updateWorkspaceMember(
       id,
@@ -163,10 +206,20 @@ export class WorkspaceMemberResolver {
    * @param input - Requested field values for the operation.
    * @returns Identifier of the member whose roles were replaced.
    */
-  @Mutation(() => SetWorkspaceMemberRolesPayload)
+  @Mutation(() => SetWorkspaceMemberRolesPayload, {
+    description:
+      "Replaces the workspace roles assigned to a member in the selected workspace.",
+  })
   async setWorkspaceMemberRoles(
-    @Args("id", { type: () => ID }) id: string,
-    @Args("input") input: SetWorkspaceMemberRolesInput,
+    @Args("id", {
+      type: () => ID,
+      description: "UUID of the workspace member whose roles will be replaced.",
+    })
+    id: string,
+    @Args("input", {
+      description: "Complete replacement list of workspace roles.",
+    })
+    input: SetWorkspaceMemberRolesInput,
   ): Promise<SetWorkspaceMemberRolesPayload> {
     const member = await this.workspaceMemberService.setWorkspaceMemberRoles(
       id,
@@ -181,10 +234,21 @@ export class WorkspaceMemberResolver {
    * @param input - Requested field values for the operation.
    * @returns Identifier of the member whose permissions were replaced.
    */
-  @Mutation(() => SetWorkspaceMemberPermissionsPayload)
+  @Mutation(() => SetWorkspaceMemberPermissionsPayload, {
+    description:
+      "Replaces the explicit workspace permission overrides stored on a member.",
+  })
   async setWorkspaceMemberPermissions(
-    @Args("id", { type: () => ID }) id: string,
-    @Args("input") input: SetWorkspaceMemberPermissionsInput,
+    @Args("id", {
+      type: () => ID,
+      description:
+        "UUID of the workspace member whose explicit permissions will be replaced.",
+    })
+    id: string,
+    @Args("input", {
+      description: "Complete replacement list of workspace permissions.",
+    })
+    input: SetWorkspaceMemberPermissionsInput,
   ): Promise<SetWorkspaceMemberPermissionsPayload> {
     const member =
       await this.workspaceMemberService.setWorkspaceMemberPermissions(
@@ -199,9 +263,16 @@ export class WorkspaceMemberResolver {
    * @param id - ID of the workspace member to remove.
    * @returns Identifier of the removed workspace member.
    */
-  @Mutation(() => RemoveWorkspaceMemberPayload)
+  @Mutation(() => RemoveWorkspaceMemberPayload, {
+    description:
+      "Removes a member or deletes a service account from the selected workspace.",
+  })
   async removeWorkspaceMember(
-    @Args("id", { type: () => ID }) id: string,
+    @Args("id", {
+      type: () => ID,
+      description: "UUID of the workspace member to remove.",
+    })
+    id: string,
   ): Promise<RemoveWorkspaceMemberPayload> {
     const member = await this.workspaceMemberService.removeWorkspaceMember(id);
     return { id: member.id };

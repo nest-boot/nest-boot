@@ -1,0 +1,312 @@
+import { relative, resolve } from "node:path";
+
+import {
+  AST_NODE_TYPES,
+  ASTUtils,
+  type TSESTree,
+} from "@typescript-eslint/utils";
+import { Scope, type SourceCode } from "@typescript-eslint/utils/ts-eslint";
+
+/**
+ * Checks whether a relative file path belongs to tests or test fixtures.
+ * @param cwd - Current working directory of the ESLint run.
+ * @param filename - File path being linted.
+ * @returns True when the file is a test or test fixture file.
+ */
+export function isIgnoredTestFile(cwd: string, filename: string): boolean {
+  const normalized = relative(cwd, resolve(cwd, filename)).replaceAll(
+    "\\",
+    "/",
+  );
+  return (
+    /(?:^|\/)test\//.test(normalized) ||
+    /\.(?:spec|test|spec-d|test-d)\.[cm]?[jt]sx?$/.test(normalized)
+  );
+}
+
+/**
+ * Unwraps TypeScript type assertions, `satisfies`, and non-null expressions.
+ * @param node - Expression AST node to unwrap.
+ * @returns Innermost runtime expression AST node.
+ */
+export function unwrapExpression(node: TSESTree.Node): TSESTree.Node {
+  let current = node;
+  while (
+    current.type === AST_NODE_TYPES.TSAsExpression ||
+    current.type === AST_NODE_TYPES.TSSatisfiesExpression ||
+    current.type === AST_NODE_TYPES.TSTypeAssertion ||
+    current.type === AST_NODE_TYPES.TSNonNullExpression
+  ) {
+    current = current.expression;
+  }
+  return current;
+}
+
+/**
+ * Checks whether an AST node is a string literal or template literal.
+ * @param node - AST node to inspect.
+ * @returns True when `node` evaluates syntactically to a string or template literal.
+ */
+export function isStringLikeLiteral(node: TSESTree.Node): boolean {
+  const unwrapped = unwrapExpression(node);
+  return (
+    (unwrapped.type === AST_NODE_TYPES.Literal &&
+      typeof unwrapped.value === "string") ||
+    unwrapped.type === AST_NODE_TYPES.TemplateLiteral
+  );
+}
+
+/**
+ * Checks whether an AST node is a function expression or arrow function.
+ * @param node - AST node to inspect.
+ * @returns True when `node` is a function expression.
+ */
+export function isFunctionLike(node: TSESTree.Node): boolean {
+  const unwrapped = unwrapExpression(node);
+  return (
+    unwrapped.type === AST_NODE_TYPES.ArrowFunctionExpression ||
+    unwrapped.type === AST_NODE_TYPES.FunctionExpression
+  );
+}
+
+/**
+ * Checks whether a `Scope.Variable` is mutated after initialization via member writes or mutating helpers.
+ * @param variable - Scope variable to inspect.
+ * @returns True when a reference mutates the bound object.
+ */
+function isMutatedObjectVariable(variable: Scope.Variable): boolean {
+  return variable.references.some((ref) => {
+    if (ref.init) {
+      return false;
+    }
+    const parent = ref.identifier.parent;
+    if (
+      parent.type === AST_NODE_TYPES.MemberExpression &&
+      parent.object === ref.identifier
+    ) {
+      const outer = parent.parent;
+      if (
+        (outer.type === AST_NODE_TYPES.AssignmentExpression &&
+          outer.left === parent) ||
+        (outer.type === AST_NODE_TYPES.UnaryExpression &&
+          outer.operator === "delete")
+      ) {
+        return true;
+      }
+    }
+    return (
+      parent.type === AST_NODE_TYPES.CallExpression &&
+      parent.arguments[0] === ref.identifier
+    );
+  });
+}
+
+/**
+ * Resolves a static `const` binding initializer when it is unmutated.
+ * @param source - ESLint source code.
+ * @param node - Expression node (potentially an `Identifier`).
+ * @returns Unwrapped `const` initializer node, or the unwrapped node itself.
+ */
+export function resolveConstExpression(
+  source: Readonly<SourceCode>,
+  node: TSESTree.Node,
+): TSESTree.Node {
+  const unwrapped = unwrapExpression(node);
+  if (!ASTUtils.isIdentifier(unwrapped)) {
+    return unwrapped;
+  }
+  const variable = ASTUtils.findVariable(source.getScope(unwrapped), unwrapped);
+  if (variable?.defs.length !== 1) {
+    return unwrapped;
+  }
+  const def = variable.defs[0];
+  if (
+    def.type !== Scope.DefinitionType.Variable ||
+    def.parent.type !== AST_NODE_TYPES.VariableDeclaration ||
+    def.parent.kind !== "const" ||
+    !def.node.init ||
+    isMutatedObjectVariable(variable)
+  ) {
+    return unwrapped;
+  }
+  const init = unwrapExpression(def.node.init);
+  if (
+    init.type === AST_NODE_TYPES.CallExpression &&
+    init.callee.type === AST_NODE_TYPES.MemberExpression &&
+    ASTUtils.isIdentifier(init.callee.object) &&
+    init.callee.object.name === "Object" &&
+    ASTUtils.getPropertyName(init.callee, source.getScope(init.callee)) ===
+      "freeze"
+  ) {
+    const firstArg = init.arguments[0];
+    if (firstArg && firstArg.type !== AST_NODE_TYPES.SpreadElement) {
+      return unwrapExpression(firstArg);
+    }
+  }
+  return init;
+}
+
+/**
+ * Finds a non-method `Property` with a static key name inside an `ObjectExpression`.
+ * @param source - ESLint source code.
+ * @param obj - Object expression to search.
+ * @param name - Property key name to match.
+ * @returns Matching `TSESTree.Property`, or null.
+ */
+export function findStaticProperty(
+  source: Readonly<SourceCode>,
+  obj: TSESTree.ObjectExpression,
+  name: string,
+): TSESTree.Property | null {
+  for (const prop of obj.properties) {
+    if (
+      prop.type === AST_NODE_TYPES.Property &&
+      prop.kind === "init" &&
+      ASTUtils.getPropertyName(prop, source.getScope(prop)) === name
+    ) {
+      return prop;
+    }
+  }
+  return null;
+}
+
+/**
+ * Checks whether an `ObjectExpression` contains an opaque spread that cannot be statically resolved.
+ * @param source - ESLint source code.
+ * @param obj - Object expression to inspect.
+ * @returns True when at least one `SpreadElement` does not resolve to a static `ObjectExpression`.
+ */
+export function hasOpaqueSpread(
+  source: Readonly<SourceCode>,
+  obj: TSESTree.ObjectExpression,
+): boolean {
+  return obj.properties.some(
+    (prop) =>
+      prop.type === AST_NODE_TYPES.SpreadElement &&
+      resolveConstExpression(source, prop.argument).type !==
+        AST_NODE_TYPES.ObjectExpression,
+  );
+}
+
+/**
+ * Finds a static property in `obj` or in any statically resolved spread `ObjectExpression`.
+ * @param source - ESLint source code.
+ * @param obj - Object expression to search.
+ * @param name - Property key name to match.
+ * @returns Matching `TSESTree.Property`, or null.
+ */
+export function findPropertyWithSpreads(
+  source: Readonly<SourceCode>,
+  obj: TSESTree.ObjectExpression,
+  name: string,
+): TSESTree.Property | null {
+  let matched: TSESTree.Property | null = null;
+  for (const prop of obj.properties) {
+    if (
+      prop.type === AST_NODE_TYPES.Property &&
+      prop.kind === "init" &&
+      ASTUtils.getPropertyName(prop, source.getScope(prop)) === name
+    ) {
+      matched = prop;
+    } else if (prop.type === AST_NODE_TYPES.SpreadElement) {
+      const spreadTarget = resolveConstExpression(source, prop.argument);
+      if (spreadTarget.type === AST_NODE_TYPES.ObjectExpression) {
+        matched =
+          findPropertyWithSpreads(source, spreadTarget, name) ?? matched;
+      }
+    }
+  }
+  return matched;
+}
+
+/**
+ * Evaluates the status of a `description` value expression.
+ * @param source - ESLint source code.
+ * @param valueNode - Value AST node assigned to `description`.
+ * @returns `"valid"`, `"missing"`, or `"empty"`.
+ */
+export function evaluateDescriptionValue(
+  source: Readonly<SourceCode>,
+  valueNode: TSESTree.Node,
+): "valid" | "missing" | "empty" {
+  const resolved = resolveConstExpression(source, valueNode);
+  if (ASTUtils.isIdentifier(resolved) && resolved.name === "undefined") {
+    return "missing";
+  }
+  if (resolved.type === AST_NODE_TYPES.Literal) {
+    if (resolved.value === null) {
+      return "empty";
+    }
+    if (typeof resolved.value === "string") {
+      return resolved.value.trim().length > 0 ? "valid" : "empty";
+    }
+    return "valid";
+  }
+  if (resolved.type === AST_NODE_TYPES.TemplateLiteral) {
+    if (resolved.expressions.length > 0) {
+      return "valid";
+    }
+    const text =
+      resolved.quasis[0]?.value.cooked ?? resolved.quasis[0]?.value.raw ?? "";
+    return text.trim().length > 0 ? "valid" : "empty";
+  }
+  return "valid";
+}
+
+/**
+ * Extracts static enum member keys when `enumRef` resolves to a `TSEnumDeclaration` or static `ObjectExpression`.
+ * @param source - ESLint source code.
+ * @param enumRef - First argument passed to `registerEnumType`.
+ * @returns List of enum keys, or null when dynamic.
+ */
+export function resolveStaticEnumMembers(
+  source: Readonly<SourceCode>,
+  enumRef: TSESTree.Node | undefined,
+): string[] | null {
+  if (!enumRef || enumRef.type === AST_NODE_TYPES.SpreadElement) {
+    return null;
+  }
+  const unwrapped = unwrapExpression(enumRef);
+  if (ASTUtils.isIdentifier(unwrapped)) {
+    const variable = ASTUtils.findVariable(
+      source.getScope(unwrapped),
+      unwrapped,
+    );
+    const enumDef = variable?.defs.find(
+      (def) => def.node.type === AST_NODE_TYPES.TSEnumDeclaration,
+    );
+    if (enumDef?.node.type === AST_NODE_TYPES.TSEnumDeclaration) {
+      const members: string[] = [];
+      for (const member of enumDef.node.body.members) {
+        if (ASTUtils.isIdentifier(member.id)) {
+          members.push(member.id.name);
+        } else if (
+          member.id.type === AST_NODE_TYPES.Literal &&
+          typeof member.id.value === "string"
+        ) {
+          members.push(member.id.value);
+        }
+      }
+      return members;
+    }
+  }
+  const resolved = resolveConstExpression(source, unwrapped);
+  if (
+    resolved.type === AST_NODE_TYPES.ObjectExpression &&
+    resolved.properties.every((prop) => prop.type === AST_NODE_TYPES.Property)
+  ) {
+    const keys: string[] = [];
+    for (const prop of resolved.properties) {
+      if (prop.type !== AST_NODE_TYPES.Property) {
+        return null;
+      }
+      const key = ASTUtils.getPropertyName(prop, source.getScope(prop));
+      if (!key) {
+        return null;
+      }
+      keys.push(key);
+    }
+    return keys;
+  }
+  return null;
+}

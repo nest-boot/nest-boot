@@ -6,7 +6,11 @@ import { WorkspaceApiKeyPermission } from "../enums/workspace-api-key-permission
 import { ApiKeyObject } from "./api-key.object.js";
 
 /** WorkspaceMember-key authorization view of a credential persisted as ApiKey. */
-@ObjectType({ isAbstract: true })
+@ObjectType({
+  isAbstract: true,
+  description:
+    "Public metadata for a workspace API key owned by a `WorkspaceMember` (typically a service account), with secret key material omitted.",
+})
 export class WorkspaceApiKey extends ApiKeyObject {
   /**
    * Owner kind represented by this API view.
@@ -58,6 +62,9 @@ export class WorkspaceApiKey extends ApiKeyObject {
   }
 
   /** Operations allowed by this credential. */
-  @Field(() => [WorkspaceApiKeyPermission])
+  @Field(() => [WorkspaceApiKeyPermission], {
+    description:
+      "Scoped workspace permissions granted to this API key (an empty list inherits the owning member's allowed permissions).",
+  })
   declare permissions: string[];
 }

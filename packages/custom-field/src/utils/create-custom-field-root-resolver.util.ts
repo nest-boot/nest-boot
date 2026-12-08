@@ -36,6 +36,7 @@ export function createCustomFieldRootResolver(
     return null;
   }
   const ownerTypeEnum: Record<string, string> = {};
+  const ownerTypeValuesMap: Record<string, { description: string }> = {};
   for (const name of owners.keys()) {
     const value = underscore(
       customFieldOwnerNameSchema.parse(name),
@@ -44,40 +45,80 @@ export function createCustomFieldRootResolver(
       throw new Error(`Duplicate CustomFieldOwnerType enum value: ${value}`);
     }
     ownerTypeEnum[value] = name;
+    ownerTypeValuesMap[value] = {
+      description: `Custom fields attached to \`${name}\` resources.`,
+    };
   }
-  registerEnumType(ownerTypeEnum, { name: "CustomFieldOwnerType" });
+  registerEnumType(ownerTypeEnum, {
+    name: "CustomFieldOwnerType",
+    description:
+      "Domain resource types in this application that support workspace custom field definitions.",
+    valuesMap: ownerTypeValuesMap,
+  });
 
-  @InputType()
+  @InputType({
+    description:
+      "The target resource type, key, data type, validation rules, and role permissions for creating a new workspace custom field definition.",
+  })
   class CreateCustomFieldDefinitionInput extends CustomFieldDefinitionInput {
-    @Field(() => ownerTypeEnum) ownerType!: string;
+    @Field(() => ownerTypeEnum, {
+      description:
+        "The domain resource type that will own values for this custom field definition. Cannot be changed after creation.",
+    })
+    ownerType!: string;
   }
   @Resolver(() => CustomFieldDefinition)
   class CustomFieldResolver extends CustomFieldRootResolver {
-    @ResolveField(() => ownerTypeEnum)
+    @ResolveField(() => ownerTypeEnum, {
+      description:
+        "The domain resource type that owns values for this custom field definition.",
+    })
     ownerType(@Parent() definition: CustomFieldDefinition) {
       return definition.ownerType;
     }
 
-    @ResolveField(() => [WorkspaceRole], { nullable: true })
+    @ResolveField(() => [WorkspaceRole], {
+      nullable: true,
+      description:
+        "Workspace roles permitted to read values of this custom field, or null when readable by all workspace roles.",
+    })
     readRoles(@Parent() definition: CustomFieldDefinition) {
       return getActiveWorkspaceRoles(definition.readRoles);
     }
 
-    @ResolveField(() => [WorkspaceRole], { nullable: true })
+    @ResolveField(() => [WorkspaceRole], {
+      nullable: true,
+      description:
+        "Workspace roles permitted to modify values of this custom field (must be a subset of `readRoles`), or null when writable by all workspace roles.",
+    })
     writeRoles(@Parent() definition: CustomFieldDefinition) {
       return getActiveWorkspaceRoles(definition.writeRoles);
     }
 
-    @Query(() => CustomFieldDefinitionConnection)
+    @Query(() => CustomFieldDefinitionConnection, {
+      description:
+        "Lists active custom field definitions configured in the current workspace for the specified `ownerType`.",
+    })
     customFieldDefinitions(
-      @Args("ownerType", { type: () => ownerTypeEnum }) ownerType: string,
+      @Args("ownerType", {
+        type: () => ownerTypeEnum,
+        description:
+          "The domain resource type whose custom field definitions should be listed.",
+      })
+      ownerType: string,
       @Args() args: CustomFieldDefinitionConnectionArgs,
     ) {
       return this.customFieldService.listDefinitions(ownerType, args);
     }
-    @Mutation(() => CustomFieldDefinition)
+    @Mutation(() => CustomFieldDefinition, {
+      description:
+        "Creates a new custom field definition for a domain resource type in the current workspace.",
+    })
     createCustomFieldDefinition(
-      @Args("input", { type: () => CreateCustomFieldDefinitionInput })
+      @Args("input", {
+        type: () => CreateCustomFieldDefinitionInput,
+        description: "The custom field definition details to create.",
+      })
       input: CreateCustomFieldDefinitionInput,
     ) {
       return this.customFieldService.createDefinition(input);

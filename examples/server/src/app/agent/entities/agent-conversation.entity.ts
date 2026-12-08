@@ -5,7 +5,10 @@ import { mixinWorkspace } from '@nest-boot/auth';
 import { BaseEntity } from '@nest-boot/database';
 import { Field, HideField, ObjectType } from '@nest-boot/graphql';
 
-@ObjectType()
+@ObjectType({
+  description:
+    'A conversation thread between the current workspace member and the workspace AI assistant.',
+})
 @Entity()
 @Index({ properties: ['workspace', 'resourceId', 'updatedAt', 'id'] })
 export class AgentConversation extends mixinWorkspace(BaseEntity, {
@@ -15,7 +18,11 @@ export class AgentConversation extends mixinWorkspace(BaseEntity, {
   @Property({ type: t.uuid })
   resourceId!: string;
 
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description:
+      'Human-readable title summarizing the conversation. Null before a title has been generated or set.',
+  })
   @Property({ type: t.text, nullable: true })
   title?: string;
 

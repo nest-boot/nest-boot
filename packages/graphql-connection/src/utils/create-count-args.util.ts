@@ -2,7 +2,7 @@ import type { FilterQuery } from "@mikro-orm/core";
 import { ArgsType, Field } from "@nest-boot/graphql";
 import type { Type } from "@nestjs/common";
 import { GraphQLScalarType } from "graphql";
-import { humanize, pluralize } from "inflection";
+import { humanize, pluralize, underscore } from "inflection";
 
 import type {
   ConnectionFieldOptions,
@@ -22,7 +22,9 @@ export function createCountArgs<Entity extends object>(
   fieldOptionsMap: Map<string, ConnectionFieldOptions<Entity>>,
   FilterScalar: GraphQLScalarType<FilterQuery<Entity>>,
 ): Type<CountArgsInterface<Entity>> {
-  const humanizeAndPluralizeEntityName = pluralize(humanize(entityName, true));
+  const humanizeAndPluralizeEntityName = pluralize(
+    humanize(underscore(entityName), true),
+  );
 
   const filterableFields = [...fieldOptionsMap.values()].filter(
     (field) => field.filterable,
@@ -32,13 +34,12 @@ export function createCountArgs<Entity extends object>(
   class CountArgs implements CountArgsInterface<Entity> {
     @Field(() => String, {
       nullable: true,
-      ...(filterableFields.length > 0
-        ? {
-            description: `Apply one or multiple filters to the query.\nSupported filter parameters:\n${filterableFields
+      description:
+        filterableFields.length > 0
+          ? `Apply one or multiple filters to the query.\nSupported filter parameters:\n${filterableFields
               .map(({ field }) => `\`${field}\``)
-              .join(", ")}`,
-          }
-        : {}),
+              .join(", ")}`
+          : `Optional search query string for ${humanizeAndPluralizeEntityName} (no search filter parameters are configured on this connection).`,
     })
     query?: string | null;
 

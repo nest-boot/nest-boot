@@ -22,4 +22,18 @@ export enum OrderDirection {
   DESC = "DESC",
 }
 
-registerEnumType(OrderDirection, { name: "OrderDirection" });
+registerEnumType(OrderDirection, {
+  name: "OrderDirection",
+  description:
+    "Whether connection results sort in ascending or descending order.",
+  valuesMap: {
+    ASC: {
+      description:
+        "Ascending order (smallest to largest, A to Z, or earliest to latest for timestamps).",
+    },
+    DESC: {
+      description:
+        "Descending order (largest to smallest, Z to A, or latest to earliest for timestamps).",
+    },
+  },
+});

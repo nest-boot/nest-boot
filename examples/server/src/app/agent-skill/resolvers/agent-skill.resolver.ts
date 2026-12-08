@@ -32,7 +32,10 @@ export class AgentSkillResolver extends mixinAuditResolver() {
   }
 
   @PreAuthorize('read', AgentSkill)
-  @Query(() => AgentSkillConnection)
+  @Query(() => AgentSkillConnection, {
+    description:
+      'Lists AI assistant skills visible to the current caller in the workspace (both workspace-shared skills and the caller’s personal skills), ordered by `name` ascending by default.',
+  })
   async agentSkills(
     @AuthWorkspace() workspace: Workspace | null,
     @Args() args: AgentSkillConnectionArgs,
@@ -41,15 +44,28 @@ export class AgentSkillResolver extends mixinAuditResolver() {
   }
 
   @PreAuthorize('read', AgentSkill)
-  @Query(() => AgentSkill, { nullable: true })
+  @Query(() => AgentSkill, {
+    nullable: true,
+    description:
+      'Finds an AI assistant skill visible to the current caller by UUID, or returns null if it does not exist.',
+  })
   async agentSkill(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
+    @Args(
+      'id',
+      { type: () => ID, description: 'The UUID of the agent skill to fetch.' },
+      new UuidIdPipe(),
+    )
+    id: string,
   ) {
     return await this.agentSkillService.get(workspace, id);
   }
 
-  @ResolveField(() => WorkspaceMember, { nullable: true })
+  @ResolveField(() => WorkspaceMember, {
+    nullable: true,
+    description:
+      'The workspace member who owns this personal skill. Null when the skill is shared across the entire workspace.',
+  })
   member(
     @Parent() skill: AgentSkill,
     @AuthWorkspaceMember() member: WorkspaceMember | null,
@@ -58,29 +74,52 @@ export class AgentSkillResolver extends mixinAuditResolver() {
   }
 
   @PreAuthorize('create', AgentSkill)
-  @Mutation(() => AgentSkill)
+  @Mutation(() => AgentSkill, {
+    description:
+      'Creates a personal or workspace-shared AI assistant skill in the current workspace.',
+  })
   async createAgentSkill(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('input') input: CreateAgentSkillInput,
+    @Args('input', { description: 'The agent skill details to create.' })
+    input: CreateAgentSkillInput,
   ) {
     return await this.agentSkillService.create(workspace, input);
   }
 
   @PreAuthorize('update', AgentSkill)
-  @Mutation(() => AgentSkill)
+  @Mutation(() => AgentSkill, {
+    description:
+      'Updates an existing AI assistant skill by UUID. Updating a workspace-shared skill requires workspace update permission.',
+  })
   async updateAgentSkill(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
-    @Args('input') input: UpdateAgentSkillInput,
+    @Args(
+      'id',
+      { type: () => ID, description: 'The UUID of the agent skill to update.' },
+      new UuidIdPipe(),
+    )
+    id: string,
+    @Args('input', {
+      description: 'The partial fields to update on the agent skill.',
+    })
+    input: UpdateAgentSkillInput,
   ) {
     return await this.agentSkillService.update(workspace, id, input);
   }
 
   @PreAuthorize('delete', AgentSkill)
-  @Mutation(() => ID)
+  @Mutation(() => ID, {
+    description:
+      'Permanently deletes an AI assistant skill by UUID and returns its UUID. Deleting a workspace-shared skill requires workspace update permission.',
+  })
   async deleteAgentSkill(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
+    @Args(
+      'id',
+      { type: () => ID, description: 'The UUID of the agent skill to delete.' },
+      new UuidIdPipe(),
+    )
+    id: string,
   ) {
     return await this.agentSkillService.delete(workspace, id);
   }

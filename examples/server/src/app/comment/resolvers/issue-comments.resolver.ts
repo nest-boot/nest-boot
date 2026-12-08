@@ -11,7 +11,10 @@ import { CommentService } from '../services/comment.service.js';
 export class IssueCommentsResolver {
   constructor(private readonly commentService: CommentService) {}
 
-  @ResolveField(() => CommentConnection)
+  @ResolveField(() => CommentConnection, {
+    description:
+      'Comments posted on this issue, ordered chronologically by `createdAt` ascending by default.',
+  })
   async comments(
     @AuthWorkspace() workspace: Workspace | null,
     @Parent() issue: Issue,

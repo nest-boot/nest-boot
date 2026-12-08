@@ -25,6 +25,8 @@ export const systemAccountConnectionDefinition: ConnectionBuildResult<SystemAcco
     .build();
 
 // Referenced only by enabled system-account management APIs.
-ObjectType("SystemAccountEdge", { isAbstract: true })(
-  systemAccountConnectionDefinition.Edge,
-);
+ObjectType("SystemAccountEdge", {
+  isAbstract: true,
+  description:
+    "An auto-generated type which holds one SystemAccount and a cursor during pagination.",
+})(systemAccountConnectionDefinition.Edge);

@@ -3,5 +3,8 @@ import { InputType } from "@nest-boot/graphql";
 import { BaseFileFieldsInput } from "./base-file-fields.input.js";
 
 /** Input for updating a user-owned file. */
-@InputType()
+@InputType({
+  description:
+    "The metadata changes to apply to a user-owned file. Omit a field to keep its current value.",
+})
 export class UpdateUserFileInput extends BaseFileFieldsInput {}

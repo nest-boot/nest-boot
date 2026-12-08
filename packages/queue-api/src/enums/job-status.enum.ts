@@ -20,4 +20,36 @@ export enum JobStatus {
   WAITING_CHILDREN = "waiting-children",
 }
 
-registerEnumType(JobStatus, { name: "JobStatus" });
+registerEnumType(JobStatus, {
+  name: "JobStatus",
+  description:
+    "Execution state of a background queue job synchronized from BullMQ.",
+  valuesMap: {
+    PRIORITIZED: {
+      description: "Job is queued in the prioritized waiting set.",
+    },
+    UNKNOWN: {
+      description: "No source job state could be recovered from Redis.",
+    },
+    WAITING: {
+      description: "Job is queued and waiting for an available worker.",
+    },
+    ACTIVE: {
+      description: "Job is currently being processed by a worker.",
+    },
+    COMPLETED: {
+      description: "Job finished executing successfully.",
+    },
+    FAILED: {
+      description:
+        "Job execution failed; it may still be retried depending on its retry policy.",
+    },
+    DELAYED: {
+      description: "Job is scheduled to run at a future timestamp.",
+    },
+    WAITING_CHILDREN: {
+      description:
+        "Parent job is waiting for all of its child jobs to complete.",
+    },
+  },
+});

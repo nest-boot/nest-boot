@@ -37,7 +37,11 @@ export function mixinAuditResolver<TBase extends Constructor = Constructor>(
   /* eslint-disable app-structure/class-definition */
   @Resolver({ isAbstract: true })
   abstract class AuditResolver extends BaseClass {
-    @ResolveField(() => WorkspaceMember, { nullable: true })
+    @ResolveField(() => WorkspaceMember, {
+      nullable: true,
+      description:
+        'The workspace member who created the resource. Null if created by a system process or if the member is no longer visible in the workspace.',
+    })
     async createdBy(
       @Parent() entity: WithAudit,
       @AuthWorkspace() workspace: Workspace | null,
@@ -50,12 +54,20 @@ export function mixinAuditResolver<TBase extends Constructor = Constructor>(
       );
     }
 
-    @ResolveField(() => Date, { nullable: true })
+    @ResolveField(() => Date, {
+      nullable: true,
+      description:
+        'When a workspace member last modified the resource, in UTC. Null if the resource has not been modified by a member since creation.',
+    })
     lastModifiedAt(@Parent() entity: WithAudit): Date | null {
       return entity.lastModifiedAt;
     }
 
-    @ResolveField(() => WorkspaceMember, { nullable: true })
+    @ResolveField(() => WorkspaceMember, {
+      nullable: true,
+      description:
+        'The workspace member who last modified the resource. Null if never modified by a member or if the member is no longer visible in the workspace.',
+    })
     async lastModifiedBy(
       @Parent() entity: WithAudit,
       @AuthWorkspace() workspace: Workspace | null,

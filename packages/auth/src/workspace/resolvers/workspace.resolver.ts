@@ -62,7 +62,10 @@ export class WorkspaceResolver {
    * @param args - Pagination, filtering, and ordering arguments.
    * @returns Paginated members visible in the workspace.
    */
-  @ResolveField(() => WorkspaceMemberConnection)
+  @ResolveField(() => WorkspaceMemberConnection, {
+    description:
+      "Members (users and service accounts) belonging to this workspace.",
+  })
   async members(
     @Parent() workspace: Workspace,
     @Args({ type: () => WorkspaceMemberConnectionArgs })
@@ -80,7 +83,10 @@ export class WorkspaceResolver {
    * @param args - The search and filter arguments.
    * @returns The bounded workspace member count.
    */
-  @ResolveField(() => Count)
+  @ResolveField(() => Count, {
+    description:
+      "Bounded count of members in this workspace matching the supplied filter criteria.",
+  })
   async membersCount(
     @Parent() workspace: Workspace,
     @Args({ type: () => WorkspaceMemberCountArgs })
@@ -98,7 +104,10 @@ export class WorkspaceResolver {
    * @param args - Pagination, filtering, and ordering arguments.
    * @returns Paginated invitations visible to the current principal.
    */
-  @ResolveField(() => WorkspaceInvitationConnection)
+  @ResolveField(() => WorkspaceInvitationConnection, {
+    description:
+      "Email invitations issued for this workspace and visible to the current caller.",
+  })
   async invitations(
     @Parent() workspace: Workspace,
     @Args({ type: () => WorkspaceInvitationConnectionArgs })
@@ -115,7 +124,10 @@ export class WorkspaceResolver {
    * @param args - Cursor pagination, ordering and filtering arguments.
    * @returns Page of workspaces authorized for platform access.
    */
-  @Query(() => WorkspaceConnection)
+  @Query(() => WorkspaceConnection, {
+    description:
+      "Lists all workspaces across the platform. Requires platform `workspace:read-any` permission.",
+  })
   workspaces(
     @Args({ type: () => WorkspaceConnectionArgs })
     args: ConnectionArgsInterface<Workspace>,
@@ -128,7 +140,10 @@ export class WorkspaceResolver {
    * @param args - The search and filter arguments.
    * @returns The bounded workspace count.
    */
-  @Query(() => Count)
+  @Query(() => Count, {
+    description:
+      "Counts workspaces across the platform matching the supplied filters. Requires platform `workspace:read-any` permission.",
+  })
   async workspacesCount(
     @Args({ type: () => WorkspaceCountArgs })
     args: CountArgsInterface<Workspace>,
@@ -141,8 +156,18 @@ export class WorkspaceResolver {
    * @param id - Identifier of the target record.
    * @returns Authorized workspace, or null when it is unavailable.
    */
-  @Query(() => Workspace, { nullable: true })
-  platformWorkspace(@Args("id", { type: () => ID }) id: string) {
+  @Query(() => Workspace, {
+    nullable: true,
+    description:
+      "Finds any workspace across the platform by UUID, or returns null if not found. Requires platform `workspace:read-any` permission.",
+  })
+  platformWorkspace(
+    @Args("id", {
+      type: () => ID,
+      description: "UUID of the workspace to fetch.",
+    })
+    id: string,
+  ) {
     return this.workspaceService.getPlatformWorkspace(id);
   }
 
@@ -152,10 +177,20 @@ export class WorkspaceResolver {
    * @param input - Requested metadata and permission changes.
    * @returns Persisted workspace after the platform-authorized change.
    */
-  @Mutation(() => Workspace)
+  @Mutation(() => Workspace, {
+    description:
+      "Administratively updates any workspace across the platform by UUID. Requires platform `workspace:update-any` permission.",
+  })
   updatePlatformWorkspace(
-    @Args("id", { type: () => ID }) id: string,
-    @Args("input") input: UpdateWorkspaceInput,
+    @Args("id", {
+      type: () => ID,
+      description: "UUID of the workspace to update.",
+    })
+    id: string,
+    @Args("input", {
+      description: "Partial workspace name or slug changes.",
+    })
+    input: UpdateWorkspaceInput,
   ) {
     return this.workspaceService.updatePlatformWorkspace(id, input);
   }
@@ -165,8 +200,17 @@ export class WorkspaceResolver {
    * @param id - Identifier of the target record.
    * @returns Metadata of the deleted workspace.
    */
-  @Mutation(() => Workspace)
-  deletePlatformWorkspace(@Args("id", { type: () => ID }) id: string) {
+  @Mutation(() => Workspace, {
+    description:
+      "Administratively deletes any workspace across the platform by UUID. Requires platform `workspace:delete-any` permission.",
+  })
+  deletePlatformWorkspace(
+    @Args("id", {
+      type: () => ID,
+      description: "UUID of the workspace to permanently delete.",
+    })
+    id: string,
+  ) {
     return this.workspaceService.deletePlatformWorkspace(id);
   }
 
@@ -176,7 +220,11 @@ export class WorkspaceResolver {
    * @returns Current workspace, or null when none is selected.
    */
   @Public()
-  @Query(() => Workspace, { nullable: true })
+  @Query(() => Workspace, {
+    nullable: true,
+    description:
+      "Returns the workspace targeted by the current request header or subdomain, regardless of caller membership, or null if none is selected.",
+  })
   selectedWorkspace(
     @SelectedWorkspace() workspace: Workspace | null,
   ): Workspace | null {
@@ -189,7 +237,11 @@ export class WorkspaceResolver {
    * @returns Authenticated workspace, or null when selection has no private scope.
    */
   @Public()
-  @Query(() => Workspace, { nullable: true })
+  @Query(() => Workspace, {
+    nullable: true,
+    description:
+      "Returns the selected workspace when the current caller has authenticated access to it, or null otherwise.",
+  })
   currentWorkspace(
     @AuthWorkspace() workspace: Workspace | null,
   ): Workspace | null {
@@ -203,10 +255,26 @@ export class WorkspaceResolver {
    * @param user - The user whose account is being accessed.
    * @returns Matching workspace, or null when not found.
    */
-  @Query(() => Workspace, { nullable: true })
+  @Query(() => Workspace, {
+    nullable: true,
+    description:
+      "Finds a workspace accessible to the current user by either `id` or `slug` (provide exactly one), or returns null if not found.",
+  })
   async workspace(
-    @Args("id", { type: () => ID, nullable: true }) id: string | null,
-    @Args("slug", { type: () => String, nullable: true }) slug: string | null,
+    @Args("id", {
+      type: () => ID,
+      nullable: true,
+      description:
+        "UUID of the workspace to fetch. Mutually exclusive with `slug`.",
+    })
+    id: string | null,
+    @Args("slug", {
+      type: () => String,
+      nullable: true,
+      description:
+        "URL slug of the workspace to fetch. Mutually exclusive with `id`.",
+    })
+    slug: string | null,
     @AuthUser() user: User,
   ): Promise<Workspace | null> {
     if (id != null && slug == null) {
@@ -224,9 +292,17 @@ export class WorkspaceResolver {
    * @param user - Authenticated user making the request.
    * @returns Whether a workspace already uses the slug.
    */
-  @Query(() => Boolean, { complexity: 1 })
+  @Query(() => Boolean, {
+    complexity: 1,
+    description:
+      "Checks whether a URL slug is already claimed by an existing workspace.",
+  })
   async workspaceExists(
-    @Args("slug", { type: () => String }) slug: string,
+    @Args("slug", {
+      type: () => String,
+      description: "Candidate workspace URL slug to check.",
+    })
+    slug: string,
     @AuthUser() user: User,
   ): Promise<boolean> {
     return await this.workspaceService.slugExists(slug, user);
@@ -238,10 +314,16 @@ export class WorkspaceResolver {
    * @param input - Workspace creation input.
    * @returns Created workspace identifier; subsequent requests must explicitly select it.
    */
-  @Mutation(() => CreateWorkspacePayload)
+  @Mutation(() => CreateWorkspacePayload, {
+    description:
+      "Creates a new workspace with the current authenticated user as its initial owner.",
+  })
   async createWorkspace(
     @AuthUser() user: User,
-    @Args("input") input: CreateWorkspaceInput,
+    @Args("input", {
+      description: "Display name and optional URL slug for the new workspace.",
+    })
+    input: CreateWorkspaceInput,
   ): Promise<CreateWorkspacePayload> {
     const workspace = await this.workspaceService.createWorkspace(user, input);
     return { id: workspace.id };
@@ -253,10 +335,20 @@ export class WorkspaceResolver {
    * @param input - Workspace update input.
    * @returns Updated workspace identifier.
    */
-  @Mutation(() => UpdateWorkspacePayload)
+  @Mutation(() => UpdateWorkspacePayload, {
+    description:
+      "Updates the display name or URL slug of the selected workspace.",
+  })
   async updateWorkspace(
-    @Args("id", { type: () => ID }) id: string,
-    @Args("input") input: UpdateWorkspaceInput,
+    @Args("id", {
+      type: () => ID,
+      description: "UUID of the workspace to update.",
+    })
+    id: string,
+    @Args("input", {
+      description: "Partial workspace name or slug changes.",
+    })
+    input: UpdateWorkspaceInput,
   ): Promise<UpdateWorkspacePayload> {
     const workspace = await this.workspaceService.updateWorkspace(id, input);
     return { id: workspace.id };
@@ -267,9 +359,16 @@ export class WorkspaceResolver {
    * @param id - Current workspace identifier.
    * @returns Identifier of the permanently deleted workspace.
    */
-  @Mutation(() => DeleteWorkspacePayload)
+  @Mutation(() => DeleteWorkspacePayload, {
+    description:
+      "Permanently deletes the selected workspace and all of its tenant resources.",
+  })
   async deleteWorkspace(
-    @Args("id", { type: () => ID }) id: string,
+    @Args("id", {
+      type: () => ID,
+      description: "UUID of the workspace to delete.",
+    })
+    id: string,
   ): Promise<DeleteWorkspacePayload> {
     const workspace = await this.workspaceService.deleteWorkspace(id);
     return { id: workspace.id };
@@ -280,7 +379,10 @@ export class WorkspaceResolver {
    * @param member - The workspace membership to inspect or change.
    * @returns Identifier of the removed membership.
    */
-  @Mutation(() => LeaveWorkspacePayload)
+  @Mutation(() => LeaveWorkspacePayload, {
+    description:
+      "Removes the current user's membership from the selected workspace.",
+  })
   async leaveWorkspace(
     @AuthWorkspaceMember() member: WorkspaceMember,
   ): Promise<LeaveWorkspacePayload> {

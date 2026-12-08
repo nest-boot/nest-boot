@@ -38,7 +38,9 @@ export class WorkspaceInvitationResolver {
    * @param invitation - WorkspaceInvitation being inspected or changed.
    * @returns User who sent the invitation.
    */
-  @ResolveField(() => User)
+  @ResolveField(() => User, {
+    description: "The user who sent this workspace invitation.",
+  })
   async inviter(@Parent() invitation: WorkspaceInvitation): Promise<User> {
     return await this.workspaceInvitationService.getWorkspaceInvitationInviter(
       invitation,
@@ -50,7 +52,9 @@ export class WorkspaceInvitationResolver {
    * @param invitation - WorkspaceInvitation being inspected or changed.
    * @returns Workspace associated with the invitation.
    */
-  @ResolveField(() => Workspace)
+  @ResolveField(() => Workspace, {
+    description: "The workspace to which the recipient was invited.",
+  })
   async workspace(
     @Parent() invitation: WorkspaceInvitation,
   ): Promise<Workspace> {
@@ -64,9 +68,17 @@ export class WorkspaceInvitationResolver {
    * @param id - Identifier of the record to access.
    * @returns Accessible invitation, or null if it does not exist.
    */
-  @Query(() => WorkspaceInvitation, { nullable: true })
+  @Query(() => WorkspaceInvitation, {
+    nullable: true,
+    description:
+      "Finds a workspace invitation visible to the caller by UUID, or returns null if not found.",
+  })
   async workspaceInvitation(
-    @Args("id", { type: () => ID }) id: string,
+    @Args("id", {
+      type: () => ID,
+      description: "UUID of the workspace invitation to fetch.",
+    })
+    id: string,
   ): Promise<WorkspaceInvitation | null> {
     return await this.workspaceInvitationService.getWorkspaceInvitation(id);
   }
@@ -78,11 +90,17 @@ export class WorkspaceInvitationResolver {
    * @param input - Requested field values for the operation.
    * @returns Identifier of the created invitation.
    */
-  @Mutation(() => CreateWorkspaceInvitationPayload)
+  @Mutation(() => CreateWorkspaceInvitationPayload, {
+    description:
+      "Creates and sends a new email invitation to join the selected workspace.",
+  })
   async createWorkspaceInvitation(
     @SelectedWorkspace() workspace: Workspace,
     @AuthUser() user: User,
-    @Args("input") input: CreateWorkspaceInvitationInput,
+    @Args("input", {
+      description: "Recipient email, initial roles, and optional expiration.",
+    })
+    input: CreateWorkspaceInvitationInput,
   ): Promise<CreateWorkspaceInvitationPayload> {
     const invitation =
       await this.workspaceInvitationService.createWorkspaceInvitation(
@@ -99,9 +117,16 @@ export class WorkspaceInvitationResolver {
    * @param user - The user whose account is being accessed.
    * @returns Accepted invitation, membership, and workspace identifiers.
    */
-  @Mutation(() => AcceptWorkspaceInvitationPayload)
+  @Mutation(() => AcceptWorkspaceInvitationPayload, {
+    description:
+      "Accepts a pending workspace invitation addressed to the current user's email and creates their membership.",
+  })
   async acceptWorkspaceInvitation(
-    @Args("id", { type: () => ID }) id: string,
+    @Args("id", {
+      type: () => ID,
+      description: "UUID of the pending workspace invitation to accept.",
+    })
+    id: string,
     @AuthUser() user: User,
   ): Promise<AcceptWorkspaceInvitationPayload> {
     const result =
@@ -122,9 +147,16 @@ export class WorkspaceInvitationResolver {
    * @param user - The user whose account is being accessed.
    * @returns Identifier of the rejected invitation.
    */
-  @Mutation(() => RejectWorkspaceInvitationPayload)
+  @Mutation(() => RejectWorkspaceInvitationPayload, {
+    description:
+      "Declines a pending workspace invitation addressed to the current user's email.",
+  })
   async rejectWorkspaceInvitation(
-    @Args("id", { type: () => ID }) id: string,
+    @Args("id", {
+      type: () => ID,
+      description: "UUID of the pending workspace invitation to reject.",
+    })
+    id: string,
     @AuthUser() user: User,
   ): Promise<RejectWorkspaceInvitationPayload> {
     const invitation =
@@ -137,9 +169,16 @@ export class WorkspaceInvitationResolver {
    * @param id - Identifier of the record to access.
    * @returns Identifier of the canceled invitation.
    */
-  @Mutation(() => CancelWorkspaceInvitationPayload)
+  @Mutation(() => CancelWorkspaceInvitationPayload, {
+    description:
+      "Revokes a pending workspace invitation in the selected workspace before it is accepted.",
+  })
   async cancelWorkspaceInvitation(
-    @Args("id", { type: () => ID }) id: string,
+    @Args("id", {
+      type: () => ID,
+      description: "UUID of the pending workspace invitation to cancel.",
+    })
+    id: string,
   ): Promise<CancelWorkspaceInvitationPayload> {
     const invitation =
       await this.workspaceInvitationService.cancelWorkspaceInvitation(id);

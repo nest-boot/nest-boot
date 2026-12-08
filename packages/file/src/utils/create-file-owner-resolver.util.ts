@@ -27,7 +27,9 @@ export function createFileOwnerResolver(
     class UserFileOwnerResolver {
       constructor(private readonly userFileService: UserFileService) {}
 
-      @ResolveField(() => UserFileConnection)
+      @ResolveField(() => UserFileConnection, {
+        description: "Managed user files actively referenced by this resource.",
+      })
       async files(
         @Parent() owner: FileReferenceOwner,
         @Args() args: ReferencedUserFileConnectionArgs,
@@ -50,7 +52,10 @@ export function createFileOwnerResolver(
   class WorkspaceFileOwnerResolver {
     constructor(private readonly workspaceFileService: WorkspaceFileService) {}
 
-    @ResolveField(() => WorkspaceFileConnection)
+    @ResolveField(() => WorkspaceFileConnection, {
+      description:
+        "Managed workspace files actively referenced by this resource.",
+    })
     async files(
       @Parent() owner: FileReferenceOwner,
       @Args() args: ReferencedWorkspaceFileConnectionArgs,

@@ -17,7 +17,10 @@ export class SystemApiKeyRelationResolver {
    * @param key - Identity or credential whose stored grants are being presented.
    * @returns Serializable permission values without mutating effective grants.
    */
-  @ResolveField(() => [SystemApiKeyPermission])
+  @ResolveField(() => [SystemApiKeyPermission], {
+    description:
+      "Explicit platform permissions granted to this API key (an empty list grants no operations).",
+  })
   permissions(@Parent() key: SystemApiKey): SystemApiKeyPermission[] {
     return filterPermissionValues(key.permissions, SystemApiKeyPermission);
   }
@@ -27,7 +30,11 @@ export class SystemApiKeyRelationResolver {
     private readonly userService: UserService,
   ) {}
 
-  @ResolveField(() => SystemAccount, { nullable: true })
+  @ResolveField(() => SystemAccount, {
+    nullable: true,
+    description:
+      "The `SystemAccount` that owns this API key, or null if not readable by the caller.",
+  })
   async systemAccount(
     @Parent() key: SystemApiKey,
   ): Promise<SystemAccount | null> {
@@ -40,21 +47,33 @@ export class SystemApiKeyRelationResolver {
     );
   }
 
-  @ResolveField(() => User, { nullable: true })
+  @ResolveField(() => User, {
+    nullable: true,
+    description:
+      "The platform administrator who created this API key, or null if deleted or unreadable.",
+  })
   async createdBy(@Parent() key: SystemApiKey): Promise<User | null> {
     return await resolveApiKeyRelation(key, key.createdBy, User, (id) =>
       this.userService.getUser(id),
     );
   }
 
-  @ResolveField(() => User, { nullable: true })
+  @ResolveField(() => User, {
+    nullable: true,
+    description:
+      "The platform administrator who last modified this API key, or null if unmodified or unreadable.",
+  })
   async lastModifiedBy(@Parent() key: SystemApiKey): Promise<User | null> {
     return await resolveApiKeyRelation(key, key.lastModifiedBy, User, (id) =>
       this.userService.getUser(id),
     );
   }
 
-  @ResolveField(() => User, { nullable: true })
+  @ResolveField(() => User, {
+    nullable: true,
+    description:
+      "The platform administrator who permanently revoked this API key, or null while active or if unreadable.",
+  })
   async revokedBy(@Parent() key: SystemApiKey): Promise<User | null> {
     return await resolveApiKeyRelation(key, key.revokedBy, User, (id) =>
       this.userService.getUser(id),

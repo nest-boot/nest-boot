@@ -5,5 +5,9 @@ import { Connection } from "../connections/workspace-api-key.connection-definiti
 /**
  * A page of visible API keys.
  */
-@ObjectType({ isAbstract: true })
+@ObjectType({
+  isAbstract: true,
+  description:
+    "A paginated connection of workspace API keys and pagination metadata.",
+})
 export class WorkspaceApiKeyConnection extends Connection {}

@@ -51,7 +51,10 @@ export function createFileConnection<TView extends FileObject>(
     ],
   ]);
 
-  @ObjectType(`${view.name}Edge`, { isAbstract: true })
+  @ObjectType(`${view.name}Edge`, {
+    isAbstract: true,
+    description: `An auto-generated type which holds one ${view.name} and a cursor during pagination.`,
+  })
   class Edge implements EdgeInterface<File> {
     // eslint-disable-next-line nest-boot/graphql-field-config-from-types -- Scoped file services project File rows to this view before serialization.
     @Field(() => view, {

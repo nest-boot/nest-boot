@@ -376,6 +376,7 @@ describe("eslint config consumer integration", () => {
         ].join("\n\n"),
         "graphql-book.ts": graphqlDefiniteCode,
         "suppressed-graphql-book.ts": `/* eslint-disable nest-boot/graphql-field-definite-assignment */\n${graphqlDefiniteCode}`,
+        "suppressed-graphql-description.ts": `/* eslint-disable nest-boot/graphql-require-description */\n${graphqlDefiniteCode}`,
         "entity-book.ts": entityDefiniteCode,
         "suppressed-entity-book.ts": `/* eslint-disable nest-boot/database-entity-property-definite-assignment */\n${entityDefiniteCode}`,
         "processor.ts": processorCode,
@@ -485,6 +486,11 @@ describe("eslint config consumer integration", () => {
           "graphql-book.ts",
           "suppressed-graphql-book.ts",
           "nest-boot/graphql-field-definite-assignment",
+        ],
+        [
+          "graphql-book.ts",
+          "suppressed-graphql-description.ts",
+          "nest-boot/graphql-require-description",
         ],
         [
           "entity-book.ts",

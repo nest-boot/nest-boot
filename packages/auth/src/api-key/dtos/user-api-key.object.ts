@@ -6,7 +6,11 @@ import { UserApiKeyPermission } from "../enums/user-api-key-permission.enum.js";
 import { ApiKeyObject } from "./api-key.object.js";
 
 /** User-key authorization view of a credential persisted as ApiKey. */
-@ObjectType({ isAbstract: true })
+@ObjectType({
+  isAbstract: true,
+  description:
+    "Public metadata for a personal API key owned by a `User` account, with secret key material omitted.",
+})
 export class UserApiKey extends ApiKeyObject {
   /**
    * Owner kind represented by this API view.
@@ -56,6 +60,9 @@ export class UserApiKey extends ApiKeyObject {
   }
 
   /** Operations allowed by this credential. */
-  @Field(() => [UserApiKeyPermission])
+  @Field(() => [UserApiKeyPermission], {
+    description:
+      "Scoped permissions granted to this personal API key (an empty list inherits the owner's allowed permissions).",
+  })
   declare permissions: string[];
 }

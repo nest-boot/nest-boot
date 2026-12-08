@@ -23,11 +23,16 @@ import { v7 as uuidv7 } from "uuid";
   ],
 })
 export abstract class BaseEntity extends MikroOrmBaseEntity {
-  @Field(() => ID)
+  @Field(() => ID, {
+    description:
+      "The resource's unique UUIDv7 identifier, stable across updates and renames.",
+  })
   @PrimaryKey({ type: t.uuid, onCreate: () => uuidv7() })
   id: Opt<string> = uuidv7();
 
-  @Field(() => Date)
+  @Field(() => Date, {
+    description: "When the resource was created, in UTC.",
+  })
   @Property({
     type: t.datetime,
     length: 3,
@@ -35,7 +40,9 @@ export abstract class BaseEntity extends MikroOrmBaseEntity {
   })
   createdAt!: Opt<Date>;
 
-  @Field(() => Date)
+  @Field(() => Date, {
+    description: "When the resource record was last updated, in UTC.",
+  })
   @Property({
     type: t.datetime,
     length: 3,

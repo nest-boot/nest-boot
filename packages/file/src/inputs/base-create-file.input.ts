@@ -6,7 +6,10 @@ import { BaseFileFieldsInput } from "./base-file-fields.input.js";
 /** Shared file import fields for creating a managed file. */
 @InputType({ isAbstract: true })
 export abstract class BaseCreateFileInput extends BaseFileFieldsInput {
-  @Field(() => String)
+  @Field(() => String, {
+    description:
+      "HTTP or HTTPS source URL to import into permanent file storage (typically `TemporaryFileUpload.resourceUrl`).",
+  })
   @ZodField((z) =>
     z
       .string()

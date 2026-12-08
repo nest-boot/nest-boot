@@ -12,7 +12,10 @@ import { createCountComplexity } from "../utils/create-count-complexity.util.js"
 const countComplexity = createCountComplexity();
 
 /** A bounded count of the records matching a query. */
-@ObjectType()
+@ObjectType({
+  description:
+    "A bounded count of records matching a query, along with whether the count is exact or a lower bound.",
+})
 export class Count {
   /**
    * Prices a count from the filter scalar declared on the resolver.
@@ -32,9 +35,16 @@ export class Count {
       : countComplexity(context);
   };
 
-  @Field(() => Int, { complexity: 0 })
+  @Field(() => Int, {
+    complexity: 0,
+    description: "Number of matching records counted up to the query bound.",
+  })
   count!: number;
 
-  @Field(() => CountPrecision, { complexity: 0 })
+  @Field(() => CountPrecision, {
+    complexity: 0,
+    description:
+      "Whether `count` is the exact total (`EXACT`) or a bounded lower limit (`AT_LEAST`).",
+  })
   precision!: CountPrecision;
 }
