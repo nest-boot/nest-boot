@@ -1,0 +1,33 @@
+# Workspaces, Three-Tier API Keys, Audit Actors & GraphQL Flows
+
+## 1. Workspace Selection, Members & Invitations
+
+- **Workspace selection**: Clients pass `X-Workspace: <workspaceIdOrSlug>` (or the `workspace` cookie; an empty `X-Workspace` header clears cookie selection).
+- **Member profile separation**: `WorkspaceMember` (`type: WorkspaceMemberType.USER | SERVICE_ACCOUNT`) stores independent `name` and nullable `email` fields copied once on join. Always render `WorkspaceMember.name` / `email` in workspace member lists, assignees, and audit trails rather than querying `WorkspaceMember.user` (which requires self-access or global `user:read`).
+- **Invitations**: Managed via `createWorkspaceInvitation`, `workspaceInvitation(id)`, `acceptWorkspaceInvitation(id)` (returns `AcceptWorkspaceInvitationPayload { id, memberId, workspaceId }`), `rejectWorkspaceInvitation(id)`, and `cancelWorkspaceInvitation(id)`. Note: `sendWorkspaceInvitationEmail` and internal Auth persistence reject active outer RLS transactions—call Auth services outside `em.transactional(...)`.
+
+## 2. Three-Tier API Keys & Ceiling Semantics
+
+All API keys live in the single polymorphic `api_key` table with stored generated foreign-key columns (`ON DELETE CASCADE`), SHA-256 hashed secrets, and `Authorization: Bearer <secret>` authentication (`x-api-key` headers are not used; active Cookie sessions take precedence over Bearer headers):
+
+| Key Type          | Owner & Prefix            | Permission Ceiling Rule                                                                                                                                                                                               | Auto-Creation Convenience                                                                                                                                           |
+| ----------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `UserApiKey`      | `User` (`user_`)          | Accepts `UserPermission ∪ WorkspacePermission`. Empty `permissions: []` inherits owner's full current permissions; non-empty intersects with owner's live grants.                                                     | Created for `currentUser` via `createUserApiKey`.                                                                                                                   |
+| `WorkspaceApiKey` | `WorkspaceMember` (`ws_`) | Accepts `WorkspacePermission` only; requires matching `X-Workspace`. Empty `permissions: []` inherits owning member's permissions; non-empty intersects with member's grants.                                         | Omitting `memberId` in `createWorkspaceApiKey` atomically creates a `SERVICE_ACCOUNT` member + key (`workspace-service-account:write` + `workspace-api-key:write`). |
+| `SystemApiKey`    | `SystemAccount` (`sys_`)  | Platform-scoped (`user:read\|update\|delete`, `workspace:read-any\|update-any\|delete-any` + allowed custom permissions). Effective = `account ∩ key ∩ allowed`. **Empty `permissions: []` grants zero permissions.** | Managed only by admin User sessions (never API keys). Omitting `systemAccountId` in `createSystemApiKey` atomically creates an enabled `SystemAccount` + key.       |
+
+### Terminal Revocation (`revokedAt`)
+
+API keys have **no** `delete*ApiKey` mutation and **no** `enabled` toggle:
+
+- `revokeUserApiKey(id)` / `revokeWorkspaceApiKey(id)` / `revokeSystemApiKey(id)` idempotently sets `revokedAt`, `revokedBy`, `lastModifiedAt`, and `lastModifiedBy`.
+- Once revoked, authentication immediately rejects the key (without touching `lastUsedAt`) and any subsequent `update*ApiKey` call fails (`API key is revoked`). Rows are physically deleted only via `ON DELETE CASCADE` when the owning identity or workspace is deleted.
+
+## 3. Exclusive Arc Audit Actors
+
+- Built-in `UserApiKey`, `WorkspaceApiKey`, and `SystemApiKey` expose permission-checked `createdBy`, `lastModifiedBy`, and `revokedBy` relations (`User` for user/system keys; `WorkspaceMember` for workspace keys) backed by PostgreSQL `CHECK`-constrained Exclusive Arc FK columns (`ON DELETE SET NULL`).
+- For workspace domain entities (such as `Issue` or `Project`), track `createdBy` and `lastModifiedBy` as nullable `@ManyToOne(() => WorkspaceMember, { ref: true, nullable: true, deleteRule: "set null" })` columns defaulting to `nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid`, resolving them in GraphQL only when the caller has access to view the workspace member.
+
+## 4. Admin Impersonation
+
+When `admin: { enabled: true }`, administrators with `user:impersonate` (plus `user:impersonate-admin` when targeting another admin) can call `impersonateUserSession` and `stopImpersonatingSession`. Both mutations immediately refresh `RequestContext` identity, workspace membership, `AuthAbility`, and PostgreSQL RLS session variables within the same request, while `Session.impersonatedBy` preserves the acting administrator.

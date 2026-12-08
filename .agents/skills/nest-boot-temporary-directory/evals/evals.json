@@ -1,0 +1,26 @@
+{
+  "skill_name": "nest-boot-temporary-directory",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "帮我在 Nest Boot v8 的 ExportModule 中使用 @nest-boot/temporary-directory 生成临时 ZIP 文件并上传到工作区文件存储，请问 TemporaryDirectoryModule 需要怎么注册？namespace 参数可以直接传用户上传的文件名吗？",
+      "expected_output": "Imports TemporaryDirectoryModule in both AppModule and ExportModule (no @Global() wrapper), passes a static ASCII namespace matching /^[A-Za-z0-9_-]{1,64}$/ rather than user filenames, awaits S3 upload before returning, and lets RequestContext clean up the temporary directory.",
+      "files": [],
+      "expectations": [
+        "Imports TemporaryDirectoryModule in AppModule and directly in ExportModule (explaining it is not @Global())",
+        "Rejects passing arbitrary user filenames as namespace because namespace must match /^[A-Za-z0-9_-]{1,64}$/",
+        "Awaits all stream/upload work inside the active RequestContext without manual rm calls or persisting temporary paths"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Why does calling temporaryDirectoryService.create() inside a third-party multipart event listener fail with an inactive RequestContext error, and how should we structure the upload handler?",
+      "expected_output": "Resolves const dir = await temporaryDirectoryService.create('uploads') at the controller/interceptor/service boundary before registering callbacks, then closes over the plain dir string.",
+      "files": [],
+      "expectations": [
+        "Explains that third-party stream/event callbacks may lose AsyncLocalStorage RequestContext propagation",
+        "Calls await temporaryDirectoryService.create(...) at the outer controller/interceptor/processor boundary and passes the resolved string path into callbacks"
+      ]
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 name: Bug report
-description: Report reproducible incorrect behavior in an @nest-boot package or official documentation.
+description: Report reproducible incorrect behavior in an @nest-boot package, official documentation, or bundled .agents/skills guidance.
 title: "[Bug]: "
 body:
   - type: markdown
@@ -9,8 +9,8 @@ body:
   - type: input
     id: package
     attributes:
-      label: Package
-      description: Name the affected package.
+      label: Package or skill
+      description: Name the affected package or `.agents/skills/<name>` entry.
       placeholder: "@nest-boot/logger"
     validations:
       required: true
@@ -19,7 +19,7 @@ body:
     attributes:
       label: Package version
       description: Provide the exact installed version from the lockfile or `pnpm why`.
-      placeholder: "7.x.x"
+      placeholder: "8.x.x"
     validations:
       required: true
   - type: textarea
@@ -69,7 +69,7 @@ body:
           required: true
         - label: I checked the latest supported release or current main where practical.
           required: true
-        - label: I verified this is not only an application-specific convention or a nest-boot/skills guidance problem.
+        - label: I verified this is not only an application-specific convention.
           required: true
         - label: I removed credentials, customer data, private URLs, and production logs.
           required: true

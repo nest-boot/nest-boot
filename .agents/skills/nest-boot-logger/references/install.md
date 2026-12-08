@@ -1,0 +1,76 @@
+# Bootstrap, Module Registration & Pino Options
+
+## 1. Application Bootstrap (`src/main.ts`)
+
+Buffer early startup logs and resolve the transient `Logger` once the container initializes:
+
+```ts
+import { Logger } from "@nest-boot/logger";
+import { NestFactory } from "@nestjs/core";
+
+import { AppModule } from "./app/app.module.js";
+
+const app = await NestFactory.create(AppModule, { bufferLogs: true });
+app.useLogger(await app.resolve(Logger));
+app.setGlobalPrefix("api");
+await app.listen(process.env.PORT ?? 4000);
+```
+
+## 2. Root Configuration & Feature Module Imports
+
+Import `LoggerModule` (or `LoggerModule.forRoot(options)` / `forRootAsync(options)`) in `AppModule`:
+
+```ts
+import { LoggerModule } from "@nest-boot/logger";
+import { Module } from "@nestjs/common";
+
+@Module({
+  imports: [
+    LoggerModule.forRoot({
+      redact: [
+        "req.headers.authorization",
+        "req.headers.cookie",
+        "req.headers['x-webhook-signature']",
+      ],
+    }),
+  ],
+})
+export class AppModule {}
+```
+
+Supported `LoggerModuleOptions` (forwarded to `pino-http`): `autoLogging`, `enabled`, `formatters`, `genReqId`, `redact`, `serializers`, `stream`, `timestamp`.
+
+Built-in runtime behaviors:
+
+- Registers a `"logger"` `RequestContext` middleware creating a child Pino logger tagged with `{ ctx: { id, type } }` (and `req`/`res` on HTTP requests) plus a global `LoggingInterceptor` adding `{ route: { path, controller, handler } }`.
+- When `@nest-boot/graphql-logger` (`GraphQLLoggerModule`) is also imported, GraphQL operations automatically assign `{ operation: { id, name, type } }`.
+- When `NODE_ENV !== "production"`, requests carrying header `x-logging: false` skip automatic HTTP access logging.
+
+In every domain module whose providers inject `Logger`, import `LoggerModule` directly:
+
+```ts
+@Module({
+  imports: [
+    DatabaseModule.forFeature({ repositories: [OrderRepository] }),
+    LoggerModule,
+  ],
+  providers: [OrderService],
+  exports: [OrderService],
+})
+export class OrderModule {}
+```
+
+## 3. Custom Background Entrypoints
+
+HTTP/GraphQL requests, `@nest-boot/queue` processors, `@nest-boot/schedule` cron handlers, and `@nest-boot/command` CLI commands already run inside an active `RequestContext`. For custom standalone event loops (such as raw TCP/Kafka listeners), establish a root context first:
+
+```ts
+import { RequestContext } from "@nest-boot/request-context";
+
+await RequestContext.run(
+  async () => {
+    await handler.handleMessage(message);
+  },
+  { type: "consumer" },
+);
+```

@@ -64,6 +64,9 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      - name: Validate agent skills
+        run: pnpm skills:check
+
       - name: Verify client E2E coverage matrix
         run: pnpm --filter @nest-boot/example-client test:e2e:coverage
 

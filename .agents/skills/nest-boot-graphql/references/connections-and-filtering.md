@@ -1,0 +1,148 @@
+# Cursor Connections, Filtering, Search & Standalone Counts
+
+## 1. Define Connection Metadata (`connections/*.connection-definition.ts`)
+
+`ConnectionBuilder` enforces **lowercase `snake_case`** on every `field` key at compile time (`SnakeCaseIdentifier`). Map `snake_case` API keys to camelCase entity properties or dot-paths via `replacement` (or supply a custom filter callback):
+
+```ts
+import { ConnectionBuilder } from "@nest-boot/graphql-connection";
+
+import { Issue } from "../entities/issue.entity.js";
+import { createIssueLabelFilter } from "../utils/create-issue-label-filter.util.js";
+
+export const issueConnectionDefinition = new ConnectionBuilder(Issue)
+  .addField({
+    field: "title",
+    type: "string",
+    searchable: true,
+    fulltext: "searchableText",
+    sortable: true,
+  })
+  .addField({
+    field: "number",
+    type: "number",
+    sortable: true,
+  })
+  .addField({
+    field: "state_id",
+    type: "string",
+    replacement: "state.id",
+  })
+  .addField({
+    field: "parent_id",
+    type: "string",
+    replacement: "parent.id",
+  })
+  .addField({
+    field: "label_id",
+    type: "string",
+    replacement: createIssueLabelFilter,
+  })
+  .addField({
+    field: "position",
+    type: "string",
+    filterable: false, // filterable defaults to true; disable explicitly for sort-only keys
+    sortable: true,
+  })
+  .addField({
+    field: "due_at",
+    type: "date",
+    replacement: "dueAt",
+    sortable: true,
+  })
+  .addField({
+    field: "created_at",
+    type: "date",
+    replacement: "createdAt",
+    sortable: true,
+  })
+  .build();
+```
+
+### Key `addField` Semantics
+
+- **`filterable` (default `true`)**: Supports `$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`, `$in`, `$nin`, `$and`, `$or`, `$not`, `$regex`, `$fulltext`, `$prefix`, `$contains`, `$overlap`, `$between`. Pass `filterable: false` on sort-only fields.
+- **`searchable` & `fulltext`**: `searchable: true` (string fields only) enables `search-syntax` clauses in the `query` argument (for example `query: "crash state_type:STARTED"`). Pair with `fulltext: "searchableText"` (backed by `@SearchableProperty` on the entity) so both `query` and `$fulltext` automatically tokenize terms via `@nest-boot/database`'s `tokenizer`.
+- **`type: "date"` whole-day expansion**: Date-only strings (`"2026-12-08"`) in `filter` expand to the caller's full local day using the `X-Timezone-Offset` HTTP header (integer minutes `UTC - local` in `[-840, 840]`, e.g. `-480` for `UTC+8`, defaulting to `0`). Full ISO timestamps remain exact instants.
+- **`sortable`**: Generates `${EntityName}OrderField` (`CREATED_AT`, `POSITION`, etc.). `id` (`ID`) is sortable by default and always serves as the deterministic cursor tie-breaker.
+
+## 2. Create Concrete DTO Subclasses (`dtos/`)
+
+```ts
+// dtos/issue.connection.ts
+import { ObjectType } from "@nest-boot/graphql";
+
+import { issueConnectionDefinition } from "../connections/issue.connection-definition.js";
+
+@ObjectType()
+export class IssueConnection extends issueConnectionDefinition.Connection {}
+```
+
+```ts
+// dtos/issue-connection.args.ts
+import { ArgsType } from "@nest-boot/graphql";
+
+import { issueConnectionDefinition } from "../connections/issue.connection-definition.js";
+
+@ArgsType()
+export class IssueConnectionArgs
+  extends issueConnectionDefinition.ConnectionArgs {}
+```
+
+```ts
+// dtos/issue-count.args.ts
+import { ArgsType } from "@nest-boot/graphql";
+
+import { issueConnectionDefinition } from "../connections/issue.connection-definition.js";
+
+@ArgsType()
+export class IssueCountArgs extends issueConnectionDefinition.CountArgs {}
+```
+
+## 3. Query in Services via `ConnectionManager` (`cm`)
+
+Import `GraphQLConnectionModule` in the domain module, inject `private readonly cm: ConnectionManager`, and expose `Connection` and `Count` separately:
+
+```ts
+import {
+  ConnectionManager,
+  Count,
+  OrderDirection,
+} from "@nest-boot/graphql-connection";
+import { Injectable } from "@nestjs/common";
+
+import { IssueConnection } from "../dtos/issue.connection.js";
+import type { IssueConnectionArgs } from "../dtos/issue-connection.args.js";
+import type { IssueCountArgs } from "../dtos/issue-count.args.js";
+
+@Injectable()
+export class IssueService {
+  constructor(private readonly cm: ConnectionManager) {}
+
+  async listIssues(workspaceId: string, args: IssueConnectionArgs) {
+    return await this.cm.find(
+      IssueConnection,
+      {
+        ...args,
+        orderBy: args.orderBy ?? {
+          field: "position",
+          direction: OrderDirection.ASC,
+        },
+      },
+      {
+        where: { workspace: workspaceId },
+        populate: ["state", "project"],
+      },
+    );
+  }
+
+  async countIssues(workspaceId: string, args: IssueCountArgs): Promise<Count> {
+    return await this.cm.count(IssueConnection, args, {
+      where: { workspace: workspaceId },
+    });
+  }
+}
+```
+
+- Clients **must** supply either `first` or `last` (`1..100`), pairing `after` with `first` and `before` with `last`.
+- `Count` returns `{ count: Int!, precision: CountPrecision! }` (`EXACT` up to `10,000`, `AT_LEAST` when more than `10,000` rows match).

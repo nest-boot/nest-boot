@@ -1,0 +1,27 @@
+{
+  "skill_name": "nodejs-streaming",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "我们的 Node.js 24 / NestJS 服务有一个从外部供应商拉取大型 GZIP NDJSON 报表、解压后逐行入库的同步任务，偶发 OOM 崩溃（因为对方不返回 Content-Length，而且失败重试时复用了同一个 stream 导致第二次请求发出去是空的）。请按有界流式最佳实践重构这套逻辑。",
+      "expected_output": "Replaces whole-body buffering and stream reuse with pipeline(), separate compressed-input and decompressed-output byte limit transforms (protecting against gzip bombs), line-by-line async iteration with backpressure, Combined AbortSignal deadline, unread response cancellation, and fresh stream creation per serial retry.",
+      "files": [],
+      "expectations": [
+        "Enforces separate byte caps on both the compressed download stream and the decompressed gunzip output stream to prevent decompression bombs",
+        "Uses pipeline() / async line iteration preserving backpressure instead of buffering full text or arrays in memory",
+        "Creates a fresh stream/request on each serial retry attempt and cancels unread fetch response bodies on non-2xx errors",
+        "Attaches a wall-clock deadline via AbortSignal.timeout / AbortSignal.any"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "In our Nest Boot v8 app, a developer wants to add a `@Post('upload')` controller that buffers up to 500 MB user video uploads in memory before uploading to S3. What should we recommend instead, and what if the server itself generates a large CSV export stream?",
+      "expected_output": "Recommends @nest-boot/file's createTemporaryFileUploads direct-to-S3 presigned upload flow for browser video uploads so bytes bypass NestJS entirely, and for server-generated CSV exports uses bounded streaming (or TemporaryDirectoryService + workspaceFileService.uploadWorkspaceFile) with disconnect AbortSignal propagation.",
+      "files": [],
+      "expectations": [
+        "Replaces the 500 MB memory-buffering upload controller with @nest-boot/file createTemporaryFileUploads direct-to-S3 presigned POST + createWorkspaceFile/createUserFile",
+        "Shows bounded streaming for server-generated CSV exports using pipeline() / workspaceFileService.uploadWorkspaceFile or response close AbortController propagation"
+      ]
+    }
+  ]
+}

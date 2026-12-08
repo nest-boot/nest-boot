@@ -4,8 +4,7 @@ Thank you for improving Nest Boot. This repository is a pnpm/Turborepo monorepo 
 
 ## Choose the correct repository
 
-- Use this repository for runtime behavior, public APIs and types, generated output, package dependencies, official guides and tutorials, tests, and release infrastructure.
-- Report incorrect or missing agent guidance to [nest-boot/skills](https://github.com/nest-boot/skills).
+- Use this repository for runtime behavior, public APIs and types, generated output, package dependencies, official guides and tutorials, official AI Agent Skills (`.agents/skills/`), tests, and release infrastructure. (The former `nest-boot/skills` repository is deprecated and consolidated here.)
 - Keep application-specific wrappers, directory layouts, deployment rules, and private business behavior in the consuming project.
 - Follow [SECURITY.md](SECURITY.md) instead of opening a public Issue for suspected vulnerabilities or sensitive data exposure.
 
@@ -82,10 +81,11 @@ pnpm typecheck
 pnpm build:packages --force
 pnpm format:check
 pnpm lint
+pnpm skills:check
 pnpm test:cov
 ```
 
-For documentation changes, run `pnpm --filter @nest-boot/docs typecheck`, `pnpm --filter @nest-boot/docs lint`, and `pnpm build:docs`. Keep tutorials, examples, and source comments aligned with public API changes.
+For documentation changes, run `pnpm --filter @nest-boot/docs typecheck`, `pnpm --filter @nest-boot/docs lint`, and `pnpm build:docs`. For `.agents/skills/` changes, run `pnpm skills:readme` to synchronize the generated skills table in `README.md`, then verify with `pnpm skills:check` and `pnpm format:check`. Keep tutorials, examples, agent skills, and source comments aligned with public API changes.
 
 Coverage tests in CI use PostgreSQL, Redis, and RustFS. If equivalent services are unavailable locally, run the reliable subset and state exactly what was not run. Never claim a check passed without its output.
 

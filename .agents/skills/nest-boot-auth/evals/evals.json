@@ -1,0 +1,27 @@
+{
+  "skill_name": "nest-boot-auth",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "我们要在 Nest Boot v8 项目里启用工作区（Workspace）、管理员后台以及个人/工作区/系统三级 API Key，并用 CASL 控制 Issue 的读写和定义级管理权限（issue:manage）。请给出 AuthModule 配置、Service 鉴权写法以及三级 API Key 在 permissions 为空数组时的权限差异。",
+      "expected_output": "Configures AuthModule.forRootAsync with admin, workspace, and apiKey.{user,workspace,system} enabled plus buildAbility, pairs @PreAuthorize / authorize / authorizeUnrestricted in Services, and explains that empty permissions: [] inherits owner permissions on UserApiKey/WorkspaceApiKey but grants zero permissions on SystemApiKey.",
+      "files": [],
+      "expectations": [
+        "Configures AuthModule.forRootAsync with admin: { enabled: true }, workspace: { enabled: true, roles, ... }, apiKey: { enabled: true, user: { enabled: true }, workspace: { enabled: true }, system: { enabled: true } }, and buildAbility",
+        "Uses @PreAuthorize and imperative authorize (or getAuthAbility().authorizeUnrestricted for manage) rather than removed assertCan/getAbility or AuthGraphQLModule",
+        "Accurately contrasts empty permissions: [] inheriting owner grants on UserApiKey/WorkspaceApiKey vs granting zero access on SystemApiKey",
+        "Notes that revoke*ApiKey permanently transitions a key to a read-only revokedAt terminal state with no single-key delete mutation"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "In a workspace issue list UI, our frontend tried querying `assignee { id user { name email } }` and ordinary workspace members got `null` or forbidden errors on `user`. Also, a resolver injected `@SelectedWorkspace()` instead of `@AuthWorkspace()`. Explain both bugs and the correct `@nest-boot/auth` pattern.",
+      "expected_output": "Explains that WorkspaceMember stores independent workspace-scoped name/email while WorkspaceMember.user is private (self or user:read only), and explains that @SelectedWorkspace() is unverified header/cookie input whereas @AuthWorkspace() enforces verified membership/scope.",
+      "files": [],
+      "expectations": [
+        "Instructs querying WorkspaceMember.name and WorkspaceMember.email directly instead of WorkspaceMember.user",
+        "Replaces @SelectedWorkspace() with @AuthWorkspace() on authorized workspace operations because @SelectedWorkspace() has not verified membership"
+      ]
+    }
+  ]
+}

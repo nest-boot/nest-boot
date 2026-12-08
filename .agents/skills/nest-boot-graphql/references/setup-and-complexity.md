@@ -1,0 +1,59 @@
+# Module Setup, Rate Limiting & Operation Logging
+
+## Dependencies & Root Registration
+
+```bash
+pnpm add @nest-boot/graphql @nest-boot/graphql-connection @nest-boot/graphql-rate-limit @nest-boot/graphql-logger \
+  @nest-boot/validator @apollo/server @as-integrations/express5 @nestjs/apollo @nestjs/graphql graphql
+```
+
+Register `GraphQLModule`, `GraphQLRateLimitModule`, `GraphQLLoggerModule`, and `ValidatorModule` in `AppModule`:
+
+```ts
+import { GraphQLModule } from "@nest-boot/graphql";
+import { GraphQLLoggerModule } from "@nest-boot/graphql-logger";
+import { GraphQLRateLimitModule } from "@nest-boot/graphql-rate-limit";
+import { ValidatorModule } from "@nest-boot/validator";
+import { Module } from "@nestjs/common";
+
+@Module({
+  imports: [
+    ValidatorModule,
+    GraphQLModule,
+    GraphQLLoggerModule,
+    GraphQLRateLimitModule,
+  ],
+})
+export class AppModule {}
+```
+
+### `GraphQLModule` Defaults
+
+- `driver`: `ApolloDriver`
+- `path`: `"/graphql"` with **`useGlobalPrefix: true`** (so `app.setGlobalPrefix("api")` mounts GraphQL at `/api/graphql` automatically)
+- `autoSchemaFile`: `"schema.gql"` with `sortSchema: true`
+- `graphiql`: `true`, `debug`: `NODE_ENV !== "production"`
+- Registers global `GraphQLExceptionFilter` and auto-attaches static `complexity` estimators from concrete `@ObjectType` return classes.
+
+Import `GraphQLConnectionModule` directly in each feature module whose Service injects `ConnectionManager`.
+
+## Query Complexity & Leaky-Bucket Rate Limiting (`@nest-boot/graphql-rate-limit`)
+
+`GraphQLRateLimitModule` uses `RedisModule`'s shared `Redis` client automatically when `RedisModule` is imported (falling back to `MemoryGraphQLRateLimitDriver` per process unless explicit `driver` or `connection` options are supplied).
+
+Default budgets (modeled on Shopify's GraphQL Admin API):
+
+- Bucket capacity `maximumAvailable`: `2000` points, `restoreRate`: `100` points/second per client IP (`getId` customizable).
+- Single-operation ceiling `maxComplexity`: **`1000` points** (`HTTP 429` + GraphQL `TOO_MANY_REQUESTS` when exceeded).
+- Field costs:
+  - Scalars, enums, and `__typename`: `0` points.
+  - Composite object/interface/union fields: `1 + childComplexity`.
+  - Root `@Mutation`: `10` base points (override via `@Mutation(() => ..., { mutationComplexity: 0 })`) + selection cost.
+  - `Connection`: reserves `(2 + filterCost) + limit * (1 + childComplexity)` before execution, then settles to `(2 + filterCost) + edges.length` and refunds unused points to the bucket.
+  - `Count`: `10 + filterCost`.
+- Successful responses expose `extensions.cost` (`requestedQueryCost`, `actualQueryCost`, `throttleStatus`).
+- Custom field costs can be declared via `@Field(() => ..., { complexity: ({ args, childComplexity }) => ... })`, `@Complexity({ value, multipliers })`, or `defineComplexity(ReturnType, estimator)`.
+
+## Operation Logging (`@nest-boot/graphql-logger`)
+
+`GraphQLLoggerModule` attaches `{ operation: { id: queryHash, name: operationName, type } }` onto `@nest-boot/logger`'s structured request context without logging raw query documents or sensitive variable payloads.

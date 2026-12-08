@@ -1,0 +1,113 @@
+# Application & Library Directory Layout
+
+## Application Layout (`@nest-boot/eslint/app`)
+
+First-level directories under `src/app/` represent bounded domains (`src/app/<domain>/`), alongside the root `src/app/app.module.ts`, root dynamic module registrations in `src/app/modules/*.module.ts`, and shared application helpers in `src/app/common/`.
+
+```text
+src/
+├── main.ts
+├── cli.ts                              # await CommandFactory.run(AppModule)
+├── database/
+│   ├── migrations/                     # Generated & handwritten MikroORM migrations (no specs here)
+│   └── seeders/
+└── app/
+    ├── app.module.ts                   # Composition root (@Module)
+    ├── modules/                        # DynamicModule constants only (no @Module() classes)
+    │   ├── auth.module.ts              # export const AuthDynamicModule = AuthModule.forRootAsync(...)
+    │   └── database.module.ts          # export const DatabaseDynamicModule = DatabaseModule.forRootAsync(...)
+    ├── common/                         # Shared pipes, utils, mixins, interfaces (import exact file via @/app/common/...)
+    │   ├── pipes/
+    │   └── utils/
+    └── issue/                          # Example domain module
+        ├── issue.module.ts             # IssueModule
+        ├── entities/
+        │   └── issue.entity.ts         # class Issue extends BaseEntity
+        ├── repositories/
+        │   └── issue.repository.ts     # @Repository(Issue) class IssueRepository extends EntityRepository<Issue>
+        ├── services/
+        │   ├── issue.service.ts        # class IssueService
+        │   └── issue.service.spec.ts   # Colocated unit test
+        ├── resolvers/
+        │   └── issue.resolver.ts       # class IssueResolver
+        ├── controllers/
+        │   └── issue.controller.ts     # class IssueController
+        ├── commands/
+        │   └── sync-issue.command.ts   # class SyncIssueCommand extends BaseCommand
+        ├── queues/
+        │   └── issue.queue.ts          # @Queue() class IssueQueue extends BaseQueue
+        ├── processors/
+        │   └── issue.processor.ts      # @Processor(IssueQueue) class IssueProcessor extends BaseProcessor
+        ├── schedulers/
+        │   └── issue-retention.scheduler.ts # class IssueRetentionScheduler (@Cron / @Interval / @Schedule)
+        ├── agents/
+        │   └── workspace.agent.ts      # class WorkspaceAgent extends BaseAgent
+        ├── tools/
+        │   └── create-issue.tool.ts    # class CreateIssueTool extends BaseTool(...)
+        ├── workflows/
+        │   └── triage.workflow.ts      # class TriageWorkflow extends BaseWorkflow(...)
+        ├── steps/
+        │   └── classify.step.ts        # class ClassifyStep extends BaseStep(...)
+        ├── connections/
+        │   └── issue.connection-definition.ts
+        ├── dtos/
+        │   ├── create-issue.input.ts   # *Input (*.input.ts; *.inputs.ts is blocked)
+        │   ├── issue.connection.ts     # *Connection
+        │   ├── issue-connection.args.ts# *ConnectionArgs / *Args
+        │   ├── issue-count.args.ts     # *Args
+        │   └── issue-summary.object.ts # *Object / *Dto
+        ├── enums/
+        │   └── issue-priority.enum.ts  # All enum declarations in src/app/** MUST live in enums/*.enum.ts
+        ├── schemas/
+        │   └── issue-filter.schema.ts  # Reusable Zod schemas
+        └── utils/
+            └── normalize-query.util.ts # Pure camelCase helper matching filename stem
+```
+
+### Domain Module Wiring Rules
+
+```ts
+import { AuthModule } from "@nest-boot/auth";
+import { DatabaseModule } from "@nest-boot/database";
+import { GraphQLConnectionModule } from "@nest-boot/graphql-connection";
+import { LoggerModule } from "@nest-boot/logger";
+import { Module } from "@nestjs/common";
+
+import { WorkflowStateModule } from "@/app/workflow-state/workflow-state.module.js";
+
+import { IssueRepository } from "./repositories/issue.repository.js";
+import { IssueResolver } from "./resolvers/issue.resolver.js";
+import { IssueService } from "./services/issue.service.js";
+
+@Module({
+  imports: [
+    // Do NOT also list DatabaseModule when DatabaseModule.forFeature(...) is imported
+    DatabaseModule.forFeature({ repositories: [IssueRepository] }),
+    AuthModule,
+    GraphQLConnectionModule,
+    LoggerModule,
+    WorkflowStateModule,
+  ],
+  // Never put IssueRepository in providers; DatabaseModule.forFeature registers it
+  providers: [IssueService, IssueResolver],
+  // Export only Services needed by other domains; never export IssueRepository or DatabaseModule
+  exports: [IssueService],
+})
+export class IssueModule {}
+```
+
+## Library Package Layout (`@nest-boot/eslint/library`)
+
+Publishable `@nest-boot/*` or internal library packages use `@nest-boot/eslint/library`:
+
+- `src/index.ts` is the public barrel export.
+- `src/<name>.module.ts` and optional `src/<name>.module-definition.ts` live directly in `src/` (not nested folders).
+- `src/<name>.module-definition.ts` must build `ConfigurableModuleClass` with `new ConfigurableModuleBuilder().setClassMethodName("forRoot").build()` from `@nest-boot/common` and declare nothing else (move tokens/constants to `src/<name>.constants.ts`).
+- Role folders under `src/`:
+  - `types/<kebab>.type.ts` (exported `type` aliases)
+  - `interfaces/<kebab>.interface.ts` (exported `interface` declarations)
+  - `enums/<kebab>.enum.ts` (all `enum` declarations)
+  - `utils/<kebab>.util.ts` (exported camelCase functions)
+  - `decorators/<kebab>.decorator.ts` (exported PascalCase decorator factories)
+  - `factories/<kebab>.factory.ts` (exported PascalCase class/type factories)
+  - `entities/*.{entity,entity-schema}.ts`, `repositories/*.repository.ts`, `services/*.service.ts`, `dtos/`, `connections/*.connection-definition.ts`, `schemas/*.schema.ts`.

@@ -1,0 +1,40 @@
+{
+  "skill_name": "nest-boot-row-level-security",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "我们在用 @nest-boot/auth 和 @nest-boot/database（v8），需要给 Document 实体加上按工作区隔离的 RLS，并且同一工作区内的私有文档只有创建者（WorkspaceMember）或公开文档（isPublic = true）可见。请问应该用哪些 session 变量和装饰器？",
+      "expected_output": "Uses mixinWorkspace(BaseEntity) (backed by app.auth.workspace.id) plus a restrictive @Entity({ policies }) rule referencing app.auth.workspace_member.id with nullif(..., '')::uuid.",
+      "files": [],
+      "expectations": [
+        "Uses exact @nest-boot/auth session variable names app.auth.workspace.id and app.auth.workspace_member.id (not app.workspace.id or app.member.id)",
+        "Composes mixinWorkspace(BaseEntity) with @WorkspaceManyToOne for same-workspace foreign keys",
+        "Adds a type: 'restrictive' policy using nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid",
+        "Notes that metadataCache must remain disabled when policy callbacks are functions"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "In a BullMQ processor (@nest-boot/queue), I need to run several repository queries scoped to a specific workspaceId under PostgreSQL RLS without leaking session state to other jobs or breaking transactions. Show the exact RequestContext and EntityManager pattern.",
+      "expected_output": "Verifies current EM is not in a transaction, forks EntityManager with role 'authenticated' and app.auth.* variables, binds EntityManager in a child RequestContext.run callback, and opens em.transactional inside that scope.",
+      "files": [],
+      "expectations": [
+        "Checks !current.isInTransaction() before switching session scope",
+        "Uses current.fork({ session: { role: 'authenticated', variables: { ... } } })",
+        "Uses RequestContext.run(async (ctx) => { ctx.set(EntityManager, scopedEm); ... }) rather than the non-existent RequestContext.child()",
+        "Warns against calling em.getConnection().execute() because it bypasses EntityManager session context"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "How do we initialize PostgreSQL roles for RLS in a brand-new Nest Boot v8 project and ensure unauthenticated HTTP requests fail closed before AuthMiddleware runs?",
+      "expected_output": "Runs nb database migration init to create Migration00000000000000 (anonymous and authenticated roles) and configures DatabaseModuleOptions.session with createSessionContext returning role 'anonymous' and empty app.auth.* variables for HTTP contexts.",
+      "files": [],
+      "expectations": [
+        "Runs nb database migration init to generate Migration00000000000000 with anonymous and authenticated roles",
+        "Configures session: createSessionContext on DatabaseModule.forRoot / forRootAsync returning role: 'anonymous' and empty app.auth.* variables when RequestContext.current().type === 'http'",
+        "Explains that table owners/BYPASSRLS bypass RLS unless session role switching is active, requiring E2E tests under restricted roles"
+      ]
+    }
+  ]
+}
