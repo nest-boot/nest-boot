@@ -9,4 +9,4 @@ import { FileMarkdownService } from './services/file-markdown.service.js';
   providers: [FileMarkdownService],
   exports: [FileMarkdownService],
 })
-export class CommonModule {}
+export class FileMarkdownModule {}

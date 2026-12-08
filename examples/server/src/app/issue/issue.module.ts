@@ -6,7 +6,7 @@ import { GraphQLConnectionModule } from '@nest-boot/graphql-connection';
 import { ScheduleModule } from '@nest-boot/schedule';
 import { Module } from '@nestjs/common';
 
-import { CommonModule } from '@/app/common/common.module.js';
+import { FileMarkdownModule } from '@/app/file-markdown/file-markdown.module.js';
 import { ProjectModule } from '@/app/project/project.module.js';
 import { WorkflowStateModule } from '@/app/workflow-state/workflow-state.module.js';
 
@@ -28,7 +28,7 @@ import { IssueService } from './services/issue.service.js';
     CustomFieldModule.forFeature([Issue]),
     FileModule.forFeature([Issue]),
     AuthModule,
-    CommonModule,
+    FileMarkdownModule,
     GraphQLConnectionModule,
     ProjectModule,
     ScheduleModule,

@@ -4,7 +4,7 @@ import { FileModule } from '@nest-boot/file';
 import { GraphQLConnectionModule } from '@nest-boot/graphql-connection';
 import { Module } from '@nestjs/common';
 
-import { CommonModule } from '@/app/common/common.module.js';
+import { FileMarkdownModule } from '@/app/file-markdown/file-markdown.module.js';
 import { IssueModule } from '@/app/issue/issue.module.js';
 
 import { Comment } from './entities/comment.entity.js';
@@ -18,7 +18,7 @@ import { CommentService } from './services/comment.service.js';
     DatabaseModule.forFeature({ repositories: [CommentRepository] }),
     FileModule.forFeature([Comment]),
     AuthModule,
-    CommonModule,
+    FileMarkdownModule,
     GraphQLConnectionModule,
     IssueModule,
   ],

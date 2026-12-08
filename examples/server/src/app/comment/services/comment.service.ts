@@ -17,10 +17,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
-import { FileMarkdownService } from '@/app/common/services/file-markdown.service.js';
 import { assertValidFilterUuids } from '@/app/common/utils/assert-valid-filter-uuids.util.js';
 import { getAuditActor } from '@/app/common/utils/get-audit-actor.util.js';
 import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
+import { FileMarkdownService } from '@/app/file-markdown/services/file-markdown.service.js';
 import type { Issue } from '@/app/issue/entities/issue.entity.js';
 import { IssueService } from '@/app/issue/services/issue.service.js';
 
