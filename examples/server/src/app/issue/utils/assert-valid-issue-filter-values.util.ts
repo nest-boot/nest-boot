@@ -1,0 +1,96 @@
+import { GraphQLBadUserInputError } from '@nest-boot/graphql';
+
+import { WorkflowStateType } from '@/app/workflow-state/enums/workflow-state-type.enum.js';
+
+const WORKFLOW_STATE_TYPES = new Set<string>(Object.values(WorkflowStateType));
+const INT32_FIELDS = ['number', 'priority', 'estimate'] as const;
+const MIN_POSTGRES_INT4 = -2_147_483_648;
+const MAX_POSTGRES_INT4 = 2_147_483_647;
+
+/**
+ * Validates scalar or operator-wrapped filter leaf operands.
+ * @param leaf - Scalar value, array, or operator object to inspect.
+ * @param validate - Callback validating each non-null scalar operand.
+ */
+function assertOperands(
+  leaf: unknown,
+  validate: (value: unknown) => void,
+): void {
+  if (leaf == null) {
+    return;
+  }
+  if (typeof leaf !== 'object' || Array.isArray(leaf)) {
+    validate(leaf);
+    return;
+  }
+  for (const operand of Object.values(leaf as Record<string, unknown>)) {
+    if (Array.isArray(operand)) {
+      for (const item of operand) {
+        if (item != null) {
+          validate(item);
+        }
+      }
+    } else if (operand != null) {
+      validate(operand);
+    }
+  }
+}
+
+/**
+ * Recursively traverses logical filter branches (`$and`, `$or`, `$not`) to validate leaf values.
+ * @param node - Current filter branch or leaf record.
+ */
+function visit(node: unknown): void {
+  if (!node || typeof node !== 'object' || Array.isArray(node)) {
+    return;
+  }
+  const record = node as Record<string, unknown>;
+  const state = record.state;
+  if (
+    state &&
+    typeof state === 'object' &&
+    !Array.isArray(state) &&
+    Object.hasOwn(state, 'type')
+  ) {
+    assertOperands((state as Record<string, unknown>).type, (value) => {
+      if (typeof value !== 'string' || !WORKFLOW_STATE_TYPES.has(value)) {
+        throw new GraphQLBadUserInputError(
+          'Invalid workflow state type filter',
+        );
+      }
+    });
+  }
+  for (const field of INT32_FIELDS) {
+    if (Object.hasOwn(record, field)) {
+      assertOperands(record[field], (value) => {
+        if (
+          typeof value !== 'number' ||
+          !Number.isSafeInteger(value) ||
+          value < MIN_POSTGRES_INT4 ||
+          value > MAX_POSTGRES_INT4
+        ) {
+          throw new GraphQLBadUserInputError(
+            `Integer filter out of range for ${field}`,
+          );
+        }
+      });
+    }
+  }
+  for (const branchKey of ['$and', '$or'] as const) {
+    const branches = record[branchKey];
+    if (Array.isArray(branches)) {
+      for (const branch of branches) {
+        visit(branch);
+      }
+    }
+  }
+  visit(record.$not);
+}
+
+/**
+ * Validates `state.type` enum values and PostgreSQL int4 bounds on numeric issue filters.
+ * @param filter - Parsed connection filter object.
+ */
+export function assertValidIssueFilterValues(filter: unknown): void {
+  visit(filter);
+}

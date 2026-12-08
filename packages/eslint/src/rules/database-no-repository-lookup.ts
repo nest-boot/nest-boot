@@ -9,10 +9,8 @@ import { isSymbolFlagSet, isTypeFlagSet } from "ts-api-utils";
 import * as ts from "typescript";
 
 import { createRule } from "../utils/createRule.js";
-import {
-  collectLeafTypes,
-  isMikroOrmEntityManagerMethod,
-} from "../utils/database.js";
+import { collectLeafTypes } from "../utils/database.js";
+import { isMikroOrmEntityManagerMethod } from "../utils/database-repository.js";
 import { getImportedName, getSymbolOriginName } from "../utils/imports.js";
 
 const targetModules = ["@mikro-orm/nestjs", "@nest-boot/database"] as const;

@@ -10,12 +10,14 @@ import { resolveConstExpression } from "../structure/resolve-const-expression.js
 import {
   findObjectProperty,
   getOptionalParserServices,
-  isRepositoryClassReference,
   type OptionalParserServices,
   REPOSITORY_DECORATOR_MODULES,
+} from "../utils/database.js";
+import {
+  isRepositoryClassReference,
   resolveCanonicalClassSymbol,
   resolveReferencedClassName,
-} from "../utils/database.js";
+} from "../utils/database-repository.js";
 import { collectNestModuleExports } from "./module-exports.js";
 
 const REPOSITORY_SOURCE_PATTERN =

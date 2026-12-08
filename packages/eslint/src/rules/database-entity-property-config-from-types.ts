@@ -1,134 +1,45 @@
-import {
-  AST_NODE_TYPES,
-  ASTUtils,
-  ESLintUtils,
-  TSESTree,
-} from "@typescript-eslint/utils";
+import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
 import type { RuleFix, RuleFixer } from "@typescript-eslint/utils/ts-eslint";
-import {
-  intersectionConstituents,
-  isIntersectionType,
-  isSymbolFlagSet,
-  isTypeFlagSet,
-  isTypeReference,
-  unionConstituents,
-} from "ts-api-utils";
-import * as ts from "typescript";
 
 import { createRule } from "../utils/createRule.js";
+import { promoteTypeImportFixes } from "../utils/import-fixes.js";
+import { isTypeOnlyImportReference } from "../utils/imports.js";
 import {
-  ensureNamedImportFixes,
-  getImportedName,
-  getLocalImportBinding,
-  getSymbolOriginName,
-  hasNamedImport,
-  isTypeOnlyImportReference,
-  promoteTypeImportFixes,
-} from "../utils/imports.js";
-
-interface TypeInfo {
-  typeName: string;
-  isArray: boolean;
-  isNullable: boolean;
-  isEnum: boolean;
-  propertyType: string | null;
-  arrayElementTypeName?: string | null;
-  typeReference?: TSESTree.Node;
-}
-
-interface RawPropertyEntry {
-  key: string | null;
-  raw: string;
-}
-
-type CallDecorator = TSESTree.Decorator & {
-  expression: TSESTree.CallExpression;
-};
-
-const CORE_MODULE = "@mikro-orm/core";
-const DECORATORS_MODULE = "@mikro-orm/decorators/legacy";
-const CRYPT_MODULE = "@nest-boot/database-crypt";
-const FULL_TEXT_MODULES = [
-  "@mikro-orm/sql",
-  "@mikro-orm/postgresql",
-  "@mikro-orm/pglite",
-] as const;
-const DECORATOR_MODULES = [
+  isAlignedColumnType,
+  resolveColumnTypeSpec,
+} from "./database-entity-property-config-from-types/column-type-validators.js";
+import { computeTypeInfo } from "./database-entity-property-config-from-types/compute-type-info.js";
+import {
+  addEnumImport,
+  addOptImport,
+  addPropertyDecorator,
+  addPropertyDecoratorImports,
+  buildEnumDecorator,
+  collectRuntimeReferences,
+  findMissingOptIdentifiers,
+  hasSpreadArgumentOrOption,
+  isEntityClass,
+  isInheritedDecoratedColumn,
+  parseEnumDecorator,
+  parsePropertyDecorator,
+  resolveAlignedDecoratorText,
+} from "./database-entity-property-config-from-types/decorator-helpers.js";
+import { isEncryptedPropertyStringCompatible } from "./database-entity-property-config-from-types/json-and-ts-inference.js";
+import {
+  findRedundantOptTargets,
+  inspectMemberDecorators,
+  resolveInitializerOptFixPlan,
+} from "./database-entity-property-config-from-types/member-helpers.js";
+import {
+  type CallDecorator,
+  CORE_MODULE,
+  createEntityPropertyContext,
   DECORATORS_MODULE,
-  "@nest-boot/auth",
-  "@nest-boot/database",
-  CRYPT_MODULE,
-] as const;
-
-const RELATION_DECORATORS = new Set([
-  "OneToOne",
-  "OneToMany",
-  "ManyToOne",
-  "ManyToMany",
-  "TenantManyToOne",
-  "UserManyToOne",
-  "WorkspaceManyToOne",
-  "WorkspaceMemberManyToOne",
-]);
-
-const PROPERTY_LIKE_DECORATORS = new Set(["Property", "PrimaryKey"]);
-
-const INHERITED_ENTITY_DECORATORS = new Set([
-  ...PROPERTY_LIKE_DECORATORS,
-  "EncryptedProperty",
-  "SearchableProperty",
-  "Enum",
-  ...RELATION_DECORATORS,
-]);
-
-const SEARCHABLE_MANAGED_OPTIONS = new Set([
-  "type",
-  "index",
-  "onCreate",
-  "onUpdate",
-]);
-
-const ENCRYPTED_MANAGED_OPTIONS = new Set([
-  "type",
-  "columnType",
-  "columnTypes",
-  "length",
-]);
-
-const STRING_COLUMN_TYPES = new Set([
-  "t.string",
-  "t.text",
-  "t.uuid",
-  "t.character",
-  "t.date",
-  "t.time",
-  "StringType",
-  "TextType",
-  "UuidType",
-  "CharacterType",
-  "DateType",
-  "TimeType",
-]);
-
-const NUMBER_COLUMN_TYPES = new Set([
-  "t.integer",
-  "t.smallint",
-  "t.tinyint",
-  "t.mediumint",
-  "t.float",
-  "t.double",
-  "IntegerType",
-  "SmallIntType",
-  "TinyIntType",
-  "MediumIntType",
-  "FloatType",
-  "DoubleType",
-]);
-
-const isCallDecorator = (
-  decorator: TSESTree.Decorator,
-): decorator is CallDecorator =>
-  decorator.expression.type === AST_NODE_TYPES.CallExpression;
+  type EntityPropertyContext,
+  evaluateManagedPropertyOptions,
+  formatRedundantOptReplacement,
+  type TypeInfo,
+} from "./database-entity-property-config-from-types/shared.js";
 
 export default createRule<
   [],
@@ -169,1687 +80,29 @@ export default createRule<
     },
   },
   create(context) {
-    const source = context.sourceCode;
-    const filename = context.filename;
-    let importLocation: TSESTree.Node = source.ast;
-    const coreName = (local: TSESTree.Node) =>
-      getImportedName(source, CORE_MODULE, local, filename);
-    const decoratorName = (local: TSESTree.Node) =>
-      getImportedName(source, DECORATOR_MODULES, local, filename);
-    const importFixes = (
-      fixer: RuleFixer,
-      modules: string | readonly string[],
-      names: readonly string[],
-      value = true,
-    ) =>
-      ensureNamedImportFixes(
-        fixer,
-        source,
-        modules,
-        names,
-        value,
-        importLocation,
-        filename,
-      );
-    const hasImport = (
-      modules: string | readonly string[],
-      name: string,
-      value = true,
-    ) => hasNamedImport(source, modules, name, value, importLocation, filename);
-    const coreBinding = (name: string) =>
-      getLocalImportBinding(
-        source,
-        CORE_MODULE,
-        name,
-        importLocation,
-        filename,
-      );
-    const decoratorBinding = (name: string) =>
-      getLocalImportBinding(
-        source,
-        DECORATORS_MODULE,
-        name,
-        importLocation,
-        filename,
-      );
-    const parserServices = ESLintUtils.getParserServices(context);
-    const checker = parserServices.program.getTypeChecker();
-
-    const isNullishTypeNode = ASTUtils.isNodeOfTypes([
-      AST_NODE_TYPES.TSNullKeyword,
-      AST_NODE_TYPES.TSUndefinedKeyword,
-    ]);
-
-    // Check if the type is a runtime enum (excluding const enums and pure type-only aliases)
-    const isEnumType = (node: TSESTree.Node): boolean => {
-      try {
-        const tsNode = parserServices.esTreeNodeToTSNodeMap.get(node);
-        const rawSym =
-          ts.isTypeReferenceNode(tsNode) && ts.isIdentifier(tsNode.typeName)
-            ? checker.getSymbolAtLocation(tsNode.typeName)
-            : checker.getSymbolAtLocation(tsNode);
-        const sym =
-          rawSym && isSymbolFlagSet(rawSym, ts.SymbolFlags.Alias)
-            ? checker.getAliasedSymbol(rawSym)
-            : rawSym;
-        if (
-          sym &&
-          (!isSymbolFlagSet(sym, ts.SymbolFlags.Value) ||
-            isSymbolFlagSet(sym, ts.SymbolFlags.ConstEnum))
-        ) {
-          return false;
-        }
-        const type = checker.getTypeAtLocation(tsNode);
-        return unionConstituents(type).some((part) => {
-          const partSym = part.symbol;
-          if (!partSym || isSymbolFlagSet(partSym, ts.SymbolFlags.ConstEnum)) {
-            return false;
-          }
-          const isConstEnumMember = partSym.declarations?.some((decl) => {
-            if (!ts.isEnumMember(decl)) {
-              return false;
-            }
-            const enumSym = checker.getSymbolAtLocation(decl.parent.name);
-            return Boolean(
-              enumSym && isSymbolFlagSet(enumSym, ts.SymbolFlags.ConstEnum),
-            );
-          });
-          if (isConstEnumMember) {
-            return false;
-          }
-          return isSymbolFlagSet(
-            partSym,
-            ts.SymbolFlags.Enum | ts.SymbolFlags.EnumMember,
-          );
-        });
-      } catch {
-        return false;
-      }
-    };
-
-    const getPropertyType = (typeName: string | null): string | null => {
-      if (!typeName) {
-        return null;
-      }
-
-      switch (typeName) {
-        case "String":
-        case "string":
-          return "t.string"; // Default to t.string
-        case "Number":
-        case "number":
-          return "t.float"; // Default to t.float
-        case "Boolean":
-        case "boolean":
-          return "t.boolean"; // Default to t.boolean
-        case "BigInt":
-        case "bigint":
-          return "t.bigint"; // Default to t.bigint
-        case "Date":
-          return "t.datetime"; // Default to t.datetime
-        case "GraphQLJSONObject":
-        case "Record":
-          return "t.json";
-        default:
-          return null;
-      }
-    };
-
-    const isStaticUndefined = (node: TSESTree.Node): boolean => {
-      const evaluated = ASTUtils.getStaticValue(node, source.getScope(node));
-      if (evaluated !== null) {
-        return evaluated.value === undefined;
-      }
-      try {
-        const argType = checker.getTypeAtLocation(
-          parserServices.esTreeNodeToTSNodeMap.get(node),
-        );
-        return (
-          isTypeFlagSet(argType, ts.TypeFlags.Undefined) && !argType.isUnion()
-        );
-      } catch {
-        return false;
-      }
-    };
-
-    const resolveStringLiteralValue = (node?: TSESTree.Node): string | null => {
-      if (!node) {
-        return null;
-      }
-      const evaluated = ASTUtils.getStaticValue(node, source.getScope(node));
-      if (evaluated !== null) {
-        return typeof evaluated.value === "string" ? evaluated.value : null;
-      }
-      try {
-        const tsArg = parserServices.esTreeNodeToTSNodeMap.get(node);
-        const argType = checker.getTypeAtLocation(tsArg);
-        if (argType.isStringLiteral()) {
-          return argType.value;
-        }
-      } catch {
-        // Leave value unresolved if type lookup fails.
-      }
-      return null;
-    };
-
-    const resolveColumnTypeSpec = (
-      typeConfig: string | null,
-      typeNode?: TSESTree.Node,
-    ): {
-      canonical: string | null;
-      isNew: boolean;
-      hasModeArg: boolean;
-      mode: string | null;
-      firstArg?: TSESTree.Node;
-      isCustomStringType: boolean;
-    } => {
-      if (!typeNode || !typeConfig) {
-        return {
-          canonical: null,
-          isNew: false,
-          hasModeArg: false,
-          mode: null,
-          isCustomStringType: false,
-        };
-      }
-
-      const isNew = typeNode.type === AST_NODE_TYPES.NewExpression;
-      const target = isNew ? typeNode.callee : typeNode;
-      const firstArg = isNew ? typeNode.arguments.at(0) : undefined;
-      const hasModeArg = firstArg !== undefined && !isStaticUndefined(firstArg);
-      const mode = hasModeArg ? resolveStringLiteralValue(firstArg) : null;
-
-      if (
-        getImportedName(source, FULL_TEXT_MODULES, target, filename) ===
-        "FullTextType"
-      ) {
-        return {
-          canonical: "FullTextType",
-          isNew,
-          hasModeArg,
-          mode,
-          firstArg,
-          isCustomStringType: true,
-        };
-      }
-
-      if (
-        getImportedName(source, CRYPT_MODULE, target, filename) ===
-        "EncryptedType"
-      ) {
-        return {
-          canonical: "EncryptedType",
-          isNew,
-          hasModeArg,
-          mode,
-          firstArg,
-          isCustomStringType: true,
-        };
-      }
-
-      if (
-        target.type === AST_NODE_TYPES.MemberExpression &&
-        !target.computed &&
-        coreName(target.object) === "t"
-      ) {
-        const memberName = ASTUtils.getPropertyName(target);
-        if (memberName) {
-          return {
-            canonical: `t.${memberName}`,
-            isNew,
-            hasModeArg,
-            mode,
-            firstArg,
-            isCustomStringType: false,
-          };
-        }
-      }
-
-      const coreIdent = coreName(target);
-      if (coreIdent) {
-        return {
-          canonical: coreIdent,
-          isNew,
-          hasModeArg,
-          mode,
-          firstArg,
-          isCustomStringType: false,
-        };
-      }
-
-      if (ASTUtils.isIdentifier(target)) {
-        return {
-          canonical: target.name,
-          isNew,
-          hasModeArg,
-          mode,
-          firstArg,
-          isCustomStringType: false,
-        };
-      }
-
-      if (
-        target.type === AST_NODE_TYPES.MemberExpression &&
-        !target.computed &&
-        ASTUtils.getPropertyName(target) === "VectorType"
-      ) {
-        return {
-          canonical: "VectorType",
-          isNew,
-          hasModeArg,
-          mode,
-          firstArg,
-          isCustomStringType: false,
-        };
-      }
-
-      return {
-        canonical: typeConfig,
-        isNew,
-        hasModeArg,
-        mode,
-        firstArg,
-        isCustomStringType: false,
-      };
-    };
-
-    const resolveEffectiveDecimalMode = (
-      spec: ReturnType<typeof resolveColumnTypeSpec>,
-      runtimeType?: { present: boolean; value: string | null },
-    ): { mode: string | null; isDynamic: boolean } => {
-      if (spec.isNew && spec.hasModeArg) {
-        return { mode: spec.mode, isDynamic: spec.mode === null };
-      }
-      if (runtimeType?.present) {
-        return {
-          mode: runtimeType.value,
-          isDynamic: runtimeType.value === null,
-        };
-      }
-      return { mode: null, isDynamic: false };
-    };
-
-    const isValidBigIntMode = (
-      spec: ReturnType<typeof resolveColumnTypeSpec>,
-      expectedMode: "string" | "number" | "bigint",
-      runtimeType?: { present: boolean; value: string | null },
-    ): boolean => {
-      if (runtimeType?.present) {
-        if (runtimeType.value === null) {
-          return true;
-        }
-        const normalized = runtimeType.value.toLowerCase();
-        if (["string", "number", "bigint"].includes(normalized)) {
-          return normalized === expectedMode;
-        }
-      }
-      if (expectedMode === "bigint") {
-        return (
-          !spec.isNew ||
-          !spec.hasModeArg ||
-          spec.mode === null ||
-          spec.mode === "bigint"
-        );
-      }
-      return (
-        !spec.isNew ||
-        spec.mode === expectedMode ||
-        (spec.hasModeArg && spec.mode === null)
-      );
-    };
-
-    const isValidStringType = (
-      typeConfig: string | null,
-      typeNode?: TSESTree.Node,
-      runtimeType?: { present: boolean; value: string | null },
-    ): boolean => {
-      const spec = resolveColumnTypeSpec(typeConfig, typeNode);
-      if (!spec.canonical) {
-        return false;
-      }
-      if (spec.isCustomStringType || STRING_COLUMN_TYPES.has(spec.canonical)) {
-        return true;
-      }
-
-      if (spec.canonical === "t.decimal" || spec.canonical === "DecimalType") {
-        // MikroORM DecimalType hydrates via (this.mode ?? this.prop?.runtimeType ?? "string")
-        const effective = resolveEffectiveDecimalMode(spec, runtimeType);
-        return (
-          effective.isDynamic ||
-          effective.mode === null ||
-          effective.mode === "string"
-        );
-      }
-
-      if (spec.canonical === "t.bigint" || spec.canonical === "BigIntType") {
-        return isValidBigIntMode(spec, "string", runtimeType);
-      }
-
-      return false;
-    };
-
-    const isValidNumberType = (
-      typeConfig: string | null,
-      typeNode?: TSESTree.Node,
-      runtimeType?: { present: boolean; value: string | null },
-    ): boolean => {
-      const spec = resolveColumnTypeSpec(typeConfig, typeNode);
-      if (!spec.canonical) {
-        return false;
-      }
-
-      if (NUMBER_COLUMN_TYPES.has(spec.canonical)) {
-        return true;
-      }
-
-      if (spec.canonical === "t.decimal" || spec.canonical === "DecimalType") {
-        const effective = resolveEffectiveDecimalMode(spec, runtimeType);
-        return (
-          effective.isDynamic ||
-          effective.mode === null ||
-          effective.mode === "number"
-        );
-      }
-
-      if (spec.canonical === "t.bigint" || spec.canonical === "BigIntType") {
-        return isValidBigIntMode(spec, "number", runtimeType);
-      }
-
-      return false;
-    };
-
-    const isValidBigIntType = (
-      typeConfig: string | null,
-      typeNode?: TSESTree.Node,
-      runtimeType?: { present: boolean; value: string | null },
-    ): boolean => {
-      const spec = resolveColumnTypeSpec(typeConfig, typeNode);
-      if (spec.canonical !== "t.bigint" && spec.canonical !== "BigIntType") {
-        return false;
-      }
-      return isValidBigIntMode(spec, "bigint", runtimeType);
-    };
-
-    const isConverterCompatibleWithElement = (
-      converterNode: TSESTree.Node,
-      elementTypeName: "number" | "string",
-    ): boolean => {
-      try {
-        const tsArg = parserServices.esTreeNodeToTSNodeMap.get(converterNode);
-        const argType = checker.getTypeAtLocation(tsArg);
-        const signatures = checker.getSignaturesOfType(
-          argType,
-          ts.SignatureKind.Call,
-        );
-        if (signatures.length === 0) {
-          return true;
-        }
-        const expectedFlag =
-          elementTypeName === "number"
-            ? ts.TypeFlags.NumberLike
-            : ts.TypeFlags.StringLike;
-        const matchesExpectedType = (type: ts.Type): boolean => {
-          const parts = unionConstituents(type);
-          return (
-            parts.length > 0 &&
-            parts.every((part) =>
-              isTypeFlagSet(
-                part,
-                ts.TypeFlags.Any | ts.TypeFlags.Unknown | expectedFlag,
-              ),
-            )
-          );
-        };
-        return signatures.some((signature) =>
-          matchesExpectedType(signature.getReturnType()),
-        );
-      } catch {
-        return true;
-      }
-    };
-
-    const isValidArrayType = (
-      elementTypeName: string | null | undefined,
-      typeConfig: string | null,
-      typeNode?: TSESTree.Node,
-    ): boolean => {
-      const literalType = resolveStringLiteralValue(typeNode);
-      if (elementTypeName === "number" && literalType === "number[]") {
-        return true;
-      }
-      if (elementTypeName === "string" && literalType === "string[]") {
-        return true;
-      }
-      const spec = resolveColumnTypeSpec(typeConfig, typeNode);
-      if (!spec.canonical) {
-        return false;
-      }
-      if (spec.canonical === "t.json" || spec.canonical === "JsonType") {
-        return true;
-      }
-      if (elementTypeName === "number" && spec.canonical === "VectorType") {
-        return true;
-      }
-      if (spec.canonical === "t.array" || spec.canonical === "ArrayType") {
-        if (!spec.isNew) {
-          return true;
-        }
-        if (elementTypeName === "number") {
-          return (
-            spec.firstArg !== undefined &&
-            isConverterCompatibleWithElement(spec.firstArg, "number")
-          );
-        }
-        if (elementTypeName === "string") {
-          return (
-            spec.firstArg === undefined ||
-            isConverterCompatibleWithElement(spec.firstArg, "string")
-          );
-        }
-      }
-      return false;
-    };
-
-    const isValidDateType = (
-      typeConfig: string | null,
-      typeNode?: TSESTree.Node,
-    ): boolean => {
-      const spec = resolveColumnTypeSpec(typeConfig, typeNode);
-      return (
-        spec.canonical === "t.datetime" || spec.canonical === "DateTimeType"
-      );
-    };
-
-    const isValidBooleanType = (
-      typeConfig: string | null,
-      typeNode?: TSESTree.Node,
-    ): boolean => {
-      const spec = resolveColumnTypeSpec(typeConfig, typeNode);
-      return spec.canonical === "t.boolean" || spec.canonical === "BooleanType";
-    };
-
-    const isValidJsonType = (
-      typeConfig: string | null,
-      typeNode?: TSESTree.Node,
-    ): boolean => {
-      const spec = resolveColumnTypeSpec(typeConfig, typeNode);
-      return spec.canonical === "t.json" || spec.canonical === "JsonType";
-    };
-
-    const isJsonSerializableType = (
-      member: ts.Type,
-      visited = new Set<ts.Type>(),
-      allowUndefined = false,
-      allowDynamic = false,
-    ): boolean => {
-      if (visited.has(member)) {
-        return true;
-      }
-      if (member.isUnion()) {
-        return (
-          member.types.length > 0 &&
-          member.types.every((item) =>
-            isJsonSerializableType(item, visited, allowUndefined, allowDynamic),
-          )
-        );
-      }
-      if (isIntersectionType(member)) {
-        if (
-          checker.getSignaturesOfType(member, ts.SignatureKind.Call).length > 0
-        ) {
-          return false;
-        }
-        visited.add(member);
-        const parts = intersectionConstituents(member);
-        return (
-          parts.length > 0 &&
-          parts.every((item) =>
-            isJsonSerializableType(item, visited, allowUndefined, allowDynamic),
-          )
-        );
-      }
-      if (
-        allowDynamic &&
-        isTypeFlagSet(member, ts.TypeFlags.Any | ts.TypeFlags.Unknown)
-      ) {
-        return true;
-      }
-      if (allowUndefined && isTypeFlagSet(member, ts.TypeFlags.Undefined)) {
-        return true;
-      }
-      if (
-        isTypeFlagSet(
-          member,
-          ts.TypeFlags.BigIntLike |
-            ts.TypeFlags.ESSymbolLike |
-            ts.TypeFlags.Void |
-            ts.TypeFlags.Undefined |
-            ts.TypeFlags.Never,
-        )
-      ) {
-        return false;
-      }
-      if (
-        isTypeFlagSet(
-          member,
-          ts.TypeFlags.StringLike |
-            ts.TypeFlags.NumberLike |
-            ts.TypeFlags.BooleanLike |
-            ts.TypeFlags.Null |
-            ts.TypeFlags.NonPrimitive,
-        )
-      ) {
-        return true;
-      }
-      if (isTypeFlagSet(member, ts.TypeFlags.Object)) {
-        if (
-          checker.getSignaturesOfType(member, ts.SignatureKind.Call).length > 0
-        ) {
-          return false;
-        }
-        if (
-          [
-            "Date",
-            "RegExp",
-            "Map",
-            "Set",
-            "WeakMap",
-            "WeakSet",
-            "Promise",
-            "Uint8Array",
-            "Buffer",
-            "Function",
-          ].includes(member.symbol?.name ?? "")
-        ) {
-          return false;
-        }
-
-        visited.add(member);
-        if (checker.isTupleType(member)) {
-          return (
-            isTypeReference(member) ? checker.getTypeArguments(member) : []
-          ).every((item) => isJsonSerializableType(item, visited, false, true));
-        }
-        if (
-          checker.isArrayType(member) ||
-          member.symbol?.name === "ReadonlyArray"
-        ) {
-          const elemType =
-            (isTypeReference(member)
-              ? checker.getTypeArguments(member)[0]
-              : undefined) ??
-            checker.getIndexTypeOfType(member, ts.IndexKind.Number);
-          return elemType
-            ? isJsonSerializableType(elemType, visited, false, true)
-            : true;
-        }
-
-        const stringIndexType = checker.getIndexTypeOfType(
-          member,
-          ts.IndexKind.String,
-        );
-        if (
-          stringIndexType &&
-          !isJsonSerializableType(stringIndexType, visited, false, true)
-        ) {
-          return false;
-        }
-        const numberIndexType = checker.getIndexTypeOfType(
-          member,
-          ts.IndexKind.Number,
-        );
-        if (
-          numberIndexType &&
-          !isJsonSerializableType(numberIndexType, visited, false, true)
-        ) {
-          return false;
-        }
-        for (const prop of checker.getPropertiesOfType(member)) {
-          const propType = checker.getTypeOfSymbol(prop);
-          const isOptional = isSymbolFlagSet(prop, ts.SymbolFlags.Optional);
-          if (!isJsonSerializableType(propType, visited, isOptional, true)) {
-            return false;
-          }
-        }
-        return true;
-      }
-      return false;
-    };
-
-    const hasResolvedNullishType = (node: TSESTree.TypeNode): boolean => {
-      try {
-        const tsNode = parserServices.esTreeNodeToTSNodeMap.get(node);
-        if (!ts.isTypeNode(tsNode)) {
-          return false;
-        }
-        const resolved = checker.getTypeFromTypeNode(tsNode);
-        return unionConstituents(resolved).some((member) =>
-          isTypeFlagSet(member, ts.TypeFlags.Null | ts.TypeFlags.Undefined),
-        );
-      } catch {
-        return false;
-      }
-    };
-
-    const classifyScalarTsType = (
-      type: ts.Type,
-    ): "string" | "number" | "boolean" | "bigint" | null => {
-      const parts = unionConstituents(type);
-      if (parts.length === 0) {
-        return null;
-      }
-      const matchesScalarFlag = (
-        member: ts.Type,
-        flag: ts.TypeFlags,
-      ): boolean =>
-        isTypeFlagSet(member, flag) ||
-        (isIntersectionType(member) &&
-          intersectionConstituents(member).some((part) =>
-            isTypeFlagSet(part, flag),
-          ));
-      const isHomogeneous = (flag: ts.TypeFlags) =>
-        parts.every((member) => matchesScalarFlag(member, flag));
-      if (isHomogeneous(ts.TypeFlags.StringLike)) {
-        return "string";
-      }
-      if (isHomogeneous(ts.TypeFlags.NumberLike)) {
-        return "number";
-      }
-      if (isHomogeneous(ts.TypeFlags.BooleanLike)) {
-        return "boolean";
-      }
-      if (isHomogeneous(ts.TypeFlags.BigIntLike)) {
-        return "bigint";
-      }
-      return null;
-    };
-
-    const isEncryptedPropertyStringCompatible = (
-      property: TSESTree.PropertyDefinition,
-    ): boolean => {
-      let typeNode = property.typeAnnotation?.typeAnnotation;
-      if (!typeNode && property.value === null) {
-        return true;
-      }
-      while (
-        typeNode?.type === AST_NODE_TYPES.TSTypeReference &&
-        (coreName(typeNode.typeName) === "Opt" ||
-          coreName(typeNode.typeName) === "Ref") &&
-        typeNode.typeArguments?.params[0]
-      ) {
-        typeNode = typeNode.typeArguments.params[0];
-      }
-      const tsNode = parserServices.esTreeNodeToTSNodeMap.get(
-        typeNode ?? property,
-      );
-      const rawType = ts.isTypeNode(tsNode)
-        ? checker.getTypeFromTypeNode(tsNode)
-        : checker.getTypeAtLocation(tsNode);
-      if (isTypeFlagSet(rawType, ts.TypeFlags.Any)) {
-        return true;
-      }
-      const nonNullableType = checker.getNonNullableType(rawType);
-      return classifyScalarTsType(nonNullableType) === "string";
-    };
-
-    const classifyArrayElementTsType = (
-      elemType: ts.Type,
-    ): {
-      propertyType: string | null;
-      arrayElementTypeName?: string;
-      unsupportedUnion?: boolean;
-    } => {
-      const elemKind = classifyScalarTsType(elemType);
-      if (elemKind === "string" || elemKind === "number") {
-        return { propertyType: "t.array", arrayElementTypeName: elemKind };
-      }
-      if (elemKind === "boolean") {
-        return { propertyType: "t.json", arrayElementTypeName: "boolean" };
-      }
-      if (elemKind === "bigint") {
-        return { propertyType: null, unsupportedUnion: true };
-      }
-      return isJsonSerializableType(elemType)
-        ? { propertyType: "t.json" }
-        : { propertyType: null, unsupportedUnion: true };
-    };
-
-    const inferPropertyTypeFromResolvedTsType = (
-      node: TSESTree.TypeNode,
-    ): {
-      propertyType: string | null;
-      arrayElementTypeName?: string;
-      unsupportedUnion?: boolean;
-    } => {
-      try {
-        const tsNode = parserServices.esTreeNodeToTSNodeMap.get(node);
-        if (!ts.isTypeNode(tsNode)) {
-          return { propertyType: null };
-        }
-        const resolved = checker.getNonNullableType(
-          checker.getTypeFromTypeNode(tsNode),
-        );
-        if (
-          isTypeFlagSet(
-            resolved,
-            ts.TypeFlags.Any |
-              ts.TypeFlags.Unknown |
-              ts.TypeFlags.Never |
-              ts.TypeFlags.Void,
-          )
-        ) {
-          return { propertyType: null };
-        }
-        const scalarKind = classifyScalarTsType(resolved);
-        if (scalarKind !== null) {
-          return { propertyType: getPropertyType(scalarKind) };
-        }
-        if (resolved.isUnion()) {
-          if (resolved.types.length === 0) {
-            return { propertyType: null };
-          }
-          // Heterogeneous JSON-serializable union (e.g. string | boolean | number | object) requires JSON storage;
-          // unions with non-JSON-serializable members (e.g. string | bigint, string | bigint[], boolean | Date) require an explicit custom Type.
-          return resolved.types.every((member) =>
-            isJsonSerializableType(member),
-          )
-            ? { propertyType: "t.json" }
-            : { propertyType: null, unsupportedUnion: true };
-        }
-        // Resolved array / ReadonlyArray type aliases (e.g. type Tags = readonly string[] or readonly ("a" | "b")[])
-        if (
-          checker.isArrayType(resolved) ||
-          resolved.symbol?.name === "ReadonlyArray"
-        ) {
-          const elemType =
-            (isTypeReference(resolved)
-              ? checker.getTypeArguments(resolved)[0]
-              : undefined) ??
-            checker.getIndexTypeOfType(resolved, ts.IndexKind.Number);
-          if (!elemType) {
-            return { propertyType: null };
-          }
-          return classifyArrayElementTsType(elemType);
-        }
-        const isPlainObjectConstituent = (part: ts.Type): boolean =>
-          isTypeFlagSet(part, ts.TypeFlags.Object) &&
-          !(
-            part.symbol && isSymbolFlagSet(part.symbol, ts.SymbolFlags.Class)
-          ) &&
-          checker.getSignaturesOfType(part, ts.SignatureKind.Call).length ===
-            0 &&
-          ![
-            "Date",
-            "RegExp",
-            "Map",
-            "Set",
-            "Promise",
-            "Array",
-            "ReadonlyArray",
-            "Uint8Array",
-            "Buffer",
-            "Function",
-          ].includes(part.symbol?.name ?? "");
-        if (isIntersectionType(resolved)) {
-          const parts = intersectionConstituents(resolved);
-          if (
-            parts.length > 0 &&
-            parts.every(isPlainObjectConstituent) &&
-            (checker.getPropertiesOfType(resolved).length > 0 ||
-              checker.getIndexInfosOfType(resolved).length > 0)
-          ) {
-            return isJsonSerializableType(resolved)
-              ? { propertyType: "t.json" }
-              : { propertyType: null, unsupportedUnion: true };
-          }
-          return { propertyType: null };
-        }
-        // Plain non-class object/interface/tuple types (excluding classes, arrays, built-in objects)
-        if (
-          isPlainObjectConstituent(resolved) &&
-          (checker.isTupleType(resolved) ||
-            checker.getPropertiesOfType(resolved).length > 0 ||
-            checker.getIndexInfosOfType(resolved).length > 0) &&
-          isJsonSerializableType(resolved)
-        ) {
-          return { propertyType: "t.json" };
-        }
-        return { propertyType: null };
-      } catch {
-        return { propertyType: null };
-      }
-    };
-
-    const getIdentifierName = (node: TSESTree.TypeNode): string | null =>
-      node.type === AST_NODE_TYPES.TSTypeReference &&
-      ASTUtils.isIdentifier(node.typeName)
-        ? node.typeName.name
-        : null;
-
-    const extractArrayElementType = (
-      node: TSESTree.TypeNode,
-    ): TSESTree.TypeNode | null => {
-      if (node.type === AST_NODE_TYPES.TSArrayType) {
-        return node.elementType;
-      }
-      if (
-        node.type === AST_NODE_TYPES.TSTypeOperator &&
-        node.operator === "readonly" &&
-        node.typeAnnotation?.type === AST_NODE_TYPES.TSArrayType
-      ) {
-        return node.typeAnnotation.elementType;
-      }
-      if (
-        node.type === AST_NODE_TYPES.TSTypeReference &&
-        node.typeName.type === AST_NODE_TYPES.Identifier &&
-        (node.typeName.name === "Array" ||
-          node.typeName.name === "ReadonlyArray")
-      ) {
-        return node.typeArguments?.params[0] ?? null;
-      }
-      return null;
-    };
-
-    const isCollectionType = (node: TSESTree.TypeNode): boolean => {
-      return (
-        node.type === AST_NODE_TYPES.TSTypeReference &&
-        coreName(node.typeName) === "Collection"
-      );
-    };
-
-    // Check if the type is wrapped with Opt<T>
-    const isWrappedWithOpt = (
-      property: TSESTree.PropertyDefinition,
-    ): boolean => {
-      const typeAnnotation = property.typeAnnotation;
-      if (typeAnnotation?.type !== AST_NODE_TYPES.TSTypeAnnotation) {
-        return false;
-      }
-
-      const typeNode = typeAnnotation.typeAnnotation;
-      return (
-        typeNode.type === AST_NODE_TYPES.TSTypeReference &&
-        coreName(typeNode.typeName) === "Opt"
-      );
-    };
-
-    const hasOptImport = () => hasImport(CORE_MODULE, "Opt", false);
-    const hasEnumImport = () => hasImport(DECORATORS_MODULE, "Enum");
-
-    const addOptImport = (fixer: RuleFixer): RuleFix[] =>
-      importFixes(fixer, CORE_MODULE, ["Opt"], false);
-    const addEnumImport = (fixer: RuleFixer): RuleFix[] =>
-      importFixes(fixer, DECORATORS_MODULE, ["Enum"]);
-    const addPropertyDecoratorImports = (
-      fixer: RuleFixer,
-      info: TypeInfo,
-    ): RuleFix[] => [
-      ...importFixes(fixer, DECORATORS_MODULE, ["Property"]),
-      ...(info.propertyType?.startsWith("t.")
-        ? importFixes(fixer, CORE_MODULE, ["t"])
-        : []),
-    ];
-
-    const computeTypeInfo = (
-      property: TSESTree.PropertyDefinition,
-    ): TypeInfo | null => {
-      let isNullable = false;
-      let isArray = false;
-      let isEnum = false;
-
-      let baseTypeNode: TSESTree.TypeNode | null =
-        property.typeAnnotation?.type === AST_NODE_TYPES.TSTypeAnnotation
-          ? property.typeAnnotation.typeAnnotation
-          : null;
-
-      // Optional property (?) is treated as nullable
-      if (property.optional) {
-        isNullable = true;
-      }
-
-      // Unwrap outer null/undefined and nested Ref<T>/Opt<T> wrappers
-      while (baseTypeNode) {
-        if (baseTypeNode.type === AST_NODE_TYPES.TSUnionType) {
-          if (baseTypeNode.types.some(isNullishTypeNode)) {
-            isNullable = true;
-          }
-          const nonNullish = baseTypeNode.types.filter(
-            (member) => !isNullishTypeNode(member),
-          );
-          if (nonNullish.length === 0) {
-            baseTypeNode = null;
-            break;
-          }
-          if (nonNullish.length === 1) {
-            baseTypeNode = nonNullish[0];
-            continue;
-          }
-          break;
-        }
-        if (
-          baseTypeNode.type === AST_NODE_TYPES.TSTypeReference &&
-          (coreName(baseTypeNode.typeName) === "Ref" ||
-            coreName(baseTypeNode.typeName) === "Opt")
-        ) {
-          const inner = baseTypeNode.typeArguments?.params[0] ?? null;
-          if (!inner || inner === baseTypeNode) {
-            break;
-          }
-          baseTypeNode = inner;
-          continue;
-        }
-        break;
-      }
-
-      // Skip Collection<T> types (these should be handled by OneToMany etc. decorators)
-      if (baseTypeNode && isCollectionType(baseTypeNode)) {
-        return null;
-      }
-
-      // Carry nullability declared inside aliased types (e.g. type Progress = string | number | null)
-      if (!isNullable && baseTypeNode && hasResolvedNullishType(baseTypeNode)) {
-        isNullable = true;
-      }
-
-      // Array type (T[] or Array<T>) - checked after unwrapping Opt/Ref
-      const elementTypeNode = baseTypeNode
-        ? extractArrayElementType(baseTypeNode)
-        : null;
-      if (elementTypeNode) {
-        isArray = true;
-      }
-
-      const targetTypeNode: TSESTree.TypeNode | null =
-        elementTypeNode ?? baseTypeNode;
-
-      // Check if target type is an enum
-      if (targetTypeNode) {
-        isEnum = isEnumType(targetTypeNode);
-      }
-
-      // When no explicit type, try to infer from literal initializer
-      if (!targetTypeNode) {
-        if (property.value?.type === AST_NODE_TYPES.Literal) {
-          const value = property.value.value;
-          const typeOf = typeof value;
-          if (typeOf === "boolean") {
-            return {
-              typeName: "boolean",
-              isArray,
-              isNullable,
-              isEnum: false,
-              propertyType: isArray ? "t.json" : getPropertyType("boolean"),
-              arrayElementTypeName: isArray ? "boolean" : undefined,
-            };
-          }
-          if (typeOf === "number") {
-            return {
-              typeName: "number",
-              isArray,
-              isNullable,
-              isEnum: false,
-              propertyType: isArray ? "t.array" : getPropertyType("number"),
-              arrayElementTypeName: isArray ? "number" : undefined,
-            };
-          }
-          if (typeOf === "string") {
-            return {
-              typeName: "string",
-              isArray,
-              isNullable,
-              isEnum: false,
-              propertyType: isArray ? "t.array" : getPropertyType("string"),
-              arrayElementTypeName: isArray ? "string" : undefined,
-            };
-          }
-        }
-        return null;
-      }
-
-      // Record<*, *> → t.json
-      if (
-        targetTypeNode.type === AST_NODE_TYPES.TSTypeReference &&
-        targetTypeNode.typeName.type === AST_NODE_TYPES.Identifier &&
-        targetTypeNode.typeName.name === "Record"
-      ) {
-        return {
-          typeName: "Record",
-          isArray,
-          isNullable,
-          isEnum: false,
-          propertyType: "t.json",
-          arrayElementTypeName: isArray ? "Record" : undefined,
-        };
-      }
-
-      // Keyword types
-      if (targetTypeNode.type === AST_NODE_TYPES.TSStringKeyword) {
-        return {
-          typeName: "string",
-          isArray,
-          isNullable,
-          isEnum: false,
-          propertyType: isArray ? "t.array" : getPropertyType("string"),
-          arrayElementTypeName: isArray ? "string" : undefined,
-        };
-      }
-      if (targetTypeNode.type === AST_NODE_TYPES.TSNumberKeyword) {
-        return {
-          typeName: "number",
-          isArray,
-          isNullable,
-          isEnum: false,
-          propertyType: isArray ? "t.array" : getPropertyType("number"),
-          arrayElementTypeName: isArray ? "number" : undefined,
-        };
-      }
-      if (targetTypeNode.type === AST_NODE_TYPES.TSBooleanKeyword) {
-        return {
-          typeName: "boolean",
-          isArray,
-          isNullable,
-          isEnum: false,
-          propertyType: isArray ? "t.json" : getPropertyType("boolean"),
-          arrayElementTypeName: isArray ? "boolean" : undefined,
-        };
-      }
-      if (targetTypeNode.type === AST_NODE_TYPES.TSBigIntKeyword) {
-        // MikroORM's default t.array returns string elements without a custom converter;
-        // do not infer bare t.array for bigint[].
-        if (isArray) {
-          return null;
-        }
-        return {
-          typeName: "bigint",
-          isArray,
-          isNullable,
-          isEnum: false,
-          propertyType: getPropertyType("bigint"),
-          arrayElementTypeName: undefined,
-        };
-      }
-
-      // Inline literal types (e.g. "open" | "closed", 0 | 1, true, 1n) when not an array
-      if (!isArray && targetTypeNode.type === AST_NODE_TYPES.TSLiteralType) {
-        const lit = targetTypeNode.literal;
-        const litKind =
-          lit.type === AST_NODE_TYPES.TemplateLiteral
-            ? "string"
-            : lit.type === AST_NODE_TYPES.Literal
-              ? typeof lit.value
-              : lit.type === AST_NODE_TYPES.UnaryExpression &&
-                  lit.operator === "-" &&
-                  lit.argument.type === AST_NODE_TYPES.Literal
-                ? typeof lit.argument.value
-                : null;
-        if (
-          litKind === "string" ||
-          litKind === "number" ||
-          litKind === "boolean" ||
-          litKind === "bigint"
-        ) {
-          return {
-            typeName: litKind,
-            isArray: false,
-            isNullable,
-            isEnum: false,
-            propertyType: getPropertyType(litKind),
-          };
-        }
-      }
-
-      // Identifier (class/custom type) or complex array element (e.g. readonly Tag[], ("a" | "b")[], (string | null)[])
-      const ident = getIdentifierName(targetTypeNode);
-      if (isArray) {
-        if (ident === "String" || ident === "Number") {
-          const elemName = ident.toLowerCase();
-          return {
-            typeName: ident,
-            isArray: true,
-            isNullable,
-            isEnum: false,
-            propertyType: "t.array",
-            arrayElementTypeName: elemName,
-          };
-        }
-        if (ident === "Boolean") {
-          return {
-            typeName: ident,
-            isArray: true,
-            isNullable,
-            isEnum: false,
-            propertyType: "t.json",
-            arrayElementTypeName: "boolean",
-          };
-        }
-        if (ident === "BigInt") {
-          return null;
-        }
-        if (ident && isEnum) {
-          return {
-            typeName: ident,
-            isArray: true,
-            isNullable,
-            isEnum: true,
-            propertyType: "t.json",
-            arrayElementTypeName: ident,
-            typeReference:
-              targetTypeNode.type === AST_NODE_TYPES.TSTypeReference
-                ? targetTypeNode.typeName
-                : undefined,
-          };
-        }
-        const tsElemNode =
-          parserServices.esTreeNodeToTSNodeMap.get(targetTypeNode);
-        if (ts.isTypeNode(tsElemNode)) {
-          const elemType = checker.getTypeFromTypeNode(tsElemNode);
-          if (
-            !isTypeFlagSet(
-              elemType,
-              ts.TypeFlags.Any |
-                ts.TypeFlags.Unknown |
-                ts.TypeFlags.Never |
-                ts.TypeFlags.Void,
-            )
-          ) {
-            const elemInfo = classifyArrayElementTsType(elemType);
-            if (elemInfo.unsupportedUnion) {
-              return null;
-            }
-            return {
-              typeName: ident ?? elemInfo.arrayElementTypeName ?? "json",
-              isArray: true,
-              isNullable,
-              isEnum: false,
-              propertyType: elemInfo.propertyType,
-              arrayElementTypeName: elemInfo.arrayElementTypeName ?? ident,
-            };
-          }
-        }
-        if (ident) {
-          return {
-            typeName: ident,
-            isArray: true,
-            isNullable,
-            isEnum: false,
-            propertyType: "t.json",
-            arrayElementTypeName: ident,
-          };
-        }
-        return null;
-      }
-
-      if (ident) {
-        const directPropertyType = getPropertyType(ident);
-        const resolvedInfo =
-          directPropertyType === null && !isEnum
-            ? inferPropertyTypeFromResolvedTsType(targetTypeNode)
-            : { propertyType: directPropertyType };
-        if (resolvedInfo.unsupportedUnion) {
-          return null;
-        }
-        return {
-          typeName: ident,
-          isArray: resolvedInfo.arrayElementTypeName !== undefined,
-          isNullable,
-          isEnum,
-          propertyType: resolvedInfo.propertyType,
-          arrayElementTypeName: resolvedInfo.arrayElementTypeName,
-          typeReference:
-            isEnum && targetTypeNode.type === AST_NODE_TYPES.TSTypeReference
-              ? targetTypeNode.typeName
-              : undefined,
-        };
-      }
-
-      // Inline union, object literal, tuple, template literal, or intersection types
-      if (
-        targetTypeNode.type === AST_NODE_TYPES.TSUnionType ||
-        targetTypeNode.type === AST_NODE_TYPES.TSTypeLiteral ||
-        targetTypeNode.type === AST_NODE_TYPES.TSTupleType ||
-        targetTypeNode.type === AST_NODE_TYPES.TSIntersectionType ||
-        targetTypeNode.type === AST_NODE_TYPES.TSTemplateLiteralType
-      ) {
-        if (isEnum) {
-          return null;
-        }
-        const resolvedInfo =
-          inferPropertyTypeFromResolvedTsType(targetTypeNode);
-        if (resolvedInfo.unsupportedUnion || !resolvedInfo.propertyType) {
-          return null;
-        }
-        return {
-          typeName:
-            resolvedInfo.arrayElementTypeName ?? resolvedInfo.propertyType,
-          isArray: resolvedInfo.arrayElementTypeName !== undefined,
-          isNullable,
-          isEnum: false,
-          propertyType: resolvedInfo.propertyType,
-          arrayElementTypeName: resolvedInfo.arrayElementTypeName,
-        };
-      }
-
-      return null;
-    };
-
-    // Wrap type with Opt<T>
-    const wrapWithOpt = (typeString: string): string => {
-      return `${coreBinding("Opt")}<${typeString}>`;
-    };
-
-    const buildEnumDecorator = (
-      info: TypeInfo,
-      otherProps: RawPropertyEntry[] = [],
-      existingItems?: string | null,
-    ): string => {
-      const options: string[] = [];
-
-      if (existingItems) {
-        options.push(`items: ${existingItems}`);
-      } else if (info.typeName) {
-        options.push(`items: () => ${info.typeName}`);
-      }
-
-      if (info.isArray && !otherProps.some((prop) => prop.key === "array")) {
-        options.push("array: true");
-      }
-
-      for (const prop of otherProps) {
-        options.push(prop.raw);
-      }
-
-      if (info.isNullable) {
-        options.push("nullable: true");
-      }
-
-      if (options.length === 0) {
-        return `@${decoratorBinding("Enum")}()`;
-      }
-
-      return `@${decoratorBinding("Enum")}({ ${options.join(", ")} })`;
-    };
-
-    const buildPropertyDecorator = (
-      info: TypeInfo,
-      otherProps: RawPropertyEntry[] = [],
-      decoratorName = "Property",
-    ): string => {
-      const binding = decoratorBinding(decoratorName);
-      const options: string[] = [];
-
-      // If there is a propertyType configuration, add type
-      if (info.propertyType) {
-        options.push(
-          `type: ${info.propertyType.replace(/^t\./, `${coreBinding("t")}.`)}`,
-        );
-      }
-
-      // Add other properties verbatim (keeping original order, shorthands, computed keys, and spreads)
-      for (const prop of otherProps) {
-        options.push(prop.raw);
-      }
-
-      if (info.isNullable) {
-        options.push("nullable: true");
-      }
-
-      if (options.length === 0) {
-        return `@${binding}()`;
-      }
-
-      return `@${binding}({ ${options.join(", ")} })`;
-    };
-
-    const addPropertyDecorator = (
-      fixer: RuleFixer,
-      property: TSESTree.PropertyDefinition,
-      info: TypeInfo,
-    ): RuleFix => {
-      const newDecoratorText = buildPropertyDecorator(info);
-      return fixer.insertTextBefore(property, `${newDecoratorText}\n  `);
-    };
-
-    const resolveAlignedDecoratorText = (
-      info: TypeInfo,
-      currentConfig: {
-        type: string | null;
-        typeNode?: TSESTree.Node;
-        runtimeType?: { present: boolean; value: string | null };
-        nullable: boolean;
-        otherProps: RawPropertyEntry[];
-      },
-      decoratorName = "Property",
-    ): string => {
-      const finalInfo = { ...info };
-
-      if (
-        decoratorName === "PrimaryKey" &&
-        finalInfo.propertyType === "t.float"
-      ) {
-        finalInfo.propertyType = "t.integer";
-      }
-
-      if (
-        info.propertyType === "t.string" &&
-        isValidStringType(
-          currentConfig.type,
-          currentConfig.typeNode,
-          currentConfig.runtimeType,
-        )
-      ) {
-        finalInfo.propertyType = currentConfig.type;
-      } else if (
-        (info.propertyType === "t.float" ||
-          info.propertyType === "t.integer") &&
-        isValidNumberType(
-          currentConfig.type,
-          currentConfig.typeNode,
-          currentConfig.runtimeType,
-        )
-      ) {
-        finalInfo.propertyType = currentConfig.type;
-      } else if (
-        info.propertyType === "t.bigint" &&
-        isValidBigIntType(
-          currentConfig.type,
-          currentConfig.typeNode,
-          currentConfig.runtimeType,
-        )
-      ) {
-        finalInfo.propertyType = currentConfig.type;
-      } else if (
-        info.propertyType === "t.datetime" &&
-        isValidDateType(currentConfig.type, currentConfig.typeNode)
-      ) {
-        finalInfo.propertyType = currentConfig.type;
-      } else if (
-        info.propertyType === "t.boolean" &&
-        isValidBooleanType(currentConfig.type, currentConfig.typeNode)
-      ) {
-        finalInfo.propertyType = currentConfig.type;
-      } else if (
-        info.propertyType === "t.array" &&
-        isValidArrayType(
-          info.arrayElementTypeName,
-          currentConfig.type,
-          currentConfig.typeNode,
-        )
-      ) {
-        finalInfo.propertyType = currentConfig.type;
-      } else if (
-        (info.propertyType === "t.json" || info.propertyType === null) &&
-        isValidJsonType(currentConfig.type, currentConfig.typeNode)
-      ) {
-        finalInfo.propertyType = currentConfig.type;
-      }
-
-      return buildPropertyDecorator(
-        finalInfo,
-        currentConfig.otherProps,
-        decoratorName,
-      );
-    };
-
-    const isEntityClass = (node: TSESTree.ClassDeclaration): boolean => {
-      return node.decorators.some(
-        (decorator) =>
-          decorator.expression.type === AST_NODE_TYPES.CallExpression &&
-          decoratorName(decorator.expression.callee) === "Entity",
-      );
-    };
-
-    const parsePropertyDecorator = (
-      decorator: TSESTree.Decorator,
-    ): {
-      type: string | null;
-      typeNode?: TSESTree.Node;
-      runtimeType?: { present: boolean; value: string | null };
-      nullable: boolean;
-      otherProps: RawPropertyEntry[];
-      typeReference?: TSESTree.Node;
-    } => {
-      const callExpr = decorator.expression;
-      if (
-        callExpr.type !== AST_NODE_TYPES.CallExpression ||
-        callExpr.arguments.length === 0
-      ) {
-        return { type: null, nullable: false, otherProps: [] };
-      }
-
-      const firstArg = callExpr.arguments[0];
-      if (firstArg.type !== AST_NODE_TYPES.ObjectExpression) {
-        return { type: null, nullable: false, otherProps: [] };
-      }
-
-      let type: string | null = null;
-      let typeNode: TSESTree.Node | undefined;
-      let runtimeType: { present: boolean; value: string | null } | undefined;
-      let typeReference: TSESTree.Node | undefined;
-      let nullable = false;
-      const otherProps: RawPropertyEntry[] = [];
-
-      for (const prop of firstArg.properties) {
-        if (prop.type === AST_NODE_TYPES.SpreadElement) {
-          otherProps.push({ key: null, raw: source.getText(prop) });
-          continue;
-        }
-        const key = ASTUtils.getPropertyName(prop, source.getScope(prop));
-
-        if (key === "type") {
-          typeNode = prop.value;
-          type = source.getText(prop.value);
-          const memberProp =
-            prop.value.type === AST_NODE_TYPES.MemberExpression &&
-            !prop.value.computed &&
-            coreName(prop.value.object) === "t"
-              ? ASTUtils.getPropertyName(prop.value)
-              : null;
-          if (
-            memberProp &&
-            prop.value.type === AST_NODE_TYPES.MemberExpression
-          ) {
-            type = `t.${memberProp}`;
-            typeReference = prop.value.object;
-          } else if (
-            prop.value.type === AST_NODE_TYPES.NewExpression &&
-            prop.value.callee.type === AST_NODE_TYPES.MemberExpression &&
-            !prop.value.callee.computed &&
-            ASTUtils.getPropertyName(prop.value.callee) !== null &&
-            coreName(prop.value.callee.object) === "t"
-          ) {
-            typeReference = prop.value.callee.object;
-          } else {
-            const reference =
-              prop.value.type === AST_NODE_TYPES.NewExpression
-                ? prop.value.callee
-                : prop.value;
-            if (
-              getImportedName(
-                source,
-                FULL_TEXT_MODULES,
-                reference,
-                filename,
-              ) === "FullTextType" ||
-              getImportedName(source, CRYPT_MODULE, reference, filename) ===
-                "EncryptedType" ||
-              coreName(reference) !== null
-            ) {
-              typeReference = reference;
-            }
-          }
-        } else if (key === "nullable") {
-          if (
-            prop.value.type === AST_NODE_TYPES.Literal &&
-            prop.value.value === true
-          ) {
-            nullable = true;
-          }
-        } else {
-          if (key === "runtimeType" && !isStaticUndefined(prop.value)) {
-            runtimeType = {
-              present: true,
-              value: resolveStringLiteralValue(prop.value),
-            };
-          }
-          otherProps.push({
-            key,
-            raw: source.getText(prop),
-          });
-        }
-      }
-
-      return {
-        type,
-        typeNode,
-        runtimeType,
-        nullable,
-        otherProps,
-        typeReference,
-      };
-    };
-
-    const parseEnumDecorator = (
-      decorator: TSESTree.Decorator,
-    ): {
-      items: string | null;
-      nullable: boolean;
-      otherProps: RawPropertyEntry[];
-    } => {
-      const callExpr = decorator.expression;
-      if (
-        callExpr.type !== AST_NODE_TYPES.CallExpression ||
-        callExpr.arguments.length === 0
-      ) {
-        return { items: null, nullable: false, otherProps: [] };
-      }
-
-      const firstArg = callExpr.arguments[0];
-      if (firstArg.type !== AST_NODE_TYPES.ObjectExpression) {
-        return { items: null, nullable: false, otherProps: [] };
-      }
-
-      let items: string | null = null;
-      let nullable = false;
-      const otherProps: RawPropertyEntry[] = [];
-
-      for (const prop of firstArg.properties) {
-        if (prop.type === AST_NODE_TYPES.SpreadElement) {
-          otherProps.push({ key: null, raw: source.getText(prop) });
-          continue;
-        }
-        const key = ASTUtils.getPropertyName(prop, source.getScope(prop));
-
-        if (key === "items") {
-          items = source.getText(prop.value);
-        } else if (key === "nullable") {
-          if (
-            prop.value.type === AST_NODE_TYPES.Literal &&
-            prop.value.value === true
-          ) {
-            nullable = true;
-          }
-        } else {
-          otherProps.push({
-            key,
-            raw: source.getText(prop),
-          });
-        }
-      }
-
-      return { items, nullable, otherProps };
-    };
-
-    // Check if the file uses the Opt type but hasn't imported it
-    const checkOptUsageWithoutImport = (node: TSESTree.ClassDeclaration) => {
-      const annotations = node.body.body
-        .filter(ASTUtils.isNodeOfType(AST_NODE_TYPES.PropertyDefinition))
-        .flatMap((member) =>
-          member.typeAnnotation ? [member.typeAnnotation] : [],
-        );
-      const missingOpt = (source.scopeManager?.globalScope?.through ?? [])
-        .filter(
-          (reference) =>
-            reference.identifier.name === "Opt" &&
-            reference.identifier.parent.type ===
-              AST_NODE_TYPES.TSTypeReference &&
-            annotations.some(
-              (annotation) =>
-                annotation.range[0] <= reference.identifier.range[0] &&
-                annotation.range[1] >= reference.identifier.range[1],
-            ),
-        )
-        .map((reference) => reference.identifier);
-
-      if (missingOpt.length > 0) {
-        context.report({
-          node,
-          messageId: "useOptTypeForInitializedProperty",
-          fix: (fixer) => [
-            ...addOptImport(fixer),
-            ...missingOpt.map((identifier) =>
-              fixer.replaceText(identifier, coreBinding("Opt")),
-            ),
-          ],
-        });
-      }
-    };
+    const baseCtx = createEntityPropertyContext(context);
+    const { source } = baseCtx;
 
     const checkInitializerOptWrapper = (
+      ctx: EntityPropertyContext,
       member: TSESTree.PropertyDefinition,
       typeInfo: TypeInfo,
     ): void => {
-      const hasInitializer = member.value !== null;
-      const isOptWrapped = isWrappedWithOpt(member);
-      const isInitializedToNull =
-        hasInitializer &&
-        member.value?.type === AST_NODE_TYPES.Literal &&
-        member.value?.value === null;
-
-      if (
-        !hasInitializer ||
-        isInitializedToNull ||
-        isOptWrapped ||
-        typeInfo.isNullable ||
-        member.optional
-      ) {
+      const fixPlan = resolveInitializerOptFixPlan(ctx, member, typeInfo);
+      if (!fixPlan) {
         return;
       }
-
-      const typeAnnotation = member.typeAnnotation?.typeAnnotation;
-      const needsImport = !hasOptImport();
-
-      if (typeAnnotation) {
-        const currentTypeText = source.getText(typeAnnotation);
-        const wrappedType = wrapWithOpt(currentTypeText);
-
-        context.report({
-          node: member,
-          messageId: "useOptTypeForInitializedProperty",
-          fix: (fixer) => [
-            fixer.replaceText(typeAnnotation, wrappedType),
-            ...(needsImport ? addOptImport(fixer) : []),
-          ],
-        });
-      } else if (member.value?.type === AST_NODE_TYPES.Literal) {
-        const valueType = typeof member.value.value;
-        if (
-          valueType === "boolean" ||
-          valueType === "number" ||
-          valueType === "string"
-        ) {
-          const wrappedType = wrapWithOpt(valueType);
-          const propertyName = member.key;
-
-          context.report({
-            node: member,
-            messageId: "useOptTypeForInitializedProperty",
-            fix: (fixer) => [
-              fixer.insertTextAfter(propertyName, `: ${wrappedType}`),
-              ...(needsImport ? addOptImport(fixer) : []),
-            ],
-          });
-        }
-      }
+      const needsImport = !ctx.hasImport(CORE_MODULE, "Opt", false);
+      context.report({
+        node: member,
+        messageId: "useOptTypeForInitializedProperty",
+        fix: (fixer) => [
+          fixPlan.replace
+            ? fixer.replaceText(fixPlan.target, fixPlan.text)
+            : fixer.insertTextAfter(fixPlan.target, fixPlan.text),
+          ...(needsImport ? addOptImport(ctx, fixer) : []),
+        ],
+      });
     };
 
     const alignManagedPropertyDecorator = (
@@ -1857,111 +110,36 @@ export default createRule<
       kind: "encrypted" | "searchable",
       typeInfo: TypeInfo | null,
     ): void => {
-      const collapseEmptyObject = kind === "encrypted";
-      const managedOptions = collapseEmptyObject
-        ? ENCRYPTED_MANAGED_OPTIONS
-        : SEARCHABLE_MANAGED_OPTIONS;
-      const messageId = collapseEmptyObject
-        ? "alignEncryptedPropertyOptions"
-        : "alignSearchablePropertyOptions";
+      const plan = evaluateManagedPropertyOptions(
+        source,
+        decorator,
+        kind,
+        typeInfo,
+      );
+      if (!plan) {
+        return;
+      }
+      const messageId =
+        kind === "encrypted"
+          ? "alignEncryptedPropertyOptions"
+          : "alignSearchablePropertyOptions";
       const call = decorator.expression;
       const typeArguments = call.typeArguments;
       const argument = call.arguments.at(0);
-
-      if (argument?.type !== AST_NODE_TYPES.ObjectExpression) {
-        if (!argument && collapseEmptyObject && typeInfo?.isNullable) {
-          context.report({
-            node: decorator,
-            messageId,
-            fix: (fixer) =>
-              fixer.replaceText(
-                call,
-                `${source.getText(call.callee)}({ nullable: true })`,
-              ),
-          });
-        } else if (typeArguments) {
-          context.report({
-            node: decorator,
-            messageId,
-            fix: (fixer) => fixer.remove(typeArguments),
-          });
-        }
-        return;
-      }
-
-      const hasSpread = argument.properties.some(
-        (option) => option.type === AST_NODE_TYPES.SpreadElement,
-      );
-      const optionName = (option: TSESTree.ObjectLiteralElement) =>
-        option.type === AST_NODE_TYPES.Property
-          ? ASTUtils.getPropertyName(option, source.getScope(option))
-          : null;
-      const nullableOption = argument.properties.findLast(
-        (option) => optionName(option) === "nullable",
-      );
-      const nullableValue =
-        nullableOption?.type === AST_NODE_TYPES.Property &&
-        nullableOption.value.type === AST_NODE_TYPES.Literal
-          ? nullableOption.value.value
-          : undefined;
-      const preserveNullableFalse =
-        hasSpread &&
-        typeInfo !== null &&
-        !typeInfo.isNullable &&
-        nullableOption !== undefined;
-      const nullableAligned =
-        typeInfo === null
-          ? true
-          : typeInfo.isNullable
-            ? nullableValue === true
-            : preserveNullableFalse
-              ? nullableValue === false
-              : nullableOption === undefined;
-      const hasManaged = argument.properties.some((option) =>
-        managedOptions.has(optionName(option) ?? ""),
-      );
-      const collapseEmpty =
-        collapseEmptyObject && argument.properties.length === 0;
-      const alignOptions = hasManaged || !nullableAligned || collapseEmpty;
-
-      if (!typeArguments && !alignOptions) {
-        return;
-      }
-
       context.report({
         node: decorator,
         messageId,
         fix: (fixer) => {
-          if (!alignOptions && typeArguments) {
-            return fixer.remove(typeArguments);
-          }
-          const options = argument.properties
-            .filter((option) => {
-              const name = optionName(option);
-              if (managedOptions.has(name ?? "")) {
-                return false;
-              }
-              return typeInfo === null || name !== "nullable";
-            })
-            .map((option) => source.getText(option));
-          if (typeInfo?.isNullable) {
-            options.push("nullable: true");
-          } else if (preserveNullableFalse) {
-            options.push("nullable: false");
-          }
-          if (collapseEmptyObject && options.length === 0) {
-            return fixer.replaceText(call, `${source.getText(call.callee)}()`);
+          if (plan.replacementCallText) {
+            return fixer.replaceText(call, plan.replacementCallText);
           }
           const fixes: RuleFix[] = [];
-          if (typeArguments) {
+          if (plan.hasTypeArguments && typeArguments) {
             fixes.push(fixer.remove(typeArguments));
           }
-          fixes.push(
-            fixer.replaceText(
-              argument,
-              options.length === 0 ? "{}" : `{ ${options.join(", ")} }`,
-            ),
-          );
+          if (plan.alignOptions && plan.replacementObjectText && argument) {
+            fixes.push(fixer.replaceText(argument, plan.replacementObjectText));
+          }
           return fixes;
         },
       });
@@ -1969,44 +147,13 @@ export default createRule<
 
     return {
       ClassDeclaration(node) {
-        if (!isEntityClass(node)) {
+        if (!isEntityClass(baseCtx, node)) {
           return;
         }
-        importLocation = node;
-        const runtimeReferences: TSESTree.Node[] = [];
-        for (const decorator of node.decorators) {
-          if (
-            isCallDecorator(decorator) &&
-            decoratorName(decorator.expression.callee) !== null
-          ) {
-            runtimeReferences.push(decorator.expression.callee);
-          }
-        }
-        for (const member of node.body.body) {
-          if (!("decorators" in member)) {
-            continue;
-          }
-          for (const decorator of member.decorators) {
-            if (!isCallDecorator(decorator)) {
-              continue;
-            }
-            const name = decoratorName(decorator.expression.callee);
-            if (name === null) {
-              continue;
-            }
-            runtimeReferences.push(decorator.expression.callee);
-            if (
-              member.type === AST_NODE_TYPES.PropertyDefinition &&
-              PROPERTY_LIKE_DECORATORS.has(name)
-            ) {
-              const reference = parsePropertyDecorator(decorator).typeReference;
-              if (reference) {
-                runtimeReferences.push(reference);
-              }
-            }
-          }
-        }
-        const typeOnlyRefs = runtimeReferences.filter((ref) =>
+        const ctx = baseCtx.forClass(node);
+        const hasEnumImport = () => ctx.hasImport(DECORATORS_MODULE, "Enum");
+
+        const typeOnlyRefs = collectRuntimeReferences(ctx, node).filter((ref) =>
           isTypeOnlyImportReference(source, ref),
         );
         if (typeOnlyRefs.length > 0) {
@@ -2018,102 +165,59 @@ export default createRule<
           return;
         }
 
-        // First check if Opt is used but not imported
-        checkOptUsageWithoutImport(node);
+        const missingOpt = findMissingOptIdentifiers(ctx, node);
+        if (missingOpt.length > 0) {
+          context.report({
+            node,
+            messageId: "useOptTypeForInitializedProperty",
+            fix: (fixer) => [
+              ...addOptImport(ctx, fixer),
+              ...missingOpt.map((identifier) =>
+                fixer.replaceText(identifier, ctx.coreBinding("Opt")),
+              ),
+            ],
+          });
+        }
 
         for (const member of node.body.body) {
           if (member.type !== AST_NODE_TYPES.PropertyDefinition) {
             continue;
           }
 
-          const annotation = member.typeAnnotation?.typeAnnotation;
-          if (annotation) {
-            const members =
-              annotation.type === AST_NODE_TYPES.TSUnionType
-                ? annotation.types
-                : [annotation];
-            for (const type of members) {
-              if (
-                type.type !== AST_NODE_TYPES.TSTypeReference ||
-                coreName(type.typeName) !== "Opt"
-              ) {
-                continue;
-              }
-              const inner = type.typeArguments?.params[0];
-              if (
-                !inner ||
-                !(
-                  member.optional ||
-                  members.some(isNullishTypeNode) ||
-                  hasResolvedNullishType(inner)
-                )
-              ) {
-                continue;
-              }
-              context.report({
-                node: type,
-                messageId: "redundantNullableOpt",
-                fix: (fixer) => {
-                  const text = source.getText(inner);
-                  const needsParens =
-                    members.length > 1 &&
-                    [
-                      AST_NODE_TYPES.TSFunctionType,
-                      AST_NODE_TYPES.TSConstructorType,
-                      AST_NODE_TYPES.TSConditionalType,
-                    ].some((kind) => kind === inner.type);
-                  return fixer.replaceText(
-                    type,
-                    needsParens ? `(${text})` : text,
-                  );
-                },
-              });
-            }
+          for (const target of findRedundantOptTargets(ctx, member)) {
+            context.report({
+              node: target.type,
+              messageId: "redundantNullableOpt",
+              fix: (fixer) =>
+                fixer.replaceText(
+                  target.type,
+                  formatRedundantOptReplacement(
+                    source,
+                    target.inner,
+                    target.memberCount,
+                  ),
+                ),
+            });
           }
 
-          let hasRelationDecorator = false;
-          let searchableDecorator: CallDecorator | undefined;
-          let encryptedDecorator: CallDecorator | undefined;
-          let enumDecorator: CallDecorator | undefined;
-          let propertyDecorator: CallDecorator | undefined;
-          let currentDecoratorName: string | null = null;
-
-          for (const decorator of member.decorators) {
-            if (!isCallDecorator(decorator)) {
-              continue;
-            }
-            const name = decoratorName(decorator.expression.callee);
-            if (!name) {
-              continue;
-            }
-            if (RELATION_DECORATORS.has(name)) {
-              hasRelationDecorator = true;
-              break;
-            }
-            if (name === "SearchableProperty") {
-              searchableDecorator ??= decorator;
-            } else if (name === "EncryptedProperty") {
-              encryptedDecorator ??= decorator;
-            } else if (name === "Enum") {
-              enumDecorator ??= decorator;
-            } else if (
-              !propertyDecorator &&
-              PROPERTY_LIKE_DECORATORS.has(name)
-            ) {
-              propertyDecorator = decorator;
-              currentDecoratorName = name;
-            }
-          }
+          const {
+            hasRelationDecorator,
+            searchableDecorator,
+            encryptedDecorator,
+            enumDecorator,
+            propertyDecorator,
+            currentDecoratorName,
+          } = inspectMemberDecorators(ctx, member);
 
           if (hasRelationDecorator) {
             continue;
           }
 
-          const typeInfo = computeTypeInfo(member);
+          const typeInfo = computeTypeInfo(ctx, member);
 
           if (searchableDecorator) {
             if (typeInfo) {
-              checkInitializerOptWrapper(member, typeInfo);
+              checkInitializerOptWrapper(ctx, member, typeInfo);
             }
             alignManagedPropertyDecorator(
               searchableDecorator,
@@ -2124,15 +228,17 @@ export default createRule<
           }
 
           if (encryptedDecorator) {
-            const isStringCompatible =
-              isEncryptedPropertyStringCompatible(member);
+            const isStringCompatible = isEncryptedPropertyStringCompatible(
+              ctx,
+              member,
+            );
             if (!isStringCompatible) {
               context.report({
                 node: member,
                 messageId: "encryptedPropertyRequiresStringType",
               });
             } else if (typeInfo) {
-              checkInitializerOptWrapper(member, typeInfo);
+              checkInitializerOptWrapper(ctx, member, typeInfo);
             }
             alignManagedPropertyDecorator(
               encryptedDecorator,
@@ -2144,14 +250,18 @@ export default createRule<
 
           let hasStringCompatibleEncryptedType = false;
           if (!enumDecorator && propertyDecorator) {
-            const parsedCandidate = parsePropertyDecorator(propertyDecorator);
+            const parsedCandidate = parsePropertyDecorator(
+              ctx,
+              propertyDecorator,
+            );
             if (
               resolveColumnTypeSpec(
+                ctx,
                 parsedCandidate.type,
                 parsedCandidate.typeNode,
               ).canonical === "EncryptedType"
             ) {
-              if (!isEncryptedPropertyStringCompatible(member)) {
+              if (!isEncryptedPropertyStringCompatible(ctx, member)) {
                 context.report({
                   node: member,
                   messageId: "encryptedPropertyRequiresStringType",
@@ -2167,21 +277,11 @@ export default createRule<
             continue;
           }
 
-          checkInitializerOptWrapper(member, typeInfo);
+          checkInitializerOptWrapper(ctx, member, typeInfo);
 
-          // If there is an @Enum decorator, check its configuration regardless of whether the type is recognized as enum
           if (enumDecorator) {
             const enumCall = enumDecorator.expression;
-            if (
-              enumCall.arguments.some(
-                (argument) =>
-                  argument.type === AST_NODE_TYPES.SpreadElement ||
-                  (argument.type === AST_NODE_TYPES.ObjectExpression &&
-                    argument.properties.some(
-                      (option) => option.type === AST_NODE_TYPES.SpreadElement,
-                    )),
-              )
-            ) {
+            if (hasSpreadArgumentOrOption(enumCall)) {
               if (isTypeOnlyImportReference(source, enumCall.callee)) {
                 context.report({
                   node: enumDecorator,
@@ -2192,18 +292,18 @@ export default createRule<
               }
               continue;
             }
-            const enumConfig = parseEnumDecorator(enumDecorator);
+            const enumConfig = parseEnumDecorator(ctx, enumDecorator);
             const missingArrayOption =
               typeInfo.isArray &&
               !enumConfig.otherProps.some((prop) => prop.key === "array");
 
-            // Check if nullable or array configuration matches the TypeScript type
             if (
               enumConfig.nullable !== typeInfo.isNullable ||
               missingArrayOption ||
               isTypeOnlyImportReference(source, enumCall.callee)
             ) {
               const expectedEnumText = buildEnumDecorator(
+                ctx,
                 typeInfo,
                 enumConfig.otherProps,
                 enumConfig.items,
@@ -2212,16 +312,14 @@ export default createRule<
                 node: enumDecorator,
                 messageId: "alignPropertyDecoratorWithTsType",
                 fix: (fixer) => [
-                  ...addEnumImport(fixer),
+                  ...addEnumImport(ctx, fixer),
                   fixer.replaceText(enumDecorator, expectedEnumText),
                 ],
               });
             }
-            // Properties with @Enum decorator do not need @Property decorator
             continue;
           }
 
-          // If it's an enum type and lacks @Enum, require @Enum unless @Property explicitly uses EncryptedType on a scalar string enum
           if (typeInfo.isEnum && !hasStringCompatibleEncryptedType) {
             const enumRefFixes = (fixer: RuleFixer): RuleFix[] =>
               typeInfo.typeReference &&
@@ -2242,7 +340,10 @@ export default createRule<
                       (option) => option.type === AST_NODE_TYPES.SpreadElement,
                     )));
               const carriedProps = canCarryOptions
-                ? parsePropertyDecorator(propertyDecorator).otherProps.filter(
+                ? parsePropertyDecorator(
+                    ctx,
+                    propertyDecorator,
+                  ).otherProps.filter(
                     (prop) =>
                       prop.key !== "runtimeType" && prop.key !== "items",
                   )
@@ -2253,11 +354,12 @@ export default createRule<
                 fix: canCarryOptions
                   ? (fixer) => {
                       const newDecoratorText = buildEnumDecorator(
+                        ctx,
                         typeInfo,
                         carriedProps,
                       );
                       return [
-                        ...(hasEnumImport() ? [] : addEnumImport(fixer)),
+                        ...(hasEnumImport() ? [] : addEnumImport(ctx, fixer)),
                         ...enumRefFixes(fixer),
                         fixer.replaceText(propertyDecorator, newDecoratorText),
                       ];
@@ -2271,9 +373,9 @@ export default createRule<
               node: member,
               messageId: "useEnumDecorator",
               fix: (fixer) => {
-                const newDecoratorText = buildEnumDecorator(typeInfo);
+                const newDecoratorText = buildEnumDecorator(ctx, typeInfo);
                 return [
-                  ...(hasEnumImport() ? [] : addEnumImport(fixer)),
+                  ...(hasEnumImport() ? [] : addEnumImport(ctx, fixer)),
                   ...enumRefFixes(fixer),
                   fixer.insertTextBefore(member, `${newDecoratorText}\n  `),
                 ];
@@ -2282,86 +384,25 @@ export default createRule<
             continue;
           }
 
-          // Non-enum type: if no @Property decorator, add one
           if (!propertyDecorator) {
-            // A type-only redeclaration can expose an inherited column to GraphQL.
-            // Adding @Property here would replace its primary key or database defaults.
-            if (
-              member.declare &&
-              node.superClass &&
-              member.key.type === AST_NODE_TYPES.Identifier
-            ) {
-              const parent = checker.getTypeAtLocation(
-                parserServices.esTreeNodeToTSNodeMap.get(node.superClass),
-              );
-              const field = member.key.name;
-              const inherited = parent
-                .getConstructSignatures()
-                .some((signature) =>
-                  signature
-                    .getReturnType()
-                    .getProperty(field)
-                    ?.declarations?.some((decl) => {
-                      // Published declaration files omit decorators. An autofix could shadow their mapping.
-                      if (decl.getSourceFile().isDeclarationFile) {
-                        return true;
-                      }
-                      if (!ts.canHaveDecorators(decl)) {
-                        return false;
-                      }
-                      return ts.getDecorators(decl)?.some(({ expression }) => {
-                        if (!ts.isCallExpression(expression)) {
-                          return false;
-                        }
-                        const callee = expression.expression;
-                        const symbol = checker.getSymbolAtLocation(callee);
-                        if (!symbol) {
-                          return false;
-                        }
-                        const target = isSymbolFlagSet(
-                          symbol,
-                          ts.SymbolFlags.Alias,
-                        )
-                          ? checker.getAliasedSymbol(symbol)
-                          : symbol;
-                        const name = getSymbolOriginName(
-                          target,
-                          DECORATOR_MODULES,
-                        );
-                        return (
-                          name !== null && INHERITED_ENTITY_DECORATORS.has(name)
-                        );
-                      });
-                    }),
-                );
-              if (inherited) {
-                continue;
-              }
+            if (isInheritedDecoratedColumn(ctx, node, member)) {
+              continue;
             }
-
             context.report({
               node: member,
               messageId: "alignPropertyDecoratorWithTsType",
               fix: (fixer) => [
-                ...addPropertyDecoratorImports(fixer, typeInfo),
-                addPropertyDecorator(fixer, member, typeInfo),
+                ...addPropertyDecoratorImports(ctx, fixer, typeInfo),
+                addPropertyDecorator(ctx, fixer, member, typeInfo),
               ],
             });
             continue;
           }
 
-          // Shared options must be made explicit before their type settings can be aligned.
           const propertyCall = propertyDecorator.expression;
           if (
             currentDecoratorName === "Property" &&
-            propertyCall.arguments.some(
-              (argument) =>
-                argument.type === AST_NODE_TYPES.SpreadElement ||
-                (argument.type === AST_NODE_TYPES.ObjectExpression &&
-                  argument.properties.some(
-                    (option) => option.type === AST_NODE_TYPES.SpreadElement,
-                  )),
-            )
+            hasSpreadArgumentOrOption(propertyCall)
           ) {
             if (propertyCall.typeArguments) {
               const typeArguments = propertyCall.typeArguments;
@@ -2374,20 +415,15 @@ export default createRule<
             continue;
           }
 
-          // Check if existing decorator matches the type
-          const currentConfig = parsePropertyDecorator(propertyDecorator);
+          const currentConfig = parsePropertyDecorator(ctx, propertyDecorator);
           const effectiveTypeInfo = typeInfo.isEnum
             ? { ...typeInfo, propertyType: "t.string" }
             : typeInfo;
-          let expectedType = effectiveTypeInfo.propertyType;
-
-          // PrimaryKey number type expects t.integer
-          if (
+          const expectedType =
             currentDecoratorName === "PrimaryKey" &&
-            expectedType === "t.float"
-          ) {
-            expectedType = "t.integer";
-          }
+            effectiveTypeInfo.propertyType === "t.float"
+              ? "t.integer"
+              : effectiveTypeInfo.propertyType;
 
           const typeArguments =
             currentDecoratorName === "Property"
@@ -2398,76 +434,17 @@ export default createRule<
             (currentConfig.typeReference !== undefined &&
               isTypeOnlyImportReference(source, currentConfig.typeReference));
 
-          // Check type configuration
-          if (expectedType && currentConfig.type !== expectedType) {
-            // For string type, accept multiple valid configurations
-            if (
-              expectedType === "t.string" &&
-              isValidStringType(
-                currentConfig.type,
-                currentConfig.typeNode,
-                currentConfig.runtimeType,
-              )
-            ) {
-              // Current config is a valid string type configuration, no modification needed
-            } else if (
-              (expectedType === "t.float" || expectedType === "t.integer") &&
-              isValidNumberType(
-                currentConfig.type,
-                currentConfig.typeNode,
-                currentConfig.runtimeType,
-              )
-            ) {
-              // Current config is a valid number type configuration, no modification needed
-            } else if (
-              expectedType === "t.bigint" &&
-              isValidBigIntType(
-                currentConfig.type,
-                currentConfig.typeNode,
-                currentConfig.runtimeType,
-              )
-            ) {
-              // Current config is a valid bigint type configuration, no modification needed
-            } else if (
-              expectedType === "t.boolean" &&
-              isValidBooleanType(currentConfig.type, currentConfig.typeNode)
-            ) {
-              // Current config is a valid boolean type configuration, no modification needed
-            } else if (
-              expectedType === "t.datetime" &&
-              isValidDateType(currentConfig.type, currentConfig.typeNode)
-            ) {
-              // Current config is a valid Date type configuration, no modification needed
-            } else if (
-              expectedType === "t.array" &&
-              isValidArrayType(
-                typeInfo.arrayElementTypeName,
-                currentConfig.type,
-                currentConfig.typeNode,
-              )
-            ) {
-              // Current config is a valid array type configuration (t.array, VectorType, ArrayType, or explicit t.json)
-            } else if (expectedType === "t.json") {
-              // For t.json type (Record, heterogeneous unions, or custom type arrays)
-              if (isValidJsonType(currentConfig.type, currentConfig.typeNode)) {
-                // t.json config is correct, no modification needed
-              } else {
-                needReport = true;
-              }
-            } else {
-              needReport = true;
-            }
-          } else if (
-            !expectedType &&
-            currentConfig.type &&
-            !isValidJsonType(currentConfig.type, currentConfig.typeNode)
+          if (
+            !isAlignedColumnType(
+              ctx,
+              effectiveTypeInfo,
+              currentConfig,
+              expectedType,
+            )
           ) {
-            // If type is not needed (and not explicit JSON storage) but currently has one, needs correction
             needReport = true;
           }
-
-          // Check nullable configuration
-          if (currentConfig.nullable !== typeInfo.isNullable) {
+          if (currentConfig.nullable !== effectiveTypeInfo.isNullable) {
             needReport = true;
           }
 
@@ -2488,17 +465,20 @@ export default createRule<
             fix: (fixer) => {
               const decoratorName = currentDecoratorName ?? "Property";
               const newDecoratorText = resolveAlignedDecoratorText(
+                ctx,
                 effectiveTypeInfo,
                 currentConfig,
                 decoratorName,
               );
               const usesTypes = newDecoratorText.includes(
-                `${coreBinding("t")}.`,
+                `${ctx.coreBinding("t")}.`,
               );
               return [
                 fixer.replaceText(propertyDecorator, newDecoratorText),
-                ...importFixes(fixer, DECORATORS_MODULE, [decoratorName]),
-                ...(usesTypes ? importFixes(fixer, CORE_MODULE, ["t"]) : []),
+                ...ctx.importFixes(fixer, DECORATORS_MODULE, [decoratorName]),
+                ...(usesTypes
+                  ? ctx.importFixes(fixer, CORE_MODULE, ["t"])
+                  : []),
               ];
             },
           });

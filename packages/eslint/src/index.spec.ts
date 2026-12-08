@@ -1,5 +1,10 @@
-import type { ESLint } from "eslint";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
+import { type ESLint, ESLint as ESLintClass } from "eslint";
+
+import base from "./base.js";
 import nestBoot from "./index.js";
 import { rules } from "./rules/index.js";
 
@@ -30,9 +35,9 @@ describe("@nest-boot/eslint public plugin API", () => {
       "test-layout",
     ]);
     expect(Object.keys(nestBoot.configs)).toEqual(["recommended"]);
-    expect(nestBoot.configs.recommended).toHaveLength(1);
+    expect(nestBoot.configs.recommended).toHaveLength(2);
 
-    const [recommendedEntry] = nestBoot.configs.recommended;
+    const [recommendedEntry, jsTestLayoutEntry] = nestBoot.configs.recommended;
     expect(recommendedEntry.name).toBe("@nest-boot/eslint/recommended");
     expect(recommendedEntry.files).toEqual(["**/*.{ts,mts,cts,tsx}"]);
     expect(recommendedEntry.languageOptions).toBeUndefined();
@@ -62,5 +67,68 @@ describe("@nest-boot/eslint public plugin API", () => {
       "nest-boot/queue-processor-name": "error",
       "nest-boot/test-layout": "error",
     });
+
+    expect(jsTestLayoutEntry.name).toBe(
+      "@nest-boot/eslint/recommended/javascript-test-layout",
+    );
+    expect(jsTestLayoutEntry.files).toEqual(["**/*.{js,jsx,mjs,cjs}"]);
+    expect(jsTestLayoutEntry.languageOptions).toBeUndefined();
+    expect(jsTestLayoutEntry.plugins).toEqual({ "nest-boot": nestBoot });
+    expect(jsTestLayoutEntry.rules).toEqual({
+      "nest-boot/test-layout": "error",
+    });
+  });
+
+  it("enforces nest-boot/test-layout for JSX tests and misnamed JS test modules alongside base", async () => {
+    const cwd = mkdtempSync(join(tmpdir(), "nest-boot-rec-js-"));
+    try {
+      mkdirSync(join(cwd, "src"), { recursive: true });
+      writeFileSync(join(cwd, "package.json"), "{}");
+      writeFileSync(
+        join(cwd, "src/view.jsx"),
+        "export function View() { return <div />; }\n",
+      );
+      writeFileSync(
+        join(cwd, "src/view.spec.jsx"),
+        "import { View } from './view.jsx';\nexport const view = [<div />, View];\n",
+      );
+      writeFileSync(
+        join(cwd, "src/orphan.spec.jsx"),
+        "export const view = <div />;\n",
+      );
+      writeFileSync(
+        join(cwd, "src/misnamed.mjs"),
+        'import { describe } from "vitest";\ndescribe("x", () => {});\n',
+      );
+
+      const eslint = new ESLintClass({
+        cwd,
+        overrideConfigFile: true,
+        overrideConfig: [...base, ...nestBoot.configs.recommended],
+      });
+
+      const [validResult, orphanResult, misnamedResult] =
+        await eslint.lintFiles([
+          join(cwd, "src/view.spec.jsx"),
+          join(cwd, "src/orphan.spec.jsx"),
+          join(cwd, "src/misnamed.mjs"),
+        ]);
+
+      expect(validResult?.messages).toEqual([]);
+      expect(orphanResult?.messages).toEqual([
+        expect.objectContaining({
+          ruleId: "nest-boot/test-layout",
+          messageId: "missingUnitImplementation",
+        }),
+      ]);
+      expect(misnamedResult?.messages).toEqual([
+        expect.objectContaining({
+          ruleId: "nest-boot/test-layout",
+          messageId: "missingSpecSuffix",
+        }),
+      ]);
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
   });
 });

@@ -4,7 +4,6 @@ import {
   type FilterObject,
   LockMode,
   Reference,
-  TransactionPropagation,
 } from "@mikro-orm/core";
 import type { SqlEntityManager } from "@mikro-orm/sql";
 import {
@@ -17,14 +16,12 @@ import {
 import { RequestContext } from "@nest-boot/request-context";
 import {
   BadRequestException,
-  ConflictException,
   ForbiddenException,
   Inject,
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
 
-import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
 import { MODULE_OPTIONS_TOKEN } from "../../auth.constants.js";
 import { PostAuthorize } from "../../common/decorators/post-authorize.decorator.js";
 import { PreAuthorize } from "../../common/decorators/pre-authorize.decorator.js";
@@ -47,8 +44,6 @@ import { assertCurrentWorkspaceMember } from "../../core/utils/assert-current-wo
 import { assertUserSession } from "../../core/utils/assert-user-session.util.js";
 import { listAuthPermissions } from "../../core/utils/list-auth-permissions.util.js";
 import { normalizeAuthPermissions } from "../../core/utils/normalize-auth-permissions.util.js";
-import { normalizeAuthRoles } from "../../core/utils/normalize-auth-roles.util.js";
-import { DEFAULT_WORKSPACE_ROLE } from "../constants/workspace.constants.js";
 import { WorkspaceMemberConnection } from "../dtos/workspace-member.connection.js";
 import type { WorkspacePermissionOption } from "../dtos/workspace-permission-option.object.js";
 import type { WorkspaceRoleOption } from "../dtos/workspace-role-option.object.js";
@@ -59,7 +54,13 @@ import { WorkspaceMemberType } from "../enums/workspace-member-type.enum.js";
 import type { AddWorkspaceMemberOptions } from "../interfaces/add-workspace-member-options.interface.js";
 import type { UpdateWorkspaceMemberOptions } from "../interfaces/update-workspace-member-options.interface.js";
 import type { WorkspaceHasPermissionsOptions } from "../interfaces/workspace-has-permissions-options.interface.js";
+import { createWorkspaceServiceAccountMember } from "../utils/create-workspace-service-account-member.util.js";
+import { createWorkspaceUserMember } from "../utils/create-workspace-user-member.util.js";
 import { getCurrentWorkspaceMember } from "../utils/get-current-workspace-member.util.js";
+import { mutateLockedWorkspaceMember } from "../utils/mutate-locked-workspace-member.util.js";
+import { normalizeWorkspaceGrantedRoles } from "../utils/normalize-workspace-granted-roles.util.js";
+import { resolveWorkspaceMemberUser } from "../utils/resolve-workspace-member-user.util.js";
+import { updateWorkspaceMemberProfile } from "../utils/update-workspace-member-profile.util.js";
 
 /** Workspace membership queries, profile management, and authorization. */
 @Injectable()
@@ -194,41 +195,7 @@ export class WorkspaceMemberService {
    * @returns User associated with the membership, or null for a service account.
    */
   async getWorkspaceMemberUser(member: WorkspaceMember): Promise<User | null> {
-    if (member.type === "SERVICE_ACCOUNT") {
-      return null;
-    }
-    const workspace = this.unwrapWorkspace(member);
-    const actor = RequestContext.isActive() ? RequestContext.get(User) : null;
-    const actorId = actor?.id;
-    const ownWorkspaceMember =
-      !getCurrentApiKey() &&
-      actorId !== undefined &&
-      member.user?.id === actorId;
-    if (!ownWorkspaceMember) {
-      assertCurrentWorkspace(workspace);
-      authorize("read", User);
-    }
-    const current = await this.em.findOne(
-      WorkspaceMember,
-      {
-        id: member.id,
-        workspace,
-        ...(ownWorkspaceMember ? { user: actorId } : {}),
-      },
-      { refresh: true },
-    );
-    if (!current?.user?.id) {
-      return null;
-    }
-    const user = await this.em.findOne(
-      User,
-      { id: current.user.id },
-      { refresh: true },
-    );
-    if (user && !ownWorkspaceMember) {
-      authorize("read", user);
-    }
-    return user;
+    return await resolveWorkspaceMemberUser(this.em, member);
   }
 
   /**
@@ -243,51 +210,12 @@ export class WorkspaceMemberService {
     user: User,
     input: AddWorkspaceMemberOptions = {},
   ): Promise<WorkspaceMember> {
-    assertCurrentWorkspace(workspace);
-    authorize(
-      "write",
-      subject("WorkspaceMember", {
-        workspaceId: workspace.id,
-        type: WorkspaceMemberType.USER,
-      }),
-    );
-    const permissions = this.normalizePermissions(input.permissions ?? []);
-    assertCanGrantPermissions(this.authOptions, "workspace", permissions);
-    const roles = this.normalizeGrantedRoles(input.roles ?? [this.defaultRole]);
-    return await this.em.transactional(
-      async (em) => {
-        await this.lockWorkspace(em, workspace);
-        const existing = await em.findOne(
-          WorkspaceMember,
-          { user, workspace },
-          { filters: false },
-        );
-        if (existing) {
-          throw new ConflictException("User is already a member");
-        }
-        const member = em.create(WorkspaceMember, {
-          name: user.name,
-          email: user.email.trim().toLowerCase(),
-          permissions,
-          roles,
-          status: "ACTIVE",
-          user,
-          workspace,
-        });
-        authorize("write", member);
-        await em.persist(member).flush();
-        await em.nativeUpdate(
-          WorkspaceInvitation,
-          {
-            email: user.email.trim().toLowerCase(),
-            status: "pending",
-            workspace,
-          },
-          { status: "canceled" },
-        );
-        return member;
-      },
-      { clear: true },
+    return await createWorkspaceUserMember(
+      this.em,
+      this.authOptions,
+      workspace,
+      user,
+      input,
     );
   }
 
@@ -303,42 +231,12 @@ export class WorkspaceMemberService {
     name: string,
     input: AddWorkspaceMemberOptions = {},
   ): Promise<WorkspaceMember> {
-    assertCurrentWorkspace(workspace);
-    authorize(
-      "write",
-      subject("WorkspaceMember", {
-        workspaceId: workspace.id,
-        type: WorkspaceMemberType.SERVICE_ACCOUNT,
-      }),
-    );
-    if (!name.trim() || name.trim().length > 255) {
-      throw new BadRequestException(
-        "A service account name is required (maximum 255 characters)",
-      );
-    }
-    const permissions = this.normalizePermissions(input.permissions ?? []);
-    assertCanGrantPermissions(this.authOptions, "workspace", permissions);
-    const roles =
-      input.roles?.length === 0
-        ? []
-        : this.normalizeGrantedRoles(input.roles ?? [this.defaultRole]);
-    return await this.em.transactional(
-      async (em) => {
-        await this.lockWorkspace(em, workspace);
-        const member = em.create(WorkspaceMember, {
-          name: name.trim(),
-          user: null,
-          email: null,
-          roles,
-          permissions,
-          status: "ACTIVE",
-          workspace,
-        });
-        authorize("write", member);
-        await em.persist(member).flush();
-        return member;
-      },
-      { clear: true, propagation: TransactionPropagation.REQUIRED },
+    return await createWorkspaceServiceAccountMember(
+      this.em,
+      this.authOptions,
+      workspace,
+      name,
+      input,
     );
   }
 
@@ -428,60 +326,14 @@ export class WorkspaceMemberService {
     member: WorkspaceMember | string,
     input: UpdateWorkspaceMemberOptions,
   ): Promise<WorkspaceMember> {
-    member = await this.resolveWorkspaceMember(member);
-    const workspace = this.unwrapWorkspace(member);
-    assertCurrentWorkspace(workspace);
-    authorize("write", member);
-    if ("roles" in input || "permissions" in input) {
-      throw new BadRequestException(
-        "Use setWorkspaceMemberRoles or setWorkspaceMemberPermissions to update authorization fields",
-      );
-    }
-    if (
-      input.name !== undefined &&
-      (typeof input.name !== "string" || !input.name.trim())
-    ) {
-      throw new BadRequestException("WorkspaceMember name must not be empty");
-    }
-    const normalizedEmail = input.email?.trim().toLowerCase() ?? null;
-    const email =
-      input.email === undefined
-        ? undefined
-        : normalizedEmail === ""
-          ? null
-          : normalizedEmail;
-    const changes = {
-      ...(input.name !== undefined ? { name: input.name.trim() } : {}),
-      ...(email !== undefined ? { email } : {}),
-      ...(input.status !== undefined ? { status: input.status } : {}),
-    };
-    const assertCanUpdateFields = (target: WorkspaceMember) => {
-      for (const field of Object.keys(changes)) {
-        authorize("write", target, field);
-      }
-    };
-    assertCanUpdateFields(member);
-    this.assertAuthorizationCanCommit(member);
-    const updated = await this.em.transactional(
-      async (em) => {
-        const lockedWorkspaceMember = await em.findOne(
-          WorkspaceMember,
-          { id: member.id, workspace },
-          {
-            lockMode: LockMode.PESSIMISTIC_WRITE,
-            refresh: true,
-          },
-        );
-        if (!lockedWorkspaceMember) {
-          throw new NotFoundException("Workspace member not found");
-        }
-        authorize("write", lockedWorkspaceMember);
-        assertCanUpdateFields(lockedWorkspaceMember);
-        em.assign(lockedWorkspaceMember, changes);
-        await em.flush();
-        return lockedWorkspaceMember;
+    const resolved = await this.resolveWorkspaceMember(member);
+    const updated = await updateWorkspaceMemberProfile(
+      this.em,
+      resolved,
+      input,
+      (target) => {
+        this.assertAuthorizationCanCommit(target);
       },
-      { clear: true },
     );
     this.syncCurrentMember(updated);
     return updated;
@@ -498,31 +350,22 @@ export class WorkspaceMemberService {
     member: WorkspaceMember | string,
     roleNames: string | readonly string[],
   ): Promise<WorkspaceMember> {
-    member = await this.resolveWorkspaceMember(member);
-    const workspace = this.unwrapWorkspace(member);
+    const resolved = await this.resolveWorkspaceMember(member);
+    const workspace = this.unwrapWorkspace(resolved);
     assertCurrentWorkspace(workspace);
-    authorize("set-roles", member);
-    const roles = this.normalizeGrantedRoles(roleNames);
+    authorize("set-roles", resolved);
+    const roles = normalizeWorkspaceGrantedRoles(this.authOptions, roleNames);
 
-    this.assertAuthorizationCanCommit(member);
-    const updated = await this.em.transactional(
-      async (em) => {
-        const lockedWorkspaceMember = await em.findOne(
-          WorkspaceMember,
-          { id: member.id, workspace },
-          { lockMode: LockMode.PESSIMISTIC_WRITE },
-        );
-        if (!lockedWorkspaceMember) {
-          throw new NotFoundException("Workspace member not found");
-        }
-        authorize("set-roles", lockedWorkspaceMember);
-
+    this.assertAuthorizationCanCommit(resolved);
+    const updated = await mutateLockedWorkspaceMember({
+      em: this.em,
+      workspace,
+      member: resolved,
+      action: "set-roles",
+      mutate: (_tx, lockedWorkspaceMember) => {
         lockedWorkspaceMember.roles = roles;
-        await em.flush();
-        return lockedWorkspaceMember;
       },
-      { clear: true },
-    );
+    });
     this.syncCurrentMember(updated);
     return updated;
   }
@@ -538,37 +381,27 @@ export class WorkspaceMemberService {
     member: WorkspaceMember | string,
     permissions: readonly string[],
   ): Promise<WorkspaceMember> {
-    member = await this.resolveWorkspaceMember(member);
-    const workspace = this.unwrapWorkspace(member);
+    const resolved = await this.resolveWorkspaceMember(member);
+    const workspace = this.unwrapWorkspace(resolved);
     assertCurrentWorkspace(workspace);
-    authorize("set-permissions", member);
+    authorize("set-permissions", resolved);
     const normalizedPermissions = this.normalizePermissions(permissions);
     assertCanGrantPermissions(
       this.authOptions,
       "workspace",
       normalizedPermissions,
     );
-    this.assertAuthorizationCanCommit(member);
-    const updated = await this.em.transactional(
-      async (em) => {
-        const lockedWorkspaceMember = await em.findOne(
-          WorkspaceMember,
-          { id: member.id, workspace },
-          {
-            lockMode: LockMode.PESSIMISTIC_WRITE,
-            refresh: true,
-          },
-        );
-        if (!lockedWorkspaceMember) {
-          throw new NotFoundException("Workspace member not found");
-        }
-        authorize("set-permissions", lockedWorkspaceMember);
+    this.assertAuthorizationCanCommit(resolved);
+    const updated = await mutateLockedWorkspaceMember({
+      em: this.em,
+      workspace,
+      member: resolved,
+      action: "set-permissions",
+      refresh: true,
+      mutate: (_tx, lockedWorkspaceMember) => {
         lockedWorkspaceMember.permissions = normalizedPermissions;
-        await em.flush();
-        return lockedWorkspaceMember;
       },
-      { clear: true },
-    );
+    });
     this.syncCurrentMember(updated);
     return updated;
   }
@@ -710,32 +543,6 @@ export class WorkspaceMemberService {
     return resolveWorkspaceMemberPermissions(this.authOptions, member);
   }
 
-  private async lockWorkspace(
-    em: EntityManager,
-    workspace: Workspace,
-  ): Promise<void> {
-    await em.refreshOrFail(workspace, {
-      filters: false,
-      lockMode: LockMode.PESSIMISTIC_WRITE,
-      populate: [],
-      failHandler: () => new NotFoundException("Workspace not found"),
-    });
-  }
-
-  private normalizeRoles(role: string | readonly string[]): string[] {
-    return normalizeAuthRoles(role, this.roles);
-  }
-
-  private normalizeGrantedRoles(role: string | readonly string[]): string[] {
-    const roles = this.normalizeRoles(role);
-    assertCanGrantPermissions(
-      this.authOptions,
-      "workspace",
-      resolveRolePermissions(this.authOptions, "workspace", roles),
-    );
-    return roles;
-  }
-
   private normalizePermissions(permissions: readonly string[]): string[] {
     return normalizeAuthPermissions(
       permissions,
@@ -770,10 +577,6 @@ export class WorkspaceMemberService {
 
   private get roles(): AuthModuleRoles {
     return resolveAuthCatalog(this.authOptions, "workspace").roles;
-  }
-
-  private get defaultRole(): string {
-    return this.authOptions.workspace?.defaultRole ?? DEFAULT_WORKSPACE_ROLE;
   }
 
   private get permissions(): readonly string[] {

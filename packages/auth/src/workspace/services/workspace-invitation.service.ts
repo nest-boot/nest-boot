@@ -1,9 +1,4 @@
-import {
-  EntityManager,
-  LockMode,
-  Reference,
-  UniqueConstraintViolationException,
-} from "@mikro-orm/core";
+import { EntityManager, Reference } from "@mikro-orm/core";
 import type { SqlEntityManager } from "@mikro-orm/sql";
 import {
   type ConnectionArgsInterface,
@@ -13,7 +8,6 @@ import {
 import { RequestContext } from "@nest-boot/request-context";
 import {
   BadRequestException,
-  ConflictException,
   ForbiddenException,
   Inject,
   Injectable,
@@ -24,26 +18,21 @@ import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.j
 import { MODULE_OPTIONS_TOKEN } from "../../auth.constants.js";
 import { PostAuthorize } from "../../common/decorators/post-authorize.decorator.js";
 import { PreAuthorize } from "../../common/decorators/pre-authorize.decorator.js";
-import { assertCanGrantPermissions } from "../../common/utils/assert-can-grant-permissions.util.js";
 import { authorize } from "../../common/utils/authorize.util.js";
 import { can } from "../../common/utils/can.util.js";
-import { resolveAuthCatalog } from "../../common/utils/resolve-auth-catalog.util.js";
-import { resolveRolePermissions } from "../../common/utils/resolve-role-permissions.util.js";
 import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
 import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
-import type { AuthModuleRoles } from "../../core/types/auth-module-roles.type.js";
 import { assertCurrentUser } from "../../core/utils/assert-current-user.util.js";
 import { assertCurrentWorkspace } from "../../core/utils/assert-current-workspace.util.js";
 import { assertUserSession } from "../../core/utils/assert-user-session.util.js";
-import { normalizeAuthRoles } from "../../core/utils/normalize-auth-roles.util.js";
-import { DEFAULT_WORKSPACE_ROLE } from "../constants/workspace.constants.js";
 import { WorkspaceInvitationConnection } from "../dtos/workspace-invitation.connection.js";
 import { Workspace } from "../entities/workspace.entity.js";
 import { WorkspaceInvitation } from "../entities/workspace-invitation.entity.js";
-import { WorkspaceMember } from "../entities/workspace-member.entity.js";
 import type { AcceptWorkspaceInvitationResult } from "../interfaces/accept-workspace-invitation-result.interface.js";
 import type { CreateWorkspaceInvitationOptions } from "../interfaces/create-workspace-invitation-options.interface.js";
+import { acceptWorkspaceInvitationRecord } from "../utils/accept-workspace-invitation-record.util.js";
+import { createWorkspaceInvitationRecord } from "../utils/create-workspace-invitation-record.util.js";
 import { readInvitationIdentity } from "../utils/read-invitation-identity.util.js";
 
 /** Workspace invitation queries and lifecycle operations. */
@@ -76,147 +65,15 @@ export class WorkspaceInvitationService {
     input: CreateWorkspaceInvitationOptions,
     request?: Request,
   ): Promise<WorkspaceInvitation> {
-    assertCurrentWorkspace(workspace);
-    assertCurrentUser(inviter);
-    const email = input.email.trim().toLowerCase();
-    const roles = this.normalizeGrantedRoles(input.roles ?? [this.defaultRole]);
-    const expiresIn = input.expiresIn ?? 60 * 60 * 48;
-    if (!Number.isSafeInteger(expiresIn) || expiresIn <= 0) {
-      throw new BadRequestException(
-        "Workspace invitation lifetime must be a positive integer",
-      );
-    }
-    const sendWorkspaceInvitationEmail =
-      this.authOptions.workspace?.sendWorkspaceInvitationEmail;
-    if (sendWorkspaceInvitationEmail && this.em.isInTransaction()) {
-      throw new BadRequestException(
-        "Create invitations with email delivery outside an active transaction",
-      );
-    }
-    let transactionResult: {
-      created: WorkspaceInvitation;
-      inviterWorkspaceMember: WorkspaceMember | null;
-    };
-
-    try {
-      transactionResult = await this.em.transactional(
-        async (em) => {
-          await this.lockWorkspace(em, workspace);
-          const now = new Date();
-          const userId = await this.getUserIdForWorkspaceInvitation(
-            workspace,
-            inviter,
-            email,
-          );
-          const [member, invitation, inviterWorkspaceMember] =
-            await Promise.all([
-              userId
-                ? em.findOne(
-                    WorkspaceMember,
-                    { workspace, user: userId },
-                    { filters: false },
-                  )
-                : Promise.resolve(null),
-              em.findOne(
-                WorkspaceInvitation,
-                {
-                  email,
-                  status: "pending",
-                  workspace,
-                },
-                { filters: false },
-              ),
-              sendWorkspaceInvitationEmail
-                ? em.findOne(
-                    WorkspaceMember,
-                    {
-                      status: "ACTIVE",
-                      user: inviter,
-                      workspace,
-                    },
-                    { filters: false },
-                  )
-                : Promise.resolve(null),
-            ]);
-
-          if (member) {
-            throw new ConflictException("User is already a member");
-          }
-          if (invitation && invitation.expiresAt.getTime() > now.getTime()) {
-            throw new ConflictException(
-              "User is already invited to this workspace",
-            );
-          }
-          if (sendWorkspaceInvitationEmail && !inviterWorkspaceMember) {
-            throw new ForbiddenException(
-              "WorkspaceInvitation sender is not an active workspace member",
-            );
-          }
-          if (invitation) {
-            invitation.status = "canceled";
-            await em.flush();
-          }
-
-          const created = em.create(WorkspaceInvitation, {
-            email,
-            expiresAt: new Date(now.getTime() + expiresIn * 1000),
-            inviter,
-            roles,
-            status: "pending",
-            workspace,
-          });
-          authorize("write", created);
-          await em.persist(created).flush();
-          return { created, inviterWorkspaceMember };
-        },
-        { clear: true },
-      );
-    } catch (error) {
-      if (error instanceof UniqueConstraintViolationException) {
-        throw new ConflictException(
-          "User is already invited to this workspace",
-        );
-      }
-      throw error;
-    }
-
-    const { created, inviterWorkspaceMember } = transactionResult;
-
-    if (sendWorkspaceInvitationEmail && inviterWorkspaceMember) {
-      const callbackInviter = Object.assign(
-        new WorkspaceMember(),
-        inviterWorkspaceMember,
-        {
-          user: inviter,
-        },
-      );
-
-      try {
-        await sendWorkspaceInvitationEmail(
-          {
-            email,
-            id: created.id,
-            invitation: created,
-            inviter: callbackInviter,
-            roles: [...created.roles],
-            workspace,
-          },
-          request,
-        );
-      } catch (error) {
-        await this.em.nativeUpdate(
-          WorkspaceInvitation,
-          {
-            id: created.id,
-            status: "pending",
-          },
-          { status: "canceled" },
-        );
-        throw error;
-      }
-    }
-
-    return created;
+    return await createWorkspaceInvitationRecord({
+      em: this.em,
+      authOptions: this.authOptions,
+      workspace,
+      inviter,
+      input,
+      request,
+      resolveUserId: this.getUserIdForWorkspaceInvitation.bind(this),
+    });
   }
 
   /**
@@ -447,75 +304,12 @@ export class WorkspaceInvitationService {
     user: User,
     invitationId: string,
   ): Promise<AcceptWorkspaceInvitationResult | null> {
-    return await runAuthQuery(this.em, async (em) => {
-      assertUserSession(user);
-      return await em.transactional(
-        async (em) => {
-          const invitation = await em.findOne(
-            WorkspaceInvitation,
-            { id: invitationId },
-            {
-              filters: false,
-              populate: ["workspace"],
-            },
-          );
-          if (!invitation) {
-            return null;
-          }
-          if (invitation.email.toLowerCase() !== user.email.toLowerCase()) {
-            throw new ForbiddenException(
-              "Workspace invitation belongs to another email address",
-            );
-          }
-          // All membership/invitation creation takes the workspace lock first.
-          // Refresh the invitation only afterwards so direct addition and deletion
-          // cannot race acceptance or acquire these locks in the opposite order.
-          const workspace = this.unwrapWorkspaceInvitationWorkspace(invitation);
-          await this.lockWorkspace(em, workspace);
-          await em.refreshOrFail(invitation, {
-            filters: false,
-            lockMode: LockMode.PESSIMISTIC_WRITE,
-            populate: [],
-          });
-          if (invitation.status !== "pending") {
-            throw new BadRequestException(
-              "Workspace invitation is not pending",
-            );
-          }
-          if (invitation.expiresAt.getTime() <= Date.now()) {
-            throw new BadRequestException("Workspace invitation has expired");
-          }
-          if (invitation.email.toLowerCase() !== user.email.toLowerCase()) {
-            throw new ForbiddenException(
-              "Workspace invitation belongs to another email address",
-            );
-          }
-
-          const existing = await em.findOne(
-            WorkspaceMember,
-            { user, workspace },
-            { filters: false },
-          );
-          if (existing) {
-            throw new ConflictException("User is already a member");
-          }
-
-          const member = em.create(WorkspaceMember, {
-            name: user.name,
-            email: user.email.trim().toLowerCase(),
-            permissions: [],
-            roles: this.normalizeRoles(invitation.roles),
-            status: "ACTIVE",
-            user,
-            workspace,
-          });
-          invitation.status = "accepted";
-          await em.persist(member).flush();
-          return { invitation, member };
-        },
-        { clear: true },
-      );
-    });
+    return await acceptWorkspaceInvitationRecord(
+      this.em,
+      this.authOptions,
+      user,
+      invitationId,
+    );
   }
 
   /**
@@ -607,40 +401,6 @@ export class WorkspaceInvitationService {
       throw new NotFoundException("Workspace invitation not found");
     }
     return entity;
-  }
-
-  private async lockWorkspace(
-    em: EntityManager,
-    workspace: Workspace,
-  ): Promise<void> {
-    await em.refreshOrFail(workspace, {
-      filters: false,
-      lockMode: LockMode.PESSIMISTIC_WRITE,
-      populate: [],
-      failHandler: () => new NotFoundException("Workspace not found"),
-    });
-  }
-
-  private normalizeRoles(role: string | readonly string[]): string[] {
-    return normalizeAuthRoles(role, this.roles);
-  }
-
-  private normalizeGrantedRoles(role: string | readonly string[]): string[] {
-    const roles = this.normalizeRoles(role);
-    assertCanGrantPermissions(
-      this.authOptions,
-      "workspace",
-      resolveRolePermissions(this.authOptions, "workspace", roles),
-    );
-    return roles;
-  }
-
-  private get roles(): AuthModuleRoles {
-    return resolveAuthCatalog(this.authOptions, "workspace").roles;
-  }
-
-  private get defaultRole(): string {
-    return this.authOptions.workspace?.defaultRole ?? DEFAULT_WORKSPACE_ROLE;
   }
 
   private unwrapWorkspaceInvitationWorkspace(

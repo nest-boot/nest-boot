@@ -10,6 +10,7 @@ import {
 
 const appFiles = ["src/app/**/*.ts"];
 const testFiles = ["**/*.spec.ts", "**/*.spec-d.ts"];
+const segment = "+([^.])";
 const models = "{entities,dtos}/**";
 const repositoryFiles = "**/*.repository.ts";
 const serviceFiles = "**/*.service.ts";
@@ -79,9 +80,12 @@ const structure: Linter.Config[] = [
       "check-file/folder-match-with-fex": [
         "error",
         Object.fromEntries(
-          roleEntries.map(([directory, suffix]) => [
-            `*.${suffix}{,.spec,.spec-d}.ts`,
-            `**/src/app/*/${directory}/`,
+          roleEntries.flatMap(([directory, suffix]) => [
+            [`*.${suffix}.ts`, `**/src/app/*/${directory}/`],
+            [
+              `${segment}.${suffix}{,.${segment}}.{spec,spec-d}.ts`,
+              `**/src/app/*/${directory}/`,
+            ],
           ]),
         ),
       ],
@@ -89,9 +93,18 @@ const structure: Linter.Config[] = [
         "error",
         Object.fromEntries(
           roleEntries.flatMap(([directory, suffix]) => [
-            [`**/src/app/*/${directory}/!(*.spec|*.spec-d).ts`, `*.${suffix}`],
-            [`**/src/app/*/${directory}/*.spec.ts`, `*.${suffix}.spec`],
-            [`**/src/app/*/${directory}/*.spec-d.ts`, `*.${suffix}.spec-d`],
+            [
+              `**/src/app/*/${directory}/!(*.spec|*.spec-d).ts`,
+              `${segment}.${suffix}`,
+            ],
+            [
+              `**/src/app/*/${directory}/*.spec.ts`,
+              `${segment}.${suffix}{,.${segment}}.spec`,
+            ],
+            [
+              `**/src/app/*/${directory}/*.spec-d.ts`,
+              `${segment}.${suffix}{,.${segment}}.spec-d`,
+            ],
           ]),
         ),
       ],

@@ -1,0 +1,435 @@
+import { MikroORM } from "@mikro-orm/core";
+import {
+  RequestContext,
+  RequestContextMiddleware,
+} from "@nest-boot/request-context";
+
+import { createTestAuthContext } from "../test/fixtures/auth-context.fixture.js";
+import {
+  AUTH_TEST_SECRET as secret,
+  clearAuthTestEnv,
+  createAuthModule,
+  createMiddlewareManager,
+  getAuthProvider,
+} from "../test/fixtures/auth-module.fixture.js";
+import { User } from "./core/entities/user.entity.js";
+import { AuthMiddleware } from "./core/middlewares/auth.middleware.js";
+
+const {
+  mockBetterAuth,
+  mockGenericOAuth,
+  mockMikroOrmAdapter,
+  mockToNodeHandler,
+} = vi.hoisted(() => ({
+  mockBetterAuth: vi.fn((options) => ({
+    api: {},
+    options,
+  })),
+  mockGenericOAuth: vi.fn((options) => ({
+    options,
+    type: "generic-oauth",
+  })),
+  mockMikroOrmAdapter: vi.fn((options) => ({
+    options,
+    type: "mikro-orm-adapter",
+  })),
+  mockToNodeHandler: vi.fn((auth) => ({
+    auth,
+    type: "node-handler",
+  })),
+}));
+
+vi.mock("better-auth", async (importOriginal) => ({
+  betterAuth: mockBetterAuth,
+  getBaseURL: (await importOriginal<typeof import("better-auth")>()).getBaseURL,
+}));
+
+vi.mock("better-auth/node", () => ({
+  toNodeHandler: mockToNodeHandler,
+}));
+
+vi.mock("better-auth/plugins", () => ({
+  genericOAuth: mockGenericOAuth,
+}));
+
+vi.mock("./core/adapters/utils/mikro-orm-adapter.util.js", () => ({
+  mikroOrmAdapter: mockMikroOrmAdapter,
+}));
+
+describe("AuthModule lifecycle", () => {
+  beforeEach(() => {
+    mockBetterAuth.mockClear();
+    mockGenericOAuth.mockClear();
+    mockMikroOrmAdapter.mockClear();
+    mockToNodeHandler.mockClear();
+    clearAuthTestEnv();
+  });
+
+  it("should coordinate Better Auth user deletion through one transaction", async () => {
+    const beforeDelete = vi.fn();
+    const deleteUser = vi.fn();
+    const authProvider = getAuthProvider();
+    const user = { id: "user-1" };
+    const request = new Request("https://app.example.com/api/auth/delete-user");
+    authProvider.useFactory(
+      {
+        workspace: { enabled: true },
+        secret,
+        user: {
+          deleteUser: { beforeDelete, enabled: true },
+        },
+      },
+      {
+        em: {
+          getContext: vi.fn().mockReturnThis(),
+          getSessionContext: vi.fn(),
+        },
+      },
+      {},
+      {},
+      { deleteUser },
+      createTestAuthContext(
+        {
+          em: {
+            getContext: vi.fn().mockReturnThis(),
+            getSessionContext: vi.fn(),
+          },
+        }?.em,
+        {
+          workspace: { enabled: true },
+          secret,
+          user: {
+            deleteUser: { beforeDelete, enabled: true },
+          },
+        },
+      ),
+    );
+    await mockBetterAuth.mock.calls[0]?.[0].user.deleteUser.beforeDelete(
+      user,
+      request,
+    );
+    expect(deleteUser).toHaveBeenCalledWith("user-1", expect.any(Function));
+    const lifecycle = deleteUser.mock.calls[0]?.[1];
+    await lifecycle();
+    expect(beforeDelete).toHaveBeenCalledWith(user, request);
+  });
+  it.each(["current", "other", "failure"] as const)(
+    "publishes a committed deletion to the request identity (%s)",
+    async (state) => {
+      const actor = Object.assign(new User(), { id: "actor" });
+      const deleteUser = vi.fn().mockResolvedValue(actor);
+      if (state === "failure") {
+        deleteUser.mockRejectedValue(new Error("Commit failed"));
+      }
+      getAuthProvider().useFactory(
+        {
+          workspace: { enabled: true },
+          secret,
+          user: { deleteUser: { enabled: true } },
+        },
+        {
+          em: {
+            getContext: vi.fn().mockReturnThis(),
+            getSessionContext: vi.fn(),
+          },
+        },
+        {},
+        {},
+        { deleteUser },
+        createTestAuthContext(
+          {
+            em: {
+              getContext: vi.fn().mockReturnThis(),
+              getSessionContext: vi.fn(),
+            },
+          }?.em,
+          {
+            workspace: { enabled: true },
+            secret,
+            user: { deleteUser: { enabled: true } },
+          },
+        ),
+      );
+      const hook =
+        mockBetterAuth.mock.calls[0]?.[0].user.deleteUser.beforeDelete;
+      await RequestContext.run(
+        async () => {
+          RequestContext.set(User, actor);
+          const operation = hook(
+            { id: state === "other" ? "other" : actor.id },
+            new Request("https://example.com/delete"),
+          );
+          if (state === "failure") {
+            await expect(operation).rejects.toThrow("Commit failed");
+          } else {
+            await operation;
+          }
+          expect(RequestContext.get(User)).toBe(
+            state === "current" ? undefined : actor,
+          );
+        },
+        { type: "test" },
+      );
+    },
+  );
+  it("should send verification emails through the injected mailer", async () => {
+    const sendMail = vi.fn().mockResolvedValue(undefined);
+    const authProvider = getAuthProvider();
+    authProvider.useFactory(
+      { workspace: { enabled: true }, secret },
+      {
+        em: {
+          getContext: vi.fn().mockReturnThis(),
+          getSessionContext: vi.fn(),
+        },
+      },
+      { sendMail },
+      undefined,
+      undefined,
+      createTestAuthContext(
+        {
+          em: {
+            getContext: vi.fn().mockReturnThis(),
+            getSessionContext: vi.fn(),
+          },
+        }?.em,
+        { workspace: { enabled: true }, secret },
+      ),
+    );
+    await mockBetterAuth.mock.calls[0]?.[0].emailVerification.sendVerificationEmail(
+      {
+        token: "verification-token",
+        url: "https://app.example.com/verify-email",
+        user: {
+          email: "user@example.com",
+        },
+      },
+      undefined,
+    );
+    expect(sendMail).toHaveBeenCalledWith({
+      subject: "Verify your email address",
+      text: "Click the link to verify your email: https://app.example.com/verify-email",
+      to: "user@example.com",
+    });
+  });
+  it("should not pass Nest module extensions to better-auth", () => {
+    const authProvider = getAuthProvider();
+    authProvider.useFactory(
+      {
+        buildAbility: vi.fn(),
+        apiKey: {
+          user: {
+            allowedPermissions: ["user:read"],
+            defaultPermissions: [],
+          },
+          workspace: {
+            allowedPermissions: [],
+            defaultPermissions: [],
+          },
+        },
+        entities: {},
+        middleware: { excludeRoutes: ["/public"] },
+        secondaryStorage: { get: vi.fn() },
+        secret,
+        unexpectedOption: "must-not-pass-through",
+        user: {},
+        workspace: { enabled: true, sendWorkspaceInvitationEmail: vi.fn() },
+      },
+      {
+        em: {
+          getContext: vi.fn().mockReturnThis(),
+          getSessionContext: vi.fn(),
+        },
+      },
+      undefined,
+      undefined,
+      undefined,
+      createTestAuthContext(
+        {
+          em: {
+            getContext: vi.fn().mockReturnThis(),
+            getSessionContext: vi.fn(),
+          },
+        }?.em,
+        {
+          buildAbility: vi.fn(),
+          apiKey: {
+            user: {
+              allowedPermissions: ["user:read"],
+              defaultPermissions: [],
+            },
+            workspace: {
+              allowedPermissions: [],
+              defaultPermissions: [],
+            },
+          },
+          entities: {},
+          middleware: { excludeRoutes: ["/public"] },
+          secondaryStorage: { get: vi.fn() },
+          secret,
+          unexpectedOption: "must-not-pass-through",
+          user: {},
+          workspace: { enabled: true, sendWorkspaceInvitationEmail: vi.fn() },
+        },
+      ),
+    );
+    expect(mockBetterAuth.mock.calls[0]?.[0]).not.toHaveProperty("user");
+    expect(mockBetterAuth.mock.calls[0]?.[0]).not.toHaveProperty("entities");
+    expect(mockBetterAuth.mock.calls[0]?.[0]).not.toHaveProperty("apiKey");
+    expect(mockBetterAuth.mock.calls[0]?.[0]).not.toHaveProperty("middleware");
+    expect(mockBetterAuth.mock.calls[0]?.[0]).not.toHaveProperty(
+      "secondaryStorage",
+    );
+    expect(mockBetterAuth.mock.calls[0]?.[0]).not.toHaveProperty("workspace");
+    expect(mockBetterAuth.mock.calls[0]?.[0]).not.toHaveProperty(
+      "unexpectedOption",
+    );
+  });
+  it("should enable email auth by default when AUTH_EMAIL_ENABLED is unset", () => {
+    const orm = {
+      em: {},
+    } as unknown as MikroORM;
+    const authProvider = getAuthProvider();
+    authProvider.useFactory(
+      { workspace: { enabled: true }, secret },
+      orm,
+      undefined,
+      undefined,
+      undefined,
+      createTestAuthContext(orm?.em, {
+        workspace: { enabled: true },
+        secret,
+      }),
+    );
+    expect(mockBetterAuth).toHaveBeenCalledWith(
+      expect.objectContaining({
+        emailAndPassword: {
+          disableSignUp: false,
+          enabled: true,
+          maxPasswordLength: 128,
+          minPasswordLength: 8,
+          password: {
+            hash: expect.any(Function),
+            verify: expect.any(Function),
+          },
+          requireEmailVerification: true,
+          sendResetPassword: expect.any(Function),
+        },
+      }),
+    );
+  });
+  it("should merge email auth options without dropping email signup disable env flags", () => {
+    process.env.AUTH_EMAIL_DISABLE_SIGN_UP = "true";
+    const orm = {
+      em: {},
+    } as unknown as MikroORM;
+    const authProvider = getAuthProvider();
+    authProvider.useFactory(
+      {
+        workspace: { enabled: true },
+        emailAndPassword: {
+          enabled: true,
+          maxPasswordLength: 128,
+        },
+        secret,
+      },
+      orm,
+      undefined,
+      undefined,
+      undefined,
+      createTestAuthContext(orm?.em, {
+        workspace: { enabled: true },
+        emailAndPassword: {
+          enabled: true,
+          maxPasswordLength: 128,
+        },
+        secret,
+      }),
+    );
+    expect(mockBetterAuth).toHaveBeenCalledWith(
+      expect.objectContaining({
+        emailAndPassword: {
+          disableSignUp: true,
+          enabled: true,
+          maxPasswordLength: 128,
+          minPasswordLength: 8,
+          password: {
+            hash: expect.any(Function),
+            verify: expect.any(Function),
+          },
+          requireEmailVerification: true,
+          sendResetPassword: expect.any(Function),
+        },
+      }),
+    );
+  });
+  it("validates the secret before initializing Better Auth", () => {
+    const authProvider = getAuthProvider();
+    const orm = { em: {} } as unknown as MikroORM;
+
+    expect(() =>
+      authProvider.useFactory(
+        { workspace: { enabled: true }, secret: "short" },
+        orm,
+        undefined,
+        undefined,
+        undefined,
+        createTestAuthContext(orm?.em, {
+          workspace: { enabled: true },
+          secret: "short",
+        }),
+      ),
+    ).toThrow("Auth secret must be at least 32 characters long");
+    expect(mockBetterAuth).not.toHaveBeenCalled();
+  });
+  it("should register auth handler and auth middleware routes", async () => {
+    const auth = {
+      api: {},
+    };
+    const authMiddleware = {} as AuthMiddleware;
+    Object.setPrototypeOf(authMiddleware, AuthMiddleware.prototype);
+    const { authProxy, middlewareManager, middlewareProxy } =
+      createMiddlewareManager();
+    const { authHandlerMiddleware } = await createAuthModule(
+      auth,
+      {
+        basePath: "/auth",
+        middleware: {
+          excludeRoutes: ["/public"],
+          includeRoutes: ["/private"],
+        },
+      },
+      middlewareManager,
+      authMiddleware,
+    );
+    expect(middlewareManager.globalExclude).toHaveBeenCalledWith("/auth");
+    expect(mockToNodeHandler).toHaveBeenCalledWith(auth);
+    expect(middlewareManager.apply).toHaveBeenCalledWith(authHandlerMiddleware);
+    expect(authProxy.disableGlobalExcludeRoutes).toHaveBeenCalledTimes(1);
+    expect(authProxy.forRoutes).toHaveBeenCalledWith("/auth");
+    expect(middlewareManager.apply).toHaveBeenCalledWith(authMiddleware);
+    expect(middlewareProxy.dependencies).toHaveBeenCalledWith(
+      RequestContextMiddleware,
+    );
+    expect(middlewareProxy.before).not.toHaveBeenCalled();
+    expect(middlewareProxy.after).not.toHaveBeenCalled();
+    expect(middlewareProxy.exclude).toHaveBeenCalledWith("/public");
+    expect(middlewareProxy.forRoutes).toHaveBeenCalledWith("/private");
+  });
+  it("should use defaults and always register auth middleware on all routes", async () => {
+    const auth = {
+      api: {},
+    };
+    const authMiddleware = {} as AuthMiddleware;
+    Object.setPrototypeOf(authMiddleware, AuthMiddleware.prototype);
+    const { authProxy, middlewareManager, middlewareProxy } =
+      createMiddlewareManager();
+    await createAuthModule(auth, {}, middlewareManager, authMiddleware);
+    expect(middlewareManager.globalExclude).toHaveBeenCalledWith("/auth");
+    expect(authProxy.forRoutes).toHaveBeenCalledWith("/auth");
+    expect(middlewareProxy.dependencies).toHaveBeenCalledWith(
+      RequestContextMiddleware,
+    );
+    expect(middlewareProxy.forRoutes).toHaveBeenCalledWith("*");
+  });
+});

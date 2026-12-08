@@ -6,11 +6,13 @@ import { AST_NODE_TYPES, ASTUtils } from "@typescript-eslint/utils";
 import { createRule } from "./createRule.js";
 import {
   ensureNamedImportFixes,
+  promoteTypeImportFixes,
+} from "./import-fixes.js";
+import {
   getImportedName,
   getLocalImportBinding,
   hasNamedImport,
   isTypeOnlyImportReference,
-  promoteTypeImportFixes,
 } from "./imports.js";
 
 const ruleTester = new RuleTester();

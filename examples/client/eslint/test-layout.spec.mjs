@@ -39,6 +39,7 @@ describe("client/test-layout rule", () => {
       const linter = new Linter({ cwd });
       for (const [relPath, source] of [
         ["src/components/button.spec.jsx", "export const ok = true;"],
+        ["src/components/button.variants.spec.jsx", "export const ok = true;"],
         ["eslint/card-structure.spec.mjs", "export const ok = true;"],
         ["test/integration/form.spec.jsx", "export const ok = true;"],
         [
@@ -88,6 +89,21 @@ describe("client/test-layout rule", () => {
     ["test/root.spec-d.js", "export const x = 1;", "typeTestDirectory"],
     ["src/orphan.spec.jsx", "export const x = 1;", "missingUnitImplementation"],
     [
+      "src/button.a.b.spec.jsx",
+      "export const x = 1;",
+      "missingUnitImplementation",
+    ],
+    [
+      "src/button.Variants.spec.jsx",
+      "export const x = 1;",
+      "missingUnitImplementation",
+    ],
+    [
+      "src/button.a_b.spec.jsx",
+      "export const x = 1;",
+      "missingUnitImplementation",
+    ],
+    [
       "src/orphan.spec-d.js",
       "export const x = 1;",
       "missingTypeTestImplementation",
@@ -134,6 +150,7 @@ describe("client/test-layout rule", () => {
       mkdirSync(join(cwd, "test/e2e"), { recursive: true });
       mkdirSync(join(cwd, "e2e"), { recursive: true });
       writeFileSync(join(cwd, "package.json"), "{}");
+      writeFileSync(join(cwd, "src/button.jsx"), "export default null;");
 
       const linter = new Linter({ cwd });
       expect(

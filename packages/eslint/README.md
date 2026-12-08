@@ -19,7 +19,7 @@ export default defineConfig([...app]);
 app 预设把 `src/app` 下的一级目录视为业务域，并检查以下约定。类型感知规则仅应用于 TypeScript 文件，JavaScript 工具脚本使用通用规则。
 
 - 跨域导入使用 `@/app/<domain>/.../<file>.js`，同域导入使用相对路径。根 `src/app/app.module.ts` 也使用别名导入各业务域。
-- `src/app` 下禁止 `index.ts`。每个实现文件至多声明一个类或顶层工具函数，名称与文件名对应。
+- `src/app` 下禁止 `index.ts`。每个实现文件至多导出一个与文件名对应的主类或顶层工具函数（非模块文件内可包含未导出的私有顶层辅助函数）。
 - 模块类放在 `src/app/<domain>/<domain>.module.ts`，根模块放在 `src/app/app.module.ts`，动态模块注册放在 `src/app/modules/`。
 - 业务模块的 `@Module.exports` 只公开业务能力。需要数据库的模块自行导入 `DatabaseModule` 或注册 feature；业务模块禁止重新导出 `DatabaseModule`，也禁止导出 `*Repository`。
 - 实现按角色放进对应目录，例如 `entities/`、`repositories/`、`services/`、`resolvers/` 和 `dtos/`。入口装饰器也参与文件位置检查，包括方法上的调度装饰器。
@@ -43,13 +43,13 @@ export default defineConfig([...library]);
 `utils/`。`*.module.ts` 和 `*.module-definition.ts` 及其同置测试放在包的 `src/` 根目录。
 配置定义与同名模块配对，例如 `src/catalog.module-definition.ts` 对应
 `src/catalog.module.ts`（及单例核心模块 `src/catalog-core.module.ts`）。定义文件通过 `@nest-boot/common` 的 `ConfigurableModuleBuilder` 配置 `forRoot` 并导出 `ConfigurableModuleClass`。该文件只导出 builder 的构建结果；独立定义的常量存放在同名 `*.constants.ts`。库模块重写 `forRoot` 或 `forRootAsync` 时须继承同名定义文件导出的基类，并调用对应的 `super` 方法。模块文件负责 Nest 模块组装，独立辅助函数提取为 `utils/*.util.ts`。
-每个实现文件至多定义一个顶层类或函数。普通函数（包括赋值给变量的箭头函数）放在与函数同名的 `utils/*.util.ts`，例如 `formatIssue` 放在 `utils/format-issue.util.ts`。装饰器工厂使用 PascalCase 名称和 `decorators/*.decorator.ts`，例如 `ObjectType` 放在 `decorators/object-type.decorator.ts`。返回构造器的 PascalCase 工厂可使用同名 `*.factory.ts`，Mastra 的基类工厂保留对应的角色后缀。函数重载与实现放在一起，工厂内部可以声明依赖运行时参数的 GraphQL 类型。
+每个实现文件至多导出一个顶层主类或主函数（`*.module.ts` 与 `*.module-definition.ts` 之外的实现文件可包含未导出的私有顶层辅助函数）。导出的普通函数（包括赋值给变量的箭头函数）放在与函数同名的 `utils/*.util.ts`，例如 `formatIssue` 放在 `utils/format-issue.util.ts`。装饰器工厂使用 PascalCase 名称和 `decorators/*.decorator.ts`，例如 `ObjectType` 放在 `decorators/object-type.decorator.ts`。返回构造器的 PascalCase 工厂可使用同名 `*.factory.ts`，Mastra 的基类工厂保留对应的角色后缀。函数重载与实现放在一起，工厂内部可以声明依赖运行时参数的 GraphQL 类型。
 
 服务、仓储和入口类的名称须与角色及文件名对应，例如 `IssueResolver` 放在 `resolvers/issue.resolver.ts`。`repositories/*.repository.ts` 中的仓储须继承 `EntityRepository` 并使用 `@Repository(Entity)` 绑定对应实体；`entities/*.entity.ts` 中的实体类须继承 `BaseEntity`（或其 Mixin），禁止使用 `@Entity({ repository })`。角色目录允许同置测试和用于公开导出的 `index.ts`。服务禁止反向依赖本库的入口类，仓储禁止依赖本库的服务或入口类，实体与 DTO 禁止依赖本库的仓储、服务或入口类，检查也会追踪重导出。实现文件检查包内运行时导入循环，纯类型导入和重导出可用于双向类型引用。MikroORM 实体的一对一和多对一关联须显式配置 `ref: true`，并用 `Ref<T>` 标注。
 
 应用和库都要求 schema 文件放在 `schemas/` 中，文件名为 `*.schema.ts`。同目录的单元测试和类型测试分别命名为 `*.schema.spec.ts` 和 `*.schema.spec-d.ts`。
 
-与框架无关的通用 Node/TypeScript 包可使用 `@nest-boot/eslint/base`（仅启用通用 JavaScript、TypeScript、JSX、JSDoc、导入排序与 Prettier 规则，不包含 `nest-boot/*` 领域与文件结构约束）：
+与框架无关的通用 Node/TypeScript 包或共享基础配置可直接使用 `@nest-boot/eslint/base`（仅启用通用 JavaScript、TypeScript、JSX、JSDoc、导入排序、Prettier 与 `max-lines` 规则——源码文件上限 `500` 行，测试与 fixture 文件上限 `1000` 行，均忽略空行与注释；不包含 `nest-boot/*` 领域与文件结构约束）：
 
 ```js
 import base from "@nest-boot/eslint/base";
@@ -58,12 +58,12 @@ import { defineConfig } from "eslint/config";
 export default defineConfig([...base]);
 ```
 
-Nest Boot 项目可直接使用 `@nest-boot/eslint/recommended`（继承 `@nest-boot/eslint/base` 并附加 `nest-boot` 推荐规则）；`@nest-boot/eslint/app`、`@nest-boot/eslint/library` 与 `@nest-boot/eslint/eslint-plugin` 均继承该推荐预设。通过 `nest-boot/test-layout` 规则统一校验测试文件布局约定（详见 [测试文件布局规则](docs/rules/test-layout.md)）：
+`@nest-boot/eslint/app`、`@nest-boot/eslint/library` 与 `@nest-boot/eslint/eslint-plugin` 均同时组合 `@nest-boot/eslint/base` 与 `nestBoot.configs.recommended`。通过 `nest-boot/test-layout` 规则统一校验测试文件布局约定（详见 [测试文件布局规则](docs/rules/test-layout.md)）：
 
 - 禁止使用 `*.test.*`、`*.e2e-spec.*`、`*.test-d.*` 和 `*.type-test.*`，统一使用 `*.spec.*` 与 `*.spec-d.*`。
 - 顶层调用 Vitest 测试接口的文件须命名为 `*.spec.*`，调用 `expectTypeOf` / `assertType` 的非测试文件须命名为 `*.spec-d.*`。
 - `test/` 目录下的测试和类型测试必须放在 `test/integration/` 或 `test/e2e/` 中（可通过 `testDirectories` 选项自定义，`test/` 下的其他辅助与 fixture 文件不受限制）。
-- `test/` 之外的就近 `*.spec.*` 与 `*.spec-d.*` 文件必须与同目录下的实现文件（`.ts`、`.tsx`、`.mts`、`.cts`、`.js`、`.jsx`、`.mjs`、`.cjs` 或 `.json`）共享文件名 stem。
+- `test/` 之外的就近 `*.spec.*` 与 `*.spec-d.*` 文件必须与同目录下的实现文件（`.ts`、`.tsx`、`.mts`、`.cts`、`.js`、`.jsx`、`.mjs`、`.cjs` 或 `.json`）共享文件名 stem（支持拆分写成 `foo.spec.*` / `foo.<topic>.spec.*` 与 `foo.spec-d.*` / `foo.<topic>.spec-d.*`，其中 `<topic>` 为单段 `kebab-case`）。
 
 ESLint 插件包使用 `@nest-boot/eslint/eslint-plugin`。
 
@@ -119,14 +119,13 @@ export default [
 
 ## Exports & Configs
 
-| 入口                                                 | 说明                                                                                                                                           |
-| :--------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@nest-boot/eslint/base`                             | 通用基础预设（通用 JavaScript、TypeScript、JSX、JSDoc、导入排序与 Prettier 规则，不包含 `nest-boot/*` 领域规则）                               |
-| `@nest-boot/eslint/recommended`                      | 共享完整推荐预设（继承 `@nest-boot/eslint/base` + 测试布局检查与 `nestBoot.configs.recommended`，被 `app`、`library` 和 `eslint-plugin` 继承） |
-| `@nest-boot/eslint/app`                              | 业务应用完整预设（继承 `@nest-boot/eslint/recommended` + 应用目录结构和导入边界规则）                                                          |
-| `@nest-boot/eslint/library`                          | 可复用库完整预设（继承 `@nest-boot/eslint/recommended` + 库目录结构和声明约束规则）                                                            |
-| `@nest-boot/eslint/eslint-plugin`                    | ESLint 插件完整预设（继承 `@nest-boot/eslint/recommended` + 规则编写与元数据检查）                                                             |
-| `@nest-boot/eslint` (`nestBoot.configs.recommended`) | 标准 ESLint 插件推荐预设（仅注册 `nest-boot` 插件并启用全部领域规则，不覆盖外部规则与 `parserOptions`）                                        |
+| 入口                                                 | 说明                                                                                                                                              |
+| :--------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@nest-boot/eslint/base`                             | 共享基础预设（通用 JS/TS/JSDoc/import-sort/Prettier 与 `max-lines` 规则，不含 `nest-boot` 插件规则，被 `app`、`library` 和 `eslint-plugin` 继承） |
+| `@nest-boot/eslint/app`                              | 业务应用完整预设（继承 `@nest-boot/eslint/base` + `nestBoot.configs.recommended` + 应用目录结构和导入边界规则）                                   |
+| `@nest-boot/eslint/library`                          | 可复用库完整预设（继承 `@nest-boot/eslint/base` + `nestBoot.configs.recommended` + 库目录结构和声明约束规则）                                     |
+| `@nest-boot/eslint/eslint-plugin`                    | ESLint 插件完整预设（继承 `@nest-boot/eslint/base` + `nestBoot.configs.recommended` + 规则编写与元数据检查）                                      |
+| `@nest-boot/eslint` (`nestBoot.configs.recommended`) | 标准 ESLint 插件推荐预设（仅注册 `nest-boot` 插件并启用全部领域规则及 JS 测试布局检查，不覆盖外部规则与 `parserOptions`）                         |
 
 ## Rules
 

@@ -8,14 +8,16 @@ import * as ts from "typescript";
 
 import {
   collectLeafTypes,
-  findTsRepositoryDecoratorCall,
   getOptionalParserServices,
   isBoundImportedSymbol,
+} from "./database.js";
+import {
+  findTsRepositoryDecoratorCall,
   isMikroOrmEntityManagerMethod,
   isRepositoryClassReference,
   resolveCanonicalClassSymbol,
   resolveReferencedClassName,
-} from "./database.js";
+} from "./database-repository.js";
 
 /**
  * Parses a TypeScript snippet with `@typescript-eslint/parser` and returns its ESLint `SourceCode`.

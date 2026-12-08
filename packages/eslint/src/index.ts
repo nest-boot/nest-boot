@@ -60,6 +60,16 @@ Object.assign(configs, {
         ],
       },
     },
+    {
+      name: "@nest-boot/eslint/recommended/javascript-test-layout",
+      files: ["**/*.{js,jsx,mjs,cjs}"],
+      plugins: {
+        "nest-boot": plugin,
+      },
+      rules: {
+        "nest-boot/test-layout": "error",
+      },
+    },
   ],
 } satisfies NestBootConfigs);
 

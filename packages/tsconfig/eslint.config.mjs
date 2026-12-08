@@ -1,5 +1,6 @@
 import { defineConfig } from "eslint/config";
 
-import recommended from "../eslint/dist/recommended.js";
+import base from "../eslint/dist/base.js";
+import nestBoot from "../eslint/dist/index.js";
 
-export default defineConfig([...recommended]);
+export default defineConfig([...base, ...nestBoot.configs.recommended]);
