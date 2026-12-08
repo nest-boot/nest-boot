@@ -54,6 +54,8 @@ describe('prepareIssueArgs', () => {
   it('rejects invalid relation UUIDs, filter values, and query clauses', () => {
     const invalidCases: Partial<IssueCountArgs>[] = [
       { filter: { state: { id: 'not-a-uuid' } } },
+      { filter: { parent: { id: 'not-a-uuid' } } },
+      { query: 'parent_id:not-a-uuid' },
       {
         filter: {
           state: { type: 'INVALID' },

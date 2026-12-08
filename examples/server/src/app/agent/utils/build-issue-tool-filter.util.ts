@@ -16,6 +16,7 @@ const TOOL_FILTER_FIELD_MAP = [
   ['stateId', 'state_id'],
   ['stateType', 'state_type'],
   ['assigneeId', 'assignee_id'],
+  ['parentId', 'parent_id'],
   ['labelId', 'label_id'],
   ['createdById', 'created_by_id'],
   ['priority', 'priority'],

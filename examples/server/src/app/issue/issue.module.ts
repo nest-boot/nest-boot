@@ -12,17 +12,24 @@ import { WorkflowStateModule } from '@/app/workflow-state/workflow-state.module.
 
 import { Issue } from './entities/issue.entity.js';
 import { IssueRepository } from './repositories/issue.repository.js';
+import { IssueRelationRepository } from './repositories/issue-relation.repository.js';
 import { IssueSequenceRepository } from './repositories/issue-sequence.repository.js';
 import { IssueResolver } from './resolvers/issue.resolver.js';
+import { IssueRelationResolver } from './resolvers/issue-relation.resolver.js';
 import { ProjectIssuesResolver } from './resolvers/project-issues.resolver.js';
 import { WorkflowStateIssuesResolver } from './resolvers/workflow-state-issues.resolver.js';
 import { IssueRetentionScheduler } from './schedulers/issue-retention.scheduler.js';
 import { IssueService } from './services/issue.service.js';
+import { IssueRelationService } from './services/issue-relation.service.js';
 
 @Module({
   imports: [
     DatabaseModule.forFeature({
-      repositories: [IssueRepository, IssueSequenceRepository],
+      repositories: [
+        IssueRepository,
+        IssueRelationRepository,
+        IssueSequenceRepository,
+      ],
     }),
     CustomFieldModule,
     CustomFieldModule.forFeature([Issue]),
@@ -36,11 +43,13 @@ import { IssueService } from './services/issue.service.js';
   ],
   providers: [
     IssueService,
+    IssueRelationService,
     IssueResolver,
+    IssueRelationResolver,
     ProjectIssuesResolver,
     WorkflowStateIssuesResolver,
     IssueRetentionScheduler,
   ],
-  exports: [IssueService],
+  exports: [IssueService, IssueRelationService],
 })
 export class IssueModule {}

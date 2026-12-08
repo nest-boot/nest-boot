@@ -405,7 +405,7 @@ type Comment {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `filename`, `mimeType`, `createdAt`
+    `filename`, `mime_type`, `created_at`
     """
     query: String
   ): WorkspaceFileConnection!
@@ -502,10 +502,17 @@ input CreateIssueInput {
 
   """Estimated effort in positive integer points (1 to 100)."""
   estimate: Int
+  parentId: ID
   priority: Int!
   projectId: ID
   stateId: ID!
   title: String!
+}
+
+input CreateIssueRelationInput {
+  issueId: ID!
+  relatedIssueId: ID!
+  type: IssueRelationType!
 }
 
 input CreateLabelInput {
@@ -741,6 +748,38 @@ type Issue implements HasCustomFields {
   archivedBy: WorkspaceMember
   assignee: WorkspaceMember
   canceledAt: DateTime
+  children(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter issues using MongoDB query syntax."""
+    filter: IssueFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+    includeArchived: Boolean! = false
+    includeTrashed: Boolean! = false
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned issues."""
+    orderBy: IssueOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `number`, `title`, `priority`, `estimate`, `due_at`, `started_at`, `completed_at`, `canceled_at`, `state_id`, `state_type`, `assignee_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
+    """
+    query: String
+  ): IssueConnection!
   comments(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -767,7 +806,7 @@ type Issue implements HasCustomFields {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `body`, `createdById`, `createdAt`, `updatedAt`
+    `body`, `created_by_id`, `created_at`, `updated_at`
     """
     query: String
   ): CommentConnection!
@@ -805,11 +844,41 @@ type Issue implements HasCustomFields {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `filename`, `mimeType`, `createdAt`
+    `filename`, `mime_type`, `created_at`
     """
     query: String
   ): WorkspaceFileConnection!
   id: ID!
+  inverseRelations(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter issuerelations using MongoDB query syntax."""
+    filter: IssueRelationFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned issuerelations."""
+    orderBy: IssueRelationOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `type`, `created_at`, `updated_at`
+    """
+    query: String
+  ): IssueRelationConnection!
   labels(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -843,11 +912,43 @@ type Issue implements HasCustomFields {
   lastModifiedAt: DateTime
   lastModifiedBy: WorkspaceMember
   number: Int!
+  parent: Issue
   position: String!
   priority: Int!
   project: Project
+  relations(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter issuerelations using MongoDB query syntax."""
+    filter: IssueRelationFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned issuerelations."""
+    orderBy: IssueRelationOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `type`, `created_at`, `updated_at`
+    """
+    query: String
+  ): IssueRelationConnection!
   startedAt: DateTime
   state: WorkflowState!
+  subIssuePosition: String
   title: String!
   trashedAt: DateTime
   trashedBy: WorkspaceMember
@@ -875,7 +976,7 @@ type IssueEdge {
 
 """
 A filter for Issue that accepts MongoDB query syntax.
-Supported fields: number, title, priority, estimate, due_at, started_at, completed_at, canceled_at, state_id, state_type, assignee_id, project_id, label_id, created_by_id, created_at, updated_at, last_modified_at, archived_at, trashed_at
+Supported fields: number, title, priority, estimate, due_at, started_at, completed_at, canceled_at, state_id, state_type, assignee_id, project_id, parent_id, label_id, created_by_id, created_at, updated_at, last_modified_at, archived_at, trashed_at
 """
 scalar IssueFilter
 
@@ -952,8 +1053,68 @@ enum IssueOrderField {
   POSITION
   PRIORITY
   STARTED_AT
+  SUB_ISSUE_POSITION
   TITLE
   UPDATED_AT
+}
+
+type IssueRelation {
+  createdAt: DateTime!
+  createdBy: WorkspaceMember
+  id: ID!
+  issue: Issue!
+  lastModifiedAt: DateTime
+  lastModifiedBy: WorkspaceMember
+  relatedIssue: Issue!
+  type: IssueRelationType!
+  updatedAt: DateTime!
+}
+
+type IssueRelationConnection {
+  """A list of edges."""
+  edges: [IssueRelationEdge!]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+}
+
+"""
+An auto-generated type which holds one IssueRelation and a cursor during pagination.
+"""
+type IssueRelationEdge {
+  """A cursor for use in pagination."""
+  cursor: String!
+
+  """The item at the end of IssueRelationEdge."""
+  node: IssueRelation!
+}
+
+"""
+A filter for IssueRelation that accepts MongoDB query syntax.
+Supported fields: type, created_at, updated_at
+"""
+scalar IssueRelationFilter
+
+"""Ordering options for issuerelation connections"""
+input IssueRelationOrder {
+  """The ordering direction."""
+  direction: OrderDirection!
+
+  """The field to order issuerelations by."""
+  field: IssueRelationOrderField!
+}
+
+"""Properties by which issuerelation connections can be ordered."""
+enum IssueRelationOrderField {
+  CREATED_AT
+  ID
+  UPDATED_AT
+}
+
+enum IssueRelationType {
+  BLOCKS
+  DUPLICATE
+  RELATED
 }
 
 """
@@ -994,6 +1155,7 @@ type Mutation {
   createComment(input: CreateCommentInput!): Comment!
   createCustomFieldDefinition(input: CreateCustomFieldDefinitionInput!): CustomFieldDefinition!
   createIssue(input: CreateIssueInput!): Issue!
+  createIssueRelation(input: CreateIssueRelationInput!): IssueRelation!
   createLabel(input: CreateLabelInput!): IssueLabel!
   createProject(input: CreateProjectInput!): Project!
   createSystemAccount(input: CreateSystemAccountInput!): SystemAccount!
@@ -1012,6 +1174,7 @@ type Mutation {
   deleteCurrentUser(input: AuthDeleteUserInput = {}): AuthDeleteUserResultType!
   deleteCustomFieldDefinition(id: ID!): ID!
   deleteIssue(id: ID!, permanentlyDelete: Boolean! = false): ID!
+  deleteIssueRelation(id: ID!): ID!
   deleteLabel(id: ID!): ID!
   deletePlatformWorkspace(id: ID!): Workspace!
   deleteProject(id: ID!): ID!
@@ -1024,6 +1187,7 @@ type Mutation {
   leaveWorkspace: LeaveWorkspacePayload!
   linkCurrentUserAccount(input: AuthLinkSocialAccountInput!): AuthLinkSocialAccountResultType!
   moveIssue(id: ID!, input: MoveIssueInput!): Issue!
+  moveSubIssue(id: ID!, input: MoveIssueInput!): Issue!
   moveWorkflowState(id: ID!, input: MoveWorkflowStateInput!): WorkflowState!
   rejectWorkspaceInvitation(id: ID!): RejectWorkspaceInvitationPayload!
   removeWorkspaceMember(id: ID!): RemoveWorkspaceMemberPayload!
@@ -1059,6 +1223,7 @@ type Mutation {
   updateCurrentUser(input: AuthUpdateUserInput!): Boolean!
   updateCustomFieldDefinition(input: UpdateCustomFieldDefinitionInput!): CustomFieldDefinition!
   updateIssue(id: ID!, input: UpdateIssueInput!): Issue!
+  updateIssueRelation(id: ID!, input: UpdateIssueRelationInput!): IssueRelation!
   updateLabel(id: ID!, input: UpdateLabelInput!): IssueLabel!
   updatePlatformWorkspace(id: ID!, input: UpdateWorkspaceInput!): Workspace!
   updateProject(id: ID!, input: UpdateProjectInput!): Project!
@@ -1135,7 +1300,7 @@ type Project implements HasCustomFields {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `title`, `priority`, `estimate`, `dueAt`, `startedAt`, `completedAt`, `canceledAt`, `stateId`, `stateType`, `assigneeId`, `projectId`, `labelId`, `createdById`, `createdAt`, `updatedAt`, `lastModifiedAt`, `archivedAt`, `trashedAt`
+    `number`, `title`, `priority`, `estimate`, `due_at`, `started_at`, `completed_at`, `canceled_at`, `state_id`, `state_type`, `assignee_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
     """
     query: String
   ): IssueConnection!
@@ -1313,7 +1478,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `title`, `priority`, `estimate`, `dueAt`, `startedAt`, `completedAt`, `canceledAt`, `stateId`, `stateType`, `assigneeId`, `projectId`, `labelId`, `createdById`, `createdAt`, `updatedAt`, `lastModifiedAt`, `archivedAt`, `trashedAt`
+    `number`, `title`, `priority`, `estimate`, `due_at`, `started_at`, `completed_at`, `canceled_at`, `state_id`, `state_type`, `assignee_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
     """
     query: String
   ): IssueConnection!
@@ -1326,7 +1491,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `title`, `priority`, `estimate`, `dueAt`, `startedAt`, `completedAt`, `canceledAt`, `stateId`, `stateType`, `assigneeId`, `projectId`, `labelId`, `createdById`, `createdAt`, `updatedAt`, `lastModifiedAt`, `archivedAt`, `trashedAt`
+    `number`, `title`, `priority`, `estimate`, `due_at`, `started_at`, `completed_at`, `canceled_at`, `state_id`, `state_type`, `assignee_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
     """
     query: String
   ): Count!
@@ -1392,7 +1557,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `createdAt`, `updatedAt`, `archivedAt`, `trashedAt`
+    `name`, `created_at`, `updated_at`, `archived_at`, `trashed_at`
     """
     query: String
   ): ProjectConnection!
@@ -1405,7 +1570,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `createdAt`, `updatedAt`, `archivedAt`, `trashedAt`
+    `name`, `created_at`, `updated_at`, `archived_at`, `trashed_at`
     """
     query: String
   ): Count!
@@ -1926,10 +2091,17 @@ input UpdateIssueInput {
 
   """Estimated effort in positive integer points (1 to 100)."""
   estimate: Int
+  parentId: ID
   priority: Int
   projectId: ID
   stateId: ID
   title: String
+}
+
+input UpdateIssueRelationInput {
+  issueId: ID
+  relatedIssueId: ID
+  type: IssueRelationType
 }
 
 input UpdateLabelInput {
@@ -2109,7 +2281,7 @@ type User {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `filename`, `mimeType`, `createdAt`
+    `filename`, `mime_type`, `created_at`
     """
     query: String
     used: Boolean
@@ -2480,7 +2652,7 @@ type WorkflowState {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `title`, `priority`, `estimate`, `dueAt`, `startedAt`, `completedAt`, `canceledAt`, `stateId`, `stateType`, `assigneeId`, `projectId`, `labelId`, `createdById`, `createdAt`, `updatedAt`, `lastModifiedAt`, `archivedAt`, `trashedAt`
+    `number`, `title`, `priority`, `estimate`, `due_at`, `started_at`, `completed_at`, `canceled_at`, `state_id`, `state_type`, `assignee_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
     """
     query: String
   ): IssueConnection!
@@ -2597,7 +2769,7 @@ type Workspace {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `filename`, `mimeType`, `createdAt`
+    `filename`, `mime_type`, `created_at`
     """
     query: String
     used: Boolean

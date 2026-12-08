@@ -17,6 +17,13 @@ export const issueConnectionDefinition = new ConnectionBuilder(Issue)
     filterable: false,
   })
   .addField({
+    field: 'sub_issue_position',
+    replacement: 'subIssuePosition',
+    type: 'string',
+    sortable: true,
+    filterable: false,
+  })
+  .addField({
     field: 'title',
     type: 'string',
     sortable: true,
@@ -85,6 +92,12 @@ export const issueConnectionDefinition = new ConnectionBuilder(Issue)
   .addField({
     field: 'project_id',
     replacement: 'project.id',
+    type: 'string',
+    filterable: true,
+  })
+  .addField({
+    field: 'parent_id',
+    replacement: 'parent.id',
     type: 'string',
     filterable: true,
   })

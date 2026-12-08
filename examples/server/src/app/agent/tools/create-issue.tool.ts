@@ -29,7 +29,7 @@ const issueCreation = Symbol('issue-agent-creation');
 @Injectable()
 export class CreateIssueTool extends BaseTool({
   description:
-    'Create an issue in the current workspace. Use a state from listWorkflowStates. If requested, use a project ID from listProjects.',
+    'Create an issue in the current workspace. Use a state from listWorkflowStates. If requested, use a project ID from listProjects or a parentId for a sub-issue.',
   inputSchema,
   outputSchema,
 }) {

@@ -90,6 +90,11 @@ const issuesQuery = graphql(`
             name
           }
           priority
+          parent {
+            id
+            number
+            title
+          }
           project {
             id
             name
@@ -169,6 +174,23 @@ const projectChoicesQuery = graphql(`
         node {
           id
           name
+        }
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+    }
+  }
+`);
+const parentChoicesQuery = graphql(`
+  query IssueParentChoices($after: String) {
+    issues(first: 30, after: $after) {
+      edges {
+        node {
+          id
+          number
+          title
         }
       }
       pageInfo {
@@ -583,6 +605,20 @@ function WorkspaceIssues({ workspaceSelector }: { workspaceSelector: string }) {
                         {t("estimate_points", { count: node.estimate })}
                       </span>
                     )}
+                    {node.parent && (
+                      <Link
+                        className="text-muted-foreground text-xs underline"
+                        to="/workspaces/$workspaceSlug/issues/$issueId"
+                        params={{
+                          workspaceSlug: workspace.slug,
+                          issueId: node.parent.id,
+                        }}
+                      >
+                        {t("parent_badge", {
+                          identifier: `#${node.parent.number}`,
+                        })}
+                      </Link>
+                    )}
                     {node.assignee && <span>{node.assignee.name}</span>}
                     {node.dueAt && (
                       <time
@@ -748,9 +784,17 @@ function IssueEditor({
   const [create] = useMutation(createIssueMutation, { context: request });
   const [update] = useMutation(updateIssueMutation, { context: request });
   const [projectId, setProjectId] = useState(issue?.project?.id ?? "");
+  const [parentId, setParentId] = useState<string | null>();
+  const selectedParentId =
+    parentId === undefined ? (issue?.parent?.id ?? "") : (parentId ?? "");
   const [assigneeId, setAssigneeId] = useState<string | null>();
   const [projectLoadFailed, setProjectLoadFailed] = useState(false);
+  const [parentLoadFailed, setParentLoadFailed] = useState(false);
   const projects = useQuery(projectChoicesQuery, {
+    context: request,
+    fetchPolicy: "no-cache",
+  });
+  const parents = useQuery(parentChoicesQuery, {
     context: request,
     fetchPolicy: "no-cache",
   });
@@ -767,6 +811,42 @@ function IssueEditor({
     !projectOptions.some(({ value }) => value === issue.project?.id)
   ) {
     projectOptions.push({ value: issue.project.id, label: issue.project.name });
+  }
+  const parentPage = parents.data?.issues;
+  const parentOptions = [
+    { value: "none", label: t("no_parent") },
+    ...(parentPage?.edges
+      .filter(({ node }) => node.id !== issue?.id)
+      .map(({ node }) => ({
+        value: node.id,
+        label: `#${node.number} · ${node.title}`,
+      })) ?? []),
+  ];
+  if (
+    issue?.parent &&
+    !parentOptions.some(({ value }) => value === issue.parent?.id)
+  ) {
+    parentOptions.push({
+      value: issue.parent.id,
+      label: `#${issue.parent.number} · ${issue.parent.title}`,
+    });
+  }
+
+  async function loadMoreParents(after: string) {
+    setParentLoadFailed(false);
+    try {
+      await parents.fetchMore({
+        variables: { after },
+        updateQuery: (previous, { fetchMoreResult }) => ({
+          issues: {
+            ...fetchMoreResult.issues,
+            edges: [...previous.issues.edges, ...fetchMoreResult.issues.edges],
+          },
+        }),
+      });
+    } catch {
+      setParentLoadFailed(true);
+    }
   }
 
   async function loadMoreProjects(after: string) {
@@ -817,6 +897,7 @@ function IssueEditor({
             description: formValue(values, "description") || null,
             stateId: formValue(values, "stateId"),
             projectId: projectId || null,
+            parentId: issue ? parentId : (parentId ?? null),
             assigneeId,
             estimate,
             dueAt:
@@ -946,6 +1027,34 @@ function IssueEditor({
                   }}
                 >
                   {t("project:load_more")}
+                </Button>
+              )}
+          </FormLayoutItem>
+          <FormLayoutItem>
+            <Select<string>
+              label={t("parent_issue")}
+              value={selectedParentId || "none"}
+              onValueChange={(value) =>
+                setParentId(value === "none" ? null : value || null)
+              }
+              disabled={pending || parents.loading}
+              items={parentOptions}
+            />
+            {(parents.error || parentLoadFailed) && (
+              <p role="alert">{t("load_failed")}</p>
+            )}
+            {parentPage?.pageInfo.hasNextPage &&
+              parentPage.pageInfo.endCursor && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={pending || parents.loading}
+                  onClick={() => {
+                    const after = parentPage.pageInfo.endCursor;
+                    if (after) void loadMoreParents(after);
+                  }}
+                >
+                  {t("load_more_issues")}
                 </Button>
               )}
           </FormLayoutItem>
