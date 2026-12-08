@@ -90,7 +90,9 @@ const sharedState = {
 let sharedFileStorage: ReturnType<typeof createMockStorageServer> | undefined;
 let sharedServerProcess: ChildProcessWithoutNullStreams | undefined;
 let sharedBootPromise: Promise<void> | undefined;
+let sharedShutdownPromise: Promise<void> | undefined;
 let sharedClientIndex = 0;
+let completedSharedSuites = 0;
 
 /**
  * Persists the active server PID and database name so Vitest `globalSetup` teardown can clean up once after all suites finish.
@@ -209,6 +211,32 @@ function ensureSharedRuntime(): Promise<void> {
 }
 
 /**
+ * Stops the shared child server inside the worker before Vitest collects V8 subprocess coverage, then drops the temporary database.
+ * @returns Promise resolving once the shared runtime has been torn down.
+ */
+function shutdownSharedRuntime(): Promise<void> {
+  sharedShutdownPromise ??= (async () => {
+    if (sharedServerProcess) {
+      await stopServer(sharedServerProcess);
+      sharedServerProcess = undefined;
+    }
+    sharedState.workspaceAgentModel?.server.close();
+    sharedFileStorage?.close();
+    sharedFileStorage = undefined;
+    if (sharedState.migrationOrm) {
+      await sharedState.migrationOrm.close(true);
+    }
+    await dropDatabase(sharedDatabaseName);
+    if (process.env.SERVER_E2E_RUNTIME_MANIFEST) {
+      await rm(process.env.SERVER_E2E_RUNTIME_MANIFEST, { force: true });
+    }
+    restoreEnv(sharedOldEnv);
+    sharedBootPromise = undefined;
+  })();
+  return sharedShutdownPromise;
+}
+
+/**
  * Registers shared PostgreSQL, mock S3, and child-server startup hooks plus per-test loopback IP isolation for an e2e spec file.
  * @returns Context exposing live server state, mock storage maps, GraphQL helper, and queue worker runners.
  */
@@ -219,6 +247,14 @@ export function createPostgresE2eContext() {
   beforeAll(async () => {
     await ensureSharedRuntime();
   });
+
+  afterAll(async () => {
+    completedSharedSuites += 1;
+    const expectedSuites = Number(process.env.SERVER_E2E_SUITE_COUNT ?? '0');
+    if (expectedSuites > 0 && completedSharedSuites >= expectedSuites) {
+      await shutdownSharedRuntime();
+    }
+  }, 30_000);
 
   beforeEach(() => {
     // Independent cases get their own per-IP rate limit budget across the shared worker.
@@ -440,6 +476,7 @@ export function createServerEnv() {
     'VITEST_POOL_ID',
     'VITEST_WORKER_ID',
     'SERVER_E2E_RUNTIME_MANIFEST',
+    'SERVER_E2E_SUITE_COUNT',
   ]) {
     Reflect.deleteProperty(env, key);
   }

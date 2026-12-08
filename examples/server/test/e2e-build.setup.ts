@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
 import { Client } from 'pg';
+import type { TestProject } from 'vitest/node';
 
 const execFileAsync = promisify(execFile);
 const packageRoot = fileURLToPath(new URL('..', import.meta.url));
@@ -85,14 +86,19 @@ async function dropSharedDatabase(databaseName: string): Promise<void> {
 }
 
 /**
- * Prepares the shared runtime manifest path and builds the example server once before e2e suites run.
+ * Prepares the shared runtime manifest path, records the scheduled e2e suite count, and builds the example server once before e2e suites run.
+ * @param project - Active Vitest `e2e` project context.
  */
-export async function setup(): Promise<void> {
+export async function setup(project: TestProject): Promise<void> {
   runtimeManifestPath = join(
     tmpdir(),
     `nest-boot-server-e2e-${process.pid}-${randomUUID()}.json`,
   );
+  const expectedSuites = project.vitest.state
+    .getPaths()
+    .filter((filepath) => project.matchesTestGlob(filepath)).length;
   process.env.SERVER_E2E_RUNTIME_MANIFEST = runtimeManifestPath;
+  process.env.SERVER_E2E_SUITE_COUNT = String(expectedSuites);
 
   if (['1', 'true'].includes(process.env.E2E_SKIP_BUILD ?? '')) {
     return;
