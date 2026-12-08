@@ -16,8 +16,8 @@ import {
 } from '@nest-boot/graphql';
 
 import { UuidIdPipe } from '@/app/common/pipes/uuid-id-pipe.js';
-import { FileMarkdownService } from '@/app/common/services/file-markdown.service.js';
 import { mixinAuditResolver } from '@/app/common/utils/mixin-audit-resolver.util.js';
+import { FileMarkdownService } from '@/app/file-markdown/services/file-markdown.service.js';
 import { Issue } from '@/app/issue/entities/issue.entity.js';
 
 import { CreateCommentInput } from '../dtos/create-comment.input.js';

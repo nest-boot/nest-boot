@@ -16,12 +16,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
-import { FileMarkdownService } from '@/app/common/services/file-markdown.service.js';
 import { getAuditActor } from '@/app/common/utils/get-audit-actor.util.js';
 import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
 import { retryOnDeadlock } from '@/app/common/utils/retry-on-deadlock.util.js';
 import { trashCutoff } from '@/app/common/utils/trash-cutoff.util.js';
 import { trashVisibility } from '@/app/common/utils/trash-visibility.util.js';
+import { FileMarkdownService } from '@/app/file-markdown/services/file-markdown.service.js';
 import type { Project } from '@/app/project/entities/project.entity.js';
 import { ProjectService } from '@/app/project/services/project.service.js';
 import type { WorkflowState } from '@/app/workflow-state/entities/workflow-state.entity.js';

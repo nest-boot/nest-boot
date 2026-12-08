@@ -12,7 +12,7 @@ import { remark } from 'remark';
 import remarkGfm from 'remark-gfm';
 import { visit } from 'unist-util-visit';
 
-import { uuidIdSchema } from '../schemas/uuid-id.schema.js';
+import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 
 const markdown = remark().use(remarkGfm);
 const imageTypes = new Set([
