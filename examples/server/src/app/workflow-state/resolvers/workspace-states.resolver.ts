@@ -9,7 +9,10 @@ import { WorkflowStateService } from '../services/workflow-state.service.js';
 export class WorkspaceStatesResolver {
   constructor(private readonly workflowStateService: WorkflowStateService) {}
 
-  @ResolveField(() => WorkflowStateConnection)
+  @ResolveField(() => WorkflowStateConnection, {
+    description:
+      'Workflow states configured in this workspace, ordered by category progression and `position` ascending by default.',
+  })
   async states(
     @AuthWorkspace() workspace: Workspace | null,
     @Parent() parent: Workspace,

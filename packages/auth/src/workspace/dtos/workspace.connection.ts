@@ -5,6 +5,9 @@ import { workspaceConnectionDefinition } from "../connections/workspace.connecti
 /**
  * A page of visible workspaces.
  */
-@ObjectType({ isAbstract: true })
+@ObjectType({
+  isAbstract: true,
+  description: "A paginated connection of workspaces and pagination metadata.",
+})
 export class WorkspaceConnection
   extends workspaceConnectionDefinition.Connection {}

@@ -15,7 +15,10 @@ import { mixinAudit } from '@/app/common/utils/mixin-audit.util.js';
 import { IssueRelationType } from '../enums/issue-relation-type.enum.js';
 import { Issue } from './issue.entity.js';
 
-@ObjectType()
+@ObjectType({
+  description:
+    'A typed relationship between two issues in the same workspace, with `issue` as the source and `relatedIssue` as the target. For `BLOCKS`, the source blocks the target; for `DUPLICATE`, the source is a duplicate of the target. `RELATED` links are non-directional, so read both `relations` and `inverseRelations` to inspect all links on an issue.',
+})
 @Entity()
 @Check({
   name: 'issue_relation_distinct_issues_check',
@@ -29,7 +32,10 @@ import { Issue } from './issue.entity.js';
 @Unique({ properties: ['issue'], where: "type = 'DUPLICATE'" })
 @Index({ properties: ['relatedIssue'] })
 export class IssueRelation extends mixinWorkspace(mixinAudit(BaseEntity)) {
-  @Field(() => IssueRelationType)
+  @Field(() => IssueRelationType, {
+    description:
+      'How `issue` relates to `relatedIssue`: `BLOCKS`, `DUPLICATE`, or `RELATED`.',
+  })
   @Enum(() => IssueRelationType)
   type!: IssueRelationType;
 

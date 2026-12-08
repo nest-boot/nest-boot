@@ -37,12 +37,20 @@ export function mixinTrashResolver<TBase extends Constructor = Constructor>(
   /* eslint-disable app-structure/class-definition */
   @Resolver({ isAbstract: true })
   abstract class TrashResolver extends BaseClass {
-    @ResolveField(() => Date, { nullable: true })
+    @ResolveField(() => Date, {
+      nullable: true,
+      description:
+        'When the resource was moved to the trash, in UTC. Null while not in the trash, including after restoration. Trashed resources are excluded from lists unless `includeTrashed` is true and can be restored during the 30-day retention period.',
+    })
     trashedAt(@Parent() entity: WithTrash): Date | null {
       return entity.trashedAt;
     }
 
-    @ResolveField(() => WorkspaceMember, { nullable: true })
+    @ResolveField(() => WorkspaceMember, {
+      nullable: true,
+      description:
+        'The workspace member who moved the resource to the trash. Null while not in the trash or if the member is no longer visible in the workspace.',
+    })
     async trashedBy(
       @Parent() entity: WithTrash,
       @AuthWorkspace() workspace: Workspace | null,

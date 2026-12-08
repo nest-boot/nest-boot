@@ -7,7 +7,11 @@ import { SystemApiKeyPermission } from "../enums/system-api-key-permission.enum.
 import { ApiKeyObject } from "./api-key.object.js";
 
 /** authorization view of a key owned by an independent platform system account. */
-@ObjectType({ isAbstract: true })
+@ObjectType({
+  isAbstract: true,
+  description:
+    "Public metadata for a platform API key owned by a non-interactive `SystemAccount`, with secret key material omitted.",
+})
 export class SystemApiKey extends ApiKeyObject {
   /**
    * Credential kind represented by this DTO.
@@ -53,6 +57,9 @@ export class SystemApiKey extends ApiKeyObject {
   }
 
   /** Explicit grants; an empty list grants no operations. */
-  @Field(() => [SystemApiKeyPermission])
+  @Field(() => [SystemApiKeyPermission], {
+    description:
+      "Explicit platform permissions granted to this API key (an empty list grants no operations).",
+  })
   declare permissions: string[];
 }

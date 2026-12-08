@@ -34,7 +34,10 @@ export class CommentResolver extends mixinAuditResolver() {
     super();
   }
 
-  @ResolveField(() => String)
+  @ResolveField(() => String, {
+    description:
+      'The comment’s message body in Markdown, with embedded workspace file URLs signed on read.',
+  })
   async body(
     @Parent() comment: Comment,
     @AuthWorkspace() workspace: Workspace | null,
@@ -47,7 +50,9 @@ export class CommentResolver extends mixinAuditResolver() {
   }
 
   @PreAuthorize('read', Issue)
-  @ResolveField(() => Issue)
+  @ResolveField(() => Issue, {
+    description: 'The issue that this comment belongs to.',
+  })
   async issue(@Parent() comment: Comment) {
     return await comment.issue.loadOrFail({
       dataloader: true,
@@ -56,38 +61,71 @@ export class CommentResolver extends mixinAuditResolver() {
   }
 
   @PreAuthorize('read', Comment)
-  @Query(() => Comment, { nullable: true })
+  @Query(() => Comment, {
+    nullable: true,
+    description:
+      'Finds a comment in the current workspace by UUID, or returns null if it does not exist.',
+  })
   async comment(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
+    @Args(
+      'id',
+      { type: () => ID, description: 'The UUID of the comment to fetch.' },
+      new UuidIdPipe(),
+    )
+    id: string,
   ) {
     return await this.commentService.get(workspace, id);
   }
 
   @PreAuthorize('create', Comment)
-  @Mutation(() => Comment)
+  @Mutation(() => Comment, {
+    description: 'Creates a new Markdown comment on an active issue.',
+  })
   async createComment(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('input') input: CreateCommentInput,
+    @Args('input', {
+      description: 'The target issue UUID and comment Markdown body.',
+    })
+    input: CreateCommentInput,
   ) {
     return await this.commentService.create(workspace, input);
   }
 
   @PreAuthorize('update', Comment)
-  @Mutation(() => Comment)
+  @Mutation(() => Comment, {
+    description:
+      'Updates the Markdown body of an existing comment on an active issue. Restricted to the comment’s original author.',
+  })
   async updateComment(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
-    @Args('input') input: UpdateCommentInput,
+    @Args(
+      'id',
+      { type: () => ID, description: 'The UUID of the comment to update.' },
+      new UuidIdPipe(),
+    )
+    id: string,
+    @Args('input', {
+      description: 'The replacement comment content.',
+    })
+    input: UpdateCommentInput,
   ) {
     return await this.commentService.update(workspace, id, input);
   }
 
   @PreAuthorize('delete', Comment)
-  @Mutation(() => ID)
+  @Mutation(() => ID, {
+    description:
+      'Permanently deletes a comment on an active issue and returns its UUID. Permitted for the comment author or members with workspace update permission.',
+  })
   async deleteComment(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
+    @Args(
+      'id',
+      { type: () => ID, description: 'The UUID of the comment to delete.' },
+      new UuidIdPipe(),
+    )
+    id: string,
   ) {
     return await this.commentService.delete(workspace, id);
   }

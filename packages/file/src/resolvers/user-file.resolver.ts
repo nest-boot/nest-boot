@@ -22,7 +22,11 @@ export class UserFileResolver {
     private readonly userService: UserService,
   ) {}
 
-  @ResolveField(() => String, { nullable: true })
+  @ResolveField(() => String, {
+    nullable: true,
+    description:
+      "Short-lived signed download URL for the file. Null unless `status` is `READY`.",
+  })
   async url(@Parent() file: UserFile) {
     if (file.status !== FileStatus.READY) {
       return null;
@@ -30,7 +34,11 @@ export class UserFileResolver {
     return await this.userFileService.signUserFileUrl(file);
   }
 
-  @ResolveField(() => User, { nullable: true })
+  @ResolveField(() => User, {
+    nullable: true,
+    description:
+      "The user account that owns this file, or null if the caller is not permitted to read that user record.",
+  })
   async user(
     @Parent() entity: UserFile,
     @AuthUser() currentUser: User | null,
@@ -43,25 +51,50 @@ export class UserFileResolver {
       : null;
   }
 
-  @Mutation(() => UserFile)
-  async createUserFile(@Args("input") input: CreateUserFileInput) {
+  @Mutation(() => UserFile, {
+    description:
+      "Imports a staged source URL into a user-owned managed file and schedules background ingestion.",
+  })
+  async createUserFile(
+    @Args("input", {
+      description: "The source URL and optional display metadata for the file.",
+    })
+    input: CreateUserFileInput,
+  ) {
     return await this.userFileService.importUserFile(input, {
       background: true,
     });
   }
 
-  @Mutation(() => UserFile)
+  @Mutation(() => UserFile, {
+    description:
+      "Updates the display filename or alternative text of a user-owned file.",
+  })
   async updateUserFile(
-    @Args("id", { type: () => ID }, new ParseUUIDPipe())
+    @Args(
+      "id",
+      { type: () => ID, description: "The UUID of the user file to update." },
+      new ParseUUIDPipe(),
+    )
     id: string,
-    @Args("input") input: UpdateUserFileInput,
+    @Args("input", {
+      description: "The partial metadata fields to update on the user file.",
+    })
+    input: UpdateUserFileInput,
   ) {
     return await this.userFileService.updateUserFile(id, input);
   }
 
-  @Mutation(() => ID)
+  @Mutation(() => ID, {
+    description:
+      "Marks an unreferenced user-owned file for deletion and background storage cleanup, returning its UUID.",
+  })
   async deleteUserFile(
-    @Args("id", { type: () => ID }, new ParseUUIDPipe())
+    @Args(
+      "id",
+      { type: () => ID, description: "The UUID of the user file to delete." },
+      new ParseUUIDPipe(),
+    )
     id: string,
   ) {
     return await this.userFileService.deleteUserFile(id);

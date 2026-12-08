@@ -30,7 +30,9 @@ export class UserWorkspaceResolver {
    * @param args - Pagination, filtering, and ordering arguments.
    * @returns Paginated workspaces accessible to the user.
    */
-  @ResolveField(() => WorkspaceConnection)
+  @ResolveField(() => WorkspaceConnection, {
+    description: "Workspaces in which this user holds an active membership.",
+  })
   async workspaces(
     @Parent() user: User,
     @Args({ type: () => WorkspaceConnectionArgs })
@@ -45,7 +47,10 @@ export class UserWorkspaceResolver {
    * @param args - Pagination, filtering, and ordering arguments.
    * @returns Paginated invitations visible to the current principal.
    */
-  @ResolveField(() => WorkspaceInvitationConnection)
+  @ResolveField(() => WorkspaceInvitationConnection, {
+    description:
+      "Pending workspace invitations addressed to this user's primary email.",
+  })
   async invitations(
     @Parent() user: User,
     @Args({ type: () => WorkspaceInvitationConnectionArgs })

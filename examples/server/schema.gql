@@ -2,22 +2,53 @@
 # THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
 # ------------------------------------------------------
 
+"""
+Identifiers of the accepted invitation, created membership, and target workspace returned after accepting an invitation.
+"""
 type AcceptWorkspaceInvitationPayload {
+  """UUID of the accepted workspace invitation."""
   id: ID!
+
+  """UUID of the newly created `WorkspaceMember` record."""
   memberId: ID!
+
+  """UUID of the workspace that the caller joined."""
   workspaceId: ID!
 }
 
+"""
+An authentication credential or external identity provider account linked to a user.
+"""
 type Account {
+  """Subject or account identifier issued by the authentication provider."""
   accountId: ID!
+
+  """When the linked account was created, in UTC."""
   createdAt: DateTime!
+
+  """The linked account record's unique UUIDv7 identifier."""
   id: ID!
+
+  """
+  Stable issuer URI or namespace disambiguating `accountId` across providers.
+  """
   issuer: String!
+
+  """
+  Identifier of the configured authentication provider (such as `credential` or `google`).
+  """
   providerId: ID!
+
+  """OAuth or OpenID Connect scopes granted by the external provider."""
   scopes: [String!]!
+
+  """When the linked account was last updated, in UTC."""
   updatedAt: DateTime!
 }
 
+"""
+A paginated connection of linked authentication accounts and pagination metadata.
+"""
 type AccountConnection {
   """A list of edges."""
   edges: [AccountEdge!]!
@@ -43,7 +74,7 @@ Supported fields: created_at, provider_id
 """
 scalar AccountFilter
 
-"""Ordering options for account connections"""
+"""Ordering options for account connections."""
 input AccountOrder {
   """The ordering direction."""
   direction: OrderDirection!
@@ -54,25 +85,64 @@ input AccountOrder {
 
 """Properties by which account connections can be ordered."""
 enum AccountOrderField {
+  """Order accounts by `created_at`."""
   CREATED_AT
+
+  """Order accounts by unique identifier."""
   ID
 }
 
+"""
+Identity type, contact details, and initial roles or permissions for directly adding a user or service account to the selected workspace.
+"""
 input AddWorkspaceMemberInput {
+  """
+  Email address of an existing platform `User` account (required when `type` is `USER`).
+  """
   email: String
+
+  """
+  Display name for the workspace member (required when `type` is `SERVICE_ACCOUNT`; defaults to the user's name for `USER`).
+  """
   name: String
+
+  """
+  Additional explicit workspace permissions to grant directly to the member.
+  """
   permissions: [WorkspacePermission!]
+
+  """
+  Initial workspace roles to assign. Defaults to the configured default workspace role when omitted; service accounts may pass an empty list.
+  """
   roles: [WorkspaceRole!]
+
+  """
+  Member principal type (`USER` or `SERVICE_ACCOUNT`). Defaults to `USER` when omitted.
+  """
   type: WorkspaceMemberType
 }
 
+"""Payload returned after directly adding a member to a workspace."""
 type AddWorkspaceMemberPayload {
+  """UUID of the newly created workspace member."""
   id: ID!
 }
 
+"""
+A conversation thread between the current workspace member and the workspace AI assistant.
+"""
 type AgentConversation {
+  """When the resource was created, in UTC."""
   createdAt: DateTime!
+
+  """
+  The resource's unique UUIDv7 identifier, stable across updates and renames.
+  """
   id: ID!
+
+  """
+  Visible message turns in this conversation, ordered chronologically by `createdAt` ascending by default.
+  """
   messages(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -80,7 +150,7 @@ type AgentConversation {
     """Returns the elements that come before the specified cursor."""
     before: String
 
-    """Filter agentmessages using MongoDB query syntax."""
+    """Filter agent messages using MongoDB query syntax."""
     filter: AgentMessageFilter
 
     """
@@ -93,14 +163,27 @@ type AgentConversation {
     """
     last: Int
 
-    """Ordering options for the returned agentmessages."""
+    """Ordering options for the returned agent messages."""
     orderBy: AgentMessageOrder
+
+    """
+    Optional search query string for agent messages (no search filter parameters are configured on this connection).
+    """
     query: String
   ): AgentMessageConnection!
+
+  """
+  Human-readable title summarizing the conversation. Null before a title has been generated or set.
+  """
   title: String
+
+  """When the resource record was last updated, in UTC."""
   updatedAt: DateTime!
 }
 
+"""
+A paginated connection of AI assistant conversations and pagination metadata.
+"""
 type AgentConversationConnection {
   """A list of edges."""
   edges: [AgentConversationEdge!]!
@@ -126,29 +209,49 @@ Supported fields: updated_at
 """
 scalar AgentConversationFilter
 
-"""Ordering options for agentconversation connections"""
+"""Ordering options for agent conversation connections."""
 input AgentConversationOrder {
   """The ordering direction."""
   direction: OrderDirection!
 
-  """The field to order agentconversations by."""
+  """The field to order agent conversations by."""
   field: AgentConversationOrderField!
 }
 
-"""Properties by which agentconversation connections can be ordered."""
+"""Properties by which agent conversation connections can be ordered."""
 enum AgentConversationOrderField {
+  """Order agent conversations by unique identifier."""
   ID
+
+  """Order agent conversations by `updated_at`."""
   UPDATED_AT
 }
 
+"""A visible message turn recorded within an AI assistant conversation."""
 type AgentMessage {
+  """When the resource was created, in UTC."""
   createdAt: DateTime!
+
+  """
+  The resource's unique UUIDv7 identifier, stable across updates and renames.
+  """
   id: ID!
+
+  """
+  Structured UI message parts (such as text, reasoning, and tool invocations) rendered for this message turn.
+  """
   parts: [JSONObject!]!
+
+  """The speaker role for this message turn, such as `user` or `assistant`."""
   role: String!
+
+  """When the resource record was last updated, in UTC."""
   updatedAt: DateTime!
 }
 
+"""
+A paginated connection of AI assistant conversation messages and pagination metadata.
+"""
 type AgentMessageConnection {
   """A list of edges."""
   edges: [AgentMessageEdge!]!
@@ -174,35 +277,79 @@ Supported fields: created_at
 """
 scalar AgentMessageFilter
 
-"""Ordering options for agentmessage connections"""
+"""Ordering options for agent message connections."""
 input AgentMessageOrder {
   """The ordering direction."""
   direction: OrderDirection!
 
-  """The field to order agentmessages by."""
+  """The field to order agent messages by."""
   field: AgentMessageOrderField!
 }
 
-"""Properties by which agentmessage connections can be ordered."""
+"""Properties by which agent message connections can be ordered."""
 enum AgentMessageOrderField {
+  """Order agent messages by `created_at`."""
   CREATED_AT
+
+  """Order agent messages by unique identifier."""
   ID
 }
 
+"""
+A reusable set of Markdown instructions that teaches the workspace AI assistant domain-specific workflows. Skills can be personal to a workspace member or shared across the entire workspace.
+"""
 type AgentSkill {
+  """When the resource was created, in UTC."""
   createdAt: DateTime!
+
+  """
+  The workspace member who created the resource. Null if created by a system process or if the member is no longer visible in the workspace.
+  """
   createdBy: WorkspaceMember
+
+  """
+  Concise summary describing what the skill does and when the AI assistant should activate it.
+  """
   description: String!
+
+  """
+  The resource's unique UUIDv7 identifier, stable across updates and renames.
+  """
   id: ID!
+
+  """
+  Full Markdown instructions followed by the AI assistant when the skill is loaded.
+  """
   instructions: String!
+
+  """
+  When a workspace member last modified the resource, in UTC. Null if the resource has not been modified by a member since creation.
+  """
   lastModifiedAt: DateTime
+
+  """
+  The workspace member who last modified the resource. Null if never modified by a member or if the member is no longer visible in the workspace.
+  """
   lastModifiedBy: WorkspaceMember
+
+  """
+  The workspace member who owns this personal skill. Null when the skill is shared across the entire workspace.
+  """
   member: WorkspaceMember
+
+  """
+  Kebab-case identifier slug for the skill (such as `triage-bugs`), unique within its personal or workspace-shared scope.
+  """
   name: String!
+
+  """Human-readable display title of the skill."""
   title: String!
+
+  """When the resource record was last updated, in UTC."""
   updatedAt: DateTime!
 }
 
+"""A paginated connection of AI assistant skills and pagination metadata."""
 type AgentSkillConnection {
   """A list of edges."""
   edges: [AgentSkillEdge!]!
@@ -228,157 +375,412 @@ Supported fields: name, title
 """
 scalar AgentSkillFilter
 
-"""Ordering options for agentskill connections"""
+"""Ordering options for agent skill connections."""
 input AgentSkillOrder {
   """The ordering direction."""
   direction: OrderDirection!
 
-  """The field to order agentskills by."""
+  """The field to order agent skills by."""
   field: AgentSkillOrderField!
 }
 
-"""Properties by which agentskill connections can be ordered."""
+"""Properties by which agent skill connections can be ordered."""
 enum AgentSkillOrderField {
+  """Order agent skills by unique identifier."""
   ID
+
+  """Order agent skills by `name`."""
   NAME
+
+  """Order agent skills by `title`."""
   TITLE
 }
 
+"""
+A serialized CASL authorization rule describing actions and subjects permitted or denied for the current caller.
+"""
 type AuthAbilityRuleType {
+  """
+  Action names matched by this rule (such as `read`, `create`, `update`, `delete`, or `manage`).
+  """
   actions: [String!]!
+
+  """
+  MongoDB-style attribute conditions narrowing which subject instances match this rule, or null when unconditional.
+  """
   conditions: JSONObject
+
+  """
+  Specific subject field names restricted by this rule, or null when the rule applies to all fields.
+  """
   fields: [String!]
+
+  """
+  Whether this rule denies access (`true` for `cannot`) rather than granting it (`false` for `can`).
+  """
   inverted: Boolean!
+
+  """
+  Optional human-readable explanation when an inverted rule denies an action, or null if none is set.
+  """
   reason: String
+
+  """
+  Domain subject names matched by this rule (such as `Issue`, `Project`, `Workspace`, or `all`).
+  """
   subjects: [String!]!
 }
 
+"""
+The new email address and optional verification redirect URL for changing the current user's email.
+"""
 input AuthChangeEmailInput {
+  """
+  Optional client URL to redirect to after email-change verification succeeds.
+  """
   callbackURL: String
+
+  """Replacement email address for the current user account."""
   newEmail: String!
 }
 
+"""
+Current and replacement credentials for changing the signed-in user's password.
+"""
 input AuthChangePasswordInput {
+  """Current password verifying the signed-in user."""
   currentPassword: String!
+
+  """New password meeting the active `passwordPolicy` length requirements."""
   newPassword: String!
+
+  """
+  When true, revokes all other active sessions belonging to the current user.
+  """
   revokeOtherSessions: Boolean
 }
 
+"""Result returned after changing the current user's password."""
 type AuthChangePasswordResultType {
+  """
+  Replacement session token issued when `revokeOtherSessions` is enabled, or null otherwise.
+  """
   token: String
 }
 
+"""
+Optional verification credentials and callback URL for deleting the current user account.
+"""
 input AuthDeleteUserInput {
+  """
+  Optional client URL to redirect to after email deletion verification completes.
+  """
   callbackURL: String
+
+  """
+  Current account password when re-authentication is required to confirm deletion.
+  """
   password: String
+
+  """
+  One-time verification token confirming a pending account deletion request.
+  """
   token: String
 }
 
+"""Outcome of a self-service request to delete the current user account."""
 type AuthDeleteUserResultType {
+  """
+  Human-readable status message describing whether deletion completed or awaits verification.
+  """
   message: String!
+
+  """Whether the account deletion request succeeded."""
   success: Boolean!
 }
 
+"""
+Provider identifier, callback URLs, and optional OAuth parameters for linking a social or OpenID Connect account to the current user.
+"""
 input AuthLinkSocialAccountInput {
+  """
+  Optional client URL to redirect to after the provider callback succeeds.
+  """
   callbackURL: String
+
+  """Optional client URL to redirect to if the provider callback fails."""
   errorCallbackURL: String
+
+  """
+  Optional `login_hint` (such as an email address) forwarded to the identity provider.
+  """
   loginHint: String
+
+  """
+  Identifier of the configured social or OpenID Connect provider (from `socialProviders`).
+  """
   provider: String!
+
+  """Additional OAuth scopes to request from the provider."""
   scopes: [String!]
 }
 
+"""
+Authorization redirect target returned when linking an external social or OpenID Connect provider to the current user.
+"""
 type AuthLinkSocialAccountResultType {
+  """Whether the client should redirect the user to `url`."""
   redirect: Boolean!
+
+  """
+  External identity provider authorization URL to initiate the linking handshake.
+  """
   url: String!
 }
 
+"""
+Email address and optional redirect destination for requesting a password reset link.
+"""
 input AuthRequestPasswordResetInput {
+  """Email address of the account requesting a password reset."""
   email: String!
+
+  """
+  Optional client URL to which the password-reset link should direct the user.
+  """
   redirectTo: String
 }
 
+"""
+Enumeration-safe result returned after requesting a password reset email.
+"""
 type AuthRequestPasswordResetResultType {
+  """
+  Generic status message that does not disclose whether the email address is registered.
+  """
   message: String!
+
+  """Whether the password reset request was accepted for processing."""
   status: Boolean!
 }
 
+"""
+One-time reset token and replacement password for completing a password reset.
+"""
 input AuthResetPasswordInput {
+  """New password meeting the active `passwordPolicy` length requirements."""
   newPassword: String!
+
+  """One-time token delivered by the password-reset email."""
   token: String!
 }
 
+"""
+Target email address and optional callback URL for sending an email verification message.
+"""
 input AuthSendVerificationEmailInput {
+  """
+  Optional client URL to redirect to after the verification link is clicked.
+  """
   callbackURL: String
+
+  """Email address of the user account to verify."""
   email: String!
 }
 
+"""
+Email address, password, and session persistence options for credential sign-in.
+"""
 input AuthSignInInput {
+  """
+  Optional client URL returned in the sign-in result or email verification flow.
+  """
   callbackURL: String
+
+  """Email address of the user account."""
   email: String!
+
+  """Plaintext password for credential authentication."""
   password: String!
+
+  """
+  Whether the session cookie should persist across browser restarts (`true` by default).
+  """
   rememberMe: Boolean
 }
 
+"""
+Authenticated user, session token, and redirect metadata returned after email/password sign-in.
+"""
 type AuthSignInResultType {
+  """Whether the client should navigate to `url`."""
   redirect: Boolean!
+
+  """Opaque session token issued for the authenticated session."""
   token: String!
+
+  """
+  Post-authentication redirect URL when `redirect` is true, or null otherwise.
+  """
   url: String
+
+  """The authenticated user account."""
   user: User!
 }
 
+"""
+Provider identifier, callback URLs, and optional OAuth parameters for starting a social or OpenID Connect sign-in flow.
+"""
 input AuthSignInSocialInput {
+  """
+  Optional client URL to redirect to after existing-user authentication succeeds.
+  """
   callbackURL: String
+
+  """Optional client URL to redirect to if the provider callback fails."""
   errorCallbackURL: String
+
+  """
+  Optional `login_hint` (such as an email address) forwarded to the identity provider.
+  """
   loginHint: String
+
+  """
+  Optional client URL to redirect to when the provider callback creates a brand-new user account.
+  """
   newUserCallbackURL: String
+
+  """
+  Identifier of the configured social or OpenID Connect provider (from `socialProviders`).
+  """
   provider: String!
+
+  """
+  Whether this social sign-in flow is permitted to provision a new user account if none exists yet.
+  """
   requestSignUp: Boolean
+
+  """Additional OAuth scopes to request from the provider."""
   scopes: [String!]
 }
 
+"""
+Authorization redirect URL or direct session result returned when initiating social or OpenID Connect sign-in.
+"""
 type AuthSignInSocialResultType {
+  """
+  Whether the client should navigate the browser to `url` to complete OAuth authorization.
+  """
   redirect: Boolean!
+
+  """
+  Session token issued immediately by direct token flows, or null when browser redirect is required.
+  """
   token: String
+
+  """
+  External identity provider authorization URL for redirect-based OAuth flows, or null for direct token exchange.
+  """
   url: String
+
+  """
+  Authenticated user returned by direct token flows, or null when browser redirect is required.
+  """
   user: User
 }
 
+"""
+Profile details, credentials, and session options for registering a new user account.
+"""
 input AuthSignUpInput {
+  """Optional client URL to redirect to after email verification completes."""
   callbackURL: String
+
+  """Unique primary email address for the new user account."""
   email: String!
+
+  """Optional avatar image URL for the new user profile."""
   image: String
+
+  """Display name for the new user account."""
   name: String!
+
+  """
+  Initial password meeting the active `passwordPolicy` length requirements.
+  """
   password: String!
+
+  """
+  Whether an automatically created session cookie should persist across browser restarts.
+  """
   rememberMe: Boolean
 }
 
+"""
+An external social or OpenID Connect authentication provider enabled on this server.
+"""
 type AuthSocialProviderType {
+  """
+  Stable provider identifier passed as `provider` to `signInSocial` or `linkCurrentUserAccount`.
+  """
   id: ID!
+
+  """Human-readable display name of the identity provider."""
   name: String!
 }
 
+"""
+Profile fields to update on the current authenticated user. Omit a field to keep its current value.
+"""
 input AuthUpdateUserInput {
+  """Replacement avatar image URL, or null to remove the avatar."""
   image: String
+
+  """Replacement display name for the current user."""
   name: String
 }
 
+"""
+Optional reason and expiration lifetime for banning a platform user account.
+"""
 input BanUserInput {
+  """
+  Optional ban duration in positive whole seconds. Omit for a permanent ban.
+  """
   expiresIn: Int
+
+  """Optional administrative reason recorded for the ban."""
   reason: String
 }
 
+"""Payload returned after banning a platform user account."""
 type BanUserPayload {
+  """UUID of the banned user account."""
   id: ID!
 }
 
+"""Payload returned after canceling a pending workspace invitation."""
 type CancelWorkspaceInvitationPayload {
+  """UUID of the canceled workspace invitation."""
   id: ID!
 }
 
+"""A Markdown discussion message posted on an issue in a workspace."""
 type Comment {
+  """
+  The comment’s message body in Markdown, with embedded workspace file URLs signed on read.
+  """
   body: String!
+
+  """When the resource was created, in UTC."""
   createdAt: DateTime!
+
+  """
+  The workspace member who created the resource. Null if created by a system process or if the member is no longer visible in the workspace.
+  """
   createdBy: WorkspaceMember
+
+  """Managed workspace files actively referenced by this resource."""
   files(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -386,7 +788,7 @@ type Comment {
     """Returns the elements that come before the specified cursor."""
     before: String
 
-    """Filter workspacefiles using MongoDB query syntax."""
+    """Filter workspace files using MongoDB query syntax."""
     filter: WorkspaceFileFilter
 
     """
@@ -399,7 +801,7 @@ type Comment {
     """
     last: Int
 
-    """Ordering options for the returned workspacefiles."""
+    """Ordering options for the returned workspace files."""
     orderBy: WorkspaceFileOrder
 
     """
@@ -409,13 +811,30 @@ type Comment {
     """
     query: String
   ): WorkspaceFileConnection!
+
+  """
+  The resource's unique UUIDv7 identifier, stable across updates and renames.
+  """
   id: ID!
+
+  """The issue that this comment belongs to."""
   issue: Issue!
+
+  """
+  When a workspace member last modified the resource, in UTC. Null if the resource has not been modified by a member since creation.
+  """
   lastModifiedAt: DateTime
+
+  """
+  The workspace member who last modified the resource. Null if never modified by a member or if the member is no longer visible in the workspace.
+  """
   lastModifiedBy: WorkspaceMember
+
+  """When the resource record was last updated, in UTC."""
   updatedAt: DateTime!
 }
 
+"""A paginated connection of comments and pagination metadata."""
 type CommentConnection {
   """A list of edges."""
   edges: [CommentEdge!]!
@@ -441,7 +860,7 @@ Supported fields: body, created_by_id, created_at, updated_at
 """
 scalar CommentFilter
 
-"""Ordering options for comment connections"""
+"""Ordering options for comment connections."""
 input CommentOrder {
   """The ordering direction."""
   direction: OrderDirection!
@@ -452,197 +871,579 @@ input CommentOrder {
 
 """Properties by which comment connections can be ordered."""
 enum CommentOrderField {
+  """Order comments by `created_at`."""
   CREATED_AT
+
+  """Order comments by unique identifier."""
   ID
+
+  """Order comments by `updated_at`."""
   UPDATED_AT
 }
 
+"""
+A bounded count of records matching a query, along with whether the count is exact or a lower bound.
+"""
 type Count {
+  """Number of matching records counted up to the query bound."""
   count: Int!
+
+  """
+  Whether `count` is the exact total (`EXACT`) or a bounded lower limit (`AT_LEAST`).
+  """
   precision: CountPrecision!
 }
 
+"""
+Indicates whether a returned record count is exact or a bounded lower estimate.
+"""
 enum CountPrecision {
+  """
+  The returned `count` is a bounded lower limit; at least this many matching records exist.
+  """
   AT_LEAST
+
+  """
+  The returned `count` equals the exact total number of matching records.
+  """
   EXACT
 }
 
+"""
+The slug, metadata, instructions, and visibility scope for creating a new AI assistant skill.
+"""
 input CreateAgentSkillInput {
+  """
+  Concise summary describing what the skill does and when the AI assistant should use it.
+  """
   description: String!
+
+  """
+  Non-empty Markdown instructions for the AI assistant, up to 20,000 characters.
+  """
   instructions: String!
+
+  """
+  Kebab-case identifier slug matching `^[a-z0-9]+(?:-[a-z0-9]+)*$`, unique within its personal or workspace-shared scope.
+  """
   name: String!
+
+  """
+  Whether to share the skill across the entire workspace (`true`, requires workspace update permission) instead of keeping it personal to the current member (`false`, default).
+  """
   shared: Boolean! = false
+
+  """
+  Human-readable display title of the skill, trimmed and between 1 and 240 characters.
+  """
   title: String!
 }
 
+"""The target issue and Markdown message body for creating a new comment."""
 input CreateCommentInput {
+  """
+  The comment message in Markdown, non-empty and up to 100,000 characters.
+  """
   body: String!
+
+  """The UUID of the active issue to post the comment on."""
   issueId: ID!
 }
 
+"""
+The target resource type, key, data type, validation rules, and role permissions for creating a new workspace custom field definition.
+"""
 input CreateCustomFieldDefinitionInput {
+  """
+  Optional help text explaining the custom field's purpose and expected input.
+  """
   description: String
+
+  """
+  Machine-readable snake_case field key matching `^[a-z][a-z0-9_]{0,63}$`, unique per workspace and `ownerType`.
+  """
   key: String!
+
+  """Human-readable display name for the custom field."""
   name: String!
+
+  """
+  The domain resource type that will own values for this custom field definition. Cannot be changed after creation.
+  """
   ownerType: CustomFieldOwnerType!
+
+  """
+  Optional lexicographical sort key controlling display order among custom fields of the same `ownerType`.
+  """
   position: String
+
+  """
+  Workspace roles allowed to read this custom field, or null to allow all workspace roles.
+  """
   readRoles: [WorkspaceRole!]
+
+  """Immutable data type for values stored on this custom field."""
   type: CustomFieldType!
+
+  """
+  Optional JSON object of type-specific validation rules (such as `required`, `min`, `max`, `regex`, or `choices`).
+  """
   validations: JSONObject
+
+  """
+  Workspace roles allowed to write this custom field (must be a subset of `readRoles`), or null to allow all workspace roles.
+  """
   writeRoles: [WorkspaceRole!]
 }
 
+"""The details for creating a new issue in the current workspace."""
 input CreateIssueInput {
+  """
+  The UUID of an active user workspace member assigned to the issue, or null if unassigned.
+  """
   assigneeId: ID
+
+  """
+  Custom field values to set or clear on the resource. Omitted custom fields remain unchanged on updates.
+  """
   customFields: [CustomFieldValueInput!]
+
+  """
+  The issue description in Markdown, up to 100,000 characters. Pass null to clear the description.
+  """
   description: String
 
-  """Instant when the issue is due."""
+  """When the issue is due, in UTC, or null for no due date."""
   dueAt: DateTime
 
-  """Estimated effort in positive integer points (1 to 100)."""
+  """
+  Estimated effort in positive integer points from 1 to 100, or null to leave unestimated.
+  """
   estimate: Int
+
+  """
+  The UUID of an active parent issue in the workspace to make this a sub-issue, or null for a top-level issue.
+  """
   parentId: ID
+
+  """
+  The priority of the issue. 0 = No priority, 1 = Urgent, 2 = High, 3 = Medium, 4 = Low.
+  """
   priority: Int!
+
+  """
+  The UUID of an active project in the workspace to associate the issue with, or null for no project.
+  """
   projectId: ID
+
+  """The UUID of the workflow state for the issue."""
   stateId: ID!
+
+  """The issue title, trimmed and between 1 and 240 characters."""
   title: String!
 }
 
+"""
+The relationship to establish between two distinct active issues in the workspace. Creating a `DUPLICATE` relation also transitions the source issue into a duplicate or canceled workflow state.
+"""
 input CreateIssueRelationInput {
+  """
+  UUID of the source issue. For `BLOCKS`, this issue blocks `relatedIssueId`; for `DUPLICATE`, this is the duplicate issue.
+  """
   issueId: ID!
+
+  """
+  UUID of the target issue. Must differ from `issueId`. For `BLOCKS`, this issue is blocked by `issueId`; for `DUPLICATE`, this is the canonical original issue.
+  """
   relatedIssueId: ID!
+
+  """
+  How `issueId` relates to `relatedIssueId`: `BLOCKS`, `DUPLICATE`, or `RELATED`.
+  """
   type: IssueRelationType!
 }
 
+"""The details for creating a new workspace issue label."""
 input CreateLabelInput {
+  """The label color as a 6-digit hexadecimal CSS color, such as `#EB5757`."""
   color: String!
+
+  """
+  Optional description of the label’s purpose, up to 5,000 characters. Pass null to clear.
+  """
   description: String
+
+  """
+  The label name, trimmed and between 1 and 120 characters, unique within the workspace.
+  """
   name: String!
 }
 
+"""The details for creating a new project in the current workspace."""
 input CreateProjectInput {
+  """
+  Custom field values to set or clear on the resource. Omitted custom fields remain unchanged on updates.
+  """
   customFields: [CustomFieldValueInput!]
+
+  """
+  Optional summary of the project, trimmed and up to 5,000 characters. Pass null to clear.
+  """
   description: String
+
+  """The project name, trimmed and between 1 and 120 characters."""
   name: String!
 }
 
+"""
+Display name and platform permission ceiling for creating a non-interactive system account.
+"""
 input CreateSystemAccountInput {
+  """Human-readable name identifying the integration or system account."""
   name: String!
+
+  """
+  Explicit platform permissions granted to this system account, capping the permissions its API keys may exercise. Defaults to empty when omitted.
+  """
   permissions: [SystemAccountPermission!]
 }
 
+"""
+Metadata, optional expiration, prefix, and platform permissions for issuing a new system-account API key.
+"""
 input CreateSystemApiKeyInput {
+  """
+  Optional UTC expiration timestamp for the API key. Omit or pass null for no expiration.
+  """
   expiresAt: DateTime
+
+  """Human-readable display name for the API key."""
   name: String!
+
+  """
+  Explicit platform permissions granted to this API key, bounded by the owning system account. Uses configured default permissions when omitted; null or empty grants no operations.
+  """
   permissions: [SystemApiKeyPermission!]
+
+  """
+  Optional public prefix (`^[a-z][a-z0-9_-]*$`, 1–32 chars) prepended to the token. Defaults to `sys_` unless configured otherwise.
+  """
   prefix: String
+
+  """
+  UUID of an existing `SystemAccount` to own the key. Omit or pass null to create a new system account atomically.
+  """
   systemAccountId: ID
 }
 
+"""
+Created system-account API key metadata and its one-time plaintext credential token.
+"""
 type CreateSystemApiKeyResult {
+  """
+  Full plaintext API key secret returned only once at creation time; store it securely.
+  """
   apiKey: String!
+
+  """Public metadata record for the newly created system API key."""
   entity: SystemApiKey!
 }
 
+"""
+Metadata, optional expiration, prefix, and scoped permissions for issuing a new personal API key.
+"""
 input CreateUserApiKeyInput {
+  """
+  Optional UTC expiration timestamp for the API key. Omit or pass null for no expiration.
+  """
   expiresAt: DateTime
+
+  """Human-readable display name for the API key."""
   name: String!
+
+  """
+  Scoped permissions allowed for this API key. Uses configured default permissions when omitted; pass null or an empty list to inherit all allowed permissions of the owning user.
+  """
   permissions: [UserApiKeyPermission!]
+
+  """
+  Optional public prefix (`^[a-z][a-z0-9_-]*$`, 1–32 chars) prepended to the token. Defaults to `user_` unless configured otherwise.
+  """
   prefix: String
 }
 
+"""
+Created personal API key metadata and its one-time plaintext credential token.
+"""
 type CreateUserApiKeyResult {
+  """
+  Full plaintext API key secret returned only once at creation time; store it securely.
+  """
   apiKey: String!
+
+  """Public metadata record for the newly created user API key."""
   entity: UserApiKey!
 }
 
+"""
+Source URL and optional metadata for importing a file owned by the current authenticated user.
+"""
 input CreateUserFileInput {
+  """
+  Optional accessibility alternative text up to 1,000 characters. Pass null to clear.
+  """
   alt: String
+
+  """
+  Display file name including extension. Defaults to the name from `originalSource` on creation, or keeps the current name when omitted on update.
+  """
   filename: String
+
+  """
+  HTTP or HTTPS source URL to import into permanent file storage (typically `TemporaryFileUpload.resourceUrl`).
+  """
   originalSource: String!
 }
 
+"""
+Profile details, initial password, and optional platform roles and permissions for administratively creating a user.
+"""
 input CreateUserInput {
+  """Unique primary email address for the new user."""
   email: String!
+
+  """Display name for the new user."""
   name: String!
+
+  """
+  Initial credential password meeting the active `passwordPolicy` limits.
+  """
   password: String!
+
+  """Additional explicit platform permissions granted directly to the user."""
   permissions: [UserPermission!]
+
+  """
+  Initial platform roles to assign to the user. Defaults to the configured default user role when omitted.
+  """
   roles: [UserRole!]
 }
 
+"""
+Payload returned after administratively creating a platform user account.
+"""
 type CreateUserPayload {
+  """UUID of the newly created user account."""
   id: ID!
 }
 
+"""
+The name, color, and immutable category for creating a new workflow state in the workspace (up to 50 states per workspace).
+"""
 input CreateWorkflowStateInput {
+  """
+  The display color as a 6-digit hexadecimal CSS color, such as `#5E6AD2`. Defaults to `#64748b` on creation, or keeps the current color when omitted on update.
+  """
   color: String
+
+  """
+  Optional description of when to use this workflow state, up to 5,000 characters. Pass null to clear.
+  """
   description: String
+
+  """
+  The human-readable name of the workflow state, trimmed and between 1 and 120 characters, case-insensitively unique within the workspace.
+  """
   name: String!
+
+  """
+  The lifecycle category for the new workflow state. Cannot be changed after creation.
+  """
   type: WorkflowStateType!
 }
 
+"""
+Owning member, metadata, optional expiration, prefix, and scoped permissions for issuing a new workspace API key.
+"""
 input CreateWorkspaceApiKeyInput {
+  """
+  Optional UTC expiration timestamp for the API key. Omit or pass null for no expiration.
+  """
   expiresAt: DateTime
+
+  """
+  UUID of an existing `WorkspaceMember` to own the key. Omit or pass null to create a `SERVICE_ACCOUNT` member atomically.
+  """
   memberId: ID
+
+  """Human-readable display name for the API key."""
   name: String!
+
+  """
+  Scoped workspace permissions allowed for this API key. Uses configured default permissions when omitted; pass null or an empty list to inherit all allowed permissions of the owning member.
+  """
   permissions: [WorkspaceApiKeyPermission!]
+
+  """
+  Optional public prefix (`^[a-z][a-z0-9_-]*$`, 1–32 chars) prepended to the token. Defaults to `ws_` unless configured otherwise.
+  """
   prefix: String
 }
 
+"""
+Created workspace API key metadata and its one-time plaintext credential token.
+"""
 type CreateWorkspaceApiKeyResult {
+  """
+  Full plaintext API key secret returned only once at creation time; store it securely.
+  """
   apiKey: String!
+
+  """Public metadata record for the newly created workspace API key."""
   entity: WorkspaceApiKey!
 }
 
+"""
+Source URL and optional metadata for importing a file owned by the current workspace.
+"""
 input CreateWorkspaceFileInput {
+  """
+  Optional accessibility alternative text up to 1,000 characters. Pass null to clear.
+  """
   alt: String
+
+  """
+  Display file name including extension. Defaults to the name from `originalSource` on creation, or keeps the current name when omitted on update.
+  """
   filename: String
+
+  """
+  HTTP or HTTPS source URL to import into permanent file storage (typically `TemporaryFileUpload.resourceUrl`).
+  """
   originalSource: String!
 }
 
+"""Display name and optional URL slug for creating a new workspace."""
 input CreateWorkspaceInput {
+  """Human-readable display name for the new workspace."""
   name: String!
+
+  """
+  Optional unique URL-safe workspace slug. Generated automatically when omitted.
+  """
   slug: String
 }
 
+"""
+Recipient email, initial roles, and optional expiration lifetime for inviting someone to join the selected workspace.
+"""
 input CreateWorkspaceInvitationInput {
+  """Email address authorized to accept the invitation."""
   email: String!
+
+  """
+  Invitation validity duration in positive whole seconds. Defaults to 48 hours (172,800 seconds) when omitted.
+  """
   expiresIn: Int
+
+  """
+  Non-empty list of workspace roles granted to the invitee upon accepting.
+  """
   roles: [WorkspaceRole!]!
 }
 
+"""Payload returned after creating a new workspace invitation."""
 type CreateWorkspaceInvitationPayload {
+  """UUID of the newly created workspace invitation."""
   id: ID!
 }
 
+"""Payload returned after creating a new workspace."""
 type CreateWorkspacePayload {
+  """UUID of the newly created workspace."""
   id: ID!
 }
 
+"""
+A resolved custom field value on a domain resource paired with its workspace definition.
+"""
 type CustomField {
+  """The custom field definition metadata for this field."""
   definition: CustomFieldDefinition!
+
+  """UUID of the `CustomFieldDefinition` governing this field."""
   definitionId: ID!
+
+  """
+  Decoded JSON representation of the stored custom field value, or null when no value is set on the resource.
+  """
   jsonValue: JSON
+
+  """Machine-readable key of the custom field definition."""
   key: String!
+
+  """Data type of the custom field definition."""
   type: CustomFieldType!
 }
 
+"""
+A workspace-scoped schema definition for a dynamic custom field attached to a domain resource type.
+"""
 type CustomFieldDefinition {
+  """When the custom field definition was created, in UTC."""
   createdAt: DateTime!
+
+  """
+  Optional help text explaining the purpose and expected values of the custom field. Null if unset.
+  """
   description: String
+
+  """The custom field definition's unique UUIDv7 identifier."""
   id: ID!
+
+  """
+  Machine-readable snake_case field key (`^[a-z][a-z0-9_]{0,63}$`), unique per workspace and `ownerType`.
+  """
   key: String!
+
+  """Human-readable display label for the custom field."""
   name: String!
+
+  """
+  The domain resource type that owns values for this custom field definition.
+  """
   ownerType: CustomFieldOwnerType!
+
+  """
+  Lexicographical sort key controlling display order among custom field definitions for the same `ownerType`, or null if unordered.
+  """
   position: String
+
+  """
+  Workspace roles permitted to read values of this custom field, or null when readable by all workspace roles.
+  """
   readRoles: [WorkspaceRole!]
+
+  """Immutable data type of values stored for this custom field."""
   type: CustomFieldType!
+
+  """When the custom field definition was last updated, in UTC."""
   updatedAt: DateTime!
+
+  """
+  Type-specific validation constraints (such as `required`, `min`, `max`, `regex`, or `choices`) enforced when values are written.
+  """
   validations: JSONObject!
+
+  """
+  Workspace roles permitted to modify values of this custom field (must be a subset of `readRoles`), or null when writable by all workspace roles.
+  """
   writeRoles: [WorkspaceRole!]
 }
 
+"""
+A paginated connection of workspace custom field definitions and pagination metadata.
+"""
 type CustomFieldDefinitionConnection {
   """A list of edges."""
   edges: [CustomFieldDefinitionEdge!]!
@@ -668,52 +1469,117 @@ Supported fields: key, name, type, created_at, updated_at
 """
 scalar CustomFieldDefinitionFilter
 
-"""Ordering options for customfielddefinition connections"""
+"""Ordering options for custom field definition connections."""
 input CustomFieldDefinitionOrder {
   """The ordering direction."""
   direction: OrderDirection!
 
-  """The field to order customfielddefinitions by."""
+  """The field to order custom field definitions by."""
   field: CustomFieldDefinitionOrderField!
 }
 
-"""Properties by which customfielddefinition connections can be ordered."""
+"""
+Properties by which custom field definition connections can be ordered.
+"""
 enum CustomFieldDefinitionOrderField {
+  """Order custom field definitions by `created_at`."""
   CREATED_AT
+
+  """Order custom field definitions by unique identifier."""
   ID
+
+  """Order custom field definitions by `key`."""
   KEY
+
+  """Order custom field definitions by `name`."""
   NAME
+
+  """Order custom field definitions by `position`."""
   POSITION
+
+  """Order custom field definitions by `updated_at`."""
   UPDATED_AT
 }
 
+"""
+Domain resource types in this application that support workspace custom field definitions.
+"""
 enum CustomFieldOwnerType {
+  """Custom fields attached to `Issue` resources."""
   ISSUE
+
+  """Custom fields attached to `Project` resources."""
   PROJECT
 }
 
+"""Data type and validation shape of a workspace custom field definition."""
 enum CustomFieldType {
+  """True or false boolean flag."""
   BOOLEAN
+
+  """Calendar date string in ISO `YYYY-MM-DD` format."""
   DATE
+
+  """ISO-8601 UTC date-time timestamp."""
   DATETIME
+
+  """Ordered list of ISO-8601 UTC date-time timestamps."""
   DATETIME_LIST
+
+  """Ordered list of calendar date strings in ISO `YYYY-MM-DD` format."""
   DATE_LIST
+
+  """Decimal numeric value."""
   DECIMAL
+
+  """Ordered list of decimal numeric values."""
   DECIMAL_LIST
+
+  """64-bit safe whole-number integer value."""
   INTEGER
+
+  """Ordered list of whole-number integer values."""
   INTEGER_LIST
+
+  """Arbitrary valid JSON value."""
   JSON
+
+  """Structured monetary amount with a currency code and numeric amount."""
   MONEY
+
+  """Single-line plain text value."""
   TEXT
+
+  """Multi-line text value."""
   TEXTAREA
+
+  """Ordered list of single-line plain text values."""
   TEXT_LIST
+
+  """Validated HTTP or HTTPS URL string."""
   URL
+
+  """Ordered list of validated HTTP or HTTPS URL strings."""
   URL_LIST
 }
 
+"""
+A single custom field value assignment identified by `definitionId` or `key`.
+"""
 input CustomFieldValueInput {
+  """
+  UUID of the target `CustomFieldDefinition`. Provide either `definitionId` or `key`.
+  """
   definitionId: ID
+
+  """
+  Machine-readable `key` of the target `CustomFieldDefinition`. Provide either `key` or `definitionId`.
+  """
   key: String
+
+  """
+  Serialized JSON or scalar string value to store for the custom field, or null to clear an optional custom field.
+  """
   value: String
 }
 
@@ -722,32 +1588,88 @@ A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date
 """
 scalar DateTime
 
+"""Payload returned after permanently deleting a platform user account."""
 type DeleteUserPayload {
+  """UUID of the deleted user account."""
   id: ID!
 }
 
+"""Payload returned after permanently deleting a workspace."""
 type DeleteWorkspacePayload {
+  """UUID of the deleted workspace."""
   id: ID!
 }
 
+"""
+Processing and storage lifecycle status of a managed file. Only `READY` files expose a downloadable `url`.
+"""
 enum FileStatus {
+  """
+  File has been marked for deletion and is awaiting background object-storage cleanup.
+  """
   DELETING
+
+  """File ingestion or validation failed permanently."""
   FAILED
+
+  """File record has been created and is queued for ingestion."""
   PENDING
+
+  """File content is currently being downloaded, validated, and stored."""
   PROCESSING
+
+  """File is stored and available for download via a signed URL."""
   READY
 }
 
+"""
+Interface implemented by workspace domain resources that support dynamic custom field values.
+"""
 interface HasCustomFields {
-  customField(key: String!): CustomField
-  customFields(keys: [String!]!): [CustomField]!
+  """
+  Reads a single custom field on this resource by its definition `key`. Returns null if the definition does not exist or the caller lacks read access.
+  """
+  customField(
+    """The snake_case `key` of the custom field definition to read."""
+    key: String!
+  ): CustomField
+
+  """
+  Reads multiple custom fields on this resource in the same order as `keys`, returning null entries for unknown or unreadable keys.
+  """
+  customFields(
+    """Ordered list of custom field definition `key` values to resolve."""
+    keys: [String!]!
+  ): [CustomField]!
 }
 
+"""
+A work item in a workspace with a title, workflow state, and optional assignee, project, parent issue, labels, and custom fields.
+"""
 type Issue implements HasCustomFields {
+  """
+  When the resource was archived, in UTC. Null while active, including after unarchiving. Archived resources remain stored and can be restored, but are excluded from lists unless `includeArchived` is true.
+  """
   archivedAt: DateTime
+
+  """
+  The workspace member who archived the resource. Null while active or if the member is no longer visible in the workspace.
+  """
   archivedBy: WorkspaceMember
+
+  """
+  The workspace member assigned to the issue. Null if unassigned or if the member is no longer visible in the workspace.
+  """
   assignee: WorkspaceMember
+
+  """
+  When the issue entered a canceled or duplicate workflow state, in UTC. Cleared when moved out of those state categories.
+  """
   canceledAt: DateTime
+
+  """
+  Direct sub-issues under this issue, ordered by `subIssuePosition` ascending by default. Read each child’s `children` connection to traverse deeper levels.
+  """
   children(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -762,7 +1684,15 @@ type Issue implements HasCustomFields {
     Returns up to the first `n` elements from the list. Use a value from 1 to 100.
     """
     first: Int
+
+    """
+    Includes archived issues alongside active ones. Defaults to false, which excludes archived issues.
+    """
     includeArchived: Boolean! = false
+
+    """
+    Includes trashed issues still within the 30-day retention period. Defaults to false, which excludes trashed issues.
+    """
     includeTrashed: Boolean! = false
 
     """
@@ -780,6 +1710,10 @@ type Issue implements HasCustomFields {
     """
     query: String
   ): IssueConnection!
+
+  """
+  Comments posted on this issue, ordered chronologically by `createdAt` ascending by default.
+  """
   comments(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -810,14 +1744,50 @@ type Issue implements HasCustomFields {
     """
     query: String
   ): CommentConnection!
+
+  """
+  When the issue entered a completed workflow state, in UTC. Null when the issue is not in a completed state.
+  """
   completedAt: DateTime
+
+  """When the resource was created, in UTC."""
   createdAt: DateTime!
+
+  """
+  The workspace member who created the resource. Null if created by a system process or if the member is no longer visible in the workspace.
+  """
   createdBy: WorkspaceMember
-  customField(key: String!): CustomField
-  customFields(keys: [String!]!): [CustomField]!
+
+  """
+  Reads a single custom field on this resource by its definition `key`. Returns null if the definition does not exist or the caller lacks read access.
+  """
+  customField(
+    """The snake_case `key` of the custom field definition to read."""
+    key: String!
+  ): CustomField
+
+  """
+  Reads multiple custom fields on this resource in the same order as `keys`, returning null entries for unknown or unreadable keys.
+  """
+  customFields(
+    """Ordered list of custom field definition `key` values to resolve."""
+    keys: [String!]!
+  ): [CustomField]!
+
+  """
+  The issue description in Markdown with embedded workspace file URLs signed on read, or null if no description is stored.
+  """
   description: String
+
+  """When the issue is due, in UTC. Null if no due date is set."""
   dueAt: DateTime
+
+  """
+  Estimated effort in positive integer points from 1 to 100. Null if the issue has not been estimated.
+  """
   estimate: Int
+
+  """Managed workspace files actively referenced by this resource."""
   files(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -825,7 +1795,7 @@ type Issue implements HasCustomFields {
     """Returns the elements that come before the specified cursor."""
     before: String
 
-    """Filter workspacefiles using MongoDB query syntax."""
+    """Filter workspace files using MongoDB query syntax."""
     filter: WorkspaceFileFilter
 
     """
@@ -838,7 +1808,7 @@ type Issue implements HasCustomFields {
     """
     last: Int
 
-    """Ordering options for the returned workspacefiles."""
+    """Ordering options for the returned workspace files."""
     orderBy: WorkspaceFileOrder
 
     """
@@ -848,7 +1818,15 @@ type Issue implements HasCustomFields {
     """
     query: String
   ): WorkspaceFileConnection!
+
+  """
+  The resource's unique UUIDv7 identifier, stable across updates and renames.
+  """
   id: ID!
+
+  """
+  Incoming issue relations where this issue is the target `relatedIssue` and the source issue is not in the trash. Combine with `relations` to inspect all links involving this issue.
+  """
   inverseRelations(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -856,7 +1834,7 @@ type Issue implements HasCustomFields {
     """Returns the elements that come before the specified cursor."""
     before: String
 
-    """Filter issuerelations using MongoDB query syntax."""
+    """Filter issue relations using MongoDB query syntax."""
     filter: IssueRelationFilter
 
     """
@@ -869,7 +1847,7 @@ type Issue implements HasCustomFields {
     """
     last: Int
 
-    """Ordering options for the returned issuerelations."""
+    """Ordering options for the returned issue relations."""
     orderBy: IssueRelationOrder
 
     """
@@ -879,6 +1857,8 @@ type Issue implements HasCustomFields {
     """
     query: String
   ): IssueRelationConnection!
+
+  """Labels assigned to this issue, ordered by `name` ascending by default."""
   labels(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -886,7 +1866,7 @@ type Issue implements HasCustomFields {
     """Returns the elements that come before the specified cursor."""
     before: String
 
-    """Filter issuelabels using MongoDB query syntax."""
+    """Filter issue labels using MongoDB query syntax."""
     filter: IssueLabelFilter
 
     """
@@ -899,7 +1879,7 @@ type Issue implements HasCustomFields {
     """
     last: Int
 
-    """Ordering options for the returned issuelabels."""
+    """Ordering options for the returned issue labels."""
     orderBy: IssueLabelOrder
 
     """
@@ -909,13 +1889,43 @@ type Issue implements HasCustomFields {
     """
     query: String
   ): IssueLabelConnection!
+
+  """
+  When a workspace member last modified the resource, in UTC. Null if the resource has not been modified by a member since creation.
+  """
   lastModifiedAt: DateTime
+
+  """
+  The workspace member who last modified the resource. Null if never modified by a member or if the member is no longer visible in the workspace.
+  """
   lastModifiedBy: WorkspaceMember
+
+  """Sequential issue number unique within the workspace, starting at 1."""
   number: Int!
+
+  """
+  The parent issue. Null if this is a top-level issue or if the parent issue is currently in the trash.
+  """
   parent: Issue
+
+  """
+  Lexicographical sort key ordering the issue in manually sorted workspace lists, with lower values first.
+  """
   position: String!
+
+  """
+  The priority of the issue. 0 = No priority, 1 = Urgent, 2 = High, 3 = Medium, 4 = Low.
+  """
   priority: Int!
+
+  """
+  The project that the issue belongs to. Null if the issue is not associated with any project.
+  """
   project: Project
+
+  """
+  Outgoing issue relations where this issue is the source `issue` and the target issue is not in the trash. Also read `inverseRelations` to find incoming and symmetric `RELATED` links.
+  """
   relations(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -923,7 +1933,7 @@ type Issue implements HasCustomFields {
     """Returns the elements that come before the specified cursor."""
     before: String
 
-    """Filter issuerelations using MongoDB query syntax."""
+    """Filter issue relations using MongoDB query syntax."""
     filter: IssueRelationFilter
 
     """
@@ -936,7 +1946,7 @@ type Issue implements HasCustomFields {
     """
     last: Int
 
-    """Ordering options for the returned issuerelations."""
+    """Ordering options for the returned issue relations."""
     orderBy: IssueRelationOrder
 
     """
@@ -946,15 +1956,40 @@ type Issue implements HasCustomFields {
     """
     query: String
   ): IssueRelationConnection!
+
+  """
+  When the issue first entered a started or completed workflow state, in UTC. Cleared when moved back to triage, backlog, or an unstarted state.
+  """
   startedAt: DateTime
+
+  """
+  The issue’s current workflow state in the workspace. Its `type` determines lifecycle category and timestamps.
+  """
   state: WorkflowState!
+
+  """
+  Lexicographical sort key ordering this issue among direct sub-issues of the same parent, with lower values first. Null for top-level issues.
+  """
   subIssuePosition: String
+
+  """The issue title shown in lists and headers."""
   title: String!
+
+  """
+  When the resource was moved to the trash, in UTC. Null while not in the trash, including after restoration. Trashed resources are excluded from lists unless `includeTrashed` is true and can be restored during the 30-day retention period.
+  """
   trashedAt: DateTime
+
+  """
+  The workspace member who moved the resource to the trash. Null while not in the trash or if the member is no longer visible in the workspace.
+  """
   trashedBy: WorkspaceMember
+
+  """When the resource record was last updated, in UTC."""
   updatedAt: DateTime!
 }
 
+"""A paginated connection of issues and pagination metadata."""
 type IssueConnection {
   """A list of edges."""
   edges: [IssueEdge!]!
@@ -980,18 +2015,53 @@ Supported fields: number, title, priority, estimate, due_at, started_at, complet
 """
 scalar IssueFilter
 
+"""
+A workspace label used to categorize and filter issues, such as Bug or Feature.
+"""
 type IssueLabel {
+  """
+  The label’s color as a 6-digit hexadecimal CSS color, such as `#EB5757`.
+  """
   color: String!
+
+  """When the resource was created, in UTC."""
   createdAt: DateTime!
+
+  """
+  The workspace member who created the resource. Null if created by a system process or if the member is no longer visible in the workspace.
+  """
   createdBy: WorkspaceMember
+
+  """
+  Optional description explaining when to apply the label. Null if none is set.
+  """
   description: String
+
+  """
+  The resource's unique UUIDv7 identifier, stable across updates and renames.
+  """
   id: ID!
+
+  """
+  When a workspace member last modified the resource, in UTC. Null if the resource has not been modified by a member since creation.
+  """
   lastModifiedAt: DateTime
+
+  """
+  The workspace member who last modified the resource. Null if never modified by a member or if the member is no longer visible in the workspace.
+  """
   lastModifiedBy: WorkspaceMember
+
+  """The label’s display name, unique within the workspace."""
   name: String!
+
+  """When the resource record was last updated, in UTC."""
   updatedAt: DateTime!
 }
 
+"""
+A paginated connection of workspace issue labels and pagination metadata.
+"""
 type IssueLabelConnection {
   """A list of edges."""
   edges: [IssueLabelEdge!]!
@@ -1017,22 +2087,25 @@ Supported fields: name
 """
 scalar IssueLabelFilter
 
-"""Ordering options for issuelabel connections"""
+"""Ordering options for issue label connections."""
 input IssueLabelOrder {
   """The ordering direction."""
   direction: OrderDirection!
 
-  """The field to order issuelabels by."""
+  """The field to order issue labels by."""
   field: IssueLabelOrderField!
 }
 
-"""Properties by which issuelabel connections can be ordered."""
+"""Properties by which issue label connections can be ordered."""
 enum IssueLabelOrderField {
+  """Order issue labels by unique identifier."""
   ID
+
+  """Order issue labels by `name`."""
   NAME
 }
 
-"""Ordering options for issue connections"""
+"""Ordering options for issue connections."""
 input IssueOrder {
   """The ordering direction."""
   direction: OrderDirection!
@@ -1043,33 +2116,93 @@ input IssueOrder {
 
 """Properties by which issue connections can be ordered."""
 enum IssueOrderField {
+  """Order issues by `canceled_at`."""
   CANCELED_AT
+
+  """Order issues by `completed_at`."""
   COMPLETED_AT
+
+  """Order issues by `created_at`."""
   CREATED_AT
+
+  """Order issues by `due_at`."""
   DUE_AT
+
+  """Order issues by `estimate`."""
   ESTIMATE
+
+  """Order issues by unique identifier."""
   ID
+
+  """Order issues by `number`."""
   NUMBER
+
+  """Order issues by `position`."""
   POSITION
+
+  """Order issues by `priority`."""
   PRIORITY
+
+  """Order issues by `started_at`."""
   STARTED_AT
+
+  """Order issues by `sub_issue_position`."""
   SUB_ISSUE_POSITION
+
+  """Order issues by `title`."""
   TITLE
+
+  """Order issues by `updated_at`."""
   UPDATED_AT
 }
 
+"""
+A typed relationship between two issues in the same workspace, with `issue` as the source and `relatedIssue` as the target. For `BLOCKS`, the source blocks the target; for `DUPLICATE`, the source is a duplicate of the target. `RELATED` links are non-directional, so read both `relations` and `inverseRelations` to inspect all links on an issue.
+"""
 type IssueRelation {
+  """When the resource was created, in UTC."""
   createdAt: DateTime!
+
+  """
+  The workspace member who created the resource. Null if created by a system process or if the member is no longer visible in the workspace.
+  """
   createdBy: WorkspaceMember
+
+  """
+  The resource's unique UUIDv7 identifier, stable across updates and renames.
+  """
   id: ID!
+
+  """
+  The source issue of the relation. It blocks or duplicates `relatedIssue` when the relation has that type.
+  """
   issue: Issue!
+
+  """
+  When a workspace member last modified the resource, in UTC. Null if the resource has not been modified by a member since creation.
+  """
   lastModifiedAt: DateTime
+
+  """
+  The workspace member who last modified the resource. Null if never modified by a member or if the member is no longer visible in the workspace.
+  """
   lastModifiedBy: WorkspaceMember
+
+  """
+  The target issue of the relation. It is blocked by `issue` for `BLOCKS`, or is the canonical original issue for `DUPLICATE`.
+  """
   relatedIssue: Issue!
+
+  """
+  How `issue` relates to `relatedIssue`: `BLOCKS`, `DUPLICATE`, or `RELATED`.
+  """
   type: IssueRelationType!
+
+  """When the resource record was last updated, in UTC."""
   updatedAt: DateTime!
 }
 
+"""A paginated connection of issue relations and pagination metadata."""
 type IssueRelationConnection {
   """A list of edges."""
   edges: [IssueRelationEdge!]!
@@ -1095,25 +2228,42 @@ Supported fields: type, created_at, updated_at
 """
 scalar IssueRelationFilter
 
-"""Ordering options for issuerelation connections"""
+"""Ordering options for issue relation connections."""
 input IssueRelationOrder {
   """The ordering direction."""
   direction: OrderDirection!
 
-  """The field to order issuerelations by."""
+  """The field to order issue relations by."""
   field: IssueRelationOrderField!
 }
 
-"""Properties by which issuerelation connections can be ordered."""
+"""Properties by which issue relation connections can be ordered."""
 enum IssueRelationOrderField {
+  """Order issue relations by `created_at`."""
   CREATED_AT
+
+  """Order issue relations by unique identifier."""
   ID
+
+  """Order issue relations by `updated_at`."""
   UPDATED_AT
 }
 
+"""The type of relationship between two issues."""
 enum IssueRelationType {
+  """
+  Directed dependency where the source `issue` blocks progress on the target `relatedIssue`.
+  """
   BLOCKS
+
+  """
+  Directed link marking the source `issue` as a duplicate of the canonical target `relatedIssue`, transitioning the source issue into a duplicate or canceled workflow state.
+  """
   DUPLICATE
+
+  """
+  Symmetric non-directional link between two related issues, stored canonically by UUID order.
+  """
   RELATED
 }
 
@@ -1127,120 +2277,876 @@ The `JSONObject` scalar type represents JSON objects as specified by [ECMA-404](
 """
 scalar JSONObject
 
+"""Payload returned after the current user leaves the selected workspace."""
 type LeaveWorkspacePayload {
+  """UUID of the removed `WorkspaceMember` record."""
   memberId: ID!
 }
 
+"""
+Relative anchor for manually reordering an issue or sub-issue. Supply exactly one of `beforeId` or `afterId`.
+"""
 input MoveIssueInput {
+  """
+  UUID of the active anchor issue (or sibling sub-issue) after which the moved issue should be placed.
+  """
   afterId: ID
+
+  """
+  UUID of the active anchor issue (or sibling sub-issue) before which the moved issue should be placed.
+  """
   beforeId: ID
 }
 
+"""
+Relative anchor for reordering a workflow state within its `type` category. Supply exactly one of `beforeId` or `afterId`.
+"""
 input MoveWorkflowStateInput {
+  """
+  UUID of another workflow state in the same `type` category after which the state should be placed.
+  """
   afterId: ID
+
+  """
+  UUID of another workflow state in the same `type` category before which the state should be placed.
+  """
   beforeId: ID
 }
 
 type Mutation {
-  acceptWorkspaceInvitation(id: ID!): AcceptWorkspaceInvitationPayload!
-  addWorkspaceMember(input: AddWorkspaceMemberInput!): AddWorkspaceMemberPayload!
-  archiveIssue(id: ID!): Issue!
-  archiveProject(id: ID!): Project!
-  banUser(id: ID!, input: BanUserInput = {}): BanUserPayload!
-  cancelWorkspaceInvitation(id: ID!): CancelWorkspaceInvitationPayload!
-  changeCurrentUserEmail(input: AuthChangeEmailInput!): Boolean!
-  changeCurrentUserPassword(input: AuthChangePasswordInput!): AuthChangePasswordResultType!
+  """
+  Accepts a pending workspace invitation addressed to the current user's email and creates their membership.
+  """
+  acceptWorkspaceInvitation(
+    """UUID of the pending workspace invitation to accept."""
+    id: ID!
+  ): AcceptWorkspaceInvitationPayload!
+
+  """
+  Directly adds an existing user (by email) or creates a service-account member in the selected workspace.
+  """
+  addWorkspaceMember(
+    """
+    Member type, user email or service-account name, and initial roles or permissions.
+    """
+    input: AddWorkspaceMemberInput!
+  ): AddWorkspaceMemberPayload!
+
+  """
+  Archives an active issue so it is hidden from default issue lists while remaining available for restoration via `unarchiveIssue`. Fails if the issue is currently in the trash.
+  """
+  archiveIssue(
+    """The UUID of the issue to archive."""
+    id: ID!
+  ): Issue!
+
+  """
+  Archives an active project so it is hidden from default project lists while remaining restorable via `unarchiveProject`. Fails if the project is currently in the trash.
+  """
+  archiveProject(
+    """The UUID of the project to archive."""
+    id: ID!
+  ): Project!
+
+  """
+  Bans a user account from authenticating and revokes all of their active sessions.
+  """
+  banUser(
+    """UUID of the user account to ban."""
+    id: ID!
+
+    """Optional ban reason and duration in seconds."""
+    input: BanUserInput = {}
+  ): BanUserPayload!
+
+  """
+  Revokes a pending workspace invitation in the selected workspace before it is accepted.
+  """
+  cancelWorkspaceInvitation(
+    """UUID of the pending workspace invitation to cancel."""
+    id: ID!
+  ): CancelWorkspaceInvitationPayload!
+
+  """
+  Initiates or applies a primary email address change for the current authenticated user.
+  """
+  changeCurrentUserEmail(
+    """Replacement email address and optional callback URL."""
+    input: AuthChangeEmailInput!
+  ): Boolean!
+
+  """
+  Changes the current authenticated user's password after verifying their existing password.
+  """
+  changeCurrentUserPassword(
+    """Current password, replacement password, and session revocation option."""
+    input: AuthChangePasswordInput!
+  ): AuthChangePasswordResultType!
+
+  """
+  Starts a new empty AI assistant conversation for the current caller in the active workspace.
+  """
   createAgentConversation: AgentConversation!
-  createAgentSkill(input: CreateAgentSkillInput!): AgentSkill!
-  createComment(input: CreateCommentInput!): Comment!
-  createCustomFieldDefinition(input: CreateCustomFieldDefinitionInput!): CustomFieldDefinition!
-  createIssue(input: CreateIssueInput!): Issue!
-  createIssueRelation(input: CreateIssueRelationInput!): IssueRelation!
-  createLabel(input: CreateLabelInput!): IssueLabel!
-  createProject(input: CreateProjectInput!): Project!
-  createSystemAccount(input: CreateSystemAccountInput!): SystemAccount!
-  createSystemApiKey(input: CreateSystemApiKeyInput!): CreateSystemApiKeyResult!
-  createTemporaryFileUploads(input: [TemporaryFileUploadInput!]!): [TemporaryFileUpload!]!
-  createUser(input: CreateUserInput!): CreateUserPayload!
-  createUserApiKey(input: CreateUserApiKeyInput!): CreateUserApiKeyResult!
-  createUserFile(input: CreateUserFileInput!): UserFile!
-  createWorkflowState(input: CreateWorkflowStateInput!): WorkflowState!
-  createWorkspace(input: CreateWorkspaceInput!): CreateWorkspacePayload!
-  createWorkspaceApiKey(input: CreateWorkspaceApiKeyInput!): CreateWorkspaceApiKeyResult!
-  createWorkspaceFile(input: CreateWorkspaceFileInput!): WorkspaceFile!
-  createWorkspaceInvitation(input: CreateWorkspaceInvitationInput!): CreateWorkspaceInvitationPayload!
-  deleteAgentSkill(id: ID!): ID!
-  deleteComment(id: ID!): ID!
-  deleteCurrentUser(input: AuthDeleteUserInput = {}): AuthDeleteUserResultType!
-  deleteCustomFieldDefinition(id: ID!): ID!
-  deleteIssue(id: ID!, permanentlyDelete: Boolean! = false): ID!
-  deleteIssueRelation(id: ID!): ID!
-  deleteLabel(id: ID!): ID!
-  deletePlatformWorkspace(id: ID!): Workspace!
-  deleteProject(id: ID!): ID!
-  deleteSystemAccount(id: ID!): SystemAccount!
-  deleteUser(id: ID!): DeleteUserPayload!
-  deleteUserFile(id: ID!): ID!
-  deleteWorkspace(id: ID!): DeleteWorkspacePayload!
-  deleteWorkspaceFile(id: ID!): ID!
-  impersonateUser(id: ID!): User!
+
+  """
+  Creates a personal or workspace-shared AI assistant skill in the current workspace.
+  """
+  createAgentSkill(
+    """The agent skill details to create."""
+    input: CreateAgentSkillInput!
+  ): AgentSkill!
+
+  """Creates a new Markdown comment on an active issue."""
+  createComment(
+    """The target issue UUID and comment Markdown body."""
+    input: CreateCommentInput!
+  ): Comment!
+
+  """
+  Creates a new custom field definition for a domain resource type in the current workspace.
+  """
+  createCustomFieldDefinition(
+    """The custom field definition details to create."""
+    input: CreateCustomFieldDefinitionInput!
+  ): CustomFieldDefinition!
+
+  """
+  Creates a new issue in the current workspace and returns it with its assigned sequential `number`.
+  """
+  createIssue(
+    """The issue details to create."""
+    input: CreateIssueInput!
+  ): Issue!
+
+  """
+  Creates a typed relationship between two distinct active issues in the workspace.
+  """
+  createIssueRelation(
+    """The source issue, target issue, and relation type."""
+    input: CreateIssueRelationInput!
+  ): IssueRelation!
+
+  """Creates a new issue label in the current workspace."""
+  createLabel(
+    """The label details to create."""
+    input: CreateLabelInput!
+  ): IssueLabel!
+
+  """Creates a new project in the current workspace."""
+  createProject(
+    """The project details to create."""
+    input: CreateProjectInput!
+  ): Project!
+
+  """
+  Creates a new non-interactive platform system account owned independently of individual users.
+  """
+  createSystemAccount(
+    """Display name and platform permission ceiling."""
+    input: CreateSystemAccountInput!
+  ): SystemAccount!
+
+  """
+  Issues a new system-account API key and returns its plaintext token once.
+  """
+  createSystemApiKey(
+    """
+    Owning system account (optional), display name, expiration, prefix, and permissions.
+    """
+    input: CreateSystemApiKeyInput!
+  ): CreateSystemApiKeyResult!
+
+  """
+  Creates presigned multipart `POST` upload targets in temporary storage for a batch of files.
+  """
+  createTemporaryFileUploads(
+    """
+    File metadata entries (name, byte size, and MIME type) to stage for temporary upload.
+    """
+    input: [TemporaryFileUploadInput!]!
+  ): [TemporaryFileUpload!]!
+
+  """
+  Administratively creates a new platform user account with credential login.
+  """
+  createUser(
+    """
+    Email, display name, initial password, and optional roles or permissions.
+    """
+    input: CreateUserInput!
+  ): CreateUserPayload!
+
+  """
+  Issues a new personal API key for the current authenticated user and returns its plaintext token once.
+  """
+  createUserApiKey(
+    """Display name, optional expiration, prefix, and scoped permissions."""
+    input: CreateUserApiKeyInput!
+  ): CreateUserApiKeyResult!
+
+  """
+  Imports a staged source URL into a user-owned managed file and schedules background ingestion.
+  """
+  createUserFile(
+    """The source URL and optional display metadata for the file."""
+    input: CreateUserFileInput!
+  ): UserFile!
+
+  """
+  Creates a new workflow state in the current workspace. Requires workspace update permission.
+  """
+  createWorkflowState(
+    """The workflow state details to create."""
+    input: CreateWorkflowStateInput!
+  ): WorkflowState!
+
+  """
+  Creates a new workspace with the current authenticated user as its initial owner.
+  """
+  createWorkspace(
+    """Display name and optional URL slug for the new workspace."""
+    input: CreateWorkspaceInput!
+  ): CreateWorkspacePayload!
+
+  """
+  Issues a new workspace API key in the selected workspace and returns its plaintext token once.
+  """
+  createWorkspaceApiKey(
+    """
+    Owning member (optional), display name, expiration, prefix, and scoped permissions.
+    """
+    input: CreateWorkspaceApiKeyInput!
+  ): CreateWorkspaceApiKeyResult!
+
+  """
+  Imports a staged source URL into a workspace-owned managed file and schedules background ingestion.
+  """
+  createWorkspaceFile(
+    """The source URL and optional display metadata for the workspace file."""
+    input: CreateWorkspaceFileInput!
+  ): WorkspaceFile!
+
+  """
+  Creates and sends a new email invitation to join the selected workspace.
+  """
+  createWorkspaceInvitation(
+    """Recipient email, initial roles, and optional expiration."""
+    input: CreateWorkspaceInvitationInput!
+  ): CreateWorkspaceInvitationPayload!
+
+  """
+  Permanently deletes an AI assistant skill by UUID and returns its UUID. Deleting a workspace-shared skill requires workspace update permission.
+  """
+  deleteAgentSkill(
+    """The UUID of the agent skill to delete."""
+    id: ID!
+  ): ID!
+
+  """
+  Permanently deletes a comment on an active issue and returns its UUID. Permitted for the comment author or members with workspace update permission.
+  """
+  deleteComment(
+    """The UUID of the comment to delete."""
+    id: ID!
+  ): ID!
+
+  """
+  Requests or confirms permanent deletion of the current authenticated user account.
+  """
+  deleteCurrentUser(
+    """
+    Optional password, verification token, or callback URL confirming account deletion.
+    """
+    input: AuthDeleteUserInput = {}
+  ): AuthDeleteUserResultType!
+
+  """
+  Soft-deletes a custom field definition in the current workspace and returns its UUID.
+  """
+  deleteCustomFieldDefinition(
+    """The UUID of the custom field definition to delete."""
+    id: ID!
+  ): ID!
+
+  """
+  Moves an issue to the trash for 30-day retention, or permanently deletes it immediately when `permanentlyDelete` is true (requires workspace update permission) and detaches direct sub-issues to top-level. Returns the UUID of the deleted issue.
+  """
+  deleteIssue(
+    """The UUID of the issue to delete."""
+    id: ID!
+
+    """
+    When true, skips the 30-day trash retention period and permanently deletes the issue immediately. Requires workspace update permission.
+    """
+    permanentlyDelete: Boolean! = false
+  ): ID!
+
+  """
+  Removes an issue relation by UUID without reverting the workflow state of either issue, and returns the deleted relation UUID.
+  """
+  deleteIssueRelation(
+    """The UUID of the issue relation to delete."""
+    id: ID!
+  ): ID!
+
+  """
+  Permanently deletes an issue label from the workspace, removing it from any assigned issues, and returns the deleted label UUID.
+  """
+  deleteLabel(
+    """The UUID of the issue label to delete."""
+    id: ID!
+  ): ID!
+
+  """
+  Administratively deletes any workspace across the platform by UUID. Requires platform `workspace:delete-any` permission.
+  """
+  deletePlatformWorkspace(
+    """UUID of the workspace to permanently delete."""
+    id: ID!
+  ): Workspace!
+
+  """
+  Moves a project to the trash for 30-day retention and returns its UUID. You can restore it with `unarchiveProject` during the retention window; once purged, associated issues remain intact with `project` cleared to null.
+  """
+  deleteProject(
+    """The UUID of the project to delete."""
+    id: ID!
+  ): ID!
+
+  """
+  Permanently deletes a platform system account and invalidates all of its API keys.
+  """
+  deleteSystemAccount(
+    """UUID of the system account to delete."""
+    id: ID!
+  ): SystemAccount!
+
+  """Permanently deletes a platform user account by UUID."""
+  deleteUser(
+    """UUID of the user account to permanently delete."""
+    id: ID!
+  ): DeleteUserPayload!
+
+  """
+  Marks an unreferenced user-owned file for deletion and background storage cleanup, returning its UUID.
+  """
+  deleteUserFile(
+    """The UUID of the user file to delete."""
+    id: ID!
+  ): ID!
+
+  """
+  Permanently deletes the selected workspace and all of its tenant resources.
+  """
+  deleteWorkspace(
+    """UUID of the workspace to delete."""
+    id: ID!
+  ): DeleteWorkspacePayload!
+
+  """
+  Marks an unreferenced workspace-owned file for deletion and background storage cleanup, returning its UUID.
+  """
+  deleteWorkspaceFile(
+    """The UUID of the workspace file to delete."""
+    id: ID!
+  ): ID!
+
+  """
+  Starts an administrative impersonation session acting as the target user.
+  """
+  impersonateUser(
+    """UUID of the user account to impersonate."""
+    id: ID!
+  ): User!
+
+  """Removes the current user's membership from the selected workspace."""
   leaveWorkspace: LeaveWorkspacePayload!
-  linkCurrentUserAccount(input: AuthLinkSocialAccountInput!): AuthLinkSocialAccountResultType!
-  moveIssue(id: ID!, input: MoveIssueInput!): Issue!
-  moveSubIssue(id: ID!, input: MoveIssueInput!): Issue!
-  moveWorkflowState(id: ID!, input: MoveWorkflowStateInput!): WorkflowState!
-  rejectWorkspaceInvitation(id: ID!): RejectWorkspaceInvitationPayload!
-  removeWorkspaceMember(id: ID!): RemoveWorkspaceMemberPayload!
-  requestPasswordReset(input: AuthRequestPasswordResetInput!): AuthRequestPasswordResetResultType!
-  resetPassword(input: AuthResetPasswordInput!): Boolean!
+
+  """
+  Initiates an OAuth flow to link an external social or OpenID Connect account to the current user.
+  """
+  linkCurrentUserAccount(
+    """
+    Provider identifier, callback URLs, and optional scopes for account linking.
+    """
+    input: AuthLinkSocialAccountInput!
+  ): AuthLinkSocialAccountResultType!
+
+  """
+  Reorders an active issue in manually sorted workspace lists relative to another active issue.
+  """
+  moveIssue(
+    """The UUID of the issue to move."""
+    id: ID!
+
+    """Anchor position specifying either `beforeId` or `afterId`."""
+    input: MoveIssueInput!
+  ): Issue!
+
+  """
+  Reorders an active sub-issue among its parent’s direct sub-issues without changing its workspace-wide `position`.
+  """
+  moveSubIssue(
+    """The UUID of the sub-issue to move."""
+    id: ID!
+
+    """Sibling sub-issue anchor specifying either `beforeId` or `afterId`."""
+    input: MoveIssueInput!
+  ): Issue!
+
+  """
+  Reorders a workflow state relative to another workflow state in the same `type` category. Requires workspace update permission.
+  """
+  moveWorkflowState(
+    """The UUID of the workflow state to move."""
+    id: ID!
+
+    """Same-category anchor specifying either `beforeId` or `afterId`."""
+    input: MoveWorkflowStateInput!
+  ): WorkflowState!
+
+  """
+  Declines a pending workspace invitation addressed to the current user's email.
+  """
+  rejectWorkspaceInvitation(
+    """UUID of the pending workspace invitation to reject."""
+    id: ID!
+  ): RejectWorkspaceInvitationPayload!
+
+  """
+  Removes a member or deletes a service account from the selected workspace.
+  """
+  removeWorkspaceMember(
+    """UUID of the workspace member to remove."""
+    id: ID!
+  ): RemoveWorkspaceMemberPayload!
+
+  """
+  Sends a password-reset link if the email belongs to an existing account, returning an enumeration-safe response.
+  """
+  requestPasswordReset(
+    """Account email address and optional password-reset redirect URL."""
+    input: AuthRequestPasswordResetInput!
+  ): AuthRequestPasswordResetResultType!
+
+  """
+  Resets an account password using a valid one-time password-reset token.
+  """
+  resetPassword(
+    """Password-reset token and replacement password."""
+    input: AuthResetPasswordInput!
+  ): Boolean!
+
+  """
+  Revokes all active sessions belonging to the current user except the session making this request.
+  """
   revokeCurrentUserOtherSessions: Boolean!
-  revokeCurrentUserSession(id: ID!): Boolean!
+
+  """
+  Revokes a single active session belonging to the current authenticated user by UUID.
+  """
+  revokeCurrentUserSession(
+    """The UUID of the current user's session to revoke."""
+    id: ID!
+  ): Boolean!
+
+  """
+  Revokes every active session belonging to the current authenticated user, including the current session.
+  """
   revokeCurrentUserSessions: Boolean!
-  revokeSession(id: ID!, userId: ID!): Boolean!
-  revokeSystemApiKey(id: ID!): SystemApiKey!
-  revokeUserApiKey(id: ID!): UserApiKey!
-  revokeUserSessions(userId: ID!): Boolean!
-  revokeWorkspaceApiKey(id: ID!): WorkspaceApiKey!
-  sendVerificationEmail(input: AuthSendVerificationEmailInput!): Boolean!
-  setCurrentUserPassword(newPassword: String!): Boolean!
-  setIssueLabels(input: SetIssueLabelsInput!): [IssueLabel!]!
-  setUserPassword(id: ID!, input: SetUserPasswordInput!): Boolean!
-  setUserPermissions(id: ID!, input: SetUserPermissionsInput!): SetUserPermissionsPayload!
-  setUserRoles(id: ID!, input: SetUserRolesInput!): SetUserRolesPayload!
-  setWorkspaceMemberPermissions(id: ID!, input: SetWorkspaceMemberPermissionsInput!): SetWorkspaceMemberPermissionsPayload!
-  setWorkspaceMemberRoles(id: ID!, input: SetWorkspaceMemberRolesInput!): SetWorkspaceMemberRolesPayload!
-  signIn(input: AuthSignInInput!): AuthSignInResultType!
-  signInSocial(input: AuthSignInSocialInput!): AuthSignInSocialResultType!
+
+  """
+  Administratively revokes a single active session belonging to the specified user.
+  """
+  revokeSession(
+    """UUID of the session to revoke."""
+    id: ID!
+
+    """UUID of the user who owns the session."""
+    userId: ID!
+  ): Boolean!
+
+  """
+  Permanently revokes a system-account API key while retaining its audit metadata.
+  """
+  revokeSystemApiKey(
+    """UUID of the system-account API key to revoke."""
+    id: ID!
+  ): SystemApiKey!
+
+  """
+  Permanently revokes a personal API key while retaining its audit metadata.
+  """
+  revokeUserApiKey(
+    """UUID of the personal API key to revoke."""
+    id: ID!
+  ): UserApiKey!
+
+  """
+  Administratively revokes all active sessions belonging to the specified user.
+  """
+  revokeUserSessions(
+    """UUID of the user whose sessions should be revoked."""
+    userId: ID!
+  ): Boolean!
+
+  """
+  Permanently revokes a workspace API key while retaining its audit metadata.
+  """
+  revokeWorkspaceApiKey(
+    """UUID of the workspace API key to revoke."""
+    id: ID!
+  ): WorkspaceApiKey!
+
+  """Sends an email-address verification link to the specified user email."""
+  sendVerificationEmail(
+    """Email address to verify and optional redirect URL."""
+    input: AuthSendVerificationEmailInput!
+  ): Boolean!
+
+  """
+  Sets an initial credential password on a social-only authenticated user account.
+  """
+  setCurrentUserPassword(
+    """New plaintext password meeting the active `passwordPolicy` limits."""
+    newPassword: String!
+  ): Boolean!
+
+  """
+  Replaces the full set of labels assigned to an active issue and returns the resulting labels.
+  """
+  setIssueLabels(
+    """The target issue UUID and replacement label UUIDs."""
+    input: SetIssueLabelsInput!
+  ): [IssueLabel!]!
+
+  """Administratively replaces the credential password for a user account."""
+  setUserPassword(
+    """UUID of the user account whose password will be set."""
+    id: ID!
+
+    """Replacement credential password."""
+    input: SetUserPasswordInput!
+  ): Boolean!
+
+  """
+  Replaces the explicit platform permission overrides stored on a user account.
+  """
+  setUserPermissions(
+    """UUID of the user account whose permissions will be replaced."""
+    id: ID!
+
+    """Complete replacement list of platform permissions."""
+    input: SetUserPermissionsInput!
+  ): SetUserPermissionsPayload!
+
+  """Replaces the platform roles assigned to a user account."""
+  setUserRoles(
+    """UUID of the user account whose roles will be replaced."""
+    id: ID!
+
+    """Complete replacement list of platform roles."""
+    input: SetUserRolesInput!
+  ): SetUserRolesPayload!
+
+  """
+  Replaces the explicit workspace permission overrides stored on a member.
+  """
+  setWorkspaceMemberPermissions(
+    """
+    UUID of the workspace member whose explicit permissions will be replaced.
+    """
+    id: ID!
+
+    """Complete replacement list of workspace permissions."""
+    input: SetWorkspaceMemberPermissionsInput!
+  ): SetWorkspaceMemberPermissionsPayload!
+
+  """
+  Replaces the workspace roles assigned to a member in the selected workspace.
+  """
+  setWorkspaceMemberRoles(
+    """UUID of the workspace member whose roles will be replaced."""
+    id: ID!
+
+    """Complete replacement list of workspace roles."""
+    input: SetWorkspaceMemberRolesInput!
+  ): SetWorkspaceMemberRolesPayload!
+
+  """
+  Authenticates a user with an email address and password and establishes a session.
+  """
+  signIn(
+    """Email/password credentials and session options."""
+    input: AuthSignInInput!
+  ): AuthSignInResultType!
+
+  """
+  Initiates a social or OpenID Connect authentication flow and returns the provider authorization URL.
+  """
+  signInSocial(
+    """Identity provider identifier and OAuth redirect options."""
+    input: AuthSignInSocialInput!
+  ): AuthSignInSocialResultType!
+
+  """
+  Terminates the current session and clears the authentication session cookie.
+  """
   signOut: Boolean!
-  signUp(input: AuthSignUpInput!): SignUpPayload!
+
+  """Registers a new user account with an email address and password."""
+  signUp(
+    """Profile details and password for the new user account."""
+    input: AuthSignUpInput!
+  ): SignUpPayload!
+
+  """
+  Ends the current impersonation session and restores the original administrator session, or returns null if not impersonating.
+  """
   stopImpersonating: User
-  unarchiveIssue(id: ID!): Issue!
-  unarchiveProject(id: ID!): Project!
-  unbanUser(id: ID!): UnbanUserPayload!
-  unlinkCurrentUserAccount(id: ID!): Boolean!
-  updateAgentSkill(id: ID!, input: UpdateAgentSkillInput!): AgentSkill!
-  updateComment(id: ID!, input: UpdateCommentInput!): Comment!
-  updateCurrentUser(input: AuthUpdateUserInput!): Boolean!
-  updateCustomFieldDefinition(input: UpdateCustomFieldDefinitionInput!): CustomFieldDefinition!
-  updateIssue(id: ID!, input: UpdateIssueInput!): Issue!
-  updateIssueRelation(id: ID!, input: UpdateIssueRelationInput!): IssueRelation!
-  updateLabel(id: ID!, input: UpdateLabelInput!): IssueLabel!
-  updatePlatformWorkspace(id: ID!, input: UpdateWorkspaceInput!): Workspace!
-  updateProject(id: ID!, input: UpdateProjectInput!): Project!
-  updateSystemAccount(id: ID!, input: UpdateSystemAccountInput!): SystemAccount!
-  updateSystemApiKey(id: ID!, input: UpdateSystemApiKeyInput!): SystemApiKey!
-  updateUser(id: ID!, input: UpdateUserInput!): UpdateUserPayload!
-  updateUserApiKey(id: ID!, input: UpdateUserApiKeyInput!): UserApiKey!
-  updateUserFile(id: ID!, input: UpdateUserFileInput!): UserFile!
-  updateWorkflowState(id: ID!, input: UpdateWorkflowStateInput!): WorkflowState!
-  updateWorkspace(id: ID!, input: UpdateWorkspaceInput!): UpdateWorkspacePayload!
-  updateWorkspaceApiKey(id: ID!, input: UpdateWorkspaceApiKeyInput!): WorkspaceApiKey!
-  updateWorkspaceFile(id: ID!, input: UpdateWorkspaceFileInput!): WorkspaceFile!
-  updateWorkspaceMember(id: ID!, input: UpdateWorkspaceMemberInput!): UpdateWorkspaceMemberPayload
+
+  """
+  Restores an archived issue or a trashed issue still within the 30-day retention period back to active issue lists.
+  """
+  unarchiveIssue(
+    """The UUID of the archived or trashed issue to restore."""
+    id: ID!
+  ): Issue!
+
+  """
+  Restores an archived project or a trashed project still within the 30-day retention period back to active project lists.
+  """
+  unarchiveProject(
+    """The UUID of the archived or trashed project to restore."""
+    id: ID!
+  ): Project!
+
+  """Lifts an active ban on a platform user account."""
+  unbanUser(
+    """UUID of the banned user account to restore."""
+    id: ID!
+  ): UnbanUserPayload!
+
+  """
+  Unlinks a connected authentication provider account from the current user.
+  """
+  unlinkCurrentUserAccount(
+    """
+    Provider `accountId` or record identifier of the linked account to remove.
+    """
+    id: ID!
+  ): Boolean!
+
+  """
+  Updates an existing AI assistant skill by UUID. Updating a workspace-shared skill requires workspace update permission.
+  """
+  updateAgentSkill(
+    """The UUID of the agent skill to update."""
+    id: ID!
+
+    """The partial fields to update on the agent skill."""
+    input: UpdateAgentSkillInput!
+  ): AgentSkill!
+
+  """
+  Updates the Markdown body of an existing comment on an active issue. Restricted to the comment’s original author.
+  """
+  updateComment(
+    """The UUID of the comment to update."""
+    id: ID!
+
+    """The replacement comment content."""
+    input: UpdateCommentInput!
+  ): Comment!
+
+  """
+  Updates the display name or avatar image of the current authenticated user.
+  """
+  updateCurrentUser(
+    """Partial profile changes for the current user."""
+    input: AuthUpdateUserInput!
+  ): Boolean!
+
+  """Updates an existing custom field definition in the current workspace."""
+  updateCustomFieldDefinition(
+    """
+    The target definition UUID and partial metadata or role changes to apply.
+    """
+    input: UpdateCustomFieldDefinitionInput!
+  ): CustomFieldDefinition!
+
+  """
+  Updates an active issue by UUID and returns its updated state. Omitted fields keep their current values.
+  """
+  updateIssue(
+    """The UUID of the issue to update."""
+    id: ID!
+
+    """The partial fields to update on the issue."""
+    input: UpdateIssueInput!
+  ): Issue!
+
+  """
+  Updates an existing issue relation’s type or connected issues. Omitted fields remain unchanged.
+  """
+  updateIssueRelation(
+    """The UUID of the issue relation to update."""
+    id: ID!
+
+    """The partial changes to apply to the issue relation."""
+    input: UpdateIssueRelationInput!
+  ): IssueRelation!
+
+  """
+  Updates an existing issue label by UUID. Omitted fields keep their current values.
+  """
+  updateLabel(
+    """The UUID of the issue label to update."""
+    id: ID!
+
+    """The partial fields to update on the issue label."""
+    input: UpdateLabelInput!
+  ): IssueLabel!
+
+  """
+  Administratively updates any workspace across the platform by UUID. Requires platform `workspace:update-any` permission.
+  """
+  updatePlatformWorkspace(
+    """UUID of the workspace to update."""
+    id: ID!
+
+    """Partial workspace name or slug changes."""
+    input: UpdateWorkspaceInput!
+  ): Workspace!
+
+  """
+  Updates an active project by UUID and returns its updated state. Omitted fields keep their current values.
+  """
+  updateProject(
+    """The UUID of the project to update."""
+    id: ID!
+
+    """The partial fields to update on the project."""
+    input: UpdateProjectInput!
+  ): Project!
+
+  """
+  Updates the name, enabled state, or platform permission ceiling of a system account.
+  """
+  updateSystemAccount(
+    """UUID of the system account to update."""
+    id: ID!
+
+    """Partial changes to apply to the system account."""
+    input: UpdateSystemAccountInput!
+  ): SystemAccount!
+
+  """
+  Updates the display name, expiration, or permissions of an active system-account API key.
+  """
+  updateSystemApiKey(
+    """UUID of the system-account API key to update."""
+    id: ID!
+
+    """Partial changes to apply to the system API key."""
+    input: UpdateSystemApiKeyInput!
+  ): SystemApiKey!
+
+  """
+  Administratively updates profile or email fields on a platform user account.
+  """
+  updateUser(
+    """UUID of the user account to update."""
+    id: ID!
+
+    """Partial user profile fields to update."""
+    input: UpdateUserInput!
+  ): UpdateUserPayload!
+
+  """
+  Updates the display name, expiration, or permissions of an active personal API key.
+  """
+  updateUserApiKey(
+    """UUID of the personal API key to update."""
+    id: ID!
+
+    """Partial changes to apply to the personal API key."""
+    input: UpdateUserApiKeyInput!
+  ): UserApiKey!
+
+  """Updates the display filename or alternative text of a user-owned file."""
+  updateUserFile(
+    """The UUID of the user file to update."""
+    id: ID!
+
+    """The partial metadata fields to update on the user file."""
+    input: UpdateUserFileInput!
+  ): UserFile!
+
+  """
+  Updates a workflow state’s name, color, or description. Requires workspace update permission.
+  """
+  updateWorkflowState(
+    """The UUID of the workflow state to update."""
+    id: ID!
+
+    """The partial fields to update on the workflow state."""
+    input: UpdateWorkflowStateInput!
+  ): WorkflowState!
+
+  """Updates the display name or URL slug of the selected workspace."""
+  updateWorkspace(
+    """UUID of the workspace to update."""
+    id: ID!
+
+    """Partial workspace name or slug changes."""
+    input: UpdateWorkspaceInput!
+  ): UpdateWorkspacePayload!
+
+  """
+  Updates the display name, expiration, or permissions of an active workspace API key.
+  """
+  updateWorkspaceApiKey(
+    """UUID of the workspace API key to update."""
+    id: ID!
+
+    """Partial changes to apply to the workspace API key."""
+    input: UpdateWorkspaceApiKeyInput!
+  ): WorkspaceApiKey!
+
+  """
+  Updates the display filename or alternative text of a workspace-owned file.
+  """
+  updateWorkspaceFile(
+    """The UUID of the workspace file to update."""
+    id: ID!
+
+    """The partial metadata fields to update on the workspace file."""
+    input: UpdateWorkspaceFileInput!
+  ): WorkspaceFile!
+
+  """
+  Updates a workspace member's workspace-scoped display name, contact email, or active status.
+  """
+  updateWorkspaceMember(
+    """UUID of the workspace member to update."""
+    id: ID!
+
+    """Partial workspace member fields to update."""
+    input: UpdateWorkspaceMemberInput!
+  ): UpdateWorkspaceMemberPayload
 }
 
+"""Whether connection results sort in ascending or descending order."""
 enum OrderDirection {
+  """
+  Ascending order (smallest to largest, A to Z, or earliest to latest for timestamps).
+  """
   ASC
+
+  """
+  Descending order (largest to smallest, Z to A, or latest to earliest for timestamps).
+  """
   DESC
 }
 
@@ -1248,6 +3154,9 @@ enum OrderDirection {
 Returns information about pagination in a connection, in accordance with the [Relay specification](https://relay.dev/graphql/connections.htm#sec-undefined.PageInfo).
 """
 type PageInfo {
+  """
+  The cursor of the last edge in the current page, or null if the page is empty. Pass as `after` with `first` to paginate forward.
+  """
   endCursor: String
 
   """Whether there are more pages to fetch following the current page."""
@@ -1255,23 +3164,75 @@ type PageInfo {
 
   """Whether there are any pages prior to the current page."""
   hasPreviousPage: Boolean!
+
+  """
+  The cursor of the first edge in the current page, or null if the page is empty. Pass as `before` with `last` to paginate backward.
+  """
   startCursor: String
 }
 
+"""
+Password length bounds enforced for credential registration and password changes.
+"""
 type PasswordPolicy {
+  """Maximum character length accepted for a password."""
   maxLength: Int!
+
+  """Minimum character length accepted for a password."""
   minLength: Int!
 }
 
+"""
+A group of issues in a workspace that work toward a shared outcome, supporting custom fields, archiving, and trash recovery.
+"""
 type Project implements HasCustomFields {
+  """
+  When the resource was archived, in UTC. Null while active, including after unarchiving. Archived resources remain stored and can be restored, but are excluded from lists unless `includeArchived` is true.
+  """
   archivedAt: DateTime
+
+  """
+  The workspace member who archived the resource. Null while active or if the member is no longer visible in the workspace.
+  """
   archivedBy: WorkspaceMember
+
+  """When the resource was created, in UTC."""
   createdAt: DateTime!
+
+  """
+  The workspace member who created the resource. Null if created by a system process or if the member is no longer visible in the workspace.
+  """
   createdBy: WorkspaceMember
-  customField(key: String!): CustomField
-  customFields(keys: [String!]!): [CustomField]!
+
+  """
+  Reads a single custom field on this resource by its definition `key`. Returns null if the definition does not exist or the caller lacks read access.
+  """
+  customField(
+    """The snake_case `key` of the custom field definition to read."""
+    key: String!
+  ): CustomField
+
+  """
+  Reads multiple custom fields on this resource in the same order as `keys`, returning null entries for unknown or unreadable keys.
+  """
+  customFields(
+    """Ordered list of custom field definition `key` values to resolve."""
+    keys: [String!]!
+  ): [CustomField]!
+
+  """
+  Optional summary of the project’s scope and goals. Null if no description is set.
+  """
   description: String
+
+  """
+  The resource's unique UUIDv7 identifier, stable across updates and renames.
+  """
   id: ID!
+
+  """
+  Issues associated with this project, with cursor pagination and optional filters. Archived and trashed issues are excluded unless requested.
+  """
   issues(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -1286,7 +3247,15 @@ type Project implements HasCustomFields {
     Returns up to the first `n` elements from the list. Use a value from 1 to 100.
     """
     first: Int
+
+    """
+    Includes archived issues alongside active ones. Defaults to false, which excludes archived issues.
+    """
     includeArchived: Boolean! = false
+
+    """
+    Includes trashed issues still within the 30-day retention period. Defaults to false, which excludes trashed issues.
+    """
     includeTrashed: Boolean! = false
 
     """
@@ -1304,14 +3273,35 @@ type Project implements HasCustomFields {
     """
     query: String
   ): IssueConnection!
+
+  """
+  When a workspace member last modified the resource, in UTC. Null if the resource has not been modified by a member since creation.
+  """
   lastModifiedAt: DateTime
+
+  """
+  The workspace member who last modified the resource. Null if never modified by a member or if the member is no longer visible in the workspace.
+  """
   lastModifiedBy: WorkspaceMember
+
+  """The name of the project."""
   name: String!
+
+  """
+  When the resource was moved to the trash, in UTC. Null while not in the trash, including after restoration. Trashed resources are excluded from lists unless `includeTrashed` is true and can be restored during the 30-day retention period.
+  """
   trashedAt: DateTime
+
+  """
+  The workspace member who moved the resource to the trash. Null while not in the trash or if the member is no longer visible in the workspace.
+  """
   trashedBy: WorkspaceMember
+
+  """When the resource record was last updated, in UTC."""
   updatedAt: DateTime!
 }
 
+"""A paginated connection of projects and pagination metadata."""
 type ProjectConnection {
   """A list of edges."""
   edges: [ProjectEdge!]!
@@ -1337,7 +3327,7 @@ Supported fields: name, created_at, updated_at, archived_at, trashed_at
 """
 scalar ProjectFilter
 
-"""Ordering options for project connections"""
+"""Ordering options for project connections."""
 input ProjectOrder {
   """The ordering direction."""
   direction: OrderDirection!
@@ -1348,14 +3338,31 @@ input ProjectOrder {
 
 """Properties by which project connections can be ordered."""
 enum ProjectOrderField {
+  """Order projects by `created_at`."""
   CREATED_AT
+
+  """Order projects by unique identifier."""
   ID
+
+  """Order projects by `name`."""
   NAME
+
+  """Order projects by `updated_at`."""
   UPDATED_AT
 }
 
 type Query {
-  agentConversation(id: ID!): AgentConversation
+  """
+  Finds one of the current caller’s AI assistant conversations by UUID, or returns null if not found.
+  """
+  agentConversation(
+    """The UUID of the AI assistant conversation to fetch."""
+    id: ID!
+  ): AgentConversation
+
+  """
+  Lists the current caller’s AI assistant conversations in the active workspace, ordered by `updatedAt` descending by default.
+  """
   agentConversations(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -1363,7 +3370,7 @@ type Query {
     """Returns the elements that come before the specified cursor."""
     before: String
 
-    """Filter agentconversations using MongoDB query syntax."""
+    """Filter agent conversations using MongoDB query syntax."""
     filter: AgentConversationFilter
 
     """
@@ -1376,11 +3383,26 @@ type Query {
     """
     last: Int
 
-    """Ordering options for the returned agentconversations."""
+    """Ordering options for the returned agent conversations."""
     orderBy: AgentConversationOrder
+
+    """
+    Optional search query string for agent conversations (no search filter parameters are configured on this connection).
+    """
     query: String
   ): AgentConversationConnection!
-  agentSkill(id: ID!): AgentSkill
+
+  """
+  Finds an AI assistant skill visible to the current caller by UUID, or returns null if it does not exist.
+  """
+  agentSkill(
+    """The UUID of the agent skill to fetch."""
+    id: ID!
+  ): AgentSkill
+
+  """
+  Lists AI assistant skills visible to the current caller in the workspace (both workspace-shared skills and the caller’s personal skills), ordered by `name` ascending by default.
+  """
   agentSkills(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -1388,7 +3410,7 @@ type Query {
     """Returns the elements that come before the specified cursor."""
     before: String
 
-    """Filter agentskills using MongoDB query syntax."""
+    """Filter agent skills using MongoDB query syntax."""
     filter: AgentSkillFilter
 
     """
@@ -1401,7 +3423,7 @@ type Query {
     """
     last: Int
 
-    """Ordering options for the returned agentskills."""
+    """Ordering options for the returned agent skills."""
     orderBy: AgentSkillOrder
 
     """
@@ -1411,13 +3433,51 @@ type Query {
     """
     query: String
   ): AgentSkillConnection!
-  comment(id: ID!): Comment
+
+  """
+  Finds a comment in the current workspace by UUID, or returns null if it does not exist.
+  """
+  comment(
+    """The UUID of the comment to fetch."""
+    id: ID!
+  ): Comment
+
+  """
+  Returns the effective CASL authorization rules evaluated for the current caller and active workspace context.
+  """
   currentAbilityRules: [AuthAbilityRuleType!]!
+
+  """
+  Returns the session authenticating the current request, or null when authenticated via an API key or unauthenticated.
+  """
   currentSession: Session
+
+  """
+  Returns the user authenticated on the current request, or null for anonymous and non-user credentials.
+  """
   currentUser: User
+
+  """
+  Returns the selected workspace when the current caller has authenticated access to it, or null otherwise.
+  """
   currentWorkspace: Workspace
+
+  """
+  Returns the `WorkspaceMember` representing the current caller in the selected workspace, or null if none is active.
+  """
   currentWorkspaceMember: WorkspaceMember
-  customFieldDefinition(id: ID!): CustomFieldDefinition
+
+  """
+  Finds an active custom field definition in the current workspace by UUID, or returns null if not found.
+  """
+  customFieldDefinition(
+    """The UUID of the custom field definition to fetch."""
+    id: ID!
+  ): CustomFieldDefinition
+
+  """
+  Lists active custom field definitions configured in the current workspace for the specified `ownerType`.
+  """
   customFieldDefinitions(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -1425,7 +3485,7 @@ type Query {
     """Returns the elements that come before the specified cursor."""
     before: String
 
-    """Filter customfielddefinitions using MongoDB query syntax."""
+    """Filter custom field definitions using MongoDB query syntax."""
     filter: CustomFieldDefinitionFilter
 
     """
@@ -1438,8 +3498,12 @@ type Query {
     """
     last: Int
 
-    """Ordering options for the returned customfielddefinitions."""
+    """Ordering options for the returned custom field definitions."""
     orderBy: CustomFieldDefinitionOrder
+
+    """
+    The domain resource type whose custom field definitions should be listed.
+    """
     ownerType: CustomFieldOwnerType!
 
     """
@@ -1449,7 +3513,18 @@ type Query {
     """
     query: String
   ): CustomFieldDefinitionConnection!
-  issue(id: ID!): Issue!
+
+  """
+  Finds an issue in the current workspace by UUID, including archived or recoverable trashed issues. Fails with `NOT_FOUND` if the issue does not exist.
+  """
+  issue(
+    """The UUID of the issue to fetch."""
+    id: ID!
+  ): Issue!
+
+  """
+  Lists issues in the current workspace with cursor pagination, sorting, and filtering. Archived and trashed issues are excluded unless `includeArchived` or `includeTrashed` is true.
+  """
   issues(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -1464,7 +3539,15 @@ type Query {
     Returns up to the first `n` elements from the list. Use a value from 1 to 100.
     """
     first: Int
+
+    """
+    Includes archived issues alongside active ones. Defaults to false, which excludes archived issues.
+    """
     includeArchived: Boolean! = false
+
+    """
+    Includes trashed issues still within the 30-day retention period. Defaults to false, which excludes trashed issues.
+    """
     includeTrashed: Boolean! = false
 
     """
@@ -1482,10 +3565,22 @@ type Query {
     """
     query: String
   ): IssueConnection!
+
+  """
+  Counts issues in the current workspace matching the supplied filter and lifecycle visibility flags.
+  """
   issuesCount(
     """Filter issues using MongoDB query syntax."""
     filter: IssueFilter
+
+    """
+    Includes archived issues in the count alongside active ones. Defaults to false.
+    """
     includeArchived: Boolean! = false
+
+    """
+    Includes trashed issues still within the 30-day retention period in the count. Defaults to false.
+    """
     includeTrashed: Boolean! = false
 
     """
@@ -1495,7 +3590,18 @@ type Query {
     """
     query: String
   ): Count!
-  label(id: ID!): IssueLabel
+
+  """
+  Finds an issue label in the current workspace by UUID, or returns null if it does not exist.
+  """
+  label(
+    """The UUID of the issue label to fetch."""
+    id: ID!
+  ): IssueLabel
+
+  """
+  Lists issue labels in the current workspace, ordered by `name` ascending by default.
+  """
   labels(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -1503,7 +3609,7 @@ type Query {
     """Returns the elements that come before the specified cursor."""
     before: String
 
-    """Filter issuelabels using MongoDB query syntax."""
+    """Filter issue labels using MongoDB query syntax."""
     filter: IssueLabelFilter
 
     """
@@ -1516,7 +3622,7 @@ type Query {
     """
     last: Int
 
-    """Ordering options for the returned issuelabels."""
+    """Ordering options for the returned issue labels."""
     orderBy: IssueLabelOrder
 
     """
@@ -1526,9 +3632,31 @@ type Query {
     """
     query: String
   ): IssueLabelConnection!
+
+  """
+  Returns the configured minimum and maximum password length policy without requiring authentication.
+  """
   passwordPolicy: PasswordPolicy!
-  platformWorkspace(id: ID!): Workspace
-  project(id: ID!): Project
+
+  """
+  Finds any workspace across the platform by UUID, or returns null if not found. Requires platform `workspace:read-any` permission.
+  """
+  platformWorkspace(
+    """UUID of the workspace to fetch."""
+    id: ID!
+  ): Workspace
+
+  """
+  Finds a project in the current workspace by UUID, including archived or recoverable trashed projects. Returns null if not found or if its 30-day trash retention period has expired.
+  """
+  project(
+    """The UUID of the project to fetch."""
+    id: ID!
+  ): Project
+
+  """
+  Lists projects in the current workspace, ordered by `name` ascending by default. Archived and trashed projects are excluded unless `includeArchived` or `includeTrashed` is true.
+  """
   projects(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -1543,7 +3671,15 @@ type Query {
     Returns up to the first `n` elements from the list. Use a value from 1 to 100.
     """
     first: Int
+
+    """
+    Includes archived projects alongside active ones. Defaults to false, which excludes archived projects.
+    """
     includeArchived: Boolean! = false
+
+    """
+    Includes trashed projects still within the 30-day retention period. Defaults to false, which excludes trashed projects.
+    """
     includeTrashed: Boolean! = false
 
     """
@@ -1561,10 +3697,22 @@ type Query {
     """
     query: String
   ): ProjectConnection!
+
+  """
+  Counts projects in the current workspace matching the supplied filter and lifecycle visibility flags.
+  """
   projectsCount(
     """Filter projects using MongoDB query syntax."""
     filter: ProjectFilter
+
+    """
+    Includes archived projects in the count alongside active ones. Defaults to false.
+    """
     includeArchived: Boolean! = false
+
+    """
+    Includes trashed projects still within the 30-day retention period in the count. Defaults to false.
+    """
     includeTrashed: Boolean! = false
 
     """
@@ -1574,10 +3722,31 @@ type Query {
     """
     query: String
   ): Count!
+
+  """
+  Returns the workspace targeted by the current request header or subdomain, regardless of caller membership, or null if none is selected.
+  """
   selectedWorkspace: Workspace
+
+  """
+  Lists external social and OpenID Connect identity providers enabled on this server.
+  """
   socialProviders: [AuthSocialProviderType!]!
-  systemAccount(id: ID!): SystemAccount
+
+  """Finds a platform system account by UUID, or returns null if not found."""
+  systemAccount(
+    """UUID of the system account to fetch."""
+    id: ID!
+  ): SystemAccount
+
+  """
+  Lists platform permissions configurable on system accounts and whether the caller can grant each one.
+  """
   systemAccountPermissions: [SystemAccountPermissionOption!]!
+
+  """
+  Lists platform system accounts with cursor pagination, sorting, and filtering.
+  """
   systemAccounts(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -1585,7 +3754,7 @@ type Query {
     """Returns the elements that come before the specified cursor."""
     before: String
 
-    """Filter systemaccounts using MongoDB query syntax."""
+    """Filter system accounts using MongoDB query syntax."""
     filter: SystemAccountFilter
 
     """
@@ -1598,7 +3767,7 @@ type Query {
     """
     last: Int
 
-    """Ordering options for the returned systemaccounts."""
+    """Ordering options for the returned system accounts."""
     orderBy: SystemAccountOrder
 
     """
@@ -1608,8 +3777,33 @@ type Query {
     """
     query: String
   ): SystemAccountConnection!
-  systemApiKey(id: ID!): SystemApiKey
-  systemApiKeyPermissions(apiKeyId: ID, systemAccountId: ID): [SystemApiKeyPermissionOption!]!
+
+  """
+  Finds public metadata for a system-account API key by UUID, or returns null if not found.
+  """
+  systemApiKey(
+    """UUID of the system-account API key to fetch."""
+    id: ID!
+  ): SystemApiKey
+
+  """
+  Lists permission options available when creating or editing a system-account API key.
+  """
+  systemApiKeyPermissions(
+    """
+    Optional existing `SystemApiKey` UUID whose owning system account bounds the returned grantable permissions.
+    """
+    apiKeyId: ID
+
+    """
+    Optional `SystemAccount` UUID bounding the returned grantable permissions.
+    """
+    systemAccountId: ID
+  ): [SystemApiKeyPermissionOption!]!
+
+  """
+  Lists system-account API keys across platform system accounts, with secret key hashes omitted.
+  """
   systemApiKeys(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -1617,7 +3811,7 @@ type Query {
     """Returns the elements that come before the specified cursor."""
     before: String
 
-    """Filter systemapikeys using MongoDB query syntax."""
+    """Filter system api keys using MongoDB query syntax."""
     filter: SystemApiKeyFilter
 
     """
@@ -1630,7 +3824,7 @@ type Query {
     """
     last: Int
 
-    """Ordering options for the returned systemapikeys."""
+    """Ordering options for the returned system api keys."""
     orderBy: SystemApiKeyOrder
 
     """
@@ -1640,10 +3834,33 @@ type Query {
     """
     query: String
   ): SystemApiKeyConnection!
-  user(id: ID!): User
+
+  """
+  Finds a platform user account by UUID, or returns null if not found or inaccessible.
+  """
+  user(
+    """UUID of the platform user account to fetch."""
+    id: ID!
+  ): User
+
+  """
+  Lists permission options available for personal API keys owned by the current authenticated user.
+  """
   userApiKeyPermissions: [UserApiKeyPermissionOption!]!
+
+  """
+  Lists configured platform user permissions and whether the current caller can grant each permission.
+  """
   userPermissions: [UserPermissionOption!]!
+
+  """
+  Lists configured platform user roles and whether the current caller can assign each role.
+  """
   userRoles: [UserRoleOption!]!
+
+  """
+  Lists platform user accounts visible to the caller, with cursor pagination, sorting, and filtering.
+  """
   users(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -1674,6 +3891,10 @@ type Query {
     """
     query: String
   ): UserConnection!
+
+  """
+  Counts platform user accounts matching the supplied search and filter criteria.
+  """
   usersCount(
     """Filter users using MongoDB query syntax."""
     filter: UserFilter
@@ -1685,8 +3906,26 @@ type Query {
     """
     query: String
   ): Count!
-  workspace(id: ID, slug: String): Workspace
+
+  """
+  Finds a workspace accessible to the current user by either `id` or `slug` (provide exactly one), or returns null if not found.
+  """
+  workspace(
+    """UUID of the workspace to fetch. Mutually exclusive with `slug`."""
+    id: ID
+
+    """URL slug of the workspace to fetch. Mutually exclusive with `id`."""
+    slug: String
+  ): Workspace
+
+  """
+  Lists permission options available for workspace API keys in the selected workspace.
+  """
   workspaceApiKeyPermissions: [WorkspaceApiKeyPermissionOption!]!
+
+  """
+  Lists workspace API keys across members of the selected workspace, with secret key hashes omitted.
+  """
   workspaceApiKeys(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -1694,7 +3933,7 @@ type Query {
     """Returns the elements that come before the specified cursor."""
     before: String
 
-    """Filter workspaceapikeys using MongoDB query syntax."""
+    """Filter workspace api keys using MongoDB query syntax."""
     filter: WorkspaceApiKeyFilter
 
     """
@@ -1707,7 +3946,7 @@ type Query {
     """
     last: Int
 
-    """Ordering options for the returned workspaceapikeys."""
+    """Ordering options for the returned workspace api keys."""
     orderBy: WorkspaceApiKeyOrder
 
     """
@@ -1717,11 +3956,42 @@ type Query {
     """
     query: String
   ): WorkspaceApiKeyConnection!
-  workspaceExists(slug: String!): Boolean!
-  workspaceInvitation(id: ID!): WorkspaceInvitation
-  workspaceMember(id: ID!): WorkspaceMember
+
+  """Checks whether a URL slug is already claimed by an existing workspace."""
+  workspaceExists(
+    """Candidate workspace URL slug to check."""
+    slug: String!
+  ): Boolean!
+
+  """
+  Finds a workspace invitation visible to the caller by UUID, or returns null if not found.
+  """
+  workspaceInvitation(
+    """UUID of the workspace invitation to fetch."""
+    id: ID!
+  ): WorkspaceInvitation
+
+  """
+  Finds a workspace member in the selected workspace by UUID, or returns null if not found.
+  """
+  workspaceMember(
+    """UUID of the workspace member to fetch."""
+    id: ID!
+  ): WorkspaceMember
+
+  """
+  Lists configured workspace permissions and whether the current caller can grant each permission.
+  """
   workspacePermissions: [WorkspacePermissionOption!]!
+
+  """
+  Lists configured workspace roles and whether the current caller can assign each role.
+  """
   workspaceRoles: [WorkspaceRoleOption!]!
+
+  """
+  Lists all workspaces across the platform. Requires platform `workspace:read-any` permission.
+  """
   workspaces(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -1752,6 +4022,10 @@ type Query {
     """
     query: String
   ): WorkspaceConnection!
+
+  """
+  Counts workspaces across the platform matching the supplied filters. Requires platform `workspace:read-any` permission.
+  """
   workspacesCount(
     """Filter workspaces using MongoDB query syntax."""
     filter: WorkspaceFilter
@@ -1765,26 +4039,63 @@ type Query {
   ): Count!
 }
 
+"""Payload returned after declining a pending workspace invitation."""
 type RejectWorkspaceInvitationPayload {
+  """UUID of the rejected workspace invitation."""
   id: ID!
 }
 
+"""Payload returned after removing a member from a workspace."""
 type RemoveWorkspaceMemberPayload {
+  """UUID of the removed workspace member."""
   id: ID!
 }
 
+"""
+An authenticated browser or client session associated with a user account.
+"""
 type Session {
+  """When the session was created, in UTC."""
   createdAt: DateTime!
+
+  """
+  Whether this session record is the session authenticating the current request.
+  """
   current: Boolean!
+
+  """When the session expires and stops authenticating requests, in UTC."""
   expiresAt: DateTime!
+
+  """The session's unique UUIDv7 identifier."""
   id: ID!
+
+  """
+  The platform administrator user who started this impersonation session, or null for normal sessions or when unreadable.
+  """
   impersonatedBy: User
+
+  """
+  UUID of the platform administrator who created this impersonation session, or null for normal sessions.
+  """
   impersonatedById: ID
+
+  """
+  IP address of the client that created or last refreshed this session, or null if unavailable.
+  """
   ipAddress: String
+
+  """When the session was last refreshed or updated, in UTC."""
   updatedAt: DateTime!
+
+  """
+  HTTP `User-Agent` string of the client that created or last refreshed this session, or null if unavailable.
+  """
   userAgent: String
 }
 
+"""
+A paginated connection of active user sessions and pagination metadata.
+"""
 type SessionConnection {
   """A list of edges."""
   edges: [SessionEdge!]!
@@ -1810,7 +4121,7 @@ Supported fields: created_at
 """
 scalar SessionFilter
 
-"""Ordering options for session connections"""
+"""Ordering options for session connections."""
 input SessionOrder {
   """The ordering direction."""
   direction: OrderDirection!
@@ -1821,58 +4132,121 @@ input SessionOrder {
 
 """Properties by which session connections can be ordered."""
 enum SessionOrderField {
+  """Order sessions by `created_at`."""
   CREATED_AT
+
+  """Order sessions by unique identifier."""
   ID
 }
 
+"""
+The complete set of workspace labels to assign to an active issue, replacing any previously assigned labels.
+"""
 input SetIssueLabelsInput {
+  """The UUID of the active issue whose labels will be replaced."""
   issueId: ID!
+
+  """
+  UUIDs of workspace labels to assign to the issue (up to 100; duplicates are ignored, and an empty list removes all labels).
+  """
   labelIds: [String!]!
 }
 
+"""
+Replacement password for administratively resetting a user's credential password.
+"""
 input SetUserPasswordInput {
+  """
+  Replacement password meeting the active `passwordPolicy` length limits.
+  """
   password: String!
 }
 
+"""
+Complete replacement list of explicit platform permissions for a user account.
+"""
 input SetUserPermissionsInput {
+  """
+  Complete list of explicit platform permissions to store on the user (an empty list removes all direct grants).
+  """
   permissions: [UserPermission!]!
 }
 
+"""
+Payload returned after replacing explicit platform permissions on a user account.
+"""
 type SetUserPermissionsPayload {
+  """UUID of the user account whose permissions were updated."""
   id: ID!
 }
 
+"""Complete replacement list of platform roles for a user account."""
 input SetUserRolesInput {
+  """Complete list of platform roles to assign to the user."""
   roles: [UserRole!]!
 }
 
+"""Payload returned after replacing platform roles on a user account."""
 type SetUserRolesPayload {
+  """UUID of the user account whose roles were updated."""
   id: ID!
 }
 
+"""
+Complete replacement list of explicit workspace permission overrides for a workspace member.
+"""
 input SetWorkspaceMemberPermissionsInput {
+  """
+  Complete list of explicit workspace permissions to store on the member (an empty list removes all direct overrides).
+  """
   permissions: [WorkspacePermission!]!
 }
 
+"""
+Payload returned after replacing explicit workspace permissions on a member.
+"""
 type SetWorkspaceMemberPermissionsPayload {
+  """UUID of the workspace member whose permissions were updated."""
   id: ID!
 }
 
+"""Complete replacement list of workspace roles for a workspace member."""
 input SetWorkspaceMemberRolesInput {
+  """Non-empty replacement list of workspace roles to assign to the member."""
   roles: [WorkspaceRole!]!
 }
 
+"""Payload returned after replacing workspace roles on a member."""
 type SetWorkspaceMemberRolesPayload {
+  """UUID of the workspace member whose roles were updated."""
   id: ID!
 }
 
+"""
+Created user identifier and optional session token returned after account registration.
+"""
 type SignUpPayload {
+  """UUID of the newly registered user account."""
   id: ID!
+
+  """
+  Session token issued immediately upon sign-up, or null when email verification is required before signing in.
+  """
   token: String
 }
 
+"""
+A non-interactive platform system identity used for cross-tenant integrations and automation via `SystemApiKey` credentials.
+"""
 type SystemAccount {
+  """
+  API key permission options available within this system account's permission ceiling.
+  """
   apiKeyPermissions: [SystemApiKeyPermissionOption!]!
+
+  """
+  API keys owned by this system account, including active and revoked keys.
+  """
   apiKeys(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -1880,7 +4254,7 @@ type SystemAccount {
     """Returns the elements that come before the specified cursor."""
     before: String
 
-    """Filter systemapikeys using MongoDB query syntax."""
+    """Filter system api keys using MongoDB query syntax."""
     filter: SystemApiKeyFilter
 
     """
@@ -1893,7 +4267,7 @@ type SystemAccount {
     """
     last: Int
 
-    """Ordering options for the returned systemapikeys."""
+    """Ordering options for the returned system api keys."""
     orderBy: SystemApiKeyOrder
 
     """
@@ -1903,15 +4277,36 @@ type SystemAccount {
     """
     query: String
   ): SystemApiKeyConnection!
+
+  """When the system account was created, in UTC."""
   createdAt: DateTime!
+
+  """
+  UUID of the platform administrator who created this system account, or null if deleted or unavailable.
+  """
   createdById: ID
+
+  """
+  Whether this system account is enabled; when false, all of its API keys are rejected.
+  """
   enabled: Boolean!
+
+  """The system account's unique UUIDv7 identifier."""
   id: ID!
+
+  """Human-readable name of the integration or background system."""
   name: String!
+
+  """Explicit platform permission ceiling granted to this system account."""
   permissions: [SystemAccountPermission!]!
+
+  """When the system account was last updated, in UTC."""
   updatedAt: DateTime!
 }
 
+"""
+A paginated connection of platform system accounts and pagination metadata.
+"""
 type SystemAccountConnection {
   """A list of edges."""
   edges: [SystemAccountEdge!]!
@@ -1920,6 +4315,9 @@ type SystemAccountConnection {
   pageInfo: PageInfo!
 }
 
+"""
+An auto-generated type which holds one SystemAccount and a cursor during pagination.
+"""
 type SystemAccountEdge {
   """A cursor for use in pagination."""
   cursor: String!
@@ -1934,54 +4332,140 @@ Supported fields: name, enabled, created_at
 """
 scalar SystemAccountFilter
 
-"""Ordering options for systemaccount connections"""
+"""Ordering options for system account connections."""
 input SystemAccountOrder {
   """The ordering direction."""
   direction: OrderDirection!
 
-  """The field to order systemaccounts by."""
+  """The field to order system accounts by."""
   field: SystemAccountOrderField!
 }
 
-"""Properties by which systemaccount connections can be ordered."""
+"""Properties by which system account connections can be ordered."""
 enum SystemAccountOrderField {
+  """Order system accounts by `created_at`."""
   CREATED_AT
+
+  """Order system accounts by unique identifier."""
   ID
 }
 
+"""
+Platform-level permissions that can be granted to non-interactive system accounts.
+"""
 enum SystemAccountPermission {
+  """Allows permanently deleting platform user accounts."""
   USER__DELETE
+
+  """Allows reading platform user accounts and profiles."""
   USER__READ
+
+  """Allows updating platform user profile fields."""
   USER__UPDATE
+
+  """Allows permanently deleting any workspace across the platform."""
   WORKSPACE__DELETE_ANY
+
+  """Allows reading any workspace across the platform."""
   WORKSPACE__READ_ANY
+
+  """Allows updating any workspace across the platform."""
   WORKSPACE__UPDATE_ANY
 }
 
+"""
+A platform permission option available for system accounts, indicating whether the caller can grant it.
+"""
 type SystemAccountPermissionOption {
+  """
+  Whether this permission is selected by default when creating a system account.
+  """
   default: Boolean!
+
+  """
+  Whether the current caller holds sufficient privileges to grant this permission.
+  """
   grantable: Boolean!
+
+  """Platform permission represented by this option."""
   permission: SystemAccountPermission!
 }
 
+"""
+Public metadata for a platform API key owned by a non-interactive `SystemAccount`, with secret key material omitted.
+"""
 type SystemApiKey {
+  """When the API key was created, in UTC."""
   createdAt: DateTime!
+
+  """
+  The platform administrator who created this API key, or null if deleted or unreadable.
+  """
   createdBy: User
+
+  """
+  When the API key expires and stops authenticating requests, in UTC. Null if the key does not expire.
+  """
   expiresAt: DateTime
+
+  """The API key's unique UUIDv7 identifier."""
   id: ID!
+
+  """
+  When the API key's metadata or permissions were last modified, in UTC. Null if unmodified since creation; unaffected by key usage.
+  """
   lastModifiedAt: DateTime
+
+  """
+  The platform administrator who last modified this API key, or null if unmodified or unreadable.
+  """
   lastModifiedBy: User
+
+  """
+  When the API key was last used to authenticate a request, in UTC. Null if never used.
+  """
   lastUsedAt: DateTime
+
+  """Human-readable label identifying the API key."""
   name: String!
+
+  """
+  Explicit platform permissions granted to this API key (an empty list grants no operations).
+  """
   permissions: [SystemApiKeyPermission!]!
+
+  """
+  Public prefix prepended to the API key token (such as `nb_`), or null if none was configured.
+  """
   prefix: String
+
+  """
+  When the API key was permanently revoked, in UTC. Null while active; revoked keys cannot be re-enabled.
+  """
   revokedAt: DateTime
+
+  """
+  The platform administrator who permanently revoked this API key, or null while active or if unreadable.
+  """
   revokedBy: User
+
+  """
+  Non-secret leading characters of the API key shown for identification, or null if unavailable.
+  """
   start: String
+
+  """
+  The `SystemAccount` that owns this API key, or null if not readable by the caller.
+  """
   systemAccount: SystemAccount
+
+  """When the API key record was last updated, in UTC."""
   updatedAt: DateTime!
 }
 
+"""
+A paginated connection of system-account API keys and pagination metadata.
+"""
 type SystemApiKeyConnection {
   """A list of edges."""
   edges: [SystemApiKeyEdge!]!
@@ -1990,6 +4474,9 @@ type SystemApiKeyConnection {
   pageInfo: PageInfo!
 }
 
+"""
+An auto-generated type which holds one SystemApiKey and a cursor during pagination.
+"""
 type SystemApiKeyEdge {
   """A cursor for use in pagination."""
   cursor: String!
@@ -2004,189 +4491,498 @@ Supported fields: name, prefix, created_by_id, last_modified_by_id, revoked_by_i
 """
 scalar SystemApiKeyFilter
 
-"""Ordering options for systemapikey connections"""
+"""Ordering options for system api key connections."""
 input SystemApiKeyOrder {
   """The ordering direction."""
   direction: OrderDirection!
 
-  """The field to order systemapikeys by."""
+  """The field to order system api keys by."""
   field: SystemApiKeyOrderField!
 }
 
-"""Properties by which systemapikey connections can be ordered."""
+"""Properties by which system api key connections can be ordered."""
 enum SystemApiKeyOrderField {
+  """Order system api keys by `created_at`."""
   CREATED_AT
+
+  """Order system api keys by unique identifier."""
   ID
+
+  """Order system api keys by `last_modified_at`."""
   LAST_MODIFIED_AT
+
+  """Order system api keys by `last_used_at`."""
   LAST_USED_AT
+
+  """Order system api keys by `revoked_at`."""
   REVOKED_AT
 }
 
+"""
+Platform-level permissions that can be scoped onto a system-account API key.
+"""
 enum SystemApiKeyPermission {
+  """Allows permanently deleting platform user accounts."""
   USER__DELETE
+
+  """Allows reading platform user accounts and profiles."""
   USER__READ
+
+  """Allows updating platform user profile fields."""
   USER__UPDATE
+
+  """Allows permanently deleting any workspace across the platform."""
   WORKSPACE__DELETE_ANY
+
+  """Allows reading any workspace across the platform."""
   WORKSPACE__READ_ANY
+
+  """Allows updating any workspace across the platform."""
   WORKSPACE__UPDATE_ANY
 }
 
+"""
+A platform permission option available for system-account API keys, bounded by the caller and owning system account.
+"""
 type SystemApiKeyPermissionOption {
+  """
+  Whether newly created system API keys select this permission by default.
+  """
   default: Boolean!
+
+  """
+  Whether the current caller and target system account permit granting this permission.
+  """
   grantable: Boolean!
+
+  """System API key permission represented by this option."""
   permission: SystemApiKeyPermission!
 }
 
+"""
+Presigned multipart `POST` upload instructions and staged resource URL for uploading a temporary file directly to object storage.
+"""
 type TemporaryFileUpload {
+  """
+  Multipart form fields that must precede the file payload in the `POST` upload request.
+  """
   fields: [TemporaryFileUploadField!]!
+
+  """
+  Temporary presigned `GET` URL referencing the staged upload; pass as `originalSource` to `createUserFile` or `createWorkspaceFile`.
+  """
   resourceUrl: String!
+
+  """
+  Destination URL to which the multipart `POST` upload request must be sent.
+  """
   url: String!
 }
 
+"""
+A single key-value form field that must be included in a presigned multipart `POST` upload request.
+"""
 type TemporaryFileUploadField {
+  """Form field name required by the object-storage upload policy."""
   name: String!
+
+  """Form field value required by the object-storage upload policy."""
   value: String!
 }
 
+"""
+File name, byte size, and MIME type for requesting a presigned temporary upload target.
+"""
 input TemporaryFileUploadInput {
+  """Exact file size in bytes to authorize for upload."""
   fileSize: Int!
+
+  """
+  MIME media type of the file to upload (such as `image/png` or `application/pdf`).
+  """
   mimeType: String!
+
+  """Original file name including extension."""
   name: String!
 }
 
+"""Payload returned after lifting a ban on a platform user account."""
 type UnbanUserPayload {
+  """UUID of the unbanned user account."""
   id: ID!
 }
 
+"""
+The changes to apply to an existing AI assistant skill. Omitted fields keep their current values.
+"""
 input UpdateAgentSkillInput {
+  """
+  Concise summary describing what the skill does and when the AI assistant should use it.
+  """
   description: String
+
+  """
+  Non-empty Markdown instructions for the AI assistant, up to 20,000 characters.
+  """
   instructions: String
+
+  """
+  Kebab-case identifier slug matching `^[a-z0-9]+(?:-[a-z0-9]+)*$`, unique within its personal or workspace-shared scope.
+  """
   name: String
+
+  """
+  Updated visibility scope: `true` converts the skill to workspace-shared (requires workspace update permission), `false` converts it to a personal skill owned by the current member, and omitting it keeps the current scope.
+  """
   shared: Boolean
+
+  """
+  Human-readable display title of the skill, trimmed and between 1 and 240 characters.
+  """
   title: String
 }
 
+"""
+The replacement Markdown body for an existing comment. Omit `body` to keep the current content.
+"""
 input UpdateCommentInput {
+  """
+  The comment message in Markdown, non-empty and up to 100,000 characters.
+  """
   body: String
 }
 
+"""
+The changes to apply to an existing custom field definition. Omit a field to keep its current value; the definition's `ownerType` and `type` cannot be changed.
+"""
 input UpdateCustomFieldDefinitionInput {
+  """Replacement help text for the custom field, or null to clear it."""
   description: String
+
+  """UUID of the custom field definition to update."""
   id: ID!
+
+  """Replacement snake_case field key matching `^[a-z][a-z0-9_]{0,63}$`."""
   key: String
+
+  """Replacement human-readable display name."""
   name: String
+
+  """
+  Replacement lexicographical sort key for ordering this definition, or null to clear.
+  """
   position: String
+
+  """
+  Replacement workspace roles permitted to read this custom field, or null to allow all workspace roles.
+  """
   readRoles: [WorkspaceRole!]
+
+  """
+  Replacement JSON validation constraints object, or null to reset validation rules.
+  """
   validations: JSONObject
+
+  """
+  Replacement workspace roles permitted to write this custom field (must be a subset of `readRoles`), or null to allow all workspace roles.
+  """
   writeRoles: [WorkspaceRole!]
 }
 
+"""
+The changes to apply to an existing active issue. Omit a field to keep its current value; pass null on nullable associations or attributes (`description`, `projectId`, `parentId`, `assigneeId`, `dueAt`, `estimate`) to clear them.
+"""
 input UpdateIssueInput {
+  """
+  The UUID of an active user workspace member assigned to the issue, or null if unassigned.
+  """
   assigneeId: ID
+
+  """
+  Custom field values to set or clear on the resource. Omitted custom fields remain unchanged on updates.
+  """
   customFields: [CustomFieldValueInput!]
+
+  """
+  The issue description in Markdown, up to 100,000 characters. Pass null to clear the description.
+  """
   description: String
 
-  """Instant when the issue is due."""
+  """When the issue is due, in UTC, or null for no due date."""
   dueAt: DateTime
 
-  """Estimated effort in positive integer points (1 to 100)."""
+  """
+  Estimated effort in positive integer points from 1 to 100, or null to leave unestimated.
+  """
   estimate: Int
+
+  """
+  The UUID of an active parent issue in the workspace to make this a sub-issue, or null for a top-level issue.
+  """
   parentId: ID
+
+  """
+  The priority of the issue. 0 = No priority, 1 = Urgent, 2 = High, 3 = Medium, 4 = Low.
+  """
   priority: Int
+
+  """
+  The UUID of an active project in the workspace to associate the issue with, or null for no project.
+  """
   projectId: ID
+
+  """The UUID of the workflow state for the issue."""
   stateId: ID
+
+  """The issue title, trimmed and between 1 and 240 characters."""
   title: String
 }
 
+"""
+Changes to an existing issue relation’s type or endpoints. Omitted fields keep their current values, and the resulting source and target issues must remain distinct and active.
+"""
 input UpdateIssueRelationInput {
+  """
+  UUID of the source issue. For `BLOCKS`, this issue blocks `relatedIssueId`; for `DUPLICATE`, this is the duplicate issue.
+  """
   issueId: ID
+
+  """
+  UUID of the target issue. Must differ from `issueId`. For `BLOCKS`, this issue is blocked by `issueId`; for `DUPLICATE`, this is the canonical original issue.
+  """
   relatedIssueId: ID
+
+  """
+  How `issueId` relates to `relatedIssueId`: `BLOCKS`, `DUPLICATE`, or `RELATED`.
+  """
   type: IssueRelationType
 }
 
+"""
+The changes to apply to an existing workspace issue label. Omit a field to keep its current value; pass null on `description` to clear it.
+"""
 input UpdateLabelInput {
+  """The label color as a 6-digit hexadecimal CSS color, such as `#EB5757`."""
   color: String
+
+  """
+  Optional description of the label’s purpose, up to 5,000 characters. Pass null to clear.
+  """
   description: String
+
+  """
+  The label name, trimmed and between 1 and 120 characters, unique within the workspace.
+  """
   name: String
 }
 
+"""
+The changes to apply to an active project. Omit a field to keep its current value; pass null on `description` to clear it.
+"""
 input UpdateProjectInput {
+  """
+  Custom field values to set or clear on the resource. Omitted custom fields remain unchanged on updates.
+  """
   customFields: [CustomFieldValueInput!]
+
+  """
+  Optional summary of the project, trimmed and up to 5,000 characters. Pass null to clear.
+  """
   description: String
+
+  """The project name, trimmed and between 1 and 120 characters."""
   name: String
 }
 
+"""
+Changes to apply to an existing platform system account. Omit a field to keep its current value.
+"""
 input UpdateSystemAccountInput {
+  """
+  Whether API keys owned by this system account are allowed to authenticate (`false` disables all its keys immediately).
+  """
   enabled: Boolean
+
+  """Replacement human-readable name for the system account."""
   name: String
+
+  """
+  Replacement platform permission ceiling for this system account. Pass null or an empty list to remove all grants.
+  """
   permissions: [SystemAccountPermission!]
 }
 
+"""
+Changes to apply to an active system-account API key. Omit a field to keep its current value.
+"""
 input UpdateSystemApiKeyInput {
+  """Replacement UTC expiration timestamp, or null to remove expiration."""
   expiresAt: DateTime
+
+  """Replacement display name for the API key."""
   name: String
+
+  """
+  Replacement explicit platform permissions for this API key. Pass null or an empty list to remove all permissions.
+  """
   permissions: [SystemApiKeyPermission!]
 }
 
+"""
+Changes to apply to an active personal API key. Omit a field to keep its current value.
+"""
 input UpdateUserApiKeyInput {
+  """Replacement UTC expiration timestamp, or null to remove expiration."""
   expiresAt: DateTime
+
+  """Replacement display name for the API key."""
   name: String
+
+  """
+  Replacement scoped permissions for this API key, or null to inherit all allowed permissions of the owning user.
+  """
   permissions: [UserApiKeyPermission!]
 }
 
+"""
+The metadata changes to apply to a user-owned file. Omit a field to keep its current value.
+"""
 input UpdateUserFileInput {
+  """
+  Optional accessibility alternative text up to 1,000 characters. Pass null to clear.
+  """
   alt: String
+
+  """
+  Display file name including extension. Defaults to the name from `originalSource` on creation, or keeps the current name when omitted on update.
+  """
   filename: String
 }
 
+"""
+Profile and email fields an administrator can update on a user account. Omit a field to keep its current value.
+"""
 input UpdateUserInput {
+  """Replacement primary email address for the user."""
   email: String
+
+  """Whether the user's email address is marked as verified."""
   emailVerified: Boolean
+
+  """Replacement avatar image URL, or null to clear it."""
   image: String
+
+  """Replacement display name for the user."""
   name: String
 }
 
+"""
+Payload returned after administratively updating a platform user account.
+"""
 type UpdateUserPayload {
+  """UUID of the updated user account."""
   id: ID!
 }
 
+"""
+The changes to apply to an existing workflow state. Omitted fields keep their current values; the state’s `type` cannot be changed.
+"""
 input UpdateWorkflowStateInput {
+  """
+  The display color as a 6-digit hexadecimal CSS color, such as `#5E6AD2`. Defaults to `#64748b` on creation, or keeps the current color when omitted on update.
+  """
   color: String
+
+  """
+  Optional description of when to use this workflow state, up to 5,000 characters. Pass null to clear.
+  """
   description: String
+
+  """
+  The human-readable name of the workflow state, trimmed and between 1 and 120 characters, case-insensitively unique within the workspace.
+  """
   name: String
 }
 
+"""
+Changes to apply to an active workspace API key. Omit a field to keep its current value.
+"""
 input UpdateWorkspaceApiKeyInput {
+  """Replacement UTC expiration timestamp, or null to remove expiration."""
   expiresAt: DateTime
+
+  """Replacement display name for the API key."""
   name: String
+
+  """
+  Replacement scoped workspace permissions for this API key, or null to inherit all allowed permissions of the owning member.
+  """
   permissions: [WorkspaceApiKeyPermission!]
 }
 
+"""
+The metadata changes to apply to a workspace-owned file. Omit a field to keep its current value.
+"""
 input UpdateWorkspaceFileInput {
+  """
+  Optional accessibility alternative text up to 1,000 characters. Pass null to clear.
+  """
   alt: String
+
+  """
+  Display file name including extension. Defaults to the name from `originalSource` on creation, or keeps the current name when omitted on update.
+  """
   filename: String
 }
 
+"""
+Replacement display name or URL slug for an existing workspace. Omit a field to keep its current value.
+"""
 input UpdateWorkspaceInput {
+  """Replacement display name for the workspace."""
   name: String
+
+  """Replacement unique URL-safe slug for the workspace."""
   slug: String
 }
 
+"""
+Workspace-scoped display name, contact email, or lifecycle status changes for an existing workspace member. Omit a field to keep its current value.
+"""
 input UpdateWorkspaceMemberInput {
+  """
+  Replacement contact email shared inside this workspace (independent of login email), or null to clear it.
+  """
   email: String
+
+  """
+  Replacement display name inside this workspace; does not modify the global user profile.
+  """
   name: String
+
+  """Updated lifecycle status (`ACTIVE` or `DISABLED`)."""
   status: WorkspaceMemberStatus
 }
 
+"""
+Payload returned after updating a workspace member's profile or status.
+"""
 type UpdateWorkspaceMemberPayload {
+  """UUID of the updated workspace member."""
   id: ID!
 }
 
+"""Payload returned after updating a workspace's name or URL slug."""
 type UpdateWorkspacePayload {
+  """UUID of the updated workspace."""
   id: ID!
 }
 
+"""An authenticated person or application user account on the platform."""
 type User {
+  """
+  Authentication provider accounts linked to this user, with secret tokens omitted.
+  """
   accounts(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -2217,7 +5013,18 @@ type User {
     """
     query: String
   ): AccountConnection!
-  apiKey(id: ID!): UserApiKey
+
+  """
+  Finds a personal API key owned by this user by UUID, or returns null if not found.
+  """
+  apiKey(
+    """UUID of the personal API key to fetch."""
+    id: ID!
+  ): UserApiKey
+
+  """
+  Personal API keys owned by this user, including active and revoked keys.
+  """
   apiKeys(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -2225,7 +5032,7 @@ type User {
     """Returns the elements that come before the specified cursor."""
     before: String
 
-    """Filter userapikeys using MongoDB query syntax."""
+    """Filter user api keys using MongoDB query syntax."""
     filter: UserApiKeyFilter
 
     """
@@ -2238,7 +5045,7 @@ type User {
     """
     last: Int
 
-    """Ordering options for the returned userapikeys."""
+    """Ordering options for the returned user api keys."""
     orderBy: UserApiKeyOrder
 
     """
@@ -2248,13 +5055,40 @@ type User {
     """
     query: String
   ): UserApiKeyConnection!
+
+  """
+  When the current ban automatically expires, in UTC. Null if the user is not banned or if the ban is permanent.
+  """
   banExpiresAt: DateTime
+
+  """
+  Administrative reason recorded for the active ban, or null when not banned or no reason was provided.
+  """
   banReason: String
+
+  """Whether the user account is currently banned from signing in."""
   banned: Boolean!
+
+  """When the user account was created, in UTC."""
   createdAt: DateTime!
+
+  """The user's unique primary email address."""
   email: String!
+
+  """Whether the user's email address has been verified."""
   emailVerified: Boolean!
-  file(id: ID!): UserFile
+
+  """
+  Finds a managed file owned by this user by UUID, or returns null if not found.
+  """
+  file(
+    """The UUID of the user file to fetch."""
+    id: ID!
+  ): UserFile
+
+  """
+  Managed files owned by this user, with cursor pagination and optional reference-status filtering.
+  """
   files(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -2262,7 +5096,7 @@ type User {
     """Returns the elements that come before the specified cursor."""
     before: String
 
-    """Filter userfiles using MongoDB query syntax."""
+    """Filter user files using MongoDB query syntax."""
     filter: UserFileFilter
 
     """
@@ -2275,7 +5109,7 @@ type User {
     """
     last: Int
 
-    """Ordering options for the returned userfiles."""
+    """Ordering options for the returned user files."""
     orderBy: UserFileOrder
 
     """
@@ -2284,10 +5118,20 @@ type User {
     `filename`, `mime_type`, `created_at`
     """
     query: String
+
+    """
+    Optional filter by reference status: `true` returns only files referenced by a resource, `false` returns only unreferenced files, and omitting it returns both.
+    """
     used: Boolean
   ): UserFileConnection!
+
+  """The user's unique UUIDv7 identifier."""
   id: ID!
+
+  """URL of the user's avatar image, or null if unset."""
   image: String
+
+  """Pending workspace invitations addressed to this user's primary email."""
   invitations(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -2295,7 +5139,7 @@ type User {
     """Returns the elements that come before the specified cursor."""
     before: String
 
-    """Filter workspaceinvitations using MongoDB query syntax."""
+    """Filter workspace invitations using MongoDB query syntax."""
     filter: WorkspaceInvitationFilter
 
     """
@@ -2308,7 +5152,7 @@ type User {
     """
     last: Int
 
-    """Ordering options for the returned workspaceinvitations."""
+    """Ordering options for the returned workspace invitations."""
     orderBy: WorkspaceInvitationOrder
 
     """
@@ -2318,9 +5162,17 @@ type User {
     """
     query: String
   ): WorkspaceInvitationConnection!
+
+  """The user's display name."""
   name: String!
+
+  """Explicit platform permission grants stored on this user account."""
   permissions: [UserPermission!]!
+
+  """Platform roles assigned to this user account."""
   roles: [UserRole!]!
+
+  """Active sessions belonging to this user account."""
   sessions(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -2343,9 +5195,17 @@ type User {
 
     """Ordering options for the returned sessions."""
     orderBy: SessionOrder
+
+    """
+    Optional search query string for sessions (no search filter parameters are configured on this connection).
+    """
     query: String
   ): SessionConnection!
+
+  """When the user account was last updated, in UTC."""
   updatedAt: DateTime!
+
+  """Workspaces in which this user holds an active membership."""
   workspaces(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -2378,24 +5238,77 @@ type User {
   ): WorkspaceConnection!
 }
 
+"""
+Public metadata for a personal API key owned by a `User` account, with secret key material omitted.
+"""
 type UserApiKey {
+  """When the API key was created, in UTC."""
   createdAt: DateTime!
+
+  """The user who created this API key, or null if deleted or unreadable."""
   createdBy: User
+
+  """
+  When the API key expires and stops authenticating requests, in UTC. Null if the key does not expire.
+  """
   expiresAt: DateTime
+
+  """The API key's unique UUIDv7 identifier."""
   id: ID!
+
+  """
+  When the API key's metadata or permissions were last modified, in UTC. Null if unmodified since creation; unaffected by key usage.
+  """
   lastModifiedAt: DateTime
+
+  """
+  The user who last modified this API key, or null if unmodified or unreadable.
+  """
   lastModifiedBy: User
+
+  """
+  When the API key was last used to authenticate a request, in UTC. Null if never used.
+  """
   lastUsedAt: DateTime
+
+  """Human-readable label identifying the API key."""
   name: String!
+
+  """
+  Scoped permissions granted to this personal API key (an empty list inherits the owner's allowed permissions).
+  """
   permissions: [UserApiKeyPermission!]!
+
+  """
+  Public prefix prepended to the API key token (such as `nb_`), or null if none was configured.
+  """
   prefix: String
+
+  """
+  When the API key was permanently revoked, in UTC. Null while active; revoked keys cannot be re-enabled.
+  """
   revokedAt: DateTime
+
+  """
+  The user who permanently revoked this API key, or null while active or if unreadable.
+  """
   revokedBy: User
+
+  """
+  Non-secret leading characters of the API key shown for identification, or null if unavailable.
+  """
   start: String
+
+  """When the API key record was last updated, in UTC."""
   updatedAt: DateTime!
+
+  """
+  The `User` account that owns this personal API key, or null if unreadable.
+  """
   user: User
 }
 
+"""A paginated connection of user-owned API keys and pagination metadata."""
 type UserApiKeyConnection {
   """A list of edges."""
   edges: [UserApiKeyEdge!]!
@@ -2404,6 +5317,9 @@ type UserApiKeyConnection {
   pageInfo: PageInfo!
 }
 
+"""
+An auto-generated type which holds one UserApiKey and a cursor during pagination.
+"""
 type UserApiKeyEdge {
   """A cursor for use in pagination."""
   cursor: String!
@@ -2418,72 +5334,184 @@ Supported fields: name, prefix, created_by_id, last_modified_by_id, revoked_by_i
 """
 scalar UserApiKeyFilter
 
-"""Ordering options for userapikey connections"""
+"""Ordering options for user api key connections."""
 input UserApiKeyOrder {
   """The ordering direction."""
   direction: OrderDirection!
 
-  """The field to order userapikeys by."""
+  """The field to order user api keys by."""
   field: UserApiKeyOrderField!
 }
 
-"""Properties by which userapikey connections can be ordered."""
+"""Properties by which user api key connections can be ordered."""
 enum UserApiKeyOrderField {
+  """Order user api keys by `created_at`."""
   CREATED_AT
+
+  """Order user api keys by unique identifier."""
   ID
+
+  """Order user api keys by `last_modified_at`."""
   LAST_MODIFIED_AT
+
+  """Order user api keys by `last_used_at`."""
   LAST_USED_AT
+
+  """Order user api keys by `revoked_at`."""
   REVOKED_AT
 }
 
+"""
+Platform and workspace permissions that can be scoped onto a user-owned API key.
+"""
 enum UserApiKeyPermission {
+  """Grants the `issue:manage` permission."""
   ISSUE__MANAGE
+
+  """Grants the `project-management:read` permission."""
   PROJECT_MANAGEMENT__READ
+
+  """Grants the `project-management:write` permission."""
   PROJECT_MANAGEMENT__WRITE
+
+  """Grants the `project:manage` permission."""
   PROJECT__MANAGE
+
+  """Allows listing and inspecting user sessions."""
   SESSION__READ
+
+  """Allows revoking active sessions belonging to other users."""
   SESSION__REVOKE
+
+  """Allows listing and reading system-account API keys."""
   SYSTEM_ACCOUNT_API_KEY__READ
+
+  """Allows creating, updating, and revoking system-account API keys."""
   SYSTEM_ACCOUNT_API_KEY__WRITE
+
+  """Allows listing and reading platform system accounts."""
   SYSTEM_ACCOUNT__READ
+
+  """Allows creating, updating, and deleting platform system accounts."""
   SYSTEM_ACCOUNT__WRITE
+
+  """Allows listing and reading user-scoped API keys across users."""
   USER_API_KEY__READ
+
+  """Allows creating, updating, and revoking user-scoped API keys."""
   USER_API_KEY__WRITE
+
+  """Allows banning and unbanning platform user accounts."""
   USER__BAN
+
+  """Allows creating new platform user accounts."""
   USER__CREATE
+
+  """Allows permanently deleting platform user accounts."""
   USER__DELETE
+
+  """Allows impersonating non-administrator user sessions."""
   USER__IMPERSONATE
+
+  """Allows impersonating administrator user sessions."""
   USER__IMPERSONATE_ADMIN
+
+  """Allows reading platform user accounts and profiles."""
   USER__READ
+
+  """Allows changing another user's email address and verification status."""
   USER__SET_EMAIL
+
+  """Allows setting or resetting another user's password."""
   USER__SET_PASSWORD
+
+  """
+  Allows granting and revoking explicit platform permissions on user accounts.
+  """
   USER__SET_PERMISSIONS
+
+  """Allows assigning and modifying platform roles on user accounts."""
   USER__SET_ROLES
+
+  """Allows updating platform user profile fields."""
   USER__UPDATE
+
+  """Allows listing and reading workspace-scoped API keys."""
   WORKSPACE_API_KEY__READ
+
+  """Allows creating, updating, and revoking workspace-scoped API keys."""
   WORKSPACE_API_KEY__WRITE
+
+  """Allows creating and canceling workspace member invitations."""
   WORKSPACE_MEMBER__INVITE
+
+  """Allows listing and reading members in the current workspace."""
   WORKSPACE_MEMBER__READ
+
+  """
+  Allows granting and revoking explicit workspace permissions on members.
+  """
   WORKSPACE_MEMBER__SET_PERMISSIONS
+
+  """Allows assigning and modifying workspace roles on members."""
   WORKSPACE_MEMBER__SET_ROLES
+
+  """
+  Allows adding, updating, and removing members in the current workspace.
+  """
   WORKSPACE_MEMBER__WRITE
+
+  """Allows reading service-account members in the current workspace."""
   WORKSPACE_SERVICE_ACCOUNT__READ
+
+  """
+  Allows creating, updating, and deleting service-account members in the current workspace.
+  """
   WORKSPACE_SERVICE_ACCOUNT__WRITE
+
+  """Allows creating new workspaces."""
   WORKSPACE__CREATE
+
+  """Allows permanently deleting the current workspace."""
   WORKSPACE__DELETE
+
+  """Allows permanently deleting any workspace across the platform."""
   WORKSPACE__DELETE_ANY
+
+  """Allows reading the current workspace's profile and metadata."""
   WORKSPACE__READ
+
+  """Allows reading any workspace across the platform."""
   WORKSPACE__READ_ANY
+
+  """Allows updating the current workspace's settings and configuration."""
   WORKSPACE__UPDATE
+
+  """Allows updating any workspace across the platform."""
   WORKSPACE__UPDATE_ANY
 }
 
+"""
+A permission option in the personal API-key catalog and whether the current user can grant it.
+"""
 type UserApiKeyPermissionOption {
+  """
+  Whether configuration selects this permission by default for new personal API keys.
+  """
   default: Boolean!
+
+  """
+  Whether the current user is allowed to grant this permission on a personal API key.
+  """
   grantable: Boolean!
+
+  """Personal API key permission represented by this option."""
   permission: UserApiKeyPermission!
 }
 
+"""
+A paginated connection of platform user accounts and pagination metadata.
+"""
 type UserConnection {
   """A list of edges."""
   edges: [UserEdge!]!
@@ -2503,21 +5531,60 @@ type UserEdge {
   node: User!
 }
 
+"""
+A managed file owned by a user account, with lifecycle status, reference tracking, and signed download URL.
+"""
 type UserFile {
+  """
+  Optional alternative text describing the file for accessibility. Null if unset.
+  """
   alt: String
+
+  """When the file record was created, in UTC."""
   createdAt: DateTime!
+
+  """Original or updated display file name including extension."""
   filename: String!
+
+  """The file's unique UUIDv7 identifier."""
   id: ID!
+
+  """
+  Whether at least one domain resource currently holds an active reference to this file.
+  """
   isUsed: Boolean!
+
+  """
+  When the file metadata was last modified, in UTC. Null if never modified after creation.
+  """
   lastModifiedAt: DateTime
+
+  """
+  Detected MIME media type of the stored file (such as `image/png`). Null until ingestion finishes.
+  """
   mimeType: String
+
+  """Size of the stored file in bytes. Null until ingestion finishes."""
   size: Int
+
+  """Current ingestion or deletion lifecycle status of the file."""
   status: FileStatus!
+
+  """When the file record was last updated, in UTC."""
   updatedAt: DateTime!
+
+  """
+  Short-lived signed download URL for the file. Null unless `status` is `READY`.
+  """
   url: String
+
+  """
+  The user account that owns this file, or null if the caller is not permitted to read that user record.
+  """
   user: User
 }
 
+"""A paginated connection of user-owned files and pagination metadata."""
 type UserFileConnection {
   """A list of edges."""
   edges: [UserFileEdge!]!
@@ -2526,6 +5593,9 @@ type UserFileConnection {
   pageInfo: PageInfo!
 }
 
+"""
+An auto-generated type which holds one UserFile and a cursor during pagination.
+"""
 type UserFileEdge {
   """A cursor for use in pagination."""
   cursor: String!
@@ -2540,19 +5610,24 @@ Supported fields: filename, mime_type, created_at
 """
 scalar UserFileFilter
 
-"""Ordering options for userfile connections"""
+"""Ordering options for user file connections."""
 input UserFileOrder {
   """The ordering direction."""
   direction: OrderDirection!
 
-  """The field to order userfiles by."""
+  """The field to order user files by."""
   field: UserFileOrderField!
 }
 
-"""Properties by which userfile connections can be ordered."""
+"""Properties by which user file connections can be ordered."""
 enum UserFileOrderField {
+  """Order user files by `created_at`."""
   CREATED_AT
+
+  """Order user files by `filename`."""
   FILENAME
+
+  """Order user files by unique identifier."""
   ID
 }
 
@@ -2562,7 +5637,7 @@ Supported fields: name, email, created_at
 """
 scalar UserFilter
 
-"""Ordering options for user connections"""
+"""Ordering options for user connections."""
 input UserOrder {
   """The ordering direction."""
   direction: OrderDirection!
@@ -2573,57 +5648,156 @@ input UserOrder {
 
 """Properties by which user connections can be ordered."""
 enum UserOrderField {
+  """Order users by `created_at`."""
   CREATED_AT
+
+  """Order users by unique identifier."""
   ID
 }
 
+"""
+Platform-wide permissions that can be granted to user accounts via roles or explicit overrides.
+"""
 enum UserPermission {
+  """Allows listing and inspecting user sessions."""
   SESSION__READ
+
+  """Allows revoking active sessions belonging to other users."""
   SESSION__REVOKE
+
+  """Allows listing and reading system-account API keys."""
   SYSTEM_ACCOUNT_API_KEY__READ
+
+  """Allows creating, updating, and revoking system-account API keys."""
   SYSTEM_ACCOUNT_API_KEY__WRITE
+
+  """Allows listing and reading platform system accounts."""
   SYSTEM_ACCOUNT__READ
+
+  """Allows creating, updating, and deleting platform system accounts."""
   SYSTEM_ACCOUNT__WRITE
+
+  """Allows listing and reading user-scoped API keys across users."""
   USER_API_KEY__READ
+
+  """Allows creating, updating, and revoking user-scoped API keys."""
   USER_API_KEY__WRITE
+
+  """Allows banning and unbanning platform user accounts."""
   USER__BAN
+
+  """Allows creating new platform user accounts."""
   USER__CREATE
+
+  """Allows permanently deleting platform user accounts."""
   USER__DELETE
+
+  """Allows impersonating non-administrator user sessions."""
   USER__IMPERSONATE
+
+  """Allows impersonating administrator user sessions."""
   USER__IMPERSONATE_ADMIN
+
+  """Allows reading platform user accounts and profiles."""
   USER__READ
+
+  """Allows changing another user's email address and verification status."""
   USER__SET_EMAIL
+
+  """Allows setting or resetting another user's password."""
   USER__SET_PASSWORD
+
+  """
+  Allows granting and revoking explicit platform permissions on user accounts.
+  """
   USER__SET_PERMISSIONS
+
+  """Allows assigning and modifying platform roles on user accounts."""
   USER__SET_ROLES
+
+  """Allows updating platform user profile fields."""
   USER__UPDATE
+
+  """Allows creating new workspaces."""
   WORKSPACE__CREATE
+
+  """Allows permanently deleting any workspace across the platform."""
   WORKSPACE__DELETE_ANY
+
+  """Allows reading any workspace across the platform."""
   WORKSPACE__READ_ANY
+
+  """Allows updating any workspace across the platform."""
   WORKSPACE__UPDATE_ANY
 }
 
+"""
+A configured platform user permission and whether the current caller is permitted to grant it.
+"""
 type UserPermissionOption {
+  """
+  Whether this permission falls within the current caller's own grant ceiling.
+  """
   grantable: Boolean!
+
+  """Platform user permission represented by this option."""
   permission: UserPermission!
 }
 
+"""Platform-level roles assignable to user accounts."""
 enum UserRole {
+  """
+  Platform administrator role with full user, session, workspace, and system-account management privileges.
+  """
   ADMIN
+
+  """
+  Standard authenticated user role permitted to manage own account and create workspaces.
+  """
   USER
 }
 
+"""
+A configured platform user role and whether the current caller is permitted to assign it.
+"""
 type UserRoleOption {
+  """Whether this role falls within the current caller's own grant ceiling."""
   grantable: Boolean!
+
+  """Platform user role represented by this option."""
   role: UserRole!
 }
 
+"""
+An issue status in a workspace’s workflow, such as Backlog, Todo, In progress, or Done. Names and colors are customizable, while `type` determines lifecycle behavior and timestamps.
+"""
 type WorkflowState {
+  """
+  When the workflow state was archived, in UTC. Null while the workflow state is active.
+  """
   archivedAt: DateTime
+
+  """
+  The display color of the workflow state as a 6-digit hexadecimal CSS color, such as `#5E6AD2`.
+  """
   color: String!
+
+  """When the resource was created, in UTC."""
   createdAt: DateTime!
+
+  """
+  Optional description explaining when issues belong in this workflow state. Null if none is set.
+  """
   description: String
+
+  """
+  The resource's unique UUIDv7 identifier, stable across updates and renames.
+  """
   id: ID!
+
+  """
+  Issues currently in this workflow state, with cursor pagination and optional filters. Archived and trashed issues are excluded unless requested.
+  """
   issues(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -2638,7 +5812,15 @@ type WorkflowState {
     Returns up to the first `n` elements from the list. Use a value from 1 to 100.
     """
     first: Int
+
+    """
+    Includes archived issues alongside active ones. Defaults to false, which excludes archived issues.
+    """
     includeArchived: Boolean! = false
+
+    """
+    Includes trashed issues still within the 30-day retention period. Defaults to false, which excludes trashed issues.
+    """
     includeTrashed: Boolean! = false
 
     """
@@ -2656,12 +5838,29 @@ type WorkflowState {
     """
     query: String
   ): IssueConnection!
+
+  """
+  The human-readable name of the workflow state, case-insensitively unique within the workspace.
+  """
   name: String!
+
+  """
+  Lexicographical display position of the workflow state within its `type` category, with lower values first.
+  """
   position: String!
+
+  """
+  The immutable workflow category of this state (`TRIAGE`, `BACKLOG`, `UNSTARTED`, `STARTED`, `COMPLETED`, `CANCELED`, or `DUPLICATE`).
+  """
   type: WorkflowStateType!
+
+  """When the resource record was last updated, in UTC."""
   updatedAt: DateTime!
 }
 
+"""
+A paginated connection of workspace workflow states and pagination metadata.
+"""
 type WorkflowStateConnection {
   """A list of edges."""
   edges: [WorkflowStateEdge!]!
@@ -2684,32 +5883,71 @@ type WorkflowStateEdge {
 """A filter for WorkflowState that accepts MongoDB query syntax."""
 scalar WorkflowStateFilter
 
-"""Ordering options for workflowstate connections"""
+"""Ordering options for workflow state connections."""
 input WorkflowStateOrder {
   """The ordering direction."""
   direction: OrderDirection!
 
-  """The field to order workflowstates by."""
+  """The field to order workflow states by."""
   field: WorkflowStateOrderField!
 }
 
-"""Properties by which workflowstate connections can be ordered."""
+"""Properties by which workflow state connections can be ordered."""
 enum WorkflowStateOrderField {
+  """Order workflow states by unique identifier."""
   ID
+
+  """Order workflow states by `position`."""
   POSITION
 }
 
+"""
+The lifecycle category of a workflow state, determining how issue timestamps and duplicate relations behave.
+"""
 enum WorkflowStateType {
+  """
+  Deferred open category for accepted issues that are not yet scheduled for active work.
+  """
   BACKLOG
+
+  """
+  Closed category for work that will not be completed; records `canceledAt` and clears `completedAt`.
+  """
   CANCELED
+
+  """
+  Closed finished category for resolved work; records `completedAt` (and `startedAt` if not already set) and clears `canceledAt`.
+  """
   COMPLETED
+
+  """
+  Closed category for issues marked as duplicates of another issue; records `canceledAt` and clears `completedAt`.
+  """
   DUPLICATE
+
+  """
+  Active in-progress category; records `startedAt` when an issue first enters it and clears `completedAt` and `canceledAt`.
+  """
   STARTED
+
+  """
+  Incoming intake category for newly reported issues awaiting review before entering the backlog or active queue.
+  """
   TRIAGE
+
+  """
+  Planned open category for issues ready to be picked up next; clears `startedAt`, `completedAt`, and `canceledAt`.
+  """
   UNSTARTED
 }
 
+"""
+An isolated multi-tenant workspace containing members, invitations, files, and domain resources.
+"""
 type Workspace {
+  """
+  Workspace-shared AI assistant skills available to all members of this workspace.
+  """
   agentSkills(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -2717,7 +5955,7 @@ type Workspace {
     """Returns the elements that come before the specified cursor."""
     before: String
 
-    """Filter agentskills using MongoDB query syntax."""
+    """Filter agent skills using MongoDB query syntax."""
     filter: AgentSkillFilter
 
     """
@@ -2730,7 +5968,7 @@ type Workspace {
     """
     last: Int
 
-    """Ordering options for the returned agentskills."""
+    """Ordering options for the returned agent skills."""
     orderBy: AgentSkillOrder
 
     """
@@ -2740,9 +5978,29 @@ type Workspace {
     """
     query: String
   ): AgentSkillConnection!
-  apiKey(id: ID!): WorkspaceApiKey
+
+  """
+  Finds a workspace API key belonging to this workspace by UUID, or returns null if not found.
+  """
+  apiKey(
+    """UUID of the workspace API key to fetch."""
+    id: ID!
+  ): WorkspaceApiKey
+
+  """When the workspace was created, in UTC."""
   createdAt: DateTime!
-  file(id: ID!): WorkspaceFile
+
+  """
+  Finds a managed file owned by this workspace by UUID, or returns null if not found.
+  """
+  file(
+    """The UUID of the workspace file to fetch."""
+    id: ID!
+  ): WorkspaceFile
+
+  """
+  Managed files owned by this workspace, with cursor pagination and optional reference-status filtering.
+  """
   files(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -2750,7 +6008,7 @@ type Workspace {
     """Returns the elements that come before the specified cursor."""
     before: String
 
-    """Filter workspacefiles using MongoDB query syntax."""
+    """Filter workspace files using MongoDB query syntax."""
     filter: WorkspaceFileFilter
 
     """
@@ -2763,7 +6021,7 @@ type Workspace {
     """
     last: Int
 
-    """Ordering options for the returned workspacefiles."""
+    """Ordering options for the returned workspace files."""
     orderBy: WorkspaceFileOrder
 
     """
@@ -2772,9 +6030,19 @@ type Workspace {
     `filename`, `mime_type`, `created_at`
     """
     query: String
+
+    """
+    Optional filter by reference status: `true` returns only files referenced by a workspace resource, `false` returns only unreferenced files, and omitting it returns both.
+    """
     used: Boolean
   ): WorkspaceFileConnection!
+
+  """The workspace's unique UUIDv7 identifier."""
   id: ID!
+
+  """
+  Email invitations issued for this workspace and visible to the current caller.
+  """
   invitations(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -2782,7 +6050,7 @@ type Workspace {
     """Returns the elements that come before the specified cursor."""
     before: String
 
-    """Filter workspaceinvitations using MongoDB query syntax."""
+    """Filter workspace invitations using MongoDB query syntax."""
     filter: WorkspaceInvitationFilter
 
     """
@@ -2795,7 +6063,7 @@ type Workspace {
     """
     last: Int
 
-    """Ordering options for the returned workspaceinvitations."""
+    """Ordering options for the returned workspace invitations."""
     orderBy: WorkspaceInvitationOrder
 
     """
@@ -2805,6 +6073,8 @@ type Workspace {
     """
     query: String
   ): WorkspaceInvitationConnection!
+
+  """Members (users and service accounts) belonging to this workspace."""
   members(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -2812,7 +6082,7 @@ type Workspace {
     """Returns the elements that come before the specified cursor."""
     before: String
 
-    """Filter workspacemembers using MongoDB query syntax."""
+    """Filter workspace members using MongoDB query syntax."""
     filter: WorkspaceMemberFilter
 
     """
@@ -2825,7 +6095,7 @@ type Workspace {
     """
     last: Int
 
-    """Ordering options for the returned workspacemembers."""
+    """Ordering options for the returned workspace members."""
     orderBy: WorkspaceMemberOrder
 
     """
@@ -2835,8 +6105,12 @@ type Workspace {
     """
     query: String
   ): WorkspaceMemberConnection!
+
+  """
+  Bounded count of members in this workspace matching the supplied filter criteria.
+  """
   membersCount(
-    """Filter workspacemembers using MongoDB query syntax."""
+    """Filter workspace members using MongoDB query syntax."""
     filter: WorkspaceMemberFilter
 
     """
@@ -2846,8 +6120,16 @@ type Workspace {
     """
     query: String
   ): Count!
+
+  """Human-readable display name of the workspace."""
   name: String!
+
+  """Unique URL-safe slug identifying the workspace in URLs and headers."""
   slug: String!
+
+  """
+  Workflow states configured in this workspace, ordered by category progression and `position` ascending by default.
+  """
   states(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -2855,7 +6137,7 @@ type Workspace {
     """Returns the elements that come before the specified cursor."""
     before: String
 
-    """Filter workflowstates using MongoDB query syntax."""
+    """Filter workflow states using MongoDB query syntax."""
     filter: WorkflowStateFilter
 
     """
@@ -2868,31 +6150,92 @@ type Workspace {
     """
     last: Int
 
-    """Ordering options for the returned workflowstates."""
+    """Ordering options for the returned workflow states."""
     orderBy: WorkflowStateOrder
+
+    """
+    Optional search query string for workflow states (no search filter parameters are configured on this connection).
+    """
     query: String
   ): WorkflowStateConnection!
+
+  """When the workspace record was last updated, in UTC."""
   updatedAt: DateTime!
 }
 
+"""
+Public metadata for a workspace API key owned by a `WorkspaceMember` (typically a service account), with secret key material omitted.
+"""
 type WorkspaceApiKey {
+  """When the API key was created, in UTC."""
   createdAt: DateTime!
+
+  """
+  The workspace member who created this API key, or null if removed or unreadable.
+  """
   createdBy: WorkspaceMember
+
+  """
+  When the API key expires and stops authenticating requests, in UTC. Null if the key does not expire.
+  """
   expiresAt: DateTime
+
+  """The API key's unique UUIDv7 identifier."""
   id: ID!
+
+  """
+  When the API key's metadata or permissions were last modified, in UTC. Null if unmodified since creation; unaffected by key usage.
+  """
   lastModifiedAt: DateTime
+
+  """
+  The workspace member who last modified this API key, or null if unmodified or unreadable.
+  """
   lastModifiedBy: WorkspaceMember
+
+  """
+  When the API key was last used to authenticate a request, in UTC. Null if never used.
+  """
   lastUsedAt: DateTime
+
+  """
+  The `WorkspaceMember` (typically a service account) that owns this API key, or null if unreadable.
+  """
   member: WorkspaceMember
+
+  """Human-readable label identifying the API key."""
   name: String!
+
+  """
+  Scoped workspace permissions granted to this API key (an empty list inherits the owning member's allowed permissions).
+  """
   permissions: [WorkspaceApiKeyPermission!]!
+
+  """
+  Public prefix prepended to the API key token (such as `nb_`), or null if none was configured.
+  """
   prefix: String
+
+  """
+  When the API key was permanently revoked, in UTC. Null while active; revoked keys cannot be re-enabled.
+  """
   revokedAt: DateTime
+
+  """
+  The workspace member who permanently revoked this API key, or null while active or if unreadable.
+  """
   revokedBy: WorkspaceMember
+
+  """
+  Non-secret leading characters of the API key shown for identification, or null if unavailable.
+  """
   start: String
+
+  """When the API key record was last updated, in UTC."""
   updatedAt: DateTime!
 }
 
+"""A paginated connection of workspace API keys and pagination metadata."""
 type WorkspaceApiKeyConnection {
   """A list of edges."""
   edges: [WorkspaceApiKeyEdge!]!
@@ -2901,6 +6244,9 @@ type WorkspaceApiKeyConnection {
   pageInfo: PageInfo!
 }
 
+"""
+An auto-generated type which holds one WorkspaceApiKey and a cursor during pagination.
+"""
 type WorkspaceApiKeyEdge {
   """A cursor for use in pagination."""
   cursor: String!
@@ -2915,49 +6261,109 @@ Supported fields: name, prefix, created_by_id, last_modified_by_id, revoked_by_i
 """
 scalar WorkspaceApiKeyFilter
 
-"""Ordering options for workspaceapikey connections"""
+"""Ordering options for workspace api key connections."""
 input WorkspaceApiKeyOrder {
   """The ordering direction."""
   direction: OrderDirection!
 
-  """The field to order workspaceapikeys by."""
+  """The field to order workspace api keys by."""
   field: WorkspaceApiKeyOrderField!
 }
 
-"""Properties by which workspaceapikey connections can be ordered."""
+"""Properties by which workspace api key connections can be ordered."""
 enum WorkspaceApiKeyOrderField {
+  """Order workspace api keys by `created_at`."""
   CREATED_AT
+
+  """Order workspace api keys by unique identifier."""
   ID
+
+  """Order workspace api keys by `last_modified_at`."""
   LAST_MODIFIED_AT
+
+  """Order workspace api keys by `last_used_at`."""
   LAST_USED_AT
+
+  """Order workspace api keys by `revoked_at`."""
   REVOKED_AT
 }
 
+"""Workspace permissions that can be scoped onto a workspace API key."""
 enum WorkspaceApiKeyPermission {
+  """Grants the `issue:manage` permission."""
   ISSUE__MANAGE
+
+  """Grants the `project-management:read` permission."""
   PROJECT_MANAGEMENT__READ
+
+  """Grants the `project-management:write` permission."""
   PROJECT_MANAGEMENT__WRITE
+
+  """Grants the `project:manage` permission."""
   PROJECT__MANAGE
+
+  """Allows listing and reading workspace-scoped API keys."""
   WORKSPACE_API_KEY__READ
+
+  """Allows creating, updating, and revoking workspace-scoped API keys."""
   WORKSPACE_API_KEY__WRITE
+
+  """Allows creating and canceling workspace member invitations."""
   WORKSPACE_MEMBER__INVITE
+
+  """Allows listing and reading members in the current workspace."""
   WORKSPACE_MEMBER__READ
+
+  """
+  Allows granting and revoking explicit workspace permissions on members.
+  """
   WORKSPACE_MEMBER__SET_PERMISSIONS
+
+  """Allows assigning and modifying workspace roles on members."""
   WORKSPACE_MEMBER__SET_ROLES
+
+  """
+  Allows adding, updating, and removing members in the current workspace.
+  """
   WORKSPACE_MEMBER__WRITE
+
+  """Allows reading service-account members in the current workspace."""
   WORKSPACE_SERVICE_ACCOUNT__READ
+
+  """
+  Allows creating, updating, and deleting service-account members in the current workspace.
+  """
   WORKSPACE_SERVICE_ACCOUNT__WRITE
+
+  """Allows permanently deleting the current workspace."""
   WORKSPACE__DELETE
+
+  """Allows reading the current workspace's profile and metadata."""
   WORKSPACE__READ
+
+  """Allows updating the current workspace's settings and configuration."""
   WORKSPACE__UPDATE
 }
 
+"""
+A permission option in the workspace API-key catalog and whether the current caller can grant it.
+"""
 type WorkspaceApiKeyPermissionOption {
+  """
+  Whether configuration selects this permission by default for new workspace API keys.
+  """
   default: Boolean!
+
+  """
+  Whether the current caller is allowed to grant this permission on a workspace API key.
+  """
   grantable: Boolean!
+
+  """Workspace API key permission represented by this option."""
   permission: WorkspaceApiKeyPermission!
 }
 
+"""A paginated connection of workspaces and pagination metadata."""
 type WorkspaceConnection {
   """A list of edges."""
   edges: [WorkspaceEdge!]!
@@ -2977,22 +6383,67 @@ type WorkspaceEdge {
   node: Workspace!
 }
 
+"""
+A managed file owned by a workspace, with lifecycle status, reference tracking, member audit actors, and signed download URL.
+"""
 type WorkspaceFile {
+  """
+  Optional alternative text describing the file for accessibility. Null if unset.
+  """
   alt: String
+
+  """When the file record was created, in UTC."""
   createdAt: DateTime!
+
+  """
+  The workspace member who created the file. Null if created by a system process or if the member is not readable by the caller.
+  """
   createdBy: WorkspaceMember
+
+  """Original or updated display file name including extension."""
   filename: String!
+
+  """The file's unique UUIDv7 identifier."""
   id: ID!
+
+  """
+  Whether at least one domain resource currently holds an active reference to this file.
+  """
   isUsed: Boolean!
+
+  """
+  When the file metadata was last modified, in UTC. Null if never modified after creation.
+  """
   lastModifiedAt: DateTime
+
+  """
+  The workspace member who last modified the file metadata. Null if never modified or if the member is not readable by the caller.
+  """
   lastModifiedBy: WorkspaceMember
+
+  """
+  Detected MIME media type of the stored file (such as `image/png`). Null until ingestion finishes.
+  """
   mimeType: String
+
+  """Size of the stored file in bytes. Null until ingestion finishes."""
   size: Int
+
+  """Current ingestion or deletion lifecycle status of the file."""
   status: FileStatus!
+
+  """When the file record was last updated, in UTC."""
   updatedAt: DateTime!
+
+  """
+  Short-lived signed download URL for the workspace file. Null unless `status` is `READY`.
+  """
   url: String
 }
 
+"""
+A paginated connection of workspace-owned files and pagination metadata.
+"""
 type WorkspaceFileConnection {
   """A list of edges."""
   edges: [WorkspaceFileEdge!]!
@@ -3001,6 +6452,9 @@ type WorkspaceFileConnection {
   pageInfo: PageInfo!
 }
 
+"""
+An auto-generated type which holds one WorkspaceFile and a cursor during pagination.
+"""
 type WorkspaceFileEdge {
   """A cursor for use in pagination."""
   cursor: String!
@@ -3015,19 +6469,24 @@ Supported fields: filename, mime_type, created_at
 """
 scalar WorkspaceFileFilter
 
-"""Ordering options for workspacefile connections"""
+"""Ordering options for workspace file connections."""
 input WorkspaceFileOrder {
   """The ordering direction."""
   direction: OrderDirection!
 
-  """The field to order workspacefiles by."""
+  """The field to order workspace files by."""
   field: WorkspaceFileOrderField!
 }
 
-"""Properties by which workspacefile connections can be ordered."""
+"""Properties by which workspace file connections can be ordered."""
 enum WorkspaceFileOrderField {
+  """Order workspace files by `created_at`."""
   CREATED_AT
+
+  """Order workspace files by `filename`."""
   FILENAME
+
+  """Order workspace files by unique identifier."""
   ID
 }
 
@@ -3037,19 +6496,50 @@ Supported fields: name, created_at
 """
 scalar WorkspaceFilter
 
+"""
+An email invitation authorizing a recipient to join a workspace with pre-assigned roles.
+"""
 type WorkspaceInvitation {
+  """When the invitation was created, in UTC."""
   createdAt: DateTime!
+
+  """
+  Email address of the invited recipient allowed to accept the invitation.
+  """
   email: String!
+
+  """When the invitation expires and can no longer be accepted, in UTC."""
   expiresAt: DateTime!
+
+  """The workspace invitation's unique UUIDv7 identifier."""
   id: ID!
+
+  """The user who sent this workspace invitation."""
   inviter: User!
+
+  """
+  Workspace roles that will be assigned to the member when the invitation is accepted.
+  """
   roles: [WorkspaceRole!]!
+
+  """
+  Current status of the invitation (`PENDING`, `ACCEPTED`, `REJECTED`, or `CANCELED`).
+  """
   status: WorkspaceInvitationStatus!
+
+  """When the resource record was last updated, in UTC."""
   updatedAt: DateTime!
+
+  """The workspace to which the recipient was invited."""
   workspace: Workspace!
+
+  """UUID of the workspace to which the recipient was invited."""
   workspaceId: ID!
 }
 
+"""
+A paginated connection of workspace invitations and pagination metadata.
+"""
 type WorkspaceInvitationConnection {
   """A list of edges."""
   edges: [WorkspaceInvitationEdge!]!
@@ -3075,29 +6565,48 @@ Supported fields: email, status, created_at
 """
 scalar WorkspaceInvitationFilter
 
-"""Ordering options for workspaceinvitation connections"""
+"""Ordering options for workspace invitation connections."""
 input WorkspaceInvitationOrder {
   """The ordering direction."""
   direction: OrderDirection!
 
-  """The field to order workspaceinvitations by."""
+  """The field to order workspace invitations by."""
   field: WorkspaceInvitationOrderField!
 }
 
-"""Properties by which workspaceinvitation connections can be ordered."""
+"""Properties by which workspace invitation connections can be ordered."""
 enum WorkspaceInvitationOrderField {
+  """Order workspace invitations by `created_at`."""
   CREATED_AT
+
+  """Order workspace invitations by unique identifier."""
   ID
 }
 
+"""Lifecycle state of an email invitation to join a workspace."""
 enum WorkspaceInvitationStatus {
+  """
+  Invitation has been accepted by the invitee and converted into a workspace membership.
+  """
   ACCEPTED
+
+  """Invitation was revoked before being accepted or rejected."""
   CANCELED
+
+  """Invitation is awaiting a response from the invitee."""
   PENDING
+
+  """Invitation was declined by the invitee."""
   REJECTED
 }
 
+"""
+A user membership or non-interactive service-account principal within a workspace.
+"""
 type WorkspaceMember {
+  """
+  Personal AI assistant skills owned by this workspace member and visible to the current caller.
+  """
   agentSkills(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -3105,7 +6614,7 @@ type WorkspaceMember {
     """Returns the elements that come before the specified cursor."""
     before: String
 
-    """Filter agentskills using MongoDB query syntax."""
+    """Filter agent skills using MongoDB query syntax."""
     filter: AgentSkillFilter
 
     """
@@ -3118,7 +6627,7 @@ type WorkspaceMember {
     """
     last: Int
 
-    """Ordering options for the returned agentskills."""
+    """Ordering options for the returned agent skills."""
     orderBy: AgentSkillOrder
 
     """
@@ -3128,6 +6637,10 @@ type WorkspaceMember {
     """
     query: String
   ): AgentSkillConnection!
+
+  """
+  Workspace API keys owned by this workspace member, including active and revoked keys.
+  """
   apiKeys(
     """Returns the elements that come after the specified cursor."""
     after: String
@@ -3135,7 +6648,7 @@ type WorkspaceMember {
     """Returns the elements that come before the specified cursor."""
     before: String
 
-    """Filter workspaceapikeys using MongoDB query syntax."""
+    """Filter workspace api keys using MongoDB query syntax."""
     filter: WorkspaceApiKeyFilter
 
     """
@@ -3148,7 +6661,7 @@ type WorkspaceMember {
     """
     last: Int
 
-    """Ordering options for the returned workspaceapikeys."""
+    """Ordering options for the returned workspace api keys."""
     orderBy: WorkspaceApiKeyOrder
 
     """
@@ -3158,19 +6671,52 @@ type WorkspaceMember {
     """
     query: String
   ): WorkspaceApiKeyConnection!
+
+  """When the workspace membership was created, in UTC."""
   createdAt: DateTime!
+
+  """
+  Contact email address shared inside this workspace, or null if unset (such as on service accounts).
+  """
   email: String
+
+  """The workspace member's unique UUIDv7 identifier."""
   id: ID!
+
+  """
+  Display name of the member inside this workspace, independent of the global user profile.
+  """
   name: String!
+
+  """
+  Additional explicit workspace permission overrides granted to this member.
+  """
   permissions: [WorkspacePermission!]!
+
+  """Workspace roles assigned to this member."""
   roles: [WorkspaceRole!]!
+
+  """Whether the workspace member is `ACTIVE` or `DISABLED`."""
   status: WorkspaceMemberStatus!
+
+  """
+  Whether this member represents a human login user (`USER`) or an automation identity (`SERVICE_ACCOUNT`).
+  """
   type: WorkspaceMemberType!
+
+  """When the workspace membership was last updated, in UTC."""
   updatedAt: DateTime!
+
+  """
+  The linked platform `User` account for `USER` memberships, or null for `SERVICE_ACCOUNT` members or when unreadable.
+  """
   user: User
+
+  """UUID of the workspace that owns this member."""
   workspaceId: ID!
 }
 
+"""A paginated connection of workspace members and pagination metadata."""
 type WorkspaceMemberConnection {
   """A list of edges."""
   edges: [WorkspaceMemberEdge!]!
@@ -3196,32 +6742,51 @@ Supported fields: name, email, type, status, created_at
 """
 scalar WorkspaceMemberFilter
 
-"""Ordering options for workspacemember connections"""
+"""Ordering options for workspace member connections."""
 input WorkspaceMemberOrder {
   """The ordering direction."""
   direction: OrderDirection!
 
-  """The field to order workspacemembers by."""
+  """The field to order workspace members by."""
   field: WorkspaceMemberOrderField!
 }
 
-"""Properties by which workspacemember connections can be ordered."""
+"""Properties by which workspace member connections can be ordered."""
 enum WorkspaceMemberOrderField {
+  """Order workspace members by `created_at`."""
   CREATED_AT
+
+  """Order workspace members by unique identifier."""
   ID
 }
 
+"""
+Whether a workspace member identity is active or administratively disabled.
+"""
 enum WorkspaceMemberStatus {
+  """
+  Member is active and can access workspace resources according to assigned roles and permissions.
+  """
   ACTIVE
+
+  """
+  Member is suspended from accessing the workspace while preserving historical audit attribution.
+  """
   DISABLED
 }
 
+"""Kind of principal represented by a workspace member record."""
 enum WorkspaceMemberType {
+  """
+  Non-interactive workspace automation identity authenticated via workspace API keys.
+  """
   SERVICE_ACCOUNT
+
+  """Interactive human membership linked to a platform `User` account."""
   USER
 }
 
-"""Ordering options for workspace connections"""
+"""Ordering options for workspace connections."""
 input WorkspaceOrder {
   """The ordering direction."""
   direction: OrderDirection!
@@ -3232,41 +6797,114 @@ input WorkspaceOrder {
 
 """Properties by which workspace connections can be ordered."""
 enum WorkspaceOrderField {
+  """Order workspaces by `created_at`."""
   CREATED_AT
+
+  """Order workspaces by unique identifier."""
   ID
 }
 
+"""
+Workspace-scoped permissions that can be granted to workspace members via roles or explicit overrides.
+"""
 enum WorkspacePermission {
+  """Grants the `issue:manage` permission."""
   ISSUE__MANAGE
+
+  """Grants the `project-management:read` permission."""
   PROJECT_MANAGEMENT__READ
+
+  """Grants the `project-management:write` permission."""
   PROJECT_MANAGEMENT__WRITE
+
+  """Grants the `project:manage` permission."""
   PROJECT__MANAGE
+
+  """Allows listing and reading workspace-scoped API keys."""
   WORKSPACE_API_KEY__READ
+
+  """Allows creating, updating, and revoking workspace-scoped API keys."""
   WORKSPACE_API_KEY__WRITE
+
+  """Allows creating and canceling workspace member invitations."""
   WORKSPACE_MEMBER__INVITE
+
+  """Allows listing and reading members in the current workspace."""
   WORKSPACE_MEMBER__READ
+
+  """
+  Allows granting and revoking explicit workspace permissions on members.
+  """
   WORKSPACE_MEMBER__SET_PERMISSIONS
+
+  """Allows assigning and modifying workspace roles on members."""
   WORKSPACE_MEMBER__SET_ROLES
+
+  """
+  Allows adding, updating, and removing members in the current workspace.
+  """
   WORKSPACE_MEMBER__WRITE
+
+  """Allows reading service-account members in the current workspace."""
   WORKSPACE_SERVICE_ACCOUNT__READ
+
+  """
+  Allows creating, updating, and deleting service-account members in the current workspace.
+  """
   WORKSPACE_SERVICE_ACCOUNT__WRITE
+
+  """Allows permanently deleting the current workspace."""
   WORKSPACE__DELETE
+
+  """Allows reading the current workspace's profile and metadata."""
   WORKSPACE__READ
+
+  """Allows updating the current workspace's settings and configuration."""
   WORKSPACE__UPDATE
 }
 
+"""
+A configured workspace permission and whether the current caller is permitted to grant it.
+"""
 type WorkspacePermissionOption {
+  """
+  Whether this permission falls within the current caller's workspace grant ceiling.
+  """
   grantable: Boolean!
+
+  """Workspace permission represented by this option."""
   permission: WorkspacePermission!
 }
 
+"""
+Workspace-scoped roles assignable to workspace members and invitations.
+"""
 enum WorkspaceRole {
+  """
+  Workspace administrator role permitted to update workspace settings and manage members, invitations, and service accounts.
+  """
   ADMIN
+
+  """
+  Standard workspace member role permitted to collaborate within the workspace.
+  """
   MEMBER
+
+  """
+  Workspace owner role with full control over the workspace, including deletion, members, service accounts, and API keys.
+  """
   OWNER
 }
 
+"""
+A configured workspace role and whether the current caller is permitted to assign it.
+"""
 type WorkspaceRoleOption {
+  """
+  Whether this role falls within the current caller's workspace grant ceiling.
+  """
   grantable: Boolean!
+
+  """Workspace role represented by this option."""
   role: WorkspaceRole!
 }

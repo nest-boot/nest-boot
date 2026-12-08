@@ -376,6 +376,7 @@ describe("eslint config consumer integration", () => {
         ].join("\n\n"),
         "graphql-book.ts": graphqlDefiniteCode,
         "suppressed-graphql-book.ts": `/* eslint-disable nest-boot/graphql-field-definite-assignment */\n${graphqlDefiniteCode}`,
+        "suppressed-graphql-description.ts": `/* eslint-disable nest-boot/graphql-require-description */\n${graphqlDefiniteCode}`,
         "entity-book.ts": entityDefiniteCode,
         "suppressed-entity-book.ts": `/* eslint-disable nest-boot/database-entity-property-definite-assignment */\n${entityDefiniteCode}`,
         "processor.ts": processorCode,
@@ -406,6 +407,8 @@ describe("eslint config consumer integration", () => {
         "test/integration/bar.spec.ts":
           "export const validIntegration = true;\n",
         "test/e2e/baz.spec.ts": "export const validE2e = true;\n",
+        "test/e2e/graphql-fixture.spec.ts":
+          'import { Field, ObjectType } from "@nest-boot/graphql";\n\n@ObjectType()\nexport class FixtureBook {\n  @Field(() => String)\n  title!: string;\n}\n',
         "test/foo.spec.ts": "export const invalidTestDir = true;\n",
         "src/orphan.spec.ts": "export const orphanSpec = true;\n",
         "src/foo.test.ts": "export const wrongSuffix = true;\n",
@@ -451,6 +454,7 @@ describe("eslint config consumer integration", () => {
         "test/e2e/large.spec.ts",
         "test/integration/bar.spec.ts",
         "test/e2e/baz.spec.ts",
+        "test/e2e/graphql-fixture.spec.ts",
       ]) {
         expect(getResult(cleanFile)?.messages, cleanFile).toEqual([]);
       }
@@ -485,6 +489,11 @@ describe("eslint config consumer integration", () => {
           "graphql-book.ts",
           "suppressed-graphql-book.ts",
           "nest-boot/graphql-field-definite-assignment",
+        ],
+        [
+          "graphql-book.ts",
+          "suppressed-graphql-description.ts",
+          "nest-boot/graphql-require-description",
         ],
         [
           "entity-book.ts",

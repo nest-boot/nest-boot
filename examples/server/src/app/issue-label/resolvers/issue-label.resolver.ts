@@ -20,7 +20,10 @@ export class IssueLabelResolver extends mixinAuditResolver() {
   }
 
   @PreAuthorize('read', IssueLabel)
-  @Query(() => IssueLabelConnection)
+  @Query(() => IssueLabelConnection, {
+    description:
+      'Lists issue labels in the current workspace, ordered by `name` ascending by default.',
+  })
   async labels(
     @AuthWorkspace() workspace: Workspace | null,
     @Args() args: IssueLabelConnectionArgs,
@@ -29,48 +32,85 @@ export class IssueLabelResolver extends mixinAuditResolver() {
   }
 
   @PreAuthorize('read', IssueLabel)
-  @Query(() => IssueLabel, { nullable: true })
+  @Query(() => IssueLabel, {
+    nullable: true,
+    description:
+      'Finds an issue label in the current workspace by UUID, or returns null if it does not exist.',
+  })
   async label(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
+    @Args(
+      'id',
+      { type: () => ID, description: 'The UUID of the issue label to fetch.' },
+      new UuidIdPipe(),
+    )
+    id: string,
   ) {
     return await this.issueLabelService.get(workspace, id);
   }
 
   @PreAuthorize('create', IssueLabel)
-  @Mutation(() => IssueLabel)
+  @Mutation(() => IssueLabel, {
+    description: 'Creates a new issue label in the current workspace.',
+  })
   async createLabel(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('input') input: CreateLabelInput,
+    @Args('input', { description: 'The label details to create.' })
+    input: CreateLabelInput,
   ) {
     return await this.issueLabelService.create(workspace, input);
   }
 
   @PreAuthorize('update', IssueLabel)
-  @Mutation(() => IssueLabel)
+  @Mutation(() => IssueLabel, {
+    description:
+      'Updates an existing issue label by UUID. Omitted fields keep their current values.',
+  })
   async updateLabel(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
-    @Args('input') input: UpdateLabelInput,
+    @Args(
+      'id',
+      { type: () => ID, description: 'The UUID of the issue label to update.' },
+      new UuidIdPipe(),
+    )
+    id: string,
+    @Args('input', {
+      description: 'The partial fields to update on the issue label.',
+    })
+    input: UpdateLabelInput,
   ) {
     return await this.issueLabelService.update(workspace, id, input);
   }
 
   @PreAuthorize('delete', IssueLabel)
-  @Mutation(() => ID)
+  @Mutation(() => ID, {
+    description:
+      'Permanently deletes an issue label from the workspace, removing it from any assigned issues, and returns the deleted label UUID.',
+  })
   async deleteLabel(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
+    @Args(
+      'id',
+      { type: () => ID, description: 'The UUID of the issue label to delete.' },
+      new UuidIdPipe(),
+    )
+    id: string,
   ) {
     return await this.issueLabelService.delete(workspace, id);
   }
 
   @PreAuthorize('update', Issue)
   @PreAuthorize('read', IssueLabel)
-  @Mutation(() => [IssueLabel])
+  @Mutation(() => [IssueLabel], {
+    description:
+      'Replaces the full set of labels assigned to an active issue and returns the resulting labels.',
+  })
   async setIssueLabels(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('input') input: SetIssueLabelsInput,
+    @Args('input', {
+      description: 'The target issue UUID and replacement label UUIDs.',
+    })
+    input: SetIssueLabelsInput,
   ) {
     return await this.issueLabelService.setIssueLabels(workspace, input);
   }

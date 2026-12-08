@@ -2,7 +2,7 @@ import type { FilterQuery } from "@mikro-orm/core";
 import { ArgsType, Field, Int } from "@nest-boot/graphql";
 import type { Type } from "@nestjs/common";
 import { GraphQLScalarType } from "graphql";
-import { humanize, pluralize } from "inflection";
+import { humanize, pluralize, underscore } from "inflection";
 
 import { MAX_CONNECTION_PAGE_SIZE } from "../graphql-connection.constants.js";
 import type {
@@ -39,7 +39,9 @@ export function createConnectionArgs<Entity extends object>(
   FilterScalar: GraphQLScalarType<FilterQuery<Entity>>,
   CountArgs = createCountArgs(entityName, fieldOptionsMap, FilterScalar),
 ): Type<ConnectionArgsInterface<Entity>> {
-  const humanizeAndPluralizeEntityName = pluralize(humanize(entityName, true));
+  const humanizeAndPluralizeEntityName = pluralize(
+    humanize(underscore(entityName), true),
+  );
 
   @ArgsType(`${entityName}ConnectionArgs`)
   class ConnectionArgs

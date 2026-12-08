@@ -1,9 +1,15 @@
 import { Field, ObjectType } from "@nest-boot/graphql";
 
 /** Password change result. */
-@ObjectType()
+@ObjectType({
+  description: "Result returned after changing the current user's password.",
+})
 export class AuthChangePasswordResultType {
   /** Replacement session token when other sessions were revoked. */
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description:
+      "Replacement session token issued when `revokeOtherSessions` is enabled, or null otherwise.",
+  })
   token!: string | null;
 }

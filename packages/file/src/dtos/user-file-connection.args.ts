@@ -4,6 +4,10 @@ import { ReferencedUserFileConnectionArgs } from "./referenced-user-file-connect
 
 @ArgsType()
 export class UserFileConnectionArgs extends ReferencedUserFileConnectionArgs {
-  @Field(() => Boolean, { nullable: true })
+  @Field(() => Boolean, {
+    nullable: true,
+    description:
+      "Optional filter by reference status: `true` returns only files referenced by a resource, `false` returns only unreferenced files, and omitting it returns both.",
+  })
   used?: boolean;
 }

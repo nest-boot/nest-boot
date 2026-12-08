@@ -31,13 +31,15 @@ describe("@nest-boot/eslint public plugin API", () => {
       "graphql-field-config-from-types",
       "graphql-field-definite-assignment",
       "graphql-no-direct-nestjs-import",
+      "graphql-require-description",
       "queue-processor-name",
       "test-layout",
     ]);
     expect(Object.keys(nestBoot.configs)).toEqual(["recommended"]);
-    expect(nestBoot.configs.recommended).toHaveLength(2);
+    expect(nestBoot.configs.recommended).toHaveLength(3);
 
-    const [recommendedEntry, jsTestLayoutEntry] = nestBoot.configs.recommended;
+    const [recommendedEntry, tsTestEntry, jsTestLayoutEntry] =
+      nestBoot.configs.recommended;
     expect(recommendedEntry.name).toBe("@nest-boot/eslint/recommended");
     expect(recommendedEntry.files).toEqual(["**/*.{ts,mts,cts,tsx}"]);
     expect(recommendedEntry.languageOptions).toBeUndefined();
@@ -64,8 +66,22 @@ describe("@nest-boot/eslint public plugin API", () => {
       "nest-boot/graphql-field-config-from-types": "error",
       "nest-boot/graphql-field-definite-assignment": "error",
       "nest-boot/graphql-no-direct-nestjs-import": "error",
+      "nest-boot/graphql-require-description": "error",
       "nest-boot/queue-processor-name": "error",
       "nest-boot/test-layout": "error",
+    });
+
+    expect(tsTestEntry.name).toBe(
+      "@nest-boot/eslint/recommended/typescript-tests",
+    );
+    expect(tsTestEntry.files).toEqual([
+      "**/test/**/*.{ts,tsx,mts,cts}",
+      "**/*.{spec,spec-d,test,test-d}.{ts,tsx,mts,cts}",
+    ]);
+    expect(tsTestEntry.languageOptions).toBeUndefined();
+    expect(tsTestEntry.plugins).toEqual({ "nest-boot": nestBoot });
+    expect(tsTestEntry.rules).toEqual({
+      "nest-boot/graphql-require-description": "off",
     });
 
     expect(jsTestLayoutEntry.name).toBe(

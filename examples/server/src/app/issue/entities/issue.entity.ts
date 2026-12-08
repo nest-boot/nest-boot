@@ -34,7 +34,11 @@ import type { IssueLabelAssignment } from '@/app/issue-label/entities/issue-labe
 import { Project } from '@/app/project/entities/project.entity.js';
 import { WorkflowState } from '@/app/workflow-state/entities/workflow-state.entity.js';
 
-@ObjectType({ implements: () => [HasCustomFields] })
+@ObjectType({
+  implements: () => [HasCustomFields],
+  description:
+    'A work item in a workspace with a title, workflow state, and optional assignee, project, parent issue, labels, and custom fields.',
+})
 @Entity()
 @Check({
   name: 'issue_estimate_check',
@@ -63,15 +67,24 @@ export class Issue extends mixinCustomFields(
     mixinTrash(mixinArchive(mixinWorkspace(mixinAudit(BaseEntity)))),
   ),
 ) {
-  @Field(() => Int)
+  @Field(() => Int, {
+    description:
+      'Sequential issue number unique within the workspace, starting at 1.',
+  })
   @Property({ type: t.integer })
   number!: number;
 
-  @Field(() => String)
+  @Field(() => String, {
+    description: 'The issue title shown in lists and headers.',
+  })
   @Property({ type: t.string, length: 240 })
   title!: string;
 
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description:
+      'The issue description in Markdown with embedded workspace file URLs signed on read, or null if no description is stored.',
+  })
   @Property({ type: t.text, nullable: true })
   description: string | null = null;
 
@@ -82,27 +95,49 @@ export class Issue extends mixinCustomFields(
   @HideField()
   searchableText: string | null = null;
 
-  @Field(() => Int)
+  @Field(() => Int, {
+    description:
+      'The priority of the issue. 0 = No priority, 1 = Urgent, 2 = High, 3 = Medium, 4 = Low.',
+  })
   @Property({ type: t.integer, default: 0 })
   priority: Opt<number> = 0;
 
-  @Field(() => Int, { nullable: true })
+  @Field(() => Int, {
+    nullable: true,
+    description:
+      'Estimated effort in positive integer points from 1 to 100. Null if the issue has not been estimated.',
+  })
   @Property({ type: t.integer, nullable: true })
   estimate: number | null = null;
 
-  @Field(() => Date, { nullable: true })
+  @Field(() => Date, {
+    nullable: true,
+    description: 'When the issue is due, in UTC. Null if no due date is set.',
+  })
   @Property({ type: t.datetime, length: 3, nullable: true })
   dueAt: Date | null = null;
 
-  @Field(() => Date, { nullable: true })
+  @Field(() => Date, {
+    nullable: true,
+    description:
+      'When the issue first entered a started or completed workflow state, in UTC. Cleared when moved back to triage, backlog, or an unstarted state.',
+  })
   @Property({ type: t.datetime, length: 3, nullable: true })
   startedAt: Date | null = null;
 
-  @Field(() => Date, { nullable: true })
+  @Field(() => Date, {
+    nullable: true,
+    description:
+      'When the issue entered a completed workflow state, in UTC. Null when the issue is not in a completed state.',
+  })
   @Property({ type: t.datetime, length: 3, nullable: true })
   completedAt: Date | null = null;
 
-  @Field(() => Date, { nullable: true })
+  @Field(() => Date, {
+    nullable: true,
+    description:
+      'When the issue entered a canceled or duplicate workflow state, in UTC. Cleared when moved out of those state categories.',
+  })
   @Property({ type: t.datetime, length: 3, nullable: true })
   canceledAt: Date | null = null;
 
@@ -132,7 +167,11 @@ export class Issue extends mixinCustomFields(
   })
   parent: Ref<Issue> | null = null;
 
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description:
+      'Lexicographical sort key ordering this issue among direct sub-issues of the same parent, with lower values first. Null for top-level issues.',
+  })
   @Property({ type: t.text, collation: 'C', nullable: true })
   subIssuePosition: string | null = null;
 

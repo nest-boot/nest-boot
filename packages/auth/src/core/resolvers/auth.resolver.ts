@@ -43,7 +43,10 @@ export class AuthResolver {
    * @returns Configured password length limits.
    */
   @Public()
-  @Query(() => PasswordPolicy)
+  @Query(() => PasswordPolicy, {
+    description:
+      "Returns the configured minimum and maximum password length policy without requiring authentication.",
+  })
   passwordPolicy(): PasswordPolicy {
     return this.authService.getPasswordPolicy();
   }
@@ -54,7 +57,11 @@ export class AuthResolver {
    * @returns Authenticated user from the current request.
    */
   @Public()
-  @Query(() => User, { nullable: true })
+  @Query(() => User, {
+    nullable: true,
+    description:
+      "Returns the user authenticated on the current request, or null for anonymous and non-user credentials.",
+  })
   currentUser(@AuthUser() user: User | null): User | null {
     return user;
   }
@@ -64,7 +71,10 @@ export class AuthResolver {
    * @returns Available social authentication providers.
    */
   @Public()
-  @Query(() => [AuthSocialProviderType])
+  @Query(() => [AuthSocialProviderType], {
+    description:
+      "Lists external social and OpenID Connect identity providers enabled on this server.",
+  })
   async socialProviders(): Promise<AuthSocialProviderType[]> {
     return await this.authService.listSocialProviders();
   }
@@ -73,7 +83,10 @@ export class AuthResolver {
    * Returns the unified effective CASL rules for the current request identity.
    * @returns Serializable authorization rules for the current request.
    */
-  @Query(() => [AuthAbilityRuleType])
+  @Query(() => [AuthAbilityRuleType], {
+    description:
+      "Returns the effective CASL authorization rules evaluated for the current caller and active workspace context.",
+  })
   currentAbilityRules(): AuthAbilityRuleType[] {
     return toAbilityRuleTypes(serializeAbilityRules(getAuthAbility()));
   }
@@ -84,8 +97,16 @@ export class AuthResolver {
    * @returns Created user identifier and optional session token.
    */
   @Public()
-  @Mutation(() => SignUpPayload)
-  async signUp(@Args("input") input: AuthSignUpInput): Promise<SignUpPayload> {
+  @Mutation(() => SignUpPayload, {
+    description:
+      "Registers a new user account with an email address and password.",
+  })
+  async signUp(
+    @Args("input", {
+      description: "Profile details and password for the new user account.",
+    })
+    input: AuthSignUpInput,
+  ): Promise<SignUpPayload> {
     return await this.authService.signUpPayload({ ...input });
   }
 
@@ -95,9 +116,15 @@ export class AuthResolver {
    * @returns Sign-in response with the authenticated user.
    */
   @Public()
-  @Mutation(() => AuthSignInResultType)
+  @Mutation(() => AuthSignInResultType, {
+    description:
+      "Authenticates a user with an email address and password and establishes a session.",
+  })
   async signIn(
-    @Args("input") input: AuthSignInInput,
+    @Args("input", {
+      description: "Email/password credentials and session options.",
+    })
+    input: AuthSignInInput,
   ): Promise<AuthSignInResultType> {
     return await this.authService.signInEntity(input);
   }
@@ -108,9 +135,15 @@ export class AuthResolver {
    * @returns Social sign-in result and any redirect information.
    */
   @Public()
-  @Mutation(() => AuthSignInSocialResultType)
+  @Mutation(() => AuthSignInSocialResultType, {
+    description:
+      "Initiates a social or OpenID Connect authentication flow and returns the provider authorization URL.",
+  })
   async signInSocial(
-    @Args("input") input: AuthSignInSocialInput,
+    @Args("input", {
+      description: "Identity provider identifier and OAuth redirect options.",
+    })
+    input: AuthSignInSocialInput,
   ): Promise<AuthSignInSocialResultType> {
     return await this.authService.signInSocialEntity({
       ...input,
@@ -123,7 +156,10 @@ export class AuthResolver {
    * @returns Whether the current session was signed out successfully.
    */
   @Public()
-  @Mutation(() => Boolean)
+  @Mutation(() => Boolean, {
+    description:
+      "Terminates the current session and clears the authentication session cookie.",
+  })
   async signOut(): Promise<boolean> {
     return await this.authService.signOut();
   }
@@ -134,9 +170,15 @@ export class AuthResolver {
    * @returns Whether the verification email request succeeded.
    */
   @Public()
-  @Mutation(() => Boolean)
+  @Mutation(() => Boolean, {
+    description:
+      "Sends an email-address verification link to the specified user email.",
+  })
   async sendVerificationEmail(
-    @Args("input") input: AuthSendVerificationEmailInput,
+    @Args("input", {
+      description: "Email address to verify and optional redirect URL.",
+    })
+    input: AuthSendVerificationEmailInput,
   ): Promise<boolean> {
     return await this.authService.sendVerificationEmail(input);
   }
@@ -147,9 +189,16 @@ export class AuthResolver {
    * @returns Password reset request status and message.
    */
   @Public()
-  @Mutation(() => AuthRequestPasswordResetResultType)
+  @Mutation(() => AuthRequestPasswordResetResultType, {
+    description:
+      "Sends a password-reset link if the email belongs to an existing account, returning an enumeration-safe response.",
+  })
   async requestPasswordReset(
-    @Args("input") input: AuthRequestPasswordResetInput,
+    @Args("input", {
+      description:
+        "Account email address and optional password-reset redirect URL.",
+    })
+    input: AuthRequestPasswordResetInput,
   ): Promise<AuthRequestPasswordResetResultType> {
     return await this.authService.requestPasswordReset(input);
   }
@@ -160,9 +209,15 @@ export class AuthResolver {
    * @returns Whether the password was reset successfully.
    */
   @Public()
-  @Mutation(() => Boolean)
+  @Mutation(() => Boolean, {
+    description:
+      "Resets an account password using a valid one-time password-reset token.",
+  })
   async resetPassword(
-    @Args("input") input: AuthResetPasswordInput,
+    @Args("input", {
+      description: "Password-reset token and replacement password.",
+    })
+    input: AuthResetPasswordInput,
   ): Promise<boolean> {
     return await this.authService.resetPassword(input);
   }
@@ -172,9 +227,15 @@ export class AuthResolver {
    * @param input - Requested field values for the operation.
    * @returns Whether the profile update succeeded.
    */
-  @Mutation(() => Boolean)
+  @Mutation(() => Boolean, {
+    description:
+      "Updates the display name or avatar image of the current authenticated user.",
+  })
   async updateCurrentUser(
-    @Args("input") input: AuthUpdateUserInput,
+    @Args("input", {
+      description: "Partial profile changes for the current user.",
+    })
+    input: AuthUpdateUserInput,
   ): Promise<boolean> {
     return await this.authService.updateCurrentUser({ ...input });
   }
@@ -184,9 +245,15 @@ export class AuthResolver {
    * @param input - Requested field values for the operation.
    * @returns Whether the email change request succeeded.
    */
-  @Mutation(() => Boolean)
+  @Mutation(() => Boolean, {
+    description:
+      "Initiates or applies a primary email address change for the current authenticated user.",
+  })
   async changeCurrentUserEmail(
-    @Args("input") input: AuthChangeEmailInput,
+    @Args("input", {
+      description: "Replacement email address and optional callback URL.",
+    })
+    input: AuthChangeEmailInput,
   ): Promise<boolean> {
     return await this.authService.changeCurrentUserEmail(input);
   }
@@ -196,9 +263,16 @@ export class AuthResolver {
    * @param input - Requested field values for the operation.
    * @returns Replacement session token, when the password change issues one.
    */
-  @Mutation(() => AuthChangePasswordResultType)
+  @Mutation(() => AuthChangePasswordResultType, {
+    description:
+      "Changes the current authenticated user's password after verifying their existing password.",
+  })
   async changeCurrentUserPassword(
-    @Args("input") input: AuthChangePasswordInput,
+    @Args("input", {
+      description:
+        "Current password, replacement password, and session revocation option.",
+    })
+    input: AuthChangePasswordInput,
   ): Promise<AuthChangePasswordResultType> {
     return await this.authService.changeCurrentUserPassword(input);
   }
@@ -208,9 +282,16 @@ export class AuthResolver {
    * @param newPassword - New plaintext password to validate and store.
    * @returns Whether the credential password was set successfully.
    */
-  @Mutation(() => Boolean)
+  @Mutation(() => Boolean, {
+    description:
+      "Sets an initial credential password on a social-only authenticated user account.",
+  })
   async setCurrentUserPassword(
-    @Args("newPassword") newPassword: string,
+    @Args("newPassword", {
+      description:
+        "New plaintext password meeting the active `passwordPolicy` limits.",
+    })
+    newPassword: string,
   ): Promise<boolean> {
     return await this.authService.setCurrentUserPassword(newPassword);
   }
@@ -220,9 +301,17 @@ export class AuthResolver {
    * @param input - Requested field values for the operation.
    * @returns Account deletion status and any redirect information.
    */
-  @Mutation(() => AuthDeleteUserResultType)
+  @Mutation(() => AuthDeleteUserResultType, {
+    description:
+      "Requests or confirms permanent deletion of the current authenticated user account.",
+  })
   async deleteCurrentUser(
-    @Args("input", { nullable: true, defaultValue: {} })
+    @Args("input", {
+      nullable: true,
+      defaultValue: {},
+      description:
+        "Optional password, verification token, or callback URL confirming account deletion.",
+    })
     input?: AuthDeleteUserInput,
   ): Promise<AuthDeleteUserResultType> {
     return await this.authService.deleteCurrentUser(input ?? {});
@@ -233,9 +322,16 @@ export class AuthResolver {
    * @param input - Requested field values for the operation.
    * @returns Account linking response and any provider redirect URL.
    */
-  @Mutation(() => AuthLinkSocialAccountResultType)
+  @Mutation(() => AuthLinkSocialAccountResultType, {
+    description:
+      "Initiates an OAuth flow to link an external social or OpenID Connect account to the current user.",
+  })
   async linkCurrentUserAccount(
-    @Args("input") input: AuthLinkSocialAccountInput,
+    @Args("input", {
+      description:
+        "Provider identifier, callback URLs, and optional scopes for account linking.",
+    })
+    input: AuthLinkSocialAccountInput,
   ): Promise<AuthLinkSocialAccountResultType> {
     return await this.authService.linkCurrentUserAccount({
       ...input,
@@ -248,9 +344,17 @@ export class AuthResolver {
    * @param id - Identifier of the record to access.
    * @returns Whether the provider account was unlinked successfully.
    */
-  @Mutation(() => Boolean)
+  @Mutation(() => Boolean, {
+    description:
+      "Unlinks a connected authentication provider account from the current user.",
+  })
   async unlinkCurrentUserAccount(
-    @Args("id", { type: () => ID }) id: string,
+    @Args("id", {
+      type: () => ID,
+      description:
+        "Provider `accountId` or record identifier of the linked account to remove.",
+    })
+    id: string,
   ): Promise<boolean> {
     return await this.authService.unlinkCurrentUserAccount({
       accountId: id,

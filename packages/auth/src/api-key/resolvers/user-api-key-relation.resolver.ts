@@ -15,35 +15,54 @@ export class UserApiKeyRelationResolver {
    * @param key - Identity or credential whose stored grants are being presented.
    * @returns Serializable permission values without mutating effective grants.
    */
-  @ResolveField(() => [UserApiKeyPermission])
+  @ResolveField(() => [UserApiKeyPermission], {
+    description:
+      "Scoped permissions granted to this personal API key (an empty list inherits the owner's allowed permissions).",
+  })
   permissions(@Parent() key: UserApiKey): UserApiKeyPermission[] {
     return filterPermissionValues(key.permissions, UserApiKeyPermission);
   }
 
   constructor(private readonly userService: UserService) {}
 
-  @ResolveField(() => User, { nullable: true })
+  @ResolveField(() => User, {
+    nullable: true,
+    description:
+      "The `User` account that owns this personal API key, or null if unreadable.",
+  })
   async user(@Parent() key: UserApiKey): Promise<User | null> {
     return await resolveApiKeyRelation(key, key.user, User, (id) =>
       this.userService.getUser(id),
     );
   }
 
-  @ResolveField(() => User, { nullable: true })
+  @ResolveField(() => User, {
+    nullable: true,
+    description:
+      "The user who created this API key, or null if deleted or unreadable.",
+  })
   async createdBy(@Parent() key: UserApiKey): Promise<User | null> {
     return await resolveApiKeyRelation(key, key.createdBy, User, (id) =>
       this.userService.getUser(id),
     );
   }
 
-  @ResolveField(() => User, { nullable: true })
+  @ResolveField(() => User, {
+    nullable: true,
+    description:
+      "The user who last modified this API key, or null if unmodified or unreadable.",
+  })
   async lastModifiedBy(@Parent() key: UserApiKey): Promise<User | null> {
     return await resolveApiKeyRelation(key, key.lastModifiedBy, User, (id) =>
       this.userService.getUser(id),
     );
   }
 
-  @ResolveField(() => User, { nullable: true })
+  @ResolveField(() => User, {
+    nullable: true,
+    description:
+      "The user who permanently revoked this API key, or null while active or if unreadable.",
+  })
   async revokedBy(@Parent() key: UserApiKey): Promise<User | null> {
     return await resolveApiKeyRelation(key, key.revokedBy, User, (id) =>
       this.userService.getUser(id),

@@ -8,4 +8,17 @@ export enum WorkspaceMemberType {
   SERVICE_ACCOUNT = "SERVICE_ACCOUNT",
 }
 
-registerEnumType(WorkspaceMemberType, { name: "WorkspaceMemberType" });
+registerEnumType(WorkspaceMemberType, {
+  name: "WorkspaceMemberType",
+  description: "Kind of principal represented by a workspace member record.",
+  valuesMap: {
+    USER: {
+      description:
+        "Interactive human membership linked to a platform `User` account.",
+    },
+    SERVICE_ACCOUNT: {
+      description:
+        "Non-interactive workspace automation identity authenticated via workspace API keys.",
+    },
+  },
+});

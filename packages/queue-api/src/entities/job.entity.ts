@@ -13,7 +13,10 @@ import type { JobProgress } from "bullmq";
 import { JobStatus } from "../enums/job-status.enum.js";
 
 /** Database history synchronized from Redis QueueEvents by the Job worker. */
-@ObjectType()
+@ObjectType({
+  description:
+    "A persisted background job record synchronized from BullMQ queue events.",
+})
 @Entity()
 @Unique({ properties: ["queue", "jobId"] })
 @Index({
@@ -32,12 +35,17 @@ import { JobStatus } from "../enums/job-status.enum.js";
 })
 export class Job extends BaseEntity {
   /** Application-generated UUIDv7, stable across synchronization events. */
-  @Field(() => ID)
+  @Field(() => ID, {
+    description:
+      "The job record's unique UUIDv7 identifier, stable across queue synchronization events.",
+  })
   declare id: Opt<string>;
 
   /** Queue name of the source Redis job. */
   @Property({ type: t.text })
-  @Field(() => String)
+  @Field(() => String, {
+    description: "Name of the BullMQ queue that owns this job.",
+  })
   queue!: string;
 
   /** Original BullMQ identifier, unique within its queue. */
@@ -46,7 +54,9 @@ export class Job extends BaseEntity {
   jobId!: string;
 
   @Property({ type: t.text })
-  @Field(() => String)
+  @Field(() => String, {
+    description: "Handler name identifying the type of job within its queue.",
+  })
   name!: string;
 
   @Property({ type: t.json, defaultRaw: "'{}'::jsonb" })
@@ -54,12 +64,18 @@ export class Job extends BaseEntity {
   data!: Record<string, unknown>;
 
   @Enum({ items: () => JobStatus })
-  @Field(() => JobStatus)
+  @Field(() => JobStatus, {
+    description: "Current synchronized lifecycle status of the job.",
+  })
   status!: JobStatus;
 
   // eslint-disable-next-line nest-boot/graphql-field-config-from-types -- Persist arbitrary progress but expose only numeric values via the resolver.
   @Property({ type: t.json, nullable: true })
-  @Field(() => Float, { nullable: true })
+  @Field(() => Float, {
+    nullable: true,
+    description:
+      "Finite numeric progress reported by the job worker, or null when unset or non-numeric.",
+  })
   progress!: JobProgress | null;
 
   @Property({ type: t.json, nullable: true })
@@ -70,15 +86,25 @@ export class Job extends BaseEntity {
   @HideField()
   failedReason!: string | null;
 
-  @Field(() => Date)
+  @Field(() => Date, {
+    description: "When the job record was created, in UTC.",
+  })
   declare createdAt: Opt<Date>;
 
   @Property({ type: t.datetime, nullable: true })
-  @Field(() => Date, { nullable: true })
+  @Field(() => Date, {
+    nullable: true,
+    description:
+      "When a worker started processing the job, in UTC. Null before execution starts.",
+  })
   startedAt!: Date | null;
 
   @Property({ type: t.datetime, nullable: true })
-  @Field(() => Date, { nullable: true })
+  @Field(() => Date, {
+    nullable: true,
+    description:
+      "When the job finished (completed or failed), in UTC. Null while still pending or active.",
+  })
   finishedAt!: Date | null;
 
   /** Millisecond component of the latest applied Redis Stream ID. */

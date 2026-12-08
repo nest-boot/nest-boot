@@ -45,13 +45,21 @@ export class PageInfo {
    * The cursor of the first edge in the current page.
    * Can be used with `before` for backward pagination.
    */
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description:
+      "The cursor of the first edge in the current page, or null if the page is empty. Pass as `before` with `last` to paginate backward.",
+  })
   startCursor!: string | null;
 
   /**
    * The cursor of the last edge in the current page.
    * Can be used with `after` for forward pagination.
    */
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description:
+      "The cursor of the last edge in the current page, or null if the page is empty. Pass as `after` with `first` to paginate forward.",
+  })
   endCursor!: string | null;
 }

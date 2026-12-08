@@ -13,6 +13,7 @@ import dependencyInjectionParameterName from "./dependency-injection-parameter-n
 import graphqlFieldConfigFromTypes from "./graphql-field-config-from-types.js";
 import graphqlFieldDefiniteAssignment from "./graphql-field-definite-assignment.js";
 import graphqlNoDirectNestjsImport from "./graphql-no-direct-nestjs-import.js";
+import graphqlRequireDescription from "./graphql-require-description.js";
 import queueProcessorName from "./queue-processor-name.js";
 import testLayout from "./test-layout.js";
 
@@ -35,6 +36,7 @@ export const rules: Record<
   "graphql-field-config-from-types": graphqlFieldConfigFromTypes,
   "graphql-field-definite-assignment": graphqlFieldDefiniteAssignment,
   "graphql-no-direct-nestjs-import": graphqlNoDirectNestjsImport,
+  "graphql-require-description": graphqlRequireDescription,
   "queue-processor-name": queueProcessorName,
   "test-layout": testLayout,
 };

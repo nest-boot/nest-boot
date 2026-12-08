@@ -42,7 +42,10 @@ export class WorkspaceApiKeyResolver {
    * @param workspace - The workspace that scopes this operation.
    * @returns Permission choices and grant availability for member API keys.
    */
-  @Query(() => [WorkspaceApiKeyPermissionOption])
+  @Query(() => [WorkspaceApiKeyPermissionOption], {
+    description:
+      "Lists permission options available for workspace API keys in the selected workspace.",
+  })
   workspaceApiKeyPermissions(
     @SelectedWorkspace() workspace: Workspace,
   ): WorkspaceApiKeyPermissionOption[] {
@@ -55,9 +58,16 @@ export class WorkspaceApiKeyResolver {
    * @param workspace - The workspace that scopes this operation.
    * @returns Created key metadata and its one-time plaintext credential.
    */
-  @Mutation(() => CreateWorkspaceApiKeyResult)
+  @Mutation(() => CreateWorkspaceApiKeyResult, {
+    description:
+      "Issues a new workspace API key in the selected workspace and returns its plaintext token once.",
+  })
   async createWorkspaceApiKey(
-    @Args("input") input: CreateWorkspaceApiKeyInput,
+    @Args("input", {
+      description:
+        "Owning member (optional), display name, expiration, prefix, and scoped permissions.",
+    })
+    input: CreateWorkspaceApiKeyInput,
     @SelectedWorkspace() workspace: Workspace,
   ): Promise<CreateWorkspaceApiKeyResult> {
     const { memberId, ...options } = input;
@@ -73,10 +83,20 @@ export class WorkspaceApiKeyResolver {
    * @param input - Requested field values for the operation.
    * @returns Updated API key metadata without the stored credential hash.
    */
-  @Mutation(() => WorkspaceApiKey)
+  @Mutation(() => WorkspaceApiKey, {
+    description:
+      "Updates the display name, expiration, or permissions of an active workspace API key.",
+  })
   async updateWorkspaceApiKey(
-    @Args("id", { type: () => ID }) id: string,
-    @Args("input") input: UpdateWorkspaceApiKeyInput,
+    @Args("id", {
+      type: () => ID,
+      description: "UUID of the workspace API key to update.",
+    })
+    id: string,
+    @Args("input", {
+      description: "Partial changes to apply to the workspace API key.",
+    })
+    input: UpdateWorkspaceApiKeyInput,
   ): Promise<WorkspaceApiKey> {
     return await this.apiKeyService.updateWorkspaceApiKey(id, input);
   }
@@ -86,8 +106,17 @@ export class WorkspaceApiKeyResolver {
    * @param id - Identifier of the credential.
    * @returns Retained credential metadata.
    */
-  @Mutation(() => WorkspaceApiKey)
-  revokeWorkspaceApiKey(@Args("id", { type: () => ID }) id: string) {
+  @Mutation(() => WorkspaceApiKey, {
+    description:
+      "Permanently revokes a workspace API key while retaining its audit metadata.",
+  })
+  revokeWorkspaceApiKey(
+    @Args("id", {
+      type: () => ID,
+      description: "UUID of the workspace API key to revoke.",
+    })
+    id: string,
+  ) {
     return this.apiKeyService.revokeWorkspaceApiKey(id);
   }
 
@@ -97,7 +126,10 @@ export class WorkspaceApiKeyResolver {
    * @param args - Pagination, filtering and ordering arguments.
    * @returns Authorized metadata belonging to this member only.
    */
-  @ResolveField(() => WorkspaceApiKeyConnection)
+  @ResolveField(() => WorkspaceApiKeyConnection, {
+    description:
+      "Workspace API keys owned by this workspace member, including active and revoked keys.",
+  })
   apiKeys(
     @Parent() member: WorkspaceMember,
     @Args({ type: () => WorkspaceApiKeyConnectionArgs })

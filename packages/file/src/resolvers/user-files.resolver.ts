@@ -11,16 +11,27 @@ import { UserFileService } from "../services/user-file.service.js";
 export class UserFilesResolver {
   constructor(private readonly userFileService: UserFileService) {}
 
-  @ResolveField(() => UserFile, { nullable: true })
+  @ResolveField(() => UserFile, {
+    nullable: true,
+    description:
+      "Finds a managed file owned by this user by UUID, or returns null if not found.",
+  })
   async file(
     @Parent() user: User,
-    @Args("id", { type: () => ID }, new ParseUUIDPipe())
+    @Args(
+      "id",
+      { type: () => ID, description: "The UUID of the user file to fetch." },
+      new ParseUUIDPipe(),
+    )
     id: string,
   ) {
     return await this.userFileService.getUserFile(id, user);
   }
 
-  @ResolveField(() => UserFileConnection)
+  @ResolveField(() => UserFileConnection, {
+    description:
+      "Managed files owned by this user, with cursor pagination and optional reference-status filtering.",
+  })
   async files(@Parent() user: User, @Args() args: UserFileConnectionArgs) {
     return await this.userFileService.listUserFiles(args, undefined, { user });
   }

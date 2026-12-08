@@ -40,7 +40,10 @@ export class UserApiKeyResolver {
    * @param user - The user whose account is being accessed.
    * @returns Permission choices and grant availability for user API keys.
    */
-  @Query(() => [UserApiKeyPermissionOption])
+  @Query(() => [UserApiKeyPermissionOption], {
+    description:
+      "Lists permission options available for personal API keys owned by the current authenticated user.",
+  })
   userApiKeyPermissions(@AuthUser() user: User): UserApiKeyPermissionOption[] {
     return this.apiKeyService.getUserApiKeyPermissions(user);
   }
@@ -51,9 +54,16 @@ export class UserApiKeyResolver {
    * @param user - The user whose account is being accessed.
    * @returns Created key metadata and its one-time plaintext credential.
    */
-  @Mutation(() => CreateUserApiKeyResult)
+  @Mutation(() => CreateUserApiKeyResult, {
+    description:
+      "Issues a new personal API key for the current authenticated user and returns its plaintext token once.",
+  })
   async createUserApiKey(
-    @Args("input") input: CreateUserApiKeyInput,
+    @Args("input", {
+      description:
+        "Display name, optional expiration, prefix, and scoped permissions.",
+    })
+    input: CreateUserApiKeyInput,
     @AuthUser() user: User,
   ): Promise<CreateUserApiKeyResult> {
     return await this.apiKeyService.createUserApiKey(user, input);
@@ -65,10 +75,20 @@ export class UserApiKeyResolver {
    * @param input - Requested field values for the operation.
    * @returns Updated API key metadata without the stored credential hash.
    */
-  @Mutation(() => UserApiKey)
+  @Mutation(() => UserApiKey, {
+    description:
+      "Updates the display name, expiration, or permissions of an active personal API key.",
+  })
   async updateUserApiKey(
-    @Args("id", { type: () => ID }) id: string,
-    @Args("input") input: UpdateUserApiKeyInput,
+    @Args("id", {
+      type: () => ID,
+      description: "UUID of the personal API key to update.",
+    })
+    id: string,
+    @Args("input", {
+      description: "Partial changes to apply to the personal API key.",
+    })
+    input: UpdateUserApiKeyInput,
   ): Promise<UserApiKey> {
     return await this.apiKeyService.updateUserApiKey(id, input);
   }
@@ -78,8 +98,17 @@ export class UserApiKeyResolver {
    * @param id - Identifier of the credential.
    * @returns Retained credential metadata.
    */
-  @Mutation(() => UserApiKey)
-  revokeUserApiKey(@Args("id", { type: () => ID }) id: string) {
+  @Mutation(() => UserApiKey, {
+    description:
+      "Permanently revokes a personal API key while retaining its audit metadata.",
+  })
+  revokeUserApiKey(
+    @Args("id", {
+      type: () => ID,
+      description: "UUID of the personal API key to revoke.",
+    })
+    id: string,
+  ) {
     return this.apiKeyService.revokeUserApiKey(id);
   }
 
@@ -89,10 +118,18 @@ export class UserApiKeyResolver {
    * @param id - Identifier of the record to access.
    * @returns Accessible API key metadata, or null if unavailable.
    */
-  @ResolveField(() => UserApiKey, { nullable: true })
+  @ResolveField(() => UserApiKey, {
+    nullable: true,
+    description:
+      "Finds a personal API key owned by this user by UUID, or returns null if not found.",
+  })
   async apiKey(
     @Parent() user: User,
-    @Args("id", { type: () => ID }) id: string,
+    @Args("id", {
+      type: () => ID,
+      description: "UUID of the personal API key to fetch.",
+    })
+    id: string,
   ): Promise<UserApiKey | null> {
     return await this.apiKeyService.getUserApiKey(id, user);
   }
@@ -103,7 +140,10 @@ export class UserApiKeyResolver {
    * @param args - Pagination, filtering, and ordering arguments.
    * @returns Paginated API key metadata with credential hashes omitted.
    */
-  @ResolveField(() => UserApiKeyConnection)
+  @ResolveField(() => UserApiKeyConnection, {
+    description:
+      "Personal API keys owned by this user, including active and revoked keys.",
+  })
   async apiKeys(
     @Parent() user: User,
     @Args({ type: () => UserApiKeyConnectionArgs })

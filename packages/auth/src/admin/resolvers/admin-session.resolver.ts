@@ -24,10 +24,21 @@ export class AdminSessionResolver {
    * @param id - Identifier of the record to access.
    * @returns Whether the selected session was revoked.
    */
-  @Mutation(() => Boolean)
+  @Mutation(() => Boolean, {
+    description:
+      "Administratively revokes a single active session belonging to the specified user.",
+  })
   async revokeSession(
-    @Args("userId", { type: () => ID }) userId: string,
-    @Args("id", { type: () => ID }) id: string,
+    @Args("userId", {
+      type: () => ID,
+      description: "UUID of the user who owns the session.",
+    })
+    userId: string,
+    @Args("id", {
+      type: () => ID,
+      description: "UUID of the session to revoke.",
+    })
+    id: string,
   ): Promise<boolean> {
     return await this.sessionService.revokeSession(userId, id);
   }
@@ -37,9 +48,16 @@ export class AdminSessionResolver {
    * @param userId - Identifier of the user that owns the resource.
    * @returns True after the requested sessions are revoked.
    */
-  @Mutation(() => Boolean)
+  @Mutation(() => Boolean, {
+    description:
+      "Administratively revokes all active sessions belonging to the specified user.",
+  })
   async revokeUserSessions(
-    @Args("userId", { type: () => ID }) userId: string,
+    @Args("userId", {
+      type: () => ID,
+      description: "UUID of the user whose sessions should be revoked.",
+    })
+    userId: string,
   ): Promise<boolean> {
     await this.sessionService.revokeUserSessions(userId);
     return true;
@@ -50,9 +68,16 @@ export class AdminSessionResolver {
    * @param id - Identifier of the record to access.
    * @returns User represented by the new impersonation session.
    */
-  @Mutation(() => User)
+  @Mutation(() => User, {
+    description:
+      "Starts an administrative impersonation session acting as the target user.",
+  })
   async impersonateUser(
-    @Args("id", { type: () => ID }) id: string,
+    @Args("id", {
+      type: () => ID,
+      description: "UUID of the user account to impersonate.",
+    })
+    id: string,
   ): Promise<User> {
     return await this.adminUserService.impersonateUserSession(id);
   }
@@ -61,7 +86,11 @@ export class AdminSessionResolver {
    * Restores the administrator session that started impersonation.
    * @returns Restored administrator, or null when there was no impersonation session.
    */
-  @Mutation(() => User, { nullable: true })
+  @Mutation(() => User, {
+    nullable: true,
+    description:
+      "Ends the current impersonation session and restores the original administrator session, or returns null if not impersonating.",
+  })
   async stopImpersonating(): Promise<User | null> {
     return await this.adminUserService.stopImpersonatingSession();
   }

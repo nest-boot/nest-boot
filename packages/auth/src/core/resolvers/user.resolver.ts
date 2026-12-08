@@ -21,7 +21,10 @@ export class UserResolver {
    * @param user - Identity or credential whose stored grants are being presented.
    * @returns Serializable permission values without mutating effective grants.
    */
-  @ResolveField(() => [UserPermission])
+  @ResolveField(() => [UserPermission], {
+    description:
+      "Explicit platform permission grants stored on this user account.",
+  })
   permissions(@Parent() user: User): UserPermission[] {
     return filterPermissionValues(user.permissions, UserPermission);
   }
@@ -42,7 +45,9 @@ export class UserResolver {
    * @param args - Pagination, filtering, and ordering arguments.
    * @returns Paginated active sessions belonging to the user.
    */
-  @ResolveField(() => SessionConnection)
+  @ResolveField(() => SessionConnection, {
+    description: "Active sessions belonging to this user account.",
+  })
   async sessions(
     @Parent() user: User,
     @Args({ type: () => SessionConnectionArgs })
@@ -57,7 +62,10 @@ export class UserResolver {
    * @param args - Pagination, filtering, and ordering arguments.
    * @returns Paginated linked accounts with credentials omitted.
    */
-  @ResolveField(() => AccountConnection)
+  @ResolveField(() => AccountConnection, {
+    description:
+      "Authentication provider accounts linked to this user, with secret tokens omitted.",
+  })
   async accounts(
     @Parent() user: User,
     @Args({ type: () => AccountConnectionArgs })

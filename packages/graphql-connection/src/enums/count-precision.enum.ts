@@ -6,4 +6,18 @@ export enum CountPrecision {
   AT_LEAST = "AT_LEAST",
 }
 
-registerEnumType(CountPrecision, { name: "CountPrecision" });
+registerEnumType(CountPrecision, {
+  name: "CountPrecision",
+  description:
+    "Indicates whether a returned record count is exact or a bounded lower estimate.",
+  valuesMap: {
+    EXACT: {
+      description:
+        "The returned `count` equals the exact total number of matching records.",
+    },
+    AT_LEAST: {
+      description:
+        "The returned `count` is a bounded lower limit; at least this many matching records exist.",
+    },
+  },
+});

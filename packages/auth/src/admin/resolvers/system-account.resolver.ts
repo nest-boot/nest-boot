@@ -27,7 +27,10 @@ export class SystemAccountResolver {
    * @param account - Identity or credential whose stored grants are being presented.
    * @returns Serializable permission values without mutating effective grants.
    */
-  @ResolveField(() => [SystemAccountPermission])
+  @ResolveField(() => [SystemAccountPermission], {
+    description:
+      "Explicit platform permission ceiling granted to this system account.",
+  })
   permissions(@Parent() account: SystemAccount): SystemAccountPermission[] {
     return filterPermissionValues(account.permissions, SystemAccountPermission);
   }
@@ -42,7 +45,10 @@ export class SystemAccountResolver {
    * Lists platform grants available to the administrator creating an account.
    * @returns Permission choices with the current issuer ceiling.
    */
-  @Query(() => [SystemAccountPermissionOption])
+  @Query(() => [SystemAccountPermissionOption], {
+    description:
+      "Lists platform permissions configurable on system accounts and whether the caller can grant each one.",
+  })
   systemAccountPermissions() {
     return this.systemAccountService.getSystemAccountPermissions();
   }
@@ -52,8 +58,18 @@ export class SystemAccountResolver {
    * @param id - Identifier of the target record.
    * @returns Authorized system account, or null when it is unavailable.
    */
-  @Query(() => SystemAccount, { nullable: true })
-  systemAccount(@Args("id", { type: () => ID }) id: string) {
+  @Query(() => SystemAccount, {
+    nullable: true,
+    description:
+      "Finds a platform system account by UUID, or returns null if not found.",
+  })
+  systemAccount(
+    @Args("id", {
+      type: () => ID,
+      description: "UUID of the system account to fetch.",
+    })
+    id: string,
+  ) {
     return this.systemAccountService.getSystemAccount(id);
   }
 
@@ -62,7 +78,10 @@ export class SystemAccountResolver {
    * @param args - Cursor pagination, ordering and filtering arguments.
    * @returns Page of authorized system accounts.
    */
-  @Query(() => SystemAccountConnection)
+  @Query(() => SystemAccountConnection, {
+    description:
+      "Lists platform system accounts with cursor pagination, sorting, and filtering.",
+  })
   systemAccounts(
     @Args({ type: () => SystemAccountConnectionArgs })
     args: ConnectionArgsInterface<SystemAccount>,
@@ -75,8 +94,16 @@ export class SystemAccountResolver {
    * @param input - Requested metadata and permission changes.
    * @returns Created independent system identity.
    */
-  @Mutation(() => SystemAccount)
-  createSystemAccount(@Args("input") input: CreateSystemAccountInput) {
+  @Mutation(() => SystemAccount, {
+    description:
+      "Creates a new non-interactive platform system account owned independently of individual users.",
+  })
+  createSystemAccount(
+    @Args("input", {
+      description: "Display name and platform permission ceiling.",
+    })
+    input: CreateSystemAccountInput,
+  ) {
     return this.systemAccountService.createSystemAccount(input);
   }
 
@@ -86,10 +113,20 @@ export class SystemAccountResolver {
    * @param input - Requested metadata and permission changes.
    * @returns Persisted system identity after the changes.
    */
-  @Mutation(() => SystemAccount)
+  @Mutation(() => SystemAccount, {
+    description:
+      "Updates the name, enabled state, or platform permission ceiling of a system account.",
+  })
   updateSystemAccount(
-    @Args("id", { type: () => ID }) id: string,
-    @Args("input") input: UpdateSystemAccountInput,
+    @Args("id", {
+      type: () => ID,
+      description: "UUID of the system account to update.",
+    })
+    id: string,
+    @Args("input", {
+      description: "Partial changes to apply to the system account.",
+    })
+    input: UpdateSystemAccountInput,
   ) {
     return this.systemAccountService.updateSystemAccount(id, input);
   }
@@ -99,8 +136,17 @@ export class SystemAccountResolver {
    * @param id - Identifier of the target record.
    * @returns Metadata of the deleted system identity.
    */
-  @Mutation(() => SystemAccount)
-  deleteSystemAccount(@Args("id", { type: () => ID }) id: string) {
+  @Mutation(() => SystemAccount, {
+    description:
+      "Permanently deletes a platform system account and invalidates all of its API keys.",
+  })
+  deleteSystemAccount(
+    @Args("id", {
+      type: () => ID,
+      description: "UUID of the system account to delete.",
+    })
+    id: string,
+  ) {
     return this.systemAccountService.deleteSystemAccount(id);
   }
 }

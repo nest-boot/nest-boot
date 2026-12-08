@@ -20,9 +20,17 @@ export class TemporaryFileUploadResolver {
    * @param input - File metadata entries to validate and stage.
    * @returns Presigned temporary upload keys, URLs, and form fields.
    */
-  @Mutation(() => [TemporaryFileUpload])
+  @Mutation(() => [TemporaryFileUpload], {
+    description:
+      "Creates presigned multipart `POST` upload targets in temporary storage for a batch of files.",
+  })
   async createTemporaryFileUploads(
-    @Args({ type: () => [TemporaryFileUploadInput], name: "input" })
+    @Args({
+      type: () => [TemporaryFileUploadInput],
+      name: "input",
+      description:
+        "File metadata entries (name, byte size, and MIME type) to stage for temporary upload.",
+    })
     input: TemporaryFileUploadInput[],
   ): Promise<TemporaryFileUpload[]> {
     if (input.length > MAX_TEMPORARY_FILE_UPLOAD_BATCH_SIZE) {

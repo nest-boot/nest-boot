@@ -4,46 +4,72 @@ import { ZodField } from '@nest-boot/validator';
 
 import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 
-@InputType()
+@InputType({
+  description: 'The details for creating a new issue in the current workspace.',
+})
 export class CreateIssueInput extends mixinCustomFieldsInput() {
-  @Field(() => String)
+  @Field(() => String, {
+    description: 'The issue title, trimmed and between 1 and 240 characters.',
+  })
   @ZodField((z) => z.string().trim().min(1).max(240))
   title!: string;
 
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description:
+      'The issue description in Markdown, up to 100,000 characters. Pass null to clear the description.',
+  })
   @ZodField((z) => z.string().max(100_000).nullable().optional())
   description?: string | null;
 
-  @Field(() => ID)
+  @Field(() => ID, {
+    description: 'The UUID of the workflow state for the issue.',
+  })
   @ZodField(uuidIdSchema)
   stateId!: string;
 
-  @Field(() => ID, { nullable: true })
+  @Field(() => ID, {
+    nullable: true,
+    description:
+      'The UUID of an active project in the workspace to associate the issue with, or null for no project.',
+  })
   @ZodField(uuidIdSchema.nullable().optional())
   projectId?: string | null;
 
-  @Field(() => ID, { nullable: true })
+  @Field(() => ID, {
+    nullable: true,
+    description:
+      'The UUID of an active parent issue in the workspace to make this a sub-issue, or null for a top-level issue.',
+  })
   @ZodField(uuidIdSchema.nullable().optional())
   parentId?: string | null;
 
-  @Field(() => ID, { nullable: true })
+  @Field(() => ID, {
+    nullable: true,
+    description:
+      'The UUID of an active user workspace member assigned to the issue, or null if unassigned.',
+  })
   @ZodField(uuidIdSchema.nullable().optional())
   assigneeId?: string | null;
 
   @Field(() => Date, {
     nullable: true,
-    description: 'Instant when the issue is due.',
+    description: 'When the issue is due, in UTC, or null for no due date.',
   })
   @ZodField((z) => z.date().nullish())
   dueAt?: Date | null;
 
-  @Field(() => Int)
+  @Field(() => Int, {
+    description:
+      'The priority of the issue. 0 = No priority, 1 = Urgent, 2 = High, 3 = Medium, 4 = Low.',
+  })
   @ZodField((z) => z.number().int().min(0).max(4))
   priority!: number;
 
   @Field(() => Int, {
     nullable: true,
-    description: 'Estimated effort in positive integer points (1 to 100).',
+    description:
+      'Estimated effort in positive integer points from 1 to 100, or null to leave unestimated.',
   })
   @ZodField((z) => z.number().int().min(1).max(100).nullish())
   estimate?: number | null;

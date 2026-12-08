@@ -38,6 +38,11 @@ const recommendedRules: Linter.RulesRecord = Object.fromEntries(
     .map(([name]) => [`nest-boot/${name}`, "error"]),
 );
 
+const typescriptTestFiles = [
+  "**/test/**/*.{ts,tsx,mts,cts}",
+  "**/*.{spec,spec-d,test,test-d}.{ts,tsx,mts,cts}",
+];
+
 Object.assign(configs, {
   recommended: [
     {
@@ -58,6 +63,16 @@ Object.assign(configs, {
             },
           },
         ],
+      },
+    },
+    {
+      name: "@nest-boot/eslint/recommended/typescript-tests",
+      files: typescriptTestFiles,
+      plugins: {
+        "nest-boot": plugin,
+      },
+      rules: {
+        "nest-boot/graphql-require-description": "off",
       },
     },
     {

@@ -11,7 +11,10 @@ import { IssueService } from '../services/issue.service.js';
 export class ProjectIssuesResolver {
   constructor(private readonly issueService: IssueService) {}
 
-  @ResolveField(() => IssueConnection)
+  @ResolveField(() => IssueConnection, {
+    description:
+      'Issues associated with this project, with cursor pagination and optional filters. Archived and trashed issues are excluded unless requested.',
+  })
   async issues(
     @AuthWorkspace() workspace: Workspace | null,
     @Parent() project: Project,

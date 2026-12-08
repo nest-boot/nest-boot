@@ -24,7 +24,10 @@ export class ProjectResolver extends mixinTrashResolver(
   }
 
   @PreAuthorize('read', Project)
-  @Query(() => ProjectConnection)
+  @Query(() => ProjectConnection, {
+    description:
+      'Lists projects in the current workspace, ordered by `name` ascending by default. Archived and trashed projects are excluded unless `includeArchived` or `includeTrashed` is true.',
+  })
   async projects(
     @AuthWorkspace() workspace: Workspace | null,
     @Args() args: ProjectConnectionArgs,
@@ -33,7 +36,10 @@ export class ProjectResolver extends mixinTrashResolver(
   }
 
   @PreAuthorize('read', Project)
-  @Query(() => Count)
+  @Query(() => Count, {
+    description:
+      'Counts projects in the current workspace matching the supplied filter and lifecycle visibility flags.',
+  })
   async projectsCount(
     @AuthWorkspace() workspace: Workspace | null,
     @Args() args: ProjectCountArgs,
@@ -42,55 +48,105 @@ export class ProjectResolver extends mixinTrashResolver(
   }
 
   @PreAuthorize('read', Project)
-  @Query(() => Project, { nullable: true })
+  @Query(() => Project, {
+    nullable: true,
+    description:
+      'Finds a project in the current workspace by UUID, including archived or recoverable trashed projects. Returns null if not found or if its 30-day trash retention period has expired.',
+  })
   async project(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
+    @Args(
+      'id',
+      { type: () => ID, description: 'The UUID of the project to fetch.' },
+      new UuidIdPipe(),
+    )
+    id: string,
   ) {
     return await this.projectService.get(workspace, id);
   }
 
   @PreAuthorize('create', Project)
-  @Mutation(() => Project)
+  @Mutation(() => Project, {
+    description: 'Creates a new project in the current workspace.',
+  })
   async createProject(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('input') input: CreateProjectInput,
+    @Args('input', { description: 'The project details to create.' })
+    input: CreateProjectInput,
   ) {
     return await this.projectService.create(workspace, input);
   }
 
   @PreAuthorize('update', Project)
-  @Mutation(() => Project)
+  @Mutation(() => Project, {
+    description:
+      'Updates an active project by UUID and returns its updated state. Omitted fields keep their current values.',
+  })
   async updateProject(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
-    @Args('input') input: UpdateProjectInput,
+    @Args(
+      'id',
+      { type: () => ID, description: 'The UUID of the project to update.' },
+      new UuidIdPipe(),
+    )
+    id: string,
+    @Args('input', {
+      description: 'The partial fields to update on the project.',
+    })
+    input: UpdateProjectInput,
   ) {
     return await this.projectService.update(workspace, id, input);
   }
 
   @PreAuthorize('update', Project)
-  @Mutation(() => Project)
+  @Mutation(() => Project, {
+    description:
+      'Archives an active project so it is hidden from default project lists while remaining restorable via `unarchiveProject`. Fails if the project is currently in the trash.',
+  })
   async archiveProject(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
+    @Args(
+      'id',
+      { type: () => ID, description: 'The UUID of the project to archive.' },
+      new UuidIdPipe(),
+    )
+    id: string,
   ) {
     return await this.projectService.archiveProject(workspace, id);
   }
 
   @PreAuthorize('delete', Project)
-  @Mutation(() => ID)
+  @Mutation(() => ID, {
+    description:
+      'Moves a project to the trash for 30-day retention and returns its UUID. You can restore it with `unarchiveProject` during the retention window; once purged, associated issues remain intact with `project` cleared to null.',
+  })
   async deleteProject(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
+    @Args(
+      'id',
+      { type: () => ID, description: 'The UUID of the project to delete.' },
+      new UuidIdPipe(),
+    )
+    id: string,
   ) {
     return await this.projectService.deleteProject(workspace, id);
   }
 
-  @Mutation(() => Project)
+  @Mutation(() => Project, {
+    description:
+      'Restores an archived project or a trashed project still within the 30-day retention period back to active project lists.',
+  })
   async unarchiveProject(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
+    @Args(
+      'id',
+      {
+        type: () => ID,
+        description: 'The UUID of the archived or trashed project to restore.',
+      },
+      new UuidIdPipe(),
+    )
+    id: string,
   ) {
     return await this.projectService.unarchiveProject(workspace, id);
   }

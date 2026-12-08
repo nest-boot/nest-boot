@@ -37,12 +37,20 @@ export function mixinArchiveResolver<TBase extends Constructor = Constructor>(
   /* eslint-disable app-structure/class-definition */
   @Resolver({ isAbstract: true })
   abstract class ArchiveResolver extends BaseClass {
-    @ResolveField(() => Date, { nullable: true })
+    @ResolveField(() => Date, {
+      nullable: true,
+      description:
+        'When the resource was archived, in UTC. Null while active, including after unarchiving. Archived resources remain stored and can be restored, but are excluded from lists unless `includeArchived` is true.',
+    })
     archivedAt(@Parent() entity: WithArchive): Date | null {
       return entity.archivedAt;
     }
 
-    @ResolveField(() => WorkspaceMember, { nullable: true })
+    @ResolveField(() => WorkspaceMember, {
+      nullable: true,
+      description:
+        'The workspace member who archived the resource. Null while active or if the member is no longer visible in the workspace.',
+    })
     async archivedBy(
       @Parent() entity: WithArchive,
       @AuthWorkspace() workspace: Workspace | null,

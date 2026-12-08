@@ -32,8 +32,8 @@ export function createOrder<Entity extends object>(
   entityName: string,
   fieldOptionsMap: Map<string, ConnectionFieldOptions<Entity>>,
 ): CreateOrderResult<Entity> {
-  const humanizeEntityName = humanize(entityName, true);
-  const humanizeAndPluralizeEntityName = pluralize(humanize(entityName, true));
+  const humanizeEntityName = humanize(underscore(entityName), true);
+  const humanizeAndPluralizeEntityName = pluralize(humanizeEntityName);
 
   const sortableFields = [...fieldOptionsMap.values()].filter(
     (field) => (field as SortableFieldOptions)?.sortable,
@@ -53,13 +53,29 @@ export function createOrder<Entity extends object>(
       : { ID: "id" }) as OrderFieldType<Entity>,
   );
 
-  registerEnumType(OrderField, {
+  const valuesMap: Record<string, { description: string }> =
+    fieldOptionsMap.get("id")?.sortable === false
+      ? {}
+      : {
+          ID: {
+            description: `Order ${humanizeAndPluralizeEntityName} by unique identifier.`,
+          },
+        };
+  for (const fieldOptions of sortableFields) {
+    const key = underscore(fieldOptions.field).toUpperCase();
+    valuesMap[key] = {
+      description: `Order ${humanizeAndPluralizeEntityName} by \`${fieldOptions.field}\`.`,
+    };
+  }
+
+  registerEnumType(OrderField as Record<string, string>, {
     name: `${entityName}OrderField`,
     description: `Properties by which ${humanizeEntityName} connections can be ordered.`,
+    valuesMap,
   });
 
   @InputType(`${entityName}Order`, {
-    description: `Ordering options for ${humanizeEntityName} connections`,
+    description: `Ordering options for ${humanizeEntityName} connections.`,
   })
   class Order implements OrderInterface<Entity> {
     @Field(() => OrderField as object, {

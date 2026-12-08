@@ -30,7 +30,11 @@ export class JobResolver {
    * @param job - Authorized parent job.
    * @returns Finite numeric progress, or null for other progress values.
    */
-  @ResolveField(() => Float, { nullable: true })
+  @ResolveField(() => Float, {
+    nullable: true,
+    description:
+      "Finite numeric progress reported by the job worker, or null when unset or non-numeric.",
+  })
   progress(@Parent() job: JobEntity): number | null {
     return typeof job.progress === "number" && Number.isFinite(job.progress)
       ? job.progress
@@ -42,9 +46,17 @@ export class JobResolver {
    * @param id - Persisted Job UUID.
    * @returns Matching record in the authorized scope, or null.
    */
-  @Query(() => JobEntity, { nullable: true })
+  @Query(() => JobEntity, {
+    nullable: true,
+    description:
+      "Finds a visible background job owned by the current authenticated user by UUID, or returns null if not found.",
+  })
   async userJob(
-    @Args("id", { type: () => ID }) id: string,
+    @Args("id", {
+      type: () => ID,
+      description: "The UUID of the user-scoped job to fetch.",
+    })
+    id: string,
   ): Promise<JobEntity | null> {
     return await this.jobService.getUserJob(id);
   }
@@ -54,7 +66,10 @@ export class JobResolver {
    * @param args - Cursor pagination, filters and creation-time ordering.
    * @returns A page of jobs in the authorized scope.
    */
-  @Query(() => JobConnection)
+  @Query(() => JobConnection, {
+    description:
+      "Lists visible background jobs owned by the current authenticated user, with cursor pagination and filters.",
+  })
   async userJobs(
     @Args({ type: () => JobConnectionArgs })
     args: ConnectionArgsInterface<JobEntity>,
@@ -67,9 +82,17 @@ export class JobResolver {
    * @param id - Persisted Job UUID.
    * @returns Matching record in the authorized scope, or null.
    */
-  @Query(() => JobEntity, { nullable: true })
+  @Query(() => JobEntity, {
+    nullable: true,
+    description:
+      "Finds a visible background job belonging to the current workspace by UUID, or returns null if not found.",
+  })
   async workspaceJob(
-    @Args("id", { type: () => ID }) id: string,
+    @Args("id", {
+      type: () => ID,
+      description: "The UUID of the workspace-scoped job to fetch.",
+    })
+    id: string,
   ): Promise<JobEntity | null> {
     return await this.jobService.getWorkspaceJob(id);
   }
@@ -79,7 +102,10 @@ export class JobResolver {
    * @param args - Cursor pagination, filters and creation-time ordering.
    * @returns A page of jobs in the authorized scope.
    */
-  @Query(() => JobConnection)
+  @Query(() => JobConnection, {
+    description:
+      "Lists visible background jobs belonging to the current workspace, with cursor pagination and filters.",
+  })
   async workspaceJobs(
     @Args({ type: () => JobConnectionArgs })
     args: ConnectionArgsInterface<JobEntity>,
@@ -92,9 +118,17 @@ export class JobResolver {
    * @param id - Persisted Job UUID.
    * @returns Matching record in the authorized scope, or null.
    */
-  @Query(() => JobEntity, { nullable: true })
+  @Query(() => JobEntity, {
+    nullable: true,
+    description:
+      "Finds a visible system-scoped background job (unassociated with a user or workspace) by UUID. Requires platform administrator authorization.",
+  })
   async systemJob(
-    @Args("id", { type: () => ID }) id: string,
+    @Args("id", {
+      type: () => ID,
+      description: "The UUID of the system-scoped job to fetch.",
+    })
+    id: string,
   ): Promise<JobEntity | null> {
     return await this.jobService.getSystemJob(id);
   }
@@ -104,7 +138,10 @@ export class JobResolver {
    * @param args - Cursor pagination, filters and creation-time ordering.
    * @returns A page of jobs in the authorized scope.
    */
-  @Query(() => JobConnection)
+  @Query(() => JobConnection, {
+    description:
+      "Lists visible system-scoped background jobs with cursor pagination and filters. Requires platform administrator authorization.",
+  })
   async systemJobs(
     @Args({ type: () => JobConnectionArgs })
     args: ConnectionArgsInterface<JobEntity>,

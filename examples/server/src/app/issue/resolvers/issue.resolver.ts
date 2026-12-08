@@ -55,7 +55,11 @@ export class IssueResolver extends mixinTrashResolver(
     super();
   }
 
-  @ResolveField(() => WorkspaceMember, { nullable: true })
+  @ResolveField(() => WorkspaceMember, {
+    nullable: true,
+    description:
+      'The workspace member assigned to the issue. Null if unassigned or if the member is no longer visible in the workspace.',
+  })
   async assignee(
     @Parent() issue: Issue,
     @AuthWorkspace() workspace: Workspace | null,
@@ -64,7 +68,11 @@ export class IssueResolver extends mixinTrashResolver(
     return await resolveWorkspaceMemberActor(issue.assignee, workspace, member);
   }
 
-  @ResolveField(() => String, { nullable: true })
+  @ResolveField(() => String, {
+    nullable: true,
+    description:
+      'The issue description in Markdown with embedded workspace file URLs signed on read, or null if no description is stored.',
+  })
   async description(
     @Parent() issue: Issue,
     @AuthWorkspace() workspace: Workspace | null,
@@ -78,23 +86,37 @@ export class IssueResolver extends mixinTrashResolver(
       : description;
   }
 
-  @ResolveField(() => String)
+  @ResolveField(() => String, {
+    description:
+      'Lexicographical sort key ordering the issue in manually sorted workspace lists, with lower values first.',
+  })
   position(@Parent() issue: Issue): string {
     return issue.position;
   }
 
-  @ResolveField(() => WorkflowState)
+  @ResolveField(() => WorkflowState, {
+    description:
+      'The issue’s current workflow state in the workspace. Its `type` determines lifecycle category and timestamps.',
+  })
   state(@Parent() issue: Issue): WorkflowState {
     return issue.state.getEntity();
   }
 
-  @ResolveField(() => Project, { nullable: true })
+  @ResolveField(() => Project, {
+    nullable: true,
+    description:
+      'The project that the issue belongs to. Null if the issue is not associated with any project.',
+  })
   project(@Parent() issue: Issue): Project | null {
     return issue.project?.getEntity() ?? null;
   }
 
   @PreAuthorize('read', Issue)
-  @ResolveField(() => Issue, { nullable: true })
+  @ResolveField(() => Issue, {
+    nullable: true,
+    description:
+      'The parent issue. Null if this is a top-level issue or if the parent issue is currently in the trash.',
+  })
   async parent(@Parent() issue: Issue): Promise<Issue | null> {
     if (!issue.parent) {
       return null;
@@ -106,7 +128,10 @@ export class IssueResolver extends mixinTrashResolver(
     return parent && !parent.trashedAt ? parent : null;
   }
 
-  @ResolveField(() => IssueConnection)
+  @ResolveField(() => IssueConnection, {
+    description:
+      'Direct sub-issues under this issue, ordered by `subIssuePosition` ascending by default. Read each child’s `children` connection to traverse deeper levels.',
+  })
   async children(
     @AuthWorkspace() workspace: Workspace | null,
     @Parent() issue: Issue,
@@ -115,7 +140,10 @@ export class IssueResolver extends mixinTrashResolver(
     return await this.issueService.listSubIssues(workspace, issue, args);
   }
 
-  @ResolveField(() => IssueRelationConnection)
+  @ResolveField(() => IssueRelationConnection, {
+    description:
+      'Outgoing issue relations where this issue is the source `issue` and the target issue is not in the trash. Also read `inverseRelations` to find incoming and symmetric `RELATED` links.',
+  })
   async relations(
     @AuthWorkspace() workspace: Workspace | null,
     @Parent() issue: Issue,
@@ -129,7 +157,10 @@ export class IssueResolver extends mixinTrashResolver(
     );
   }
 
-  @ResolveField(() => IssueRelationConnection)
+  @ResolveField(() => IssueRelationConnection, {
+    description:
+      'Incoming issue relations where this issue is the target `relatedIssue` and the source issue is not in the trash. Combine with `relations` to inspect all links involving this issue.',
+  })
   async inverseRelations(
     @AuthWorkspace() workspace: Workspace | null,
     @Parent() issue: Issue,
@@ -144,7 +175,10 @@ export class IssueResolver extends mixinTrashResolver(
   }
 
   @PreAuthorize('read', Issue)
-  @Query(() => IssueConnection)
+  @Query(() => IssueConnection, {
+    description:
+      'Lists issues in the current workspace with cursor pagination, sorting, and filtering. Archived and trashed issues are excluded unless `includeArchived` or `includeTrashed` is true.',
+  })
   async issues(
     @AuthWorkspace() workspace: Workspace | null,
     @Args() args: IssueConnectionArgs,
@@ -153,7 +187,10 @@ export class IssueResolver extends mixinTrashResolver(
   }
 
   @PreAuthorize('read', Issue)
-  @Query(() => Count)
+  @Query(() => Count, {
+    description:
+      'Counts issues in the current workspace matching the supplied filter and lifecycle visibility flags.',
+  })
   async issuesCount(
     @AuthWorkspace() workspace: Workspace | null,
     @Args() args: IssueCountArgs,
@@ -162,77 +199,155 @@ export class IssueResolver extends mixinTrashResolver(
   }
 
   @PreAuthorize('read', Issue)
-  @Query(() => Issue)
+  @Query(() => Issue, {
+    description:
+      'Finds an issue in the current workspace by UUID, including archived or recoverable trashed issues. Fails with `NOT_FOUND` if the issue does not exist.',
+  })
   async issue(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
+    @Args(
+      'id',
+      { type: () => ID, description: 'The UUID of the issue to fetch.' },
+      new UuidIdPipe(),
+    )
+    id: string,
   ) {
     return await this.issueService.getIssue(workspace, id);
   }
 
   @PreAuthorize('create', Issue)
-  @Mutation(() => Issue)
+  @Mutation(() => Issue, {
+    description:
+      'Creates a new issue in the current workspace and returns it with its assigned sequential `number`.',
+  })
   async createIssue(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('input') input: CreateIssueInput,
+    @Args('input', { description: 'The issue details to create.' })
+    input: CreateIssueInput,
   ) {
     return await this.issueService.createIssue(workspace, input);
   }
 
   @PreAuthorize('update', Issue)
-  @Mutation(() => Issue)
+  @Mutation(() => Issue, {
+    description:
+      'Updates an active issue by UUID and returns its updated state. Omitted fields keep their current values.',
+  })
   async updateIssue(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
-    @Args('input') input: UpdateIssueInput,
+    @Args(
+      'id',
+      { type: () => ID, description: 'The UUID of the issue to update.' },
+      new UuidIdPipe(),
+    )
+    id: string,
+    @Args('input', {
+      description: 'The partial fields to update on the issue.',
+    })
+    input: UpdateIssueInput,
   ) {
     return await this.issueService.updateIssue(workspace, id, input);
   }
 
   @PreAuthorize('update', Issue)
-  @Mutation(() => Issue)
+  @Mutation(() => Issue, {
+    description:
+      'Reorders an active issue in manually sorted workspace lists relative to another active issue.',
+  })
   async moveIssue(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
-    @Args('input') input: MoveIssueInput,
+    @Args(
+      'id',
+      { type: () => ID, description: 'The UUID of the issue to move.' },
+      new UuidIdPipe(),
+    )
+    id: string,
+    @Args('input', {
+      description: 'Anchor position specifying either `beforeId` or `afterId`.',
+    })
+    input: MoveIssueInput,
   ) {
     return await this.issueOrderService.moveIssue(workspace, id, input);
   }
 
   @PreAuthorize('update', Issue)
-  @Mutation(() => Issue)
+  @Mutation(() => Issue, {
+    description:
+      'Reorders an active sub-issue among its parent’s direct sub-issues without changing its workspace-wide `position`.',
+  })
   async moveSubIssue(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
-    @Args('input') input: MoveIssueInput,
+    @Args(
+      'id',
+      { type: () => ID, description: 'The UUID of the sub-issue to move.' },
+      new UuidIdPipe(),
+    )
+    id: string,
+    @Args('input', {
+      description:
+        'Sibling sub-issue anchor specifying either `beforeId` or `afterId`.',
+    })
+    input: MoveIssueInput,
   ) {
     return await this.issueOrderService.moveSubIssue(workspace, id, input);
   }
 
   @PreAuthorize('update', Issue)
-  @Mutation(() => Issue)
+  @Mutation(() => Issue, {
+    description:
+      'Archives an active issue so it is hidden from default issue lists while remaining available for restoration via `unarchiveIssue`. Fails if the issue is currently in the trash.',
+  })
   async archiveIssue(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
+    @Args(
+      'id',
+      { type: () => ID, description: 'The UUID of the issue to archive.' },
+      new UuidIdPipe(),
+    )
+    id: string,
   ) {
     return await this.issueLifecycleService.archiveIssue(workspace, id);
   }
 
   @PreAuthorize('update', Issue)
-  @Mutation(() => Issue)
+  @Mutation(() => Issue, {
+    description:
+      'Restores an archived issue or a trashed issue still within the 30-day retention period back to active issue lists.',
+  })
   async unarchiveIssue(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
+    @Args(
+      'id',
+      {
+        type: () => ID,
+        description: 'The UUID of the archived or trashed issue to restore.',
+      },
+      new UuidIdPipe(),
+    )
+    id: string,
   ) {
     return await this.issueLifecycleService.unarchiveIssue(workspace, id);
   }
 
   @PreAuthorize('delete', Issue)
-  @Mutation(() => ID)
+  @Mutation(() => ID, {
+    description:
+      'Moves an issue to the trash for 30-day retention, or permanently deletes it immediately when `permanentlyDelete` is true (requires workspace update permission) and detaches direct sub-issues to top-level. Returns the UUID of the deleted issue.',
+  })
   async deleteIssue(
     @AuthWorkspace() workspace: Workspace | null,
-    @Args('id', { type: () => ID }, new UuidIdPipe()) id: string,
-    @Args('permanentlyDelete', { type: () => Boolean, defaultValue: false })
+    @Args(
+      'id',
+      { type: () => ID, description: 'The UUID of the issue to delete.' },
+      new UuidIdPipe(),
+    )
+    id: string,
+    @Args('permanentlyDelete', {
+      type: () => Boolean,
+      defaultValue: false,
+      description:
+        'When true, skips the 30-day trash retention period and permanently deletes the issue immediately. Requires workspace update permission.',
+    })
     permanentlyDelete: boolean,
   ) {
     return await this.issueLifecycleService.deleteIssue(

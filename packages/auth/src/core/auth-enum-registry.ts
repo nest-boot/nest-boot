@@ -7,6 +7,7 @@ import { WorkspaceApiKeyPermission } from "../api-key/enums/workspace-api-key-pe
 import { resolveApiKeyPermissionCatalog } from "../api-key/utils/resolve-api-key-permission-catalog.util.js";
 import { createPermissionEnum } from "../common/utils/create-permission-enum.util.js";
 import { resolveAuthCatalog } from "../common/utils/resolve-auth-catalog.util.js";
+import { syncAuthEnumValuesMap } from "../common/utils/sync-auth-enum-values-map.util.js";
 import { WorkspacePermission } from "../workspace/enums/workspace-permission.enum.js";
 import { WorkspaceRole } from "../workspace/enums/workspace-role.enum.js";
 import { UserPermission } from "./enums/user-permission.enum.js";
@@ -40,20 +41,27 @@ export class AuthEnumRegistry implements OnModuleDestroy {
         createPermissionEnum(
           resolveApiKeyPermissionCatalog(options, "systemAccount").permissions,
         ),
+        "permission",
       ],
       [
         SystemAccountPermission,
         createPermissionEnum(
           resolveApiKeyPermissionCatalog(options, "systemAccount").permissions,
         ),
+        "permission",
       ],
-      [UserRole, roleValues(resolveAuthCatalog(options, "user").roles)],
+      [
+        UserRole,
+        roleValues(resolveAuthCatalog(options, "user").roles),
+        "user-role",
+      ],
       [
         WorkspaceRole,
         roleValues(resolveAuthCatalog(options, "workspace").roles),
+        "workspace-role",
       ],
-      [UserPermission, createPermissionEnum(users)],
-      [WorkspacePermission, createPermissionEnum(workspaces)],
+      [UserPermission, createPermissionEnum(users), "permission"],
+      [WorkspacePermission, createPermissionEnum(workspaces), "permission"],
       // Output enums must also serialize stored grants removed from the allowlist.
       // Services enforce the current allowlist when creating or updating a key.
       [
@@ -61,12 +69,14 @@ export class AuthEnumRegistry implements OnModuleDestroy {
         createPermissionEnum(
           resolveApiKeyPermissionCatalog(options, "user").permissions,
         ),
+        "permission",
       ],
       [
         WorkspaceApiKeyPermission,
         createPermissionEnum(
           resolveApiKeyPermissionCatalog(options, "member").permissions,
         ),
+        "permission",
       ],
     ] as const;
     const signature = JSON.stringify([
@@ -80,11 +90,12 @@ export class AuthEnumRegistry implements OnModuleDestroy {
         "Concurrent AuthModule applications must use the same role and permission enums",
       );
     }
-    for (const [target, values] of enums) {
+    for (const [target, values, kind] of enums) {
       for (const key of Object.keys(target)) {
         Reflect.deleteProperty(target, key);
       }
       Object.assign(target, values);
+      syncAuthEnumValuesMap(target, kind);
     }
     activeSignature = signature;
     activeApplications++;

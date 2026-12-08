@@ -9,7 +9,10 @@ import type { WorkspaceAgentMessage } from '../types/workspace-agent-message.typ
 import { toAgentMessageParts } from '../utils/to-agent-message-parts.util.js';
 import { AgentConversation } from './agent-conversation.entity.js';
 
-@ObjectType()
+@ObjectType({
+  description:
+    'A visible message turn recorded within an AI assistant conversation.',
+})
 @Entity()
 @Index({ properties: ['workspace', 'conversation', 'createdAt', 'id'] })
 export class AgentMessage extends mixinWorkspace(BaseEntity, {
@@ -21,7 +24,10 @@ export class AgentMessage extends mixinWorkspace(BaseEntity, {
   })
   conversation!: Ref<AgentConversation>;
 
-  @Field(() => String)
+  @Field(() => String, {
+    description:
+      'The speaker role for this message turn, such as `user` or `assistant`.',
+  })
   @Property({ type: t.text })
   role!: MastraDBMessage['role'];
 
