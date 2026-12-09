@@ -70,7 +70,7 @@ describe("BaseStep", () => {
     await expect(execute({ inputData: { value: "article" } })).resolves.toEqual(
       { value: "echo:article" },
     );
-    expect(step.id).toBe("echo-step");
+    expect(step.id).toBe("echo");
     expect(step.stateSchema).toBeUndefined();
     expect(step.resumeSchema).toBeUndefined();
     expect(step.suspendSchema).toBeUndefined();

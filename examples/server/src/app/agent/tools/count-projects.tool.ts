@@ -19,7 +19,7 @@ const inputSchema = z.strictObject({
 @Injectable()
 export class CountProjectsTool extends BaseTool({
   description:
-    'Count projects in the workspace with the same query, name, and visibility filters as listProjects.',
+    'Count projects in the workspace with the same query, name, and visibility filters as list_projects.',
   inputSchema,
   outputSchema: z.object({
     count: z.number().int().nonnegative(),

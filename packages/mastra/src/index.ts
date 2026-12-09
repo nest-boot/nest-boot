@@ -3,6 +3,8 @@ export { MastraController } from "./controllers/mastra.controller.js";
 export { MastraAuthorize } from "./decorators/mastra-authorize.decorator.js";
 export type {
   BaseAgentConfig,
+  BaseAgentConstructor,
+  BaseAgentDefinition,
   BaseStepConstructor,
   BaseStepOptions,
   BaseStepSchemas,
@@ -13,6 +15,7 @@ export type {
   BaseWorkflowLifecycleHooks,
   BaseWorkflowOptions,
   BaseWorkflowSchemas,
+  MastraManagerQueryOptions,
   MastraModuleAsyncOptions,
   MastraModuleOptions,
   MastraServerModuleOptions,

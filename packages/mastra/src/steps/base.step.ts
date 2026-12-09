@@ -13,11 +13,11 @@ import type {
   Step,
   StepMetadata,
 } from "@mastra/core/workflows";
-import { kebabCase } from "lodash-es";
 
 import type { BaseStepConstructor } from "../types/base-step-constructor.type.js";
 import type { BaseStepOptions } from "../types/base-step-options.type.js";
 import type { BaseStepSchemas } from "../types/base-step-schemas.type.js";
+import { resolveMastraId } from "../utils/resolve-mastra-id.util.js";
 
 const BASE_STEP_MARKER = Symbol("nest-mastra-base-step");
 
@@ -31,7 +31,7 @@ type InferOptionalSchema<TSchema extends PublicSchema | undefined> =
  * and schemas) so `execute(...)` and `Workflow.then(...)` preserve full, un-erased Mastra types.
  * `super(options)` owns exclusively runtime configuration (`Omit`, e.g. `retries`, `scorers`,
  * `metadata`) with full access to DI dependencies.
- * Automatically derives `id` from the concrete subclass name in kebab-case unless overridden.
+ * Automatically derives `id` from the concrete subclass name in kebab-case (stripping a trailing `Step` suffix) unless overridden.
  * @param schemas - Static Zod/Standard schema contract
  * @returns Abstract base class implementing Mastra `Step`
  */
@@ -42,6 +42,7 @@ export function BaseStep<
   TResumeSchema extends PublicSchema | undefined = undefined,
   TSuspendSchema extends PublicSchema | undefined = undefined,
   TRequestContextSchema extends PublicSchema | undefined = undefined,
+  TId extends string = never,
 >(
   schemas: BaseStepSchemas<
     TInputSchema,
@@ -49,7 +50,8 @@ export function BaseStep<
     TStateSchema,
     TResumeSchema,
     TSuspendSchema,
-    TRequestContextSchema
+    TRequestContextSchema,
+    TId
   >,
 ): BaseStepConstructor<
   InferPublicSchema<TInputSchema>,
@@ -115,7 +117,7 @@ export function BaseStep<
     readonly metadata?: StepMetadata;
 
     constructor(options?: BaseStepOptions) {
-      this.id = schemas.id ?? kebabCase(new.target.name);
+      this.id = resolveMastraId("step", schemas.id, new.target.name);
       this.description = schemas.description;
       this.retries = options?.retries;
       this.scorers = options?.scorers;

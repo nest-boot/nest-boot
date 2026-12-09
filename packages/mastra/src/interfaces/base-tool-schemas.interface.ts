@@ -1,3 +1,5 @@
+import type { SnakeCaseIdentifier } from "@nest-boot/common";
+
 import type { SchemaLike } from "../types/schema-like.type.js";
 
 /** Static definition (`id`, `title`, `description`, and schemas) passed exclusively to `BaseTool(definition)`. */
@@ -7,9 +9,10 @@ export interface BaseToolSchemas<
   TSuspendSchema extends SchemaLike = undefined,
   TResumeSchema extends SchemaLike = undefined,
   TRequestContextSchema extends SchemaLike = undefined,
+  TId extends string = never,
 > {
-  /** Unique identifier for the tool. Defaults to kebab-case of the concrete subclass name. */
-  id?: string;
+  /** Unique lowercase snake_case identifier for the tool. Defaults to snake_case of the concrete subclass name without the trailing `Tool` suffix. */
+  id?: TId & SnakeCaseIdentifier<TId>;
   /** Display name for UIs and MCP clients. Never sent to the model. */
   title?: string;
   /** Description of what the tool does. */

@@ -10,11 +10,12 @@ import {
   Logger,
   type OnApplicationShutdown,
   type OnModuleInit,
+  type Type,
 } from "@nestjs/common";
 import { DiscoveryService } from "@nestjs/core";
 import type { InstanceWrapper } from "@nestjs/core/injector/instance-wrapper.js";
 
-import { BaseTool } from "./tools/base.tool.js";
+import type { MastraManagerQueryOptions } from "./interfaces/mastra-manager-query-options.interface.js";
 import type { AnyMastraTool } from "./types/any-mastra-tool.type.js";
 import { concealToolInstanceDependencies } from "./utils/conceal-tool-instance-dependencies.util.js";
 import { isMastraToolInstance } from "./utils/is-mastra-tool-instance.util.js";
@@ -29,6 +30,7 @@ import { wrapAgentDiscovery } from "./utils/wrap-agent-discovery.util.js";
 @Injectable()
 export class MastraManager implements OnModuleInit, OnApplicationShutdown {
   private readonly logger = new Logger(MastraManager.name);
+  private providerModules = new WeakMap<object, Set<Type>>();
   private readonly agents = new Map<string, MastraAgent>();
   private readonly workflows = new Map<string, AnyWorkflow>();
   private restoreMastraRegistrationHooks?: () => void;
@@ -91,7 +93,6 @@ export class MastraManager implements OnModuleInit, OnApplicationShutdown {
 
         const isTool =
           isMastraToolInstance(instance) ||
-          instance instanceof BaseTool ||
           (typeof target === "function" &&
             target.prototype instanceof MastraTool);
         if (isTool) {
@@ -137,9 +138,11 @@ export class MastraManager implements OnModuleInit, OnApplicationShutdown {
           );
         }
 
+        const hostModule = provider.host?.metatype;
         const previous = seenProviderTools.get(instance.id);
         if (previous) {
           if (previous === instance) {
+            this.recordProviderModule(instance, hostModule);
             continue;
           }
           throw new Error(
@@ -166,6 +169,7 @@ export class MastraManager implements OnModuleInit, OnApplicationShutdown {
 
         concealToolInstanceDependencies(instance);
         seenProviderTools.set(instance.id, instance);
+        this.recordProviderModule(instance, hostModule);
 
         if (!preconfiguredIdMatch) {
           this.mastra.addTool(instance);
@@ -196,9 +200,11 @@ export class MastraManager implements OnModuleInit, OnApplicationShutdown {
           );
         }
 
+        const hostModule = provider.host?.metatype;
         const previous = this.agents.get(instance.id);
         if (previous) {
           if (previous === instance) {
+            this.recordProviderModule(instance, hostModule);
             continue;
           }
           throw new Error(
@@ -209,6 +215,7 @@ export class MastraManager implements OnModuleInit, OnApplicationShutdown {
         wrapAgentDiscovery(instance);
         this.mastra.addAgent(instance);
         this.agents.set(instance.id, instance);
+        this.recordProviderModule(instance, hostModule);
 
         this.logger.log(
           `Registered Mastra agent "${String(instance.id)}" (${instance.constructor.name})`,
@@ -239,9 +246,11 @@ export class MastraManager implements OnModuleInit, OnApplicationShutdown {
           );
         }
 
+        const hostModule = provider.host?.metatype;
         const previous = this.workflows.get(instance.id);
         if (previous) {
           if (previous === instance) {
+            this.recordProviderModule(instance, hostModule);
             continue;
           }
           throw new Error(
@@ -251,6 +260,7 @@ export class MastraManager implements OnModuleInit, OnApplicationShutdown {
 
         this.mastra.addWorkflow(instance);
         this.workflows.set(instance.id, instance);
+        this.recordProviderModule(instance, hostModule);
 
         this.logger.log(
           `Registered Mastra workflow "${String(instance.id)}" (${instance.constructor.name})`,
@@ -275,6 +285,7 @@ export class MastraManager implements OnModuleInit, OnApplicationShutdown {
           this.mastra.removeWorkflow(key);
         }
       }
+      this.providerModules = new WeakMap();
       this.agents.clear();
       this.workflows.clear();
       throw error;
@@ -313,11 +324,47 @@ export class MastraManager implements OnModuleInit, OnApplicationShutdown {
     };
   }
 
+  private recordProviderModule(provider: object, hostModule?: Type): void {
+    if (!hostModule) {
+      return;
+    }
+    let modules = this.providerModules.get(provider);
+    if (!modules) {
+      modules = new Set<Type>();
+      this.providerModules.set(provider, modules);
+    }
+    modules.add(hostModule);
+  }
+
+  private filterByModules<T extends object>(
+    items: T[],
+    modules?: readonly Type[],
+  ): T[] {
+    if (!modules) {
+      return items;
+    }
+    const allowedModules = new Set<Type>(modules);
+    return items.filter((item) => {
+      const hosts = this.providerModules.get(item);
+      if (!hosts) {
+        return false;
+      }
+      for (const host of hosts) {
+        if (allowedModules.has(host)) {
+          return true;
+        }
+      }
+      return false;
+    });
+  }
+
   /**
-   * Returns all discovered and registered Mastra tools from the live Mastra registry.
-   * @returns Array of registered Mastra tool instances
+   * Returns discovered and registered Mastra tools from the live Mastra registry,
+   * optionally filtered by declaring NestJS modules.
+   * @param options - Optional module filter options
+   * @returns Array of matching Mastra tool instances
    */
-  getTools(): AnyMastraTool[] {
+  getTools(options?: MastraManagerQueryOptions): AnyMastraTool[] {
     this.onModuleInit();
     const uniqueTools = new Set<AnyMastraTool>();
     for (const tool of Object.values(this.mastra.listTools() ?? {})) {
@@ -325,7 +372,7 @@ export class MastraManager implements OnModuleInit, OnApplicationShutdown {
         uniqueTools.add(tool);
       }
     }
-    return [...uniqueTools];
+    return this.filterByModules([...uniqueTools], options?.modules);
   }
 
   /**
@@ -347,12 +394,13 @@ export class MastraManager implements OnModuleInit, OnApplicationShutdown {
   }
 
   /**
-   * Returns all discovered and registered Mastra agents.
-   * @returns Array of registered Mastra agent instances
+   * Returns discovered and registered Mastra agents, optionally filtered by declaring NestJS modules.
+   * @param options - Optional module filter options
+   * @returns Array of matching Mastra agent instances
    */
-  getAgents(): MastraAgent[] {
+  getAgents(options?: MastraManagerQueryOptions): MastraAgent[] {
     this.onModuleInit();
-    return [...this.agents.values()];
+    return this.filterByModules([...this.agents.values()], options?.modules);
   }
 
   /**
@@ -366,12 +414,13 @@ export class MastraManager implements OnModuleInit, OnApplicationShutdown {
   }
 
   /**
-   * Returns all discovered and registered Mastra workflows.
-   * @returns Array of registered Mastra workflow instances
+   * Returns discovered and registered Mastra workflows, optionally filtered by declaring NestJS modules.
+   * @param options - Optional module filter options
+   * @returns Array of matching Mastra workflow instances
    */
-  getWorkflows(): AnyWorkflow[] {
+  getWorkflows(options?: MastraManagerQueryOptions): AnyWorkflow[] {
     this.onModuleInit();
-    return [...this.workflows.values()];
+    return this.filterByModules([...this.workflows.values()], options?.modules);
   }
 
   /**

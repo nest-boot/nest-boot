@@ -13,8 +13,8 @@ description: Build NestJS-native AI agents, tools, workflows, streaming chat end
    - Import `MastraModule` (or `MastraModule.forRoot(options)` / `forRootAsync(options)`) in `AppModule`. By default it runs headless, defaults `idGenerator` to `() => uuidv7()`, auto-discovering singleton `BaseAgent` and `BaseWorkflow` providers via `MastraManager` and configuring Mastra observability (`MASTRA_DATABASE_URL ?? DATABASE_URL` with `schemaName: "mastra"`, plus optional `MASTRA_CLICKHOUSE_URL`) with `SensitiveDataFilter`.
    - Never pass standalone Hono server options (`port`, `host`, `cors`, `middleware`, `apiRoutes`, `auth`): NestJS owns HTTP transport and authentication. Setting `server: true` (or `{ prefix, studio }`) mounts `MastraController` inside Nest protected by `[GuardAuthorize("manage", Mastra)]`.
 
-2. **Use `BaseAgent`, `BaseTool(def)`, `BaseStep(def)`, and `BaseWorkflow(def)` in their `@nest-boot/eslint/app` directories.**
-   - `agents/<stem>.agent.ts` (`*Agent extends BaseAgent`)
+2. **Use `BaseAgent(def)`, `BaseTool(def)`, `BaseStep(def)`, and `BaseWorkflow(def)` in their `@nest-boot/eslint/app` directories.**
+   - `agents/<stem>.agent.ts` (`*Agent extends BaseAgent({ name, id?, description? })`)
    - `tools/<stem>.tool.ts` (`*Tool extends BaseTool({ id, description, inputSchema, outputSchema })`)
    - `steps/<stem>.step.ts` (`*Step extends BaseStep({ id, inputSchema, outputSchema })`)
    - `workflows/<stem>.workflow.ts` (`*Workflow extends BaseWorkflow({ id, inputSchema, outputSchema })`)

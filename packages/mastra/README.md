@@ -42,10 +42,10 @@ buildAbility: ({ builder, permissions }) => {
 
 ## Base Classes
 
-- `BaseAgent` — injectable Mastra `Agent` subclass with automatic kebab-case `id` derivation and `@MastraAuthorize`-based discovery filtering across `listTools()`, `listAgents()`, and `listWorkflows()`.
-- `BaseTool(definition)` — injectable Mastra `Tool` class factory preserving native input/output validation and `super(options)` runtime configuration.
-- `BaseStep(schemas)` — injectable workflow `Step` class factory with full static schema typing.
-- `BaseWorkflow(schemas)` — injectable Mastra `Workflow` class factory with lifecycle hooks (`onStart`, `onFinish`, `onError`) and NestJS DI-safe `commit()`.
+- `BaseAgent(definition)` — injectable Mastra `Agent` class factory with static identity metadata (`id?`, `name`, `description?`), automatic kebab-case `id` derivation (stripping a trailing `Agent` suffix, validated via `KebabCaseIdentifier`), `tools` / `agents` / `workflows` array normalization keyed by `id`, and `@MastraAuthorize`-based discovery filtering across `listTools()`, `listAgents()`, and `listWorkflows()`.
+- `BaseTool(definition)` — injectable Mastra `Tool` class factory deriving snake_case `id` without the trailing `Tool` suffix (validated via `SnakeCaseIdentifier`), preserving native input/output validation and `super(options)` runtime configuration.
+- `BaseStep(schemas)` — injectable workflow `Step` class factory deriving kebab-case `id` without the trailing `Step` suffix (validated via `KebabCaseIdentifier`), with full static schema typing.
+- `BaseWorkflow(schemas)` — injectable Mastra `Workflow` class factory deriving kebab-case `id` without the trailing `Workflow` suffix (validated via `KebabCaseIdentifier`), with lifecycle hooks (`onStart`, `onFinish`, `onError`) and NestJS DI-safe `commit()`.
 
 ## Agent Discovery Authorization (`@MastraAuthorize`)
 

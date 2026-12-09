@@ -26,10 +26,11 @@ import {
 } from "../../src/index.js";
 
 @Injectable()
-class WriterAgent extends BaseAgent {
+class WriterAgent extends BaseAgent({
+  name: "Writer Agent",
+}) {
   constructor() {
     super({
-      name: "Writer Agent",
       instructions: "Help draft articles.",
       model: "openai/gpt-4o-mini",
     });
@@ -37,11 +38,12 @@ class WriterAgent extends BaseAgent {
 }
 
 @Injectable()
-class SeoReviewerAgent extends BaseAgent {
+class SeoReviewerAgent extends BaseAgent({
+  id: "seo-reviewer",
+  name: "SEO Reviewer",
+}) {
   constructor() {
     super({
-      id: "seo-reviewer",
-      name: "SEO Reviewer",
       instructions: "Review SEO metadata.",
       model: "openai/gpt-4o-mini",
     });
@@ -210,40 +212,39 @@ describe("MastraModule provider discovery & storage (e2e)", () => {
       expect(publishWorkflow).toBeInstanceOf(BaseWorkflow);
       expect(publishWorkflow).toBeInstanceOf(MastraWorkflow);
 
-      expect(writerAgent.id).toBe("writer-agent");
+      expect(writerAgent.id).toBe("writer");
       expect(seoAgent.id).toBe("seo-reviewer");
       expect(directAgent.id).toBe("direct-agent");
-      expect(keywordTool.id).toBe("keyword-lookup-tool");
-      expect(summarizeStep.id).toBe("summarize-article-step");
-      expect(publishWorkflow.id).toBe("article-publish-workflow");
+      expect(keywordTool.id).toBe("keyword_lookup");
+      expect(summarizeStep.id).toBe("summarize-article");
+      expect(publishWorkflow.id).toBe("article-publish");
       expect(customWorkflow.id).toBe("custom-review-flow");
 
-      expect(manager.getTool("keyword-lookup-tool")).toBe(keywordTool);
-      expect(mastra.getAgent("writer-agent")).toBe(writerAgent);
+      expect(manager.getTool("keyword_lookup")).toBe(keywordTool);
+      expect(manager.getTools({ modules: [WriterFeatureModule] })).toEqual([
+        keywordTool,
+      ]);
+      expect(manager.getTools({ modules: [ReviewFeatureModule] })).toEqual([]);
+      expect(manager.getAgents({ modules: [WriterFeatureModule] })).toEqual([
+        writerAgent,
+      ]);
+      expect(manager.getWorkflows({ modules: [ReviewFeatureModule] })).toEqual([
+        customWorkflow,
+      ]);
+      expect(mastra.getAgent("writer")).toBe(writerAgent);
       expect(mastra.getAgent("seo-reviewer")).toBe(seoAgent);
       expect(mastra.getAgent("direct-agent")).toBe(directAgent);
-      expect(mastra.getWorkflow("article-publish-workflow")).toBe(
-        publishWorkflow,
-      );
+      expect(mastra.getWorkflow("article-publish")).toBe(publishWorkflow);
       expect(mastra.getWorkflow("custom-review-flow")).toBe(customWorkflow);
 
       expect(manager.getAgents().map((agent) => agent.id)).toEqual(
-        expect.arrayContaining([
-          "writer-agent",
-          "seo-reviewer",
-          "direct-agent",
-        ]),
+        expect.arrayContaining(["writer", "seo-reviewer", "direct-agent"]),
       );
-      expect(manager.getAgent("writer-agent")).toBe(writerAgent);
+      expect(manager.getAgent("writer")).toBe(writerAgent);
       expect(manager.getWorkflows().map((workflow) => workflow.id)).toEqual(
-        expect.arrayContaining([
-          "article-publish-workflow",
-          "custom-review-flow",
-        ]),
+        expect.arrayContaining(["article-publish", "custom-review-flow"]),
       );
-      expect(manager.getWorkflow("article-publish-workflow")).toBe(
-        publishWorkflow,
-      );
+      expect(manager.getWorkflow("article-publish")).toBe(publishWorkflow);
 
       const run = await publishWorkflow.createRun();
       const result = await run.start({ inputData: { title: "NestJS Mastra" } });
@@ -255,7 +256,7 @@ describe("MastraModule provider discovery & storage (e2e)", () => {
         });
       }
       expect(publishWorkflow.lifecycleEvents).toEqual([
-        "start:article-publish-workflow",
+        "start:article-publish",
         "finish:success",
       ]);
     } finally {
@@ -307,9 +308,7 @@ describe("MastraModule provider discovery & storage (e2e)", () => {
           .getAgents()
           .filter((agent) => agent.id === preconfiguredAgent.id),
       ).toEqual([preconfiguredAgent]);
-      expect(mastra.getAgent("writer-agent")).toBe(
-        syncModuleRef.get(WriterAgent),
-      );
+      expect(mastra.getAgent("writer")).toBe(syncModuleRef.get(WriterAgent));
     } finally {
       await syncModuleRef.close();
     }
@@ -332,9 +331,7 @@ describe("MastraModule provider discovery & storage (e2e)", () => {
     try {
       const mastra = asyncModuleRef.get(Mastra);
       expect(mastra.getAgent("preconfigured-agent")).toBe(preconfiguredAgent);
-      expect(mastra.getAgent("writer-agent")).toBe(
-        asyncModuleRef.get(WriterAgent),
-      );
+      expect(mastra.getAgent("writer")).toBe(asyncModuleRef.get(WriterAgent));
     } finally {
       await asyncModuleRef.close();
     }
@@ -342,10 +339,11 @@ describe("MastraModule provider discovery & storage (e2e)", () => {
 
   it("rejects request-scoped providers in real NestJS DI containers", async () => {
     @Injectable({ scope: Scope.REQUEST })
-    class RequestScopedAgent extends BaseAgent {
+    class RequestScopedAgent extends BaseAgent({
+      name: "Request Scoped Agent",
+    }) {
       constructor() {
         super({
-          name: "Request Scoped Agent",
           instructions: "Should fail discovery.",
           model: "openai/gpt-4o-mini",
         });

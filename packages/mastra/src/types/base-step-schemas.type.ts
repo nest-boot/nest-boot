@@ -1,5 +1,6 @@
 import type { PublicSchema } from "@mastra/core/schema";
 import type { StepParams } from "@mastra/core/workflows";
+import type { KebabCaseIdentifier } from "@nest-boot/common";
 
 import type { StepStaticKeys } from "./step-static-keys.type.js";
 
@@ -11,6 +12,7 @@ export type BaseStepSchemas<
   TResumeSchema extends PublicSchema | undefined = undefined,
   TSuspendSchema extends PublicSchema | undefined = undefined,
   TRequestContextSchema extends PublicSchema | undefined = undefined,
+  TId extends string = never,
 > = Omit<
   Pick<
     StepParams<
@@ -26,5 +28,5 @@ export type BaseStepSchemas<
   >,
   "id"
 > & {
-  id?: string;
+  id?: TId & KebabCaseIdentifier<TId>;
 };

@@ -51,7 +51,7 @@ export function toAgentMessageParts(
         continue;
       }
       switch (getToolName(part)) {
-        case 'createIssue': {
+        case 'create_issue': {
           const result = createdIssue.safeParse(part.output);
           if (result.success && !createdIds.has(result.data.id)) {
             createdIds.add(result.data.id);
@@ -59,7 +59,7 @@ export function toAgentMessageParts(
           }
           break;
         }
-        case 'createProject': {
+        case 'create_project': {
           const result = createdProject.safeParse(part.output);
           if (result.success && !createdIds.has(result.data.id)) {
             createdIds.add(result.data.id);

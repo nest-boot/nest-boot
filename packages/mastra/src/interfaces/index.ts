@@ -1,4 +1,5 @@
 export type { BaseAgentConfig } from "../types/base-agent-config.type.js";
+export type { BaseAgentConstructor } from "../types/base-agent-constructor.type.js";
 export type { BaseStepConstructor } from "../types/base-step-constructor.type.js";
 export type { BaseStepOptions } from "../types/base-step-options.type.js";
 export type { BaseStepSchemas } from "../types/base-step-schemas.type.js";
@@ -10,7 +11,9 @@ export type { BaseWorkflowSchemas } from "../types/base-workflow-schemas.type.js
 export type { MastraModuleAsyncOptions } from "../types/mastra-module-async-options.type.js";
 export type { MastraModuleOptions } from "../types/mastra-module-options.type.js";
 export type { MastraServerModuleOptions } from "../types/mastra-server-module-options.type.js";
+export type { BaseAgentDefinition } from "./base-agent-definition.interface.js";
 export type { BaseToolSchemas } from "./base-tool-schemas.interface.js";
 export type { BaseWorkflowLifecycleHooks } from "./base-workflow-lifecycle-hooks.interface.js";
+export type { MastraManagerQueryOptions } from "./mastra-manager-query-options.interface.js";
 export type { MastraServerOptions } from "./mastra-server-options.interface.js";
 export type { MastraStudioOptions } from "./mastra-studio-options.interface.js";

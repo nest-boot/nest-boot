@@ -16,7 +16,7 @@ const inputSchema = issueQueryToolFilterSchema;
 @Injectable()
 export class CountIssuesTool extends BaseTool({
   description:
-    'Count issues in the workspace, with the same query, dimension, and visibility filters as listIssues.',
+    'Count issues in the workspace, with the same query, dimension, and visibility filters as list_issues.',
   inputSchema,
   outputSchema: z.object({
     count: z.number().int().nonnegative(),
