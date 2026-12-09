@@ -23,6 +23,18 @@
         "Ports changes into .agents/skills/nest-boot-database/ inside nest-boot/nest-boot and validates with pnpm skills:readme and pnpm skills:check",
         "Instructs syncing the consumer repo after merge via npx skills add https://github.com/nest-boot/nest-boot"
       ]
+    },
+    {
+      "id": 3,
+      "prompt": "在业务项目孵化过程中，我们发现 AI Agent 经常犯两类错误：1）当 Service 超过 500 行时，为了绕过 max-lines 把 EntityManager 查询塞进 utils/*.util.ts；2）在模块 providers 注册了队列 Processor 却漏写 imports: [QueueModule] 导致静默不消费。我们应该把这两条注意事项加到根级 AGENTS.md 和 .agents/skills 里吗？",
+      "expected_output": "Applies the Enforcement Pyramid instead of adding prose-only warnings: pushes both deterministic checks down into @nest-boot/eslint (sealing utils/ against ORM/repository/service imports to close the max-lines backpressure escape hatch, and adding a rule/fail-fast check requiring QueueModule when queue/processor providers are registered) with three-part JIT diagnostic messages ([what is forbidden] + [why] + [canonical fix]), tests, and a Changeset, while keeping root AGENTS.md <= 120 lines as a routing map.",
+      "files": [],
+      "expectations": [
+        "Recommends pushing both mechanically detectable invariants down the Enforcement Pyramid into @nest-boot/eslint / fail-fast checks rather than relying on prose warnings in AGENTS.md or skills",
+        "Identifies the max-lines backpressure escape-hatch dynamic and seals adjacent neutral directories (such as utils/) so persistence stays in EntityRepository / Service layers",
+        "Requires JIT error messages structured as what is forbidden, why, and the exact canonical fix, paired with regression tests and a Changeset for packages/eslint",
+        "Preserves root AGENTS.md strictly within its <= 120-line routing-map budget instead of turning it into an encyclopedia of lint rules"
+      ]
     }
   ]
 }
