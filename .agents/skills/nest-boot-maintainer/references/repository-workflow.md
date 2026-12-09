@@ -47,23 +47,26 @@ pnpm --filter @nest-boot/example-client test:cov
 pnpm --filter @nest-boot/example-client test:e2e
 ```
 
-## 3. Skill Tooling (`scripts/update-readme.mjs` & `scripts/validate-skills.mjs`)
+## 3. Skill & Docs Snippet Tooling (`scripts/update-readme.mjs`, `scripts/validate-skills.mjs` & `scripts/validate-snippets.mjs`)
 
 - **Regenerate root `README.md` skills table** (formats with Prettier automatically):
   ```bash
   pnpm skills:readme
   # or: node .agents/skills/nest-boot-maintainer/scripts/update-readme.mjs
   ```
-- **Validate all `.agents/skills/*` directories and `README.md` sync**:
+- **Validate all `.agents/skills/*` directories, `README.md` sync, bilingual docs parity, and code snippets**:
   ```bash
   pnpm skills:check
   # or: node .agents/skills/nest-boot-maintainer/scripts/validate-skills.mjs
+  # standalone snippet & docs check: node .agents/skills/nest-boot-maintainer/scripts/validate-snippets.mjs
   ```
-  Checks enforced by `validate-skills.mjs`:
+  Checks enforced by `validate-skills.mjs` and `validate-snippets.mjs`:
   1. Every `.agents/skills/<dir>/` contains `SKILL.md` (`<= 500` lines) with valid YAML frontmatter (`name === <dir>`, lowercase `kebab-case`, non-empty `description <= 1024` chars without `<` or `>`).
   2. All `SKILL.md` and `references/*.md` files have balanced code fences, no trailing whitespace, valid relative file links, and every `references/*.md` file is linked from its `SKILL.md`.
   3. Every skill has `evals/evals.json` (`skill_name === name`, `>= 2` realistic test cases with unique positive integer `id`, `prompt`, `expected_output`, safe `files`, and non-empty `expectations`).
   4. Root `README.md` table between `<!-- BEGIN GENERATED SKILLS -->` and `<!-- END GENERATED SKILLS -->` matches all `.agents/skills/*/SKILL.md` descriptions.
+  5. Every English `apps/docs/content/docs/<slug>.mdx` and `meta.json` has a matching `<slug>.zh-Hans.mdx` and `meta.zh-Hans.json` (and vice versa), with balanced fences and zero trailing whitespace.
+  6. Every fenced TypeScript/JavaScript snippet across `.agents/skills/**/*.md` and `apps/docs/content/docs/**/*.mdx` parses without TypeScript syntax errors, imports only real `@nest-boot/*` entrypoints and exported symbols, uses explicit runtime extensions (`.js`, `.json`, etc.) on relative/`@/` imports, obeys `Logger` message-first call conventions, and passes all non-type-checked `@nest-boot/eslint` AST rules (use `snippet-check=false` in a fence header only for intentional anti-pattern blocks).
 
 ## 4. Commit, Changeset & PR Hygiene
 

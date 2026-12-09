@@ -25,6 +25,12 @@ export enum IssueRelationType {
 
 registerEnumType(IssueRelationType, {
   name: "IssueRelationType",
+  description: "Directional or symmetric relationship between two issues.",
+  valuesMap: {
+    BLOCKS: { description: "Source issue blocks the target issue." },
+    DUPLICATE: { description: "Source issue duplicates the target issue." },
+    RELATED: { description: "Issues are related without blocking." },
+  },
 });
 ```
 

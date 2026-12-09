@@ -234,11 +234,13 @@ export function createAuthProviders(
 2. **角色映射类型**：`AuthModuleRoles` 是扁平的 `Record<Role, readonly Permission[]>`，直接将角色名映射为权限字符串数组：
 
 ```ts
+import type { AuthModuleRoles } from "@nest-boot/auth";
+
 // 正确的 v8 结构：
-roles: {
+const roles: AuthModuleRoles = {
   owner: ["project:manage", "issue:manage"],
   reviewer: ["issue:read"],
-}
+};
 ```
 
 3. **目录完整性校验**：`user.roles` 或 `workspace.roles` 中引用的每一个自定义权限，都**必须**同步声明在对应的 `user.permissions` 或 `workspace.permissions` 列表中（若角色引用了未声明的权限，模块启动校验将直接报错）。

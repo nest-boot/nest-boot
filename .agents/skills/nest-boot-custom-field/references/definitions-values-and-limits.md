@@ -11,10 +11,13 @@ import { HasCustomFields, mixinCustomFields } from "@nest-boot/custom-field";
 import { BaseEntity } from "@nest-boot/database";
 import { Field, ObjectType } from "@nest-boot/graphql";
 
-@ObjectType({ implements: () => [HasCustomFields] })
+@ObjectType({
+  description: "Workspace project with dynamic custom fields.",
+  implements: () => [HasCustomFields],
+})
 @Entity()
 export class Project extends mixinCustomFields(mixinWorkspace(BaseEntity)) {
-  @Field(() => String)
+  @Field(() => String, { description: "Display name of the project." })
   @Property({ type: t.string })
   name!: string;
 }
@@ -26,14 +29,14 @@ import { mixinCustomFieldsInput } from "@nest-boot/custom-field";
 import { Field, InputType, PartialType } from "@nest-boot/graphql";
 import { ZodField, ZodPartialType } from "@nest-boot/validator";
 
-@InputType()
+@InputType({ description: "Input payload for creating a project." })
 export class CreateProjectInput extends mixinCustomFieldsInput() {
-  @Field(() => String)
+  @Field(() => String, { description: "Display name of the project." })
   @ZodField((z) => z.string().trim().min(1).max(120))
   name!: string;
 }
 
-@InputType()
+@InputType({ description: "Input payload for updating a project." })
 export class UpdateProjectInput extends ZodPartialType(
   CreateProjectInput,
   PartialType,

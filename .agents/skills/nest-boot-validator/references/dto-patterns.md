@@ -8,7 +8,7 @@ Use `@ZodObject({ unknownKeys?, configure? })` when enforcing unknown-key reject
 import { Field, ID, InputType } from "@nest-boot/graphql";
 import { ZodField, ZodObject } from "@nest-boot/validator";
 
-@InputType()
+@InputType({ description: "Input payload for repositioning an issue." })
 @ZodObject({
   unknownKeys: "strict",
   configure: (schema) =>
@@ -23,11 +23,17 @@ import { ZodField, ZodObject } from "@nest-boot/validator";
     ),
 })
 export class MoveIssueInput {
-  @Field(() => ID, { nullable: true })
+  @Field(() => ID, {
+    nullable: true,
+    description: "ID of the issue to place this issue before.",
+  })
   @ZodField((z) => z.uuid().nullish())
   beforeId?: string | null;
 
-  @Field(() => ID, { nullable: true })
+  @Field(() => ID, {
+    nullable: true,
+    description: "ID of the issue to place this issue after.",
+  })
   @ZodField((z) => z.uuid().nullish())
   afterId?: string | null;
 }
@@ -52,27 +58,29 @@ import {
   ZodPickType,
 } from "@nest-boot/validator";
 
-@InputType()
+@InputType({ description: "Partial input payload for updating a project." })
 export class UpdateProjectInput extends ZodPartialType(
   CreateProjectInput,
   PartialType,
 ) {}
 
-@InputType()
+@InputType({ description: "Title and description subset of project input." })
 export class ProjectTitleInput extends ZodPickType(
   CreateProjectInput,
   ["name", "description"] as const,
   PickType,
 ) {}
 
-@InputType()
+@InputType({ description: "Project duplication payload omitting slug." })
 export class DuplicateProjectInput extends ZodOmitType(
   CreateProjectInput,
   ["slug"] as const,
   OmitType,
 ) {}
 
-@InputType()
+@InputType({
+  description: "Combined project title and schedule creation input.",
+})
 export class CreateScopedProjectInput extends ZodIntersectionType(
   ProjectTitleInput,
   ProjectScheduleInput,
