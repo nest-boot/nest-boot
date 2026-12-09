@@ -74,7 +74,7 @@ import { ObjectType } from "@nest-boot/graphql";
 
 import { issueConnectionDefinition } from "../connections/issue.connection-definition.js";
 
-@ObjectType()
+@ObjectType({ description: "Paginated connection of issues." })
 export class IssueConnection extends issueConnectionDefinition.Connection {}
 ```
 

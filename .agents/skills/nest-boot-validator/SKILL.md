@@ -26,7 +26,7 @@ description: Validate HTTP and GraphQL DTOs, inputs, args, and mapped types with
    When deriving GraphQL `@InputType()` or `@ArgsType()` classes, pass GraphQL's `PartialType`, `PickType`, `OmitType`, or `IntersectionType` as the trailing argument so both GraphQL schema metadata and Zod field definitions propagate together:
 
    ```ts
-   @InputType()
+   @InputType({ description: "Input payload for updating an issue." })
    export class UpdateIssueInput extends ZodPartialType(
      CreateIssueInput,
      PartialType,

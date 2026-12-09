@@ -68,19 +68,36 @@ When embedding uploaded workspace images in Markdown (`Issue.description`, `Comm
      ```
 
 3. **Server read (`@ResolveField` signing)**:
+
    ```ts
-   @ResolveField(() => String, { nullable: true })
-   async description(
-     @Parent() issue: Issue,
-     @AuthWorkspace() workspace: Workspace | null,
-   ): Promise<string | null> {
-     const { description } = issue;
-     return description &&
-       workspace?.id === issue.workspace.id &&
-       can("read", Issue) &&
-       can("read", WorkspaceFile)
-       ? await this.fileMarkdownService.sign(description)
-       : description;
+   import { AuthWorkspace, can, type Workspace } from "@nest-boot/auth";
+   import { WorkspaceFile } from "@nest-boot/file";
+   import { Parent, ResolveField, Resolver } from "@nest-boot/graphql";
+
+   import { FileMarkdownService } from "@/app/file-markdown/services/file-markdown.service.js";
+
+   import { Issue } from "../entities/issue.entity.js";
+
+   @Resolver(() => Issue)
+   export class IssueResolver {
+     constructor(private readonly fileMarkdownService: FileMarkdownService) {}
+
+     @ResolveField(() => String, {
+       nullable: true,
+       description: "Issue Markdown description with signed file URLs.",
+     })
+     async description(
+       @Parent() issue: Issue,
+       @AuthWorkspace() workspace: Workspace | null,
+     ): Promise<string | null> {
+       const { description } = issue;
+       return description &&
+         workspace?.id === issue.workspace.id &&
+         can("read", Issue) &&
+         can("read", WorkspaceFile)
+         ? await this.fileMarkdownService.sign(description)
+         : description;
+     }
    }
    ```
 

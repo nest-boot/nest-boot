@@ -19,6 +19,16 @@ export enum WorkflowStateType {
 
 registerEnumType(WorkflowStateType, {
   name: "WorkflowStateType",
+  description: "Lifecycle category of a workflow state.",
+  valuesMap: {
+    TRIAGE: { description: "Awaiting triage before entering backlog." },
+    BACKLOG: { description: "Accepted into the backlog." },
+    UNSTARTED: { description: "Scheduled for work but not yet started." },
+    STARTED: { description: "Actively in progress." },
+    COMPLETED: { description: "Finished successfully." },
+    CANCELED: { description: "Closed without completion." },
+    DUPLICATE: { description: "Closed as a duplicate of another issue." },
+  },
 });
 ```
 
@@ -30,26 +40,32 @@ Pair `@InputType()` / `@Field(() => ...)` from `@nest-boot/graphql` with `@ZodFi
 import { Field, ID, InputType, Int, PartialType } from "@nest-boot/graphql";
 import { ZodField, ZodPartialType } from "@nest-boot/validator";
 
-@InputType()
+@InputType({ description: "Input payload for creating an issue." })
 export class CreateIssueInput {
-  @Field(() => String)
+  @Field(() => String, { description: "Short summary of the issue." })
   @ZodField((z) => z.string().trim().min(1).max(240))
   title!: string;
 
-  @Field(() => ID)
+  @Field(() => ID, { description: "Workflow state ID assigned to the issue." })
   @ZodField((z) => z.uuid())
   stateId!: string;
 
-  @Field(() => ID, { nullable: true })
+  @Field(() => ID, {
+    nullable: true,
+    description: "Optional parent issue ID for sub-issues.",
+  })
   @ZodField((z) => z.uuid().nullish())
   parentId?: string | null;
 
-  @Field(() => Int, { nullable: true })
+  @Field(() => Int, {
+    nullable: true,
+    description: "Optional effort estimate between 1 and 100.",
+  })
   @ZodField((z) => z.int().min(1).max(100).nullish())
   estimate?: number | null;
 }
 
-@InputType()
+@InputType({ description: "Input payload for updating an issue." })
 export class UpdateIssueInput extends ZodPartialType(
   CreateIssueInput,
   PartialType,
@@ -66,17 +82,28 @@ Entities declare to-one associations as `Ref<Target>` (`ref: true`) without expo
 - If the association is loaded on demand across list edges, call `load({ dataloader: true })` so concurrent field resolutions batch into one `$in` query:
 
 ```ts
-@PreAuthorize("read", Issue)
-@ResolveField(() => Issue, { nullable: true })
-async parent(@Parent() issue: Issue): Promise<Issue | null> {
-  if (!issue.parent) {
-    return null;
+import { PreAuthorize } from "@nest-boot/auth";
+import { Parent, ResolveField, Resolver } from "@nest-boot/graphql";
+
+import { Issue } from "../entities/issue.entity.js";
+
+@Resolver(() => Issue)
+export class IssueResolver {
+  @PreAuthorize("read", Issue)
+  @ResolveField(() => Issue, {
+    nullable: true,
+    description: "Parent issue when this issue is a sub-issue.",
+  })
+  async parent(@Parent() issue: Issue): Promise<Issue | null> {
+    if (!issue.parent) {
+      return null;
+    }
+    const parent = await issue.parent.load({
+      dataloader: true,
+      populate: ["state", "project"],
+    });
+    return parent && !parent.trashedAt ? parent : null;
   }
-  const parent = await issue.parent.load({
-    dataloader: true,
-    populate: ["state", "project"],
-  });
-  return parent && !parent.trashedAt ? parent : null;
 }
 ```
 

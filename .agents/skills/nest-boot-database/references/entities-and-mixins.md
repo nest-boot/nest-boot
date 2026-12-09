@@ -33,7 +33,7 @@ import { Project } from "@/app/project/entities/project.entity.js";
 
 import { IssuePriority } from "../enums/issue-priority.enum.js";
 
-@ObjectType()
+@ObjectType({ description: "Tracked work item within a workspace." })
 @Entity()
 @Unique({ properties: ["workspace", "number"] })
 @Check({
@@ -41,23 +41,33 @@ import { IssuePriority } from "../enums/issue-priority.enum.js";
   expression: "estimate is null or (estimate >= 1 and estimate <= 100)",
 })
 export class Issue extends mixinPosition(mixinWorkspace(BaseEntity)) {
-  @Field(() => Int)
+  @Field(() => Int, {
+    description: "Sequential workspace-scoped issue number.",
+  })
   @Property({ type: t.integer })
   number!: number;
 
-  @Field(() => String)
+  @Field(() => String, { description: "Short summary of the issue." })
   @Property({ type: t.string })
   title!: string;
 
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description: "Optional Markdown description of the issue.",
+  })
   @Property({ type: t.text, nullable: true })
   description: string | null = null;
 
-  @Field(() => IssuePriority)
+  @Field(() => IssuePriority, {
+    description: "Scheduling priority assigned to the issue.",
+  })
   @Enum(() => IssuePriority)
   priority: Opt<IssuePriority> = IssuePriority.NO_PRIORITY;
 
-  @Field(() => Int, { nullable: true })
+  @Field(() => Int, {
+    nullable: true,
+    description: "Optional effort estimate between 1 and 100.",
+  })
   @Property({ type: t.integer, nullable: true })
   estimate: number | null = null;
 

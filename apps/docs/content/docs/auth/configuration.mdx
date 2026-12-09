@@ -234,11 +234,13 @@ export function createAuthProviders(
 2. **Role map shape**: `AuthModuleRoles` is a flat `Record<Role, readonly Permission[]>` mapping each role name directly to an array of permission strings:
 
 ```ts
+import type { AuthModuleRoles } from "@nest-boot/auth";
+
 // Correct v8 shape:
-roles: {
+const roles: AuthModuleRoles = {
   owner: ["project:manage", "issue:manage"],
   reviewer: ["issue:read"],
-}
+};
 ```
 
 3. **Catalog validation**: Every custom permission referenced inside `user.roles` or `workspace.roles` **must** also appear in `user.permissions` or `workspace.permissions` respectively (startup validation throws if a role references an undeclared permission).

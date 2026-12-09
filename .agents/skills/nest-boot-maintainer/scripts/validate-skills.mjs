@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Validates all `.agents/skills/*` directories, YAML frontmatter, Markdown links,
- * progressive-disclosure line budgets, `evals/evals.json` schemas, and root `README.md` sync.
+ * progressive-disclosure line budgets, `evals/evals.json` schemas, root `README.md` sync,
+ * bilingual docs parity, and TypeScript/JavaScript code snippets across skills and docs.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
@@ -17,6 +18,7 @@ import {
   replaceGeneratedTable,
   START_MARKER,
 } from "./update-readme.mjs";
+import { validateRepositorySnippets } from "./validate-snippets.mjs";
 
 const NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const MARKDOWN_LINK_PATTERN = /!?\[[^\]]*\]\(([^)]+)\)/g;
@@ -174,7 +176,9 @@ function validateEvals(skillDir, skillName, errors) {
   }
 
   if (!Array.isArray(data.evals) || data.evals.length < 2) {
-    errors.push(`${evalPath}: "evals" must contain at least 2 realistic test cases`);
+    errors.push(
+      `${evalPath}: "evals" must contain at least 2 realistic test cases`,
+    );
     return 0;
   }
 
@@ -224,7 +228,9 @@ function validateEvals(skillDir, skillName, errors) {
     } else {
       for (const fileEntry of item.files) {
         if (typeof fileEntry !== "string" || !fileEntry.trim()) {
-          errors.push(`${label}.files contains invalid entry ${JSON.stringify(fileEntry)}`);
+          errors.push(
+            `${label}.files contains invalid entry ${JSON.stringify(fileEntry)}`,
+          );
           continue;
         }
         const resolved = resolve(skillDir, fileEntry);
@@ -236,7 +242,9 @@ function validateEvals(skillDir, skillName, errors) {
           !existsSync(resolved) ||
           !statSync(resolved).isFile()
         ) {
-          errors.push(`${label}.files references missing or unsafe path "${fileEntry}"`);
+          errors.push(
+            `${label}.files references missing or unsafe path "${fileEntry}"`,
+          );
         }
       }
     }
@@ -277,7 +285,12 @@ async function validateReadmeTable(repoRoot, skills, errors) {
     const dataRows = section
       .split(/\r?\n/)
       .map((line) => line.trim())
-      .filter((line) => line.startsWith("|") && !line.includes("---") && !line.includes("| Skill"));
+      .filter(
+        (line) =>
+          line.startsWith("|") &&
+          !line.includes("---") &&
+          !line.includes("| Skill"),
+      );
 
     const expectedRows = skills.map(
       (skill) =>
@@ -334,7 +347,9 @@ export async function main(argv) {
   try {
     skills = collectSkills(repoRoot);
   } catch (error) {
-    console.error(`[ERROR] ${error instanceof Error ? error.message : String(error)}`);
+    console.error(
+      `[ERROR] ${error instanceof Error ? error.message : String(error)}`,
+    );
     return 1;
   }
 
@@ -379,6 +394,10 @@ export async function main(argv) {
   }
 
   await validateReadmeTable(repoRoot, skills, errors);
+  const { snippetsChecked } = await validateRepositorySnippets(
+    repoRoot,
+    errors,
+  );
 
   for (const warning of warnings) {
     console.warn(`[WARN] ${warning}`);
@@ -389,13 +408,13 @@ export async function main(argv) {
 
   if (errors.length > 0) {
     console.error(
-      `Validation failed: ${skills.length} skills, ${evalCount} evals, ${errors.length} errors, ${warnings.length} warnings`,
+      `Validation failed: ${skills.length} skills, ${evalCount} evals, ${snippetsChecked} snippets, ${errors.length} errors, ${warnings.length} warnings`,
     );
     return 1;
   }
 
   console.log(
-    `Validation passed: ${skills.length} skills, ${evalCount} evals, ${warnings.length} warnings`,
+    `Validation passed: ${skills.length} skills, ${evalCount} evals, ${snippetsChecked} snippets, ${warnings.length} warnings`,
   );
   return 0;
 }
@@ -406,7 +425,9 @@ if (isMainModule(import.meta.url)) {
       process.exitCode = code;
     },
     (error) => {
-      console.error(`[ERROR] ${error instanceof Error ? error.message : String(error)}`);
+      console.error(
+        `[ERROR] ${error instanceof Error ? error.message : String(error)}`,
+      );
       process.exitCode = 1;
     },
   );

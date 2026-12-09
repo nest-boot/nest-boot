@@ -32,7 +32,7 @@
     "lint": "turbo run lint",
     "lint:fix": "turbo run lint:fix",
     "skills:readme": "node .agents/skills/nest-boot-maintainer/scripts/update-readme.mjs",
-    "skills:check": "node .agents/skills/nest-boot-maintainer/scripts/validate-skills.mjs",
+    "skills:check": "node .agents/skills/nest-boot-maintainer/scripts/validate-skills.mjs && node --test .agents/skills/nest-boot-maintainer/scripts/validate-snippets.test.mjs",
     "changeset": "changeset",
     "release:status": "changeset status",
     "release:version": "changeset version && pnpm install --lockfile-only"
