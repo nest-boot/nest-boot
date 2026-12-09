@@ -134,7 +134,7 @@ test("customizes issue statuses, assigns a dated issue, and filters by content a
   await page.evaluate(() => localStorage.setItem("i18nextLng", "zh"));
   await page.goto(`${base}/issue-statuses`);
   await expect(
-    page.getByRole("heading", { name: "工作流", exact: true }),
+    page.getByRole("heading", { name: "任务状态", exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "新建状态", exact: true }),

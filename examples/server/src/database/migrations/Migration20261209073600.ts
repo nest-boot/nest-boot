@@ -1,7 +1,7 @@
 import { Migration } from '@mikro-orm/migrations';
 
-export class Migration20261209064237 extends Migration {
-  override name = 'Migration20261209064237';
+export class Migration20261209073600 extends Migration {
+  override name = 'Migration20261209073600';
 
   override up(): void | Promise<void> {
     this.addSql(
@@ -72,10 +72,10 @@ export class Migration20261209064237 extends Migration {
     );
 
     this.addSql(
-      `create table "workflow_state" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "workspace_id" uuid not null default (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid, "position" text collate "C" not null, "name" text not null, "color" text not null default '#64748b', "description" text null, "type" text not null, "archived_at" timestamptz null, primary key ("id"));`,
+      `create table "issue_status" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "workspace_id" uuid not null default (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid, "position" text collate "C" not null, "name" text not null, "color" text not null default '#64748b', "description" text null, "type" text not null, "archived_at" timestamptz null, primary key ("id"));`,
     );
     this.addSql(
-      `alter table "workflow_state" add constraint "workflow_state_workspace_id_id_unique" unique ("workspace_id", "id");`,
+      `alter table "issue_status" add constraint "issue_status_workspace_id_id_unique" unique ("workspace_id", "id");`,
     );
 
     this.addSql(
@@ -196,7 +196,7 @@ export class Migration20261209064237 extends Migration {
     );
 
     this.addSql(
-      `create table "issue" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null default (NULLIF(current_setting('app.auth.workspace_member.id'::text, true), ''::text))::uuid, "last_modified_at" timestamptz null, "last_modified_by_id" uuid null, "workspace_id" uuid not null, "archived_at" timestamptz null, "archived_by_id" uuid null, "trashed_at" timestamptz null, "trashed_by_id" uuid null, "position" text collate "C" not null, "custom_fields" jsonb not null default '{}', "number" int not null, "title" varchar(240) not null, "description" text null, "searchable_text" tsvector null, "priority" int null, "estimate" int null, "due_at" timestamptz(3) null, "started_at" timestamptz(3) null, "completed_at" timestamptz(3) null, "canceled_at" timestamptz(3) null, "assignee_id" uuid null, "project_id" uuid null, "state_id" uuid not null, "parent_id" uuid null, "sub_issue_position" text collate "C" null, primary key ("id"));`,
+      `create table "issue" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null default (NULLIF(current_setting('app.auth.workspace_member.id'::text, true), ''::text))::uuid, "last_modified_at" timestamptz null, "last_modified_by_id" uuid null, "workspace_id" uuid not null, "archived_at" timestamptz null, "archived_by_id" uuid null, "trashed_at" timestamptz null, "trashed_by_id" uuid null, "position" text collate "C" not null, "custom_fields" jsonb not null default '{}', "number" int not null, "title" varchar(240) not null, "description" text null, "searchable_text" tsvector null, "priority" int null, "estimate" int null, "due_at" timestamptz(3) null, "started_at" timestamptz(3) null, "completed_at" timestamptz(3) null, "canceled_at" timestamptz(3) null, "assignee_id" uuid null, "project_id" uuid null, "status_id" uuid not null, "parent_id" uuid null, "sub_issue_position" text collate "C" null, primary key ("id"));`,
     );
     this.addSql(
       `create index "issue_trashed_at_index" on "issue" ("trashed_at");`,
@@ -471,29 +471,29 @@ export class Migration20261209064237 extends Migration {
     );
 
     this.addSql(
-      `alter table "workflow_state" add constraint "workflow_state_workspace_id_foreign" foreign key ("workspace_id") references "workspace" ("id") on delete cascade;`,
+      `alter table "issue_status" add constraint "issue_status_workspace_id_foreign" foreign key ("workspace_id") references "workspace" ("id") on delete cascade;`,
     );
     this.addSql(
-      `alter table "workflow_state" add constraint "workflow_state_position_check" check (position ~ '^[!-~]*["-~]\$');`,
+      `alter table "issue_status" add constraint "issue_status_position_check" check (position ~ '^[!-~]*["-~]\$');`,
     );
     this.addSql(
-      `alter table "workflow_state" add constraint "workflow_state_type_check" check ("type" in ('TRIAGE', 'BACKLOG', 'UNSTARTED', 'STARTED', 'COMPLETED', 'CANCELED', 'DUPLICATE'));`,
+      `alter table "issue_status" add constraint "issue_status_type_check" check ("type" in ('TRIAGE', 'BACKLOG', 'UNSTARTED', 'STARTED', 'COMPLETED', 'CANCELED', 'DUPLICATE'));`,
     );
     this.addSql(
-      `create or replace function "workflow_state_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,
+      `create or replace function "issue_status_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,
     );
     this.addSql(
-      `create trigger "set_updated_at" BEFORE UPDATE on "workflow_state" for each ROW execute function "workflow_state_set_updated_at_fn"();`,
+      `create trigger "set_updated_at" BEFORE UPDATE on "issue_status" for each ROW execute function "issue_status_set_updated_at_fn"();`,
     );
     this.addSql(
-      `create or replace function "workflow_state_set_workspace_fn"() returns trigger as \$\$ begin if new."workspace_id" is null then new."workspace_id" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new; end; \$\$ language plpgsql;`,
+      `create or replace function "issue_status_set_workspace_fn"() returns trigger as \$\$ begin if new."workspace_id" is null then new."workspace_id" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new; end; \$\$ language plpgsql;`,
     );
     this.addSql(
-      `create trigger "set_workspace" BEFORE INSERT on "workflow_state" for each ROW execute function "workflow_state_set_workspace_fn"();`,
+      `create trigger "set_workspace" BEFORE INSERT on "issue_status" for each ROW execute function "issue_status_set_workspace_fn"();`,
     );
-    this.addSql(`alter table "workflow_state" enable row level security;`);
+    this.addSql(`alter table "issue_status" enable row level security;`);
     this.addSql(
-      `create policy "workflow_state_all_policy" on "workflow_state" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`,
+      `create policy "issue_status_all_policy" on "issue_status" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`,
     );
 
     this.addSql(
@@ -765,7 +765,7 @@ export class Migration20261209064237 extends Migration {
       `alter table "issue" add constraint "issue_workspace_project_foreign" foreign key ("project_id", "workspace_id") references "project" ("id", "workspace_id") on update no action on delete no action;`,
     );
     this.addSql(
-      `alter table "issue" add constraint "issue_workspace_state_foreign" foreign key ("state_id", "workspace_id") references "workflow_state" ("id", "workspace_id") on update no action;`,
+      `alter table "issue" add constraint "issue_workspace_status_foreign" foreign key ("status_id", "workspace_id") references "issue_status" ("id", "workspace_id") on update no action;`,
     );
     this.addSql(
       `alter table "issue" add constraint "issue_workspace_parent_foreign" foreign key ("parent_id", "workspace_id") references "issue" ("id", "workspace_id") on update no action on delete no action;`,
@@ -1162,7 +1162,7 @@ export class Migration20261209064237 extends Migration {
       `alter table "api_key" drop constraint "api_key_owner_system_account_id_foreign";`,
     );
     this.addSql(
-      `alter table "workflow_state" drop constraint "workflow_state_workspace_id_foreign";`,
+      `alter table "issue_status" drop constraint "issue_status_workspace_id_foreign";`,
     );
     this.addSql(
       `alter table "issue_sequence" drop constraint "issue_sequence_workspace_id_foreign";`,
@@ -1213,7 +1213,7 @@ export class Migration20261209064237 extends Migration {
       `alter table "agent_skill" drop constraint "agent_skill_workspace_id_foreign";`,
     );
     this.addSql(
-      `alter table "issue" drop constraint "issue_workspace_state_foreign";`,
+      `alter table "issue" drop constraint "issue_workspace_status_foreign";`,
     );
     this.addSql(
       `alter table "agent_message" drop constraint "agent_message_conversation_id_workspace_id_foreign";`,
@@ -1344,13 +1344,11 @@ export class Migration20261209064237 extends Migration {
     this.addSql(`drop trigger if exists "set_updated_at" on "workspace";`);
     this.addSql(`drop function if exists "workspace_set_updated_at_fn"();`);
     this.addSql(`drop table if exists "workspace" cascade;`);
-    this.addSql(`drop trigger if exists "set_updated_at" on "workflow_state";`);
-    this.addSql(
-      `drop function if exists "workflow_state_set_updated_at_fn"();`,
-    );
-    this.addSql(`drop trigger if exists "set_workspace" on "workflow_state";`);
-    this.addSql(`drop function if exists "workflow_state_set_workspace_fn"();`);
-    this.addSql(`drop table if exists "workflow_state" cascade;`);
+    this.addSql(`drop trigger if exists "set_updated_at" on "issue_status";`);
+    this.addSql(`drop function if exists "issue_status_set_updated_at_fn"();`);
+    this.addSql(`drop trigger if exists "set_workspace" on "issue_status";`);
+    this.addSql(`drop function if exists "issue_status_set_workspace_fn"();`);
+    this.addSql(`drop table if exists "issue_status" cascade;`);
     this.addSql(`drop trigger if exists "set_updated_at" on "issue_sequence";`);
     this.addSql(
       `drop function if exists "issue_sequence_set_updated_at_fn"();`,

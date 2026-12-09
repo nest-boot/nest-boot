@@ -2406,7 +2406,7 @@ enum IssueStatusOrderField {
 }
 
 """
-The lifecycle category of a issue status, determining how issue timestamps and duplicate relations behave.
+The lifecycle category of an issue status, determining how issue timestamps and duplicate relations behave.
 """
 enum IssueStatusType {
   """
@@ -2477,7 +2477,7 @@ input MoveIssueInput {
 }
 
 """
-Relative anchor for reordering a issue status within its `type` category. Supply exactly one of `beforeId` or `afterId`.
+Relative anchor for reordering an issue status within its `type` category. Supply exactly one of `beforeId` or `afterId`.
 """
 input MoveIssueStatusInput {
   """
@@ -2862,7 +2862,7 @@ type Mutation {
   ): Issue!
 
   """
-  Reorders a issue status relative to another issue status in the same `type` category. Requires workspace update permission.
+  Reorders an issue status relative to another issue status in the same `type` category. Requires workspace update permission.
   """
   moveIssueStatus(
     """The UUID of the issue status to move."""
@@ -3176,7 +3176,7 @@ type Mutation {
   ): IssueRelation!
 
   """
-  Updates a issue status’s name, color, or description. Requires workspace update permission.
+  Updates an issue status’s name, color, or description. Requires workspace update permission.
   """
   updateIssueStatus(
     """The UUID of the issue status to update."""
