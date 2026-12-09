@@ -5,11 +5,11 @@ import {
   type ToolExecutionContext,
   type ValidationError,
 } from "@mastra/core/tools";
-import { kebabCase } from "lodash-es";
 
 import type { BaseToolSchemas } from "../interfaces/base-tool-schemas.interface.js";
 import type { BaseToolConstructor } from "../types/base-tool-constructor.type.js";
 import type { BaseToolOptions } from "../types/base-tool-options.type.js";
+import { resolveMastraId } from "../utils/resolve-mastra-id.util.js";
 
 const BASE_TOOL_MARKER = Symbol("nest-mastra-base-tool");
 
@@ -26,7 +26,7 @@ type InferOptionalSchema<TSchema extends SchemaLike> =
  * while retaining Mastra's built-in `Tool` input/output/requestContext validation wrapper.
  * `super(options)` owns exclusively runtime configuration (e.g. `requireApproval`,
  * `beforeApproval`, `toModelOutput`, `mcp`, `providerOptions`) with full access to DI dependencies.
- * Automatically derives `id` from the concrete subclass name in kebab-case unless overridden.
+ * Automatically derives `id` from the concrete subclass name in snake_case (stripping a trailing `Tool` suffix) unless overridden.
  * @param definition - Static tool metadata and Zod/Standard schema contract
  * @returns Abstract base class extending Mastra `Tool`
  */
@@ -36,13 +36,15 @@ export function BaseTool<
   TSuspendSchema extends SchemaLike = undefined,
   TResumeSchema extends SchemaLike = undefined,
   TRequestContextSchema extends SchemaLike = undefined,
+  TId extends string = never,
 >(
   definition: BaseToolSchemas<
     TInputSchema,
     TOutputSchema,
     TSuspendSchema,
     TResumeSchema,
-    TRequestContextSchema
+    TRequestContextSchema,
+    TId
   >,
 ): BaseToolConstructor<
   InferOptionalSchema<TInputSchema>,
@@ -107,7 +109,7 @@ export function BaseTool<
 
       super({
         ...options,
-        id: definition.id ?? kebabCase(new.target.name),
+        id: resolveMastraId("tool", definition.id, new.target.name),
         title: definition.title,
         description: definition.description,
         inputSchema: definition.inputSchema as PublicSchema<TInput> | undefined,

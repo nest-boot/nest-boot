@@ -188,10 +188,11 @@ describe("Agent @MastraAuthorize discovery filtering (e2e)", () => {
     }
 
     @Injectable()
-    class GeneralHelperAgent extends BaseAgent {
+    class GeneralHelperAgent extends BaseAgent({
+      name: "General Helper",
+    }) {
       constructor() {
         super({
-          name: "General Helper",
           instructions: "Unrestricted sub-agent.",
           model: createRecordingMockModel(recordedSubAgentTools),
         });
@@ -200,13 +201,14 @@ describe("Agent @MastraAuthorize discovery filtering (e2e)", () => {
 
     @MastraAuthorize("manage", BillingLedger)
     @Injectable()
-    class BillingSpecialistAgent extends BaseAgent {
+    class BillingSpecialistAgent extends BaseAgent({
+      name: "Billing Specialist",
+    }) {
       constructor(
         publicEchoTool: PublicEchoTool,
         publishArticleTool: PublishArticleTool,
       ) {
         super({
-          name: "Billing Specialist",
           instructions: "Handles billing tasks.",
           model: createRecordingMockModel(recordedSubAgentTools),
           tools: {
@@ -257,7 +259,9 @@ describe("Agent @MastraAuthorize discovery filtering (e2e)", () => {
     });
 
     @Injectable()
-    class SupervisorAgent extends BaseAgent {
+    class SupervisorAgent extends BaseAgent({
+      name: "Supervisor Agent",
+    }) {
       constructor(
         publicEchoTool: PublicEchoTool,
         publishArticleTool: PublishArticleTool,
@@ -268,7 +272,6 @@ describe("Agent @MastraAuthorize discovery filtering (e2e)", () => {
         refundWorkflow: RefundWorkflow,
       ) {
         super({
-          name: "Supervisor Agent",
           instructions: "Coordinate tools, sub-agents, and workflows.",
           model: createRecordingMockModel(recordedSupervisorTools),
           tools: {

@@ -16,6 +16,7 @@ interface MockWrapperOptions {
   metatype?: unknown;
   token?: unknown;
   inject?: unknown[];
+  host?: { metatype?: unknown };
   isAlias?: boolean;
   isTransient?: boolean;
   isStatic?: boolean;
@@ -32,6 +33,7 @@ function createWrapper(options: MockWrapperOptions): InstanceWrapper {
     metatype: options.metatype,
     token: options.token,
     inject: options.inject,
+    host: options.host,
     isAlias: options.isAlias ?? false,
     isTransient: options.isTransient ?? false,
     isDependencyTreeStatic: () => options.isStatic ?? true,
@@ -60,10 +62,11 @@ class EchoTool extends BaseTool({
   }
 }
 
-class HelperAgent extends BaseAgent {
+class HelperAgent extends BaseAgent({
+  name: "Helper Agent",
+}) {
   constructor() {
     super({
-      name: "Helper Agent",
       instructions: "Assist.",
       model: "openai/gpt-4o-mini",
     });
@@ -113,6 +116,9 @@ describe("MastraManager", () => {
       }
     }
 
+    class AlphaModule {}
+    class BetaModule {}
+
     const extraTool = new ExtraTool();
     const helperAgent = new HelperAgent();
     const sampleWorkflow = new SampleWorkflow();
@@ -126,30 +132,37 @@ describe("MastraManager", () => {
         createWrapper({
           instance: preconfiguredTool,
           inject: [],
+          host: { metatype: AlphaModule },
         }),
         createWrapper({
           instance: extraTool,
           metatype: ExtraTool,
+          host: { metatype: BetaModule },
         }),
         createWrapper({
           instance: extraTool,
           metatype: ExtraTool,
+          host: { metatype: AlphaModule },
         }),
         createWrapper({
           instance: preconfiguredAgent,
           metatype: MastraAgent,
+          host: { metatype: AlphaModule },
         }),
         createWrapper({
           instance: helperAgent,
           metatype: HelperAgent,
+          host: { metatype: BetaModule },
         }),
         createWrapper({
           instance: preconfiguredWorkflow,
           metatype: MastraWorkflow,
+          host: { metatype: AlphaModule },
         }),
         createWrapper({
           instance: sampleWorkflow,
           metatype: SampleWorkflow,
+          host: { metatype: BetaModule },
         }),
       ]),
       mastra,
@@ -163,15 +176,23 @@ describe("MastraManager", () => {
     expect(manager.getTools()).toEqual(
       expect.arrayContaining([preconfiguredTool, extraTool]),
     );
-    expect(manager.getTool("extra-tool")).toBe(extraTool);
+    expect(manager.getTool("extra")).toBe(extraTool);
     expect(manager.getTool("missing-tool")).toBeUndefined();
+    expect(manager.getTools({ modules: [BetaModule] })).toEqual([extraTool]);
+    expect(manager.getTools({ modules: [AlphaModule] })).toEqual(
+      expect.arrayContaining([preconfiguredTool, extraTool]),
+    );
     expect(manager.getAgents()).toEqual([preconfiguredAgent, helperAgent]);
-    expect(manager.getAgent("helper-agent")).toBe(helperAgent);
+    expect(manager.getAgents({ modules: [BetaModule] })).toEqual([helperAgent]);
+    expect(manager.getAgent("helper")).toBe(helperAgent);
     expect(manager.getWorkflows()).toEqual([
       preconfiguredWorkflow,
       sampleWorkflow,
     ]);
-    expect(manager.getWorkflow("sample-workflow")).toBe(sampleWorkflow);
+    expect(manager.getWorkflows({ modules: [BetaModule] })).toEqual([
+      sampleWorkflow,
+    ]);
+    expect(manager.getWorkflow("sample")).toBe(sampleWorkflow);
 
     // Runtime mastra.addTool and mastra.addAgent hooks
     const runtimeTool = createTool({
@@ -214,12 +235,12 @@ describe("MastraManager", () => {
     }).toThrow(/Tool "EchoTool" must be a singleton Mastra Tool provider/);
 
     // 2. Duplicate tool provider ID
-    class DupToolA extends BaseTool({ id: "dup-tool", description: "A" }) {
+    class DupToolA extends BaseTool({ id: "dup_tool", description: "A" }) {
       execute() {
         return Promise.resolve({});
       }
     }
-    class DupToolB extends BaseTool({ id: "dup-tool", description: "B" }) {
+    class DupToolB extends BaseTool({ id: "dup_tool", description: "B" }) {
       execute() {
         return Promise.resolve({});
       }
@@ -232,7 +253,7 @@ describe("MastraManager", () => {
         ]),
         new Mastra(),
       ).onModuleInit();
-    }).toThrow(/Mastra tool "dup-tool" has multiple providers/);
+    }).toThrow(/Mastra tool "dup_tool" has multiple providers/);
 
     // 3. Preconfigured tool ID collision
     expect(() => {
@@ -242,7 +263,7 @@ describe("MastraManager", () => {
         ]),
         new Mastra({ tools: { someKey: new DupToolA() } }),
       ).onModuleInit();
-    }).toThrow(/Mastra tool "dup-tool" has multiple providers/);
+    }).toThrow(/Mastra tool "dup_tool" has multiple providers/);
 
     // 4. Preconfigured tool registration key collision
     const otherTool = createTool({
@@ -255,10 +276,10 @@ describe("MastraManager", () => {
         createDiscovery([
           createWrapper({ instance: new DupToolA(), metatype: DupToolA }),
         ]),
-        new Mastra({ tools: { "dup-tool": otherTool } }),
+        new Mastra({ tools: { dup_tool: otherTool } }),
       ).onModuleInit();
     }).toThrow(
-      /collides with an existing tool registered under key "dup-tool"/,
+      /collides with an existing tool registered under key "dup_tool"/,
     );
 
     // 5. Partial tool + agent + workflow registrations roll back when a later provider fails
@@ -280,7 +301,7 @@ describe("MastraManager", () => {
         ]),
         rollbackMastra,
       ).onModuleInit();
-    }).toThrow(/Mastra workflow "sample-workflow" has multiple providers/);
+    }).toThrow(/Mastra workflow "sample" has multiple providers/);
 
     expect(Object.keys(rollbackMastra.listTools() ?? {})).toEqual([]);
     expect(Object.keys(rollbackMastra.listAgents() ?? {})).toEqual([]);
@@ -298,7 +319,7 @@ describe("MastraManager", () => {
         ]),
         new Mastra(),
       ).onModuleInit();
-    }).toThrow(/Mastra agent "helper-agent" has multiple providers/);
+    }).toThrow(/Mastra agent "helper" has multiple providers/);
 
     expect(() => {
       new MastraManager(

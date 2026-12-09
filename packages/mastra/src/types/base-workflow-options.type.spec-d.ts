@@ -18,11 +18,23 @@ export function verifyWorkflowTypeInference(): void {
   const requestContextSchema = z.object({ tenantId: z.string() });
 
   class SearchWorkflow extends BaseWorkflow({
+    id: "search-docs",
     inputSchema,
     outputSchema,
     stateSchema,
     requestContextSchema,
   }) {}
+
+  class InvalidWorkflow extends BaseWorkflow({
+    // @ts-expect-error non-kebab-case workflow ids must be rejected by KebabCaseIdentifier
+    id: "search_docs",
+    inputSchema,
+    outputSchema,
+  }) {}
+
+  expectTypeOf<WorkflowInput<InvalidWorkflow>>().toEqualTypeOf<
+    z.infer<typeof inputSchema>
+  >();
 
   expectTypeOf<WorkflowInput<SearchWorkflow>>().toEqualTypeOf<
     z.infer<typeof inputSchema>

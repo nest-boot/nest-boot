@@ -31,10 +31,11 @@ import {
 } from "../../src/index.js";
 
 @Injectable()
-class WriterAgent extends BaseAgent {
+class WriterAgent extends BaseAgent({
+  name: "Writer Agent",
+}) {
   constructor() {
     super({
-      name: "Writer Agent",
       instructions: "Help draft articles.",
       model: "openai/gpt-4o-mini",
     });
@@ -157,7 +158,7 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
         expect(() =>
           moduleRef.get(MastraController, { strict: false }),
         ).toThrow();
-        expect(moduleRef.get(Mastra).getAgent("writer-agent")).toBe(
+        expect(moduleRef.get(Mastra).getAgent("writer")).toBe(
           moduleRef.get(WriterAgent),
         );
         const url = await app.getUrl();
@@ -256,7 +257,7 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
       expect(agentsRes.status).toBe(200);
       const agentsBody = (await agentsRes.json()) as Record<string, unknown>;
       expect(Object.keys(agentsBody)).toEqual(
-        expect.arrayContaining(["writer-agent"]),
+        expect.arrayContaining(["writer"]),
       );
 
       const workflowsRes = await fetch(`${baseUrl}/api/mastra/workflows`);
@@ -266,7 +267,7 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
         unknown
       >;
       expect(Object.keys(workflowsBody)).toEqual(
-        expect.arrayContaining(["echo-workflow"]),
+        expect.arrayContaining(["echo"]),
       );
 
       const studioRes = await fetch(`${baseUrl}/api/mastra/studio`, {
@@ -306,7 +307,7 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
       expect(studioIndexHtml).not.toContain("%%MASTRA_");
 
       const studioSubRouteRes = await fetch(
-        `${baseUrl}/api/mastra/studio/agents/writer-agent`,
+        `${baseUrl}/api/mastra/studio/agents/writer`,
       );
       expect(studioSubRouteRes.status).toBe(200);
       expect(studioSubRouteRes.headers.get("content-type")).toContain(
@@ -417,10 +418,10 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
         unknown
       >;
       expect(Object.keys(prefixedAgentsBody)).toEqual(
-        expect.arrayContaining(["writer-agent"]),
+        expect.arrayContaining(["writer"]),
       );
 
-      for (const suffix of ["", "/index.html", "/agents/writer-agent"]) {
+      for (const suffix of ["", "/index.html", "/agents/writer"]) {
         const studioRes = await fetch(`${url}/v1/api/mastra/studio${suffix}`);
         expect(studioRes.status).toBe(200);
         const html = await studioRes.text();
@@ -479,7 +480,7 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
       expect(agentsRes.status).toBe(200);
       const agentsBody = (await agentsRes.json()) as Record<string, unknown>;
       expect(Object.keys(agentsBody)).toEqual(
-        expect.arrayContaining(["writer-agent"]),
+        expect.arrayContaining(["writer"]),
       );
 
       const studioRes = await fetch(`${url}/api/mastra/studio`);

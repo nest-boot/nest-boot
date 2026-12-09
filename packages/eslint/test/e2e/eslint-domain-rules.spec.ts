@@ -784,7 +784,7 @@ export class BillingModule {}
     [
       "agents/issue.agent.ts",
       'import { BaseAgent } from "@nest-boot/mastra";',
-      "IssueAgent extends BaseAgent",
+      "IssueAgent extends BaseAgent({})",
     ],
     [
       "tools/create-issue.tool.ts",

@@ -59,7 +59,7 @@ export const MastraDynamicModule = MastraModule.forRootAsync({
 在 `@nest-boot/eslint/app` 规范下，工具类位于 `src/app/<domain>/tools/<stem>.tool.ts`，并继承自 `BaseTool(definition)` 类工厂：
 
 - **静态工厂元数据 vs 运行时 `super(options)`**：将静态元数据与 Zod Schema（`id?`、`title?`、`description`、`inputSchema?`、`outputSchema?`、`suspendSchema?`、`resumeSchema?`、`requestContextSchema?`）传给 `BaseTool(...)`，以保证 `execute(inputData, context)` 获得完整的 TypeScript 类型推导；而将可能依赖 DI 服务的运行时配置（如 `requireApproval`、`beforeApproval`、`toModelOutput`、`mcp`、`providerOptions`）在 `constructor` 中传给 `super(options)`。
-- **自动 `kebab-case` ID 与 DI 属性隐藏**：省略 `id` 时，`BaseTool` 会自动取子类名的 `kebabCase`（例如 `CreateIssueTool` 对应 `"create-issue-tool"`）。同时，`MastraManager` 会自动将构造函数注入到 `BaseTool` 实例上的 NestJS 服务属性设为不可枚举（`enumerable: false`），防止 Mastra 与 Studio 的 `{ ...tool }` 序列化器遍历循环依赖的 DI 对象图。
+- **自动 `snake_case` 工具 ID 与 DI 属性隐藏**：自定义 `id` 通过 `@nest-boot/common` 标识符类型在编译期约束——`BaseTool` 约束为小写 `snake_case`（`SnakeCaseIdentifier`），`BaseAgent`、`BaseStep` 与 `BaseWorkflow` 约束为小写 `kebab-case`（`KebabCaseIdentifier`）。省略 `id` 时，`BaseTool` 会自动去掉末尾的 `Tool` 后缀再转为 `snake_case`（例如 `CreateIssueTool` 对应 `"create_issue"`，类名本身为 `Tool` 时回退为 `"tool"`）；`BaseAgent`、`BaseStep` 与 `BaseWorkflow` 同样会自动去掉末尾的 `Agent`、`Step`、`Workflow` 后缀并转为 `kebab-case`。同时，`MastraManager` 会自动将构造函数注入到 `BaseTool` 实例上的 NestJS 服务属性设为不可枚举（`enumerable: false`），防止 Mastra 与 Studio 的 `{ ...tool }` 序列化器遍历循环依赖的 DI 对象图。
 - **复用 `@nest-boot/validator` DTO Schema**：调用 [`@nest-boot/validator`](/docs/validator) 导出的 `toZodSchema(DtoClass).strict()`，即可将现有 GraphQL/HTTP 输入 DTO 直接转换为严格的工具入参 Schema。
 
 ### 能力过滤与纵深防御执行校验
@@ -102,7 +102,7 @@ const createIssueOutputSchema = z.object({
 @MastraAuthorize("create", Issue)
 @Injectable()
 export class CreateIssueTool extends BaseTool({
-  id: "create-issue",
+  id: "create_issue",
   description: "Create a new issue in the active workspace.",
   inputSchema: createIssueInputSchema,
   outputSchema: createIssueOutputSchema,
@@ -259,34 +259,30 @@ export class IssueTriageWorkflow extends BaseWorkflow({
 
 ## 智能体与 AI SDK v7 流式对话接口
 
-在 `src/app/<domain>/agents/<stem>.agent.ts` 中定义继承自 `BaseAgent` 的智能体。未显式指定 `config.id` 时，`BaseAgent` 会自动使用子类名的 `kebabCase` 作为 Mastra `id`（例如 `WorkspaceAgent` 对应 `"workspace-agent"`）：
+在 `src/app/<domain>/agents/<stem>.agent.ts` 中定义继承自 `BaseAgent(definition)` 的智能体：将静态身份元数据（`id?`、`name`、`description?`）传给 `BaseAgent(...)`，将依赖注入相关的运行时配置传给 `super(config)`。未显式指定 `definition.id` 时，`BaseAgent` 会去掉末尾的 `Agent` 后缀并转为 `kebab-case` 作为 Mastra `id`（例如 `WorkspaceAgent` 对应 `"workspace"`）。`config.tools`、`config.agents` 与 `config.workflows` 均支持直接传对象映射或静态/动态数组（自动按 `id` 索引并在重复时报错），也可配合 `MastraManager.getTools({ modules })` / `getAgents({ modules })` / `getWorkflows({ modules })` 按全量或指定 NestJS 模块动态获取：
 
 ```ts title="src/app/assistant/agents/workspace.agent.ts"
 import { ConfigService } from "@nest-boot/config";
-import { BaseAgent } from "@nest-boot/mastra";
+import { BaseAgent, MastraManager } from "@nest-boot/mastra";
 import { Injectable } from "@nestjs/common";
 
-import { CreateIssueTool } from "../tools/create-issue.tool.js";
 import { IssueTriageWorkflow } from "../workflows/issue-triage.workflow.js";
 
 @Injectable()
-export class WorkspaceAgent extends BaseAgent {
+export class WorkspaceAgent extends BaseAgent({
+  name: "Workspace Assistant",
+}) {
   constructor(
     configService: ConfigService,
-    createIssueTool: CreateIssueTool,
+    mastraManager: MastraManager,
     issueTriageWorkflow: IssueTriageWorkflow,
   ) {
     super({
-      name: "Workspace Assistant",
       instructions:
         "Help workspace members inspect, triage, and create issues accurately.",
       model: configService.get<string>("AGENT_MODEL") ?? "openai/gpt-4.1-mini",
-      tools: {
-        createIssue: createIssueTool,
-      },
-      workflows: {
-        issueTriage: issueTriageWorkflow,
-      },
+      tools: () => mastraManager.getTools(),
+      workflows: [issueTriageWorkflow],
     });
   }
 }

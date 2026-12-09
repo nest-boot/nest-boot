@@ -285,27 +285,31 @@ describe('Agent tools (e2e)', () => {
     const read = await runTools(
       [
         {
-          name: 'listIssues',
+          name: 'list_issues',
           arguments: { number: 1, first: 1 },
         },
-        { name: 'countIssues', arguments: { number: 1 } },
+        { name: 'count_issues', arguments: { number: 1 } },
         {
-          name: 'listProjects',
+          name: 'list_projects',
           arguments: { name: 'Workspace release' },
         },
-        { name: 'countProjects', arguments: { name: 'Workspace release' } },
+        { name: 'count_projects', arguments: { name: 'Workspace release' } },
       ],
       reader.apiKey,
     );
     expect(read.available).toEqual(
-      expect.arrayContaining(['getIssue', 'getProject', 'listWorkflowStates']),
+      expect.arrayContaining([
+        'get_issue',
+        'get_project',
+        'list_workflow_states',
+      ]),
     );
-    expect(read.available).not.toContain('updateIssue');
-    expect(read.available).not.toContain('moveIssue');
-    expect(read.available).not.toContain('deleteIssue');
-    expect(read.available).not.toContain('archiveProject');
-    expect(read.available).not.toContain('updateProject');
-    expect(read.available).not.toContain('createWorkflowState');
+    expect(read.available).not.toContain('update_issue');
+    expect(read.available).not.toContain('move_issue');
+    expect(read.available).not.toContain('delete_issue');
+    expect(read.available).not.toContain('archive_project');
+    expect(read.available).not.toContain('update_project');
+    expect(read.available).not.toContain('create_workflow_state');
     expect(read.outputs).toEqual([
       {
         issues: [
@@ -332,9 +336,9 @@ describe('Agent tools (e2e)', () => {
     ]);
     const isolated = await runTools(
       [
-        { name: 'listIssues', arguments: { number: 500 } },
-        { name: 'getProject', arguments: { id: other.projectId } },
-        { name: 'listIssues', arguments: { projectId: home.projectId } },
+        { name: 'list_issues', arguments: { number: 500 } },
+        { name: 'get_project', arguments: { id: other.projectId } },
+        { name: 'list_issues', arguments: { projectId: home.projectId } },
       ],
       reader.apiKey,
     );
@@ -349,15 +353,15 @@ describe('Agent tools (e2e)', () => {
     const discussion = 'Verify the deployment checklist';
     const createDiscussion = await runTools([
       {
-        name: 'createComment',
+        name: 'create_comment',
         arguments: { issueId: home.issueId, body: discussion },
       },
-      { name: 'listComments', arguments: { issueId: home.issueId } },
+      { name: 'list_comments', arguments: { issueId: home.issueId } },
       {
-        name: 'createLabel',
+        name: 'create_label',
         arguments: { name: 'Deployment', color: '#245988' },
       },
-      { name: 'listFiles', arguments: {} },
+      { name: 'list_files', arguments: {} },
     ]);
     expect(createDiscussion.outputs).toEqual([
       { id: expect.any(String), body: discussion },
@@ -371,10 +375,10 @@ describe('Agent tools (e2e)', () => {
     const labelId = createDiscussion.outputs?.[2].id as string;
     const labelAssignment = await runTools([
       {
-        name: 'setIssueLabels',
+        name: 'set_issue_labels',
         arguments: { issueId: home.issueId, labelIds: [labelId] },
       },
-      { name: 'listLabels', arguments: { issueId: home.issueId } },
+      { name: 'list_labels', arguments: { issueId: home.issueId } },
     ]);
     expect(labelAssignment.outputs).toEqual([
       [expect.objectContaining({ id: labelId })],
@@ -382,25 +386,25 @@ describe('Agent tools (e2e)', () => {
     ]);
     const readContent = await runTools(
       [
-        { name: 'listComments', arguments: { issueId: home.issueId } },
+        { name: 'list_comments', arguments: { issueId: home.issueId } },
         {
-          name: 'listComments',
+          name: 'list_comments',
           arguments: { issueId: home.issueId, query: 'deployment' },
         },
-        { name: 'getLabel', arguments: { id: labelId } },
-        { name: 'listFiles', arguments: {} },
+        { name: 'get_label', arguments: { id: labelId } },
+        { name: 'list_files', arguments: {} },
       ],
       reader.apiKey,
     );
     expect(readContent.available).toEqual(
-      expect.arrayContaining(['listComments', 'getLabel', 'listFiles']),
+      expect.arrayContaining(['list_comments', 'get_label', 'list_files']),
     );
     for (const name of [
-      'createComment',
-      'createLabel',
-      'setIssueLabels',
-      'createFile',
-      'deleteFile',
+      'create_comment',
+      'create_label',
+      'set_issue_labels',
+      'create_file',
+      'delete_file',
     ]) {
       expect(readContent.available).not.toContain(name);
     }
@@ -425,7 +429,7 @@ describe('Agent tools (e2e)', () => {
     const update = await runTools(
       [
         {
-          name: 'updateIssue',
+          name: 'update_issue',
           arguments: {
             id: home.issueId,
             input: {
@@ -436,9 +440,9 @@ describe('Agent tools (e2e)', () => {
             },
           },
         },
-        { name: 'getIssue', arguments: { id: home.issueId } },
+        { name: 'get_issue', arguments: { id: home.issueId } },
         {
-          name: 'updateIssue',
+          name: 'update_issue',
           arguments: {
             id: home.issueId,
             input: { stateId: doneStateId },
@@ -447,7 +451,7 @@ describe('Agent tools (e2e)', () => {
       ],
       writer.apiKey,
     );
-    expect(update.available).toContain('updateIssue');
+    expect(update.available).toContain('update_issue');
     expect(update.outputs).toEqual([
       expect.objectContaining({
         id: home.issueId,
@@ -490,17 +494,17 @@ describe('Agent tools (e2e)', () => {
     const manualOrder = await runTools(
       [
         {
-          name: 'moveIssue',
+          name: 'move_issue',
           arguments: {
             id: home.issueId,
             input: { beforeId: neighborId },
           },
         },
-        { name: 'listIssues', arguments: { orderBy: 'POSITION' } },
+        { name: 'list_issues', arguments: { orderBy: 'POSITION' } },
       ],
       writer.apiKey,
     );
-    expect(manualOrder.available).toContain('moveIssue');
+    expect(manualOrder.available).toContain('move_issue');
     expect(manualOrder.outputs).toEqual([
       expect.objectContaining({ id: home.issueId }),
       {
@@ -514,7 +518,7 @@ describe('Agent tools (e2e)', () => {
     const projectSearch = await runTools(
       [
         {
-          name: 'listIssues',
+          name: 'list_issues',
           arguments: {
             query: '#1',
             stateType: 'COMPLETED',
@@ -526,11 +530,11 @@ describe('Agent tools (e2e)', () => {
           },
         },
         {
-          name: 'countIssues',
+          name: 'count_issues',
           arguments: { stateType: 'COMPLETED', labelId, estimate: 5 },
         },
-        { name: 'listProjects', arguments: { query: 'release' } },
-        { name: 'countProjects', arguments: { query: 'release' } },
+        { name: 'list_projects', arguments: { query: 'release' } },
+        { name: 'count_projects', arguments: { query: 'release' } },
       ],
       reader.apiKey,
     );
@@ -548,9 +552,9 @@ describe('Agent tools (e2e)', () => {
     ]);
     const lifecycle = await runTools(
       [
-        { name: 'archiveIssue', arguments: { id: home.issueId } },
-        { name: 'deleteIssue', arguments: { id: home.issueId } },
-        { name: 'unarchiveIssue', arguments: { id: home.issueId } },
+        { name: 'archive_issue', arguments: { id: home.issueId } },
+        { name: 'delete_issue', arguments: { id: home.issueId } },
+        { name: 'unarchive_issue', arguments: { id: home.issueId } },
       ],
       writer.apiKey,
     );
@@ -565,10 +569,10 @@ describe('Agent tools (e2e)', () => {
     ]);
     const projectLifecycle = await runTools(
       [
-        { name: 'deleteProject', arguments: { id: home.projectId } },
-        { name: 'getProject', arguments: { id: home.projectId } },
-        { name: 'unarchiveProject', arguments: { id: home.projectId } },
-        { name: 'getProject', arguments: { id: home.projectId } },
+        { name: 'delete_project', arguments: { id: home.projectId } },
+        { name: 'get_project', arguments: { id: home.projectId } },
+        { name: 'unarchive_project', arguments: { id: home.projectId } },
+        { name: 'get_project', arguments: { id: home.projectId } },
       ],
       writer.apiKey,
     );
@@ -584,14 +588,14 @@ describe('Agent tools (e2e)', () => {
     const projectChanges = await runTools(
       [
         {
-          name: 'updateProject',
+          name: 'update_project',
           arguments: {
             id: home.projectId,
             input: { name: 'Release planning' },
           },
         },
-        { name: 'archiveProject', arguments: { id: home.projectId } },
-        { name: 'listProjects', arguments: { includeArchived: true } },
+        { name: 'archive_project', arguments: { id: home.projectId } },
+        { name: 'list_projects', arguments: { includeArchived: true } },
       ],
       writer.apiKey,
     );
@@ -615,7 +619,7 @@ describe('Agent tools (e2e)', () => {
       },
     ]);
     const assignees = await runTools([
-      { name: 'listIssueAssignees', arguments: {} },
+      { name: 'list_issue_assignees', arguments: {} },
     ]);
     expect(assignees.outputs).toEqual([
       {
@@ -624,7 +628,7 @@ describe('Agent tools (e2e)', () => {
       },
     ]);
     const states = await runTools([
-      { name: 'listWorkflowStates', arguments: {} },
+      { name: 'list_workflow_states', arguments: {} },
     ]);
     expect(states.outputs).toEqual([
       {
@@ -637,7 +641,7 @@ describe('Agent tools (e2e)', () => {
     const subIssue1 = await runTools(
       [
         {
-          name: 'createIssue',
+          name: 'create_issue',
           arguments: {
             title: 'Agent sub-issue 1',
             stateId,
@@ -651,7 +655,7 @@ describe('Agent tools (e2e)', () => {
     const subIssue2 = await runTools(
       [
         {
-          name: 'createIssue',
+          name: 'create_issue',
           arguments: {
             title: 'Agent sub-issue 2',
             stateId,
@@ -670,12 +674,12 @@ describe('Agent tools (e2e)', () => {
     const hierarchyAndRelations = await runTools(
       [
         {
-          name: 'moveSubIssue',
+          name: 'move_sub_issue',
           arguments: { id: subId2, input: { beforeId: subId1 } },
         },
-        { name: 'listIssues', arguments: { parentId: home.issueId } },
+        { name: 'list_issues', arguments: { parentId: home.issueId } },
         {
-          name: 'createIssueRelation',
+          name: 'create_issue_relation',
           arguments: {
             issueId: subId1,
             relatedIssueId: neighborId,
@@ -700,7 +704,7 @@ describe('Agent tools (e2e)', () => {
     const relationUpdates = await runTools(
       [
         {
-          name: 'updateIssueRelation',
+          name: 'update_issue_relation',
           arguments: {
             id: agentRelationId,
             input: {
@@ -710,10 +714,10 @@ describe('Agent tools (e2e)', () => {
             },
           },
         },
-        { name: 'listIssueRelations', arguments: { issueId: subId1 } },
-        { name: 'deleteIssueRelation', arguments: { id: agentRelationId } },
+        { name: 'list_issue_relations', arguments: { issueId: subId1 } },
+        { name: 'delete_issue_relation', arguments: { id: agentRelationId } },
         {
-          name: 'updateIssue',
+          name: 'update_issue',
           arguments: { id: subId1, input: { parentId: null } },
         },
       ],

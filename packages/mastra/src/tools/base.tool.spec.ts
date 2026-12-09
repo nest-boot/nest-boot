@@ -40,7 +40,7 @@ describe("BaseTool", () => {
     }
 
     class CustomIdTool extends BaseTool({
-      id: "custom-ping-tool",
+      id: "custom_ping_tool",
       description: "Returns a static pong response",
       outputSchema: z.object({ ok: z.boolean() }),
     }) {
@@ -57,10 +57,19 @@ describe("BaseTool", () => {
     expect({}).not.toBeInstanceOf(BaseTool);
     expect(null).not.toBeInstanceOf(BaseTool);
     expect(MASTRA_TOOL_MARKER in searchTool).toBe(true);
-    expect(searchTool.id).toBe("search-articles-tool");
+    expect(searchTool.id).toBe("search_articles");
     expect(searchTool.title).toBe("Search Articles");
     expect(searchTool.outputValidation).toBe("strict");
-    expect(customTool.id).toBe("custom-ping-tool");
+    expect(customTool.id).toBe("custom_ping_tool");
+
+    class Tool extends BaseTool({
+      description: "Bare class name matching suffix",
+    }) {
+      execute() {
+        return Promise.resolve({});
+      }
+    }
+    expect(new Tool().id).toBe("tool");
 
     const validResult = await searchTool.execute({ keyword: "mastra" });
     expect(validResult).toEqual({ titles: ["article:mastra"] });

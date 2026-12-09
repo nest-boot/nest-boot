@@ -1,5 +1,6 @@
 import type { InferPublicSchema, PublicSchema } from "@mastra/core/schema";
 import type { Step, WorkflowConfig } from "@mastra/core/workflows";
+import type { KebabCaseIdentifier } from "@nest-boot/common";
 
 import type { InferOptionalSchema } from "./infer-optional-schema.type.js";
 import type { WorkflowStaticKeys } from "./workflow-static-keys.type.js";
@@ -10,6 +11,7 @@ export type BaseWorkflowSchemas<
   TOutputSchema extends PublicSchema,
   TStateSchema extends PublicSchema | undefined = undefined,
   TRequestContextSchema extends PublicSchema | undefined = undefined,
+  TId extends string = never,
 > = Omit<
   Pick<
     WorkflowConfig<
@@ -24,7 +26,7 @@ export type BaseWorkflowSchemas<
   >,
   "id"
 > & {
-  id?: string;
+  id?: TId & KebabCaseIdentifier<TId>;
   inputSchema: TInputSchema;
   outputSchema: TOutputSchema;
   stateSchema?: TStateSchema;

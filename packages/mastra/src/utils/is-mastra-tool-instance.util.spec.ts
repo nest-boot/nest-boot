@@ -300,10 +300,11 @@ describe("agent-discovery.util", () => {
     }
 
     @MastraAuthorize("manage", BillingLedger)
-    class AllowedSubAgent extends BaseAgent {
+    class AllowedSubAgent extends BaseAgent({
+      name: "Allowed SubAgent",
+    }) {
       constructor() {
         super({
-          name: "Allowed SubAgent",
           instructions: "Allowed",
           model: "openai/gpt-4o-mini",
         });

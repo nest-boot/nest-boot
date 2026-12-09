@@ -23,6 +23,7 @@ export function verifyStepTypeInference(): void {
   const requestContextSchema = z.object({ tenantId: z.string() });
 
   class SearchStep extends BaseStep({
+    id: "search-docs",
     inputSchema,
     outputSchema,
     stateSchema,
@@ -34,6 +35,21 @@ export function verifyStepTypeInference(): void {
       return Promise.resolve({ count: params.inputData.query.length });
     }
   }
+
+  class InvalidStep extends BaseStep({
+    // @ts-expect-error non-kebab-case step ids must be rejected by KebabCaseIdentifier
+    id: "searchDocs",
+    inputSchema,
+    outputSchema,
+  }) {
+    execute(params: StepExecuteParams<InvalidStep>) {
+      return Promise.resolve({ count: params.inputData.query.length });
+    }
+  }
+
+  expectTypeOf<StepInput<InvalidStep>>().toEqualTypeOf<
+    z.infer<typeof inputSchema>
+  >();
 
   expectTypeOf<StepInput<SearchStep>>().toEqualTypeOf<
     z.infer<typeof inputSchema>

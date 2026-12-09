@@ -26,7 +26,6 @@ const outputSchema = z.object({
 @MastraAuthorize("create", Issue)
 @Injectable()
 export class CreateIssueTool extends BaseTool({
-  id: "createIssue",
   description: "Create an issue in the current workspace.",
   inputSchema,
   outputSchema,
@@ -49,39 +48,33 @@ export class CreateIssueTool extends BaseTool({
 
 ## 2. Workspace Agent (`agents/workspace.agent.ts`)
 
-`BaseAgent` derives its Mastra `id` from `kebabCase(Subclass.name)` (`"workspace-agent"`) and filters `tools` dynamically per `RequestContext` via `@MastraAuthorize`:
+`BaseAgent` strips a trailing `Agent` suffix and derives its Mastra `id` in `kebab-case` (`"workspace"`), accepts static or dynamic tool arrays (automatically keyed by `tool.id`), and filters `tools` dynamically per `RequestContext` via `@MastraAuthorize`:
 
 ```ts
 import { handleChatStream } from "@mastra/ai-sdk";
 import { Mastra } from "@mastra/core/mastra";
 import { createSkill } from "@mastra/core/skills";
 import { ConfigService } from "@nest-boot/config";
-import { BaseAgent } from "@nest-boot/mastra";
+import { BaseAgent, MastraManager } from "@nest-boot/mastra";
 import { Injectable } from "@nestjs/common";
 import type { UIMessage } from "ai";
 
 import { AgentSkillService } from "@/app/agent-skill/services/agent-skill.service.js";
 
-import { CreateIssueTool } from "../tools/create-issue.tool.js";
-import { ListIssuesTool } from "../tools/list-issues.tool.js";
-
 @Injectable()
-export class WorkspaceAgent extends BaseAgent {
+export class WorkspaceAgent extends BaseAgent({
+  name: "Workspace Assistant",
+}) {
   constructor(
     config: ConfigService,
     private readonly mastra: Mastra,
+    mastraManager: MastraManager,
     agentSkillService: AgentSkillService,
-    listIssuesTool: ListIssuesTool,
-    createIssueTool: CreateIssueTool,
   ) {
     super({
-      name: "Workspace Assistant",
       instructions: "Help members inspect and manage workspace resources.",
       model: config.get("AGENT_MODEL") ?? "google/gemini-4-hydrogen",
-      tools: {
-        listIssues: listIssuesTool,
-        createIssue: createIssueTool,
-      },
+      tools: () => mastraManager.getTools(),
       skills: async () => {
         const visible = await agentSkillService.listForAgent();
         return visible.map((s) =>

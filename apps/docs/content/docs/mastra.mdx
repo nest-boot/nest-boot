@@ -59,7 +59,7 @@ Import `MastraDynamicModule` (or `MastraModule` for headless defaults) once in `
 Under `@nest-boot/eslint/app`, tools live in `src/app/<domain>/tools/<stem>.tool.ts` and extend the `BaseTool(definition)` class factory.
 
 - **Static Factory vs Runtime `super(options)`**: Pass static metadata and Zod schemas (`id?`, `title?`, `description`, `inputSchema?`, `outputSchema?`, `suspendSchema?`, `resumeSchema?`, `requestContextSchema?`) to `BaseTool(...)` so `execute(inputData, context)` preserves full TypeScript inference. Pass runtime options that may depend on injected providers—such as `requireApproval`, `beforeApproval`, `toModelOutput`, `mcp`, or `providerOptions`—to `super(options)` inside `constructor`.
-- **Automatic `kebab-case` ID & DI Concealment**: When `id` is omitted, `BaseTool` derives it from `kebabCase(Subclass.name)` (`CreateIssueTool` becomes `"create-issue-tool"`). `MastraManager` automatically marks constructor-injected NestJS properties on `BaseTool` instances as non-enumerable so Mastra and Studio `{ ...tool }` serializers never traverse circular Nest DI graphs.
+- **Automatic `snake_case` Tool ID & DI Concealment**: Custom `id` values are validated at compile time using `@nest-boot/common` identifier types: lowercase `snake_case` (`SnakeCaseIdentifier`) for `BaseTool` and lowercase `kebab-case` (`KebabCaseIdentifier`) for `BaseAgent`, `BaseStep`, and `BaseWorkflow`. When `id` is omitted, `BaseTool` strips a trailing `Tool` suffix and derives `snake_case` from the remaining subclass name (`CreateIssueTool` becomes `"create_issue"`; a class named `Tool` falls back to `"tool"`), while `BaseAgent`, `BaseStep`, and `BaseWorkflow` strip trailing `Agent`, `Step`, and `Workflow` suffixes into `kebab-case`. `MastraManager` automatically marks constructor-injected NestJS properties on `BaseTool` instances as non-enumerable so Mastra and Studio `{ ...tool }` serializers never traverse circular Nest DI graphs.
 - **Reusing `@nest-boot/validator` DTOs**: Call `toZodSchema(DtoClass).strict()` from [`@nest-boot/validator`](/docs/validator) to reuse existing GraphQL/HTTP input validation rules as tool input schemas.
 
 ### Capability Filtering & Defense-in-Depth Execution
@@ -103,7 +103,7 @@ const createIssueOutputSchema = z.object({
 @MastraAuthorize("create", Issue)
 @Injectable()
 export class CreateIssueTool extends BaseTool({
-  id: "create-issue",
+  id: "create_issue",
   description: "Create a new issue in the active workspace.",
   inputSchema: createIssueInputSchema,
   outputSchema: createIssueOutputSchema,
@@ -260,34 +260,30 @@ export class IssueTriageWorkflow extends BaseWorkflow({
 
 ## Agents & AI SDK v7 Streaming Chat
 
-Define agents in `src/app/<domain>/agents/<stem>.agent.ts` extending `BaseAgent`. Unless `config.id` is specified, `BaseAgent` derives its Mastra `id` from `kebabCase(Subclass.name)` (`WorkspaceAgent` becomes `"workspace-agent"`):
+Define agents in `src/app/<domain>/agents/<stem>.agent.ts` extending `BaseAgent(definition)`. Pass static identity metadata (`id?`, `name`, `description?`) to `BaseAgent(...)` and runtime DI options to `super(config)`. Unless `definition.id` is specified, `BaseAgent` strips a trailing `Agent` suffix and derives its Mastra `id` in `kebab-case` (`WorkspaceAgent` becomes `"workspace"`). `config.tools`, `config.agents`, and `config.workflows` each accept either an `id`-keyed record or a static/dynamic array (automatically keyed by `id`, rejecting duplicate IDs), and `MastraManager.getTools({ modules })` / `getAgents({ modules })` / `getWorkflows({ modules })` can fetch all discovered primitives or scope them to specific NestJS modules:
 
 ```ts title="src/app/assistant/agents/workspace.agent.ts"
 import { ConfigService } from "@nest-boot/config";
-import { BaseAgent } from "@nest-boot/mastra";
+import { BaseAgent, MastraManager } from "@nest-boot/mastra";
 import { Injectable } from "@nestjs/common";
 
-import { CreateIssueTool } from "../tools/create-issue.tool.js";
 import { IssueTriageWorkflow } from "../workflows/issue-triage.workflow.js";
 
 @Injectable()
-export class WorkspaceAgent extends BaseAgent {
+export class WorkspaceAgent extends BaseAgent({
+  name: "Workspace Assistant",
+}) {
   constructor(
     configService: ConfigService,
-    createIssueTool: CreateIssueTool,
+    mastraManager: MastraManager,
     issueTriageWorkflow: IssueTriageWorkflow,
   ) {
     super({
-      name: "Workspace Assistant",
       instructions:
         "Help workspace members inspect, triage, and create issues accurately.",
       model: configService.get<string>("AGENT_MODEL") ?? "openai/gpt-4.1-mini",
-      tools: {
-        createIssue: createIssueTool,
-      },
-      workflows: {
-        issueTriage: issueTriageWorkflow,
-      },
+      tools: () => mastraManager.getTools(),
+      workflows: [issueTriageWorkflow],
     });
   }
 }

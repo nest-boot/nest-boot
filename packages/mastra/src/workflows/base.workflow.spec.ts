@@ -22,7 +22,7 @@ describe("BaseWorkflow", () => {
     }) {}
 
     const workflow = new ArticlePublishWorkflow();
-    expect(workflow.id).toBe("article-publish-workflow");
+    expect(workflow.id).toBe("article-publish");
     expect(workflow).toBeInstanceOf(Workflow);
     expect(workflow).toBeInstanceOf(BaseWorkflow);
     expect({}).not.toBeInstanceOf(BaseWorkflow);

@@ -16,7 +16,7 @@ const inputSchema = toZodSchema(CreateWorkspaceFileInput).strict();
 @Injectable()
 export class CreateFileTool extends BaseTool({
   description:
-    'Queue a file import from a user-provided HTTPS source. Use getFile with the returned ID to check its status.',
+    'Queue a file import from a user-provided HTTPS source. Use get_file with the returned ID to check its status.',
   inputSchema,
   outputSchema: fileToolResultSchema,
 }) {

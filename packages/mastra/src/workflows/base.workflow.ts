@@ -8,12 +8,12 @@ import {
   type WorkflowOptions,
   type WorkflowStartCallbackInfo,
 } from "@mastra/core/workflows";
-import { kebabCase } from "lodash-es";
 
 import type { BaseWorkflowLifecycleHooks } from "../interfaces/base-workflow-lifecycle-hooks.interface.js";
 import type { BaseWorkflowConstructor } from "../types/base-workflow-constructor.type.js";
 import type { BaseWorkflowOptions } from "../types/base-workflow-options.type.js";
 import type { BaseWorkflowSchemas } from "../types/base-workflow-schemas.type.js";
+import { resolveMastraId } from "../utils/resolve-mastra-id.util.js";
 
 const BASE_WORKFLOW_MARKER = Symbol("nest-mastra-base-workflow");
 /**
@@ -38,7 +38,7 @@ type InferOptionalSchema<TSchema extends PublicSchema | undefined> =
  * Subclasses may also implement optional `onStart`, `onFinish`, and `onError` class methods.
  * Calling `this.commit()` at the end of the constructor shadows `then` on the instance
  * so NestJS's async DI container does not treat the workflow as a JS Thenable.
- * Automatically derives `id` from the concrete subclass name in kebab-case unless overridden.
+ * Automatically derives `id` from the concrete subclass name in kebab-case (stripping a trailing `Workflow` suffix) unless overridden.
  * @param schemas - Static Zod/Standard schema contract
  * @returns Abstract base class extending Mastra `Workflow`
  */
@@ -47,12 +47,14 @@ export function BaseWorkflow<
   TOutputSchema extends PublicSchema,
   TStateSchema extends PublicSchema | undefined = undefined,
   TRequestContextSchema extends PublicSchema | undefined = undefined,
+  TId extends string = never,
 >(
   schemas: BaseWorkflowSchemas<
     TInputSchema,
     TOutputSchema,
     TStateSchema,
-    TRequestContextSchema
+    TRequestContextSchema,
+    TId
   >,
 ): BaseWorkflowConstructor<
   InferPublicSchema<TInputSchema>,
@@ -86,7 +88,7 @@ export function BaseWorkflow<
     onError?(errorInfo: WorkflowErrorCallbackInfo): Promise<void> | void;
 
     constructor(runtimeOptions?: BaseWorkflowOptions) {
-      const id = schemas.id ?? kebabCase(new.target.name);
+      const id = resolveMastraId("workflow", schemas.id, new.target.name);
       const mergedOptions: WorkflowOptions = {
         ...runtimeOptions?.options,
       };

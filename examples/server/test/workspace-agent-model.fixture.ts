@@ -103,16 +103,16 @@ export async function startWorkspaceAgentModel() {
           const { resource, stateId, title, lookup } = scenario;
           calls =
             lookup && tools.length === 0
-              ? [{ name: 'listWorkflowStates', arguments: {} }]
+              ? [{ name: 'list_workflow_states', arguments: {} }]
               : tools.length === (lookup ? 1 : 0)
                 ? Array.from({ length: lookup ? 2 : 1 }, () =>
                     resource === 'issue'
                       ? {
-                          name: 'createIssue',
+                          name: 'create_issue',
                           arguments: { stateId, title, priority: 0 },
                         }
                       : {
-                          name: 'createProject',
+                          name: 'create_project',
                           arguments: { name: title },
                         },
                   )
