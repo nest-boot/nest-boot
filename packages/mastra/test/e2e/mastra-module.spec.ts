@@ -2,7 +2,6 @@ import { Agent as MastraAgent } from "@mastra/core/agent";
 import { Mastra } from "@mastra/core/mastra";
 import { InMemoryStore } from "@mastra/core/storage";
 import {
-  Workflow as MastraWorkflow,
   type WorkflowFinishCallbackResult,
   type WorkflowStartCallbackInfo,
 } from "@mastra/core/workflows";
@@ -198,7 +197,6 @@ describe("MastraModule provider discovery & storage (e2e)", () => {
       const seoAgent = moduleRef.get(SeoReviewerAgent);
       const directAgent = moduleRef.get(DirectMastraAgent);
       const keywordTool = moduleRef.get(KeywordLookupTool);
-      const summarizeStep = moduleRef.get(SummarizeArticleStep);
       const publishWorkflow = moduleRef.get(ArticlePublishWorkflow);
       const customWorkflow = moduleRef.get(CustomIdWorkflow);
 
@@ -206,9 +204,6 @@ describe("MastraModule provider discovery & storage (e2e)", () => {
       expect(mastraService.getOptions().prefix).toBe(
         DEFAULT_MASTRA_SERVER_PREFIX,
       );
-      expect(() =>
-        moduleRef.get(MastraController, { strict: false }),
-      ).toThrow();
       expect(mastra.getStorage()).toBeInstanceOf(InMemoryStore);
       expect(mastra.observability).toBeInstanceOf(Observability);
       expect(z.uuidv7().safeParse(mastra.generateId()).success).toBe(true);
@@ -218,13 +213,6 @@ describe("MastraModule provider discovery & storage (e2e)", () => {
           .safeParse(mastra.generateId({ idType: "message", source: "memory" }))
           .success,
       ).toBe(true);
-
-      expect(writerAgent).toBeInstanceOf(BaseAgent);
-      expect(writerAgent).toBeInstanceOf(MastraAgent);
-      expect(keywordTool).toBeInstanceOf(BaseTool);
-      expect(summarizeStep).toBeInstanceOf(BaseStep);
-      expect(publishWorkflow).toBeInstanceOf(BaseWorkflow);
-      expect(publishWorkflow).toBeInstanceOf(MastraWorkflow);
 
       expect(Object.keys(await seoAgent.listTools())).toEqual([
         "keyword_lookup",

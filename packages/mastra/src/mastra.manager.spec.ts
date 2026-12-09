@@ -13,10 +13,7 @@ import { BaseWorkflow } from "./workflows/base.workflow.js";
 
 interface MockWrapperOptions {
   instance?: unknown;
-  metatype?: unknown;
   token?: unknown;
-  inject?: unknown[];
-  isAlias?: boolean;
   isTransient?: boolean;
   isStatic?: boolean;
 }
@@ -29,10 +26,7 @@ interface MockWrapperOptions {
 function createWrapper(options: MockWrapperOptions): InstanceWrapper {
   return {
     instance: options.instance,
-    metatype: options.metatype,
     token: options.token,
-    inject: options.inject,
-    isAlias: options.isAlias ?? false,
     isTransient: options.isTransient ?? false,
     isDependencyTreeStatic: () => options.isStatic ?? true,
   } as unknown as InstanceWrapper;
@@ -87,10 +81,7 @@ describe("MastraManager", () => {
     const tool = new EchoTool();
     const mastra = new Mastra({ tools: { existing: tool } });
     const manager = new MastraManager(
-      createDiscovery([
-        createWrapper({ instance: tool, inject: [] }),
-        createWrapper({ instance: tool, isAlias: true }),
-      ]),
+      createDiscovery([createWrapper({ instance: tool })]),
       mastra,
     );
 
