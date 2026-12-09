@@ -1,0 +1,54 @@
+# AGENTS.md
+
+`nest-boot/nest-boot` is the ESM-only pnpm (`10.30.3`) + Turborepo monorepo for `@nest-boot/*` v8 (Node.js `>=24.21.0`, NestJS 12, TypeScript 6). Keep this file as a routing map; load the matching skill under [`.agents/skills/`](.agents/skills/) for detailed patterns.
+
+## Workspace Topology
+
+- `packages/*` — 32 publishable `@nest-boot/*` framework packages, governed by `@nest-boot/eslint/library`.
+- `examples/server` — Reference Nest Boot v8 backend (MikroORM 7.2, PostgreSQL RLS, GraphQL, BullMQ, Mastra), governed by `@nest-boot/eslint/app`.
+- `examples/client` — Reference React + Vite + TanStack Router + GraphQL Codegen + Playwright frontend.
+- `apps/docs` — Bilingual (`en` + `zh-Hans`) Fumadocs Next.js documentation site (`/llms.txt`, `/llms-full.txt`).
+- `.agents/skills/*` — Official AI Agent Skills (single upstream source of truth; validated together with docs snippets by `pnpm skills:check`).
+
+## Core Architectural Invariants
+
+- **Native ESM & File Budget**: Always include explicit `.js` extensions on relative (`./`, `../`) and `@/` path-alias imports. Keep source files `<= 500` lines (`max-lines`).
+- **4-Layer Application Boundaries (`src/app/<domain>/`)**: `Entry (controllers, resolvers, processors, schedulers, commands, agents, tools, workflows, steps)` -> `services/` -> `repositories/` -> `Model (entities, dtos, enums, schemas, interfaces, types, connections)`. Pure `utils/` and Mastra AI providers must never inject repositories or MikroORM runtime handles (`EntityManager`, `MikroORM`); delegate persistence to `services/`.
+- **Non-Global Singleton-Core Modules & Lifecycle**: Framework modules use `ConfigurableModuleBuilder` (`.setClassMethodName("forRoot")`) backed by a `@Global() *CoreModule`. Configure root options once in `AppModule` and import static `*Module` (e.g. `LoggerModule`, `QueueModule`, `DatabaseModule.forFeature(...)`) explicitly in each consuming module. Register HTTP middleware via `MiddlewareManager` in the module `constructor()`, never in `onModuleInit()`.
+- **Type-Driven Decorators, GraphQL & Logging**: Let TypeScript property types (`!` vs `Opt<T>` vs `T | null`) drive MikroORM `@Property` and GraphQL `@Field` nullability/defaults. Import GraphQL symbols from `@nest-boot/graphql` (every GraphQL type, field, operation, and `registerEnumType` requires `description` / `valuesMap`) and `Logger` from `@nest-boot/logger` (`this.logger.log("message", { ... })`, message first). Pair `@ZodField` with DTOs; enforce both CASL (`@PreAuthorize` / `authorize`) and PostgreSQL RLS (`mixinWorkspace` / `DatabaseModule` session).
+- **JSDoc & Test Layout**: Package sources enforce `eslint-plugin-jsdoc` (`@param`, `@returns`, `@template`, `@throws {ErrorType}` without TS types in tags). Co-locate unit `*.spec.ts` and compile-time `*.spec-d.ts` beside implementations; place cross-module and real-service suites in `test/integration/*.spec.ts` and `test/e2e/*.spec.ts`.
+
+## Verification & Delivery
+
+```bash
+# Focused package iteration
+pnpm turbo run build typecheck lint --filter=@nest-boot/<pkg> --force && pnpm --filter @nest-boot/<pkg> test
+
+# Repository static & snippet gates (mirrors .github/workflows/verify.yml)
+pnpm build:packages --force && pnpm build:examples && pnpm typecheck && pnpm lint && pnpm format:check && pnpm skills:check
+
+# Documentation gates (keep en & zh-Hans pages and meta*.json 1:1 synchronized)
+pnpm --filter @nest-boot/docs typecheck && pnpm --filter @nest-boot/docs lint && pnpm build:docs
+```
+
+- Use Conventional Commit titles (`commitlint`). Add `.changeset/<slug>.md` for any publishable `packages/*` change (never edit active `changeset-release/*` PRs directly). Run `pnpm skills:readme` after changing skill frontmatter. Follow [SECURITY.md](SECURITY.md) for vulnerability reports and [CONTRIBUTING.md](CONTRIBUTING.md) for full CI details.
+
+## Skill Routing Map
+
+| Domain / Task                                                                                                                     | Skill Entrypoint                                                                       |
+| --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| App/library scaffolding, 4-layer roles, file splitting, Config/CLI/Health, Vitest layout                                          | [nest-boot-module-design](.agents/skills/nest-boot-module-design/SKILL.md)             |
+| Cross-layer domain, entity, table, GraphQL, queue, i18n, and migration renames                                                    | [nest-boot-domain-renaming](.agents/skills/nest-boot-domain-renaming/SKILL.md)         |
+| MikroORM 7.2 entities, `EntityRepository`, transactions, `mixinPosition`, search, pgvector, `@EncryptedProperty`, CLI migrations  | [nest-boot-database](.agents/skills/nest-boot-database/SKILL.md)                       |
+| PostgreSQL / PGlite native RLS policies, `DatabaseModule` session variables, `mixinWorkspace` / `mixinTenant` / `mixinSoftDelete` | [nest-boot-row-level-security](.agents/skills/nest-boot-row-level-security/SKILL.md)   |
+| Better Auth flows, workspaces/invitations, User/Workspace/System API keys, CASL `buildAbility` & `@PreAuthorize`                  | [nest-boot-auth](.agents/skills/nest-boot-auth/SKILL.md)                               |
+| Zod v4 DTO validation (`@ZodField`, `@ZodObject`, `ZodPartialType`/`Pick`/`Omit`/`Intersection`, `toZodSchema`)                   | [nest-boot-validator](.agents/skills/nest-boot-validator/SKILL.md)                     |
+| Code-first GraphQL schemas, enums, `ConnectionBuilder` pagination/filtering, complexity limits, DataLoader `Ref` fields           | [nest-boot-graphql](.agents/skills/nest-boot-graphql/SKILL.md)                         |
+| Workspace-scoped dynamic custom fields, role-gated definitions, transactional `applyValueChanges`, `jsonValue`                    | [nest-boot-custom-field](.agents/skills/nest-boot-custom-field/SKILL.md)               |
+| Staged S3 uploads, `FileModule.forFeature`, `replaceFileReferences`, signed download redirects, Markdown image URLs               | [nest-boot-file](.agents/skills/nest-boot-file/SKILL.md)                               |
+| BullMQ 6 `@Queue()` / `@Processor()`, `@Cron` / `@Interval` / `@Schedule`, `nb queue start`, `@QueueVisible()` job history        | [nest-boot-queue](.agents/skills/nest-boot-queue/SKILL.md)                             |
+| Request-correlated Pino structured logging (`LoggerModule`, transient `INQUIRER` `Logger`, `assign()`, redaction)                 | [nest-boot-logger](.agents/skills/nest-boot-logger/SKILL.md)                           |
+| Request-scoped scratch directories (`TemporaryDirectoryModule`, early path capture, automatic cleanup)                            | [nest-boot-temporary-directory](.agents/skills/nest-boot-temporary-directory/SKILL.md) |
+| NestJS-native Mastra AI agents, tools, workflows, `@MastraAuthorize`, `handleChatStream`, RLS-backed memory                       | [nest-boot-mastra](.agents/skills/nest-boot-mastra/SKILL.md)                           |
+| Bounded-memory Node.js & Web Streams pipelines, backpressure, multipart/HTTP streaming, `AbortSignal` safety                      | [nodejs-streaming](.agents/skills/nodejs-streaming/SKILL.md)                           |
+| Framework bug diagnosis, PR/Changeset workflow, `.agents/skills/*` authoring, `README.md` & snippet validation                    | [nest-boot-maintainer](.agents/skills/nest-boot-maintainer/SKILL.md)                   |
