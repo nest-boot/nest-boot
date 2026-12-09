@@ -92,10 +92,15 @@ describe("MastraManager", () => {
   });
 
   it("rejects tool collisions by intrinsic id and registration key", () => {
-    const provider = createWrapper({ instance: new EchoTool() });
+    const tool = new EchoTool();
+    const provider = createWrapper({ instance: tool });
     const otherTool = createTool({ id: "other", description: "Other tool" });
     for (const [tools, message] of [
       [{ alias: new EchoTool() }, /tool "echo" has multiple providers/],
+      [
+        { first: new EchoTool(), second: tool },
+        /tool "echo" has multiple providers/,
+      ],
       [
         { echo: otherTool },
         /collides with an existing tool registered under key "echo"/,
@@ -109,6 +114,21 @@ describe("MastraManager", () => {
         manager.onModuleInit();
       }).toThrow(message);
     }
+  });
+
+  it("rejects a provider id reserved by Mastra's object registry", () => {
+    class ConstructorTool extends EchoTool {}
+    const mastra = new Mastra();
+    const manager = new MastraManager(
+      createDiscovery([createWrapper({ instance: new ConstructorTool() })]),
+      mastra,
+    );
+
+    expect(() => {
+      manager.onModuleInit();
+    }).toThrow(
+      /collides with an existing tool registered under key "constructor"/,
+    );
   });
 
   it("preserves a configured workflow when its registration key collides with a provider id", () => {

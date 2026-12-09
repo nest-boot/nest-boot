@@ -111,9 +111,8 @@ export class MastraManager implements OnModuleInit, OnApplicationShutdown {
     add: (instance: T) => void,
   ): void {
     const role = kind.toLowerCase();
-    const byId = new Map(
-      Object.values(configured).map((item) => [item.id, item]),
-    );
+    const configuredInstances = Object.values(configured);
+    const discoveredById = new Map<string, T>();
     for (const provider of providers) {
       if (provider.isAlias) {
         continue;
@@ -143,26 +142,28 @@ export class MastraManager implements OnModuleInit, OnApplicationShutdown {
         );
       }
 
-      const previous = byId.get(instance.id);
+      const previous =
+        discoveredById.get(instance.id) ??
+        configuredInstances.find(
+          (item) => item.id === instance.id && item !== instance,
+        );
       if (previous && previous !== instance) {
         throw new Error(
           `Mastra ${role} "${instance.id}" has multiple providers (${previous.constructor.name} and ${instance.constructor.name}). Use a unique ${role} id or reuse a single provider.`,
         );
       }
-      if (
-        Object.hasOwn(configured, instance.id) &&
-        configured[instance.id] !== instance
-      ) {
+      // Mastra's registries also resolve inherited object keys such as "constructor".
+      if (instance.id in configured && configured[instance.id] !== instance) {
         throw new Error(
           `Mastra ${role} "${instance.id}" (${instance.constructor.name}) collides with an existing ${role} registered under key "${instance.id}". Use a unique ${role} id or registration key.`,
         );
       }
-      if (previous === instance) {
+      if (previous === instance || configuredInstances.includes(instance)) {
         continue;
       }
 
       add(instance);
-      byId.set(instance.id, instance);
+      discoveredById.set(instance.id, instance);
       this.logger.log(
         `Registered Mastra ${role} "${instance.id}" (${instance.constructor.name})`,
       );
