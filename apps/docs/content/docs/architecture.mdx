@@ -1,0 +1,117 @@
+---
+title: "Architecture & Conventions"
+description: "First-principles guide to Nest Boot v8's 4-layer domain architecture, singleton-core modules, RequestContext propagation, and RLS + CASL defense in depth."
+---
+
+Nest Boot v8 enforces a deterministic application architecture through TypeScript types and [`@nest-boot/eslint`](/docs/tooling). Every architectural rule exists to eliminate an entire class of runtime bugs—implicit `@Global()` coupling, cross-tenant data leaks, N+1 relation queries, or drift between TypeScript annotations, database columns, and GraphQL schemas.
+
+## 1. Four-Layer Domain Architecture (`src/app/<domain>/`)
+
+Under `@nest-boot/eslint/app`, each first-level folder inside `src/app/` (except `src/app/modules/` for dynamic root registrations) is an isolated business domain with strict one-way dependency boundaries:
+
+```text
+Entry Layer       controllers/ · resolvers/ · processors/ · commands/ · schedulers/
+   │              (HTTP, GraphQL, BullMQ, CLI, Cron — thin protocol adapters; never touch DB/ORM)
+   ▼
+Service Layer     services/ · agents/ · tools/ · workflows/ · steps/
+   │              (Business invariants, CASL authorization, transactions via EntityManager)
+   ▼
+Repository Layer  repositories/
+   │              (@Repository(Entity) subclasses of EntityRepository<Entity> — SQL/ORM queries)
+   ▼
+Model Layer       entities/ · dtos/ · connections/ · enums/ · schemas/ · interfaces/ · types/
+                  (UUIDv7 BaseEntity models, Zod/GraphQL DTOs, ConnectionBuilder definitions)
+```
+
+### Layer & Import Rules
+
+| Boundary Rule                                | Enforced Behavior                                                                                                                                                                                                                |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Thin Entry classes**                       | Controllers, resolvers, processors, commands, and schedulers delegate to Services. Importing `*Repository`, `EntityManager`, or `ConnectionManager` in an Entry file is a lint error.                                            |
+| **Thin Repositories, Unit-of-Work Services** | Services call `this.issueRepository.find*` / `create` / `assign` (never `em.find(Issue)` when `IssueRepository` exists) and manage transactions via `this.em.transactional(...)`, `this.em.persist(...)`, and `this.em.flush()`. |
+| **Domain encapsulation**                     | Domain `@Module({ exports })` export business Services only—never `DatabaseModule` or `*Repository` classes.                                                                                                                     |
+| **Deterministic import paths**               | Same-domain files use relative `.js` imports (`../entities/issue.entity.js`); cross-domain imports use `@/app/<domain>/.../<file>.js`. Barrel `index.ts` files are disallowed inside `src/app/`.                                 |
+| **One primary declaration per file**         | Each implementation file exports at most one primary class or utility function matching its `<stem>.<role>.ts` filename (max `500` non-blank/non-comment lines; `1000` in tests).                                                |
+
+## 2. Non-Global Singleton-Core Modules
+
+NestJS `@Global()` hides dependency graphs and makes isolated integration tests fragile. Every `@nest-boot/*` package uses `@nest-boot/common`'s [`ConfigurableModuleBuilder`](/docs/common) instead:
+
+1. **Configure root options at most once in `AppModule`** using `XxxModule.forRoot(options)` or `XxxModule.forRootAsync(options)` (or import `XxxModule` directly when environment variable defaults suffice). Calling `forRoot` / `forRootAsync` more than once throws at startup.
+2. **Import `XxxModule` directly in each feature module** that injects its providers. Every direct import shares the same singleton `XxxCoreModule` providers initialized at the root.
+
+```ts title="src/app/app.module.ts"
+import { ConfigModule } from "@nest-boot/config";
+import { CryptModule } from "@nest-boot/crypt";
+import { DatabaseModule } from "@nest-boot/database";
+import { Module } from "@nestjs/common";
+
+import { BillingModule } from "@/app/billing/billing.module.js";
+
+@Module({
+  imports: [ConfigModule, CryptModule, DatabaseModule, BillingModule],
+})
+export class AppModule {}
+```
+
+```ts title="src/app/billing/billing.module.ts"
+import { CryptModule } from "@nest-boot/crypt";
+import { DatabaseModule } from "@nest-boot/database";
+import { Module } from "@nestjs/common";
+
+import { InvoiceRepository } from "./repositories/invoice.repository.js";
+import { BillingService } from "./services/billing.service.js";
+
+@Module({
+  imports: [
+    CryptModule,
+    DatabaseModule.forFeature({ repositories: [InvoiceRepository] }),
+  ],
+  providers: [BillingService],
+  exports: [BillingService],
+})
+export class BillingModule {}
+```
+
+## 3. Unified `RequestContext` Across All Entry Points
+
+[`@nest-boot/request-context`](/docs/request-context) wraps every entry point in an `AsyncLocalStorage` context and executes registered context middlewares (such as `"database"` EntityManager forking and `"temporary-directory"` allocation) in topological dependency order:
+
+| Entry Point                  | `ctx.type`  | Created Automatically By                                               |
+| ---------------------------- | ----------- | ---------------------------------------------------------------------- |
+| HTTP & GraphQL requests      | `"http"`    | `RequestContextModule` HTTP middleware                                 |
+| Queue jobs & scheduled ticks | `"queue"`   | `@nest-boot/queue` `BaseProcessor` (also powers `@nest-boot/schedule`) |
+| CLI commands (`nb`)          | `"command"` | `@nest-boot/command` `CommandFactory.run()`                            |
+| Interactive REPL             | `"repl"`    | `@nest-boot/request-context` `repl(AppModule)`                         |
+
+Only standalone custom scripts outside those entry points need an explicit `await RequestContext.run(fn, { type: "worker", parent: null })`.
+
+## 4. Defense-in-Depth Multi-Tenancy: CASL + PostgreSQL RLS
+
+Multi-tenant applications combine two complementary enforcement layers (see [Authorization & RLS](/docs/auth/authorization) and [Database](/docs/database)):
+
+1. **PostgreSQL Row-Level Security (RLS) as the hard tenant boundary**:
+   - `DatabaseModule` configures a fail-closed `session` callback for `"http"` contexts (`role: "anonymous"`, empty `app.auth.*` variables) while leaving CLI/migration/worker contexts on the primary connection role unless explicitly forked.
+   - `AuthMiddleware` upgrades authenticated HTTP/GraphQL requests to `role: "authenticated"` and binds `app.auth.user.id`, `app.auth.workspace.id`, and `app.auth.workspace_member.id`.
+   - Domain entities compose `mixinWorkspace(BaseEntity)` and `@WorkspaceManyToOne(...)`, generating native PostgreSQL `ENABLE ROW LEVEL SECURITY` policies and composite same-workspace foreign keys (`(workspace_id, target_id)`).
+2. **CASL `AuthAbility` in Services for fine-grained permissions**:
+   - Services call `authorize(action, subject, field?)` (or `@PreAuthorize` / `@GuardAuthorize`) to enforce role grants, custom permissions, and API-key permission ceilings.
+   - Background queue processors (`ctx.type === "queue"`) do **not** inherit the caller's HTTP identity; pass verified `workspaceId` / `userId` values in `job.data` and fork a scoped `EntityManager` before running transactions against RLS-protected tables.
+
+## 5. Single Source of Truth from TypeScript Types
+
+[`@nest-boot/eslint`](/docs/tooling) eliminates manual decorator drift across persistence and GraphQL:
+
+- **`nest-boot/database-entity-property-config-from-types`** synchronizes TypeScript types (`string`, `string | null = null`, `Opt<boolean> = true`, enums) with MikroORM `@Property` and `@Enum` options.
+- **`nest-boot/graphql-field-config-from-types`** synchronizes TypeScript types with `@Field(() => Type, { nullable })` options and strips `@Field` from `@ManyToOne` / `@OneToMany` relations (which are resolved explicitly via `@ResolveField` + DataLoader `ref.load({ dataloader: true })`).
+- **`nest-boot/graphql-require-description`** ensures every GraphQL type, field, query, mutation, argument, and enum value carries a non-empty `description` for 100% documented SDL schemas.
+
+## 6. Three-Tier Vitest Layout
+
+Enforced by `nest-boot/test-layout`:
+
+| Tier                 | File Location                                                   | Database / Dependencies                                                                  |
+| -------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| **Unit**             | Colocated `src/**/<stem>.spec.ts` (or `<stem>.<topic>.spec.ts`) | Pure domain logic and mocked unit boundaries; zero real I/O                              |
+| **Integration**      | `test/integration/*.spec.ts`                                    | Module wiring, SDL/schema checks, or fast in-memory PGlite (`pglite://memory`)           |
+| **End-to-End (E2E)** | `test/e2e/*.spec.ts`                                            | Full HTTP/GraphQL stack against real PostgreSQL (with non-superuser RLS roles) and Redis |

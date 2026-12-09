@@ -1,0 +1,190 @@
+---
+title: "Workspaces"
+description: "Multi-tenant workspace selection, verified vs unverified workspace scope, USER vs SERVICE_ACCOUNT members, email invitations, and workspace lifecycle APIs."
+---
+
+Setting `workspace: { enabled: true }` in [`AuthModule`](/docs/auth/configuration) enables multi-tenant `Workspace`, `WorkspaceMember`, and `WorkspaceInvitation` entities, workspace GraphQL operations, CASL tenant rules, and PostgreSQL RLS workspace scoping.
+
+## Request Workspace Resolution
+
+Clients select a workspace on HTTP and GraphQL requests using either:
+
+1. **`X-Workspace` HTTP header** _(recommended, takes precedence)_ — accepts either the workspace **UUIDv7** (`01965b7e-...`) or URL **slug** (`acme-corp`). Passing an empty `X-Workspace: ` header overrides any `workspace` cookie and clears workspace selection for that request.
+2. **`workspace` Cookie** — fallback UUID or slug used when no `X-Workspace` header is present.
+
+Malformed slugs or multi-valued `X-Workspace` header arrays are rejected immediately by `AuthMiddleware` with `400 Bad Request`.
+
+### `@AuthWorkspace()` (Verified) vs `@SelectedWorkspace()` (Unverified)
+
+`@nest-boot/auth` maintains a strict security boundary between **selecting** a workspace and being **authorized** inside it:
+
+| Aspect                  | `@SelectedWorkspace()` (`selectedWorkspace` Query)                                                                              | `@AuthWorkspace()` (`currentWorkspace` Query)                                                                                                                                                                       |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `RequestContext` token  | `SELECTED_WORKSPACE`                                                                                                            | `Workspace`                                                                                                                                                                                                         |
+| PostgreSQL RLS variable | `app.selected.workspace.id`                                                                                                     | `app.auth.workspace.id`                                                                                                                                                                                             |
+| When populated          | Whenever `X-Workspace` or `workspace` cookie matches an existing `Workspace` row—**even for anonymous callers or non-members**. | **Only** when the caller holds an `ACTIVE` `WorkspaceMember` in that workspace (or uses a `SystemApiKey` with an effective `workspace:*` platform grant, or a `WorkspaceApiKey` belonging to that exact workspace). |
+| Safe usage              | Public workspace switcher shells or sign-in prompts.                                                                            | **All domain business logic, GraphQL resolvers, CASL rules, and `mixinWorkspace` RLS policies.**                                                                                                                    |
+
+> **Rule of thumb:** Always inject `@AuthWorkspace()` (never `@SelectedWorkspace()`) in your application resolvers and controllers, and compose `mixinWorkspace(BaseEntity)` on tenant entities so queries bind to `app.auth.workspace.id`.
+
+## `WorkspaceMember`: `USER` vs `SERVICE_ACCOUNT`
+
+Every principal operating inside a workspace is represented by a `WorkspaceMember` (`status: WorkspaceMemberStatus.ACTIVE | DISABLED`) with a stored generated `type` column:
+
+| Member Type                           | `member.user` | Interactive Login                                                           | Typical Creation Path                                                                                                     | Managed By Permissions                                                                                                                                |
+| ------------------------------------- | ------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `WorkspaceMemberType.USER`            | `Ref<User>`   | Yes (Cookie session, `UserApiKey`, or personal `WorkspaceApiKey`)           | Workspace creation (`creatorRole`, default `owner`), `acceptWorkspaceInvitation`, or `addWorkspaceMember` (`type: USER`). | `workspace-member:read`, `workspace-member:write`, `workspace-member:set-roles`, `workspace-member:set-permissions`                                   |
+| `WorkspaceMemberType.SERVICE_ACCOUNT` | `null`        | No (authenticates exclusively via [`WorkspaceApiKey`](/docs/auth/api-keys)) | `addWorkspaceMember` (`type: SERVICE_ACCOUNT`, `name`) or omitting `memberId` in `createWorkspaceApiKey`.                 | `workspace-service-account:read`, `workspace-service-account:write` (plus `workspace-member:set-roles` / `set-permissions` for role/permission edits) |
+
+### Member Profile Privacy
+
+`WorkspaceMember` stores its own workspace-scoped `name` and nullable contact `email` (copied from `User` when a human member joins, and editable per workspace via `updateWorkspaceMember`).
+
+- **Always display and search `WorkspaceMember.name` and `WorkspaceMember.email`** in workspace member directories, assignee pickers, and activity feeds.
+- `WorkspaceMember.user` exposes the global platform `User` account and resolves **only** when a Cookie-session user inspects their own membership or when the caller holds global `user:read`.
+- A built-in CASL `cannot("write", WorkspaceMember, ["status"], { id: member.id })` rule ensures no member can disable or re-enable their own membership status.
+
+## `WorkspaceInvitation` Lifecycle
+
+### Configuring `sendWorkspaceInvitationEmail`
+
+Configure `workspace.sendWorkspaceInvitationEmail` in `AuthModule` to deliver invitation links via [`@nest-boot/mailer`](/docs/mailer)'s `Mailer`. The callback receives `AuthWorkspaceInvitationEmailData`:
+
+| Property     | Type                                  | Description                                                                                 |
+| ------------ | ------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `id`         | `string`                              | UUIDv7 of the persisted `WorkspaceInvitation` (use this to build your frontend accept URL). |
+| `roles`      | `string[]`                            | Normalized workspace roles that will be granted upon acceptance.                            |
+| `email`      | `string`                              | Normalized lowercase recipient email address.                                               |
+| `workspace`  | `Workspace`                           | Target `Workspace` entity.                                                                  |
+| `invitation` | `WorkspaceInvitation`                 | Persisted `WorkspaceInvitation` entity (`status: "pending"`, `expiresAt`).                  |
+| `inviter`    | `AuthWorkspaceInvitationEmailInviter` | Active `WorkspaceMember` of the sender with `inviter.user` hydrated.                        |
+
+```ts title="src/app/modules/workspace-invitation-mail.util.ts"
+import type { AuthWorkspaceInvitationEmailData } from "@nest-boot/auth";
+import { Mailer } from "@nest-boot/mailer";
+import { RequestContext } from "@nest-boot/request-context";
+
+export async function deliverWorkspaceInvitationEmail(
+  appUrl: string,
+  { id, email, roles, workspace, inviter }: AuthWorkspaceInvitationEmailData,
+): Promise<void> {
+  const acceptUrl = new URL("/invite", appUrl);
+  acceptUrl.searchParams.set("invitationId", id);
+
+  const mailer = RequestContext.get(Mailer);
+  if (!mailer) {
+    throw new Error("Mailer is unavailable");
+  }
+
+  await mailer.sendMail({
+    to: email,
+    subject: `Join ${workspace.name}`,
+    text: `${inviter.name} invited you to join ${workspace.name} (${roles.join(", ")}): ${acceptUrl.toString()}`,
+  });
+}
+```
+
+### Automatic Cancel Compensation & Inviter Identity Rules
+
+1. **Automatic compensation on delivery failure**: `createWorkspaceInvitation` first commits the `"pending"` `WorkspaceInvitation` row (default `expiresIn`: `172800` seconds / 48 hours; expired pending invitations for the same email are automatically canceled first), then invokes `sendWorkspaceInvitationEmail`. If `sendWorkspaceInvitationEmail` throws an error, `@nest-boot/auth` automatically updates the invitation's `status` to `"canceled"` before rethrowing—preventing stuck `"pending"` rows from blocking retries.
+2. **Call outside outer transactions**: Because email delivery runs after the invitation commit, calling `createWorkspaceInvitation` inside an active `em.transactional(...)` throws `BadRequestException`.
+3. **Who can send invitations (`USER` vs `SERVICE_ACCOUNT` keys)**: `WorkspaceInvitation.inviter` is a required foreign key to `User` (`@AuthUser()`). Consequently:
+   - Cookie sessions, `UserApiKey`, and **`USER`-owned `WorkspaceApiKey`** credentials granted `workspace-member:invite` **can** create invitations.
+   - **`SERVICE_ACCOUNT`-owned `WorkspaceApiKey`** credentials have `@AuthUser() === null` (`user` is `null`) and **cannot** issue email invitations.
+
+### Inspecting, Accepting, Rejecting & Canceling
+
+- **Recipient discovery**: An invited email need not exist at invitation time. Once signed in with a Cookie session matching `invitation.email`, the recipient can list pending invitations via `currentUser { invitations(first: 20) { edges { node { id roles expiresAt workspace { id name slug } } } } }` or look up a single invitation via `workspaceInvitation(id)`—even before becoming a workspace member.
+- **Accepting**: `acceptWorkspaceInvitation(id)` verifies that the session user's email matches `invitation.email` and the invitation is unexpired and `PENDING`, atomically creates the `ACTIVE` `WorkspaceMember` with `invitation.roles`, transitions the invitation to `ACCEPTED`, and returns `AcceptWorkspaceInvitationPayload`:
+
+```graphql
+mutation AcceptInvitation($id: ID!) {
+  acceptWorkspaceInvitation(id: $id) {
+    id
+    memberId
+    workspaceId
+  }
+}
+```
+
+- **Rejecting vs canceling**: The invited recipient declines via `rejectWorkspaceInvitation(id)` (`status -> REJECTED`), whereas a workspace administrator with `workspace-member:invite` revokes a pending invitation via `cancelWorkspaceInvitation(id)` (`status -> CANCELED`).
+
+## `leaveWorkspace` vs `deleteWorkspace`
+
+- **`leaveWorkspace` (`LeaveWorkspacePayload { memberId }`)**: Any active human member can voluntarily leave the selected workspace regardless of their workspace role. Only the caller's `WorkspaceMember` row (and any `WorkspaceApiKey` owned by that member) is removed, and the active member scope in `RequestContext` is cleared.
+- **`deleteWorkspace(id)` (`DeleteWorkspacePayload { id }`)**: Requires `workspace:delete` (granted to `owner` by default) in the selected workspace. Permanently deletes the `Workspace` record from PostgreSQL, cascading deletion across all `WorkspaceMember`, `WorkspaceInvitation`, `WorkspaceApiKey`, and `mixinWorkspace` domain rows configured with `ON DELETE CASCADE`, and clears workspace state from `RequestContext`.
+
+## Built-In Workspace GraphQL Operations
+
+> For cross-tenant platform workspace queries and mutations (`workspaces`, `workspacesCount`, `platformWorkspace`, `updatePlatformWorkspace`, `deletePlatformWorkspace`), see [Administration](/docs/auth/admin).
+
+| Operation                            | Kind     | Permission / Requirement                                      | Arguments                                             | Return Type                             | Description                                                                             |
+| ------------------------------------ | -------- | ------------------------------------------------------------- | ----------------------------------------------------- | --------------------------------------- | --------------------------------------------------------------------------------------- |
+| `selectedWorkspace`                  | Query    | `@Public()`                                                   | —                                                     | `Workspace`                             | Unverified workspace matched by `X-Workspace` or `workspace` cookie.                    |
+| `currentWorkspace`                   | Query    | `@Public()`                                                   | —                                                     | `Workspace`                             | Verified `@AuthWorkspace()` when caller has authorized access, else `null`.             |
+| `workspace`                          | Query    | Active member                                                 | `id: ID` or `slug: String`                            | `Workspace`                             | Looks up a workspace accessible to `@AuthUser()` by `id` or `slug` (pass one).          |
+| `workspaceExists`                    | Query    | `workspace:create`                                            | `slug: String!`                                       | `Boolean!`                              | Checks whether `slug` is already claimed by any workspace.                              |
+| `currentWorkspaceMember`             | Query    | `@Public()`                                                   | —                                                     | `WorkspaceMember`                       | Active `@AuthWorkspaceMember()` in the selected workspace, or `null`.                   |
+| `workspaceMember`                    | Query    | `workspace-member:read` / `workspace-service-account:read`    | `id: ID!`                                             | `WorkspaceMember`                       | Fetches a member in the selected workspace by UUID.                                     |
+| `workspaceRoles`                     | Query    | Member read or role/invite grant                              | —                                                     | `[WorkspaceRoleOption!]!`               | Lists workspace roles and `{ role, grantable }` for the caller.                         |
+| `workspacePermissions`               | Query    | Member read or `set-permissions`                              | —                                                     | `[WorkspacePermissionOption!]!`         | Lists workspace permissions and `{ permission, grantable }` for the caller.             |
+| `workspaceInvitation`                | Query    | Recipient session or `workspace-member:invite`                | `id: ID!`                                             | `WorkspaceInvitation`                   | Fetches an invitation by UUID (accessible to the invited recipient before joining).     |
+| `createWorkspace`                    | Mutation | `workspace:create`                                            | `input: CreateWorkspaceInput!`                        | `CreateWorkspacePayload!`               | Creates a workspace (`{ name, slug? }`) with `@AuthUser()` as `creatorRole` (`{ id }`). |
+| `updateWorkspace`                    | Mutation | `workspace:update`                                            | `id: ID!, input: UpdateWorkspaceInput!`               | `UpdateWorkspacePayload!`               | Updates `name` or `slug` of the selected workspace (`{ id }`).                          |
+| `deleteWorkspace`                    | Mutation | `workspace:delete`                                            | `id: ID!`                                             | `DeleteWorkspacePayload!`               | Permanently deletes the selected workspace and cascades tenant data (`{ id }`).         |
+| `leaveWorkspace`                     | Mutation | Active `@AuthWorkspaceMember()`                               | —                                                     | `LeaveWorkspacePayload!`                | Removes the current member from the selected workspace (`{ memberId }`).                |
+| `addWorkspaceMember`                 | Mutation | `workspace-member:write` or `workspace-service-account:write` | `input: AddWorkspaceMemberInput!`                     | `AddWorkspaceMemberPayload!`            | Directly adds an existing `USER` (by email) or creates a `SERVICE_ACCOUNT` (`{ id }`).  |
+| `updateWorkspaceMember`              | Mutation | `workspace-member:write` or `workspace-service-account:write` | `id: ID!, input: UpdateWorkspaceMemberInput!`         | `UpdateWorkspaceMemberPayload`          | Updates workspace-scoped `name`, `email`, or `status` (`{ id }`).                       |
+| `setWorkspaceMemberRoles`            | Mutation | `workspace-member:set-roles`                                  | `id: ID!, input: SetWorkspaceMemberRolesInput!`       | `SetWorkspaceMemberRolesPayload!`       | Replaces `roles` assigned to a workspace member (`{ id }`).                             |
+| `setWorkspaceMemberPermissions`      | Mutation | `workspace-member:set-permissions`                            | `id: ID!, input: SetWorkspaceMemberPermissionsInput!` | `SetWorkspaceMemberPermissionsPayload!` | Replaces direct `permissions` overrides on a member (`{ id }`).                         |
+| `removeWorkspaceMember`              | Mutation | `workspace-member:write` or `workspace-service-account:write` | `id: ID!`                                             | `RemoveWorkspaceMemberPayload!`         | Removes another member or deletes a service account (`{ id }`).                         |
+| `createWorkspaceInvitation`          | Mutation | `workspace-member:invite` + `@AuthUser()`                     | `input: CreateWorkspaceInvitationInput!`              | `CreateWorkspaceInvitationPayload!`     | Creates and emails a pending workspace invitation (`{ id }`).                           |
+| `acceptWorkspaceInvitation`          | Mutation | Recipient Cookie Session                                      | `id: ID!`                                             | `AcceptWorkspaceInvitationPayload!`     | Accepts a pending invitation and creates membership (`{ id, memberId, workspaceId }`).  |
+| `rejectWorkspaceInvitation`          | Mutation | Recipient Cookie Session                                      | `id: ID!`                                             | `RejectWorkspaceInvitationPayload!`     | Declines a pending invitation addressed to the user (`{ id }`).                         |
+| `cancelWorkspaceInvitation`          | Mutation | `workspace-member:invite`                                     | `id: ID!`                                             | `CancelWorkspaceInvitationPayload!`     | Cancels a pending invitation in the selected workspace (`{ id }`).                      |
+| `User.workspaces`                    | Field    | Self Cookie Session                                           | `WorkspaceConnectionArgs`                             | `WorkspaceConnection!`                  | Workspaces where the user holds an `ACTIVE` membership.                                 |
+| `User.invitations`                   | Field    | Self Cookie Session                                           | `WorkspaceInvitationConnectionArgs`                   | `WorkspaceInvitationConnection!`        | Unexpired `PENDING` invitations addressed to the user's email.                          |
+| `Workspace.members` / `membersCount` | Field    | `workspace-member:read` / `workspace-service-account:read`    | `WorkspaceMemberConnectionArgs` / `CountArgs`         | `WorkspaceMemberConnection!` / `Count!` | Paginates or counts readable members in the workspace.                                  |
+| `Workspace.invitations`              | Field    | `workspace-member:invite`                                     | `WorkspaceInvitationConnectionArgs`                   | `WorkspaceInvitationConnection!`        | Paginates invitations belonging to the workspace.                                       |
+
+## Service Reference
+
+### `WorkspaceService`
+
+| Method                                        | Signature                                                                                        | Description                                                                             |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| `getCurrentWorkspace`                         | `() => Workspace \| null`                                                                        | Verifies read access and returns the active workspace, or `null` when none is selected. |
+| `getUserWorkspace` / `getUserWorkspaceBySlug` | `(idOrSlug: string, user: User) => Promise<Workspace \| null>`                                   | Finds a workspace where `user` holds an `ACTIVE` membership.                            |
+| `getWorkspaceConnectionByUser`                | `(user: User, args: ConnectionArgsInterface<Workspace>) => Promise<ConnectionResult<Workspace>>` | Paginates workspaces joined by the current session user.                                |
+| `slugExists`                                  | `(slug: string, user: User) => Promise<boolean>`                                                 | Checks whether `slug` is already used (`workspace:create`).                             |
+| `createWorkspace`                             | `(user: User, input: CreateWorkspaceOptions) => Promise<Workspace>`                              | Atomically creates a `Workspace` and `ACTIVE` owner `WorkspaceMember`.                  |
+| `updateWorkspace`                             | `(workspace: Workspace \| string, input: UpdateWorkspaceOptions) => Promise<Workspace>`          | Updates `name` / `slug` of the current workspace and refreshes `RequestContext`.        |
+| `deleteWorkspace`                             | `(workspace: Workspace \| string) => Promise<Workspace>`                                         | Permanently deletes the current workspace and clears workspace context.                 |
+
+### `WorkspaceMemberService`
+
+| Method                                                                | Signature                                                                                              | Description                                                                                |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| `getCurrentWorkspaceMember`                                           | `() => WorkspaceMember \| null`                                                                        | Verifies read access and returns the active `WorkspaceMember`, or `null`.                  |
+| `getWorkspaceMember`                                                  | `(id: string) => Promise<WorkspaceMember \| null>`                                                     | Finds a readable member by UUID in the selected workspace.                                 |
+| `getWorkspaceMemberByUser`                                            | `(workspace: Workspace, user: User) => Promise<WorkspaceMember \| null>`                               | Finds the `ACTIVE` membership linking `user` and `workspace`.                              |
+| `getWorkspaceMemberConnectionByWorkspace` / `getWorkspaceMemberCount` | `(workspace: Workspace, args) => Promise<...>`                                                         | Paginates or counts readable `USER` / `SERVICE_ACCOUNT` members in `workspace`.            |
+| `addWorkspaceMember` / `addWorkspaceMemberByEmail`                    | `(workspace: Workspace, userOrEmail, input?) => Promise<WorkspaceMember>`                              | Directly adds an existing `User` as a `USER` workspace member.                             |
+| `addWorkspaceServiceAccount`                                          | `(workspace: Workspace, name: string, input?) => Promise<WorkspaceMember>`                             | Creates a non-interactive `SERVICE_ACCOUNT` member in `workspace`.                         |
+| `updateWorkspaceMember`                                               | `(member: WorkspaceMember \| string, input: UpdateWorkspaceMemberOptions) => Promise<WorkspaceMember>` | Updates workspace-scoped `name`, `email`, or `status`.                                     |
+| `setWorkspaceMemberRoles` / `setWorkspaceMemberPermissions`           | `(member: WorkspaceMember \| string, rolesOrPermissions) => Promise<WorkspaceMember>`                  | Replaces assigned roles or direct permission overrides within the caller's grant ceiling.  |
+| `removeWorkspaceMember`                                               | `(member: WorkspaceMember \| string) => Promise<WorkspaceMember>`                                      | Removes another member or service account from the workspace.                              |
+| `leaveWorkspace`                                                      | `(member: WorkspaceMember) => Promise<WorkspaceMember>`                                                | Removes the caller's own membership from the workspace.                                    |
+| `getEffectiveWorkspaceMemberPermissions` / `hasPermissions`           | `(member: WorkspaceMember, ...) => ...`                                                                | Computes effective workspace permissions (`roles ∪ permissions`) or tests required grants. |
+
+### `WorkspaceInvitationService`
+
+| Method                                        | Signature                                                                                                                       | Description                                                                                       |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `createWorkspaceInvitation`                   | `(workspace: Workspace, inviter: User, input: CreateWorkspaceInvitationOptions, req?: Request) => Promise<WorkspaceInvitation>` | Commits a pending invitation and invokes `sendWorkspaceInvitationEmail` with cancel compensation. |
+| `getWorkspaceInvitation`                      | `(id: string) => Promise<WorkspaceInvitation \| null>`                                                                          | Loads an invitation accessible to either the recipient session or workspace admin.                |
+| `getWorkspaceInvitationConnectionByWorkspace` | `(workspace: Workspace, args) => Promise<ConnectionResult<WorkspaceInvitation>>`                                                | Paginates invitations issued in `workspace` (`workspace-member:invite`).                          |
+| `getWorkspaceInvitationConnectionByUser`      | `(user: User, args) => Promise<ConnectionResult<WorkspaceInvitation>>`                                                          | Paginates unexpired `pending` invitations addressed to the session user's email.                  |
+| `acceptWorkspaceInvitation`                   | `(user: User, invitationId: string) => Promise<AcceptWorkspaceInvitationResult \| null>`                                        | Atomically accepts an invitation and creates `{ invitation, member }`.                            |
+| `rejectWorkspaceInvitation`                   | `(user: User, invitation: WorkspaceInvitation \| string) => Promise<WorkspaceInvitation>`                                       | Marks a recipient's pending invitation `"rejected"`.                                              |
+| `cancelWorkspaceInvitation`                   | `(invitation: WorkspaceInvitation \| string) => Promise<WorkspaceInvitation>`                                                   | Marks a workspace's pending invitation `"canceled"`.                                              |

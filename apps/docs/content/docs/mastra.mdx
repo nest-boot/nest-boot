@@ -1,0 +1,423 @@
+---
+title: "Mastra AI"
+description: "NestJS-native Mastra agents, tools, workflows, CASL capability filtering, AI SDK v7 streaming, and RLS-backed conversation memory."
+---
+
+`@nest-boot/mastra` embeds [Mastra](https://mastra.ai/) agents, tools, and workflows directly into NestJS dependency injection, [`@nest-boot/request-context`](/docs/request-context), and [`@nest-boot/auth`](/docs/auth/authorization) CASL permissions. Singleton providers extending `BaseAgent`, `BaseTool`, and `BaseWorkflow` are auto-discovered into a shared `Mastra` instance while enjoying full access to your application's domain Services, Zod DTOs, and PostgreSQL Row-Level Security boundaries.
+
+## Installation
+
+```bash
+pnpm add @nest-boot/mastra @nest-boot/auth @nest-boot/config @nest-boot/request-context @nest-boot/validator @mastra/core @mastra/ai-sdk ai express zod
+```
+
+## Configuring `MastraModule`
+
+`MastraModule` runs **headless by default**—NestJS owns HTTP routing and authentication, while `MastraManager` auto-discovers singleton `BaseTool`, `BaseAgent`, and `BaseWorkflow` providers at `onModuleInit` and calls `mastra.shutdown()` on `onApplicationShutdown`.
+
+### Storage, Observability & Embedded Studio
+
+When `storage` and `observability` are omitted from `MastraModuleOptions`, `@nest-boot/mastra` configures them automatically via [`ConfigService`](/docs/config):
+
+- **PostgreSQL Storage (`"mastra"` schema)**: Resolves `MASTRA_DATABASE_URL ?? DATABASE_URL` and initializes `@mastra/pg` `PostgresStore` under `schemaName: "mastra"` (`@nest-boot/database` ignores the `"mastra"` schema during MikroORM schema diffs so migrations never drop Mastra's internal tables).
+- **ClickHouse Observability**: When `MASTRA_CLICKHOUSE_URL` is configured, combines `PostgresStore` and `ObservabilityStorageClickhouseVNext` inside a `MastraCompositeStore`, exporting traces through `MastraStorageExporter` with `SensitiveDataFilter` redaction enabled by default.
+- **Optional Mastra HTTP Server & Studio**: Setting `server: true` (or `server: { enabled, prefix, decorators }`) mounts `MastraController` under `/api/mastra` (protected by `[GuardAuthorize("manage", Mastra)]` by default) and serves Mastra Studio at `/api/mastra/studio`. Customize Studio behavior with `studio: { enabled, hideCloudCta, telemetryDisabled }` (both `hideCloudCta` and `telemetryDisabled` default to `true`).
+
+```ts title="src/app/modules/mastra.module.ts"
+import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { MastraModule } from "@nest-boot/mastra";
+
+export const MastraDynamicModule = MastraModule.forRootAsync({
+  imports: [ConfigModule],
+  inject: [ConfigService],
+  useFactory: (configService: ConfigService) => {
+    const studioEnabled =
+      configService.get<string>("MASTRA_STUDIO_ENABLED") === "true";
+
+    return {
+      server: studioEnabled
+        ? {
+            enabled: true,
+            prefix: "/api/mastra",
+          }
+        : false,
+      studio: {
+        enabled: studioEnabled,
+        hideCloudCta: true,
+        telemetryDisabled: true,
+      },
+    };
+  },
+});
+```
+
+Import `MastraDynamicModule` (or `MastraModule` for headless defaults) once in `AppModule`, and import static `MastraModule` in any feature module that injects `Mastra` or `MastraManager`.
+
+## Tools, DTO Schema Reuse & `@MastraAuthorize`
+
+Under `@nest-boot/eslint/app`, tools live in `src/app/<domain>/tools/<stem>.tool.ts` and extend the `BaseTool(definition)` class factory.
+
+- **Static Factory vs Runtime `super(options)`**: Pass static metadata and Zod schemas (`id?`, `title?`, `description`, `inputSchema?`, `outputSchema?`, `suspendSchema?`, `resumeSchema?`, `requestContextSchema?`) to `BaseTool(...)` so `execute(inputData, context)` preserves full TypeScript inference. Pass runtime options that may depend on injected providers—such as `requireApproval`, `beforeApproval`, `toModelOutput`, `mcp`, or `providerOptions`—to `super(options)` inside `constructor`.
+- **Automatic `kebab-case` ID & DI Concealment**: When `id` is omitted, `BaseTool` derives it from `kebabCase(Subclass.name)` (`CreateIssueTool` becomes `"create-issue-tool"`). `MastraManager` automatically marks constructor-injected NestJS properties on `BaseTool` instances as non-enumerable so Mastra and Studio `{ ...tool }` serializers never traverse circular Nest DI graphs.
+- **Reusing `@nest-boot/validator` DTOs**: Call `toZodSchema(DtoClass).strict()` from [`@nest-boot/validator`](/docs/validator) to reuse existing GraphQL/HTTP input validation rules as tool input schemas.
+
+### Capability Filtering & Defense-in-Depth Execution
+
+Decorating a `BaseTool`, `BaseAgent` (sub-agent), or `BaseWorkflow` with `@MastraAuthorize(action, Subject, field?)` (or a synchronous/asynchronous predicate `@MastraAuthorize(({ ability, instance }) => ...)`; multiple decorators stack with top-to-bottom `AND` semantics) filters unauthorized capabilities out of `BaseAgent` discovery (`listTools`, `listAgents`, `listWorkflows`, `listToolsets`, `listClientTools`, and forked agent clones) per `RequestContext` against the caller's live [`AuthAbility`](/docs/auth/authorization). Read-only sessions or restricted API keys never see unauthorized write tools in the LLM tool list, and the agent loop cannot dispatch calls to them.
+
+<Callout type="info" title="Enforce domain authorization inside execute">
+  `@MastraAuthorize` gates agent capability discovery and agent tool dispatch,
+  while direct programmatic `tool.execute(...)` calls in NestJS code remain
+  callable by internal services. Always delegate `execute` to a domain Service
+  that enforces `@PreAuthorize` / `authorize(...)` checks and PostgreSQL
+  Row-Level Security so tool executions obey the exact same record-level
+  permissions as HTTP and GraphQL mutations.
+</Callout>
+
+```ts title="src/app/assistant/tools/create-issue.tool.ts"
+import { Workspace } from "@nest-boot/auth";
+import {
+  BaseTool,
+  MastraAuthorize,
+  type ToolContext,
+  type ToolInput,
+  type ToolOutput,
+} from "@nest-boot/mastra";
+import { RequestContext } from "@nest-boot/request-context";
+import { toZodSchema } from "@nest-boot/validator";
+import { Injectable } from "@nestjs/common";
+import { z } from "zod";
+
+import { CreateIssueInput } from "@/app/issue/dtos/create-issue.input.js";
+import { Issue } from "@/app/issue/entities/issue.entity.js";
+import { IssueService } from "@/app/issue/services/issue.service.js";
+
+const createIssueInputSchema = toZodSchema(CreateIssueInput).strict();
+const createIssueOutputSchema = z.object({
+  id: z.uuid(),
+  identifier: z.string(),
+  title: z.string(),
+});
+
+@MastraAuthorize("create", Issue)
+@Injectable()
+export class CreateIssueTool extends BaseTool({
+  id: "create-issue",
+  description: "Create a new issue in the active workspace.",
+  inputSchema: createIssueInputSchema,
+  outputSchema: createIssueOutputSchema,
+}) {
+  constructor(private readonly issueService: IssueService) {
+    super({
+      requireApproval: false,
+    });
+  }
+
+  async execute(
+    inputData: ToolInput<CreateIssueTool>,
+    context: ToolContext<CreateIssueTool>,
+  ): Promise<ToolOutput<CreateIssueTool>> {
+    context.abortSignal?.throwIfAborted();
+    const workspace = RequestContext.get(Workspace) ?? null;
+    const issue = await this.issueService.create(workspace, inputData);
+
+    return {
+      id: issue.id,
+      identifier: issue.identifier,
+      title: issue.title,
+    };
+  }
+}
+```
+
+## Workflows, Steps & Lifecycle Hooks
+
+Build typed multi-step pipelines using `BaseStep` (`src/app/<domain>/steps/<stem>.step.ts`) and `BaseWorkflow` (`src/app/<domain>/workflows/<stem>.workflow.ts`):
+
+- **`BaseStep(schemas)`**: Declares static `inputSchema` and `outputSchema` (plus optional `stateSchema`, `resumeSchema`, `suspendSchema`, `requestContextSchema`), while `super({ retries, scorers, metadata })` sets runtime options.
+- **`BaseWorkflow(schemas)`**: Declares static workflow schemas, accepts runtime options via `super({ retryConfig, metadata, options })`, and supports optional `onStart(info)`, `onFinish(result)`, and `onError(errorInfo)` lifecycle methods on the class with full access to `this` DI dependencies.
+- **Finalize with `this.commit()`**: Always end your `BaseWorkflow` constructor with `.commit()`. In addition to sealing the Mastra step graph, `BaseWorkflow.commit()` replaces `this.then` with a non-callable sentinel so NestJS's async DI container never mistakes the workflow instance for a Promise `Thenable`.
+
+```ts title="src/app/assistant/steps/classify-issue.step.ts"
+import {
+  BaseStep,
+  type StepExecuteParams,
+  type StepOutput,
+} from "@nest-boot/mastra";
+import { Injectable } from "@nestjs/common";
+import { z } from "zod";
+
+import { IssueService } from "@/app/issue/services/issue.service.js";
+
+@Injectable()
+export class ClassifyIssueStep extends BaseStep({
+  inputSchema: z.object({
+    issueId: z.uuid(),
+  }),
+  outputSchema: z.object({
+    issueId: z.uuid(),
+    suggestedPriority: z.enum(["low", "medium", "high"]),
+  }),
+}) {
+  constructor(private readonly issueService: IssueService) {
+    super({ retries: 2 });
+  }
+
+  async execute(
+    params: StepExecuteParams<ClassifyIssueStep>,
+  ): Promise<StepOutput<ClassifyIssueStep>> {
+    const issue = await this.issueService.findOneOrFail(
+      params.inputData.issueId,
+    );
+    const isUrgent = issue.title.toLowerCase().includes("outage");
+
+    return {
+      issueId: issue.id,
+      suggestedPriority: isUrgent ? "high" : "medium",
+    };
+  }
+}
+```
+
+```ts title="src/app/assistant/workflows/issue-triage.workflow.ts"
+import type {
+  WorkflowErrorCallbackInfo,
+  WorkflowFinishCallbackResult,
+  WorkflowStartCallbackInfo,
+} from "@mastra/core/workflows";
+import { Logger } from "@nest-boot/logger";
+import {
+  BaseWorkflow,
+  MastraAuthorize,
+  type WorkflowInput,
+  type WorkflowOutput,
+} from "@nest-boot/mastra";
+import { Injectable } from "@nestjs/common";
+import { z } from "zod";
+
+import { Issue } from "@/app/issue/entities/issue.entity.js";
+
+import { ClassifyIssueStep } from "../steps/classify-issue.step.js";
+
+@MastraAuthorize("update", Issue)
+@Injectable()
+export class IssueTriageWorkflow extends BaseWorkflow({
+  inputSchema: z.object({
+    issueId: z.uuid(),
+  }),
+  outputSchema: z.object({
+    issueId: z.uuid(),
+    suggestedPriority: z.enum(["low", "medium", "high"]),
+  }),
+}) {
+  constructor(
+    classifyIssueStep: ClassifyIssueStep,
+    private readonly logger: Logger,
+  ) {
+    super({
+      retryConfig: { attempts: 2, delay: 500 },
+    });
+    this.then(classifyIssueStep).commit();
+  }
+
+  onStart(info: WorkflowStartCallbackInfo): void {
+    this.logger.log("Issue triage workflow started", { runId: info.runId });
+  }
+
+  onFinish(result: WorkflowFinishCallbackResult): void {
+    this.logger.log("Issue triage workflow finished", {
+      status: result.status,
+    });
+  }
+
+  onError(errorInfo: WorkflowErrorCallbackInfo): void {
+    this.logger.error("Issue triage workflow failed", {
+      err: errorInfo.error,
+    });
+  }
+
+  async runTriage(
+    inputData: WorkflowInput<IssueTriageWorkflow>,
+  ): Promise<WorkflowOutput<IssueTriageWorkflow> | undefined> {
+    const run = await this.createRun();
+    const execution = await run.start({ inputData });
+    return execution.status === "success" ? execution.result : undefined;
+  }
+}
+```
+
+### Exported Type Helpers
+
+| Type Helper            | Description                                                                       |
+| ---------------------- | --------------------------------------------------------------------------------- |
+| `ToolInput<T>`         | Inferred validated `inputData` type of a `BaseTool` subclass or Mastra `Tool`.    |
+| `ToolOutput<T>`        | Inferred validated return type of a `BaseTool` subclass or Mastra `Tool`.         |
+| `ToolContext<T>`       | Typed second parameter (`ToolExecuteContext`) passed to `BaseTool.execute`.       |
+| `StepExecuteParams<T>` | Typed `params` object (`inputData`, `state`, `suspend`, `abortSignal`) for steps. |
+| `WorkflowInput<T>`     | Inferred validated `inputData` type of a `BaseWorkflow` subclass.                 |
+| `WorkflowOutput<T>`    | Inferred validated output type of a `BaseWorkflow` subclass.                      |
+
+## Agents & AI SDK v7 Streaming Chat
+
+Define agents in `src/app/<domain>/agents/<stem>.agent.ts` extending `BaseAgent`. Unless `config.id` is specified, `BaseAgent` derives its Mastra `id` from `kebabCase(Subclass.name)` (`WorkspaceAgent` becomes `"workspace-agent"`):
+
+```ts title="src/app/assistant/agents/workspace.agent.ts"
+import { ConfigService } from "@nest-boot/config";
+import { BaseAgent } from "@nest-boot/mastra";
+import { Injectable } from "@nestjs/common";
+
+import { CreateIssueTool } from "../tools/create-issue.tool.js";
+import { IssueTriageWorkflow } from "../workflows/issue-triage.workflow.js";
+
+@Injectable()
+export class WorkspaceAgent extends BaseAgent {
+  constructor(
+    configService: ConfigService,
+    createIssueTool: CreateIssueTool,
+    issueTriageWorkflow: IssueTriageWorkflow,
+  ) {
+    super({
+      name: "Workspace Assistant",
+      instructions:
+        "Help workspace members inspect, triage, and create issues accurately.",
+      model: configService.get<string>("AGENT_MODEL") ?? "openai/gpt-4.1-mini",
+      tools: {
+        createIssue: createIssueTool,
+      },
+      workflows: {
+        issueTriage: issueTriageWorkflow,
+      },
+    });
+  }
+}
+```
+
+### Streaming UI Messages from a NestJS Controller
+
+Import `MastraModule` in your feature module so you can inject `Mastra` from `@mastra/core/mastra` alongside your `BaseAgent`. Use `handleChatStream` (`@mastra/ai-sdk`) with `createUIMessageStream` and `pipeUIMessageStreamToResponse` (`ai`), wiring client disconnects to an `AbortController` and setting `X-Accel-Buffering: no` so reverse proxies do not buffer SSE chunks:
+
+```ts title="src/app/assistant/controllers/assistant-chat.controller.ts"
+import { handleChatStream } from "@mastra/ai-sdk";
+import { Mastra } from "@mastra/core/mastra";
+import { AuthGuard, User, Workspace } from "@nest-boot/auth";
+import { RequestContext } from "@nest-boot/request-context";
+import {
+  Body,
+  Controller,
+  ForbiddenException,
+  Post,
+  Res,
+  UseGuards,
+} from "@nestjs/common";
+import {
+  createUIMessageStream,
+  pipeUIMessageStreamToResponse,
+  type UIMessage,
+} from "ai";
+import type { Response } from "express";
+
+import { WorkspaceAgent } from "../agents/workspace.agent.js";
+
+@UseGuards(AuthGuard)
+@Controller("assistant/chat")
+export class AssistantChatController {
+  constructor(
+    private readonly mastra: Mastra,
+    private readonly workspaceAgent: WorkspaceAgent,
+  ) {}
+
+  @Post()
+  streamChat(
+    @Body() body: { message: UIMessage; threadId: string },
+    @Res() res: Response,
+  ): void {
+    const user = RequestContext.get(User);
+    const workspace = RequestContext.get(Workspace);
+    if (!user?.id || !workspace?.id) {
+      throw new ForbiddenException("An active workspace session is required.");
+    }
+
+    const disconnectController = new AbortController();
+    res.once("close", () => {
+      if (!res.writableEnded) {
+        disconnectController.abort();
+      }
+    });
+
+    const abortSignal = AbortSignal.any([
+      disconnectController.signal,
+      AbortSignal.timeout(60_000),
+    ]);
+
+    res.setHeader("X-Accel-Buffering", "no");
+
+    const stream = createUIMessageStream({
+      execute: async ({ writer }) => {
+        const agentStream = await handleChatStream({
+          mastra: this.mastra,
+          agentId: this.workspaceAgent.id,
+          version: "v7",
+          params: {
+            messages: [body.message],
+            abortSignal,
+            maxSteps: 5,
+            memory: {
+              thread: body.threadId,
+              resource: `${workspace.id}:${user.id}`,
+            },
+          },
+        });
+        writer.merge(agentStream);
+      },
+    });
+
+    pipeUIMessageStreamToResponse({
+      response: res,
+      stream,
+    });
+  }
+}
+```
+
+## Multi-Tenant RLS Conversation Memory
+
+Mastra's default `PostgresStore` writes to the `"mastra"` schema using its own connection pool outside MikroORM's contextual `EntityManager` session variables. For multi-tenant applications where conversation threads, messages, and working memory must obey PostgreSQL Row-Level Security (`app.auth.workspace.id` / `app.auth.user.id`), implement a MikroORM-backed `MemoryStorage` provider (querying RLS-protected entities such as `AgentConversation`, `AgentMessage`, and `AgentMemory`) and compose it into `MastraCompositeStore`:
+
+```ts title="src/app/modules/mastra-memory.module.ts"
+import { MastraCompositeStore } from "@mastra/core/storage";
+import { PostgresStore } from "@mastra/pg";
+import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { MastraModule } from "@nest-boot/mastra";
+
+import { AssistantMemoryModule } from "@/app/assistant-memory/assistant-memory.module.js";
+import { MikroOrmMemoryStorage } from "@/app/assistant-memory/services/mikro-orm-memory.storage.js";
+
+export const MastraWithRlsMemoryDynamicModule = MastraModule.forRootAsync({
+  imports: [ConfigModule, AssistantMemoryModule],
+  inject: [ConfigService, MikroOrmMemoryStorage],
+  useFactory: (
+    configService: ConfigService,
+    mikroOrmMemoryStorage: MikroOrmMemoryStorage,
+  ) => {
+    const connectionString =
+      configService.get<string>("MASTRA_DATABASE_URL") ??
+      configService.getOrThrow<string>("DATABASE_URL");
+
+    return {
+      storage: new MastraCompositeStore({
+        id: "rls-composite-storage",
+        default: new PostgresStore({
+          id: "mastra-internal-storage",
+          connectionString,
+          schemaName: "mastra",
+        }),
+        domains: {
+          memory: mikroOrmMemoryStorage,
+        },
+      }),
+    };
+  },
+});
+```
+
+With `domains.memory` backed by MikroORM's request-scoped `EntityManager`, every thread lookup, message append, and working-memory update automatically runs inside the active tenant's PostgreSQL RLS session while Mastra's internal workflow snapshots and observability spans remain isolated in the `"mastra"` schema.

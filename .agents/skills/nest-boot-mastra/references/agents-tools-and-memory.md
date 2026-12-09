@@ -53,9 +53,10 @@ export class CreateIssueTool extends BaseTool({
 
 ```ts
 import { handleChatStream } from "@mastra/ai-sdk";
+import { Mastra } from "@mastra/core/mastra";
 import { createSkill } from "@mastra/core/skills";
 import { ConfigService } from "@nest-boot/config";
-import { BaseAgent, MastraManager } from "@nest-boot/mastra";
+import { BaseAgent } from "@nest-boot/mastra";
 import { Injectable } from "@nestjs/common";
 import type { UIMessage } from "ai";
 
@@ -68,7 +69,7 @@ import { ListIssuesTool } from "../tools/list-issues.tool.js";
 export class WorkspaceAgent extends BaseAgent {
   constructor(
     config: ConfigService,
-    private readonly mastraManager: MastraManager,
+    private readonly mastra: Mastra,
     agentSkillService: AgentSkillService,
     listIssuesTool: ListIssuesTool,
     createIssueTool: CreateIssueTool,
@@ -101,7 +102,7 @@ export class WorkspaceAgent extends BaseAgent {
     abortSignal: AbortSignal;
   }) {
     return await handleChatStream({
-      mastra: this.mastraManager.getMastra(),
+      mastra: this.mastra,
       agentId: this.id,
       version: "v7",
       params: {

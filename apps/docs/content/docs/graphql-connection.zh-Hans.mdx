@@ -1,0 +1,308 @@
+---
+title: "GraphQL 游标连接 (GraphQL Connection)"
+description: "使用 @nest-boot/graphql-connection 实现遵循 Relay 规范的游标分页、MongoDB 风格过滤器、search-syntax 搜索查询与有界独立 Count 计数接口。"
+---
+
+`@nest-boot/graphql-connection` 基于 [`@nest-boot/database`](/docs/database) 与 [`@nest-boot/graphql`](/docs/graphql) 自动构建遵循 Relay 规范的游标分页连接类型（`edges` + `pageInfo`）、MongoDB 风格 `Filter` 标量、`search-syntax` 自由文本 `query` 解析器、确定性键集游标以及有界独立 `Count` 计数查询。
+
+## 安装
+
+安装 `@nest-boot/graphql-connection` 及其对等依赖：
+
+```bash
+pnpm add @nest-boot/graphql-connection @nest-boot/database @nest-boot/graphql \
+  @nest-boot/request-context @mikro-orm/core @mikro-orm/sql zod
+```
+
+## 分页与计数核心契约
+
+在声明连接之前，请牢记两条核心设计契约：
+
+1. **必须提供 `first` 异或 `last`（取值范围 `1..100`）**：每次分页查询都必须提供 `first`（正向翻页，可选搭配 `after`）**或** `last`（反向翻页，可选搭配 `before`）中的**恰好一个**，且页大小必须在 `1` 到 `100` 之间。既不传或同时传入两者均会触发参数校验错误。
+2. **`Connection` 仅包含 `{ edges, pageInfo }`（不包含 `totalCount`）**：分页连接类型刻意移除了 `totalCount`，从而避免每次翻页都触发昂贵的全索引 `COUNT(*)` 扫描。当界面需要展示徽标数字或匹配总数时，请暴露独立的 `@Query(() => Count)` 查询并在 Service 中调用 `ConnectionManager.count(...)`——计数上限固定为 `10,000` 行，返回 `{ count: Int!, precision: CountPrecision! }`（不超过 `10,000` 条时返回 `EXACT`，超过 `10,000` 条时立即截断并返回 `AT_LEAST`）。
+
+## 领域分层架构（`@nest-boot/eslint/app`）
+
+在 `@nest-boot/eslint/app` 规范下，每个支持游标分页的领域实体按“单文件单主声明”拆分为以下文件：
+
+1. `connections/<stem>.connection-definition.ts`：共享的 `ConnectionBuilder` 元数据定义。
+2. `dtos/<stem>.connection.ts`：继承 `definition.Connection` 的具体 `@ObjectType` 类。
+3. `dtos/<stem>-connection.args.ts`：继承 `definition.ConnectionArgs` 的具体 `@ArgsType` 类。
+4. `dtos/<stem>-count.args.ts`：继承 `definition.CountArgs` 的具体 `@ArgsType` 类。
+5. `services/<stem>.service.ts`：注入 `private readonly cm: ConnectionManager` 的领域 Service。
+6. `resolvers/<stem>.resolver.ts`：委托领域 Service 执行查询的轻量 Resolver（Resolver 绝不直接注入 `ConnectionManager`）。
+
+### 1. 定义连接元数据（`ConnectionBuilder`）
+
+传给 `.addField({ field })` 的公开字段名**必须**为全小写 `snake_case`（由 `SnakeCaseIdentifier` 在编译期强制校验）。通过 `replacement` 将 `snake_case` 接口字段映射到实体的 camelCase 属性、关联点路径或自定义过滤回调函数：
+
+```typescript title="src/app/issue/connections/issue.connection-definition.ts"
+import { ConnectionBuilder } from "@nest-boot/graphql-connection";
+
+import { Issue } from "../entities/issue.entity.js";
+
+export const issueConnectionDefinition = new ConnectionBuilder(Issue, {
+  filter: {
+    maxDepth: 5,
+    maxConditions: 20,
+    maxOrBranches: 5,
+    maxArrayLength: 100,
+  },
+})
+  .addField({
+    field: "title",
+    type: "string",
+    searchable: true,
+    fulltext: "searchableText",
+    sortable: true,
+  })
+  .addField({
+    field: "number",
+    type: "number",
+    sortable: true,
+  })
+  .addField({
+    field: "project_id",
+    type: "string",
+    replacement: "project.id",
+  })
+  .addField({
+    field: "label_id",
+    type: "string",
+    replacement: ({ operator, value }) => ({
+      labelAssignments: {
+        label: { [operator]: value },
+      },
+    }),
+  })
+  .addField({
+    field: "position",
+    type: "string",
+    filterable: false,
+    sortable: true,
+  })
+  .addField({
+    field: "due_at",
+    type: "date",
+    replacement: "dueAt",
+    sortable: true,
+  })
+  .addField({
+    field: "created_at",
+    type: "date",
+    replacement: "createdAt",
+    sortable: true,
+  })
+  .build();
+```
+
+`ConnectionBuilder` 第二个参数支持通过 `filter` 配置复杂度护栏（默认值：`maxDepth: 5`、`maxConditions: 20`、`maxOrBranches: 5`、`maxArrayLength: 100`），在查询触达 PostgreSQL 前直接拦截嵌套过深或分支过多的恶意布尔过滤树。
+
+### 2. 声明具体 Connection 与 Args DTO 类
+
+在 `dtos/` 目录下按单文件单类原则派生具体类型：
+
+```typescript title="src/app/issue/dtos/issue.connection.ts"
+import { ObjectType } from "@nest-boot/graphql";
+
+import { issueConnectionDefinition } from "../connections/issue.connection-definition.js";
+
+@ObjectType({
+  description: "A paginated list of issues and cursor pagination metadata.",
+})
+export class IssueConnection extends issueConnectionDefinition.Connection {}
+```
+
+```typescript title="src/app/issue/dtos/issue-connection.args.ts"
+import { ArgsType } from "@nest-boot/graphql";
+
+import { issueConnectionDefinition } from "../connections/issue.connection-definition.js";
+
+@ArgsType()
+export class IssueConnectionArgs
+  extends issueConnectionDefinition.ConnectionArgs {}
+```
+
+```typescript title="src/app/issue/dtos/issue-count.args.ts"
+import { ArgsType } from "@nest-boot/graphql";
+
+import { issueConnectionDefinition } from "../connections/issue.connection-definition.js";
+
+@ArgsType()
+export class IssueCountArgs extends issueConnectionDefinition.CountArgs {}
+```
+
+### 3. Service（`ConnectionManager`）与模块装配
+
+在领域模块中直接导入 `GraphQLConnectionModule`，并在领域 Service 中注入 `private readonly cm: ConnectionManager`，以一致的租户 `where` 边界执行 `this.cm.find(...)` 与 `this.cm.count(...)`：
+
+```typescript title="src/app/issue/issue.module.ts"
+import { DatabaseModule } from "@nest-boot/database";
+import { GraphQLConnectionModule } from "@nest-boot/graphql-connection";
+import { Module } from "@nestjs/common";
+
+import { IssueRepository } from "./repositories/issue.repository.js";
+import { IssueResolver } from "./resolvers/issue.resolver.js";
+import { IssueService } from "./services/issue.service.js";
+
+@Module({
+  imports: [
+    DatabaseModule.forFeature({ repositories: [IssueRepository] }),
+    GraphQLConnectionModule,
+  ],
+  providers: [IssueService, IssueResolver],
+  exports: [IssueService],
+})
+export class IssueModule {}
+```
+
+```typescript title="src/app/issue/services/issue.service.ts"
+import {
+  ConnectionManager,
+  type ConnectionResult,
+  type Count,
+  OrderDirection,
+} from "@nest-boot/graphql-connection";
+import { Injectable } from "@nestjs/common";
+
+import { IssueConnection } from "../dtos/issue.connection.js";
+import type { IssueConnectionArgs } from "../dtos/issue-connection.args.js";
+import type { IssueCountArgs } from "../dtos/issue-count.args.js";
+import type { Issue } from "../entities/issue.entity.js";
+
+@Injectable()
+export class IssueService {
+  constructor(private readonly cm: ConnectionManager) {}
+
+  async listIssues(
+    workspaceId: string,
+    args: IssueConnectionArgs,
+  ): Promise<ConnectionResult<Issue>> {
+    return await this.cm.find(
+      IssueConnection,
+      {
+        ...args,
+        orderBy: args.orderBy ?? {
+          field: "position",
+          direction: OrderDirection.ASC,
+        },
+      },
+      {
+        where: { workspace: workspaceId },
+      },
+    );
+  }
+
+  async countIssues(workspaceId: string, args: IssueCountArgs): Promise<Count> {
+    return await this.cm.count(IssueConnection, args, {
+      where: { workspace: workspaceId },
+    });
+  }
+}
+```
+
+### 4. Resolver 入口委托
+
+在 `IssueResolver` 中分别暴露分页列表 `IssueConnection` 查询与独立的 `Count` 查询，统一转发给 `IssueService`：
+
+```typescript title="src/app/issue/resolvers/issue.resolver.ts"
+import { AuthWorkspace, type Workspace } from "@nest-boot/auth";
+import { Args, Query, Resolver } from "@nest-boot/graphql";
+import { type ConnectionResult, Count } from "@nest-boot/graphql-connection";
+
+import { IssueConnection } from "../dtos/issue.connection.js";
+import { IssueConnectionArgs } from "../dtos/issue-connection.args.js";
+import { IssueCountArgs } from "../dtos/issue-count.args.js";
+import { Issue } from "../entities/issue.entity.js";
+import { IssueService } from "../services/issue.service.js";
+
+@Resolver(() => Issue)
+export class IssueResolver {
+  constructor(private readonly issueService: IssueService) {}
+
+  @Query(() => IssueConnection, {
+    description: "Lists issues in the active workspace with cursor pagination.",
+  })
+  async issues(
+    @AuthWorkspace() workspace: Workspace,
+    @Args() args: IssueConnectionArgs,
+  ): Promise<ConnectionResult<Issue>> {
+    return await this.issueService.listIssues(workspace.id, args);
+  }
+
+  @Query(() => Count, {
+    description:
+      "Counts issues matching the given filter and search query, capped at 10,000.",
+  })
+  async issuesCount(
+    @AuthWorkspace() workspace: Workspace,
+    @Args() args: IssueCountArgs,
+  ): Promise<Count> {
+    return await this.issueService.countIssues(workspace.id, args);
+  }
+}
+```
+
+## 过滤操作符完整参考表
+
+`ConnectionBuilder` 中注册的每个字段默认均开启过滤（`filterable: true`；对仅用于排序的列如分数排序 `position`，请显式设置 `filterable: false`）。自动生成的 `${Entity}Filter` 标量同时兼容 JSON 变量与 GraphQL 字面量对象，支持以下 17 个 MongoDB 风格操作符：
+
+| 操作符      | 支持字段类型                                                | 参数形态                             | 语义说明                                                                                  |
+| ----------- | ----------------------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------- |
+| `$eq`       | `string`、`number`、`boolean`、`date`                       | 标量或 `null`                        | 等于指定值（传入 `null` 时转换为 `IS NULL`）。                                            |
+| `$ne`       | `string`、`number`、`boolean`、`date`                       | 标量或 `null`                        | 不等于指定值（传入 `null` 时转换为 `IS NOT NULL`）。                                      |
+| `$gt`       | `string`、`number`、`date`                                  | 标量                                 | 严格大于（`>`）。                                                                         |
+| `$gte`      | `string`、`number`、`date`                                  | 标量                                 | 大于或等于（`>=`）。                                                                      |
+| `$lt`       | `string`、`number`、`date`                                  | 标量                                 | 严格小于（`<`）。                                                                         |
+| `$lte`      | `string`、`number`、`date`                                  | 标量                                 | 小于或等于（`<=`）。                                                                      |
+| `$in`       | `string`、`number`、`boolean`、`date`                       | 非空数组（上限 `maxArrayLength`）    | 命中数组内任意元素（`IN (...)`）。                                                        |
+| `$nin`      | `string`、`number`、`boolean`、`date`                       | 非空数组（上限 `maxArrayLength`）    | 排除数组内全部元素（`NOT IN (...)`）。                                                    |
+| `$between`  | `number`、`date`                                            | `[min, max]` 二元元组                | 闭区间范围匹配（`>= min AND <= max`）。                                                   |
+| `$regex`    | `string`                                                    | 正则字符串                           | 经过安全校验的正则表达式匹配。                                                            |
+| `$fulltext` | `string`（需配置 `fulltext: true` 或 `fulltext: "<prop>"`） | 检索关键词字符串                     | 自动调用 `@nest-boot/database` 的 `tokenizer` 分词并执行 PostgreSQL `tsvector` 全文检索。 |
+| `$prefix`   | `string`                                                    | 非空字符串                           | 区分大小写的前缀匹配（自动转义通配符的 `LIKE 'prefix%'`）。                               |
+| `$contains` | 数组字段（`array: true`）或 `string`                        | 数组 / 子串                          | 数组列包含关系（`@>`）或字符串子串包含匹配。                                              |
+| `$overlap`  | 数组字段（`array: true`）                                   | 非空数组                             | 数组列与给定数组存在至少一个交集元素（`&&`）。                                            |
+| `$and`      | 逻辑根 / 分组                                               | 过滤对象数组                         | 逻辑与——组内所有子条件必须同时满足。                                                      |
+| `$or`       | 逻辑根 / 分组                                               | 过滤对象数组（上限 `maxOrBranches`） | 逻辑或——组内至少满足一个分支条件。                                                        |
+| `$not`      | 逻辑分组或字段内部                                          | 过滤对象 / 操作符映射                | 对嵌套条件取逻辑非（`NOT (...)`）。                                                       |
+
+### 基于 `X-Timezone-Offset` 的自然日归一化
+
+当客户端在 `filter` 中对 `type: "date"` 字段传入纯日历日期字符串（`"YYYY-MM-DD"`，例如 `"2026-12-08"`）时，`@nest-boot/graphql-connection` 会将其视为**调用方本地时区的完整自然日**，而非 UTC 零点这一瞬时时刻：
+
+- 客户端可在 HTTP 请求头中携带 `X-Timezone-Offset`，取值为 `[-840, 840]` 区间内的整数分钟偏移量 `UTC - local`（与浏览器 `new Date().getTimezoneOffset()` 返回值完全一致，例如 `UTC+8` 传 `-480`、`UTC-5` 传 `300`；未传时默认为 `0`）。
+- `{ due_at: { $eq: "2026-12-08" } }` 会自动归一化为 `{ dueAt: { $gte: 本地当日零点UTC, $lt: 本地次日零点UTC } }`，`$lte`、`$gt` 与 `$between` 也会同步对齐到本地自然日边界。
+- 若需要按精确毫秒时刻比较，请直接传入完整的 ISO-8601 时间戳（如 `"2026-12-08T15:30:00Z"`）。
+
+## 自由文本 `query`（`search-syntax`）与结构化 `filter` 的分工
+
+`ConnectionArgs` 与 `CountArgs` 同时提供 `filter` 与 `query` 两个参数（同时传入时以 `AND` 组合）：
+
+- **`filter`（用于程序化 UI 筛选与 API 调用）**：凡是由下拉菜单、状态标签页、复选框或接口逻辑组装的结构化筛选条件，一律通过 `filter` 变量传递：
+  ```graphql
+  query ListProjectIssues($filter: IssueFilter!) {
+    issues(first: 30, filter: $filter) {
+      edges {
+        cursor
+        node {
+          id
+          number
+          title
+        }
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+    }
+  }
+  ```
+- **`query`（专供人类自由文本搜索框）**：基于 `search-syntax` 解析用户在搜索框中输入的查询语法（如 `"memory leak project_id:0193a5e0-... -title:draft"`）。裸词会自动匹配所有 `searchable: true` 的字符串字段（若配置了 `fulltext` 则自动使用分词后的 `$fulltext` 检索），而 `field:value` 片段会按字段名过滤对应的可筛选字段。切勿通过字符串拼接构造 `query` 来替代程序化筛选——结构化条件请始终使用 `filter`。
+
+## 排序（`orderBy` 与 `ID` 确定性兜底）
+
+在 `.addField({ field: "created_at", ... })` 上声明 `sortable: true` 后，生成的 `${Entity}OrderField` GraphQL 枚举会自动包含大写的 `CREATED_AT` 枚举值（调用方式：`orderBy: { field: CREATED_AT, direction: DESC }`）。
+
+- **默认始终提供 `ID` 排序项**：除非你显式将 `id` 注册为 `sortable: false`，否则 `${Entity}OrderField` 默认包含 `ID`。
+- **确定性键集游标（Keyset Cursor）**：当按非唯一列（如 `created_at` 或 `priority`）排序时，`ConnectionQueryBuilder` 会自动追加主键 `id` 作为确定性次级排序键，并将主排序值与 `id` 一同编码进不透明游标中，确保存在相同时间戳或并发插入新行时翻页绝不漏行或重行。

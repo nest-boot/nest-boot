@@ -104,5 +104,5 @@ Pass `{ healthCheck: false }` to `QueueModule.forRoot` / `forRootAsync` to skip
 registering queue health checks, or `HealthCheckModule.forRoot({ enabled: false })`
 to disable the `/health` endpoint globally.
 
-See the [queue tutorial](https://github.com/nest-boot/nest-boot/blob/main/apps/docs/content/docs/tutorial/queue.mdx)
+See the [queue guide](https://github.com/nest-boot/nest-boot/blob/main/apps/docs/content/docs/queue.mdx)
 for configuration, request context and typed API examples.

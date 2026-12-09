@@ -1,0 +1,147 @@
+---
+title: "API Keys"
+description: "Three-tier polymorphic API keys (UserApiKey, WorkspaceApiKey, SystemApiKey), permission ceilings, Bearer authentication, and terminal revocation in @nest-boot/auth."
+---
+
+`@nest-boot/auth` provides a three-tier API key architecture stored in a single polymorphic `api_key` table with SHA-256 hashed secrets, stored generated foreign-key cascades (`ON DELETE CASCADE`), configurable permission ceilings, and permanent revocation audit trails.
+
+## Enabling API Keys
+
+Enable the master `apiKey.enabled` switch along with the specific credential tiers your application needs in [`AuthModule`](/docs/auth/configuration):
+
+```ts title="src/app/modules/auth-api-key.config.ts"
+import type { AuthModuleApiKeyOptions } from "@nest-boot/auth";
+
+export const apiKeyConfig: AuthModuleApiKeyOptions = {
+  enabled: true,
+  user: {
+    enabled: true,
+    defaultPrefix: "user_",
+  },
+  workspace: {
+    enabled: true, // Requires workspace.enabled: true
+    defaultPrefix: "ws_",
+  },
+  system: {
+    enabled: true, // Management APIs additionally require admin.enabled: true
+    defaultPrefix: "sys_",
+  },
+};
+```
+
+## Three-Tier API Key Comparison
+
+| Dimension                           | `UserApiKey`                                                                                                 | `WorkspaceApiKey`                                                                                                              | `SystemApiKey`                                                                                                                                       |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Owning Principal**                | `User`                                                                                                       | `WorkspaceMember` (`USER` or `SERVICE_ACCOUNT`)                                                                                | `SystemAccount` (independent non-human platform account)                                                                                             |
+| **Default Prefix**                  | `user_`                                                                                                      | `ws_`                                                                                                                          | `sys_`                                                                                                                                               |
+| **Required Flags**                  | `apiKey.enabled` + `apiKey.user.enabled`                                                                     | `apiKey.enabled` + `workspace.enabled` + `apiKey.workspace.enabled`                                                            | Auth: `apiKey.enabled` + `apiKey.system.enabled`; Management: + `admin.enabled`                                                                      |
+| **Permission Catalog**              | `UserPermission ∪ WorkspacePermission`                                                                       | `WorkspacePermission` only                                                                                                     | **Only the 6 platform permissions**: `user:read`, `user:update`, `user:delete`, `workspace:read-any`, `workspace:update-any`, `workspace:delete-any` |
+| **Empty `permissions: null \| []`** | **Inherits** all live grants of the owning `User` (and active `WorkspaceMember` when `X-Workspace` is sent). | **Inherits** all live workspace grants of the owning `WorkspaceMember`.                                                        | **Grants 0 permissions** (zero operations permitted).                                                                                                |
+| **Non-Empty `permissions`**         | Intersects with owner's live grants (`owner ∩ key`).                                                         | Intersects with member's live grants (`member ∩ key`).                                                                         | Intersects with `SystemAccount` & config (`account ∩ key ∩ allowed`).                                                                                |
+| **`X-Workspace` Behavior**          | Optional: activates `@AuthWorkspace()` in any workspace where the user is an `ACTIVE` member.                | **Required** to match the owning member's workspace; otherwise `@AuthWorkspace()` is `null`.                                   | Optional: activates `@AuthWorkspace()` for any existing workspace when granted `workspace:*-any`.                                                    |
+| **`@AuthUser()` Value**             | Owning `User` (`user: User` in `buildAbility`)                                                               | `User` for `USER` member; `null` for `SERVICE_ACCOUNT` (`user: null` in `buildAbility` for both)                               | `null`                                                                                                                                               |
+| **Atomic Owner Creation**           | — (uses `@AuthUser()`)                                                                                       | Omitting `memberId` atomically creates a `SERVICE_ACCOUNT` `WorkspaceMember` + key.                                            | Omitting `systemAccountId` atomically creates an enabled `SystemAccount` + key.                                                                      |
+| **Management Permissions**          | `user-api-key:read`, `user-api-key:write`                                                                    | `workspace-api-key:read`, `workspace-api-key:write` (+ `workspace-service-account:write` when auto-creating a service account) | Admin Cookie session only (`system-account:read\|write`, `system-account-api-key:read\|write`)                                                       |
+
+## Permission Ceilings: `allowedPermissions`, `defaultPermissions` & Empty Grants
+
+Each scope (`apiKey.user`, `apiKey.workspace`, `apiKey.system`) supports `allowedPermissions` and `defaultPermissions`:
+
+1. **`allowedPermissions` (Server-wide ceiling)**: Restricts which permissions from that tier's catalog may ever be assigned to a key (`defaultPermissions` must be a subset of `allowedPermissions`). For `SystemAccount` and `SystemApiKey`, only the 6 platform permissions (`user:read`, `user:update`, `user:delete`, `workspace:read-any`, `workspace:update-any`, `workspace:delete-any`) are ever eligible, and the three `workspace:*-any` permissions require `workspace.enabled: true`.
+2. **`defaultPermissions` vs `permissions: undefined` vs `permissions: null | []`**:
+   - **Omitting `permissions` (`undefined`)** on `create*ApiKey` applies the tier's configured `defaultPermissions` (which defaults to `[]`).
+   - **Passing `permissions: null` or `permissions: []`** explicitly stores an empty list `[]`, bypassing `defaultPermissions`:
+     - For **`UserApiKey` and `WorkspaceApiKey`**, stored `[]` acts as an **unrestricted owner-inheriting key**: effective permissions equal all live permissions of the owning `User` or `WorkspaceMember`. If the owner's roles change later, the key reflects those changes immediately.
+     - For **`SystemApiKey`**, stored `[]` grants **zero permissions**. Both the `SystemAccount` and the `SystemApiKey` must explicitly list every platform permission they exercise (`effective = account.permissions ∩ key.permissions ∩ allowedPermissions`, and `account.enabled` must be `true`).
+3. **No privilege escalation when delegating**: A caller can never create or update a key with permissions exceeding their own effective grants—and when authenticating _with_ a restricted API key, the caller cannot read, create, update, or revoke unrestricted (`[]`) keys or keys broader than the authenticating key's ceiling. `SystemAccount` and `SystemApiKey` management endpoints strictly require a human administrator Cookie session (never an API key).
+
+## Authenticating Requests with `Authorization: Bearer`
+
+Plaintext secrets (`user_...`, `ws_...`, `sys_...`) are returned **exactly once** in the `apiKey` field of `Create*ApiKeyResult` upon creation. Only a SHA-256 digest is persisted in PostgreSQL (`ApiKey.key` is excluded from all ORM queries), alongside the public `prefix` and `start` preview characters.
+
+Authenticate HTTP and GraphQL requests using the standard `Authorization: Bearer` header (paired with `X-Workspace` for workspace-scoped operations):
+
+```bash
+curl https://api.example.com/graphql \
+  -H "Authorization: Bearer ws_a1b2c3d4e5f6..." \
+  -H "X-Workspace: acme-corp" \
+  -H "Content-Type: application/json" \
+  -d '{"query":"{ currentWorkspace { id name } }"}'
+```
+
+> **Important Header & Precedence Rules:**
+>
+> - Only `Authorization: Bearer <token>` is accepted (`x-api-key` headers are **not** used).
+> - If a request includes both a valid session `Cookie` and an `Authorization: Bearer` header, **the Cookie session takes precedence**.
+> - `ApiKeyUsageInterceptor` automatically updates `lastUsedAt` when an API-key-authenticated request succeeds.
+> - A key is rejected immediately with `401 Unauthorized` if it is expired (`expiresAt <= now`), revoked (`revokedAt != null`), owned by a banned `User`, owned by a `DISABLED` `WorkspaceMember`, or owned by a disabled `SystemAccount` (`enabled: false`).
+
+## Terminal Revocation (`revokedAt`) & Audit Trail
+
+API keys have **no single-key delete mutation** and **no re-enable toggle**:
+
+- Calling `revokeUserApiKey(id)`, `revokeWorkspaceApiKey(id)`, or `revokeSystemApiKey(id)` idempotently sets `revokedAt`, `revokedBy`, `lastModifiedAt`, and `lastModifiedBy`.
+- Once revoked, authentication immediately fails (`API key is revoked`) without updating `lastUsedAt`, and any subsequent `update*ApiKey` call throws `BadRequestException("API key is revoked")`.
+- To temporarily suspend all unrevoked keys of a `SystemAccount` without permanently revoking individual keys, toggle `updateSystemAccount(id, input: { enabled: false })` (re-enabling checks that the acting admin still holds every permission on the `SystemAccount`).
+- Revoked key metadata (`createdBy`, `lastModifiedBy`, `revokedBy`, `lastUsedAt`, `revokedAt`) remains queryable for security auditing and is physically deleted only via `ON DELETE CASCADE` when the owning `User`, `WorkspaceMember`, `Workspace`, or `SystemAccount` is deleted.
+
+## Built-In GraphQL Operations
+
+### Personal & Workspace API Keys
+
+| Operation                    | Kind     | Required Permission                                                                   | Arguments                                     | Return Type                           | Description                                                                                                                           |
+| ---------------------------- | -------- | ------------------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `userApiKeyPermissions`      | Query    | Authenticated `@AuthUser()`                                                           | —                                             | `[UserApiKeyPermissionOption!]!`      | Lists `{ permission, default, grantable }` options for personal keys.                                                                 |
+| `createUserApiKey`           | Mutation | `user-api-key:write`                                                                  | `input: CreateUserApiKeyInput!`               | `CreateUserApiKeyResult!`             | Issues a personal key (`{ apiKey, entity }`); `apiKey` is returned once.                                                              |
+| `updateUserApiKey`           | Mutation | `user-api-key:write`                                                                  | `id: ID!, input: UpdateUserApiKeyInput!`      | `UserApiKey!`                         | Updates `name`, `expiresAt`, or `permissions` of an active personal key.                                                              |
+| `revokeUserApiKey`           | Mutation | `user-api-key:write`                                                                  | `id: ID!`                                     | `UserApiKey!`                         | Permanently revokes a personal key while keeping audit metadata.                                                                      |
+| `User.apiKey`                | Field    | `user-api-key:read` (self)                                                            | `id: ID!`                                     | `UserApiKey`                          | Fetches one personal API key on `currentUser` by UUID.                                                                                |
+| `User.apiKeys`               | Field    | `user-api-key:read` (self)                                                            | `UserApiKeyConnectionArgs`                    | `UserApiKeyConnection!`               | Cursor-paginates active and revoked personal keys on `currentUser`.                                                                   |
+| `workspaceApiKeyPermissions` | Query    | Active workspace member                                                               | —                                             | `[WorkspaceApiKeyPermissionOption!]!` | Lists `{ permission, default, grantable }` options in the selected workspace.                                                         |
+| `workspaceApiKeys`           | Query    | `workspace-api-key:read`                                                              | `WorkspaceApiKeyConnectionArgs`               | `WorkspaceApiKeyConnection!`          | Cursor-paginates `WorkspaceApiKey` records across all members of the selected workspace.                                              |
+| `createWorkspaceApiKey`      | Mutation | `workspace-api-key:write` (+ `workspace-service-account:write` if `memberId` omitted) | `input: CreateWorkspaceApiKeyInput!`          | `CreateWorkspaceApiKeyResult!`        | Issues a `ws_` key (atomically creating a `SERVICE_ACCOUNT` member when `memberId` is omitted) and returns `{ apiKey, entity }` once. |
+| `updateWorkspaceApiKey`      | Mutation | `workspace-api-key:write`                                                             | `id: ID!, input: UpdateWorkspaceApiKeyInput!` | `WorkspaceApiKey!`                    | Updates `name`, `expiresAt`, or `permissions` of an active workspace key.                                                             |
+| `revokeWorkspaceApiKey`      | Mutation | `workspace-api-key:write`                                                             | `id: ID!`                                     | `WorkspaceApiKey!`                    | Permanently revokes a workspace key while keeping audit metadata.                                                                     |
+| `Workspace.apiKey`           | Field    | `workspace-api-key:read`                                                              | `id: ID!`                                     | `WorkspaceApiKey`                     | Fetches one `WorkspaceApiKey` on `currentWorkspace` by UUID.                                                                          |
+| `WorkspaceMember.apiKeys`    | Field    | `workspace-api-key:read` + member read                                                | `WorkspaceApiKeyConnectionArgs`               | `WorkspaceApiKeyConnection!`          | Cursor-paginates `WorkspaceApiKey` records owned by a specific `WorkspaceMember`.                                                     |
+
+### `SystemAccount` & `SystemApiKey` (Requires `admin.enabled: true`)
+
+All `SystemAccount` and `SystemApiKey` operations require an authenticated **admin User Cookie session**:
+
+| Operation                         | Kind     | Required Permission                                                                    | Arguments                                   | Return Type                         | Description                                                                                                                    |
+| --------------------------------- | -------- | -------------------------------------------------------------------------------------- | ------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `systemAccountPermissions`        | Query    | `system-account:read`                                                                  | —                                           | `[SystemAccountPermissionOption!]!` | Lists the 6 platform permissions and `{ permission, grantable }`.                                                              |
+| `systemAccount`                   | Query    | `system-account:read`                                                                  | `id: ID!`                                   | `SystemAccount`                     | Fetches a `SystemAccount` by UUID.                                                                                             |
+| `systemAccounts`                  | Query    | `system-account:read`                                                                  | `SystemAccountConnectionArgs`               | `SystemAccountConnection!`          | Cursor-paginates `SystemAccount` records.                                                                                      |
+| `createSystemAccount`             | Mutation | `system-account:write`                                                                 | `input: CreateSystemAccountInput!`          | `SystemAccount!`                    | Creates an independent `SystemAccount` (`{ name, permissions }`).                                                              |
+| `updateSystemAccount`             | Mutation | `system-account:write`                                                                 | `id: ID!, input: UpdateSystemAccountInput!` | `SystemAccount!`                    | Updates `name`, `enabled`, or `permissions` ceiling of a `SystemAccount`.                                                      |
+| `deleteSystemAccount`             | Mutation | `system-account:write`                                                                 | `id: ID!`                                   | `SystemAccount!`                    | Permanently deletes a `SystemAccount` and cascade-deletes all of its keys.                                                     |
+| `systemApiKeyPermissions`         | Query    | `system-account-api-key:read`                                                          | `systemAccountId?: ID, apiKeyId?: ID`       | `[SystemApiKeyPermissionOption!]!`  | Lists `{ permission, default, grantable }` bounded by an optional account or key.                                              |
+| `systemApiKey`                    | Query    | `system-account-api-key:read`                                                          | `id: ID!`                                   | `SystemApiKey`                      | Fetches public metadata for a `SystemApiKey` by UUID.                                                                          |
+| `systemApiKeys`                   | Query    | `system-account-api-key:read`                                                          | `SystemApiKeyConnectionArgs`                | `SystemApiKeyConnection!`           | Cursor-paginates `SystemApiKey` records across all system accounts.                                                            |
+| `createSystemApiKey`              | Mutation | `system-account-api-key:write` (+ `system-account:write` if `systemAccountId` omitted) | `input: CreateSystemApiKeyInput!`           | `CreateSystemApiKeyResult!`         | Issues a `sys_` key (auto-creating a `SystemAccount` when `systemAccountId` is omitted) and returns `{ apiKey, entity }` once. |
+| `updateSystemApiKey`              | Mutation | `system-account-api-key:write`                                                         | `id: ID!, input: UpdateSystemApiKeyInput!`  | `SystemApiKey!`                     | Updates `name`, `expiresAt`, or `permissions` within the account ceiling.                                                      |
+| `revokeSystemApiKey`              | Mutation | `system-account-api-key:write`                                                         | `id: ID!`                                   | `SystemApiKey!`                     | Permanently revokes a `SystemApiKey` while retaining audit metadata.                                                           |
+| `SystemAccount.apiKeys`           | Field    | `system-account-api-key:read`                                                          | `SystemApiKeyConnectionArgs`                | `SystemApiKeyConnection!`           | Cursor-paginates `SystemApiKey` records owned by the parent `SystemAccount`.                                                   |
+| `SystemAccount.apiKeyPermissions` | Field    | `system-account-api-key:read`                                                          | —                                           | `[SystemApiKeyPermissionOption!]!`  | Lists grantable `SystemApiKey` permission options bounded by the parent account.                                               |
+
+## Service Reference
+
+| Service & Method                                                                           | Signature                                                                                                  | Description                                                                                         |
+| ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `UserApiKeyService.getUserApiKeyPermissions`                                               | `(user: User) => UserApiKeyPermissionOption[]`                                                             | Lists permission choices and defaults for `user`'s personal keys.                                   |
+| `UserApiKeyService.getUserApiKey` / `getUserApiKeyConnection`                              | `(idOrUser, ...) => Promise<UserApiKey \| null \| ConnectionResult<UserApiKey>>`                           | Reads or paginates personal API key metadata (hashes excluded).                                     |
+| `UserApiKeyService.createUserApiKey`                                                       | `(user: User, options: CreateApiKeyOptions) => Promise<CreatedApiKey<UserApiKey>>`                         | Creates a `user_` API key and returns `{ apiKey, entity }` once.                                    |
+| `UserApiKeyService.updateUserApiKey` / `revokeUserApiKey`                                  | `(id: string, ...) => Promise<UserApiKey>`                                                                 | Updates metadata/grants or permanently revokes a personal API key.                                  |
+| `WorkspaceApiKeyService.getWorkspaceApiKeyPermissions`                                     | `(workspace: Workspace) => WorkspaceApiKeyPermissionOption[]`                                              | Lists workspace API key permission choices in `workspace`.                                          |
+| `WorkspaceApiKeyService.getWorkspaceApiKey` / `getWorkspaceApiKeyConnection`               | `(...) => Promise<WorkspaceApiKey \| null \| ConnectionResult<WorkspaceApiKey>>`                           | Reads or paginates workspace API keys (optionally filtered to one `WorkspaceMember`).               |
+| `WorkspaceApiKeyService.createWorkspaceApiKey`                                             | `(workspace: Workspace, options: CreateWorkspaceApiKeyOptions) => Promise<CreatedApiKey<WorkspaceApiKey>>` | Creates a `ws_` key for `options.member` (or auto-creates a `SERVICE_ACCOUNT` member when omitted). |
+| `WorkspaceApiKeyService.updateWorkspaceApiKey` / `revokeWorkspaceApiKey`                   | `(id: string, ...) => Promise<WorkspaceApiKey>`                                                            | Updates metadata/grants or permanently revokes a workspace API key.                                 |
+| `SystemAccountService.getSystemAccount` / `getSystemAccountConnection`                     | `(...) => Promise<SystemAccount \| null \| ConnectionResult<SystemAccount>>`                               | Reads or paginates platform `SystemAccount` records (admin session required).                       |
+| `SystemAccountService.createSystemAccount` / `updateSystemAccount` / `deleteSystemAccount` | `(...) => Promise<SystemAccount>`                                                                          | Creates, updates (`name`, `enabled`, `permissions`), or cascade-deletes a `SystemAccount`.          |
+| `SystemApiKeyService.getSystemApiKeyPermissions`                                           | `(systemAccountId?: string, apiKeyId?: string) => Promise<SystemApiKeyPermissionOption[]>`                 | Lists grantable `SystemApiKey` permissions bounded by account and admin ceilings.                   |
+| `SystemApiKeyService.getSystemApiKey` / `getSystemApiKeyConnection`                        | `(...) => Promise<SystemApiKey \| null \| ConnectionResult<SystemApiKey>>`                                 | Reads or paginates `SystemApiKey` metadata across one or all system accounts.                       |
+| `SystemApiKeyService.createSystemApiKey`                                                   | `(input: CreateSystemApiKeyOptions) => Promise<CreatedApiKey<SystemApiKey>>`                               | Issues a `sys_` key (auto-creating a `SystemAccount` when `systemAccountId` is omitted).            |
+| `SystemApiKeyService.updateSystemApiKey` / `revokeSystemApiKey`                            | `(id: string, ...) => Promise<SystemApiKey>`                                                               | Updates metadata/grants or permanently revokes a `SystemApiKey`.                                    |

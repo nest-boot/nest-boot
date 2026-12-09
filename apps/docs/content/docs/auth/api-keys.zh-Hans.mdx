@@ -1,0 +1,147 @@
+---
+title: "API Key 管理"
+description: "@nest-boot/auth 中的三级多态 API Key（UserApiKey、WorkspaceApiKey、SystemApiKey）、权限上限交集收敛、Bearer 认证与不可逆吊销审计模型。"
+---
+
+`@nest-boot/auth` 提供统一的三级 API Key 体系，底层共用单张多态 `api_key` 表，采用 SHA-256 摘要落盘、数据库存储生成列外键级联清理（`ON DELETE CASCADE`）、可配置权限上限（Ceiling）交集收敛与永久吊销审计链。
+
+## 启用 API Key 功能
+
+在 [`AuthModule`](/docs/auth/configuration) 中开启总开关 `apiKey.enabled`，并按业务需要分别启用对应的密钥层级：
+
+```ts title="src/app/modules/auth-api-key.config.ts"
+import type { AuthModuleApiKeyOptions } from "@nest-boot/auth";
+
+export const apiKeyConfig: AuthModuleApiKeyOptions = {
+  enabled: true,
+  user: {
+    enabled: true,
+    defaultPrefix: "user_",
+  },
+  workspace: {
+    enabled: true, // 要求同时开启 workspace.enabled: true
+    defaultPrefix: "ws_",
+  },
+  system: {
+    enabled: true, // 管理端 GraphQL 与 Service 还需开启 admin.enabled: true
+    defaultPrefix: "sys_",
+  },
+};
+```
+
+## 三级 API Key 全面对比
+
+| 对比维度                             | `UserApiKey`（个人密钥）                                                                    | `WorkspaceApiKey`（工作区密钥）                                                                                   | `SystemApiKey`（系统账号密钥）                                                                                                                 |
+| ------------------------------------ | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| **归属主体（Owner）**                | `User`                                                                                      | `WorkspaceMember`（`USER` 或 `SERVICE_ACCOUNT`）                                                                  | `SystemAccount`（独立于自然人的非交互式平台系统账号）                                                                                          |
+| **默认令牌前缀**                     | `user_`                                                                                     | `ws_`                                                                                                             | `sys_`                                                                                                                                         |
+| **所需功能开关**                     | `apiKey.enabled` + `apiKey.user.enabled`                                                    | `apiKey.enabled` + `workspace.enabled` + `apiKey.workspace.enabled`                                               | 请求认证：`apiKey.enabled` + `apiKey.system.enabled`；管理 API：额外要求 `admin.enabled`                                                       |
+| **允许的权限范围**                   | `UserPermission ∪ WorkspacePermission`                                                      | 仅限 `WorkspacePermission`                                                                                        | **严格仅支持 6 项平台级权限**：`user:read`、`user:update`、`user:delete`、`workspace:read-any`、`workspace:update-any`、`workspace:delete-any` |
+| **空权限 `permissions: null \| []`** | **自动继承**所属 `User` 的全部实时有效权限（携带 `X-Workspace` 时同步继承其活跃成员权限）。 | **自动继承**所属 `WorkspaceMember` 的全部实时工作区权限。                                                         | **授予 0 项权限**（不允许执行任何受保护操作）。                                                                                                |
+| **非空 `permissions` 列表**          | 与所有者实时权限取交集（`owner ∩ key`）。                                                   | 与所属成员实时权限取交集（`member ∩ key`）。                                                                      | 与 `SystemAccount` 及配置上限取交集（`account ∩ key ∩ allowed`）。                                                                             |
+| **`X-Workspace` 行为**               | 可选：在所属用户拥有 `ACTIVE` 成员身份的任意工作区中激活 `@AuthWorkspace()`。               | **必填且必须匹配**所属成员所在工作区；否则 `@AuthWorkspace()` 为 `null`。                                         | 可选：持有 `workspace:*-any` 权限时，可对任意已存在工作区激活 `@AuthWorkspace()`。                                                             |
+| **`@AuthUser()` 解析值**             | 所属 `User`（`buildAbility` 中 `user` 也为 `User`）                                         | `USER` 成员为 `User`，`SERVICE_ACCOUNT` 为 `null`（但 `buildAbility` 中两者的 `user` 均为 `null`）                | `null`                                                                                                                                         |
+| **自动原子创建所有者**               | —（直接归属 `@AuthUser()`）                                                                 | `createWorkspaceApiKey` 省略 `memberId` 时，原子自动创建 `SERVICE_ACCOUNT` 成员与密钥。                           | `createSystemApiKey` 省略 `systemAccountId` 时，原子自动创建启用的 `SystemAccount` 与密钥。                                                    |
+| **所需管理权限**                     | `user-api-key:read`、`user-api-key:write`                                                   | `workspace-api-key:read`、`workspace-api-key:write`（自动创建服务账号时额外需 `workspace-service-account:write`） | 仅限管理员人工 Cookie 会话（`system-account:read\|write`、`system-account-api-key:read\|write`）                                               |
+
+## 权限上限机制：`allowedPermissions`、`defaultPermissions` 与空权限语义
+
+每个密钥作用域（`apiKey.user`、`apiKey.workspace`、`apiKey.system`）均可独立配置 `allowedPermissions` 与 `defaultPermissions`：
+
+1. **`allowedPermissions`（全局硬性上限）**：限制该层级密钥允许勾选的最大权限子集（`defaultPermissions` 必须是 `allowedPermissions` 的子集）。对于 `SystemAccount` 与 `SystemApiKey`，无论如何配置，目录严格限定为 6 项平台权限（`user:read`、`user:update`、`user:delete`、`workspace:read-any`、`workspace:update-any`、`workspace:delete-any`），且其中 3 项 `workspace:*-any` 权限仅在 `workspace.enabled: true` 时可用。
+2. **`defaultPermissions`、省略 `permissions`（`undefined`）与显式传空（`null | []`）的区别**：
+   - **创建时省略 `permissions`（`undefined`）**：自动填入该层级配置的 `defaultPermissions`（默认为空数组 `[]`）。
+   - **创建或更新时显式传入 `permissions: null` 或 `permissions: []`**：绕过 `defaultPermissions`，直接持久化为空数组 `[]`，此时三类密钥语义存在关键差异：
+     - **`UserApiKey` 与 `WorkspaceApiKey`**：存储 `[]` 表示**相对于所有者无额外收窄**，即实时继承所属 `User` 或 `WorkspaceMember` 的全部当前有效权限（所有者角色变更会立即反映在密钥上）。
+     - **`SystemApiKey`**：遵循机器凭证最小权限原则，存储 `[]` 表示**零权限（0 项授权）**。`SystemAccount` 与 `SystemApiKey` 都必须显式列出所需权限，最终有效权限为 `account.permissions ∩ key.permissions ∩ allowedPermissions`（且要求 `account.enabled === true`）。
+3. **防越权委托校验**：任何调用者都无法签发或修改超出自身有效权限的密钥；若调用者本身正通过一把受限 API Key 发起请求，则无法读取、创建、修改或吊销未受限（`[]`）密钥或权限范围超出当前认证密钥的兄弟密钥。此外，`SystemAccount` 与 `SystemApiKey` 的所有管理接口强制要求**人工管理员的 Cookie 会话**，禁止使用任何 API Key 调用。
+
+## 使用 `Authorization: Bearer` 发起认证请求
+
+明文密钥（如 `user_...`、`ws_...`、`sys_...`）**仅在创建成功时通过 `Create*ApiKeyResult.apiKey` 返回一次**。数据库仅保存 SHA-256 哈希值（所有 ORM 查询均排除 `ApiKey.key` 列）以及用于界面识别的公开 `prefix` 与 `start` 前缀字符。
+
+客户端在调用 HTTP 或 GraphQL 接口时，统一通过标准 `Authorization: Bearer` 请求头携带明文密钥（访问工作区资源时配合 `X-Workspace` 请求头）：
+
+```bash
+curl https://api.example.com/graphql \
+  -H "Authorization: Bearer ws_a1b2c3d4e5f6..." \
+  -H "X-Workspace: acme-corp" \
+  -H "Content-Type: application/json" \
+  -d '{"query":"{ currentWorkspace { id name } }"}'
+```
+
+> **请求头与认证优先级注意事项：**
+>
+> - 仅识别 `Authorization: Bearer <token>` 标准头部（**不支持** `x-api-key` 请求头）。
+> - 若同一请求同时携带有效的会话 `Cookie` 与 `Authorization: Bearer` 请求头，**Cookie 会话优先级更高**。
+> - 请求执行成功后，全局 `ApiKeyUsageInterceptor` 会自动更新该密钥的 `lastUsedAt` 时间戳。
+> - 当密钥已过期（`expiresAt <= now`）、已吊销（`revokedAt != null`）、所属 `User` 已被封禁、所属 `WorkspaceMember` 处于 `DISABLED` 状态，或所属 `SystemAccount` 被禁用（`enabled: false`）时，请求将立即以 `401 Unauthorized` 拒绝。
+
+## 不可逆终态吊销（`revokedAt`）与审计追踪
+
+API Key **不提供单条物理删除变更**，也**不支持吊销后重新启用**：
+
+- 调用 `revokeUserApiKey(id)`、`revokeWorkspaceApiKey(id)` 或 `revokeSystemApiKey(id)` 会幂等地写入 `revokedAt`、`revokedBy`、`lastModifiedAt` 与 `lastModifiedBy`。
+- 一旦进入已吊销状态，认证请求会立即失败（`API key is revoked`）且不再更新 `lastUsedAt`，任何后续 `update*ApiKey` 修改操作也会抛出 `BadRequestException("API key is revoked")`。
+- 如需在不永久作废单把密钥的前提下临时停用某个 `SystemAccount` 名下的所有未吊销密钥，可调用 `updateSystemAccount(id, input: { enabled: false })`（重新设为 `enabled: true` 时会校验操作管理员仍具备该账号的全部权限）。
+- 已吊销密钥的完整审计元数据（`createdBy`、`lastModifiedBy`、`revokedBy`、`lastUsedAt`、`revokedAt`）会保留在分页列表中供安全审计查询，仅在所属 `User`、`WorkspaceMember`、`Workspace` 或 `SystemAccount` 被删除时通过数据库 `ON DELETE CASCADE` 级联物理清除。
+
+## 内置 GraphQL 操作一览
+
+### 个人与工作区 API Key
+
+| 操作名称                     | 类型     | 所需权限                                                                              | 参数                                          | 返回类型                              | 说明                                                                                                    |
+| ---------------------------- | -------- | ------------------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `userApiKeyPermissions`      | Query    | 已认证 `@AuthUser()`                                                                  | —                                             | `[UserApiKeyPermissionOption!]!`      | 列出个人密钥可选权限目录（`{ permission, default, grantable }`）。                                      |
+| `createUserApiKey`           | Mutation | `user-api-key:write`                                                                  | `input: CreateUserApiKeyInput!`               | `CreateUserApiKeyResult!`             | 签发个人密钥（返回 `{ apiKey, entity }`，明文 `apiKey` 仅返回一次）。                                   |
+| `updateUserApiKey`           | Mutation | `user-api-key:write`                                                                  | `id: ID!, input: UpdateUserApiKeyInput!`      | `UserApiKey!`                         | 更新未吊销个人密钥的 `name`、`expiresAt` 或 `permissions`。                                             |
+| `revokeUserApiKey`           | Mutation | `user-api-key:write`                                                                  | `id: ID!`                                     | `UserApiKey!`                         | 永久吊销个人密钥并保留审计元数据。                                                                      |
+| `User.apiKey`                | Field    | `user-api-key:read`（本人）                                                           | `id: ID!`                                     | `UserApiKey`                          | 在 `currentUser` 下按 UUID 查询单把个人密钥。                                                           |
+| `User.apiKeys`               | Field    | `user-api-key:read`（本人）                                                           | `UserApiKeyConnectionArgs`                    | `UserApiKeyConnection!`               | 在 `currentUser` 下游标分页查询有效及已吊销的个人密钥。                                                 |
+| `workspaceApiKeyPermissions` | Query    | 所选工作区活跃成员                                                                    | —                                             | `[WorkspaceApiKeyPermissionOption!]!` | 列出所选工作区内工作区密钥可选权限目录（`{ permission, default, grantable }`）。                        |
+| `workspaceApiKeys`           | Query    | `workspace-api-key:read`                                                              | `WorkspaceApiKeyConnectionArgs`               | `WorkspaceApiKeyConnection!`          | 跨成员游标分页查询所选工作区内的所有 `WorkspaceApiKey`。                                                |
+| `createWorkspaceApiKey`      | Mutation | `workspace-api-key:write`（省略 `memberId` 时还需 `workspace-service-account:write`） | `input: CreateWorkspaceApiKeyInput!`          | `CreateWorkspaceApiKeyResult!`        | 签发 `ws_` 密钥（省略 `memberId` 时原子创建 `SERVICE_ACCOUNT` 成员），一次性返回 `{ apiKey, entity }`。 |
+| `updateWorkspaceApiKey`      | Mutation | `workspace-api-key:write`                                                             | `id: ID!, input: UpdateWorkspaceApiKeyInput!` | `WorkspaceApiKey!`                    | 更新未吊销工作区密钥的 `name`、`expiresAt` 或 `permissions`。                                           |
+| `revokeWorkspaceApiKey`      | Mutation | `workspace-api-key:write`                                                             | `id: ID!`                                     | `WorkspaceApiKey!`                    | 永久吊销工作区密钥并保留审计元数据。                                                                    |
+| `Workspace.apiKey`           | Field    | `workspace-api-key:read`                                                              | `id: ID!`                                     | `WorkspaceApiKey`                     | 在 `currentWorkspace` 下按 UUID 查询单把工作区密钥。                                                    |
+| `WorkspaceMember.apiKeys`    | Field    | `workspace-api-key:read` + 成员读取权限                                               | `WorkspaceApiKeyConnectionArgs`               | `WorkspaceApiKeyConnection!`          | 游标分页查询指定 `WorkspaceMember` 名下的 `WorkspaceApiKey`。                                           |
+
+### `SystemAccount` 与 `SystemApiKey`（需开启 `admin.enabled: true`）
+
+所有 `SystemAccount` 与 `SystemApiKey` 管理操作均强制要求**管理员用户的 Cookie 会话**：
+
+| 操作名称                          | 类型     | 所需权限                                                                               | 参数                                        | 返回类型                            | 说明                                                                                                     |
+| --------------------------------- | -------- | -------------------------------------------------------------------------------------- | ------------------------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `systemAccountPermissions`        | Query    | `system-account:read`                                                                  | —                                           | `[SystemAccountPermissionOption!]!` | 列出 6 项平台权限及当前管理员是否可授予（`{ permission, grantable }`）。                                 |
+| `systemAccount`                   | Query    | `system-account:read`                                                                  | `id: ID!`                                   | `SystemAccount`                     | 按 UUID 查询单个 `SystemAccount`。                                                                       |
+| `systemAccounts`                  | Query    | `system-account:read`                                                                  | `SystemAccountConnectionArgs`               | `SystemAccountConnection!`          | 游标分页查询平台 `SystemAccount` 列表。                                                                  |
+| `createSystemAccount`             | Mutation | `system-account:write`                                                                 | `input: CreateSystemAccountInput!`          | `SystemAccount!`                    | 创建独立的非交互式 `SystemAccount`（`{ name, permissions }`）。                                          |
+| `updateSystemAccount`             | Mutation | `system-account:write`                                                                 | `id: ID!, input: UpdateSystemAccountInput!` | `SystemAccount!`                    | 更新 `SystemAccount` 的 `name`、`enabled` 状态或 `permissions` 上限。                                    |
+| `deleteSystemAccount`             | Mutation | `system-account:write`                                                                 | `id: ID!`                                   | `SystemAccount!`                    | 永久删除 `SystemAccount` 并级联清除其名下所有密钥。                                                      |
+| `systemApiKeyPermissions`         | Query    | `system-account-api-key:read`                                                          | `systemAccountId?: ID, apiKeyId?: ID`       | `[SystemApiKeyPermissionOption!]!`  | 列出受可选系统账号或现有密钥上限约束的权限选项（`{ permission, default, grantable }`）。                 |
+| `systemApiKey`                    | Query    | `system-account-api-key:read`                                                          | `id: ID!`                                   | `SystemApiKey`                      | 按 UUID 查询 `SystemApiKey` 公开元数据。                                                                 |
+| `systemApiKeys`                   | Query    | `system-account-api-key:read`                                                          | `SystemApiKeyConnectionArgs`                | `SystemApiKeyConnection!`           | 跨系统账号游标分页查询 `SystemApiKey` 列表。                                                             |
+| `createSystemApiKey`              | Mutation | `system-account-api-key:write`（省略 `systemAccountId` 时还需 `system-account:write`） | `input: CreateSystemApiKeyInput!`           | `CreateSystemApiKeyResult!`         | 签发 `sys_` 密钥（省略 `systemAccountId` 时自动创建 `SystemAccount`），一次性返回 `{ apiKey, entity }`。 |
+| `updateSystemApiKey`              | Mutation | `system-account-api-key:write`                                                         | `id: ID!, input: UpdateSystemApiKeyInput!`  | `SystemApiKey!`                     | 在所属系统账号权限上限内更新 `name`、`expiresAt` 或 `permissions`。                                      |
+| `revokeSystemApiKey`              | Mutation | `system-account-api-key:write`                                                         | `id: ID!`                                   | `SystemApiKey!`                     | 永久吊销 `SystemApiKey` 并保留审计元数据。                                                               |
+| `SystemAccount.apiKeys`           | Field    | `system-account-api-key:read`                                                          | `SystemApiKeyConnectionArgs`                | `SystemApiKeyConnection!`           | 游标分页查询父级 `SystemAccount` 名下的 `SystemApiKey`。                                                 |
+| `SystemAccount.apiKeyPermissions` | Field    | `system-account-api-key:read`                                                          | —                                           | `[SystemApiKeyPermissionOption!]!`  | 列出受父级 `SystemAccount` 上限约束的可分配密钥权限选项。                                                |
+
+## 服务 API 参考
+
+| 服务与方法                                                                                 | 签名                                                                                                       | 说明                                                                                   |
+| ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `UserApiKeyService.getUserApiKeyPermissions`                                               | `(user: User) => UserApiKeyPermissionOption[]`                                                             | 列出 `user` 个人密钥的权限选项与默认值。                                               |
+| `UserApiKeyService.getUserApiKey` / `getUserApiKeyConnection`                              | `(idOrUser, ...) => Promise<UserApiKey \| null \| ConnectionResult<UserApiKey>>`                           | 读取或分页查询个人 API Key 元数据（不含哈希值）。                                      |
+| `UserApiKeyService.createUserApiKey`                                                       | `(user: User, options: CreateApiKeyOptions) => Promise<CreatedApiKey<UserApiKey>>`                         | 签发 `user_` 个人密钥并一次性返回 `{ apiKey, entity }`。                               |
+| `UserApiKeyService.updateUserApiKey` / `revokeUserApiKey`                                  | `(id: string, ...) => Promise<UserApiKey>`                                                                 | 更新个人密钥元数据/权限或将其永久吊销。                                                |
+| `WorkspaceApiKeyService.getWorkspaceApiKeyPermissions`                                     | `(workspace: Workspace) => WorkspaceApiKeyPermissionOption[]`                                              | 列出 `workspace` 内的工作区密钥可选权限目录。                                          |
+| `WorkspaceApiKeyService.getWorkspaceApiKey` / `getWorkspaceApiKeyConnection`               | `(...) => Promise<WorkspaceApiKey \| null \| ConnectionResult<WorkspaceApiKey>>`                           | 读取或分页查询工作区密钥（支持按单个 `WorkspaceMember` 过滤）。                        |
+| `WorkspaceApiKeyService.createWorkspaceApiKey`                                             | `(workspace: Workspace, options: CreateWorkspaceApiKeyOptions) => Promise<CreatedApiKey<WorkspaceApiKey>>` | 为指定成员签发 `ws_` 密钥（省略 `options.member` 时原子创建 `SERVICE_ACCOUNT` 成员）。 |
+| `WorkspaceApiKeyService.updateWorkspaceApiKey` / `revokeWorkspaceApiKey`                   | `(id: string, ...) => Promise<WorkspaceApiKey>`                                                            | 更新工作区密钥元数据/权限或将其永久吊销。                                              |
+| `SystemAccountService.getSystemAccount` / `getSystemAccountConnection`                     | `(...) => Promise<SystemAccount \| null \| ConnectionResult<SystemAccount>>`                               | 查询或游标分页平台 `SystemAccount`（需管理员会话）。                                   |
+| `SystemAccountService.createSystemAccount` / `updateSystemAccount` / `deleteSystemAccount` | `(...) => Promise<SystemAccount>`                                                                          | 创建、更新（`name`、`enabled`、`permissions`）或级联删除 `SystemAccount`。             |
+| `SystemApiKeyService.getSystemApiKeyPermissions`                                           | `(systemAccountId?: string, apiKeyId?: string) => Promise<SystemApiKeyPermissionOption[]>`                 | 列出受系统账号与管理员权限上限共同约束的可分配密钥权限。                               |
+| `SystemApiKeyService.getSystemApiKey` / `getSystemApiKeyConnection`                        | `(...) => Promise<SystemApiKey \| null \| ConnectionResult<SystemApiKey>>`                                 | 查询或分页单个/全部系统账号下的 `SystemApiKey` 元数据。                                |
+| `SystemApiKeyService.createSystemApiKey`                                                   | `(input: CreateSystemApiKeyOptions) => Promise<CreatedApiKey<SystemApiKey>>`                               | 签发 `sys_` 密钥（省略 `systemAccountId` 时原子创建 `SystemAccount`）。                |
+| `SystemApiKeyService.updateSystemApiKey` / `revokeSystemApiKey`                            | `(id: string, ...) => Promise<SystemApiKey>`                                                               | 更新 `SystemApiKey` 元数据/权限或将其永久吊销。                                        |

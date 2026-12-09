@@ -1,0 +1,614 @@
+---
+title: "Database"
+description: "Configure MikroORM 7.2 persistence, UUIDv7 entities, custom repositories, migrations, native PostgreSQL Row-Level Security, and encrypted properties with @nest-boot/database."
+---
+
+`@nest-boot/database` integrates MikroORM 7.2 with NestJS 12, `@nest-boot/config`, and `@nest-boot/request-context` for PostgreSQL and PGlite. It provides request-scoped `EntityManager` forking, UUIDv7 `BaseEntity` modeling, DataLoader-batched `EntityRepository` classes, unified `nb database` CLI commands, native PostgreSQL Row-Level Security (RLS) mixins, full-text search, `pgvector` embeddings, and optional field-level JWE encryption via `@nest-boot/database-crypt`.
+
+## Installation
+
+Install `@nest-boot/database`, its MikroORM and Nest Boot peers, and either `@mikro-orm/postgresql` (production PostgreSQL) or `@mikro-orm/pglite` (in-memory or file-backed PGlite):
+
+```bash
+pnpm add @nest-boot/database @nest-boot/command @nest-boot/config @nest-boot/graphql \
+  @nest-boot/middleware @nest-boot/request-context \
+  @mikro-orm/core @mikro-orm/decorators @mikro-orm/nestjs @mikro-orm/reflection \
+  @mikro-orm/sql @mikro-orm/postgresql graphql
+```
+
+> **Note**: `@mikro-orm/migrations` and `@mikro-orm/seeder` are bundled directly inside `@nest-boot/database`. Do **not** install `@mikro-orm/cli` or create a separate `mikro-orm.config.ts` file—all schema, migration, and seeder commands run through `nb database` against your NestJS `AppModule`.
+
+For embedded PGlite tests or local sandboxes, install `@mikro-orm/pglite`:
+
+```bash
+pnpm add -D @mikro-orm/pglite
+```
+
+## Configuration & `DATABASE_URL`
+
+Importing `DatabaseModule` directly reads `DATABASE_URL` from [`@nest-boot/config`](/docs/config) (`ConfigService`) and forks an isolated `EntityManager` per [`@nest-boot/request-context`](/docs/request-context) execution scope:
+
+```typescript title="src/app/app.module.ts"
+import { DatabaseModule } from "@nest-boot/database";
+import { Module } from "@nestjs/common";
+
+import { IssueModule } from "@/app/issue/issue.module.js";
+
+@Module({
+  imports: [DatabaseModule, IssueModule],
+})
+export class AppModule {}
+```
+
+### Supported `DATABASE_URL` Schemes
+
+`DatabaseModule` selects the MikroORM driver automatically from the `DATABASE_URL` protocol:
+
+| Protocol                    | Driver             | Example                                                         | Notes                                                                                                                                                                                         |
+| --------------------------- | ------------------ | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `postgresql:` / `postgres:` | `PostgreSqlDriver` | `postgresql://user:pass@localhost:5432/app?sslmode=verify-full` | Supports `schema`, `application_name`, `sslmode` (`disable`, `require`, `verify-ca`, `verify-full`), `sslrootcert`, `sslcert`, and `sslkey`. Fallback modes (`allow`, `prefer`) are rejected. |
+| `memory:`                   | `PgliteDriver`     | `memory://`                                                     | Ephemeral in-memory PostgreSQL engine powered by `@mikro-orm/pglite`.                                                                                                                         |
+| `file:`                     | `PgliteDriver`     | `file:///var/lib/app/pglite`                                    | Persistent local directory-backed PGlite database.                                                                                                                                            |
+
+### Custom Options (`forRoot` & `forRootAsync`)
+
+Use `DatabaseModule.forRoot(...)` or `DatabaseModule.forRootAsync(...)` at the application root when customizing options such as RLS `session` factories or subscribers. When using `forRootAsync`, pass `driver` at the top level so Nest registers driver-specific providers before resolving the async factory:
+
+```typescript title="src/app/modules/database.module.ts"
+import { PostgreSqlDriver } from "@mikro-orm/postgresql";
+import { DatabaseModule } from "@nest-boot/database";
+
+import { createSessionContext } from "@/app/common/utils/create-session-context.util.js";
+
+export const DatabaseDynamicModule = DatabaseModule.forRootAsync({
+  driver: PostgreSqlDriver,
+  useFactory: () => ({
+    session: createSessionContext,
+  }),
+});
+```
+
+### Built-In Defaults
+
+| Option                         | Default                                                | Behavior                                                                                                                                                                              |
+| ------------------------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dataloader`                   | `DataloaderType.ALL`                                   | Batches concurrent `Ref.load()` and `Collection.load()` calls automatically per contextual `EntityManager`.                                                                           |
+| `entityRepository`             | `EntityRepository`                                     | Base SQL repository providing DataLoader `load` / `loadOrFail`, `findOneOrFail`, and `chunkById`.                                                                                     |
+| `findOneOrFailHandler`         | `NotFoundException`                                    | Throws NestJS HTTP `404` (`"<Entity> not found"`) on missing records.                                                                                                                 |
+| `timezone`                     | `"UTC"`                                                | Normalizes database timestamp serialization to UTC.                                                                                                                                   |
+| `metadataProvider`             | `TsMorphMetadataProvider`                              | Reflects TypeScript types accurately without brittle emit artifacts.                                                                                                                  |
+| `metadataCache`                | `{ enabled: false }`                                   | Disabled by default so dynamic `@Entity({ policies })` SQL callbacks evaluate cleanly.                                                                                                |
+| `schemaGenerator.ignoreSchema` | `["mastra"]`                                           | Leaves external `@nest-boot/mastra` storage schemas untouched during schema diffs and migrations.                                                                                     |
+| `entities` / `entitiesTs`      | `["dist/**/*.entity.js"]` / `["src/**/*.entity.ts"]`   | Merged automatically with entities registered via `DatabaseModule.forFeature` and framework modules (`AuthModule`, `FileModule`, `JwtModule`, `QueueApiModule`, `CustomFieldModule`). |
+| `migrations`                   | `dist/database/migrations` (`src/database/migrations`) | Output and execution paths for `nb database migration`.                                                                                                                               |
+| `seeder`                       | `dist/database/seeders` (`src/database/seeders`)       | Output and execution paths for `nb database seeder` (`defaultSeeder: "DatabaseSeeder"`).                                                                                              |
+| `healthCheck`                  | `true`                                                 | Automatically registers `HealthCheckModule` (`/health`) and a database connectivity probe unless `healthCheck: false` is passed.                                                      |
+
+## Modeling Entities with `BaseEntity`
+
+Every concrete domain entity extends `BaseEntity`, which provides:
+
+- `id: Opt<string> = uuidv7()` (`t.uuid` primary key assigned in application memory on creation, exposed as GraphQL `ID!`).
+- `createdAt!: Opt<Date>` and `updatedAt!: Opt<Date>` (`timestamptz(3)` columns maintained by PostgreSQL `statement_timestamp()`, including a `BEFORE UPDATE` trigger on `updatedAt`).
+
+### Property & Relation Conventions
+
+Under `@nest-boot/eslint/app`, MikroORM column types, nullability, and GraphQL field nullability must match your TypeScript property declarations:
+
+- **Required uninitialized columns**: Declare with definite assignment `!` (for example `title!: string`).
+- **Initialized or DB-defaulted non-null columns**: Wrap in `Opt<T>` so `repository.create(...)` treats the field as optional (for example `priority: Opt<IssuePriority> = IssuePriority.MEDIUM`).
+- **Nullable columns**: Type as `T | null = null` (never `Opt<T> | null`) and set `nullable: true` on `@Property` and `@Field`.
+- **To-one relations (`@ManyToOne` / `@OneToOne`)**: Always enable `{ ref: true }` and type the property as `Ref<Target>` (or `Ref<Target> | null`). Keeping foreign keys wrapped in `Ref<T>` lets you read `issue.project?.id` synchronously without triggering accidental lazy queries and enables batched GraphQL resolution via `await issue.project.load({ dataloader: true })`.
+
+```typescript title="src/app/issue/enums/issue-priority.enum.ts"
+import { registerEnumType } from "@nest-boot/graphql";
+
+export enum IssuePriority {
+  LOW = "LOW",
+  MEDIUM = "MEDIUM",
+  HIGH = "HIGH",
+  URGENT = "URGENT",
+}
+
+registerEnumType(IssuePriority, {
+  name: "IssuePriority",
+  description: "Relative urgency assigned to an issue.",
+  valuesMap: {
+    LOW: { description: "Low priority work scheduled when capacity allows." },
+    MEDIUM: { description: "Standard priority work." },
+    HIGH: {
+      description: "Important work prioritized ahead of standard items.",
+    },
+    URGENT: { description: "Critical work requiring immediate attention." },
+  },
+});
+```
+
+```typescript title="src/app/issue/entities/issue.entity.ts"
+import { type Opt, type Ref, t } from "@mikro-orm/core";
+import {
+  Entity,
+  Enum,
+  ManyToOne,
+  Property,
+} from "@mikro-orm/decorators/legacy";
+import { BaseEntity } from "@nest-boot/database";
+import { Field, Int, ObjectType } from "@nest-boot/graphql";
+
+import { Project } from "@/app/project/entities/project.entity.js";
+
+import { IssuePriority } from "../enums/issue-priority.enum.js";
+
+@ObjectType({
+  description: "A tracked unit of engineering work within a project.",
+})
+@Entity()
+export class Issue extends BaseEntity {
+  @Field(() => Int, {
+    description: "Sequential human-readable issue number.",
+  })
+  @Property({ type: t.integer })
+  number!: number;
+
+  @Field(() => String, {
+    description: "Concise summary of the issue.",
+  })
+  @Property({ type: t.string })
+  title!: string;
+
+  @Field(() => String, {
+    nullable: true,
+    description: "Optional Markdown body describing the issue in detail.",
+  })
+  @Property({ type: t.text, nullable: true })
+  description: string | null = null;
+
+  @Field(() => IssuePriority, {
+    description: "Execution priority level for the issue.",
+  })
+  @Enum(() => IssuePriority)
+  priority: Opt<IssuePriority> = IssuePriority.MEDIUM;
+
+  @ManyToOne(() => Project, {
+    ref: true,
+    nullable: true,
+    deleteRule: "set null",
+  })
+  project: Ref<Project> | null = null;
+}
+```
+
+## Custom Repositories & Domain Services
+
+Declare a repository per persisted entity using `@Repository(Entity)` extending `EntityRepository<Entity>`. Do **not** add `@Injectable()` to the repository or `{ repository }` to `@Entity()`.
+
+### Built-In `EntityRepository` Capabilities
+
+`EntityRepository<T>` extends MikroORM's `SqlEntityRepository<T>` with:
+
+- `load(idOrEntity)` / `loadOrFail(idOrEntity)`: Batches concurrent primary-key lookups within the same tick per `(EntityManager, schema)` using DataLoader, checking the `UnitOfWork` identity map first. Returns `null` (or throws `NotFoundException` in `loadOrFail`) when missing or given a non-UUID string.
+- `findOneOrFail(where, options?)`: Queries a single row and throws NestJS `NotFoundException` when absent.
+- `chunkById(where, { limit: 500 }, async (batch) => { ... })`: Iterates rows in bounded-memory keyset chunks (`WHERE id > lastId ORDER BY id ASC`).
+- `mixinLoadBy(EntityRepository<User>, "email")`: Adds DataLoader-batched `loadByEmail` and `loadByEmailOrFail` methods for columns that are globally unique within the active database scope.
+
+> **Keep custom repositories thin**: Call standard `find`, `findOne`, `findOneOrFail`, `loadOrFail`, `create`, `assign`, `upsertMany`, and `nativeDelete` directly inside your domain Service. Add custom methods on a Repository only when encapsulating raw SQL / recursive CTEs (`this.getEntityManager().execute(...)`), complex `QueryBuilder` pipelines, or reusable locking primitives.
+
+```typescript title="src/app/issue/repositories/issue.repository.ts"
+import { EntityRepository, Repository } from "@nest-boot/database";
+
+import { Issue } from "../entities/issue.entity.js";
+
+@Repository(Issue)
+export class IssueRepository extends EntityRepository<Issue> {
+  async nextIssueNumber(projectId: string): Promise<number> {
+    const row = await this.getEntityManager().execute<{ next_number: number }>(
+      `select coalesce(max(number), 0) + 1 as next_number
+       from issue
+       where project_id = ?::uuid`,
+      [projectId],
+      "get",
+    );
+    return Number(row?.next_number ?? 1);
+  }
+}
+```
+
+Register repositories in the owning domain module via `DatabaseModule.forFeature({ repositories: [...] })` (never place repositories in `providers` or `exports`):
+
+```typescript title="src/app/issue/issue.module.ts"
+import { DatabaseModule } from "@nest-boot/database";
+import { Module } from "@nestjs/common";
+
+import { IssueRepository } from "./repositories/issue.repository.js";
+import { IssueService } from "./services/issue.service.js";
+
+@Module({
+  imports: [DatabaseModule.forFeature({ repositories: [IssueRepository] })],
+  providers: [IssueService],
+  exports: [IssueService],
+})
+export class IssueModule {}
+```
+
+Inside Services, inject the entity's `*Repository` for queries and entity construction (`find*`, `load*`, `create`, `assign`, `nativeUpdate`, `nativeDelete`) and reserve `em: EntityManager` strictly for Unit-of-Work boundaries (`persist`, `remove`, `flush`, `transactional`):
+
+```typescript title="src/app/issue/services/issue.service.ts"
+import { EntityManager } from "@mikro-orm/core";
+import { Injectable } from "@nestjs/common";
+
+import type { CreateIssueInput } from "../dtos/create-issue.input.js";
+import type { Issue } from "../entities/issue.entity.js";
+import { IssueRepository } from "../repositories/issue.repository.js";
+
+@Injectable()
+export class IssueService {
+  constructor(
+    private readonly em: EntityManager,
+    private readonly issueRepository: IssueRepository,
+  ) {}
+
+  async getById(id: string): Promise<Issue> {
+    return await this.issueRepository.loadOrFail(id);
+  }
+
+  async create(input: CreateIssueInput): Promise<Issue> {
+    return await this.em.transactional(async (em) => {
+      const number = input.projectId
+        ? await this.issueRepository.nextIssueNumber(input.projectId)
+        : 1;
+      const issue = this.issueRepository.create({
+        number,
+        title: input.title,
+        description: input.description ?? null,
+        project: input.projectId ?? null,
+      });
+      await em.persist(issue).flush();
+      return issue;
+    });
+  }
+}
+```
+
+## `nb database` CLI Reference
+
+Configure `src/cli.ts` with `CommandFactory.run(AppModule)` from [`@nest-boot/command`](/docs/command) so `pnpm exec nb database ...` discovers every entity, policy, and trigger across your application and framework modules:
+
+```typescript title="src/cli.ts"
+import { CommandFactory } from "@nest-boot/command";
+
+import { AppModule } from "./app/app.module.js";
+
+await CommandFactory.run(AppModule);
+```
+
+| Command                            | Flags                                                           | Description                                                                                                                                         |
+| ---------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nb database create`               | —                                                               | Creates the target database if it does not already exist (`orm.schema.ensureDatabase()`).                                                           |
+| `nb database migration init`       | —                                                               | Generates `Migration00000000000000` provisioning `anonymous` and `authenticated` `NOLOGIN NOINHERIT` roles and default `public` privileges for RLS. |
+| `nb database migration create`     | `-b/--blank`, `-i/--initial`, `-n/--name <name>`                | Diffs entity, trigger, and RLS policy metadata against the migration snapshot and writes a formatted migration file.                                |
+| `nb database migration up`         | `-t/--to <ver>`, `-f/--from <ver>`, `-o/--only <list>`          | Applies pending migrations inside a transaction.                                                                                                    |
+| `nb database migration down`       | `-t/--to <ver>`, `-f/--from <ver>`, `-o/--only <list>`          | Reverts the last applied migration (pass `--to 0` to revert all migrations).                                                                        |
+| `nb database migration list`       | —                                                               | Lists all executed migrations.                                                                                                                      |
+| `nb database migration pending`    | —                                                               | Lists unapplied migration files.                                                                                                                    |
+| `nb database migration check`      | —                                                               | Exits with code `1` if entity metadata has unmigrated schema drift, or `0` when migrations are up to date. Ideal for CI gates.                      |
+| `nb database migration fresh`      | `--seed [class]`, `--drop-db`                                   | Drops the schema, re-runs all migrations from scratch, and optionally runs a seeder.                                                                |
+| `nb database schema create`        | `-r/--run`, `-d/--dump`, `--schema <name>`                      | Prints `CREATE` DDL by default, or executes it directly when `--run` is passed (for disposable test databases).                                     |
+| `nb database schema update`        | `-r/--run`, `-d/--dump`, `--safe`, `--drop-tables`              | Prints incremental schema diff SQL, or executes it with `--run`.                                                                                    |
+| `nb database schema drop`          | `-r/--run`, `-d/--dump`, `--drop-migrations-table`, `--drop-db` | Prints `DROP` DDL, or drops tables/database when `--run` is supplied.                                                                               |
+| `nb database schema fresh`         | `-r/--run`, `--seed [class]`, `--drop-db`                       | Drops and recreates the schema directly from entity metadata (`--run` required to execute).                                                         |
+| `nb database seeder create <Name>` | —                                                               | Scaffolds `src/database/seeders/<Name>Seeder.ts`.                                                                                                   |
+| `nb database seeder run`           | `-c/--class <Seeder>`                                           | Runs `DatabaseSeeder` (or the specified `--class` seeder).                                                                                          |
+
+## Native PostgreSQL & PGlite Row-Level Security (RLS)
+
+MikroORM 7.2 and `@nest-boot/database` support declarative PostgreSQL and PGlite Row-Level Security policies directly on entities, backed by per-request session roles and variables.
+
+### 1. Initialize Database Roles
+
+Run `nb database migration init` once when bootstrapping a project:
+
+```bash
+pnpm exec nb database migration init
+```
+
+This creates `Migration00000000000000`, which creates the `anonymous` and `authenticated` `NOLOGIN NOINHERIT` database roles, grants them to the migration connection role, and configures `ALTER DEFAULT PRIVILEGES` on `public` tables and sequences.
+
+### 2. Fail-Closed HTTP Session Initialization
+
+Table owners and `BYPASSRLS` connections bypass RLS unless the connection switches roles (`SET LOCAL ROLE`). Configure a synchronous `session` factory on `DatabaseModule` so every incoming HTTP request starts as `role: "anonymous"` with empty session variables before authentication middleware runs, while trusted root CLI/queue contexts return `undefined` until explicitly scoped:
+
+```typescript title="src/app/common/utils/create-session-context.util.ts"
+import type { ForkOptions } from "@mikro-orm/core";
+import { RequestContext } from "@nest-boot/request-context";
+
+export function createSessionContext(): ForkOptions["session"] {
+  if (RequestContext.current().type !== "http") {
+    return undefined;
+  }
+
+  return {
+    role: "anonymous",
+    variables: {
+      "app.auth.user.id": "",
+      "app.auth.workspace_member.id": "",
+      "app.auth.workspace.id": "",
+      "app.selected.workspace.id": "",
+    },
+  };
+}
+```
+
+### 3. Tenant Mixins (`mixinTenant` & `@TenantManyToOne`)
+
+For applications using `@nest-boot/auth`, prefer the built-in `mixinWorkspace` / `@WorkspaceManyToOne`, `mixinUser` / `@UserManyToOne`, and `mixinWorkspaceMember` / `@WorkspaceMemberManyToOne` helpers documented in [Authorization & Workspaces](/docs/auth/authorization).
+
+For custom tenant models outside `@nest-boot/auth`, `@nest-boot/database` provides `mixinTenant` and `@TenantManyToOne`:
+
+- `mixinTenant(BaseEntity, { property: { entity: () => Organization, name: "organization" }, policy: { variable: "app.organization.id" } })` adds the `Ref<Organization>` relation, a composite `UNIQUE (organization_id, id)` constraint, a `BEFORE INSERT` trigger defaulting `organization_id` from `current_setting('app.organization.id', true)`, and an `authenticated` RLS policy. (When `policy.variable` is omitted, it defaults to `"app.tenant.id"`.)
+- `@TenantManyToOne(() => Department, { tenant: "organization" })` enables `{ ref: true }` automatically and creates a same-tenant composite foreign key `(department_id, organization_id) -> (id, organization_id)` so cross-tenant references are impossible even at the SQL constraint level.
+
+```typescript title="src/app/billing/entities/invoice.entity.ts"
+import { type Ref, t } from "@mikro-orm/core";
+import { Entity, Property } from "@mikro-orm/decorators/legacy";
+import { BaseEntity, mixinTenant, TenantManyToOne } from "@nest-boot/database";
+
+import { Department } from "@/app/organization/entities/department.entity.js";
+import { Organization } from "@/app/organization/entities/organization.entity.js";
+
+@Entity()
+export class Invoice extends mixinTenant(BaseEntity, {
+  property: { entity: () => Organization, name: "organization" },
+  policy: { variable: "app.organization.id" },
+}) {
+  @Property({ type: t.string })
+  code!: string;
+
+  @TenantManyToOne(() => Department, {
+    tenant: "organization",
+    nullable: true,
+    deleteRule: "set null",
+  })
+  department: Ref<Department> | null = null;
+}
+```
+
+### 4. Custom `@Entity({ policies })` & Safe UUID Casting
+
+When declaring custom `@Entity({ policies: [...] })` rules:
+
+- Always cast session variables using `nullif(current_setting('...', true), '')::uuid` so empty `""` session values evaluate to `NULL` instead of throwing an invalid UUID cast error.
+- Specify explicit `roles: ["authenticated"]` and `command` (`"select"`, `"insert"`, `"update"`, `"delete"`, or `"all"`).
+- Layer `type: "restrictive"` policies when narrowing rows inside an inherited permissive tenant policy (permissive policies combine with `OR`, whereas restrictive policies combine with `AND`).
+
+```typescript title="src/app/note/entities/member-note.entity.ts"
+import { t } from "@mikro-orm/core";
+import { Entity, Property } from "@mikro-orm/decorators/legacy";
+import { mixinWorkspace } from "@nest-boot/auth";
+import { BaseEntity } from "@nest-boot/database";
+
+@Entity({
+  policies: [
+    {
+      name: "member_note_author_only",
+      type: "restrictive",
+      command: "all",
+      roles: ["authenticated"],
+      using: (columns) =>
+        `${columns.authorMemberId} = nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid`,
+      check: (columns) =>
+        `${columns.authorMemberId} = nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid`,
+    },
+  ],
+})
+export class MemberNote extends mixinWorkspace(BaseEntity) {
+  @Property({ type: t.uuid })
+  authorMemberId!: string;
+
+  @Property({ type: t.text })
+  body!: string;
+}
+```
+
+### 5. Scoping Background Workers & Queue Processors
+
+Background [`@nest-boot/queue`](/docs/queue) processors and CLI tasks do not inherit HTTP session state. Fork the contextual `EntityManager` with an explicit `session` **before** opening a transaction, and bind the fork inside `RequestContext.run` (which automatically creates an isolated child context when a parent context is active):
+
+```typescript title="src/app/issue/services/issue-digest.service.ts"
+import { EntityManager } from "@mikro-orm/core";
+import { RequestContext } from "@nest-boot/request-context";
+import { Injectable } from "@nestjs/common";
+
+import { IssueRepository } from "../repositories/issue.repository.js";
+
+@Injectable()
+export class IssueDigestService {
+  constructor(
+    private readonly em: EntityManager,
+    private readonly issueRepository: IssueRepository,
+  ) {}
+
+  async countOpenWorkspaceIssues(verifiedWorkspaceId: string): Promise<number> {
+    const current = this.em.getContext(false);
+    if (current.isInTransaction()) {
+      throw new Error(
+        "Establish RLS session scope before starting a transaction",
+      );
+    }
+
+    const scopedEm = current.fork({
+      session: {
+        role: "authenticated",
+        variables: {
+          "app.auth.user.id": "",
+          "app.auth.workspace.id": verifiedWorkspaceId,
+          "app.auth.workspace_member.id": "",
+          "app.selected.workspace.id": verifiedWorkspaceId,
+        },
+      },
+    });
+
+    return await RequestContext.run(async (ctx) => {
+      ctx.set(EntityManager, scopedEm);
+      return await scopedEm.transactional(async () => {
+        return await this.issueRepository.count({});
+      });
+    });
+  }
+}
+```
+
+## Entity Mixins & Column Extensions
+
+### Fractional Ordering (`mixinPosition` & `generatePositions`)
+
+`mixinPosition(BaseEntity)` adds a `position: string` column (`TEXT COLLATE "C"`) protected by an ASCII Base-94 check constraint, enabling $O(1)$ drag-and-drop reordering without renumbering neighboring rows. Use `generatePositions(prev, next, count?)` to compute lexicographically ordered keys between any two neighbors:
+
+```typescript title="src/app/board/services/board-column-order.service.ts"
+import { EntityManager } from "@mikro-orm/core";
+import { generatePositions } from "@nest-boot/database";
+import { Injectable } from "@nestjs/common";
+
+import { BoardColumnRepository } from "../repositories/board-column.repository.js";
+
+@Injectable()
+export class BoardColumnOrderService {
+  constructor(
+    private readonly em: EntityManager,
+    private readonly boardColumnRepository: BoardColumnRepository,
+  ) {}
+
+  async insertBetween(
+    title: string,
+    prevPosition: string | null,
+    nextPosition: string | null,
+  ) {
+    const [position] = generatePositions(prevPosition, nextPosition);
+    const column = this.boardColumnRepository.create({ title, position });
+    await this.em.persist(column).flush();
+    return column;
+  }
+}
+```
+
+### Soft Delete (`mixinSoftDelete`)
+
+`mixinSoftDelete(BaseEntity)` adds an indexed `deletedAt: Date | null` timestamp (`timestamptz`) and attaches restrictive RLS policies (`"deleted_at" is null` for `ALL` commands plus `using: () => "false"` for physical `DELETE`) so soft-deleted rows are automatically invisible to restricted database roles.
+
+- When application users need recycle-bin queries or in-place trash/restore updates under the `authenticated` role, disable the restrictive RLS guard via `mixinSoftDelete(BaseEntity, { policies: false })` and filter `{ deletedAt: null }` explicitly in active queries (or include soft-deleted rows by omitting the `deletedAt` filter).
+- Privileged background retention workers running outside restricted RLS sessions can query and purge expired rows directly via `{ deletedAt: { $ne: null, $lt: cutoff } }`.
+
+### Full-Text Search (`@SearchableProperty`)
+
+`@SearchableProperty({ properties: [...] })` maintains a hidden PostgreSQL `tsvector` (`FullTextType`) column and automatically creates a `fulltext` GIN index. Source fields are segmented via `tokenizer` whenever the entity is created or updated.
+
+```typescript title="src/app/article/entities/article.entity.ts"
+import { t } from "@mikro-orm/core";
+import { Entity, Property } from "@mikro-orm/decorators/legacy";
+import { BaseEntity, SearchableProperty } from "@nest-boot/database";
+
+@Entity()
+export class Article extends BaseEntity {
+  @Property({ type: t.string })
+  title!: string;
+
+  @Property({ type: t.text })
+  body!: string;
+
+  @SearchableProperty({
+    properties: ["title", "body"],
+    nullable: true,
+  })
+  searchableText: string | null = null;
+}
+```
+
+Query `@SearchableProperty` columns directly with MikroORM's `$fulltext` operator and `tokenizer`, or expose them through [`@nest-boot/graphql-connection`](/docs/graphql-connection) via `fulltext: "searchableText"`:
+
+```typescript title="src/app/article/services/article-search.service.ts"
+import { tokenizer } from "@nest-boot/database";
+import { Injectable } from "@nestjs/common";
+
+import type { Article } from "../entities/article.entity.js";
+import { ArticleRepository } from "../repositories/article.repository.js";
+
+@Injectable()
+export class ArticleSearchService {
+  constructor(private readonly articleRepository: ArticleRepository) {}
+
+  async search(rawQuery: string): Promise<Article[]> {
+    const terms = tokenizer(rawQuery).join(" ");
+    if (!terms) {
+      return [];
+    }
+    return await this.articleRepository.find({
+      searchableText: { $fulltext: terms },
+    });
+  }
+}
+```
+
+### Vector Embeddings (`VectorType`)
+
+`VectorType` maps `number[] | null` properties to PostgreSQL `pgvector` columns (`vector` or `vector(dimensions)`) with no extra Node.js runtime dependency. Enable `CREATE EXTENSION IF NOT EXISTS vector;` in a migration before creating vector tables or HNSW indexes:
+
+```typescript title="src/app/knowledge/entities/knowledge-chunk.entity.ts"
+import { t } from "@mikro-orm/core";
+import { Entity, Property } from "@mikro-orm/decorators/legacy";
+import { BaseEntity, VectorType } from "@nest-boot/database";
+
+@Entity()
+export class KnowledgeChunk extends BaseEntity {
+  @Property({ type: t.text })
+  content!: string;
+
+  @Property({ type: new VectorType(1536), nullable: true })
+  embedding: number[] | null = null;
+}
+```
+
+### Encrypted Columns (`@nest-boot/database-crypt`)
+
+Use `@nest-boot/database-crypt` alongside [`@nest-boot/crypt`](/docs/crypt) to encrypt sensitive string columns (such as webhook signing secrets or third-party OAuth tokens) at rest as Compact JWE payloads in a `TEXT` column.
+
+```bash
+pnpm add @nest-boot/database-crypt @nest-boot/crypt
+```
+
+Import `CryptModule` (reads `CRYPT_SECRET` or `APP_SECRET`, minimum 32 characters) in your application and decorate entity properties with `@EncryptedProperty({ context })` for HKDF key domain separation:
+
+```typescript title="src/app/webhook/entities/webhook-endpoint.entity.ts"
+import { t } from "@mikro-orm/core";
+import { Entity, Property } from "@mikro-orm/decorators/legacy";
+import { BaseEntity } from "@nest-boot/database";
+import { EncryptedProperty } from "@nest-boot/database-crypt";
+
+@Entity()
+export class WebhookEndpoint extends BaseEntity {
+  @Property({ type: t.string })
+  url!: string;
+
+  @EncryptedProperty({ context: "webhook-endpoint:signing-secret" })
+  signingSecret!: string;
+}
+```
+
+```typescript title="src/app/webhook/webhook.module.ts"
+import { CryptModule } from "@nest-boot/crypt";
+import { DatabaseModule } from "@nest-boot/database";
+import { Module } from "@nestjs/common";
+
+import { WebhookEndpointRepository } from "./repositories/webhook-endpoint.repository.js";
+import { WebhookService } from "./services/webhook.service.js";
+
+@Module({
+  imports: [
+    CryptModule,
+    DatabaseModule.forFeature({ repositories: [WebhookEndpointRepository] }),
+  ],
+  providers: [WebhookService],
+  exports: [WebhookService],
+})
+export class WebhookModule {}
+```
+
+> **Note**: Each flush produces a fresh randomized JWE ciphertext, so `@EncryptedProperty` columns cannot be filtered or indexed by plaintext value (only `null` / `{ $ne: null }` checks are meaningful). For irreversible password or token digests, use `HashService` from [`@nest-boot/hash`](/docs/hash) instead.

@@ -1,275 +1,99 @@
 ---
-title: "迁移到版本 8"
-description: "将 Nest Boot 应用升级到 NestJS 12 和原生 ESM。"
+title: "迁移到 v8"
+description: "从 Nest Boot v7 升级至 v8 的结构化检查清单：涵盖 NestJS 12、原生 ESM、MikroORM 7.2 + 原生 RLS、非全局单例核心模块、统一 Auth 与强类型 BullMQ 队列。"
 ---
 
-版本 8 是所有 `@nest-boot/*` 包面向 NestJS 12 的发布线。所有包均以原生
-ESM 发布，并要求 Node.js 24.21.0 或更高版本。
+Nest Boot v8 全面升级至 **NestJS 12**、**Node.js `>= 24.21.0`**、**TypeScript 6** 与**原生 ESM**。请按以下结构化清单完成现有 v7 应用的平滑迁移。
 
-## 工作区开关与数据库命令
+## 1. 包重命名与依赖替换对照表
 
-工作区默认关闭。已有工作区应用应在 `AuthModule` 中设置
-`workspace: { enabled: true }`，Auth 会向 DatabaseModule 自动注册启用的实体。
-已移除 `withAuthDatabaseConfig`，请删除调用与导入。
+| v7 旧包名                                               | v8 替代方案                                                                                                         | 迁移操作                                                                                                                                                                                                                              |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@nest-boot/mikro-orm`                                  | [`@nest-boot/database`](/docs/database)                                                                             | 将 `MikroOrmModule` / `MikroOrmModuleOptions` 替换为 `DatabaseModule` / `DatabaseModuleOptions`（MikroORM `^7.2.13`）                                                                                                                 |
+| `@nest-boot/mikro-orm-crypt`                            | [`@nest-boot/database-crypt`](/docs/database#encrypted-properties)                                                  | 配合 `CryptModule` 在字符串兼容属性上使用 `@EncryptedProperty()`                                                                                                                                                                      |
+| `@nest-boot/mikro-orm-hash`                             | _已移除_                                                                                                            | 改用 `@Property({ type: t.text, hidden: true, lazy: true })` 存储摘要，并在 Service 中显式调用 [`HashService`](/docs/hash)（注：v8 使用 HKDF-SHA256 在 `"hash"` 域下派生 Argon2 pepper，v7 原始密钥生成的旧哈希需重置或在登录时重算） |
+| `@nest-boot/row-level-security`                         | [`@nest-boot/database`](/docs/database)                                                                             | 改用 MikroORM 7.2 原生 `@Entity({ policies })`、`DatabaseModuleOptions.session` 及 RLS Mixin（`mixinTenant`、`mixinWorkspace`）                                                                                                       |
+| `@nest-boot/auth-graphql`                               | [`@nest-boot/auth`](/docs/auth)                                                                                     | 已合入 `@nest-boot/auth`；移除 `AuthGraphQLModule`，所有实体、Input、Payload 与 Connection 统一从 `@nest-boot/auth` 导入                                                                                                              |
+| `@nest-boot/bullmq` + `@nestjs/bullmq`                  | [`@nest-boot/queue`](/docs/queue) + [`@nest-boot/queue-api`](/docs/queue#persisted-job-history-and-graphql-queries) | 改用 `QueueModule`、`BaseQueue`（`readonly jobSchemas`）、`BaseProcessor` 及可选 `QueueApiModule`                                                                                                                                     |
+| `@nest-boot/storage` / `@nest-boot/storage-graphql`     | [`@nest-boot/file`](/docs/file)                                                                                     | 改用 `FileModule`（`S3_*` 配置、`createTemporaryFileUploads`、`createWorkspaceFile` / `createUserFile`、`replaceFileReferences`）                                                                                                     |
+| `@nest-boot/eslint-config` + `@nest-boot/eslint-plugin` | [`@nest-boot/eslint`](/docs/tooling)                                                                                | 导入 `@nest-boot/eslint/app` 或 `@nest-boot/eslint/library`，规则命名空间统一为 `nest-boot/<domain>-<rule>`                                                                                                                           |
+| `@nestjs/config`                                        | [`@nest-boot/config`](/docs/config)                                                                                 | 从 `@nest-boot/config` 导入 `ConfigModule`、`ConfigService` 与 `registerAs`                                                                                                                                                           |
+| `@nestjs/terminus`                                      | [`@nest-boot/health-check`](/docs/health-check)                                                                     | 内置 `HealthCheckModule` 与 `HealthIndicatorService`；若未直接使用 Terminus 探针可移除 `@nestjs/terminus`                                                                                                                             |
 
-改用 `nb database migration`、`nb database schema` 与 `nb database seeder`。
-CLI 入口通过 `CommandFactory.run(AppModule)` 使用运行时模块配置。将旧
-`mikro-orm.config.ts` 中的定制选项移入 `DatabaseModule.forRoot/forRootAsync`，
-然后删除独立配置文件及 package.json 中的 `mikro-orm` 配置。
-Auth 与 QueueApi 自动注册实体，普通业务模块让实体继承 `BaseEntity`、编写带 `@Repository(Entity)` 的 `EntityRepository` 子类并通过 `DatabaseModule.forFeature({ repositories: [...] })` 注册（特性注册会自动导出 `DatabaseModule`，同时替代并移除原有的 `EntityService`、`IdEntity`、`@InjectRepository` 与 `getRepositoryToken`，`IdOrEntity` 也改为约束 `BaseEntity`）。
-直接使用 MikroORM 时仍可显式注册导出的 `entities` 和 `workspaceEntities`。
-为避免自动发现可选实体，已移除 `User.members`，请通过 `WorkspaceMemberService` 查询成员关系。
-
-Feature 会重新导出 `DatabaseModule`，Nest 在编译测试模块时会校验此导出。原先使用 `overrideModule(DatabaseModule)` 替换整个模块的测试，应改为替换数据库提供者，例如 `overrideProvider(MikroORM).useValue(mockOrm)`。测试替身需要实现初始化和关闭时用到的连接方法。
-
-## 升级依赖
-
-同时升级 Nest Boot 与 NestJS 包：
+同步升级核心依赖：
 
 ```bash
-pnpm up "@nest-boot/*@^8" "@nestjs/common@^12" "@nestjs/core@^12"
+pnpm up "@nest-boot/*@^8" "@nestjs/common@^12" "@nestjs/core@^12" "@nestjs/platform-express@^12"
 ```
 
-GraphQL 应用还应使用 `@nestjs/graphql@^14` 与 `@nestjs/apollo@^14`；
-队列模块直接使用 `bullmq`，无需 `@nestjs/bullmq`。集成 MikroORM 的包要求 MikroORM 7。
+- GraphQL 应用同步升级至 `@nestjs/graphql@^14.2.0`、`@nestjs/apollo@^14.2.0`、`@apollo/server@^5` 与 `@as-integrations/express5`。
+- 邮件模块升级至 `nodemailer@^10.0.16` 并移除 `@types/nodemailer`（现已内置类型声明）。
+- 模板渲染模块由 Handlebars 迁移至 LiquidJS（`.liquid`，见 [`ViewModule`](/docs/view)）。
+- 测试框架由 Jest 迁移至 **Vitest 5**。
 
-应用层面的 NestJS 破坏性变更请参考上游
-[NestJS 迁移指南](https://docs.nestjs.com/migration-guide)。
+## 2. 原生 ESM 与 TypeScript（`NodeNext`）
 
-## 数据库包改名
+1. 在 `package.json` 中设置 `"type": "module"`（v8 包仅发布 ESM `import` 入口，不再提供 CommonJS `require` 入口）。
+2. 继承 `@nest-boot/tsconfig/app.json`（或 `library.json`），启用 `"module": "nodenext"`、`"moduleResolution": "nodenext"` 与 `"target": "ES2023"`。
+3. 为所有相对导入与 `@/app/...` 导入显式补齐 `.js` 后缀，并重新生成 MikroORM 迁移与 GraphQL codegen。
 
-替换以下依赖及其导入路径：
+## 3. 非全局单例核心模块与 `forRoot`
 
-| 原包名                       | 版本 8 包名                 |
-| ---------------------------- | --------------------------- |
-| `@nest-boot/mikro-orm`       | `@nest-boot/database`       |
-| `@nest-boot/mikro-orm-crypt` | `@nest-boot/database-crypt` |
+所有 `@nest-boot/*` 模块均已移除 `@Global()` 与 `isGlobal` 选项：
 
-`@nest-boot/mikro-orm-hash` 已移除，不再提供实体装饰器替代品；请改用 `@Property({ type: t.text, hidden: true, lazy: true })` 存储摘要，并在服务层持久化实体前显式调用 `@nest-boot/hash` 的 `HashService` 完成哈希与验证（`HashService` 现改由 HKDF-SHA256 在 `"hash"` 域下派生 pepper，v7 直接使用原始密钥生成的旧哈希需重置或迁移重算）。
+- 将 `ConfigModule`、`CryptModule`、`HashModule`、`I18nModule`、`LoggerModule`、`MailerModule`、`RedisModule`、`MetricsModule`、`HealthCheckModule`、`ViewModule` 上的 `register()` / `registerAsync()` 统一改为 **`forRoot(options)`** / **`forRootAsync(options)`**。
+- 在 `AppModule` 中至多配置一次根选项（默认环境变量下可直接导入模块类），并在**每个注入其 Provider 的业务模块中显式导入对应模块类**以共享单例。
+- 移除 `main.ts` 中的 `app.useGlobalPipes(new ZodValidationPipe())`，改在 `AppModule` 中导入 `ValidatorModule`（内部通过 `APP_PIPE` 注册全局管道，且 `AuthModule`、`FileModule`、`CustomFieldModule` 已自动导入）。
+- `DatabaseModule`、`RedisModule` 与 `QueueModule` 默认自动挂载 `HealthCheckModule`（`GET /health`）并注册各自的健康探针（可通过 `healthCheck: false` 按模块关闭）。
 
-移除 `@nest-boot/database` 和 `@nest-boot/redis` 中的 `loadConfigFromEnv()` / `getDatabaseConfig()` 调用；`DatabaseModule` 和 `RedisModule` 会通过 `@nest-boot/config` 的 `ConfigService` 自动读取并解析 `DATABASE_URL` 与 `REDIS_URL`。
+## 4. 数据库、自定义仓储、CLI 与原生 RLS
 
-模块类和配置类型分别改为 `DatabaseModule`、`DatabaseModuleOptions`，替代
-`MikroOrmModule`、`MikroOrmModuleOptions`。数据库集成仍使用 MikroORM；上游依赖和
-CLI 使用 `nb database`，与运行时共享 DatabaseModule 配置。
+- **运行时 CLI（`nb database`）**：删除独立 `mikro-orm.config.ts` 及 `package.json` 中的 `"mikro-orm"` 字段。在 `src/cli.ts` 中调用 `CommandFactory.run(AppModule)`（见 [命令行工具](/docs/command)），使用空格分隔子命令：`pnpm exec nb database migration up`、`nb database schema update`、`nb database seeder run`。
+- **UUIDv7 `BaseEntity` 与自定义仓储**：实体统一继承 `BaseEntity`（替代 `IdEntity`），编写带 `@Repository(Entity)` 的 `EntityRepository<Entity>` 子类并通过 `DatabaseModule.forFeature({ repositories: [...] })` 注册（替代已移除的 `EntityService`、`@InjectRepository` 与 `getRepositoryToken`）。
+- **环境变量自动解析**：移除 `loadConfigFromEnv()` 与 `getDatabaseConfig()`；`DatabaseModule` 与 `RedisModule` 自动通过 `ConfigService` 解析 `DATABASE_URL` 与 `REDIS_URL`。`DatabaseModule.forRootAsync()` 中的 `driverHint` 重命名为 `driver`。
+- **请求上下文依赖键**：`RequestContext.registerMiddleware()` 中的数据库依赖名由 `"mikro-orm"` 改为 `"database"`。
+- **PostgreSQL 原生 RLS**：移除 `@nest-boot/row-level-security` 自定义驱动与 `AuthTransactionContext`，改用 MikroORM 7.2 `@Entity({ policies })` 与 `DatabaseModuleOptions.session`。会话变量统一重命名为：
+  - `app.auth.user.id`
+  - `app.auth.workspace.id`
+  - `app.auth.workspace_member.id`
+  - `app.selected.workspace.id`
+    业务权限名不再传入数据库会话变量；RLS 负责租户与归属行级边界，Service 层负责 CASL 业务权限校验。
+- **测试替身**：由于 `DatabaseModule.forFeature()` 重新导出 `DatabaseModule`，测试中请用 `overrideProvider(MikroORM).useValue(mockOrm)` 替代 `overrideModule(DatabaseModule)`。
 
-自定义请求上下文中间件的依赖名称从 `"mikro-orm"` 改为 `"database"`。请更新
-`RequestContext.registerMiddleware()` 的依赖参数，确保实体管理器先完成初始化。
+## 5. 统一 `@nest-boot/auth` 与三级 API Key
 
-删除旧 ESLint 导入迁移规则：`@nest-boot/import-mikro-orm`、
-`@nest-boot/import-database`、`@nest-boot/import-graphql`、`@nest-boot/import-bullmq`
-和 `@nest-boot/import-queue`，包括设为 off 的条目。包名、导入路径和 API 需要手动迁移。
-实体字段规则也不再迁移旧 MikroORM 导入或重导出，继续检查当前字段配置。
+- **按需启用开关**：`workspace.enabled`、`admin.enabled`、`apiKey.enabled`、`apiKey.user.enabled`、`apiKey.workspace.enabled` 与 `apiKey.system.enabled` 均默认 `false`。开启后 `AuthModule` 自动向 `DatabaseModule` 注册对应实体（`withAuthDatabaseConfig`、`AuthModuleOptions.entities`、`AuthModuleOptions.secondaryStorage` 与 `Base*` 基类均已移除）。
+- **管理职责拆分**：开启 `admin.enabled: true` 后，`AdminUserService` 负责管理员用户增删改、角色/权限分配、密码设置、封禁/解封与 `impersonateUser` / `stopImpersonating`；`UserService` 保留核心用户查询、密码策略、有效权限与 `isAdmin()`。`User.members` 已移除，成员查询统一走 `WorkspaceMemberService`。
+- **工作区永久删除**：工作区删除现为物理级联删除（已移除 `Workspace.deletedAt` 与 `app.operation` 软删除策略），升级存量数据库前请先备份并迁移历史软删除工作区数据。
+- **权限目录与原生 CASL `buildAbility`**：
+  - 内置权限前缀包括 `user:*`、`session:*`、`user-api-key:*`、`workspace:*`、`workspace-member:*`（含 `workspace-member:invite`）、`workspace-api-key:*`、`system-account:*` 与 `system-account-api-key:*`。
+  - 用户与工作区 `permissions` / `roles` 配置会与内置默认目录合并去重。
+  - `buildAbility` 升级为单上下文对象签名 `buildAbility: ({ builder, user, workspace, systemAccount, selectedWorkspace, permissions }) => { ... }`；使用 `authorize()`、`can()`、`@PreAuthorize()` 或 `@GuardAuthorize()` 替代已移除的 `assertCan` / `getAbility`。
+- **三级 API Key**：
+  - 将扁平的 `defaultPermissions` / `allowedPermissions` 移至 `apiKey.user`、`apiKey.workspace` 与 `apiKey.system` 下（各作用域分别配置 `defaultPrefix`，原 `API_KEY_PREFIX` 环境变量已移除）。
+  - GraphQL 暴露独立的 `UserApiKey`、`WorkspaceApiKey` 与 `SystemApiKey` 类型，底层共享 `ApiKey` 持久化实体（多态 `owner` + 指向 `User`、`WorkspaceMember`、`SystemAccount` 的 `ON DELETE CASCADE` 外键）。
+- **变更返回载荷**：
+  - `signUp` 返回 `SignUpPayload { id, token }`（登录后再查询 `currentUser`）。
+  - 管理员 `createUser`、`updateUser`、`setUserRoles`、`setUserPermissions`、`banUser`、`unbanUser` 返回 `{ id }`。
+  - `acceptWorkspaceInvitation` 返回 `AcceptWorkspaceInvitationPayload { id, memberId, workspaceId }`。
 
-## 启用 ESM
+## 6. 强类型消息队列（`@nest-boot/queue` 与 `@nest-boot/queue-api`）
 
-在应用的 `package.json` 中加入 `"type": "module"`。将 `module` 和
-`moduleResolution` 设置为 `NodeNext`，并使用 ES2023 或更高的编译目标：
+- **`jobSchemas` 与具名处理方法**：在 `@Queue()` `BaseQueue` 子类上声明 `readonly jobSchemas = { sendEmail: { data: z.object(...) } }`（替代原 `BaseQueue<Data, Result, Name>` 泛型），并在 `@Processor(EmailQueue)` `BaseProcessor` 子类上实现对应的 `async processSendEmail(job: Job<EmailQueue, "sendEmail">)` 方法（移除通用 `process(job)` 与事件装饰器）。
+- **模块导入与 CLI**：在 `AppModule` 以及提供 `@Queue()` 类的每个业务模块中导入 `QueueModule`；如需覆盖队列级配置通过 `super(options)` 传入。使用 `pnpm exec nb queue start` 启动消费者（`queue:migrate` 已移除）。
+- **任务历史与 GraphQL 查询（`@nest-boot/queue-api`）**：安装 `@nest-boot/queue-api`、导入 `QueueApiModule`，并在允许查询历史的队列类上标注 `@QueueVisible()`（替代 `expose: true`）；GraphQL 查询由 `job` / `jobs` 迁移为按归属隔离的 `userJob` / `userJobs`、`workspaceJob` / `workspaceJobs` 与 `systemJob` / `systemJobs`。
 
-```json
-{
-  "compilerOptions": {
-    "module": "NodeNext",
-    "moduleResolution": "NodeNext",
-    "target": "ES2023"
-  }
-}
-```
+## 7. GraphQL 与 ESLint 规则 ID 对照
 
-TypeScript 源码中的相对导入需要显式添加 `.js` 扩展名。请将 CommonJS 的
-`require()` 与 `module.exports` 改为 ESM import/export。版本 8 的 package
-exports 只提供 `import` 入口，不再提供 CommonJS `require` 入口。
+- Apollo `playground` 配置项统一改为 `graphiql`。
+- `GRAPHQL_COMPLEXITY_MODULE_OPTIONS_TOKEN` 改为通过 `GraphQLRateLimitModule.forRoot` / `forRootAsync` 配置。
+- 更新 ESLint 规则 ID 至统一的 `nest-boot/*` 命名空间（并删除已移除的 v7 `@nest-boot/import-*` 迁移规则）：
 
-## 队列包改名
-
-将 `@nest-boot/bullmq` 改为 `@nest-boot/queue`。使用 `QueueModule`、`@Queue(name)` 和 `BaseQueue`，消费者通过 `@Processor(QueueClass)` 继承 `BaseProcessor`，并注册对应队列类。Processor 必须为单例，Worker 不单独拆分。运行参数改为构造函数 `super(options)`；删除 QueueModule.forRoot/forRootAsync 和模块配置 token，直接导入 QueueModule。Worker 和 QueueEvents 通过内部 Symbol 引用保存并提供只读 getter，移除事件装饰器、QueueEventsHost 和 Processor `.on()` 订阅。移除 `@nestjs/bullmq`、`BullMQMikroORMModule` 和 `QueueDatabaseModule`。Queue 规则统一使用 @nest-boot/queue 命名空间，共享配置默认启用 processor-name。
-
-队列使用 Redis，配置 `REDIS_URL` 或显式 `connection`。保留 `bullmq` 依赖，移除 `queue:migrate`。`nb queue start` 启动消费者，也可通过 `--queue` 选择队列。
-
-每个已注册 Queue 都启动原生 QueueEvents，不依赖数据库。需要持久化记录和认证保护的 GraphQL 查询时，安装 `@nest-boot/queue-api` 并导入 `QueueApiModule`，`JobEntity`、`JobStatus` 和 `JobService` 改从该包导入。在 `AppModule` 中配置 `DatabaseModule`、`GraphQLModule` 和 `AuthModule`；`QueueApiModule` 内部自动导入所需模块并向 `DatabaseModule` 注册 `JobEntity`，应用只需生成并执行标准数据库迁移。扩展通过去重的 job 队列同步记录，直接使用 BullMQ 调度每日清理，不依赖 schedule。UUID 由数据库生成，bigint last_event_ms 和 last_event_seq 防止乱序覆盖。仅导入 QueueModule 不再需要 EntityManager 或 API 模块。移除 withQueueDatabaseConfig 和单独的队列 schema 配置。
-
-使用 `@nest-boot/queue-api` 的无参数 `@QueueVisible()` 装饰器替代 `expose` 参数。API 应用需要注册来源队列 provider，并在具体类上显式标记，才能查询其历史。未标记或未注册的队列不会出现在单条查询、分页和计数中，但仍会同步和清理记录；将 job/jobs 替换为 userJob/userJobs、workspaceJob/workspaceJobs，由 JobService 从可信认证身份注入固定范围。systemJob/systemJobs 仅允许配置的管理员查询两个归属都缺失的记录。通过普通应用迁移移除 Job 的 RLS；Job 查询无需切换数据库上下文，单条、列表和计数共用服务层条件。GraphQL 只公开 ID、队列、名称、状态、数值进度和时间。历史 ID 为 UUID，状态包含 `PRIORITIZED` 和 `UNKNOWN`。从 PostgreSQL 队列切换前先排空或迁移任务，并保存所需历史。详见[队列教程](/docs/tutorial/queue)。
-
-任务契约改在 `readonly jobSchemas` 中声明，替代 BaseQueue 的 Data/Result/Name 泛型。data 必须为 Zod 对象，result 可选且省略时表示 void。消费端为每种任务声明方法，例如 `async processSend(job: Job<EmailQueue, "send">)`，编译期检查参数和 Promise 返回值。移除通用 process(job) 方法，Processor 必须绑定声明了具体 jobSchemas 的队列。带连字符的名称转换为 PascalCase 方法名（send-email → processSendEmail），转换后重名会报错。运行时未知任务或缺少处理方法会直接失败，跳过自动重试。队列名称使用 `@Queue(name)`，也可通过 `@Queue()` 自动生成。
-
-## 更新相关集成
-
-- 应用级可配置模块（`ConfigModule`、`CryptModule`、`GraphQLConnectionModule`、`HashModule`、`I18nModule`、
-  `LoggerModule`、`MailerModule`、`RedisModule`、`MetricsModule`、`HealthCheckModule`
-  与 `ViewModule`）统一将 `register()` /
-  `registerAsync()` 替换为 `forRoot(options)` / `forRootAsync(options)`，并移除注册时传入的
-  `isGlobal` 选项。所有 `@nest-boot/*` 模块均已移除 `@Global()`：在 `AppModule` 中至多通过
-  `forRoot(options)` / `forRootAsync(options)` 配置一次根选项（默认配置可直接导入模块类），
-  并在需要注入其 Provider 的业务模块中显式导入对应模块类以共享单例实例。将 `@nestjs/config`
-  导入替换为 `@nest-boot/config`（`ConfigModule`、`ConfigService`、`registerAs`），将
-  `ConditionalModule.registerWhen()` 迁移至 `@nest-boot/common` 的 `ConditionalModule`，并将
-  `DatabaseModule.forRootAsync()` 中的 `driverHint` 统一改为 `driver`。
-- 移除 `main.ts` 中的 `app.useGlobalPipes(new ZodValidationPipe())`，改在 `AppModule` 中导入
-  `ValidatorModule`（或通过 `ValidatorModuleOptions` 调用 `ValidatorModule.forRoot(options)` /
-  `forRootAsync(options)`）。`ValidatorModule` 通过 `APP_PIPE` 注册全局验证管道，且已由
-  `AuthModule`、`FileModule` 与 `CustomFieldModule` 自动导入。`ZodValidationPipe`、
-  `ZodValidationPipeOptions` 与 `ZOD_VALIDATION_PIPE_OPTIONS` 不再从 `@nest-boot/validator`
-  对外公开导出。
-- `DatabaseModule`、`RedisModule` 与 `QueueModule` 默认（`healthCheck: true`）自动按条件挂载
-  `HealthCheckModule` 并注册内部健康探针，`AppModule` 仅在自定义 `path`、`decorators` 或全局设置
-  `enabled: false` 时才需调用 `HealthCheckModule.forRoot(options)` / `forRootAsync(options)`。
-  `@nest-boot/health-check` 现内置 `HealthIndicatorService`，不再依赖 `@nestjs/terminus`
-  （除非业务代码直接使用 Terminus 内置指示器，否则可移除 `@nestjs/terminus` 依赖）。
-  `DatabaseHealthIndicator`、`RedisHealthIndicator`、`QueueHealthIndicator` 与
-  `MailerHealthIndicator` 不再对外公开导出。
-- 使用 `@nest-boot/mailer` 时，将 `nodemailer` 升级到 `^10.0.16`。
-  Nodemailer 已自带 TypeScript 类型声明，请移除 `@types/nodemailer`。
-- 将 Apollo Playground 配置替换为 `graphiql`。
-- 移除从 `@nest-boot/graphql-rate-limit` 导入的
-  `GRAPHQL_COMPLEXITY_MODULE_OPTIONS_TOKEN`，统一通过
-  `GraphQLRateLimitModule.forRoot` / `forRootAsync` 配置限流选项。
-- 使用 MikroORM 时升级到版本 7，并从受支持的包入口（例如
-  `@mikro-orm/sql` 和 `@mikro-orm/sqlite`）导入 SQL 类型与驱动。
-- 将 `@nest-boot/storage`、`@nest-boot/storage-graphql` 和更早的分阶段上传包迁移到
-  [`@nest-boot/file`](/docs/tutorial/file)。在应用中注册 `DatabaseModule` 和
-  `FileModule`，执行包含 `File` 和 `FileReference` 的数据库迁移。将桶配置移到
-  `s3` 或对应的 `S3_*` 环境变量。服务端上传使用 `UserFileService` 或 `WorkspaceFileService`。
-  浏览器调用 `createTemporaryFileUploads` 获取表单，上传到 S3 后，将带签名的
-  `resourceUrl` 作为 `originalSource` 传给 `createUserFile` 或 `createWorkspaceFile`。切换端点时，请客户端为
-  尚未完成的上传重新获取表单。
-- 移除 `@nest-boot/row-level-security`，使用 MikroORM 7.2 的官方 PostgreSQL 或
-  PGlite 驱动、`@Entity({ policies })` 和 `em.setSessionContext()`，替代自定义
-  驱动、装饰器、运行时状态和 `AuthTransactionContext`。迁移类改用官方
-  `Migration` / `Migrator`。执行 schema diff 前，先将已有策略声明到实体元数据；
-  数据库角色与权限仍需显式创建和授权。通过 `DatabaseModuleOptions.session`
-  初始化请求 session，并在业务事务开始前更新。详见 [MikroORM RLS 文档](https://mikro-orm.io/docs/row-level-security)。
-- 认证权限标识由应用定义，是区分大小写的字符串，与 CASL subject type 分离。
-  权限目录、授权上限和 API Key 权限交集只做精确字符串匹配，不转换大小写。
-  内置目录使用 `user:*`、`session:*`、`workspace:*`、`workspace-member:*` 与
-  `invitation:*` 与 `api-key:*`。自定义角色和权限遵循小写命名约束，无效名称会被
-  拒绝而非自动转换。角色授权、直接权限、API Key 权限与业务规则的拼写必须一致。
-- Auth 维护默认的内置能力映射。原生 CASL API 使用单对象回调
-  `buildAbility: ({ builder, permissions, workspace }) => { ... }`。
-  先检查有效 `permissions`，再调用 `builder.can(action, subject, conditions?)`。
-  `builder.cannot` 遵循 CASL 声明顺序，最后匹配的规则优先。
-  无条件自定义授权属于受信任的应用策略，可以覆盖内置授权；旧权限绑定签名需要显式迁移。
-  API Key 读写与撤销权限仍由框架映射，前端继续消费最终序列化规则。详见[授权](./tutorial/auth/authorization)。
-- 用户与工作区的权限目录、角色映射现在追加到内置默认值。同名角色的权限合并去重，
-  空配置不会移除默认值，自定义权限仍需显式授予角色。需要受限授权时请定义新角色。
-  实体 `set*` 方法仍替换存储值；API Key 的 `allowedPermissions` 仍是上限而非追加列表。
-- 数据库请求身份变量改为 `app.auth.user.id` 和 `app.auth.workspace.id`，并新增 `app.auth.workspace_member.id` 表示当前有效成员，`app.selected.workspace.id` 单独表示选择目标。不再向数据库传递
-  应用权限列表；Service 负责 Ability 检查与 API Key 权限上限。RLS 保留归属、
-  工作区隔离，不再检查应用权限名。
-- 认证 Session 现在只使用主数据库；请移除 `AuthModuleOptions.secondaryStorage` 配置。
-- 将 API Key 的 `defaultPermissions` 与 `allowedPermissions` 移到 `apiKey.user`
-  和 `apiKey.workspace` 下。旧的扁平配置会在启动时报错，两个作用域互不继承。
-  用户 Key 可使用用户和工作区权限；成员 Key 仅接受工作区权限，通过
-  `workspace-member:invite` 管理邀请。授予权限同时受目标成员和签发者限制，运行时再与成员权限取交集。例如：
-
-  ```ts
-  apiKey: {
-    enabled: true,
-    user: {
-      enabled: true,
-      defaultPermissions: ["user:read"],
-      allowedPermissions: ["user:read", "workspace:update"],
-    },
-    workspace: {
-      enabled: true,
-      defaultPermissions: ["workspace:update"],
-      allowedPermissions: ["workspace:update", "workspace:delete"],
-    },
-  }
-  ```
-
-  默认权限省略时为空；上限省略时允许该作用域目录，`allowedPermissions: []`
-  则不允许授予任何权限。默认权限必须属于对应上限。`API_KEY_PREFIX` 环境变量已移除，请按作用域在
-  `apiKey.user`、`apiKey.workspace` 或 `apiKey.system` 下配置 `defaultPrefix`。详见 [API Key](./tutorial/auth/api-keys)。
-
-- 切换 TypeScript 模块解析后，重新生成文件和迁移，确保生成的导入带有有效的
-  ESM 扩展名。
-
-服务端示例重新生成两步基线：手写基础设施初始化，再执行按当前实体生成的结构迁移，直接建立 ApiKey 共表和系统账户。示例应使用全新数据库；
-这份基线不用于升级执行过旧迁移的数据库。重建已有开发数据库前，请先备份需要保留的数据。
-
-## 仓库测试
-
-Nest Boot 版本 8 使用基于 SWC 的 Vitest 替代 Jest。贡献者可以通过
-`pnpm test` 和 `pnpm test:e2e` 运行单元测试与端到端测试。
-
-### API Key 归属与数据库级联
-
-先执行 `Migration00000000000000`，再执行 MikroORM 生成的
-`Migration20261124033228`。初始化迁移向 `anonymous` 和 `authenticated`
-授予 schema `USAGE`，并为 `public` 中的表、函数和序列统一配置默认 `ALL` 权限。
-这些默认权限只适用于同一迁移角色以后创建的对象，不会修改现有对象或其他角色创建的对象的权限。
-
-两个请求角色都不是只读角色，也不限于 CRUD。表权限还包括 `TRUNCATE`、`REFERENCES`
-和 `TRIGGER`；两个角色都可以执行函数，以及使用、读取和更新序列。
-RLS 不保护 `TRUNCATE` 或 `REFERENCES`，表策略也不限制序列操作。
-不要向任一角色开放不受限制的 SQL 执行入口。`SECURITY DEFINER` 函数以其所有者的权限执行，
-需要单独审查。详见 PostgreSQL 的
-[行级安全文档](https://www.postgresql.org/docs/current/ddl-rowsecurity.html)。
-
-业务表声明 RLS 策略；Job 记录是明确例外，使用服务层限定范围的查询。`Verification` 明确拒绝普通请求访问。
-凭证字段与可更新属性由 Service 和 GraphQL 控制，数据库不再提供列级保护。
-
-ApiKey 通过 `ApiKey.owner` 多态关联到 User、WorkspaceMember 或 SystemAccount，并通过存储生成列为已启用的 owner 目标建立 `ON DELETE CASCADE` 外键。删除用户时，账户、会话、个人 API Key、成员（及其工作区成员 API Key）和邀请均由数据库外键级联删除；工作区、其他成员密钥与独立服务账号或系统账户保留。
-User SELECT 允许 authenticated 角色读取，个人资料访问由 Service 的 Ability 检查限制，支持自定义读取权限名。
-User 写入及 Session 读取同样由 Service 授权；数据库请求上下文不再传递应用权限。
-不要绕过 Service 授权暴露直接 User 查询。
-示例基线仅适用于全新数据库，直接创建共享 ApiKey 表和系统账户。
-
-工作区改为永久删除。移除 `Workspace.deletedAt` 的字段选择、过滤条件和索引；成员、工作区成员 API Key 和邀请由外键级联删除。DELETE 策略继续限制工作区范围，旧软删除策略和 `app.operation`
-删除上下文已移除。已有数据库迁移前应备份数据，并明确历史软删除工作区的处理方式；
-示例基线只适用于空库，不会转换已有数据。
-
-## Auth 模块合并
-
-`@nest-boot/auth-graphql` 已合并到 `@nest-boot/auth`。移除旧包和 `AuthGraphQLModule` 导入；
-输入、Payload、Resolver 和连接全部改从 `@nest-boot/auth` 导入。
-
-Auth 内置 `User`、`Account`、`Session`、`Verification`、`Workspace`、
-`WorkspaceMember`、`WorkspaceInvitation`、`SystemAccount` 和 `ApiKey` 具体实体，以及 GraphQL 元数据、关联、RLS 策略和连接。
-不再提供认证 `Base*` 类或 `AuthModuleOptions.entities` 替换配置。
-
-AuthModule 通过 DatabaseModule 注册已启用实体。应用使用 `nb database` 命令共享运行时配置，无需单独的 MikroORM 配置文件。
-AuthModule 自动选择已启用的原生 Schema；独立 ORM 可以注册完整模型：
-
-```typescript
-import { entities, workspaceEntities } from "@nest-boot/auth";
-
-const authEntities = [...entities, ...workspaceEntities];
-```
-
-自定义字段请使用独立的业务关联实体和额外的字段 Resolver。关联目标直接导入内置实体类，
-不要重新声明或注册同名认证实体。角色、权限目录、Ability 构造器、邮件回调和 Provider 配置仍可自定义。
-
-启用 `admin.enabled` 时注册的 `AdminUserService` 统一承接管理员用户操作（`createUser`、`updateUser`、`deleteUser`、`setUserPassword`、`listRoles`、`listPermissions`、`setUserRoles`、`setUserPermissions`、`banUser`、`unbanUser`、`impersonateUser`、`stopImpersonating`、`impersonateUserSession` 与 `stopImpersonatingSession`）；`UserService` 仅保留核心用户查询、密码策略、有效权限计算与 `isAdmin()`，`AuthService` 不再提供 `impersonateUser()` 与 `stopImpersonating()`。
-
-`CreateUserOptions.data` 已移除：`AdminUserService.createUser()` 仅持久化内置用户字段。
-应用自定义字段请存放在与 `User` 关联的独立业务实体中。
-
-GraphQL `signUp` 现在返回 `SignUpPayload { id, token }`，不再返回
-`AuthSignUpResultType { user, token }`。将 `signUp { user { id } }` 改为
-`signUp { id }`；需要登录的用户关联字段应在登录后查询。
-`AuthService.signUpPayload()` 替代 `signUpEntity()`，底层 `AuthService.signUp()`
-返回值保持不变。`token` 为 null 时不会建立登录身份。
-
-管理接口 `createUser`、`updateUser`、`setUserRoles`、`setUserPermissions`、
-`banUser`、`unbanUser` 现在返回各自的 Payload，仅包含 `id`。请移除这些操作的
-资料及关联字段选择，并在写入成功后单独查询用户。
-`acceptWorkspaceInvitation` 返回 `AcceptWorkspaceInvitationPayload { id, memberId, workspaceId }`；
-后续请求选择返回的工作区后再查询成员信息。领域 Service 的返回值与授权检查不变。
-
-生成的基线已允许成员共用联系邮箱，成员关系仍按 `(user, workspace)` 唯一；
-不存在单独移除邮箱唯一约束的迁移。回滚结构基线会删除其中的表和数据，
-基础设施初始化迁移的 `down()` 为空。已有数据库若要恢复联系邮箱唯一约束，
-需要单独迁移及明确的数据保留方案。
-
-## 8.x 中的 ApiKey 合表迁移
-
-管理功能和密钥功能均需显式启用：分别配置 `admin.enabled`、`apiKey.enabled`。个人和工作区密钥还需开启 `apiKey.user.enabled`、`apiKey.workspace.enabled`，后者另需 `workspace.enabled`；这些开关均默认关闭。系统凭证认证要求密钥总开关和显式设置 `apiKey.system.enabled: true`，默认关闭且不依赖 `admin.enabled`；管理 API 另需开启 admin。
-
-GraphQL 分别返回 `UserApiKey`、`WorkspaceApiKey`、`SystemApiKey`，各有独立的权限枚举。可空的具体关联字段分别为 `user`、`member`、`systemAccount`；汇总列表仍为 `workspaceApiKeys` 和 `systemApiKeys`。
-
-`UserApiKey`、`WorkspaceApiKey`、`SystemApiKey` 是各自的公共视图和 Service，统一持久化实体为 `ApiKey`。直接 ORM 查询使用 `ownerType` 和多态 `owner` 引用。独立 ORM 显式选择实体类和原生 ApiKey EntitySchema；AuthModule 自动注册。系统账户的权限与管理员会话要求见 [API Key](/docs/tutorial/auth/api-keys)。
-
-示例基线按当前实体为全新数据库重新生成，直接建立 ApiKey 共表、系统账户、哈希全局唯一约束，不生成 owner 检查或删除清理触发器。
-
-回滚生成的结构迁移会移除其表和数据。版本继续保持 8.x。
+| v7 旧规则 ID                                     | v8 新规则 ID                                             |
+| ------------------------------------------------ | -------------------------------------------------------- |
+| `@nest-boot/entity-property-config-from-types`   | `nest-boot/database-entity-property-config-from-types`   |
+| `@nest-boot/entity-property-definite-assignment` | `nest-boot/database-entity-property-definite-assignment` |
+| `@nest-boot/entity-property-no-spread`           | `nest-boot/database-entity-property-no-spread`           |
+| `@nest-boot/graphql-field-config-from-types`     | `nest-boot/graphql-field-config-from-types`              |
+| `@nest-boot/graphql-field-definite-assignment`   | `nest-boot/graphql-field-definite-assignment`            |
+| `@nest-boot/queue/processor-name`                | `nest-boot/queue-processor-name`                         |

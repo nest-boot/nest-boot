@@ -1,0 +1,264 @@
+---
+title: "Health Check"
+description: "Aggregated readiness probes, automatic infrastructure indicators, graceful shutdown draining, and fluent custom health checks."
+---
+
+`@nest-boot/health-check` provides a shared indicator registry, fluent custom indicator builder, and `GET /health` probe endpoint for Nest Boot applications. Infrastructure modules automatically mount `HealthCheckModule` and register their own indicators out of the box, exposing `GET /health` marked with `@Public()` and `VERSION_NEUTRAL` for Kubernetes and load-balancer readiness probes.
+
+## Installation
+
+```bash
+pnpm add @nest-boot/health-check
+```
+
+<Callout type="info">
+  `@nest-boot/database`, `@nest-boot/redis`, and `@nest-boot/queue` already
+  depend on `@nest-boot/health-check` and mount `HealthCheckModule`
+  automatically. Install `@nest-boot/health-check` directly when writing custom
+  application indicators or configuring endpoint options via
+  `HealthCheckModule.forRoot`.
+</Callout>
+
+## Automatic Infrastructure Indicators
+
+When any of the following Nest Boot modules are imported in your application, `HealthCheckModule` is conditionally mounted and each module registers its built-in indicator into `HealthCheckRegistry`:
+
+| Module                                        | Indicator Key    | Default Timeout | Behavior                                                                                                                                               |
+| --------------------------------------------- | ---------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `DatabaseModule` ([Database](/docs/database)) | `"database"`     | `1000ms`        | Verifies PostgreSQL or PGlite connectivity via `orm.checkConnection()`, deduplicating concurrent in-flight probes without opening extra connections.   |
+| `RedisModule` ([Redis](/docs/redis))          | `"redis"`        | `1000ms`        | Verifies the shared `ioredis` client is `"ready"` and responds `"PONG"` to `PING`, sharing any in-flight command across concurrent probes.             |
+| `QueueModule` ([Queue](/docs/queue))          | `"queue.<name>"` | `1000ms`        | Registers one indicator per `BaseQueue` instance, checking Redis readiness and reporting `{ paused: boolean }` metadata (paused queues remain `"up"`). |
+
+To opt out of automatic health indicator registration on a specific infrastructure module, pass `healthCheck: false` in its root options:
+
+```ts title="src/app/app.module.ts"
+import { DatabaseModule } from "@nest-boot/database";
+import { QueueModule } from "@nest-boot/queue";
+import { Module } from "@nestjs/common";
+
+@Module({
+  imports: [
+    DatabaseModule.forRoot({
+      healthCheck: false,
+    }),
+    QueueModule.forRoot({
+      healthCheck: false,
+    }),
+  ],
+})
+export class AppModule {}
+```
+
+## Customizing the Endpoint (`forRoot` / `forRootAsync`)
+
+By default, `HealthCheckController` mounts at `GET /health` with:
+
+- `@Public()` from `@nest-boot/common` so global authentication guards (such as [Auth](/docs/auth)) allow unauthenticated cluster readiness probes.
+- `VERSION_NEUTRAL` so URI versioning (e.g. `/v1`) does not alter the probe path.
+- `Cache-Control: no-cache, no-store, must-revalidate` and Nest `CacheInterceptor` bypass so every probe evaluates live state.
+
+Call `HealthCheckModule.forRoot(options)` or `HealthCheckModule.forRootAsync(options)` once in `AppModule` when running standalone without auto-mounting infrastructure modules, or when overriding `enabled`, `path`, or controller `decorators`:
+
+```ts title="src/app/app.module.ts"
+import { Public } from "@nest-boot/common";
+import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { HealthCheckModule } from "@nest-boot/health-check";
+import { Module } from "@nestjs/common";
+
+@Module({
+  imports: [
+    ConfigModule,
+    HealthCheckModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        enabled: configService.get<string>("HEALTH_CHECK_ENABLED") !== "false",
+        path: "/health",
+        decorators: [Public()],
+      }),
+    }),
+  ],
+})
+export class AppModule {}
+```
+
+### `HealthCheckModuleOptions` Reference
+
+| Option       | Type               | Default      | Description                                                                                                                                                                                                |
+| ------------ | ------------------ | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `enabled`    | `boolean`          | `true`       | When `false`, unmounts the health check controller and ignores all `HealthCheckRegistry.register(...)` calls.                                                                                              |
+| `path`       | `string`           | `"/health"`  | Non-empty trimmed route path for the probe controller (for example `"/readyz"`).                                                                                                                           |
+| `decorators` | `ClassDecorator[]` | `[Public()]` | Class decorators applied to the controller. Supports metadata decorators (`Public()`, `SkipThrottle()`) and Nest enhancers (`UseGuards(...)`, `UseInterceptors(...)`, `UsePipes(...)`, `UseFilters(...)`). |
+
+### Global Prefix Exclusion & Graceful Shutdown Hooks
+
+`GET /health` follows NestJS's global prefix (`/api/health` when `app.setGlobalPrefix("api")` is set). To keep `/health` at the root path and enable graceful `SIGTERM` readiness draining, configure `exclude` and `app.enableShutdownHooks()` in `src/main.ts`:
+
+```ts title="src/main.ts"
+import { RequestMethod } from "@nestjs/common";
+import { NestFactory } from "@nestjs/core";
+
+import { AppModule } from "./app/app.module.js";
+
+const app = await NestFactory.create(AppModule);
+
+app.setGlobalPrefix("api", {
+  exclude: [{ path: "health", method: RequestMethod.GET }],
+});
+app.enableShutdownHooks();
+
+await app.listen(process.env.PORT ?? 3000);
+```
+
+## Response Status & Shutdown Drain Semantics
+
+`GET /health` (and programmatic `await healthCheckService.check()`) aggregates all registered indicators concurrently and maps the overall `HealthCheckStatus` to an HTTP status code:
+
+| Aggregated `status` | HTTP Status               | Meaning                                                                                                                                                                                                                                                        |
+| ------------------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `"ok"`              | `200 OK`                  | Every registered indicator reported `"up"` (or no indicators are registered).                                                                                                                                                                                  |
+| `"degraded"`        | `200 OK`                  | At least one indicator reported `"degraded"` and none reported `"down"`. Returning `200` keeps pods in load-balancer rotation during partial or non-critical degradation while surfacing diagnostics in `info` and `details`.                                  |
+| `"error"`           | `503 Service Unavailable` | One or more indicators reported `"down"`. Failing entries appear under `error` and `details`.                                                                                                                                                                  |
+| `"shutting_down"`   | `503 Service Unavailable` | `HealthCheckService` implements `BeforeApplicationShutdown`. As soon as Nest begins shutting down (`SIGTERM` / `SIGINT`), subsequent probes immediately return `503` so Kubernetes and load balancers stop routing new requests while in-flight work finishes. |
+
+Sample `200 OK` response payload:
+
+```json
+{
+  "status": "ok",
+  "info": {
+    "database": {
+      "responseTime": 2,
+      "status": "up"
+    },
+    "redis": {
+      "responseTime": 1,
+      "status": "up"
+    },
+    "queue.order": {
+      "paused": false,
+      "responseTime": 1,
+      "status": "up"
+    }
+  },
+  "error": {},
+  "details": {
+    "database": {
+      "responseTime": 2,
+      "status": "up"
+    },
+    "redis": {
+      "responseTime": 1,
+      "status": "up"
+    },
+    "queue.order": {
+      "paused": false,
+      "responseTime": 1,
+      "status": "up"
+    }
+  }
+}
+```
+
+## Custom Health Indicators
+
+To add application-specific checks under `@nest-boot/eslint/app`, import `HealthCheckModule` in your domain module and create a domain `*Service` implementing `OnModuleInit`. Inject `HealthIndicatorService` and `HealthCheckRegistry`, then register one or more indicator callbacks via `this.healthCheckRegistry.register(...)`.
+
+### Direct Status & Fluent `attempt()` Builder
+
+`this.healthIndicatorService.check(key)` returns a `HealthIndicatorSession` supporting two complementary styles:
+
+1. **Direct status helpers**: `.up(data?)`, `.down(data?)`, and `.degraded(data?)` for synchronous state flags or custom pre-evaluated conditions (accepting an optional metadata object or message string).
+2. **Fluent execution builder**: `.attempt(({ signal }) => ...)` for async I/O probes with built-in timeouts, TTL caching, in-flight deduplication, latency degradation thresholds, and failure-to-degraded fallback:
+
+```ts title="src/app/search/services/search-health.service.ts"
+import {
+  HealthCheckRegistry,
+  type HealthIndicatorResult,
+  HealthIndicatorService,
+} from "@nest-boot/health-check";
+import { Injectable, type OnModuleInit } from "@nestjs/common";
+
+@Injectable()
+export class SearchHealthService implements OnModuleInit {
+  private indexLoaded = false;
+
+  constructor(
+    private readonly healthIndicatorService: HealthIndicatorService,
+    private readonly healthCheckRegistry: HealthCheckRegistry,
+  ) {}
+
+  onModuleInit(): void {
+    this.indexLoaded = true;
+
+    this.healthCheckRegistry.register(
+      () => this.checkWarmupState(),
+      () => this.checkSearchCluster(),
+    );
+  }
+
+  checkWarmupState(): HealthIndicatorResult<"search.warmup"> {
+    const indicator = this.healthIndicatorService.check("search.warmup");
+    return this.indexLoaded
+      ? indicator.up({ index: "ready" })
+      : indicator.down("Local index warmup incomplete");
+  }
+
+  async checkSearchCluster(): Promise<HealthIndicatorResult<"search.cluster">> {
+    return await this.healthIndicatorService
+      .check("search.cluster")
+      .attempt(async ({ signal }) => {
+        const response = await fetch(
+          "http://search.internal:9200/_cluster/health",
+          {
+            signal,
+          },
+        );
+        if (!response.ok) {
+          throw new Error(`Unexpected status ${String(response.status)}`);
+        }
+        return (await response.json()) as { status: string };
+      })
+      .withTimeout("1s")
+      .cacheFor("15s")
+      .degradedAfter("300ms")
+      .degradedOnFailure()
+      .withData({ cluster: "primary" })
+      .withSuccessData((cluster) => ({ clusterState: cluster.status }));
+  }
+}
+```
+
+Register `HealthCheckModule` and `SearchHealthService` in `SearchModule`:
+
+```ts title="src/app/search/search.module.ts"
+import { HealthCheckModule } from "@nest-boot/health-check";
+import { Module } from "@nestjs/common";
+
+import { SearchHealthService } from "./services/search-health.service.js";
+
+@Module({
+  imports: [HealthCheckModule],
+  providers: [SearchHealthService],
+})
+export class SearchModule {}
+```
+
+### `HealthCheckAttempt` Fluent Methods
+
+| Method                           | Signature                      | Description                                                                                                                                                                   |
+| -------------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.withTimeout(timeout)`          | `number \| string`             | Aborts the `AbortSignal` and fails the probe if execution exceeds `timeout` (milliseconds or duration string such as `"500ms"`, `"1s"`, `"5s"`).                              |
+| `.cacheFor(ttl)`                 | `number \| string`             | Caches settled outcomes for `ttl` (adding `cachedResponse: true` on cache hits) and shares a single in-flight execution across concurrent callers for the same indicator key. |
+| `.degradedAfter(threshold)`      | `number \| string`             | Marks a successful probe as `"degraded"` instead of `"up"` when `responseTime` reaches or exceeds `threshold` (e.g. `"300ms"`).                                               |
+| `.degradedOnFailure()`           | `()`                           | Downgrades probe exceptions or timeouts from `"down"` (HTTP `503`) to `"degraded"` (HTTP `200`)—ideal for optional or non-critical upstream dependencies.                     |
+| `.withData(data)`                | `object`                       | Attaches static metadata to both healthy and failed results (`status`, `responseTime`, and `cachedResponse` are reserved keys).                                               |
+| `.withSuccessData(dataOrMapper)` | `object \| (result) => object` | Maps the resolved probe value to safe public metadata when the check succeeds.                                                                                                |
+| `.withFailureData(dataOrMapper)` | `object \| (error) => object`  | Maps a thrown error to sanitized public metadata when the check fails.                                                                                                        |
+
+<Callout type="info">
+  For security, `.attempt()` **never** exposes raw probe return values or thrown
+  exception messages in `GET /health` responses by default. Only metadata
+  explicitly attached via `.withData()`, `.withSuccessData()`, or
+  `.withFailureData()` is serialized to clients.
+</Callout>

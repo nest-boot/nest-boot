@@ -1,0 +1,174 @@
+---
+title: "中间件 (Middleware)"
+description: "面向 NestJS 的中间件拓扑排序、跨模块前置依赖约束与全局路由排除管理。"
+---
+
+`@nest-boot/middleware` 为 NestJS HTTP 中间件注册补充了确定性的拓扑排序能力（`dependencies`、`after`、`before`）以及集中的全局路由排除机制（`globalExclude`、`disableGlobalExcludeRoutes`），使多个独立模块可以解耦地编排中间件执行顺序，而不再受模块导入先后顺序的制约。
+
+## 安装
+
+```bash
+pnpm add @nest-boot/middleware
+```
+
+## 在模块 `constructor()` 中注册中间件
+
+在需要注册 HTTP 中间件的模块中导入 `MiddlewareModule`，同时注入 `MiddlewareManager` 与你的 `NestMiddleware` 提供者实例，并在模块的 **`constructor(...)`** 构造函数中完成路由绑定。
+
+<Callout
+  type="error"
+  title="务必在 constructor() 中注册中间件，切勿放入 onModuleInit()"
+>
+  NestJS 执行 `NestModule.configure(consumer)`（`MiddlewareModule`
+  在此阶段将已注册中间件统一提交给 Express）的时机**早于**
+  `OnModuleInit.onModuleInit()`。如果在 `onModuleInit()` 中调用
+  `this.middlewareManager.apply(...)`，此时路由中间件挂载阶段已经结束，你的中间件**不会生效**。请始终在模块的
+  `constructor(...)` 中调用 `this.middlewareManager.apply(...)`。
+</Callout>
+
+```ts title="src/app/audit/middlewares/correlation-header.middleware.ts"
+import { RequestContext } from "@nest-boot/request-context";
+import { Injectable, type NestMiddleware } from "@nestjs/common";
+import type { NextFunction, Request, Response } from "express";
+
+@Injectable()
+export class CorrelationHeaderMiddleware implements NestMiddleware {
+  use(_req: Request, res: Response, next: NextFunction): void {
+    if (RequestContext.isActive()) {
+      res.setHeader("X-Correlation-Id", RequestContext.id);
+    }
+    next();
+  }
+}
+```
+
+```ts title="src/app/audit/audit.module.ts"
+import { MiddlewareManager, MiddlewareModule } from "@nest-boot/middleware";
+import {
+  RequestContextMiddleware,
+  RequestContextModule,
+} from "@nest-boot/request-context";
+import { Module } from "@nestjs/common";
+
+import { CorrelationHeaderMiddleware } from "./middlewares/correlation-header.middleware.js";
+
+@Module({
+  imports: [MiddlewareModule, RequestContextModule],
+  providers: [CorrelationHeaderMiddleware],
+})
+export class AuditModule {
+  constructor(
+    private readonly middlewareManager: MiddlewareManager,
+    private readonly correlationHeaderMiddleware: CorrelationHeaderMiddleware,
+  ) {
+    this.middlewareManager
+      .apply(this.correlationHeaderMiddleware)
+      .dependencies(RequestContextMiddleware)
+      .forRoutes("*");
+  }
+}
+```
+
+## 实例与类令牌区分及拓扑排序
+
+在 `MiddlewareConfigurator` 链式 API 中，`.apply(...)` 与排序方法的入参类型有明确分工：
+
+- **`.apply(...middlewares)`** 接收**已实例化的 `NestMiddleware` 对象**（由 DI 注入）或**普通中间件函数** `(req, res, next) => void`。
+- **`.dependencies(...)`、`.after(...)` 与 `.before(...)`** 接收 **`NestMiddleware` 类构造函数（`Type<NestMiddleware>`）**，内部通过已注册中间件实例的 `.constructor` 进行匹配。
+
+| 方法                               | 约束强度     | 行为说明                                                                                         |
+| ---------------------------------- | ------------ | ------------------------------------------------------------------------------------------------ |
+| `.dependencies(...MiddlewareType)` | **硬性前置** | 指定的中间件类**必须已注册**且在当前中间件**之前**运行；若依赖未注册则在启动配置时直接抛出异常。 |
+| `.after(...MiddlewareType)`        | **软性排序** | 当指定的中间件类已注册时，排在其**之后**运行；若未注册则静默忽略。                               |
+| `.before(...MiddlewareType)`       | **软性排序** | 当指定的中间件类已注册时，排在其**之前**运行；若未注册则静默忽略。                               |
+
+`MiddlewareManager` 会在 `MiddlewareModule.configure(consumer)` 执行时对全部中间件进行拓扑排序；一旦 `.dependencies()`、`.after()` 与 `.before()` 构成环路，会立即抛出 `"Circular dependency detected in middleware"`。
+
+```ts title="src/app/security/security.module.ts"
+import { AuthMiddleware, AuthModule } from "@nest-boot/auth";
+import { MiddlewareManager, MiddlewareModule } from "@nest-boot/middleware";
+import {
+  RequestContextMiddleware,
+  RequestContextModule,
+} from "@nest-boot/request-context";
+import { Module } from "@nestjs/common";
+
+import { IpAllowlistMiddleware } from "./middlewares/ip-allowlist.middleware.js";
+import { TenantRateLimitMiddleware } from "./middlewares/tenant-rate-limit.middleware.js";
+
+@Module({
+  imports: [MiddlewareModule, RequestContextModule, AuthModule],
+  providers: [IpAllowlistMiddleware, TenantRateLimitMiddleware],
+})
+export class SecurityModule {
+  constructor(
+    private readonly middlewareManager: MiddlewareManager,
+    private readonly ipAllowlistMiddleware: IpAllowlistMiddleware,
+    private readonly tenantRateLimitMiddleware: TenantRateLimitMiddleware,
+  ) {
+    this.middlewareManager
+      // 必须在 RequestContextMiddleware 之后运行；若启用了 AuthMiddleware 则排在其之前
+      .apply(this.ipAllowlistMiddleware)
+      .dependencies(RequestContextMiddleware)
+      .before(AuthMiddleware)
+      .forRoutes("*");
+
+    this.middlewareManager
+      // 当挂载了 AuthModule 时，排在 AuthMiddleware 之后运行
+      .apply(this.tenantRateLimitMiddleware)
+      .after(AuthMiddleware)
+      .forRoutes("api/{*path}");
+  }
+}
+```
+
+## 路由作用范围与全局排除
+
+`MiddlewareConfigurator` 与 `MiddlewareManager` 提供了完整的路由匹配与排除控制 API：
+
+- **`.forRoutes(...routes)`**：将当前中间件应用到一个或多个路由模式字符串（`"*"`、`"webhooks/{*path}"`）、控制器类（`WebhookController`）或 NestJS `RouteInfo` 对象（`{ path: "orders", method: RequestMethod.POST }`），并返回父级 `MiddlewareManager` 以支持继续链式调用。向 `.forRoutes()` 传入空参数不会注册任何规则。
+- **`.exclude(...routes)`**：仅在当前这一次中间件注册中排除指定的路由字符串或 `RouteInfo` 对象。
+- **`middlewareManager.globalExclude(...routes)`**：将路由字符串或 `RouteInfo` 对象加入全局排除列表，默认对 `MiddlewareManager` 托管的**所有**中间件生效。
+- **`.disableGlobalExcludeRoutes()`**：为特定中间件关闭 `globalExclude` 全局排除列表，确保诸如 `RequestContextMiddleware` 等底层基础设施中间件在 `/health`、`/metrics` 等全局排除路由上依然正常执行（当前配置器自身的 `.exclude(...)` 局部排除规则仍会保留生效）。
+
+```ts title="src/app/webhook/webhook.module.ts"
+import { MiddlewareManager, MiddlewareModule } from "@nest-boot/middleware";
+import { Module, RequestMethod } from "@nestjs/common";
+import type { NextFunction, Request, Response } from "express";
+
+import { WebhookController } from "./controllers/webhook.controller.js";
+import { WebhookSignatureMiddleware } from "./middlewares/webhook-signature.middleware.js";
+
+@Module({
+  imports: [MiddlewareModule],
+  controllers: [WebhookController],
+  providers: [WebhookSignatureMiddleware],
+})
+export class WebhookModule {
+  constructor(
+    private readonly middlewareManager: MiddlewareManager,
+    private readonly webhookSignatureMiddleware: WebhookSignatureMiddleware,
+  ) {
+    // 全局排除健康检查与指标探测端点，避免常规业务中间件介入
+    this.middlewareManager.globalExclude(
+      { path: "health", method: RequestMethod.GET },
+      { path: "metrics", method: RequestMethod.GET },
+    );
+
+    // 仅对 WebhookController 启用签名校验，同时局部排除公开的 ping 探活接口
+    this.middlewareManager
+      .apply(this.webhookSignatureMiddleware)
+      .exclude({ path: "webhooks/ping", method: RequestMethod.GET })
+      .forRoutes(WebhookController);
+
+    // 普通函数式中间件，通过 disableGlobalExcludeRoutes 确保在全局排除路由上同样输出安全响应头
+    this.middlewareManager
+      .apply((_req: Request, res: Response, next: NextFunction) => {
+        res.setHeader("X-Content-Type-Options", "nosniff");
+        next();
+      })
+      .disableGlobalExcludeRoutes()
+      .forRoutes("*");
+  }
+}
+```

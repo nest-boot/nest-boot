@@ -1,0 +1,114 @@
+---
+title: "工程规范与预设 (TSConfig & ESLint)"
+description: "配置 @nest-boot/tsconfig 与 @nest-boot/eslint flat config 预设及 15 条领域分层和类型同步规则。"
+---
+
+`@nest-boot/tsconfig` 与 `@nest-boot/eslint` 在编译期和 Lint 阶段统一守护原生 ESM 构建、[四层业务域架构](/docs/architecture)、Vitest 测试分层以及 TypeScript 类型到 MikroORM / GraphQL 装饰器的确定性同步。
+
+## 安装
+
+```bash
+pnpm add -D typescript eslint @types/node vitest @nest-boot/tsconfig @nest-boot/eslint
+```
+
+## `@nest-boot/tsconfig`
+
+全部预设面向 TypeScript `^6.0.0`，统一启用 `"module": "nodenext"`、`"moduleResolution": "nodenext"`、`"target": "ES2023"`、`strict: true`（`strictPropertyInitialization: false`，由 ESLint 确定赋值断言规则接管）、`experimentalDecorators: true`、`emitDecoratorMetadata: true` 以及 `types: ["vitest/globals", "node"]`。
+
+| 配置文件                                 | 适用场景                                                                                               |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `@nest-boot/tsconfig/app.json`           | 业务应用类型检查（自动包含 `src`、`test`、`vitest.config.ts`，并将 `@/*` 映射至 `${configDir}/src/*`） |
+| `@nest-boot/tsconfig/app.build.json`     | 业务应用生产构建（自动排除 `test` 及 `*.spec.*` / `*.spec-d.*`）                                       |
+| `@nest-boot/tsconfig/library.json`       | 可复用库类型检查（启用 `composite: true`、`declaration: true` 并保留 JSDoc 注释）                      |
+| `@nest-boot/tsconfig/library.build.json` | 可复用库 `dist/` 产物构建（排除测试文件）                                                              |
+| `@nest-boot/tsconfig/base.json`          | 不含路径别名与 `include` 的通用基础编译配置                                                            |
+
+```json title="tsconfig.json"
+{
+  "extends": "@nest-boot/tsconfig/app.json"
+}
+```
+
+```json title="tsconfig.build.json"
+{
+  "extends": "@nest-boot/tsconfig/app.build.json"
+}
+```
+
+## `@nest-boot/eslint` 预设
+
+| 导出入口                                             | 适用场景                                                                                                                          |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `@nest-boot/eslint/app`                              | 业务应用（强制 `src/app/<domain>/...` 四层边界、跨域 `@/app/...` 别名导入，自动忽略 `src/database/migrations/**`）                |
+| `@nest-boot/eslint/library`                          | 可复用库（支持 `src/index.ts`、角色目录约束、`ConfigurableModuleBuilder` 同名模块定义校验）                                       |
+| `@nest-boot/eslint/base`                             | 与框架无关的通用 Node.js/TypeScript 包（严格 TS 检查、JSDoc、`simple-import-sort`、Prettier、源码 `500` 行 / 测试 `1000` 行上限） |
+| `@nest-boot/eslint/eslint-plugin`                    | 自定义 ESLint 插件包（叠加 `eslint-plugin-eslint-plugin` 规则元数据校验）                                                         |
+| `@nest-boot/eslint` (`nestBoot.configs.recommended`) | 在已有 TypeScript ESLint 配置之上仅挂载 `nest-boot/*` 插件规则（需开启 `projectService: true`）                                   |
+
+### 业务应用配置
+
+```js title="eslint.config.mjs"
+import app from "@nest-boot/eslint/app";
+import { defineConfig } from "eslint/config";
+
+export default defineConfig([...app]);
+```
+
+### 可复用库配置
+
+```js title="eslint.config.mjs"
+import library from "@nest-boot/eslint/library";
+import { defineConfig } from "eslint/config";
+
+export default defineConfig([...library]);
+```
+
+## `nest-boot/*` 规则速查表
+
+以下 15 条规则在 `nestBoot.configs.recommended`（以及 `app`、`library`、`eslint-plugin` 预设）中默认设为 `"error"`。其中 `nest-boot/graphql-require-description` 通过 `@nest-boot/eslint/recommended/typescript-tests` 在测试与 fixture 文件（`**/test/**` 与 `**/*.{spec,spec-d,test,test-d}.*`）中默认关闭。
+
+| 规则 ID                                                  | 自动修复 | 类型感知 | 约束内容                                                                                                                                                                                                                                                    |
+| -------------------------------------------------------- | -------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nest-boot/database-entity-property-config-from-types`   | `--fix`  | 是       | 从 TS 属性类型自动推导并同步 `@Property`、`@PrimaryKey`、`@Enum`、`@EncryptedProperty`、`@SearchableProperty` 选项，并要求有默认值的非空属性使用 `Opt<T>`                                                                                                   |
+| `nest-boot/database-entity-property-definite-assignment` | `--fix`  | 否       | 要求无初始值的非可选 `@Entity()` 属性添加确定赋值断言 `!`                                                                                                                                                                                                   |
+| `nest-boot/database-entity-property-no-spread`           | 否       | 否       | 要求实体属性装饰器显式列出选项，禁止使用对象展开 `...spread`                                                                                                                                                                                                |
+| `nest-boot/database-no-redundant-module-import`          | `--fix`  | 否       | 当模块已调用 `DatabaseModule.forFeature()` 时，自动移除 `imports` 中冗余的 `DatabaseModule`                                                                                                                                                                 |
+| `nest-boot/database-no-repository-lookup`                | 否       | 是       | 禁止 `@InjectRepository()`、`getRepositoryToken()` 与 `em.getRepository()`，统一直接注入 `@Repository(Entity)` 仓储类                                                                                                                                       |
+| `nest-boot/database-prefer-repository`                   | 否       | 是       | 当实体定义了 `@Repository` 类时，禁止在 `EntityManager` 上直接调用仓储已提供的方法（`find*`、`count*`、`create`、`assign`、`qb` 等）                                                                                                                        |
+| `nest-boot/database-repository-definition`               | 否       | 是       | 强制仓储继承 `EntityRepository<Entity>`、标注 `@Repository(Entity)`、命名为 `${Entity}Repository`，并禁止 `@Injectable()` 与 `@Entity({ repository })`                                                                                                      |
+| `nest-boot/database-repository-registration`             | `--fix`  | 是       | 禁止将 `EntityRepository` 直接放入 `@Module({ providers })`，并自动移除 `DatabaseModule.forFeature` 中已被 `repositories` 覆盖的冗余 `entities`                                                                                                             |
+| `nest-boot/dependency-injection-parameter-name`          | 否       | 是       | 要求按类注入的构造器参数使用对应的 `camelCase` 名称（内置别名：`EntityManager` -> `em`、`MikroORM` -> `orm`、`ConnectionManager` -> `cm`）                                                                                                                  |
+| `nest-boot/graphql-field-config-from-types`              | `--fix`  | 是       | 从 TS 类型同步 `@Field(() => Type, { nullable })`、移除 ORM 关联属性上的 `@Field`，并要求不公开属性显式标注 `@HideField()`                                                                                                                                  |
+| `nest-boot/graphql-field-definite-assignment`            | `--fix`  | 否       | 要求 `@ObjectType`、`@InputType`、`@ArgsType` 中无初始值的非可选 `@Field` 属性添加 `!`                                                                                                                                                                      |
+| `nest-boot/graphql-no-direct-nestjs-import`              | 否       | 否       | 强制从 `@nest-boot/graphql` 公共入口而非 `@nestjs/graphql` 导入所有 GraphQL 符号                                                                                                                                                                            |
+| `nest-boot/graphql-require-description`                  | 否       | 否       | 强制非抽象 `@ObjectType`、`@InterfaceType`、`@InputType`、`@Field`、`@Query`、`@Mutation`、`@Subscription`、`@ResolveField`、具名 `@Args`、`registerEnumType`（含 `valuesMap`）、`createUnionType`、`@Scalar` 与 `GraphQLScalarType` 提供非空 `description` |
+| `nest-boot/queue-processor-name`                         | 否       | 是       | 强制 `@Processor(SomeQueue)` 队列消费者命名为 `<Name>Processor`                                                                                                                                                                                             |
+| `nest-boot/test-layout`                                  | 否       | 否       | 统一强制 `*.spec.*` / `*.spec-d.*` 后缀、`test/{integration,e2e}/` 分层以及就近单测与实现文件共享文件名 stem                                                                                                                                                |
+
+### 自定义依赖注入参数别名
+
+如需扩展构造器注入别名，可在展开预设后覆盖 `nest-boot/dependency-injection-parameter-name`（显式列出希望生效的完整别名表）：
+
+```js title="eslint.config.mjs"
+import app from "@nest-boot/eslint/app";
+import { defineConfig } from "eslint/config";
+
+export default defineConfig([
+  ...app,
+  {
+    files: ["**/*.{ts,mts,cts,tsx}"],
+    rules: {
+      "nest-boot/dependency-injection-parameter-name": [
+        "error",
+        {
+          aliases: {
+            EntityManager: "em",
+            MikroORM: "orm",
+            ConnectionManager: "cm",
+          },
+        },
+      ],
+    },
+  },
+]);
+```

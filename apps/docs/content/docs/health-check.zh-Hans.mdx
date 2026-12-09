@@ -1,0 +1,264 @@
+---
+title: "健康检查 (Health Check)"
+description: "聚合就绪探针、基础设施模块自动指标注册、优雅停机流量摘除与链式自定义健康检查构建器。"
+---
+
+`@nest-boot/health-check` 为 Nest Boot 应用提供共享的健康检查注册表、链式自定义探针构建器以及 `GET /health` 探测端点。框架基础设施模块默认会自动挂载 `HealthCheckModule` 并注册各自的连接探针，开箱暴露带有 `@Public()` 与 `VERSION_NEUTRAL` 标记的 `GET /health` 接口，可直接对接 Kubernetes 与负载均衡器就绪探针（Readiness Probe）。
+
+## 安装
+
+```bash
+pnpm add @nest-boot/health-check
+```
+
+<Callout type="info">
+  `@nest-boot/database`、`@nest-boot/redis` 与 `@nest-boot/queue` 内部已依赖
+  `@nest-boot/health-check` 并会自动挂载
+  `HealthCheckModule`。当你需要编写业务自定义健康指标或通过
+  `HealthCheckModule.forRoot` 定制探测端点时，在项目中显式安装
+  `@nest-boot/health-check` 即可。
+</Callout>
+
+## 基础设施自动探针注册
+
+当应用导入以下任一 Nest Boot 模块时，框架会按需自动挂载 `HealthCheckModule` 并将内置健康指标注册至 `HealthCheckRegistry`：
+
+| 模块                                         | 指标键名（Key）  | 默认超时 | 探测行为                                                                                                                        |
+| -------------------------------------------- | ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `DatabaseModule`（[数据库](/docs/database)） | `"database"`     | `1000ms` | 通过 `orm.checkConnection()` 校验 PostgreSQL 或 PGlite 连接可用性，并发探测自动复用进行中的查询且不会额外新建连接。             |
+| `RedisModule`（[Redis](/docs/redis)）        | `"redis"`        | `1000ms` | 校验共享 `ioredis` 客户端处于 `"ready"` 状态且 `PING` 返回 `"PONG"`，并发请求共享同一次探测。                                   |
+| `QueueModule`（[队列](/docs/queue)）         | `"queue.<name>"` | `1000ms` | 为每个已注册的 `BaseQueue` 实例注册独立指标，检查连接就绪状态并返回 `{ paused: boolean }` 元数据（暂停中的队列仍视为 `"up"`）。 |
+
+如需关闭某个基础设施模块的内置探针，可在该模块的根配置中传入 `healthCheck: false`：
+
+```ts title="src/app/app.module.ts"
+import { DatabaseModule } from "@nest-boot/database";
+import { QueueModule } from "@nest-boot/queue";
+import { Module } from "@nestjs/common";
+
+@Module({
+  imports: [
+    DatabaseModule.forRoot({
+      healthCheck: false,
+    }),
+    QueueModule.forRoot({
+      healthCheck: false,
+    }),
+  ],
+})
+export class AppModule {}
+```
+
+## 自定义探测端点（`forRoot` / `forRootAsync`）
+
+默认情况下，`HealthCheckController` 挂载在 `GET /health`，并具备以下特性：
+
+- 默认应用 `@nest-boot/common` 的 `@Public()` 装饰器，使全局鉴权守卫（如[身份认证与授权](/docs/auth)）放行未携带凭据的集群探针请求。
+- 声明 `VERSION_NEUTRAL`，启用 URI 版本控制（如 `/v1`）时不会改变探测路径。
+- 强制设置响应头 `Cache-Control: no-cache, no-store, must-revalidate` 并绕过 Nest `CacheInterceptor`，确保每次探测均实时评估最新状态。
+
+当应用未引入自动挂载的基础设施模块，或需要覆盖 `enabled`、`path` 及控制器 `decorators` 时，可在 `AppModule` 中调用一次 `HealthCheckModule.forRoot(options)` 或 `HealthCheckModule.forRootAsync(options)`：
+
+```ts title="src/app/app.module.ts"
+import { Public } from "@nest-boot/common";
+import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { HealthCheckModule } from "@nest-boot/health-check";
+import { Module } from "@nestjs/common";
+
+@Module({
+  imports: [
+    ConfigModule,
+    HealthCheckModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        enabled: configService.get<string>("HEALTH_CHECK_ENABLED") !== "false",
+        path: "/health",
+        decorators: [Public()],
+      }),
+    }),
+  ],
+})
+export class AppModule {}
+```
+
+### `HealthCheckModuleOptions` 配置项
+
+| 选项         | 类型               | 默认值       | 说明                                                                                                                                                                             |
+| ------------ | ------------------ | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `enabled`    | `boolean`          | `true`       | 设为 `false` 时卸载健康检查控制器，并忽略所有 `HealthCheckRegistry.register(...)` 调用。                                                                                         |
+| `path`       | `string`           | `"/health"`  | 非空且首尾无空白的探测路由路径（例如 `"/readyz"`）。                                                                                                                             |
+| `decorators` | `ClassDecorator[]` | `[Public()]` | 应用于控制器的类装饰器列表。同时支持元数据装饰器（`Public()`、`SkipThrottle()`）与 Nest 增强器（`UseGuards(...)`、`UseInterceptors(...)`、`UsePipes(...)`、`UseFilters(...)`）。 |
+
+### 全局路由前缀排除与优雅停机钩子
+
+`GET /health` 默认遵循 NestJS 全局路由前缀（调用 `app.setGlobalPrefix("api")` 后路径为 `/api/health`）。若希望将 `/health` 保持在根路径并启用收到 `SIGTERM` 时的优雅流量摘除，请在 `src/main.ts` 中配置 `exclude` 与 `app.enableShutdownHooks()`：
+
+```ts title="src/main.ts"
+import { RequestMethod } from "@nestjs/common";
+import { NestFactory } from "@nestjs/core";
+
+import { AppModule } from "./app/app.module.js";
+
+const app = await NestFactory.create(AppModule);
+
+app.setGlobalPrefix("api", {
+  exclude: [{ path: "health", method: RequestMethod.GET }],
+});
+app.enableShutdownHooks();
+
+await app.listen(process.env.PORT ?? 3000);
+```
+
+## 响应状态码与优雅停机摘流语义
+
+`GET /health`（以及编程式调用 `await healthCheckService.check()`）会并发执行所有已注册的健康指标，并将聚合后的 `HealthCheckStatus` 映射为对应的 HTTP 状态码：
+
+| 聚合 `status`     | HTTP 状态码               | 语义说明                                                                                                                                                                                                              |
+| ----------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `"ok"`            | `200 OK`                  | 所有已注册指标均返回 `"up"`（或当前未注册任何指标）。                                                                                                                                                                 |
+| `"degraded"`      | `200 OK`                  | 至少一个指标返回 `"degraded"` 且没有任何指标为 `"down"`。返回 `200` 可在非核心依赖降级或延迟升高时保持实例继续承载流量，同时在 `info` 与 `details` 中暴露降级诊断详情。                                               |
+| `"error"`         | `503 Service Unavailable` | 一个或多个指标返回 `"down"`。失败项会同时出现在 `error` 与 `details` 中。                                                                                                                                             |
+| `"shutting_down"` | `503 Service Unavailable` | `HealthCheckService` 实现了 `BeforeApplicationShutdown`。一旦 Nest 开始执行停机流程（`SIGTERM` / `SIGINT`），后续探测立即返回 `503`，使 Kubernetes 与负载均衡器在底层连接关闭前提前摘除新流量，等待在途请求安全排空。 |
+
+`200 OK` 响应负载示例：
+
+```json
+{
+  "status": "ok",
+  "info": {
+    "database": {
+      "responseTime": 2,
+      "status": "up"
+    },
+    "redis": {
+      "responseTime": 1,
+      "status": "up"
+    },
+    "queue.order": {
+      "paused": false,
+      "responseTime": 1,
+      "status": "up"
+    }
+  },
+  "error": {},
+  "details": {
+    "database": {
+      "responseTime": 2,
+      "status": "up"
+    },
+    "redis": {
+      "responseTime": 1,
+      "status": "up"
+    },
+    "queue.order": {
+      "paused": false,
+      "responseTime": 1,
+      "status": "up"
+    }
+  }
+}
+```
+
+## 注册自定义健康指标
+
+在 `@nest-boot/eslint/app` 应用结构规范下，请在对应的业务领域模块中导入 `HealthCheckModule`，并创建实现 `OnModuleInit` 的领域 `*Service`。注入 `HealthIndicatorService` 与 `HealthCheckRegistry`，即可通过 `this.healthCheckRegistry.register(...)` 注册一个或多个探测回调。
+
+### 直接状态上报与链式 `attempt()` 构建器
+
+`this.healthIndicatorService.check(key)` 返回 `HealthIndicatorSession`，支持两种互补的构建方式：
+
+1. **直接状态上报**：`.up(data?)`、`.down(data?)` 与 `.degraded(data?)`，适用于内存就绪标志或已同步计算的状态判断（可传入附加元数据对象或描述字符串）。
+2. **链式异步探测构建器**：`.attempt(({ signal }) => ...)`，专为异步 I/O 探测设计，原生支持超时中止、TTL 结果缓存、并发请求去重、慢响应降级阈值以及失败转降级：
+
+```ts title="src/app/search/services/search-health.service.ts"
+import {
+  HealthCheckRegistry,
+  type HealthIndicatorResult,
+  HealthIndicatorService,
+} from "@nest-boot/health-check";
+import { Injectable, type OnModuleInit } from "@nestjs/common";
+
+@Injectable()
+export class SearchHealthService implements OnModuleInit {
+  private indexLoaded = false;
+
+  constructor(
+    private readonly healthIndicatorService: HealthIndicatorService,
+    private readonly healthCheckRegistry: HealthCheckRegistry,
+  ) {}
+
+  onModuleInit(): void {
+    this.indexLoaded = true;
+
+    this.healthCheckRegistry.register(
+      () => this.checkWarmupState(),
+      () => this.checkSearchCluster(),
+    );
+  }
+
+  checkWarmupState(): HealthIndicatorResult<"search.warmup"> {
+    const indicator = this.healthIndicatorService.check("search.warmup");
+    return this.indexLoaded
+      ? indicator.up({ index: "ready" })
+      : indicator.down("Local index warmup incomplete");
+  }
+
+  async checkSearchCluster(): Promise<HealthIndicatorResult<"search.cluster">> {
+    return await this.healthIndicatorService
+      .check("search.cluster")
+      .attempt(async ({ signal }) => {
+        const response = await fetch(
+          "http://search.internal:9200/_cluster/health",
+          {
+            signal,
+          },
+        );
+        if (!response.ok) {
+          throw new Error(`Unexpected status ${String(response.status)}`);
+        }
+        return (await response.json()) as { status: string };
+      })
+      .withTimeout("1s")
+      .cacheFor("15s")
+      .degradedAfter("300ms")
+      .degradedOnFailure()
+      .withData({ cluster: "primary" })
+      .withSuccessData((cluster) => ({ clusterState: cluster.status }));
+  }
+}
+```
+
+在 `SearchModule` 中导入 `HealthCheckModule` 并注册 `SearchHealthService`：
+
+```ts title="src/app/search/search.module.ts"
+import { HealthCheckModule } from "@nest-boot/health-check";
+import { Module } from "@nestjs/common";
+
+import { SearchHealthService } from "./services/search-health.service.js";
+
+@Module({
+  imports: [HealthCheckModule],
+  providers: [SearchHealthService],
+})
+export class SearchModule {}
+```
+
+### `HealthCheckAttempt` 链式方法参考
+
+| 方法                             | 参数类型                       | 说明                                                                                                                             |
+| -------------------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| `.withTimeout(timeout)`          | `number \| string`             | 限制单次探测耗时（支持毫秒数或 `"500ms"`、`"1s"`、`"5s"` 等时间字符串），超时后自动中止 `AbortSignal` 并标记探测失败。           |
+| `.cacheFor(ttl)`                 | `number \| string`             | 将已完成探测结果缓存 `ttl` 时长（命中缓存时自动附加 `cachedResponse: true`），并在同一指标键名的并发探测之间共享同一次在途执行。 |
+| `.degradedAfter(threshold)`      | `number \| string`             | 当探测成功但 `responseTime` 达到或超过 `threshold`（如 `"300ms"`）时，将状态标记为 `"degraded"` 而非 `"up"`。                    |
+| `.degradedOnFailure()`           | `()`                           | 将探测抛错或超时从 `"down"`（HTTP `503`）降级为 `"degraded"`（HTTP `200`），非常适合非关键外部依赖探针。                         |
+| `.withData(data)`                | `object`                       | 附加在成功与失败结果中均会包含的静态元数据（`status`、`responseTime` 与 `cachedResponse` 为保留字段）。                          |
+| `.withSuccessData(dataOrMapper)` | `object \| (result) => object` | 在探测成功时将回调返回值映射为可安全公开的元数据。                                                                               |
+| `.withFailureData(dataOrMapper)` | `object \| (error) => object`  | 在探测失败时将异常对象映射为脱敏后的公开元数据。                                                                                 |
+
+<Callout type="info">
+  出于安全考量，`.attempt()` 默认**不会**在 `GET /health`
+  响应中直接暴露探测函数的原始返回值或异常的原始 `error.message`，仅输出通过
+  `.withData()`、`.withSuccessData()` 或 `.withFailureData()`
+  显式声明的元数据，防止意外泄露内部拓扑或连接凭据。
+</Callout>

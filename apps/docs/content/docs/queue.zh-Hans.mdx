@@ -1,0 +1,524 @@
+---
+title: "队列 (Queue)"
+description: "基于 Redis 与 BullMQ 的类型安全后台队列、托管 Worker 进程以及可选的持久化 GraphQL 任务历史。"
+---
+
+`@nest-boot/queue` 基于 [BullMQ](https://docs.bullmq.io/) v6、Redis 和 Zod v4 提供端到端类型安全的后台任务队列。它将 Redis 任务执行与可选的数据库历史记录彻底解耦：`@nest-boot/queue` 负责任务契约校验、`QueueEvents` 事件监听、健康检查指标与 CLI 托管的 Worker 消费进程，不依赖任何数据库或 GraphQL 模块；而 `@nest-boot/queue-api` 则可按需将任务状态快照同步至 PostgreSQL，并暴露带权限隔离的 GraphQL 查询接口。
+
+## 安装
+
+安装 `@nest-boot/queue` 及其运行时与 CLI 对等依赖：
+
+```bash
+pnpm add @nest-boot/queue @nest-boot/command @nest-boot/config @nest-boot/health-check @nest-boot/logger @nest-boot/middleware @nest-boot/redis @nest-boot/request-context bullmq zod
+```
+
+## 根模块配置
+
+在 `AppModule` 中直接导入 `QueueModule` 即可使用环境变量默认配置，也可以通过 `QueueModule.forRoot(options)` 或 `QueueModule.forRootAsync(options)` 集中配置一次根选项：
+
+- **`REDIS_URL`**：未显式传入 `connection` 时，自动通过 [`ConfigService`](/docs/config) 读取并使用 `parseRedisUrl` 解析连接配置。
+- **`QUEUE_PREFIX`**：未显式传入 `prefix` 时，作为全局 Redis 键前缀应用到所有队列。
+- **自动健康检查**：默认情况下（`healthCheck: true`），`QueueModule` 会自动挂载 [`HealthCheckModule`](/docs/health-check)，并为每个已注册队列添加 `queue.<name>` 健康指标（检查 Redis 就绪状态并返回 `{ paused }`）。传入 `healthCheck: false` 可关闭内置队列探针。
+
+```ts title="src/app/modules/queue.module.ts"
+import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { QueueModule } from "@nest-boot/queue";
+
+export const QueueDynamicModule = QueueModule.forRootAsync({
+  imports: [ConfigModule],
+  inject: [ConfigService],
+  useFactory: (configService: ConfigService) => ({
+    prefix: configService.get<string>("QUEUE_PREFIX"),
+    defaultJobOptions: {
+      attempts: 3,
+      backoff: {
+        type: "exponential",
+        delay: 1000,
+      },
+      removeOnComplete: 1000,
+      removeOnFail: 5000,
+    },
+  }),
+});
+```
+
+在 `AppModule` 中仅挂载一次动态根模块：
+
+```ts title="src/app/app.module.ts"
+import { ConfigModule } from "@nest-boot/config";
+import { LoggerModule } from "@nest-boot/logger";
+import { Module } from "@nestjs/common";
+
+import { QueueDynamicModule } from "@/app/modules/queue.module.js";
+import { NotificationModule } from "@/app/notification/notification.module.js";
+
+@Module({
+  imports: [ConfigModule, LoggerModule, QueueDynamicModule, NotificationModule],
+})
+export class AppModule {}
+```
+
+<Callout type="warn" title="务必在业务模块中导入 QueueModule">
+  `QueueModule` **不是** `@Global()` 全局模块。每一个声明 `@Queue()` `BaseQueue`
+  子类（或注入 `QueueManager`）的业务模块，都**必须**在 `imports` 中显式包含
+  `QueueModule`（`imports: [QueueModule]`）。`QueueCoreModule`
+  导出了瞬态（`TRANSIENT`）提供者 `QUEUE_OPTIONS_BINDER`，它会借助 Nest 的
+  `INQUIRER` 令牌在队列构造函数执行前将 `REDIS_URL`、`QUEUE_PREFIX` 与根级
+  `defaultJobOptions` 绑定到对应的 `BaseQueue` 子类上。由于 `BaseQueue` 上的
+  `@Inject(QUEUE_OPTIONS_BINDER)` 标记了 `@Optional()`，一旦业务模块遗漏
+  `imports: [QueueModule]`，该队列将无法继承根级 Redis 连接与前缀配置。
+</Callout>
+
+```ts title="src/app/notification/notification.module.ts"
+import { LoggerModule } from "@nest-boot/logger";
+import { QueueModule } from "@nest-boot/queue";
+import { Module } from "@nestjs/common";
+
+import { EmailProcessor } from "./processors/email.processor.js";
+import { EmailQueue } from "./queues/email.queue.js";
+import { NotificationService } from "./services/notification.service.js";
+
+@Module({
+  imports: [QueueModule, LoggerModule],
+  providers: [EmailQueue, EmailProcessor, NotificationService],
+  exports: [EmailQueue, NotificationService],
+})
+export class NotificationModule {}
+```
+
+## 定义类型安全的队列
+
+在 `src/app/<domain>/queues/<stem>.queue.ts` 中创建继承自 `BaseQueue` 并使用 `@Queue()` 装饰的单例队列类：
+
+- `@Queue()` 默认会去掉类名末尾的 `Queue` 后缀并转换为 `kebab-case` 作为 Redis 队列名（例如 `EmailQueue` 对应 `"email"`，`EmailDeliveryQueue` 对应 `"email-delivery"`）。如需自定义名称，可显式传入字符串，如 `@Queue("transactional-email")`。
+- 将 `readonly jobSchemas` 声明为未宽化的对象字面量属性，将每个任务名映射为 `{ data, result? }`：其中 `data` 必须是 Zod v4 的 `z.object(...)` Schema，`result` 为可选的返回值 Schema（当处理器方法返回 `Promise<void>` 时省略 `result`）。
+
+```ts title="src/app/notification/queues/email.queue.ts"
+import { BaseQueue, Queue } from "@nest-boot/queue";
+import { z } from "zod";
+
+@Queue()
+export class EmailQueue extends BaseQueue {
+  readonly jobSchemas = {
+    sendEmail: {
+      data: z.object({
+        workspaceId: z.uuid(),
+        recipientEmail: z.email(),
+        template: z.enum(["welcome", "password-reset"]),
+      }),
+      result: z.object({
+        messageId: z.string().min(1),
+      }),
+    },
+    "purge-bounces": {
+      data: z.object({
+        cutoffIso: z.iso.datetime(),
+      }),
+    },
+  };
+}
+```
+
+<Callout type="info" title="仅校验语义（z.input）">
+`BaseQueue` 会在 `add`、`addBulk`（先完整校验整批数据，再向 Redis 提交）、`upsertJobScheduler`、Worker 消费前以及处理器返回结果时执行异步 `parseAsync` 校验，但会保留原始 JSON 载荷而不会用 Zod 解析后的产物覆盖它。静态类型（如 `Job<EmailQueue, "sendEmail">`）推导自 `z.input`，因此请保持任务载荷为纯 JSON 可序列化字段，不要依赖 `.default(...)`、`.transform(...)` 或 `z.coerce.date()` 修改运行时数据。同时请勿使用 `: JobSchemas` 或 `as const` 宽化 `readonly jobSchemas`。
+</Callout>
+
+## 投递任务
+
+在领域 Service 中直接按类令牌注入 `BaseQueue` 子类，即可投递单条任务或批量任务：
+
+```ts title="src/app/notification/services/notification.service.ts"
+import { Logger } from "@nest-boot/logger";
+import { Injectable } from "@nestjs/common";
+
+import { EmailQueue } from "../queues/email.queue.js";
+
+@Injectable()
+export class NotificationService {
+  constructor(
+    private readonly emailQueue: EmailQueue,
+    private readonly logger: Logger,
+  ) {}
+
+  async enqueueWelcomeEmail(input: {
+    workspaceId: string;
+    recipientEmail: string;
+  }): Promise<string | undefined> {
+    const job = await this.emailQueue.add("sendEmail", {
+      workspaceId: input.workspaceId,
+      recipientEmail: input.recipientEmail,
+      template: "welcome",
+    });
+
+    this.logger.log("Welcome email queued", { jobId: job.id });
+    return job.id;
+  }
+
+  async deliverEmail(
+    data: {
+      workspaceId: string;
+      recipientEmail: string;
+      template: "welcome" | "password-reset";
+    },
+    signal?: AbortSignal,
+  ): Promise<{ messageId: string }> {
+    signal?.throwIfAborted();
+    this.logger.log("Delivering transactional email", {
+      recipientEmail: data.recipientEmail,
+      template: data.template,
+    });
+    return { messageId: `msg_${data.workspaceId}` };
+  }
+
+  async purgeBounces(cutoff: Date): Promise<void> {
+    this.logger.log("Purged bounce log", { cutoffIso: cutoff.toISOString() });
+  }
+}
+```
+
+## 编写处理器与队列请求上下文
+
+在 `src/app/<domain>/processors/<stem>.processor.ts` 中创建继承自 `BaseProcessor` 并使用 `@Processor(EmailQueue)` 装饰的单例处理器入口类：
+
+- **命名与分层约束**：在 `@nest-boot/eslint/app` 规范下，`EmailQueue` 对应的处理器必须命名为 `EmailProcessor`（`nest-boot/queue-processor-name`），并属于 Entry（入口）层——请将业务逻辑与数据库读写委托给领域 Service，切勿在 Processor 中直接注入 `*Repository` 或 `EntityManager`。
+- **具名处理方法分发**：`jobSchemas` 中的每个任务名都会映射到 `process<PascalCaseJobName>`（例如 `"sendEmail"` 与 `"send-email"` 均映射至 `processSendEmail`；在同一队列中声明映射结果冲突的任务名会在编译期和 `onModuleInit` 阶段直接报错）。未知任务名或缺失处理方法会立即抛出 BullMQ `UnrecoverableError` 并终止重试。
+- **Worker 运行参数**：在构造函数中通过 `super(workerOptions)` 传入 `concurrency`、`limiter` 等 BullMQ Worker 配置。
+- **隔离的 `"queue"` `RequestContext`**：每次任务执行都会运行在独立的 [`RequestContext`](/docs/request-context)（`type: "queue"`，`id: job.id`）中，并将当前 BullMQ 任务实例绑定至 `JOB_REF`（可通过 `RequestContext.get(JOB_REF)` 获取）。注入 [`@nest-boot/logger`](/docs/logger) 的 `Logger` 并调用实例方法 `this.logger.assign({ ... })`，即可为本次任务执行期间输出的所有日志自动附加结构化上下文。
+
+```ts title="src/app/notification/processors/email.processor.ts"
+import { Logger } from "@nest-boot/logger";
+import { BaseProcessor, type Job, JOB_REF, Processor } from "@nest-boot/queue";
+import { RequestContext } from "@nest-boot/request-context";
+
+import { EmailQueue } from "../queues/email.queue.js";
+import { NotificationService } from "../services/notification.service.js";
+
+@Processor(EmailQueue)
+export class EmailProcessor extends BaseProcessor {
+  constructor(
+    private readonly notificationService: NotificationService,
+    private readonly logger: Logger,
+  ) {
+    super({ concurrency: 5 });
+  }
+
+  async processSendEmail(
+    job: Job<EmailQueue, "sendEmail">,
+    _token?: string,
+    signal?: AbortSignal,
+  ): Promise<{ messageId: string }> {
+    const activeJob = RequestContext.get(JOB_REF);
+    this.logger.assign({
+      jobId: activeJob?.id,
+      jobName: job.name,
+      workspaceId: job.data.workspaceId,
+    });
+
+    return await this.notificationService.deliverEmail(job.data, signal);
+  }
+
+  async processPurgeBounces(
+    job: Job<EmailQueue, "purge-bounces">,
+  ): Promise<void> {
+    this.logger.assign({ jobName: job.name });
+    await this.notificationService.purgeBounces(new Date(job.data.cutoffIso));
+  }
+}
+```
+
+## 使用 `nb queue start` 启动消费进程
+
+启动 HTTP 服务只会初始化 `BaseQueue` 实例、`QueueEvents` 监听器与健康检查指标，**不会**自动启动 BullMQ `Worker` 消费者。请通过 [`@nest-boot/command`](/docs/command) CLI 入口文件（`src/cli.ts`）在独立进程中运行 Worker：
+
+```ts title="src/cli.ts"
+import { CommandFactory } from "@nest-boot/command";
+
+import { AppModule } from "./app/app.module.js";
+
+await CommandFactory.run(AppModule);
+```
+
+使用空格分隔的 `nb queue start` 命令启动队列消费进程：
+
+```bash
+# 消费当前 AppModule 中所有已注册处理器的队列
+pnpm exec nb queue start
+
+# 在专用 Worker 池中仅消费指定队列
+pnpm exec nb queue start --queue email
+
+# 生产环境编译产物启动
+node dist/cli.js queue start --queue email
+```
+
+如果传入了未注册的 `--queue` 队列名，或所选队列没有任何匹配的 `@Processor` 提供者，`QueueStartCommand` 会立即报错退出以尽早暴露部署配置错误。收到 `SIGINT` 或 `SIGTERM` 信号时，`QueueManager` 会停止拉取新任务，并在优雅等待执行中的任务完成后关闭连接。
+
+## Worker 中的权限与行级安全 (RLS)
+
+`"queue"` 类型的 `RequestContext` **不会**继承发起 HTTP 请求时的 `User`、`Workspace`、`WorkspaceMember` 或 CASL [`AuthAbility`](/docs/auth/authorization)，也不会继承 HTTP 请求的 PostgreSQL RLS 会话变量。
+
+当后台任务需要读写启用了行级安全（RLS）的多租户[数据库](/docs/database)表时：
+
+1. 在入队前的 HTTP/GraphQL Service 中完成权限校验，并将已验证的身份标识（如 `userId`、`workspaceId`）显式写入 `job.data`。
+2. 在处理器调用的领域 Service 中，**在开启事务之前**通过 `em.fork({ session: ... })` 创建绑定了 `role: "authenticated"` 和 `app.auth.*` 会话变量的租户级 `EntityManager`，并在子级 `RequestContext.run(...)` 块中完成绑定：
+
+```ts title="src/app/report/services/report-generation.service.ts"
+import { EntityManager } from "@mikro-orm/core";
+import { Logger } from "@nest-boot/logger";
+import { RequestContext } from "@nest-boot/request-context";
+import { Injectable } from "@nestjs/common";
+
+import { ReportRepository } from "../repositories/report.repository.js";
+
+@Injectable()
+export class ReportGenerationService {
+  constructor(
+    private readonly em: EntityManager,
+    private readonly reportRepository: ReportRepository,
+    private readonly logger: Logger,
+  ) {}
+
+  async generateWorkspaceReport(input: {
+    workspaceId: string;
+    userId: string;
+    reportId: string;
+  }): Promise<void> {
+    const baseEm = this.em.getContext(false);
+    if (baseEm.isInTransaction()) {
+      throw new Error(
+        "Establish the database RLS session scope before opening a transaction.",
+      );
+    }
+
+    const scopedEm = baseEm.fork({
+      session: {
+        role: "authenticated",
+        variables: {
+          "app.auth.user.id": input.userId,
+          "app.auth.workspace.id": input.workspaceId,
+          "app.auth.workspace_member.id": "",
+          "app.selected.workspace.id": input.workspaceId,
+        },
+      },
+    });
+
+    await RequestContext.run(async (ctx) => {
+      ctx.set(EntityManager, scopedEm);
+
+      await scopedEm.transactional(async () => {
+        const report = await this.reportRepository.findOneOrFail({
+          id: input.reportId,
+        });
+        report.markCompleted();
+        this.logger.log("Workspace report generated", { reportId: report.id });
+      });
+    });
+  }
+}
+```
+
+## 持久化任务历史与 GraphQL (`@nest-boot/queue-api`)
+
+如果客户端需要通过 GraphQL 轮询或分页查询后台任务的执行状态与进度，请安装 `@nest-boot/queue-api`：
+
+```bash
+pnpm add @nest-boot/queue-api @nest-boot/auth @nest-boot/database @nest-boot/graphql @nest-boot/graphql-connection @nestjs/graphql graphql @mikro-orm/core @mikro-orm/decorators @mikro-orm/postgresql @mikro-orm/sql
+```
+
+### 注册 `QueueApiModule`
+
+在 `AppModule` 中与 `DatabaseModule`、`GraphQLModule` 和 `AuthModule` 一起导入 `QueueApiModule`（如需向 `JobResolver` 附加限流守卫等自定义类装饰器，可使用 `QueueApiModule.forRoot({ decorators })` / `QueueApiModule.forRootAsync(...)`）：
+
+```ts title="src/app/app.module.ts"
+import { AuthModule } from "@nest-boot/auth";
+import { ConfigModule } from "@nest-boot/config";
+import { DatabaseModule } from "@nest-boot/database";
+import { GraphQLModule } from "@nest-boot/graphql";
+import { QueueModule } from "@nest-boot/queue";
+import { QueueApiModule } from "@nest-boot/queue-api";
+import { Module } from "@nestjs/common";
+
+import { ReportModule } from "@/app/report/report.module.js";
+
+@Module({
+  imports: [
+    ConfigModule,
+    DatabaseModule,
+    GraphQLModule,
+    AuthModule,
+    QueueModule,
+    QueueApiModule,
+    ReportModule,
+  ],
+})
+export class AppModule {}
+```
+
+`QueueApiModule` 会自动完成以下工作：
+
+1. 通过 `DatabaseModule.forFeature` 自动注册 `JobEntity`（`job` 表，主键为稳定的 UUIDv7 `id`）——直接使用 `pnpm exec nb database migration create` 与 `pnpm exec nb database migration up` 生成并执行常规迁移即可。
+2. 订阅所有已注册源队列的 `QueueEvents`，并将去重后的状态快照转发至内部 `job` 队列（`JobQueue` + `JobProcessor`），利用 Redis Stream ID（`lastEventMs`、`lastEventSeq`）保证单调递增更新，防止乱序事件覆盖最新状态。
+3. 在内部 `job` 队列上自动注册每日 `00:00 UTC` 运行的 BullMQ 定时清理任务，自动删除超过 30 天无活动的历史记录。
+
+<Callout type="info" title="确保运行内部 job 队列消费者">
+  部署时请确保至少有一个 Worker 进程消费 `job` 队列——可以直接运行 `pnpm exec nb
+  queue start`（自动消费包含 `job`
+  在内的全部已注册队列），或在拆分队列池时显式加上 `--queue job`（例如 `pnpm
+  exec nb queue start --queue report --queue job`）。
+</Callout>
+
+### 使用 `@QueueVisible()` 暴露队列与归属提取
+
+所有已注册队列的事件都会同步并清理于 `job` 表中，但**所有队列默认对 GraphQL 查询隐藏**。请在允许客户端查询的具体 `@Queue()` 类上添加 `@QueueVisible()` 装饰器，并在 `job.data` 中携带 `userId` 和/或 `workspaceId`：
+
+```ts title="src/app/report/queues/report.queue.ts"
+import { BaseQueue, Queue } from "@nest-boot/queue";
+import { QueueVisible } from "@nest-boot/queue-api";
+import { z } from "zod";
+
+@QueueVisible()
+@Queue()
+export class ReportQueue extends BaseQueue {
+  readonly jobSchemas = {
+    generateCsv: {
+      data: z.object({
+        userId: z.uuid(),
+        workspaceId: z.uuid(),
+        reportId: z.uuid(),
+      }),
+    },
+  };
+}
+```
+
+`JobService` 会在每次查询时严格执行作用域隔离与隐私脱敏：
+
+- **用户作用域（`userJob` / `userJobs`）**：要求已认证的 `User` 身份，仅匹配 `job.data.userId === currentUser.id` 的可见队列记录。
+- **工作区作用域（`workspaceJob` / `workspaceJobs`）**：要求当前请求处于有效且已授权的 `Workspace` 中，仅匹配 `job.data.workspaceId === currentWorkspace.id` 的可见队列记录。
+- **系统作用域（`systemJob` / `systemJobs`）**：要求已认证的平台管理员**用户会话**（通过 `AuthModule` 的 `user.adminRoles` 配置；API Key 凭证绝不继承管理员权限），且仅返回 `job.data.userId` 与 `job.data.workspaceId` 均不存在或为 `null` 的无归属系统任务。
+- **敏感字段脱敏**：公开的 GraphQL `Job` 类型仅暴露 `id`（UUIDv7）、`queue`、`name`、`status`、有限数值型 `progress`（`Float`；当进度为对象或非数值时返回 `null`）、`createdAt`、`startedAt` 和 `finishedAt`。原始 `data`、`returnValue`、`failedReason` 以及内部 BullMQ `jobId` 均不会暴露到 GraphQL Schema 中。
+
+### `JobStatus` 状态枚举
+
+| GraphQL 枚举值     | 数据库存储值         | 说明                                          |
+| ------------------ | -------------------- | --------------------------------------------- |
+| `ACTIVE`           | `"active"`           | 任务正在被 Worker 处理。                      |
+| `WAITING`          | `"waiting"`          | 任务已入队，正在等待可用 Worker（无优先级）。 |
+| `PRIORITIZED`      | `"prioritized"`      | 任务在 Redis 优先级等待集合中排队。           |
+| `DELAYED`          | `"delayed"`          | 延迟任务，计划在未来时间点执行。              |
+| `WAITING_CHILDREN` | `"waiting-children"` | 父任务正在等待所有子任务执行完成。            |
+| `COMPLETED`        | `"completed"`        | 任务已成功执行完成。                          |
+| `FAILED`           | `"failed"`           | 任务执行失败；仍可能根据重试策略继续重试。    |
+| `UNKNOWN`          | `"unknown"`          | 同步事件时无法从 Redis 恢复源任务状态。       |
+
+### GraphQL 查询示例
+
+按 UUID 查询单条当前用户任务，或分页筛选当前用户的可见任务列表（连接默认按 `CREATED_AT` `DESC` 排序，支持游标分页以及 `queue`、`name`、`status`、`created_at` 过滤）：
+
+```graphql
+query GetUserJobs($jobId: ID!, $after: String) {
+  userJob(id: $jobId) {
+    id
+    queue
+    name
+    status
+    progress
+    createdAt
+    startedAt
+    finishedAt
+  }
+  userJobs(
+    first: 20
+    after: $after
+    filter: { queue: "report", status: "active" }
+    orderBy: { field: CREATED_AT, direction: DESC }
+  ) {
+    pageInfo {
+      endCursor
+      hasNextPage
+    }
+    edges {
+      node {
+        id
+        queue
+        name
+        status
+        progress
+        createdAt
+      }
+    }
+  }
+}
+```
+
+查询当前活动工作区下的可见任务（适用于携带 `x-workspace` 请求头或工作区会话上下文的请求）：
+
+```graphql
+query GetWorkspaceJobs($jobId: ID!, $after: String) {
+  workspaceJob(id: $jobId) {
+    id
+    queue
+    name
+    status
+    progress
+    finishedAt
+  }
+  workspaceJobs(first: 20, after: $after, query: "name:generateCsv") {
+    pageInfo {
+      endCursor
+      hasNextPage
+    }
+    edges {
+      node {
+        id
+        queue
+        name
+        status
+        progress
+        createdAt
+        startedAt
+        finishedAt
+      }
+    }
+  }
+}
+```
+
+使用平台管理员用户会话查询无用户与工作区归属的系统任务：
+
+```graphql
+query GetSystemJobs($jobId: ID!, $after: String) {
+  systemJob(id: $jobId) {
+    id
+    queue
+    name
+    status
+    createdAt
+    finishedAt
+  }
+  systemJobs(
+    first: 20
+    after: $after
+    filter: {
+      created_at: { $gte: "2026-01-01T00:00:00Z" }
+    }
+  ) {
+    pageInfo {
+      endCursor
+      hasNextPage
+    }
+    edges {
+      node {
+        id
+        queue
+        name
+        status
+        createdAt
+        startedAt
+        finishedAt
+      }
+    }
+  }
+}
+```

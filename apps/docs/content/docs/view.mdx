@@ -1,0 +1,167 @@
+---
+title: "View"
+description: "Render HTML documents, layouts, partials, and email templates safely with LiquidJS and ViewModule."
+---
+
+`@nest-boot/view` integrates [LiquidJS](https://liquidjs.com/) (`^10.29.0`) with NestJS as a singleton-core module, providing a pre-configured `Liquid` engine with automatic HTML output escaping, conventional `views/` directory resolution, and `forRoot` / `forRootAsync` configuration.
+
+## Installation
+
+```bash
+pnpm add @nest-boot/view liquidjs
+```
+
+## Module Configuration & Defaults
+
+Import `ViewModule` directly in `AppModule` to use the built-in `views/` directory defaults, or configure `ViewModule.forRoot(options)` / `ViewModule.forRootAsync(options)` once at the composition root.
+
+To enable parsed template caching in production while keeping live disk reloads during local development, use `ViewModule.forRootAsync` with `@nest-boot/config`'s `ConfigService`:
+
+```ts title="src/app/app.module.ts"
+import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { ViewModule } from "@nest-boot/view";
+import { Module } from "@nestjs/common";
+
+import { InvoiceModule } from "./invoice/invoice.module.js";
+
+@Module({
+  imports: [
+    ConfigModule,
+    ViewModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        cache: configService.get<string>("NODE_ENV") === "production",
+      }),
+    }),
+    InvoiceModule,
+  ],
+})
+export class AppModule {}
+```
+
+You can also pass static LiquidJS options synchronously with `ViewModule.forRoot`:
+
+```ts title="src/app/app.module.ts"
+import { ViewModule } from "@nest-boot/view";
+import { Module } from "@nestjs/common";
+
+@Module({
+  imports: [
+    ViewModule.forRoot({
+      cache: true,
+      globals: { appName: "Acme" },
+      strictVariables: true,
+    }),
+  ],
+})
+export class AppModule {}
+```
+
+### Default `ViewModuleOptions`
+
+`ViewModuleOptions` aliases LiquidJS's `LiquidOptions` with the following defaults applied automatically:
+
+| Option         | Default               | Description                                                                                                                                                        |
+| -------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `root`         | `["views/"]`          | Root template lookup directories resolved relative to `<cwd>/views/`.                                                                                              |
+| `layouts`      | `["views/layouts/"]`  | Lookup directories for `{% layout %}` templates.                                                                                                                   |
+| `partials`     | `["views/partials/"]` | Lookup directories for `{% render %}` partial templates.                                                                                                           |
+| `extname`      | `".liquid"`           | Default file extension appended automatically when calling `renderFile("invoices/receipt")`.                                                                       |
+| `outputEscape` | `"escape"`            | Automatically HTML-escapes `{{ expression }}` interpolations (`<`, `>`, `&`, `"`, `'`) to prevent XSS. Use `{{ trustedHtml \| raw }}` only for pre-sanitized HTML. |
+| `cache`        | `false`               | LiquidJS parsed-template cache; set `cache: configService.get<string>("NODE_ENV") === "production"` in production for maximum throughput.                          |
+
+## Authoring Layouts, Partials & Templates
+
+Organize templates under `<cwd>/views/` matching the default `layouts` and `partials` subdirectories:
+
+```liquid title="views/layouts/document.liquid"
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>{{ title }}</title>
+  </head>
+  <body>
+    {% block content %}{% endblock %}
+    {% render "footer", companyName: companyName %}
+  </body>
+</html>
+```
+
+```liquid title="views/partials/footer.liquid"
+<footer>
+  <small>&copy; {{ companyName }}</small>
+</footer>
+```
+
+```liquid title="views/invoices/receipt.liquid"
+{% layout "document", title: title, companyName: companyName %}
+{% block content %}
+  <main>
+    <h1>Invoice #{{ invoiceNumber }}</h1>
+    <p>Billed to {{ customerName }} — Total: {{ formattedAmount }}</p>
+  </main>
+{% endblock %}
+```
+
+## Injecting `Liquid` & Rendering Templates
+
+Because `ViewModule` is a non-global singleton-core module, import static `ViewModule` in every domain module whose services render templates, and inject `Liquid` from `liquidjs`:
+
+```ts title="src/app/invoice/services/invoice-render.service.ts"
+import { Injectable } from "@nestjs/common";
+import { Liquid } from "liquidjs";
+
+export interface RenderReceiptContext {
+  companyName: string;
+  customerName: string;
+  formattedAmount: string;
+  invoiceNumber: string;
+}
+
+@Injectable()
+export class InvoiceRenderService {
+  constructor(private readonly liquid: Liquid) {}
+
+  async renderReceiptHtml(context: RenderReceiptContext): Promise<string> {
+    return await this.liquid.renderFile("invoices/receipt", {
+      companyName: context.companyName,
+      customerName: context.customerName,
+      formattedAmount: context.formattedAmount,
+      invoiceNumber: context.invoiceNumber,
+      title: `Invoice #${context.invoiceNumber}`,
+    });
+  }
+
+  async renderInlinePreview(
+    template: string,
+    variables: Record<string, unknown>,
+  ): Promise<string> {
+    return await this.liquid.parseAndRender(template, variables);
+  }
+}
+```
+
+```ts title="src/app/invoice/invoice.module.ts"
+import { ViewModule } from "@nest-boot/view";
+import { Module } from "@nestjs/common";
+
+import { InvoiceRenderService } from "./services/invoice-render.service.js";
+
+@Module({
+  imports: [ViewModule],
+  providers: [InvoiceRenderService],
+  exports: [InvoiceRenderService],
+})
+export class InvoiceModule {}
+```
+
+### Common `Liquid` Methods
+
+| Method                       | Return Type       | Description                                                                                                        |
+| ---------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `renderFile(filepath, ctx?)` | `Promise<string>` | Resolves `<filepath>.liquid` under `root`, evaluates layouts/partials with `ctx`, and returns the rendered string. |
+| `parseAndRender(html, ctx?)` | `Promise<string>` | Parses and renders an inline Liquid template string directly in memory.                                            |
+
+See [Mailer](/docs/mailer) for an end-to-end example combining `ViewModule` and `MailerModule` to render and send transactional HTML emails.

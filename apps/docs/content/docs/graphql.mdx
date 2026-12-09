@@ -1,0 +1,314 @@
+---
+title: "GraphQL"
+description: "Build code-first Apollo Server 5 + Express 5 GraphQL APIs with automatic complexity estimation, leaky-bucket rate limiting, and structured operation logging."
+---
+
+`@nest-boot/graphql` wraps `@nestjs/graphql` 14 and Apollo Server 5 on Express 5 with sensible defaults, automatic static field-complexity estimation, structured exception translation (`GraphQLExceptionFilter`), and dynamic resolver utilities. Pair it with `@nest-boot/graphql-rate-limit` for Shopify-style leaky-bucket query cost throttling, `@nest-boot/graphql-logger` for structured operation logs, and [`@nest-boot/graphql-connection`](/docs/graphql-connection) for cursor-based pagination.
+
+## Installation
+
+Install `@nest-boot/graphql` along with Apollo Server 5 and the Express 5 integration:
+
+```bash
+pnpm add @nest-boot/graphql @nestjs/graphql @nestjs/apollo @apollo/server \
+  @as-integrations/express5 graphql
+```
+
+To enable leaky-bucket complexity rate limiting and structured operation logging, install the companion packages:
+
+```bash
+pnpm add @nest-boot/graphql-rate-limit @nest-boot/graphql-logger @nest-boot/logger ioredis
+```
+
+## Module Configuration & Defaults
+
+Import `GraphQLModule` (alongside [`ValidatorModule`](/docs/validator), `GraphQLRateLimitModule`, and `GraphQLLoggerModule`) in `AppModule`:
+
+```typescript title="src/app/app.module.ts"
+import { GraphQLModule } from "@nest-boot/graphql";
+import { GraphQLLoggerModule } from "@nest-boot/graphql-logger";
+import { GraphQLRateLimitModule } from "@nest-boot/graphql-rate-limit";
+import { LoggerModule } from "@nest-boot/logger";
+import { ValidatorModule } from "@nest-boot/validator";
+import { Module } from "@nestjs/common";
+
+import { IssueModule } from "@/app/issue/issue.module.js";
+
+@Module({
+  imports: [
+    LoggerModule,
+    ValidatorModule,
+    GraphQLModule,
+    GraphQLLoggerModule,
+    GraphQLRateLimitModule,
+    IssueModule,
+  ],
+})
+export class AppModule {}
+```
+
+Pass `GraphQLModule.forRoot(options)` or `GraphQLModule.forRootAsync(options)` when you need to customize Apollo Server options.
+
+### `GraphQLModule` Built-In Defaults
+
+| Option            | Default                     | Behavior                                                                                                         |
+| ----------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `driver`          | `ApolloDriver`              | Runs Apollo Server 5 over Express 5 (`@as-integrations/express5`).                                               |
+| `path`            | `"/graphql"`                | Base GraphQL HTTP route.                                                                                         |
+| `useGlobalPrefix` | `true`                      | Respects `app.setGlobalPrefix(...)` (for example `app.setGlobalPrefix("api")` mounts GraphQL at `/api/graphql`). |
+| `autoSchemaFile`  | `"schema.gql"`              | Generates code-first SDL to `schema.gql` at runtime (`true` in-memory during non-runtime test probes).           |
+| `sortSchema`      | `true`                      | Sorts types and fields lexicographically for deterministic `schema.gql` diffs.                                   |
+| `graphiql`        | `true`                      | Enables the built-in GraphiQL IDE endpoint.                                                                      |
+| `debug`           | `NODE_ENV !== "production"` | Resolved automatically through `ConfigService`; hides stack traces in production.                                |
+| `APP_FILTER`      | `GraphQLExceptionFilter`    | Maps Nest `HttpException` and `ZodValidationException` instances to typed GraphQL errors.                        |
+
+## Schema Modeling
+
+> **Import from `@nest-boot/graphql` and document every schema element**: Always import `@ObjectType`, `@InputType`, `@ArgsType`, `@Field`, `@Query`, `@Mutation`, `@ResolveField`, `@Args`, `@Parent`, `@Resolver`, `ID`, `Int`, `Float`, `PartialType`, `PickType`, `OmitType`, `IntersectionType`, and `registerEnumType` from **`@nest-boot/graphql`**—never from `@nestjs/graphql`. `@nest-boot/graphql`'s overridden `@Field`, `@Query`, `@Mutation`, and `@ResolveField` decorators attach static return-type complexity estimators automatically, and `@nest-boot/eslint` requires non-empty `description` strings on every GraphQL type, field, argument, operation, and enum member.
+
+### Registering Enums
+
+Declare each enum in `enums/<stem>.enum.ts` and register it with both a type `description` and per-value `valuesMap` descriptions:
+
+```typescript title="src/app/issue/enums/issue-state.enum.ts"
+import { registerEnumType } from "@nest-boot/graphql";
+
+export enum IssueState {
+  OPEN = "OPEN",
+  IN_PROGRESS = "IN_PROGRESS",
+  CLOSED = "CLOSED",
+}
+
+registerEnumType(IssueState, {
+  name: "IssueState",
+  description: "Lifecycle state of an issue.",
+  valuesMap: {
+    OPEN: { description: "Issue has been reported and awaits triage or work." },
+    IN_PROGRESS: { description: "Issue is actively being worked on." },
+    CLOSED: { description: "Issue has been resolved or closed." },
+  },
+});
+```
+
+### Validated Inputs (`@InputType` + `@ZodField`)
+
+Combine `@InputType()` and `@Field()` from `@nest-boot/graphql` with `@ZodField` and `ZodPartialType` from [`@nest-boot/validator`](/docs/validator):
+
+```typescript title="src/app/issue/dtos/create-issue.input.ts"
+import { Field, ID, InputType } from "@nest-boot/graphql";
+import { ZodField } from "@nest-boot/validator";
+
+@InputType({
+  description: "Payload for creating a new issue.",
+})
+export class CreateIssueInput {
+  @Field(() => String, {
+    description: "Concise issue title.",
+  })
+  @ZodField((z) => z.string().trim().min(1).max(240))
+  title!: string;
+
+  @Field(() => String, {
+    nullable: true,
+    description: "Optional Markdown description.",
+  })
+  @ZodField((z) => z.string().trim().max(20000).nullish())
+  description?: string | null;
+
+  @Field(() => ID, {
+    nullable: true,
+    description: "Optional project UUID to associate with the issue.",
+  })
+  @ZodField((z) => z.uuid().nullish())
+  projectId?: string | null;
+}
+```
+
+### Thin Resolvers & Batched `Ref<T>` Field Resolution
+
+Under `@nest-boot/eslint/app`, resolvers are transport entrypoints:
+
+- Resolvers **never** inject `*Repository`, `EntityManager`, or `ConnectionManager`—all persistence and pagination run inside domain Services.
+- MikroORM to-one associations are modeled as `Ref<T>` (`ref: true`) on the entity without `@Field`, and exposed in `@Resolver(() => Entity)` via `@ResolveField`. Calling `await issue.project.load({ dataloader: true })` batches concurrent loads across list edges into a single `WHERE id IN (...)` SQL query without N+1 round-trips:
+
+```typescript title="src/app/issue/resolvers/issue.resolver.ts"
+import {
+  Args,
+  ID,
+  Mutation,
+  Parent,
+  Query,
+  ResolveField,
+  Resolver,
+} from "@nest-boot/graphql";
+
+import { Project } from "@/app/project/entities/project.entity.js";
+
+import { CreateIssueInput } from "../dtos/create-issue.input.js";
+import { Issue } from "../entities/issue.entity.js";
+import { IssueService } from "../services/issue.service.js";
+
+@Resolver(() => Issue)
+export class IssueResolver {
+  constructor(private readonly issueService: IssueService) {}
+
+  @Query(() => Issue, {
+    nullable: true,
+    description: "Finds an issue by UUID, or returns null if not found.",
+  })
+  async issue(
+    @Args("id", {
+      type: () => ID,
+      description: "The UUID of the issue to fetch.",
+    })
+    id: string,
+  ): Promise<Issue | null> {
+    return await this.issueService.findById(id);
+  }
+
+  @Mutation(() => Issue, {
+    description: "Creates a new issue.",
+  })
+  async createIssue(
+    @Args("input", {
+      type: () => CreateIssueInput,
+      description: "Fields for the new issue.",
+    })
+    input: CreateIssueInput,
+  ): Promise<Issue> {
+    return await this.issueService.create(input);
+  }
+
+  @ResolveField(() => Project, {
+    nullable: true,
+    description: "The project that owns this issue, if assigned.",
+  })
+  async project(@Parent() issue: Issue): Promise<Project | null> {
+    if (!issue.project) {
+      return null;
+    }
+    return await issue.project.load({ dataloader: true });
+  }
+}
+```
+
+### Error Handling & Exported Error Classes
+
+`GraphQLExceptionFilter` automatically translates Nest exceptions (`BadRequestException`, `ZodValidationException`, `UnauthorizedException`, `ForbiddenException`, `TooManyRequestsException`) into structured GraphQL errors. You can also throw `@nest-boot/graphql`'s typed `GraphQLError` subclasses directly when you need explicit GraphQL error codes:
+
+| Class                         | `extensions.code`     | HTTP Status Equivalent                       |
+| ----------------------------- | --------------------- | -------------------------------------------- |
+| `GraphQLBadUserInputError`    | `"BAD_USER_INPUT"`    | `400` (includes optional `validationErrors`) |
+| `GraphQLUnauthenticatedError` | `"UNAUTHENTICATED"`   | `401`                                        |
+| `GraphQLForbiddenError`       | `"FORBIDDEN"`         | `403`                                        |
+| `GraphQLTooManyRequestsError` | `"TOO_MANY_REQUESTS"` | `429`                                        |
+
+### Dynamic Resolvers (`withDynamicResolver`)
+
+Reusable library or infrastructure modules sometimes need consumers to attach runtime class decorators—such as `@Public()`, `@UseGuards(...)`, or `@UseInterceptors(...)`—to a pre-built resolver class via `forRoot` / `forRootAsync`. `withDynamicResolver` (and the lower-level `createDynamicResolver`) generates an isolated resolver subclass per dynamic module registration without mutating global class metadata:
+
+```typescript title="src/app/status/status.module.ts"
+import { withDynamicResolver } from "@nest-boot/graphql";
+import { type DynamicModule, Module } from "@nestjs/common";
+
+import { StatusResolver } from "./resolvers/status.resolver.js";
+
+@Module({})
+export class StatusModule {
+  static forRoot(decorators: ClassDecorator[] = []): DynamicModule {
+    return withDynamicResolver(
+      {
+        module: StatusModule,
+        providers: [StatusResolver],
+      },
+      StatusResolver,
+      {
+        useFactory: () => ({ decorators }),
+      },
+    );
+  }
+}
+```
+
+## Cursor Pagination
+
+For Relay-style cursor pagination (`first` / `after` / `last` / `before`), `snake_case` `ConnectionBuilder` definitions, MongoDB-style `filter` scalars, `search-syntax` free-text `query` parsing, and bounded standalone `Count` queries, see [GraphQL Connection](/docs/graphql-connection).
+
+## Complexity & Rate Limiting (`@nest-boot/graphql-rate-limit`)
+
+`GraphQLRateLimitModule` protects your GraphQL server with two complementary defenses modeled on Shopify's GraphQL Admin API:
+
+1. **Per-query complexity ceiling (`maxComplexity: 1000`)**: Rejects any single operation whose estimated pre-execution cost exceeds `1000` points.
+2. **Leaky-bucket client budget (`maximumAvailable: 2000`, `restoreRate: 100`/s)**: Reserves the estimated cost before execution, settles the actual cost after execution (refunding unused connection edge capacity), and rejects requests with HTTP `429` (`GraphQLTooManyRequestsError`, `extensions.code: "TOO_MANY_REQUESTS"`) when the caller's bucket lacks sufficient points.
+
+### Configuration Options
+
+| Option              | Default                | Description                                                                                                                                                                                                                                                                                                      |
+| ------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `maxComplexity`     | `1000`                 | Maximum estimated query cost allowed for a single GraphQL operation.                                                                                                                                                                                                                                             |
+| `maximumAvailable`  | `2000`                 | Maximum point capacity of each client's leaky bucket.                                                                                                                                                                                                                                                            |
+| `restoreRate`       | `100`                  | Points replenished per second per client identifier.                                                                                                                                                                                                                                                             |
+| `defaultComplexity` | `0`                    | Fallback cost for leaf scalar and enum fields (`__typename` always costs `0`).                                                                                                                                                                                                                                   |
+| `keyPrefix`         | `"graphql-rate-limit"` | Storage key prefix used by the active rate-limit driver.                                                                                                                                                                                                                                                         |
+| `driver`            | Auto-detected          | Accepts a `GraphQLRateLimitDriver` (`RedisGraphQLRateLimitDriver` or `MemoryGraphQLRateLimitDriver`). When omitted, automatically reuses [`RedisModule`](/docs/redis)'s shared `Redis` client if registered, creates a dedicated client if `connection` is set, or falls back to `MemoryGraphQLRateLimitDriver`. |
+| `connection`        | `undefined`            | Optional `ioredis` `RedisOptions` for a dedicated Redis connection overriding `RedisModule`.                                                                                                                                                                                                                     |
+| `getId`             | `req.ips[0] ?? req.ip` | Extracts the rate-limit bucket key from `GraphQLRequestContext`. Configure Express `app.set("trust proxy", ...)` when running behind a load balancer, or provide a custom `getId` (such as authenticated user/workspace ID with IP fallback).                                                                    |
+
+### Field Complexity Cost Table
+
+| Schema Element                                            | Pre-Execution Estimated Cost                                         | Post-Execution Settled Cost                                |
+| --------------------------------------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Scalar, enum, or `__typename`                             | `0`                                                                  | `0`                                                        |
+| Composite `@ObjectType`, `@InterfaceType`, or Union field | `1 + childComplexity`                                                | `1` per resolved object + resolved children                |
+| Root `@Mutation`                                          | `10 + resultComplexity` (override base via `{ mutationComplexity }`) | `10` + resolved result fields                              |
+| `Connection` (`@nest-boot/graphql-connection`)            | `(2 + filterCost) + limit * (1 + childComplexity)`                   | `(2 + filterCost) + edges.length` + resolved edge children |
+| `Count` (`@nest-boot/graphql-connection`)                 | `10 + filterCost`                                                    | `10 + filterCost`                                          |
+
+You can customize costs on non-connection fields with `@Field(() => ..., { complexity: ({ args, childComplexity }) => ... })`, the `@Complexity({ value: 5, multipliers: ["limit"] })` directive decorator from `@nest-boot/graphql-rate-limit`, or `defineComplexity(ReturnTypeClass, estimator)` from `@nest-boot/graphql`.
+
+> **Critical Rules for Connections & List Queries**:
+>
+> 1. **Never put `@Complexity` on a `Connection` query or `@ResolveField`**: `ConnectionBuilder` already attaches a specialized pre-execution reservation and post-execution edge-count settlement estimator via `defineComplexity`. Adding `@Complexity` overrides that estimator and breaks unused-edge refunds.
+> 2. **Never nest 1:N `Connection` fields inside list queries**: Querying `comments(first: 20)` inside `issues(first: 30)` multiplies the inner connection reservation by `30` and immediately exceeds `maxComplexity: 1000` (`TOO_MANY_REQUESTS`). Always fetch 1:N sub-connections on single-resource detail views.
+
+### `extensions.cost` Response Envelope
+
+Every GraphQL response includes the calculated query cost and remaining leaky-bucket capacity under `extensions.cost`:
+
+```json
+{
+  "data": {
+    "issues": {
+      "edges": []
+    }
+  },
+  "extensions": {
+    "cost": {
+      "requestedQueryCost": 32,
+      "actualQueryCost": 2,
+      "throttleStatus": {
+        "blocked": false,
+        "maximumAvailable": 2000,
+        "currentlyAvailable": 1998,
+        "restoreRate": 100
+      }
+    }
+  }
+}
+```
+
+## Operation Logging (`@nest-boot/graphql-logger`)
+
+Importing `GraphQLLoggerModule` alongside [`LoggerModule`](/docs/logger) registers an Apollo Server plugin that enriches the request-scoped Pino logger on `didResolveOperation` with structured operation metadata:
+
+```json
+{
+  "operation": {
+    "id": "ecf41b6a9f...",
+    "name": "ListProjectIssues",
+    "type": "query"
+  }
+}
+```
+
+`operation.id` records Apollo Server's normalized `queryHash`. Raw GraphQL document strings and variable values are intentionally omitted so credentials, tokens, and PII passed in mutation inputs are never written to application logs.

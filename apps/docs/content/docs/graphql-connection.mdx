@@ -1,0 +1,308 @@
+---
+title: "GraphQL Connection"
+description: "Implement Relay-style cursor pagination, MongoDB-style filtering, search-syntax queries, and bounded Count endpoints with @nest-boot/graphql-connection."
+---
+
+`@nest-boot/graphql-connection` generates Relay-compliant cursor connections (`edges` + `pageInfo`), MongoDB-style `Filter` scalars, `search-syntax` free-text `query` parsers, deterministic keyset cursors, and bounded standalone `Count` queries on top of [`@nest-boot/database`](/docs/database) and [`@nest-boot/graphql`](/docs/graphql).
+
+## Installation
+
+Install `@nest-boot/graphql-connection` alongside `@nest-boot/database`, `@nest-boot/graphql`, and `zod`:
+
+```bash
+pnpm add @nest-boot/graphql-connection @nest-boot/database @nest-boot/graphql \
+  @nest-boot/request-context @mikro-orm/core @mikro-orm/sql zod
+```
+
+## Pagination & Count Contract
+
+Before defining connections, note two core design contracts:
+
+1. **`first` XOR `last` (`1..100`) is mandatory**: Every connection query requires **either** `first` (forward pagination, optionally paired with `after`) **or** `last` (backward pagination, optionally paired with `before`), with an integer page size between `1` and `100`. Passing neither or passing both throws a validation error.
+2. **`Connection` contains only `{ edges, pageInfo }` (no `totalCount`)**: Paginated connections intentionally omit `totalCount` so list queries never pay for full-index `COUNT(*)` scans. When a UI view needs a badge or match total, expose a separate `@Query(() => Count)` backed by `ConnectionManager.count(...)`, which caps counting at `10,000` rows and returns `{ count: Int!, precision: CountPrecision! }` (`EXACT` up to `10,000`, `AT_LEAST` when more than `10,000` rows match).
+
+## Domain Architecture (`@nest-boot/eslint/app`)
+
+Under `@nest-boot/eslint/app`, each paginated entity splits its connection artifacts cleanly across single-declaration files:
+
+1. `connections/<stem>.connection-definition.ts`: Shared `ConnectionBuilder` metadata.
+2. `dtos/<stem>.connection.ts`: Concrete `@ObjectType` subclass of `definition.Connection`.
+3. `dtos/<stem>-connection.args.ts`: Concrete `@ArgsType` subclass of `definition.ConnectionArgs`.
+4. `dtos/<stem>-count.args.ts`: Concrete `@ArgsType` subclass of `definition.CountArgs`.
+5. `services/<stem>.service.ts`: Domain Service injecting `private readonly cm: ConnectionManager`.
+6. `resolvers/<stem>.resolver.ts`: Thin Resolver delegating to the domain Service (resolvers never inject `ConnectionManager` directly).
+
+### 1. Connection Definition (`ConnectionBuilder`)
+
+Field names passed to `.addField({ field })` **must** use lowercase `snake_case` (enforced at compile time via `SnakeCaseIdentifier`). Map `snake_case` API field names to camelCase entity properties, relation dot-paths, or custom predicate callbacks via `replacement`:
+
+```typescript title="src/app/issue/connections/issue.connection-definition.ts"
+import { ConnectionBuilder } from "@nest-boot/graphql-connection";
+
+import { Issue } from "../entities/issue.entity.js";
+
+export const issueConnectionDefinition = new ConnectionBuilder(Issue, {
+  filter: {
+    maxDepth: 5,
+    maxConditions: 20,
+    maxOrBranches: 5,
+    maxArrayLength: 100,
+  },
+})
+  .addField({
+    field: "title",
+    type: "string",
+    searchable: true,
+    fulltext: "searchableText",
+    sortable: true,
+  })
+  .addField({
+    field: "number",
+    type: "number",
+    sortable: true,
+  })
+  .addField({
+    field: "project_id",
+    type: "string",
+    replacement: "project.id",
+  })
+  .addField({
+    field: "label_id",
+    type: "string",
+    replacement: ({ operator, value }) => ({
+      labelAssignments: {
+        label: { [operator]: value },
+      },
+    }),
+  })
+  .addField({
+    field: "position",
+    type: "string",
+    filterable: false,
+    sortable: true,
+  })
+  .addField({
+    field: "due_at",
+    type: "date",
+    replacement: "dueAt",
+    sortable: true,
+  })
+  .addField({
+    field: "created_at",
+    type: "date",
+    replacement: "createdAt",
+    sortable: true,
+  })
+  .build();
+```
+
+`ConnectionBuilder` accepts an optional `filter` guardrail object (`maxDepth` default `5`, `maxConditions` default `20`, `maxOrBranches` default `5`, `maxArrayLength` default `100`) to reject deeply nested or abusive boolean filter trees before hitting PostgreSQL.
+
+### 2. Concrete Connection & Args DTOs
+
+Create one class per file under `dtos/`:
+
+```typescript title="src/app/issue/dtos/issue.connection.ts"
+import { ObjectType } from "@nest-boot/graphql";
+
+import { issueConnectionDefinition } from "../connections/issue.connection-definition.js";
+
+@ObjectType({
+  description: "A paginated list of issues and cursor pagination metadata.",
+})
+export class IssueConnection extends issueConnectionDefinition.Connection {}
+```
+
+```typescript title="src/app/issue/dtos/issue-connection.args.ts"
+import { ArgsType } from "@nest-boot/graphql";
+
+import { issueConnectionDefinition } from "../connections/issue.connection-definition.js";
+
+@ArgsType()
+export class IssueConnectionArgs
+  extends issueConnectionDefinition.ConnectionArgs {}
+```
+
+```typescript title="src/app/issue/dtos/issue-count.args.ts"
+import { ArgsType } from "@nest-boot/graphql";
+
+import { issueConnectionDefinition } from "../connections/issue.connection-definition.js";
+
+@ArgsType()
+export class IssueCountArgs extends issueConnectionDefinition.CountArgs {}
+```
+
+### 3. Service (`ConnectionManager`) & Module Wiring
+
+Import `GraphQLConnectionModule` in the domain module, and inject `private readonly cm: ConnectionManager` inside the domain Service to run `this.cm.find(...)` and `this.cm.count(...)` with identical tenant `where` scoping:
+
+```typescript title="src/app/issue/issue.module.ts"
+import { DatabaseModule } from "@nest-boot/database";
+import { GraphQLConnectionModule } from "@nest-boot/graphql-connection";
+import { Module } from "@nestjs/common";
+
+import { IssueRepository } from "./repositories/issue.repository.js";
+import { IssueResolver } from "./resolvers/issue.resolver.js";
+import { IssueService } from "./services/issue.service.js";
+
+@Module({
+  imports: [
+    DatabaseModule.forFeature({ repositories: [IssueRepository] }),
+    GraphQLConnectionModule,
+  ],
+  providers: [IssueService, IssueResolver],
+  exports: [IssueService],
+})
+export class IssueModule {}
+```
+
+```typescript title="src/app/issue/services/issue.service.ts"
+import {
+  ConnectionManager,
+  type ConnectionResult,
+  type Count,
+  OrderDirection,
+} from "@nest-boot/graphql-connection";
+import { Injectable } from "@nestjs/common";
+
+import { IssueConnection } from "../dtos/issue.connection.js";
+import type { IssueConnectionArgs } from "../dtos/issue-connection.args.js";
+import type { IssueCountArgs } from "../dtos/issue-count.args.js";
+import type { Issue } from "../entities/issue.entity.js";
+
+@Injectable()
+export class IssueService {
+  constructor(private readonly cm: ConnectionManager) {}
+
+  async listIssues(
+    workspaceId: string,
+    args: IssueConnectionArgs,
+  ): Promise<ConnectionResult<Issue>> {
+    return await this.cm.find(
+      IssueConnection,
+      {
+        ...args,
+        orderBy: args.orderBy ?? {
+          field: "position",
+          direction: OrderDirection.ASC,
+        },
+      },
+      {
+        where: { workspace: workspaceId },
+      },
+    );
+  }
+
+  async countIssues(workspaceId: string, args: IssueCountArgs): Promise<Count> {
+    return await this.cm.count(IssueConnection, args, {
+      where: { workspace: workspaceId },
+    });
+  }
+}
+```
+
+### 4. Resolver Delegation
+
+Expose the paginated `IssueConnection` query and the standalone `Count` query in `IssueResolver` by delegating to `IssueService`:
+
+```typescript title="src/app/issue/resolvers/issue.resolver.ts"
+import { AuthWorkspace, type Workspace } from "@nest-boot/auth";
+import { Args, Query, Resolver } from "@nest-boot/graphql";
+import { type ConnectionResult, Count } from "@nest-boot/graphql-connection";
+
+import { IssueConnection } from "../dtos/issue.connection.js";
+import { IssueConnectionArgs } from "../dtos/issue-connection.args.js";
+import { IssueCountArgs } from "../dtos/issue-count.args.js";
+import { Issue } from "../entities/issue.entity.js";
+import { IssueService } from "../services/issue.service.js";
+
+@Resolver(() => Issue)
+export class IssueResolver {
+  constructor(private readonly issueService: IssueService) {}
+
+  @Query(() => IssueConnection, {
+    description: "Lists issues in the active workspace with cursor pagination.",
+  })
+  async issues(
+    @AuthWorkspace() workspace: Workspace,
+    @Args() args: IssueConnectionArgs,
+  ): Promise<ConnectionResult<Issue>> {
+    return await this.issueService.listIssues(workspace.id, args);
+  }
+
+  @Query(() => Count, {
+    description:
+      "Counts issues matching the given filter and search query, capped at 10,000.",
+  })
+  async issuesCount(
+    @AuthWorkspace() workspace: Workspace,
+    @Args() args: IssueCountArgs,
+  ): Promise<Count> {
+    return await this.issueService.countIssues(workspace.id, args);
+  }
+}
+```
+
+## Filter Operators Reference
+
+Every field registered on `ConnectionBuilder` is filterable by default (`filterable: true`; pass `filterable: false` on sort-only columns such as fractional `position`). The generated `${Entity}Filter` scalar accepts both JSON variables and inline GraphQL object literals using 17 MongoDB-style operators:
+
+| Operator    | Field Types                                                  | Value Shape                                     | Description                                                                                               |
+| ----------- | ------------------------------------------------------------ | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `$eq`       | `string`, `number`, `boolean`, `date`                        | Scalar or `null`                                | Matches values equal to the operand (`IS NULL` when `null`).                                              |
+| `$ne`       | `string`, `number`, `boolean`, `date`                        | Scalar or `null`                                | Matches values not equal to the operand (`IS NOT NULL` when `null`).                                      |
+| `$gt`       | `string`, `number`, `date`                                   | Scalar                                          | Strictly greater than (`>`).                                                                              |
+| `$gte`      | `string`, `number`, `date`                                   | Scalar                                          | Greater than or equal to (`>=`).                                                                          |
+| `$lt`       | `string`, `number`, `date`                                   | Scalar                                          | Strictly less than (`<`).                                                                                 |
+| `$lte`      | `string`, `number`, `date`                                   | Scalar                                          | Less than or equal to (`<=`).                                                                             |
+| `$in`       | `string`, `number`, `boolean`, `date`                        | Non-empty array (up to `maxArrayLength`)        | Matches any value in the provided array (`IN (...)`).                                                     |
+| `$nin`      | `string`, `number`, `boolean`, `date`                        | Non-empty array (up to `maxArrayLength`)        | Excludes all values in the provided array (`NOT IN (...)`).                                               |
+| `$between`  | `number`, `date`                                             | `[min, max]` two-element tuple                  | Inclusive range check (`>= min AND <= max`).                                                              |
+| `$regex`    | `string`                                                     | String pattern                                  | Regular expression match validated for safety before execution.                                           |
+| `$fulltext` | `string` (requires `fulltext: true` or `fulltext: "<prop>"`) | Search string                                   | Tokenizes input via `@nest-boot/database`'s `tokenizer` and runs a PostgreSQL `tsvector` full-text match. |
+| `$prefix`   | `string`                                                     | Non-empty string                                | Case-sensitive prefix match (`LIKE 'prefix%'` with wildcards escaped).                                    |
+| `$contains` | Array fields (`array: true`) or `string`                     | Array / substring                               | Array containment (`@>`) on array fields or substring match on strings.                                   |
+| `$overlap`  | Array fields (`array: true`)                                 | Non-empty array                                 | Matches rows whose array column shares at least one element (`&&`).                                       |
+| `$and`      | Logical root / group                                         | Array of filter objects                         | Logical conjunction—every nested filter object must match.                                                |
+| `$or`       | Logical root / group                                         | Array of filter objects (up to `maxOrBranches`) | Logical disjunction—at least one branch must match.                                                       |
+| `$not`      | Logical group or field                                       | Filter object / operator map                    | Negates the nested filter predicate (`NOT (...)`).                                                        |
+
+### Whole-Day Date Normalization (`X-Timezone-Offset`)
+
+When a client passes a calendar date string (`"YYYY-MM-DD"`, such as `"2026-12-08"`) on a `type: "date"` field in `filter`, `@nest-boot/graphql-connection` treats it as the user's **entire local calendar day** rather than midnight UTC:
+
+- Send the `X-Timezone-Offset` HTTP request header set to the integer minute offset `UTC - local` in `[-840, 840]` (matching JavaScript's `new Date().getTimezoneOffset()`, for example `-480` for `UTC+8` or `300` for `UTC-5`; defaults to `0` when omitted).
+- `{ due_at: { $eq: "2026-12-08" } }` expands automatically to `{ dueAt: { $gte: startOfLocalDayUtc, $lt: nextLocalDayStartUtc } }`, and `$lte` / `$gt` / `$between` adjust to local day boundaries accordingly.
+- Pass a full ISO-8601 timestamp (`"2026-12-08T15:30:00Z"`) whenever you want exact instant comparison instead of whole-day expansion.
+
+## Free-Text `query` (`search-syntax`) vs Structured `filter`
+
+`ConnectionArgs` and `CountArgs` expose two complementary filtering arguments that are combined with `AND`:
+
+- **`filter` (for programmatic UI & API filters)**: Use `filter` variables whenever application code constructs predicates from dropdowns, tabs, checkboxes, or API parameters:
+  ```graphql
+  query ListProjectIssues($filter: IssueFilter!) {
+    issues(first: 30, filter: $filter) {
+      edges {
+        cursor
+        node {
+          id
+          number
+          title
+        }
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+    }
+  }
+  ```
+- **`query` (for human free-text search inputs)**: Powered by `search-syntax`, `query` parses user-typed search bar text such as `"memory leak project_id:0193a5e0-... -title:draft"`. Bare terms match all fields configured with `searchable: true` (using tokenized `$fulltext` automatically when `fulltext` is set on the field), while `field:value` tokens filter matching `filterable` fields. Never concatenate user strings to simulate programmatic filters—always pass structured predicates via `filter`.
+
+## Ordering (`orderBy` & `ID` Tie-Breaking)
+
+Setting `sortable: true` on `.addField({ field: "created_at", ... })` adds an uppercase `CREATED_AT` member to the generated `${Entity}OrderField` GraphQL enum (`orderBy: { field: CREATED_AT, direction: DESC }`).
+
+- **`ID` is always available by default**: `${Entity}OrderField` includes `ID` automatically unless you explicitly register `id` with `sortable: false`.
+- **Deterministic keyset cursors**: When `orderBy` sorts by a non-unique column (such as `created_at` or `priority`), `ConnectionQueryBuilder` appends `id` as the deterministic secondary sort key and encodes both the sort value and `id` into the opaque cursor so insertions or duplicate timestamps never cause skipped or duplicated items across pages.

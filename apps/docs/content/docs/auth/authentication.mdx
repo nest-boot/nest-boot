@@ -1,0 +1,208 @@
+---
+title: "Authentication"
+description: "Email/password registration, email verification, password reset, self-service account lifecycle, OAuth2/OIDC social login, and Cookie sessions in @nest-boot/auth."
+---
+
+`@nest-boot/auth` exposes complete authentication and self-service account workflows through built-in GraphQL resolvers (`AuthResolver`, `UserResolver`, `SessionResolver`), Better Auth HTTP callback endpoints (`basePath`, defaulting to `/auth`), and injectable NestJS services (`AuthService`, `SessionService`, `AccountService`).
+
+## Email & Password Sign-Up and Sign-In
+
+### Password Policy & Registration (`SignUpPayload`)
+
+Clients can query `passwordPolicy` (`@Public()`) before rendering registration forms to read `minLength` (`8` by default) and `maxLength` (`128` by default).
+
+Calling `signUp` creates the `User` and credential `Account`, returning `SignUpPayload { id, token }`:
+
+```graphql
+mutation SignUp($input: AuthSignUpInput!) {
+  signUp(input: $input) {
+    id
+    token
+  }
+}
+```
+
+- **When `emailAndPassword.requireEmailVerification` is `true` (the default)**: `signUp` returns `{ id, token: null }`, leaves the current request unauthenticated, and triggers verification email delivery when `emailVerification.sendOnSignUp` is enabled. Returning `SignUpPayload` rather than `User` ensures unauthenticated registration mutations never fail attempting to resolve session-protected `User` relations.
+- **When `requireEmailVerification` is `false` (and `autoSignIn` is not disabled)**: `signUp` issues a session immediately, returns `{ id, token }`, writes signed `HttpOnly` session cookies to the HTTP response, and adopts the new identity in [`RequestContext`](/docs/request-context).
+
+### Sign-In & Sign-Out
+
+`signIn` authenticates email/password credentials, writes the signed session cookies to the HTTP response, and immediately adopts the new `User`, `Session`, `AuthAbility`, and PostgreSQL RLS scope within the same GraphQL request—so nested selections on `user` (such as `workspaces` or `sessions`) resolve seamlessly:
+
+```graphql
+mutation SignIn($input: AuthSignInInput!) {
+  signIn(input: $input) {
+    token
+    redirect
+    url
+    user {
+      id
+      email
+      name
+    }
+  }
+}
+```
+
+Calling `signOut` revokes the active session in the database, sends cookie-clearing `Set-Cookie` headers, and resets the current request context and PostgreSQL RLS session back to `anonymous`.
+
+## Email Verification & Password Reset
+
+- **Email verification**: Call `sendVerificationEmail(input: { email, callbackURL })` (`@Public()`) to send a verification link through [`@nest-boot/mailer`](/docs/mailer)'s `Mailer` (or your custom `emailVerification.sendVerificationEmail` callback). Clicking the link hits Better Auth's HTTP callback handler (`/auth/verify-email`), marks `User.emailVerified = true`, and redirects to `callbackURL`.
+- **Password reset**:
+  1. Call `requestPasswordReset(input: { email, redirectTo })` (`@Public()`), which returns an enumeration-safe `{ status, message }` payload regardless of whether the email exists.
+  2. Complete the reset from your frontend reset page by calling `resetPassword(input: { token, newPassword })` (`@Public()`). Set `emailAndPassword.revokeSessionsOnPasswordReset: true` if resetting a password should invalidate all existing sessions.
+
+## Self-Service Profile, Email, Password & Account Deletion
+
+All self-service account mutations require an active **Cookie user session** (API keys cannot mutate account credentials or linked OAuth identities):
+
+- **Profile updates**: `updateCurrentUser(input: { name, image })` updates the user's profile and reloads the active `User` in `RequestContext`.
+- **Email change** _(requires `user.changeEmail.enabled: true`)_: `changeCurrentUserEmail(input: { newEmail, callbackURL })` initiates confirmation (or updates immediately for unverified users when `updateEmailWithoutVerification: true`).
+- **Password change & initial password**:
+  - `changeCurrentUserPassword(input: { currentPassword, newPassword, revokeOtherSessions })` verifies `currentPassword` and updates the Argon2id hash. When `revokeOtherSessions: true`, it rotates the session cookie and returns `{ token }`.
+  - `setCurrentUserPassword(newPassword)` allows a user who registered exclusively via OAuth/OIDC to set an initial credential password.
+- **Self-service account deletion** _(requires `user.deleteUser.enabled: true`)_: `deleteCurrentUser(input: { password, token, callbackURL })` returns `{ success, message }`. Once deletion completes (`message === "User deleted"`), all owned sessions and personal credentials cascade-delete and the request context is cleared.
+
+## OAuth2, OpenID Connect & Linked Accounts
+
+### Social & OIDC Sign-In Flow
+
+1. Query `socialProviders` (`@Public()`) to list enabled providers (`[{ id, name }]`).
+2. Call `signInSocial`:
+
+```graphql
+mutation SignInSocial($input: AuthSignInSocialInput!) {
+  signInSocial(input: $input) {
+    redirect
+    url
+    token
+    user {
+      id
+      email
+    }
+  }
+}
+```
+
+In GraphQL, `AuthResolver` automatically passes `disableRedirect: true` so browser SPAs receive `{ redirect: true, url: "https://..." }` and navigate the browser to `url`. After the external provider redirects back to `/auth/callback/:provider`, `AuthHandlerMiddleware` exchanges the authorization code, sets the signed session cookies, and redirects the browser to your `callbackURL`. Direct ID-token exchanges (when supported by the provider) return `{ redirect: false, token, user }` directly.
+
+### Inspecting & Linking Provider Accounts
+
+Signed-in session users can manage multiple OAuth/OIDC identities on a single `User`:
+
+- **Inspect linked accounts**: Query `currentUser { accounts(first: 20) { edges { node { id providerId accountId scopes createdAt } } } }`. Secret columns (`password`, `accessToken`, `refreshToken`, `idToken`) are excluded at the SQL and service layers.
+- **Link & unlink**: Call `linkCurrentUserAccount(input: { provider, callbackURL, scopes })` to obtain `{ url, redirect }`, or `unlinkCurrentUserAccount(id)` to detach a provider account.
+- **Server-side provider tokens**: Inject `AuthService` in backend services to call `getAccessToken({ providerId, accountId })`, `refreshToken({ providerId, accountId })`, or `getAccountInfo({ providerId, accountId })` on behalf of the current session user.
+
+## Cookie Sessions & Multi-Device Management
+
+When an HTTP request carries both a valid session Cookie and an `Authorization: Bearer <apiKey>` header, **`AuthMiddleware` always prioritizes the Cookie session**.
+
+Users can inspect and revoke their active device sessions via `SessionResolver` and `UserResolver`:
+
+```graphql
+query CurrentSessions {
+  currentSession {
+    id
+    ipAddress
+    userAgent
+    expiresAt
+    impersonatedById
+  }
+  currentUser {
+    id
+    sessions(first: 20) {
+      edges {
+        node {
+          id
+          current
+          ipAddress
+          userAgent
+          createdAt
+          expiresAt
+        }
+      }
+    }
+  }
+}
+```
+
+- `revokeCurrentUserSession(id)` revokes one session by UUID (clearing request auth if it matches the active session).
+- `revokeCurrentUserOtherSessions` revokes every session except the one making the current request.
+- `revokeCurrentUserSessions` revokes all sessions belonging to the current user and clears the active context.
+
+> **Transaction Boundary Rule:** Identity-changing methods on `AuthService` and `SessionService` update PostgreSQL RLS session variables (`em.setSessionContext`), which PostgreSQL and MikroORM forbid inside an open transaction. Always invoke `AuthService` / `SessionService` methods **outside** `em.transactional(...)`.
+
+## Built-In GraphQL Operations
+
+| Operation                                     | Kind     | Auth Required          | Arguments                                | Return Type                           | Description                                                                                       |
+| --------------------------------------------- | -------- | ---------------------- | ---------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `passwordPolicy`                              | Query    | `@Public()`            | —                                        | `PasswordPolicy!`                     | Returns `{ minLength, maxLength }` password policy.                                               |
+| `currentUser`                                 | Query    | `@Public()`            | —                                        | `User`                                | Returns the authenticated `User`, or `null` when anonymous / non-user API key.                    |
+| `currentSession`                              | Query    | Authenticated          | —                                        | `Session`                             | Returns the active Cookie `Session`, or `null` when authenticated via an API key.                 |
+| `socialProviders`                             | Query    | `@Public()`            | —                                        | `[AuthSocialProviderType!]!`          | Lists enabled OAuth2 and OIDC providers (`{ id, name }`).                                         |
+| `currentAbilityRules`                         | Query    | Authenticated          | —                                        | `[AuthAbilityRuleType!]!`             | Returns serialized CASL rules for the current caller and active workspace.                        |
+| `signUp`                                      | Mutation | `@Public()`            | `input: AuthSignUpInput!`                | `SignUpPayload!`                      | Registers a user with email and password (`{ id, token }`).                                       |
+| `signIn`                                      | Mutation | `@Public()`            | `input: AuthSignInInput!`                | `AuthSignInResultType!`               | Signs in with email/password, sets session cookies, and returns `{ token, redirect, url, user }`. |
+| `signInSocial`                                | Mutation | `@Public()`            | `input: AuthSignInSocialInput!`          | `AuthSignInSocialResultType!`         | Starts an OAuth/OIDC flow (`{ redirect, url, token, user }`).                                     |
+| `signOut`                                     | Mutation | `@Public()`            | —                                        | `Boolean!`                            | Terminates the active session and clears session cookies.                                         |
+| `sendVerificationEmail`                       | Mutation | `@Public()`            | `input: AuthSendVerificationEmailInput!` | `Boolean!`                            | Sends an email verification link to an unverified user.                                           |
+| `requestPasswordReset`                        | Mutation | `@Public()`            | `input: AuthRequestPasswordResetInput!`  | `AuthRequestPasswordResetResultType!` | Sends an enumeration-safe password-reset email (`{ status, message }`).                           |
+| `resetPassword`                               | Mutation | `@Public()`            | `input: AuthResetPasswordInput!`         | `Boolean!`                            | Resets a password using a valid one-time reset token.                                             |
+| `updateCurrentUser`                           | Mutation | Cookie Session         | `input: AuthUpdateUserInput!`            | `Boolean!`                            | Updates the current user's `name` or `image`.                                                     |
+| `changeCurrentUserEmail`                      | Mutation | Cookie Session         | `input: AuthChangeEmailInput!`           | `Boolean!`                            | Initiates or applies a primary email change (`user.changeEmail.enabled`).                         |
+| `changeCurrentUserPassword`                   | Mutation | Cookie Session         | `input: AuthChangePasswordInput!`        | `AuthChangePasswordResultType!`       | Verifies `currentPassword`, sets `newPassword`, and optionally revokes other sessions.            |
+| `setCurrentUserPassword`                      | Mutation | Cookie Session         | `newPassword: String!`                   | `Boolean!`                            | Adds an initial password to a social-only user account.                                           |
+| `deleteCurrentUser`                           | Mutation | Cookie Session         | `input: AuthDeleteUserInput`             | `AuthDeleteUserResultType!`           | Requests or confirms self-service account deletion (`user.deleteUser.enabled`).                   |
+| `linkCurrentUserAccount`                      | Mutation | Cookie Session         | `input: AuthLinkSocialAccountInput!`     | `AuthLinkSocialAccountResultType!`    | Starts an OAuth handshake to link an external account (`{ url, redirect }`).                      |
+| `unlinkCurrentUserAccount`                    | Mutation | Cookie Session         | `id: ID!`                                | `Boolean!`                            | Unlinks a provider `accountId` from the current user.                                             |
+| `revokeCurrentUserSession`                    | Mutation | Cookie Session         | `id: ID!`                                | `Boolean!`                            | Revokes one active session belonging to the current user by UUID.                                 |
+| `revokeCurrentUserOtherSessions`              | Mutation | Cookie Session         | —                                        | `Boolean!`                            | Revokes all active sessions of the current user except the current session.                       |
+| `revokeCurrentUserSessions`                   | Mutation | Cookie Session         | —                                        | `Boolean!`                            | Revokes every active session of the current user, including the current one.                      |
+| `User.sessions`                               | Field    | Self or `session:read` | `SessionConnectionArgs`                  | `SessionConnection!`                  | Cursor-paginated active sessions for the user (tokens omitted).                                   |
+| `User.accounts`                               | Field    | Self (Cookie Session)  | `AccountConnectionArgs`                  | `AccountConnection!`                  | Cursor-paginated linked authentication accounts (credentials omitted).                            |
+| `Session.current`                             | Field    | Authenticated          | —                                        | `Boolean!`                            | `true` when the `Session` node is the session authenticating this request.                        |
+| `Session.impersonatedById` / `impersonatedBy` | Field    | Self or `user:read`    | —                                        | `ID` / `User`                         | Administrator who started an impersonation session, or `null`.                                    |
+
+## Service Reference
+
+### `AuthService`
+
+| Method                                               | Signature                                                                                   | Description                                                                            |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `getPasswordPolicy`                                  | `() => PasswordPolicy`                                                                      | Returns configured `{ minLength, maxLength }` password bounds.                         |
+| `getCurrentUser`                                     | `() => User`                                                                                | Returns the authenticated `User` from `RequestContext` or throws `ForbiddenException`. |
+| `listSocialProviders`                                | `() => Promise<AuthSocialProvider[]>`                                                       | Lists enabled OAuth2 and OIDC provider IDs and display names.                          |
+| `signUp` / `signUpPayload`                           | `(options: SignUpOptions) => Promise<SignUpResult \| SignUpPayload>`                        | Registers an email/password account and adopts the session if one is issued.           |
+| `signIn` / `signInEntity`                            | `(options: SignInOptions) => Promise<SignInResult \| SignInEntityResult>`                   | Authenticates email/password credentials, sets cookies, and adopts the session.        |
+| `signInSocial` / `signInSocialEntity`                | `(options: SignInSocialOptions) => Promise<SignInSocialResult \| SignInSocialEntityResult>` | Initiates or completes social/OIDC authentication.                                     |
+| `signOut`                                            | `() => Promise<boolean>`                                                                    | Revokes the active session, clears cookies, and resets request context.                |
+| `sendVerificationEmail`                              | `(options: SendVerificationEmailOptions) => Promise<boolean>`                               | Dispatches a verification email for an unverified address.                             |
+| `requestPasswordReset`                               | `(options: RequestPasswordResetOptions) => Promise<RequestPasswordResetResult>`             | Dispatches an enumeration-safe password-reset email.                                   |
+| `resetPassword`                                      | `(options: ResetPasswordOptions) => Promise<boolean>`                                       | Resets a password with a reset token and revalidates the current session.              |
+| `verifyCurrentUserPassword`                          | `(password: string) => Promise<boolean>`                                                    | Verifies a plaintext password against the active session user's credential hash.       |
+| `updateCurrentUser`                                  | `(options: UpdateAuthUserOptions) => Promise<boolean>`                                      | Updates `name` / `image` and reloads `User` in `RequestContext`.                       |
+| `changeCurrentUserEmail`                             | `(options: ChangeAuthEmailOptions) => Promise<boolean>`                                     | Starts or applies an email change for the active session user.                         |
+| `changeCurrentUserPassword`                          | `(options: ChangeAuthPasswordOptions) => Promise<ChangeAuthPasswordResult>`                 | Changes password and adopts the rotated session if `revokeOtherSessions` is set.       |
+| `setCurrentUserPassword`                             | `(newPassword: string) => Promise<boolean>`                                                 | Sets an initial credential password on a social-only user account.                     |
+| `deleteCurrentUser`                                  | `(options?: DeleteAuthUserOptions) => Promise<DeleteAuthUserResult>`                        | Executes or requests self-service deletion of the current session user.                |
+| `listCurrentUserAccounts`                            | `() => Promise<AuthAccount[]>`                                                              | Lists linked provider summaries for the current session user.                          |
+| `linkCurrentUserAccount`                             | `(options: LinkAuthSocialAccountOptions) => Promise<LinkAuthSocialAccountResult>`           | Generates an OAuth account-linking authorization URL.                                  |
+| `unlinkCurrentUserAccount`                           | `(options: UnlinkAuthAccountOptions) => Promise<boolean>`                                   | Unlinks a provider account from the current session user.                              |
+| `getAccessToken` / `refreshToken` / `getAccountInfo` | `(selector: AuthAccountSelector) => Promise<...>`                                           | Retrieves, refreshes, or inspects OAuth provider tokens/profile for a linked account.  |
+
+### `SessionService` & `AccountService`
+
+| Method                                          | Signature                                                                                                   | Description                                                                                        |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `SessionService.getCurrentAuthenticatedSession` | `() => Promise<AuthenticatedSession \| null>`                                                               | Resolves `{ user, session }` from request cookies (excluding banned users).                        |
+| `SessionService.getSessionConnectionByUser`     | `(user: User, args: ConnectionArgsInterface<Session>) => Promise<ConnectionResult<Omit<Session, "token">>>` | Paginates active sessions for `user` (requires self session or `session:read`).                    |
+| `SessionService.listCurrentUserSessions`        | `() => Promise<Session[]>`                                                                                  | Lists active `Session` entities owned by the current session user.                                 |
+| `SessionService.revokeCurrentUserSession`       | `(id: string) => Promise<boolean>`                                                                          | Revokes one session owned by the current session user by UUID.                                     |
+| `SessionService.revokeCurrentUserOtherSessions` | `() => Promise<boolean>`                                                                                    | Revokes all other sessions owned by the current session user.                                      |
+| `SessionService.revokeCurrentUserSessions`      | `() => Promise<boolean>`                                                                                    | Revokes all sessions owned by the current session user.                                            |
+| `SessionService.revokeSession`                  | `(target: User \| string, id: string) => Promise<boolean>`                                                  | Administratively revokes one session belonging to `target` (`session:revoke`).                     |
+| `SessionService.revokeUserSessions`             | `(target: User \| string) => Promise<number>`                                                               | Administratively revokes all sessions (and started impersonations) of `target` (`session:revoke`). |
+| `SessionService.setSessionCookie`               | `(sessionToken: string) => Promise<void>`                                                                   | Writes a signed browser session cookie and expires stale cached session/account cookies.           |
+| `AccountService.getAccountConnectionByUser`     | `(user: User, args: ConnectionArgsInterface<Account>) => Promise<ConnectionResult<...>>`                    | Paginates linked `Account` rows for the current session user with credentials stripped.            |

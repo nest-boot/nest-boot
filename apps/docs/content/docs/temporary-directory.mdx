@@ -1,0 +1,194 @@
+---
+title: "Temporary Directory"
+description: "Allocate isolated per-request scratch directories with path-traversal validation and guaranteed automatic cleanup."
+---
+
+`@nest-boot/temporary-directory` manages bounded-lifetime scratch directories tied to [Request Context](/docs/request-context). Each active context receives an isolated root directory under the operating system's temp folder (`<os.tmpdir()>/nest-boot-XXXXXX`) backed by Node.js `>=24.21.0` `mkdtempDisposable` (`await using`), guaranteeing recursive removal when the context finishes—whether on success or on thrown errors.
+
+## Installation
+
+```bash
+pnpm add @nest-boot/temporary-directory @nest-boot/request-context @nest-boot/middleware
+```
+
+## Module Registration
+
+`TemporaryDirectoryModule` is a non-global static module (it does not expose `forRoot` or `forRootAsync`). Import `TemporaryDirectoryModule` in `AppModule` to register the `"temporary-directory"` `RequestContext` middleware, and import `TemporaryDirectoryModule` directly in each domain module whose services inject `TemporaryDirectoryService`:
+
+```ts title="src/app/app.module.ts"
+import { TemporaryDirectoryModule } from "@nest-boot/temporary-directory";
+import { Module } from "@nestjs/common";
+
+import { ReportModule } from "./report/report.module.js";
+
+@Module({
+  imports: [TemporaryDirectoryModule, ReportModule],
+})
+export class AppModule {}
+```
+
+```ts title="src/app/report/report.module.ts"
+import { FileModule } from "@nest-boot/file";
+import { TemporaryDirectoryModule } from "@nest-boot/temporary-directory";
+import { Module } from "@nestjs/common";
+
+import { ReportImportService } from "./services/report-import.service.js";
+
+@Module({
+  imports: [TemporaryDirectoryModule, FileModule],
+  providers: [ReportImportService],
+  exports: [ReportImportService],
+})
+export class ReportModule {}
+```
+
+## Allocating Scratch Directories
+
+Inject `TemporaryDirectoryService` and call `await this.temporaryDirectoryService.create(namespace?)` inside an active `RequestContext`:
+
+```ts title="src/app/report/services/report-import.service.ts"
+import { createReadStream, createWriteStream } from "node:fs";
+import { join } from "node:path";
+import type { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+
+import type { Workspace } from "@nest-boot/auth";
+import { type WorkspaceFile, WorkspaceFileService } from "@nest-boot/file";
+import { TemporaryDirectoryService } from "@nest-boot/temporary-directory";
+import { Injectable } from "@nestjs/common";
+
+@Injectable()
+export class ReportImportService {
+  constructor(
+    private readonly temporaryDirectoryService: TemporaryDirectoryService,
+    private readonly workspaceFileService: WorkspaceFileService,
+  ) {}
+
+  async stageAndUploadCsv(
+    workspace: Workspace,
+    source: Readable,
+    signal?: AbortSignal,
+  ): Promise<WorkspaceFile> {
+    const scratchDir = await this.temporaryDirectoryService.create("reports");
+    const stagedFile = join(scratchDir, "import.csv");
+
+    await pipeline(source, createWriteStream(stagedFile), { signal });
+
+    // Promote durable output to @nest-boot/file before the RequestContext exits
+    return await this.workspaceFileService.uploadWorkspaceFile(workspace, {
+      contentType: "text/csv",
+      data: createReadStream(stagedFile),
+      filename: "import.csv",
+    });
+  }
+}
+```
+
+### Directory Hierarchy & `namespace` Validation
+
+When the `"temporary-directory"` `RequestContext` middleware initializes a root context, it creates an isolated root folder `<os.tmpdir()>/nest-boot-XXXXXX`. Each `create(namespace?)` call allocates a fresh unique child directory with six random characters:
+
+```text
+<os.tmpdir()>/nest-boot-XXXXXX/XXXXXX              # create()
+<os.tmpdir()>/nest-boot-XXXXXX/reports/XXXXXX      # create("reports")
+<os.tmpdir()>/nest-boot-XXXXXX/uploads/XXXXXX      # create("uploads")
+```
+
+| Method               | Signature                                 | Validation & Cleanup Semantics                                                                                                                                                                                                                                                                                    |
+| -------------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `create(namespace?)` | `(namespace?: string) => Promise<string>` | Allocates a unique child directory inside the current `RequestContext`'s isolated root. When provided, `namespace` must be a single static ASCII segment matching `/^[A-Za-z0-9_-]{1,64}$/`—empty strings, `/`, `\`, `.`, `..`, whitespace, and Unicode characters throw a `TypeError` to prevent path traversal. |
+
+When the enclosing `RequestContext` finishes (either resolving normally or rejecting with an exception), Node's `mkdtempDisposable` disposal performs the equivalent of `rm(rootPath, { recursive: true, force: true })`, deleting the entire `<os.tmpdir()>/nest-boot-XXXXXX` tree and every child directory created during that request.
+
+<Callout type="warn">
+  - **Pass static identifiers to `namespace`**: Never pass raw user-supplied
+  filenames into `create(filename)`. Pass a static role label such as
+  `"uploads"` or `"archives"`, then `join(scratchDir, safeFilename)` inside the
+  returned directory. - **Await all consumers before returning**: Never pass a
+  temporary path to a detached unawaited promise, persist it in a database row,
+  or enqueue it in a Redis job payload—the directory is removed as soon as the
+  current `RequestContext` exits.
+</Callout>
+
+## Automatic vs. Custom `RequestContext` Entrypoints
+
+Most Nest Boot entrypoints initialize a root `RequestContext` automatically—you do **not** need manual `RequestContext.run(...)` wrappers in standard application code:
+
+| Entrypoint                                                                                                     | `RequestContext` Type    | Automatic Root Context?              |
+| -------------------------------------------------------------------------------------------------------------- | ------------------------ | ------------------------------------ |
+| HTTP controllers & GraphQL resolvers                                                                           | `"http"`                 | Yes (`RequestContextMiddleware`)     |
+| [`@nest-boot/queue`](/docs/queue) `@Processor` & [`@nest-boot/schedule`](/docs/schedule) `@Cron` / `@Interval` | `"queue"`                | Yes                                  |
+| [`@nest-boot/command`](/docs/command) `@Command` CLI commands                                                  | `"command"`              | Yes (`CommandFactory.run`)           |
+| Custom standalone workers, scripts, or raw TCP/Kafka consumers                                                 | Custom (e.g. `"worker"`) | Manual `RequestContext.run` required |
+
+Only when running a custom standalone script or background loop outside those framework entrypoints do you need to establish a root `RequestContext` explicitly (`parent: null` guarantees root middlewares execute and dispose cleanly):
+
+```ts title="src/app/report/services/report-batch-runner.service.ts"
+import type { Readable } from "node:stream";
+
+import type { Workspace } from "@nest-boot/auth";
+import { RequestContext } from "@nest-boot/request-context";
+import { Injectable } from "@nestjs/common";
+
+import { ReportImportService } from "./report-import.service.js";
+
+@Injectable()
+export class ReportBatchRunnerService {
+  constructor(private readonly reportImportService: ReportImportService) {}
+
+  async runStandaloneImport(
+    workspace: Workspace,
+    stream: Readable,
+  ): Promise<void> {
+    await RequestContext.run(
+      async () => {
+        await this.reportImportService.stageAndUploadCsv(workspace, stream);
+      },
+      {
+        parent: null,
+        type: "worker",
+      },
+    );
+  }
+}
+```
+
+## Streaming, Multer & Busboy Callback Boundaries
+
+Third-party multipart parsers and event emitters—such as Multer `diskStorage` callbacks, Busboy `file` event listeners, or raw Node.js stream event callbacks—can invoke user callbacks outside `AsyncLocalStorage` context propagation. Calling `this.temporaryDirectoryService.create(...)` _inside_ an unpropagated callback throws `"Temporary directory requires an active RequestContext"`.
+
+**Always allocate the scratch path at the controller, interceptor, processor, or service entry boundary before entering streaming callbacks**, then let the callbacks close over the resolved `scratchDir` string:
+
+```ts title="src/app/upload/services/upload-staging.service.ts"
+import { createWriteStream } from "node:fs";
+import { join } from "node:path";
+import type { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+
+import { TemporaryDirectoryService } from "@nest-boot/temporary-directory";
+import { Injectable } from "@nestjs/common";
+
+@Injectable()
+export class UploadStagingService {
+  constructor(
+    private readonly temporaryDirectoryService: TemporaryDirectoryService,
+  ) {}
+
+  async stageMultipartStream(
+    registerStreamListener: (
+      onPart: (part: Readable) => Promise<void>,
+    ) => Promise<void>,
+  ): Promise<string> {
+    // 1. Capture scratchDir while RequestContext is active on the entry call stack
+    const scratchDir = await this.temporaryDirectoryService.create("uploads");
+    const targetPath = join(scratchDir, "payload.bin");
+
+    // 2. Event callbacks close over the plain string path without touching AsyncLocalStorage
+    await registerStreamListener(async (part) => {
+      await pipeline(part, createWriteStream(targetPath));
+    });
+
+    return targetPath;
+  }
+}
+```

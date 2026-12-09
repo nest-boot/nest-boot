@@ -1,0 +1,117 @@
+---
+title: "Redis"
+description: "Managed ioredis client module with REDIS_URL parsing, automatic PING health checks, and graceful shutdown."
+---
+
+`@nest-boot/redis` wraps [ioredis](https://github.com/redis/ioredis) v5 as a non-global singleton-core Nest Boot module. It automatically parses `REDIS_URL` through [`@nest-boot/config`](/docs/config), registers a `redis` health indicator with [`@nest-boot/health-check`](/docs/health-check), and drains the connection cleanly on application shutdown.
+
+## Installation
+
+```bash
+pnpm add @nest-boot/redis @nest-boot/config @nest-boot/health-check ioredis
+```
+
+## Module Configuration
+
+### Environment Defaults (`REDIS_URL`)
+
+Import `RedisModule` directly in `AppModule` when connecting through environment configuration. `RedisModule` reads `REDIS_URL` from `ConfigService` and parses it via `parseRedisUrl`; when `REDIS_URL` is unset, `ioredis` connects to `redis://localhost:6379` by default.
+
+```bash title=".env"
+REDIS_URL=redis://localhost:6379/0
+```
+
+```ts title="src/app/app.module.ts"
+import { ConfigModule } from "@nest-boot/config";
+import { RedisModule } from "@nest-boot/redis";
+import { Module } from "@nestjs/common";
+
+import { CacheModule } from "@/app/cache/cache.module.js";
+
+@Module({
+  imports: [ConfigModule, RedisModule, CacheModule],
+})
+export class AppModule {}
+```
+
+### Custom Options (`forRoot` / `forRootAsync`)
+
+Configure root options at most once in `AppModule` via `RedisModule.forRoot(options)` or `RedisModule.forRootAsync(options)`. Explicit `RedisModuleOptions` (`RedisOptions & { healthCheck?: boolean }`) are merged over any parsed `REDIS_URL` defaults:
+
+```ts title="src/app/modules/redis.module.ts"
+import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { RedisModule } from "@nest-boot/redis";
+
+export const RedisDynamicModule = RedisModule.forRootAsync({
+  imports: [ConfigModule],
+  inject: [ConfigService],
+  useFactory: (configService: ConfigService) => ({
+    keyPrefix: configService.get<string>("REDIS_KEY_PREFIX") ?? "app:",
+    connectTimeout: 5000,
+    maxRetriesPerRequest: 3,
+  }),
+});
+```
+
+## Injecting the `Redis` Client
+
+Import static `RedisModule` in every feature module whose providers inject `Redis`, and use the named ESM `import { Redis } from "ioredis"` token (required under `NodeNext` module resolution):
+
+```ts title="src/app/cache/cache.module.ts"
+import { RedisModule } from "@nest-boot/redis";
+import { Module } from "@nestjs/common";
+
+import { TokenBucketService } from "./services/token-bucket.service.js";
+
+@Module({
+  imports: [RedisModule],
+  providers: [TokenBucketService],
+  exports: [TokenBucketService],
+})
+export class CacheModule {}
+```
+
+```ts title="src/app/cache/services/token-bucket.service.ts"
+import { Injectable } from "@nestjs/common";
+import { Redis } from "ioredis";
+
+@Injectable()
+export class TokenBucketService {
+  constructor(private readonly redis: Redis) {}
+
+  async consume(key: string, ttlSeconds: number): Promise<number> {
+    const pipeline = this.redis.multi();
+    pipeline.incr(key);
+    pipeline.expire(key, ttlSeconds, "NX");
+    const results = await pipeline.exec();
+    const count = results?.[0]?.[1];
+    return typeof count === "number" ? count : 1;
+  }
+}
+```
+
+## Health Checks & Graceful Shutdown
+
+- **Automatic `PING` Probe**: By default (`healthCheck: true`), `RedisModule` mounts [`HealthCheckModule`](/docs/health-check) via `ConditionalModule.registerWhen` and registers a `"redis"` indicator on `HealthCheckRegistry`. Each health check verifies `redis.status === "ready"` and awaits `PING === "PONG"` within a `1000` ms timeout (sharing any already in-flight `PING` promise on the shared client). Set `healthCheck: false` in `RedisModule.forRoot({ healthCheck: false })` or `forRootAsync` to disable the indicator and skip mounting `HealthCheckModule`.
+- **Graceful Shutdown**: `RedisCoreModule` implements `OnApplicationShutdown` and calls `await this.redis.quit()` when the Nest application closes, allowing pending replies to flush before disconnecting.
+
+## Parsing Connection URLs (`parseRedisUrl`)
+
+`@nest-boot/redis` (and the lightweight `@nest-boot/redis/connection-options` subpath) exports `parseRedisUrl(connectionUrl)` to convert `redis://` and `rediss://` URLs into plain `RedisOptions` objects without reading `process.env` or opening a socket:
+
+- Decodes URL-encoded `username` and `password` credentials.
+- Extracts `host` (stripping `[` and `]` around IPv6 addresses such as `[::1]`), numeric `port`, and numeric `db` path segment.
+- Automatically adds `tls: {}` when the protocol is `rediss:`.
+
+```ts title="src/app/common/utils/build-subscriber-options.util.ts"
+import { parseRedisUrl } from "@nest-boot/redis";
+import type { RedisOptions } from "ioredis";
+
+export function buildSubscriberOptions(redisUrl: string): RedisOptions {
+  return {
+    ...parseRedisUrl(redisUrl),
+    enableReadyCheck: true,
+    lazyConnect: true,
+  };
+}
+```

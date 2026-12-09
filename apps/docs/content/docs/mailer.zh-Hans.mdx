@@ -1,0 +1,172 @@
+---
+title: "邮件发送 (Mailer)"
+description: "基于 Nodemailer 发送事务邮件，支持带校验的 SMTP 环境变量预设、优雅连接回收与 Liquid HTML 模板渲染。"
+---
+
+`@nest-boot/mailer` 将 [Nodemailer](https://nodemailer.com/)（`^10.0.16`）封装为单例内核的 NestJS 模块，借助[配置模块 (Config)](/docs/config) 提供带严格参数校验的 `SMTP_*` 环境变量预设、`Mailer` 类令牌依赖注入，并在应用停机时自动关闭连接池。
+
+## 安装
+
+```bash
+pnpm add @nest-boot/mailer nodemailer
+```
+
+## 环境变量配置
+
+直接导入 `MailerModule`（未显式传入 `forRoot` 选项）时，模块会自动通过 `@nest-boot/config` 的 `ConfigService` 解析并校验以下环境变量：
+
+| 环境变量        | 格式与校验规则                                | 映射字段        | 说明                                                                                                                                                                         |
+| --------------- | --------------------------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SMTP_URL`      | 可选连接字符串（自动去除首尾空白）            | `{ url }`       | 完整的 SMTP 连接 URL（例如 `smtp://user:pass@smtp.example.com:587`）。配置后优先级高于离散的 `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USERNAME` / `SMTP_PASSWORD`。 |
+| `SMTP_HOST`     | 可选字符串                                    | `host`          | SMTP 服务器主机名（例如 `smtp.example.com`）。                                                                                                                               |
+| `SMTP_PORT`     | `1`..`65535` 之间的整数                       | `port`          | SMTP 服务器端口（如 `587` 或 `465`）。超出范围或非整数时会在启动阶段直接抛出异常。                                                                                           |
+| `SMTP_SECURE`   | `"true"` 或 `"false"`（忽略大小写与首尾空白） | `secure`        | 是否启用隐式 TLS（`true`，通常对应端口 `465`）或 STARTTLS 升级（`false`，通常对应端口 `587`）。传入其他非空字符串会在启动阶段抛出校验错误。                                  |
+| `SMTP_USERNAME` | 可选字符串                                    | `auth.user`     | SMTP 认证用户名（只要配置了 `SMTP_USERNAME` 或 `SMTP_PASSWORD` 之一即自动启用 `auth`）。                                                                                     |
+| `SMTP_PASSWORD` | 可选字符串                                    | `auth.pass`     | SMTP 认证密码。                                                                                                                                                              |
+| `SMTP_FROM`     | 可选发件人地址（自动去除首尾空白）            | `defaults.from` | 默认 `From` 发件人头（例如 `"Acme <no-reply@example.com>"`），可在单次 `sendMail()` 调用中按需覆盖；即使向 `forRoot` 显式传入传输配置，该默认发件人依然独立生效。            |
+
+`.env` 配置示例：
+
+```dotenv title=".env"
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USERNAME=postmaster@example.com
+SMTP_PASSWORD=change-me
+SMTP_FROM="Acme <no-reply@example.com>"
+```
+
+## 模块注册与生命周期
+
+### 基于环境变量的默认注册
+
+在 `AppModule` 中导入 `MailerModule`，即可根据环境变量初始化全局共享的传输层单例：
+
+```ts title="src/app/app.module.ts"
+import { ConfigModule } from "@nest-boot/config";
+import { MailerModule } from "@nest-boot/mailer";
+import { ViewModule } from "@nest-boot/view";
+import { Module } from "@nestjs/common";
+
+import { OrderModule } from "./order/order.module.js";
+
+@Module({
+  imports: [ConfigModule, MailerModule, ViewModule, OrderModule],
+})
+export class AppModule {}
+```
+
+### 自定义传输层配置（`forRoot` / `forRootAsync`）
+
+`MailerModuleOptions` 支持 Nodemailer 的所有原生传输配置（`SMTPTransport.Options`、`SESTransport.Options`、`SendmailTransport.Options`、`StreamTransport.Options` 或 `JSONTransport.Options`）。例如在测试环境切换为内存 `jsonTransport: true`，或在生产环境通过 `forRootAsync` 开启 SMTP 连接池：
+
+```ts title="src/app/app.module.ts"
+import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { MailerModule } from "@nest-boot/mailer";
+import { Module } from "@nestjs/common";
+
+@Module({
+  imports: [
+    ConfigModule,
+    MailerModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) =>
+        configService.get<string>("NODE_ENV") === "testing"
+          ? { jsonTransport: true }
+          : {
+              host: configService.getOrThrow<string>("SMTP_HOST"),
+              maxConnections: 5,
+              pool: true,
+              port: Number(configService.get<string>("SMTP_PORT") ?? "587"),
+              secure: configService.get<string>("SMTP_SECURE") === "true",
+            },
+    }),
+  ],
+})
+export class AppModule {}
+```
+
+### 停机自动回收连接
+
+`MailerCoreModule` 实现了 NestJS 的 `OnApplicationShutdown` 生命周期钩子，会在应用或 CLI 命令退出时自动调用 `this.mailer.close()` 释放所有 SMTP 连接池套接字。在容器化生产部署中，请在 `src/main.ts` 中调用 `app.enableShutdownHooks()` 以确保收到 `SIGTERM` / `SIGINT` 信号时触发优雅关闭。
+
+## 结合 `ViewModule` 渲染并发送 HTML 邮件
+
+将 `MailerModule` 与 [`@nest-boot/view`](/docs/view)（`Liquid`）配合使用，可在通过 `Mailer` 投递前使用默认开启 XSS HTML 转义的 Liquid 模板渲染邮件正文。
+
+### 1. 创建 Liquid 邮件模板
+
+```liquid title="views/emails/order-confirmation.liquid"
+<!doctype html>
+<html>
+  <body>
+    <h1>Thank you, {{ customerName }}!</h1>
+    <p>Your order <strong>#{{ orderNumber }}</strong> for {{ formattedTotal }} is confirmed.</p>
+  </body>
+</html>
+```
+
+### 2. 在领域服务中注入 `Mailer` 与 `Liquid`
+
+`MailerModule` 与 `ViewModule` 均为非全局（Non-Global）单例内核模块：请在 `OrderModule` 中同时导入这两个模块，并在服务中注入 `Mailer`（来自 `@nest-boot/mailer`）与 `Liquid`（来自 `liquidjs`）：
+
+```ts title="src/app/order/services/order-mail.service.ts"
+import { Mailer } from "@nest-boot/mailer";
+import { Injectable } from "@nestjs/common";
+import { Liquid } from "liquidjs";
+
+export interface SendOrderConfirmationOptions {
+  customerEmail: string;
+  customerName: string;
+  formattedTotal: string;
+  orderNumber: string;
+}
+
+@Injectable()
+export class OrderMailService {
+  constructor(
+    private readonly mailer: Mailer,
+    private readonly liquid: Liquid,
+  ) {}
+
+  async sendOrderConfirmation(
+    options: SendOrderConfirmationOptions,
+  ): Promise<void> {
+    const html = await this.liquid.renderFile("emails/order-confirmation", {
+      customerName: options.customerName,
+      formattedTotal: options.formattedTotal,
+      orderNumber: options.orderNumber,
+    });
+
+    await this.mailer.sendMail({
+      to: options.customerEmail,
+      subject: `Order #${options.orderNumber} confirmed`,
+      html,
+    });
+  }
+}
+```
+
+### 3. 在 `OrderModule` 中导入 `MailerModule` 与 `ViewModule`
+
+```ts title="src/app/order/order.module.ts"
+import { MailerModule } from "@nest-boot/mailer";
+import { ViewModule } from "@nest-boot/view";
+import { Module } from "@nestjs/common";
+
+import { OrderMailService } from "./services/order-mail.service.js";
+
+@Module({
+  imports: [MailerModule, ViewModule],
+  providers: [OrderMailService],
+  exports: [OrderMailService],
+})
+export class OrderModule {}
+```
+
+<Callout type="info">
+  对于延迟敏感的 HTTP 或 GraphQL 写请求，建议将邮件发送任务投递至
+  [`@nest-boot/queue`](/docs/queue) 队列异步执行，使瞬时 SMTP
+  网络抖动与重试在数据库事务之外的后台 Worker 中完成。
+</Callout>

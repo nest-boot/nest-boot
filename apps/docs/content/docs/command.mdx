@@ -1,0 +1,260 @@
+---
+title: "Command"
+description: "Build type-safe NestJS CLI commands with Clipanion 4, automatic RequestContext isolation, and the nb runner."
+---
+
+`@nest-boot/command` integrates [Clipanion 4](https://mael.dev/clipanion/) with NestJS dependency injection so your application shares a single `AppModule` across HTTP servers, background workers, and CLI commands. Every command executes inside an isolated [Request Context](/docs/request-context) of type `"command"` and shuts down the Nest application context cleanly when finished.
+
+## Installation
+
+```bash
+pnpm add @nest-boot/command @nest-boot/request-context @nest-boot/middleware
+```
+
+<Callout type="info">
+  `clipanion` is bundled inside `@nest-boot/command`, which re-exports `Option`,
+  `BaseCommand`, `BaseContext`, and `CommandUsage` directly. Do not install
+  `clipanion` separately.
+</Callout>
+
+## CLI Bootstrap
+
+### 1. Import `CommandModule` in `AppModule`
+
+Import `CommandModule` once in your root `AppModule`. It registers `DiscoveryModule` and `RequestContextModule` to discover all `@Command(...)` providers across imported domain modules:
+
+```ts title="src/app/app.module.ts"
+import { CommandModule } from "@nest-boot/command";
+import { ConfigModule } from "@nest-boot/config";
+import { Module } from "@nestjs/common";
+
+import { UserModule } from "./user/user.module.js";
+
+@Module({
+  imports: [ConfigModule, CommandModule, UserModule],
+})
+export class AppModule {}
+```
+
+### 2. Create `src/cli.ts`
+
+Create `src/cli.ts` alongside `src/main.ts` and invoke `CommandFactory.run(AppModule, options)`:
+
+```ts title="src/cli.ts"
+import { CommandFactory } from "@nest-boot/command";
+
+import { AppModule } from "./app/app.module.js";
+
+await CommandFactory.run(AppModule, {
+  binaryName: "nb",
+  binaryVersion: "1.0.0",
+});
+```
+
+### 3. Add the `package.json` Script
+
+Expose the `nb` binary in your application's `package.json`:
+
+```json title="package.json"
+{
+  "type": "module",
+  "scripts": {
+    "build": "nest build",
+    "command": "nb",
+    "start": "node dist/main.js"
+  }
+}
+```
+
+When you run `pnpm exec nb` (or `pnpm command`), `@nest-boot/command` locates and executes your project's CLI entry automatically:
+
+- **Development (`NODE_ENV !== "production"`)**: Resolves `src/cli.ts` first (falling back to `dist/cli.js`), loading TypeScript via a built-in `ts-node` ESM loader (`transpileOnly: true`, `experimentalResolver: true`, `preferTsExts: true`) that resolves `tsconfig.json` `compilerOptions.paths` aliases such as `@/*`.
+- **Production (`NODE_ENV === "production"`)**: Resolves compiled `dist/cli.js` first (you can also invoke `node dist/cli.js` directly).
+
+## Defining Commands
+
+Under `@nest-boot/eslint/app`, CLI commands are **Entry** classes placed in `src/app/<domain>/commands/<stem>.command.ts`. Commands extend `BaseCommand`, declare their subcommand `paths` and `usage` metadata through `@Command(...)`, and delegate domain logic and persistence to domain `*Service` classes.
+
+First, define the domain service that owns the business operation:
+
+```ts title="src/app/user/services/user-seed.service.ts"
+import { Logger } from "@nest-boot/logger";
+import { Injectable } from "@nestjs/common";
+
+export interface SeedUsersOptions {
+  count: number;
+  dryRun: boolean;
+  role: string;
+}
+
+@Injectable()
+export class UserSeedService {
+  constructor(private readonly logger: Logger) {}
+
+  async seed(options: SeedUsersOptions): Promise<number> {
+    this.logger.log("Running user seed", {
+      count: options.count,
+      dryRun: options.dryRun,
+      role: options.role,
+    });
+
+    if (options.dryRun) {
+      return 0;
+    }
+
+    // Persist seed records through a domain EntityRepository inside a transaction...
+    return options.count;
+  }
+}
+```
+
+Next, create `SeedUserCommand` in `src/app/user/commands/seed-user.command.ts` using Clipanion's typed `Option` helpers:
+
+```ts title="src/app/user/commands/seed-user.command.ts"
+import { BaseCommand, Command, Option } from "@nest-boot/command";
+
+import { UserSeedService } from "../services/user-seed.service.js";
+
+@Command({
+  paths: [["seed", "users"]],
+  usage: BaseCommand.Usage({
+    category: "Users",
+    description: "Seed initial user accounts into the database.",
+    examples: [
+      ["Seed 10 admin users", "$0 seed users --count 10 --role admin"],
+      ["Preview without writing", "$0 seed users --dry-run"],
+    ],
+  }),
+})
+export class SeedUserCommand extends BaseCommand {
+  count = Option.String("--count", "5", {
+    description: "Number of users to create",
+  });
+
+  role = Option.String("--role", "member", {
+    description: "Role assigned to seeded users",
+  });
+
+  dryRun = Option.Boolean("--dry-run", false, {
+    description: "Validate inputs without writing to the database",
+  });
+
+  constructor(private readonly userSeedService: UserSeedService) {
+    super();
+  }
+
+  async execute(): Promise<number> {
+    const parsedCount = Number.parseInt(this.count, 10);
+    if (!Number.isInteger(parsedCount) || parsedCount < 1) {
+      this.context.stderr.write("--count must be a positive integer.\n");
+      return 1;
+    }
+
+    const created = await this.userSeedService.seed({
+      count: parsedCount,
+      dryRun: this.dryRun,
+      role: this.role,
+    });
+
+    this.context.stdout.write(`Seeded ${String(created)} user(s).\n`);
+    return 0;
+  }
+}
+```
+
+Register both the service and the command in `UserModule`:
+
+```ts title="src/app/user/user.module.ts"
+import { LoggerModule } from "@nest-boot/logger";
+import { Module } from "@nestjs/common";
+
+import { SeedUserCommand } from "./commands/seed-user.command.js";
+import { UserSeedService } from "./services/user-seed.service.js";
+
+@Module({
+  imports: [LoggerModule],
+  providers: [UserSeedService, SeedUserCommand],
+  exports: [UserSeedService],
+})
+export class UserModule {}
+```
+
+<Callout type="warn">
+  Command classes and their injected dependency tree must be **singletons** (`CommandRegistry` rejects `@Injectable({ scope: Scope.TRANSIENT })` commands and `Scope.REQUEST` dependencies). Per-execution state isolation is handled through `RequestContext` rather than Nest request-scoped providers.
+</Callout>
+
+## Typed `Option` Helpers
+
+`Option` is re-exported directly from Clipanion 4 with full TypeScript type inference on class fields:
+
+| Helper                               | Example                             | Inferred Type           |
+| ------------------------------------ | ----------------------------------- | ----------------------- |
+| `Option.String("--role")`            | Optional named flag                 | `string \| undefined`   |
+| `Option.String("--role", "member")`  | Named flag with default             | `string`                |
+| `Option.String({ required: true })`  | Required positional argument        | `string`                |
+| `Option.Boolean("--dry-run", false)` | Boolean flag with default           | `boolean`               |
+| `Option.Array("--tag")`              | Repeatable flag (`--tag a --tag b`) | `string[] \| undefined` |
+| `Option.Counter("-v", 0)`            | Verbosity counter (`-vvv`)          | `number`                |
+| `Option.Rest()`                      | Remaining positional arguments      | `string[]`              |
+
+Inside `execute()`, write terminal output to `this.context.stdout` and `this.context.stderr` so output can be captured cleanly in programmatic tests via `CommandFactory.run(AppModule, { args, context })`. Returning a numeric exit code from `execute()` assigns `process.exitCode` automatically (`0` when `void` is returned).
+
+## Execution Lifecycle & `RequestContext`
+
+Each `CommandFactory.run(rootModule, options)` invocation performs the following lifecycle:
+
+1. Boots a standalone Nest application context via `NestFactory.createApplicationContext(rootModule, { logger: false, ...options.contextOptions, abortOnError: false })`.
+2. Registers Clipanion's `Builtins.HelpCommand` (and `Builtins.VersionCommand` when `binaryVersion` is configured) along with every discovered `@Command` provider.
+3. Wraps execution in an isolated root `RequestContext`:
+   ```ts
+   await RequestContext.run(() => cli.run(commandArgs, options.context ?? {}), {
+     moduleRef: app.get(ModuleRef),
+     parent: null,
+     type: "command",
+   });
+   ```
+   Because `moduleRef` and `type: "command"` are initialized automatically, all registered `RequestContext` middlewares—including scoped MikroORM `EntityManager` forks (`@nest-boot/database`), structured Pino bindings (`@nest-boot/logger`), and disposable scratch directories (`@nest-boot/temporary-directory`)—work identically in CLI commands and HTTP requests.
+4. Calls `await app.close()` in a `finally` block so database pools, Redis clients, and SMTP transports run their shutdown hooks and exit cleanly.
+
+### `CommandFactoryOptions` Reference
+
+| Option           | Type                            | Default                 | Description                                                                                     |
+| ---------------- | ------------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------- |
+| `binaryName`     | `string`                        | `"nb"`                  | Executable name displayed in `--help` usage lines (`$0`).                                       |
+| `binaryLabel`    | `string`                        | `undefined`             | Human-readable CLI title displayed at the top of `--help`.                                      |
+| `binaryVersion`  | `string`                        | `undefined`             | CLI version string; enables `--version` / `-v` when provided.                                   |
+| `args`           | `string[]`                      | `process.argv.slice(2)` | Explicit CLI tokens for programmatic execution or E2E testing.                                  |
+| `context`        | `Partial<BaseContext>`          | `{}`                    | Custom `stdin`, `stdout`, `stderr`, or `env` streams passed to Clipanion.                       |
+| `contextOptions` | `NestApplicationContextOptions` | `{ logger: false }`     | Options forwarded to `NestFactory.createApplicationContext` (`abortOnError` is always `false`). |
+
+## Running Commands
+
+Invoke custom and built-in subcommands using space-separated path segments:
+
+```bash
+# Run your custom command
+pnpm exec nb seed users --count 10 --role admin
+pnpm exec nb seed users --dry-run
+
+# Inspect top-level or group-prefix help without executing commands
+pnpm exec nb --help
+pnpm exec nb database
+pnpm exec nb database migration
+```
+
+When `@nest-boot/database` or `@nest-boot/queue` are imported in `AppModule`, their built-in commands are automatically discovered on the same `nb` CLI:
+
+```bash
+# Database migrations & seeders (@nest-boot/database)
+pnpm exec nb database migration up
+pnpm exec nb database migration down
+pnpm exec nb database migration create
+pnpm exec nb database migration check
+pnpm exec nb database seeder run
+
+# Foreground queue workers (@nest-boot/queue)
+pnpm exec nb queue start
+pnpm exec nb queue start --queue email --queue report
+```
+
+See [Database](/docs/database) and [Queue](/docs/queue) for full details on built-in framework commands.

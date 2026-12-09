@@ -1,0 +1,149 @@
+---
+title: "Encryption (@nest-boot/crypt)"
+description: "Symmetric AES-256-GCM Compact JWE encryption and domain-separated HKDF-SHA256 key derivation for Nest Boot."
+---
+
+`@nest-boot/crypt` provides authenticated symmetric encryption and decryption using **Compact JWE** (`A256GCMKW` key wrapping with `A256GCM` AES-256-GCM content encryption) backed by on-demand **HKDF-SHA256** subkey derivation.
+
+## Installation
+
+```bash
+pnpm add @nest-boot/crypt
+```
+
+## Quick Start
+
+### 1. Configure a High-Entropy Secret
+
+`CryptModule` requires a secret at least **32 characters** long with at least **120 bits** of estimated entropy. Generate a random secret and expose it in `.env`:
+
+```bash
+node --input-type=module -e "import { randomBytes } from 'node:crypto'; console.log(randomBytes(32).toString('base64url'))"
+```
+
+```dotenv title=".env"
+# Dedicated secret for @nest-boot/crypt (falls back to APP_SECRET if omitted)
+CRYPT_SECRET=replace-with-32-byte-base64url-random-secret
+```
+
+### 2. Import `CryptModule`
+
+`CryptModule` shares a singleton core integrated with [`@nest-boot/config`](/docs/config). Import `CryptModule` directly in any module that injects `CryptService` (or in `AppModule` when using `@EncryptedProperty()` on database entities). At startup it resolves `CRYPT_SECRET` (falling back to `APP_SECRET`) and initializes `CryptService`:
+
+```ts title="src/app/integration/integration.module.ts"
+import { CryptModule } from "@nest-boot/crypt";
+import { Module } from "@nestjs/common";
+
+import { WebhookSecretService } from "./services/webhook-secret.service.js";
+
+@Module({
+  imports: [CryptModule],
+  providers: [WebhookSecretService],
+  exports: [WebhookSecretService],
+})
+export class IntegrationModule {}
+```
+
+### 3. Encrypt and Decrypt Strings
+
+Inject `CryptService` to encrypt UTF-8 strings into Compact JWE tokens and decrypt them back to plaintext:
+
+```ts title="src/app/integration/services/webhook-secret.service.ts"
+import { CryptService } from "@nest-boot/crypt";
+import { Injectable } from "@nestjs/common";
+
+@Injectable()
+export class WebhookSecretService {
+  constructor(private readonly cryptService: CryptService) {}
+
+  async sealSecret(plaintext: string): Promise<string> {
+    return await this.cryptService.encrypt(plaintext, {
+      context: "webhook:signing-secret",
+    });
+  }
+
+  async unsealSecret(ciphertext: string): Promise<string> {
+    return await this.cryptService.decrypt(ciphertext, {
+      context: "webhook:signing-secret",
+    });
+  }
+}
+```
+
+Both asynchronous (`encrypt` / `decrypt`) and synchronous (`encryptSync` / `decryptSync`) methods are available on `CryptService`.
+
+## Domain Separation with `context`
+
+`CryptService` never reuses raw secret bytes directly as an AES key and never retains derived subkeys in memory. On every operation, **HKDF-SHA256** derives a 256-bit key:
+
+- Default `info` domain when `options.context` is omitted: `"crypt"`.
+- Domain-separated `info` when `options.context` is set: `"crypt:<context>"` (for example, `"crypt:webhook:signing-secret"` or `"crypt:jwt"`).
+
+Passing a domain-specific `context` prevents cross-column or cross-feature ciphertext substitution attacks: a JWE token encrypted under `{ context: "webhook:signing-secret" }` fails authentication tag verification if decrypted under `{ context: "oauth:token" }` or without a `context`.
+
+> **Note:** `context` must be a non-empty, non-whitespace string whenever specified.
+
+## Database Column Encryption (`@EncryptedProperty`)
+
+When `CryptModule` boots, it automatically calls `CryptService.init(secret)` to populate the static `CryptService.instance` singleton (`CryptService.encryptSync`, `CryptService.decryptSync`, `CryptService.encrypt`, `CryptService.decrypt`).
+
+This static singleton powers `@EncryptedProperty()` from `@nest-boot/database-crypt` so MikroORM entity columns are transparently encrypted at rest without manual service calls. Ensure `CryptModule` is imported in `AppModule`, then decorate entity properties with `@EncryptedProperty({ context })`:
+
+```ts title="src/app/integration/entities/webhook-endpoint.entity.ts"
+import { t } from "@mikro-orm/core";
+import { Entity, Property } from "@mikro-orm/decorators/legacy";
+import { BaseEntity } from "@nest-boot/database";
+import { EncryptedProperty } from "@nest-boot/database-crypt";
+
+@Entity()
+export class WebhookEndpoint extends BaseEntity {
+  @Property({ type: t.string })
+  url!: string;
+
+  @EncryptedProperty({ context: "webhook:signing-secret", hidden: true })
+  signingSecret!: string;
+}
+```
+
+See the [Database documentation](/docs/database) for full details on `@EncryptedProperty()`, lazy loading, and MikroORM persistence.
+
+## Custom Secret Configuration
+
+Use `CryptModule.forRoot(...)` or `CryptModule.forRootAsync(...)` at the application root only when you need to supply a custom `secret` outside `CRYPT_SECRET` / `APP_SECRET`:
+
+```ts title="src/app/modules/crypt.module.ts"
+import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { CryptModule } from "@nest-boot/crypt";
+
+export const CryptDynamicModule = CryptModule.forRootAsync({
+  imports: [ConfigModule],
+  inject: [ConfigService],
+  useFactory: (configService: ConfigService) => ({
+    secret: configService.getOrThrow<string>("CUSTOM_CRYPT_SECRET"),
+  }),
+});
+```
+
+## API Reference
+
+### `CryptModuleOptions`
+
+| Option   | Type     | Default                        | Description                                                                        |
+| -------- | -------- | ------------------------------ | ---------------------------------------------------------------------------------- |
+| `secret` | `string` | `CRYPT_SECRET` or `APP_SECRET` | Root secret key material (`>= 32` characters, `>= 120` bits of estimated entropy). |
+
+### `CryptOptions`
+
+| Option    | Type     | Default                 | Description                                                                                 |
+| --------- | -------- | ----------------------- | ------------------------------------------------------------------------------------------- |
+| `context` | `string` | `undefined` (`"crypt"`) | Optional non-empty HKDF `info` domain (`"crypt:<context>"`) isolating derived AES-256 keys. |
+
+### `CryptService` Instance & Static Methods
+
+| Method                                     | Signature                                                    | Description                                                                                       |
+| ------------------------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| `encrypt` / `CryptService.encrypt`         | `(value: string, options?: CryptOptions) => Promise<string>` | Asynchronously encrypts `value` into a Compact JWE string (`A256GCMKW` + `A256GCM`).              |
+| `encryptSync` / `CryptService.encryptSync` | `(value: string, options?: CryptOptions) => string`          | Synchronously encrypts `value` into a Compact JWE string.                                         |
+| `decrypt` / `CryptService.decrypt`         | `(value: string, options?: CryptOptions) => Promise<string>` | Asynchronously decrypts and authenticates a Compact JWE string.                                   |
+| `decryptSync` / `CryptService.decryptSync` | `(value: string, options?: CryptOptions) => string`          | Synchronously decrypts and authenticates a Compact JWE string.                                    |
+| `CryptService.init`                        | `(secret: string) => void`                                   | Initializes the static `CryptService.instance` singleton (called automatically by `CryptModule`). |

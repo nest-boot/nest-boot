@@ -1,0 +1,190 @@
+---
+title: "多租户工作区"
+description: "多租户工作区请求解析、已验证与未验证工作区作用域边界、USER 与 SERVICE_ACCOUNT 成员模型、邮件邀请生命周期及工作区 API 参考。"
+---
+
+在 [`AuthModule`](/docs/auth/configuration) 中设置 `workspace: { enabled: true }` 后，将自动启用多租户 `Workspace`、`WorkspaceMember` 与 `WorkspaceInvitation` 实体、工作区 GraphQL 操作、CASL 租户级权限规则以及 PostgreSQL RLS 工作区行级隔离。
+
+## 请求工作区解析机制
+
+客户端在发起 HTTP 或 GraphQL 请求时，可通过以下任一方式指定目标工作区：
+
+1. **`X-Workspace` HTTP 请求头** _（推荐，优先级最高）_ —— 支持传入工作区的 **UUIDv7**（如 `01965b7e-...`）或 URL **slug**（如 `acme-corp`）。显式传入空值 `X-Workspace: ` 可覆盖浏览器中的 `workspace` Cookie，在当次请求中清空工作区选择。
+2. **`workspace` Cookie** —— 当请求未携带 `X-Workspace` 请求头时的回退选择器（同样支持 UUID 或 slug）。
+
+若传入了格式非法的 slug 或重复的多值 `X-Workspace` 请求头数组，`AuthMiddleware` 会立即拒绝请求并返回 `400 Bad Request`。
+
+### `@AuthWorkspace()`（已验证）与 `@SelectedWorkspace()`（未验证）
+
+`@nest-boot/auth` 在**选择目标工作区**与**拥有该工作区访问权限**之间划定了严格的安全边界：
+
+| 对比维度                | `@SelectedWorkspace()`（`selectedWorkspace` 查询）                                                                       | `@AuthWorkspace()`（`currentWorkspace` 查询）                                                                                                            |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `RequestContext` Token  | `SELECTED_WORKSPACE`                                                                                                     | `Workspace`                                                                                                                                              |
+| PostgreSQL RLS 会话变量 | `app.selected.workspace.id`                                                                                              | `app.auth.workspace.id`                                                                                                                                  |
+| 何时非空                | 只要 `X-Workspace` 或 `workspace` Cookie 匹配到已存在的 `Workspace` 记录即非空——**即使调用者未登录或并非该工作区成员**。 | **仅当**调用者在该工作区拥有 `ACTIVE` 成员身份（或使用具备有效 `workspace:*` 平台权限的 `SystemApiKey`，或使用归属该工作区的 `WorkspaceApiKey`）时非空。 |
+| 适用场景                | 公开的工作区切换外壳页、登录引导提示。                                                                                   | **所有租户领域业务逻辑、GraphQL Resolver、CASL 权限规则与 `mixinWorkspace` RLS 策略。**                                                                  |
+
+> **核心准则：** 在业务 Resolver 与 Controller 中请始终注入 `@AuthWorkspace()`（切勿使用 `@SelectedWorkspace()` 作为授权依据），并在租户实体上组合 `mixinWorkspace(BaseEntity)` 以自动绑定 `app.auth.workspace.id`。
+
+## `WorkspaceMember`：`USER` 与 `SERVICE_ACCOUNT`
+
+工作区内的所有操作主体均由 `WorkspaceMember`（状态为 `WorkspaceMemberStatus.ACTIVE | DISABLED`）表示，并通过数据库存储生成列 `type` 区分两类成员：
+
+| 成员类型                              | `member.user` | 交互式登录                                                       | 典型创建途径                                                                                                                    | 所需管理权限                                                                                                                                      |
+| ------------------------------------- | ------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `WorkspaceMemberType.USER`            | `Ref<User>`   | 支持（Cookie 会话、`UserApiKey` 或个人关联的 `WorkspaceApiKey`） | 创建工作区（赋予 `creatorRole`，默认 `owner`）、`acceptWorkspaceInvitation` 接受邀请，或 `addWorkspaceMember`（`type: USER`）。 | `workspace-member:read`、`workspace-member:write`、`workspace-member:set-roles`、`workspace-member:set-permissions`                               |
+| `WorkspaceMemberType.SERVICE_ACCOUNT` | `null`        | 不支持（仅通过 [`WorkspaceApiKey`](/docs/auth/api-keys) 认证）   | 调用 `addWorkspaceMember`（`type: SERVICE_ACCOUNT`、`name`），或在 `createWorkspaceApiKey` 时省略 `memberId` 自动原子创建。     | `workspace-service-account:read`、`workspace-service-account:write`（修改角色/权限时需同时具备 `workspace-member:set-roles` / `set-permissions`） |
+
+### 成员资料隐私隔离
+
+`WorkspaceMember` 独立存储工作区作用域内的显示名称 `name` 与可空联系邮箱 `email`（人工成员加入时从 `User` 初始化拷贝一份，后续可通过 `updateWorkspaceMember` 在单个工作区内独立修改，不影响全局账号资料）。
+
+- **在工作区成员列表、负责人选择器与动态流中，请始终展示和检索 `WorkspaceMember.name` 与 `WorkspaceMember.email`**。
+- `WorkspaceMember.user` 指向全局平台 `User` 账号，受隐私保护——**仅当**用户通过 Cookie 会话查看自己的成员记录，或调用者拥有全局平台权限 `user:read` 时才允许解析。
+- 内置的 CASL 后置否定规则 `cannot("write", WorkspaceMember, ["status"], { id: member.id })` 确保任何成员都无法自行禁用或恢复自己的成员状态。
+
+## `WorkspaceInvitation` 邮件邀请生命周期
+
+### 配置 `sendWorkspaceInvitationEmail`
+
+在 `AuthModule` 中配置 `workspace.sendWorkspaceInvitationEmail`，使用 [`@nest-boot/mailer`](/docs/mailer) 的 `Mailer` 发送工作区邀请链接。回调函数接收的参数类型为 `AuthWorkspaceInvitationEmailData`：
+
+| 字段         | 类型                                  | 说明                                                                           |
+| ------------ | ------------------------------------- | ------------------------------------------------------------------------------ |
+| `id`         | `string`                              | 已持久化的 `WorkspaceInvitation` UUIDv7（用于拼接前端接受邀请页面 URL）。      |
+| `roles`      | `string[]`                            | 受邀者接受邀请后将被授予的工作区角色列表。                                     |
+| `email`      | `string`                              | 规范化后的小写受邀者邮箱地址。                                                 |
+| `workspace`  | `Workspace`                           | 目标 `Workspace` 实体。                                                        |
+| `invitation` | `WorkspaceInvitation`                 | 已持久化的 `WorkspaceInvitation` 实体（`status: "pending"`，含 `expiresAt`）。 |
+| `inviter`    | `AuthWorkspaceInvitationEmailInviter` | 发起邀请的活跃 `WorkspaceMember`（已填充 `inviter.user`）。                    |
+
+```ts title="src/app/modules/workspace-invitation-mail.util.ts"
+import type { AuthWorkspaceInvitationEmailData } from "@nest-boot/auth";
+import { Mailer } from "@nest-boot/mailer";
+import { RequestContext } from "@nest-boot/request-context";
+
+export async function deliverWorkspaceInvitationEmail(
+  appUrl: string,
+  { id, email, roles, workspace, inviter }: AuthWorkspaceInvitationEmailData,
+): Promise<void> {
+  const acceptUrl = new URL("/invite", appUrl);
+  acceptUrl.searchParams.set("invitationId", id);
+
+  const mailer = RequestContext.get(Mailer);
+  if (!mailer) {
+    throw new Error("Mailer is unavailable");
+  }
+
+  await mailer.sendMail({
+    to: email,
+    subject: `Join ${workspace.name}`,
+    text: `${inviter.name} invited you to join ${workspace.name} (${roles.join(", ")}): ${acceptUrl.toString()}`,
+  });
+}
+```
+
+### 发送失败自动补偿取消与邀请人身份要求
+
+1. **邮件发送失败自动取消补偿**：`createWorkspaceInvitation` 会先在独立事务中提交 `status: "pending"` 的邀请记录（默认 `expiresIn` 为 `172800` 秒 / 48 小时；同一邮箱下已过期的旧 `pending` 邀请会自动先置为 `canceled`），随后调用 `sendWorkspaceInvitationEmail`。若邮件发送抛出异常，`@nest-boot/auth` 会在向上重新抛出异常前**自动执行补偿更新，将该邀请的 `status` 置为 `"canceled"`**，确保后续对同一邮箱重试邀请时不会因残留的 `pending` 唯一索引冲突而受阻。
+2. **禁止在外层事务内调用**：由于邮件发送在邀请落库后执行，若在已开启的 `em.transactional(...)` 内部调用带邮件发送的 `createWorkspaceInvitation`，会直接抛出 `BadRequestException`。
+3. **谁可以发起邀请（`USER` 与 `SERVICE_ACCOUNT` API Key 差异）**：`WorkspaceInvitation.inviter` 外键必须关联一个真实 `User`（`@AuthUser()`）。因此：
+   - 具备 `workspace-member:invite` 权限的 Cookie 会话、`UserApiKey` 以及**归属 `USER` 成员的 `WorkspaceApiKey`** 均**可以**创建并发送邀请。
+   - **归属 `SERVICE_ACCOUNT` 成员的 `WorkspaceApiKey`** 没有关联的 `User`（`@AuthUser() === null`），因此**不能**发起邮件邀请。
+
+### 查看、接受、拒绝与取消邀请
+
+- **受邀者查看邀请**：发起邀请时目标邮箱无需提前注册。当受邀者使用匹配 `invitation.email` 的账号登录（Cookie 会话）后，即使尚未成为该工作区成员，也可通过 `currentUser { invitations(first: 20) { edges { node { id roles expiresAt workspace { id name slug } } } } }` 或 `workspaceInvitation(id)` 查看邀请详情及关联的工作区基本信息。
+- **接受邀请**：`acceptWorkspaceInvitation(id)` 校验当前会话用户邮箱与 `invitation.email` 一致且邀请未过期、处于 `PENDING` 状态后，在工作区悲观锁保护下原子创建携带 `invitation.roles` 的 `ACTIVE` `WorkspaceMember`，将邀请状态更新为 `ACCEPTED`，并返回 `AcceptWorkspaceInvitationPayload`：
+
+```graphql
+mutation AcceptInvitation($id: ID!) {
+  acceptWorkspaceInvitation(id: $id) {
+    id
+    memberId
+    workspaceId
+  }
+}
+```
+
+- **拒绝与取消**：受邀者本人通过 `rejectWorkspaceInvitation(id)` 婉拒邀请（状态变更为 `REJECTED`）；工作区内拥有 `workspace-member:invite` 权限的管理员通过 `cancelWorkspaceInvitation(id)` 撤回待处理邀请（状态变更为 `CANCELED`）。
+
+## `leaveWorkspace` 与 `deleteWorkspace` 的区别
+
+- **`leaveWorkspace`（返回 `LeaveWorkspacePayload { memberId }`）**：任何当前活跃的人工成员均可主动退出所选工作区（不受工作区角色限制）。该操作**仅移除**当前调用者自己的 `WorkspaceMember` 记录（并级联清理该成员名下的 `WorkspaceApiKey`），同时清除 `RequestContext` 中的当前成员作用域。
+- **`deleteWorkspace(id)`（返回 `DeleteWorkspacePayload { id }`）**：要求在当前工作区内拥有 `workspace:delete` 权限（默认仅授予 `owner`）。该操作从 PostgreSQL 中**永久物理删除** `Workspace` 记录，级联清理所有关联的 `WorkspaceMember`、`WorkspaceInvitation`、`WorkspaceApiKey` 以及配置了 `ON DELETE CASCADE` 的租户业务数据，并清空 `RequestContext` 中的工作区上下文。
+
+## 内置工作区 GraphQL 操作一览
+
+> 关于跨租户平台级工作区管理操作（`workspaces`、`workspacesCount`、`platformWorkspace`、`updatePlatformWorkspace`、`deletePlatformWorkspace`），请参阅[后台管理](/docs/auth/admin)。
+
+| 操作名称                             | 类型     | 权限 / 身份要求                                               | 参数                                                  | 返回类型                                | 说明                                                                                        |
+| ------------------------------------ | -------- | ------------------------------------------------------------- | ----------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `selectedWorkspace`                  | Query    | `@Public()`                                                   | —                                                     | `Workspace`                             | 根据 `X-Workspace` 或 `workspace` Cookie 匹配的未验证目标工作区。                           |
+| `currentWorkspace`                   | Query    | `@Public()`                                                   | —                                                     | `Workspace`                             | 调用者已通过成员或平台授权校验的 `@AuthWorkspace()`，无权限时为 `null`。                    |
+| `workspace`                          | Query    | 活跃成员                                                      | `id: ID` 或 `slug: String`                            | `Workspace`                             | 按 `id` 或 `slug`（二选一）查找 `@AuthUser()` 有权访问的工作区。                            |
+| `workspaceExists`                    | Query    | `workspace:create`                                            | `slug: String!`                                       | `Boolean!`                              | 检查候选 URL `slug` 是否已被现有工作区占用。                                                |
+| `currentWorkspaceMember`             | Query    | `@Public()`                                                   | —                                                     | `WorkspaceMember`                       | 当前调用者在所选工作区中的活跃 `@AuthWorkspaceMember()`，无则为 `null`。                    |
+| `workspaceMember`                    | Query    | `workspace-member:read` / `workspace-service-account:read`    | `id: ID!`                                             | `WorkspaceMember`                       | 按 UUID 查询所选工作区内的单个成员。                                                        |
+| `workspaceRoles`                     | Query    | 成员读取或角色/邀请授权                                       | —                                                     | `[WorkspaceRoleOption!]!`               | 列出工作区角色目录及当前调用者是否可授予（`{ role, grantable }`）。                         |
+| `workspacePermissions`               | Query    | 成员读取或 `set-permissions`                                  | —                                                     | `[WorkspacePermissionOption!]!`         | 列出工作区权限目录及当前调用者是否可授予（`{ permission, grantable }`）。                   |
+| `workspaceInvitation`                | Query    | 受邀者会话或 `workspace-member:invite`                        | `id: ID!`                                             | `WorkspaceInvitation`                   | 按 UUID 查询工作区邀请（受邀者在加入前即可读取）。                                          |
+| `createWorkspace`                    | Mutation | `workspace:create`                                            | `input: CreateWorkspaceInput!`                        | `CreateWorkspacePayload!`               | 创建新工作区（`{ name, slug? }`），并将 `@AuthUser()` 设为 `creatorRole`（返回 `{ id }`）。 |
+| `updateWorkspace`                    | Mutation | `workspace:update`                                            | `id: ID!, input: UpdateWorkspaceInput!`               | `UpdateWorkspacePayload!`               | 更新所选工作区的 `name` 或 `slug`（返回 `{ id }`）。                                        |
+| `deleteWorkspace`                    | Mutation | `workspace:delete`                                            | `id: ID!`                                             | `DeleteWorkspacePayload!`               | 永久删除所选工作区并级联清理租户资源（返回 `{ id }`）。                                     |
+| `leaveWorkspace`                     | Mutation | 活跃 `@AuthWorkspaceMember()`                                 | —                                                     | `LeaveWorkspacePayload!`                | 退出当前所选工作区，移除自身成员关系（返回 `{ memberId }`）。                               |
+| `addWorkspaceMember`                 | Mutation | `workspace-member:write` 或 `workspace-service-account:write` | `input: AddWorkspaceMemberInput!`                     | `AddWorkspaceMemberPayload!`            | 按邮箱直接添加已有 `USER` 或创建 `SERVICE_ACCOUNT` 成员（返回 `{ id }`）。                  |
+| `updateWorkspaceMember`              | Mutation | `workspace-member:write` 或 `workspace-service-account:write` | `id: ID!, input: UpdateWorkspaceMemberInput!`         | `UpdateWorkspaceMemberPayload`          | 更新成员在工作区内的 `name`、`email` 或 `status`（返回 `{ id }`）。                         |
+| `setWorkspaceMemberRoles`            | Mutation | `workspace-member:set-roles`                                  | `id: ID!, input: SetWorkspaceMemberRolesInput!`       | `SetWorkspaceMemberRolesPayload!`       | 完整替换工作区成员的角色列表（返回 `{ id }`）。                                             |
+| `setWorkspaceMemberPermissions`      | Mutation | `workspace-member:set-permissions`                            | `id: ID!, input: SetWorkspaceMemberPermissionsInput!` | `SetWorkspaceMemberPermissionsPayload!` | 完整替换工作区成员的直接附加权限列表（返回 `{ id }`）。                                     |
+| `removeWorkspaceMember`              | Mutation | `workspace-member:write` 或 `workspace-service-account:write` | `id: ID!`                                             | `RemoveWorkspaceMemberPayload!`         | 从所选工作区移除其他成员或删除服务账号（返回 `{ id }`）。                                   |
+| `createWorkspaceInvitation`          | Mutation | `workspace-member:invite` + `@AuthUser()`                     | `input: CreateWorkspaceInvitationInput!`              | `CreateWorkspaceInvitationPayload!`     | 创建并发送工作区邮件邀请（返回 `{ id }`）。                                                 |
+| `acceptWorkspaceInvitation`          | Mutation | 受邀者 Cookie 会话                                            | `id: ID!`                                             | `AcceptWorkspaceInvitationPayload!`     | 接受待处理邀请并创建工作区成员（返回 `{ id, memberId, workspaceId }`）。                    |
+| `rejectWorkspaceInvitation`          | Mutation | 受邀者 Cookie 会话                                            | `id: ID!`                                             | `RejectWorkspaceInvitationPayload!`     | 拒绝发给当前用户邮箱的待处理邀请（返回 `{ id }`）。                                         |
+| `cancelWorkspaceInvitation`          | Mutation | `workspace-member:invite`                                     | `id: ID!`                                             | `CancelWorkspaceInvitationPayload!`     | 撤回所选工作区内尚未接受的邀请（返回 `{ id }`）。                                           |
+| `User.workspaces`                    | Field    | 本人 Cookie 会话                                              | `WorkspaceConnectionArgs`                             | `WorkspaceConnection!`                  | 当前用户拥有 `ACTIVE` 成员身份的工作区游标分页列表。                                        |
+| `User.invitations`                   | Field    | 本人 Cookie 会话                                              | `WorkspaceInvitationConnectionArgs`                   | `WorkspaceInvitationConnection!`        | 发给当前用户主邮箱且未过期的 `PENDING` 邀请分页列表。                                       |
+| `Workspace.members` / `membersCount` | Field    | `workspace-member:read` / `workspace-service-account:read`    | `WorkspaceMemberConnectionArgs` / `CountArgs`         | `WorkspaceMemberConnection!` / `Count!` | 游标分页查询或统计工作区内当前调用者可见的成员。                                            |
+| `Workspace.invitations`              | Field    | `workspace-member:invite`                                     | `WorkspaceInvitationConnectionArgs`                   | `WorkspaceInvitationConnection!`        | 游标分页查询该工作区发出的邀请记录。                                                        |
+
+## 服务 API 参考
+
+### `WorkspaceService`
+
+| 方法                                          | 签名                                                                                             | 说明                                                            |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
+| `getCurrentWorkspace`                         | `() => Workspace \| null`                                                                        | 校验读取权限并返回当前活跃工作区；未选择时返回 `null`。         |
+| `getUserWorkspace` / `getUserWorkspaceBySlug` | `(idOrSlug: string, user: User) => Promise<Workspace \| null>`                                   | 按 ID 或 slug 查找 `user` 拥有 `ACTIVE` 成员身份的工作区。      |
+| `getWorkspaceConnectionByUser`                | `(user: User, args: ConnectionArgsInterface<Workspace>) => Promise<ConnectionResult<Workspace>>` | 游标分页查询当前会话用户已加入的工作区。                        |
+| `slugExists`                                  | `(slug: string, user: User) => Promise<boolean>`                                                 | 检查工作区 `slug` 是否已被占用（需 `workspace:create`）。       |
+| `createWorkspace`                             | `(user: User, input: CreateWorkspaceOptions) => Promise<Workspace>`                              | 原子创建 `Workspace` 及初始 `ACTIVE` 所有者 `WorkspaceMember`。 |
+| `updateWorkspace`                             | `(workspace: Workspace \| string, input: UpdateWorkspaceOptions) => Promise<Workspace>`          | 更新当前工作区的 `name` / `slug` 并同步刷新 `RequestContext`。  |
+| `deleteWorkspace`                             | `(workspace: Workspace \| string) => Promise<Workspace>`                                         | 永久物理删除当前工作区并清理上下文状态。                        |
+
+### `WorkspaceMemberService`
+
+| 方法                                                                  | 签名                                                                                                   | 说明                                                                  |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| `getCurrentWorkspaceMember`                                           | `() => WorkspaceMember \| null`                                                                        | 校验读取权限并返回当前活跃的 `WorkspaceMember`，无则返回 `null`。     |
+| `getWorkspaceMember`                                                  | `(id: string) => Promise<WorkspaceMember \| null>`                                                     | 在所选工作区内按 UUID 查询可见成员。                                  |
+| `getWorkspaceMemberByUser`                                            | `(workspace: Workspace, user: User) => Promise<WorkspaceMember \| null>`                               | 查找关联 `user` 与 `workspace` 的 `ACTIVE` 成员记录。                 |
+| `getWorkspaceMemberConnectionByWorkspace` / `getWorkspaceMemberCount` | `(workspace: Workspace, args) => Promise<...>`                                                         | 分页查询或统计工作区内可见的 `USER` / `SERVICE_ACCOUNT` 成员。        |
+| `addWorkspaceMember` / `addWorkspaceMemberByEmail`                    | `(workspace: Workspace, userOrEmail, input?) => Promise<WorkspaceMember>`                              | 将已有平台 `User` 直接添加为工作区 `USER` 成员。                      |
+| `addWorkspaceServiceAccount`                                          | `(workspace: Workspace, name: string, input?) => Promise<WorkspaceMember>`                             | 在工作区内创建非交互式 `SERVICE_ACCOUNT` 服务账号成员。               |
+| `updateWorkspaceMember`                                               | `(member: WorkspaceMember \| string, input: UpdateWorkspaceMemberOptions) => Promise<WorkspaceMember>` | 修改成员在工作区内的 `name`、`email` 或 `status`。                    |
+| `setWorkspaceMemberRoles` / `setWorkspaceMemberPermissions`           | `(member: WorkspaceMember \| string, rolesOrPermissions) => Promise<WorkspaceMember>`                  | 在调用者可授权上限内替换成员的角色或直接附加权限。                    |
+| `removeWorkspaceMember`                                               | `(member: WorkspaceMember \| string) => Promise<WorkspaceMember>`                                      | 从工作区移除其他成员或删除服务账号。                                  |
+| `leaveWorkspace`                                                      | `(member: WorkspaceMember) => Promise<WorkspaceMember>`                                                | 移除调用者本人在当前工作区的成员关系。                                |
+| `getEffectiveWorkspaceMemberPermissions` / `hasPermissions`           | `(member: WorkspaceMember, ...) => ...`                                                                | 计算成员的有效工作区权限并集（`roles ∪ permissions`）或断言权限集合。 |
+
+### `WorkspaceInvitationService`
+
+| 方法                                          | 签名                                                                                                                            | 说明                                                                                   |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `createWorkspaceInvitation`                   | `(workspace: Workspace, inviter: User, input: CreateWorkspaceInvitationOptions, req?: Request) => Promise<WorkspaceInvitation>` | 落库待处理邀请并调用 `sendWorkspaceInvitationEmail`（发送失败自动补偿为 `canceled`）。 |
+| `getWorkspaceInvitation`                      | `(id: string) => Promise<WorkspaceInvitation \| null>`                                                                          | 读取受邀者会话或工作区管理员有权访问的邀请记录。                                       |
+| `getWorkspaceInvitationConnectionByWorkspace` | `(workspace: Workspace, args) => Promise<ConnectionResult<WorkspaceInvitation>>`                                                | 分页查询指定工作区发出的邀请记录（需 `workspace-member:invite`）。                     |
+| `getWorkspaceInvitationConnectionByUser`      | `(user: User, args) => Promise<ConnectionResult<WorkspaceInvitation>>`                                                          | 分页查询发给当前会话用户邮箱且未过期的 `pending` 邀请。                                |
+| `acceptWorkspaceInvitation`                   | `(user: User, invitationId: string) => Promise<AcceptWorkspaceInvitationResult \| null>`                                        | 原子接受邀请并创建成员，返回 `{ invitation, member }`。                                |
+| `rejectWorkspaceInvitation`                   | `(user: User, invitation: WorkspaceInvitation \| string) => Promise<WorkspaceInvitation>`                                       | 受邀者拒绝待处理邀请，状态置为 `"rejected"`。                                          |
+| `cancelWorkspaceInvitation`                   | `(invitation: WorkspaceInvitation \| string) => Promise<WorkspaceInvitation>`                                                   | 工作区管理员撤回待处理邀请，状态置为 `"canceled"`。                                    |

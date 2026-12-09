@@ -1,0 +1,364 @@
+---
+title: "File"
+description: "Manage database-backed user and workspace files, direct-to-S3 staged uploads, FileReference ownership tracking, JWT download redirects, and Markdown images with @nest-boot/file."
+---
+
+`@nest-boot/file` provides end-to-end file management backed by PostgreSQL (with Row-Level Security) and S3-compatible object storage. It handles presigned direct-to-S3 temporary staging (`tmp/`), asynchronous promotion to permanent date-partitioned keys (`files/YYYY/MM/DD/<uuidv7>.<ext>`), SSRF-hardened external URL imports, `FileReference` ownership tracking, JWT-authenticated HTTP `302` download redirects, and scheduled S3 garbage collection.
+
+## Installation
+
+Install `@nest-boot/file` and its Nest Boot, MikroORM, BullMQ, and Zod peers:
+
+```bash
+pnpm add @nest-boot/file @nest-boot/auth @nest-boot/database @nest-boot/graphql \
+  @nest-boot/graphql-connection @nest-boot/queue @nest-boot/request-context \
+  @nest-boot/schedule @nest-boot/validator \
+  @mikro-orm/core @mikro-orm/decorators @mikro-orm/sql bullmq zod
+```
+
+## Configuration & Environment Variables
+
+Import `FileModule` (or `FileModule.forRoot(options)` / `FileModule.forRootAsync(options)`) once in `AppModule`:
+
+```typescript title="src/app/app.module.ts"
+import { DatabaseModule } from "@nest-boot/database";
+import { FileModule } from "@nest-boot/file";
+import { GraphQLModule } from "@nest-boot/graphql";
+import { QueueModule } from "@nest-boot/queue";
+import { ScheduleModule } from "@nest-boot/schedule";
+import { Module } from "@nestjs/common";
+
+import { AuthDynamicModule } from "@/app/modules/auth.module.js";
+import { CommentModule } from "@/app/comment/comment.module.js";
+
+@Module({
+  imports: [
+    DatabaseModule,
+    GraphQLModule,
+    QueueModule,
+    ScheduleModule,
+    AuthDynamicModule,
+    FileModule.forRoot({
+      upload: {
+        ssrf: {
+          enabled: true,
+        },
+      },
+    }),
+    CommentModule,
+  ],
+})
+export class AppModule {}
+```
+
+### Environment Variables
+
+When `s3` options are omitted from `FileModule.forRoot`, `@nest-boot/file` resolves configuration automatically via [`@nest-boot/config`](/docs/config):
+
+| Variable                      | Purpose                                                                                                       |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `S3_BUCKET`                   | Target S3 bucket name for `tmp/` staging and `files/` permanent objects.                                      |
+| `S3_REGION`                   | AWS/S3 signing region (for example `us-east-1` or `auto` on Cloudflare R2).                                   |
+| `S3_ACCESS_KEY_ID`            | S3 access key ID.                                                                                             |
+| `S3_SECRET_ACCESS_KEY`        | S3 secret access key.                                                                                         |
+| `S3_ENDPOINT_URL`             | Public S3 endpoint used for browser presigned `POST` uploads and presigned `GET` redirects.                   |
+| `S3_BUCKET_ENDPOINT`          | Set `"true"` when `S3_ENDPOINT_URL` already addresses the bucket directly.                                    |
+| `S3_INTERNAL_ENDPOINT_URL`    | Optional private/VPC S3 endpoint used for server-side copy, head, stream, and delete calls.                   |
+| `S3_INTERNAL_BUCKET_ENDPOINT` | Set `"true"` when `S3_INTERNAL_ENDPOINT_URL` already addresses the bucket (defaults to `S3_BUCKET_ENDPOINT`). |
+| `S3_FORCE_PATH_STYLE`         | Set `"true"` for path-style S3 endpoints such as MinIO or local S3 emulators.                                 |
+| `S3_ROOT_PATH`                | Optional object key prefix scoping all `tmp/` and `files/` keys inside a shared bucket.                       |
+| `APP_SECRET`                  | Secret key used by `@nest-boot/jwt` to sign and verify file download tokens (minimum 32 characters).          |
+| `APP_URL`                     | Application base URL used as the JWT `iss` (issuer) claim for download tokens.                                |
+
+> **S3 Lifecycle Rule**: Configure a 1-day object expiration lifecycle policy on the `tmp/` prefix of your S3 bucket (or `<S3_ROOT_PATH>/tmp/` when `S3_ROOT_PATH` is set) so abandoned browser uploads that are never submitted to `createWorkspaceFile` / `createUserFile` expire automatically.
+
+### `FileModuleOptions` Overview
+
+| Option Group         | Key Defaults                                                                                                  | Description                                                                                                                                                    |
+| -------------------- | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `s3`                 | Env `S3_*` fallbacks                                                                                          | Explicit S3 bucket, region, credentials, public/internal endpoints, and `rootPath`.                                                                            |
+| `upload`             | `expiresIn: 86400`, `timeout: 30000`, `limits: DEFAULT_FILE_UPLOAD_LIMITS` (`1GB`), `ssrf: { enabled: true }` | Controls `createTemporaryFileUploads` presigned TTL, MIME/byte caps, upload timeouts, and SSRF filtering.                                                      |
+| `redirect`           | `enabled: true`, `path: "/files"`, `expiresIn: 86400`, `decorators: [Public()]`                               | Configures `FileRedirectController` (`GET /files/*key`, or `/api/files/*key` under global prefix `api`) and JWT download token lifetime (`1..604800` seconds). |
+| `queue`              | Shared `QueueModule` Redis                                                                                    | Optional custom Redis `connection` or `prefix` for the `file` ingestion queue.                                                                                 |
+| `user` / `workspace` | Enabled when `AuthModule` enables scope                                                                       | Toggles `UserFile` / `WorkspaceFile` GraphQL resolvers and attaches optional class `decorators`.                                                               |
+
+### CASL Authorization & `FileModule.forFeature`
+
+Grant CASL abilities on `WorkspaceFile` (and/or `UserFile`) inside your [`AuthModule`](/docs/auth/authorization) `buildAbility` callback:
+
+```typescript title="src/app/common/utils/register-file-abilities.util.ts"
+import type { AbilityBuilder } from "@casl/ability";
+import { type AuthAbility, type Workspace } from "@nest-boot/auth";
+import { WorkspaceFile } from "@nest-boot/file";
+
+export function registerFileAbilities(
+  builder: AbilityBuilder<AuthAbility>,
+  workspace: Workspace | null,
+  canWrite: boolean,
+): void {
+  if (!workspace) {
+    return;
+  }
+  builder.can("read", WorkspaceFile);
+  if (canWrite) {
+    builder.can(["create", "update", "delete"], WorkspaceFile);
+  }
+}
+```
+
+In each domain module whose entities own file attachments or embedded Markdown images, register the owner entities via `FileModule.forFeature([Owner])` (and import `FileModule` directly if the module's services inject `FileService` or `WorkspaceFileService`):
+
+```typescript title="src/app/comment/comment.module.ts"
+import { DatabaseModule } from "@nest-boot/database";
+import { FileModule } from "@nest-boot/file";
+import { Module } from "@nestjs/common";
+
+import { Comment } from "./entities/comment.entity.js";
+import { CommentRepository } from "./repositories/comment.repository.js";
+import { CommentResolver } from "./resolvers/comment.resolver.js";
+import { CommentService } from "./services/comment.service.js";
+
+@Module({
+  imports: [
+    DatabaseModule.forFeature({ repositories: [CommentRepository] }),
+    FileModule,
+    FileModule.forFeature([Comment]),
+  ],
+  providers: [CommentService, CommentResolver],
+  exports: [CommentService],
+})
+export class CommentModule {}
+```
+
+`FileModule.forFeature([Comment])` wires a stored generated foreign-key column (`ON DELETE CASCADE`) onto `file_reference` (captured by `nb database migration create`) and automatically attaches a cursor-paginated `files(first: 20): WorkspaceFileConnection!` `@ResolveField` onto the `Comment` GraphQL `@ObjectType`.
+
+## Upload & Ingestion Flows
+
+### Direct-to-S3 Staged Browser Upload (3 Steps)
+
+Browser clients upload large files directly to S3 without streaming megabytes through your Node.js API process:
+
+1. **Request presigned staging targets**: Call `createTemporaryFileUploads` (up to `100` files per call; validated against `upload.limits`):
+   ```graphql
+   mutation StageUpload {
+     createTemporaryFileUploads(
+       input: [
+         { name: "architecture.png", mimeType: "image/png", fileSize: 245120 }
+       ]
+     ) {
+       url
+       resourceUrl
+       fields {
+         name
+         value
+       }
+     }
+   }
+   ```
+2. **Multipart `POST` directly to S3**: Construct a browser `FormData` instance, append every `{ name, value }` entry from `fields` **in order before the file**, append `formData.append("file", blob)`, and `fetch(upload.url, { method: "POST", body: formData })`.
+3. **Promote into a managed `WorkspaceFile` (or `UserFile`)**: Pass `resourceUrl` as `originalSource` to `createWorkspaceFile`:
+   ```graphql
+   mutation FinalizeUpload($resourceUrl: String!) {
+     createWorkspaceFile(
+       input: {
+         originalSource: $resourceUrl
+         filename: "architecture.png"
+         alt: "System architecture diagram"
+       }
+     ) {
+       id
+       status
+       url
+     }
+   }
+   ```
+   `createWorkspaceFile` creates the database record with `status: PENDING` and enqueues promotion on the `file` queue (`PENDING -> PROCESSING -> READY | FAILED`), copying and verifying the object into permanent `files/YYYY/MM/DD/<uuidv7>.png` storage. Poll `currentWorkspace { file(id: $id) { id status url } }` until `status` reaches `READY`.
+
+### Server-Side Streams & External URL Imports (SSRF Protected)
+
+Backend services can create `READY` files directly from Node.js streams, buffers, or external HTTP(S) URLs via `WorkspaceFileService` (or `UserFileService`):
+
+- **Direct stream / buffer upload (`uploadWorkspaceFile`)**: Streams `Readable`, `Uint8Array`, or `Buffer` payloads straight into permanent S3 storage and commits a `READY` record in one step:
+
+  ```typescript title="src/app/export/services/report-export.service.ts"
+  import type { Readable } from "node:stream";
+
+  import type { Workspace } from "@nest-boot/auth";
+  import { type WorkspaceFile, WorkspaceFileService } from "@nest-boot/file";
+  import { Injectable } from "@nestjs/common";
+
+  @Injectable()
+  export class ReportExportService {
+    constructor(private readonly workspaceFileService: WorkspaceFileService) {}
+
+    async saveCsvReport(
+      workspace: Workspace,
+      stream: Readable,
+    ): Promise<WorkspaceFile> {
+      return await this.workspaceFileService.uploadWorkspaceFile(workspace, {
+        filename: "monthly-report.csv",
+        contentType: "text/csv",
+        data: stream,
+      });
+    }
+  }
+  ```
+
+- **External HTTP(S) import (`importWorkspaceFile`)**: Passing an external `https://...` URL in `originalSource` (via GraphQL `createWorkspaceFile` with `{ background: true }` or server-side `workspaceFileService.importWorkspaceFile(input, { background: false })`) streams the remote file through `@nest-boot/file`'s pinned-DNS SSRF guard. Private RFC 1918 networks, loopback (`127.0.0.0/8`, `::1`), link-local, and cloud metadata IPs (`169.254.169.254`) are blocked across both the initial request and any HTTP `3xx` redirects. To permit specific internal hosts while keeping SSRF protection enabled, configure `picomatch` glob patterns in `upload.ssrf.allowedHosts` (for example `["assets.corp.internal", "*.storage.internal"]`).
+
+## Tracking References, Querying & Deletion
+
+### Synchronizing Owner References (`replaceFileReferences`)
+
+Whenever an owner entity creates or updates its attached file IDs, call `await replaceFileReferences(em, owner, fileIds)` **inside** `this.em.transactional(async (em) => { ... })`. `replaceFileReferences` flushes pending entity changes, diffs existing `FileReference` rows for `(ownerType, owner.id)`, removes detached references, and inserts newly attached ones atomically:
+
+```typescript title="src/app/comment/services/comment.service.ts"
+import { EntityManager, LockMode } from "@mikro-orm/core";
+import { authorize, PreAuthorize, type Workspace } from "@nest-boot/auth";
+import { replaceFileReferences } from "@nest-boot/file";
+import { Injectable } from "@nestjs/common";
+
+import { Comment } from "../entities/comment.entity.js";
+import { CommentRepository } from "../repositories/comment.repository.js";
+
+@Injectable()
+export class CommentService {
+  constructor(
+    private readonly em: EntityManager,
+    private readonly commentRepository: CommentRepository,
+  ) {}
+
+  @PreAuthorize("create", Comment)
+  async create(
+    workspace: Workspace,
+    body: string,
+    attachmentFileIds: readonly string[],
+  ): Promise<Comment> {
+    return await this.em.transactional(async (em) => {
+      const comment = this.commentRepository.create({
+        workspace: workspace.id,
+        body,
+      });
+      authorize("create", comment);
+      em.persist(comment);
+      await replaceFileReferences(em, comment, attachmentFileIds);
+      await em.flush();
+      return comment;
+    });
+  }
+
+  @PreAuthorize("update", Comment)
+  async updateAttachments(
+    workspace: Workspace,
+    commentId: string,
+    attachmentFileIds: readonly string[],
+  ): Promise<Comment> {
+    return await this.em.transactional(async (em) => {
+      const comment = await this.commentRepository.findOneOrFail(
+        { id: commentId, workspace: workspace.id },
+        { lockMode: LockMode.PESSIMISTIC_WRITE },
+      );
+      authorize("update", comment);
+      await replaceFileReferences(em, comment, attachmentFileIds);
+      await em.flush();
+      return comment;
+    });
+  }
+}
+```
+
+- **Cascade behavior**: Hard-deleting an owner row (`em.remove(comment)`) cascades via PostgreSQL `ON DELETE CASCADE` to its `file_reference` rows automatically. Soft-deleted or archived owners keep their `FileReference` rows intact so restoring them preserves all attachments.
+
+### Querying `files`, `isUsed` & Deleting Files
+
+- **Owner attachments**: Query `comment { files(first: 20) { edges { node { id filename mimeType byteSize status url } } } }`.
+- **Reference filtering (`used` & `isUsed`)**: Every `WorkspaceFile` and `UserFile` exposes `isUsed: Boolean!`, and `currentWorkspace { files(first: 30, used: false) { ... } }` filters specifically for referenced (`used: true`) or unreferenced (`used: false`) files.
+- **Deletion (`deleteWorkspaceFile` / `deleteUserFile`)**: Marks the record `FileStatus.DELETING` and clears `originalSource`. Rows in `DELETING` status are immediately excluded from `file`, `files`, owner attachment connections, and `isUsed` counts while awaiting background S3 object deletion.
+
+## Markdown Embedded Images Pattern
+
+Signed file URLs returned by `WorkspaceFile.url` have the form:
+
+```text
+/api/files/files/2026/12/08/0193a5e0-7c4b-7000-8000-112233445566.png?token=<24h-jwt>#file=0193a5e0-7c4b-7000-8000-112233445566
+```
+
+Never store expiring `?token=...` query parameters inside database Markdown columns (`Issue.description`, `Comment.body`). Instead, strip tokens on write and re-sign dynamically on read:
+
+1. **On write (inside `em.transactional`)**:
+   - Reject unpromoted staging URLs where `await this.fileService.isTemporaryFile(imageUrl)` is `true`.
+   - Extract the storage key with `this.fileService.parseFileUrl(imageUrl)` (which strips origin, `/api/files/` prefix, `?token=...`, and `#file=...`).
+   - Verify the matching `WorkspaceFile` in the current workspace: rewrite active files to canonical unsigned `${this.fileService.getFileUrl(storageKey)}#file=${fileId}` (or rewrite concurrently deleted files to `this.fileService.missingFileUrl`, which serves `/api/files/404`), and pass collected `fileIds` to `await replaceFileReferences(em, owner, fileIds)`.
+2. **On read (`@ResolveField` + `FileRedirectController`)**:
+   - In `@ResolveField(() => String, { nullable: true })`, check `can("read", WorkspaceFile)` and replace each canonical `/api/files/<key>#file=<id>` image link with `await this.workspaceFileService.signWorkspaceFileUrl(fileId)`.
+   - When the browser loads `<img src="/api/files/files/...?token=..." />`, `FileRedirectController` (`GET /files/*key`, `@Public()`) responds with `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, verifies the 24-hour JWT against `APP_SECRET` / `APP_URL`, and issues a `302 Found` redirect to a matching-TTL presigned S3 `GetObject` URL (forcing `Content-Disposition: attachment` automatically for non-previewable MIME types such as HTML or SVG).
+
+```typescript title="src/app/comment/resolvers/comment.resolver.ts"
+import { AuthWorkspace, can, type Workspace } from "@nest-boot/auth";
+import {
+  FileService,
+  WorkspaceFile,
+  WorkspaceFileService,
+} from "@nest-boot/file";
+import { Parent, ResolveField, Resolver } from "@nest-boot/graphql";
+
+import { Comment } from "../entities/comment.entity.js";
+
+const FILE_FRAGMENT_URL_PATTERN =
+  /(\/api\/files\/[^\s)"#?]+)(?:\?[^\s)"#]*)?#file=([0-9a-f-]{36})/gi;
+
+@Resolver(() => Comment)
+export class CommentResolver {
+  constructor(
+    private readonly fileService: FileService,
+    private readonly workspaceFileService: WorkspaceFileService,
+  ) {}
+
+  @ResolveField(() => String, {
+    description:
+      "Markdown comment body with dynamically signed 24-hour workspace image URLs.",
+  })
+  async body(
+    @Parent() comment: Comment,
+    @AuthWorkspace() workspace: Workspace | null,
+  ): Promise<string> {
+    if (
+      workspace?.id !== comment.workspace.id ||
+      !can("read", Comment) ||
+      !can("read", WorkspaceFile)
+    ) {
+      return comment.body;
+    }
+
+    const matches = [...comment.body.matchAll(FILE_FRAGMENT_URL_PATTERN)];
+    if (matches.length === 0) {
+      return comment.body;
+    }
+
+    let signedBody = comment.body;
+    for (const [fullMatch, rawPath, fileId] of matches) {
+      if (!this.fileService.parseFileUrl(rawPath)) {
+        continue;
+      }
+      const signedUrl =
+        (await this.workspaceFileService.signWorkspaceFileUrl(fileId)) ??
+        this.fileService.missingFileUrl;
+      signedBody = signedBody.replace(fullMatch, signedUrl);
+    }
+    return signedBody;
+  }
+}
+```
+
+## Background Import & Retention Workers
+
+Run both the [`@nest-boot/queue`](/docs/queue) `file` worker and the [`@nest-boot/schedule`](/docs/schedule) `schedule` worker in production:
+
+```bash
+pnpm exec nb queue start --queue file --queue schedule
+```
+
+- **`file` queue (`FileProcessor`)**: Executes asynchronous S3 staging promotions and external URL imports queued by `createWorkspaceFile` and `createUserFile`.
+- **`schedule` queue (`FileRetentionScheduler`)**:
+  - Every minute (`* * * * *`): Re-dispatches stalled `PENDING` imports so transient Redis outages never strand uploads.
+  - Every hour (`0 * * * *`): Deletes S3 objects and PostgreSQL rows for files marked `FileStatus.DELETING`, orphaned files whose owning `User` or `Workspace` was deleted (`user_id IS NULL AND workspace_id IS NULL`), and abandoned uploads older than 24 hours.

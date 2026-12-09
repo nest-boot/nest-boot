@@ -1,0 +1,314 @@
+---
+title: "GraphQL"
+description: "基于 Apollo Server 5 与 Express 5 构建代码优先（Code-First）的 GraphQL API，内置静态复杂度估算、漏桶速率限制与结构化操作日志。"
+---
+
+`@nest-boot/graphql` 基于 `@nestjs/graphql` 14、Apollo Server 5 与 Express 5 封装了开箱即用的默认配置、自动返回类型复杂度估算、结构化异常转换过滤器（`GraphQLExceptionFilter`）以及动态 Resolver 工具。可搭配 `@nest-boot/graphql-rate-limit` 实现 Shopify 风格的漏桶复杂度限流，搭配 `@nest-boot/graphql-logger` 记录结构化操作日志，并使用 [`@nest-boot/graphql-connection`](/docs/graphql-connection) 实现游标分页。
+
+## 安装
+
+安装 `@nest-boot/graphql` 以及 Apollo Server 5 与 Express 5 适配包：
+
+```bash
+pnpm add @nest-boot/graphql @nestjs/graphql @nestjs/apollo @apollo/server \
+  @as-integrations/express5 graphql
+```
+
+如需开启查询复杂度漏桶限流与结构化操作日志，请一并安装配套模块：
+
+```bash
+pnpm add @nest-boot/graphql-rate-limit @nest-boot/graphql-logger @nest-boot/logger ioredis
+```
+
+## 模块配置与默认项
+
+在 `AppModule` 中导入 `GraphQLModule`（通常与 [`ValidatorModule`](/docs/validator)、`GraphQLRateLimitModule` 及 `GraphQLLoggerModule` 配合使用）：
+
+```typescript title="src/app/app.module.ts"
+import { GraphQLModule } from "@nest-boot/graphql";
+import { GraphQLLoggerModule } from "@nest-boot/graphql-logger";
+import { GraphQLRateLimitModule } from "@nest-boot/graphql-rate-limit";
+import { LoggerModule } from "@nest-boot/logger";
+import { ValidatorModule } from "@nest-boot/validator";
+import { Module } from "@nestjs/common";
+
+import { IssueModule } from "@/app/issue/issue.module.js";
+
+@Module({
+  imports: [
+    LoggerModule,
+    ValidatorModule,
+    GraphQLModule,
+    GraphQLLoggerModule,
+    GraphQLRateLimitModule,
+    IssueModule,
+  ],
+})
+export class AppModule {}
+```
+
+需要自定义 Apollo Server 选项时，可在根模块使用 `GraphQLModule.forRoot(options)` 或 `GraphQLModule.forRootAsync(options)`。
+
+### `GraphQLModule` 内置默认项
+
+| 配置项            | 默认值                      | 行为说明                                                                                                             |
+| ----------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `driver`          | `ApolloDriver`              | 基于 Express 5（`@as-integrations/express5`）运行 Apollo Server 5。                                                  |
+| `path`            | `"/graphql"`                | GraphQL HTTP 基础路由路径。                                                                                          |
+| `useGlobalPrefix` | `true`                      | 自动遵循 `app.setGlobalPrefix(...)`（例如设置 `app.setGlobalPrefix("api")` 后，GraphQL 自动挂载于 `/api/graphql`）。 |
+| `autoSchemaFile`  | `"schema.gql"`              | 运行时按代码优先方式自动生成 `schema.gql`（非运行时测试探针模式下自动切换为内存模式 `true`）。                       |
+| `sortSchema`      | `true`                      | 按字典序排列所有类型与字段，保证 `schema.gql` 的 Git diff 稳定可预测。                                               |
+| `graphiql`        | `true`                      | 默认启用内置的 GraphiQL 交互式调试界面。                                                                             |
+| `debug`           | `NODE_ENV !== "production"` | 自动通过 `ConfigService` 解析，在生产环境下隐藏内部堆栈信息。                                                        |
+| `APP_FILTER`      | `GraphQLExceptionFilter`    | 自动将 Nest `HttpException` 与 `ZodValidationException` 映射为规范的 GraphQL 错误码。                                |
+
+## Schema 建模规范
+
+> **统一从 `@nest-boot/graphql` 导入并为所有元素编写文档描述**：请始终从 **`@nest-boot/graphql`**（切勿直接从 `@nestjs/graphql`）导入 `@ObjectType`、`@InputType`、`@ArgsType`、`@Field`、`@Query`、`@Mutation`、`@ResolveField`、`@Args`、`@Parent`、`@Resolver`、`ID`、`Int`、`Float`、`PartialType`、`PickType`、`OmitType`、`IntersectionType` 与 `registerEnumType`。`@nest-boot/graphql` 重写的 `@Field`、`@Query`、`@Mutation` 与 `@ResolveField` 会自动根据返回类型挂载复杂度估算器；同时 `@nest-boot/eslint` 强制要求每个类型、字段、具名参数、操作及枚举成员都必须提供非空的 `description`。
+
+### 注册枚举类型
+
+在 `enums/<stem>.enum.ts` 中声明枚举，并通过 `registerEnumType` 同时提供枚举整体 `description` 与每个成员的 `valuesMap` 描述：
+
+```typescript title="src/app/issue/enums/issue-state.enum.ts"
+import { registerEnumType } from "@nest-boot/graphql";
+
+export enum IssueState {
+  OPEN = "OPEN",
+  IN_PROGRESS = "IN_PROGRESS",
+  CLOSED = "CLOSED",
+}
+
+registerEnumType(IssueState, {
+  name: "IssueState",
+  description: "Lifecycle state of an issue.",
+  valuesMap: {
+    OPEN: { description: "Issue has been reported and awaits triage or work." },
+    IN_PROGRESS: { description: "Issue is actively being worked on." },
+    CLOSED: { description: "Issue has been resolved or closed." },
+  },
+});
+```
+
+### 输入校验（`@InputType` + `@ZodField`）
+
+将 `@nest-boot/graphql` 的 `@InputType()`、`@Field()` 与 [`@nest-boot/validator`](/docs/validator) 的 `@ZodField`、`ZodPartialType` 搭配使用：
+
+```typescript title="src/app/issue/dtos/create-issue.input.ts"
+import { Field, ID, InputType } from "@nest-boot/graphql";
+import { ZodField } from "@nest-boot/validator";
+
+@InputType({
+  description: "Payload for creating a new issue.",
+})
+export class CreateIssueInput {
+  @Field(() => String, {
+    description: "Concise issue title.",
+  })
+  @ZodField((z) => z.string().trim().min(1).max(240))
+  title!: string;
+
+  @Field(() => String, {
+    nullable: true,
+    description: "Optional Markdown description.",
+  })
+  @ZodField((z) => z.string().trim().max(20000).nullish())
+  description?: string | null;
+
+  @Field(() => ID, {
+    nullable: true,
+    description: "Optional project UUID to associate with the issue.",
+  })
+  @ZodField((z) => z.uuid().nullish())
+  projectId?: string | null;
+}
+```
+
+### 轻量 Resolver 与 `Ref<T>` DataLoader 批量解析
+
+在 `@nest-boot/eslint/app` 架构分层中，Resolver 仅作为传输入口层（Entry）：
+
+- Resolver **绝不**直接注入 `*Repository`、`EntityManager` 或 `ConnectionManager`——所有数据读写与分页查询均委托给领域 Service。
+- MikroORM 对一关联在实体上声明为不带 `@Field` 的 `Ref<T>`（`ref: true`），并在 `@Resolver(() => Entity)` 中通过 `@ResolveField` 暴露。调用 `await issue.project.load({ dataloader: true })` 会将同一列表页中多个节点的关联加载自动合并为单条 `WHERE id IN (...)` 查询，彻底消除 N+1 问题：
+
+```typescript title="src/app/issue/resolvers/issue.resolver.ts"
+import {
+  Args,
+  ID,
+  Mutation,
+  Parent,
+  Query,
+  ResolveField,
+  Resolver,
+} from "@nest-boot/graphql";
+
+import { Project } from "@/app/project/entities/project.entity.js";
+
+import { CreateIssueInput } from "../dtos/create-issue.input.js";
+import { Issue } from "../entities/issue.entity.js";
+import { IssueService } from "../services/issue.service.js";
+
+@Resolver(() => Issue)
+export class IssueResolver {
+  constructor(private readonly issueService: IssueService) {}
+
+  @Query(() => Issue, {
+    nullable: true,
+    description: "Finds an issue by UUID, or returns null if not found.",
+  })
+  async issue(
+    @Args("id", {
+      type: () => ID,
+      description: "The UUID of the issue to fetch.",
+    })
+    id: string,
+  ): Promise<Issue | null> {
+    return await this.issueService.findById(id);
+  }
+
+  @Mutation(() => Issue, {
+    description: "Creates a new issue.",
+  })
+  async createIssue(
+    @Args("input", {
+      type: () => CreateIssueInput,
+      description: "Fields for the new issue.",
+    })
+    input: CreateIssueInput,
+  ): Promise<Issue> {
+    return await this.issueService.create(input);
+  }
+
+  @ResolveField(() => Project, {
+    nullable: true,
+    description: "The project that owns this issue, if assigned.",
+  })
+  async project(@Parent() issue: Issue): Promise<Project | null> {
+    if (!issue.project) {
+      return null;
+    }
+    return await issue.project.load({ dataloader: true });
+  }
+}
+```
+
+### 异常处理与内置错误类
+
+`GraphQLExceptionFilter` 会自动将 Nest 异常（`BadRequestException`、`ZodValidationException`、`UnauthorizedException`、`ForbiddenException`、`TooManyRequestsException`）转换为带扩展错误码的 GraphQL 错误。当业务需要直接抛出具备明确 GraphQL 语义的错误时，可使用 `@nest-boot/graphql` 导出的错误子类：
+
+| 错误类                        | `extensions.code`     | 对应 HTTP 语义                       |
+| ----------------------------- | --------------------- | ------------------------------------ |
+| `GraphQLBadUserInputError`    | `"BAD_USER_INPUT"`    | `400`（可选携带 `validationErrors`） |
+| `GraphQLUnauthenticatedError` | `"UNAUTHENTICATED"`   | `401`                                |
+| `GraphQLForbiddenError`       | `"FORBIDDEN"`         | `403`                                |
+| `GraphQLTooManyRequestsError` | `"TOO_MANY_REQUESTS"` | `429`                                |
+
+### 动态 Resolver（`withDynamicResolver`）
+
+构建可复用的库或基础设施模块时，往往需要允许消费方通过 `forRoot` / `forRootAsync` 为预置 Resolver 动态挂载类装饰器（例如 `@Public()`、`@UseGuards(...)` 或 `@UseInterceptors(...)`）。`withDynamicResolver`（及底层 `createDynamicResolver`）会为每次动态模块注册生成隔离的 Resolver 子类，避免污染全局类元数据：
+
+```typescript title="src/app/status/status.module.ts"
+import { withDynamicResolver } from "@nest-boot/graphql";
+import { type DynamicModule, Module } from "@nestjs/common";
+
+import { StatusResolver } from "./resolvers/status.resolver.js";
+
+@Module({})
+export class StatusModule {
+  static forRoot(decorators: ClassDecorator[] = []): DynamicModule {
+    return withDynamicResolver(
+      {
+        module: StatusModule,
+        providers: [StatusResolver],
+      },
+      StatusResolver,
+      {
+        useFactory: () => ({ decorators }),
+      },
+    );
+  }
+}
+```
+
+## 游标分页
+
+关于遵循 Relay 规范的游标分页（`first` / `after` / `last` / `before`）、`snake_case` `ConnectionBuilder` 定义、MongoDB 风格 `filter` 过滤标量、`search-syntax` 自由文本 `query` 搜索以及有界独立 `Count` 计数查询，请参阅 [GraphQL 游标连接 (GraphQL Connection)](/docs/graphql-connection)。
+
+## 查询复杂度与漏桶限流（`@nest-boot/graphql-rate-limit`）
+
+`GraphQLRateLimitModule` 参考 Shopify GraphQL Admin API 模型，提供双重复杂度防护：
+
+1. **单次操作复杂度上限（`maxComplexity: 1000`）**：任何在执行前预估成本超过 `1000` 点的操作会被立即拒绝。
+2. **客户端漏桶配额（`maximumAvailable: 2000`，`restoreRate: 100`/秒）**：执行前先按最坏预估成本预扣额度，执行完成后按实际解析出的节点数结算并退还多余额度；当桶内余额不足时返回 HTTP `429`（`GraphQLTooManyRequestsError`，`extensions.code: "TOO_MANY_REQUESTS"`）。
+
+### 配置选项表
+
+| 配置项              | 默认值                 | 说明                                                                                                                                                                                                                                                                                       |
+| ------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `maxComplexity`     | `1000`                 | 单次 GraphQL 请求允许的最大预估复杂度点数。                                                                                                                                                                                                                                                |
+| `maximumAvailable`  | `2000`                 | 每个客户端漏桶的最大积分容量。                                                                                                                                                                                                                                                             |
+| `restoreRate`       | `100`                  | 每个客户端标识每秒自动恢复的积分数。                                                                                                                                                                                                                                                       |
+| `defaultComplexity` | `0`                    | 标量与枚举叶子字段的默认成本（`__typename` 恒为 `0`）。                                                                                                                                                                                                                                    |
+| `keyPrefix`         | `"graphql-rate-limit"` | 限流状态存储在驱动中的键名前缀。                                                                                                                                                                                                                                                           |
+| `driver`            | 自动探测               | 接收 `GraphQLRateLimitDriver` 实例（`RedisGraphQLRateLimitDriver` 或 `MemoryGraphQLRateLimitDriver`）。省略时：若已导入 [`RedisModule`](/docs/redis) 则自动复用其共享 `Redis` 客户端；若传入了 `connection` 则新建独立 Redis 连接；否则回退至进程内存驱动 `MemoryGraphQLRateLimitDriver`。 |
+| `connection`        | `undefined`            | 可选的 `ioredis` `RedisOptions`，用于创建独立于 `RedisModule` 的专用 Redis 连接。                                                                                                                                                                                                          |
+| `getId`             | `req.ips[0] ?? req.ip` | 从 `GraphQLRequestContext` 提取限流客户端标识。部署在反向代理后方时，请务必配置 Express `app.set("trust proxy", ...)`，或提供自定义的 `getId`（例如优先按已认证用户/工作区 ID 限流并回退至 IP）。                                                                                          |
+
+### 字段复杂度计费规则表
+
+| Schema 元素                                        | 执行前预扣成本（Estimated）                                           | 执行后结算成本（Actual）                             |
+| -------------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------- |
+| 标量、枚举与 `__typename`                          | `0`                                                                   | `0`                                                  |
+| 复合 `@ObjectType`、`@InterfaceType` 或 Union 字段 | `1 + childComplexity`                                                 | 每个实际解析的对象计 `1` 点 + 已解析子字段           |
+| 根级 `@Mutation`                                   | `10 + resultComplexity`（可通过 `{ mutationComplexity }` 覆盖基础分） | `10` + 实际解析的返回字段                            |
+| `Connection`（`@nest-boot/graphql-connection`）    | `(2 + filterCost) + limit * (1 + childComplexity)`                    | `(2 + filterCost) + edges.length` + 实际边节点子字段 |
+| `Count`（`@nest-boot/graphql-connection`）         | `10 + filterCost`                                                     | `10 + filterCost`                                    |
+
+对于非 `Connection` 的普通字段，可通过 `@Field(() => ..., { complexity: ({ args, childComplexity }) => ... })`、`@nest-boot/graphql-rate-limit` 的 `@Complexity({ value: 5, multipliers: ["limit"] })` 指令装饰器，或 `@nest-boot/graphql` 的 `defineComplexity(ReturnTypeClass, estimator)` 自定义计费逻辑。
+
+> **关于 `Connection` 与列表查询的两条铁律**：
+>
+> 1. **切勿在返回 `Connection` 的 `@Query` 或 `@ResolveField` 上添加 `@Complexity`**：`ConnectionBuilder` 已通过 `defineComplexity` 自动注册了“执行前预扣 + 执行后按 `edges.length` 退还差额”的专用估算器，手动叠加 `@Complexity` 会覆盖该机制并导致未命中的空余额度无法退还。
+> 2. **切勿在列表页查询中嵌套 1:N 子连接**：例如在 `issues(first: 30)` 内部嵌套请求 `comments(first: 20)`，会将子连接预估复杂度乘以 `30` 倍，瞬间击穿 `maxComplexity: 1000` 上限并触发 `TOO_MANY_REQUESTS`。1:N 子连接应仅在单资源详情页按需请求。
+
+### `extensions.cost` 响应结构
+
+每次 GraphQL 响应都会在 `extensions.cost` 中返回本次请求的预估成本、实际结算成本与当前漏桶水位：
+
+```json
+{
+  "data": {
+    "issues": {
+      "edges": []
+    }
+  },
+  "extensions": {
+    "cost": {
+      "requestedQueryCost": 32,
+      "actualQueryCost": 2,
+      "throttleStatus": {
+        "blocked": false,
+        "maximumAvailable": 2000,
+        "currentlyAvailable": 1998,
+        "restoreRate": 100
+      }
+    }
+  }
+}
+```
+
+## 操作日志（`@nest-boot/graphql-logger`）
+
+将 `GraphQLLoggerModule` 与 [`LoggerModule`](/docs/logger) 一同导入后，内置的 Apollo Server 插件会在 `didResolveOperation` 阶段把当前 GraphQL 操作的结构化元数据绑定到请求级 Pino 日志上下文中：
+
+```json
+{
+  "operation": {
+    "id": "ecf41b6a9f...",
+    "name": "ListProjectIssues",
+    "type": "query"
+  }
+}
+```
+
+其中 `operation.id` 为 Apollo Server 归一化计算的 `queryHash`。插件刻意不记录原始 GraphQL 查询文本与 `variables` 变量载荷，确保 Mutation 入参中的密码、令牌或个人敏感信息绝不会写入应用日志。

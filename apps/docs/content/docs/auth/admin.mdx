@@ -1,0 +1,181 @@
+---
+title: "Administration"
+description: "Platform user administration, role and permission assignment, bans, session revocation, user impersonation, and cross-tenant workspace management."
+---
+
+Setting `admin: { enabled: true }` in [`AuthModule`](/docs/auth/configuration) enables platform user administration (`AdminUserService`, `AdminUserResolver`), administrative session control and user impersonation (`AdminSessionResolver`), and independent [`SystemAccount`](/docs/auth/api-keys) management (`SystemAccountService`, `SystemAccountResolver`).
+
+```ts title="src/app/modules/auth.module.ts"
+import { AuthModule } from "@nest-boot/auth";
+import { ConfigModule, ConfigService } from "@nest-boot/config";
+
+export const AuthDynamicModule = AuthModule.forRootAsync({
+  imports: [ConfigModule],
+  inject: [ConfigService],
+  useFactory: (configService: ConfigService) => ({
+    baseURL: configService.get<string>("APP_URL", "http://localhost:3000"),
+    admin: {
+      enabled: true,
+    },
+    workspace: {
+      enabled: true,
+    },
+  }),
+});
+```
+
+By default, users assigned the `admin` role (`user.adminRoles`, defaulting to `["admin"]`) receive all 23 built-in platform user permissions. You can also define narrower administrative roles (such as `support` with `["user:read", "session:read", "user:impersonate"]`) via `user.roles`.
+
+## User CRUD, Roles, Permissions & Passwords
+
+`AdminUserResolver` and `AdminUserService` (paired with `UserService` for read queries) enforce fine-grained CASL checks and delegation ceilings on every user operation:
+
+- **Directory & search**: Query `users(first: 30, query: "alice")` (`UserConnection`), `usersCount(query: "alice")` (`Count`), and `user(id)` (`User`)—all gated by `user:read`.
+- **Creating users**: `createUser(input: { email, name, password, roles, permissions })` requires `user:create` (plus `user:set-roles` when `roles` is supplied, and `user:set-permissions` when `permissions` is supplied). Passwords are validated against `passwordPolicy` and hashed with Argon2id via [`HashService`](/docs/hash).
+- **Updating profiles & emails**: `updateUser(id, input: { name, image, email, emailVerified })` requires `user:update`. Modifying `email` or `emailVerified` **additionally requires `user:set-email`**.
+- **Assigning roles & direct permissions**:
+  - `userRoles` (`user:set-roles`) and `userPermissions` (`user:set-permissions`) list all configured roles/permissions with `{ grantable: boolean }` evaluated against the caller's effective grants.
+  - `setUserRoles(id, input: { roles })` and `setUserPermissions(id, input: { permissions })` replace a user's roles or direct permission overrides. An administrator can never grant a role or permission whose effective grants exceed their own permission ceiling.
+- **Resetting passwords & deleting accounts**:
+  - `setUserPassword(id, input: { password })` (`user:set-password`) administratively sets or replaces a user's credential password.
+  - `deleteUser(id)` (`user:delete`) permanently deletes the `User` and cascades cleanup across sessions, linked accounts, workspace memberships, and personal API keys.
+
+## User Bans & Administrative Session Revocation
+
+### Banning & Unbanning (`banUser` / `unbanUser`)
+
+`banUser` (`user:ban`) blocks an account temporarily or permanently and **atomically deletes all active sessions** belonging to that user (as well as any impersonation sessions started by that user) in the same transaction:
+
+```graphql
+mutation BanUser($id: ID!, $input: BanUserInput) {
+  banUser(id: $id, input: $input) {
+    id
+  }
+}
+```
+
+- `input.reason` _(optional)_ — stored in `User.banReason`.
+- `input.expiresIn` _(optional, positive integer seconds)_ — computes `User.banExpiresAt = now + expiresIn`. Omit `expiresIn` for an indefinite ban (`banExpiresAt: null`).
+- While banned (`banned === true` and `banExpiresAt` is `null` or in the future), the user cannot sign in, resolve existing Cookie sessions, authenticate with `UserApiKey` or `USER`-member `WorkspaceApiKey`, or be impersonated. Once a temporary `banExpiresAt` passes, access resumes automatically, or an admin can lift the ban immediately with `unbanUser(id)`.
+
+### Session Inspection & Force Sign-Out
+
+Administrators with `session:read` can inspect another user's active sessions via `user(id) { sessions(first: 20) { edges { node { id ipAddress userAgent expiresAt } } } }`. Administrators with `session:revoke` can terminate sessions via `AdminSessionResolver`:
+
+- `revokeSession(userId, id)` — revokes a single session owned by `userId`.
+- `revokeUserSessions(userId)` — revokes every active session owned by `userId` (plus any impersonation sessions initiated by `userId`).
+
+## User Impersonation
+
+`AdminSessionResolver` and `AdminUserService` allow authorized administrators to troubleshoot issues from a target user's exact perspective without knowing their password:
+
+```graphql
+mutation StartImpersonation($id: ID!) {
+  impersonateUser(id: $id) {
+    id
+    email
+    name
+  }
+}
+
+mutation StopImpersonation {
+  stopImpersonating {
+    id
+    email
+    name
+  }
+}
+```
+
+### Security & Context Rules
+
+1. **Required permissions**:
+   - The caller must authenticate via an **active Cookie user session** holding `user:impersonate`.
+   - If the target user holds any role classified in `user.adminRoles` (default `["admin"]`), the caller **must also hold `user:impersonate-admin`**.
+   - Banned users cannot be impersonated (`ForbiddenException("Banned users cannot be impersonated")`).
+2. **Immediate request & cookie adoption**: `impersonateUser(id)` (`AdminUserService.impersonateUserSession(id)`) persists a dedicated `Session` for the target user with `Session.impersonatedBy` referencing the acting administrator, writes the new signed session cookie to the HTTP response, and immediately refreshes `RequestContext` (`@AuthUser()`, `@AuthSession()`, workspace membership, `AuthAbility`, and PostgreSQL RLS `app.auth.*` variables).
+3. **Audit visibility**: During impersonation, `currentSession { impersonatedById impersonatedBy { id name } }` exposes the acting administrator.
+4. **Restoring the administrator session**: Calling `stopImpersonating` (`AdminUserService.stopImpersonatingSession()`) deletes the impersonation session, creates and adopts a fresh session cookie for the original `impersonatedBy` administrator (rejecting restoration if the administrator was banned in the meantime), and returns the restored administrator `User` (or `null` when called from a normal non-impersonated session).
+
+## Platform Workspace Administration
+
+When `workspace: { enabled: true }` is active, `WorkspaceResolver` and `WorkspaceService` expose cross-tenant platform workspace operations gated by `workspace:read-any`, `workspace:update-any`, and `workspace:delete-any`—usable by both human administrators and [`SystemApiKey`](/docs/auth/api-keys) credentials without requiring membership or an `X-Workspace` header:
+
+```graphql
+query ListAllPlatformWorkspaces {
+  workspaces(first: 30) {
+    edges {
+      node {
+        id
+        name
+        slug
+        createdAt
+      }
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+  workspacesCount {
+    value
+    precision
+  }
+}
+```
+
+## Built-In Administrative GraphQL Operations
+
+| Operation                 | Kind     | Feature Flag | Required Permission                                        | Arguments                                  | Return Type                  | Description                                                           |
+| ------------------------- | -------- | ------------ | ---------------------------------------------------------- | ------------------------------------------ | ---------------------------- | --------------------------------------------------------------------- |
+| `userRoles`               | Query    | `admin`      | `user:set-roles`                                           | —                                          | `[UserRoleOption!]!`         | Lists platform user roles and `{ role, grantable }`.                  |
+| `userPermissions`         | Query    | `admin`      | `user:set-permissions`                                     | —                                          | `[UserPermissionOption!]!`   | Lists platform user permissions and `{ permission, grantable }`.      |
+| `users`                   | Query    | `admin`      | `user:read`                                                | `UserConnectionArgs`                       | `UserConnection!`            | Cursor-paginates platform `User` accounts.                            |
+| `usersCount`              | Query    | `admin`      | `user:read`                                                | `UserCountArgs`                            | `Count!`                     | Bounded count of platform `User` accounts matching filters.           |
+| `user`                    | Query    | `admin`      | `user:read`                                                | `id: ID!`                                  | `User`                       | Fetches a platform `User` by UUID.                                    |
+| `createUser`              | Mutation | `admin`      | `user:create` (+ `set-roles` / `set-permissions`)          | `input: CreateUserInput!`                  | `CreateUserPayload!`         | Administratively creates a credential user (`{ id }`).                |
+| `updateUser`              | Mutation | `admin`      | `user:update` (+ `user:set-email` for email fields)        | `id: ID!, input: UpdateUserInput!`         | `UpdateUserPayload!`         | Updates profile or email fields on a user (`{ id }`).                 |
+| `setUserRoles`            | Mutation | `admin`      | `user:set-roles`                                           | `id: ID!, input: SetUserRolesInput!`       | `SetUserRolesPayload!`       | Replaces a user's platform roles (`{ id }`).                          |
+| `setUserPermissions`      | Mutation | `admin`      | `user:set-permissions`                                     | `id: ID!, input: SetUserPermissionsInput!` | `SetUserPermissionsPayload!` | Replaces a user's direct platform permissions (`{ id }`).             |
+| `setUserPassword`         | Mutation | `admin`      | `user:set-password`                                        | `id: ID!, input: SetUserPasswordInput!`    | `Boolean!`                   | Sets or replaces a user's credential password.                        |
+| `banUser`                 | Mutation | `admin`      | `user:ban`                                                 | `id: ID!, input?: BanUserInput`            | `BanUserPayload!`            | Bans a user and revokes all of their active sessions (`{ id }`).      |
+| `unbanUser`               | Mutation | `admin`      | `user:ban`                                                 | `id: ID!`                                  | `UnbanUserPayload!`          | Lifts an active user ban (`{ id }`).                                  |
+| `deleteUser`              | Mutation | `admin`      | `user:delete`                                              | `id: ID!`                                  | `DeleteUserPayload!`         | Permanently deletes a platform user account (`{ id }`).               |
+| `revokeSession`           | Mutation | `admin`      | `session:revoke`                                           | `userId: ID!, id: ID!`                     | `Boolean!`                   | Revokes one active session belonging to `userId`.                     |
+| `revokeUserSessions`      | Mutation | `admin`      | `session:revoke`                                           | `userId: ID!`                              | `Boolean!`                   | Revokes all active sessions belonging to `userId`.                    |
+| `impersonateUser`         | Mutation | `admin`      | `user:impersonate` (+ `user:impersonate-admin` for admins) | `id: ID!`                                  | `User!`                      | Starts an impersonation session as user `id` and adopts its cookie.   |
+| `stopImpersonating`       | Mutation | `admin`      | Active Cookie Session                                      | —                                          | `User`                       | Ends impersonation and restores the administrator session, or `null`. |
+| `workspaces`              | Query    | `workspace`  | `workspace:read-any`                                       | `WorkspaceConnectionArgs`                  | `WorkspaceConnection!`       | Lists all workspaces across the platform.                             |
+| `workspacesCount`         | Query    | `workspace`  | `workspace:read-any`                                       | `WorkspaceCountArgs`                       | `Count!`                     | Counts workspaces across the platform matching filters.               |
+| `platformWorkspace`       | Query    | `workspace`  | `workspace:read-any`                                       | `id: ID!`                                  | `Workspace`                  | Fetches any workspace by UUID without membership.                     |
+| `updatePlatformWorkspace` | Mutation | `workspace`  | `workspace:update-any`                                     | `id: ID!, input: UpdateWorkspaceInput!`    | `Workspace!`                 | Updates `name` or `slug` of any workspace by UUID.                    |
+| `deletePlatformWorkspace` | Mutation | `workspace`  | `workspace:delete-any`                                     | `id: ID!`                                  | `Workspace!`                 | Permanently deletes any workspace by UUID and cascades tenant data.   |
+
+## Service Reference
+
+### `AdminUserService` & `UserService`
+
+| Method                                                                 | Signature                                                                         | Description                                                                             |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `UserService.getUser` / `getUserByEmail`                               | `(idOrEmail: string) => Promise<User \| null>`                                    | Fetches a `User` within the caller's RLS and `user:read` scope.                         |
+| `UserService.getUserConnection` / `getUserCount`                       | `(args) => Promise<ConnectionResult<User> \| Count>`                              | Paginates or counts `User` records (`user:read`).                                       |
+| `UserService.isAdmin`                                                  | `(user: User) => boolean`                                                         | Returns `true` when `user.roles` intersects `user.adminRoles`.                          |
+| `AdminUserService.listRoles` / `listPermissions`                       | `() => UserRoleOption[] \| UserPermissionOption[]`                                | Lists platform roles or permissions with `{ grantable }` status.                        |
+| `AdminUserService.createUser`                                          | `(input: CreateUserOptions) => Promise<User>`                                     | Atomically creates a `User` and Argon2id credential `Account`.                          |
+| `AdminUserService.updateUser`                                          | `(user: User \| string, input: UpdateUserOptions) => Promise<User>`               | Updates `name`, `image`, `email`, or `emailVerified`.                                   |
+| `AdminUserService.setUserRoles`                                        | `(user: User \| string, roleNames: string \| readonly string[]) => Promise<User>` | Replaces `user.roles` within the caller's grant ceiling.                                |
+| `AdminUserService.setUserPermissions`                                  | `(user: User \| string, permissions: string[]) => Promise<User>`                  | Replaces `user.permissions` within the caller's grant ceiling.                          |
+| `AdminUserService.setUserPassword`                                     | `(target: User \| string, newPassword: string) => Promise<void>`                  | Sets or replaces `target`'s credential password hash.                                   |
+| `AdminUserService.banUser` / `unbanUser`                               | `(target: User \| string, input?: BanUserOptions) => Promise<User>`               | Bans (revoking all sessions) or unbans `target`.                                        |
+| `AdminUserService.deleteUser`                                          | `(user: User \| string) => Promise<User>`                                         | Permanently deletes `user` and dependent authentication records.                        |
+| `AdminUserService.impersonateUser` / `stopImpersonating`               | `(...) => Promise<AuthenticatedSession (\| null)>`                                | Low-level session creation/restoration without modifying HTTP cookies.                  |
+| `AdminUserService.impersonateUserSession` / `stopImpersonatingSession` | `(...) => Promise<User (\| null)>`                                                | Adopts the impersonated or restored administrator session and updates response cookies. |
+
+### Platform Methods on `WorkspaceService`
+
+| Method                                                         | Signature                                                           | Description                                                                                |
+| -------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `getPlatformWorkspaceConnection` / `getPlatformWorkspaceCount` | `(args) => Promise<ConnectionResult<Workspace> \| Count>`           | Paginates or counts all workspaces across tenants (`workspace:read-any`).                  |
+| `getPlatformWorkspace`                                         | `(id: string) => Promise<Workspace \| null>`                        | Fetches any workspace by UUID without membership (`workspace:read-any`).                   |
+| `updatePlatformWorkspace`                                      | `(id: string, input: UpdateWorkspaceOptions) => Promise<Workspace>` | Updates `name` / `slug` on any workspace (`workspace:update-any`).                         |
+| `deletePlatformWorkspace`                                      | `(id: string) => Promise<Workspace>`                                | Permanently deletes any workspace and cascades dependent records (`workspace:delete-any`). |

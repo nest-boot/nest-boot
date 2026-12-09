@@ -1,0 +1,117 @@
+---
+title: "Redis"
+description: "托管 ioredis 客户端模块，内置 REDIS_URL 解析、自动 PING 健康检查与优雅停机。"
+---
+
+`@nest-boot/redis` 将 [ioredis](https://github.com/redis/ioredis) v5 封装为非全局单例核心（Singleton-Core）的 Nest Boot 模块。它通过 [`@nest-boot/config`](/docs/config) 自动解析 `REDIS_URL`，向 [`@nest-boot/health-check`](/docs/health-check) 自动注册 `redis` 健康检查指标，并在应用关闭时优雅断开连接。
+
+## 安装
+
+```bash
+pnpm add @nest-boot/redis @nest-boot/config @nest-boot/health-check ioredis
+```
+
+## 模块配置
+
+### 环境变量默认配置 (`REDIS_URL`)
+
+当完全通过环境变量连接 Redis 时，在 `AppModule` 中直接导入 `RedisModule` 即可。`RedisModule` 会从 `ConfigService` 读取 `REDIS_URL` 并通过 `parseRedisUrl` 解析连接参数；当未设置 `REDIS_URL` 时，`ioredis` 默认连接 `redis://localhost:6379`。
+
+```bash title=".env"
+REDIS_URL=redis://localhost:6379/0
+```
+
+```ts title="src/app/app.module.ts"
+import { ConfigModule } from "@nest-boot/config";
+import { RedisModule } from "@nest-boot/redis";
+import { Module } from "@nestjs/common";
+
+import { CacheModule } from "@/app/cache/cache.module.js";
+
+@Module({
+  imports: [ConfigModule, RedisModule, CacheModule],
+})
+export class AppModule {}
+```
+
+### 自定义配置 (`forRoot` / `forRootAsync`)
+
+如需自定义客户端选项，请在 `AppModule` 中至多调用一次 `RedisModule.forRoot(options)` 或 `RedisModule.forRootAsync(options)`。显式传入的 `RedisModuleOptions`（`RedisOptions & { healthCheck?: boolean }`）会覆盖从 `REDIS_URL` 解析出的对应默认字段：
+
+```ts title="src/app/modules/redis.module.ts"
+import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { RedisModule } from "@nest-boot/redis";
+
+export const RedisDynamicModule = RedisModule.forRootAsync({
+  imports: [ConfigModule],
+  inject: [ConfigService],
+  useFactory: (configService: ConfigService) => ({
+    keyPrefix: configService.get<string>("REDIS_KEY_PREFIX") ?? "app:",
+    connectTimeout: 5000,
+    maxRetriesPerRequest: 3,
+  }),
+});
+```
+
+## 注入 `Redis` 客户端
+
+在需要注入 `Redis` 的每个业务模块中直接导入静态 `RedisModule`，并在 `NodeNext` ESM 解析规则下使用具名导入 `import { Redis } from "ioredis"` 作为注入令牌：
+
+```ts title="src/app/cache/cache.module.ts"
+import { RedisModule } from "@nest-boot/redis";
+import { Module } from "@nestjs/common";
+
+import { TokenBucketService } from "./services/token-bucket.service.js";
+
+@Module({
+  imports: [RedisModule],
+  providers: [TokenBucketService],
+  exports: [TokenBucketService],
+})
+export class CacheModule {}
+```
+
+```ts title="src/app/cache/services/token-bucket.service.ts"
+import { Injectable } from "@nestjs/common";
+import { Redis } from "ioredis";
+
+@Injectable()
+export class TokenBucketService {
+  constructor(private readonly redis: Redis) {}
+
+  async consume(key: string, ttlSeconds: number): Promise<number> {
+    const pipeline = this.redis.multi();
+    pipeline.incr(key);
+    pipeline.expire(key, ttlSeconds, "NX");
+    const results = await pipeline.exec();
+    const count = results?.[0]?.[1];
+    return typeof count === "number" ? count : 1;
+  }
+}
+```
+
+## 健康检查与优雅停机
+
+- **自动 `PING` 健康探针**：默认情况下（`healthCheck: true`），`RedisModule` 会通过 `ConditionalModule.registerWhen` 自动挂载 [`HealthCheckModule`](/docs/health-check)，并向 `HealthCheckRegistry` 注册名为 `"redis"` 的健康指标。每次探测都会检查 `redis.status === "ready"` 并在 `1000` 毫秒超时内校验 `PING === "PONG"`（在共享连接上自动复用尚未完成的并发 `PING` Promise）。在 `RedisModule.forRoot({ healthCheck: false })` 或 `forRootAsync` 中设置 `healthCheck: false` 即可禁用该指标并跳过挂载 `HealthCheckModule`。
+- **优雅关闭连接**：`RedisCoreModule` 实现了 `OnApplicationShutdown` 生命周期钩子，在 Nest 应用关闭时调用 `await this.redis.quit()`，确保执行中的命令响应处理完毕后再断开底层连接。
+
+## 解析连接字符串 (`parseRedisUrl`)
+
+`@nest-boot/redis`（以及轻量级子路径 `@nest-boot/redis/connection-options`）导出了纯函数 `parseRedisUrl(connectionUrl)`，用于在不读取 `process.env` 且不建立网络连接的前提下，将 `redis://` 或 `rediss://` URL 转换为通用的 `RedisOptions` 对象：
+
+- 自动对 URL 编码的 `username` 和 `password` 凭证执行解码。
+- 提取 `host`（自动剥离 IPv6 地址如 `[::1]` 两侧的方括号）、数字型 `port` 以及路径中的数字型 `db` 库索引。
+- 当协议为 `rediss:` 时自动启用 `tls: {}`。
+
+```ts title="src/app/common/utils/build-subscriber-options.util.ts"
+import { parseRedisUrl } from "@nest-boot/redis";
+import type { RedisOptions } from "ioredis";
+
+export function buildSubscriberOptions(redisUrl: string): RedisOptions {
+  return {
+    ...parseRedisUrl(redisUrl),
+    enableReadyCheck: true,
+    lazyConnect: true,
+  };
+}
+```

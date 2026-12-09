@@ -1,0 +1,161 @@
+---
+title: "国际化 (i18n)"
+description: "基于 i18next 与 RequestContext 实现 HTTP 响应、GraphQL 错误、后台队列任务与 CLI 输出的多语言本地化。"
+---
+
+`@nest-boot/i18n` 将 [`i18next`](https://www.i18next.com/) 与 NestJS 集成，支持从磁盘加载 JSON 语言包，借助[中间件 (Middleware)](/docs/middleware) 与[请求上下文 (Request Context)](/docs/request-context) 从 HTTP 请求头自动解析每个请求的语言环境，并提供可在 HTTP/GraphQL 请求、后台队列 Worker 与 CLI 命令中无缝复用的 `t()` 翻译函数。
+
+## 安装
+
+```bash
+pnpm add @nest-boot/i18n @nest-boot/middleware @nest-boot/request-context i18next
+```
+
+<Callout type="info">
+  `@nest-boot/i18n` 同时将 `i18next-fs-backend`（`^2.0.0`）与
+  `i18next-http-middleware`（`^3.0.0`）声明为对等依赖（Peer
+  Dependencies）。`pnpm` 默认会自动安装对等依赖；若你的工作区配置了
+  `auto-install-peers=false`，请一并显式安装 `i18next-fs-backend
+  i18next-http-middleware`。
+</Callout>
+
+## 模块配置与默认值
+
+在 `AppModule` 中直接导入 `I18nModule` 即可启用内置默认配置，也可在根模块调用一次 `I18nModule.forRoot(options)` 或 `I18nModule.forRootAsync(options)` 自定义支持语言列表、命名空间或语言检测策略：
+
+```ts title="src/app/app.module.ts"
+import { I18nModule } from "@nest-boot/i18n";
+import { Module } from "@nestjs/common";
+
+import { OrderModule } from "./order/order.module.js";
+
+@Module({
+  imports: [
+    I18nModule.forRoot({
+      fallbackLng: "en",
+      preload: ["en", "zh-Hans"],
+      supportedLngs: ["en", "zh-Hans"],
+    }),
+    OrderModule,
+  ],
+})
+export class AppModule {}
+```
+
+### 默认 `I18nModuleOptions` 配置表
+
+`I18nModuleOptions` 完整扩展自 `i18next` 的 `InitOptions`，并自动预设以下默认值：
+
+| 选项               | 默认值                              | 说明                                                                                                                          |
+| ------------------ | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `backend.loadPath` | `<cwd>/locales/{{lng}}/{{ns}}.json` | `i18next-fs-backend` 加载 JSON 翻译文件的磁盘路径模板。                                                                       |
+| `backend.addPath`  | `<cwd>/locales/{{lng}}/{{ns}}.json` | 开启缺失翻译键自动写入时的目标文件路径模板。                                                                                  |
+| `fallbackLng`      | `"en"`                              | 当请求的语言未匹配或在非 HTTP 上下文中未显式指定 `{ lng }` 时使用的回退语言。                                                 |
+| `keySeparator`     | `false`                             | 默认禁用 `.` 键路径拆分，使扁平键名或包含句号的自然语言键名可按原样精确查找。                                                 |
+| `interpolation`    | `{ escapeValue: false }`            | 插值结果不做 HTML 二次转义，适合直接返回 JSON API 与 GraphQL 响应（HTML 模板由视图层如 `@nest-boot/view` 负责默认输出转义）。 |
+
+### 语言资源文件示例
+
+将多语言字典按 `locales/<lng>/<ns>.json` 目录存放（`i18next` 默认命名空间为 `translation`）：
+
+```json title="locales/en/translation.json"
+{
+  "Order confirmed": "Order #{{orderNumber}} has been confirmed.",
+  "Order not found": "Order could not be found."
+}
+```
+
+```json title="locales/zh-Hans/translation.json"
+{
+  "Order confirmed": "订单 #{{orderNumber}} 已确认。",
+  "Order not found": "未找到对应的订单。"
+}
+```
+
+## 请求语言自动检测
+
+`I18nModule` 初始化时，`I18nCoreModule` 会通过 `@nest-boot/middleware` 的 `MiddlewareManager` 在全局路由（`"*"`）上将 `I18nMiddleware` 注册在 `RequestContextMiddleware` 之后：
+
+1. `i18next-http-middleware` 的 `LanguageDetector` 自动解析当前 HTTP 请求的 `Accept-Language` 请求头（以及在 `detection` 选项中配置的可选查询参数或 Cookie）。
+2. 绑定了协商后语言环境的请求级克隆实例 `req.i18n` 会以 `I18N` Symbol 令牌存入当前活跃的 `RequestContext`。
+3. 并发请求之间完全隔离，不会修改模块根单例的默认语言状态。
+
+## 使用 `t()` 翻译文本
+
+从 `@nest-boot/i18n` 导入 `t`（或其完整别名 `translation`）即可配合插值或复数选项翻译键名：
+
+- **HTTP 与 GraphQL 请求**：`t()` 自动从当前活跃的 `RequestContext` 读取请求级 `I18N` 克隆实例，直接使用根据 `Accept-Language` 协商出的客户端语言。
+- **后台队列任务与 CLI 命令**：在 `@nest-boot/queue` 队列处理器、`@nest-boot/schedule` 定时任务以及 `@nest-boot/command` CLI 命令等未经过 `I18nMiddleware` 的上下文中，`t()` 会安全回退至模块初始化完成的单例 `i18next` 实例（并在 `OnApplicationShutdown` 时自动清理引用），只需传入 `{ lng }` 即可按目标用户的偏好语言输出：
+
+```ts title="src/app/order/services/order-notification.service.ts"
+import { t } from "@nest-boot/i18n";
+import { Injectable, NotFoundException } from "@nestjs/common";
+
+import { OrderRepository } from "../repositories/order.repository.js";
+
+@Injectable()
+export class OrderNotificationService {
+  constructor(private readonly orderRepository: OrderRepository) {}
+
+  async getConfirmationBanner(orderId: string): Promise<string> {
+    const order = await this.orderRepository.findOne({ id: orderId });
+    if (!order) {
+      // 自动使用当前 HTTP/GraphQL 请求的 Accept-Language 语言
+      throw new NotFoundException(t("Order not found"));
+    }
+
+    return t("Order confirmed", { orderNumber: order.number });
+  }
+
+  buildBackgroundReceiptSubject(
+    orderNumber: string,
+    userLocale: string,
+  ): string {
+    // 在 BullMQ 队列处理器与 CLI 命令中通过 { lng } 安全指定接收方语言
+    return t("Order confirmed", {
+      lng: userLocale,
+      orderNumber,
+    });
+  }
+}
+```
+
+## 直接注入 `i18next` 实例（`@InjectI18n()`）
+
+当服务需要直接访问模块托管的底层 `i18next` 实例（例如调用 `getFixedT(locale)`、`exists(key)` 或 `reloadResources()`）时，请在业务模块中直接导入静态 `I18nModule`，并使用 `@InjectI18n()` 参数装饰器：
+
+```ts title="src/app/order/services/order-export.service.ts"
+import { InjectI18n } from "@nest-boot/i18n";
+import { Injectable } from "@nestjs/common";
+import type { i18n } from "i18next";
+
+@Injectable()
+export class OrderExportService {
+  constructor(@InjectI18n() private readonly i18nInstance: i18n) {}
+
+  formatExportHeader(locale: string): string {
+    const fixedT = this.i18nInstance.getFixedT(locale);
+    return fixedT("Order confirmed", { orderNumber: "1001" });
+  }
+}
+```
+
+```ts title="src/app/order/order.module.ts"
+import { DatabaseModule } from "@nest-boot/database";
+import { I18nModule } from "@nest-boot/i18n";
+import { Module } from "@nestjs/common";
+
+import { OrderRepository } from "./repositories/order.repository.js";
+import { OrderExportService } from "./services/order-export.service.js";
+import { OrderNotificationService } from "./services/order-notification.service.js";
+
+@Module({
+  imports: [
+    DatabaseModule.forFeature({ repositories: [OrderRepository] }),
+    I18nModule,
+  ],
+  providers: [OrderNotificationService, OrderExportService],
+  exports: [OrderNotificationService, OrderExportService],
+})
+export class OrderModule {}
+```

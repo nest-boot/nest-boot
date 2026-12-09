@@ -1,0 +1,136 @@
+---
+title: "Hashing (@nest-boot/hash)"
+description: "Argon2id password and secret hashing with domain-separated HKDF-SHA256 peppers for Nest Boot applications."
+---
+
+`@nest-boot/hash` provides password and secret hashing powered by Node.js native **Argon2id** (`node:crypto`) combined with on-demand **HKDF-SHA256** pepper derivation.
+
+## Installation
+
+```bash
+pnpm add @nest-boot/hash
+```
+
+## Quick Start
+
+### 1. Configure a High-Entropy Secret
+
+`HashService` requires a secret that is at least **32 characters** long with at least **120 bits** of estimated entropy. Generate a random secret and add it to `.env`:
+
+```bash
+node --input-type=module -e "import { randomBytes } from 'node:crypto'; console.log(randomBytes(32).toString('base64url'))"
+```
+
+```dotenv title=".env"
+# Dedicated secret for @nest-boot/hash (falls back to APP_SECRET if omitted)
+HASH_SECRET=replace-with-32-byte-base64url-random-secret
+```
+
+### 2. Import `HashModule`
+
+`HashModule` uses a singleton core backed by [`@nest-boot/config`](/docs/config). Import `HashModule` directly in any module that injects `HashService`—it automatically resolves `HASH_SECRET`, falling back to `APP_SECRET`:
+
+```ts title="src/app/recovery-code/recovery-code.module.ts"
+import { HashModule } from "@nest-boot/hash";
+import { Module } from "@nestjs/common";
+
+import { RecoveryCodeService } from "./services/recovery-code.service.js";
+
+@Module({
+  imports: [HashModule],
+  providers: [RecoveryCodeService],
+  exports: [RecoveryCodeService],
+})
+export class RecoveryCodeModule {}
+```
+
+### 3. Hash and Verify Values
+
+Inject `HashService` to generate RFC 9106 Argon2id PHC strings (`$argon2id$v=19$m=19456,t=2,p=1$...`) and verify candidate inputs in constant time:
+
+```ts title="src/app/recovery-code/services/recovery-code.service.ts"
+import { HashService } from "@nest-boot/hash";
+import { Injectable } from "@nestjs/common";
+
+@Injectable()
+export class RecoveryCodeService {
+  constructor(private readonly hashService: HashService) {}
+
+  async hashCode(code: string): Promise<string> {
+    return await this.hashService.hash(code, {
+      context: "recovery-code",
+    });
+  }
+
+  async verifyCode(storedHash: string, candidate: string): Promise<boolean> {
+    return await this.hashService.verify(storedHash, candidate, {
+      context: "recovery-code",
+    });
+  }
+}
+```
+
+## Domain Separation with `context`
+
+Every `hash()` and `verify()` call derives a 32-byte Argon2 `secret` (pepper) on demand from your configured secret using **HKDF-SHA256**, without retaining derived subkeys in memory:
+
+- When `options.context` is omitted, HKDF uses `"hash"` as its `info` parameter.
+- When `options.context` is provided (for example, `{ context: "recovery-code" }`), HKDF uses `"hash:<context>"` (such as `"hash:recovery-code"`).
+
+Even when your entire application shares a single `APP_SECRET` across [`@nest-boot/hash`](/docs/hash) and [`@nest-boot/crypt`](/docs/crypt), hashes produced under different `context` strings use cryptographically independent peppers. A digest created with `{ context: "recovery-code" }` evaluates to `false` if verified without a context or under `{ context: "pin" }`.
+
+> **Note:** If `context` is provided, it must be a non-empty, non-whitespace string; passing `""` or whitespace throws an `Error`.
+
+## Custom Secret Configuration
+
+Most applications should rely on `HASH_SECRET` or `APP_SECRET` with static `imports: [HashModule]`. Call `HashModule.forRoot(...)` or `HashModule.forRootAsync(...)` at the application root only when you need to supply a custom `secret` programmatically:
+
+```ts title="src/app/modules/hash.module.ts"
+import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { HashModule } from "@nest-boot/hash";
+
+export const HashDynamicModule = HashModule.forRootAsync({
+  imports: [ConfigModule],
+  inject: [ConfigService],
+  useFactory: (configService: ConfigService) => ({
+    secret: configService.getOrThrow<string>("CUSTOM_HASH_SECRET"),
+  }),
+});
+```
+
+## Cryptographic Defaults & Safety Bounds
+
+`HashService` uses OWASP-recommended Argon2id defaults and enforces strict verification bounds before invoking Argon2 on untrusted PHC strings:
+
+| Parameter         | `hash()` Default     | `verify()` Accepted Bounds                |
+| ----------------- | -------------------- | ----------------------------------------- |
+| Algorithm         | `argon2id` (`v=19`)  | `argon2id`, `argon2i`, `argon2d` (`v=19`) |
+| Memory cost (`m`) | `19456` KiB (19 MiB) | `8 * p` .. `262144` KiB (256 MiB)         |
+| Time cost (`t`)   | `2` passes           | `1` .. `16` passes                        |
+| Parallelism (`p`) | `1` lane             | `1` .. `16` lanes                         |
+| Salt length       | `16` random bytes    | `8` .. `64` bytes                         |
+| Tag length        | `32` bytes           | `16` .. `64` bytes                        |
+| Max PHC length    | —                    | `512` characters                          |
+
+Malformed, unsupported, out-of-bounds, or mismatched PHC strings always resolve to `false` rather than throwing runtime parsing errors.
+
+## API Reference
+
+### `HashModuleOptions`
+
+| Option   | Type     | Default                       | Description                                                                        |
+| -------- | -------- | ----------------------------- | ---------------------------------------------------------------------------------- |
+| `secret` | `string` | `HASH_SECRET` or `APP_SECRET` | Root secret key material (`>= 32` characters, `>= 120` bits of estimated entropy). |
+
+### `HashOptions`
+
+| Option    | Type     | Default                | Description                                                                           |
+| --------- | -------- | ---------------------- | ------------------------------------------------------------------------------------- |
+| `context` | `string` | `undefined` (`"hash"`) | Optional non-empty HKDF `info` domain (`"hash:<context>"`) isolating derived peppers. |
+
+### `HashService`
+
+| Method   | Signature                                                                                  | Description                                                                                |
+| -------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| `hash`   | `(value: string \| Uint8Array, options?: HashOptions) => Promise<string>`                  | Hashes `value` with Argon2id and an HKDF-derived pepper, returning an RFC 9106 PHC string. |
+| `verify` | `(hashed: string, value: string \| Uint8Array, options?: HashOptions) => Promise<boolean>` | Verifies `value` against `hashed` using the matching HKDF pepper and `timingSafeEqual`.    |

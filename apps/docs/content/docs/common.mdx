@@ -1,0 +1,326 @@
+---
+title: "Common"
+description: "Core Nest Boot v8 runtime and library primitives: @Public(), Singleton-Core ConfigurableModuleBuilder, ConditionalModule, dynamic controllers, and identifier types."
+---
+
+`@nest-boot/common` provides the foundational runtime and compile-time primitives shared across Nest Boot v8 applications and reusable `@nest-boot/*` library packages:
+
+1. **`@Public()` (`IS_PUBLIC_KEY`)** — Route and GraphQL resolver metadata decorator for anonymous access.
+2. **`ConfigurableModuleBuilder`** — Nest Boot's non-global Singleton-Core configurable module factory.
+3. **`ConditionalModule.registerWhen`** — Async DI-driven conditional module loader.
+4. **`createDynamicController` & `withDynamicController`** — Container-isolated dynamic controller mounting, route paths, and class enhancers.
+5. **Compile-time identifier types** — `LowercaseIdentifier`, `KebabCaseIdentifier`, and `SnakeCaseIdentifier`.
+
+## Installation
+
+```bash
+pnpm add @nest-boot/common
+```
+
+## 1. `@Public()` & `IS_PUBLIC_KEY`
+
+`@Public(value = true)` sets `IS_PUBLIC_KEY` (`Symbol("IS_PUBLIC_KEY")`) metadata on a controller class, HTTP route handler, or GraphQL resolver so authentication guards allow unauthenticated requests through.
+
+- Built-in [`@nest-boot/auth`](/docs/auth/authorization) `AuthGuard` checks `IS_PUBLIC_KEY` automatically on both HTTP controllers and GraphQL queries/mutations (and [`@nest-boot/health-check`](/docs/health-check) marks its `/health` probe `@Public()` by default).
+- Apply `@Public()` at the class level and `@Public(false)` on specific methods when most endpoints on a controller are anonymous except one protected action.
+
+```ts title="src/app/webhook/controllers/github-webhook.controller.ts"
+import { AuthGuard } from "@nest-boot/auth";
+import { Public } from "@nest-boot/common";
+import { Body, Controller, Get, Post, UseGuards } from "@nestjs/common";
+
+import { GithubWebhookService } from "../services/github-webhook.service.js";
+
+@UseGuards(AuthGuard)
+@Controller("webhooks/github")
+export class GithubWebhookController {
+  constructor(private readonly githubWebhookService: GithubWebhookService) {}
+
+  @Public()
+  @Post()
+  async receiveEvent(@Body() payload: Record<string, unknown>): Promise<void> {
+    await this.githubWebhookService.verifyAndEnqueue(payload);
+  }
+
+  @Get("status")
+  getProtectedStatus(): { active: boolean } {
+    return { active: true };
+  }
+}
+```
+
+Custom guards can inspect `IS_PUBLIC_KEY` with Nest's `Reflector.getAllAndOverride`:
+
+```ts title="src/app/common/guards/partner-token.guard.ts"
+import { IS_PUBLIC_KEY } from "@nest-boot/common";
+import {
+  type CanActivate,
+  type ExecutionContext,
+  Injectable,
+} from "@nestjs/common";
+import { Reflector } from "@nestjs/core";
+
+@Injectable()
+export class PartnerTokenGuard implements CanActivate {
+  constructor(private readonly reflector: Reflector) {}
+
+  canActivate(context: ExecutionContext): boolean {
+    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (isPublic) {
+      return true;
+    }
+
+    const request = context
+      .switchToHttp()
+      .getRequest<{ headers: Record<string, string | undefined> }>();
+    return Boolean(request.headers["x-partner-token"]);
+  }
+}
+```
+
+## 2. `ConfigurableModuleBuilder` (Singleton-Core Pattern)
+
+Upstream `@nestjs/common` `ConfigurableModuleBuilder` creates a brand-new `DynamicModule` instance every time `.register()` is imported, forcing libraries either to mark modules `@Global()` or to require manual option passing in every consumer module.
+
+`@nest-boot/common`'s `ConfigurableModuleBuilder` implements Nest Boot v8's **non-global Singleton-Core** pattern:
+
+- **Direct static imports work everywhere**: Feature modules import the static module class directly (`imports: [SmsModule]`) to access its exported providers, backed by a single shared `*CoreModule` instance and environment defaults.
+- **At-most-once root customization**: `AppModule` optionally calls `SmsModule.forRoot(options)` or `SmsModule.forRootAsync(options)` once to supply root options. Registering `.forRoot()` / `.forRootAsync()` more than once in the same container throws `"<Module>.forRoot() / forRootAsync() was registered multiple times; register root options at most once."` (`alwaysTransient` is rejected).
+- **Automatic enhancer import forwarding**: Non-global modules passed in `forRootAsync({ imports })` are automatically linked into the singleton `*CoreModule` before `onModuleInit` so dynamic controller and resolver class decorators (`options.decorators`) can inject guards, interceptors, pipes, and filters cleanly.
+
+In a `@nest-boot/eslint/library` package, split the definition across three files:
+
+```ts title="packages/sms/src/sms.module-definition.ts"
+import { ConfigurableModuleBuilder } from "@nest-boot/common";
+
+import type { SmsModuleOptions } from "./interfaces/sms-module-options.interface.js";
+
+export const {
+  ConfigurableModuleClass,
+  MODULE_OPTIONS_TOKEN: BASE_MODULE_OPTIONS_TOKEN,
+  OPTIONS_TYPE,
+  ASYNC_OPTIONS_TYPE,
+} = new ConfigurableModuleBuilder<SmsModuleOptions>()
+  .setClassMethodName("forRoot")
+  .build();
+```
+
+Inject `BASE_MODULE_OPTIONS_TOKEN` with `optional: true` inside `SmsCoreModule` so the module works with zero-config defaults when `SmsModule` is imported without `forRoot`:
+
+```ts title="packages/sms/src/sms-core.module.ts"
+import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { Module } from "@nestjs/common";
+
+import type { SmsModuleOptions } from "./interfaces/sms-module-options.interface.js";
+import { SmsService } from "./services/sms.service.js";
+import { MODULE_OPTIONS_TOKEN } from "./sms.constants.js";
+import { BASE_MODULE_OPTIONS_TOKEN } from "./sms.module-definition.js";
+
+@Module({
+  imports: [ConfigModule],
+  providers: [
+    {
+      provide: MODULE_OPTIONS_TOKEN,
+      inject: [
+        { token: BASE_MODULE_OPTIONS_TOKEN, optional: true },
+        ConfigService,
+      ],
+      useFactory: (
+        options: SmsModuleOptions | undefined,
+        configService: ConfigService,
+      ): Required<SmsModuleOptions> => ({
+        senderId:
+          options?.senderId ??
+          configService.get<string>("SMS_SENDER_ID") ??
+          "NestBoot",
+      }),
+    },
+    SmsService,
+  ],
+  exports: [SmsService],
+})
+export class SmsCoreModule {}
+```
+
+Re-export `SmsCoreModule` from `SmsModule`:
+
+```ts title="packages/sms/src/sms.module.ts"
+import { Module } from "@nestjs/common";
+
+import { ConfigurableModuleClass } from "./sms.module-definition.js";
+import { SmsCoreModule } from "./sms-core.module.js";
+
+@Module({
+  imports: [SmsCoreModule],
+  exports: [SmsCoreModule],
+})
+export class SmsModule extends ConfigurableModuleClass {}
+```
+
+Applications can now configure `SmsModule.forRootAsync(...)` once in `AppModule` while importing static `SmsModule` in every domain module that injects `SmsService`.
+
+## 3. `ConditionalModule.registerWhen`
+
+Checking `process.env.FEATURE_X === "true"` directly inside a `@Module({ imports: [...] })` array runs at JavaScript module evaluation time—before [`@nest-boot/config`](/docs/config) loads `.env` / `.testing.env` or expands `${VAR}` placeholders.
+
+`ConditionalModule.registerWhen(loader, { imports, inject, useFactory })` defers the decision until NestJS provider instantiation while still loading the target module via `LazyModuleLoader` **before** `NestApplication.init()` finishes—so controllers, [`MiddlewareModule`](/docs/middleware) registrations, GraphQL resolvers, global enhancers, and lifecycle hooks all initialize normally:
+
+```ts title="src/app/app.module.ts"
+import { ConditionalModule } from "@nest-boot/common";
+import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { MetricsModule } from "@nest-boot/metrics";
+import { Module } from "@nestjs/common";
+
+import { BillingModule } from "@/app/billing/billing.module.js";
+
+@Module({
+  imports: [
+    ConfigModule,
+    ConditionalModule.registerWhen(() => MetricsModule, {
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) =>
+        configService.get<string>("METRICS_ENABLED") === "true",
+    }),
+    BillingModule,
+  ],
+})
+export class AppModule {}
+```
+
+<Callout type="info" title="Static DI tokens only">
+  `ConditionalModule.registerWhen` evaluates once during application startup and
+  validates that every token in `inject` has a static (singleton) dependency
+  tree. Request-scoped providers cannot be injected into
+  `ConditionalModule.registerWhen`.
+</Callout>
+
+## 4. `createDynamicController` & `withDynamicController`
+
+When a reusable module exposes an optional HTTP endpoint (such as `/health`, `/metrics`, or `/api/mastra`) whose route path, `enabled` toggle, or class decorators (`Public()`, `UseGuards()`, `SkipThrottle()`) come from async DI options, mutating `Reflect.defineMetadata` directly on the shared controller class leaks routes and guards across parallel Nest containers (such as concurrent E2E test suites).
+
+### `createDynamicController`
+
+`createDynamicController(BaseController, { inject, useFactory })` creates an unmutated compile-time placeholder `controller` and a paired `provider` that mounts a container-isolated runtime subclass during module initialization:
+
+- **Co-locate `controller` and `provider` on the same `@Module()`**: Ensures Nest awaits `provider` before instantiating the module's controllers and enhancers.
+- **`enabled: false`**: Cleanly detaches and removes the controller (and any unshared class enhancers) from the host module so its routes are never mounted and its dependencies are not instantiated.
+- **`path` & `decorators`**: Applies dynamic `@Controller(path)` paths, metadata decorators (`Public()`), and Nest class enhancers (`UseGuards()`, `UseInterceptors()`, `UsePipes()`, `UseFilters()`) onto the per-container runtime subclass without mutating `BaseController` (note: dynamic decorators cannot alter the base controller's `Scope` or durability).
+
+```ts title="packages/sms/src/sms-webhook.module.ts"
+import { createDynamicController, Public } from "@nest-boot/common";
+import { Module } from "@nestjs/common";
+
+import { SmsDeliveryController } from "./controllers/sms-delivery.controller.js";
+import type { SmsModuleOptions } from "./interfaces/sms-module-options.interface.js";
+import { MODULE_OPTIONS_TOKEN } from "./sms.constants.js";
+import { SmsCoreModule } from "./sms-core.module.js";
+
+const smsDeliveryController = createDynamicController(SmsDeliveryController, {
+  inject: [MODULE_OPTIONS_TOKEN],
+  useFactory: (options: SmsModuleOptions) => ({
+    enabled: options.webhookEnabled ?? true,
+    path: options.webhookPath ?? "webhooks/sms",
+    decorators: options.webhookDecorators ?? [Public()],
+  }),
+});
+
+@Module({
+  imports: [SmsCoreModule],
+  controllers: [smsDeliveryController.controller],
+  providers: [smsDeliveryController.provider],
+})
+export class SmsWebhookModule {}
+```
+
+### `withDynamicController`
+
+When attaching a dynamic controller directly onto a `DynamicModule` returned by `forRoot` or `forRootAsync`, `withDynamicController(dynamicModule, BaseController, factoryOptions)` appends both `controller` and `provider` in a single call:
+
+```ts title="packages/sms/src/sms-http.module.ts"
+import { Public, withDynamicController } from "@nest-boot/common";
+import { type DynamicModule, Module } from "@nestjs/common";
+
+import { SmsDeliveryController } from "./controllers/sms-delivery.controller.js";
+import type { SmsModuleOptions } from "./interfaces/sms-module-options.interface.js";
+import {
+  ASYNC_OPTIONS_TYPE,
+  ConfigurableModuleClass,
+  MODULE_OPTIONS_TOKEN,
+  OPTIONS_TYPE,
+} from "./sms-http.module-definition.js";
+
+@Module({})
+export class SmsHttpModule extends ConfigurableModuleClass {
+  static override forRoot(options: typeof OPTIONS_TYPE): DynamicModule {
+    return withDynamicController(
+      super.forRoot(options),
+      SmsDeliveryController,
+      {
+        inject: [MODULE_OPTIONS_TOKEN],
+        useFactory: (resolved: SmsModuleOptions) => ({
+          enabled: resolved.webhookEnabled ?? true,
+          path: resolved.webhookPath ?? "webhooks/sms",
+          decorators: resolved.webhookDecorators ?? [Public()],
+        }),
+      },
+    );
+  }
+
+  static override forRootAsync(
+    options: typeof ASYNC_OPTIONS_TYPE,
+  ): DynamicModule {
+    return withDynamicController(
+      super.forRootAsync(options),
+      SmsDeliveryController,
+      {
+        inject: [MODULE_OPTIONS_TOKEN],
+        useFactory: (resolved: SmsModuleOptions) => ({
+          enabled: resolved.webhookEnabled ?? true,
+          path: resolved.webhookPath ?? "webhooks/sms",
+          decorators: resolved.webhookDecorators ?? [Public()],
+        }),
+      },
+    );
+  }
+}
+```
+
+## 5. Compile-Time Identifier Types
+
+`@nest-boot/common` exports three zero-runtime TypeScript template-literal types that validate ASCII identifier literals at compile time, evaluating invalid strings (empty strings, leading digits, uppercase letters, trailing or consecutive separators, or non-literal widened `string` types) to `never`:
+
+| Type                                            | Rule                                                                                 | Valid Examples                   | Invalid (`never`)                          |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------ | -------------------------------- | ------------------------------------------ |
+| `LowercaseIdentifier<Value, Separator = never>` | Starts with `[a-z]`, followed by `[a-z0-9]` segments separated by single `Separator` | `"auth"`, `"app.auth.user"`      | `""`, `"1app"`, `"App"`, `"app..user"`     |
+| `KebabCaseIdentifier<Value>`                    | Alias for `LowercaseIdentifier<Value, "-">`                                          | `"send-email"`, `"issue-v2"`     | `"sendEmail"`, `"-email"`, `"send--email"` |
+| `SnakeCaseIdentifier<Value>`                    | Alias for `LowercaseIdentifier<Value, "_">`                                          | `"created_at"`, `"workspace_id"` | `"createdAt"`, `"_id"`, `"created__at"`    |
+
+Use them as self-referential generic constraints (`Name extends KebabCaseIdentifier<Name>`) on builders, decorators, and configuration helpers to catch naming mistakes in the IDE:
+
+```ts title="src/app/common/utils/define-metric-descriptor.util.ts"
+import type {
+  KebabCaseIdentifier,
+  LowercaseIdentifier,
+  SnakeCaseIdentifier,
+} from "@nest-boot/common";
+
+export function defineMetricDescriptor<
+  Feature extends KebabCaseIdentifier<Feature>,
+  Column extends SnakeCaseIdentifier<Column>,
+  Namespace extends LowercaseIdentifier<Namespace, ".">,
+>(descriptor: {
+  feature: Feature;
+  column: Column;
+  namespace: Namespace;
+}): {
+  feature: Feature;
+  column: Column;
+  namespace: Namespace;
+} {
+  return descriptor;
+}
+```

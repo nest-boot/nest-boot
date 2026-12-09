@@ -1,0 +1,614 @@
+---
+title: "数据库 (Database)"
+description: "使用 @nest-boot/database 配置 MikroORM 7.2 持久化层、UUIDv7 实体、自定义 Repository、数据库迁移、原生 PostgreSQL 行级安全（RLS）与字段级加密。"
+---
+
+`@nest-boot/database` 将 MikroORM 7.2 与 NestJS 12、`@nest-boot/config` 及 `@nest-boot/request-context` 深度集成，全面支持 PostgreSQL 与 PGlite。它提供请求级自动 fork 的 `EntityManager`、UUIDv7 `BaseEntity` 基类、内置 DataLoader 批处理的 `EntityRepository`、统一的 `nb database` CLI 命令、原生 PostgreSQL 行级安全（RLS）多租户 Mixin、全文检索、`pgvector` 向量列，以及通过 `@nest-boot/database-crypt` 实现的字段级 JWE 静态加密。
+
+## 安装
+
+安装 `@nest-boot/database`、MikroORM 与 Nest Boot 对等依赖，并根据运行环境选择 `@mikro-orm/postgresql`（生产级 PostgreSQL）或 `@mikro-orm/pglite`（内存或本地目录持久化的 PGlite）：
+
+```bash
+pnpm add @nest-boot/database @nest-boot/command @nest-boot/config @nest-boot/graphql \
+  @nest-boot/middleware @nest-boot/request-context \
+  @mikro-orm/core @mikro-orm/decorators @mikro-orm/nestjs @mikro-orm/reflection \
+  @mikro-orm/sql @mikro-orm/postgresql graphql
+```
+
+> **说明**：`@mikro-orm/migrations` 与 `@mikro-orm/seeder` 已直接内置于 `@nest-boot/database` 中。**切勿**安装 `@mikro-orm/cli`，也无需维护独立的 `mikro-orm.config.ts`——所有 Schema、迁移与数据填充命令均通过 `nb database` 直接加载应用的 `AppModule` 执行。
+
+若在测试或本地沙箱中使用嵌入式 PGlite，请安装 `@mikro-orm/pglite`：
+
+```bash
+pnpm add -D @mikro-orm/pglite
+```
+
+## 模块配置与 `DATABASE_URL`
+
+直接导入 `DatabaseModule` 时，模块会自动通过 [`@nest-boot/config`](/docs/config)（`ConfigService`）读取 `DATABASE_URL`，并在每个 [`@nest-boot/request-context`](/docs/request-context) 上下文中自动 fork 独立的 `EntityManager`：
+
+```typescript title="src/app/app.module.ts"
+import { DatabaseModule } from "@nest-boot/database";
+import { Module } from "@nestjs/common";
+
+import { IssueModule } from "@/app/issue/issue.module.js";
+
+@Module({
+  imports: [DatabaseModule, IssueModule],
+})
+export class AppModule {}
+```
+
+### 支持的 `DATABASE_URL` 协议
+
+`DatabaseModule` 根据 `DATABASE_URL` 的协议前缀自动选择对应的 MikroORM 驱动：
+
+| 协议                        | 驱动               | 示例                                                            | 说明                                                                                                                                                                                     |
+| --------------------------- | ------------------ | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `postgresql:` / `postgres:` | `PostgreSqlDriver` | `postgresql://user:pass@localhost:5432/app?sslmode=verify-full` | 支持 `schema`、`application_name`、`sslmode`（`disable`、`require`、`verify-ca`、`verify-full`）、`sslrootcert`、`sslcert` 与 `sslkey`；需要明文回退的 `allow` / `prefer` 会被显式拒绝。 |
+| `memory:`                   | `PgliteDriver`     | `memory://`                                                     | 基于 `@mikro-orm/pglite` 的内存级临时 PostgreSQL 实例。                                                                                                                                  |
+| `file:`                     | `PgliteDriver`     | `file:///var/lib/app/pglite`                                    | 持久化至本地文件目录的 PGlite 数据库。                                                                                                                                                   |
+
+### 自定义配置（`forRoot` 与 `forRootAsync`）
+
+需要在根模块自定义 RLS `session` 工厂或事件订阅器时，使用 `DatabaseModule.forRoot(...)` 或 `DatabaseModule.forRootAsync(...)`。调用 `forRootAsync` 时，请在顶层传入 `driver`，以便 Nest 在执行异步工厂前提前注册对应驱动的依赖提供者：
+
+```typescript title="src/app/modules/database.module.ts"
+import { PostgreSqlDriver } from "@mikro-orm/postgresql";
+import { DatabaseModule } from "@nest-boot/database";
+
+import { createSessionContext } from "@/app/common/utils/create-session-context.util.js";
+
+export const DatabaseDynamicModule = DatabaseModule.forRootAsync({
+  driver: PostgreSqlDriver,
+  useFactory: () => ({
+    session: createSessionContext,
+  }),
+});
+```
+
+### 内置默认项一览
+
+| 配置项                         | 默认值                                                  | 行为说明                                                                                                                                              |
+| ------------------------------ | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dataloader`                   | `DataloaderType.ALL`                                    | 在每个上下文 `EntityManager` 内自动批量合并并发的 `Ref.load()` 与 `Collection.load()` 查询。                                                          |
+| `entityRepository`             | `EntityRepository`                                      | 默认 SQL Repository 基类，内置 DataLoader `load` / `loadOrFail`、`findOneOrFail` 与 `chunkById`。                                                     |
+| `findOneOrFailHandler`         | `NotFoundException`                                     | 未命中记录时抛出 NestJS HTTP `404`（`"<Entity> not found"`）。                                                                                        |
+| `timezone`                     | `"UTC"`                                                 | 数据库时间戳读写统一标准化为 UTC。                                                                                                                    |
+| `metadataProvider`             | `TsMorphMetadataProvider`                               | 基于 TypeScript 源码/声明精准提取实体类型元数据。                                                                                                     |
+| `metadataCache`                | `{ enabled: false }`                                    | 默认关闭元数据文件缓存，确保 `@Entity({ policies })` 中的动态回调函数始终正常求值。                                                                   |
+| `schemaGenerator.ignoreSchema` | `["mastra"]`                                            | 在 Schema 对比与迁移生成时忽略 `@nest-boot/mastra` 独立管理的外部 Schema。                                                                            |
+| `entities` / `entitiesTs`      | `["dist/**/*.entity.js"]` / `["src/**/*.entity.ts"]`    | 自动与 `DatabaseModule.forFeature` 以及框架模块（`AuthModule`、`FileModule`、`JwtModule`、`QueueApiModule`、`CustomFieldModule`）注册的实体合并发现。 |
+| `migrations`                   | `dist/database/migrations`（`src/database/migrations`） | `nb database migration` 的编译后与源码迁移文件目录。                                                                                                  |
+| `seeder`                       | `dist/database/seeders`（`src/database/seeders`）       | `nb database seeder` 的目录配置（默认入口为 `"DatabaseSeeder"`）。                                                                                    |
+| `healthCheck`                  | `true`                                                  | 默认自动挂载 `HealthCheckModule`（`/health`）并注册数据库连通性探针；传入 `healthCheck: false` 可关闭。                                               |
+
+## 使用 `BaseEntity` 建模实体
+
+所有具体业务实体均继承自 `BaseEntity`，自动获得以下能力：
+
+- `id: Opt<string> = uuidv7()`：创建实例时在应用内存生成的 UUIDv7 主键（`t.uuid`，同时暴露为 GraphQL `ID!`）。
+- `createdAt!: Opt<Date>` 与 `updatedAt!: Opt<Date>`：由 PostgreSQL `statement_timestamp()` 维护的毫秒级 `timestamptz(3)` 时间戳（包含自动维护 `updatedAt` 的 `BEFORE UPDATE` 触发器）。
+
+### 属性与关联类型规范
+
+在 `@nest-boot/eslint/app` 规则集下，MikroORM 列类型、可空性与 GraphQL `@Field` 配置必须与 TypeScript 属性声明严格一致：
+
+- **必填且无初始值的列**：使用确定赋值断言 `!`（例如 `title!: string`）。
+- **带默认值或初始值的非空列**：使用 `Opt<T>` 包装，使 `repository.create(...)` 将其识别为可选入参（例如 `priority: Opt<IssuePriority> = IssuePriority.MEDIUM`）。
+- **可空列**：声明为 `T | null = null`（切勿写成 `Opt<T> | null`），并在 `@Property` 与 `@Field` 上同时声明 `nullable: true`。
+- **对一关联（`@ManyToOne` / `@OneToOne`）**：必须开启 `{ ref: true }` 并将属性类型声明为 `Ref<Target>`（或 `Ref<Target> | null`）。通过 `Ref<T>` 可以在不触发隐式懒加载查询的前提下同步读取外键 ID（`issue.project?.id`），并在 GraphQL 字段解析器中通过 `await issue.project.load({ dataloader: true })` 实现无 N+1 的批量加载。
+
+```typescript title="src/app/issue/enums/issue-priority.enum.ts"
+import { registerEnumType } from "@nest-boot/graphql";
+
+export enum IssuePriority {
+  LOW = "LOW",
+  MEDIUM = "MEDIUM",
+  HIGH = "HIGH",
+  URGENT = "URGENT",
+}
+
+registerEnumType(IssuePriority, {
+  name: "IssuePriority",
+  description: "Relative urgency assigned to an issue.",
+  valuesMap: {
+    LOW: { description: "Low priority work scheduled when capacity allows." },
+    MEDIUM: { description: "Standard priority work." },
+    HIGH: {
+      description: "Important work prioritized ahead of standard items.",
+    },
+    URGENT: { description: "Critical work requiring immediate attention." },
+  },
+});
+```
+
+```typescript title="src/app/issue/entities/issue.entity.ts"
+import { type Opt, type Ref, t } from "@mikro-orm/core";
+import {
+  Entity,
+  Enum,
+  ManyToOne,
+  Property,
+} from "@mikro-orm/decorators/legacy";
+import { BaseEntity } from "@nest-boot/database";
+import { Field, Int, ObjectType } from "@nest-boot/graphql";
+
+import { Project } from "@/app/project/entities/project.entity.js";
+
+import { IssuePriority } from "../enums/issue-priority.enum.js";
+
+@ObjectType({
+  description: "A tracked unit of engineering work within a project.",
+})
+@Entity()
+export class Issue extends BaseEntity {
+  @Field(() => Int, {
+    description: "Sequential human-readable issue number.",
+  })
+  @Property({ type: t.integer })
+  number!: number;
+
+  @Field(() => String, {
+    description: "Concise summary of the issue.",
+  })
+  @Property({ type: t.string })
+  title!: string;
+
+  @Field(() => String, {
+    nullable: true,
+    description: "Optional Markdown body describing the issue in detail.",
+  })
+  @Property({ type: t.text, nullable: true })
+  description: string | null = null;
+
+  @Field(() => IssuePriority, {
+    description: "Execution priority level for the issue.",
+  })
+  @Enum(() => IssuePriority)
+  priority: Opt<IssuePriority> = IssuePriority.MEDIUM;
+
+  @ManyToOne(() => Project, {
+    ref: true,
+    nullable: true,
+    deleteRule: "set null",
+  })
+  project: Ref<Project> | null = null;
+}
+```
+
+## 自定义 Repository 与领域 Service
+
+为每个需要持久化的领域实体声明继承自 `EntityRepository<Entity>` 并标注 `@Repository(Entity)` 的仓储类。**不要**在 Repository 上添加 `@Injectable()`，也不要在 `@Entity()` 中传入 `{ repository }`。
+
+### `EntityRepository` 内置能力
+
+`EntityRepository<T>` 继承自 MikroORM `SqlEntityRepository<T>`，并额外内置：
+
+- `load(idOrEntity)` / `loadOrFail(idOrEntity)`：按 `(EntityManager, schema)` 维度在同一事件循环 tick 内使用 DataLoader 批量合并主键查询，并优先命中 `UnitOfWork` Identity Map。记录不存在或传入非 UUID 字符串时返回 `null`（`loadOrFail` 则抛出 `NotFoundException`）。
+- `findOneOrFail(where, options?)`：查询单条记录，不存在时默认抛出 NestJS `NotFoundException`。
+- `chunkById(where, { limit: 500 }, async (batch) => { ... })`：采用游标键集分页（`WHERE id > lastId ORDER BY id ASC`）按固定内存上限分批遍历数据。
+- `mixinLoadBy(EntityRepository<User>, "email")`：为在当前数据库视图内全局唯一的单列生成支持 DataLoader 批处理的 `loadByEmail` 与 `loadByEmailOrFail` 方法。
+
+> **保持自定义 Repository 精简**：常规的 `find`、`findOne`、`findOneOrFail`、`loadOrFail`、`create`、`assign`、`upsertMany` 与 `nativeDelete` 应直接在领域 Service 中调用，切勿编写单处调用的透传包装方法。仅在封装原生 SQL / 递归 CTE（`this.getEntityManager().execute(...)`）、复杂 `QueryBuilder` 管道或跨 Service 复用的加锁原语时，才在 Repository 上添加自定义方法。
+
+```typescript title="src/app/issue/repositories/issue.repository.ts"
+import { EntityRepository, Repository } from "@nest-boot/database";
+
+import { Issue } from "../entities/issue.entity.js";
+
+@Repository(Issue)
+export class IssueRepository extends EntityRepository<Issue> {
+  async nextIssueNumber(projectId: string): Promise<number> {
+    const row = await this.getEntityManager().execute<{ next_number: number }>(
+      `select coalesce(max(number), 0) + 1 as next_number
+       from issue
+       where project_id = ?::uuid`,
+      [projectId],
+      "get",
+    );
+    return Number(row?.next_number ?? 1);
+  }
+}
+```
+
+在所属领域模块中通过 `DatabaseModule.forFeature({ repositories: [...] })` 注册 Repository（切勿将其放入 `providers` 或通过 `exports` 导出到模块外部）：
+
+```typescript title="src/app/issue/issue.module.ts"
+import { DatabaseModule } from "@nest-boot/database";
+import { Module } from "@nestjs/common";
+
+import { IssueRepository } from "./repositories/issue.repository.js";
+import { IssueService } from "./services/issue.service.js";
+
+@Module({
+  imports: [DatabaseModule.forFeature({ repositories: [IssueRepository] })],
+  providers: [IssueService],
+  exports: [IssueService],
+})
+export class IssueModule {}
+```
+
+在 Service 中，注入 `*Repository` 执行查询与实体构造（`find*`、`load*`、`create`、`assign`、`nativeUpdate`、`nativeDelete`），并将 `em: EntityManager` 严格保留用于工作单元边界控制（`persist`、`remove`、`flush`、`transactional`）：
+
+```typescript title="src/app/issue/services/issue.service.ts"
+import { EntityManager } from "@mikro-orm/core";
+import { Injectable } from "@nestjs/common";
+
+import type { CreateIssueInput } from "../dtos/create-issue.input.js";
+import type { Issue } from "../entities/issue.entity.js";
+import { IssueRepository } from "../repositories/issue.repository.js";
+
+@Injectable()
+export class IssueService {
+  constructor(
+    private readonly em: EntityManager,
+    private readonly issueRepository: IssueRepository,
+  ) {}
+
+  async getById(id: string): Promise<Issue> {
+    return await this.issueRepository.loadOrFail(id);
+  }
+
+  async create(input: CreateIssueInput): Promise<Issue> {
+    return await this.em.transactional(async (em) => {
+      const number = input.projectId
+        ? await this.issueRepository.nextIssueNumber(input.projectId)
+        : 1;
+      const issue = this.issueRepository.create({
+        number,
+        title: input.title,
+        description: input.description ?? null,
+        project: input.projectId ?? null,
+      });
+      await em.persist(issue).flush();
+      return issue;
+    });
+  }
+}
+```
+
+## `nb database` CLI 命令参考
+
+在 `src/cli.ts` 中使用 [`@nest-boot/command`](/docs/command) 的 `CommandFactory.run(AppModule)` 启动统一命令行入口，使 `pnpm exec nb database ...` 自动发现业务模块与所有框架模块注册的实体、触发器及 RLS 策略：
+
+```typescript title="src/cli.ts"
+import { CommandFactory } from "@nest-boot/command";
+
+import { AppModule } from "./app/app.module.js";
+
+await CommandFactory.run(AppModule);
+```
+
+| 命令                               | 常用参数                                                        | 功能说明                                                                                                                                  |
+| ---------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `nb database create`               | —                                                               | 若目标数据库尚不存在则自动创建（`orm.schema.ensureDatabase()`）。                                                                         |
+| `nb database migration init`       | —                                                               | 生成 `Migration00000000000000`，创建 `anonymous` 与 `authenticated`（`NOLOGIN NOINHERIT`）角色并配置 `public` Schema 默认权限以启用 RLS。 |
+| `nb database migration create`     | `-b/--blank`、`-i/--initial`、`-n/--name <name>`                | 对比当前实体、触发器与 RLS 策略元数据与迁移快照，生成格式化后的时间戳迁移文件。                                                           |
+| `nb database migration up`         | `-t/--to <ver>`、`-f/--from <ver>`、`-o/--only <list>`          | 在事务内执行所有待应用的迁移。                                                                                                            |
+| `nb database migration down`       | `-t/--to <ver>`、`-f/--from <ver>`、`-o/--only <list>`          | 回滚最新一次已执行的迁移（传入 `--to 0` 可回滚全部迁移）。                                                                                |
+| `nb database migration list`       | —                                                               | 列出已执行的全部迁移记录。                                                                                                                |
+| `nb database migration pending`    | —                                                               | 列出尚未执行的迁移文件。                                                                                                                  |
+| `nb database migration check`      | —                                                               | 检测实体元数据是否存在未生成迁移的 Schema 漂移；存在漂移时退出码为 `1`，完全同步时为 `0`，适合作为 CI 门禁。                              |
+| `nb database migration fresh`      | `--seed [class]`、`--drop-db`                                   | 删除现有 Schema 后从头重新执行全部迁移，可选联动执行 Seeder。                                                                             |
+| `nb database schema create`        | `-r/--run`、`-d/--dump`、`--schema <name>`                      | 默认打印建表 DDL SQL；传入 `--run` 时直接执行（仅建议用于一次性测试库）。                                                                 |
+| `nb database schema update`        | `-r/--run`、`-d/--dump`、`--safe`、`--drop-tables`              | 默认打印增量变更 SQL；传入 `--run` 时直接应用变更。                                                                                       |
+| `nb database schema drop`          | `-r/--run`、`-d/--dump`、`--drop-migrations-table`、`--drop-db` | 默认打印删表 SQL；传入 `--run` 时删除表或整个数据库。                                                                                     |
+| `nb database schema fresh`         | `-r/--run`、`--seed [class]`、`--drop-db`                       | 根据实体元数据直接清空并重建 Schema（必须显式传入 `--run` 才会执行）。                                                                    |
+| `nb database seeder create <Name>` | —                                                               | 在 `src/database/seeders/<Name>Seeder.ts` 生成新的 Seeder 脚手架类。                                                                      |
+| `nb database seeder run`           | `-c/--class <Seeder>`                                           | 执行默认的 `DatabaseSeeder`（或通过 `--class` 指定 Seeder 类）。                                                                          |
+
+## 原生 PostgreSQL 与 PGlite 行级安全（RLS）
+
+MikroORM 7.2 与 `@nest-boot/database` 支持直接在实体上声明原生 PostgreSQL / PGlite 行级安全策略，并通过请求级数据库会话角色与会话变量实现纵深防御隔离。
+
+### 1. 初始化数据库角色
+
+新项目首次接入 RLS 时执行一次 `nb database migration init`：
+
+```bash
+pnpm exec nb database migration init
+```
+
+该命令生成 `Migration00000000000000`，负责创建 `anonymous` 与 `authenticated` 两个 `NOLOGIN NOINHERIT` 角色、将其授予迁移连接账号，并为 `public` Schema 下的表和序列设置 `ALTER DEFAULT PRIVILEGES`。
+
+### 2. HTTP 请求默认拒绝（Fail-Closed）会话工厂
+
+数据库表所有者（Owner）与 `BYPASSRLS` 连接在不切换角色（`SET LOCAL ROLE`）时会绕过 RLS。在 `DatabaseModule` 上配置同步的 `session` 工厂函数，使所有 HTTP 请求在认证中间件执行前默认以 `role: "anonymous"` 及空字符串 `app.auth.*` 会话变量启动；而受信任的 CLI / 队列根上下文则返回 `undefined`，直至业务逻辑显式收窄作用域：
+
+```typescript title="src/app/common/utils/create-session-context.util.ts"
+import type { ForkOptions } from "@mikro-orm/core";
+import { RequestContext } from "@nest-boot/request-context";
+
+export function createSessionContext(): ForkOptions["session"] {
+  if (RequestContext.current().type !== "http") {
+    return undefined;
+  }
+
+  return {
+    role: "anonymous",
+    variables: {
+      "app.auth.user.id": "",
+      "app.auth.workspace_member.id": "",
+      "app.auth.workspace.id": "",
+      "app.selected.workspace.id": "",
+    },
+  };
+}
+```
+
+### 3. 多租户 Mixin（`mixinTenant` 与 `@TenantManyToOne`）
+
+对于接入了 `@nest-boot/auth` 的多工作区应用，请优先使用 [鉴权与工作区隔离](/docs/auth/authorization) 中介绍的 `mixinWorkspace` / `@WorkspaceManyToOne`、`mixinUser` / `@UserManyToOne` 及 `mixinWorkspaceMember` / `@WorkspaceMemberManyToOne`。
+
+对于 `@nest-boot/auth` 之外的自定义租户模型，`@nest-boot/database` 提供了 `mixinTenant` 与 `@TenantManyToOne`：
+
+- `mixinTenant(BaseEntity, { property: { entity: () => Organization, name: "organization" }, policy: { variable: "app.organization.id" } })` 会自动添加 `Ref<Organization>` 关联、`UNIQUE (organization_id, id)` 复合唯一约束、从 `current_setting('app.organization.id', true)` 读取默认值的 `BEFORE INSERT` 触发器，以及面向 `authenticated` 角色的 RLS 策略（省略 `policy.variable` 时默认使用 `"app.tenant.id"`）。
+- `@TenantManyToOne(() => Department, { tenant: "organization" })` 自动开启 `{ ref: true }`，并生成同租户复合外键 `(department_id, organization_id) -> (id, organization_id)`，从数据库约束层面杜绝跨租户引用。
+
+```typescript title="src/app/billing/entities/invoice.entity.ts"
+import { type Ref, t } from "@mikro-orm/core";
+import { Entity, Property } from "@mikro-orm/decorators/legacy";
+import { BaseEntity, mixinTenant, TenantManyToOne } from "@nest-boot/database";
+
+import { Department } from "@/app/organization/entities/department.entity.js";
+import { Organization } from "@/app/organization/entities/organization.entity.js";
+
+@Entity()
+export class Invoice extends mixinTenant(BaseEntity, {
+  property: { entity: () => Organization, name: "organization" },
+  policy: { variable: "app.organization.id" },
+}) {
+  @Property({ type: t.string })
+  code!: string;
+
+  @TenantManyToOne(() => Department, {
+    tenant: "organization",
+    nullable: true,
+    deleteRule: "set null",
+  })
+  department: Ref<Department> | null = null;
+}
+```
+
+### 4. 自定义 `@Entity({ policies })` 与安全的 UUID 转换
+
+编写自定义 `@Entity({ policies: [...] })` 策略时请遵循以下准则：
+
+- 始终使用 `nullif(current_setting('...', true), '')::uuid` 转换会话变量，使未设置的空字符串 `""` 安全求值为 `NULL`，避免 PostgreSQL 抛出非法 UUID 转换异常。
+- 显式指定 `roles: ["authenticated"]` 与最小化的 `command`（`"select"`、`"insert"`、`"update"`、`"delete"` 或 `"all"`）。
+- 在已继承宽松（Permissive）租户策略的实体上进一步收窄行可见性时，应声明 `type: "restrictive"`（宽松策略之间以 `OR` 合并，而限制性策略与宽松策略集合以 `AND` 叠加）。
+
+```typescript title="src/app/note/entities/member-note.entity.ts"
+import { t } from "@mikro-orm/core";
+import { Entity, Property } from "@mikro-orm/decorators/legacy";
+import { mixinWorkspace } from "@nest-boot/auth";
+import { BaseEntity } from "@nest-boot/database";
+
+@Entity({
+  policies: [
+    {
+      name: "member_note_author_only",
+      type: "restrictive",
+      command: "all",
+      roles: ["authenticated"],
+      using: (columns) =>
+        `${columns.authorMemberId} = nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid`,
+      check: (columns) =>
+        `${columns.authorMemberId} = nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid`,
+    },
+  ],
+})
+export class MemberNote extends mixinWorkspace(BaseEntity) {
+  @Property({ type: t.uuid })
+  authorMemberId!: string;
+
+  @Property({ type: t.text })
+  body!: string;
+}
+```
+
+### 5. 后台队列任务与 CLI 的 RLS 作用域隔离
+
+后台 [`@nest-boot/queue`](/docs/queue) 处理器与 CLI 命令不会自动携带 HTTP 会话信息。请在**开启事务之前**通过 `em.fork({ session })` 创建带租户会话的 `EntityManager`，并在 `RequestContext.run`（当前已有上下文时会自动创建隔离子上下文）中绑定该实例：
+
+```typescript title="src/app/issue/services/issue-digest.service.ts"
+import { EntityManager } from "@mikro-orm/core";
+import { RequestContext } from "@nest-boot/request-context";
+import { Injectable } from "@nestjs/common";
+
+import { IssueRepository } from "../repositories/issue.repository.js";
+
+@Injectable()
+export class IssueDigestService {
+  constructor(
+    private readonly em: EntityManager,
+    private readonly issueRepository: IssueRepository,
+  ) {}
+
+  async countOpenWorkspaceIssues(verifiedWorkspaceId: string): Promise<number> {
+    const current = this.em.getContext(false);
+    if (current.isInTransaction()) {
+      throw new Error(
+        "Establish RLS session scope before starting a transaction",
+      );
+    }
+
+    const scopedEm = current.fork({
+      session: {
+        role: "authenticated",
+        variables: {
+          "app.auth.user.id": "",
+          "app.auth.workspace.id": verifiedWorkspaceId,
+          "app.auth.workspace_member.id": "",
+          "app.selected.workspace.id": verifiedWorkspaceId,
+        },
+      },
+    });
+
+    return await RequestContext.run(async (ctx) => {
+      ctx.set(EntityManager, scopedEm);
+      return await scopedEm.transactional(async () => {
+        return await this.issueRepository.count({});
+      });
+    });
+  }
+}
+```
+
+## 实体 Mixin 与列类型扩展
+
+### 分数排序（`mixinPosition` 与 `generatePositions`）
+
+`mixinPosition(BaseEntity)` 为实体添加带有 ASCII Base-94 检查约束的 `position: string` 列（`TEXT COLLATE "C"`），支持在不重排相邻行的前提下实现 $O(1)$ 拖拽排序。使用 `generatePositions(prev, next, count?)` 可在任意两个相邻位置键之间生成按字节序递增的新位置键：
+
+```typescript title="src/app/board/services/board-column-order.service.ts"
+import { EntityManager } from "@mikro-orm/core";
+import { generatePositions } from "@nest-boot/database";
+import { Injectable } from "@nestjs/common";
+
+import { BoardColumnRepository } from "../repositories/board-column.repository.js";
+
+@Injectable()
+export class BoardColumnOrderService {
+  constructor(
+    private readonly em: EntityManager,
+    private readonly boardColumnRepository: BoardColumnRepository,
+  ) {}
+
+  async insertBetween(
+    title: string,
+    prevPosition: string | null,
+    nextPosition: string | null,
+  ) {
+    const [position] = generatePositions(prevPosition, nextPosition);
+    const column = this.boardColumnRepository.create({ title, position });
+    await this.em.persist(column).flush();
+    return column;
+  }
+}
+```
+
+### 软删除（`mixinSoftDelete`）
+
+`mixinSoftDelete(BaseEntity)` 会添加带索引的 `deletedAt: Date | null` 列（`timestamptz`），并默认挂载两条限制性（Restrictive）RLS 策略（对 `ALL` 命令强制 `"deleted_at" is null`，并对物理 `DELETE` 强制 `using: () => "false"`），使受限角色天然无法读取或物理删除已软删除的行。
+
+- 若普通已认证用户需要在回收站视图中查询或恢复已删除记录，可传入 `mixinSoftDelete(BaseEntity, { policies: false })` 关闭限制性策略，并在常规查询中显式过滤 `{ deletedAt: null }`（查询包含已删除数据时省略该过滤条件即可）。
+- 运行在不受限会话下的后台定时清理任务可直接通过 `{ deletedAt: { $ne: null, $lt: cutoff } }` 查询并物理清理过期软删除记录。
+
+### 全文检索（`@SearchableProperty`）
+
+`@SearchableProperty({ properties: [...] })` 维护一个隐藏的 PostgreSQL `tsvector`（`FullTextType`）列并自动创建 `fulltext` GIN 索引，在实体创建与源字段更新时通过 `tokenizer` 自动分词并同步索引内容。
+
+```typescript title="src/app/article/entities/article.entity.ts"
+import { t } from "@mikro-orm/core";
+import { Entity, Property } from "@mikro-orm/decorators/legacy";
+import { BaseEntity, SearchableProperty } from "@nest-boot/database";
+
+@Entity()
+export class Article extends BaseEntity {
+  @Property({ type: t.string })
+  title!: string;
+
+  @Property({ type: t.text })
+  body!: string;
+
+  @SearchableProperty({
+    properties: ["title", "body"],
+    nullable: true,
+  })
+  searchableText: string | null = null;
+}
+```
+
+可直接使用 MikroORM 的 `$fulltext` 操作符配合 `tokenizer` 进行查询，或在 [`@nest-boot/graphql-connection`](/docs/graphql-connection) 中通过 `fulltext: "searchableText"` 接入游标列表搜索：
+
+```typescript title="src/app/article/services/article-search.service.ts"
+import { tokenizer } from "@nest-boot/database";
+import { Injectable } from "@nestjs/common";
+
+import type { Article } from "../entities/article.entity.js";
+import { ArticleRepository } from "../repositories/article.repository.js";
+
+@Injectable()
+export class ArticleSearchService {
+  constructor(private readonly articleRepository: ArticleRepository) {}
+
+  async search(rawQuery: string): Promise<Article[]> {
+    const terms = tokenizer(rawQuery).join(" ");
+    if (!terms) {
+      return [];
+    }
+    return await this.articleRepository.find({
+      searchableText: { $fulltext: terms },
+    });
+  }
+}
+```
+
+### 向量嵌入（`VectorType`）
+
+`VectorType` 无需额外安装任何 Node.js 向量库即可将 `number[] | null` 属性映射为 PostgreSQL `pgvector` 列（`vector` 或 `vector(dimensions)`）。在创建向量表或 HNSW 索引前，请先在迁移中执行 `CREATE EXTENSION IF NOT EXISTS vector;`：
+
+```typescript title="src/app/knowledge/entities/knowledge-chunk.entity.ts"
+import { t } from "@mikro-orm/core";
+import { Entity, Property } from "@mikro-orm/decorators/legacy";
+import { BaseEntity, VectorType } from "@nest-boot/database";
+
+@Entity()
+export class KnowledgeChunk extends BaseEntity {
+  @Property({ type: t.text })
+  content!: string;
+
+  @Property({ type: new VectorType(1536), nullable: true })
+  embedding: number[] | null = null;
+}
+```
+
+### 字段级静态加密（`@nest-boot/database-crypt`）
+
+结合 `@nest-boot/database-crypt` 与 [`@nest-boot/crypt`](/docs/crypt)，可将敏感字符串属性（如 Webhook 签名密钥或第三方 OAuth 令牌）透明加密为 Compact JWE 密文存储在 `TEXT` 列中，并在读取时自动解密。
+
+```bash
+pnpm add @nest-boot/database-crypt @nest-boot/crypt
+```
+
+在模块中直接导入 `CryptModule`（自动读取长度不少于 32 字符的 `CRYPT_SECRET` 或 `APP_SECRET`），并使用 `@EncryptedProperty({ context })` 为不同业务字段绑定独立的 HKDF 密钥派生上下文：
+
+```typescript title="src/app/webhook/entities/webhook-endpoint.entity.ts"
+import { t } from "@mikro-orm/core";
+import { Entity, Property } from "@mikro-orm/decorators/legacy";
+import { BaseEntity } from "@nest-boot/database";
+import { EncryptedProperty } from "@nest-boot/database-crypt";
+
+@Entity()
+export class WebhookEndpoint extends BaseEntity {
+  @Property({ type: t.string })
+  url!: string;
+
+  @EncryptedProperty({ context: "webhook-endpoint:signing-secret" })
+  signingSecret!: string;
+}
+```
+
+```typescript title="src/app/webhook/webhook.module.ts"
+import { CryptModule } from "@nest-boot/crypt";
+import { DatabaseModule } from "@nest-boot/database";
+import { Module } from "@nestjs/common";
+
+import { WebhookEndpointRepository } from "./repositories/webhook-endpoint.repository.js";
+import { WebhookService } from "./services/webhook.service.js";
+
+@Module({
+  imports: [
+    CryptModule,
+    DatabaseModule.forFeature({ repositories: [WebhookEndpointRepository] }),
+  ],
+  providers: [WebhookService],
+  exports: [WebhookService],
+})
+export class WebhookModule {}
+```
+
+> **说明**：每次写入都会使用随机初始化向量生成全新的 JWE 密文，因此 `@EncryptedProperty` 列不支持按明文等值过滤或建立明文索引（仅能判断 `null` 或 `{ $ne: null }`）。若需存储密码或不可逆令牌摘要，请改用 [`@nest-boot/hash`](/docs/hash) 的 `HashService`。
