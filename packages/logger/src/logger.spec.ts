@@ -208,6 +208,14 @@ describe("Logger", () => {
         },
         { args: [error], bindings: { err: error, context: "ParentService" } },
         { args: [undefined, "Context"], bindings: { context: "Context" } },
+        {
+          args: [undefined, { orderId: "42" }, "Context"],
+          bindings: { orderId: "42", context: "Context" },
+        },
+        {
+          args: [{ orderId: "42" }, stack, undefined],
+          bindings: { orderId: "42", stack, context: "ParentService" },
+        },
       ];
       const invokeError = logger.error.bind(logger) as (
         message: string | Error,
@@ -314,6 +322,15 @@ describe("Logger", () => {
       {
         err: cause,
         context: "ParentService",
+      },
+      "Retrying upstream request",
+    );
+
+    logger.warn("Retrying upstream request", undefined, "RetryWorker");
+
+    expect(requestLogger.warn).toHaveBeenLastCalledWith(
+      {
+        context: "RetryWorker",
       },
       "Retrying upstream request",
     );
