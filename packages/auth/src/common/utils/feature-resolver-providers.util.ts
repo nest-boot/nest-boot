@@ -1,4 +1,4 @@
-import { createDynamicResolverProviders } from "@nest-boot/graphql";
+import { createDynamicResolver } from "@nest-boot/graphql";
 import type { Type } from "@nestjs/common";
 
 import { MODULE_OPTIONS_TOKEN } from "../../auth.constants.js";
@@ -15,10 +15,11 @@ export function featureResolverProviders(
   resolver: Type<object>,
   feature: keyof ReturnType<typeof resolveAuthFeatures>,
 ) {
-  return createDynamicResolverProviders(resolver, {
+  const entry = createDynamicResolver(resolver, {
     inject: [MODULE_OPTIONS_TOKEN],
     useFactory: (options: AuthModuleOptions) => ({
       enabled: resolveAuthFeatures(options)[feature],
     }),
   });
+  return [{ provide: resolver, useClass: entry.resolver }, entry.provider];
 }

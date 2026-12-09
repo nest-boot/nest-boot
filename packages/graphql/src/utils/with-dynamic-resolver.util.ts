@@ -1,7 +1,7 @@
 import type { DynamicModule, Provider, Type } from "@nestjs/common";
 
 import type { DynamicResolverFactoryOptions } from "../interfaces/dynamic-resolver-factory-options.interface.js";
-import { createDynamicResolverProviders } from "./create-dynamic-resolver-providers.util.js";
+import { createDynamicResolver } from "./create-dynamic-resolver.util.js";
 
 /**
  * Returns a new {@link DynamicModule} with an isolated dynamic resolver and its
@@ -20,11 +20,12 @@ export function withDynamicResolver<
   baseResolver: Type<TResolver>,
   factoryOptions: DynamicResolverFactoryOptions<TArgs, TResolver>,
 ): DynamicModule {
-  const [entryProvider, configProvider] = createDynamicResolverProviders(
+  const { resolver, provider } = createDynamicResolver(
     baseResolver,
     factoryOptions,
   );
 
+  const entryProvider = { provide: baseResolver, useClass: resolver };
   const existingProviders = dynamicModule.providers ?? [];
   const hasBaseResolver = existingProviders.includes(baseResolver);
   const mappedProviders: Provider[] = existingProviders.map((entry) =>
@@ -34,7 +35,7 @@ export function withDynamicResolver<
   if (!hasBaseResolver) {
     mappedProviders.push(entryProvider);
   }
-  mappedProviders.push(configProvider);
+  mappedProviders.push(provider);
 
   return {
     ...dynamicModule,

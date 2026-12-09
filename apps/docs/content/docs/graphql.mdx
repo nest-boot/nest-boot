@@ -230,7 +230,7 @@ export class StatusModule {
 }
 ```
 
-For feature-gated resolvers, spread `createDynamicResolverProviders(BaseResolver, options)` into the module’s `providers`. The options factory can inject module configuration and return `{ enabled: false }` to omit the resolver’s fields from this application’s schema. Enabled resolvers retain their original DI token and participate in request-scoped global guards. Use `extend(base)` when the GraphQL field declarations depend on the application’s feature registrations.
+For feature-gated resolvers, call `createDynamicResolver(BaseResolver, options)` and register its `resolver` and `provider` together on the same module. The options factory can inject module configuration and return `{ enabled: false }` to omit the resolver’s fields from this application’s schema. Use `{ provide: BaseResolver, useClass: resolver }` for the resolver entry when callers inject the base class. Enabled resolvers participate in request-scoped global guards. Use `extend(base)` when the GraphQL field declarations depend on the application’s feature registrations.
 
 Nest preview mode skips configuration factories and shows the base resolver declarations. Generate the schema from an initialized application to see the configured features.
 

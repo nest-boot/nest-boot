@@ -1,5 +1,5 @@
 import { UserService, WorkspaceService } from "@nest-boot/auth";
-import { createDynamicResolverProviders } from "@nest-boot/graphql";
+import { createDynamicResolver } from "@nest-boot/graphql";
 import type { Type } from "@nestjs/common";
 
 import { UserFileService } from "../services/user-file.service.js";
@@ -15,7 +15,7 @@ export function fileResolverProviders(
   resolver: Type<object>,
   scope: "user" | "workspace",
 ) {
-  return createDynamicResolverProviders(resolver, {
+  const entry = createDynamicResolver(resolver, {
     inject:
       scope === "user"
         ? [UserFileService, UserService]
@@ -27,4 +27,5 @@ export function fileResolverProviders(
       enabled: !!files && !!identity,
     }),
   });
+  return [{ provide: resolver, useClass: entry.resolver }, entry.provider];
 }

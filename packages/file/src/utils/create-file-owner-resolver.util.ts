@@ -1,7 +1,7 @@
 import type { EntityCtor } from "@mikro-orm/core";
 import {
   Args,
-  createDynamicResolverProviders,
+  createDynamicResolver,
   Parent,
   ResolveField,
   Resolver,
@@ -46,10 +46,14 @@ export function createFileOwnerResolver(
       }
     }
 
-    return createDynamicResolverProviders(UserFileOwnerResolver, {
-      inject: [UserFileService],
-      useFactory: (files: UserFileService | null) => ({ enabled: !!files }),
-    });
+    const { resolver, provider } = createDynamicResolver(
+      UserFileOwnerResolver,
+      {
+        inject: [UserFileService],
+        useFactory: (files: UserFileService | null) => ({ enabled: !!files }),
+      },
+    );
+    return [resolver, provider];
   }
 
   @Resolver(() => entity)

@@ -1,6 +1,6 @@
 import { AuthModule } from "@nest-boot/auth";
 import { DatabaseModule } from "@nest-boot/database";
-import { createDynamicResolverProviders } from "@nest-boot/graphql";
+import { createDynamicResolver } from "@nest-boot/graphql";
 import { GraphQLConnectionModule } from "@nest-boot/graphql-connection";
 import { ScheduleModule } from "@nest-boot/schedule";
 import { ValidatorModule } from "@nest-boot/validator";
@@ -18,6 +18,14 @@ import type { CustomFieldOwnerClass } from "./types/custom-field-owner-class.typ
 import { collectCustomFieldOwners } from "./utils/collect-custom-field-owners.util.js";
 import { createCustomFieldRootResolver } from "./utils/create-custom-field-root-resolver.util.js";
 
+const rootResolver = createDynamicResolver(CustomFieldRootResolver, {
+  inject: [CUSTOM_FIELD_OWNERS],
+  useFactory: (owners: ReadonlyMap<string, CustomFieldOwnerClass>) => ({
+    enabled: owners.size > 0,
+    extend: (base) => createCustomFieldRootResolver(owners, base),
+  }),
+});
+
 /** Singleton core module hosting custom field resolvers, retention scheduler, and service. */
 @Module({
   imports: [
@@ -34,13 +42,8 @@ import { createCustomFieldRootResolver } from "./utils/create-custom-field-root-
       inject: [DiscoveryService],
       useFactory: collectCustomFieldOwners,
     },
-    ...createDynamicResolverProviders(CustomFieldRootResolver, {
-      inject: [CUSTOM_FIELD_OWNERS],
-      useFactory: (owners: ReadonlyMap<string, CustomFieldOwnerClass>) => ({
-        enabled: owners.size > 0,
-        extend: (base) => createCustomFieldRootResolver(owners, base),
-      }),
-    }),
+    { provide: CustomFieldRootResolver, useClass: rootResolver.resolver },
+    rootResolver.provider,
     CustomFieldOwnerResolver,
     CustomFieldRetentionScheduler,
     CustomFieldRetentionService,

@@ -230,7 +230,7 @@ export class StatusModule {
 }
 ```
 
-如果模块按配置启用 resolver，可以在模块的 `providers` 中展开 `createDynamicResolverProviders(BaseResolver, options)`。配置工厂可以注入模块选项，返回 `{ enabled: false }` 时，该 resolver 的字段不会出现在当前应用的 schema 中。启用时，resolver 保留原有 DI token，请求级全局 guard 也会执行。字段声明依赖当前应用注册的资源时，可通过 `extend(base)` 返回带有这些字段的子类。
+如果模块按配置启用 resolver，调用 `createDynamicResolver(BaseResolver, options)`，将返回的 `resolver` 和 `provider` 一起注册在同一模块中。配置工厂可以注入模块选项，返回 `{ enabled: false }` 时，该 resolver 的字段不会出现在当前应用的 schema 中。如果调用方注入基类，使用 `{ provide: BaseResolver, useClass: resolver }` 注册 resolver。启用后，请求级全局 guard 会执行。字段声明依赖当前应用注册的资源时，可通过 `extend(base)` 返回带有这些字段的子类。
 
 Nest 的 preview 模式会跳过配置工厂，只读取基类声明。要查看功能开关生效后的 schema，请从已初始化的应用生成。
 

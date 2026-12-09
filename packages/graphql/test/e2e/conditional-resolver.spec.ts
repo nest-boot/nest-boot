@@ -4,7 +4,7 @@ import { Test } from "@nestjs/testing";
 import { graphql } from "graphql";
 
 import {
-  createDynamicResolverProviders,
+  createDynamicResolver,
   GraphQLModule,
   GraphQLSchemaHost,
   Query,
@@ -38,14 +38,17 @@ it("isolates a conditional resolver across applications sharing a module", async
     }
   }
 
+  const optionalResolver = createDynamicResolver(OptionalResolver, {
+    inject: [enabledToken],
+    useFactory: (enabled: boolean) => ({ enabled }),
+  });
+
   @Module({
     providers: [
       RootResolver,
       { provide: enabledToken, useValue: false },
-      ...createDynamicResolverProviders(OptionalResolver, {
-        inject: [enabledToken],
-        useFactory: (enabled: boolean) => ({ enabled }),
-      }),
+      { provide: OptionalResolver, useClass: optionalResolver.resolver },
+      optionalResolver.provider,
     ],
   })
   class FeatureModule {}

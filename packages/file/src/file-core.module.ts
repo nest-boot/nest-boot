@@ -3,7 +3,7 @@ import { AuthModule } from "@nest-boot/auth";
 import { createDynamicController } from "@nest-boot/common";
 import { ConfigModule, ConfigService } from "@nest-boot/config";
 import { DatabaseModule } from "@nest-boot/database";
-import { createDynamicResolverProviders } from "@nest-boot/graphql";
+import { createDynamicResolver } from "@nest-boot/graphql";
 import { JwtModule } from "@nest-boot/jwt";
 import { QueueModule } from "@nest-boot/queue";
 import { ScheduleModule } from "@nest-boot/schedule";
@@ -40,6 +40,16 @@ import { createFileMapping } from "./utils/create-file-mapping.util.js";
 import { fileResolverProviders } from "./utils/file-resolver-providers.util.js";
 import { resolveFileOptions } from "./utils/resolve-file-options.util.js";
 import { resolveFileOwnerScope } from "./utils/resolve-file-owner-scope.util.js";
+
+const temporaryUploadResolver = createDynamicResolver(
+  TemporaryFileUploadResolver,
+  {
+    inject: [MODULE_OPTIONS_TOKEN],
+    useFactory: (options: FileModuleOptions) => ({
+      decorators: options.upload?.decorators ?? [],
+    }),
+  },
+);
 
 const redirectController = createDynamicController(FileRedirectController, {
   inject: [MODULE_OPTIONS_TOKEN],
@@ -128,12 +138,11 @@ const redirectController = createDynamicController(FileRedirectController, {
     ...fileResolverProviders(UserFilesResolver, "user"),
     ...fileResolverProviders(WorkspaceFileResolver, "workspace"),
     ...fileResolverProviders(WorkspaceFilesResolver, "workspace"),
-    ...createDynamicResolverProviders(TemporaryFileUploadResolver, {
-      inject: [MODULE_OPTIONS_TOKEN],
-      useFactory: (options: FileModuleOptions) => ({
-        decorators: options.upload?.decorators ?? [],
-      }),
-    }),
+    {
+      provide: TemporaryFileUploadResolver,
+      useClass: temporaryUploadResolver.resolver,
+    },
+    temporaryUploadResolver.provider,
     redirectController.provider,
   ],
   exports: [FileService, UserFileService, WorkspaceFileService],
