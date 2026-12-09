@@ -1,11 +1,20 @@
 import { AuthWorkspace, PreAuthorize, type Workspace } from '@nest-boot/auth';
-import { Args, ID, Mutation, Query, Resolver } from '@nest-boot/graphql';
+import {
+  Args,
+  ID,
+  Mutation,
+  Parent,
+  Query,
+  ResolveField,
+  Resolver,
+} from '@nest-boot/graphql';
 import { Count } from '@nest-boot/graphql-connection';
 
 import { UuidIdPipe } from '@/app/common/pipes/uuid-id-pipe.js';
 import { mixinArchiveResolver } from '@/app/common/utils/mixin-archive-resolver.util.js';
 import { mixinAuditResolver } from '@/app/common/utils/mixin-audit-resolver.util.js';
 import { mixinTrashResolver } from '@/app/common/utils/mixin-trash-resolver.util.js';
+import { ProjectStatus } from '@/app/project-status/entities/project-status.entity.js';
 
 import { CreateProjectInput } from '../dtos/create-project.input.js';
 import { ProjectConnection } from '../dtos/project.connection.js';
@@ -21,6 +30,13 @@ export class ProjectResolver extends mixinTrashResolver(
 ) {
   constructor(private readonly projectService: ProjectService) {
     super();
+  }
+
+  @ResolveField(() => ProjectStatus, {
+    description: 'The current lifecycle status of the project.',
+  })
+  async status(@Parent() project: Project): Promise<ProjectStatus> {
+    return await project.status.loadOrFail({ dataloader: true });
   }
 
   @PreAuthorize('read', Project)

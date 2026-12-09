@@ -46,6 +46,7 @@ import { GetProjectTool } from '@/app/project/tools/get-project.tool.js';
 import { ListProjectsTool } from '@/app/project/tools/list-projects.tool.js';
 import { UnarchiveProjectTool } from '@/app/project/tools/unarchive-project.tool.js';
 import { UpdateProjectTool } from '@/app/project/tools/update-project.tool.js';
+import { ListProjectStatusesTool } from '@/app/project-status/tools/list-project-statuses.tool.js';
 import { CreateFileTool } from '@/app/workspace-file-tools/tools/create-file.tool.js';
 import { DeleteFileTool } from '@/app/workspace-file-tools/tools/delete-file.tool.js';
 import { GetFileTool } from '@/app/workspace-file-tools/tools/get-file.tool.js';
@@ -100,6 +101,7 @@ export class WorkspaceAgent extends BaseAgent({
     deleteProjectTool: DeleteProjectTool,
     getProjectTool: GetProjectTool,
     listProjectsTool: ListProjectsTool,
+    listProjectStatusesTool: ListProjectStatusesTool,
     unarchiveProjectTool: UnarchiveProjectTool,
     updateProjectTool: UpdateProjectTool,
     createIssueStatusTool: CreateIssueStatusTool,
@@ -123,6 +125,7 @@ export class WorkspaceAgent extends BaseAgent({
         'Call write tools only when the user explicitly requests the change and the target is clear. For a draft, return text.',
         'Use list_issue_statuses to find valid issue statuses. Use list_issue_assignees to find a workspace member before assigning an issue. Treat issue due dates as calendar dates in YYYY-MM-DD format.',
         'When issue status is unspecified, choose Backlog or the first available status. Leave priority unset unless specified.',
+        'Use list_project_statuses to resolve named project statuses. Project creation defaults to the first active backlog status when no status is specified.',
         'Look up resource IDs when the user supplies a name or issue number. For example, resolve #42 through list_issues with number 42.',
         'Use list_issues with parentId to list sub-issues, move_sub_issue to reorder sibling sub-issues, and list_issue_relations, create_issue_relation, update_issue_relation, or delete_issue_relation for issue links.',
         'Create at most one issue and one project per turn. Report a change only after the corresponding tool succeeds.',
@@ -165,6 +168,7 @@ export class WorkspaceAgent extends BaseAgent({
         deleteProjectTool,
         getProjectTool,
         listProjectsTool,
+        listProjectStatusesTool,
         unarchiveProjectTool,
         updateProjectTool,
         createIssueStatusTool,

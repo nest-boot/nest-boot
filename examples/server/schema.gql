@@ -1123,6 +1123,41 @@ input CreateProjectInput {
   Use 0 for Urgent, 1 for High, 2 for Medium, or 3 for Low. Pass null to clear it.
   """
   priority: Int
+
+  """
+  UUID of an active project status in this workspace. On creation, omission uses the first active backlog status.
+  """
+  statusId: ID
+}
+
+"""
+The name, color, and immutable category for creating a new project status in the workspace (up to 50 statuses per workspace).
+"""
+input CreateProjectStatusInput {
+  """
+  The display color as a 6-digit hexadecimal CSS color, such as `#5E6AD2`. Defaults to `#64748b` on creation, or keeps the current color when omitted on update.
+  """
+  color: String
+
+  """
+  Optional description of when to use this project status, up to 5,000 characters. Pass null to clear.
+  """
+  description: String
+
+  """
+  Whether projects may remain in this status without a planned end. Defaults to false on creation.
+  """
+  indefinite: Boolean
+
+  """
+  The human-readable name of the project status, trimmed and between 1 and 120 characters, case-insensitively unique within the workspace.
+  """
+  name: String!
+
+  """
+  The lifecycle category for the new project status. Cannot be changed after creation.
+  """
+  type: ProjectStatusType!
 }
 
 """
@@ -2491,6 +2526,21 @@ input MoveIssueStatusInput {
   beforeId: ID
 }
 
+"""
+Relative anchor for reordering a project status within its `type` category. Supply exactly one of `beforeId` or `afterId`.
+"""
+input MoveProjectStatusInput {
+  """
+  UUID of another project status in the same `type` category after which the status should be placed.
+  """
+  afterId: ID
+
+  """
+  UUID of another project status in the same `type` category before which the status should be placed.
+  """
+  beforeId: ID
+}
+
 type Mutation {
   """
   Accepts a pending workspace invitation addressed to the current user's email and creates their membership.
@@ -2525,6 +2575,14 @@ type Mutation {
     """The UUID of the project to archive."""
     id: ID!
   ): Project!
+
+  """
+  Archives a project status with no active projects assigned. Each category must retain an active status.
+  """
+  archiveProjectStatus(
+    """The UUID of the project status to archive."""
+    id: ID!
+  ): ProjectStatus!
 
   """
   Bans a user account from authenticating and revokes all of their active sessions.
@@ -2623,6 +2681,14 @@ type Mutation {
     """The project details to create."""
     input: CreateProjectInput!
   ): Project!
+
+  """
+  Creates a new project status in the current workspace. Requires workspace update permission.
+  """
+  createProjectStatus(
+    """The project status details to create."""
+    input: CreateProjectStatusInput!
+  ): ProjectStatus!
 
   """
   Creates a new non-interactive platform system account owned independently of individual users.
@@ -2873,6 +2939,17 @@ type Mutation {
   ): IssueStatus!
 
   """
+  Reorders a project status relative to another project status in the same `type` category. Requires workspace update permission.
+  """
+  moveProjectStatus(
+    """The UUID of the project status to move."""
+    id: ID!
+
+    """Same-category anchor specifying either `beforeId` or `afterId`."""
+    input: MoveProjectStatusInput!
+  ): ProjectStatus!
+
+  """
   Reorders an active sub-issue among its parent’s direct sub-issues without changing its workspace-wide `position`.
   """
   moveSubIssue(
@@ -3099,6 +3176,14 @@ type Mutation {
     id: ID!
   ): Project!
 
+  """
+  Restores an archived project status so projects can be assigned to it again.
+  """
+  unarchiveProjectStatus(
+    """The UUID of the project status to restore."""
+    id: ID!
+  ): ProjectStatus!
+
   """Lifts an active ban on a platform user account."""
   unbanUser(
     """UUID of the banned user account to restore."""
@@ -3218,6 +3303,17 @@ type Mutation {
     """The partial fields to update on the project."""
     input: UpdateProjectInput!
   ): Project!
+
+  """
+  Updates a project status’s name, color, description, or indefinite flag. Requires workspace update permission.
+  """
+  updateProjectStatus(
+    """The UUID of the project status to update."""
+    id: ID!
+
+    """The partial fields to update on the project status."""
+    input: UpdateProjectStatusInput!
+  ): ProjectStatus!
 
   """
   Updates the name, enabled state, or platform permission ceiling of a system account.
@@ -3470,6 +3566,9 @@ type Project implements HasCustomFields {
   """
   priority: Int
 
+  """The current lifecycle status of the project."""
+  status: ProjectStatus!
+
   """
   When the resource was moved to the trash, in UTC. Null while not in the trash, including after restoration. Trashed resources are excluded from lists unless `includeTrashed` is true and can be restored during the 30-day retention period.
   """
@@ -3506,7 +3605,7 @@ type ProjectEdge {
 
 """
 A filter for Project that accepts MongoDB query syntax.
-Supported fields: name, priority, created_at, updated_at, archived_at, trashed_at
+Supported fields: name, priority, status_id, status_type, created_at, updated_at, archived_at, trashed_at
 """
 scalar ProjectFilter
 
@@ -3535,6 +3634,114 @@ enum ProjectOrderField {
 
   """Order projects by `updated_at`."""
   UPDATED_AT
+}
+
+"""
+A named, workspace-scoped stage in a project’s lifecycle. Each stage belongs to a lifecycle category and has a customizable name, color, and order.
+"""
+type ProjectStatus {
+  """
+  When the project status was archived, in UTC. Null while the project status is active.
+  """
+  archivedAt: DateTime
+
+  """
+  The display color of the project status as a 6-digit hexadecimal CSS color, such as `#5E6AD2`.
+  """
+  color: String!
+
+  """When the resource was created, in UTC."""
+  createdAt: DateTime!
+
+  """
+  Optional explanation of when to use this project status. Null if none is set.
+  """
+  description: String
+
+  """
+  The resource's unique UUIDv7 identifier, stable across updates and renames.
+  """
+  id: ID!
+
+  """Whether projects may remain in this status without a planned end."""
+  indefinite: Boolean!
+
+  """
+  The human-readable name of the project status, case-insensitively unique within the workspace.
+  """
+  name: String!
+
+  """
+  Lexicographical display position within the lifecycle category, with lower values first.
+  """
+  position: String!
+
+  """The immutable lifecycle category of this status."""
+  type: ProjectStatusType!
+
+  """When the resource record was last updated, in UTC."""
+  updatedAt: DateTime!
+}
+
+"""
+A paginated connection of workspace project statuses and pagination metadata.
+"""
+type ProjectStatusConnection {
+  """A list of edges."""
+  edges: [ProjectStatusEdge!]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+}
+
+"""
+An auto-generated type which holds one ProjectStatus and a cursor during pagination.
+"""
+type ProjectStatusEdge {
+  """A cursor for use in pagination."""
+  cursor: String!
+
+  """The item at the end of ProjectStatusEdge."""
+  node: ProjectStatus!
+}
+
+"""A filter for ProjectStatus that accepts MongoDB query syntax."""
+scalar ProjectStatusFilter
+
+"""Ordering options for project status connections."""
+input ProjectStatusOrder {
+  """The ordering direction."""
+  direction: OrderDirection!
+
+  """The field to order project statuses by."""
+  field: ProjectStatusOrderField!
+}
+
+"""Properties by which project status connections can be ordered."""
+enum ProjectStatusOrderField {
+  """Order project statuses by unique identifier."""
+  ID
+
+  """Order project statuses by `position`."""
+  POSITION
+}
+
+"""The lifecycle category of a project status."""
+enum ProjectStatusType {
+  """Work being considered for future planning."""
+  BACKLOG
+
+  """Work that will not be completed."""
+  CANCELED
+
+  """Work that has been finished."""
+  COMPLETED
+
+  """Work planned but not yet started."""
+  PLANNED
+
+  """Work in progress."""
+  STARTED
 }
 
 type Query {
@@ -3879,7 +4086,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `priority`, `created_at`, `updated_at`, `archived_at`, `trashed_at`
+    `name`, `priority`, `status_id`, `status_type`, `created_at`, `updated_at`, `archived_at`, `trashed_at`
     """
     query: String
   ): ProjectConnection!
@@ -3904,7 +4111,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `priority`, `created_at`, `updated_at`, `archived_at`, `trashed_at`
+    `name`, `priority`, `status_id`, `status_type`, `created_at`, `updated_at`, `archived_at`, `trashed_at`
     """
     query: String
   ): Count!
@@ -5003,6 +5210,36 @@ input UpdateProjectInput {
   Use 0 for Urgent, 1 for High, 2 for Medium, or 3 for Low. Pass null to clear it.
   """
   priority: Int
+
+  """
+  UUID of an active project status in this workspace. On creation, omission uses the first active backlog status.
+  """
+  statusId: ID
+}
+
+"""
+The changes to apply to an existing project status. Omitted fields keep their current values; the status’s `type` cannot be changed.
+"""
+input UpdateProjectStatusInput {
+  """
+  The display color as a 6-digit hexadecimal CSS color, such as `#5E6AD2`. Defaults to `#64748b` on creation, or keeps the current color when omitted on update.
+  """
+  color: String
+
+  """
+  Optional description of when to use this project status, up to 5,000 characters. Pass null to clear.
+  """
+  description: String
+
+  """
+  Whether projects may remain in this status without a planned end. Defaults to false on creation.
+  """
+  indefinite: Boolean
+
+  """
+  The human-readable name of the project status, trimmed and between 1 and 120 characters, case-insensitively unique within the workspace.
+  """
+  name: String
 }
 
 """
@@ -6173,6 +6410,43 @@ type Workspace {
 
   """Human-readable display name of the workspace."""
   name: String!
+
+  """
+  Project statuses configured in this workspace, ordered by category progression and `position` ascending by default.
+  """
+  projectStatuses(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter project statuses using MongoDB query syntax."""
+    filter: ProjectStatusFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Include archived project statuses along with active statuses. Defaults to false.
+    """
+    includeArchived: Boolean
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned project statuses."""
+    orderBy: ProjectStatusOrder
+
+    """
+    Optional search query string for project statuses (no search filter parameters are configured on this connection).
+    """
+    query: String
+  ): ProjectStatusConnection!
 
   """Unique URL-safe slug identifying the workspace in URLs and headers."""
   slug: String!

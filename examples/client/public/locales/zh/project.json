@@ -35,5 +35,32 @@
   "archived_projects": "已归档项目",
   "no_archived_projects": "暂无已归档项目。",
   "archive_project": "归档项目",
-  "project_archived": "此项目已归档。"
+  "project_archived": "此项目已归档。",
+  "status": "状态",
+  "filter_by_status": "按状态筛选",
+  "all_statuses": "全部状态",
+  "default_status": "默认待规划状态",
+  "status_backlog": "待规划",
+  "status_planned": "已规划",
+  "status_started": "进行中",
+  "status_completed": "已完成",
+  "status_canceled": "已取消",
+  "status_settings": {
+    "title": "项目状态",
+    "read_denied": "你没有访问项目状态的权限。",
+    "load_failed": "无法加载项目状态。",
+    "save_failed": "无法保存项目状态，请检查修改后重试。",
+    "archive_failed": "无法归档此状态。请将仍在使用此状态的项目移至其他状态后重试。",
+    "new_status": "新建状态",
+    "name": "状态名称",
+    "color": "颜色",
+    "category": "类别",
+    "indefinite": "项目可无限期停留在此状态",
+    "move_up": "上移",
+    "move_down": "下移",
+    "edit": "编辑状态",
+    "archive": "归档状态",
+    "archived": "已归档状态",
+    "restore": "恢复状态"
+  }
 }

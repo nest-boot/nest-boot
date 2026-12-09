@@ -8,6 +8,7 @@ import { alertDialog } from "@/components/thread-ui/alert-dialog";
 import { Button } from "@/components/thread-ui/button";
 import { Input } from "@/components/thread-ui/input";
 import { Page } from "@/components/thread-ui/page";
+import { Select } from "@/components/thread-ui/select";
 import {
   PageLayout,
   PageLayoutSection,
@@ -18,6 +19,8 @@ import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-cont
 import { ConnectionNavigation } from "../components/connection-navigation";
 import { formValue } from "../components/workspace-form";
 import { ProjectForm } from "./components/project-form";
+import { ProjectStatusLabel } from "./components/project-status-label";
+import { useProjectStatusOptions } from "./components/use-project-status-options";
 
 const projectPageQuery = graphql(`
   query WorkspaceProjects(
@@ -40,6 +43,12 @@ const projectPageQuery = graphql(`
           id
           name
           description
+          status {
+            id
+            name
+            color
+            type
+          }
         }
       }
       pageInfo {
@@ -124,6 +133,8 @@ function WorkspaceProjects() {
   const trashOpen = view === "trash";
   const archiveOpen = view === "archive";
   const [search, setSearch] = useState("");
+  const [statusId, setStatusId] = useState("all");
+  const statuses = useProjectStatusOptions(view !== "active");
   const [actionPending, setActionPending] = useState(false);
   const [actionFailed, setActionFailed] = useState(false);
   const [cursors, setCursors] = useState<Array<string | null>>([null]);
@@ -132,10 +143,13 @@ function WorkspaceProjects() {
     includeTrashed: trashOpen,
     includeArchived: archiveOpen,
     query: search || null,
-    filter: trashOpen
-      ? { trashed_at: { $ne: null } }
-      : archiveOpen
-        ? { archived_at: { $ne: null } }
+    filter:
+      trashOpen || archiveOpen || statusId !== "all"
+        ? {
+            ...(trashOpen && { trashed_at: { $ne: null } }),
+            ...(archiveOpen && { archived_at: { $ne: null } }),
+            ...(statusId !== "all" && { status_id: { $eq: statusId } }),
+          }
         : null,
   };
   const { data, loading, error, refetch } = useQuery(projectPageQuery, {
@@ -165,6 +179,7 @@ function WorkspaceProjects() {
     setView(view === target ? "active" : target);
     setCreating(false);
     setActionFailed(false);
+    setStatusId("all");
     setCursors([null]);
   }
 
@@ -236,6 +251,19 @@ function WorkspaceProjects() {
           maxLength={240}
           defaultValue={search}
         />
+        <Select<string>
+          label={t("filter_by_status")}
+          items={[
+            { value: "all", label: t("all_statuses") },
+            ...statuses.options,
+          ]}
+          value={statusId}
+          disabled={statuses.loading || Boolean(statuses.error)}
+          onValueChange={(value) => {
+            setStatusId(value ?? "all");
+            setCursors([null]);
+          }}
+        />
         <Button variant="outline" type="submit">
           {t("search_action")}
         </Button>
@@ -279,16 +307,19 @@ function WorkspaceProjects() {
               {projects.edges.map(({ node }) => (
                 <li className="space-y-1 p-4" key={node.id}>
                   <div className="flex items-center justify-between gap-2">
-                    <Link
-                      className="font-medium hover:underline"
-                      to="/workspaces/$workspaceSlug/projects/$projectId"
-                      params={{
-                        workspaceSlug: workspace.slug,
-                        projectId: node.id,
-                      }}
-                    >
-                      {node.name}
-                    </Link>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <Link
+                        className="font-medium hover:underline"
+                        to="/workspaces/$workspaceSlug/projects/$projectId"
+                        params={{
+                          workspaceSlug: workspace.slug,
+                          projectId: node.id,
+                        }}
+                      >
+                        {node.name}
+                      </Link>
+                      <ProjectStatusLabel status={node.status} />
+                    </div>
                     <div className="flex flex-wrap gap-2">
                       {view === "active" && canUpdate && (
                         <Button

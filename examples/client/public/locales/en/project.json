@@ -36,5 +36,32 @@
   "archived_projects": "Archived projects",
   "no_archived_projects": "No archived projects.",
   "archive_project": "Archive project",
-  "project_archived": "This project is archived."
+  "project_archived": "This project is archived.",
+  "status": "Status",
+  "filter_by_status": "Filter by status",
+  "all_statuses": "All statuses",
+  "default_status": "Default backlog status",
+  "status_backlog": "Backlog",
+  "status_planned": "Planned",
+  "status_started": "In progress",
+  "status_completed": "Completed",
+  "status_canceled": "Canceled",
+  "status_settings": {
+    "title": "Project statuses",
+    "read_denied": "You do not have access to project statuses.",
+    "load_failed": "Could not load project statuses.",
+    "save_failed": "Could not save the project status. Check your changes and try again.",
+    "archive_failed": "Could not archive this status. Move any active projects to another status and try again.",
+    "new_status": "New status",
+    "name": "Status name",
+    "color": "Color",
+    "category": "Category",
+    "indefinite": "Projects can stay in this status indefinitely",
+    "move_up": "Move up",
+    "move_down": "Move down",
+    "edit": "Edit status",
+    "archive": "Archive status",
+    "archived": "Archived statuses",
+    "restore": "Restore status"
+  }
 }

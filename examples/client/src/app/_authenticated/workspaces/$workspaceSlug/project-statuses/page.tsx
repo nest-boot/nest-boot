@@ -1,0 +1,399 @@
+import { useMutation, useQuery } from "@apollo/client/react";
+import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { Button } from "@/components/thread-ui/button";
+import { Input } from "@/components/thread-ui/input";
+import { Page } from "@/components/thread-ui/page";
+import {
+  PageLayout,
+  PageLayoutSection,
+} from "@/components/thread-ui/page-layout";
+import { Select } from "@/components/thread-ui/select";
+import { Textarea } from "@/components/thread-ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Field, FieldLabel, FieldSet } from "@/components/ui/field";
+import { useAbility } from "@/contexts/ability-context";
+import { graphql } from "@/gql";
+import { ProjectStatusType } from "@/gql/graphql";
+import { createAbilitySubject } from "@/lib/ability";
+
+import {
+  formValue,
+  useFormRequest,
+  workspaceRequest,
+} from "../components/workspace-form";
+import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context";
+import {
+  ProjectStatusLabel,
+  useProjectStatusNames,
+} from "../projects/components/project-status-label";
+
+const statusesQuery = graphql(`
+  query WorkspaceProjectStatusesForSettings {
+    selectedWorkspace {
+      id
+      projectStatuses(first: 50, includeArchived: true) {
+        edges {
+          node {
+            id
+            name
+            color
+            description
+            type
+            indefinite
+            archivedAt
+          }
+        }
+      }
+    }
+  }
+`);
+
+const createStatusMutation = graphql(`
+  mutation CreateProjectStatus($input: CreateProjectStatusInput!) {
+    createProjectStatus(input: $input) {
+      id
+    }
+  }
+`);
+
+const updateStatusMutation = graphql(`
+  mutation UpdateProjectStatus($id: ID!, $input: UpdateProjectStatusInput!) {
+    updateProjectStatus(id: $id, input: $input) {
+      id
+    }
+  }
+`);
+
+const moveStatusMutation = graphql(`
+  mutation MoveProjectStatus($id: ID!, $input: MoveProjectStatusInput!) {
+    moveProjectStatus(id: $id, input: $input) {
+      id
+    }
+  }
+`);
+
+const archiveStatusMutation = graphql(`
+  mutation ArchiveProjectStatus($id: ID!) {
+    archiveProjectStatus(id: $id) {
+      id
+    }
+  }
+`);
+
+const restoreStatusMutation = graphql(`
+  mutation RestoreProjectStatus($id: ID!) {
+    unarchiveProjectStatus(id: $id) {
+      id
+    }
+  }
+`);
+
+export const Route = createFileRoute(
+  "/_authenticated/workspaces/$workspaceSlug/project-statuses/",
+)({ component: ProjectStatusesPage });
+
+function ProjectStatusesPage() {
+  const { t } = useTranslation("project");
+  const ability = useAbility();
+  const workspace = useSelectedWorkspaceContext();
+
+  return (
+    <Page title={t("status_settings.title")}>
+      <PageLayout>
+        <PageLayoutSection>
+          {ability.can("read", "ProjectStatus") ? (
+            <ProjectStatusSettings
+              key={workspace.id}
+              canEdit={ability.can(
+                "update",
+                createAbilitySubject("Workspace", workspace),
+              )}
+            />
+          ) : (
+            <p>{t("status_settings.read_denied")}</p>
+          )}
+        </PageLayoutSection>
+      </PageLayout>
+    </Page>
+  );
+}
+
+function ProjectStatusSettings({ canEdit }: { canEdit: boolean }) {
+  const { t } = useTranslation(["project", "common"]);
+  const workspace = useSelectedWorkspaceContext();
+  const context = workspaceRequest(workspace.slug);
+  const { categories } = useProjectStatusNames();
+  const categoryOptions = Object.values(ProjectStatusType).map((value) => ({
+    value,
+    label: categories[value],
+  }));
+  const { data, error, loading, refetch } = useQuery(statusesQuery, {
+    context,
+    fetchPolicy: "no-cache",
+  });
+  const [create] = useMutation(createStatusMutation, { context });
+  const [update] = useMutation(updateStatusMutation, { context });
+  const [move] = useMutation(moveStatusMutation, { context });
+  const [archive] = useMutation(archiveStatusMutation, { context });
+  const [restore] = useMutation(restoreStatusMutation, { context });
+  const [editing, setEditing] = useState<string | null>();
+  const [category, setCategory] = useState<ProjectStatusType>(
+    ProjectStatusType.PLANNED,
+  );
+  const [actionPending, setActionPending] = useState(false);
+  const [actionError, setActionError] = useState<"archive" | "change">();
+  const { pending, failed, submit } = useFormRequest();
+  const statuses =
+    data?.selectedWorkspace?.projectStatuses.edges.map(({ node }) => node) ??
+    [];
+  const edited = statuses.find(({ id }) => editing === id);
+
+  async function runAction(
+    action: () => Promise<unknown>,
+    error: "archive" | "change" = "change",
+  ) {
+    setActionPending(true);
+    setActionError(undefined);
+    try {
+      await action();
+      await refetch();
+    } catch {
+      setActionError(error);
+    } finally {
+      setActionPending(false);
+    }
+  }
+
+  return (
+    <div className="max-w-3xl space-y-4">
+      {loading && <p role="status">{t("loading")}</p>}
+      {error && <p role="alert">{t("status_settings.load_failed")}</p>}
+      {actionError && (
+        <p role="alert">
+          {actionError === "archive"
+            ? t("status_settings.archive_failed")
+            : t("status_settings.save_failed")}
+        </p>
+      )}
+      {canEdit && data && editing === undefined && (
+        <Button
+          disabled={actionPending || statuses.length >= 50}
+          onClick={() => {
+            setCategory(ProjectStatusType.PLANNED);
+            setEditing(null);
+          }}
+        >
+          {t("status_settings.new_status")}
+        </Button>
+      )}
+      {canEdit && editing !== undefined && (
+        <form
+          key={editing ?? "new"}
+          className="rounded-md border p-4"
+          onSubmit={(event) =>
+            void submit(event, async (values) => {
+              const input = {
+                name: formValue(values, "name"),
+                description: formValue(values, "description").trim() || null,
+                color: formValue(values, "color"),
+                indefinite: values.has("indefinite"),
+              };
+              if (edited) {
+                await update({ variables: { id: edited.id, input } });
+              } else {
+                await create({
+                  variables: { input: { ...input, type: category } },
+                });
+              }
+              await refetch();
+              setEditing(undefined);
+            })
+          }
+        >
+          <FieldSet disabled={pending}>
+            <Input
+              name="name"
+              label={t("status_settings.name")}
+              defaultValue={edited?.name}
+              maxLength={120}
+              required
+            />
+            <Input
+              name="color"
+              label={t("status_settings.color")}
+              type="color"
+              className="w-24"
+              defaultValue={edited?.color ?? "#64748b"}
+            />
+            <Textarea
+              name="description"
+              label={t("description")}
+              defaultValue={edited?.description ?? ""}
+              maxLength={5000}
+            />
+            {!edited && (
+              <Select<ProjectStatusType>
+                label={t("status_settings.category")}
+                items={categoryOptions}
+                value={category}
+                onValueChange={(value) => {
+                  if (value) setCategory(value);
+                }}
+              />
+            )}
+            <Field orientation="horizontal">
+              <Checkbox
+                id="project-status-indefinite"
+                name="indefinite"
+                defaultChecked={edited?.indefinite}
+              />
+              <FieldLabel htmlFor="project-status-indefinite">
+                {t("status_settings.indefinite")}
+              </FieldLabel>
+            </Field>
+            {failed && <p role="alert">{t("status_settings.save_failed")}</p>}
+            <div className="flex gap-2">
+              <Button type="submit">{t("common:action.save")}</Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setEditing(undefined)}
+              >
+                {t("common:action.cancel")}
+              </Button>
+            </div>
+          </FieldSet>
+        </form>
+      )}
+      {categoryOptions.map(({ value: type, label }) => {
+        const group = statuses.filter(
+          (status) => status.type === type && !status.archivedAt,
+        );
+        if (!group.length) return null;
+        return (
+          <section key={type} className="space-y-2" aria-label={label}>
+            <h2 className="font-medium">{label}</h2>
+            <ul className="divide-y rounded-md border">
+              {group.map((status, index) => {
+                const { id } = status;
+                const previous = group[index - 1];
+                const next = group[index + 1];
+                const disabled = actionPending || editing !== undefined;
+                return (
+                  <li
+                    key={id}
+                    className="flex flex-wrap items-center justify-between gap-2 p-2"
+                  >
+                    <div>
+                      <ProjectStatusLabel status={status} />
+                      {status.description && (
+                        <p className="text-muted-foreground text-sm">
+                          {status.description}
+                        </p>
+                      )}
+                    </div>
+                    {canEdit && (
+                      <div className="flex flex-wrap gap-1">
+                        {previous && (
+                          <Button
+                            variant="ghost"
+                            disabled={disabled}
+                            onClick={() =>
+                              void runAction(() =>
+                                move({
+                                  variables: {
+                                    id,
+                                    input: { beforeId: previous.id },
+                                  },
+                                }),
+                              )
+                            }
+                          >
+                            {t("status_settings.move_up")}
+                          </Button>
+                        )}
+                        {next && (
+                          <Button
+                            variant="ghost"
+                            disabled={disabled}
+                            onClick={() =>
+                              void runAction(() =>
+                                move({
+                                  variables: {
+                                    id,
+                                    input: { afterId: next.id },
+                                  },
+                                }),
+                              )
+                            }
+                          >
+                            {t("status_settings.move_down")}
+                          </Button>
+                        )}
+                        <Button
+                          variant="ghost"
+                          disabled={disabled}
+                          onClick={() => setEditing(id)}
+                        >
+                          {t("status_settings.edit")}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          disabled={disabled || group.length === 1}
+                          onClick={() =>
+                            void runAction(
+                              () => archive({ variables: { id } }),
+                              "archive",
+                            )
+                          }
+                        >
+                          {t("status_settings.archive")}
+                        </Button>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        );
+      })}
+      {statuses.some((status) => status.archivedAt) && (
+        <section
+          className="space-y-2"
+          aria-label={t("status_settings.archived")}
+        >
+          <h2 className="font-medium">{t("status_settings.archived")}</h2>
+          <ul className="divide-y rounded-md border">
+            {statuses
+              .filter((status) => status.archivedAt)
+              .map((status) => (
+                <li
+                  key={status.id}
+                  className="flex items-center justify-between gap-2 p-2"
+                >
+                  <ProjectStatusLabel status={status} />
+                  {canEdit && (
+                    <Button
+                      variant="ghost"
+                      disabled={actionPending || editing !== undefined}
+                      onClick={() =>
+                        void runAction(() =>
+                          restore({ variables: { id: status.id } }),
+                        )
+                      }
+                    >
+                      {t("status_settings.restore")}
+                    </Button>
+                  )}
+                </li>
+              ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}

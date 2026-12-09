@@ -308,6 +308,7 @@ describe('Agent tools (e2e)', () => {
         'get_issue',
         'get_project',
         'list_issue_statuses',
+        'list_project_statuses',
       ]),
     );
     expect(read.available).not.toContain('update_issue');
@@ -333,6 +334,7 @@ describe('Agent tools (e2e)', () => {
             id: home.projectId,
             name: 'Workspace release',
             priority: null,
+            statusId: expect.any(String),
             archivedAt: null,
             trashedAt: null,
           },
@@ -340,6 +342,21 @@ describe('Agent tools (e2e)', () => {
         nextCursor: null,
       },
       { count: 1, precision: 'EXACT' },
+    ]);
+    const projectStatuses = await runTools(
+      [{ name: 'list_project_statuses', arguments: {} }],
+      reader.apiKey,
+    );
+    expect(projectStatuses.outputs).toEqual([
+      {
+        statuses: [
+          expect.objectContaining({ type: 'BACKLOG', name: 'Backlog' }),
+          expect.objectContaining({ type: 'PLANNED' }),
+          expect.objectContaining({ type: 'STARTED' }),
+          expect.objectContaining({ type: 'COMPLETED' }),
+          expect.objectContaining({ type: 'CANCELED' }),
+        ],
+      },
     ]);
     const isolated = await runTools(
       [
@@ -621,6 +638,7 @@ describe('Agent tools (e2e)', () => {
             id: home.projectId,
             name: 'Release planning',
             priority: 3,
+            statusId: expect.any(String),
             archivedAt: expect.any(String),
             trashedAt: null,
           },

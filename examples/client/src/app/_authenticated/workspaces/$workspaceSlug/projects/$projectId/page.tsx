@@ -13,6 +13,7 @@ import {
 import { useAbility } from "@/contexts/ability-context";
 import { graphql } from "@/gql";
 import { ProjectForm } from "../components/project-form";
+import { ProjectStatusLabel } from "../components/project-status-label";
 import { ConnectionNavigation } from "../../components/connection-navigation";
 import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context";
 import {
@@ -27,6 +28,12 @@ const projectQuery = graphql(`
       name
       description
       priority
+      status {
+        id
+        name
+        color
+        type
+      }
       archivedAt
       trashedAt
       issues(first: 30, after: $after) {
@@ -115,9 +122,17 @@ function ProjectDetails({
           {!loading && !error && !project && <p>{t("not_found")}</p>}
           {project && (
             <>
-              <dl className="flex gap-2 text-sm">
-                <dt className="font-medium">{priority.label}</dt>
-                <dd>{selectedPriority?.label}</dd>
+              <dl className="flex flex-wrap gap-4 text-sm">
+                <div className="flex gap-2">
+                  <dt className="font-medium">{t("status")}</dt>
+                  <dd>
+                    <ProjectStatusLabel status={project.status} />
+                  </dd>
+                </div>
+                <div className="flex gap-2">
+                  <dt className="font-medium">{priority.label}</dt>
+                  <dd>{selectedPriority?.label}</dd>
+                </div>
               </dl>
               {project.trashedAt && (
                 <p role="status">{t("project_in_trash")}</p>

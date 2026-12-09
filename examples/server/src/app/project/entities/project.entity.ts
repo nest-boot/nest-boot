@@ -1,6 +1,6 @@
-import { t } from '@mikro-orm/core';
-import { Check, Entity, Property } from '@mikro-orm/decorators/legacy';
-import { mixinWorkspace } from '@nest-boot/auth';
+import { type Ref, t } from '@mikro-orm/core';
+import { Check, Entity, Index, Property } from '@mikro-orm/decorators/legacy';
+import { mixinWorkspace, WorkspaceManyToOne } from '@nest-boot/auth';
 import { HasCustomFields, mixinCustomFields } from '@nest-boot/custom-field';
 import { BaseEntity, SearchableProperty } from '@nest-boot/database';
 import { Field, HideField, Int, ObjectType } from '@nest-boot/graphql';
@@ -8,6 +8,7 @@ import { Field, HideField, Int, ObjectType } from '@nest-boot/graphql';
 import { mixinArchive } from '@/app/common/utils/mixin-archive.util.js';
 import { mixinAudit } from '@/app/common/utils/mixin-audit.util.js';
 import { mixinTrash } from '@/app/common/utils/mixin-trash.util.js';
+import { ProjectStatus } from '@/app/project-status/entities/project-status.entity.js';
 
 @ObjectType({
   implements: () => [HasCustomFields],
@@ -15,6 +16,7 @@ import { mixinTrash } from '@/app/common/utils/mixin-trash.util.js';
     'A group of issues in a workspace that work toward a shared outcome, supporting custom fields, archiving, and trash recovery.',
 })
 @Entity()
+@Index({ properties: ['workspace', 'status'] })
 @Check({
   name: 'project_priority_check',
   expression: 'priority between 0 and 3',
@@ -43,6 +45,11 @@ export class Project extends mixinCustomFields(
   })
   @Property({ type: t.integer, nullable: true })
   priority: number | null = null;
+
+  @WorkspaceManyToOne(() => ProjectStatus, {
+    foreignKeyName: 'project_workspace_status_foreign',
+  })
+  status!: Ref<ProjectStatus>;
 
   @SearchableProperty({
     properties: ['name', 'description'],
