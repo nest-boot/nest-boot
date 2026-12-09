@@ -1,0 +1,12 @@
+{
+  "title": "Authentication",
+  "pages": [
+    "index",
+    "configuration",
+    "authentication",
+    "workspaces",
+    "api-keys",
+    "admin",
+    "authorization"
+  ]
+}

@@ -1,0 +1,282 @@
+---
+title: "数据校验 (Validator)"
+description: "使用 Zod v4 与 @nest-boot/validator 校验 HTTP 与 GraphQL DTO、派生映射输入类型以及 AI Agent 工具 Schema。"
+---
+
+`@nest-boot/validator` 为 NestJS HTTP 控制器、GraphQL 输入与参数对象以及 AI Agent 工具提供基于装饰器的 Zod v4 校验方案，彻底替代 `class-validator`、`class-transformer` 与 Nest 内置的 `ValidationPipe`，原生支持异步校验规则与数据清洗转换。
+
+## 安装
+
+安装 `@nest-boot/validator` 与 Zod v4：
+
+```bash
+pnpm add @nest-boot/validator zod
+```
+
+## 注册 `ValidatorModule`
+
+在根模块 `AppModule` 中导入 `ValidatorModule`，模块会通过 Nest 的 `APP_PIPE` 令牌注册全局校验管道：
+
+```typescript title="src/app/app.module.ts"
+import { GraphQLModule } from "@nest-boot/graphql";
+import { ValidatorModule } from "@nest-boot/validator";
+import { Module } from "@nestjs/common";
+
+import { UserModule } from "@/app/user/user.module.js";
+
+@Module({
+  imports: [ValidatorModule, GraphQLModule, UserModule],
+})
+export class AppModule {}
+```
+
+`ValidatorModule` 底层采用单例核心模块设计：即使 `AppModule` 与内部同样导入了 `ValidatorModule` 的框架模块（如 `AuthModule`、`FileModule`、`CustomFieldModule`）同时导入它，也绝不会重复注册校验管道。
+
+若需在 REST 接口中全局自定义校验失败异常的响应格式，可在根模块调用一次 `ValidatorModule.forRoot(...)`（或 `forRootAsync(...)`）：
+
+```typescript title="src/app/modules/validator.module.ts"
+import { UnprocessableEntityException } from "@nestjs/common";
+import { ValidatorModule } from "@nest-boot/validator";
+
+export const ValidatorDynamicModule = ValidatorModule.forRoot({
+  createValidationException: (zodError) =>
+    new UnprocessableEntityException({
+      message: "Payload validation failed",
+      issues: zodError.issues.map((issue) => ({
+        code: issue.code,
+        field: issue.path,
+        message: issue.message,
+      })),
+    }),
+});
+```
+
+## 使用 `@ZodField` 声明字段校验
+
+在每个需要保留并校验的 DTO 属性上添加 `@ZodField`，传入 Zod v4 Schema 实例或惰性工厂函数 `(z) => ...`。Zod v4 在 `z` 命名空间顶层直接提供常用格式与数值校验器（如 `z.email()`、`z.uuid()`、`z.url()`、`z.int()`）：
+
+```typescript title="src/app/user/dtos/invite-member.input.ts"
+import { Field, ID, InputType, Int } from "@nest-boot/graphql";
+import { ZodField } from "@nest-boot/validator";
+
+@InputType({
+  description: "Parameters for inviting a member to a workspace.",
+})
+export class InviteMemberInput {
+  @Field(() => String, {
+    description: "Email address of the invited user.",
+  })
+  @ZodField((z) => z.string().trim().toLowerCase().pipe(z.email()))
+  email!: string;
+
+  @Field(() => ID, {
+    description: "Target workspace UUID.",
+  })
+  @ZodField((z) => z.uuid())
+  workspaceId!: string;
+
+  @Field(() => Int, {
+    nullable: true,
+    description: "Optional invitation expiration window in days (1 to 30).",
+  })
+  @ZodField((z) => z.int().min(1).max(30).nullish())
+  expiresInDays?: number | null;
+}
+```
+
+> **重要提示**：**未添加** `@ZodField` 的属性不会进入生成的 Zod 对象结构，默认会在解析输出中被自动剔除（strip）。请确保所有需要接收的入参属性均标注了 `@ZodField`。
+
+对于自引用递归结构或嵌套 DTO 数组，可在惰性回调中配合 `toZodSchema(...)` 使用：
+
+```typescript title="src/app/navigation/dtos/menu-node.input.ts"
+import { Field, InputType } from "@nest-boot/graphql";
+import { toZodSchema, ZodField } from "@nest-boot/validator";
+
+@InputType({
+  description: "A recursive navigation tree node.",
+})
+export class MenuNodeInput {
+  @Field(() => String, {
+    description: "Display label for the navigation node.",
+  })
+  @ZodField((z) => z.string().trim().min(1).max(80))
+  label!: string;
+
+  @Field(() => [MenuNodeInput], {
+    nullable: true,
+    description: "Optional nested child navigation nodes.",
+  })
+  @ZodField(() => toZodSchema(MenuNodeInput).array().max(20).nullish())
+  children?: MenuNodeInput[] | null;
+}
+```
+
+## 可空性决策表（`.optional()` vs `.nullable()` vs `.nullish()`）
+
+HTTP JSON 请求体与 GraphQL Input 对象严格区分“省略字段（`undefined`）”与“显式传入 `null`”。请对照下表选择与接口语义匹配的修饰符：
+
+| Zod 修饰符    | TypeScript 属性类型 | 允许的缺省 / 空值输入                            | 适用场景                                                                                                                                                                  |
+| ------------- | ------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.optional()` | `field?: T`         | 允许省略（`undefined`）；**拒绝** `null`         | 可选的 HTTP Query 参数，或带服务端默认值的非空字段。                                                                                                                      |
+| `.nullable()` | `field!: T \| null` | 必须显式提供该键；允许 `T` 或 `null`             | 全量替换型 REST 请求中要求调用方显式声明值或 `null` 的字段。                                                                                                              |
+| `.nullish()`  | `field?: T \| null` | 同时允许省略（`undefined`）**与**显式传入 `null` | **所有 GraphQL `@Field(() => ..., { nullable: true })` 输入字段必选**——省略字段时保持原值不变，显式发送 `{ field: null }` 时清空数据库可空列而不会触发 `BAD_USER_INPUT`。 |
+
+> **警告**：若将 GraphQL `@Field(() => String, { nullable: true })` 与 `.optional()` 搭配，当客户端将未填写的可空变量序列化为 `{ description: null }` 时会直接触发 `BAD_USER_INPUT` 错误。请务必为 `{ nullable: true }` 的 GraphQL 输入属性统一使用 `.nullish()` 与 `T | null`。
+
+## 对象级策略与跨字段校验（`@ZodObject`）
+
+在类级别使用 `@ZodObject({ unknownKeys?, configure? })` 控制未知键处理策略与跨字段联合校验：
+
+- `unknownKeys: "strip"`（默认）：静默剔除未标注 `@ZodField` 的多余属性。
+- `unknownKeys: "strict"`：若输入包含未声明属性，直接返回 `unrecognized_keys` 校验错误。
+- `unknownKeys: "passthrough"`：在解析结果中保留额外键值（所有模式下均会拦截并剥离 `__proto__`，防止原型链污染）。
+- `configure: (schema) => ...`：在组装好的对象 Schema 上链式追加 `.refine(...)` 或 `.superRefine(...)` 跨字段约束。
+
+```typescript title="src/app/issue/dtos/move-issue.input.ts"
+import { Field, ID, InputType } from "@nest-boot/graphql";
+import { ZodField, ZodObject } from "@nest-boot/validator";
+
+@InputType({
+  description: "Relative neighbor anchor for repositioning an issue.",
+})
+@ZodObject({
+  unknownKeys: "strict",
+  configure: (schema) =>
+    schema.refine(
+      (data) =>
+        (data.beforeId != null) !== (data.afterId != null) &&
+        data.beforeId !== data.afterId,
+      {
+        message: "Provide exactly one of beforeId or afterId.",
+        path: ["beforeId"],
+      },
+    ),
+})
+export class MoveIssueInput {
+  @Field(() => ID, {
+    nullable: true,
+    description: "Place the issue immediately before this neighbor issue UUID.",
+  })
+  @ZodField((z) => z.uuid().nullish())
+  beforeId?: string | null;
+
+  @Field(() => ID, {
+    nullable: true,
+    description: "Place the issue immediately after this neighbor issue UUID.",
+  })
+  @ZodField((z) => z.uuid().nullish())
+  afterId?: string | null;
+}
+```
+
+## 映射派生 DTO（`Partial`、`Pick`、`Omit`、`Intersection`）
+
+`@nest-boot/validator` 提供四个用于派生 DTO 类的映射工厂，自动继承父类的 `@ZodField` 元数据与 `unknownKeys` 策略：
+
+- `ZodPartialType(BaseClass, GraphQLPartialType?)`
+- `ZodPickType(BaseClass, keys, GraphQLPickType?)`
+- `ZodOmitType(BaseClass, keys, GraphQLOmitType?)`
+- `ZodIntersectionType(ClassA, ClassB, GraphQLIntersectionType?)`
+
+当派生类用于 GraphQL `@InputType()` 或 `@ArgsType()` 时，请将从 **`@nest-boot/graphql`** 导入的对应辅助函数（`PartialType`、`PickType`、`OmitType`、`IntersectionType`）作为最后一个参数传入，使 GraphQL Schema 元数据与 Zod 校验规则同步继承（纯 HTTP REST DTO 则无需传最后一个参数）。
+
+```typescript title="src/app/project/dtos/create-project.input.ts"
+import { Field, InputType } from "@nest-boot/graphql";
+import { ZodField } from "@nest-boot/validator";
+
+@InputType({
+  description: "Fields required to create a new project.",
+})
+export class CreateProjectInput {
+  @Field(() => String, {
+    description: "Unique URL-friendly project slug.",
+  })
+  @ZodField((z) =>
+    z
+      .string()
+      .trim()
+      .regex(/^[a-z0-9-]+$/)
+      .max(64),
+  )
+  slug!: string;
+
+  @Field(() => String, {
+    description: "Human-readable project name.",
+  })
+  @ZodField((z) => z.string().trim().min(1).max(120))
+  name!: string;
+
+  @Field(() => String, {
+    nullable: true,
+    description: "Optional project summary.",
+  })
+  @ZodField((z) => z.string().trim().max(2000).nullish())
+  description?: string | null;
+}
+```
+
+```typescript title="src/app/project/dtos/update-project.input.ts"
+import { InputType, OmitType, PartialType } from "@nest-boot/graphql";
+import { ZodOmitType, ZodPartialType } from "@nest-boot/validator";
+
+import { CreateProjectInput } from "./create-project.input.js";
+
+@InputType({
+  description: "Partial fields for updating an existing project.",
+})
+export class UpdateProjectInput extends ZodPartialType(
+  ZodOmitType(CreateProjectInput, ["slug"] as const, OmitType),
+  PartialType,
+) {}
+```
+
+> **说明**：映射类型会继承源类的 `unknownKeys` 配置，但会刻意**丢弃**父类的 `@ZodObject({ configure })` 跨字段回调（因为部分可选或裁剪字段后，父类的多字段前提往往不再成立）。若派生类仍需跨字段约束，请在派生类上重新声明 `@ZodObject({ configure })`。
+
+## 运行时契约与错误响应格式
+
+### 运行时产物为纯 JavaScript 对象（Plain Object）
+
+`ValidatorModule` 的全局管道调用 `schema.safeParseAsync(value)` 并直接返回 Zod 解析后的数据：
+
+- 控制器 `@Body()` / `@Query()` 与 GraphQL `@Args()` 接收到的已校验 DTO 在运行时是**纯 JavaScript 对象**，而非类实例（`input instanceof CreateProjectInput` 的结果为 `false`）。
+- 在 DTO 类上定义的原型方法或 getter **不会**挂载到运行时对象上。请始终将 DTO 保持为纯粹的数据结构声明。
+
+### `ZodValidationException` 错误结构
+
+校验失败时，管道抛出继承自 NestJS `BadRequestException` 的 `ZodValidationException`（可通过 `exception.getZodError()` 获取原始 `ZodError`）。序列化的错误列表不会回显被拒绝的原始输入值，从而避免意外泄露密钥或用户隐私数据：
+
+- **HTTP REST（`400 Bad Request`）**：
+  ```json
+  {
+    "statusCode": 400,
+    "message": "Validation failed",
+    "error": "Bad Request",
+    "validationErrors": [
+      {
+        "code": "invalid_format",
+        "field": ["email"],
+        "message": "Invalid email address"
+      }
+    ]
+  }
+  ```
+- **GraphQL（`BAD_USER_INPUT`）**：[`@nest-boot/graphql`](/docs/graphql) 内置的 `GraphQLExceptionFilter` 会自动将 `ZodValidationException` 转换为 `extensions.code: "BAD_USER_INPUT"` 且携带 `extensions.validationErrors` 的标准 `GraphQLError`。
+
+## 提取与复用 Schema（`toZodSchema` vs `getZodSchema`）
+
+可通过以下两个辅助函数在 NestJS 管道之外（例如 [`@nest-boot/mastra`](/docs/mastra) AI Agent 工具、队列载荷校验或单元测试）直接复用 DTO 上的校验规则：
+
+- `toZodSchema(DtoClass)`：返回组装完成的 `DecoratedZodObject<T>`；若目标类既无 `@ZodField` 也无 `@ZodObject` 元数据，则立即抛出 `TypeError`。适合明确传入已装饰 DTO 的场景（如构建 Mastra 工具的 `inputSchema`）。
+- `getZodSchema(target)`：返回 `DecoratedZodObject<T> | undefined`，遇到未添加装饰器的普通类时安全返回 `undefined` 而不会抛出异常，适合通用反射工具、自定义管道或守卫。
+
+```typescript title="src/app/project/schemas/update-project-tool.schema.ts"
+import { toZodSchema } from "@nest-boot/validator";
+import { z } from "zod";
+
+import { UpdateProjectInput } from "../dtos/update-project.input.js";
+
+export const updateProjectToolInputSchema = z.strictObject({
+  projectId: z.uuid(),
+  patch: toZodSchema(UpdateProjectInput).strict(),
+});
+```

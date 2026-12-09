@@ -1,0 +1,220 @@
+---
+title: "请求上下文 (Request Context)"
+description: "基于 AsyncLocalStorage 的跨 HTTP、GraphQL、队列、定时任务、CLI 命令与 REPL 会话统一执行上下文。"
+---
+
+`@nest-boot/request-context` 基于 Node.js `AsyncLocalStorage` 管理单次操作生命周期内的上下文状态，无需将单例 NestJS 提供者降级为高开销的 `Scope.REQUEST` 依赖树。它为整个 Nest Boot 生态中的上下文级 [`EntityManager`](/docs/database) fork、[`Logger.assign()`](/docs/logger) 日志关联、身份认证状态以及请求级临时目录提供底层支撑。
+
+## 安装
+
+安装 `@nest-boot/request-context` 及其依赖的 [`@nest-boot/middleware`](/docs/middleware)：
+
+```bash
+pnpm add @nest-boot/request-context @nest-boot/middleware express
+```
+
+## 跨入口的自动生命周期
+
+在 `AppModule` 中导入 `RequestContextModule`（`DatabaseModule`、`LoggerModule`、`AuthModule`、`QueueModule` 等大多数 Nest Boot 基础设施模块内部也会自动导入它）：
+
+```ts title="src/app/app.module.ts"
+import { RequestContextModule } from "@nest-boot/request-context";
+import { Module } from "@nestjs/common";
+
+import { AuditModule } from "@/app/audit/audit.module.js";
+
+@Module({
+  imports: [RequestContextModule, AuditModule],
+})
+export class AppModule {}
+```
+
+Nest Boot 会在四种内置运行入口中自动创建和销毁根级 `RequestContext`：
+
+| `ctx.type`  | 运行入口                                                                     | 内置绑定与行为                                                                                                             |
+| ----------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `"http"`    | `RequestContextMiddleware`（Express）与 `RequestContextInterceptor`          | 自动提取 `x-request-id` 请求头作为 `ctx.id`（未提供时生成 UUID），绑定 `REQUEST` 与 `RESPONSE`，同时覆盖 REST 与 GraphQL。 |
+| `"queue"`   | [`@nest-boot/queue`](/docs/queue) 与 [`@nest-boot/schedule`](/docs/schedule) | 为每个 BullMQ 任务和每次定时调度触发创建独立上下文（`id: job.id`），并将当前任务实例绑定到 `JOB_REF`。                     |
+| `"command"` | [`@nest-boot/command`](/docs/command)（`CommandFactory.run`）                | 将 CLI 命令执行（`nb <command>`）包裹在绑定了应用 `ModuleRef` 的独立根上下文（`parent: null`）中。                         |
+| `"repl"`    | `@nest-boot/request-context` 导出的 `repl(AppModule)`                        | 启动交互式 Node.js REPL 会话，所有交互命令共享持久的 `"repl"` 上下文并支持通过 `ModuleRef` 解析单例提供者。                |
+
+启动支持请求上下文的交互式 REPL 会话：
+
+```ts title="src/repl.ts"
+import { repl } from "@nest-boot/request-context";
+
+import { AppModule } from "./app/app.module.js";
+
+await repl(AppModule);
+```
+
+## 读取、写入、删除与重置上下文值
+
+`RequestContext` 支持字符串、`symbol`、抽象类与具体类作为令牌（`RequestContextToken<T>`），并在 `RequestContext` 静态方法与 `RequestContext.current()` 实例上提供一致的 API：
+
+- **`RequestContext.isActive()` / `RequestContext.current()`**：检查当前是否处于活动的 `AsyncLocalStorage` 上下文中，或获取当前 `RequestContext` 实例（在无活动上下文时调用会抛出 `"Request context is not active"`）。`RequestContext.id` 是 `RequestContext.current().id` 的快捷属性。
+- **`get(token)` / `getOrThrow(token, error?)`**：先解析 `alias()` 别名链，再依次从当前容器、`parent` 父上下文链以及 Nest `ModuleRef`（用于获取单例提供者）查找对应值。`getOrThrow` 会原样返回显式存入的 `null` 值，仅在查找结果为 `undefined`（未设置或已被 `delete()` 屏蔽）时抛出异常。
+- **`set(token, value)` / `getOrSet(token, value)`**：在当前上下文中写入非 `undefined` 的值（包括 `null`、原始类型或对象）。
+- **`delete(token)`**：在当前上下文中写入内部删除哨兵，**屏蔽（遮蔽）**来自 `parent` 父上下文或 Nest `ModuleRef` 的同名令牌值，使当前上下文及其子上下文中的 `get(token)` 返回 `undefined`，且完全不会修改父上下文。
+- **`reset(token)`**：移除当前上下文对该令牌的本地 `set()` 覆盖或 `delete()` 屏蔽哨兵，恢复向 `parent` 父上下文与 `ModuleRef` 回退查找的继承行为。
+
+<Callout
+  type="error"
+  title="set() 与 getOrSet() 传入 undefined 会抛出 TypeError"
+>
+  切勿向 `RequestContext.set(token, undefined)` 或
+  `RequestContext.getOrSet(token, undefined)` 传入 `undefined`——这两个方法在遇到
+  `undefined` 时都会**直接抛出 `TypeError`**（`Request context value cannot be
+  undefined; use delete() instead`）。如需显式存储空值请使用
+  `null`；如需将继承值屏蔽为 `undefined` 请调用
+  `RequestContext.delete(token)`；如需清除本地覆盖并恢复父级继承请调用
+  `RequestContext.reset(token)`。
+</Callout>
+
+```ts title="src/app/audit/services/audit-context.service.ts"
+import { User } from "@nest-boot/auth";
+import { RequestContext } from "@nest-boot/request-context";
+import { Injectable, UnauthorizedException } from "@nestjs/common";
+
+const IMPERSONATION_REASON = Symbol("IMPERSONATION_REASON");
+
+@Injectable()
+export class AuditContextService {
+  requireActorId(): string {
+    if (!RequestContext.isActive()) {
+      throw new Error("AuditContextService requires an active RequestContext.");
+    }
+
+    const ctx = RequestContext.current();
+    const user = ctx.getOrThrow(
+      User,
+      () => new UnauthorizedException("Authentication required."),
+    );
+    return `${ctx.type}:${ctx.id}:${user.id}`;
+  }
+
+  getRequestMemo(): Map<string, string> {
+    return RequestContext.getOrSet("auditMemo", new Map<string, string>());
+  }
+
+  async runAnonymously<T>(work: () => Promise<T>): Promise<T> {
+    return await RequestContext.run(async (childCtx) => {
+      childCtx.set(IMPERSONATION_REASON, "system-redaction-preview");
+      // 在当前子作用域内屏蔽继承的 User，而不修改父级 HTTP 上下文
+      childCtx.delete(User);
+      const preview = await work();
+
+      // 如后续需要，可清除删除哨兵并恢复从父上下文继承 User
+      childCtx.reset(User);
+      return preview;
+    });
+  }
+}
+```
+
+## HTTP `headers()` 与 `cookies()` 辅助函数
+
+在 `"http"` 类型的 `RequestContext` 内（包括 Express 控制器与 GraphQL Resolver），`@nest-boot/request-context` 提供了两个 HTTP 传输层辅助函数（在非 `"http"` 上下文中调用会抛出异常）：
+
+- **`headers()`**：返回基于标准 Fetch `Headers` 的当前入站请求头快照。修改返回的 `Headers` 实例不会影响原始 Express 请求对象。
+- **`cookies()`**：返回同步的 `CookieStore`（支持 `get`、`getAll`、`has`、`set`、`delete`），读取入站 Cookie 快照，并在写操作时向当前 HTTP 响应追加独立的 `Set-Cookie` 响应头。
+
+```ts title="src/app/locale/services/locale-cookie.service.ts"
+import { cookies, headers } from "@nest-boot/request-context";
+import { Injectable } from "@nestjs/common";
+
+@Injectable()
+export class LocaleCookieService {
+  resolvePreferredLocale(): string {
+    const cookieStore = cookies();
+    const saved = cookieStore.get("locale")?.value;
+    if (saved) {
+      return saved;
+    }
+
+    const acceptLanguage = headers().get("accept-language");
+    return acceptLanguage?.split(",")[0]?.trim() || "en";
+  }
+
+  persistLocale(locale: string): void {
+    cookies().set("locale", locale, {
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 365,
+    });
+  }
+}
+```
+
+## 子上下文与分离根上下文 (`RequestContext.run`)
+
+`RequestContext.run(callback, options?)` 用于控制异步逻辑是继承当前上下文还是开启全新的独立根生命周期：
+
+1. **子上下文（`parent: undefined`，在已有活动上下文时的默认行为）**：自动继承活动父上下文的 `id`、`type`、已存储键值、令牌别名和 `ModuleRef`。在子上下文内执行的 `set()`、`delete()` 与 `reset()` 严格隔离在子作用域内，且**不会**重复执行根级 `RequestContext` 中间件栈。
+2. **分离的根上下文（`{ type, parent: null }`）**：切断与当前活动父上下文的一切继承关系，生成全新的 UUID `id`（除非显式指定 `id`），要求必填 `type`，并从头完整执行所有已注册的 `RequestContext` 中间件（例如创建全新的数据库 `EntityManager` fork 与独立的日志作用域）。
+
+```ts title="src/app/sync/services/catalog-sync.service.ts"
+import { RequestContext } from "@nest-boot/request-context";
+import { Injectable } from "@nestjs/common";
+
+@Injectable()
+export class CatalogSyncService {
+  async runScopedSubtask(): Promise<string> {
+    // 1. 子上下文：继承父级 id、type 与上下文值，本地修改互不干扰
+    return await RequestContext.run(async (childCtx) => {
+      childCtx.set("subtaskStage", "validation");
+      return childCtx.id;
+    });
+  }
+
+  async runDetachedAuditLog(recordAudit: () => Promise<void>): Promise<void> {
+    // 2. 分离根上下文：不继承父级状态，并完整执行根级 RequestContext 中间件
+    await RequestContext.run(
+      async (detachedCtx) => {
+        detachedCtx.set("origin", "detached-audit");
+        await recordAudit();
+      },
+      {
+        type: "audit-worker",
+        parent: null,
+      },
+    );
+  }
+}
+```
+
+## 有序 `RequestContext` 中间件
+
+通过 `RequestContext.registerMiddleware(name, middleware, dependencies?)` 可以注册包裹每一个**根级** `RequestContext`（`"http"`、`"queue"`、`"command"`、`"repl"` 以及 `parent: null` 的分离上下文）的生命周期钩子：
+
+- **`name`**：唯一的中间件名称（重复注册同名中间件会替换旧定义）。
+- **`middleware`**：形如 `(ctx, next) => Promise<T>` 的异步洋葱模型函数。
+- **`dependencies`**：可选的前置依赖中间件名称数组，声明哪些中间件必须在当前中间件**之前**运行。`RequestContext` 会在注册时自动进行拓扑排序，并在检测到循环依赖时立即回滚并抛出异常。
+
+<Callout type="info" title="在 database 中间件之后编排自定义中间件">
+  `@nest-boot/database` 使用名称 `"database"` 注册上下文级 `EntityManager` fork
+  中间件。当你的自定义 `RequestContext` 中间件需要读取或配置 `EntityManager`
+  时，请将第三个参数 `dependencies` 设为 `["database"]`。
+</Callout>
+
+```ts title="src/app/tenancy/tenancy.module.ts"
+import { EntityManager } from "@mikro-orm/core";
+import { RequestContext } from "@nest-boot/request-context";
+import { Module, type OnModuleInit } from "@nestjs/common";
+
+@Module({})
+export class TenancyModule implements OnModuleInit {
+  onModuleInit(): void {
+    RequestContext.registerMiddleware(
+      "tenancy-trace",
+      async (ctx, next) => {
+        const em = ctx.get(EntityManager);
+        ctx.set("hasDatabaseFork", Boolean(em));
+        return await next();
+      },
+      ["database"],
+    );
+  }
+}
+```

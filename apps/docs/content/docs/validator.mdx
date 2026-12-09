@@ -1,0 +1,282 @@
+---
+title: "Validator"
+description: "Validate HTTP and GraphQL DTOs, mapped inputs, and AI tool schemas with Zod v4 and @nest-boot/validator."
+---
+
+`@nest-boot/validator` brings decorator-driven Zod v4 validation to NestJS HTTP controllers, GraphQL inputs and arguments, and AI agent tools—replacing `class-validator`, `class-transformer`, and Nest's built-in `ValidationPipe` with async-capable Zod schemas.
+
+## Installation
+
+Install `@nest-boot/validator` and Zod v4:
+
+```bash
+pnpm add @nest-boot/validator zod
+```
+
+## Registering `ValidatorModule`
+
+Import `ValidatorModule` in `AppModule` to register the global validation pipe via Nest's `APP_PIPE` token:
+
+```typescript title="src/app/app.module.ts"
+import { GraphQLModule } from "@nest-boot/graphql";
+import { ValidatorModule } from "@nest-boot/validator";
+import { Module } from "@nestjs/common";
+
+import { UserModule } from "@/app/user/user.module.js";
+
+@Module({
+  imports: [ValidatorModule, GraphQLModule, UserModule],
+})
+export class AppModule {}
+```
+
+`ValidatorModule` is backed by an internal singleton core module: importing it in `AppModule` alongside framework modules that also import `ValidatorModule` (`AuthModule`, `FileModule`, `CustomFieldModule`) never registers duplicate pipes.
+
+To customize how validation errors are converted into Nest exceptions across REST endpoints, configure `ValidatorModule.forRoot(...)` (or `forRootAsync(...)`) once at the root:
+
+```typescript title="src/app/modules/validator.module.ts"
+import { UnprocessableEntityException } from "@nestjs/common";
+import { ValidatorModule } from "@nest-boot/validator";
+
+export const ValidatorDynamicModule = ValidatorModule.forRoot({
+  createValidationException: (zodError) =>
+    new UnprocessableEntityException({
+      message: "Payload validation failed",
+      issues: zodError.issues.map((issue) => ({
+        code: issue.code,
+        field: issue.path,
+        message: issue.message,
+      })),
+    }),
+});
+```
+
+## Field Validation with `@ZodField`
+
+Decorate every DTO property that should appear in the parsed payload with `@ZodField`, passing either a Zod v4 schema instance or a lazy callback `(z) => ...`. Zod v4 exposes top-level format and numeric helpers directly on `z` (`z.email()`, `z.uuid()`, `z.url()`, `z.int()`):
+
+```typescript title="src/app/user/dtos/invite-member.input.ts"
+import { Field, ID, InputType, Int } from "@nest-boot/graphql";
+import { ZodField } from "@nest-boot/validator";
+
+@InputType({
+  description: "Parameters for inviting a member to a workspace.",
+})
+export class InviteMemberInput {
+  @Field(() => String, {
+    description: "Email address of the invited user.",
+  })
+  @ZodField((z) => z.string().trim().toLowerCase().pipe(z.email()))
+  email!: string;
+
+  @Field(() => ID, {
+    description: "Target workspace UUID.",
+  })
+  @ZodField((z) => z.uuid())
+  workspaceId!: string;
+
+  @Field(() => Int, {
+    nullable: true,
+    description: "Optional invitation expiration window in days (1 to 30).",
+  })
+  @ZodField((z) => z.int().min(1).max(30).nullish())
+  expiresInDays?: number | null;
+}
+```
+
+> **Important**: Properties **without** `@ZodField` are excluded from the assembled Zod object shape and are stripped from the parsed output by default. Always decorate every expected input property with `@ZodField`.
+
+For recursive or nested DTO arrays, use the lazy callback form with `toZodSchema(...)`:
+
+```typescript title="src/app/navigation/dtos/menu-node.input.ts"
+import { Field, InputType } from "@nest-boot/graphql";
+import { toZodSchema, ZodField } from "@nest-boot/validator";
+
+@InputType({
+  description: "A recursive navigation tree node.",
+})
+export class MenuNodeInput {
+  @Field(() => String, {
+    description: "Display label for the navigation node.",
+  })
+  @ZodField((z) => z.string().trim().min(1).max(80))
+  label!: string;
+
+  @Field(() => [MenuNodeInput], {
+    nullable: true,
+    description: "Optional nested child navigation nodes.",
+  })
+  @ZodField(() => toZodSchema(MenuNodeInput).array().max(20).nullish())
+  children?: MenuNodeInput[] | null;
+}
+```
+
+## Nullability Decision Table (`.optional()` vs `.nullable()` vs `.nullish()`)
+
+HTTP JSON bodies and GraphQL input objects distinguish omitted keys (`undefined`) from explicit `null` values. Choose the modifier that matches your transport contract:
+
+| Zod Modifier  | TypeScript Property | Accepted Missing / Null Values                        | When to Use                                                                                                                                                                                          |
+| ------------- | ------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.optional()` | `field?: T`         | Accepts omitted (`undefined`); **rejects** `null`     | Optional HTTP query strings or non-nullable fields with server defaults.                                                                                                                             |
+| `.nullable()` | `field!: T \| null` | Requires key to be present; accepts `T` or `null`     | Positional or full-replacement REST payloads where `null` must be stated explicitly.                                                                                                                 |
+| `.nullish()`  | `field?: T \| null` | Accepts omitted (`undefined`) **and** explicit `null` | **Required for GraphQL `@Field(() => ..., { nullable: true })` inputs** so omitting a key leaves existing values unchanged while sending `{ field: null }` clears a column without `BAD_USER_INPUT`. |
+
+> **Warning**: Pairing GraphQL `@Field(() => String, { nullable: true })` with `.optional()` causes GraphQL clients that serialize unset nullable variables as `{ description: null }` to fail with `BAD_USER_INPUT`. Always pair `{ nullable: true }` GraphQL input fields with `.nullish()` and `T | null`.
+
+## Object Policies & Cross-Field Validation (`@ZodObject`)
+
+Apply `@ZodObject({ unknownKeys?, configure? })` at the class level to control unknown property handling and multi-field refinements:
+
+- `unknownKeys: "strip"` (default): Silently removes undecorated keys.
+- `unknownKeys: "strict"`: Rejects payloads containing any undecorated keys with `unrecognized_keys`.
+- `unknownKeys: "passthrough"`: Preserves extra keys on the parsed object (while still blocking `__proto__` keys against prototype pollution across all modes).
+- `configure: (schema) => ...`: Appends `.refine(...)` or `.superRefine(...)` checks across multiple fields.
+
+```typescript title="src/app/issue/dtos/move-issue.input.ts"
+import { Field, ID, InputType } from "@nest-boot/graphql";
+import { ZodField, ZodObject } from "@nest-boot/validator";
+
+@InputType({
+  description: "Relative neighbor anchor for repositioning an issue.",
+})
+@ZodObject({
+  unknownKeys: "strict",
+  configure: (schema) =>
+    schema.refine(
+      (data) =>
+        (data.beforeId != null) !== (data.afterId != null) &&
+        data.beforeId !== data.afterId,
+      {
+        message: "Provide exactly one of beforeId or afterId.",
+        path: ["beforeId"],
+      },
+    ),
+})
+export class MoveIssueInput {
+  @Field(() => ID, {
+    nullable: true,
+    description: "Place the issue immediately before this neighbor issue UUID.",
+  })
+  @ZodField((z) => z.uuid().nullish())
+  beforeId?: string | null;
+
+  @Field(() => ID, {
+    nullable: true,
+    description: "Place the issue immediately after this neighbor issue UUID.",
+  })
+  @ZodField((z) => z.uuid().nullish())
+  afterId?: string | null;
+}
+```
+
+## Mapped DTO Types (`Partial`, `Pick`, `Omit`, `Intersection`)
+
+`@nest-boot/validator` provides four mapped-type factories that propagate Zod field definitions and `unknownKeys` policies:
+
+- `ZodPartialType(BaseClass, GraphQLPartialType?)`
+- `ZodPickType(BaseClass, keys, GraphQLPickType?)`
+- `ZodOmitType(BaseClass, keys, GraphQLOmitType?)`
+- `ZodIntersectionType(ClassA, ClassB, GraphQLIntersectionType?)`
+
+When deriving GraphQL `@InputType()` or `@ArgsType()` classes, pass the matching mapped-type helper imported from **`@nest-boot/graphql`** (`PartialType`, `PickType`, `OmitType`, `IntersectionType`) as the final argument so GraphQL schema fields and Zod validators stay synchronized. (Omit the trailing GraphQL factory argument for HTTP-only REST DTOs.)
+
+```typescript title="src/app/project/dtos/create-project.input.ts"
+import { Field, InputType } from "@nest-boot/graphql";
+import { ZodField } from "@nest-boot/validator";
+
+@InputType({
+  description: "Fields required to create a new project.",
+})
+export class CreateProjectInput {
+  @Field(() => String, {
+    description: "Unique URL-friendly project slug.",
+  })
+  @ZodField((z) =>
+    z
+      .string()
+      .trim()
+      .regex(/^[a-z0-9-]+$/)
+      .max(64),
+  )
+  slug!: string;
+
+  @Field(() => String, {
+    description: "Human-readable project name.",
+  })
+  @ZodField((z) => z.string().trim().min(1).max(120))
+  name!: string;
+
+  @Field(() => String, {
+    nullable: true,
+    description: "Optional project summary.",
+  })
+  @ZodField((z) => z.string().trim().max(2000).nullish())
+  description?: string | null;
+}
+```
+
+```typescript title="src/app/project/dtos/update-project.input.ts"
+import { InputType, OmitType, PartialType } from "@nest-boot/graphql";
+import { ZodOmitType, ZodPartialType } from "@nest-boot/validator";
+
+import { CreateProjectInput } from "./create-project.input.js";
+
+@InputType({
+  description: "Partial fields for updating an existing project.",
+})
+export class UpdateProjectInput extends ZodPartialType(
+  ZodOmitType(CreateProjectInput, ["slug"] as const, OmitType),
+  PartialType,
+) {}
+```
+
+> **Note**: Mapped factories inherit `unknownKeys` from their source class(es), and intentionally **drop** `@ZodObject({ configure })` callbacks because partial or omitted subsets frequently invalidate parent multi-field assumptions. Re-apply `@ZodObject({ configure })` on the derived class whenever cross-field rules still apply.
+
+## Runtime Contract & Error Responses
+
+### Plain Objects at Runtime
+
+`ValidatorModule`'s global pipe validates incoming values with `schema.safeParseAsync(value)` and returns Zod's parsed output directly:
+
+- Validated controller `@Body()` / `@Query()` and GraphQL `@Args()` payloads are **plain JavaScript objects**, not class instances (`input instanceof CreateProjectInput` evaluates to `false`).
+- Prototype methods and getters declared on DTO classes are **not** attached at runtime. Keep DTO classes strictly declarative data containers.
+
+### `ZodValidationException` Formatting
+
+When validation fails, the pipe throws `ZodValidationException` (a subclass of NestJS `BadRequestException` exposing `exception.getZodError()`). Rejected input values are omitted from the serialized error list so sensitive credentials or PII are never echoed back to clients:
+
+- **HTTP REST (`400 Bad Request`)**:
+  ```json
+  {
+    "statusCode": 400,
+    "message": "Validation failed",
+    "error": "Bad Request",
+    "validationErrors": [
+      {
+        "code": "invalid_format",
+        "field": ["email"],
+        "message": "Invalid email address"
+      }
+    ]
+  }
+  ```
+- **GraphQL (`BAD_USER_INPUT`)**: [`@nest-boot/graphql`](/docs/graphql)'s `GraphQLExceptionFilter` automatically translates `ZodValidationException` into a `GraphQLError` with `extensions.code: "BAD_USER_INPUT"` and `extensions.validationErrors`.
+
+## Extracting Schemas (`toZodSchema` vs `getZodSchema`)
+
+Reuse your DTO validation rules outside NestJS pipes—such as inside [`@nest-boot/mastra`](/docs/mastra) AI agent tools, queue payload validators, or unit tests—with two helper functions:
+
+- `toZodSchema(DtoClass)`: Returns the compiled `DecoratedZodObject<T>` and throws a `TypeError` if `DtoClass` has neither `@ZodField` nor `@ZodObject` metadata. Use this when the target is known to be a decorated DTO (for example, building Mastra tool `inputSchema` definitions).
+- `getZodSchema(target)`: Returns `DecoratedZodObject<T> | undefined` without throwing when `target` has no Zod metadata. Use this in generic reflection code, custom pipes, or guards that inspect arbitrary parameter types.
+
+```typescript title="src/app/project/schemas/update-project-tool.schema.ts"
+import { toZodSchema } from "@nest-boot/validator";
+import { z } from "zod";
+
+import { UpdateProjectInput } from "../dtos/update-project.input.js";
+
+export const updateProjectToolInputSchema = z.strictObject({
+  projectId: z.uuid(),
+  patch: toZodSchema(UpdateProjectInput).strict(),
+});
+```

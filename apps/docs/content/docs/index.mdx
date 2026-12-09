@@ -1,83 +1,158 @@
 ---
 title: "Introduction"
-description: "Nest Boot is a modular framework for building NestJS applications."
+description: "Overview, runtime requirements, quick start, and complete package catalog for Nest Boot v8."
 ---
 
-Nest Boot is a modular framework for building NestJS applications. It provides a collection of reusable modules that help you build robust, scalable applications faster.
+Nest Boot v8 is a modular, production-ready framework built on **NestJS 12**, **Node.js 24.21+**, and **native ESM**. It pairs cohesive runtime packages—PostgreSQL persistence with Row-Level Security, code-first GraphQL with query-complexity rate limiting, multi-workspace authentication and CASL authorization, typed BullMQ queues, and Mastra AI agents—with compile-time `@nest-boot/tsconfig` and `@nest-boot/eslint` guardrails so human engineers and AI coding agents produce consistent, safe applications.
 
-## Features
+## Runtime Baseline
 
-- **Modular Architecture** - Pick and choose only the modules you need
-- **TypeScript First** - Built with TypeScript for type safety and better developer experience
-- **Production Ready** - Battle-tested modules used in production applications
-- **Well Documented** - Comprehensive documentation with examples
-
-## Modules
-
-Nest Boot provides the following modules:
-
-| Module                                                               | Description                                                                |
-| -------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| [@nest-boot/config](/docs/tutorial/config)                           | Environment configuration with `.env` / `.testing.env` presets             |
-| [@nest-boot/auth](/docs/tutorial/auth)                               | Authentication, workspaces, API keys, and authorization                    |
-| [@nest-boot/queue](/docs/tutorial/queue)                             | BullMQ queues with opt-in job persistence and optional GraphQL queries     |
-| [@nest-boot/crypt](/docs/tutorial/crypt)                             | Encryption and decryption utilities                                        |
-| [@nest-boot/graphql](/docs/tutorial/graphql)                         | GraphQL integration                                                        |
-| [@nest-boot/graphql-connection](/docs/tutorial/graphql-connection)   | GraphQL connection/pagination                                              |
-| [@nest-boot/hash](/docs/tutorial/hash)                               | Password hashing utilities                                                 |
-| [@nest-boot/i18n](/docs/tutorial/i18n)                               | Internationalization                                                       |
-| [@nest-boot/logger](/docs/tutorial/logger)                           | Structured logging                                                         |
-| [@nest-boot/mailer](/docs/tutorial/mailer)                           | Email sending                                                              |
-| [@nest-boot/metrics](/docs/tutorial/metrics)                         | Application metrics                                                        |
-| [@nest-boot/middleware](/docs/tutorial/middleware)                   | Middleware management                                                      |
-| [@nest-boot/database](/docs/tutorial/database)                       | MikroORM integration                                                       |
-| [@nest-boot/redis](/docs/tutorial/redis)                             | Redis client                                                               |
-| [@nest-boot/request-context](/docs/tutorial/request-context)         | Request context management                                                 |
-| [@nest-boot/schedule](/docs/tutorial/schedule)                       | Task scheduling                                                            |
-| [@nest-boot/file](/docs/tutorial/file)                               | Database-backed user and workspace files, staged S3 uploads and references |
-| [@nest-boot/temporary-directory](/docs/tutorial/temporary-directory) | Request-scoped temporary directories                                       |
-| [@nest-boot/validator](/docs/tutorial/validator)                     | Validation utilities                                                       |
-| [@nest-boot/view](/docs/tutorial/view)                               | View rendering                                                             |
-
-Companion packages are covered in the related tutorials:
-
-| Package                                                 | Purpose                                              |
-| ------------------------------------------------------- | ---------------------------------------------------- |
-| [@nest-boot/graphql-logger](/docs/tutorial/graphql)     | Add GraphQL operation metadata to request logs       |
-| [@nest-boot/graphql-rate-limit](/docs/tutorial/graphql) | Reject GraphQL operations above the complexity limit |
-| [@nest-boot/database-crypt](/docs/tutorial/database)    | Encrypt MikroORM entity properties                   |
+| Requirement | Version / Mode                                                                            |
+| ----------- | ----------------------------------------------------------------------------------------- |
+| Node.js     | `>= 24.21.0` (`"type": "module"` native ESM, no CommonJS `require` exports)               |
+| TypeScript  | `^6.0.0` (`"module": "nodenext"`, `"moduleResolution": "nodenext"`, `"target": "ES2023"`) |
+| NestJS      | `^12.0.0` (Express 5 HTTP adapter)                                                        |
+| Persistence | MikroORM `^7.2.13` (PostgreSQL or in-process PGlite)                                      |
+| Testing     | Vitest 5 (`unit`, `integration`, and `e2e` projects)                                      |
 
 ## Quick Start
 
-Install the modules you need:
+### 1. Install Core Packages & Tooling
 
 ```bash
-npm install @nest-boot/hash @nest-boot/crypt
-# or
-pnpm add @nest-boot/hash @nest-boot/crypt
+pnpm add @nestjs/common @nestjs/core @nestjs/platform-express reflect-metadata rxjs \
+  @nest-boot/config @nest-boot/logger @nest-boot/middleware @nest-boot/request-context \
+  @nest-boot/validator @nest-boot/health-check zod
+
+pnpm add -D typescript eslint @nest-boot/tsconfig @nest-boot/eslint
 ```
 
-Generate a high-entropy secret and expose it as `APP_SECRET` (or use the module-specific `HASH_SECRET` and `CRYPT_SECRET` variables):
+Install the official [AI Agent Skills](/docs/agent-skills) into `.agents/skills/` so Codex, Antigravity, and other coding agents follow v8 conventions automatically:
 
 ```bash
-node --input-type=module -e "import { randomBytes } from 'node:crypto'; console.log(randomBytes(32).toString('base64url'))"
+npx skills add https://github.com/nest-boot/nest-boot --agent universal --copy -y
 ```
 
-The modules read those environment variables when imported directly:
+### 2. Configure ESM, TypeScript, and ESLint
 
-```typescript
+Set `"type": "module"` in `package.json`, extend `@nest-boot/tsconfig/app.json`, and enable `@nest-boot/eslint/app`:
+
+```json title="tsconfig.json"
+{
+  "extends": "@nest-boot/tsconfig/app.json"
+}
+```
+
+```js title="eslint.config.mjs"
+import app from "@nest-boot/eslint/app";
+import { defineConfig } from "eslint/config";
+
+export default defineConfig([...app]);
+```
+
+### 3. Bootstrap `AppModule` and `main.ts`
+
+Nest Boot v8 modules do not use `@Global()`. Configure root options at most once in `AppModule` (or import the module class directly to use environment defaults), and import each required module explicitly in the feature modules that inject its providers:
+
+```ts title="src/app/app.module.ts"
+import { ConfigModule } from "@nest-boot/config";
+import { HealthCheckModule } from "@nest-boot/health-check";
+import { LoggerModule } from "@nest-boot/logger";
+import { RequestContextModule } from "@nest-boot/request-context";
+import { ValidatorModule } from "@nest-boot/validator";
 import { Module } from "@nestjs/common";
-import { CryptModule } from "@nest-boot/crypt";
-import { HashModule } from "@nest-boot/hash";
 
 @Module({
-  imports: [HashModule, CryptModule],
+  imports: [
+    ConfigModule,
+    RequestContextModule,
+    LoggerModule,
+    ValidatorModule,
+    HealthCheckModule,
+  ],
 })
 export class AppModule {}
 ```
 
-## Next Steps
+```ts title="src/main.ts"
+import { ConfigService } from "@nest-boot/config";
+import { Logger } from "@nest-boot/logger";
+import { NestFactory } from "@nestjs/core";
 
-- Install the official [AI Agent Skills](/docs/agent-skills) (`npx skills add https://github.com/nest-boot/nest-boot`)
-- Browse the [Tutorials](/docs/tutorial/hash) to learn how to use specific modules
-- Read the [package source](https://github.com/nest-boot/nest-boot/tree/main/packages) and its comments for exact exports, options, and signatures
+import { AppModule } from "./app/app.module.js";
+
+const app = await NestFactory.create(AppModule, { bufferLogs: true });
+app.useLogger(await app.resolve(Logger));
+app.enableShutdownHooks();
+
+const configService = app.get(ConfigService);
+await app.listen(Number(configService.get("PORT") ?? 3000));
+```
+
+## Package Catalog
+
+Every `@nest-boot/*` package in the monorepo is documented below by architectural layer:
+
+### Tooling & Foundations
+
+| Package                      | Guide                                    | Purpose                                                                                               |
+| ---------------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `@nest-boot/eslint`          | [Tooling](/docs/tooling)                 | ESLint v9 flat-config presets (`app`, `library`, `base`) and 15 domain/type-sync rules                |
+| `@nest-boot/tsconfig`        | [Tooling](/docs/tooling)                 | Shared TypeScript 6 `NodeNext` ESM configurations for apps and libraries                              |
+| `@nest-boot/common`          | [Common](/docs/common)                   | `@Public()`, singleton-core `ConfigurableModuleBuilder`, `ConditionalModule`, and dynamic controllers |
+| `@nest-boot/config`          | [Config](/docs/config)                   | `.env` / `.testing.env` loader, `ConfigService`, `forFeature`, and `registerAs`                       |
+| `@nest-boot/request-context` | [Request Context](/docs/request-context) | `AsyncLocalStorage` context across HTTP, GraphQL, queues, schedulers, CLI, and REPL                   |
+| `@nest-boot/middleware`      | [Middleware](/docs/middleware)           | Ordered middleware registration (`before`, `after`, `dependencies`) and route exclusions              |
+
+### Data & GraphQL API
+
+| Package                         | Guide                                                       | Purpose                                                                                                          |
+| ------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `@nest-boot/database`           | [Database](/docs/database)                                  | MikroORM 7.2 persistence, UUIDv7 `BaseEntity`, `EntityRepository`, PostgreSQL RLS, mixins, and `nb database` CLI |
+| `@nest-boot/database-crypt`     | [Database](/docs/database#encrypted-properties)             | Transparent AES-256-GCM `@EncryptedProperty()` column encryption                                                 |
+| `@nest-boot/validator`          | [Validator](/docs/validator)                                | Zod v4 DTO validation (`@ZodField`, `@ZodObject`, `ZodPartialType`, `toZodSchema`)                               |
+| `@nest-boot/graphql`            | [GraphQL](/docs/graphql)                                    | Apollo Server 5 code-first GraphQL, static complexity defaults, error classes, and dynamic resolvers             |
+| `@nest-boot/graphql-connection` | [GraphQL Connection](/docs/graphql-connection)              | `snake_case` cursor pagination (`ConnectionBuilder`), MongoDB-style filtering, search, and bounded `Count`       |
+| `@nest-boot/graphql-rate-limit` | [GraphQL](/docs/graphql#query-complexity-and-rate-limiting) | Query complexity budgets and leaky-bucket rate limiting (in-memory or Redis)                                     |
+| `@nest-boot/graphql-logger`     | [GraphQL](/docs/graphql#operation-logging)                  | Structured GraphQL operation metadata (`id`, `name`, `type`) on request logs                                     |
+| `@nest-boot/custom-field`       | [Custom Field](/docs/custom-field)                          | Workspace-scoped dynamic custom fields (16 types), role rules, and transactional JSONB validation                |
+| `@nest-boot/file`               | [File](/docs/file)                                          | Staged direct-to-S3 uploads, `FileReference` tracking, JWT download redirects, and Markdown image signing        |
+
+### Authentication & Security
+
+| Package            | Guide                        | Purpose                                                                                                     |
+| ------------------ | ---------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `@nest-boot/auth`  | [Authentication](/docs/auth) | Better Auth, workspaces & invitations, three-tier API keys, system accounts, CASL abilities, and RLS mixins |
+| `@nest-boot/jwt`   | [JWT & JWKS](/docs/jwt)      | Database-backed encrypted JWK key rotation, JWT signing/verification, and `/.well-known/jwks.json`          |
+| `@nest-boot/hash`  | [Hash](/docs/hash)           | Argon2id password hashing with HKDF-SHA256 domain-separated secret peppers                                  |
+| `@nest-boot/crypt` | [Crypt](/docs/crypt)         | Authenticated AES-256-GCM encryption with HKDF-SHA256 key derivation                                        |
+
+### Async Workers, Scheduling & AI
+
+| Package                | Guide                                                          | Purpose                                                                                                   |
+| ---------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `@nest-boot/queue`     | [Queue](/docs/queue)                                           | BullMQ 6 queues with Zod `jobSchemas`, typed `BaseProcessor` handlers, and `nb queue start`               |
+| `@nest-boot/queue-api` | [Queue](/docs/queue#persisted-job-history-and-graphql-queries) | Asynchronous database job history and `@QueueVisible()` user/workspace/system GraphQL queries             |
+| `@nest-boot/schedule`  | [Schedule](/docs/schedule)                                     | Distributed BullMQ-backed `@Cron`, `@Interval`, and `@Schedule` workers                                   |
+| `@nest-boot/redis`     | [Redis](/docs/redis)                                           | Shared `ioredis` client with `REDIS_URL` parsing, health check probe, and graceful shutdown               |
+| `@nest-boot/mastra`    | [Mastra AI](/docs/mastra)                                      | DI-enabled `BaseAgent`, `BaseTool`, `BaseStep`, `BaseWorkflow`, `@MastraAuthorize`, and UI chat streaming |
+
+### CLI, Observability & Delivery
+
+| Package                          | Guide                                            | Purpose                                                                                              |
+| -------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `@nest-boot/command`             | [Command](/docs/command)                         | Clipanion 4 typed CLI commands (`nb`) sharing application `AppModule` configuration                  |
+| `@nest-boot/logger`              | [Logger](/docs/logger)                           | Transient `INQUIRER`-bound Pino structured logging, `logger.assign()`, and header redaction          |
+| `@nest-boot/health-check`        | [Health Check](/docs/health-check)               | Built-in `GET /health` endpoint, auto-registered DB/Redis/Queue probes, and fluent indicator builder |
+| `@nest-boot/metrics`             | [Metrics](/docs/metrics)                         | Prometheus `GET /metrics` endpoint and `prom-client` `Registry` injection                            |
+| `@nest-boot/i18n`                | [Internationalization](/docs/i18n)               | Request-scoped `i18next` translation with `Accept-Language` middleware and `t()` helper              |
+| `@nest-boot/mailer`              | [Mailer](/docs/mailer)                           | Validated Nodemailer 10 SMTP transport with graceful shutdown                                        |
+| `@nest-boot/view`                | [View](/docs/view)                               | LiquidJS template rendering for HTML views and transactional emails                                  |
+| `@nest-boot/temporary-directory` | [Temporary Directory](/docs/temporary-directory) | Request-scoped scratch directories cleaned up automatically when the context exits                   |
+
+## Machine-Readable Documentation for AI Agents
+
+- **Agent Skills**: [AI Agent Skills](/docs/agent-skills) (`npx skills add https://github.com/nest-boot/nest-boot`)
+- **LLM Index**: [`/llms.txt`](/llms.txt) — categorized Markdown index linking directly to `.mdx` sources
+- **Full Corpus**: [`/llms-full.txt`](/llms-full.txt) — single-file Markdown bundle of all documentation pages
+- **Per-Page Markdown**: append `.mdx` to any documentation URL (for example, `/en/docs/database.mdx` or `/zh-Hans/docs/database.mdx`) or click **Copy Markdown** at the top of any page

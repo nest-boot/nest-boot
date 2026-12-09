@@ -1,0 +1,192 @@
+---
+title: "Metrics"
+description: "Expose Prometheus process and custom application metrics with prom-client and MetricsModule."
+---
+
+`@nest-boot/metrics` integrates [`prom-client`](https://github.com/siimon/prom-client) with NestJS, providing an isolated `Registry` singleton pre-configured with default Node.js process metrics and a `VERSION_NEUTRAL` `GET /metrics` scraping endpoint.
+
+## Installation
+
+```bash
+pnpm add @nest-boot/metrics prom-client
+```
+
+## Module Registration
+
+Import `MetricsModule` directly in `AppModule` for default settings, or configure `MetricsModule.forRoot(options)` / `MetricsModule.forRootAsync(options)` once at the composition root.
+
+<Callout type="info">
+  Unlike `HealthCheckModule`, `MetricsModule` defaults `decorators` to `[]` so
+  internal telemetry is not exposed publicly without explicit opt-in when a
+  global authentication guard (such as [Auth](/docs/auth)) is active. Pass
+  `decorators: [Public()]` from `@nest-boot/common` when `/metrics` is
+  restricted to a private cluster network, or attach a dedicated scraper guard
+  via `decorators: [Public(), UseGuards(...)]`.
+</Callout>
+
+```ts title="src/app/app.module.ts"
+import { Public } from "@nest-boot/common";
+import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { MetricsModule } from "@nest-boot/metrics";
+import { Module } from "@nestjs/common";
+
+import { OrderModule } from "./order/order.module.js";
+
+@Module({
+  imports: [
+    ConfigModule,
+    MetricsModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        path: "/metrics",
+        decorators: [Public()],
+        prefix: "acme_",
+        labels: {
+          env: configService.get<string>("NODE_ENV") ?? "development",
+        },
+      }),
+    }),
+    OrderModule,
+  ],
+})
+export class AppModule {}
+```
+
+### Default Metrics & Endpoint Behavior
+
+Out of the box, `MetricsModule`:
+
+- Instantiates a dedicated `prom-client` `Registry` (exported under the `Registry` class token—re-exported by `@nest-boot/metrics`) rather than mutating `prom-client`'s global static registry.
+- Calls `collectDefaultMetrics({ ...collectorOptions, register: registry })` to record Node.js CPU, resident and V8 heap memory, event loop lag, active handles/requests, and garbage collection histograms.
+- Mounts `MetricsController` at `GET /metrics` (or `GET /<globalPrefix>/metrics` when `app.setGlobalPrefix(...)` is active) with `VERSION_NEUTRAL` and sets `Content-Type` to `registry.contentType`.
+
+### `MetricsModuleOptions` Reference
+
+`MetricsModuleOptions` accepts `path` and `decorators` alongside all `prom-client` `DefaultMetricsCollectorConfiguration` options (except `register`, which is owned and exported as `Registry` by `MetricsModule`):
+
+| Option                         | Type                     | Default               | Description                                                                                                              |
+| ------------------------------ | ------------------------ | --------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `path`                         | `string`                 | `"/metrics"`          | Non-empty trimmed HTTP path for the Prometheus scrape endpoint.                                                          |
+| `decorators`                   | `ClassDecorator[]`       | `[]`                  | Class decorators applied to `MetricsController` (for example `[Public()]` or `[Public(), UseGuards(ScrapeTokenGuard)]`). |
+| `prefix`                       | `string`                 | `""`                  | Optional prefix prepended to all default Node.js process metric names (for example `"acme_"`).                           |
+| `labels`                       | `Record<string, string>` | `{}`                  | Static labels attached to collected default metrics.                                                                     |
+| `gcDurationBuckets`            | `number[]`               | `prom-client` default | Custom histogram buckets (in seconds) for `nodejs_gc_duration_seconds`.                                                  |
+| `eventLoopMonitoringPrecision` | `number`                 | `10`                  | Sampling resolution in milliseconds for `nodejs_eventloop_lag_*` gauges.                                                 |
+
+## Custom Application Metrics
+
+Because `MetricsModule` is a non-global singleton-core module, import static `MetricsModule` in any domain module that records custom metrics. Inject `Registry` from `@nest-boot/metrics` (or `prom-client`) into a dedicated domain `*MetricsService` and pass `registers: [this.registry]` to every `Counter`, `Gauge`, `Histogram`, or `Summary`.
+
+### 1. Define `OrderMetricsService`
+
+```ts title="src/app/order/services/order-metrics.service.ts"
+import { Registry } from "@nest-boot/metrics";
+import { Injectable } from "@nestjs/common";
+import { Counter, Histogram } from "prom-client";
+
+@Injectable()
+export class OrderMetricsService {
+  private readonly ordersCreatedTotal: Counter<"currency">;
+  private readonly orderProcessingDurationSeconds: Histogram<"status">;
+
+  constructor(private readonly registry: Registry) {
+    this.ordersCreatedTotal = new Counter({
+      name: "orders_created_total",
+      help: "Total number of orders created.",
+      labelNames: ["currency"] as const,
+      registers: [this.registry],
+    });
+
+    this.orderProcessingDurationSeconds = new Histogram({
+      name: "order_processing_duration_seconds",
+      help: "Time spent processing orders in seconds.",
+      labelNames: ["status"] as const,
+      buckets: [0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5],
+      registers: [this.registry],
+    });
+  }
+
+  recordOrderCreated(currency: string): void {
+    this.ordersCreatedTotal.inc({ currency });
+  }
+
+  startProcessingTimer(): (labels: { status: "success" | "error" }) => number {
+    return this.orderProcessingDurationSeconds.startTimer();
+  }
+}
+```
+
+<Callout type="warn">
+  Always pass `registers: [this.registry]` when constructing `prom-client`
+  metric instances. Omitting `registers` attaches the metric to `prom-client`'s
+  global static registry, which will not be served by `MetricsModule`'s isolated
+  `Registry` and can cause duplicate-registration errors across Vitest test
+  runs.
+</Callout>
+
+### 2. Record Metrics from `OrderService`
+
+```ts title="src/app/order/services/order.service.ts"
+import { EntityManager } from "@mikro-orm/core";
+import { Injectable } from "@nestjs/common";
+
+import type { CreateOrderInput } from "../dtos/create-order.input.js";
+import type { Order } from "../entities/order.entity.js";
+import { OrderRepository } from "../repositories/order.repository.js";
+import { OrderMetricsService } from "./order-metrics.service.js";
+
+@Injectable()
+export class OrderService {
+  constructor(
+    private readonly em: EntityManager,
+    private readonly orderRepository: OrderRepository,
+    private readonly orderMetricsService: OrderMetricsService,
+  ) {}
+
+  async createOrder(input: CreateOrderInput): Promise<Order> {
+    const endTimer = this.orderMetricsService.startProcessingTimer();
+
+    try {
+      const order = await this.em.transactional(async (em) => {
+        const created = this.orderRepository.create({
+          currency: input.currency,
+          customerId: input.customerId,
+          totalCents: input.totalCents,
+        });
+        em.persist(created);
+        return created;
+      });
+
+      this.orderMetricsService.recordOrderCreated(order.currency);
+      endTimer({ status: "success" });
+      return order;
+    } catch (error) {
+      endTimer({ status: "error" });
+      throw error;
+    }
+  }
+}
+```
+
+### 3. Wire `MetricsModule` in `OrderModule`
+
+```ts title="src/app/order/order.module.ts"
+import { DatabaseModule } from "@nest-boot/database";
+import { MetricsModule } from "@nest-boot/metrics";
+import { Module } from "@nestjs/common";
+
+import { OrderRepository } from "./repositories/order.repository.js";
+import { OrderMetricsService } from "./services/order-metrics.service.js";
+import { OrderService } from "./services/order.service.js";
+
+@Module({
+  imports: [
+    DatabaseModule.forFeature({ repositories: [OrderRepository] }),
+    MetricsModule,
+  ],
+  providers: [OrderMetricsService, OrderService],
+  exports: [OrderService],
+})
+export class OrderModule {}
+```

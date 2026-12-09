@@ -1,0 +1,161 @@
+---
+title: "Internationalization (i18n)"
+description: "Localize HTTP responses, GraphQL errors, background jobs, and CLI output with i18next and RequestContext."
+---
+
+`@nest-boot/i18n` integrates [`i18next`](https://www.i18next.com/) with NestJS, loading JSON translation files from disk, resolving per-request locales automatically from HTTP headers via [Middleware](/docs/middleware) and [Request Context](/docs/request-context), and providing a `t()` helper that works seamlessly across HTTP/GraphQL requests, queue workers, and CLI commands.
+
+## Installation
+
+```bash
+pnpm add @nest-boot/i18n @nest-boot/middleware @nest-boot/request-context i18next
+```
+
+<Callout type="info">
+  `@nest-boot/i18n` also declares `i18next-fs-backend` (`^2.0.0`) and
+  `i18next-http-middleware` (`^3.0.0`) as peer dependencies. `pnpm` installs
+  peer dependencies automatically by default; if your workspace sets
+  `auto-install-peers=false`, add `i18next-fs-backend i18next-http-middleware`
+  explicitly.
+</Callout>
+
+## Module Configuration & Defaults
+
+Import `I18nModule` directly in `AppModule` to use Nest Boot's built-in defaults, or call `I18nModule.forRoot(options)` / `I18nModule.forRootAsync(options)` once at the composition root to customize supported languages, namespaces, or detection order:
+
+```ts title="src/app/app.module.ts"
+import { I18nModule } from "@nest-boot/i18n";
+import { Module } from "@nestjs/common";
+
+import { OrderModule } from "./order/order.module.js";
+
+@Module({
+  imports: [
+    I18nModule.forRoot({
+      fallbackLng: "en",
+      preload: ["en", "zh-Hans"],
+      supportedLngs: ["en", "zh-Hans"],
+    }),
+    OrderModule,
+  ],
+})
+export class AppModule {}
+```
+
+### Default `I18nModuleOptions`
+
+`I18nModuleOptions` extends `i18next`'s `InitOptions` with the following defaults applied automatically:
+
+| Option             | Default                             | Description                                                                                                                                         |
+| ------------------ | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `backend.loadPath` | `<cwd>/locales/{{lng}}/{{ns}}.json` | File-system path pattern used by `i18next-fs-backend` to load translation JSON files.                                                               |
+| `backend.addPath`  | `<cwd>/locales/{{lng}}/{{ns}}.json` | File-system path pattern used when missing-key saving is enabled.                                                                                   |
+| `fallbackLng`      | `"en"`                              | Default language used when no requested locale matches or when running outside HTTP requests without an explicit `{ lng }` override.                |
+| `keySeparator`     | `false`                             | Disables dot-splitting so flat keys or natural-language keys containing `.` are looked up verbatim unless overridden.                               |
+| `interpolation`    | `{ escapeValue: false }`            | Returns unescaped strings suitable for JSON APIs and GraphQL responses (HTML templates escape output at the view layer, such as `@nest-boot/view`). |
+
+### Locale Resource Files
+
+Place JSON dictionaries under `locales/<lng>/<ns>.json` (the default `i18next` namespace is `translation`):
+
+```json title="locales/en/translation.json"
+{
+  "Order confirmed": "Order #{{orderNumber}} has been confirmed.",
+  "Order not found": "Order could not be found."
+}
+```
+
+```json title="locales/zh-Hans/translation.json"
+{
+  "Order confirmed": "订单 #{{orderNumber}} 已确认。",
+  "Order not found": "未找到对应的订单。"
+}
+```
+
+## Request Language Detection
+
+When `I18nModule` initializes, `I18nCoreModule` registers `I18nMiddleware` on all HTTP routes (`"*"`) ordered after `RequestContextMiddleware` through `@nest-boot/middleware`'s `MiddlewareManager`:
+
+1. `i18next-http-middleware`'s `LanguageDetector` inspects the incoming HTTP `Accept-Language` header (plus any optional query or cookie detectors configured in `detection` options).
+2. A request-scoped `i18n` clone (`req.i18n`) bound to the negotiated locale is stored in the active `RequestContext` under the `I18N` symbol token.
+3. Concurrent requests remain completely isolated from one another without mutating the root singleton's language.
+
+## Translating Strings with `t()`
+
+Import `t` (or its full alias `translation`) from `@nest-boot/i18n` to translate keys with interpolation or pluralization options:
+
+- **HTTP & GraphQL requests**: `t()` reads the request-scoped `I18N` clone from the active `RequestContext`, automatically using the language negotiated from `Accept-Language`.
+- **Background jobs & CLI commands**: In `@nest-boot/queue` processors, `@nest-boot/schedule` cron handlers, and `@nest-boot/command` CLI commands where `I18nMiddleware` does not run, `t()` safely falls back to the module's initialized singleton `i18next` instance (cleaned up automatically on `OnApplicationShutdown`). Pass `{ lng }` to translate for a specific user's preferred locale:
+
+```ts title="src/app/order/services/order-notification.service.ts"
+import { t } from "@nest-boot/i18n";
+import { Injectable, NotFoundException } from "@nestjs/common";
+
+import { OrderRepository } from "../repositories/order.repository.js";
+
+@Injectable()
+export class OrderNotificationService {
+  constructor(private readonly orderRepository: OrderRepository) {}
+
+  async getConfirmationBanner(orderId: string): Promise<string> {
+    const order = await this.orderRepository.findOne({ id: orderId });
+    if (!order) {
+      // Uses the active HTTP/GraphQL request's Accept-Language automatically
+      throw new NotFoundException(t("Order not found"));
+    }
+
+    return t("Order confirmed", { orderNumber: order.number });
+  }
+
+  buildBackgroundReceiptSubject(
+    orderNumber: string,
+    userLocale: string,
+  ): string {
+    // Safe in BullMQ processors and CLI commands using explicit { lng }
+    return t("Order confirmed", {
+      lng: userLocale,
+      orderNumber,
+    });
+  }
+}
+```
+
+## Direct `i18next` Injection (`@InjectI18n()`)
+
+When a service needs direct access to the module-owned `i18next` instance (for example to call `getFixedT(locale)`, `exists(key)`, or `reloadResources()`), import static `I18nModule` in your domain module and use the `@InjectI18n()` parameter decorator:
+
+```ts title="src/app/order/services/order-export.service.ts"
+import { InjectI18n } from "@nest-boot/i18n";
+import { Injectable } from "@nestjs/common";
+import type { i18n } from "i18next";
+
+@Injectable()
+export class OrderExportService {
+  constructor(@InjectI18n() private readonly i18nInstance: i18n) {}
+
+  formatExportHeader(locale: string): string {
+    const fixedT = this.i18nInstance.getFixedT(locale);
+    return fixedT("Order confirmed", { orderNumber: "1001" });
+  }
+}
+```
+
+```ts title="src/app/order/order.module.ts"
+import { DatabaseModule } from "@nest-boot/database";
+import { I18nModule } from "@nest-boot/i18n";
+import { Module } from "@nestjs/common";
+
+import { OrderRepository } from "./repositories/order.repository.js";
+import { OrderExportService } from "./services/order-export.service.js";
+import { OrderNotificationService } from "./services/order-notification.service.js";
+
+@Module({
+  imports: [
+    DatabaseModule.forFeature({ repositories: [OrderRepository] }),
+    I18nModule,
+  ],
+  providers: [OrderNotificationService, OrderExportService],
+  exports: [OrderNotificationService, OrderExportService],
+})
+export class OrderModule {}
+```

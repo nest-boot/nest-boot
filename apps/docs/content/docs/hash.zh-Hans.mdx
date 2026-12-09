@@ -1,0 +1,136 @@
+---
+title: "哈希 (@nest-boot/hash)"
+description: "基于 Node.js 原生 Argon2id 与 HKDF-SHA256 域隔离 Pepper 派生的密码与密钥哈希模块。"
+---
+
+`@nest-boot/hash` 基于 Node.js 原生 **Argon2id**（`node:crypto`）与按需 **HKDF-SHA256** Pepper 派生机制，为应用提供高强度的密码与敏感凭证哈希服务。
+
+## 安装
+
+```bash
+pnpm add @nest-boot/hash
+```
+
+## 快速开始
+
+### 1. 配置高熵密钥
+
+`HashService` 要求主密钥长度至少为 **32 个字符**，且估算信息熵不少于 **120 比特**。生成随机密钥并写入 `.env`：
+
+```bash
+node --input-type=module -e "import { randomBytes } from 'node:crypto'; console.log(randomBytes(32).toString('base64url'))"
+```
+
+```dotenv title=".env"
+# @nest-boot/hash 专用密钥（未设置时自动回退至 APP_SECRET）
+HASH_SECRET=replace-with-32-byte-base64url-random-secret
+```
+
+### 2. 导入 `HashModule`
+
+`HashModule` 采用单例核心架构并内置集成 [`@nest-boot/config`](/docs/config)。在任何需要注入 `HashService` 的业务模块中直接导入静态 `HashModule` 即可——模块会自动读取 `HASH_SECRET`，未配置时回退至 `APP_SECRET`：
+
+```ts title="src/app/recovery-code/recovery-code.module.ts"
+import { HashModule } from "@nest-boot/hash";
+import { Module } from "@nestjs/common";
+
+import { RecoveryCodeService } from "./services/recovery-code.service.js";
+
+@Module({
+  imports: [HashModule],
+  providers: [RecoveryCodeService],
+  exports: [RecoveryCodeService],
+})
+export class RecoveryCodeModule {}
+```
+
+### 3. 哈希计算与校验
+
+注入 `HashService` 以生成符合 RFC 9106 标准的 Argon2id PHC 字符串（`$argon2id$v=19$m=19456,t=2,p=1$...`），并以恒定时间比较校验候选输入：
+
+```ts title="src/app/recovery-code/services/recovery-code.service.ts"
+import { HashService } from "@nest-boot/hash";
+import { Injectable } from "@nestjs/common";
+
+@Injectable()
+export class RecoveryCodeService {
+  constructor(private readonly hashService: HashService) {}
+
+  async hashCode(code: string): Promise<string> {
+    return await this.hashService.hash(code, {
+      context: "recovery-code",
+    });
+  }
+
+  async verifyCode(storedHash: string, candidate: string): Promise<boolean> {
+    return await this.hashService.verify(storedHash, candidate, {
+      context: "recovery-code",
+    });
+  }
+}
+```
+
+## 使用 `context` 实现域隔离
+
+每次调用 `hash()` 或 `verify()` 时，`HashService` 都会使用 **HKDF-SHA256** 从配置的主密钥按需派生 32 字节的 Argon2 `secret`（Pepper），不会在内存中缓存派生子密钥：
+
+- 未传入 `options.context` 时，HKDF 使用 `"hash"` 作为 `info` 参数。
+- 传入 `options.context`（例如 `{ context: "recovery-code" }`）时，HKDF 使用 `"hash:<context>"`（如 `"hash:recovery-code"`）。
+
+即便整个应用在 [`@nest-boot/hash`](/docs/hash) 与 [`@nest-boot/crypt`](/docs/crypt) 之间共用同一个 `APP_SECRET`，不同 `context` 下派生的 Pepper 在密码学上也是完全独立的。使用 `{ context: "recovery-code" }` 生成的摘要在未指定 `context` 或指定 `{ context: "pin" }` 时进行校验将始终返回 `false`。
+
+> **注意：** 若传入 `context`，则必须为非空且非纯空白字符串；传入 `""` 或纯空白字符会抛出 `Error`。
+
+## 自定义密钥配置
+
+大多数应用只需配置 `HASH_SECRET` 或 `APP_SECRET` 并使用静态导入 `imports: [HashModule]`。仅在需要通过代码覆盖密钥来源时，才在根模块调用一次 `HashModule.forRoot(...)` 或 `HashModule.forRootAsync(...)`：
+
+```ts title="src/app/modules/hash.module.ts"
+import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { HashModule } from "@nest-boot/hash";
+
+export const HashDynamicModule = HashModule.forRootAsync({
+  imports: [ConfigModule],
+  inject: [ConfigService],
+  useFactory: (configService: ConfigService) => ({
+    secret: configService.getOrThrow<string>("CUSTOM_HASH_SECRET"),
+  }),
+});
+```
+
+## 默认密码学参数与安全边界
+
+`HashService` 采用 OWASP 推荐的 Argon2id 默认参数，并在对不可信的 PHC 字符串执行 Argon2 计算前严格校验参数边界：
+
+| 参数            | `hash()` 默认值       | `verify()` 允许范围                        |
+| --------------- | --------------------- | ------------------------------------------ |
+| 算法            | `argon2id`（`v=19`）  | `argon2id`、`argon2i`、`argon2d`（`v=19`） |
+| 内存开销（`m`） | `19456` KiB（19 MiB） | `8 * p` .. `262144` KiB（256 MiB）         |
+| 迭代轮数（`t`） | `2` 轮                | `1` .. `16` 轮                             |
+| 并行度（`p`）   | `1` 通道              | `1` .. `16` 通道                           |
+| 盐值长度        | `16` 随机字节         | `8` .. `64` 字节                           |
+| 输出标签长度    | `32` 字节             | `16` .. `64` 字节                          |
+| 最大 PHC 长度   | —                     | `512` 个字符                               |
+
+格式非法、算法不支持、参数越界或内容不匹配的 PHC 字符串都会安全地返回 `false`，而不会抛出解析异常。
+
+## API 参考
+
+### `HashModuleOptions`
+
+| 选项     | 类型     | 默认值                        | 说明                                                   |
+| -------- | -------- | ----------------------------- | ------------------------------------------------------ |
+| `secret` | `string` | `HASH_SECRET` 或 `APP_SECRET` | 根密钥材料（长度 `>= 32`，估算信息熵 `>= 120` 比特）。 |
+
+### `HashOptions`
+
+| 选项      | 类型     | 默认值                  | 说明                                                                             |
+| --------- | -------- | ----------------------- | -------------------------------------------------------------------------------- |
+| `context` | `string` | `undefined`（`"hash"`） | 可选的非空 HKDF `info` 域（`"hash:<context>"`），用于隔离不同业务用途的 Pepper。 |
+
+### `HashService`
+
+| 方法     | 签名                                                                                       | 说明                                                                              |
+| -------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| `hash`   | `(value: string \| Uint8Array, options?: HashOptions) => Promise<string>`                  | 使用 Argon2id 与 HKDF 派生 Pepper 对 `value` 进行哈希，返回 RFC 9106 PHC 字符串。 |
+| `verify` | `(hashed: string, value: string \| Uint8Array, options?: HashOptions) => Promise<boolean>` | 使用对应的 HKDF Pepper 与 `timingSafeEqual` 校验 `value` 是否与 `hashed` 匹配。   |

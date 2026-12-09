@@ -1,0 +1,348 @@
+---
+title: "权限控制与行级安全 (RLS)"
+description: "结合 CASL buildAbility、@GuardAuthorize、@PreAuthorize、命令式 authorize/can、前端规则序列化与 PostgreSQL RLS 实体 Mixin 的纵深防御授权架构。"
+---
+
+`@nest-boot/auth` 通过上下协同的两层防线实现**纵深防御（Defense-in-Depth）权限架构**：
+
+1. **应用服务层（CASL `AuthAbility`）** —— 在领域服务（Service）及可选的 Resolver / Controller 守卫中校验业务动作（`read`、`create`、`update`、`delete`、`manage` 或自定义动作）、MongoDB 风格实例属性条件以及字段级修改权限，拒绝时抛出 `ForbiddenException`（`HTTP 403`）。
+2. **数据库存储层（PostgreSQL 原生行级安全策略 RLS + 复合外键）** —— 每个 HTTP 请求的 `EntityManager` 均在 `SET LOCAL ROLE anonymous | authenticated` 及 `app.auth.*` 会话变量下运行，配合同租户复合外键约束，即使业务查询遗漏了 `WHERE` 条件也绝不会发生跨租户读写或外键越权引用。
+
+## 使用 `buildAbility` 配置 CASL 权限规则
+
+在 [`AuthModule.forRootAsync`](/docs/auth/configuration) 中注册 `buildAbility` 回调。该函数在内置平台与工作区规则构建完成后**同步执行**（若返回 `Promise` 会直接抛出 `TypeError("buildAbility must be synchronous")`），并接收只读的 `BuildAbilityContext` 上下文：
+
+| 上下文属性             | 类型                                                 | 各认证主体与密钥层级的精确语义                                                                                                                                                                                                                   |
+| ---------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `builder`              | `AbilityBuilder<AuthAbility>`                        | 原生 CASL 规则构建器（`builder.can(...)`、`builder.cannot(...)`）。                                                                                                                                                                              |
+| `permissions`          | `readonly (UserPermission \| WorkspacePermission)[]` | 完成角色展开且与当前认证 API Key 权限上限取交集后的 `userPermissions ∪ workspacePermissions` 去重并集。**请始终通过 `permissions.includes(...)` 判断授权，切勿直接读取 `user.roles` 或 `member.roles`**，以确保受限 API Key 的权限上限自动生效。 |
+| `userPermissions`      | `readonly UserPermission[]`                          | 当前请求的有效平台级用户权限（`WorkspaceApiKey` 与匿名请求下为 `[]`）。                                                                                                                                                                          |
+| `workspacePermissions` | `readonly WorkspacePermission[]`                     | 当前已验证 `workspace` 内的有效工作区权限（`workspace` 为 `null` 或 `SystemApiKey` 请求下为 `[]`）。                                                                                                                                             |
+| `user`                 | `User \| null`                                       | Cookie 会话与 `UserApiKey` 下为当前 `User`；**所有 `WorkspaceApiKey` 请求下固定为 `null`**（防止用户的全局个人权限泄漏至工作区密钥），`SystemApiKey` 与匿名请求下亦为 `null`。                                                                   |
+| `workspace`            | `Workspace \| null`                                  | 已通过成员或平台授权校验的 `@AuthWorkspace()`（未选择工作区或无权访问时为 `null`）。                                                                                                                                                             |
+| `member`               | `WorkspaceMember \| null`                            | 调用者在 `workspace` 内的活跃 `USER` 或 `SERVICE_ACCOUNT` 成员。**`SystemApiKey` 请求下即使通过 `workspace:*-any` 激活了 `workspace`，`member` 仍为 `null`**。                                                                                   |
+| `systemAccount`        | `SystemAccount \| null \| undefined`                 | 通过 `SystemApiKey` 认证时为所属 `SystemAccount`；其他认证方式下为 `undefined`。                                                                                                                                                                 |
+| `selectedWorkspace`    | `Workspace \| null \| undefined`                     | 未经成员校验的 `X-Workspace` / `workspace` Cookie 目标工作区。切勿仅凭 `selectedWorkspace` 授予租户私有数据权限。                                                                                                                                |
+
+```ts title="src/app/modules/build-app-ability.util.ts"
+import type { BuildAbilityContext } from "@nest-boot/auth";
+
+import { Issue } from "@/app/issue/entities/issue.entity.js";
+import { Project } from "@/app/project/entities/project.entity.js";
+
+type AppUserPermission = "audit-log:read";
+type AppWorkspacePermission = "issue:read" | "issue:write" | "issue:manage";
+
+export function buildAppAbility({
+  builder,
+  workspace,
+  member,
+  permissions,
+}: BuildAbilityContext<AppUserPermission, AppWorkspacePermission>): void {
+  if (permissions.includes("audit-log:read")) {
+    builder.can("read", "AuditLog");
+  }
+
+  if (!workspace) {
+    return;
+  }
+
+  if (permissions.includes("issue:read")) {
+    builder.can("read", [Issue, Project]);
+  }
+
+  // 要求存在真实的工作区成员（SystemApiKey 请求下 member 为 null）
+  if (permissions.includes("issue:write") && member) {
+    builder.can("create", Issue);
+    builder.can("update", Issue, ["title", "description"], {
+      reporterId: member.id,
+    });
+  }
+
+  if (permissions.includes("issue:manage")) {
+    builder.can("manage", [Issue, Project]);
+  }
+}
+```
+
+## `AuthAbility` 与命令式校验辅助函数
+
+在任何活跃的 [`RequestContext`](/docs/request-context) 中，均可直接使用 `@nest-boot/auth` 导出的权限辅助函数访问当前请求的 `AuthAbility`：
+
+- **`can(action, subject, field?) => boolean`** —— 检查当前调用者是否可以对 `subject`（实体类如 `Issue`、已加载的实体实例 `issue`，或字符串 / CASL `subject("Issue", attrs)`）及可选字段 `field` 执行 `action`，不抛出异常。
+- **`authorize(action, subject, field?) => void`** —— 当 `can(action, subject, field)` 为 `false` 时抛出 `ForbiddenException`（`403`）。
+- **`getAuthAbility().canUnrestricted(action, SubjectClass) => boolean`** 与 **`getAuthAbility().authorizeUnrestricted(action, SubjectClass) => void`** —— 要求调用者对 `SubjectClass` 拥有**显式、无条件（无 `conditions`）且不限字段（无 `fields`）的全类型授权**（且未被更高优先级的 `cannot` 规则否决）。适用于修改自定义字段元数据、全量导出等架构级操作，防止仅拥有 `{ reporterId: member.id }` 等局部条件权限的调用者通过类级别检查。
+
+> **切勿跨身份变更缓存 `getAuthAbility()` 实例：** `signIn`、`impersonateUser`、`updateWorkspace` 等操作会实时在 `RequestContext` 中重建 `AuthAbility`，请在每次校验时直接调用 `can()`、`authorize()` 或 `getAuthAbility()`。
+
+## 授权装饰器对比：`@GuardAuthorize`、`@PreAuthorize` 与 `@PostAuthorize`
+
+| 装饰器                                                                                               | 适用目标                                                                  | 执行阶段与 DataLoader 批处理行为                                                                                                            | 推荐场景                                                                                                                                 |
+| ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `@GuardAuthorize(action, Subject, field?)` 或 `@GuardAuthorize(({ ability }, ctx) => ...)`           | Controller / Resolver 类或路由处理方法                                    | NestJS `CanActivate` 守卫阶段（早于 Pipe 与 Interceptor）。支持自上而下叠加（`AND` 语义；与 `@UseGuards` 混用时请置于 `@UseGuards` 上方）。 | 传输入口层的粗粒度类级别或路由级别守卫。                                                                                                 |
+| `@PreAuthorize(action, Subject, field?)` 或 `@PreAuthorize(({ ability, instance }, ...args) => ...)` | 任意类方法（Service、`@Query`、`@Mutation`、`@ResolveField`、Controller） | 直接包装目标方法并在首个 `await` 前保持同步调用栈，**完整保留 GraphQL DataLoader 同一 Tick 批处理能力**。                                   | **领域服务（Service）方法的首选装饰器**（在从 Repository 加载实体实例后再配合 `authorize(action, entity, field?)` 校验实例与字段条件）。 |
+| `@PostAuthorize(action)` 或 `@PostAuthorize(({ ability, instance }, result, ...args) => ...)`        | 返回单个实体、`null`、`Promise` 或 `Observable` 的只读方法                | 在方法返回结果后校验实体实例（返回 `null` 或 `undefined` 时直接放行不报错）；保留 DataLoader 批处理能力。                                   | **仅限只读查询方法**（如 `findById`）。**严禁用于写操作变更**——因为方法内部的数据库 `flush` 此时已经提交且不会回滚！                     |
+
+### 领域服务层（Service）标准授权模式
+
+将权限控制下沉至领域服务层，可确保 HTTP Controller、GraphQL Resolver 与 Mastra AI 工具调用共享完全一致的安全边界：
+
+```ts title="src/app/issue/services/issue.service.ts"
+import { EntityManager, ref } from "@mikro-orm/core";
+import {
+  authorize,
+  PostAuthorize,
+  PreAuthorize,
+  type Workspace,
+  type WorkspaceMember,
+} from "@nest-boot/auth";
+import { Injectable, NotFoundException } from "@nestjs/common";
+
+import type { CreateIssueInput } from "../dtos/create-issue.input.js";
+import type { UpdateIssueInput } from "../dtos/update-issue.input.js";
+import { Issue } from "../entities/issue.entity.js";
+import { IssueRepository } from "../repositories/issue.repository.js";
+
+@Injectable()
+export class IssueService {
+  constructor(
+    private readonly em: EntityManager,
+    private readonly issueRepository: IssueRepository,
+  ) {}
+
+  @PreAuthorize("read", Issue)
+  @PostAuthorize("read")
+  async findById(id: string): Promise<Issue | null> {
+    return await this.issueRepository.findOne({ id });
+  }
+
+  @PreAuthorize("create", Issue)
+  async create(
+    workspace: Workspace,
+    reporter: WorkspaceMember,
+    input: CreateIssueInput,
+  ): Promise<Issue> {
+    const issue = this.issueRepository.create({
+      title: input.title,
+      description: input.description ?? null,
+      workspace: ref(workspace),
+      reporter: ref(reporter),
+    });
+    authorize("create", issue);
+    await this.em.flush();
+    return issue;
+  }
+
+  @PreAuthorize("update", Issue)
+  async update(id: string, input: UpdateIssueInput): Promise<Issue> {
+    return await this.em.transactional(async () => {
+      const issue = await this.issueRepository.findOne({ id });
+      if (!issue) {
+        throw new NotFoundException("Issue not found");
+      }
+
+      // 修改前先对原实体实例及每一个待修改字段执行 CASL 校验
+      authorize("update", issue);
+      for (const [field, value] of Object.entries(input)) {
+        if (value !== undefined) {
+          authorize("update", issue, field);
+        }
+      }
+
+      this.issueRepository.assign(issue, input, { ignoreUndefined: true });
+      authorize("update", issue);
+      await this.em.flush();
+      return issue;
+    });
+  }
+}
+```
+
+## 向前端客户端同步 CASL 权限规则
+
+已认证的前端客户端可直接调用内置 GraphQL 查询 `currentAbilityRules`（或在服务端调用 `serializeAbilityRules(getAuthAbility())`），在浏览器中还原 `@casl/ability` 的 `MongoAbility` 实例以驱动按钮显隐与交互态：
+
+```graphql
+query CurrentAbilityRules {
+  currentAbilityRules {
+    actions
+    subjects
+    fields
+    conditions
+    inverted
+    reason
+  }
+}
+```
+
+在前端使用 `@casl/ability` 的 `createMongoAbility` 还原规则：
+
+```ts title="client/auth/create-client-ability.ts"
+import { createMongoAbility, type MongoAbility } from "@casl/ability";
+
+interface GraphQLAbilityRule {
+  actions: string[];
+  subjects: string[];
+  fields: string[] | null;
+  conditions: Record<string, unknown> | null;
+  inverted: boolean;
+  reason: string | null;
+}
+
+export function createClientAbility(rules: GraphQLAbilityRule[]): MongoAbility {
+  return createMongoAbility(
+    rules.map((rule) => ({
+      action: rule.actions,
+      subject: rule.subjects,
+      ...(rule.fields ? { fields: rule.fields } : {}),
+      ...(rule.conditions ? { conditions: rule.conditions } : {}),
+      ...(rule.inverted ? { inverted: true } : {}),
+      ...(rule.reason ? { reason: rule.reason } : {}),
+    })),
+  );
+}
+```
+
+## PostgreSQL 行级安全（RLS）实体 Mixin 与复合外键
+
+`@nest-boot/auth` 导出三组开箱即用的实体基类 Mixin 与同作用域复合外键装饰器，自动对齐 `AuthMiddleware` 写入的 PostgreSQL 会话变量：
+
+| Mixin 与复合外键装饰器                                                         | 自动注入属性与复合唯一约束                                                        | 绑定的 PostgreSQL 会话变量     | 适用场景                                                                 |
+| ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------ |
+| `mixinWorkspace(BaseEntity)` + `@WorkspaceManyToOne(() => Target)`             | `workspace: Opt<Ref<Workspace>>` + `UNIQUE (workspace_id, id)`                    | `app.auth.workspace.id`        | 标准多租户工作区业务实体；从数据库层杜绝跨工作区读写及跨工作区外键关联。 |
+| `mixinUser(BaseEntity)` + `@UserManyToOne(() => Target)`                       | `user: Opt<Ref<User>>` + `UNIQUE (user_id, id)`                                   | `app.auth.user.id`             | 不属于工作区的用户个人私有业务实体。                                     |
+| `mixinWorkspaceMember(BaseEntity)` + `@WorkspaceMemberManyToOne(() => Target)` | `workspaceMember: Opt<Ref<WorkspaceMember>>` + `UNIQUE (workspace_member_id, id)` | `app.auth.workspace_member.id` | 工作区内仅成员本人可见的私有实体（如个人草稿、视图偏好）。               |
+
+### 安全转换 `nullif(..., '')::uuid` 与叠加限制性策略（`restrictive`）
+
+由于 `createSessionContext()` 与 `AuthMiddleware` 会将未赋值的会话变量初始化为空字符串 `""`，在自定义 `@Entity({ policies })` SQL 表达式中**必须始终使用 `nullif(current_setting('...', true), '')::uuid`**，使空字符串安全求值为 `NULL`，避免触发 PostgreSQL `''::uuid` 类型转换错误。
+
+当工作区内的某张表需要更细粒度的行级可见性（例如公开任务与仅创建者本人可见的私有草稿）时，可在 `mixinWorkspace(BaseEntity)` 生成的宽松（Permissive）租户策略之上叠加 `type: "restrictive"` 限制性策略（与租户策略按 `AND` 求交集）：
+
+```ts title="src/app/issue/entities/issue.entity.ts"
+import { type Ref, t } from "@mikro-orm/core";
+import { Entity, Property } from "@mikro-orm/decorators/legacy";
+import {
+  mixinWorkspace,
+  WorkspaceManyToOne,
+  WorkspaceMember,
+} from "@nest-boot/auth";
+import { BaseEntity } from "@nest-boot/database";
+import { Field, ObjectType } from "@nest-boot/graphql";
+
+import { Project } from "@/app/project/entities/project.entity.js";
+
+@ObjectType({
+  description: "工作区内归属项目的事项记录。",
+})
+@Entity({
+  policies: [
+    {
+      name: "issue_private_draft_scope",
+      type: "restrictive",
+      command: "all",
+      roles: ["authenticated"],
+      using: (columns) =>
+        `not ${columns.isPrivateDraft} or ${columns.reporter} = nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid`,
+      check: (columns) =>
+        `not ${columns.isPrivateDraft} or ${columns.reporter} = nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid`,
+    },
+  ],
+})
+export class Issue extends mixinWorkspace(BaseEntity) {
+  @Field(() => String, {
+    description: "事项的简短标题。",
+  })
+  @Property({ type: t.string })
+  title!: string;
+
+  @Field(() => String, {
+    nullable: true,
+    description: "事项的可选 Markdown 正文描述。",
+  })
+  @Property({ type: t.text, nullable: true })
+  description: string | null = null;
+
+  @Field(() => Boolean, {
+    description: "是否为仅报告人本人可见的私有草稿。",
+  })
+  @Property({ type: t.boolean, default: false })
+  isPrivateDraft = false;
+
+  @WorkspaceManyToOne(() => Project, {
+    nullable: true,
+    deleteRule: "set null",
+  })
+  project: Ref<Project> | null = null;
+
+  @WorkspaceManyToOne(() => WorkspaceMember, {
+    deleteRule: "cascade",
+  })
+  reporter!: Ref<WorkspaceMember>;
+
+  get reporterId(): string {
+    return this.reporter.id;
+  }
+}
+```
+
+## 后台队列消费者与 CLI 命令的 RLS 作用域隔离
+
+异步队列处理器（`@nest-boot/queue`）与 CLI 命令（`@nest-boot/command`）在各自独立的根 `RequestContext` 中运行，不携带 HTTP Cookie 或 Bearer 令牌（此时 `createSessionContext` 返回 `undefined`）。
+
+若希望后台任务同样在严格的 PostgreSQL RLS 租户隔离下执行，且不污染父级上下文的 `EntityManager`：
+
+1. 确保当前尚未开启数据库事务（`em.setSessionContext` 不能在活跃事务中途调用）。
+2. 使用显式的 `session` 配置（`role: "authenticated"` 并完整设置 4 个 `app.auth.*` / `app.selected.workspace.id` 变量）对当前 `EntityManager` 执行 `fork`。
+3. 在开启 `scopedEm.transactional(...)` **之前**，通过 `RequestContext.run(...)` 创建子上下文并绑定 `ctx.set(EntityManager, scopedEm)`：
+
+```ts title="src/app/issue/services/issue-indexing.service.ts"
+import { EntityManager } from "@mikro-orm/core";
+import { RequestContext } from "@nest-boot/request-context";
+import { Injectable } from "@nestjs/common";
+
+import { IssueRepository } from "../repositories/issue.repository.js";
+
+@Injectable()
+export class IssueIndexingService {
+  constructor(
+    private readonly em: EntityManager,
+    private readonly issueRepository: IssueRepository,
+  ) {}
+
+  async reindexWorkspaceIssues(verifiedWorkspaceId: string): Promise<number> {
+    const currentEm = this.em.getContext(false);
+    if (currentEm.isInTransaction()) {
+      throw new Error(
+        "Establish database RLS session scope before opening a transaction",
+      );
+    }
+
+    const scopedEm = currentEm.fork({
+      session: {
+        role: "authenticated",
+        variables: {
+          "app.auth.user.id": "",
+          "app.auth.workspace.id": verifiedWorkspaceId,
+          "app.auth.workspace_member.id": "",
+          "app.selected.workspace.id": verifiedWorkspaceId,
+        },
+      },
+    });
+
+    return await RequestContext.run(async (ctx) => {
+      ctx.set(EntityManager, scopedEm);
+
+      return await scopedEm.transactional(async () => {
+        const issues = await this.issueRepository.findAll();
+        return issues.length;
+      });
+    });
+  }
+}
+```
+
+> **作用域 Fork 注意事项：**
+>
+> - 请始终通过 `EntityRepository` 方法或 `SqlEntityManager.execute(...)` 执行 SQL，以便 MikroORM 自动应用 `EntityManager` 上的会话角色与变量（直接调用 `em.getConnection().execute(...)` 会绕过 `EntityManager` 会话状态）。
+> - 在 `RequestContext.run` 中替换 `EntityManager` 仅切换 PostgreSQL RLS 数据库行级可见性，**不会**自动填充 `RequestContext` 中的 `User`、`Workspace`、`WorkspaceMember` 或 `AuthAbility` Token。

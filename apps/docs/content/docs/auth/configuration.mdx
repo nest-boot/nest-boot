@@ -1,0 +1,302 @@
+---
+title: "Configuration"
+description: "Configure AuthModule.forRoot and forRootAsync, opt-in feature switches, session and credential flows, OAuth/OIDC providers, custom roles, and all 35 built-in permissions."
+---
+
+Configure `AuthModule.forRoot(options)` or `AuthModule.forRootAsync(options)` once at the application root (typically in `src/app/modules/auth.module.ts` imported by `AppModule`). Always inject [`ConfigService`](/docs/config) inside `forRootAsync` rather than reading `process.env` directly.
+
+## Full `AuthModule.forRootAsync` Example
+
+`AuthModule.forRoot` and `AuthModule.forRootAsync` infer strong literal union types for your custom `UserPermission`, `WorkspacePermission`, `UserRole`, and `WorkspaceRole` values automatically when you pass `as const` arrays:
+
+```ts title="src/app/modules/auth.module.ts"
+import { AuthModule } from "@nest-boot/auth";
+import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { Mailer } from "@nest-boot/mailer";
+import { RequestContext } from "@nest-boot/request-context";
+
+import { Issue } from "@/app/issue/entities/issue.entity.js";
+import { Project } from "@/app/project/entities/project.entity.js";
+
+const memberPermissions = [
+  "project:read",
+  "issue:read",
+  "issue:write",
+] as const;
+
+const managerPermissions = [
+  ...memberPermissions,
+  "project:manage",
+  "issue:manage",
+] as const;
+
+export const AuthDynamicModule = AuthModule.forRootAsync({
+  imports: [ConfigModule],
+  inject: [ConfigService],
+  useFactory: (configService: ConfigService) => {
+    const appUrl = configService.get<string>(
+      "APP_URL",
+      "http://localhost:3000",
+    );
+
+    return {
+      appName: configService.get<string>("APP_NAME", "Acme"),
+      baseURL: appUrl,
+      basePath: "/auth",
+      trustedOrigins: [appUrl],
+      admin: {
+        enabled: true,
+      },
+      apiKey: {
+        enabled: true,
+        user: { enabled: true },
+        workspace: { enabled: true },
+        system: { enabled: true },
+      },
+      user: {
+        roles: {
+          user: ["user-api-key:read", "user-api-key:write"] as const,
+        },
+        changeEmail: { enabled: true },
+        deleteUser: { enabled: true },
+      },
+      workspace: {
+        enabled: true,
+        permissions: managerPermissions,
+        roles: {
+          owner: managerPermissions,
+          admin: managerPermissions,
+          member: memberPermissions,
+        },
+        sendWorkspaceInvitationEmail: async ({
+          id,
+          email,
+          inviter,
+          workspace,
+        }) => {
+          const inviteUrl = new URL("/invite", appUrl);
+          inviteUrl.searchParams.set("invitationId", id);
+
+          const mailer = RequestContext.get(Mailer);
+          if (!mailer) {
+            throw new Error("Mailer is unavailable");
+          }
+
+          await mailer.sendMail({
+            to: email,
+            subject: `Invitation to join ${workspace.name}`,
+            text: `${inviter.name} invited you to join ${workspace.name}: ${inviteUrl.toString()}`,
+          });
+        },
+      },
+      buildAbility: ({ builder, workspace, permissions }) => {
+        if (!workspace) {
+          return;
+        }
+        if (permissions.includes("project:read")) {
+          builder.can("read", Project);
+        }
+        if (permissions.includes("issue:read")) {
+          builder.can("read", Issue);
+        }
+        if (permissions.includes("issue:write")) {
+          builder.can(["create", "update", "delete"], Issue);
+        }
+        if (permissions.includes("project:manage")) {
+          builder.can("manage", Project);
+        }
+        if (permissions.includes("issue:manage")) {
+          builder.can("manage", Issue);
+        }
+      },
+    };
+  },
+});
+```
+
+For static test fixtures where all values are known synchronously, use `AuthModule.forRoot({ ... })` with the exact same `AuthModuleOptions` shape.
+
+## Core Options & Environment Fallbacks
+
+`AuthModule` automatically reads standard environment variables through `ConfigService` whenever the corresponding option is omitted:
+
+| Option           | Type                                                                                           | Fallback / Default            | Description                                                                                                 |
+| ---------------- | ---------------------------------------------------------------------------------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `appName`        | `string`                                                                                       | `APP_NAME`                    | Human-readable application name used in system emails and auth metadata.                                    |
+| `baseURL`        | `string`                                                                                       | `AUTH_URL` or `APP_URL`       | Public origin (or full base URL) used to build email verification, password reset, and OAuth callback URLs. |
+| `basePath`       | `string`                                                                                       | `"/auth"`                     | Relative HTTP mount path for Better Auth callback handlers (follows NestJS global prefix).                  |
+| `secret`         | `string`                                                                                       | `AUTH_SECRET` or `APP_SECRET` | High-entropy secret (`>= 32` chars) used to sign session cookies and encrypt OAuth state/tokens.            |
+| `trustedOrigins` | `string[] \| ((req?: Request) => AuthMaybePromise<(string \| null \| undefined)[]>)`           | `[baseURL]`                   | Browser origins permitted to initiate authentication requests.                                              |
+| `middleware`     | `{ includeRoutes?: (string \| RouteInfo \| Type)[]; excludeRoutes?: (string \| RouteInfo)[] }` | `{ includeRoutes: ["*"] }`    | Controls which NestJS routes execute `AuthMiddleware`.                                                      |
+| `buildAbility`   | `BuildAbilityCallback`                                                                         | `undefined`                   | Synchronous callback registering custom CASL rules on the request `AuthAbility`.                            |
+
+> **Global Sign-Up Kill Switch:** Setting `AUTH_DISABLE_SIGN_UP=true` in your environment disables new registrations across email/password, built-in social providers, and OIDC unless explicitly overridden in options.
+
+## Feature Switches & Entity Registration
+
+`AuthModule` registers only the MikroORM entities, GraphQL types/enums/resolvers, and domain services needed by your enabled feature flags:
+
+| Feature Switch                                | Default   | Entities Registered                                   | Capabilities Unlocked                                                                                                                                                                    |
+| --------------------------------------------- | --------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| _(Core)_                                      | Always on | `User`, `Account`, `Session`, `Verification`          | `AuthResolver`, `UserResolver`, `SessionResolver`, `AuthService`, `UserService`, `SessionService`, `AccountService`.                                                                     |
+| `workspace.enabled`                           | `false`   | `Workspace`, `WorkspaceMember`, `WorkspaceInvitation` | Multi-tenant workspace resolution, member & invitation GraphQL APIs, `WorkspaceService`, `WorkspaceMemberService`, `WorkspaceInvitationService`, and `workspace:*` platform permissions. |
+| `admin.enabled`                               | `false`   | `SystemAccount`                                       | `AdminUserResolver`, `AdminSessionResolver`, `SystemAccountResolver`, `AdminUserService`, `SystemAccountService`, and user impersonation.                                                |
+| `apiKey.enabled` + `apiKey.user.enabled`      | `false`   | `ApiKey`                                              | Personal `user_` API key authentication, `UserApiKeyResolver`, and `UserApiKeyService`.                                                                                                  |
+| `apiKey.enabled` + `apiKey.workspace.enabled` | `false`   | `ApiKey` (requires `workspace.enabled: true`)         | Workspace `ws_` API key authentication, `WorkspaceApiKeyResolver`, `WorkspaceApiKeyConnectionResolver`, and `WorkspaceApiKeyService`.                                                    |
+| `apiKey.enabled` + `apiKey.system.enabled`    | `false`   | `ApiKey`, `SystemAccount`                             | Platform `sys_` API key authentication. Issuing and managing `SystemApiKey` records via `SystemApiKeyService` / `SystemApiKeyResolver` additionally requires `admin.enabled: true`.      |
+
+## Session, Credential & Account Lifecycle Options
+
+### `session` (`AuthModuleSessionOptions`)
+
+| Option                  | Type                                                                                                                                             | Description                                                                             |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| `expiresIn`             | `number`                                                                                                                                         | Session lifetime in seconds (defaults to 7 days).                                       |
+| `updateAge`             | `number`                                                                                                                                         | Minimum interval in seconds before extending session expiration on activity.            |
+| `freshAge`              | `number`                                                                                                                                         | Maximum session age in seconds considered "fresh" for sensitive operations.             |
+| `disableSessionRefresh` | `boolean`                                                                                                                                        | Disables sliding session expiration updates.                                            |
+| `deferSessionRefresh`   | `boolean`                                                                                                                                        | Defers sliding session refresh database writes to `POST` requests.                      |
+| `cookieCache`           | `{ enabled?: boolean; maxAge?: number; strategy?: "compact" \| "jwe" \| "jwt"; refreshCache?: boolean \| object; version?: string \| Function }` | Stateless signed/encrypted session cookie caching to reduce per-request database reads. |
+
+### `emailAndPassword` (`AuthModuleEmailAndPasswordOptions`)
+
+| Option                          | Type                                                                                                                        | Default                                    | Description                                                                      |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | -------------------------------------------------------------------------------- |
+| `enabled`                       | `boolean`                                                                                                                   | `true`                                     | Enables email and password authentication (`AUTH_EMAIL_AND_PASSWORD_ENABLED`).   |
+| `disableSignUp`                 | `boolean`                                                                                                                   | `false`                                    | Blocks new `signUp` registrations while keeping `signIn` active.                 |
+| `requireEmailVerification`      | `boolean`                                                                                                                   | `true`                                     | Requires a verified email address before `signIn` issues a session.              |
+| `minPasswordLength`             | `number`                                                                                                                    | `8`                                        | Minimum password length exposed by `passwordPolicy` and enforced on writes.      |
+| `maxPasswordLength`             | `number`                                                                                                                    | `128`                                      | Maximum password length exposed by `passwordPolicy` and enforced on writes.      |
+| `autoSignIn`                    | `boolean`                                                                                                                   | `true` (when verification is not required) | Automatically issues a session token/cookie upon `signUp` when permitted.        |
+| `revokeSessionsOnPasswordReset` | `boolean`                                                                                                                   | `false`                                    | Revokes all active sessions for the account when `resetPassword` succeeds.       |
+| `resetPasswordTokenExpiresIn`   | `number`                                                                                                                    | —                                          | Password-reset token lifetime in seconds.                                        |
+| `sendResetPassword`             | `(data: AuthResetPasswordData, req?: Request) => Promise<void>`                                                             | Built-in `Mailer` sender                   | Custom password-reset email delivery callback (`{ user, url, token }`).          |
+| `onPasswordReset`               | `(data: { user: AuthUserData }, req?: Request) => Promise<void>`                                                            | `undefined`                                | Lifecycle hook invoked after a password reset completes.                         |
+| `onExistingUserSignUp`          | `(data: { user: AuthUserData }, req?: Request) => Promise<void>`                                                            | `undefined`                                | Enumeration-safe hook invoked when `signUp` targets an already registered email. |
+| `password`                      | `{ hash?: (password: string) => Promise<string>; verify?: (data: { hash: string; password: string }) => Promise<boolean> }` | `HashService` (Argon2id)                   | Overrides default [`@nest-boot/hash`](/docs/hash) Argon2id password hashing.     |
+
+### `emailVerification` (`AuthModuleEmailVerificationOptions`)
+
+| Option                                               | Type                                                                | Description                                                                                            |
+| ---------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `sendVerificationEmail`                              | `(data: AuthEmailVerificationData, req?: Request) => Promise<void>` | Custom verification email sender (`{ user, url, token }`). Defaults to `@nest-boot/mailer`'s `Mailer`. |
+| `sendOnSignUp`                                       | `boolean`                                                           | Automatically sends a verification email after `signUp`.                                               |
+| `sendOnSignIn`                                       | `boolean`                                                           | Sends a verification email when an unverified user attempts `signIn`.                                  |
+| `autoSignInAfterVerification`                        | `boolean`                                                           | Creates an authenticated session automatically when the verification link is visited.                  |
+| `expiresIn`                                          | `number`                                                            | Verification token lifetime in seconds.                                                                |
+| `beforeEmailVerification` / `afterEmailVerification` | `(user: AuthUserData, req?: Request) => Promise<void>`              | Lifecycle hooks around email verification completion.                                                  |
+
+### `user.changeEmail`, `user.deleteUser` & `account`
+
+- **`user.changeEmail`**: Set `{ enabled: true }` to enable `changeCurrentUserEmail`. Supports optional `sendChangeEmailConfirmation(data, req)` and `updateEmailWithoutVerification`.
+- **`user.deleteUser`**: Set `{ enabled: true }` to enable self-service `deleteCurrentUser`. Supports `sendDeleteAccountVerification(data, req)`, `beforeDelete(user, req)`, `afterDelete(user, req)`, and `deleteTokenExpiresIn`.
+- **`account`**: Configures OAuth account persistence and linking (`updateAccountOnSignIn`, `encryptOAuthTokens`, `storeStateStrategy: "cookie" | "database"`, `storeAccountCookie`, and `accountLinking: { enabled, disableImplicitLinking, requireLocalEmailVerified, trustedProviders, allowDifferentEmails, allowUnlinkingAll, updateUserInfoOnLink }`).
+
+## Social & Custom OIDC Providers (`providers`)
+
+Configure built-in social providers and custom OAuth2 / OpenID Connect providers in the flat `providers` array, identified by `id`:
+
+```ts title="src/app/modules/auth-providers.config.ts"
+import type { AuthModuleProvider } from "@nest-boot/auth";
+import type { ConfigService } from "@nest-boot/config";
+
+export function createAuthProviders(
+  configService: ConfigService,
+): AuthModuleProvider[] {
+  return [
+    {
+      id: "github",
+      clientId: configService.getOrThrow<string>("GITHUB_CLIENT_ID"),
+      clientSecret: configService.getOrThrow<string>("GITHUB_CLIENT_SECRET"),
+    },
+    {
+      id: "enterprise-sso",
+      clientId: configService.getOrThrow<string>("SSO_CLIENT_ID"),
+      clientSecret: configService.getOrThrow<string>("SSO_CLIENT_SECRET"),
+      discoveryUrl: configService.getOrThrow<string>("SSO_DISCOVERY_URL"),
+      scopes: ["openid", "profile", "email"],
+    },
+  ];
+}
+```
+
+`AuthModule` also supports zero-code environment auto-discovery via `ConfigService` for GitHub, Google, and generic OIDC:
+
+- **GitHub**: `AUTH_GITHUB_ENABLED=true`, `AUTH_GITHUB_CLIENT_ID`, `AUTH_GITHUB_CLIENT_SECRET`, `AUTH_GITHUB_DISABLE_SIGN_UP`.
+- **Google**: `AUTH_GOOGLE_ENABLED=true`, `AUTH_GOOGLE_CLIENT_ID`, `AUTH_GOOGLE_CLIENT_SECRET`, `AUTH_GOOGLE_DISABLE_SIGN_UP`.
+- **Generic OIDC (`id: "oidc"`)**: `AUTH_OIDC_ENABLED=true`, `AUTH_OIDC_CLIENT_ID`, `AUTH_OIDC_CLIENT_SECRET`, `AUTH_OIDC_DISCOVERY_URL`, `AUTH_OIDC_SCOPES`, `AUTH_OIDC_PROMPT`, `AUTH_OIDC_DISABLE_SIGN_UP`.
+
+## Role & Permission Catalog Merging
+
+### Permission & Role Shape (`AuthModuleRoles`)
+
+1. **Permission format**: Every custom permission string must follow `resource:action` in lowercase kebab-case (`/^[a-z][a-z0-9-]*:[a-z][a-z0-9-]*$/`, such as `"issue:manage"` or `"billing-plan:read"`). In GraphQL enums, `:` is mapped to `__` in screaming snake case (for example, `ISSUE__MANAGE` or `BILLING_PLAN__READ`).
+2. **Role map shape**: `AuthModuleRoles` is a flat `Record<Role, readonly Permission[]>` mapping each role name directly to an array of permission strings:
+
+```ts
+// Correct v8 shape:
+roles: {
+  owner: ["project:manage", "issue:manage"],
+  reviewer: ["issue:read"],
+}
+```
+
+3. **Catalog validation**: Every custom permission referenced inside `user.roles` or `workspace.roles` **must** also appear in `user.permissions` or `workspace.permissions` respectively (startup validation throws if a role references an undeclared permission).
+4. **Additive merging with built-in defaults**:
+   - `user.permissions` is merged with `DEFAULT_USER_PERMISSIONS`; `workspace.permissions` is merged with `DEFAULT_WORKSPACE_PERMISSIONS`.
+   - **Same-name roles extend built-in roles**: Specifying `roles: { owner: ["issue:manage"] }` under `workspace` **adds** `"issue:manage"` to `owner`'s 12 built-in workspace permissions rather than replacing them. Adding `"user-api-key:read"` to `user.roles.user` preserves `"workspace:create"`.
+   - New role names (such as `reviewer` or `support`) start with only the permissions you list in their array.
+   - Configure default role assignments via `user.defaultRole` (default `"user"`), `user.adminRoles` (default `["admin"]`), `workspace.defaultRole` (default `"member"`), and `workspace.creatorRole` (default `"owner"`).
+
+## Built-In Permissions Reference (35 Total)
+
+`@nest-boot/auth` ships with **35 built-in permissions**: **23 platform user permissions** and **12 workspace permissions**.
+
+### Platform User Permissions (23)
+
+> **Note:** The 4 `workspace:*` platform permissions below are active in the user catalog only when `workspace.enabled: true`. The **System Account** column marks the **6 platform permissions** supported by `SystemAccount` and `SystemApiKey`.
+
+| Permission                     | GraphQL Enum Value              | Default User Roles | Allowed on `SystemAccount` | Description                                                                                              |
+| ------------------------------ | ------------------------------- | ------------------ | -------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `user:create`                  | `USER__CREATE`                  | `admin`            | No                         | Administratively create user accounts (`createUser`).                                                    |
+| `user:read`                    | `USER__READ`                    | `admin`            | **Yes**                    | Read any platform `User` profile, list `users`, and resolve `WorkspaceMember.user`.                      |
+| `user:update`                  | `USER__UPDATE`                  | `admin`            | **Yes**                    | Update mutable profile fields on platform users (`updateUser`).                                          |
+| `user:delete`                  | `USER__DELETE`                  | `admin`            | **Yes**                    | Permanently delete platform user accounts (`deleteUser`).                                                |
+| `user:set-roles`               | `USER__SET_ROLES`               | `admin`            | No                         | View `userRoles` and replace a user's platform roles (`setUserRoles`).                                   |
+| `user:set-permissions`         | `USER__SET_PERMISSIONS`         | `admin`            | No                         | View `userPermissions` and replace a user's direct permissions (`setUserPermissions`).                   |
+| `user:set-password`            | `USER__SET_PASSWORD`            | `admin`            | No                         | Administratively set or replace a user's password (`setUserPassword`).                                   |
+| `user:set-email`               | `USER__SET_EMAIL`               | `admin`            | No                         | Modify `email` or `emailVerified` during administrative `updateUser`.                                    |
+| `user:ban`                     | `USER__BAN`                     | `admin`            | No                         | Ban or unban users and revoke their sessions (`banUser`, `unbanUser`).                                   |
+| `user:impersonate`             | `USER__IMPERSONATE`             | `admin`            | No                         | Start an impersonation session as a non-admin user (`impersonateUser`).                                  |
+| `user:impersonate-admin`       | `USER__IMPERSONATE_ADMIN`       | `admin`            | No                         | Additional permission required alongside `user:impersonate` to impersonate an admin user.                |
+| `session:read`                 | `SESSION__READ`                 | `admin`            | No                         | List active `Session` records belonging to other users.                                                  |
+| `session:revoke`               | `SESSION__REVOKE`               | `admin`            | No                         | Administratively revoke user sessions (`revokeSession`, `revokeUserSessions`).                           |
+| `user-api-key:read`            | `USER_API_KEY__READ`            | `admin`            | No                         | Read and paginate the caller's personal `UserApiKey` records.                                            |
+| `user-api-key:write`           | `USER_API_KEY__WRITE`           | `admin`            | No                         | Create, update, and revoke the caller's personal `UserApiKey` records.                                   |
+| `workspace:create`             | `WORKSPACE__CREATE`             | `admin`, `user`    | No                         | Create new workspaces (`createWorkspace`, `workspaceExists`).                                            |
+| `workspace:read-any`           | `WORKSPACE__READ_ANY`           | `admin`            | **Yes**                    | Read and count any workspace across the platform (`workspaces`, `workspacesCount`, `platformWorkspace`). |
+| `workspace:update-any`         | `WORKSPACE__UPDATE_ANY`         | `admin`            | **Yes**                    | Administratively update any workspace (`updatePlatformWorkspace`).                                       |
+| `workspace:delete-any`         | `WORKSPACE__DELETE_ANY`         | `admin`            | **Yes**                    | Administratively delete any workspace (`deletePlatformWorkspace`).                                       |
+| `system-account:read`          | `SYSTEM_ACCOUNT__READ`          | `admin`            | No                         | Inspect `SystemAccount` records and `systemAccountPermissions`.                                          |
+| `system-account:write`         | `SYSTEM_ACCOUNT__WRITE`         | `admin`            | No                         | Create, update, enable/disable, and delete `SystemAccount` records.                                      |
+| `system-account-api-key:read`  | `SYSTEM_ACCOUNT_API_KEY__READ`  | `admin`            | No                         | Inspect `SystemApiKey` metadata and `systemApiKeyPermissions`.                                           |
+| `system-account-api-key:write` | `SYSTEM_ACCOUNT_API_KEY__WRITE` | `admin`            | No                         | Issue, update, and revoke `SystemApiKey` credentials.                                                    |
+
+### Workspace Permissions (12)
+
+Active when `workspace.enabled: true` and scoped exclusively to the verified `@AuthWorkspace()`:
+
+| Permission                         | GraphQL Enum Value                  | Default Workspace Roles    | Description                                                                                                                      |
+| ---------------------------------- | ----------------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `workspace:read`                   | `WORKSPACE__READ`                   | `owner`, `admin`, `member` | Read the active `Workspace` metadata.                                                                                            |
+| `workspace:update`                 | `WORKSPACE__UPDATE`                 | `owner`, `admin`           | Update the active workspace's `name` or `slug` (`updateWorkspace`).                                                              |
+| `workspace:delete`                 | `WORKSPACE__DELETE`                 | `owner`                    | Permanently delete the active workspace and cascade tenant records (`deleteWorkspace`).                                          |
+| `workspace-member:read`            | `WORKSPACE_MEMBER__READ`            | `owner`, `admin`, `member` | Read and count `USER` members in the active workspace, and inspect role/permission catalogs.                                     |
+| `workspace-member:write`           | `WORKSPACE_MEMBER__WRITE`           | `owner`, `admin`           | Add, update (`name`, `email`, `status`), or remove `USER` members in the workspace.                                              |
+| `workspace-member:set-roles`       | `WORKSPACE_MEMBER__SET_ROLES`       | `owner`, `admin`           | Replace roles on `USER` members (and `SERVICE_ACCOUNT` members when paired with `workspace-service-account:write`).              |
+| `workspace-member:set-permissions` | `WORKSPACE_MEMBER__SET_PERMISSIONS` | `owner`, `admin`           | Replace direct permissions on `USER` members (and `SERVICE_ACCOUNT` members when paired with `workspace-service-account:write`). |
+| `workspace-member:invite`          | `WORKSPACE_MEMBER__INVITE`          | `owner`, `admin`           | Read, create, and cancel `WorkspaceInvitation` records in the workspace.                                                         |
+| `workspace-service-account:read`   | `WORKSPACE_SERVICE_ACCOUNT__READ`   | `owner`, `admin`           | Read and count `SERVICE_ACCOUNT` members in the active workspace.                                                                |
+| `workspace-service-account:write`  | `WORKSPACE_SERVICE_ACCOUNT__WRITE`  | `owner`, `admin`           | Create, update, and delete `SERVICE_ACCOUNT` members in the active workspace.                                                    |
+| `workspace-api-key:read`           | `WORKSPACE_API_KEY__READ`           | `owner`                    | Read and list `WorkspaceApiKey` metadata across workspace members.                                                               |
+| `workspace-api-key:write`          | `WORKSPACE_API_KEY__WRITE`          | `owner`                    | Create, update, and permanently revoke `WorkspaceApiKey` credentials in the workspace.                                           |

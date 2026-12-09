@@ -81,4 +81,4 @@ The repository example is runnable with `pnpm --filter @nest-boot/example-server
 
 Unit tests live beside the source and run with `pnpm --filter @nest-boot/command test:unit`. CLI e2e tests live under `test/e2e/` and run with `pnpm --filter @nest-boot/command test:e2e` after building the package. `pnpm --filter @nest-boot/command test:cov` runs all projects with V8 subprocess coverage (`autoAttachSubprocess: true`) into `coverage`.
 
-[Full documentation](https://github.com/nest-boot/nest-boot/blob/main/apps/docs/content/docs/tutorial/command.mdx)
+[Full documentation](https://github.com/nest-boot/nest-boot/blob/main/apps/docs/content/docs/command.mdx)

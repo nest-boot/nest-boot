@@ -1,0 +1,310 @@
+---
+title: "Custom Field"
+description: "Add workspace-scoped dynamic custom field definitions, role-restricted visibility, RE2-safe validation across 16 data types, and JSONB storage with @nest-boot/custom-field."
+---
+
+`@nest-boot/custom-field` adds workspace-scoped, runtime-defined custom fields (`CustomFieldDefinition`) to domain entities without requiring schema migrations per tenant field. Values are validated across 16 scalar and list types (including linear-time `re2js` regular expressions and bounded streaming JSON parsing), stored in a `GIN`-indexed `custom_fields` JSONB column keyed by definition UUID, protected by CASL and `WorkspaceRole` permissions, and exposed through GraphQL field resolvers.
+
+## Installation
+
+Install `@nest-boot/custom-field`, `graphql-type-json`, and its Nest Boot, MikroORM, and Zod peers:
+
+```bash
+pnpm add @nest-boot/custom-field graphql-type-json \
+  @nest-boot/auth @nest-boot/database @nest-boot/graphql @nest-boot/graphql-connection \
+  @nest-boot/request-context @nest-boot/schedule @nest-boot/validator \
+  @mikro-orm/core @mikro-orm/decorators @mikro-orm/sql graphql zod
+```
+
+## Module Registration
+
+1. Import `CustomFieldModule` in `AppModule` to register the `CustomFieldDefinition` entity, root definition GraphQL operations, `HasCustomFields` field resolvers, and `CustomFieldRetentionScheduler`.
+2. In each domain module whose entity supports custom fields, import `CustomFieldModule` and `CustomFieldModule.forFeature([OwnerEntity])`.
+
+`CustomFieldModule` collects all registered owner classes (such as `Issue` and `Project`) and automatically generates the GraphQL `CustomFieldOwnerType` enum (`ISSUE`, `PROJECT`) using `UPPER_SNAKE_CASE` of each entity class name:
+
+```typescript title="src/app/app.module.ts"
+import { CustomFieldModule } from "@nest-boot/custom-field";
+import { DatabaseModule } from "@nest-boot/database";
+import { GraphQLModule } from "@nest-boot/graphql";
+import { ScheduleModule } from "@nest-boot/schedule";
+import { ValidatorModule } from "@nest-boot/validator";
+import { Module } from "@nestjs/common";
+
+import { AuthDynamicModule } from "@/app/modules/auth.module.js";
+import { IssueModule } from "@/app/issue/issue.module.js";
+import { ProjectModule } from "@/app/project/project.module.js";
+
+@Module({
+  imports: [
+    DatabaseModule,
+    ValidatorModule,
+    GraphQLModule,
+    ScheduleModule,
+    AuthDynamicModule,
+    CustomFieldModule,
+    IssueModule,
+    ProjectModule,
+  ],
+})
+export class AppModule {}
+```
+
+```typescript title="src/app/issue/issue.module.ts"
+import { CustomFieldModule } from "@nest-boot/custom-field";
+import { DatabaseModule } from "@nest-boot/database";
+import { Module } from "@nestjs/common";
+
+import { Issue } from "./entities/issue.entity.js";
+import { IssueRepository } from "./repositories/issue.repository.js";
+import { IssueResolver } from "./resolvers/issue.resolver.js";
+import { IssueService } from "./services/issue.service.js";
+
+@Module({
+  imports: [
+    DatabaseModule.forFeature({ repositories: [IssueRepository] }),
+    CustomFieldModule,
+    CustomFieldModule.forFeature([Issue]),
+  ],
+  providers: [IssueService, IssueResolver],
+  exports: [IssueService],
+})
+export class IssueModule {}
+```
+
+## Composing Entities & Input DTOs
+
+### Entity Composition (`mixinCustomFields` & `HasCustomFields`)
+
+Compose `mixinCustomFields(...)` on top of `mixinWorkspace(BaseEntity)` and declare `implements: () => [HasCustomFields]` on `@ObjectType`:
+
+```typescript title="src/app/issue/entities/issue.entity.ts"
+import { t } from "@mikro-orm/core";
+import { Entity, Property } from "@mikro-orm/decorators/legacy";
+import { mixinWorkspace } from "@nest-boot/auth";
+import { HasCustomFields, mixinCustomFields } from "@nest-boot/custom-field";
+import { BaseEntity } from "@nest-boot/database";
+import { Field, ObjectType } from "@nest-boot/graphql";
+
+@ObjectType({
+  implements: () => [HasCustomFields],
+  description: "A workspace issue supporting dynamic custom fields.",
+})
+@Entity()
+export class Issue extends mixinCustomFields(mixinWorkspace(BaseEntity)) {
+  @Field(() => String, {
+    description: "Concise issue title.",
+  })
+  @Property({ type: t.string })
+  title!: string;
+}
+```
+
+`mixinCustomFields` adds a `customFields: Record<string, JsonValue>` property mapped to a `custom_fields` JSONB column (`DEFAULT '{}'::jsonb`) with a `GIN` index. Entries inside `custom_fields` are keyed by `CustomFieldDefinition.id` (UUID) rather than `key`, so renaming a definition's `key` is an instant metadata update that never rewrites existing owner rows.
+
+### Input DTO Composition (`mixinCustomFieldsInput`)
+
+Extend `mixinCustomFieldsInput()` on your create DTO and derive your update DTO with `ZodPartialType(..., PartialType)` from [`@nest-boot/validator`](/docs/validator) and [`@nest-boot/graphql`](/docs/graphql):
+
+```typescript title="src/app/issue/dtos/create-issue.input.ts"
+import { mixinCustomFieldsInput } from "@nest-boot/custom-field";
+import { Field, InputType } from "@nest-boot/graphql";
+import { ZodField } from "@nest-boot/validator";
+
+@InputType({
+  description:
+    "Payload for creating an issue with optional custom field values.",
+})
+export class CreateIssueInput extends mixinCustomFieldsInput() {
+  @Field(() => String, {
+    description: "Concise issue title.",
+  })
+  @ZodField((z) => z.string().trim().min(1).max(240))
+  title!: string;
+}
+```
+
+```typescript title="src/app/issue/dtos/update-issue.input.ts"
+import { InputType, PartialType } from "@nest-boot/graphql";
+import { ZodPartialType } from "@nest-boot/validator";
+
+import { CreateIssueInput } from "./create-issue.input.js";
+
+@InputType({
+  description: "Partial fields and custom field updates for an existing issue.",
+})
+export class UpdateIssueInput extends ZodPartialType(
+  CreateIssueInput,
+  PartialType,
+) {}
+```
+
+`mixinCustomFieldsInput()` adds `customFields?: CustomFieldValueInput[] | null` (up to 128 items per mutation). Each `CustomFieldValueInput` item must specify **either** `key` **or** `definitionId` (strictly mutually exclusive) alongside `value: string | null`.
+
+## 16 `CustomFieldType` Reference Table
+
+Definition keys must match `/^[a-z][a-z0-9_]{0,63}$/`. Clients write every custom field `value` over GraphQL as a serialized `String` (or `null` to clear an optional field) and read decoded native values via `jsonValue`:
+
+| `CustomFieldType` | Input `value` (`String`) Example        | Decoded `jsonValue`                    | Limits & Validation Rules                                                                                                                                                                                                            |
+| ----------------- | --------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `TEXT`            | `"Enterprise"`                          | `string`                               | Single-line string (no `\r`, `\n`, or NUL bytes), max 64 KiB UTF-8. Supports `validations.options` (enum choices) **or** `validations.regex` (`re2js` linear-time RE2, max 512 chars)—mutually exclusive. Non-empty when `required`. |
+| `TEXT_LIST`       | `'["Enterprise","SOC2"]'`               | `string[]`                             | Flat JSON array, max 128 items, max 2 MiB UTF-8; each item obeys `TEXT` rules. Supports `validations.options` (cannot combine with `regex`). Non-empty array when `required`.                                                        |
+| `TEXTAREA`        | `"Line 1\nLine 2"`                      | `string`                               | Multi-line string (no NUL bytes), max 64 KiB UTF-8. Supports `validations.regex` (`re2js`, max 512 chars; does not support `options`). Non-empty when `required`.                                                                    |
+| `INTEGER`         | `"42"`                                  | `number`                               | Safe integer (`z.int()`). Supports `validations.min` and `validations.max` (`0` satisfies `required`).                                                                                                                               |
+| `INTEGER_LIST`    | `"[1,2,3]"`                             | `number[]`                             | Flat JSON array of safe integers (or numeric strings), max 128 items, max 2 MiB UTF-8; supports `min` / `max`.                                                                                                                       |
+| `DECIMAL`         | `"19.95"`                               | `number`                               | Exact decimal strictly within `(-1e13, 1e13)` with at most 9 fractional digits; supports `min` / `max`.                                                                                                                              |
+| `DECIMAL_LIST`    | `"[19.95,49.5]"`                        | `number[]`                             | Flat JSON array of decimals within `(-1e13, 1e13)` (max 9 fractional digits), max 128 items, max 2 MiB UTF-8.                                                                                                                        |
+| `BOOLEAN`         | `"true"` / `"false"`                    | `boolean`                              | Exact string `"true"` or `"false"` (`false` satisfies `required`).                                                                                                                                                                   |
+| `DATE`            | `"2026-12-08"`                          | `string`                               | ISO-8601 calendar date (`YYYY-MM-DD`); supports `min` / `max` ISO date bounds.                                                                                                                                                       |
+| `DATE_LIST`       | `'["2026-12-08","2026-12-31"]'`         | `string[]`                             | Flat JSON array of `YYYY-MM-DD` strings, max 128 items, max 2 MiB UTF-8.                                                                                                                                                             |
+| `DATETIME`        | `"2026-12-08T15:30:00Z"`                | `string`                               | ISO-8601 timestamp with explicit timezone offset (`Z` or `±HH:MM`), max 64 KiB; supports `min` / `max`.                                                                                                                              |
+| `DATETIME_LIST`   | `'["2026-12-08T15:30:00Z"]'`            | `string[]`                             | Flat JSON array of offset-qualified ISO-8601 timestamps, max 128 items, max 2 MiB UTF-8.                                                                                                                                             |
+| `URL`             | `"https://example.com"`                 | `string`                               | Max 2 KiB (2,048 bytes) UTF-8; permits only `http`, `https`, `mailto`, `sms`, and `tel` protocols.                                                                                                                                   |
+| `URL_LIST`        | `'["https://example.com"]'`             | `string[]`                             | Flat JSON array of validated URLs, max 128 items, max 2 MiB UTF-8.                                                                                                                                                                   |
+| `MONEY`           | `'{"amount":"99.50","currency":"USD"}'` | `{ amount: string; currency: string }` | Max 64 KiB JSON object with signed decimal string `amount` and 3-letter uppercase ISO `currency`.                                                                                                                                    |
+| `JSON`            | `'{"tier":"gold","seats":25}'`          | `JsonValue` (non-null)                 | Max 128 KiB UTF-8, streaming JSON parser capped at nesting depth 32, rejects root `"null"` (pass `value: null` to clear) and `__proto__` keys.                                                                                       |
+
+## CASL Permissions & Role Invariants
+
+### Definition Management Permissions
+
+`@nest-boot/custom-field` integrates directly with [`@nest-boot/auth`](/docs/auth/authorization) CASL abilities on each registered owner entity class:
+
+- **Reading definitions** (`customFieldDefinition(id)` and `customFieldDefinitions(ownerType: ISSUE, first: 50)`): Requires `authorize("read", Issue)`.
+- **Mutating definitions** (`createCustomFieldDefinition`, `updateCustomFieldDefinition`, `deleteCustomFieldDefinition`): Requires **`getAuthAbility().authorizeUnrestricted("manage", Issue)`**. Any `manage` grant constrained by CASL `fields` or `conditions` is rejected so partial writers cannot alter workspace-wide schema definitions.
+
+### `readRoles` & `writeRoles` Invariants
+
+Each `CustomFieldDefinition` stores optional `readRoles: WorkspaceRole[] | null` and `writeRoles: WorkspaceRole[] | null` arrays:
+
+- **`null` means all workspace roles**: Any caller with CASL `read` (or `create` / `update`) permission on the owner entity—including workspace service accounts—can read or write the field.
+- **`[]` means no workspace roles**: Neither members nor service accounts can read or write the field. If all roles listed in a non-null array are later removed from `AuthModule` configuration, `getActiveWorkspaceRoles` fails closed to `[]` (never escalating to `null`).
+- **`writeRoles` subset of `readRoles`**: `writeRoles` must always be a subset of `readRoles` (enforced on create and update; modifying a value checks both `readRoles` and `writeRoles`). Setting `readRoles: [ADMIN]` with `writeRoles: null` or `writeRoles: [MEMBER]` throws `BadRequestException`.
+- **`required: true` requires unrestricted roles**: Definitions with `validations.required: true` **must** set both `readRoles: null` and `writeRoles: null`. Restricting `writeRoles` on a required field is rejected because unprivileged writers and service accounts would otherwise be unable to create owner records.
+
+## Transactional Value Changes (`applyValueChanges`)
+
+Inject `CustomFieldService` into the owner entity's domain Service and call `this.customFieldService.applyValueChanges(em, owner, action, changes)` **inside** `this.em.transactional(async (em) => { ... })`:
+
+> **Mandatory Transaction & Create Rules**:
+>
+> 1. `applyValueChanges` **throws an error** (`"Custom field changes require a transaction"`) if `em.isInTransaction()` is `false`, because it acquires `LockMode.PESSIMISTIC_READ` locks on active `CustomFieldDefinition` rows in deterministic UUID order.
+> 2. **Always invoke `applyValueChanges(em, owner, "create", input.customFields ?? [])` on creation**—even when the client omits `customFields`—so `validations.required: true` definitions on that `ownerType` are enforced!
+
+```typescript title="src/app/issue/services/issue.service.ts"
+import { EntityManager, LockMode } from "@mikro-orm/core";
+import { authorize, PreAuthorize, type Workspace } from "@nest-boot/auth";
+import { CustomFieldService } from "@nest-boot/custom-field";
+import { Injectable } from "@nestjs/common";
+
+import type { CreateIssueInput } from "../dtos/create-issue.input.js";
+import type { UpdateIssueInput } from "../dtos/update-issue.input.js";
+import { Issue } from "../entities/issue.entity.js";
+import { IssueRepository } from "../repositories/issue.repository.js";
+
+@Injectable()
+export class IssueService {
+  constructor(
+    private readonly em: EntityManager,
+    private readonly issueRepository: IssueRepository,
+    private readonly customFieldService: CustomFieldService,
+  ) {}
+
+  @PreAuthorize("create", Issue)
+  async create(workspace: Workspace, input: CreateIssueInput): Promise<Issue> {
+    return await this.em.transactional(async (em) => {
+      const issue = this.issueRepository.create({
+        workspace: workspace.id,
+        title: input.title,
+      });
+      authorize("create", issue);
+      await this.customFieldService.applyValueChanges(
+        em,
+        issue,
+        "create",
+        input.customFields ?? [],
+      );
+      await em.persist(issue).flush();
+      return issue;
+    });
+  }
+
+  @PreAuthorize("update", Issue)
+  async update(
+    workspace: Workspace,
+    id: string,
+    input: UpdateIssueInput,
+  ): Promise<Issue> {
+    return await this.em.transactional(async (em) => {
+      const issue = await this.issueRepository.findOneOrFail(
+        { id, workspace: workspace.id },
+        { lockMode: LockMode.PESSIMISTIC_WRITE },
+      );
+      authorize("update", issue);
+      if (input.title !== undefined) {
+        issue.title = input.title;
+      }
+      if (input.customFields !== undefined && input.customFields !== null) {
+        await this.customFieldService.applyValueChanges(
+          em,
+          issue,
+          "update",
+          input.customFields,
+        );
+      }
+      await em.flush();
+      return issue;
+    });
+  }
+}
+```
+
+## Querying Custom Fields in GraphQL
+
+Every `@ObjectType({ implements: () => [HasCustomFields] })` automatically gains two DataLoader-batched GraphQL fields:
+
+- `customField(key: String!): CustomField`: Resolves a single custom field by `key` (returns `null` when the key does not exist or the caller's `WorkspaceRole` is not in `readRoles`; returns `jsonValue: null` when the definition exists and is readable, with no value set on the record).
+- `customFields(keys: [String!]!): [CustomField]!`: Resolves up to 128 keys in the exact order requested, charging `Math.max(1, keys.length * (1 + childComplexity))` query complexity points.
+
+```graphql
+mutation CreateEnterpriseIssue {
+  createIssue(
+    input: {
+      title: "Migrate SSO certificates"
+      customFields: [
+        { key: "customer_tier", value: "Enterprise" }
+        {
+          key: "contract_value"
+          value: "{\"amount\":\"25000.00\",\"currency\":\"USD\"}"
+        }
+      ]
+    }
+  ) {
+    id
+    title
+    customField(key: "customer_tier") {
+      definitionId
+      key
+      type
+      jsonValue
+    }
+    customFields(keys: ["customer_tier", "contract_value"]) {
+      key
+      type
+      jsonValue
+    }
+  }
+}
+```
+
+## Background Cleanup (`CustomFieldRetentionScheduler`)
+
+Calling `deleteCustomFieldDefinition(id)` soft-deletes the definition (`deletedAt = new Date()`), which immediately hides all stored values for that definition from GraphQL reads and frees the `key` to be recreated in the same workspace right away.
+
+To physically scrub orphaned definition UUID keys from owner `custom_fields` JSONB columns and remove soft-deleted `CustomFieldDefinition` rows, run the [`@nest-boot/schedule`](/docs/schedule) worker alongside your application:
+
+```bash
+pnpm exec nb queue start --queue schedule
+```
+
+`CustomFieldRetentionScheduler` runs hourly (`@Cron("0 * * * *")`), acquiring `FOR UPDATE SKIP LOCKED` batches and stripping deleted definition IDs from up to 100 owner rows per short transaction before hard-deleting the definition record.

@@ -1,0 +1,114 @@
+---
+title: "Tooling (TSConfig & ESLint)"
+description: "Configure @nest-boot/tsconfig and @nest-boot/eslint flat-config presets and domain/type-synchronization rules."
+---
+
+`@nest-boot/tsconfig` and `@nest-boot/eslint` enforce Nest Boot v8's native ESM compilation, [four-layer domain architecture](/docs/architecture), Vitest file layout, and TypeScript-to-decorator synchronization across MikroORM and GraphQL.
+
+## Installation
+
+```bash
+pnpm add -D typescript eslint @types/node vitest @nest-boot/tsconfig @nest-boot/eslint
+```
+
+## `@nest-boot/tsconfig`
+
+All presets target TypeScript `^6.0.0`, `"module": "nodenext"`, `"moduleResolution": "nodenext"`, `"target": "ES2023"`, `strict: true` (`strictPropertyInitialization: false`, paired with ESLint definite-assignment rules), `experimentalDecorators: true`, `emitDecoratorMetadata: true`, and `types: ["vitest/globals", "node"]`.
+
+| Preset                                   | Purpose                                                                                                |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `@nest-boot/tsconfig/app.json`           | Application typechecking (`src`, `test`, `vitest.config.ts`) with `@/*` mapped to `${configDir}/src/*` |
+| `@nest-boot/tsconfig/app.build.json`     | Application production build excluding `test` and `*.spec.*` / `*.spec-d.*`                            |
+| `@nest-boot/tsconfig/library.json`       | Reusable package typechecking (`composite: true`, `declaration: true`, preserves JSDoc comments)       |
+| `@nest-boot/tsconfig/library.build.json` | Reusable package `dist/` build excluding tests                                                         |
+| `@nest-boot/tsconfig/base.json`          | Shared compiler baseline without path aliases or `include` lists                                       |
+
+```json title="tsconfig.json"
+{
+  "extends": "@nest-boot/tsconfig/app.json"
+}
+```
+
+```json title="tsconfig.build.json"
+{
+  "extends": "@nest-boot/tsconfig/app.build.json"
+}
+```
+
+## `@nest-boot/eslint` Presets
+
+| Entry Point                                          | When to Use                                                                                                                                       |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@nest-boot/eslint/app`                              | Business applications (`src/app/<domain>/...` 4-layer boundaries, `@/app/...` cross-domain imports, ignores `src/database/migrations/**`)         |
+| `@nest-boot/eslint/library`                          | Reusable `@nest-boot/*` or internal packages (`src/index.ts`, role directories, `ConfigurableModuleBuilder` sibling module definitions)           |
+| `@nest-boot/eslint/base`                             | Framework-agnostic Node.js/TypeScript packages (strict TypeScript, JSDoc, `simple-import-sort`, Prettier, `max-lines` `500` source / `1000` test) |
+| `@nest-boot/eslint/eslint-plugin`                    | Custom ESLint plugin packages (adds `eslint-plugin-eslint-plugin` metadata checks)                                                                |
+| `@nest-boot/eslint` (`nestBoot.configs.recommended`) | Standalone plugin integration on top of an existing TypeScript ESLint setup (`projectService: true` required)                                     |
+
+### Application Preset
+
+```js title="eslint.config.mjs"
+import app from "@nest-boot/eslint/app";
+import { defineConfig } from "eslint/config";
+
+export default defineConfig([...app]);
+```
+
+### Library Preset
+
+```js title="eslint.config.mjs"
+import library from "@nest-boot/eslint/library";
+import { defineConfig } from "eslint/config";
+
+export default defineConfig([...library]);
+```
+
+## Custom `nest-boot/*` Rules Reference
+
+All 15 rules below are enabled as `"error"` in `nestBoot.configs.recommended` (and inherited by `app`, `library`, and `eslint-plugin`). `nest-boot/graphql-require-description` is automatically turned `"off"` in test and fixture files (`**/test/**` and `**/*.{spec,spec-d,test,test-d}.*`) via `@nest-boot/eslint/recommended/typescript-tests`.
+
+| Rule                                                     | Autofix | Type-Aware | Enforced Invariant                                                                                                                                                                                                                                                                  |
+| -------------------------------------------------------- | ------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nest-boot/database-entity-property-config-from-types`   | `--fix` | Yes        | Synchronizes `@Property`, `@PrimaryKey`, `@Enum`, `@EncryptedProperty`, and `@SearchableProperty` options from TypeScript types; requires `Opt<T>` on initialized non-null properties                                                                                               |
+| `nest-boot/database-entity-property-definite-assignment` | `--fix` | No         | Requires `!` on uninitialized non-optional `@Entity()` properties                                                                                                                                                                                                                   |
+| `nest-boot/database-entity-property-no-spread`           | No      | No         | Requires explicit options in entity property decorators instead of `...spread`                                                                                                                                                                                                      |
+| `nest-boot/database-no-redundant-module-import`          | `--fix` | No         | Removes direct `DatabaseModule` from `imports` when `DatabaseModule.forFeature()` is already present                                                                                                                                                                                |
+| `nest-boot/database-no-repository-lookup`                | No      | Yes        | Disallows `@InjectRepository()`, `getRepositoryToken()`, and `em.getRepository()` in favor of `@Repository(Entity)` classes                                                                                                                                                         |
+| `nest-boot/database-prefer-repository`                   | No      | Yes        | Disallows calling repository-provided methods (`find*`, `count*`, `create`, `assign`, `qb`, etc.) directly on `EntityManager` when the entity defines a `@Repository` class                                                                                                         |
+| `nest-boot/database-repository-definition`               | No      | Yes        | Enforces `extends EntityRepository<Entity>`, `@Repository(Entity)`, `${Entity}Repository` naming, and forbids `@Injectable()` / `@Entity({ repository })`                                                                                                                           |
+| `nest-boot/database-repository-registration`             | `--fix` | Yes        | Disallows listing `EntityRepository` classes in `@Module({ providers })` and strips redundant `entities` covered by `DatabaseModule.forFeature({ repositories })`                                                                                                                   |
+| `nest-boot/dependency-injection-parameter-name`          | No      | Yes        | Requires class-injected constructor parameters to match their `camelCase` class name (with built-in aliases `EntityManager` -> `em`, `MikroORM` -> `orm`, `ConnectionManager` -> `cm`)                                                                                              |
+| `nest-boot/graphql-field-config-from-types`              | `--fix` | Yes        | Synchronizes `@Field(() => Type, { nullable })` from TypeScript types, strips `@Field` from ORM relation decorators, and requires explicit `@HideField()` for unexposed properties                                                                                                  |
+| `nest-boot/graphql-field-definite-assignment`            | `--fix` | No         | Requires `!` on uninitialized non-optional `@Field` properties in `@ObjectType`, `@InputType`, and `@ArgsType` classes                                                                                                                                                              |
+| `nest-boot/graphql-no-direct-nestjs-import`              | No      | No         | Requires importing all GraphQL symbols from `@nest-boot/graphql` rather than `@nestjs/graphql`                                                                                                                                                                                      |
+| `nest-boot/graphql-require-description`                  | No      | No         | Requires non-empty `description` metadata on concrete `@ObjectType`, `@InterfaceType`, `@InputType`, `@Field`, `@Query`, `@Mutation`, `@Subscription`, `@ResolveField`, named `@Args`, `registerEnumType` (plus `valuesMap`), `createUnionType`, `@Scalar`, and `GraphQLScalarType` |
+| `nest-boot/queue-processor-name`                         | No      | Yes        | Requires `@Processor(SomeQueue)` classes to be named `<Name>Processor`                                                                                                                                                                                                              |
+| `nest-boot/test-layout`                                  | No      | No         | Enforces `*.spec.*` / `*.spec-d.*` naming, `test/{integration,e2e}/` placement, and adjacent implementation filename stems for colocated unit tests                                                                                                                                 |
+
+### Customizing Constructor Parameter Aliases
+
+Override `nest-boot/dependency-injection-parameter-name` after spreading a preset when your project uses additional parameter aliases (always include the full alias map you want active):
+
+```js title="eslint.config.mjs"
+import app from "@nest-boot/eslint/app";
+import { defineConfig } from "eslint/config";
+
+export default defineConfig([
+  ...app,
+  {
+    files: ["**/*.{ts,mts,cts,tsx}"],
+    rules: {
+      "nest-boot/dependency-injection-parameter-name": [
+        "error",
+        {
+          aliases: {
+            EntityManager: "em",
+            MikroORM: "orm",
+            ConnectionManager: "cm",
+          },
+        },
+      ],
+    },
+  },
+]);
+```

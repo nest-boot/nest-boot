@@ -1,0 +1,169 @@
+---
+title: "配置 (Configuration)"
+description: "非全局单例环境配置模块，内置 .env / .testing.env 预设、变量展开以及类型安全的 registerAs 命名空间。"
+---
+
+`@nest-boot/config` 基于 `@nestjs/config` 构建，采用 Nest Boot 的非全局单例核心（Singleton-Core）架构并提供开箱即用的环境变量预设。所有显式导入 `ConfigModule` 的模块都会共享同一个 `ConfigService` 单例实例，无需通过 `@Global()` 污染全局依赖容器。
+
+## 安装
+
+```bash
+pnpm add @nest-boot/config
+```
+
+## 环境文件默认预设
+
+只要导入 `ConfigModule`，以下三项默认预设即会自动生效：
+
+- **按运行环境自动选择文件**：当 `process.env.NODE_ENV === "testing"` 时自动加载 `.testing.env`，其余环境自动加载 `.env`。
+- **环境变量引用展开（`expandVariables: true`）**：自动解析环境文件中的 `${VAR}` 变量插值。
+- **内存读取缓存（`cache: true`）**：在 `ConfigService` 内缓存已读取的 `process.env` 键值。
+
+```bash title=".env"
+APP_HOST=localhost
+APP_PORT=3000
+APP_URL=http://${APP_HOST}:${APP_PORT}
+PAYMENT_WEBHOOK_SECRET=whsec_local_dev_secret
+```
+
+## 注入 `ConfigService`
+
+由于 `ConfigModule` **不是**全局模块，请在每一个需要注入 `ConfigService` 的业务模块中直接导入 `ConfigModule`：
+
+```ts title="src/app/payment/payment.module.ts"
+import { ConfigModule } from "@nest-boot/config";
+import { Module } from "@nestjs/common";
+
+import { PaymentWebhookService } from "./services/payment-webhook.service.js";
+
+@Module({
+  imports: [ConfigModule],
+  providers: [PaymentWebhookService],
+  exports: [PaymentWebhookService],
+})
+export class PaymentModule {}
+```
+
+```ts title="src/app/payment/services/payment-webhook.service.ts"
+import { ConfigService } from "@nest-boot/config";
+import { Injectable } from "@nestjs/common";
+
+@Injectable()
+export class PaymentWebhookService {
+  private readonly webhookSecret: string;
+
+  constructor(private readonly configService: ConfigService) {
+    this.webhookSecret = this.configService.getOrThrow<string>(
+      "PAYMENT_WEBHOOK_SECRET",
+    );
+  }
+
+  getPublicEndpoint(): string {
+    const appUrl = this.configService.get<string>(
+      "APP_URL",
+      "http://localhost:3000",
+    );
+    return `${appUrl}/webhooks/payment`;
+  }
+}
+```
+
+## 根配置与启动校验 (`forRoot` / `forRootAsync`)
+
+当需要自定义 `envFilePath` 或在应用启动时通过 Zod v4 `validationSchema` 校验环境变量时，可在 `AppModule` 中至多调用一次 `ConfigModule.forRoot(options)`（或 `ConfigModule.forRootAsync(options)`）：
+
+```ts title="src/app/modules/config.module.ts"
+import { ConfigModule } from "@nest-boot/config";
+import { z } from "zod";
+
+export const ConfigDynamicModule = ConfigModule.forRoot({
+  validationSchema: z.object({
+    NODE_ENV: z
+      .enum(["development", "testing", "production"])
+      .default("development"),
+    APP_PORT: z.coerce.number().int().positive().default(3000),
+    DATABASE_URL: z.url(),
+    REDIS_URL: z.url().optional(),
+  }),
+});
+```
+
+```ts title="src/app/app.module.ts"
+import { Module } from "@nestjs/common";
+
+import { ConfigDynamicModule } from "@/app/modules/config.module.js";
+import { PaymentModule } from "@/app/payment/payment.module.js";
+
+@Module({
+  imports: [ConfigDynamicModule, PaymentModule],
+})
+export class AppModule {}
+```
+
+<Callout type="warn" title="禁止在 ConfigModule.forRoot 与 forRootAsync 中传入 load">
+`ConfigModuleOptions` 刻意移除了 `isGlobal` 与 `load` 选项。向 `ConfigModule.forRoot(...)` 或 `ConfigModule.forRootAsync(...)` 传入 `load` 会在应用启动时直接抛出异常：
+
+`ConfigModule.forRoot() / forRootAsync() does not accept load; register configuration factories with ConfigModule.forFeature(factory) instead.`
+
+请始终在所属业务模块中通过 `ConfigModule.forFeature(factory)` 注册自定义或命名空间配置工厂。
+
+</Callout>
+
+## 命名空间配置 (`registerAs` 与 `.asProvider()`)
+
+请从 `@nest-boot/config`（而非 `@nestjs/config`）导入 `registerAs` 与 `type ConfigType` 来定义强类型配置切片，并通过 `ConfigModule.forFeature(...)` 注册到对应模块中。
+
+`@nest-boot/config` 的 `registerAs` 重写了 `.asProvider()`，使其内部自动导入 `@nest-boot/config` 的 `ConfigModule.forFeature(factory)`——从而保证在命名空间工厂函数执行前，`.env` / `.testing.env` 文件及变量展开已经加载完毕。
+
+```ts title="src/app/billing/configs/stripe.config.ts"
+import { registerAs } from "@nest-boot/config";
+
+export const stripeConfig = registerAs("stripe", () => ({
+  apiKey: process.env.STRIPE_API_KEY ?? "",
+  webhookSecret: process.env.STRIPE_WEBHOOK_SECRET ?? "",
+  apiVersion: process.env.STRIPE_API_VERSION ?? "2026-02-25.acacia",
+}));
+```
+
+配合 `@Inject(stripeConfig.KEY)` 与 `ConfigType<typeof stripeConfig>` 注入强类型配置对象：
+
+```ts title="src/app/billing/services/stripe-client.service.ts"
+import { type ConfigType } from "@nest-boot/config";
+import { Inject, Injectable } from "@nestjs/common";
+
+import { stripeConfig } from "../configs/stripe.config.js";
+
+@Injectable()
+export class StripeClientService {
+  constructor(
+    @Inject(stripeConfig.KEY)
+    private readonly stripe: ConfigType<typeof stripeConfig>,
+  ) {}
+
+  getConfiguredVersion(): string {
+    return this.stripe.apiVersion;
+  }
+}
+```
+
+在所属领域模块中使用 `ConfigModule.forFeature(stripeConfig)` 注册命名空间，或将 `stripeConfig.asProvider()` 直接传给任意基于 [`ConfigurableModuleBuilder`](/docs/common) 构建模块的 `.forRootAsync(...)`：
+
+```ts title="src/app/billing/billing.module.ts"
+import { ConfigModule } from "@nest-boot/config";
+import { MailerModule } from "@nest-boot/mailer";
+import { Module } from "@nestjs/common";
+
+import { mailerConfig } from "./configs/mailer.config.js";
+import { stripeConfig } from "./configs/stripe.config.js";
+import { StripeClientService } from "./services/stripe-client.service.js";
+
+@Module({
+  imports: [
+    ConfigModule.forFeature(stripeConfig),
+    MailerModule.forRootAsync(mailerConfig.asProvider()),
+  ],
+  providers: [StripeClientService],
+  exports: [StripeClientService],
+})
+export class BillingModule {}
+```

@@ -7,81 +7,72 @@ Permission identifiers must match `/^[a-z][a-z0-9-]*:[a-z][a-z0-9-]*$/` (exposed
 ```ts
 import { AuthModule } from "@nest-boot/auth";
 import { ConfigModule, ConfigService } from "@nest-boot/config";
-import { MailerModule, MailerService } from "@nest-boot/mailer";
+import { Mailer, MailerModule } from "@nest-boot/mailer";
 
 import { Issue } from "@/app/issue/entities/issue.entity.js";
 import { Project } from "@/app/project/entities/project.entity.js";
 
 export const AuthDynamicModule = AuthModule.forRootAsync({
   imports: [ConfigModule, MailerModule],
-  inject: [ConfigService, MailerService],
-  useFactory: (config: ConfigService, mailer: MailerService) => ({
-    baseURL: config.getOrThrow<string>("APP_URL"),
-    admin: { enabled: true },
-    workspace: {
-      enabled: true,
-      roles: {
-        owner: {
-          permissions: [
-            "workspace:read",
-            "workspace:update",
-            "workspace:delete",
-            "workspace-member:read",
-            "workspace-member:write",
-            "workspace-member:set-roles",
-            "workspace-member:set-permissions",
-            "workspace-member:invite",
-            "workspace-service-account:read",
-            "workspace-service-account:write",
-            "workspace-api-key:read",
-            "workspace-api-key:write",
+  inject: [ConfigService, Mailer],
+  useFactory: (config: ConfigService, mailer: Mailer) => {
+    const baseURL = config.getOrThrow<string>("APP_URL");
+
+    return {
+      baseURL,
+      admin: { enabled: true },
+      workspace: {
+        enabled: true,
+        permissions: [
+          "project-management:read",
+          "project-management:write",
+          "issue:manage",
+          "project:manage",
+        ] as const,
+        roles: {
+          // Same-name roles extend DEFAULT_WORKSPACE_ROLES ("owner" and "member")
+          owner: [
             "project-management:read",
             "project-management:write",
             "issue:manage",
             "project:manage",
           ],
+          member: ["project-management:read", "project-management:write"],
         },
-        member: {
-          permissions: [
-            "workspace:read",
-            "workspace-member:read",
-            "project-management:read",
-            "project-management:write",
-          ],
+        sendWorkspaceInvitationEmail: async ({ id, email, workspace }) => {
+          const acceptUrl = new URL(`/invitations/${id}`, baseURL).toString();
+          await mailer.sendMail({
+            to: email,
+            subject: `Join ${workspace.name}`,
+            text: `Accept your invitation: ${acceptUrl}`,
+          });
         },
       },
-      sendWorkspaceInvitationEmail: async ({ email, url, workspace }) => {
-        await mailer.sendMail({
-          to: email,
-          subject: `Join ${workspace.name}`,
-          text: `Accept your invitation: ${url}`,
-        });
+      apiKey: {
+        enabled: true,
+        user: { enabled: true },
+        workspace: { enabled: true },
+        system: { enabled: true },
       },
-    },
-    apiKey: {
-      enabled: true,
-      user: { enabled: true },
-      workspace: { enabled: true },
-      system: { enabled: true },
-    },
-    buildAbility: ({ builder, permissions, workspace, member }) => {
-      if (!workspace) {
-        return;
-      }
-      if (permissions.includes("project-management:read")) {
-        builder.can("read", [Issue, Project]);
-      }
-      if (permissions.includes("project-management:write")) {
-        builder.can(["create", "update", "delete"], [Issue, Project]);
-      }
-      if (permissions.includes("issue:manage") && member) {
-        builder.can("manage", Issue);
-      }
-      if (permissions.includes("project:manage") && member) {
-        builder.can("manage", Project);
-      }
-    },
-  }),
+      buildAbility: ({ builder, permissions, workspace, member }) => {
+        if (!workspace) {
+          return;
+        }
+        if (permissions.includes("project-management:read")) {
+          builder.can("read", [Issue, Project]);
+        }
+        if (permissions.includes("project-management:write")) {
+          builder.can(["create", "update", "delete"], [Issue, Project]);
+        }
+        if (permissions.includes("issue:manage") && member) {
+          builder.can("manage", Issue);
+        }
+        if (permissions.includes("project:manage") && member) {
+          builder.can("manage", Project);
+        }
+      },
+    };
+  },
 });
 ```
 

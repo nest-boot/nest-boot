@@ -1,0 +1,220 @@
+---
+title: "Request Context"
+description: "AsyncLocalStorage-backed execution context shared across HTTP, GraphQL, queues, schedulers, CLI commands, and REPL sessions."
+---
+
+`@nest-boot/request-context` manages per-operation state on top of Node.js `AsyncLocalStorage` without turning singleton NestJS providers into slow `Scope.REQUEST` dependency trees. It powers contextual [`EntityManager`](/docs/database) forks, [`Logger.assign()`](/docs/logger) correlation, authentication state, and request-scoped temporary directories across every Nest Boot entrypoint.
+
+## Installation
+
+Install `@nest-boot/request-context` together with [`@nest-boot/middleware`](/docs/middleware):
+
+```bash
+pnpm add @nest-boot/request-context @nest-boot/middleware express
+```
+
+## Automatic Lifecycle Across Entrypoints
+
+Import `RequestContextModule` in `AppModule` (many Nest Boot infrastructure modules such as `DatabaseModule`, `LoggerModule`, `AuthModule`, and `QueueModule` also import it automatically):
+
+```ts title="src/app/app.module.ts"
+import { RequestContextModule } from "@nest-boot/request-context";
+import { Module } from "@nestjs/common";
+
+import { AuditModule } from "@/app/audit/audit.module.js";
+
+@Module({
+  imports: [RequestContextModule, AuditModule],
+})
+export class AppModule {}
+```
+
+Nest Boot automatically creates and tears down root `RequestContext` instances across four built-in runtime lifecycles:
+
+| `ctx.type`  | Entrypoint                                                                  | Built-in Bindings & Behavior                                                                                                                 |
+| ----------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `"http"`    | `RequestContextMiddleware` (Express) & `RequestContextInterceptor`          | Reads `x-request-id` into `ctx.id` (or generates a UUID), binds `REQUEST` and `RESPONSE`, and covers both REST routes and GraphQL resolvers. |
+| `"queue"`   | [`@nest-boot/queue`](/docs/queue) & [`@nest-boot/schedule`](/docs/schedule) | Creates an isolated context (`id: job.id`) per BullMQ job and scheduled tick with the active job bound to `JOB_REF`.                         |
+| `"command"` | [`@nest-boot/command`](/docs/command) (`CommandFactory.run`)                | Wraps CLI execution (`nb <command>`) in a detached root context (`parent: null`) wired to the application's `ModuleRef`.                     |
+| `"repl"`    | `repl(AppModule)` from `@nest-boot/request-context`                         | Starts an interactive Node.js REPL where all evaluated commands share a persistent `"repl"` context with `ModuleRef` singleton resolution.   |
+
+To launch a context-aware interactive REPL session:
+
+```ts title="src/repl.ts"
+import { repl } from "@nest-boot/request-context";
+
+import { AppModule } from "./app/app.module.js";
+
+await repl(AppModule);
+```
+
+## Reading, Writing, Deleting & Resetting Values
+
+`RequestContext` supports string, `symbol`, abstract class, and concrete class tokens (`RequestContextToken<T>`), exposing matching static helpers and instance methods on `RequestContext.current()`:
+
+- **`RequestContext.isActive()` / `RequestContext.current()`**: Checks whether an `AsyncLocalStorage` store is active or returns the active `RequestContext` (throwing `"Request context is not active"` when called outside a context). `RequestContext.id` is shorthand for `RequestContext.current().id`.
+- **`get(token)` / `getOrThrow(token, error?)`**: Looks up `token` (following any `alias()` chain) in the current container, walks up `parent` contexts, and finally falls back to Nest's `ModuleRef` for singleton providers. `getOrThrow` returns explicit `null` values intact and throws only when the resolved value is `undefined`.
+- **`set(token, value)` / `getOrSet(token, value)`**: Stores a defined value (`null`, primitive, or object) in the current context.
+- **`delete(token)`**: Stores an internal deletion sentinel that **masks (shadows)** any value inherited from `parent` contexts or Nest's `ModuleRef`, causing `get(token)` in the current context (and its children) to return `undefined` without mutating the parent context.
+- **`reset(token)`**: Removes any local `set()` override or `delete()` sentinel from the current context, restoring normal inheritance from `parent` contexts and `ModuleRef`.
+
+<Callout
+  type="error"
+  title="set() and getOrSet() reject undefined with TypeError"
+>
+  Never pass `undefined` to `RequestContext.set(token, undefined)` or
+  `RequestContext.getOrSet(token, undefined)`—both methods **throw a
+  `TypeError`** at runtime (`Request context value cannot be undefined; use
+  delete() instead`). Use `null` to store an explicit empty value,
+  `RequestContext.delete(token)` to mask a token to `undefined`, or
+  `RequestContext.reset(token)` to clear a local override and restore
+  inheritance.
+</Callout>
+
+```ts title="src/app/audit/services/audit-context.service.ts"
+import { User } from "@nest-boot/auth";
+import { RequestContext } from "@nest-boot/request-context";
+import { Injectable, UnauthorizedException } from "@nestjs/common";
+
+const IMPERSONATION_REASON = Symbol("IMPERSONATION_REASON");
+
+@Injectable()
+export class AuditContextService {
+  requireActorId(): string {
+    if (!RequestContext.isActive()) {
+      throw new Error("AuditContextService requires an active RequestContext.");
+    }
+
+    const ctx = RequestContext.current();
+    const user = ctx.getOrThrow(
+      User,
+      () => new UnauthorizedException("Authentication required."),
+    );
+    return `${ctx.type}:${ctx.id}:${user.id}`;
+  }
+
+  getRequestMemo(): Map<string, string> {
+    return RequestContext.getOrSet("auditMemo", new Map<string, string>());
+  }
+
+  async runAnonymously<T>(work: () => Promise<T>): Promise<T> {
+    return await RequestContext.run(async (childCtx) => {
+      childCtx.set(IMPERSONATION_REASON, "system-redaction-preview");
+      // Mask inherited User in this child scope without mutating the parent HTTP context
+      childCtx.delete(User);
+      const preview = await work();
+
+      // Restore inherited User lookup from the parent context if needed later
+      childCtx.reset(User);
+      return preview;
+    });
+  }
+}
+```
+
+## HTTP `headers()` and `cookies()` Helpers
+
+Inside an `"http"` `RequestContext` (both Express controllers and GraphQL resolvers), `@nest-boot/request-context` provides two transport helpers (calling either outside an `"http"` context throws an error):
+
+- **`headers()`**: Returns a standard Fetch `Headers` snapshot of the incoming HTTP request headers. Mutating the returned `Headers` object does not alter the underlying Express request.
+- **`cookies()`**: Returns a synchronous `CookieStore` (`get`, `getAll`, `has`, `set`, `delete`) that reads from a snapshot of incoming request cookies and appends `Set-Cookie` headers to the outgoing HTTP response.
+
+```ts title="src/app/locale/services/locale-cookie.service.ts"
+import { cookies, headers } from "@nest-boot/request-context";
+import { Injectable } from "@nestjs/common";
+
+@Injectable()
+export class LocaleCookieService {
+  resolvePreferredLocale(): string {
+    const cookieStore = cookies();
+    const saved = cookieStore.get("locale")?.value;
+    if (saved) {
+      return saved;
+    }
+
+    const acceptLanguage = headers().get("accept-language");
+    return acceptLanguage?.split(",")[0]?.trim() || "en";
+  }
+
+  persistLocale(locale: string): void {
+    cookies().set("locale", locale, {
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 365,
+    });
+  }
+}
+```
+
+## Child vs Detached `RequestContext.run`
+
+`RequestContext.run(callback, options?)` controls whether asynchronous work inherits from the active context or starts a clean root lifecycle:
+
+1. **Child context (`parent: undefined`, the default when a context is active)**: Inherits `id`, `type`, stored values, aliases, and `ModuleRef` from the active parent context. Local `set()`, `delete()`, and `reset()` calls stay isolated to the child, and root `RequestContext` middlewares are **not** re-executed.
+2. **Detached root context (`{ type, parent: null }`)**: Breaks inheritance from any active parent context, generates a new UUID `id` (unless `id` is provided), requires an explicit `type`, and runs the full registered `RequestContext` middleware stack (creating fresh database `EntityManager` forks and logger scopes).
+
+```ts title="src/app/sync/services/catalog-sync.service.ts"
+import { RequestContext } from "@nest-boot/request-context";
+import { Injectable } from "@nestjs/common";
+
+@Injectable()
+export class CatalogSyncService {
+  async runScopedSubtask(): Promise<string> {
+    // 1. Child context: inherits parent id, type, and values; isolates local overrides
+    return await RequestContext.run(async (childCtx) => {
+      childCtx.set("subtaskStage", "validation");
+      return childCtx.id;
+    });
+  }
+
+  async runDetachedAuditLog(recordAudit: () => Promise<void>): Promise<void> {
+    // 2. Detached root context: ignores parent values and runs root context middlewares
+    await RequestContext.run(
+      async (detachedCtx) => {
+        detachedCtx.set("origin", "detached-audit");
+        await recordAudit();
+      },
+      {
+        type: "audit-worker",
+        parent: null,
+      },
+    );
+  }
+}
+```
+
+## Ordered `RequestContext` Middlewares
+
+Register lifecycle hooks that wrap every **root** `RequestContext` (`"http"`, `"queue"`, `"command"`, `"repl"`, and detached `parent: null` runs) with `RequestContext.registerMiddleware(name, middleware, dependencies?)`:
+
+- **`name`**: Unique middleware identifier (re-registering the same name replaces the previous entry).
+- **`middleware`**: Async function `(ctx, next) => Promise<T>` wrapping downstream execution.
+- **`dependencies`**: Optional array of middleware names that must run **before** this middleware. `RequestContext` topologically sorts the stack on registration and throws immediately if a circular dependency is introduced.
+
+<Callout type="info" title="Ordering after the database middleware">
+  `@nest-boot/database` registers its `EntityManager` fork middleware under the
+  name `"database"`. Pass `["database"]` as the `dependencies` array whenever
+  your custom `RequestContext` middleware queries or configures `EntityManager`.
+</Callout>
+
+```ts title="src/app/tenancy/tenancy.module.ts"
+import { EntityManager } from "@mikro-orm/core";
+import { RequestContext } from "@nest-boot/request-context";
+import { Module, type OnModuleInit } from "@nestjs/common";
+
+@Module({})
+export class TenancyModule implements OnModuleInit {
+  onModuleInit(): void {
+    RequestContext.registerMiddleware(
+      "tenancy-trace",
+      async (ctx, next) => {
+        const em = ctx.get(EntityManager);
+        ctx.set("hasDatabaseFork", Boolean(em));
+        return await next();
+      },
+      ["database"],
+    );
+  }
+}
+```

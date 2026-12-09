@@ -1,0 +1,117 @@
+---
+title: "架构与工程规范"
+description: "从第一性原理理解 Nest Boot v8 的四层领域架构、非全局单例核心模块、RequestContext 上下文传播与 RLS + CASL 纵深防御。"
+---
+
+Nest Boot v8 通过 TypeScript 类型系统与 [`@nest-boot/eslint`](/docs/tooling) 将应用架构固化为可静态校验的确定性约束。每一条规则都旨在从根源上消除整类线上故障——包括 `@Global()` 隐式耦合、跨租户数据越权、关联查询 N+1 爆炸，以及 TypeScript 类型与数据库列约束、GraphQL Schema 之间的静默漂移。
+
+## 1. 四层业务域架构（`src/app/<domain>/`）
+
+在 `@nest-boot/eslint/app` 预设下，`src/app/` 下的每个一级目录（存放动态根模块注册的 `src/app/modules/` 除外）都是一个独立业务域，遵循严格的单向分层依赖：
+
+```text
+入口层 Entry       controllers/ · resolvers/ · processors/ · commands/ · schedulers/
+   │              （HTTP、GraphQL、BullMQ、CLI、定时调度 —— 薄协议适配层，严禁直接接触 ORM/DB）
+   ▼
+服务层 Service     services/ · agents/ · tools/ · workflows/ · steps/
+   │              （业务不变量、CASL 权限校验、基于 EntityManager 的事务工作单元）
+   ▼
+仓储层 Repository  repositories/
+   │              （标注 @Repository(Entity) 的 EntityRepository<Entity> 子类 —— 封装持久化查询）
+   ▼
+模型层 Model       entities/ · dtos/ · connections/ · enums/ · schemas/ · interfaces/ · types/
+                  （UUIDv7 BaseEntity 实体、Zod/GraphQL DTO、ConnectionBuilder 分页定义）
+```
+
+### 分层与导入边界约束
+
+| 边界规则                        | 强制行为                                                                                                                                                                                                                                  |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **薄入口层（Entry）**           | Controller、Resolver、Processor、Command 与 Scheduler 仅做协议适配并调用 Service；在入口层导入 `*Repository`、`EntityManager` 或 `ConnectionManager` 会直接触发 Lint 报错。                                                               |
+| **薄仓储层 + Service 工作单元** | 实体已定义 `IssueRepository` 时，Service 必须通过 `this.issueRepository.find*` / `create` / `assign` 访问数据（禁止直接 `em.find(Issue)`），并通过 `this.em.transactional(...)`、`this.em.persist(...)`、`this.em.flush()` 管理事务提交。 |
+| **领域模块封装**                | 业务域 `@Module({ exports })` 只公开业务 Service，严禁重新导出 `DatabaseModule` 或导出 `*Repository`。                                                                                                                                    |
+| **确定性导入路径**              | 同一业务域内使用带 `.js` 后缀的相对路径（`../entities/issue.entity.js`）；跨业务域导入统一使用 `@/app/<domain>/.../<file>.js`。`src/app/` 下禁止 `index.ts` 桶文件。                                                                      |
+| **单文件单主声明**              | 每个实现文件至多导出一个与 `<stem>.<role>.ts` 文件名匹配的主类或工具函数（源码上限 `500` 行，测试与 fixture 上限 `1000` 行，忽略空行与注释）。                                                                                            |
+
+## 2. 非全局单例核心模块（Singleton-Core Modules）
+
+NestJS 的 `@Global()` 会掩盖真实依赖图并破坏集成测试隔离性。所有 `@nest-boot/*` 模块均基于 `@nest-boot/common` 的 [`ConfigurableModuleBuilder`](/docs/common) 实现单例核心模式：
+
+1. **在 `AppModule` 中至多配置一次根选项**：调用 `XxxModule.forRoot(options)` 或 `XxxModule.forRootAsync(options)`（若直接使用默认环境变量，可直接导入 `XxxModule`）。重复调用 `forRoot` / `forRootAsync` 会在启动时立即报错。
+2. **在消费该能力的业务模块中显式导入 `XxxModule`**：所有直接导入 `XxxModule` 的业务模块都会共享根模块初始化的同一个 `XxxCoreModule` 单例 Provider。
+
+```ts title="src/app/app.module.ts"
+import { ConfigModule } from "@nest-boot/config";
+import { CryptModule } from "@nest-boot/crypt";
+import { DatabaseModule } from "@nest-boot/database";
+import { Module } from "@nestjs/common";
+
+import { BillingModule } from "@/app/billing/billing.module.js";
+
+@Module({
+  imports: [ConfigModule, CryptModule, DatabaseModule, BillingModule],
+})
+export class AppModule {}
+```
+
+```ts title="src/app/billing/billing.module.ts"
+import { CryptModule } from "@nest-boot/crypt";
+import { DatabaseModule } from "@nest-boot/database";
+import { Module } from "@nestjs/common";
+
+import { InvoiceRepository } from "./repositories/invoice.repository.js";
+import { BillingService } from "./services/billing.service.js";
+
+@Module({
+  imports: [
+    CryptModule,
+    DatabaseModule.forFeature({ repositories: [InvoiceRepository] }),
+  ],
+  providers: [BillingService],
+  exports: [BillingService],
+})
+export class BillingModule {}
+```
+
+## 3. 贯通所有入口的统一 `RequestContext`
+
+[`@nest-boot/request-context`](/docs/request-context) 为所有运行入口自动建立基于 `AsyncLocalStorage` 的请求上下文，并按拓扑依赖顺序执行注册的上下文中间件（如 `"database"` 请求级 `EntityManager` fork 与 `"temporary-directory"` 临时目录挂载）：
+
+| 运行入口             | `ctx.type`  | 自动创建方                                                           |
+| -------------------- | ----------- | -------------------------------------------------------------------- |
+| HTTP 与 GraphQL 请求 | `"http"`    | `RequestContextModule` HTTP 中间件                                   |
+| 队列消费与定时调度   | `"queue"`   | `@nest-boot/queue` `BaseProcessor`（同时承载 `@nest-boot/schedule`） |
+| CLI 命令（`nb`）     | `"command"` | `@nest-boot/command` `CommandFactory.run()`                          |
+| 交互式 REPL          | `"repl"`    | `@nest-boot/request-context` `repl(AppModule)`                       |
+
+只有在上述四类入口之外自行编写独立脚本时，才需要手动包裹 `await RequestContext.run(fn, { type: "worker", parent: null })`。
+
+## 4. 多租户纵深防御：CASL + PostgreSQL 原生 RLS
+
+多工作区应用由两层互补机制共同保障租户与权限安全（详见 [CASL 授权与 RLS](/docs/auth/authorization) 与 [数据库持久化](/docs/database)）：
+
+1. **PostgreSQL 行级安全（RLS）作为数据库硬隔离边界**：
+   - `DatabaseModule` 对 `"http"` 请求配置默认拒绝（fail-closed）的 `session` 回调（`role: "anonymous"` 且 `app.auth.*` 会话变量为空串），同时让 CLI 迁移与后台连接保持主数据库角色直至显式 fork。
+   - `AuthMiddleware` 在识别有效会话或 API Key 后切换为 `role: "authenticated"`，并注入 `app.auth.user.id`、`app.auth.workspace.id` 与 `app.auth.workspace_member.id`。
+   - 业务实体组合 `mixinWorkspace(BaseEntity)` 与 `@WorkspaceManyToOne(...)`，自动生成原生 PostgreSQL RLS 策略及同工作区复合外键 `(workspace_id, target_id)`。
+2. **服务层 CASL `AuthAbility` 执行细粒度业务鉴权**：
+   - Service 通过 `authorize(action, subject, field?)`（或 `@PreAuthorize` / `@GuardAuthorize`）校验角色授权、自定义权限以及 API Key 权限上限。
+   - 后台队列消费者（`ctx.type === "queue"`）**不会**继承触发方 HTTP 请求的登录态；需在 `job.data` 中传递已验证的 `workspaceId` / `userId`，并在事务开始前显式 fork 带租户 `session` 的 `EntityManager`。
+
+## 5. 以 TypeScript 类型为唯一事实来源
+
+[`@nest-boot/eslint`](/docs/tooling) 在 Lint 阶段自动对齐 TypeScript 类型与运行时装饰器：
+
+- **`nest-boot/database-entity-property-config-from-types`**：从 TS 属性类型（`string`、`string | null = null`、`Opt<boolean> = true`、枚举）自动推导并同步 MikroORM `@Property` 与 `@Enum` 配置。
+- **`nest-boot/graphql-field-config-from-types`**：从 TS 属性类型同步 `@Field(() => Type, { nullable })`，并强制移除 `@ManyToOne` / `@OneToMany` 关联属性上的 `@Field`（关联字段统一在 `@ResolveField` 中通过 `await entity.relation.load({ dataloader: true })` 批量解析，杜绝隐式 N+1 查询）。
+- **`nest-boot/graphql-require-description`**：强制所有暴露至 GraphQL Schema 的类型、字段、查询、变更、参数与枚举值均提供非空 `description`，确保 SDL 100% 自文档化。
+
+## 6. Vitest 三层测试规范
+
+由 `nest-boot/test-layout` 统一约束：
+
+| 测试层级                    | 文件位置                                                                  | 依赖与适用范围                                                                 |
+| --------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| **单元测试（Unit）**        | 与实现文件同目录的 `src/**/<stem>.spec.ts`（或 `<stem>.<topic>.spec.ts`） | 纯领域算法与带替身的边界逻辑，无真实外部 I/O                                   |
+| **集成测试（Integration）** | `test/integration/*.spec.ts`                                              | 模块装配、GraphQL SDL 校验，或基于内存 `pglite://memory` 的快速数据库/RLS 验证 |
+| **端到端测试（E2E）**       | `test/e2e/*.spec.ts`                                                      | 连接真实 PostgreSQL（含受限 RLS 角色）与 Redis 的完整 HTTP/GraphQL 链路验证    |

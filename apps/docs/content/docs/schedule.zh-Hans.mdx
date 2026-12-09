@@ -1,0 +1,170 @@
+---
+title: "定时任务 (Schedule)"
+description: "面向多副本 Nest Boot 应用、基于 BullMQ 的分布式 Cron 与固定间隔任务调度模块。"
+---
+
+`@nest-boot/schedule` 基于 BullMQ Job Schedulers 与 [`@nest-boot/queue`](/docs/queue) 提供分布式周期性任务调度。与在每个水平扩容的 API 副本内独立触发重复定时器的进程内 `setInterval` 方案不同，`@nest-boot/schedule` 会将 `@Cron`、`@Interval` 和 `@Schedule` 装饰的方法统一同步到 Redis 的内部 `schedule` 队列上，并由受控的队列 Worker 消费每次调度触发。
+
+## 安装
+
+安装 `@nest-boot/schedule` 以及 `@nest-boot/queue` 和相关 CLI/运行时依赖：
+
+```bash
+pnpm add @nest-boot/schedule @nest-boot/queue @nest-boot/command @nest-boot/config @nest-boot/health-check @nest-boot/logger @nest-boot/middleware @nest-boot/redis @nest-boot/request-context bullmq zod
+```
+
+## 模块配置
+
+在 `AppModule` 中直接导入 `ScheduleModule` 即可使用默认配置，也可以通过 `ScheduleModule.forRoot(options)` / `ScheduleModule.forRootAsync(options)` 自定义并发度与 Redis 键前缀：
+
+- **`concurrency`**：单个 `schedule` Worker 实例同时并发执行的定时任务数上限，默认值为 `1`。
+- **`prefix`**：内部 `schedule` 队列使用的 Redis 键前缀。未显式传入时，`ScheduleModule` 会优先读取 [`ConfigService`](/docs/config) 中的 `SCHEDULE_QUEUE_PREFIX`，若未设置则回退到 `QUEUE_PREFIX`。
+- **Redis 连接与健康检查**：`ScheduleModule` 内部自动导入 [`QueueModule`](/docs/queue)，默认继承 `REDIS_URL`（除非通过 `options.connection` 覆盖），并自动注册 `queue.schedule` 健康检查指标。
+
+```ts title="src/app/modules/schedule.module.ts"
+import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { ScheduleModule } from "@nest-boot/schedule";
+
+export const ScheduleDynamicModule = ScheduleModule.forRootAsync({
+  imports: [ConfigModule],
+  inject: [ConfigService],
+  useFactory: (configService: ConfigService) => ({
+    concurrency: 2,
+    prefix:
+      configService.get<string>("SCHEDULE_QUEUE_PREFIX") ??
+      configService.get<string>("QUEUE_PREFIX"),
+  }),
+});
+```
+
+在 `AppModule` 中挂载 `ScheduleDynamicModule`（或 `ScheduleModule`）：
+
+```ts title="src/app/app.module.ts"
+import { ConfigModule } from "@nest-boot/config";
+import { LoggerModule } from "@nest-boot/logger";
+import { QueueModule } from "@nest-boot/queue";
+import { Module } from "@nestjs/common";
+
+import { BillingModule } from "@/app/billing/billing.module.js";
+import { ScheduleDynamicModule } from "@/app/modules/schedule.module.js";
+
+@Module({
+  imports: [
+    ConfigModule,
+    LoggerModule,
+    QueueModule,
+    ScheduleDynamicModule,
+    BillingModule,
+  ],
+})
+export class AppModule {}
+```
+
+在应用启动完成（`onApplicationBootstrap`）时，`ScheduleRegistry` 会自动扫描所有单例提供者与控制器上的调度方法，以 `<ClassName>.<methodName>` 为键写入 Redis，并自动清理代码中已删除或已重命名的旧 BullMQ 调度器记录。
+
+## 编写 `*Scheduler` 入口类
+
+在 `@nest-boot/eslint/app` 架构规范下，定时调度器位于 `src/app/<domain>/schedulers/<stem>.scheduler.ts`，属于 Entry（入口）层提供者：
+
+- **委托给领域 Service**：保持调度器方法精简轻量。请注入领域 Service（或注入领域 [`BaseQueue`](/docs/queue) 子类将重负载按租户拆分为普通后台任务），不要在 `*Scheduler` 中直接注入 `*Repository` 或 `EntityManager`。
+- **结构化日志**：在业务模块中导入 `LoggerModule`，并从 [`@nest-boot/logger`](/docs/logger) 注入 `Logger`——切勿使用 `@nestjs/common` 的 `new Logger()`。
+
+### 装饰器：`@Cron`、`@Interval` 与 `@Schedule`
+
+- **`@Cron(pattern, options?)`**：使用 Cron 表达式调度方法（例如 `"0 * * * *"` 或 `"*/15 * * * *"`）。`timezone` 默认值为 `"UTC"`，`options` 支持传入 `attempts`、`backoff`、`removeOnComplete` 等 BullMQ `JobSchedulerTemplateOptions`。
+- **`@Interval(ms, options?)`**：按固定毫秒间隔调度方法（支持 `number` 或纯数字毫秒 `string`，如 `60_000` 或 `"60000"`）。
+- **`@Schedule(options)`**：底层通用装饰器，直接接收 `{ type: "cron" | "interval", value, timezone?, ...jobOptions }`。
+
+```ts title="src/app/billing/schedulers/invoice-settlement.scheduler.ts"
+import { Logger } from "@nest-boot/logger";
+import { Cron, Interval, Schedule } from "@nest-boot/schedule";
+import { Injectable } from "@nestjs/common";
+
+import { InvoiceSettlementService } from "../services/invoice-settlement.service.js";
+
+@Injectable()
+export class InvoiceSettlementScheduler {
+  constructor(
+    private readonly invoiceSettlementService: InvoiceSettlementService,
+    private readonly logger: Logger,
+  ) {}
+
+  @Cron("0 * * * *", {
+    timezone: "UTC",
+    attempts: 3,
+    removeOnComplete: 100,
+  })
+  async closeExpiredInvoices(): Promise<void> {
+    this.logger.assign({ schedule: "closeExpiredInvoices" });
+    const closedCount =
+      await this.invoiceSettlementService.closeExpiredInvoices();
+    this.logger.log("Completed hourly invoice closure tick", { closedCount });
+  }
+
+  @Interval(300_000, {
+    removeOnComplete: true,
+  })
+  async syncExchangeRates(): Promise<void> {
+    this.logger.assign({ schedule: "syncExchangeRates" });
+    await this.invoiceSettlementService.refreshExchangeRates();
+  }
+
+  @Schedule({
+    type: "cron",
+    value: "0 2 * * 1",
+    timezone: "Asia/Shanghai",
+    attempts: 2,
+  })
+  async enqueueWeeklyDigests(): Promise<void> {
+    this.logger.assign({ schedule: "enqueueWeeklyDigests" });
+    await this.invoiceSettlementService.enqueueWeeklyWorkspaceDigests();
+  }
+}
+```
+
+在领域模块中注册该调度器及其依赖的 Service：
+
+```ts title="src/app/billing/billing.module.ts"
+import { LoggerModule } from "@nest-boot/logger";
+import { Module } from "@nestjs/common";
+
+import { InvoiceSettlementScheduler } from "./schedulers/invoice-settlement.scheduler.js";
+import { InvoiceSettlementService } from "./services/invoice-settlement.service.js";
+
+@Module({
+  imports: [LoggerModule],
+  providers: [InvoiceSettlementService, InvoiceSettlementScheduler],
+  exports: [InvoiceSettlementService],
+})
+export class BillingModule {}
+```
+
+## 每次触发的独立 `"queue"` `RequestContext`
+
+由于 `ScheduleProcessor` 本质上是消费内部 `schedule` 队列的 `@nest-boot/queue` `BaseProcessor`，因此每次定时触发都会自动运行在各自独立的 [`RequestContext`](/docs/request-context) 中：
+
+- `RequestContext.current().type` 为 `"queue"`，`RequestContext.current().id` 为本次 BullMQ 任务 ID（`JOB_REF` 绑定至底层的 `Job<ScheduleQueue, "run">`）。
+- 所有已注册的 `RequestContext` 中间件——例如 [`@nest-boot/database`](/docs/database) 的上下文级 `EntityManager` fork 以及 [`@nest-boot/logger`](/docs/logger) 的请求关联日志——都会在每次触发时全新初始化，并在执行结束时自动释放。
+- 调用 `this.logger.assign({ ... })` 绑定的结构化日志字段仅对当前这一次调度执行生效，绝不会跨并发任务或后续周期发生泄漏。
+
+## 启动定时任务消费进程
+
+启动 HTTP 服务仅负责向 Redis 同步和清理调度定义，**不会**消费 `schedule` 队列。请通过 [`@nest-boot/command`](/docs/command)（`src/cli.ts`）启动队列 Worker 进程以执行定时任务：
+
+```ts title="src/cli.ts"
+import { CommandFactory } from "@nest-boot/command";
+
+import { AppModule } from "./app/app.module.js";
+
+await CommandFactory.run(AppModule);
+```
+
+你可以启动全量队列消费进程（自动包含 `schedule`），也可以为 `schedule` 队列部署独立专用的 Worker 进程：
+
+```bash
+# 运行所有已注册队列处理器（包含 schedule）
+pnpm exec nb queue start
+
+# 启动仅消费 schedule 队列的专用 Worker
+pnpm exec nb queue start --queue schedule
+```

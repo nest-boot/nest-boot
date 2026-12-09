@@ -1,0 +1,190 @@
+---
+title: "监控指标 (Metrics)"
+description: "基于 prom-client 与 MetricsModule 暴露 Prometheus 进程指标与自定义业务应用指标。"
+---
+
+`@nest-boot/metrics` 将 [`prom-client`](https://github.com/siimon/prom-client) 与 NestJS 集成，提供预配置了 Node.js 默认进程指标的隔离 `Registry` 单例，并自动暴露声明为 `VERSION_NEUTRAL` 的 `GET /metrics` 抓取端点。
+
+## 安装
+
+```bash
+pnpm add @nest-boot/metrics prom-client
+```
+
+## 模块注册
+
+在 `AppModule` 中直接导入 `MetricsModule` 即可启用默认配置，或在根模块调用一次 `MetricsModule.forRoot(options)` / `MetricsModule.forRootAsync(options)` 定制采集与路由参数。
+
+<Callout type="info">
+  与 `HealthCheckModule` 不同，`MetricsModule` 的 `decorators` 默认值为
+  `[]`——当应用启用了全局身份认证守卫（如[身份认证与授权](/docs/auth)）时，内部指标默认不会未经显式授权而公开暴露。若
+  `/metrics` 仅在集群内网可见，可传入 `@nest-boot/common` 的 `decorators:
+  [Public()]`；若需校验抓取令牌，可组合 `decorators: [Public(),
+  UseGuards(...)]`。
+</Callout>
+
+```ts title="src/app/app.module.ts"
+import { Public } from "@nest-boot/common";
+import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { MetricsModule } from "@nest-boot/metrics";
+import { Module } from "@nestjs/common";
+
+import { OrderModule } from "./order/order.module.js";
+
+@Module({
+  imports: [
+    ConfigModule,
+    MetricsModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        path: "/metrics",
+        decorators: [Public()],
+        prefix: "acme_",
+        labels: {
+          env: configService.get<string>("NODE_ENV") ?? "development",
+        },
+      }),
+    }),
+    OrderModule,
+  ],
+})
+export class AppModule {}
+```
+
+### 默认进程指标与端点行为
+
+`MetricsModule` 开箱执行以下初始化：
+
+- 创建独立的 `prom-client` `Registry` 实例（以 `Registry` 类令牌导出，并由 `@nest-boot/metrics` 直接重导出），避免污染 `prom-client` 的全局静态注册表。
+- 调用 `collectDefaultMetrics({ ...collectorOptions, register: registry })`，自动采集 Node.js CPU 耗时、常驻内存与 V8 堆内存、事件循环延迟、活跃句柄/请求数及垃圾回收耗时直方图。
+- 将 `MetricsController` 挂载至 `GET /metrics`（设置 `app.setGlobalPrefix(...)` 时为 `GET /<globalPrefix>/metrics`），标记为 `VERSION_NEUTRAL`，并将响应 `Content-Type` 设为 `registry.contentType`。
+
+### `MetricsModuleOptions` 配置项
+
+`MetricsModuleOptions` 支持 `path` 与 `decorators`，同时完整继承 `prom-client` 的 `DefaultMetricsCollectorConfiguration` 选项（`register` 除外，该注册表实例由 `MetricsModule` 托管并以 `Registry` 导出）：
+
+| 选项                           | 类型                     | 默认值               | 说明                                                                                                          |
+| ------------------------------ | ------------------------ | -------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `path`                         | `string`                 | `"/metrics"`         | 非空且首尾无空白的 Prometheus 抓取 HTTP 路径。                                                                |
+| `decorators`                   | `ClassDecorator[]`       | `[]`                 | 应用于 `MetricsController` 的类装饰器列表（例如 `[Public()]` 或 `[Public(), UseGuards(ScrapeTokenGuard)]`）。 |
+| `prefix`                       | `string`                 | `""`                 | 为所有默认 Node.js 进程指标名称添加统一前缀（如 `"acme_"`）。                                                 |
+| `labels`                       | `Record<string, string>` | `{}`                 | 附加到默认采集指标上的静态标签。                                                                              |
+| `gcDurationBuckets`            | `number[]`               | `prom-client` 默认值 | 自定义 `nodejs_gc_duration_seconds` 直方图分桶（单位：秒）。                                                  |
+| `eventLoopMonitoringPrecision` | `number`                 | `10`                 | `nodejs_eventloop_lag_*` 事件循环延迟采样精度（单位：毫秒）。                                                 |
+
+## 自定义业务应用指标
+
+由于 `MetricsModule` 采用非全局（Non-Global）单例内核设计，请在需要上报自定义指标的业务模块中直接导入静态 `MetricsModule`。在专职的领域 `*MetricsService` 中从 `@nest-boot/metrics`（或 `prom-client`）注入 `Registry`，并在实例化每个 `Counter`、`Gauge`、`Histogram` 或 `Summary` 时显式传入 `registers: [this.registry]`。
+
+### 1. 定义 `OrderMetricsService`
+
+```ts title="src/app/order/services/order-metrics.service.ts"
+import { Registry } from "@nest-boot/metrics";
+import { Injectable } from "@nestjs/common";
+import { Counter, Histogram } from "prom-client";
+
+@Injectable()
+export class OrderMetricsService {
+  private readonly ordersCreatedTotal: Counter<"currency">;
+  private readonly orderProcessingDurationSeconds: Histogram<"status">;
+
+  constructor(private readonly registry: Registry) {
+    this.ordersCreatedTotal = new Counter({
+      name: "orders_created_total",
+      help: "Total number of orders created.",
+      labelNames: ["currency"] as const,
+      registers: [this.registry],
+    });
+
+    this.orderProcessingDurationSeconds = new Histogram({
+      name: "order_processing_duration_seconds",
+      help: "Time spent processing orders in seconds.",
+      labelNames: ["status"] as const,
+      buckets: [0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5],
+      registers: [this.registry],
+    });
+  }
+
+  recordOrderCreated(currency: string): void {
+    this.ordersCreatedTotal.inc({ currency });
+  }
+
+  startProcessingTimer(): (labels: { status: "success" | "error" }) => number {
+    return this.orderProcessingDurationSeconds.startTimer();
+  }
+}
+```
+
+<Callout type="warn">
+  构造 `prom-client` 指标实例时，请务必传入 `registers: [this.registry]`。若省略
+  `registers`，指标会被注册到 `prom-client` 的全局静态注册表中，不仅无法通过
+  `MetricsModule` 的隔离 `Registry` 输出，还会在 Vitest
+  多模块测试中引发重复注册报错。
+</Callout>
+
+### 2. 在 `OrderService` 中记录指标
+
+```ts title="src/app/order/services/order.service.ts"
+import { EntityManager } from "@mikro-orm/core";
+import { Injectable } from "@nestjs/common";
+
+import type { CreateOrderInput } from "../dtos/create-order.input.js";
+import type { Order } from "../entities/order.entity.js";
+import { OrderRepository } from "../repositories/order.repository.js";
+import { OrderMetricsService } from "./order-metrics.service.js";
+
+@Injectable()
+export class OrderService {
+  constructor(
+    private readonly em: EntityManager,
+    private readonly orderRepository: OrderRepository,
+    private readonly orderMetricsService: OrderMetricsService,
+  ) {}
+
+  async createOrder(input: CreateOrderInput): Promise<Order> {
+    const endTimer = this.orderMetricsService.startProcessingTimer();
+
+    try {
+      const order = await this.em.transactional(async (em) => {
+        const created = this.orderRepository.create({
+          currency: input.currency,
+          customerId: input.customerId,
+          totalCents: input.totalCents,
+        });
+        em.persist(created);
+        return created;
+      });
+
+      this.orderMetricsService.recordOrderCreated(order.currency);
+      endTimer({ status: "success" });
+      return order;
+    } catch (error) {
+      endTimer({ status: "error" });
+      throw error;
+    }
+  }
+}
+```
+
+### 3. 在 `OrderModule` 中导入 `MetricsModule`
+
+```ts title="src/app/order/order.module.ts"
+import { DatabaseModule } from "@nest-boot/database";
+import { MetricsModule } from "@nest-boot/metrics";
+import { Module } from "@nestjs/common";
+
+import { OrderRepository } from "./repositories/order.repository.js";
+import { OrderMetricsService } from "./services/order-metrics.service.js";
+import { OrderService } from "./services/order.service.js";
+
+@Module({
+  imports: [
+    DatabaseModule.forFeature({ repositories: [OrderRepository] }),
+    MetricsModule,
+  ],
+  providers: [OrderMetricsService, OrderService],
+  exports: [OrderService],
+})
+export class OrderModule {}
+```

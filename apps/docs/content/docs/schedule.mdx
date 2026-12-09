@@ -1,0 +1,170 @@
+---
+title: "Schedule"
+description: "Distributed BullMQ-backed cron and interval task scheduling for multi-replica Nest Boot applications."
+---
+
+`@nest-boot/schedule` provides distributed recurring job scheduling powered by BullMQ Job Schedulers and [`@nest-boot/queue`](/docs/queue). Instead of running in-process `setInterval` timers that fire duplicate ticks across every horizontally scaled API replica, `@nest-boot/schedule` synchronizes `@Cron`, `@Interval`, and `@Schedule` methods into Redis on an internal `schedule` queue and executes each tick through managed queue workers.
+
+## Installation
+
+Install `@nest-boot/schedule` along with `@nest-boot/queue` and its CLI/runtime peers:
+
+```bash
+pnpm add @nest-boot/schedule @nest-boot/queue @nest-boot/command @nest-boot/config @nest-boot/health-check @nest-boot/logger @nest-boot/middleware @nest-boot/redis @nest-boot/request-context bullmq zod
+```
+
+## Module Configuration
+
+Import `ScheduleModule` once in `AppModule` for default settings, or customize worker concurrency and Redis prefix options via `ScheduleModule.forRoot(options)` / `ScheduleModule.forRootAsync(options)`:
+
+- **`concurrency`**: Maximum number of scheduled ticks processed concurrently by a single `schedule` worker instance. Defaults to `1`.
+- **`prefix`**: Redis key prefix for the internal `schedule` queue. When omitted, `ScheduleModule` checks `SCHEDULE_QUEUE_PREFIX` first and falls back to `QUEUE_PREFIX` from [`ConfigService`](/docs/config).
+- **Redis Connection & Health Check**: `ScheduleModule` imports [`QueueModule`](/docs/queue) internally, inheriting `REDIS_URL` (unless overridden in `options.connection`) and registering a `queue.schedule` health indicator automatically.
+
+```ts title="src/app/modules/schedule.module.ts"
+import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { ScheduleModule } from "@nest-boot/schedule";
+
+export const ScheduleDynamicModule = ScheduleModule.forRootAsync({
+  imports: [ConfigModule],
+  inject: [ConfigService],
+  useFactory: (configService: ConfigService) => ({
+    concurrency: 2,
+    prefix:
+      configService.get<string>("SCHEDULE_QUEUE_PREFIX") ??
+      configService.get<string>("QUEUE_PREFIX"),
+  }),
+});
+```
+
+Mount `ScheduleDynamicModule` (or `ScheduleModule`) in `AppModule`:
+
+```ts title="src/app/app.module.ts"
+import { ConfigModule } from "@nest-boot/config";
+import { LoggerModule } from "@nest-boot/logger";
+import { QueueModule } from "@nest-boot/queue";
+import { Module } from "@nestjs/common";
+
+import { BillingModule } from "@/app/billing/billing.module.js";
+import { ScheduleDynamicModule } from "@/app/modules/schedule.module.js";
+
+@Module({
+  imports: [
+    ConfigModule,
+    LoggerModule,
+    QueueModule,
+    ScheduleDynamicModule,
+    BillingModule,
+  ],
+})
+export class AppModule {}
+```
+
+At `onApplicationBootstrap`, `ScheduleRegistry` scans all singleton providers and controllers for decorated methods, registers them in Redis under `<ClassName>.<methodName>`, and automatically removes stale BullMQ job schedulers that are no longer defined in your codebase.
+
+## Writing `*Scheduler` Entry Classes
+
+Under `@nest-boot/eslint/app`, scheduled tasks live in `src/app/<domain>/schedulers/<stem>.scheduler.ts` as Entry-layer providers:
+
+- **Delegate to Domain Services**: Keep scheduler methods thin. Inject domain Services (or domain [`BaseQueue`](/docs/queue) subclasses to fan out per-tenant background jobs) rather than injecting `*Repository` or `EntityManager` directly.
+- **Structured Logging**: Import `LoggerModule` in the feature module and inject `Logger` from [`@nest-boot/logger`](/docs/logger)—never instantiate `new Logger()` from `@nestjs/common`.
+
+### Decorators: `@Cron`, `@Interval`, and `@Schedule`
+
+- **`@Cron(pattern, options?)`**: Schedules a method with a cron expression (for example `"0 * * * *"` or `"*/15 * * * *"`). `timezone` defaults to `"UTC"`, and `options` accepts BullMQ `JobSchedulerTemplateOptions` such as `attempts`, `backoff`, and `removeOnComplete`.
+- **`@Interval(ms, options?)`**: Schedules a method at a fixed millisecond interval (`number` or numeric millisecond `string`, such as `60_000` or `"60000"`).
+- **`@Schedule(options)`**: Lower-level decorator accepting `{ type: "cron" | "interval", value, timezone?, ...jobOptions }` directly.
+
+```ts title="src/app/billing/schedulers/invoice-settlement.scheduler.ts"
+import { Logger } from "@nest-boot/logger";
+import { Cron, Interval, Schedule } from "@nest-boot/schedule";
+import { Injectable } from "@nestjs/common";
+
+import { InvoiceSettlementService } from "../services/invoice-settlement.service.js";
+
+@Injectable()
+export class InvoiceSettlementScheduler {
+  constructor(
+    private readonly invoiceSettlementService: InvoiceSettlementService,
+    private readonly logger: Logger,
+  ) {}
+
+  @Cron("0 * * * *", {
+    timezone: "UTC",
+    attempts: 3,
+    removeOnComplete: 100,
+  })
+  async closeExpiredInvoices(): Promise<void> {
+    this.logger.assign({ schedule: "closeExpiredInvoices" });
+    const closedCount =
+      await this.invoiceSettlementService.closeExpiredInvoices();
+    this.logger.log("Completed hourly invoice closure tick", { closedCount });
+  }
+
+  @Interval(300_000, {
+    removeOnComplete: true,
+  })
+  async syncExchangeRates(): Promise<void> {
+    this.logger.assign({ schedule: "syncExchangeRates" });
+    await this.invoiceSettlementService.refreshExchangeRates();
+  }
+
+  @Schedule({
+    type: "cron",
+    value: "0 2 * * 1",
+    timezone: "Asia/Shanghai",
+    attempts: 2,
+  })
+  async enqueueWeeklyDigests(): Promise<void> {
+    this.logger.assign({ schedule: "enqueueWeeklyDigests" });
+    await this.invoiceSettlementService.enqueueWeeklyWorkspaceDigests();
+  }
+}
+```
+
+Register the scheduler and its owning Service in the domain module:
+
+```ts title="src/app/billing/billing.module.ts"
+import { LoggerModule } from "@nest-boot/logger";
+import { Module } from "@nestjs/common";
+
+import { InvoiceSettlementScheduler } from "./schedulers/invoice-settlement.scheduler.js";
+import { InvoiceSettlementService } from "./services/invoice-settlement.service.js";
+
+@Module({
+  imports: [LoggerModule],
+  providers: [InvoiceSettlementService, InvoiceSettlementScheduler],
+  exports: [InvoiceSettlementService],
+})
+export class BillingModule {}
+```
+
+## Isolated `"queue"` `RequestContext` per Tick
+
+Because `ScheduleProcessor` is a `@nest-boot/queue` `BaseProcessor` consuming the `schedule` queue, every scheduled tick automatically executes inside its own isolated [`RequestContext`](/docs/request-context):
+
+- `RequestContext.current().type` is `"queue"` and `RequestContext.current().id` matches the BullMQ job ID (`JOB_REF` is bound to the underlying `Job<ScheduleQueue, "run">`).
+- Registered `RequestContext` middlewares—such as [`@nest-boot/database`](/docs/database) contextual `EntityManager` forks and [`@nest-boot/logger`](/docs/logger) request correlation—run fresh on every tick and clean up when the handler resolves.
+- Calling `this.logger.assign({ ... })` scopes structured log fields strictly to that individual tick without leaking across concurrent or subsequent runs.
+
+## Running the Schedule Worker
+
+Starting your HTTP server synchronizes schedule definitions in Redis, **without** consuming the `schedule` queue. Run a queue worker process via [`@nest-boot/command`](/docs/command) (`src/cli.ts`) so scheduled jobs are executed:
+
+```ts title="src/cli.ts"
+import { CommandFactory } from "@nest-boot/command";
+
+import { AppModule } from "./app/app.module.js";
+
+await CommandFactory.run(AppModule);
+```
+
+Start all queue consumers (including `schedule`), or dedicate a worker process exclusively to the `schedule` queue:
+
+```bash
+# Run all registered queue processors, including schedule
+pnpm exec nb queue start
+
+# Run a dedicated worker consuming only the schedule queue
+pnpm exec nb queue start --queue schedule
+```

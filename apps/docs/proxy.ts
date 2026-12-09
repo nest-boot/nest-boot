@@ -5,6 +5,6 @@ export default createI18nMiddleware(i18n);
 
 export const config = {
   matcher: [
-    "/((?!api|_next/static|_next/image|favicon.ico|llms\\.txt|llms-full\\.txt|llms\\.mdx|docs/.*\\.mdx|robots\\.txt|sitemap\\.xml).*)",
+    "/((?!api|_next/static|_next/image|favicon.ico|llms\\.txt|llms-full\\.txt|llms\\.mdx|og/|.*\\.mdx$|robots\\.txt|sitemap\\.xml).*)",
   ],
 };

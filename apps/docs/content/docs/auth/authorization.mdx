@@ -1,0 +1,348 @@
+---
+title: "Authorization & Row-Level Security"
+description: "Defense-in-depth authorization combining CASL buildAbility, @GuardAuthorize, @PreAuthorize, imperative authorize/can, frontend rule serialization, and PostgreSQL RLS entity mixins."
+---
+
+`@nest-boot/auth` enforces **defense-in-depth authorization** across two complementary layers:
+
+1. **Application Layer (CASL `AuthAbility`)** — Evaluates business actions (`read`, `create`, `update`, `delete`, `manage`, or custom verbs), MongoDB-style entity conditions, and field-level restrictions in your Domain Services (and optional Resolver/Controller guards), throwing `ForbiddenException` (`HTTP 403`) on denial.
+2. **Database Layer (PostgreSQL Native Row-Level Security + Composite FKs)** — Executes every HTTP `EntityManager` query under `SET LOCAL ROLE anonymous | authenticated` with `app.auth.*` session variables and same-tenant composite foreign keys, guaranteeing tenant isolation even if an application query omits a `WHERE` filter.
+
+## Defining CASL Rules with `buildAbility`
+
+Configure `buildAbility` in [`AuthModule.forRootAsync`](/docs/auth/configuration). It runs **synchronously** (returning a `Promise` throws `TypeError("buildAbility must be synchronous")`) after built-in platform and workspace permission rules have been registered, receiving a frozen `BuildAbilityContext`:
+
+| Context Property       | Type                                                 | Principal & Credential Nuances                                                                                                                                                                                                                                                    |
+| ---------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `builder`              | `AbilityBuilder<AuthAbility>`                        | Native CASL builder (`builder.can(...)`, `builder.cannot(...)`).                                                                                                                                                                                                                  |
+| `permissions`          | `readonly (UserPermission \| WorkspacePermission)[]` | Deduplicated union of `userPermissions` and `workspacePermissions` **after** role expansion and API-key ceiling intersection. **Always branch on `permissions.includes(...)` rather than raw `user.roles` or `member.roles`** so restricted API keys never bypass their ceilings. |
+| `userPermissions`      | `readonly UserPermission[]`                          | Effective platform grants for the request (`[]` for `WorkspaceApiKey` and anonymous requests).                                                                                                                                                                                    |
+| `workspacePermissions` | `readonly WorkspacePermission[]`                     | Effective workspace grants in the verified `workspace` (`[]` when `workspace` is `null` or for `SystemApiKey`).                                                                                                                                                                   |
+| `user`                 | `User \| null`                                       | Authenticated `User` for Cookie sessions and `UserApiKey`. **`null` for all `WorkspaceApiKey` requests** (preventing personal user grants from leaking into workspace keys), `SystemApiKey`, and anonymous requests.                                                              |
+| `workspace`            | `Workspace \| null`                                  | Verified `@AuthWorkspace()` (`null` when no workspace is selected or membership/platform access is absent).                                                                                                                                                                       |
+| `member`               | `WorkspaceMember \| null`                            | Active `USER` or `SERVICE_ACCOUNT` membership in `workspace`. **`null` for `SystemApiKey` requests** even when `workspace` is non-null via `workspace:read-any` / `update-any` / `delete-any`.                                                                                    |
+| `systemAccount`        | `SystemAccount \| null \| undefined`                 | Owning `SystemAccount` when authenticated via `SystemApiKey`; `undefined` otherwise.                                                                                                                                                                                              |
+| `selectedWorkspace`    | `Workspace \| null \| undefined`                     | Unverified `X-Workspace` / `workspace` cookie target. Never grant private tenant rules from `selectedWorkspace` alone.                                                                                                                                                            |
+
+```ts title="src/app/modules/build-app-ability.util.ts"
+import type { BuildAbilityContext } from "@nest-boot/auth";
+
+import { Issue } from "@/app/issue/entities/issue.entity.js";
+import { Project } from "@/app/project/entities/project.entity.js";
+
+type AppUserPermission = "audit-log:read";
+type AppWorkspacePermission = "issue:read" | "issue:write" | "issue:manage";
+
+export function buildAppAbility({
+  builder,
+  workspace,
+  member,
+  permissions,
+}: BuildAbilityContext<AppUserPermission, AppWorkspacePermission>): void {
+  if (permissions.includes("audit-log:read")) {
+    builder.can("read", "AuditLog");
+  }
+
+  if (!workspace) {
+    return;
+  }
+
+  if (permissions.includes("issue:read")) {
+    builder.can("read", [Issue, Project]);
+  }
+
+  // Require an actual workspace member (`member` is null for SystemApiKey)
+  if (permissions.includes("issue:write") && member) {
+    builder.can("create", Issue);
+    builder.can("update", Issue, ["title", "description"], {
+      reporterId: member.id,
+    });
+  }
+
+  if (permissions.includes("issue:manage")) {
+    builder.can("manage", [Issue, Project]);
+  }
+}
+```
+
+## `AuthAbility` & Imperative Checks
+
+Retrieve the active request's `AuthAbility` anywhere inside an active [`RequestContext`](/docs/request-context) using the standalone helpers exported from `@nest-boot/auth`:
+
+- **`can(action, subject, field?) => boolean`** — Evaluates whether the current caller may perform `action` on `subject` (an entity class such as `Issue`, a loaded entity instance `issue`, or a string/CASL `subject("Issue", attrs)`) and optional `field` without throwing.
+- **`authorize(action, subject, field?) => void`** — Throws `ForbiddenException` (`403`) unless `can(action, subject, field)` returns `true`.
+- **`getAuthAbility().canUnrestricted(action, SubjectClass) => boolean`** & **`getAuthAbility().authorizeUnrestricted(action, SubjectClass) => void`** — Requires an **explicit, unconditional, non-field-restricted** grant across every record and field of `SubjectClass` (unaffected by higher-priority `cannot` denials). Use `authorizeUnrestricted` for type-wide operations—such as modifying workspace schema definitions or bulk exports—where a conditional grant like `{ reporterId: member.id }` must not pass.
+
+> **Do not cache `getAuthAbility()` across identity transitions:** Operations like `signIn`, `impersonateUser`, or `updateWorkspace` rebuild `AuthAbility` in `RequestContext`. Call `can()`, `authorize()`, or `getAuthAbility()` at check time.
+
+## Authorization Decorators: `@GuardAuthorize`, `@PreAuthorize` & `@PostAuthorize`
+
+| Decorator                                                                                            | Target                                                                   | Execution Stage & DataLoader Behavior                                                                                                                    | When to Use                                                                                                                                   |
+| ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@GuardAuthorize(action, Subject, field?)` or `@GuardAuthorize(({ ability }, ctx) => ...)`           | Controller / Resolver class or handler method                            | NestJS `CanActivate` guard stage (before pipes and interceptors). Stackable top-to-bottom with `AND` semantics (place above `@UseGuards` when combined). | Coarse route- or resolver-wide gatekeeping at the transport boundary.                                                                         |
+| `@PreAuthorize(action, Subject, field?)` or `@PreAuthorize(({ ability, instance }, ...args) => ...)` | Any method (Service, `@Query`, `@Mutation`, `@ResolveField`, Controller) | Wraps the method directly and invokes it synchronously until the first `await`, **preserving GraphQL DataLoader batching**.                              | **Primary decorator for Domain Service methods** (paired with `authorize(action, entity, field?)` after loading the row).                     |
+| `@PostAuthorize(action)` or `@PostAuthorize(({ ability, instance }, result, ...args) => ...)`        | Read-only method returning an entity, `null`, `Promise`, or `Observable` | Runs after the method resolves (`null` and `undefined` pass through without throwing); preserves DataLoader batching.                                    | **Read-only** entity lookups (`findById`). **Never apply to write mutations**—database flushes inside the method will already have committed! |
+
+### Service-Layer Enforcement Pattern
+
+Enforce authorization inside Domain Services so HTTP controllers, GraphQL resolvers, and Mastra AI tools all share identical security guarantees:
+
+```ts title="src/app/issue/services/issue.service.ts"
+import { EntityManager, ref } from "@mikro-orm/core";
+import {
+  authorize,
+  PostAuthorize,
+  PreAuthorize,
+  type Workspace,
+  type WorkspaceMember,
+} from "@nest-boot/auth";
+import { Injectable, NotFoundException } from "@nestjs/common";
+
+import type { CreateIssueInput } from "../dtos/create-issue.input.js";
+import type { UpdateIssueInput } from "../dtos/update-issue.input.js";
+import { Issue } from "../entities/issue.entity.js";
+import { IssueRepository } from "../repositories/issue.repository.js";
+
+@Injectable()
+export class IssueService {
+  constructor(
+    private readonly em: EntityManager,
+    private readonly issueRepository: IssueRepository,
+  ) {}
+
+  @PreAuthorize("read", Issue)
+  @PostAuthorize("read")
+  async findById(id: string): Promise<Issue | null> {
+    return await this.issueRepository.findOne({ id });
+  }
+
+  @PreAuthorize("create", Issue)
+  async create(
+    workspace: Workspace,
+    reporter: WorkspaceMember,
+    input: CreateIssueInput,
+  ): Promise<Issue> {
+    const issue = this.issueRepository.create({
+      title: input.title,
+      description: input.description ?? null,
+      workspace: ref(workspace),
+      reporter: ref(reporter),
+    });
+    authorize("create", issue);
+    await this.em.flush();
+    return issue;
+  }
+
+  @PreAuthorize("update", Issue)
+  async update(id: string, input: UpdateIssueInput): Promise<Issue> {
+    return await this.em.transactional(async () => {
+      const issue = await this.issueRepository.findOne({ id });
+      if (!issue) {
+        throw new NotFoundException("Issue not found");
+      }
+
+      // Check instance conditions and each modified field before mutating
+      authorize("update", issue);
+      for (const [field, value] of Object.entries(input)) {
+        if (value !== undefined) {
+          authorize("update", issue, field);
+        }
+      }
+
+      this.issueRepository.assign(issue, input, { ignoreUndefined: true });
+      authorize("update", issue);
+      await this.em.flush();
+      return issue;
+    });
+  }
+}
+```
+
+## Sharing CASL Rules with Frontend Clients
+
+Authenticated clients can query `currentAbilityRules` in GraphQL (or backend endpoints can serialize `serializeAbilityRules(getAuthAbility())`) to hydrate a `@casl/ability` `MongoAbility` in the browser for UI state toggling:
+
+```graphql
+query CurrentAbilityRules {
+  currentAbilityRules {
+    actions
+    subjects
+    fields
+    conditions
+    inverted
+    reason
+  }
+}
+```
+
+Hydrate `@casl/ability` on the client with `createMongoAbility`:
+
+```ts title="client/auth/create-client-ability.ts"
+import { createMongoAbility, type MongoAbility } from "@casl/ability";
+
+interface GraphQLAbilityRule {
+  actions: string[];
+  subjects: string[];
+  fields: string[] | null;
+  conditions: Record<string, unknown> | null;
+  inverted: boolean;
+  reason: string | null;
+}
+
+export function createClientAbility(rules: GraphQLAbilityRule[]): MongoAbility {
+  return createMongoAbility(
+    rules.map((rule) => ({
+      action: rule.actions,
+      subject: rule.subjects,
+      ...(rule.fields ? { fields: rule.fields } : {}),
+      ...(rule.conditions ? { conditions: rule.conditions } : {}),
+      ...(rule.inverted ? { inverted: true } : {}),
+      ...(rule.reason ? { reason: rule.reason } : {}),
+    })),
+  );
+}
+```
+
+## PostgreSQL Row-Level Security (RLS) Mixins
+
+`@nest-boot/auth` exports entity base-class mixins and composite foreign-key decorators that bind directly to the 4 PostgreSQL session variables populated by `AuthMiddleware`:
+
+| Mixin & Composite FK Decorator                                                 | Added Property & Composite Unique Key                                             | Bound PostgreSQL Session Variable | Purpose                                                                                                  |
+| ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `mixinWorkspace(BaseEntity)` + `@WorkspaceManyToOne(() => Target)`             | `workspace: Opt<Ref<Workspace>>` + `UNIQUE (workspace_id, id)`                    | `app.auth.workspace.id`           | Standard multi-tenant workspace entities; prevents cross-workspace reads, writes, and foreign-key links. |
+| `mixinUser(BaseEntity)` + `@UserManyToOne(() => Target)`                       | `user: Opt<Ref<User>>` + `UNIQUE (user_id, id)`                                   | `app.auth.user.id`                | Personal user-owned entities outside workspaces.                                                         |
+| `mixinWorkspaceMember(BaseEntity)` + `@WorkspaceMemberManyToOne(() => Target)` | `workspaceMember: Opt<Ref<WorkspaceMember>>` + `UNIQUE (workspace_member_id, id)` | `app.auth.workspace_member.id`    | Private per-member workspace records (such as personal drafts or preferences).                           |
+
+### Safe `nullif(..., '')::uuid` Casts & Restrictive Policies
+
+Because `createSessionContext()` and `AuthMiddleware` initialize unset session variables to the empty string `""`, **always wrap `current_setting(...)` in `nullif(current_setting('...', true), '')::uuid`** inside custom `@Entity({ policies })` expressions so unset variables evaluate cleanly to `NULL` rather than throwing a PostgreSQL UUID cast error.
+
+When an entity needs finer-grained visibility _inside_ a workspace (for example, shared workspace notes vs private member notes), layer a `type: "restrictive"` policy (`AND`-combined with `mixinWorkspace`'s permissive workspace policy):
+
+```ts title="src/app/issue/entities/issue.entity.ts"
+import { type Ref, t } from "@mikro-orm/core";
+import { Entity, Property } from "@mikro-orm/decorators/legacy";
+import {
+  mixinWorkspace,
+  WorkspaceManyToOne,
+  WorkspaceMember,
+} from "@nest-boot/auth";
+import { BaseEntity } from "@nest-boot/database";
+import { Field, ObjectType } from "@nest-boot/graphql";
+
+import { Project } from "@/app/project/entities/project.entity.js";
+
+@ObjectType({
+  description: "A workspace-scoped issue tracked inside a project.",
+})
+@Entity({
+  policies: [
+    {
+      name: "issue_private_draft_scope",
+      type: "restrictive",
+      command: "all",
+      roles: ["authenticated"],
+      using: (columns) =>
+        `not ${columns.isPrivateDraft} or ${columns.reporter} = nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid`,
+      check: (columns) =>
+        `not ${columns.isPrivateDraft} or ${columns.reporter} = nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid`,
+    },
+  ],
+})
+export class Issue extends mixinWorkspace(BaseEntity) {
+  @Field(() => String, {
+    description: "Short summary title of the issue.",
+  })
+  @Property({ type: t.string })
+  title!: string;
+
+  @Field(() => String, {
+    nullable: true,
+    description: "Optional Markdown body of the issue.",
+  })
+  @Property({ type: t.text, nullable: true })
+  description: string | null = null;
+
+  @Field(() => Boolean, {
+    description: "Whether this issue is visible only to its reporter.",
+  })
+  @Property({ type: t.boolean, default: false })
+  isPrivateDraft = false;
+
+  @WorkspaceManyToOne(() => Project, {
+    nullable: true,
+    deleteRule: "set null",
+  })
+  project: Ref<Project> | null = null;
+
+  @WorkspaceManyToOne(() => WorkspaceMember, {
+    deleteRule: "cascade",
+  })
+  reporter!: Ref<WorkspaceMember>;
+
+  get reporterId(): string {
+    return this.reporter.id;
+  }
+}
+```
+
+## Scoping Background Workers & CLI Commands
+
+Queue processors (`@nest-boot/queue`) and CLI commands (`@nest-boot/command`) execute in their own root `RequestContext` without an HTTP Cookie or Bearer token (`createSessionContext` returns `undefined`).
+
+To execute background persistence under strict PostgreSQL RLS tenant isolation without mutating the parent `EntityManager`:
+
+1. Verify that we are **not** already inside a transaction (`em.setSessionContext` cannot run mid-transaction).
+2. Fork the contextual `EntityManager` with an explicit `session` (`role: "authenticated"` and all four `app.auth.*` / `app.selected.workspace.id` variables).
+3. Bind the forked `EntityManager` inside `RequestContext.run(...)` **before** calling `scopedEm.transactional(...)`:
+
+```ts title="src/app/issue/services/issue-indexing.service.ts"
+import { EntityManager } from "@mikro-orm/core";
+import { RequestContext } from "@nest-boot/request-context";
+import { Injectable } from "@nestjs/common";
+
+import { IssueRepository } from "../repositories/issue.repository.js";
+
+@Injectable()
+export class IssueIndexingService {
+  constructor(
+    private readonly em: EntityManager,
+    private readonly issueRepository: IssueRepository,
+  ) {}
+
+  async reindexWorkspaceIssues(verifiedWorkspaceId: string): Promise<number> {
+    const currentEm = this.em.getContext(false);
+    if (currentEm.isInTransaction()) {
+      throw new Error(
+        "Establish database RLS session scope before opening a transaction",
+      );
+    }
+
+    const scopedEm = currentEm.fork({
+      session: {
+        role: "authenticated",
+        variables: {
+          "app.auth.user.id": "",
+          "app.auth.workspace.id": verifiedWorkspaceId,
+          "app.auth.workspace_member.id": "",
+          "app.selected.workspace.id": verifiedWorkspaceId,
+        },
+      },
+    });
+
+    return await RequestContext.run(async (ctx) => {
+      ctx.set(EntityManager, scopedEm);
+
+      return await scopedEm.transactional(async () => {
+        const issues = await this.issueRepository.findAll();
+        return issues.length;
+      });
+    });
+  }
+}
+```
+
+> **Notes on Scoped Forks:**
+>
+> - Always execute queries through `EntityRepository` methods or `SqlEntityManager.execute(...)` so MikroORM applies the `EntityManager`'s session role and variables (`em.getConnection().execute(...)` bypasses `EntityManager` session state completely).
+> - Binding a forked `EntityManager` in `RequestContext.run` enforces PostgreSQL RLS policies, but does **not** populate `User`, `Workspace`, `WorkspaceMember`, or `AuthAbility` tokens in `RequestContext`.

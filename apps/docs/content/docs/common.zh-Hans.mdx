@@ -1,0 +1,325 @@
+---
+title: "通用基础原语 (Common)"
+description: "Nest Boot v8 核心运行时与库开发原语：@Public()、单例核心 ConfigurableModuleBuilder、ConditionalModule、容器隔离动态控制器与编译期标识符类型。"
+---
+
+`@nest-boot/common` 提供贯穿 Nest Boot v8 业务应用与可复用 `@nest-boot/*` 库包的核心运行时与编译期基础设施原语：
+
+1. **`@Public()`（`IS_PUBLIC_KEY`）** —— 用于标记匿名公开访问的路由与 GraphQL Resolver 元数据装饰器。
+2. **`ConfigurableModuleBuilder`** —— Nest Boot 非全局单例核心（Singleton-Core）可配置模块工厂。
+3. **`ConditionalModule.registerWhen`** —— 基于异步 DI 提供者求值的按需条件模块加载器。
+4. **`createDynamicController` 与 `withDynamicController`** —— 容器级隔离的动态控制器挂载、动态路由前缀与类级增强器注入工具。
+5. **编译期标识符校验类型** —— `LowercaseIdentifier`、`KebabCaseIdentifier` 与 `SnakeCaseIdentifier`。
+
+## 安装
+
+```bash
+pnpm add @nest-boot/common
+```
+
+## 1. `@Public()` 与 `IS_PUBLIC_KEY`
+
+`@Public(value = true)` 会在控制器类、HTTP 路由处理方法或 GraphQL Resolver 上写入 `IS_PUBLIC_KEY`（`Symbol("IS_PUBLIC_KEY")`）元数据，通知身份认证守卫放行未登录请求：
+
+- [`@nest-boot/auth`](/docs/auth/authorization) 内置的 `AuthGuard` 会自动同时识别 HTTP 控制器与 GraphQL 查询/变更上的 `IS_PUBLIC_KEY`（[`@nest-boot/health-check`](/docs/health-check) 默认也通过 `@Public()` 公开其 `/health` 探针端点）。
+- 当控制器内绝大多数端点允许匿名访问、仅个别端点需要鉴权时，可在类上标注 `@Public()` 并在受保护方法上标注 `@Public(false)` 覆盖。
+
+```ts title="src/app/webhook/controllers/github-webhook.controller.ts"
+import { AuthGuard } from "@nest-boot/auth";
+import { Public } from "@nest-boot/common";
+import { Body, Controller, Get, Post, UseGuards } from "@nestjs/common";
+
+import { GithubWebhookService } from "../services/github-webhook.service.js";
+
+@UseGuards(AuthGuard)
+@Controller("webhooks/github")
+export class GithubWebhookController {
+  constructor(private readonly githubWebhookService: GithubWebhookService) {}
+
+  @Public()
+  @Post()
+  async receiveEvent(@Body() payload: Record<string, unknown>): Promise<void> {
+    await this.githubWebhookService.verifyAndEnqueue(payload);
+  }
+
+  @Get("status")
+  getProtectedStatus(): { active: boolean } {
+    return { active: true };
+  }
+}
+```
+
+在自定义守卫中，可通过 Nest `Reflector.getAllAndOverride` 读取 `IS_PUBLIC_KEY`：
+
+```ts title="src/app/common/guards/partner-token.guard.ts"
+import { IS_PUBLIC_KEY } from "@nest-boot/common";
+import {
+  type CanActivate,
+  type ExecutionContext,
+  Injectable,
+} from "@nestjs/common";
+import { Reflector } from "@nestjs/core";
+
+@Injectable()
+export class PartnerTokenGuard implements CanActivate {
+  constructor(private readonly reflector: Reflector) {}
+
+  canActivate(context: ExecutionContext): boolean {
+    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (isPublic) {
+      return true;
+    }
+
+    const request = context
+      .switchToHttp()
+      .getRequest<{ headers: Record<string, string | undefined> }>();
+    return Boolean(request.headers["x-partner-token"]);
+  }
+}
+```
+
+## 2. `ConfigurableModuleBuilder`（非全局单例核心模式）
+
+上游 `@nestjs/common` 的 `ConfigurableModuleBuilder` 每次调用 `.register()` 都会实例化一份全新的 `DynamicModule`，迫使模块作者要么给模块加上 `@Global()` 污染全局作用域，要么要求每个消费模块重复传入配置参数。
+
+`@nest-boot/common` 的 `ConfigurableModuleBuilder` 实现了 Nest Boot v8 统一的**非全局单例核心（Singleton-Core）**架构：
+
+- **业务模块直接导入静态模块类**：各业务模块只需显式导入静态模块类（`imports: [SmsModule]`）即可注入其导出的提供者，底层共享唯一一份 `*CoreModule` 单例实例与环境变量默认预设。
+- **根配置至多注册一次**：`AppModule` 可按需调用一次 `SmsModule.forRoot(options)` 或 `SmsModule.forRootAsync(options)` 注入覆盖选项。同一容器内重复调用 `.forRoot()` / `.forRootAsync()` 会立即报错 `"<Module>.forRoot() / forRootAsync() was registered multiple times; register root options at most once."`（不支持 `alwaysTransient`）。
+- **增强器导入自动透传**：在 `forRootAsync({ imports })` 中传入的非全局模块会在 `onModuleInit` 之前自动链接到单例 `*CoreModule` 中，使动态控制器与动态 Resolver 上的类装饰器（`options.decorators`）能够正常解析外部守卫、拦截器、管道和异常过滤器。
+
+在 `@nest-boot/eslint/library` 规范的库包中，将其拆分为三个职责清晰的文件：
+
+```ts title="packages/sms/src/sms.module-definition.ts"
+import { ConfigurableModuleBuilder } from "@nest-boot/common";
+
+import type { SmsModuleOptions } from "./interfaces/sms-module-options.interface.js";
+
+export const {
+  ConfigurableModuleClass,
+  MODULE_OPTIONS_TOKEN: BASE_MODULE_OPTIONS_TOKEN,
+  OPTIONS_TYPE,
+  ASYNC_OPTIONS_TYPE,
+} = new ConfigurableModuleBuilder<SmsModuleOptions>()
+  .setClassMethodName("forRoot")
+  .build();
+```
+
+在 `SmsCoreModule` 中以 `optional: true` 注入 `BASE_MODULE_OPTIONS_TOKEN`，使业务方在不调用 `forRoot` 直接导入 `SmsModule` 时也能自动回退到环境变量默认配置：
+
+```ts title="packages/sms/src/sms-core.module.ts"
+import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { Module } from "@nestjs/common";
+
+import type { SmsModuleOptions } from "./interfaces/sms-module-options.interface.js";
+import { SmsService } from "./services/sms.service.js";
+import { MODULE_OPTIONS_TOKEN } from "./sms.constants.js";
+import { BASE_MODULE_OPTIONS_TOKEN } from "./sms.module-definition.js";
+
+@Module({
+  imports: [ConfigModule],
+  providers: [
+    {
+      provide: MODULE_OPTIONS_TOKEN,
+      inject: [
+        { token: BASE_MODULE_OPTIONS_TOKEN, optional: true },
+        ConfigService,
+      ],
+      useFactory: (
+        options: SmsModuleOptions | undefined,
+        configService: ConfigService,
+      ): Required<SmsModuleOptions> => ({
+        senderId:
+          options?.senderId ??
+          configService.get<string>("SMS_SENDER_ID") ??
+          "NestBoot",
+      }),
+    },
+    SmsService,
+  ],
+  exports: [SmsService],
+})
+export class SmsCoreModule {}
+```
+
+由外层 `SmsModule` 导入并重导出 `SmsCoreModule`：
+
+```ts title="packages/sms/src/sms.module.ts"
+import { Module } from "@nestjs/common";
+
+import { ConfigurableModuleClass } from "./sms.module-definition.js";
+import { SmsCoreModule } from "./sms-core.module.js";
+
+@Module({
+  imports: [SmsCoreModule],
+  exports: [SmsCoreModule],
+})
+export class SmsModule extends ConfigurableModuleClass {}
+```
+
+消费应用即可在 `AppModule` 中集中调用一次 `SmsModule.forRootAsync(...)`，同时在各个领域模块中直接通过 `imports: [SmsModule]` 共享注入同一个 `SmsService` 实例。
+
+## 3. `ConditionalModule.registerWhen`
+
+如果直接在 `@Module({ imports: [...] })` 数组中使用 `process.env.FEATURE_X === "true"` 三元表达式，判断会在 JavaScript 模块文件首次加载时同步执行——此时 [`@nest-boot/config`](/docs/config) 尚未加载 `.env` / `.testing.env` 文件，也未展开 `${VAR}` 变量插值。
+
+`ConditionalModule.registerWhen(loader, { imports, inject, useFactory })` 将条件求值推迟到 NestJS 提供者实例化阶段，同时在 `NestApplication.init()` 完成**之前**通过 `LazyModuleLoader` 加载目标模块——因此目标模块中的控制器、[`MiddlewareModule`](/docs/middleware) 中间件、GraphQL Resolver、全局增强器以及生命周期钩子均能完整注册生效：
+
+```ts title="src/app/app.module.ts"
+import { ConditionalModule } from "@nest-boot/common";
+import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { MetricsModule } from "@nest-boot/metrics";
+import { Module } from "@nestjs/common";
+
+import { BillingModule } from "@/app/billing/billing.module.js";
+
+@Module({
+  imports: [
+    ConfigModule,
+    ConditionalModule.registerWhen(() => MetricsModule, {
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) =>
+        configService.get<string>("METRICS_ENABLED") === "true",
+    }),
+    BillingModule,
+  ],
+})
+export class AppModule {}
+```
+
+<Callout type="info" title="仅支持注入静态（单例）DI 令牌">
+  `ConditionalModule.registerWhen` 在应用启动阶段仅求值一次，并会自动校验
+  `inject`
+  中所有令牌的依赖树均为静态单例；请求级（`Scope.REQUEST`）依赖无法用于模块初始化期的条件判断。
+</Callout>
+
+## 4. `createDynamicController` 与 `withDynamicController`
+
+当可复用模块暴露可选的 HTTP 端点（例如 `/health`、`/metrics` 或 `/api/mastra`），且其路由路径、`enabled` 开关或类装饰器（如 `Public()`、`UseGuards()`、`SkipThrottle()`）取决于异步 DI 配置时，如果直接在共享的控制器类上调用 `Reflect.defineMetadata` 修改元数据，会导致路由前缀与守卫在并发运行的多个 Nest 容器（例如并行 E2E 测试套件）之间互相污染。
+
+### `createDynamicController`
+
+`createDynamicController(BaseController, { inject, useFactory })` 会生成不被修改的编译期占位子类 `controller` 以及配套的工厂提供者 `provider`，在模块初始化期间为当前容器挂载专属隔离的运行时控制器子类：
+
+- **必须在同一个 `@Module()` 中同时注册 `controller` 与 `provider`**：确保 Nest 在实例化控制器及其增强器之前先完成 `provider` 求值。
+- **`enabled: false`**：将控制器（以及未被同模块其他组件共享的类级增强器）从宿主模块中干净解绑并移除，不挂载任何路由且不实例化其依赖。
+- **`path` 与 `decorators`**：在当前容器专属的运行时子类上动态应用 `@Controller(path)` 路由前缀、元数据装饰器（如 `Public()`）以及 Nest 类级增强器（`UseGuards()`、`UseInterceptors()`、`UsePipes()`、`UseFilters()`），全程不修改 `BaseController` 原类（注意：动态装饰器不可更改基类控制器声明的 `Scope` 或 `durable` 属性）。
+
+```ts title="packages/sms/src/sms-webhook.module.ts"
+import { createDynamicController, Public } from "@nest-boot/common";
+import { Module } from "@nestjs/common";
+
+import { SmsDeliveryController } from "./controllers/sms-delivery.controller.js";
+import type { SmsModuleOptions } from "./interfaces/sms-module-options.interface.js";
+import { MODULE_OPTIONS_TOKEN } from "./sms.constants.js";
+import { SmsCoreModule } from "./sms-core.module.js";
+
+const smsDeliveryController = createDynamicController(SmsDeliveryController, {
+  inject: [MODULE_OPTIONS_TOKEN],
+  useFactory: (options: SmsModuleOptions) => ({
+    enabled: options.webhookEnabled ?? true,
+    path: options.webhookPath ?? "webhooks/sms",
+    decorators: options.webhookDecorators ?? [Public()],
+  }),
+});
+
+@Module({
+  imports: [SmsCoreModule],
+  controllers: [smsDeliveryController.controller],
+  providers: [smsDeliveryController.provider],
+})
+export class SmsWebhookModule {}
+```
+
+### `withDynamicController`
+
+如果需要直接将动态控制器附加到 `forRoot` 或 `forRootAsync` 返回的 `DynamicModule` 上，可使用 `withDynamicController(dynamicModule, BaseController, factoryOptions)` 一次性注入配套的 `controller` 与 `provider`：
+
+```ts title="packages/sms/src/sms-http.module.ts"
+import { Public, withDynamicController } from "@nest-boot/common";
+import { type DynamicModule, Module } from "@nestjs/common";
+
+import { SmsDeliveryController } from "./controllers/sms-delivery.controller.js";
+import type { SmsModuleOptions } from "./interfaces/sms-module-options.interface.js";
+import {
+  ASYNC_OPTIONS_TYPE,
+  ConfigurableModuleClass,
+  MODULE_OPTIONS_TOKEN,
+  OPTIONS_TYPE,
+} from "./sms-http.module-definition.js";
+
+@Module({})
+export class SmsHttpModule extends ConfigurableModuleClass {
+  static override forRoot(options: typeof OPTIONS_TYPE): DynamicModule {
+    return withDynamicController(
+      super.forRoot(options),
+      SmsDeliveryController,
+      {
+        inject: [MODULE_OPTIONS_TOKEN],
+        useFactory: (resolved: SmsModuleOptions) => ({
+          enabled: resolved.webhookEnabled ?? true,
+          path: resolved.webhookPath ?? "webhooks/sms",
+          decorators: resolved.webhookDecorators ?? [Public()],
+        }),
+      },
+    );
+  }
+
+  static override forRootAsync(
+    options: typeof ASYNC_OPTIONS_TYPE,
+  ): DynamicModule {
+    return withDynamicController(
+      super.forRootAsync(options),
+      SmsDeliveryController,
+      {
+        inject: [MODULE_OPTIONS_TOKEN],
+        useFactory: (resolved: SmsModuleOptions) => ({
+          enabled: resolved.webhookEnabled ?? true,
+          path: resolved.webhookPath ?? "webhooks/sms",
+          decorators: resolved.webhookDecorators ?? [Public()],
+        }),
+      },
+    );
+  }
+}
+```
+
+## 5. 编译期标识符校验类型
+
+`@nest-boot/common` 导出了三个零运行时开销的 TypeScript 模板字面量类型，用于在编译期严格校验 ASCII 标识符字符串字面量；任何不合法的字符串（空字符串、数字开头、包含大写字母、首尾或连续分隔符）以及宽化的非字面量 `string` 类型都会被求值为 `never`：
+
+| 类型                                            | 校验规则                                                       | 合法示例                         | 非法（求值为 `never`）                     |
+| ----------------------------------------------- | -------------------------------------------------------------- | -------------------------------- | ------------------------------------------ |
+| `LowercaseIdentifier<Value, Separator = never>` | 以 `[a-z]` 开头，由单个 `Separator` 分隔的 `[a-z0-9]` 片段组成 | `"auth"`、`"app.auth.user"`      | `""`、`"1app"`、`"App"`、`"app..user"`     |
+| `KebabCaseIdentifier<Value>`                    | `LowercaseIdentifier<Value, "-">` 的语义别名                   | `"send-email"`、`"issue-v2"`     | `"sendEmail"`、`"-email"`、`"send--email"` |
+| `SnakeCaseIdentifier<Value>`                    | `LowercaseIdentifier<Value, "_">` 的语义别名                   | `"created_at"`、`"workspace_id"` | `"createdAt"`、`"_id"`、`"created__at"`    |
+
+将它们作为自引用泛型约束（如 `Name extends KebabCaseIdentifier<Name>`）应用在构建器、装饰器或配置辅助函数上，即可在 IDE 编码阶段直接拦截命名格式错误：
+
+```ts title="src/app/common/utils/define-metric-descriptor.util.ts"
+import type {
+  KebabCaseIdentifier,
+  LowercaseIdentifier,
+  SnakeCaseIdentifier,
+} from "@nest-boot/common";
+
+export function defineMetricDescriptor<
+  Feature extends KebabCaseIdentifier<Feature>,
+  Column extends SnakeCaseIdentifier<Column>,
+  Namespace extends LowercaseIdentifier<Namespace, ".">,
+>(descriptor: {
+  feature: Feature;
+  column: Column;
+  namespace: Namespace;
+}): {
+  feature: Feature;
+  column: Column;
+  namespace: Namespace;
+} {
+  return descriptor;
+}
+```

@@ -1,0 +1,207 @@
+---
+title: "概览 (@nest-boot/auth)"
+description: "统一封装身份认证、多租户工作区、三级 API Key、CASL 权限控制与 PostgreSQL 行级安全策略（RLS）的 Nest Boot 核心模块。"
+---
+
+`@nest-boot/auth` 在单一 `AuthModule` 中深度整合了 **Better Auth**、内置 MikroORM 实体、代码优先（Code-First）**GraphQL Resolver 与游标分页连接**、多租户 **工作区（Workspace）**、三级 **API Key**、**CASL**（`@casl/ability`）细粒度授权，以及 **PostgreSQL 行级安全策略（RLS）** 会话作用域。
+
+## 核心能力
+
+- **会话与第三方登录认证** —— 支持邮箱密码注册、邮箱验证、密码重置、Cookie 会话、OAuth2 与 OpenID Connect 登录，同时暴露 Better Auth HTTP 回调路由（`/auth/*`）与完整的内置 GraphQL 查询和变更。
+- **多租户工作区（Workspaces）** —— 按需启用 `Workspace`、`WorkspaceMember`（支持 `USER` 与 `SERVICE_ACCOUNT`）及 `WorkspaceInvitation` 邀请流程，原生解析 `X-Workspace` 请求头与 `workspace` Cookie。
+- **三级 API Key 体系** —— 支持个人（`user_`）、工作区成员/服务账号（`ws_`）与平台系统账号（`sys_`）三类 Bearer 令牌，采用 SHA-256 哈希落盘、权限上限（Ceiling）交集收敛与不可逆吊销审计模型。
+- **纵深防御授权（CASL + PostgreSQL RLS）** —— 请求级 CASL `AuthAbility`（`@GuardAuthorize`、`@PreAuthorize`、`authorize`、`can`）与 PostgreSQL RLS 会话角色（`anonymous` / `authenticated`）及 `app.auth.*` 会话变量实时同步。
+
+## 安装
+
+安装 `@nest-boot/auth` 及其所需的 Nest Boot、MikroORM、GraphQL、Better Auth、CASL 与 Zod 同级依赖（Peer Dependencies）：
+
+```bash
+pnpm add @nest-boot/auth \
+  @nest-boot/config \
+  @nest-boot/database \
+  @nest-boot/graphql \
+  @nest-boot/graphql-connection \
+  @nest-boot/hash \
+  @nest-boot/mailer \
+  @nest-boot/middleware \
+  @nest-boot/request-context \
+  @nest-boot/validator \
+  @casl/ability \
+  @mikro-orm/core \
+  @mikro-orm/decorators \
+  @mikro-orm/postgresql \
+  @mikro-orm/sql \
+  @nestjs/apollo \
+  @nestjs/graphql \
+  better-auth \
+  graphql \
+  zod
+```
+
+## 快速开始
+
+### 1. 配置环境变量
+
+在 `.env` 中配置高熵 `APP_SECRET`（不少于 `32` 个字符）、`APP_URL`、PostgreSQL `DATABASE_URL` 与邮件服务参数：
+
+```dotenv title=".env"
+APP_NAME="My Nest Boot App"
+APP_URL=http://localhost:3000
+APP_SECRET=replace-with-32-byte-base64url-random-secret
+DATABASE_URL=postgres://postgres:postgres@localhost:5432/app
+MAILER_URL=smtp://localhost:1025
+MAILER_FROM="My App <noreply@example.com>"
+```
+
+### 2. 配置默认拒绝（Fail-Closed）的 RLS 会话工厂
+
+将所有 HTTP 请求的数据库 Fork 默认初始化为 PostgreSQL `role: "anonymous"`，并将 4 个 `app.auth.*` / `app.selected.workspace.id` 会话变量置为空字符串 `""`，确保未认证请求或前置查询绝不会以高权限数据库所有者角色执行；对于可信的 CLI / 队列根上下文则返回 `undefined`：
+
+```ts title="src/app/common/utils/create-session-context.util.ts"
+import type { ForkOptions } from "@mikro-orm/core";
+import { RequestContext } from "@nest-boot/request-context";
+
+export function createSessionContext(): ForkOptions["session"] {
+  if (RequestContext.current().type !== "http") {
+    return undefined;
+  }
+
+  return {
+    role: "anonymous",
+    variables: {
+      "app.auth.user.id": "",
+      "app.auth.workspace_member.id": "",
+      "app.auth.workspace.id": "",
+      "app.selected.workspace.id": "",
+    },
+  };
+}
+```
+
+### 3. 注册数据库与认证根模块
+
+在 [`DatabaseModule`](/docs/database) 中挂载 `createSessionContext`，并通过 `AuthModule.forRootAsync(...)` 配置认证模块：
+
+```ts title="src/app/modules/database.module.ts"
+import { PostgreSqlDriver } from "@mikro-orm/postgresql";
+import { DatabaseModule } from "@nest-boot/database";
+
+import { createSessionContext } from "@/app/common/utils/create-session-context.util.js";
+
+export const DatabaseDynamicModule = DatabaseModule.forRootAsync({
+  driver: PostgreSqlDriver,
+  useFactory: () => ({
+    entities: [],
+    session: createSessionContext,
+  }),
+});
+```
+
+```ts title="src/app/modules/auth.module.ts"
+import { AuthModule } from "@nest-boot/auth";
+import { ConfigModule, ConfigService } from "@nest-boot/config";
+
+export const AuthDynamicModule = AuthModule.forRootAsync({
+  imports: [ConfigModule],
+  inject: [ConfigService],
+  useFactory: (configService: ConfigService) => {
+    const appUrl = configService.get<string>(
+      "APP_URL",
+      "http://localhost:3000",
+    );
+
+    return {
+      baseURL: appUrl,
+      trustedOrigins: [appUrl],
+      workspace: {
+        enabled: true,
+      },
+    };
+  },
+});
+```
+
+```ts title="src/app/app.module.ts"
+import { ConfigModule } from "@nest-boot/config";
+import { GraphQLModule } from "@nest-boot/graphql";
+import { RequestContextModule } from "@nest-boot/request-context";
+import { ValidatorModule } from "@nest-boot/validator";
+import { Module } from "@nestjs/common";
+
+import { AuthDynamicModule } from "@/app/modules/auth.module.js";
+import { DatabaseDynamicModule } from "@/app/modules/database.module.js";
+
+@Module({
+  imports: [
+    ConfigModule,
+    RequestContextModule,
+    DatabaseDynamicModule,
+    AuthDynamicModule,
+    GraphQLModule,
+    ValidatorModule,
+  ],
+})
+export class AppModule {}
+```
+
+> **业务模块导入约定：** 全应用仅在根模块调用一次 `AuthModule.forRoot` / `forRootAsync`；任何需要注入认证服务的业务领域模块，直接导入静态类 `AuthModule` 即可。
+
+### 4. 初始化 RLS 数据库角色并执行迁移
+
+首次接入时运行 `migration init` 创建 `anonymous` 与 `authenticated` PostgreSQL 数据库角色，随后为已启用的 `@nest-boot/auth` 实体生成并执行迁移：
+
+```bash
+pnpm exec nb database migration init
+pnpm exec nb database migration create
+pnpm exec nb database migration up
+```
+
+## 请求生命周期：身份认证（`401`）与权限授权（`403`）
+
+`@nest-boot/auth` 严格区分 **调用者是谁（身份认证）** 与 **调用者能做什么（权限授权）**：
+
+1. **`AuthMiddleware`（身份解析、RLS 与 Ability 构建）**：在 HTTP 请求进入 `RequestContextMiddleware` 之后自动运行。依次解析目标工作区（`X-Workspace` 请求头优先于 `workspace` Cookie）、校验 Cookie 会话（优先级高于 `Authorization: Bearer <apiKey>`）、查找 `ACTIVE` 状态的 `WorkspaceMember`、将上下文 `EntityManager` 切换为 `role: "authenticated"`（或 `"anonymous"`）并注入 `app.auth.*` UUID 变量，最后构建当前请求的 CASL `AuthAbility`。
+2. **`AuthGuard`（`HTTP 401` 与 `@Public()`）**：自动注册为全局 `APP_GUARD`。凡未标记 `@Public()` 的 Controller 路由或 GraphQL `@Query` / `@Mutation`，均要求请求具备有效 `Session` 或有效 API Key，否则抛出 `UnauthorizedException("Authentication is required")`（`401`）。标记了 `@Public()` 的端点允许匿名访问，此时请求仍拥有匿名 `AuthAbility` 与 `role: "anonymous"` 数据库作用域。
+3. **CASL 与 PostgreSQL RLS（`HTTP 403` 与租户隔离）**：`AuthGuard` 不做任何角色或权限判断。动作、实体实例与字段级权限统一由 CASL（`@GuardAuthorize`、`@PreAuthorize`、`authorize`、`can`）校验并在拒绝时抛出 `ForbiddenException`（`403`），同时由 PostgreSQL RLS 策略在数据库层强制执行行级租户隔离。
+
+## 身份参数装饰器
+
+在 Controller 与 GraphQL Resolver 中使用以下参数装饰器注入请求身份（底层均读取自 [`RequestContext`](/docs/request-context)，不存在时返回 `null`）：
+
+| 装饰器                   | 返回类型                  | `RequestContext` Token | RLS 会话变量                   | 解析规则与可空性说明                                                                                                                                                                                                              |
+| ------------------------ | ------------------------- | ---------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@AuthUser()`            | `User \| null`            | `User`                 | `app.auth.user.id`             | Cookie 会话、`UserApiKey` 以及归属 `USER` 成员的 `WorkspaceApiKey` 请求下为 `User`；**`SERVICE_ACCOUNT` 类型的 `WorkspaceApiKey`、`SystemApiKey` 与 `@Public()` 匿名请求下为 `null`**。                                           |
+| `@AuthSession()`         | `Session \| null`         | `Session`              | —                              | **仅**在 Cookie 会话请求下为 `Session`；**所有 API Key 请求（`UserApiKey`、`WorkspaceApiKey`、`SystemApiKey`）及匿名请求下均为 `null`**。                                                                                         |
+| `@AuthApiKey()`          | `ApiKeyRecord \| null`    | `ApiKey`               | —                              | **仅**在通过 `Authorization: Bearer <key>` 认证时返回对应的 API Key 记录；Cookie 会话与匿名请求下为 `null`。                                                                                                                      |
+| `@AuthWorkspace()`       | `Workspace \| null`       | `Workspace`            | `app.auth.workspace.id`        | **已验证权限的工作区作用域**。仅当 `workspace.enabled: true` **且**调用者在该工作区拥有 `ACTIVE` 成员身份（或使用具备有效 `workspace:*` 平台权限的 `SystemApiKey`）时非空。**所有租户业务必须基于 `@AuthWorkspace()` 进行授权。** |
+| `@AuthWorkspaceMember()` | `WorkspaceMember \| null` | `WorkspaceMember`      | `app.auth.workspace_member.id` | 调用者在 `@AuthWorkspace()` 中的活跃成员（`USER` 或 `SERVICE_ACCOUNT`）。未进入已授权工作区、`SystemApiKey` 请求或匿名请求下均为 `null`。                                                                                         |
+| `@SelectedWorkspace()`   | `Workspace \| null`       | `SELECTED_WORKSPACE`   | `app.selected.workspace.id`    | **未经成员身份校验的目标工作区**，仅根据 `X-Workspace` 请求头（UUID 或 slug）或 `workspace` Cookie 匹配现有工作区记录，**与调用者是否登录或是否为该工作区成员无关**。切勿将其作为租户访问授权依据。                               |
+
+## 导出服务一览
+
+在业务模块中导入静态 `AuthModule` 即可注入以下服务。可选功能服务均通过条件工厂注册——**当对应功能开关未启用时，NestJS 在运行时会为该服务 Token 注入 `null`**：
+
+| 服务类                       | 启用条件（功能开关）                                                                     | 核心职责                                                                                                                                       |
+| ---------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AuthService`                | 始终启用                                                                                 | 注册、登录、第三方 OAuth、登出、邮箱验证、密码重置/修改、个人资料修改、账号注销及已绑定第三方令牌读取。                                        |
+| `UserService`                | 始终启用                                                                                 | 受权限保护的 `User` 查询/游标分页/计数、`getPasswordPolicy()`、`getEffectiveUserPermissions()`、`hasPermissions()` 与 `isAdmin()`。            |
+| `SessionService`             | 始终启用                                                                                 | 当前活跃会话解析、用户会话游标分页、个人/管理员会话吊销及 `setSessionCookie()`。                                                               |
+| `AccountService`             | 始终启用                                                                                 | 仅限用户会话访问的已关联 OAuth/凭证 `Account` 分页查询（自动剔除敏感令牌与密码哈希）。                                                         |
+| `WorkspaceService`           | `workspace.enabled: true`（禁用时注入 `null`）                                           | 工作区创建、按 ID/slug 查询、更新、永久级联删除，以及跨租户平台工作区管理（`*PlatformWorkspace`）。                                            |
+| `WorkspaceMemberService`     | `workspace.enabled: true`（禁用时注入 `null`）                                           | `USER` 与 `SERVICE_ACCOUNT` 成员分页/计数、角色与附加权限分配、移除成员及 `leaveWorkspace()`。                                                 |
+| `WorkspaceInvitationService` | `workspace.enabled: true`（禁用时注入 `null`）                                           | 工作区邮件邀请的创建、发送、查询、接受、拒绝与取消。                                                                                           |
+| `AdminUserService`           | `admin.enabled: true`（禁用时注入 `null`）                                               | 管理员用户增删改、`setUserRoles()`、`setUserPermissions()`、`setUserPassword()`、`banUser()` / `unbanUser()` 与用户身份模拟（Impersonation）。 |
+| `SystemAccountService`       | `admin.enabled: true`（禁用时注入 `null`）                                               | 独立非人工 `SystemAccount` 平台系统账号及其权限上限管理。                                                                                      |
+| `UserApiKeyService`          | `apiKey.enabled` 且 `apiKey.user.enabled`（禁用时注入 `null`）                           | 个人 `user_` API Key 的创建、查询、更新与永久吊销。                                                                                            |
+| `WorkspaceApiKeyService`     | `apiKey.enabled`、`workspace.enabled` 且 `apiKey.workspace.enabled`（禁用时注入 `null`） | 工作区 `ws_` API Key 的创建（支持原子自动创建 `SERVICE_ACCOUNT`）、查询、更新与永久吊销。                                                      |
+| `SystemApiKeyService`        | `admin.enabled`、`apiKey.enabled` 且 `apiKey.system.enabled`（禁用时注入 `null`）        | 管理员对平台 `sys_` API Key 的签发、查询、更新与永久吊销。                                                                                     |
+
+## 章节导航
+
+- **[模块配置（Configuration）](/docs/auth/configuration)** —— `AuthModule.forRoot` / `forRootAsync`、功能开关、会话与邮箱密码配置、OAuth 提供商、角色合并规则，以及全部 35 项内置权限参考表。
+- **[身份认证（Authentication）](/docs/auth/authentication)** —— 邮箱密码注册、邮箱验证、密码重置、自助资料/邮箱/密码/注销管理、OAuth/OIDC 登录与 Cookie 会话管理。
+- **[多租户工作区（Workspaces）](/docs/auth/workspaces)** —— 工作区请求解析、`USER` 与 `SERVICE_ACCOUNT` 成员模型、邮件邀请生命周期与工作区 GraphQL/Service 参考。
+- **[API Key 管理（API Keys）](/docs/auth/api-keys)** —— 个人（`user_`）、工作区（`ws_`）与系统（`sys_`）三级 Bearer 令牌对比、权限上限收敛与吊销机制。
+- **[后台管理（Administration）](/docs/auth/admin)** —— 用户管理、封禁/解封、会话强制下线、用户身份模拟（Impersonation）与跨工作区平台管理。
+- **[权限控制与 RLS（Authorization & RLS）](/docs/auth/authorization)** —— CASL `buildAbility`、`@GuardAuthorize` / `@PreAuthorize` / `authorize`、前端规则序列化、RLS 实体 Mixin 与后台任务作用域隔离。

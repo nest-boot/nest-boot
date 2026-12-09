@@ -76,8 +76,8 @@ allows the operating system to apply its normal eventual-cleanup policy.
 
 ## Documentation
 
-- [English tutorial](https://github.com/nest-boot/nest-boot/blob/main/apps/docs/content/docs/tutorial/temporary-directory.mdx)
-- [简体中文教程](https://github.com/nest-boot/nest-boot/blob/main/apps/docs/content/docs/tutorial/temporary-directory.zh-Hans.mdx)
+- [English guide](https://github.com/nest-boot/nest-boot/blob/main/apps/docs/content/docs/temporary-directory.mdx)
+- [简体中文指南](https://github.com/nest-boot/nest-boot/blob/main/apps/docs/content/docs/temporary-directory.zh-Hans.mdx)
 
 ## License
 

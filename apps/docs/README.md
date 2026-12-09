@@ -1,8 +1,8 @@
-# Nest Boot documentation site
+# Nest Boot Documentation Site (`@nest-boot/docs`)
 
-This Next.js/Fumadocs application serves the Nest Boot guides and tutorials.
+This Next.js / Fumadocs application serves the bilingual (English and Simplified Chinese) Nest Boot v8 documentation for both human developers and AI coding agents.
 
-## Local development
+## Local Development
 
 From the repository root:
 
@@ -11,30 +11,29 @@ pnpm install
 pnpm dev:docs
 ```
 
-The development server prints its local URL. English pages live under `/en/docs`; Simplified Chinese pages live under `/zh-Hans/docs`.
+English pages live under `/en/docs` (with `/docs` redirecting automatically via Fumadocs `createI18nMiddleware`); Simplified Chinese pages live under `/zh-Hans/docs`.
 
-## Documentation sources
+## Documentation Sources
 
-- `content/docs/index*.mdx`: localized introduction pages
-- `content/docs/tutorial/**/*.mdx`: hand-written tutorials
-- `source.config.ts`: Fumadocs collections and frontmatter processing
+- `content/docs/**/*.mdx` & `content/docs/**/*.zh-Hans.mdx`: 1:1 paired English and Simplified Chinese guides across 6 architectural sections (`Getting Started`, `Data & API`, `Auth & Security`, `Async, Jobs & AI`, `Runtime & Observability`, `Delivery & Utilities`).
+- `content/docs/**/meta.json` & `content/docs/**/meta.zh-Hans.json`: sidebar navigation ordering and section separators.
+- `source.config.ts`: Fumadocs MDX collections (`includeProcessedMarkdown: true`) and frontmatter configuration.
 
-Document concepts, configuration, usage examples, and migration guidance here. Update the relevant tutorials when behavior changes.
+Always verify public exports, decorator options, and method signatures directly against `../../packages/<package>/src/index.ts` and implementation files. All TypeScript snippets in documentation should follow `@nest-boot/eslint` conventions (ESM `.js` relative imports, `Entity -> Repository -> Service -> Entry` layering, `@nest-boot/graphql` re-exports, and `description` on GraphQL schema elements).
 
-Read `../../packages/<package>/src/index.ts`, the implementation, and its source comments for exact exports, types, and method signatures. The documentation site builds directly from the hand-written content.
+## Machine-Readable & AI Agent Routes
 
-## Machine-readable routes
+The documentation site exposes every guide as clean `text/markdown; charset=utf-8` alongside the interactive UI:
 
-The site exposes the same content to tools and coding agents:
-
-| Route                   | Content                                                |
-| ----------------------- | ------------------------------------------------------ |
-| `/llms.txt`             | English documentation page index                       |
-| `/llms-full.txt`        | All English documentation as Markdown                  |
-| `/llms.mdx/docs/<slug>` | One documentation page as Markdown                     |
-| `/docs/<slug>.mdx`      | Markdown alternative for a localized documentation URL |
-| `/robots.txt`           | Crawler policy and sitemap location                    |
-| `/sitemap.xml`          | Localized documentation URLs                           |
+| Route                                           | Content                                                                              |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `/llms.txt`                                     | Categorized [`llmstxt.org`](https://llmstxt.org) index linking to clean `.mdx` pages |
+| `/llms-full.txt`                                | Complete English documentation corpus concatenated in architectural order            |
+| `/docs.mdx`, `/docs/<slug>.mdx`                 | Clean English Markdown for any documentation page                                    |
+| `/en/docs/<slug>.mdx`                           | Explicit English locale Markdown endpoint                                            |
+| `/zh-Hans/docs.mdx`, `/zh-Hans/docs/<slug>.mdx` | Simplified Chinese Markdown for any documentation page                               |
+| `/robots.txt`                                   | Crawler policy and sitemap location                                                  |
+| `/sitemap.xml`                                  | Localized documentation URLs                                                         |
 
 ## Validation
 

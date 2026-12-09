@@ -1,0 +1,172 @@
+---
+title: "Mailer"
+description: "Send transactional emails with Nodemailer, validated SMTP environment presets, graceful connection teardown, and Liquid HTML templates."
+---
+
+`@nest-boot/mailer` wraps [Nodemailer](https://nodemailer.com/) (`^10.0.16`) in a singleton-core NestJS module with validated `SMTP_*` environment presets via [Config](/docs/config), typed `Mailer` class injection, and automatic connection teardown on application shutdown.
+
+## Installation
+
+```bash
+pnpm add @nest-boot/mailer nodemailer
+```
+
+## Environment Configuration
+
+When `MailerModule` is imported without explicit `forRoot` options, it resolves SMTP settings automatically from `@nest-boot/config`'s `ConfigService`:
+
+| Environment Variable | Validation & Format                               | Maps To         | Description                                                                                                                                                                                                                        |
+| -------------------- | ------------------------------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SMTP_URL`           | Optional trimmed URL string                       | `{ url }`       | Complete SMTP connection URL (for example `smtp://user:pass@smtp.example.com:587`). When set, takes precedence over discrete `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USERNAME` / `SMTP_PASSWORD` variables.              |
+| `SMTP_HOST`          | Optional string                                   | `host`          | SMTP server hostname (for example `smtp.example.com`).                                                                                                                                                                             |
+| `SMTP_PORT`          | Integer `1`..`65535`                              | `port`          | SMTP server port (for example `587` or `465`). Throws an error at startup if out of range or non-integer.                                                                                                                          |
+| `SMTP_SECURE`        | `"true"` or `"false"` (case-insensitive, trimmed) | `secure`        | Enables implicit TLS (`true`, typically port `465`) or STARTTLS upgrade (`false`, typically port `587`). Throws an error on any other non-empty string.                                                                            |
+| `SMTP_USERNAME`      | Optional string                                   | `auth.user`     | Username for SMTP authentication (`auth` is configured whenever `SMTP_USERNAME` or `SMTP_PASSWORD` is present).                                                                                                                    |
+| `SMTP_PASSWORD`      | Optional string                                   | `auth.pass`     | Password for SMTP authentication.                                                                                                                                                                                                  |
+| `SMTP_FROM`          | Optional trimmed address string                   | `defaults.from` | Default `From` header applied to every outgoing message unless overridden per `sendMail()` call (for example `"Acme <no-reply@example.com>"`). Applied independently even when explicit transport options are passed to `forRoot`. |
+
+Example `.env` configuration:
+
+```dotenv title=".env"
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USERNAME=postmaster@example.com
+SMTP_PASSWORD=change-me
+SMTP_FROM="Acme <no-reply@example.com>"
+```
+
+## Module Registration & Lifecycle
+
+### Default Environment Registration
+
+Import `MailerModule` in `AppModule` to configure the shared singleton transport from your environment variables:
+
+```ts title="src/app/app.module.ts"
+import { ConfigModule } from "@nest-boot/config";
+import { MailerModule } from "@nest-boot/mailer";
+import { ViewModule } from "@nest-boot/view";
+import { Module } from "@nestjs/common";
+
+import { OrderModule } from "./order/order.module.js";
+
+@Module({
+  imports: [ConfigModule, MailerModule, ViewModule, OrderModule],
+})
+export class AppModule {}
+```
+
+### Custom Transport Options (`forRoot` / `forRootAsync`)
+
+`MailerModuleOptions` accepts any Nodemailer transport options (`SMTPTransport.Options`, `SESTransport.Options`, `SendmailTransport.Options`, `StreamTransport.Options`, or `JSONTransport.Options`). For example, use `jsonTransport: true` in integration tests or configure pooled SMTP settings via `forRootAsync`:
+
+```ts title="src/app/app.module.ts"
+import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { MailerModule } from "@nest-boot/mailer";
+import { Module } from "@nestjs/common";
+
+@Module({
+  imports: [
+    ConfigModule,
+    MailerModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) =>
+        configService.get<string>("NODE_ENV") === "testing"
+          ? { jsonTransport: true }
+          : {
+              host: configService.getOrThrow<string>("SMTP_HOST"),
+              maxConnections: 5,
+              pool: true,
+              port: Number(configService.get<string>("SMTP_PORT") ?? "587"),
+              secure: configService.get<string>("SMTP_SECURE") === "true",
+            },
+    }),
+  ],
+})
+export class AppModule {}
+```
+
+### Automatic Shutdown Cleanup
+
+`MailerCoreModule` implements NestJS's `OnApplicationShutdown` lifecycle hook and calls `this.mailer.close()` automatically, draining and closing pooled SMTP sockets when the application or CLI command exits. Enable `app.enableShutdownHooks()` in `src/main.ts` so `SIGTERM` and `SIGINT` trigger graceful shutdown in containerized deployments.
+
+## Sending Rendered HTML Emails with `ViewModule`
+
+Combine `MailerModule` with [`@nest-boot/view`](/docs/view) (`Liquid`) to render HTML templates with automatic XSS output escaping before dispatching via `Mailer`.
+
+### 1. Create a Liquid Email Template
+
+```liquid title="views/emails/order-confirmation.liquid"
+<!doctype html>
+<html>
+  <body>
+    <h1>Thank you, {{ customerName }}!</h1>
+    <p>Your order <strong>#{{ orderNumber }}</strong> for {{ formattedTotal }} is confirmed.</p>
+  </body>
+</html>
+```
+
+### 2. Inject `Mailer` and `Liquid` in a Domain Service
+
+`MailerModule` and `ViewModule` are non-global singleton-core modules: import both directly in `OrderModule` and inject `Mailer` (from `@nest-boot/mailer`) alongside `Liquid` (from `liquidjs`):
+
+```ts title="src/app/order/services/order-mail.service.ts"
+import { Mailer } from "@nest-boot/mailer";
+import { Injectable } from "@nestjs/common";
+import { Liquid } from "liquidjs";
+
+export interface SendOrderConfirmationOptions {
+  customerEmail: string;
+  customerName: string;
+  formattedTotal: string;
+  orderNumber: string;
+}
+
+@Injectable()
+export class OrderMailService {
+  constructor(
+    private readonly mailer: Mailer,
+    private readonly liquid: Liquid,
+  ) {}
+
+  async sendOrderConfirmation(
+    options: SendOrderConfirmationOptions,
+  ): Promise<void> {
+    const html = await this.liquid.renderFile("emails/order-confirmation", {
+      customerName: options.customerName,
+      formattedTotal: options.formattedTotal,
+      orderNumber: options.orderNumber,
+    });
+
+    await this.mailer.sendMail({
+      to: options.customerEmail,
+      subject: `Order #${options.orderNumber} confirmed`,
+      html,
+    });
+  }
+}
+```
+
+### 3. Import `MailerModule` & `ViewModule` in `OrderModule`
+
+```ts title="src/app/order/order.module.ts"
+import { MailerModule } from "@nest-boot/mailer";
+import { ViewModule } from "@nest-boot/view";
+import { Module } from "@nestjs/common";
+
+import { OrderMailService } from "./services/order-mail.service.js";
+
+@Module({
+  imports: [MailerModule, ViewModule],
+  providers: [OrderMailService],
+  exports: [OrderMailService],
+})
+export class OrderModule {}
+```
+
+<Callout type="info">
+  For latency-sensitive HTTP or GraphQL mutations, enqueue mail delivery onto a
+  [`@nest-boot/queue`](/docs/queue) job so transient SMTP network retries happen
+  in background workers outside your database transaction.
+</Callout>

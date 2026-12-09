@@ -1,0 +1,258 @@
+---
+title: "Logger"
+description: "Request-correlated structured JSON logging with Pino, automatic INQUIRER class context, and credential redaction."
+---
+
+`@nest-boot/logger` provides high-performance structured JSON logging built on [Pino](https://getpino.io/) and `pino-http`. It implements NestJS's `LoggerService` interface, automatically tags every log entry with the injecting class name via Nest's `INQUIRER` token, and correlates logs across HTTP requests, GraphQL operations, BullMQ jobs, scheduled tasks, and CLI commands through [Request Context](/docs/request-context).
+
+## Installation
+
+```bash
+pnpm add @nest-boot/logger @nest-boot/request-context @nest-boot/middleware
+```
+
+## Bootstrap & Module Registration
+
+### 1. Replace the NestJS Bootstrap Logger (`src/main.ts`)
+
+Pass `bufferLogs: true` to `NestFactory.create` so early startup logs are buffered until DI initializes, then resolve the transient `Logger` via `app.resolve(Logger)`:
+
+```ts title="src/main.ts"
+import { Logger } from "@nest-boot/logger";
+import { NestFactory } from "@nestjs/core";
+
+import { AppModule } from "./app/app.module.js";
+
+const app = await NestFactory.create(AppModule, {
+  bufferLogs: true,
+});
+
+app.useLogger(await app.resolve(Logger));
+await app.listen(process.env.PORT ?? 3000);
+```
+
+### 2. Configure `LoggerModule` in `AppModule`
+
+Import `LoggerModule` directly in `AppModule` to use Nest Boot's defaults, or call `LoggerModule.forRoot(options)` / `LoggerModule.forRootAsync(options)` once at the composition root to customize redaction, serializers, or output streams:
+
+```ts title="src/app/app.module.ts"
+import { ConfigModule } from "@nest-boot/config";
+import { LoggerModule } from "@nest-boot/logger";
+import { Module } from "@nestjs/common";
+
+import { OrderModule } from "./order/order.module.js";
+
+@Module({
+  imports: [
+    ConfigModule,
+    LoggerModule.forRoot({
+      redact: [
+        "req.headers.authorization",
+        "req.headers.cookie",
+        "req.headers['x-webhook-signature']",
+      ],
+    }),
+    OrderModule,
+  ],
+})
+export class AppModule {}
+```
+
+### 3. Import `LoggerModule` in Feature Modules
+
+`LoggerModule` is a non-global singleton-core module. Import static `LoggerModule` in every domain module whose providers inject `Logger`—all modules share the single underlying Pino instance configured in `AppModule`:
+
+```ts title="src/app/order/order.module.ts"
+import { DatabaseModule } from "@nest-boot/database";
+import { LoggerModule } from "@nest-boot/logger";
+import { QueueModule } from "@nest-boot/queue";
+import { Module } from "@nestjs/common";
+
+import { OrderController } from "./controllers/order.controller.js";
+import { OrderProcessor } from "./processors/order.processor.js";
+import { OrderQueue } from "./queues/order.queue.js";
+import { OrderRepository } from "./repositories/order.repository.js";
+import { OrderService } from "./services/order.service.js";
+
+@Module({
+  imports: [
+    DatabaseModule.forFeature({ repositories: [OrderRepository] }),
+    LoggerModule,
+    QueueModule,
+  ],
+  controllers: [OrderController],
+  providers: [OrderQueue, OrderService, OrderProcessor],
+  exports: [OrderService],
+})
+export class OrderModule {}
+```
+
+## Automatic `INQUIRER` Context
+
+`Logger` is decorated with `@Injectable({ scope: Scope.TRANSIENT })` and injects `@Inject(INQUIRER)` in its constructor, automatically binding `context` to the host class name (`parentClass.constructor.name`).
+
+This works uniformly across `@Injectable()` Services, `@Controller()` Controllers, `@Resolver()` GraphQL Resolvers, and `@Processor(QueueClass)` BullMQ Processors—**no manual `this.logger.setContext(...)` call is needed**, even inside queue processors:
+
+```ts title="src/app/order/processors/order.processor.ts"
+import { Logger } from "@nest-boot/logger";
+import { BaseProcessor, type Job, Processor } from "@nest-boot/queue";
+
+import { OrderQueue } from "../queues/order.queue.js";
+import { OrderService } from "../services/order.service.js";
+
+@Processor(OrderQueue)
+export class OrderProcessor extends BaseProcessor {
+  constructor(
+    private readonly orderService: OrderService,
+    private readonly logger: Logger,
+  ) {
+    super();
+  }
+
+  async processFulfill(job: Job<OrderQueue, "fulfill">): Promise<void> {
+    // Automatically logs with "context": "OrderProcessor" and "ctx": { "type": "queue", ... }
+    this.logger.log("Fulfilling order job", { orderId: job.data.orderId });
+    await this.orderService.fulfillOrder(job.data.orderId);
+  }
+}
+```
+
+## Structured Logging, `assign()` & Error Handling
+
+Inject `Logger` from `@nest-boot/logger` (never `@nestjs/common`) into your domain services. Use `this.logger.assign(bindings)` to attach correlation fields to the active `RequestContext`, pass structured metadata objects on individual log calls, and serialize `Error` stack traces safely:
+
+```ts title="src/app/order/services/order.service.ts"
+import { EntityManager } from "@mikro-orm/core";
+import { Logger } from "@nest-boot/logger";
+import { Injectable } from "@nestjs/common";
+
+import type { CreateOrderInput } from "../dtos/create-order.input.js";
+import type { Order } from "../entities/order.entity.js";
+import { OrderRepository } from "../repositories/order.repository.js";
+
+@Injectable()
+export class OrderService {
+  constructor(
+    private readonly em: EntityManager,
+    private readonly orderRepository: OrderRepository,
+    private readonly logger: Logger,
+  ) {}
+
+  async createOrder(input: CreateOrderInput): Promise<Order> {
+    const order = await this.em.transactional(async (em) => {
+      const created = this.orderRepository.create({
+        customerId: input.customerId,
+        totalCents: input.totalCents,
+      });
+      em.persist(created);
+      return created;
+    });
+
+    // Attach orderId to every subsequent log in this RequestContext
+    this.logger.assign({ orderId: order.id });
+    this.logger.log("Order created", {
+      orderId: order.id,
+      totalCents: order.totalCents,
+    });
+
+    return order;
+  }
+
+  async fulfillOrder(orderId: string): Promise<void> {
+    this.logger.assign({ orderId });
+
+    try {
+      const order = await this.orderRepository.findOneOrFail({ id: orderId });
+      this.logger.log("Order fulfillment succeeded", {
+        customerId: order.customerId,
+      });
+    } catch (error) {
+      this.logger.error(
+        "Payment failed",
+        error instanceof Error ? error.stack : String(error),
+      );
+      throw error;
+    }
+  }
+}
+```
+
+### Request-Scoped Bindings with `assign()`
+
+`this.logger.assign({ orderId })` merges key-value pairs into the active `RequestContext`. Every subsequent log emitted anywhere in the same HTTP request, GraphQL operation, `@nest-boot/queue` job, `@nest-boot/schedule` cron run, or `@nest-boot/command` CLI execution—including the final `pino-http` request completion log—automatically includes `orderId`.
+
+<Callout type="warn">
+  - **`RequestContext` required**: `this.logger.assign(...)` delegates to `RequestContext.set(...)` and **throws an error if no `RequestContext` is active**. In custom standalone background loops outside HTTP, queues, schedulers, or CLI commands, wrap the unit of work in `await RequestContext.run(async () => { ... }, { type: "worker" })` first.
+  - **Never attach PII or credentials**: Never pass passwords, API keys, JWTs, OAuth tokens, session cookies, credit card numbers, or raw untrusted payloads into `assign()` or structured log fields.
+</Callout>
+
+## `Logger` Methods Reference
+
+| Method                                | Pino Level | Numeric Level | Signature & Behavior                                                                                                                                                             |
+| ------------------------------------- | ---------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `log(message, ...optionalParams)`     | `info`     | `30`          | Standard business milestones and operational events. Pass an optional structured bindings object (`{ orderId }`) and/or a trailing context-override string.                      |
+| `error(message, ...optionalParams)`   | `error`    | `50`          | Unexpected failures requiring attention. Accepts a `string` or `Error` message, plus optional structured data (`{ err, orderId }`), stack trace string, and/or context override. |
+| `warn(message, ...optionalParams)`    | `warn`     | `40`          | Recoverable anomalies, retries, rate limits, or degraded fallbacks.                                                                                                              |
+| `debug(message, ...optionalParams)`   | `debug`    | `20`          | Detailed diagnostic state (suppressed at Pino's default `info` level unless a custom `stream` / destination lowers the threshold).                                               |
+| `verbose(message, ...optionalParams)` | `trace`    | `10`          | Finest-grained execution tracing mapped to Pino `trace`.                                                                                                                         |
+| `assign(bindings)`                    | —          | —             | Merges structured `Bindings` into the current `RequestContext` for all downstream logs in the active request.                                                                    |
+| `setContext(context)`                 | —          | —             | Overrides the logger instance's `context` label (only needed in custom dynamic factories where `INQUIRER` has no class).                                                         |
+| `getContext()`                        | —          | —             | Returns the current `context` string (`string \| undefined`).                                                                                                                    |
+
+## Configuration & Runtime Defaults
+
+`LoggerModuleOptions` exposes a focused subset of `pino-http` options while keeping Pino internals encapsulated:
+
+| Option        | Type                            | Default                                                     | Description                                                                                                                                                      |
+| ------------- | ------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `redact`      | `string[] \| redactOptions`     | `["req.headers.authorization", "req.headers.cookie"]`       | Paths redacted to `"[Redacted]"` in serialized HTTP and application logs. When overriding `redact`, include the two default header paths alongside custom paths. |
+| `autoLogging` | `boolean \| AutoLoggingOptions` | Ignores `x-logging: false` when `NODE_ENV !== "production"` | Controls automatic `pino-http` HTTP request/response access logs.                                                                                                |
+| `genReqId`    | `(req, res) => ReqId`           | `() => RequestContext.id ?? randomUUID()`                   | Correlates `req.id` with the active `RequestContext.id`.                                                                                                         |
+| `enabled`     | `boolean`                       | `true`                                                      | Enables or silences all Pino output (useful in isolated unit tests).                                                                                             |
+| `formatters`  | `Formatters`                    | Pino defaults                                               | Custom Pino level, bindings, or log object formatters.                                                                                                           |
+| `serializers` | `Serializers`                   | `pino-http` defaults                                        | Custom serializers for `req`, `res`, `err`, or domain keys.                                                                                                      |
+| `stream`      | `DestinationStream`             | `process.stdout`                                            | Destination stream for JSON log lines.                                                                                                                           |
+| `timestamp`   | `TimeFn \| boolean`             | `pino.stdTimeFunctions.epochTime`                           | Timestamp generator or `false` to omit `"time"`.                                                                                                                 |
+
+### Environment Behavior & `x-logging: false`
+
+- **Default threshold**: Pino logs at level `"info"` (`30`) and above (`log`, `warn`, `error`) out of the box.
+- **Suppressing noisy dev/test HTTP polling (`x-logging: false`)**: When `NODE_ENV !== "production"` (read via `@nest-boot/config`'s `ConfigService`), HTTP requests carrying the header `x-logging: false` skip automatic `pino-http` access logging. In `NODE_ENV === "production"`, `x-logging: false` is ignored so external clients cannot suppress audit or access logs.
+- **GraphQL operation metadata**: When `@nest-boot/graphql-logger` (`GraphQLLoggerModule`) is also imported, GraphQL requests automatically call `logger.assign({ operation: { id, name, type } })` (see [GraphQL](/docs/graphql)).
+
+## Sample JSON Output
+
+During an HTTP `POST /orders` request handled by `OrderController.create` -> `OrderService.createOrder`, `@nest-boot/logger` emits newline-delimited Pino JSON enriched automatically by the `"logger"` `RequestContext` middleware (`ctx`), `LoggingInterceptor` (`route`), and `logger.assign()` (`orderId`):
+
+```json
+{
+  "level": 30,
+  "time": 1733700000125,
+  "pid": 4821,
+  "hostname": "api-7d9c8f6b4-x2k9p",
+  "req": {
+    "id": "0193a8f2-7c40-7000-8a1b-3f9c4d2e1a00",
+    "method": "POST",
+    "url": "/orders",
+    "headers": {
+      "host": "api.example.com",
+      "content-type": "application/json",
+      "authorization": "[Redacted]",
+      "cookie": "[Redacted]"
+    }
+  },
+  "ctx": {
+    "id": "0193a8f2-7c40-7000-8a1b-3f9c4d2e1a00",
+    "type": "http"
+  },
+  "route": {
+    "path": "/orders",
+    "controller": "OrderController",
+    "handler": "create"
+  },
+  "orderId": "0193a8f2-7c52-7000-9b34-12ef8a90c111",
+  "totalCents": 4900,
+  "context": "OrderService",
+  "msg": "Order created"
+}
+```

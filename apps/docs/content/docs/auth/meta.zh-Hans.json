@@ -1,0 +1,12 @@
+{
+  "title": "认证与授权",
+  "pages": [
+    "index",
+    "configuration",
+    "authentication",
+    "workspaces",
+    "api-keys",
+    "admin",
+    "authorization"
+  ]
+}

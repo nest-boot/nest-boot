@@ -1,0 +1,258 @@
+---
+title: "日志 (Logger)"
+description: "基于 Pino 的请求级关联结构化 JSON 日志，支持 INQUIRER 自动类名上下文绑定与凭据自动脱敏。"
+---
+
+`@nest-boot/logger` 基于 [Pino](https://getpino.io/) 与 `pino-http` 提供高性能结构化 JSON 日志。它完整实现了 NestJS 的 `LoggerService` 接口，通过 Nest `INQUIRER` 令牌自动为每条日志标记注入方类名，并借助[请求上下文 (Request Context)](/docs/request-context) 在 HTTP 请求、GraphQL 操作、BullMQ 队列任务、定时调度任务及 CLI 命令之间自动串联上下文信息。
+
+## 安装
+
+```bash
+pnpm add @nest-boot/logger @nest-boot/request-context @nest-boot/middleware
+```
+
+## 引导启动与模块注册
+
+### 1. 替换 NestJS 启动日志器（`src/main.ts`）
+
+在 `NestFactory.create` 中开启 `bufferLogs: true` 以缓冲依赖注入容器初始化前的早期启动日志，随后通过 `app.resolve(Logger)` 解析瞬态 `Logger` 实例：
+
+```ts title="src/main.ts"
+import { Logger } from "@nest-boot/logger";
+import { NestFactory } from "@nestjs/core";
+
+import { AppModule } from "./app/app.module.js";
+
+const app = await NestFactory.create(AppModule, {
+  bufferLogs: true,
+});
+
+app.useLogger(await app.resolve(Logger));
+await app.listen(process.env.PORT ?? 3000);
+```
+
+### 2. 在 `AppModule` 中配置 `LoggerModule`
+
+在 `AppModule` 中直接导入 `LoggerModule` 即可启用默认配置；如需自定义脱敏路径、序列化器或输出流，可在根模块调用一次 `LoggerModule.forRoot(options)` 或 `LoggerModule.forRootAsync(options)`：
+
+```ts title="src/app/app.module.ts"
+import { ConfigModule } from "@nest-boot/config";
+import { LoggerModule } from "@nest-boot/logger";
+import { Module } from "@nestjs/common";
+
+import { OrderModule } from "./order/order.module.js";
+
+@Module({
+  imports: [
+    ConfigModule,
+    LoggerModule.forRoot({
+      redact: [
+        "req.headers.authorization",
+        "req.headers.cookie",
+        "req.headers['x-webhook-signature']",
+      ],
+    }),
+    OrderModule,
+  ],
+})
+export class AppModule {}
+```
+
+### 3. 在业务特性模块中导入 `LoggerModule`
+
+`LoggerModule` 采用非全局（Non-Global）单例内核设计。请在每一个需要注入 `Logger` 的领域模块中直接导入静态 `LoggerModule`——所有模块都会共享 `AppModule` 中配置的同一个底层 Pino 实例：
+
+```ts title="src/app/order/order.module.ts"
+import { DatabaseModule } from "@nest-boot/database";
+import { LoggerModule } from "@nest-boot/logger";
+import { QueueModule } from "@nest-boot/queue";
+import { Module } from "@nestjs/common";
+
+import { OrderController } from "./controllers/order.controller.js";
+import { OrderProcessor } from "./processors/order.processor.js";
+import { OrderQueue } from "./queues/order.queue.js";
+import { OrderRepository } from "./repositories/order.repository.js";
+import { OrderService } from "./services/order.service.js";
+
+@Module({
+  imports: [
+    DatabaseModule.forFeature({ repositories: [OrderRepository] }),
+    LoggerModule,
+    QueueModule,
+  ],
+  controllers: [OrderController],
+  providers: [OrderQueue, OrderService, OrderProcessor],
+  exports: [OrderService],
+})
+export class OrderModule {}
+```
+
+## 自动 `INQUIRER` 类名上下文
+
+`Logger` 使用 `@Injectable({ scope: Scope.TRANSIENT })` 声明，并在构造函数中通过 `@Inject(INQUIRER)` 自动将 `context` 绑定为宿主类名（`parentClass.constructor.name`）。
+
+这一机制在 `@Injectable()` Service、`@Controller()` Controller、`@Resolver()` GraphQL Resolver 以及 `@Processor(QueueClass)` BullMQ Processor 中完全一致——**包括队列处理器在内，无需手动调用 `this.logger.setContext(...)`**：
+
+```ts title="src/app/order/processors/order.processor.ts"
+import { Logger } from "@nest-boot/logger";
+import { BaseProcessor, type Job, Processor } from "@nest-boot/queue";
+
+import { OrderQueue } from "../queues/order.queue.js";
+import { OrderService } from "../services/order.service.js";
+
+@Processor(OrderQueue)
+export class OrderProcessor extends BaseProcessor {
+  constructor(
+    private readonly orderService: OrderService,
+    private readonly logger: Logger,
+  ) {
+    super();
+  }
+
+  async processFulfill(job: Job<OrderQueue, "fulfill">): Promise<void> {
+    // 自动附带 "context": "OrderProcessor" 与 "ctx": { "type": "queue", ... }
+    this.logger.log("Fulfilling order job", { orderId: job.data.orderId });
+    await this.orderService.fulfillOrder(job.data.orderId);
+  }
+}
+```
+
+## 结构化日志、`assign()` 与异常堆栈记录
+
+在领域服务中从 `@nest-boot/logger`（而非 `@nestjs/common`）注入 `Logger`。使用 `this.logger.assign(bindings)` 向当前活跃的 `RequestContext` 绑定贯穿请求周期的关联字段，在单条日志中传入结构化元数据对象，并安全地序列化 `Error` 堆栈：
+
+```ts title="src/app/order/services/order.service.ts"
+import { EntityManager } from "@mikro-orm/core";
+import { Logger } from "@nest-boot/logger";
+import { Injectable } from "@nestjs/common";
+
+import type { CreateOrderInput } from "../dtos/create-order.input.js";
+import type { Order } from "../entities/order.entity.js";
+import { OrderRepository } from "../repositories/order.repository.js";
+
+@Injectable()
+export class OrderService {
+  constructor(
+    private readonly em: EntityManager,
+    private readonly orderRepository: OrderRepository,
+    private readonly logger: Logger,
+  ) {}
+
+  async createOrder(input: CreateOrderInput): Promise<Order> {
+    const order = await this.em.transactional(async (em) => {
+      const created = this.orderRepository.create({
+        customerId: input.customerId,
+        totalCents: input.totalCents,
+      });
+      em.persist(created);
+      return created;
+    });
+
+    // 将 orderId 绑定到当前 RequestContext 后续产生的所有日志中
+    this.logger.assign({ orderId: order.id });
+    this.logger.log("Order created", {
+      orderId: order.id,
+      totalCents: order.totalCents,
+    });
+
+    return order;
+  }
+
+  async fulfillOrder(orderId: string): Promise<void> {
+    this.logger.assign({ orderId });
+
+    try {
+      const order = await this.orderRepository.findOneOrFail({ id: orderId });
+      this.logger.log("Order fulfillment succeeded", {
+        customerId: order.customerId,
+      });
+    } catch (error) {
+      this.logger.error(
+        "Payment failed",
+        error instanceof Error ? error.stack : String(error),
+      );
+      throw error;
+    }
+  }
+}
+```
+
+### 使用 `assign()` 附加请求级绑定
+
+`this.logger.assign({ orderId })` 会将键值对合并进当前活跃的 `RequestContext`。此后在同一个 HTTP 请求、GraphQL 操作、`@nest-boot/queue` 任务、`@nest-boot/schedule` 定时执行或 `@nest-boot/command` CLI 命令中输出的每一条下游日志（包括请求结束时的 `pino-http` 访问完成日志）都会自动携带 `orderId`。
+
+<Callout type="warn">
+  - **依赖活跃的 `RequestContext`**：`this.logger.assign(...)` 底层调用 `RequestContext.set(...)`，**若当前没有活跃的 `RequestContext` 将直接抛出异常**。在 HTTP、队列、定时任务或 CLI 命令之外的自定义独立后台任务循环中，请先使用 `await RequestContext.run(async () => { ... }, { type: "worker" })` 包装工作单元。
+  - **严禁记录敏感信息或凭据**：切勿将密码、API Key、JWT、OAuth Token、会话 Cookie、银行卡号或未经清洗的个人隐私数据（PII）传入 `assign()` 或结构化日志字段。
+</Callout>
+
+## `Logger` 方法参考
+
+| 方法                                  | Pino 级别 | 数值级别 | 签名与用途说明                                                                                                                           |
+| ------------------------------------- | --------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `log(message, ...optionalParams)`     | `info`    | `30`     | 记录关键业务节点与常规运行事件。支持传入可选结构化对象（如 `{ orderId }`）及末尾的 `context` 覆盖字符串。                                |
+| `error(message, ...optionalParams)`   | `error`   | `50`     | 记录需要人工关注或告警的意外故障。支持 `string` 或 `Error` 消息，以及可选结构化数据（`{ err, orderId }`）、堆栈字符串与 `context` 覆盖。 |
+| `warn(message, ...optionalParams)`    | `warn`    | `40`     | 记录可恢复异常、重试、限流触发或降级回退。                                                                                               |
+| `debug(message, ...optionalParams)`   | `debug`   | `20`     | 记录高吞吐调试状态（在 Pino 默认 `info` 阈值下不输出，需通过自定义 `stream` 下调级别后可见）。                                           |
+| `verbose(message, ...optionalParams)` | `trace`   | `10`     | 最细粒度的执行追踪，映射至 Pino 的 `trace` 级别。                                                                                        |
+| `assign(bindings)`                    | —         | —        | 将结构化 `Bindings` 合并到当前活跃的 `RequestContext`，对当前请求后续所有日志生效。                                                      |
+| `setContext(context)`                 | —         | —        | 手动设置当前日志实例的 `context` 名称（仅在 `INQUIRER` 无法推断宿主类名的自定义动态工厂中使用）。                                        |
+| `getContext()`                        | —         | —        | 返回当前日志实例绑定的 `context` 名称（`string \| undefined`）。                                                                         |
+
+## 模块配置与运行默认值
+
+`LoggerModuleOptions` 暴露了受控的 `pino-http` 配置子集：
+
+| 选项          | 类型                            | 默认值                                                           | 说明                                                                                                                 |
+| ------------- | ------------------------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `redact`      | `string[] \| redactOptions`     | `["req.headers.authorization", "req.headers.cookie"]`            | 在 HTTP 与应用日志中自动脱敏替换为 `"[Redacted]"` 的字段路径。自定义覆盖 `redact` 时请一并保留这两个默认请求头路径。 |
+| `autoLogging` | `boolean \| AutoLoggingOptions` | `NODE_ENV !== "production"` 时忽略携带 `x-logging: false` 的请求 | 控制 `pino-http` 自动请求/响应访问日志行为。                                                                         |
+| `genReqId`    | `(req, res) => ReqId`           | `() => RequestContext.id ?? randomUUID()`                        | 将 `req.id` 与当前活跃的 `RequestContext.id` 统一关联。                                                              |
+| `enabled`     | `boolean`                       | `true`                                                           | 全局开启或静默日志输出（适用于单元测试隔离）。                                                                       |
+| `formatters`  | `Formatters`                    | Pino 默认值                                                      | 自定义 Pino 级别、绑定字段或日志对象格式化器。                                                                       |
+| `serializers` | `Serializers`                   | `pino-http` 默认值                                               | 自定义 `req`、`res`、`err` 或业务字段序列化器。                                                                      |
+| `stream`      | `DestinationStream`             | `process.stdout`                                                 | JSON 日志行的输出目标流。                                                                                            |
+| `timestamp`   | `TimeFn \| boolean`             | `pino.stdTimeFunctions.epochTime`                                | 时间戳生成函数，设为 `false` 时省略 `"time"` 字段。                                                                  |
+
+### 环境变量行为与 `x-logging: false`
+
+- **默认日志阈值**：Pino 默认输出 `"info"`（`30`）及以上级别的日志（即 `log`、`warn`、`error`）。
+- **非生产环境按需跳过访问日志（`x-logging: false`）**：当 `@nest-boot/config` 的 `ConfigService` 读取到 `NODE_ENV !== "production"` 时，携带请求头 `x-logging: false` 的 HTTP 请求会自动跳过 `pino-http` 访问日志记录，便于在本地开发与测试中过滤高频轮询请求；在 `NODE_ENV === "production"` 下，`x-logging: false` 会被忽略，防止外部客户端绕过访问审计日志。
+- **GraphQL 操作元数据关联**：同时导入 `@nest-boot/graphql-logger`（`GraphQLLoggerModule`）时，GraphQL 请求会自动调用 `logger.assign({ operation: { id, name, type } })`（详见 [GraphQL](/docs/graphql)）。
+
+## Pino JSON 输出示例
+
+当 `POST /orders` 请求经由 `OrderController.create` -> `OrderService.createOrder` 处理时，`@nest-boot/logger` 会输出如下单行换行分隔的 Pino JSON（自动汇聚 `"logger"` `RequestContext` 中间件注入的 `ctx`、`LoggingInterceptor` 注入的 `route` 以及 `logger.assign()` 注入的 `orderId`）：
+
+```json
+{
+  "level": 30,
+  "time": 1733700000125,
+  "pid": 4821,
+  "hostname": "api-7d9c8f6b4-x2k9p",
+  "req": {
+    "id": "0193a8f2-7c40-7000-8a1b-3f9c4d2e1a00",
+    "method": "POST",
+    "url": "/orders",
+    "headers": {
+      "host": "api.example.com",
+      "content-type": "application/json",
+      "authorization": "[Redacted]",
+      "cookie": "[Redacted]"
+    }
+  },
+  "ctx": {
+    "id": "0193a8f2-7c40-7000-8a1b-3f9c4d2e1a00",
+    "type": "http"
+  },
+  "route": {
+    "path": "/orders",
+    "controller": "OrderController",
+    "handler": "create"
+  },
+  "orderId": "0193a8f2-7c52-7000-9b34-12ef8a90c111",
+  "totalCents": 4900,
+  "context": "OrderService",
+  "msg": "Order created"
+}
+```

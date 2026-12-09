@@ -1,0 +1,193 @@
+---
+title: "临时目录 (Temporary Directory)"
+description: "分配请求级隔离的临时工作目录，内置路径穿越校验与确定性的自动递归清理机制。"
+---
+
+`@nest-boot/temporary-directory` 提供与[请求上下文 (Request Context)](/docs/request-context) 生命周期严格绑定的临时工作目录。每个活跃的上下文都会在操作系统临时目录下获得一个独立的根目录（`<os.tmpdir()>/nest-boot-XXXXXX`），底层基于 Node.js `>=24.21.0` 的 `mkdtempDisposable`（`await using`）实现，确保在请求正常完成或抛出异常退出时都能确定性地递归删除整个临时目录树。
+
+## 安装
+
+```bash
+pnpm add @nest-boot/temporary-directory @nest-boot/request-context @nest-boot/middleware
+```
+
+## 模块注册
+
+`TemporaryDirectoryModule` 是非全局（Non-Global）静态模块（不提供 `forRoot` 或 `forRootAsync`）。请在 `AppModule` 中导入 `TemporaryDirectoryModule` 以注册 `"temporary-directory"` `RequestContext` 中间件，并在每个需要注入 `TemporaryDirectoryService` 的业务模块中直接导入 `TemporaryDirectoryModule`：
+
+```ts title="src/app/app.module.ts"
+import { TemporaryDirectoryModule } from "@nest-boot/temporary-directory";
+import { Module } from "@nestjs/common";
+
+import { ReportModule } from "./report/report.module.js";
+
+@Module({
+  imports: [TemporaryDirectoryModule, ReportModule],
+})
+export class AppModule {}
+```
+
+```ts title="src/app/report/report.module.ts"
+import { FileModule } from "@nest-boot/file";
+import { TemporaryDirectoryModule } from "@nest-boot/temporary-directory";
+import { Module } from "@nestjs/common";
+
+import { ReportImportService } from "./services/report-import.service.js";
+
+@Module({
+  imports: [TemporaryDirectoryModule, FileModule],
+  providers: [ReportImportService],
+  exports: [ReportImportService],
+})
+export class ReportModule {}
+```
+
+## 分配临时工作目录
+
+在活跃的 `RequestContext` 中注入 `TemporaryDirectoryService` 并调用 `await this.temporaryDirectoryService.create(namespace?)`：
+
+```ts title="src/app/report/services/report-import.service.ts"
+import { createReadStream, createWriteStream } from "node:fs";
+import { join } from "node:path";
+import type { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+
+import type { Workspace } from "@nest-boot/auth";
+import { type WorkspaceFile, WorkspaceFileService } from "@nest-boot/file";
+import { TemporaryDirectoryService } from "@nest-boot/temporary-directory";
+import { Injectable } from "@nestjs/common";
+
+@Injectable()
+export class ReportImportService {
+  constructor(
+    private readonly temporaryDirectoryService: TemporaryDirectoryService,
+    private readonly workspaceFileService: WorkspaceFileService,
+  ) {}
+
+  async stageAndUploadCsv(
+    workspace: Workspace,
+    source: Readable,
+    signal?: AbortSignal,
+  ): Promise<WorkspaceFile> {
+    const scratchDir = await this.temporaryDirectoryService.create("reports");
+    const stagedFile = join(scratchDir, "import.csv");
+
+    await pipeline(source, createWriteStream(stagedFile), { signal });
+
+    // 在 RequestContext 结束前将持久化产物上传至 @nest-boot/file
+    return await this.workspaceFileService.uploadWorkspaceFile(workspace, {
+      contentType: "text/csv",
+      data: createReadStream(stagedFile),
+      filename: "import.csv",
+    });
+  }
+}
+```
+
+### 目录层级结构与 `namespace` 路径安全校验
+
+当 `"temporary-directory"` `RequestContext` 中间件初始化根上下文时，会创建隔离的根目录 `<os.tmpdir()>/nest-boot-XXXXXX`。此后每次调用 `create(namespace?)` 都会在其下生成带 6 位随机字符后缀的全新唯一子目录：
+
+```text
+<os.tmpdir()>/nest-boot-XXXXXX/XXXXXX              # create()
+<os.tmpdir()>/nest-boot-XXXXXX/reports/XXXXXX      # create("reports")
+<os.tmpdir()>/nest-boot-XXXXXX/uploads/XXXXXX      # create("uploads")
+```
+
+| 方法                 | 方法签名                                  | 校验与清理语义                                                                                                                                                                                                                            |
+| -------------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `create(namespace?)` | `(namespace?: string) => Promise<string>` | 在当前 `RequestContext` 的隔离根目录下创建唯一子目录。传入 `namespace` 时，必须为匹配 `/^[A-Za-z0-9_-]{1,64}$/` 的单段静态 ASCII 标识符——空字符串、`/`、`\`、`.`、`..`、空白字符与 Unicode 字符均会抛出 `TypeError`，从根源杜绝路径穿越。 |
+
+当外层 `RequestContext` 结束时（无论是正常返回还是抛出未捕获异常），Node.js `mkdtempDisposable` 的自动释放逻辑会等效执行 `rm(rootPath, { recursive: true, force: true })`，彻底删除整个 `<os.tmpdir()>/nest-boot-XXXXXX` 目录树及其下的所有子目录与临时文件。
+
+<Callout type="warn">
+  - **`namespace` 仅限静态标识符**：切勿将用户上传的原始文件名直接传入
+  `create(filename)`。请传入 `"uploads"` 或 `"archives"`
+  等静态角色命名空间，再通过 `join(scratchDir, safeFilename)` 拼接目标文件路径。
+  - **在返回前等待所有文件消费完成**：切勿将临时路径交给未 `await` 的后台游离
+  Promise、写入数据库持久化记录或推入 Redis 队列载荷——一旦当前 `RequestContext`
+  退出，该目录将立即被递归移除。
+</Callout>
+
+## 自动与自定义 `RequestContext` 入口语义
+
+绝大多数 Nest Boot 入口都会自动初始化根 `RequestContext`——在常规业务代码中**无需**手动包裹 `RequestContext.run(...)`：
+
+| 运行入口                                                                                                        | `RequestContext` 类型   | 是否自动创建根上下文？           |
+| --------------------------------------------------------------------------------------------------------------- | ----------------------- | -------------------------------- |
+| HTTP 控制器与 GraphQL Resolver                                                                                  | `"http"`                | 是（`RequestContextMiddleware`） |
+| [`@nest-boot/queue`](/docs/queue) `@Processor` 与 [`@nest-boot/schedule`](/docs/schedule) `@Cron` / `@Interval` | `"queue"`               | 是                               |
+| [`@nest-boot/command`](/docs/command) `@Command` CLI 命令                                                       | `"command"`             | 是（`CommandFactory.run`）       |
+| 自定义独立脚本、后台循环或原生 TCP/Kafka 消费者                                                                 | 自定义（如 `"worker"`） | 需手动调用 `RequestContext.run`  |
+
+仅在上述框架内置入口之外编写自定义独立 Worker 或脚本时，才需要显式使用 `RequestContext.run` 创建根上下文（指定 `parent: null` 可确保完整执行根中间件并在退出时释放临时目录）：
+
+```ts title="src/app/report/services/report-batch-runner.service.ts"
+import type { Readable } from "node:stream";
+
+import type { Workspace } from "@nest-boot/auth";
+import { RequestContext } from "@nest-boot/request-context";
+import { Injectable } from "@nestjs/common";
+
+import { ReportImportService } from "./report-import.service.js";
+
+@Injectable()
+export class ReportBatchRunnerService {
+  constructor(private readonly reportImportService: ReportImportService) {}
+
+  async runStandaloneImport(
+    workspace: Workspace,
+    stream: Readable,
+  ): Promise<void> {
+    await RequestContext.run(
+      async () => {
+        await this.reportImportService.stageAndUploadCsv(workspace, stream);
+      },
+      {
+        parent: null,
+        type: "worker",
+      },
+    );
+  }
+}
+```
+
+## 流式处理、Multer 与 Busboy 回调边界模式
+
+第三方多部分表单解析器与事件发射器（例如 Multer 的 `diskStorage` 回调、Busboy 的 `file` 事件监听器或原生 Node.js 流事件回调）可能在 `AsyncLocalStorage` 上下文传播链之外触发回调。若在未传播上下文的回调*内部*直接调用 `this.temporaryDirectoryService.create(...)`，将会抛出 `"Temporary directory requires an active RequestContext"`。
+
+**请务必在进入 Multer `diskStorage`、Busboy 或流式事件回调之前的控制器、拦截器、队列处理器或服务入口边界处提前调用 `create(...)`**，再让内部回调通过闭包直接引用已解析好的 `scratchDir` 字符串路径：
+
+```ts title="src/app/upload/services/upload-staging.service.ts"
+import { createWriteStream } from "node:fs";
+import { join } from "node:path";
+import type { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+
+import { TemporaryDirectoryService } from "@nest-boot/temporary-directory";
+import { Injectable } from "@nestjs/common";
+
+@Injectable()
+export class UploadStagingService {
+  constructor(
+    private readonly temporaryDirectoryService: TemporaryDirectoryService,
+  ) {}
+
+  async stageMultipartStream(
+    registerStreamListener: (
+      onPart: (part: Readable) => Promise<void>,
+    ) => Promise<void>,
+  ): Promise<string> {
+    // 1. 在入口调用栈 RequestContext 处于活跃状态时提前分配临时目录
+    const scratchDir = await this.temporaryDirectoryService.create("uploads");
+    const targetPath = join(scratchDir, "payload.bin");
+
+    // 2. 事件回调仅通过闭包引用普通字符串路径，不再依赖 AsyncLocalStorage
+    await registerStreamListener(async (part) => {
+      await pipeline(part, createWriteStream(targetPath));
+    });
+
+    return targetPath;
+  }
+}
+```

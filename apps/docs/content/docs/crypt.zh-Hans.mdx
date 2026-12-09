@@ -1,0 +1,149 @@
+---
+title: "加密 (@nest-boot/crypt)"
+description: "基于 AES-256-GCM Compact JWE 与 HKDF-SHA256 域隔离密钥派生的对称加密模块。"
+---
+
+`@nest-boot/crypt` 基于 **Compact JWE**（`A256GCMKW` 密钥包装 + `A256GCM` AES-256-GCM 内容认证加密）与按需 **HKDF-SHA256** 子密钥派生，为应用提供带完整性校验的对称加解密能力。
+
+## 安装
+
+```bash
+pnpm add @nest-boot/crypt
+```
+
+## 快速开始
+
+### 1. 配置高熵密钥
+
+`CryptModule` 要求主密钥长度至少为 **32 个字符**，且估算信息熵不少于 **120 比特**。生成随机密钥并写入 `.env`：
+
+```bash
+node --input-type=module -e "import { randomBytes } from 'node:crypto'; console.log(randomBytes(32).toString('base64url'))"
+```
+
+```dotenv title=".env"
+# @nest-boot/crypt 专用密钥（未设置时自动回退至 APP_SECRET）
+CRYPT_SECRET=replace-with-32-byte-base64url-random-secret
+```
+
+### 2. 导入 `CryptModule`
+
+`CryptModule` 采用单例核心架构并内置集成 [`@nest-boot/config`](/docs/config)。在需要注入 `CryptService` 的模块中（或在实体使用 `@EncryptedProperty()` 时在 `AppModule` 中）直接导入静态 `CryptModule` 即可——模块启动时会自动读取 `CRYPT_SECRET`（未设置时回退至 `APP_SECRET`）并完成 `CryptService` 初始化：
+
+```ts title="src/app/integration/integration.module.ts"
+import { CryptModule } from "@nest-boot/crypt";
+import { Module } from "@nestjs/common";
+
+import { WebhookSecretService } from "./services/webhook-secret.service.js";
+
+@Module({
+  imports: [CryptModule],
+  providers: [WebhookSecretService],
+  exports: [WebhookSecretService],
+})
+export class IntegrationModule {}
+```
+
+### 3. 加解密字符串
+
+注入 `CryptService`，即可将 UTF-8 字符串加密为 Compact JWE 令牌，或将其还原为明文：
+
+```ts title="src/app/integration/services/webhook-secret.service.ts"
+import { CryptService } from "@nest-boot/crypt";
+import { Injectable } from "@nestjs/common";
+
+@Injectable()
+export class WebhookSecretService {
+  constructor(private readonly cryptService: CryptService) {}
+
+  async sealSecret(plaintext: string): Promise<string> {
+    return await this.cryptService.encrypt(plaintext, {
+      context: "webhook:signing-secret",
+    });
+  }
+
+  async unsealSecret(ciphertext: string): Promise<string> {
+    return await this.cryptService.decrypt(ciphertext, {
+      context: "webhook:signing-secret",
+    });
+  }
+}
+```
+
+`CryptService` 同时提供异步方法（`encrypt` / `decrypt`）和同步方法（`encryptSync` / `decryptSync`）。
+
+## 使用 `context` 实现域隔离
+
+`CryptService` 不会直接将原始密钥字节用作 AES 密钥，也不会在内存中驻留派生子密钥。每次加解密时都会通过 **HKDF-SHA256** 按需派生 256 位密钥：
+
+- 未传入 `options.context` 时，默认 HKDF `info` 域为 `"crypt"`。
+- 传入 `options.context` 时，使用域隔离 `info` `"crypt:<context>"`（例如 `"crypt:webhook:signing-secret"` 或 `"crypt:jwt"`）。
+
+为不同业务字段指定独立的 `context` 可以有效防止跨字段或跨功能的密文替换攻击：在 `{ context: "webhook:signing-secret" }` 下加密的 JWE 密文，若使用 `{ context: "oauth:token" }` 或不带 `context` 进行解密，会因认证标签校验失败而被拒绝。
+
+> **注意：** 一旦指定 `context`，其值必须为非空且非纯空白字符串。
+
+## 数据库字段透明加密（`@EncryptedProperty`）
+
+`CryptModule` 启动时会自动调用 `CryptService.init(secret)` 初始化静态单例 `CryptService.instance`（支持 `CryptService.encryptSync`、`CryptService.decryptSync`、`CryptService.encrypt` 与 `CryptService.decrypt`）。
+
+该静态接口直接驱动 `@nest-boot/database-crypt` 中的 `@EncryptedProperty()` 装饰器，使 MikroORM 实体属性在落盘时自动加密、读取时自动解密。确保 `AppModule` 已导入 `CryptModule`，即可在实体属性上声明 `@EncryptedProperty({ context })`：
+
+```ts title="src/app/integration/entities/webhook-endpoint.entity.ts"
+import { t } from "@mikro-orm/core";
+import { Entity, Property } from "@mikro-orm/decorators/legacy";
+import { BaseEntity } from "@nest-boot/database";
+import { EncryptedProperty } from "@nest-boot/database-crypt";
+
+@Entity()
+export class WebhookEndpoint extends BaseEntity {
+  @Property({ type: t.string })
+  url!: string;
+
+  @EncryptedProperty({ context: "webhook:signing-secret", hidden: true })
+  signingSecret!: string;
+}
+```
+
+关于 `@EncryptedProperty()`、惰性加载（`lazy: true`）与 MikroORM 持久化的完整用法，请参阅[数据库文档](/docs/database)。
+
+## 自定义密钥配置
+
+仅当需要从 `CRYPT_SECRET` / `APP_SECRET` 之外的自定义配置项注入 `secret` 时，才需要在根模块调用一次 `CryptModule.forRoot(...)` 或 `CryptModule.forRootAsync(...)`：
+
+```ts title="src/app/modules/crypt.module.ts"
+import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { CryptModule } from "@nest-boot/crypt";
+
+export const CryptDynamicModule = CryptModule.forRootAsync({
+  imports: [ConfigModule],
+  inject: [ConfigService],
+  useFactory: (configService: ConfigService) => ({
+    secret: configService.getOrThrow<string>("CUSTOM_CRYPT_SECRET"),
+  }),
+});
+```
+
+## API 参考
+
+### `CryptModuleOptions`
+
+| 选项     | 类型     | 默认值                         | 说明                                                   |
+| -------- | -------- | ------------------------------ | ------------------------------------------------------ |
+| `secret` | `string` | `CRYPT_SECRET` 或 `APP_SECRET` | 根密钥材料（长度 `>= 32`，估算信息熵 `>= 120` 比特）。 |
+
+### `CryptOptions`
+
+| 选项      | 类型     | 默认值                   | 说明                                                                            |
+| --------- | -------- | ------------------------ | ------------------------------------------------------------------------------- |
+| `context` | `string` | `undefined`（`"crypt"`） | 可选的非空 HKDF `info` 域（`"crypt:<context>"`），用于隔离派生的 AES-256 密钥。 |
+
+### `CryptService` 实例与静态方法
+
+| 方法                                       | 签名                                                         | 说明                                                                      |
+| ------------------------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| `encrypt` / `CryptService.encrypt`         | `(value: string, options?: CryptOptions) => Promise<string>` | 异步将 `value` 加密为 Compact JWE 字符串（`A256GCMKW` + `A256GCM`）。     |
+| `encryptSync` / `CryptService.encryptSync` | `(value: string, options?: CryptOptions) => string`          | 同步将 `value` 加密为 Compact JWE 字符串。                                |
+| `decrypt` / `CryptService.decrypt`         | `(value: string, options?: CryptOptions) => Promise<string>` | 异步解密并校验 Compact JWE 字符串。                                       |
+| `decryptSync` / `CryptService.decryptSync` | `(value: string, options?: CryptOptions) => string`          | 同步解密并校验 Compact JWE 字符串。                                       |
+| `CryptService.init`                        | `(secret: string) => void`                                   | 初始化静态 `CryptService.instance` 单例（`CryptModule` 启动时自动调用）。 |

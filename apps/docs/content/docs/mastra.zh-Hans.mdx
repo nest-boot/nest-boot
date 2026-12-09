@@ -1,0 +1,422 @@
+---
+title: "Mastra AI"
+description: "原生集成 NestJS 的 Mastra 智能体、工具、工作流、CASL 能力过滤、AI SDK v7 流式对话与 RLS 多租户会话记忆。"
+---
+
+`@nest-boot/mastra` 将 [Mastra](https://mastra.ai/) 的智能体（Agents）、工具（Tools）与工作流（Workflows）深度集成到 NestJS 依赖注入、[`@nest-boot/request-context`](/docs/request-context) 以及 [`@nest-boot/auth`](/docs/auth/authorization) CASL 权限体系中。继承自 `BaseAgent`、`BaseTool` 与 `BaseWorkflow` 的单例提供者会被自动发现并注册到共享的 `Mastra` 实例中，同时可以直接复用应用内的领域 Service、Zod DTO 以及 PostgreSQL 行级安全（RLS）边界。
+
+## 安装
+
+```bash
+pnpm add @nest-boot/mastra @nest-boot/auth @nest-boot/config @nest-boot/request-context @nest-boot/validator @mastra/core @mastra/ai-sdk ai express zod
+```
+
+## 配置 `MastraModule`
+
+`MastraModule` **默认以无头模式（Headless）运行**——由 NestJS 全权接管 HTTP 路由与身份认证，而 `MastraManager` 会在 `onModuleInit` 阶段自动发现所有单例 `BaseTool`、`BaseAgent` 与 `BaseWorkflow` 提供者，并在 `onApplicationShutdown` 时优雅调用 `mastra.shutdown()`。
+
+### 存储、可观测性与内嵌 Studio
+
+当未在 `MastraModuleOptions` 中显式指定 `storage` 和 `observability` 时，`@nest-boot/mastra` 会通过 [`ConfigService`](/docs/config) 自动装配默认实现：
+
+- **PostgreSQL 存储（`"mastra"` Schema）**：自动读取 `MASTRA_DATABASE_URL ?? DATABASE_URL`，使用 `@mastra/pg` 的 `PostgresStore` 连接到 `schemaName: "mastra"`（`@nest-boot/database` 在执行 MikroORM Schema 对比时默认忽略 `"mastra"` Schema，确保数据库迁移不会误删 Mastra 内部表）。
+- **ClickHouse 可观测性**：当配置了 `MASTRA_CLICKHOUSE_URL` 时，通过 `MastraCompositeStore` 自动组合 `PostgresStore` 与 `ObservabilityStorageClickhouseVNext`，并默认启用带 `SensitiveDataFilter` 敏感数据脱敏的 `MastraStorageExporter`。
+- **可选 Mastra HTTP 接口与内嵌 Studio**：将 `server` 设为 `true`（或 `{ enabled, prefix, decorators }`）即可在 `/api/mastra` 下挂载受 `[GuardAuthorize("manage", Mastra)]` 保护的 `MastraController`，并在 `/api/mastra/studio` 提供内嵌的 Mastra Studio 界面。可通过 `studio: { enabled, hideCloudCta, telemetryDisabled }` 定制 Studio 选项（`hideCloudCta` 与 `telemetryDisabled` 默认均为 `true`）。
+
+```ts title="src/app/modules/mastra.module.ts"
+import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { MastraModule } from "@nest-boot/mastra";
+
+export const MastraDynamicModule = MastraModule.forRootAsync({
+  imports: [ConfigModule],
+  inject: [ConfigService],
+  useFactory: (configService: ConfigService) => {
+    const studioEnabled =
+      configService.get<string>("MASTRA_STUDIO_ENABLED") === "true";
+
+    return {
+      server: studioEnabled
+        ? {
+            enabled: true,
+            prefix: "/api/mastra",
+          }
+        : false,
+      studio: {
+        enabled: studioEnabled,
+        hideCloudCta: true,
+        telemetryDisabled: true,
+      },
+    };
+  },
+});
+```
+
+在 `AppModule` 中挂载一次 `MastraDynamicModule`（或直接导入 `MastraModule` 使用默认无头配置），并在任何需要注入 `Mastra` 或 `MastraManager` 的业务模块中直接导入静态 `MastraModule`。
+
+## 工具定义、DTO Schema 复用与 `@MastraAuthorize`
+
+在 `@nest-boot/eslint/app` 规范下，工具类位于 `src/app/<domain>/tools/<stem>.tool.ts`，并继承自 `BaseTool(definition)` 类工厂：
+
+- **静态工厂元数据 vs 运行时 `super(options)`**：将静态元数据与 Zod Schema（`id?`、`title?`、`description`、`inputSchema?`、`outputSchema?`、`suspendSchema?`、`resumeSchema?`、`requestContextSchema?`）传给 `BaseTool(...)`，以保证 `execute(inputData, context)` 获得完整的 TypeScript 类型推导；而将可能依赖 DI 服务的运行时配置（如 `requireApproval`、`beforeApproval`、`toModelOutput`、`mcp`、`providerOptions`）在 `constructor` 中传给 `super(options)`。
+- **自动 `kebab-case` ID 与 DI 属性隐藏**：省略 `id` 时，`BaseTool` 会自动取子类名的 `kebabCase`（例如 `CreateIssueTool` 对应 `"create-issue-tool"`）。同时，`MastraManager` 会自动将构造函数注入到 `BaseTool` 实例上的 NestJS 服务属性设为不可枚举（`enumerable: false`），防止 Mastra 与 Studio 的 `{ ...tool }` 序列化器遍历循环依赖的 DI 对象图。
+- **复用 `@nest-boot/validator` DTO Schema**：调用 [`@nest-boot/validator`](/docs/validator) 导出的 `toZodSchema(DtoClass).strict()`，即可将现有 GraphQL/HTTP 输入 DTO 直接转换为严格的工具入参 Schema。
+
+### 能力过滤与纵深防御执行校验
+
+在 `BaseTool`、`BaseAgent`（子智能体）或 `BaseWorkflow` 类上标注 `@MastraAuthorize(action, Subject, field?)`（或同步/异步谓词 `@MastraAuthorize(({ ability, instance }) => ...)`；叠加多个装饰器时按自上而下的 `AND` 逻辑求值），`BaseAgent` 会在每次请求的 `RequestContext` 中根据当前调用者的实时 [`AuthAbility`](/docs/auth/authorization) 动态过滤 `listTools`、`listAgents`、`listWorkflows`、`listToolsets`、`listClientTools` 以及内部 `__fork()` 克隆实例。只读会话或受限 API Key 在大模型工具列表中根本看不到越权的写入工具，智能体循环也无法调度它们。
+
+<Callout type="info" title="在 execute 中继续委托领域 Service 执行权限校验">
+  `@MastraAuthorize` 负责拦截智能体的能力发现与工具调度，而在 NestJS
+  代码中直接以编程方式调用 `tool.execute(...)` 仍可供内部服务使用。请始终将
+  `execute` 委托给启用了 `@PreAuthorize` / `authorize(...)` 与 PostgreSQL
+  行级安全（RLS）的领域 Service，使工具执行具备与 HTTP/GraphQL
+  变更完全一致的记录级安全边界。
+</Callout>
+
+```ts title="src/app/assistant/tools/create-issue.tool.ts"
+import { Workspace } from "@nest-boot/auth";
+import {
+  BaseTool,
+  MastraAuthorize,
+  type ToolContext,
+  type ToolInput,
+  type ToolOutput,
+} from "@nest-boot/mastra";
+import { RequestContext } from "@nest-boot/request-context";
+import { toZodSchema } from "@nest-boot/validator";
+import { Injectable } from "@nestjs/common";
+import { z } from "zod";
+
+import { CreateIssueInput } from "@/app/issue/dtos/create-issue.input.js";
+import { Issue } from "@/app/issue/entities/issue.entity.js";
+import { IssueService } from "@/app/issue/services/issue.service.js";
+
+const createIssueInputSchema = toZodSchema(CreateIssueInput).strict();
+const createIssueOutputSchema = z.object({
+  id: z.uuid(),
+  identifier: z.string(),
+  title: z.string(),
+});
+
+@MastraAuthorize("create", Issue)
+@Injectable()
+export class CreateIssueTool extends BaseTool({
+  id: "create-issue",
+  description: "Create a new issue in the active workspace.",
+  inputSchema: createIssueInputSchema,
+  outputSchema: createIssueOutputSchema,
+}) {
+  constructor(private readonly issueService: IssueService) {
+    super({
+      requireApproval: false,
+    });
+  }
+
+  async execute(
+    inputData: ToolInput<CreateIssueTool>,
+    context: ToolContext<CreateIssueTool>,
+  ): Promise<ToolOutput<CreateIssueTool>> {
+    context.abortSignal?.throwIfAborted();
+    const workspace = RequestContext.get(Workspace) ?? null;
+    const issue = await this.issueService.create(workspace, inputData);
+
+    return {
+      id: issue.id,
+      identifier: issue.identifier,
+      title: issue.title,
+    };
+  }
+}
+```
+
+## 工作流、步骤与生命周期钩子
+
+使用 `BaseStep`（`src/app/<domain>/steps/<stem>.step.ts`）和 `BaseWorkflow`（`src/app/<domain>/workflows/<stem>.workflow.ts`）构建类型安全的多步编排流水线：
+
+- **`BaseStep(schemas)`**：声明静态 `inputSchema` 与 `outputSchema`（及可选的 `stateSchema`、`resumeSchema`、`suspendSchema`、`requestContextSchema`），并通过 `super({ retries, scorers, metadata })` 配置运行时重试与评估参数。
+- **`BaseWorkflow(schemas)`**：声明工作流级静态 Schema，通过 `super({ retryConfig, metadata, options })` 传入运行时选项，并支持在类中直接实现可选的 `onStart(info)`、`onFinish(result)` 和 `onError(errorInfo)` 生命周期方法（可完整访问 `this` 上的 DI 依赖）。
+- **必须以 `this.commit()` 结尾**：请始终在 `BaseWorkflow` 构造函数末尾调用 `.commit()`。除了锁定工作流步骤图之外，`BaseWorkflow.commit()` 还会将实例上的 `this.then` 替换为不可调用的哨兵对象，防止 NestJS 异步 DI 容器将工作流实例误判为 Promise `Thenable` 而挂起启动流程。
+
+```ts title="src/app/assistant/steps/classify-issue.step.ts"
+import {
+  BaseStep,
+  type StepExecuteParams,
+  type StepOutput,
+} from "@nest-boot/mastra";
+import { Injectable } from "@nestjs/common";
+import { z } from "zod";
+
+import { IssueService } from "@/app/issue/services/issue.service.js";
+
+@Injectable()
+export class ClassifyIssueStep extends BaseStep({
+  inputSchema: z.object({
+    issueId: z.uuid(),
+  }),
+  outputSchema: z.object({
+    issueId: z.uuid(),
+    suggestedPriority: z.enum(["low", "medium", "high"]),
+  }),
+}) {
+  constructor(private readonly issueService: IssueService) {
+    super({ retries: 2 });
+  }
+
+  async execute(
+    params: StepExecuteParams<ClassifyIssueStep>,
+  ): Promise<StepOutput<ClassifyIssueStep>> {
+    const issue = await this.issueService.findOneOrFail(
+      params.inputData.issueId,
+    );
+    const isUrgent = issue.title.toLowerCase().includes("outage");
+
+    return {
+      issueId: issue.id,
+      suggestedPriority: isUrgent ? "high" : "medium",
+    };
+  }
+}
+```
+
+```ts title="src/app/assistant/workflows/issue-triage.workflow.ts"
+import type {
+  WorkflowErrorCallbackInfo,
+  WorkflowFinishCallbackResult,
+  WorkflowStartCallbackInfo,
+} from "@mastra/core/workflows";
+import { Logger } from "@nest-boot/logger";
+import {
+  BaseWorkflow,
+  MastraAuthorize,
+  type WorkflowInput,
+  type WorkflowOutput,
+} from "@nest-boot/mastra";
+import { Injectable } from "@nestjs/common";
+import { z } from "zod";
+
+import { Issue } from "@/app/issue/entities/issue.entity.js";
+
+import { ClassifyIssueStep } from "../steps/classify-issue.step.js";
+
+@MastraAuthorize("update", Issue)
+@Injectable()
+export class IssueTriageWorkflow extends BaseWorkflow({
+  inputSchema: z.object({
+    issueId: z.uuid(),
+  }),
+  outputSchema: z.object({
+    issueId: z.uuid(),
+    suggestedPriority: z.enum(["low", "medium", "high"]),
+  }),
+}) {
+  constructor(
+    classifyIssueStep: ClassifyIssueStep,
+    private readonly logger: Logger,
+  ) {
+    super({
+      retryConfig: { attempts: 2, delay: 500 },
+    });
+    this.then(classifyIssueStep).commit();
+  }
+
+  onStart(info: WorkflowStartCallbackInfo): void {
+    this.logger.log("Issue triage workflow started", { runId: info.runId });
+  }
+
+  onFinish(result: WorkflowFinishCallbackResult): void {
+    this.logger.log("Issue triage workflow finished", {
+      status: result.status,
+    });
+  }
+
+  onError(errorInfo: WorkflowErrorCallbackInfo): void {
+    this.logger.error("Issue triage workflow failed", {
+      err: errorInfo.error,
+    });
+  }
+
+  async runTriage(
+    inputData: WorkflowInput<IssueTriageWorkflow>,
+  ): Promise<WorkflowOutput<IssueTriageWorkflow> | undefined> {
+    const run = await this.createRun();
+    const execution = await run.start({ inputData });
+    return execution.status === "success" ? execution.result : undefined;
+  }
+}
+```
+
+### 导出的类型辅助工具
+
+| 类型工具               | 说明                                                                           |
+| ---------------------- | ------------------------------------------------------------------------------ |
+| `ToolInput<T>`         | 提取 `BaseTool` 子类或 Mastra `Tool` 校验后的 `inputData` 类型。               |
+| `ToolOutput<T>`        | 提取 `BaseTool` 子类或 Mastra `Tool` 校验后的返回值类型。                      |
+| `ToolContext<T>`       | 提取传给 `BaseTool.execute` 第二个参数的上下文类型（`ToolExecuteContext`）。   |
+| `StepExecuteParams<T>` | 提取 `BaseStep.execute` 的完整入参类型（含 `inputData`、`state`、`suspend`）。 |
+| `WorkflowInput<T>`     | 提取 `BaseWorkflow` 子类校验后的 `inputData` 类型。                            |
+| `WorkflowOutput<T>`    | 提取 `BaseWorkflow` 子类校验后的最终输出类型。                                 |
+
+## 智能体与 AI SDK v7 流式对话接口
+
+在 `src/app/<domain>/agents/<stem>.agent.ts` 中定义继承自 `BaseAgent` 的智能体。未显式指定 `config.id` 时，`BaseAgent` 会自动使用子类名的 `kebabCase` 作为 Mastra `id`（例如 `WorkspaceAgent` 对应 `"workspace-agent"`）：
+
+```ts title="src/app/assistant/agents/workspace.agent.ts"
+import { ConfigService } from "@nest-boot/config";
+import { BaseAgent } from "@nest-boot/mastra";
+import { Injectable } from "@nestjs/common";
+
+import { CreateIssueTool } from "../tools/create-issue.tool.js";
+import { IssueTriageWorkflow } from "../workflows/issue-triage.workflow.js";
+
+@Injectable()
+export class WorkspaceAgent extends BaseAgent {
+  constructor(
+    configService: ConfigService,
+    createIssueTool: CreateIssueTool,
+    issueTriageWorkflow: IssueTriageWorkflow,
+  ) {
+    super({
+      name: "Workspace Assistant",
+      instructions:
+        "Help workspace members inspect, triage, and create issues accurately.",
+      model: configService.get<string>("AGENT_MODEL") ?? "openai/gpt-4.1-mini",
+      tools: {
+        createIssue: createIssueTool,
+      },
+      workflows: {
+        issueTriage: issueTriageWorkflow,
+      },
+    });
+  }
+}
+```
+
+### 在 NestJS 控制器中输出 AI SDK v7 UI 消息流
+
+在业务模块中导入 `MastraModule`，即可在控制器中直接从 `@mastra/core/mastra` 注入共享的 `Mastra` 实例与你的 `BaseAgent`。结合 `@mastra/ai-sdk` 的 `handleChatStream` 以及 `ai` 包的 `createUIMessageStream` + `pipeUIMessageStreamToResponse` 输出流式响应，同时将客户端断连事件绑定到 `AbortController` 并设置 `X-Accel-Buffering: no` 以禁止反向代理缓冲流式分块：
+
+```ts title="src/app/assistant/controllers/assistant-chat.controller.ts"
+import { handleChatStream } from "@mastra/ai-sdk";
+import { Mastra } from "@mastra/core/mastra";
+import { AuthGuard, User, Workspace } from "@nest-boot/auth";
+import { RequestContext } from "@nest-boot/request-context";
+import {
+  Body,
+  Controller,
+  ForbiddenException,
+  Post,
+  Res,
+  UseGuards,
+} from "@nestjs/common";
+import {
+  createUIMessageStream,
+  pipeUIMessageStreamToResponse,
+  type UIMessage,
+} from "ai";
+import type { Response } from "express";
+
+import { WorkspaceAgent } from "../agents/workspace.agent.js";
+
+@UseGuards(AuthGuard)
+@Controller("assistant/chat")
+export class AssistantChatController {
+  constructor(
+    private readonly mastra: Mastra,
+    private readonly workspaceAgent: WorkspaceAgent,
+  ) {}
+
+  @Post()
+  streamChat(
+    @Body() body: { message: UIMessage; threadId: string },
+    @Res() res: Response,
+  ): void {
+    const user = RequestContext.get(User);
+    const workspace = RequestContext.get(Workspace);
+    if (!user?.id || !workspace?.id) {
+      throw new ForbiddenException("An active workspace session is required.");
+    }
+
+    const disconnectController = new AbortController();
+    res.once("close", () => {
+      if (!res.writableEnded) {
+        disconnectController.abort();
+      }
+    });
+
+    const abortSignal = AbortSignal.any([
+      disconnectController.signal,
+      AbortSignal.timeout(60_000),
+    ]);
+
+    res.setHeader("X-Accel-Buffering", "no");
+
+    const stream = createUIMessageStream({
+      execute: async ({ writer }) => {
+        const agentStream = await handleChatStream({
+          mastra: this.mastra,
+          agentId: this.workspaceAgent.id,
+          version: "v7",
+          params: {
+            messages: [body.message],
+            abortSignal,
+            maxSteps: 5,
+            memory: {
+              thread: body.threadId,
+              resource: `${workspace.id}:${user.id}`,
+            },
+          },
+        });
+        writer.merge(agentStream);
+      },
+    });
+
+    pipeUIMessageStreamToResponse({
+      response: res,
+      stream,
+    });
+  }
+}
+```
+
+## 多租户 RLS 会话记忆
+
+Mastra 默认的 `PostgresStore` 使用独立连接池读写 `"mastra"` Schema，不会携带 MikroORM 请求级 `EntityManager` 的 PostgreSQL RLS 会话变量。对于要求对话线程、消息历史与工作记忆严格遵守 PostgreSQL 行级安全（`app.auth.workspace.id` / `app.auth.user.id`）的多租户应用，可以实现基于 MikroORM 的 `MemoryStorage` 提供者（操作启用了工作区 RLS 策略的 `AgentConversation`、`AgentMessage` 与 `AgentMemory` 实体），并通过 `MastraCompositeStore` 挂载到 `domains.memory`：
+
+```ts title="src/app/modules/mastra-memory.module.ts"
+import { MastraCompositeStore } from "@mastra/core/storage";
+import { PostgresStore } from "@mastra/pg";
+import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { MastraModule } from "@nest-boot/mastra";
+
+import { AssistantMemoryModule } from "@/app/assistant-memory/assistant-memory.module.js";
+import { MikroOrmMemoryStorage } from "@/app/assistant-memory/services/mikro-orm-memory.storage.js";
+
+export const MastraWithRlsMemoryDynamicModule = MastraModule.forRootAsync({
+  imports: [ConfigModule, AssistantMemoryModule],
+  inject: [ConfigService, MikroOrmMemoryStorage],
+  useFactory: (
+    configService: ConfigService,
+    mikroOrmMemoryStorage: MikroOrmMemoryStorage,
+  ) => {
+    const connectionString =
+      configService.get<string>("MASTRA_DATABASE_URL") ??
+      configService.getOrThrow<string>("DATABASE_URL");
+
+    return {
+      storage: new MastraCompositeStore({
+        id: "rls-composite-storage",
+        default: new PostgresStore({
+          id: "mastra-internal-storage",
+          connectionString,
+          schemaName: "mastra",
+        }),
+        domains: {
+          memory: mikroOrmMemoryStorage,
+        },
+      }),
+    };
+  },
+});
+```
+
+通过将 `domains.memory` 托管给 MikroORM 请求级 `EntityManager`，所有对话线程读取、消息追加与工作记忆更新都会自动在当前租户的 PostgreSQL RLS 会话隔离下执行，同时 Mastra 内部的工作流快照与可观测性链路数据仍保持隔离在 `"mastra"` Schema 中。

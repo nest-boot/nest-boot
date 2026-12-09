@@ -1,83 +1,158 @@
 ---
 title: "介绍"
-description: "Nest Boot 是一个用于构建 NestJS 应用程序的模块化框架。"
+description: "Nest Boot v8 框架概览、运行时基线、快速上手与完整模块目录。"
 ---
 
-Nest Boot 是一个用于构建 NestJS 应用程序的模块化框架。它提供了一系列可重用的模块，帮助你更快地构建健壮、可扩展的应用程序。
+Nest Boot v8 是基于 **NestJS 12**、**Node.js 24.21+** 与**原生 ESM** 构建的生产级模块化框架。它将高内聚的运行时能力——带 PostgreSQL 原生行级安全（RLS）的持久化层、带复杂度限流的 Code-First GraphQL、多工作区身份认证与 CASL 授权、强类型 BullMQ 队列以及 Mastra AI 智能体——与编译期 `@nest-boot/tsconfig` 和 `@nest-boot/eslint` 架构守卫相结合，使人类工程师与 AI 编码代理都能高效产出边界清晰、安全一致的应用代码。
 
-## 特性
+## 运行时基线
 
-- **模块化架构** - 按需选择所需的模块
-- **TypeScript 优先** - 使用 TypeScript 构建，提供类型安全和更好的开发体验
-- **生产就绪** - 经过生产环境验证的模块
-- **文档完善** - 提供全面的文档和示例
-
-## 模块
-
-Nest Boot 提供以下模块：
-
-| 模块                                                                 | 描述                                           |
-| -------------------------------------------------------------------- | ---------------------------------------------- |
-| [@nest-boot/config](/docs/tutorial/config)                           | 带 `.env` / `.testing.env` 预设的环境配置模块  |
-| [@nest-boot/auth](/docs/tutorial/auth)                               | 身份验证、工作区、API Key 和授权               |
-| [@nest-boot/queue](/docs/tutorial/queue)                             | BullMQ 队列、按需任务持久化和可选 GraphQL 查询 |
-| [@nest-boot/crypt](/docs/tutorial/crypt)                             | 加密和解密工具                                 |
-| [@nest-boot/graphql](/docs/tutorial/graphql)                         | GraphQL 集成                                   |
-| [@nest-boot/graphql-connection](/docs/tutorial/graphql-connection)   | GraphQL 连接/分页                              |
-| [@nest-boot/hash](/docs/tutorial/hash)                               | 密码哈希工具                                   |
-| [@nest-boot/i18n](/docs/tutorial/i18n)                               | 国际化                                         |
-| [@nest-boot/logger](/docs/tutorial/logger)                           | 结构化日志                                     |
-| [@nest-boot/mailer](/docs/tutorial/mailer)                           | 邮件发送                                       |
-| [@nest-boot/metrics](/docs/tutorial/metrics)                         | 应用指标                                       |
-| [@nest-boot/middleware](/docs/tutorial/middleware)                   | 中间件管理                                     |
-| [@nest-boot/database](/docs/tutorial/database)                       | MikroORM 集成                                  |
-| [@nest-boot/redis](/docs/tutorial/redis)                             | Redis 客户端                                   |
-| [@nest-boot/request-context](/docs/tutorial/request-context)         | 请求上下文管理                                 |
-| [@nest-boot/schedule](/docs/tutorial/schedule)                       | 任务调度                                       |
-| [@nest-boot/file](/docs/tutorial/file)                               | 数据库托管个人与工作区文件、S3 暂存与文件引用  |
-| [@nest-boot/temporary-directory](/docs/tutorial/temporary-directory) | 请求级临时目录                                 |
-| [@nest-boot/validator](/docs/tutorial/validator)                     | 验证工具                                       |
-| [@nest-boot/view](/docs/tutorial/view)                               | 视图渲染                                       |
-
-以下配套包在相关教程中介绍：
-
-| 包                                                      | 用途                                    |
-| ------------------------------------------------------- | --------------------------------------- |
-| [@nest-boot/graphql-logger](/docs/tutorial/graphql)     | 将 GraphQL operation 元数据加入请求日志 |
-| [@nest-boot/graphql-rate-limit](/docs/tutorial/graphql) | 拒绝超过复杂度上限的 GraphQL operation  |
-| [@nest-boot/database-crypt](/docs/tutorial/database)    | 加密 MikroORM 实体属性                  |
+| 依赖项     | 版本 / 模式要求                                                                            |
+| ---------- | ------------------------------------------------------------------------------------------ |
+| Node.js    | `>= 24.21.0`（`"type": "module"` 原生 ESM，不提供 CommonJS `require` 导出）                |
+| TypeScript | `^6.0.0`（`"module": "nodenext"`、`"moduleResolution": "nodenext"`、`"target": "ES2023"`） |
+| NestJS     | `^12.0.0`（Express 5 HTTP 适配器）                                                         |
+| 数据持久化 | MikroORM `^7.2.13`（PostgreSQL 或进程内 PGlite）                                           |
+| 测试框架   | Vitest 5（`unit`、`integration`、`e2e` 三层工程）                                          |
 
 ## 快速开始
 
-安装所需的模块：
+### 1. 安装核心包与工程工具
 
 ```bash
-npm install @nest-boot/hash @nest-boot/crypt
-# 或
-pnpm add @nest-boot/hash @nest-boot/crypt
+pnpm add @nestjs/common @nestjs/core @nestjs/platform-express reflect-metadata rxjs \
+  @nest-boot/config @nest-boot/logger @nest-boot/middleware @nest-boot/request-context \
+  @nest-boot/validator @nest-boot/health-check zod
+
+pnpm add -D typescript eslint @nest-boot/tsconfig @nest-boot/eslint
 ```
 
-生成一个高熵密钥，并将它设置为 `APP_SECRET`（也可以分别使用 `HASH_SECRET` 和 `CRYPT_SECRET`）：
+同时将官方 [AI Agent Skills](/docs/agent-skills) 安装至 `.agents/skills/`，让 Codex、Antigravity 等编码 Agent 自动遵循 v8 架构规范：
 
 ```bash
-node --input-type=module -e "import { randomBytes } from 'node:crypto'; console.log(randomBytes(32).toString('base64url'))"
+npx skills add https://github.com/nest-boot/nest-boot --agent universal --copy -y
 ```
 
-直接导入模块时，它们会读取这些环境变量：
+### 2. 配置 ESM、TypeScript 与 ESLint
 
-```typescript
+在 `package.json` 中设置 `"type": "module"`，继承 `@nest-boot/tsconfig/app.json` 并启用 `@nest-boot/eslint/app`：
+
+```json title="tsconfig.json"
+{
+  "extends": "@nest-boot/tsconfig/app.json"
+}
+```
+
+```js title="eslint.config.mjs"
+import app from "@nest-boot/eslint/app";
+import { defineConfig } from "eslint/config";
+
+export default defineConfig([...app]);
+```
+
+### 3. 启动 `AppModule` 与 `main.ts`
+
+Nest Boot v8 所有模块均不使用 `@Global()`：在 `AppModule` 中至多通过 `forRoot` / `forRootAsync` 配置一次根选项（使用默认环境变量时可直接导入模块类），并在需要注入对应 Provider 的业务模块中显式导入该模块类以共享单例：
+
+```ts title="src/app/app.module.ts"
+import { ConfigModule } from "@nest-boot/config";
+import { HealthCheckModule } from "@nest-boot/health-check";
+import { LoggerModule } from "@nest-boot/logger";
+import { RequestContextModule } from "@nest-boot/request-context";
+import { ValidatorModule } from "@nest-boot/validator";
 import { Module } from "@nestjs/common";
-import { CryptModule } from "@nest-boot/crypt";
-import { HashModule } from "@nest-boot/hash";
 
 @Module({
-  imports: [HashModule, CryptModule],
+  imports: [
+    ConfigModule,
+    RequestContextModule,
+    LoggerModule,
+    ValidatorModule,
+    HealthCheckModule,
+  ],
 })
 export class AppModule {}
 ```
 
-## 下一步
+```ts title="src/main.ts"
+import { ConfigService } from "@nest-boot/config";
+import { Logger } from "@nest-boot/logger";
+import { NestFactory } from "@nestjs/core";
 
-- 安装官方 [AI Agent Skills](/docs/agent-skills)（`npx skills add https://github.com/nest-boot/nest-boot`）
-- 浏览[教程](/docs/tutorial/hash)了解如何使用特定模块
-- 阅读[包源码](https://github.com/nest-boot/nest-boot/tree/main/packages)及其注释，了解精确的导出、选项和方法签名
+import { AppModule } from "./app/app.module.js";
+
+const app = await NestFactory.create(AppModule, { bufferLogs: true });
+app.useLogger(await app.resolve(Logger));
+app.enableShutdownHooks();
+
+const configService = app.get(ConfigService);
+await app.listen(Number(configService.get("PORT") ?? 3000));
+```
+
+## 全量包目录
+
+主仓库全部 32 个 `@nest-boot/*` 包按职责分层如下：
+
+### 工程工具与基础原语
+
+| 包名                         | 文档入口                            | 核心职责                                                                                |
+| ---------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------- |
+| `@nest-boot/eslint`          | [工程规范与预设](/docs/tooling)     | ESLint v9 flat config 预设（`app`、`library`、`base`）及 15 条领域/类型同步规则         |
+| `@nest-boot/tsconfig`        | [工程规范与预设](/docs/tooling)     | 面向应用与库的 TypeScript 6 `NodeNext` 原生 ESM 共享配置                                |
+| `@nest-boot/common`          | [通用基础原语](/docs/common)        | `@Public()`、单例核心 `ConfigurableModuleBuilder`、`ConditionalModule` 与动态控制器工厂 |
+| `@nest-boot/config`          | [环境配置](/docs/config)            | `.env` / `.testing.env` 自动加载、`ConfigService`、`forFeature` 与 `registerAs`         |
+| `@nest-boot/request-context` | [请求上下文](/docs/request-context) | 贯通 HTTP、GraphQL、队列、定时任务、CLI 与 REPL 的 `AsyncLocalStorage` 上下文           |
+| `@nest-boot/middleware`      | [中间件编排](/docs/middleware)      | 支持拓扑顺序（`before`、`after`、`dependencies`）与路由排除的中间件管理                 |
+
+### 数据持久化与 GraphQL API
+
+| 包名                            | 文档入口                                                    | 核心职责                                                                                               |
+| ------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `@nest-boot/database`           | [数据库持久化](/docs/database)                              | MikroORM 7.2、UUIDv7 `BaseEntity`、`EntityRepository`、PostgreSQL RLS、实体 Mixin 与 `nb database` CLI |
+| `@nest-boot/database-crypt`     | [数据库持久化](/docs/database#encrypted-properties)         | 基于 AES-256-GCM 的 `@EncryptedProperty()` 透明列加密                                                  |
+| `@nest-boot/validator`          | [数据校验](/docs/validator)                                 | Zod v4 DTO 校验（`@ZodField`、`@ZodObject`、`ZodPartialType`、`toZodSchema`）                          |
+| `@nest-boot/graphql`            | [GraphQL](/docs/graphql)                                    | Apollo Server 5 Code-First GraphQL、静态复杂度估算、标准错误类与动态 Resolver                          |
+| `@nest-boot/graphql-connection` | [GraphQL 游标分页](/docs/graphql-connection)                | `snake_case` `ConnectionBuilder` 游标分页、MongoDB 风格过滤、搜索语法与独立有界 `Count`                |
+| `@nest-boot/graphql-rate-limit` | [GraphQL](/docs/graphql#query-complexity-and-rate-limiting) | 查询复杂度预算与漏桶限流（支持内存与 Redis 驱动）                                                      |
+| `@nest-boot/graphql-logger`     | [GraphQL](/docs/graphql#operation-logging)                  | 自动将 GraphQL 操作元数据（`id`、`name`、`type`）绑定至请求日志                                        |
+| `@nest-boot/custom-field`       | [动态自定义字段](/docs/custom-field)                        | 工作区级动态自定义字段（16 种类型）、角色读写子集规则与事务内 JSONB 校验                               |
+| `@nest-boot/file`               | [文件存储与引用](/docs/file)                                | S3 直传暂存、`FileReference` 引用追踪、JWT 签名下载重定向与 Markdown 图片动态签名                      |
+
+### 身份认证与安全
+
+| 包名               | 文档入口                 | 核心职责                                                                       |
+| ------------------ | ------------------------ | ------------------------------------------------------------------------------ |
+| `@nest-boot/auth`  | [认证与授权](/docs/auth) | Better Auth、多工作区与邀请、三级 API Key、系统账号、CASL 权限规则与 RLS Mixin |
+| `@nest-boot/jwt`   | [JWT 与 JWKS](/docs/jwt) | 数据库加密持久化的 JWK 自动轮换、JWT 签发校验与 `/.well-known/jwks.json` 端点  |
+| `@nest-boot/hash`  | [密码哈希](/docs/hash)   | 结合 HKDF-SHA256 域隔离 pepper 的 Argon2id 密码哈希                            |
+| `@nest-boot/crypt` | [对称加密](/docs/crypt)  | 结合 HKDF-SHA256 密钥派生的 AES-256-GCM 认证加密                               |
+
+### 异步队列、定时调度与 AI
+
+| 包名                   | 文档入口                                                          | 核心职责                                                                                          |
+| ---------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `@nest-boot/queue`     | [消息队列](/docs/queue)                                           | 基于 BullMQ 6 与 Zod `jobSchemas` 的强类型队列、`BaseProcessor` 与 `nb queue start`               |
+| `@nest-boot/queue-api` | [消息队列](/docs/queue#persisted-job-history-and-graphql-queries) | 异步任务历史落库与 `@QueueVisible()` 个人/工作区/系统级 GraphQL 查询                              |
+| `@nest-boot/schedule`  | [定时任务](/docs/schedule)                                        | 基于 BullMQ 的分布式 `@Cron`、`@Interval` 与 `@Schedule` 调度器                                   |
+| `@nest-boot/redis`     | [Redis 客户端](/docs/redis)                                       | 支持 `REDIS_URL` 解析、健康检查探针与优雅关闭的共享 `ioredis` 客户端                              |
+| `@nest-boot/mastra`    | [Mastra AI](/docs/mastra)                                         | 支持依赖注入的 `BaseAgent`、`BaseTool`、`BaseStep`、`BaseWorkflow`、`@MastraAuthorize` 与流式对话 |
+
+### CLI、可观测性与交付组件
+
+| 包名                             | 文档入口                                    | 核心职责                                                                         |
+| -------------------------------- | ------------------------------------------- | -------------------------------------------------------------------------------- |
+| `@nest-boot/command`             | [命令行工具](/docs/command)                 | 共享 `AppModule` 配置的 Clipanion 4 强类型 CLI 命令（`nb`）                      |
+| `@nest-boot/logger`              | [结构化日志](/docs/logger)                  | 绑定 `INQUIRER` 类名的瞬态 Pino 日志、`logger.assign()` 请求绑定与敏感请求头脱敏 |
+| `@nest-boot/health-check`        | [健康检查](/docs/health-check)              | 内置 `GET /health` 端点、DB/Redis/Queue 自动探针注册与流式探针构建器             |
+| `@nest-boot/metrics`             | [Prometheus 指标](/docs/metrics)            | `GET /metrics` 端点导出与 `prom-client` `Registry` 注入                          |
+| `@nest-boot/i18n`                | [国际化](/docs/i18n)                        | 请求级 `i18next` 多语言切换、`Accept-Language` 中间件与 `t()` 辅助函数           |
+| `@nest-boot/mailer`              | [邮件发送](/docs/mailer)                    | 带启动参数校验与优雅关闭的 Nodemailer 10 SMTP 客户端                             |
+| `@nest-boot/view`                | [模板渲染](/docs/view)                      | 基于 LiquidJS 的 HTML 视图与邮件模板渲染                                         |
+| `@nest-boot/temporary-directory` | [请求级临时目录](/docs/temporary-directory) | 请求上下文结束时自动递归清理的隔离临时目录                                       |
+
+## 面向 AI Agent 的机器可读接口
+
+- **官方 Skills**：[AI Agent Skills](/docs/agent-skills)（`npx skills add https://github.com/nest-boot/nest-boot`）
+- **LLM 导航索引**：[`/llms.txt`](/llms.txt) —— 按架构分层组织的 `.mdx` 纯 Markdown 链接索引
+- **全量单文件语料**：[`/llms-full.txt`](/llms-full.txt) —— 一次性读取全站英文技术文档的 Markdown 合集
+- **单页 Markdown 接口**：在任意文档路径后追加 `.mdx`（如 `/en/docs/database.mdx` 或 `/zh-Hans/docs/database.mdx`），或直接点击页面顶部的**复制 Markdown** 按钮

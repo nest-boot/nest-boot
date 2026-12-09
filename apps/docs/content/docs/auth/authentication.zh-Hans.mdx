@@ -1,0 +1,208 @@
+---
+title: "身份认证"
+description: "@nest-boot/auth 中的邮箱密码注册登录、邮箱验证、密码重置、自助资料与注销管理、OAuth2/OIDC 社交登录及 Cookie 会话管理。"
+---
+
+`@nest-boot/auth` 通过内置的 GraphQL Resolver（`AuthResolver`、`UserResolver`、`SessionResolver`）、Better Auth HTTP 回调端点（`basePath`，默认为 `/auth`）以及可注入服务（`AuthService`、`SessionService`、`AccountService`）提供完整的用户认证与账号自助生命周期能力。
+
+## 邮箱密码注册与登录
+
+### 密码策略与账号注册（`SignUpPayload`）
+
+前端在渲染注册表单前可调用公开查询 `passwordPolicy`（`@Public()`），获取服务端配置的 `minLength`（默认 `8`）和 `maxLength`（默认 `128`）。
+
+调用 `signUp` 会创建 `User` 与密码凭证 `Account`，并返回 `SignUpPayload { id, token }`：
+
+```graphql
+mutation SignUp($input: AuthSignUpInput!) {
+  signUp(input: $input) {
+    id
+    token
+  }
+}
+```
+
+- **当 `emailAndPassword.requireEmailVerification` 为 `true`（默认行为）时**：`signUp` 返回 `{ id, token: null }`，当前请求保持未登录状态，并在开启 `emailVerification.sendOnSignUp` 时自动发送验证邮件。返回精简的 `SignUpPayload` 而非完整 `User`，可避免未建立会话时客户端查询受会话保护的 `User` 关联字段而触发 `403` 错误。
+- **当 `requireEmailVerification` 为 `false`（且未关闭 `autoSignIn`）时**：`signUp` 立即签发会话并返回 `{ id, token }`，向 HTTP 响应写入签名 `HttpOnly` 会话 Cookie，同时在当前 [`RequestContext`](/docs/request-context) 中立即切换为新用户身份。
+
+### 登录与登出
+
+`signIn` 校验邮箱与密码后，向 HTTP 响应写入签名会话 Cookie，并在同一次 GraphQL 请求内立即更新 `User`、`Session`、`AuthAbility` 与 PostgreSQL RLS 作用域——因此客户端可以在同一条变更中直接嵌套查询 `user` 的关联字段（如 `workspaces` 或 `sessions`）：
+
+```graphql
+mutation SignIn($input: AuthSignInInput!) {
+  signIn(input: $input) {
+    token
+    redirect
+    url
+    user {
+      id
+      email
+      name
+    }
+  }
+}
+```
+
+调用 `signOut` 会在数据库中销毁当前会话、下发清除 Cookie 的 `Set-Cookie` 响应头，并将当前请求上下文与 PostgreSQL RLS 会话角色重置回 `anonymous`。
+
+## 邮箱验证与密码重置
+
+- **邮箱验证**：调用公开变更 `sendVerificationEmail(input: { email, callbackURL })`（`@Public()`），由 [`@nest-boot/mailer`](/docs/mailer) 的 `Mailer`（或自定义的 `emailVerification.sendVerificationEmail` 回调）发送验证链接。用户点击链接访问 `/auth/verify-email` 时，内置 HTTP 回调处理器会自动将 `User.emailVerified` 标记为 `true` 并跳转至 `callbackURL`。
+- **密码重置**：
+  1. 调用 `requestPasswordReset(input: { email, redirectTo })`（`@Public()`），无论目标邮箱是否已注册，均返回防账号枚举的一致响应 `{ status, message }`。
+  2. 用户在前端重置页提交 `resetPassword(input: { token, newPassword })`（`@Public()`）完成密码更新。若希望重置密码后强制踢出所有历史设备会话，可配置 `emailAndPassword.revokeSessionsOnPasswordReset: true`。
+
+## 自助资料、邮箱、密码与账号注销
+
+所有账号自助变更操作均要求有效的 **Cookie 用户会话**（API Key 不允许修改账号登录凭证或关联的 OAuth 身份）：
+
+- **修改个人资料**：`updateCurrentUser(input: { name, image })` 更新昵称或头像，并自动刷新 `RequestContext` 中的 `User` 实例。
+- **修改主邮箱** _（需开启 `user.changeEmail.enabled: true`）_：`changeCurrentUserEmail(input: { newEmail, callbackURL })` 发起邮箱变更确认（若用户尚未验证原邮箱且开启了 `updateEmailWithoutVerification: true`，则直接生效）。
+- **修改密码与首次设置密码**：
+  - `changeCurrentUserPassword(input: { currentPassword, newPassword, revokeOtherSessions })` 在校验 `currentPassword` 后更新 Argon2id 密码哈希；当 `revokeOtherSessions: true` 时会自动轮换当前会话 Cookie 并返回新 `{ token }`。
+  - `setCurrentUserPassword(newPassword)` 允许仅通过 OAuth/OIDC 注册的社交账号首次设置密码凭证。
+- **自助注销账号** _（需开启 `user.deleteUser.enabled: true`）_：`deleteCurrentUser(input: { password, token, callbackURL })` 返回 `{ success, message }`。当注销最终完成（`message === "User deleted"`）时，该用户名下的所有会话与个人 API Key 级联清理，并自动清空当前请求上下文。
+
+## OAuth2、OpenID Connect 与第三方账号绑定
+
+### 社交与 OIDC 登录流程
+
+1. 调用公开查询 `socialProviders`（`@Public()`）获取服务端已启用的身份提供商列表（`[{ id, name }]`）。
+2. 调用 `signInSocial` 发起授权：
+
+```graphql
+mutation SignInSocial($input: AuthSignInSocialInput!) {
+  signInSocial(input: $input) {
+    redirect
+    url
+    token
+    user {
+      id
+      email
+    }
+  }
+}
+```
+
+在 GraphQL 中，`AuthResolver` 会自动注入 `disableRedirect: true`，使前端 SPA 获得 `{ redirect: true, url: "https://..." }` 并主动跳转至提供商授权页。用户在外部提供商完成授权并回调 `/auth/callback/:provider` 后，`AuthHandlerMiddleware` 自动完成授权码换取、写入签名会话 Cookie，并重定向回前端指定的 `callbackURL`。对于支持客户端直接提交 ID Token 的提供商，则会直接返回 `{ redirect: false, token, user }`。
+
+### 查看与管理已绑定第三方账号
+
+通过 Cookie 会话登录的用户可以在同一个 `User` 下关联多个 OAuth/OIDC 身份：
+
+- **查询已绑定账号**：通过 `currentUser { accounts(first: 20) { edges { node { id providerId accountId scopes createdAt } } } }` 分页读取。敏感凭证列（`password`、`accessToken`、`refreshToken`、`idToken`）在 SQL 查询层与服务层均被彻底剔除。
+- **绑定与解绑**：调用 `linkCurrentUserAccount(input: { provider, callbackURL, scopes })` 获取 `{ url, redirect }` 发起绑定握手，或调用 `unlinkCurrentUserAccount(id)` 解除指定 `accountId` 的绑定。
+- **服务端读取提供商令牌**：在后端服务中注入 `AuthService`，可代表当前会话用户调用 `getAccessToken({ providerId, accountId })`、`refreshToken({ providerId, accountId })` 或 `getAccountInfo({ providerId, accountId })`。
+
+## Cookie 会话与多设备会话管理
+
+当同一个 HTTP 请求同时携带有效会话 Cookie 与 `Authorization: Bearer <apiKey>` 请求头时，**`AuthMiddleware` 始终优先采用 Cookie 会话身份**。
+
+用户可通过 `SessionResolver` 与 `UserResolver` 查看并管理自己的多端活跃会话：
+
+```graphql
+query CurrentSessions {
+  currentSession {
+    id
+    ipAddress
+    userAgent
+    expiresAt
+    impersonatedById
+  }
+  currentUser {
+    id
+    sessions(first: 20) {
+      edges {
+        node {
+          id
+          current
+          ipAddress
+          userAgent
+          createdAt
+          expiresAt
+        }
+      }
+    }
+  }
+}
+```
+
+- `revokeCurrentUserSession(id)`：按 UUID 吊销当前用户的单个会话（若吊销的是当前请求自身会话，会同步清空上下文认证状态）。
+- `revokeCurrentUserOtherSessions`：吊销除当前请求会话之外的所有其他活跃设备会话。
+- `revokeCurrentUserSessions`：吊销当前用户的所有活跃会话并清空当前请求身份。
+
+> **事务边界规则：** `AuthService` 与 `SessionService` 中涉及身份变更的方法会同步切换 PostgreSQL RLS 会话变量（`em.setSessionContext`），而 PostgreSQL 与 MikroORM 禁止在活跃事务内修改会话上下文。请务必在 `em.transactional(...)` **外部**调用 `AuthService` / `SessionService`。
+
+## 内置 GraphQL 操作一览
+
+| 操作名称                                      | 类型     | 认证要求              | 参数                                     | 返回类型                              | 说明                                                                    |
+| --------------------------------------------- | -------- | --------------------- | ---------------------------------------- | ------------------------------------- | ----------------------------------------------------------------------- |
+| `passwordPolicy`                              | Query    | `@Public()`           | —                                        | `PasswordPolicy!`                     | 返回 `{ minLength, maxLength }` 密码长度策略。                          |
+| `currentUser`                                 | Query    | `@Public()`           | —                                        | `User`                                | 返回当前认证 `User`；匿名或非用户级 API Key 请求返回 `null`。           |
+| `currentSession`                              | Query    | 已认证                | —                                        | `Session`                             | 返回当前 Cookie `Session`；使用 API Key 认证时返回 `null`。             |
+| `socialProviders`                             | Query    | `@Public()`           | —                                        | `[AuthSocialProviderType!]!`          | 列出服务端已启用的 OAuth2 / OIDC 提供商（`{ id, name }`）。             |
+| `currentAbilityRules`                         | Query    | 已认证                | —                                        | `[AuthAbilityRuleType!]!`             | 返回当前调用者及活跃工作区下的序列化 CASL 权限规则。                    |
+| `signUp`                                      | Mutation | `@Public()`           | `input: AuthSignUpInput!`                | `SignUpPayload!`                      | 使用邮箱与密码注册新用户（返回 `{ id, token }`）。                      |
+| `signIn`                                      | Mutation | `@Public()`           | `input: AuthSignInInput!`                | `AuthSignInResultType!`               | 邮箱密码登录，写入会话 Cookie 并返回 `{ token, redirect, url, user }`。 |
+| `signInSocial`                                | Mutation | `@Public()`           | `input: AuthSignInSocialInput!`          | `AuthSignInSocialResultType!`         | 发起 OAuth/OIDC 登录流程（返回 `{ redirect, url, token, user }`）。     |
+| `signOut`                                     | Mutation | `@Public()`           | —                                        | `Boolean!`                            | 销毁当前会话并清除浏览器会话 Cookie。                                   |
+| `sendVerificationEmail`                       | Mutation | `@Public()`           | `input: AuthSendVerificationEmailInput!` | `Boolean!`                            | 向未验证邮箱发送验证链接。                                              |
+| `requestPasswordReset`                        | Mutation | `@Public()`           | `input: AuthRequestPasswordResetInput!`  | `AuthRequestPasswordResetResultType!` | 发送防账号枚举的密码重置邮件（`{ status, message }`）。                 |
+| `resetPassword`                               | Mutation | `@Public()`           | `input: AuthResetPasswordInput!`         | `Boolean!`                            | 使用一次性重置令牌更新账号密码。                                        |
+| `updateCurrentUser`                           | Mutation | Cookie 会话           | `input: AuthUpdateUserInput!`            | `Boolean!`                            | 更新当前登录用户的 `name` 或 `image`。                                  |
+| `changeCurrentUserEmail`                      | Mutation | Cookie 会话           | `input: AuthChangeEmailInput!`           | `Boolean!`                            | 发起或应用主邮箱变更（需 `user.changeEmail.enabled`）。                 |
+| `changeCurrentUserPassword`                   | Mutation | Cookie 会话           | `input: AuthChangePasswordInput!`        | `AuthChangePasswordResultType!`       | 校验 `currentPassword` 并更新为 `newPassword`，可选吊销其他会话。       |
+| `setCurrentUserPassword`                      | Mutation | Cookie 会话           | `newPassword: String!`                   | `Boolean!`                            | 为纯社交登录账号首次设置密码凭证。                                      |
+| `deleteCurrentUser`                           | Mutation | Cookie 会话           | `input: AuthDeleteUserInput`             | `AuthDeleteUserResultType!`           | 请求或确认自助注销当前账号（需 `user.deleteUser.enabled`）。            |
+| `linkCurrentUserAccount`                      | Mutation | Cookie 会话           | `input: AuthLinkSocialAccountInput!`     | `AuthLinkSocialAccountResultType!`    | 发起第三方 OAuth 账号绑定握手（`{ url, redirect }`）。                  |
+| `unlinkCurrentUserAccount`                    | Mutation | Cookie 会话           | `id: ID!`                                | `Boolean!`                            | 解绑当前用户关联的指定第三方 `accountId`。                              |
+| `revokeCurrentUserSession`                    | Mutation | Cookie 会话           | `id: ID!`                                | `Boolean!`                            | 按 UUID 吊销当前用户的单个活跃会话。                                    |
+| `revokeCurrentUserOtherSessions`              | Mutation | Cookie 会话           | —                                        | `Boolean!`                            | 吊销当前用户除本次请求外的所有其他活跃会话。                            |
+| `revokeCurrentUserSessions`                   | Mutation | Cookie 会话           | —                                        | `Boolean!`                            | 吊销当前用户的全部活跃会话（含当前会话）。                              |
+| `User.sessions`                               | Field    | 本人或 `session:read` | `SessionConnectionArgs`                  | `SessionConnection!`                  | 游标分页查询用户的活跃会话（自动隐藏 `token`）。                        |
+| `User.accounts`                               | Field    | 本人（Cookie 会话）   | `AccountConnectionArgs`                  | `AccountConnection!`                  | 游标分页查询已绑定的认证账号（自动隐藏敏感凭证）。                      |
+| `Session.current`                             | Field    | 已认证                | —                                        | `Boolean!`                            | 该 `Session` 节点是否为当前请求正在使用的会话。                         |
+| `Session.impersonatedById` / `impersonatedBy` | Field    | 本人或 `user:read`    | —                                        | `ID` / `User`                         | 发起该模拟会话的平台管理员 ID 或 `User` 对象，非模拟会话为 `null`。     |
+
+## 服务 API 参考
+
+### `AuthService`
+
+| 方法                                                 | 签名                                                                                        | 说明                                                                                 |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `getPasswordPolicy`                                  | `() => PasswordPolicy`                                                                      | 返回已配置的 `{ minLength, maxLength }` 密码长度限制。                               |
+| `getCurrentUser`                                     | `() => User`                                                                                | 从 `RequestContext` 获取当前认证 `User`，不存在用户身份时抛出 `ForbiddenException`。 |
+| `listSocialProviders`                                | `() => Promise<AuthSocialProvider[]>`                                                       | 列出已启用的 OAuth2 / OIDC 提供商 ID 与显示名称。                                    |
+| `signUp` / `signUpPayload`                           | `(options: SignUpOptions) => Promise<SignUpResult \| SignUpPayload>`                        | 注册邮箱密码账号，若直接签发了会话则自动在当前请求中生效。                           |
+| `signIn` / `signInEntity`                            | `(options: SignInOptions) => Promise<SignInResult \| SignInEntityResult>`                   | 校验邮箱密码、写入会话 Cookie 并在当前请求中建立认证身份。                           |
+| `signInSocial` / `signInSocialEntity`                | `(options: SignInSocialOptions) => Promise<SignInSocialResult \| SignInSocialEntityResult>` | 发起或完成社交 / OIDC 登录认证。                                                     |
+| `signOut`                                            | `() => Promise<boolean>`                                                                    | 吊销当前会话、清除 Cookie 并重置请求上下文。                                         |
+| `sendVerificationEmail`                              | `(options: SendVerificationEmailOptions) => Promise<boolean>`                               | 向未验证邮箱发送验证邮件。                                                           |
+| `requestPasswordReset`                               | `(options: RequestPasswordResetOptions) => Promise<RequestPasswordResetResult>`             | 发送防枚举的密码重置邮件。                                                           |
+| `resetPassword`                                      | `(options: ResetPasswordOptions) => Promise<boolean>`                                       | 使用重置令牌修改密码并重新校验当前请求会话有效性。                                   |
+| `verifyCurrentUserPassword`                          | `(password: string) => Promise<boolean>`                                                    | 校验明文密码是否与当前会话用户的密码哈希匹配。                                       |
+| `updateCurrentUser`                                  | `(options: UpdateAuthUserOptions) => Promise<boolean>`                                      | 更新 `name` / `image` 并刷新 `RequestContext` 中的 `User`。                          |
+| `changeCurrentUserEmail`                             | `(options: ChangeAuthEmailOptions) => Promise<boolean>`                                     | 为当前会话用户发起或执行邮箱变更流程。                                               |
+| `changeCurrentUserPassword`                          | `(options: ChangeAuthPasswordOptions) => Promise<ChangeAuthPasswordResult>`                 | 修改密码，在开启 `revokeOtherSessions` 时自动切换至新会话令牌。                      |
+| `setCurrentUserPassword`                             | `(newPassword: string) => Promise<boolean>`                                                 | 为纯社交登录账号首次添加密码凭证。                                                   |
+| `deleteCurrentUser`                                  | `(options?: DeleteAuthUserOptions) => Promise<DeleteAuthUserResult>`                        | 执行或请求当前会话用户的自助注销。                                                   |
+| `listCurrentUserAccounts`                            | `() => Promise<AuthAccount[]>`                                                              | 列出当前会话用户关联的第三方账号摘要。                                               |
+| `linkCurrentUserAccount`                             | `(options: LinkAuthSocialAccountOptions) => Promise<LinkAuthSocialAccountResult>`           | 生成第三方 OAuth 账号绑定授权链接。                                                  |
+| `unlinkCurrentUserAccount`                           | `(options: UnlinkAuthAccountOptions) => Promise<boolean>`                                   | 从当前会话用户解绑指定提供商账号。                                                   |
+| `getAccessToken` / `refreshToken` / `getAccountInfo` | `(selector: AuthAccountSelector) => Promise<...>`                                           | 获取、刷新或读取已绑定第三方账号的提供商访问令牌与用户资料。                         |
+
+### `SessionService` 与 `AccountService`
+
+| 方法                                            | 签名                                                                                                        | 说明                                                                    |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `SessionService.getCurrentAuthenticatedSession` | `() => Promise<AuthenticatedSession \| null>`                                                               | 从请求 Cookie 解析有效 `{ user, session }`（自动拦截封禁用户）。        |
+| `SessionService.getSessionConnectionByUser`     | `(user: User, args: ConnectionArgsInterface<Session>) => Promise<ConnectionResult<Omit<Session, "token">>>` | 游标分页查询指定用户的活跃会话（需本人会话或 `session:read`）。         |
+| `SessionService.listCurrentUserSessions`        | `() => Promise<Session[]>`                                                                                  | 列出当前会话用户的全部活跃 `Session` 实体。                             |
+| `SessionService.revokeCurrentUserSession`       | `(id: string) => Promise<boolean>`                                                                          | 按 UUID 吊销当前会话用户拥有的单个会话。                                |
+| `SessionService.revokeCurrentUserOtherSessions` | `() => Promise<boolean>`                                                                                    | 吊销当前会话用户的其他所有设备会话。                                    |
+| `SessionService.revokeCurrentUserSessions`      | `() => Promise<boolean>`                                                                                    | 吊销当前会话用户的全部会话。                                            |
+| `SessionService.revokeSession`                  | `(target: User \| string, id: string) => Promise<boolean>`                                                  | 管理员按会话 ID 吊销指定用户的单个会话（需 `session:revoke`）。         |
+| `SessionService.revokeUserSessions`             | `(target: User \| string) => Promise<number>`                                                               | 管理员吊销指定用户的全部会话及其发起的模拟会话（需 `session:revoke`）。 |
+| `SessionService.setSessionCookie`               | `(sessionToken: string) => Promise<void>`                                                                   | 向响应写入签名浏览器会话 Cookie，并使旧的缓存 Cookie 立即过期。         |
+| `AccountService.getAccountConnectionByUser`     | `(user: User, args: ConnectionArgsInterface<Account>) => Promise<ConnectionResult<...>>`                    | 游标分页查询当前会话用户的关联 `Account` 记录（自动剔除密钥字段）。     |

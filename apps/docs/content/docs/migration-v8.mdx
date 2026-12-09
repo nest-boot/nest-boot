@@ -1,328 +1,99 @@
 ---
-title: "Migrate to version 8"
-description: "Upgrade Nest Boot applications to NestJS 12 and native ESM."
+title: "Migrate to v8"
+description: "Structured v7 to v8 upgrade checklist covering NestJS 12, native ESM, MikroORM 7.2 + RLS, non-global singleton-core modules, unified Auth, and typed BullMQ queues."
 ---
 
-Version 8 is the NestJS 12 release line for all `@nest-boot/*` packages. It is
-published as native ESM and requires Node.js 24.21.0 or newer.
+Nest Boot v8 targets **NestJS 12**, **Node.js `>= 24.21.0`**, **TypeScript 6**, and **native ESM**. Use this structured checklist to upgrade existing Nest Boot v7 applications cleanly.
 
-## Workspace opt-in and database commands
+## 1. Package & Dependency Renames
 
-Workspaces are disabled by default. Existing workspace applications must set
-`workspace: { enabled: true }` in AuthModule, which automatically registers the enabled
-entities with DatabaseModule. `withAuthDatabaseConfig` has been removed; delete its calls
-and imports.
+| v7 Package                                              | v8 Replacement                                                                                                      | Migration Action                                                                                                                                                                                                                                                                   |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@nest-boot/mikro-orm`                                  | [`@nest-boot/database`](/docs/database)                                                                             | Replace `MikroOrmModule` / `MikroOrmModuleOptions` with `DatabaseModule` / `DatabaseModuleOptions` (MikroORM `^7.2.13`)                                                                                                                                                            |
+| `@nest-boot/mikro-orm-crypt`                            | [`@nest-boot/database-crypt`](/docs/database#encrypted-properties)                                                  | Keep `@EncryptedProperty()` on string-compatible properties with `CryptModule`                                                                                                                                                                                                     |
+| `@nest-boot/mikro-orm-hash`                             | _Removed_                                                                                                           | Store digests in `@Property({ type: t.text, hidden: true, lazy: true })` and hash explicitly in Services via [`HashService`](/docs/hash) (note: v8 derives Argon2 peppers via HKDF-SHA256 under `"hash"`, so raw-peppered v7 hashes require password reset or re-hashing on login) |
+| `@nest-boot/row-level-security`                         | [`@nest-boot/database`](/docs/database)                                                                             | Use native MikroORM 7.2 `@Entity({ policies })`, `DatabaseModuleOptions.session`, and RLS mixins (`mixinTenant`, `mixinWorkspace`)                                                                                                                                                 |
+| `@nest-boot/auth-graphql`                               | [`@nest-boot/auth`](/docs/auth)                                                                                     | Merged into `@nest-boot/auth`; delete `AuthGraphQLModule` and import all entities, inputs, payloads, and connections from `@nest-boot/auth`                                                                                                                                        |
+| `@nest-boot/bullmq` + `@nestjs/bullmq`                  | [`@nest-boot/queue`](/docs/queue) + [`@nest-boot/queue-api`](/docs/queue#persisted-job-history-and-graphql-queries) | Use `QueueModule`, `BaseQueue` (`readonly jobSchemas`), `BaseProcessor`, and optional `QueueApiModule`                                                                                                                                                                             |
+| `@nest-boot/storage` / `@nest-boot/storage-graphql`     | [`@nest-boot/file`](/docs/file)                                                                                     | Use `FileModule` (`S3_*` settings, `createTemporaryFileUploads`, `createWorkspaceFile` / `createUserFile`, `replaceFileReferences`)                                                                                                                                                |
+| `@nest-boot/eslint-config` + `@nest-boot/eslint-plugin` | [`@nest-boot/eslint`](/docs/tooling)                                                                                | Import `@nest-boot/eslint/app` or `@nest-boot/eslint/library`; rule namespace is now `nest-boot/<domain>-<rule>`                                                                                                                                                                   |
+| `@nestjs/config`                                        | [`@nest-boot/config`](/docs/config)                                                                                 | Import `ConfigModule`, `ConfigService`, and `registerAs` from `@nest-boot/config`                                                                                                                                                                                                  |
+| `@nestjs/terminus`                                      | [`@nest-boot/health-check`](/docs/health-check)                                                                     | Built-in `HealthCheckModule` and `HealthIndicatorService`; remove `@nestjs/terminus` unless used directly                                                                                                                                                                          |
 
-Use `nb database migration`, `nb database schema`, and `nb database seeder` through
-the CLI entry calling `CommandFactory.run(AppModule)`. Move custom options from
-`mikro-orm.config.ts` into `DatabaseModule.forRoot/forRootAsync`, then remove that file
-and its package.json configuration. Auth and QueueApi register their own entities;
-business modules extend `BaseEntity` on their entities, define custom `EntityRepository` subclasses decorated with `@Repository(Entity)`, and register them via `DatabaseModule.forFeature({ repositories: [...] })` (which also re-exports `DatabaseModule`, replacing `EntityService`, `IdEntity`, `@InjectRepository`, and `getRepositoryToken`; `IdOrEntity` now constrains `BaseEntity`). Direct MikroORM consumers can still
-explicitly register `entities` and `workspaceEntities`.
-`User.members` is removed to prevent discovery of disabled entities; use WorkspaceMemberService
-for membership queries.
-
-When a feature re-exports `DatabaseModule`, Nest validates that module during test compilation. In tests that previously replaced the entire module using `overrideModule(DatabaseModule)`, override the database provider instead, for example with `overrideProvider(MikroORM).useValue(mockOrm)`. The mock should implement the connection methods used during initialization and shutdown.
-
-## Upgrade dependencies
-
-Upgrade Nest Boot and NestJS packages together:
+Upgrade core dependencies together:
 
 ```bash
-pnpm up "@nest-boot/*@^8" "@nestjs/common@^12" "@nestjs/core@^12"
+pnpm up "@nest-boot/*@^8" "@nestjs/common@^12" "@nestjs/core@^12" "@nestjs/platform-express@^12"
 ```
 
-GraphQL applications should also use `@nestjs/graphql@^14` and
-`@nestjs/apollo@^14`; queue applications use `bullmq` directly without `@nestjs/bullmq`.
-Packages integrating MikroORM require MikroORM 7.
+- GraphQL apps also upgrade to `@nestjs/graphql@^14.2.0`, `@nestjs/apollo@^14.2.0`, `@apollo/server@^5`, and `@as-integrations/express5`.
+- Mailer apps upgrade to `nodemailer@^10.0.16` and remove `@types/nodemailer` (types are now bundled).
+- View apps replace Handlebars templates with LiquidJS (`.liquid`) via [`ViewModule`](/docs/view).
+- Test suites migrate from Jest to **Vitest 5**.
 
-Follow the upstream [NestJS migration guide](https://docs.nestjs.com/migration-guide)
-for application-level NestJS breaking changes.
+## 2. Native ESM & TypeScript (`NodeNext`)
 
-## Rename database packages
+1. Add `"type": "module"` to `package.json`. v8 packages publish ESM `import` entries only (no CommonJS `require` entry).
+2. Extend `@nest-boot/tsconfig/app.json` (or `library.json`), which configures `"module": "nodenext"`, `"moduleResolution": "nodenext"`, and `"target": "ES2023"`.
+3. Add explicit `.js` extensions to all relative and `@/app/...` imports, and regenerate MikroORM migrations / GraphQL codegen so generated imports are ESM-compliant.
 
-Replace these dependencies and their import paths:
+## 3. Non-Global Singleton-Core Modules & `forRoot`
 
-| Previous package             | Version 8 package           |
-| ---------------------------- | --------------------------- |
-| `@nest-boot/mikro-orm`       | `@nest-boot/database`       |
-| `@nest-boot/mikro-orm-crypt` | `@nest-boot/database-crypt` |
+`@Global()` and `isGlobal` have been removed across every `@nest-boot/*` module:
 
-`@nest-boot/mikro-orm-hash` has been removed without an ORM decorator replacement; store digests in `@Property({ type: t.text, hidden: true, lazy: true })` columns and hash/verify credentials explicitly in services with `HashService` from `@nest-boot/hash` before persisting entities (`HashService` now derives Argon2 peppers via HKDF-SHA256 under `"hash"`, so pre-v8 raw-peppered hashes require re-hashing or password reset).
+- Replace `register()` / `registerAsync()` with **`forRoot(options)`** / **`forRootAsync(options)`** on `ConfigModule`, `CryptModule`, `HashModule`, `I18nModule`, `LoggerModule`, `MailerModule`, `RedisModule`, `MetricsModule`, `HealthCheckModule`, and `ViewModule`.
+- Configure `forRoot` / `forRootAsync` at most once in `AppModule` (or import the module class directly when defaults suffice), and **import the module class directly in every feature module** that injects its providers.
+- Replace `app.useGlobalPipes(new ZodValidationPipe())` in `main.ts` with `ValidatorModule` in `AppModule` (`ZodValidationPipe` is now registered internally via `APP_PIPE` and auto-imported by `AuthModule`, `FileModule`, and `CustomFieldModule`).
+- `DatabaseModule`, `RedisModule`, and `QueueModule` automatically mount `HealthCheckModule` (`GET /health`) and register their health indicators unless `healthCheck: false` is passed.
 
-Remove `loadConfigFromEnv()` / `getDatabaseConfig()` calls in `@nest-boot/database` and `@nest-boot/redis`; `DatabaseModule` and `RedisModule` resolve `DATABASE_URL` and `REDIS_URL` automatically through `@nest-boot/config`'s `ConfigService`.
+## 4. Database, Repositories, CLI & Native RLS
 
-Import `DatabaseModule` and `DatabaseModuleOptions` instead of
-`MikroOrmModule` and `MikroOrmModuleOptions`. The database integration continues
-using MikroORM and its `@mikro-orm/*` dependencies. Database commands now use
-`nb database` with runtime module configuration.
+- **Runtime CLI (`nb database`)**: Delete `mikro-orm.config.ts` and `package.json` `"mikro-orm"` entries. Configure `src/cli.ts` with `CommandFactory.run(AppModule)` (see [Command](/docs/command)) and run space-separated subcommands: `pnpm exec nb database migration up`, `nb database schema update`, `nb database seeder run`.
+- **UUIDv7 `BaseEntity` & Custom Repositories**: Entities extend `BaseEntity` (replacing `IdEntity`). Define `@Repository(Entity)` subclasses of `EntityRepository<Entity>` and register them with `DatabaseModule.forFeature({ repositories: [...] })` (replacing `EntityService`, `@InjectRepository`, and `getRepositoryToken`).
+- **Environment resolution**: Remove `loadConfigFromEnv()` and `getDatabaseConfig()`; `DatabaseModule` and `RedisModule` read `DATABASE_URL` and `REDIS_URL` automatically through `ConfigService`. In `DatabaseModule.forRootAsync()`, rename `driverHint` to `driver`.
+- **RequestContext dependency key**: Custom context middlewares registered with `RequestContext.registerMiddleware()` must depend on `"database"` instead of `"mikro-orm"`.
+- **Native PostgreSQL RLS**: Replace `@nest-boot/row-level-security` custom drivers and `AuthTransactionContext` with MikroORM 7.2 `@Entity({ policies })` and `DatabaseModuleOptions.session`. Session variable names are now:
+  - `app.auth.user.id`
+  - `app.auth.workspace.id`
+  - `app.auth.workspace_member.id`
+  - `app.selected.workspace.id`
+    Application permission strings are no longer sent into PostgreSQL session variables; RLS enforces tenant/owner row boundaries while Services enforce CASL abilities.
+- **Test overrides**: Because `DatabaseModule.forFeature()` re-exports `DatabaseModule`, replace `overrideModule(DatabaseModule)` in tests with `overrideProvider(MikroORM).useValue(mockOrm)`.
 
-Custom request-context middleware must depend on `"database"` instead of
-`"mikro-orm"`. Update dependency strings passed to
-`RequestContext.registerMiddleware()` to preserve EntityManager initialization
-order.
+## 5. Unified `@nest-boot/auth` & Three-Tier API Keys
 
-Remove the old ESLint import migration rules: `@nest-boot/import-mikro-orm`,
-`@nest-boot/import-database`, `@nest-boot/import-graphql`, `@nest-boot/import-bullmq`
-and `@nest-boot/import-queue`, including disabled entries. Import paths and APIs
-must be migrated manually. Entity field rules no longer migrate old MikroORM
-imports or re-exports; they continue checking current field configuration.
+- **Opt-in features**: `workspace.enabled`, `admin.enabled`, `apiKey.enabled`, `apiKey.user.enabled`, `apiKey.workspace.enabled`, and `apiKey.system.enabled` all default to `false`. Enable the scopes your application uses; `AuthModule` registers enabled entities with `DatabaseModule` automatically (`withAuthDatabaseConfig`, `AuthModuleOptions.entities`, `AuthModuleOptions.secondaryStorage`, and `Base*` auth entity classes are removed).
+- **Service split**: `AdminUserService` (active when `admin.enabled: true`) now owns administrative user CRUD, role/permission updates, password resets, `banUser`/`unbanUser`, and `impersonateUser`/`stopImpersonating`. `UserService` retains core user queries, password policy, effective permissions, and `isAdmin()`. `User.members` is removed—query memberships through `WorkspaceMemberService`.
+- **Permanent workspace deletion**: Workspace deletion is now permanent (`Workspace.deletedAt` and `app.operation` soft-delete policies are removed), cascading to memberships, member API keys, and invitations via foreign keys. Write a data-preserving migration to reconcile any legacy soft-deleted workspaces before upgrading existing databases.
+- **Permission catalogs & native CASL `buildAbility`**:
+  - Built-in permission prefixes are `user:*`, `session:*`, `user-api-key:*`, `workspace:*`, `workspace-member:*` (including `workspace-member:invite`), `workspace-api-key:*`, `system-account:*`, and `system-account-api-key:*`.
+  - User/workspace `permissions` and `roles` extend built-in defaults (merging same-name role grants).
+  - Update `buildAbility` to the single-context signature `buildAbility: ({ builder, user, workspace, systemAccount, selectedWorkspace, permissions }) => { ... }`. Replace removed `assertCan` / `getAbility` helpers with `authorize()`, `can()`, `@PreAuthorize()`, or `@GuardAuthorize()`.
+- **Three-tier API keys**:
+  - Move flat `defaultPermissions` / `allowedPermissions` under `apiKey.user`, `apiKey.workspace`, and `apiKey.system` (and configure `defaultPrefix` per scope instead of the removed `API_KEY_PREFIX` env var).
+  - GraphQL exposes distinct `UserApiKey`, `WorkspaceApiKey`, and `SystemApiKey` views backed by the shared `ApiKey` persistence entity (polymorphic `owner` + `ON DELETE CASCADE` foreign keys to `User`, `WorkspaceMember`, and `SystemAccount`).
+- **Mutation payloads**:
+  - `signUp` returns `SignUpPayload { id, token }` (query `currentUser` after sign-in).
+  - Administrative `createUser`, `updateUser`, `setUserRoles`, `setUserPermissions`, `banUser`, and `unbanUser` return `{ id }`.
+  - `acceptWorkspaceInvitation` returns `AcceptWorkspaceInvitationPayload { id, memberId, workspaceId }`.
 
-## Enable ESM
+## 6. Typed Queues (`@nest-boot/queue` & `@nest-boot/queue-api`)
 
-Add `"type": "module"` to the application `package.json`. Compile with
-`module` and `moduleResolution` set to `NodeNext`, and target ES2023 or newer:
+- **Typed `jobSchemas` & named handlers**: Declare `readonly jobSchemas = { sendEmail: { data: z.object(...) } }` on `@Queue()` `BaseQueue` classes (replacing `BaseQueue<Data, Result, Name>` generics), and implement matching `async processSendEmail(job: Job<EmailQueue, "sendEmail">)` methods on `@Processor(EmailQueue)` `BaseProcessor` classes (replacing generic `process(job)` and event decorators).
+- **Module wiring & CLI**: Import `QueueModule` in `AppModule` and in every feature module providing a `@Queue()` class; pass queue options to `super(options)` if overriding root defaults. Start workers via `pnpm exec nb queue start` (`queue:migrate` is removed).
+- **Persisted job history (`@nest-boot/queue-api`)**: Install `@nest-boot/queue-api`, import `QueueApiModule`, and decorate queryable queue classes with `@QueueVisible()` (replacing `expose: true`). Replace `job` / `jobs` GraphQL queries with scoped `userJob` / `userJobs`, `workspaceJob` / `workspaceJobs`, and `systemJob` / `systemJobs`.
 
-```json
-{
-  "compilerOptions": {
-    "module": "NodeNext",
-    "moduleResolution": "NodeNext",
-    "target": "ES2023"
-  }
-}
-```
+## 7. GraphQL & ESLint Rule IDs
 
-Use explicit `.js` extensions for relative imports in TypeScript source. Replace
-CommonJS `require()` and `module.exports` usage with ESM imports and exports.
-Version 8 package exports intentionally provide an `import` entry and do not
-provide a CommonJS `require` entry.
+- Replace Apollo `playground` options with `graphiql`.
+- Replace `GRAPHQL_COMPLEXITY_MODULE_OPTIONS_TOKEN` with `GraphQLRateLimitModule.forRoot` / `forRootAsync`.
+- Update ESLint rule overrides to the unified `nest-boot/*` namespace (and delete removed v7 `@nest-boot/import-*` migration rules):
 
-## Rename queue packages
-
-Replace `@nest-boot/bullmq` with `@nest-boot/queue`. Use `QueueModule`, `@Queue(name)` and `BaseQueue`; consumers extend `BaseProcessor` with `@Processor(QueueClass)` and register the queue class. Processors must be singletons; Workers stay managed by BaseProcessor. Move runtime settings to constructor `super(options)`, import QueueModule directly, and remove forRoot/forRootAsync and module option tokens. Worker and QueueEvents references use read-only getters backed by internal Symbols; remove event decorators, QueueEventsHost and Processor `.on()` subscriptions. Remove `@nestjs/bullmq`, `BullMQMikroORMModule` and `QueueDatabaseModule`. Queue rules use the @nest-boot/queue namespace; processor-name is enabled by the shared config.
-
-Queues use Redis through `REDIS_URL` or explicit `connection` options. Keep `bullmq`; remove `queue:migrate`. `nb queue start` starts consumers, with optional `--queue` selection.
-
-Every registered Queue starts native QueueEvents without database dependencies. To persist records and expose authenticated GraphQL queries, install `@nest-boot/queue-api`, import `QueueApiModule`, and import `JobEntity`, `JobStatus` and `JobService` from that package. Configure the application's `DatabaseModule`, `GraphQLModule` and `AuthModule` in `AppModule`; `QueueApiModule` imports its required modules and registers `JobEntity` with `DatabaseModule` internally, so applications only generate and run standard migrations. The extension forwards events to the deduplicated `job` queue and schedules daily cleanup directly through BullMQ; it does not depend on schedule. Job UUIDs are database-generated; bigint last_event_ms and last_event_seq prevent out-of-order overwrites. QueueModule alone needs no EntityManager or API modules. Remove withQueueDatabaseConfig and separate queue schema configuration.
-
-Replace the `expose` option with the parameterless `@QueueVisible()` decorator from `@nest-boot/queue-api`. Register each source queue provider in the API application and explicitly mark its concrete class to allow history queries. Unmarked or unregistered queues remain hidden from single-record reads, pagination and counts, while their records still synchronize and clean up. Replace job/jobs with userJob/userJobs and workspaceJob/workspaceJobs, scoped by JobService using trusted auth identity. systemJob/systemJobs require a configured administrator and return only records with neither owner. Remove the Job RLS policy through an ordinary application migration; Job reads no longer switch database scope. Single rows, lists and counts use the same service filter. GraphQL exposes only ID, queue, name, status, numeric progress and timestamps. History IDs are UUIDs; statuses include `PRIORITIZED` and `UNKNOWN`. Drain or migrate PostgreSQL jobs and preserve needed history before switching transports. See the [queue tutorial](/docs/tutorial/queue).
-
-Queue job contracts now live in `readonly jobSchemas`, replacing BaseQueue's Data/Result/Name generics. Each entry requires a Zod object data schema and may declare a result schema; omission means void. Processors declare a method for every job, such as `async processSend(job: Job<EmailQueue, "send">)`, with a checked parameter and Promise result. Remove generic process(job) methods; processors require concrete jobSchemas. Hyphenated names map to PascalCase methods (`send-email` → `processSendEmail`); colliding names are rejected. Unknown jobs and missing handlers fail at runtime without automatic retries. Queue names use `@Queue(name)` or the generated default `@Queue()`.
-
-## Update related integrations
-
-- Replace `register()` and `registerAsync()` with `forRoot(options)` and `forRootAsync(options)`
-  on application-wide configurable modules (`ConfigModule`, `CryptModule`, `GraphQLConnectionModule`,
-  `HashModule`, `I18nModule`, `LoggerModule`, `MailerModule`, `RedisModule`,
-  `MetricsModule`, `HealthCheckModule`,
-  and `ViewModule`), and remove any `isGlobal` option passed during registration.
-  `@Global()` has been removed across all `@nest-boot/*` modules: configure root options
-  at most once in `AppModule` via `forRoot(options)` / `forRootAsync(options)` (or import the
-  module class directly for defaults), and import the module class directly in each feature
-  module that injects its providers to share the singleton instance. Replace `@nestjs/config`
-  imports with `@nest-boot/config` (`ConfigModule`, `ConfigService`, `registerAs`), replace
-  `ConditionalModule.registerWhen()` with `ConditionalModule` from `@nest-boot/common`, and
-  rename `driverHint` to `driver` in `DatabaseModule.forRootAsync()`.
-- Replace `app.useGlobalPipes(new ZodValidationPipe())` with `ValidatorModule` (or
-  `ValidatorModule.forRoot(options)` / `forRootAsync(options)` via `ValidatorModuleOptions`)
-  in `AppModule`. `ValidatorModule` registers the validation pipe via `APP_PIPE` and is
-  automatically imported by `AuthModule`, `FileModule`, and `CustomFieldModule`.
-  `ZodValidationPipe`, `ZodValidationPipeOptions`, and `ZOD_VALIDATION_PIPE_OPTIONS` are no
-  longer publicly exported from `@nest-boot/validator`.
-- `DatabaseModule`, `RedisModule`, and `QueueModule` now automatically mount `HealthCheckModule`
-  and register internal health indicators by default (`healthCheck: true`), so `AppModule` only
-  needs `HealthCheckModule.forRoot(options)` / `forRootAsync(options)` when customizing `path`,
-  `decorators`, or `enabled: false`. `@nest-boot/health-check` now provides a built-in
-  `HealthIndicatorService` without depending on `@nestjs/terminus` (remove `@nestjs/terminus`
-  unless your application uses its standalone indicators directly). `DatabaseHealthIndicator`,
-  `RedisHealthIndicator`, `QueueHealthIndicator`, and `MailerHealthIndicator` are no longer
-  publicly exported.
-- Upgrade `nodemailer` to `^10.0.16` when using `@nest-boot/mailer`.
-  Nodemailer now includes TypeScript declarations; remove `@types/nodemailer`.
-- Replace Apollo Playground configuration with `graphiql`.
-- Remove `GRAPHQL_COMPLEXITY_MODULE_OPTIONS_TOKEN` imports from
-  `@nest-boot/graphql-rate-limit`; configure rate-limit options through
-  `GraphQLRateLimitModule.forRoot` / `forRootAsync`.
-- When using MikroORM, upgrade to version 7.2 and import SQL types and drivers
-  from the supported package entry points such as `@mikro-orm/sql` and
-  `@mikro-orm/sqlite`.
-- Migrate from `@nest-boot/storage`, `@nest-boot/storage-graphql`, or the older
-  staged upload packages to [`@nest-boot/file`](/docs/tutorial/file). Register
-  `FileModule` with the application's `DatabaseModule` and apply the migration for
-  `File` and `FileReference`. Move bucket settings to `s3` or the corresponding
-  `S3_*` environment variables. Use `UserFileService` or `WorkspaceFileService`
-  for server uploads. Browser clients call `createTemporaryFileUploads`, submit
-  the S3 form, and pass the signed `resourceUrl` to `createUserFile` or
-  `createWorkspaceFile` as `originalSource`. Have clients
-  request a fresh form for pending uploads when switching endpoints.
-- Remove `@nest-boot/row-level-security`. Use the upstream PostgreSQL or PGlite
-  driver, `@Entity({ policies })`, and `em.setSessionContext()` instead of the
-  custom drivers, decorators, runtime state, and `AuthTransactionContext`.
-  Replace custom migration classes with official `Migration` / `Migrator`.
-  Adopt existing policies into entity metadata before generating schema diffs;
-  roles and privileges must be provisioned explicitly. Configure the initial
-  request session with `DatabaseModuleOptions.session` and update it before
-  starting business transactions. See the [MikroORM RLS documentation](https://mikro-orm.io/docs/row-level-security).
-- Auth permission identifiers are application-defined, case-sensitive strings,
-  independent of CASL subject types. Catalogs, grant ceilings and API-key
-  intersections compare exact strings without changing case. The built-in
-  catalogs use `user:*`, `session:*`, `workspace:*`, `workspace-member:*` and
-  `invitation:*` and `api-key:*`. Custom role and permission names follow the
-  lowercase naming contract; invalid names are rejected, not normalized.
-  Role grants, direct/API-key permissions and business rules must use the same spelling.
-- Auth owns default built-in ability mappings. In the native CASL API, use
-  `buildAbility: ({ builder, permissions, workspace }) => { ... }` with one context
-  object. Check effective `permissions` before calling `builder.can(action, subject, conditions?)`.
-  `builder.cannot` follows CASL declaration order; the last matching rule wins.
-  Unconditional custom grants are trusted application policy and can override built-ins.
-  Migrate the older permission-binding signature explicitly. API-key CRUD permissions
-  remain built in, and frontends consume serialized final rules.
-  See [authorization](./tutorial/auth/authorization).
-- User/workspace permission catalogs and role maps now extend built-in defaults.
-  Same-name role grants are merged and deduplicated; empty additions do not
-  remove defaults. Custom permissions require explicit role grants. Use a new
-  role for a restricted grant set. Entity `set*` mutations still replace stored
-  values. API-key `allowedPermissions` remains a ceiling, not an additive list.
-- Rename database request identity variables to `app.auth.user.id` and
-  `app.auth.workspace.id`, add `app.auth.workspace_member.id` for the active member,
-  and keep the independent target in `app.selected.workspace.id`. Application permissions are no longer sent to the database;
-  Services enforce Ability checks and API-key ceilings. RLS retains ownership
-  and workspace boundaries, not application permission-name checks.
-- Auth sessions now use the primary database exclusively; remove any
-  `AuthModuleOptions.secondaryStorage` configuration.
-- Move API-key `defaultPermissions` and `allowedPermissions` under `apiKey.user`
-  and `apiKey.workspace`. The old flat options are rejected at startup; the two
-  scopes do not inherit from each other. User keys may use user and workspace
-  permissions; member keys accept only workspace permissions and use
-  `workspace-member:invite` for invitation management. Their grants are bounded by both
-  the target member and the issuer, and intersected with the member at runtime. For example:
-
-  ```ts
-  apiKey: {
-    enabled: true,
-    user: {
-      enabled: true,
-      defaultPermissions: ["user:read"],
-      allowedPermissions: ["user:read", "workspace:update"],
-    },
-    workspace: {
-      enabled: true,
-      defaultPermissions: ["workspace:update"],
-      allowedPermissions: ["workspace:update", "workspace:delete"],
-    },
-  }
-  ```
-
-  Omitted defaults are empty; an omitted allowlist permits the scope catalog,
-  while `allowedPermissions: []` permits no grants. Defaults must fit the
-  corresponding allowlist. The `API_KEY_PREFIX` environment variable has been
-  removed; configure `defaultPrefix` per scope under `apiKey.user`,
-  `apiKey.workspace`, or `apiKey.system`. See [API keys](./tutorial/auth/api-keys).
-
-- Rebuild generated files and migrations after switching TypeScript module
-  resolution so generated imports include valid ESM extensions.
-
-The server example uses a regenerated two-step baseline for a fresh database:
-handwritten infrastructure initialization followed by a schema generated from the
-current entities. Use a fresh database for this example; the
-new baseline is not an upgrade path for databases that ran the removed migrations.
-Back up any data you need before rebuilding an existing development database.
-
-## Repository tests
-
-Nest Boot version 8 uses Vitest with SWC instead of Jest. Contributors can run
-unit and end-to-end suites with `pnpm test` and `pnpm test:e2e`.
-
-### API-key ownership and database cascades
-
-Run `Migration00000000000000` before the MikroORM-generated
-`Migration20261124033228`. Initialization grants schema `USAGE` and sets default
-`ALL` privileges on tables, functions, and sequences in `public` for both
-`anonymous` and `authenticated`. These defaults apply only to future objects
-created by the same migration role, not existing objects or objects created by
-another role.
-
-Neither request role is read-only or CRUD-limited. Table privileges include
-`TRUNCATE`, `REFERENCES`, and `TRIGGER`; both roles can execute functions and use,
-read, and update sequences. RLS does not protect `TRUNCATE` or `REFERENCES`, and
-table policies do not restrict sequence operations. Do not expose unrestricted
-SQL execution under either role. Review `SECURITY DEFINER` functions separately:
-they execute with their owner's privileges. See PostgreSQL's
-[row security documentation](https://www.postgresql.org/docs/current/ddl-rowsecurity.html).
-
-Application tables declare RLS policies; Job history is an explicit exception with service-enforced scoped queries. `Verification`
-explicitly denies request roles. Services and GraphQL control credential fields
-and writable properties; database column-level protection is no longer configured.
-
-API keys use `ApiKey.owner` as a polymorphic relation to User, WorkspaceMember or SystemAccount, backed by stored generated `ON DELETE CASCADE` foreign keys for enabled owner targets. User deletion uses foreign-key cascades for accounts, sessions, personal API keys, memberships (and their workspace-member API keys), and invitations. Workspaces, independent system or service accounts, and other members' keys survive. User SELECT
-permits authenticated roles; Services enforce profile access through Ability,
-including custom permission names. User writes and Session reads likewise rely
-on Service authorization; database request variables no longer carry application
-permissions. Do not expose direct User queries without Service authorization.
-
-The example baseline creates the current shared API-key table and system accounts directly. Existing application
-databases require their own data-preserving migration.
-
-Workspace deletion is now permanent. Remove `Workspace.deletedAt` selections,
-filters and indexes; members, workspace-member API keys, and invitations are deleted by foreign-key cascades. The workspace DELETE policy retains workspace isolation;
-the old soft-delete policies and `app.operation` deletion context are removed.
-Back up data and decide how to handle legacy soft-deleted workspaces before
-writing a migration for an existing database. The example baseline only targets
-empty databases and does not convert existing data.
-
-## Unified Auth module
-
-`@nest-boot/auth-graphql` is merged into `@nest-boot/auth`. Remove the old package
-and `AuthGraphQLModule` import; import inputs, payloads, resolvers and connections
-from `@nest-boot/auth` instead.
-
-Auth owns the concrete `User`, `Account`, `Session`, `Verification`,
-`Workspace`, `WorkspaceMember`, `WorkspaceInvitation`, `SystemAccount`, and `ApiKey` entities, their GraphQL
-metadata, relations, RLS policies, and connections. There are no public auth
-`Base*` classes or `AuthModuleOptions.entities` overrides.
-
-AuthModule registers enabled entities through DatabaseModule. Use the application’s
-`nb database` commands to share runtime options; no separate MikroORM config is required.
-AuthModule selects the enabled entity classes and API-key schema automatically. Standalone ORM consumers can register the complete model:
-
-```typescript
-import { entities, workspaceEntities } from "@nest-boot/auth";
-
-const authEntities = [...entities, ...workspaceEntities];
-```
-
-Use separate related business entities and additional field resolvers to extend
-these models. Import the built-in classes directly for relation targets; do not
-redeclare or register replacement auth entities. Role/permission catalogs, ability
-builders, delivery callbacks, and provider settings remain configurable.
-
-`AdminUserService` (registered when `admin.enabled` is true) now owns user administration (`createUser`, `updateUser`, `deleteUser`, `setUserPassword`, `listRoles`, `listPermissions`, `setUserRoles`, `setUserPermissions`, `banUser`, `unbanUser`, `impersonateUser`, `stopImpersonating`, `impersonateUserSession`, and `stopImpersonatingSession`). `UserService` retains core user queries, password policy, effective permissions, and `isAdmin()`, and `AuthService` no longer exposes `impersonateUser()` or `stopImpersonating()`.
-
-`CreateUserOptions.data` is removed: `AdminUserService.createUser()` only persists
-the built-in user fields. Store application-specific fields in a separate entity
-related to `User` instead.
-
-GraphQL `signUp` now returns `SignUpPayload { id, token }` instead of
-`AuthSignUpResultType { user, token }`. Replace `signUp { user { id } }` with
-`signUp { id }`; authenticated user relations must be queried after sign-in.
-`AuthService.signUpPayload()` replaces `signUpEntity()`. The lower-level
-`AuthService.signUp()` result is unchanged, and a null token never establishes
-an authenticated identity.
-
-Administrative `createUser`, `updateUser`, `setUserRoles`, `setUserPermissions`,
-`banUser`, and `unbanUser` mutations now return operation-specific payloads
-containing only `id`. Remove profile/relation selections from these mutations
-and refetch the user separately after a successful write.
-`acceptWorkspaceInvitation` returns `AcceptWorkspaceInvitationPayload { id, memberId, workspaceId }`;
-select the returned workspace in a subsequent request to query its membership.
-Domain Service return values and authorization checks are unchanged.
-
-The generated baseline already permits shared member contact emails and keeps
-membership unique by `(user, workspace)`; there is no separate migration removing
-email uniqueness. Rolling back the schema baseline drops its tables and data.
-The initial infrastructure migration has an empty `down()`. Restoring contact-email
-uniqueness in an existing database requires a separate migration and an explicit
-data-preserving reconciliation plan.
-
-## Shared API-key storage in 8.x
-
-Administration and API keys are opt-in. Enable `admin.enabled` for management, and `apiKey.enabled` for credentials. Personal and workspace keys additionally require their respective `apiKey.user.enabled` / `apiKey.workspace.enabled` flags; workspace keys also require `workspace.enabled`. All of these switches default to false. System keys additionally require `apiKey.system.enabled: true`; this scope also defaults to false.
-
-GraphQL returns distinct `UserApiKey`, `WorkspaceApiKey`, and `SystemApiKey` types with their own permission enums. Their nullable identity fields are `user`, `member`, and `systemAccount`; aggregate lists remain `workspaceApiKeys` and `systemApiKeys`.
-
-`UserApiKey`, `WorkspaceApiKey`, and `SystemApiKey` are owner-specific public views and services; their persistent entity is `ApiKey`. Direct ORM filters use `ownerType` and the polymorphic `owner` reference. Standalone ORM consumers register entity classes and the native API-key schema explicitly; AuthModule selects them automatically. See [API keys](/docs/tutorial/auth/api-keys) for the system-account permission and administrator-session model.
-
-The example schema is regenerated from the current entities for a fresh database. It creates the shared API-key table, system accounts and global hash uniqueness directly, without custom owner triggers.
-
-Rolling back the generated schema removes its tables and data. The release remains in the 8.x series.
+| v7 Rule ID                                       | v8 Rule ID                                               |
+| ------------------------------------------------ | -------------------------------------------------------- |
+| `@nest-boot/entity-property-config-from-types`   | `nest-boot/database-entity-property-config-from-types`   |
+| `@nest-boot/entity-property-definite-assignment` | `nest-boot/database-entity-property-definite-assignment` |
+| `@nest-boot/entity-property-no-spread`           | `nest-boot/database-entity-property-no-spread`           |
+| `@nest-boot/graphql-field-config-from-types`     | `nest-boot/graphql-field-config-from-types`              |
+| `@nest-boot/graphql-field-definite-assignment`   | `nest-boot/graphql-field-definite-assignment`            |
+| `@nest-boot/queue/processor-name`                | `nest-boot/queue-processor-name`                         |

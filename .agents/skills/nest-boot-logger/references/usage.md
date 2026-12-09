@@ -38,7 +38,7 @@ export class ProjectService {
       return created;
     });
 
-    this.logger.info({ projectId: project.id }, "Created workspace project");
+    this.logger.log("Created workspace project", { projectId: project.id });
     return project;
   }
 }
@@ -46,27 +46,29 @@ export class ProjectService {
 
 ## Method Signatures & Error Handling
 
-- **Structured object first, static message second** (Pino idiom):
+`Logger` implements NestJS `LoggerService` (`verbose` -> Pino `trace`, `debug` -> `debug`, `log` -> `info`, `warn` -> `warn`, `error` -> `error`), taking the **static message string first and structured bindings object second**:
+
+- **Static message first, structured bindings object second**:
   ```ts
-  this.logger.info({ invoiceId, amountCents }, "Invoice settled");
-  this.logger.warn({ webhookId, attempt }, "Webhook delivery timed out");
+  this.logger.log("Invoice settled", { invoiceId, amountCents });
+  this.logger.warn("Webhook delivery timed out", { webhookId, attempt });
   ```
   Keeping dynamic values in structured fields rather than string-interpolating messages preserves log aggregation grouping in Datadog, Loki, and ClickHouse.
 - **Logging `Error` instances with stack traces**:
-  Pass the `Error` either as the first argument or under `{ err }`:
+  Pass an `Error` directly as the first argument, or pass a static message string with an `Error` or `{ err, ...bindings }` object:
   ```ts
   try {
     await this.gateway.charge(invoiceId);
   } catch (error) {
-    this.logger.error(
-      { err: error, invoiceId },
-      "Payment gateway charge failed",
-    );
+    this.logger.error("Payment gateway charge failed", {
+      err: error,
+      invoiceId,
+    });
     throw error;
   }
   ```
 - **Log level discipline**:
-  - `debug`: High-volume diagnostic state disabled in production by default.
-  - `info`: Meaningful business milestones or state transitions.
+  - `verbose` / `debug`: High-volume diagnostic state disabled in production by default.
+  - `log` (Pino `info`): Meaningful business milestones or state transitions.
   - `warn`: Recoverable anomalies, retries, rate-limit throttling, or degraded fallbacks.
   - `error`: Unexpected failures requiring operator attention (avoid double-logging expected 4xx validation/not-found client errors that Nest filters handle cleanly).

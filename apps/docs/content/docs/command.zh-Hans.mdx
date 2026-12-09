@@ -1,0 +1,260 @@
+---
+title: "命令行 (Command)"
+description: "基于 Clipanion 4、自动 RequestContext 隔离与 nb 运行器构建类型安全的 NestJS CLI 命令。"
+---
+
+`@nest-boot/command` 将 [Clipanion 4](https://mael.dev/clipanion/) 与 NestJS 依赖注入深度集成，使你的应用能够在 HTTP 服务、后台 Worker 与 CLI 命令之间共享同一个 `AppModule`。每条命令都会在类型为 `"command"` 的独立[请求上下文 (Request Context)](/docs/request-context) 中执行，并在完成后自动优雅关闭 Nest 应用上下文。
+
+## 安装
+
+```bash
+pnpm add @nest-boot/command @nest-boot/request-context @nest-boot/middleware
+```
+
+<Callout type="info">
+  `clipanion` 已内置打包在 `@nest-boot/command`
+  中，`Option`、`BaseCommand`、`BaseContext` 与 `CommandUsage` 均直接由
+  `@nest-boot/command` 重导出，无需单独安装 `clipanion`。
+</Callout>
+
+## CLI 引导配置
+
+### 1. 在 `AppModule` 中导入 `CommandModule`
+
+在根模块 `AppModule` 中导入一次 `CommandModule`。它会自动注册 `DiscoveryModule` 与 `RequestContextModule`，并在整个模块树中发现所有 `@Command(...)` 提供者：
+
+```ts title="src/app/app.module.ts"
+import { CommandModule } from "@nest-boot/command";
+import { ConfigModule } from "@nest-boot/config";
+import { Module } from "@nestjs/common";
+
+import { UserModule } from "./user/user.module.js";
+
+@Module({
+  imports: [ConfigModule, CommandModule, UserModule],
+})
+export class AppModule {}
+```
+
+### 2. 创建 `src/cli.ts`
+
+在 `src/main.ts` 同级创建 `src/cli.ts`，调用 `CommandFactory.run(AppModule, options)`：
+
+```ts title="src/cli.ts"
+import { CommandFactory } from "@nest-boot/command";
+
+import { AppModule } from "./app/app.module.js";
+
+await CommandFactory.run(AppModule, {
+  binaryName: "nb",
+  binaryVersion: "1.0.0",
+});
+```
+
+### 3. 配置 `package.json` 脚本
+
+在应用的 `package.json` 中暴露 `nb` 命令入口：
+
+```json title="package.json"
+{
+  "type": "module",
+  "scripts": {
+    "build": "nest build",
+    "command": "nb",
+    "start": "node dist/main.js"
+  }
+}
+```
+
+执行 `pnpm exec nb`（或 `pnpm command`）时，`@nest-boot/command` 会自动定位并运行项目的 CLI 入口文件：
+
+- **开发环境（`NODE_ENV !== "production"`）**：优先解析 `src/cli.ts`（不存在时回退至 `dist/cli.js`），通过内置 `ts-node` ESM 加载器（`transpileOnly: true`、`experimentalResolver: true`、`preferTsExts: true`）直接运行 TypeScript，并原生支持 `tsconfig.json` 中的 `compilerOptions.paths` 路径别名（如 `@/*`）。
+- **生产环境（`NODE_ENV === "production"`）**：优先解析编译产物 `dist/cli.js`（也可以直接运行 `node dist/cli.js`）。
+
+## 定义命令
+
+在 `@nest-boot/eslint/app` 规范下，CLI 命令属于 **Entry（入口层）** 类，存放在 `src/app/<domain>/commands/<stem>.command.ts`。命令类需继承 `BaseCommand`，通过 `@Command(...)` 声明子命令路径 `paths` 与帮助信息 `usage`，并将业务逻辑与数据持久化委托给领域 `*Service`。
+
+首先定义承载业务逻辑的领域服务：
+
+```ts title="src/app/user/services/user-seed.service.ts"
+import { Logger } from "@nest-boot/logger";
+import { Injectable } from "@nestjs/common";
+
+export interface SeedUsersOptions {
+  count: number;
+  dryRun: boolean;
+  role: string;
+}
+
+@Injectable()
+export class UserSeedService {
+  constructor(private readonly logger: Logger) {}
+
+  async seed(options: SeedUsersOptions): Promise<number> {
+    this.logger.log("Running user seed", {
+      count: options.count,
+      dryRun: options.dryRun,
+      role: options.role,
+    });
+
+    if (options.dryRun) {
+      return 0;
+    }
+
+    // 在事务中通过领域 EntityRepository 持久化初始化数据...
+    return options.count;
+  }
+}
+```
+
+接着在 `src/app/user/commands/seed-user.command.ts` 中使用类型安全的 `Option` 辅助函数创建 `SeedUserCommand`：
+
+```ts title="src/app/user/commands/seed-user.command.ts"
+import { BaseCommand, Command, Option } from "@nest-boot/command";
+
+import { UserSeedService } from "../services/user-seed.service.js";
+
+@Command({
+  paths: [["seed", "users"]],
+  usage: BaseCommand.Usage({
+    category: "Users",
+    description: "Seed initial user accounts into the database.",
+    examples: [
+      ["Seed 10 admin users", "$0 seed users --count 10 --role admin"],
+      ["Preview without writing", "$0 seed users --dry-run"],
+    ],
+  }),
+})
+export class SeedUserCommand extends BaseCommand {
+  count = Option.String("--count", "5", {
+    description: "Number of users to create",
+  });
+
+  role = Option.String("--role", "member", {
+    description: "Role assigned to seeded users",
+  });
+
+  dryRun = Option.Boolean("--dry-run", false, {
+    description: "Validate inputs without writing to the database",
+  });
+
+  constructor(private readonly userSeedService: UserSeedService) {
+    super();
+  }
+
+  async execute(): Promise<number> {
+    const parsedCount = Number.parseInt(this.count, 10);
+    if (!Number.isInteger(parsedCount) || parsedCount < 1) {
+      this.context.stderr.write("--count must be a positive integer.\n");
+      return 1;
+    }
+
+    const created = await this.userSeedService.seed({
+      count: parsedCount,
+      dryRun: this.dryRun,
+      role: this.role,
+    });
+
+    this.context.stdout.write(`Seeded ${String(created)} user(s).\n`);
+    return 0;
+  }
+}
+```
+
+在 `UserModule` 中同时注册服务与命令类：
+
+```ts title="src/app/user/user.module.ts"
+import { LoggerModule } from "@nest-boot/logger";
+import { Module } from "@nestjs/common";
+
+import { SeedUserCommand } from "./commands/seed-user.command.js";
+import { UserSeedService } from "./services/user-seed.service.js";
+
+@Module({
+  imports: [LoggerModule],
+  providers: [UserSeedService, SeedUserCommand],
+  exports: [UserSeedService],
+})
+export class UserModule {}
+```
+
+<Callout type="warn">
+  命令类及其注入的依赖树必须为**单例（Singleton）**（`CommandRegistry` 会拒绝 `@Injectable({ scope: Scope.TRANSIENT })` 命令类及包含 `Scope.REQUEST` 依赖的提供者）。每次命令执行的状态隔离均由 `RequestContext` 提供，而非 Nest 的请求作用域提供者。
+</Callout>
+
+## 类型化 `Option` 参数
+
+`Option` 直接重导出自 Clipanion 4，可为类属性自动推断精确的 TypeScript 类型：
+
+| 辅助方法                             | 示例                                      | 推断类型                |
+| ------------------------------------ | ----------------------------------------- | ----------------------- |
+| `Option.String("--role")`            | 可选命名参数                              | `string \| undefined`   |
+| `Option.String("--role", "member")`  | 带默认值的命名参数                        | `string`                |
+| `Option.String({ required: true })`  | 必填位置参数                              | `string`                |
+| `Option.Boolean("--dry-run", false)` | 带默认值的布尔开关                        | `boolean`               |
+| `Option.Array("--tag")`              | 可重复传入的数组参数（`--tag a --tag b`） | `string[] \| undefined` |
+| `Option.Counter("-v", 0)`            | 计数开关（`-vvv`）                        | `number`                |
+| `Option.Rest()`                      | 剩余位置参数列表                          | `string[]`              |
+
+在 `execute()` 中，请通过 `this.context.stdout` 和 `this.context.stderr` 输出终端文本，以便在测试中通过 `CommandFactory.run(AppModule, { args, context })` 捕获输出流。`execute()` 返回的数字退出码会自动赋值给 `process.exitCode`（返回 `void` 时退出码为 `0`）。
+
+## 执行生命周期与 `RequestContext`
+
+每次调用 `CommandFactory.run(rootModule, options)` 都会按以下生命周期执行：
+
+1. 通过 `NestFactory.createApplicationContext(rootModule, { logger: false, ...options.contextOptions, abortOnError: false })` 启动独立的 Nest 应用上下文。
+2. 注册 Clipanion 内置的 `Builtins.HelpCommand`（配置 `binaryVersion` 时还会自动注册 `Builtins.VersionCommand`）以及所有已发现的 `@Command` 提供者。
+3. 在独立的根 `RequestContext` 中执行命令：
+   ```ts
+   await RequestContext.run(() => cli.run(commandArgs, options.context ?? {}), {
+     moduleRef: app.get(ModuleRef),
+     parent: null,
+     type: "command",
+   });
+   ```
+   由于自动注入了 `moduleRef` 与 `type: "command"`，所有已注册的 `RequestContext` 中间件——包括数据库作用域 `EntityManager` fork（`@nest-boot/database`）、结构化 Pino 日志上下文（`@nest-boot/logger`）以及自动清理的请求级临时目录（`@nest-boot/temporary-directory`）——在 CLI 命令中的工作方式均与 HTTP 请求完全一致。
+4. 在 `finally` 块中调用 `await app.close()`，确保数据库连接池、Redis 客户端与 SMTP 传输层完整执行关闭钩子并正常退出进程。
+
+### `CommandFactoryOptions` 配置项
+
+| 选项             | 类型                            | 默认值                  | 说明                                                                                    |
+| ---------------- | ------------------------------- | ----------------------- | --------------------------------------------------------------------------------------- |
+| `binaryName`     | `string`                        | `"nb"`                  | `--help` 用法说明中展示的可执行命令名（`$0`）。                                         |
+| `binaryLabel`    | `string`                        | `undefined`             | `--help` 顶部展示的可读 CLI 标题。                                                      |
+| `binaryVersion`  | `string`                        | `undefined`             | CLI 版本号；设置后自动启用 `--version` / `-v` 命令。                                    |
+| `args`           | `string[]`                      | `process.argv.slice(2)` | 显式传入参数数组，适用于编程式调用或 E2E 测试。                                         |
+| `context`        | `Partial<BaseContext>`          | `{}`                    | 传给 Clipanion 的自定义 `stdin`、`stdout`、`stderr` 或 `env`。                          |
+| `contextOptions` | `NestApplicationContextOptions` | `{ logger: false }`     | 转发给 `NestFactory.createApplicationContext` 的选项（`abortOnError` 固定为 `false`）。 |
+
+## 运行命令
+
+通过空格分隔的子命令路径段调用自定义命令与框架内置命令：
+
+```bash
+# 运行自定义命令
+pnpm exec nb seed users --count 10 --role admin
+pnpm exec nb seed users --dry-run
+
+# 查看顶层或子命令分组帮助（输入前缀不会触发实际执行）
+pnpm exec nb --help
+pnpm exec nb database
+pnpm exec nb database migration
+```
+
+当 `AppModule` 导入了 `@nest-boot/database` 或 `@nest-boot/queue` 时，它们内置的运维命令会自动挂载到同一个 `nb` CLI 下：
+
+```bash
+# 数据库迁移与种子数据 (@nest-boot/database)
+pnpm exec nb database migration up
+pnpm exec nb database migration down
+pnpm exec nb database migration create
+pnpm exec nb database migration check
+pnpm exec nb database seeder run
+
+# 前台启动队列消费者 (@nest-boot/queue)
+pnpm exec nb queue start
+pnpm exec nb queue start --queue email --queue report
+```
+
+关于框架内置命令的完整参数，请参阅[数据库 (Database)](/docs/database) 与[队列 (Queue)](/docs/queue)。

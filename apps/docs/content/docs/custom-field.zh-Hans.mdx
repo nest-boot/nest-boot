@@ -1,0 +1,310 @@
+---
+title: "自定义字段 (Custom Field)"
+description: "使用 @nest-boot/custom-field 为领域实体添加工作区级动态自定义字段定义、基于角色的读写可见性、16 种数据类型的 RE2 安全校验与 JSONB 事务存储。"
+---
+
+`@nest-boot/custom-field` 支持在工作区维度动态定义业务实体的自定义字段（`CustomFieldDefinition`），无需为租户个性化字段执行数据库表结构迁移。它内置覆盖 16 种标量与列表类型的校验引擎（包含线性时间复杂度的 `re2js` 正则校验与有界流式 JSON 解析），使用以定义 UUID 为键、带 `GIN` 索引的 `custom_fields` JSONB 列持久化数据，结合 CASL 与 `WorkspaceRole` 实现字段级读写权限控制，并自动挂载 GraphQL 字段解析器。
+
+## 安装
+
+安装 `@nest-boot/custom-field`、`graphql-type-json` 以及 Nest Boot、MikroORM 与 Zod 对等依赖：
+
+```bash
+pnpm add @nest-boot/custom-field graphql-type-json \
+  @nest-boot/auth @nest-boot/database @nest-boot/graphql @nest-boot/graphql-connection \
+  @nest-boot/request-context @nest-boot/schedule @nest-boot/validator \
+  @mikro-orm/core @mikro-orm/decorators @mikro-orm/sql graphql zod
+```
+
+## 模块注册
+
+1. 在根模块 `AppModule` 中导入 `CustomFieldModule`，自动注册 `CustomFieldDefinition` 实体、根级字段定义 GraphQL 查询与变更、`HasCustomFields` 字段解析器以及 `CustomFieldRetentionScheduler` 定时清理任务。
+2. 在每个需要挂载自定义字段的业务领域模块中，同时导入 `CustomFieldModule` 与 `CustomFieldModule.forFeature([OwnerEntity])`。
+
+`CustomFieldModule` 会汇总所有通过 `forFeature` 注册的宿主实体类（如 `Issue` 与 `Project`），按类名转换为 `UPPER_SNAKE_CASE` 自动生成 GraphQL `CustomFieldOwnerType` 枚举（`ISSUE`、`PROJECT`）：
+
+```typescript title="src/app/app.module.ts"
+import { CustomFieldModule } from "@nest-boot/custom-field";
+import { DatabaseModule } from "@nest-boot/database";
+import { GraphQLModule } from "@nest-boot/graphql";
+import { ScheduleModule } from "@nest-boot/schedule";
+import { ValidatorModule } from "@nest-boot/validator";
+import { Module } from "@nestjs/common";
+
+import { AuthDynamicModule } from "@/app/modules/auth.module.js";
+import { IssueModule } from "@/app/issue/issue.module.js";
+import { ProjectModule } from "@/app/project/project.module.js";
+
+@Module({
+  imports: [
+    DatabaseModule,
+    ValidatorModule,
+    GraphQLModule,
+    ScheduleModule,
+    AuthDynamicModule,
+    CustomFieldModule,
+    IssueModule,
+    ProjectModule,
+  ],
+})
+export class AppModule {}
+```
+
+```typescript title="src/app/issue/issue.module.ts"
+import { CustomFieldModule } from "@nest-boot/custom-field";
+import { DatabaseModule } from "@nest-boot/database";
+import { Module } from "@nestjs/common";
+
+import { Issue } from "./entities/issue.entity.js";
+import { IssueRepository } from "./repositories/issue.repository.js";
+import { IssueResolver } from "./resolvers/issue.resolver.js";
+import { IssueService } from "./services/issue.service.js";
+
+@Module({
+  imports: [
+    DatabaseModule.forFeature({ repositories: [IssueRepository] }),
+    CustomFieldModule,
+    CustomFieldModule.forFeature([Issue]),
+  ],
+  providers: [IssueService, IssueResolver],
+  exports: [IssueService],
+})
+export class IssueModule {}
+```
+
+## 宿主实体与输入 DTO 组合
+
+### 实体组合（`mixinCustomFields` 与 `HasCustomFields`）
+
+在 `mixinWorkspace(BaseEntity)` 之上叠加 `mixinCustomFields(...)`，并在 `@ObjectType` 中声明 `implements: () => [HasCustomFields]`：
+
+```typescript title="src/app/issue/entities/issue.entity.ts"
+import { t } from "@mikro-orm/core";
+import { Entity, Property } from "@mikro-orm/decorators/legacy";
+import { mixinWorkspace } from "@nest-boot/auth";
+import { HasCustomFields, mixinCustomFields } from "@nest-boot/custom-field";
+import { BaseEntity } from "@nest-boot/database";
+import { Field, ObjectType } from "@nest-boot/graphql";
+
+@ObjectType({
+  implements: () => [HasCustomFields],
+  description: "A workspace issue supporting dynamic custom fields.",
+})
+@Entity()
+export class Issue extends mixinCustomFields(mixinWorkspace(BaseEntity)) {
+  @Field(() => String, {
+    description: "Concise issue title.",
+  })
+  @Property({ type: t.string })
+  title!: string;
+}
+```
+
+`mixinCustomFields` 会为实体添加映射到 `custom_fields` JSONB 列（`DEFAULT '{}'::jsonb` 且带 `GIN` 索引）的 `customFields: Record<string, JsonValue>` 属性。JSONB 内部以 `CustomFieldDefinition.id`（UUID）而非 `key` 作为字典键，因此重命名自定义字段的 `key` 仅是一次 $O(1)$ 的元数据更新，无需重写任何业务表数据。
+
+### 输入 DTO 组合（`mixinCustomFieldsInput`）
+
+在创建 DTO 上继承 `mixinCustomFieldsInput()`，并通过 [`@nest-boot/validator`](/docs/validator) 的 `ZodPartialType` 与 [`@nest-boot/graphql`](/docs/graphql) 的 `PartialType` 派生更新 DTO：
+
+```typescript title="src/app/issue/dtos/create-issue.input.ts"
+import { mixinCustomFieldsInput } from "@nest-boot/custom-field";
+import { Field, InputType } from "@nest-boot/graphql";
+import { ZodField } from "@nest-boot/validator";
+
+@InputType({
+  description:
+    "Payload for creating an issue with optional custom field values.",
+})
+export class CreateIssueInput extends mixinCustomFieldsInput() {
+  @Field(() => String, {
+    description: "Concise issue title.",
+  })
+  @ZodField((z) => z.string().trim().min(1).max(240))
+  title!: string;
+}
+```
+
+```typescript title="src/app/issue/dtos/update-issue.input.ts"
+import { InputType, PartialType } from "@nest-boot/graphql";
+import { ZodPartialType } from "@nest-boot/validator";
+
+import { CreateIssueInput } from "./create-issue.input.js";
+
+@InputType({
+  description: "Partial fields and custom field updates for an existing issue.",
+})
+export class UpdateIssueInput extends ZodPartialType(
+  CreateIssueInput,
+  PartialType,
+) {}
+```
+
+`mixinCustomFieldsInput()` 自动挂载 `customFields?: CustomFieldValueInput[] | null`（单次请求最多 128 项）。每个 `CustomFieldValueInput` 元素必须通过 `key` **或** `definitionId`（两者严格互斥）定位目标字段，并传入 `value: string | null`。
+
+## 16 种 `CustomFieldType` 类型参考表
+
+自定义字段定义 `key` 必须匹配 `/^[a-z][a-z0-9_]{0,63}$/`。写入时，客户端统一以 GraphQL `String` 字符串形式传递 `value`（传入 `null` 可清空非必填字段）；读取时，通过 `jsonValue` 获取解码后的原生 JSON 类型值：
+
+| `CustomFieldType` | 输入 `value`（`String`）示例            | 解码后 `jsonValue` 类型                | 容量上限与校验规则                                                                                                                                                                                                             |
+| ----------------- | --------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `TEXT`            | `"Enterprise"`                          | `string`                               | 单行文本（禁止 `\r`、`\n` 与 NUL 字节），最大 64 KiB UTF-8。支持 `validations.options`（枚举候选值）**或** `validations.regex`（基于 `re2js` 的线性时间 RE2 正则，最长 512 字符）——**两者互斥**。`required` 时要求非空字符串。 |
+| `TEXT_LIST`       | `'["Enterprise","SOC2"]'`               | `string[]`                             | 一维 JSON 字符串数组，最多 128 项、总大小不超过 2 MiB UTF-8；单项遵循 `TEXT` 规则。支持 `validations.options`（不支持 `regex`）。`required` 时要求非空数组。                                                                   |
+| `TEXTAREA`        | `"Line 1\nLine 2"`                      | `string`                               | 多行文本（禁止 NUL 字节），最大 64 KiB UTF-8。支持 `validations.regex`（`re2js`，最长 512 字符；不支持 `options`）。`required` 时要求非空字符串。                                                                              |
+| `INTEGER`         | `"42"`                                  | `number`                               | 安全整数（`z.int()`）。支持 `validations.min` 与 `validations.max`（`0` 满足 `required`）。                                                                                                                                    |
+| `INTEGER_LIST`    | `"[1,2,3]"`                             | `number[]`                             | 一维安全整数（或整数字符串）JSON 数组，最多 128 项、最大 2 MiB UTF-8；支持 `min` / `max`。                                                                                                                                     |
+| `DECIMAL`         | `"19.95"`                               | `number`                               | 严格位于 `(-1e13, 1e13)` 开区间内且小数位不超过 9 位的精确十进制数；支持 `min` / `max`。                                                                                                                                       |
+| `DECIMAL_LIST`    | `"[19.95,49.5]"`                        | `number[]`                             | 一维十进制数 JSON 数组（范围 `(-1e13, 1e13)`、最多 9 位小数），最多 128 项、最大 2 MiB UTF-8。                                                                                                                                 |
+| `BOOLEAN`         | `"true"` / `"false"`                    | `boolean`                              | 精确布尔字面量 `"true"` 或 `"false"`（`false` 满足 `required`）。                                                                                                                                                              |
+| `DATE`            | `"2026-12-08"`                          | `string`                               | ISO-8601 日历日期（`YYYY-MM-DD`）；支持 `min` / `max` 日期上下界。                                                                                                                                                             |
+| `DATE_LIST`       | `'["2026-12-08","2026-12-31"]'`         | `string[]`                             | 一维 `YYYY-MM-DD` 日期 JSON 数组，最多 128 项、最大 2 MiB UTF-8。                                                                                                                                                              |
+| `DATETIME`        | `"2026-12-08T15:30:00Z"`                | `string`                               | 带显式时区偏移量（`Z` 或 `±HH:MM`）的 ISO-8601 时间戳，最大 64 KiB；支持 `min` / `max`。                                                                                                                                       |
+| `DATETIME_LIST`   | `'["2026-12-08T15:30:00Z"]'`            | `string[]`                             | 一维带时区偏移量的 ISO-8601 时间戳 JSON 数组，最多 128 项、最大 2 MiB UTF-8。                                                                                                                                                  |
+| `URL`             | `"https://example.com"`                 | `string`                               | 最大 2 KiB（2,048 字节）UTF-8；仅允许 `http`、`https`、`mailto`、`sms` 与 `tel` 五种协议。                                                                                                                                     |
+| `URL_LIST`        | `'["https://example.com"]'`             | `string[]`                             | 一维合法 URL JSON 数组，最多 128 项、最大 2 MiB UTF-8。                                                                                                                                                                        |
+| `MONEY`           | `'{"amount":"99.50","currency":"USD"}'` | `{ amount: string; currency: string }` | 最大 64 KiB 的严格 JSON 对象，包含十进制字符串 `amount` 与 3 位大写字母货币代码 `currency`。                                                                                                                                   |
+| `JSON`            | `'{"tier":"gold","seats":25}'`          | `JsonValue`（非 `null`）               | 最大 128 KiB UTF-8，流式 JSON 解析器限制最大嵌套深度 32，禁止根节点 `"null"`（清空字段请传 `value: null`）与 `__proto__` 键。                                                                                                  |
+
+## CASL 鉴权与角色可见性不变量
+
+### 字段定义管理权限
+
+`@nest-boot/custom-field` 直接复用 [`@nest-boot/auth`](/docs/auth/authorization) 在宿主实体类上配置的 CASL 能力：
+
+- **读取字段定义**（`customFieldDefinition(id)` 与 `customFieldDefinitions(ownerType: ISSUE, first: 50)`）：要求调用方通过 `authorize("read", Issue)`。
+- **创建、更新或删除字段定义**（`createCustomFieldDefinition`、`updateCustomFieldDefinition`、`deleteCustomFieldDefinition`）：要求通过 **`getAuthAbility().authorizeUnrestricted("manage", Issue)`**——任何带有 `fields` 字段限制或 `conditions` 条件限制的受限 `manage` 授权都会被拒绝，防止局部写权限者篡改工作区全局字段结构。
+
+### `readRoles` 与 `writeRoles` 角色约束不变量
+
+每个 `CustomFieldDefinition` 可配置 `readRoles: WorkspaceRole[] | null` 与 `writeRoles: WorkspaceRole[] | null`：
+
+- **`null` 代表允许所有工作区角色**：任何对宿主实体拥有 CASL `read`（或 `create` / `update`）权限的调用方（包含工作区服务账号 `SERVICE_ACCOUNT`）均可读取或修改该字段。
+- **`[]` 代表禁止所有工作区角色**：任何成员或服务账号均不可读写该字段。若某定义原本配置的角色后续从 `AuthModule` 中被全部移除，`getActiveWorkspaceRoles` 会按安全默认拒绝原则收敛为 `[]`，绝不会提权为 `null`。
+- **`writeRoles` 必须是 `readRoles` 的子集**：写权限角色集合必须包含于读权限角色集合之内（写入字段值时会同时校验 `readRoles` 与 `writeRoles`）。例如设置 `readRoles: [ADMIN]` 而 `writeRoles: null` 或 `writeRoles: [MEMBER]` 会直接抛出 `BadRequestException`。
+- **`required: true` 必填字段禁止限制角色**：凡是开启 `validations.required: true` 的字段定义，**必须**保持 `readRoles: null` 且 `writeRoles: null`；否则受限成员或服务账号在创建宿主记录时将无法填写必填字段。
+
+## 在事务内写入字段值（`applyValueChanges`）
+
+在宿主实体的领域 Service 中注入 `CustomFieldService`，并在 `this.em.transactional(async (em) => { ... })` 事务回调内部调用 `this.customFieldService.applyValueChanges(em, owner, action, changes)`：
+
+> **强制事务与创建校验铁律**：
+>
+> 1. `applyValueChanges` 必须在活跃事务内调用（否则立即抛出 `"Custom field changes require a transaction"`），因为它需要按 UUID 升序对工作区内的 `CustomFieldDefinition` 行加 `LockMode.PESSIMISTIC_READ` 共享锁以防止并发定义变更竞态。
+> 2. **在 `"create"` 创建分支中必须始终调用 `applyValueChanges(em, owner, "create", input.customFields ?? [])`**——即使客户端未传 `customFields`，也必须执行该调用以强制校验所有 `validations.required: true` 的必填自定义字段！
+
+```typescript title="src/app/issue/services/issue.service.ts"
+import { EntityManager, LockMode } from "@mikro-orm/core";
+import { authorize, PreAuthorize, type Workspace } from "@nest-boot/auth";
+import { CustomFieldService } from "@nest-boot/custom-field";
+import { Injectable } from "@nestjs/common";
+
+import type { CreateIssueInput } from "../dtos/create-issue.input.js";
+import type { UpdateIssueInput } from "../dtos/update-issue.input.js";
+import { Issue } from "../entities/issue.entity.js";
+import { IssueRepository } from "../repositories/issue.repository.js";
+
+@Injectable()
+export class IssueService {
+  constructor(
+    private readonly em: EntityManager,
+    private readonly issueRepository: IssueRepository,
+    private readonly customFieldService: CustomFieldService,
+  ) {}
+
+  @PreAuthorize("create", Issue)
+  async create(workspace: Workspace, input: CreateIssueInput): Promise<Issue> {
+    return await this.em.transactional(async (em) => {
+      const issue = this.issueRepository.create({
+        workspace: workspace.id,
+        title: input.title,
+      });
+      authorize("create", issue);
+      await this.customFieldService.applyValueChanges(
+        em,
+        issue,
+        "create",
+        input.customFields ?? [],
+      );
+      await em.persist(issue).flush();
+      return issue;
+    });
+  }
+
+  @PreAuthorize("update", Issue)
+  async update(
+    workspace: Workspace,
+    id: string,
+    input: UpdateIssueInput,
+  ): Promise<Issue> {
+    return await this.em.transactional(async (em) => {
+      const issue = await this.issueRepository.findOneOrFail(
+        { id, workspace: workspace.id },
+        { lockMode: LockMode.PESSIMISTIC_WRITE },
+      );
+      authorize("update", issue);
+      if (input.title !== undefined) {
+        issue.title = input.title;
+      }
+      if (input.customFields !== undefined && input.customFields !== null) {
+        await this.customFieldService.applyValueChanges(
+          em,
+          issue,
+          "update",
+          input.customFields,
+        );
+      }
+      await em.flush();
+      return issue;
+    });
+  }
+}
+```
+
+## 在 GraphQL 中查询自定义字段
+
+所有声明了 `@ObjectType({ implements: () => [HasCustomFields] })` 的宿主类型都会自动获得两个内置 DataLoader 批处理的 GraphQL 字段：
+
+- `customField(key: String!): CustomField`：按 `key` 读取单个自定义字段。若定义不存在或调用方当前 `WorkspaceRole` 不在 `readRoles` 中则返回 `null`；若定义可读但当前记录未赋值，则返回对象且 `jsonValue` 为 `null`。
+- `customFields(keys: [String!]!): [CustomField]!`：按传入的 `keys` 顺序批量解析最多 128 个自定义字段，复杂度计费为 `Math.max(1, keys.length * (1 + childComplexity))`。
+
+```graphql
+mutation CreateEnterpriseIssue {
+  createIssue(
+    input: {
+      title: "Migrate SSO certificates"
+      customFields: [
+        { key: "customer_tier", value: "Enterprise" }
+        {
+          key: "contract_value"
+          value: "{\"amount\":\"25000.00\",\"currency\":\"USD\"}"
+        }
+      ]
+    }
+  ) {
+    id
+    title
+    customField(key: "customer_tier") {
+      definitionId
+      key
+      type
+      jsonValue
+    }
+    customFields(keys: ["customer_tier", "contract_value"]) {
+      key
+      type
+      jsonValue
+    }
+  }
+}
+```
+
+## 后台残留清理（`CustomFieldRetentionScheduler`）
+
+调用 `deleteCustomFieldDefinition(id)` 会对字段定义执行软删除（设置 `deletedAt`），立即在所有 GraphQL 读取中隐藏该字段的值，并立即释放该 `key` 供同一工作区重新创建同名字段。
+
+若要从业务表的 `custom_fields` JSONB 列中异步剥离已删除的定义 UUID 并最终物理删除 `CustomFieldDefinition` 记录，请在生产环境启动 [`@nest-boot/schedule`](/docs/schedule) 队列消费者：
+
+```bash
+pnpm exec nb queue start --queue schedule
+```
+
+`CustomFieldRetentionScheduler` 每小时触发一次（`@Cron("0 * * * *")`），通过 `FOR UPDATE SKIP LOCKED` 短事务每次批量清理最多 100 行宿主实体的 JSONB 残留键值，清理完毕后物理删除对应的字段定义记录。

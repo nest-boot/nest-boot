@@ -1,0 +1,364 @@
+---
+title: "文件存储 (File)"
+description: "使用 @nest-boot/file 管理基于 PostgreSQL 与 S3 的用户及工作区文件、浏览器直传 S3 暂存上传、FileReference 引用追踪、JWT 下载重定向与 Markdown 内嵌图片。"
+---
+
+`@nest-boot/file` 提供基于 PostgreSQL（内置行级安全 RLS）与 S3 兼容对象存储的端到端文件管理方案。它完整覆盖浏览器预签名直传 S3 临时目录（`tmp/`）、后台异步转正至按日期分区的永久路径（`files/YYYY/MM/DD/<uuidv7>.<ext>`）、带 SSRF 防护的外部 URL 导入、`FileReference` 归属引用追踪、24 小时 JWT 签名 HTTP `302` 下载重定向以及定时 S3 垃圾回收。
+
+## 安装
+
+安装 `@nest-boot/file` 及其 Nest Boot、MikroORM、BullMQ 与 Zod 对等依赖：
+
+```bash
+pnpm add @nest-boot/file @nest-boot/auth @nest-boot/database @nest-boot/graphql \
+  @nest-boot/graphql-connection @nest-boot/queue @nest-boot/request-context \
+  @nest-boot/schedule @nest-boot/validator \
+  @mikro-orm/core @mikro-orm/decorators @mikro-orm/sql bullmq zod
+```
+
+## 模块配置与环境变量
+
+在根模块 `AppModule` 中注册一次 `FileModule`（或调用 `FileModule.forRoot(options)` / `FileModule.forRootAsync(options)`）：
+
+```typescript title="src/app/app.module.ts"
+import { DatabaseModule } from "@nest-boot/database";
+import { FileModule } from "@nest-boot/file";
+import { GraphQLModule } from "@nest-boot/graphql";
+import { QueueModule } from "@nest-boot/queue";
+import { ScheduleModule } from "@nest-boot/schedule";
+import { Module } from "@nestjs/common";
+
+import { AuthDynamicModule } from "@/app/modules/auth.module.js";
+import { CommentModule } from "@/app/comment/comment.module.js";
+
+@Module({
+  imports: [
+    DatabaseModule,
+    GraphQLModule,
+    QueueModule,
+    ScheduleModule,
+    AuthDynamicModule,
+    FileModule.forRoot({
+      upload: {
+        ssrf: {
+          enabled: true,
+        },
+      },
+    }),
+    CommentModule,
+  ],
+})
+export class AppModule {}
+```
+
+### 环境变量参考表
+
+省略 `FileModule.forRoot` 中的显式 `s3` 参数时，`@nest-boot/file` 会自动通过 [`@nest-boot/config`](/docs/config) 读取以下环境变量：
+
+| 环境变量                      | 说明                                                                                               |
+| ----------------------------- | -------------------------------------------------------------------------------------------------- |
+| `S3_BUCKET`                   | 用于存储 `tmp/` 临时上传与 `files/` 永久对象的目标 S3 存储桶名称。                                 |
+| `S3_REGION`                   | AWS/S3 签名区域（例如 `us-east-1`，Cloudflare R2 可填 `auto`）。                                   |
+| `S3_ACCESS_KEY_ID`            | S3 Access Key ID。                                                                                 |
+| `S3_SECRET_ACCESS_KEY`        | S3 Secret Access Key。                                                                             |
+| `S3_ENDPOINT_URL`             | 面向公网客户端的 S3 端点，用于生成浏览器预签名 `POST` 上传与预签名 `GET` 下载重定向地址。          |
+| `S3_BUCKET_ENDPOINT`          | 当 `S3_ENDPOINT_URL` 本身已直接指向该 Bucket 时设为 `"true"`。                                     |
+| `S3_INTERNAL_ENDPOINT_URL`    | 可选的服务端内网/VPC S3 端点，用于服务端对象拷贝、元数据校验、流式上传与物理删除。                 |
+| `S3_INTERNAL_BUCKET_ENDPOINT` | 当 `S3_INTERNAL_ENDPOINT_URL` 已直接指向 Bucket 时设为 `"true"`（默认继承 `S3_BUCKET_ENDPOINT`）。 |
+| `S3_FORCE_PATH_STYLE`         | 使用 MinIO 或本地 S3 模拟器等路径风格寻址服务时设为 `"true"`。                                     |
+| `S3_ROOT_PATH`                | 可选的对象键全局前缀，用于在共享存储桶内隔离所有 `tmp/` 与 `files/` 路径。                         |
+| `APP_SECRET`                  | 供 `@nest-boot/jwt` 签发与校验文件下载 JWT 的密钥（至少 32 个字符）。                              |
+| `APP_URL`                     | 应用公开基础 URL，用作文件下载 JWT 的 `iss`（签发者）声明。                                        |
+
+> **S3 存储桶生命周期规则**：请务必在 S3 存储桶的 `tmp/` 前缀（配置了 `S3_ROOT_PATH` 时为 `<S3_ROOT_PATH>/tmp/`）上配置 **1 天自动过期清理策略**，使浏览器上传后未提交至 `createWorkspaceFile` / `createUserFile` 的废弃临时文件自动过期回收。
+
+### `FileModuleOptions` 配置项概览
+
+| 配置分组             | 核心默认值                                                                                                     | 说明                                                                                                                              |
+| -------------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `s3`                 | 自动回退至 `S3_*` 环境变量                                                                                     | 显式覆盖存储桶、区域、凭证、公网/内网端点及 `rootPath`。                                                                          |
+| `upload`             | `expiresIn: 86400`、`timeout: 30000`、`limits: DEFAULT_FILE_UPLOAD_LIMITS`（`1GB`）、`ssrf: { enabled: true }` | 控制 `createTemporaryFileUploads` 预签名有效期、允许的 MIME 与字节上限、服务端传输超时以及 SSRF 防护策略。                        |
+| `redirect`           | `enabled: true`、`path: "/files"`、`expiresIn: 86400`、`decorators: [Public()]`                                | 配置 `FileRedirectController`（`GET /files/*key`，设置全局前缀 `api` 时为 `/api/files/*key`）与下载令牌有效期（`1..604800` 秒）。 |
+| `queue`              | 复用 `QueueModule` 的 Redis                                                                                    | 可选覆盖 `file` 导入队列使用的 Redis `connection` 或键前缀 `prefix`。                                                             |
+| `user` / `workspace` | 随 `AuthModule` 对应作用域自动启用                                                                             | 控制是否暴露 `UserFile` / `WorkspaceFile` GraphQL 解析器并支持注入额外类装饰器。                                                  |
+
+### CASL 权限配置与 `FileModule.forFeature`
+
+在 [`AuthModule`](/docs/auth/authorization) 的 `buildAbility` 工厂中为 `WorkspaceFile`（及按需使用的 `UserFile`）授予 CASL 权限：
+
+```typescript title="src/app/common/utils/register-file-abilities.util.ts"
+import type { AbilityBuilder } from "@casl/ability";
+import { type AuthAbility, type Workspace } from "@nest-boot/auth";
+import { WorkspaceFile } from "@nest-boot/file";
+
+export function registerFileAbilities(
+  builder: AbilityBuilder<AuthAbility>,
+  workspace: Workspace | null,
+  canWrite: boolean,
+): void {
+  if (!workspace) {
+    return;
+  }
+  builder.can("read", WorkspaceFile);
+  if (canWrite) {
+    builder.can(["create", "update", "delete"], WorkspaceFile);
+  }
+}
+```
+
+在每个拥有附件或 Markdown 内嵌图片的业务领域模块中，通过 `FileModule.forFeature([Owner])` 注册宿主实体（若该模块的 Service 需要注入 `FileService` 或 `WorkspaceFileService`，请同时直接导入 `FileModule`）：
+
+```typescript title="src/app/comment/comment.module.ts"
+import { DatabaseModule } from "@nest-boot/database";
+import { FileModule } from "@nest-boot/file";
+import { Module } from "@nestjs/common";
+
+import { Comment } from "./entities/comment.entity.js";
+import { CommentRepository } from "./repositories/comment.repository.js";
+import { CommentResolver } from "./resolvers/comment.resolver.js";
+import { CommentService } from "./services/comment.service.js";
+
+@Module({
+  imports: [
+    DatabaseModule.forFeature({ repositories: [CommentRepository] }),
+    FileModule,
+    FileModule.forFeature([Comment]),
+  ],
+  providers: [CommentService, CommentResolver],
+  exports: [CommentService],
+})
+export class CommentModule {}
+```
+
+`FileModule.forFeature([Comment])` 会在 `file_reference` 表上注册带 `ON DELETE CASCADE` 的生成外键列（由 `nb database migration create` 自动捕获），并自动在 `Comment` GraphQL `@ObjectType` 上挂载支持游标分页的 `files(first: 20): WorkspaceFileConnection!` `@ResolveField`。
+
+## 文件上传与导入流程
+
+### 浏览器直传 S3 三步暂存上传（Staged Upload）
+
+前端客户端直接将大文件上传至 S3，避免文件二进制流经过 Node.js API 进程：
+
+1. **申请预签名临时上传目标**：调用 `createTemporaryFileUploads`（单次最多 `100` 个文件，自动按 `upload.limits` 校验 MIME 类型与大小，默认上限 `1GB`）：
+   ```graphql
+   mutation StageUpload {
+     createTemporaryFileUploads(
+       input: [
+         { name: "architecture.png", mimeType: "image/png", fileSize: 245120 }
+       ]
+     ) {
+       url
+       resourceUrl
+       fields {
+         name
+         value
+       }
+     }
+   }
+   ```
+2. **浏览器直接向 S3 发起 `multipart/form-data` `POST`**：创建 `FormData`，**先按原顺序逐一追加 `fields` 中的所有 `{ name, value }` 表单项**，最后追加 `formData.append("file", blob)`，执行 `fetch(upload.url, { method: "POST", body: formData })` 将对象写入 `tmp/`。
+3. **提交转正创建 `WorkspaceFile`（或 `UserFile`）**：将第 1 步返回的 `resourceUrl` 作为 `originalSource` 传给 `createWorkspaceFile`：
+   ```graphql
+   mutation FinalizeUpload($resourceUrl: String!) {
+     createWorkspaceFile(
+       input: {
+         originalSource: $resourceUrl
+         filename: "architecture.png"
+         alt: "System architecture diagram"
+       }
+     ) {
+       id
+       status
+       url
+     }
+   }
+   ```
+   `createWorkspaceFile` 会写入初始状态为 `PENDING` 的数据库记录，并通过 `file` 队列异步将临时对象校验并转正至永久路径 `files/YYYY/MM/DD/<uuidv7>.png`（状态流转：`PENDING -> PROCESSING -> READY | FAILED`）。客户端轮询 `currentWorkspace { file(id: $id) { id status url } }` 直至 `status` 变为 `READY` 即可获取签名下载链接。
+
+### 服务端流式上传与外部 URL 导入（内置 SSRF 防护）
+
+后端服务可通过 `WorkspaceFileService`（或 `UserFileService`）直接从 Node.js 流、字节缓冲区或外部 HTTP(S) URL 创建文件：
+
+- **服务端流 / Buffer 直传（`uploadWorkspaceFile`）**：将 `Readable`、`Uint8Array` 或 `Buffer` 直接流式上传至永久存储并一步返回状态为 `READY` 的文件对象：
+
+  ```typescript title="src/app/export/services/report-export.service.ts"
+  import type { Readable } from "node:stream";
+
+  import type { Workspace } from "@nest-boot/auth";
+  import { type WorkspaceFile, WorkspaceFileService } from "@nest-boot/file";
+  import { Injectable } from "@nestjs/common";
+
+  @Injectable()
+  export class ReportExportService {
+    constructor(private readonly workspaceFileService: WorkspaceFileService) {}
+
+    async saveCsvReport(
+      workspace: Workspace,
+      stream: Readable,
+    ): Promise<WorkspaceFile> {
+      return await this.workspaceFileService.uploadWorkspaceFile(workspace, {
+        filename: "monthly-report.csv",
+        contentType: "text/csv",
+        data: stream,
+      });
+    }
+  }
+  ```
+
+- **外部 HTTP(S) URL 导入（`importWorkspaceFile`）**：向 `originalSource` 传入外部 `https://...` 链接（通过 GraphQL `createWorkspaceFile` 异步入队，或在服务端调用 `workspaceFileService.importWorkspaceFile(input, { background: false })` 同步拉取）时，请求会经过内置的 DNS 绑定级 SSRF 防护层——默认自动拦截私有网段（RFC 1918）、本地回环（`127.0.0.0/8`、`::1`）、链路本地地址及云厂商元数据地址（`169.254.169.254`），并对所有 HTTP `3xx` 重定向逐跳复验。若需在保持 SSRF 防护开启的同时放行受信任的内网主机，可在 `upload.ssrf.allowedHosts` 中配置 `picomatch` 通配符白名单（如 `["assets.corp.internal", "*.storage.internal"]`）。
+
+## 引用关系追踪、查询与删除
+
+### 在写事务内同步引用（`replaceFileReferences`）
+
+当业务宿主实体创建或更新关联附件时，请在 `this.em.transactional(async (em) => { ... })` 事务回调内部调用 `await replaceFileReferences(em, owner, fileIds)`。该函数会先 flush 待定实体变更，再对 `(ownerType, owner.id)` 下的现有 `FileReference` 行做差量对比，原子化删除已解绑引用并插入新增引用：
+
+```typescript title="src/app/comment/services/comment.service.ts"
+import { EntityManager, LockMode } from "@mikro-orm/core";
+import { authorize, PreAuthorize, type Workspace } from "@nest-boot/auth";
+import { replaceFileReferences } from "@nest-boot/file";
+import { Injectable } from "@nestjs/common";
+
+import { Comment } from "../entities/comment.entity.js";
+import { CommentRepository } from "../repositories/comment.repository.js";
+
+@Injectable()
+export class CommentService {
+  constructor(
+    private readonly em: EntityManager,
+    private readonly commentRepository: CommentRepository,
+  ) {}
+
+  @PreAuthorize("create", Comment)
+  async create(
+    workspace: Workspace,
+    body: string,
+    attachmentFileIds: readonly string[],
+  ): Promise<Comment> {
+    return await this.em.transactional(async (em) => {
+      const comment = this.commentRepository.create({
+        workspace: workspace.id,
+        body,
+      });
+      authorize("create", comment);
+      em.persist(comment);
+      await replaceFileReferences(em, comment, attachmentFileIds);
+      await em.flush();
+      return comment;
+    });
+  }
+
+  @PreAuthorize("update", Comment)
+  async updateAttachments(
+    workspace: Workspace,
+    commentId: string,
+    attachmentFileIds: readonly string[],
+  ): Promise<Comment> {
+    return await this.em.transactional(async (em) => {
+      const comment = await this.commentRepository.findOneOrFail(
+        { id: commentId, workspace: workspace.id },
+        { lockMode: LockMode.PESSIMISTIC_WRITE },
+      );
+      authorize("update", comment);
+      await replaceFileReferences(em, comment, attachmentFileIds);
+      await em.flush();
+      return comment;
+    });
+  }
+}
+```
+
+- **级联清理机制**：物理删除宿主实体（`em.remove(comment)`）时，PostgreSQL `ON DELETE CASCADE` 会自动清理其 `file_reference` 行；而处于软删除或归档回收站状态的宿主实体会保留其引用，确保恢复记录时附件完好无损。
+
+### 查询 `files`、`isUsed` 与删除文件
+
+- **宿主附件分页查询**：直接查询 `comment { files(first: 20) { edges { node { id filename mimeType byteSize status url } } } }`。
+- **引用状态筛选（`used` 与 `isUsed`）**：每个 `WorkspaceFile` 与 `UserFile` 均暴露 `isUsed: Boolean!`，且支持通过 `currentWorkspace { files(first: 30, used: false) { ... } }` 按是否被业务实体引用（`used: true | false`）筛选文件库。
+- **删除文件（`deleteWorkspaceFile` / `deleteUserFile`）**：将文件状态标记为 `FileStatus.DELETING` 并清空 `originalSource`。处于 `DELETING` 状态的文件会立即被默认 `activeFile` 过滤器从 `file`、`files`、宿主附件列表及 `isUsed` 统计中隐藏，随后由后台任务从 S3 与数据库中物理清除。
+
+## Markdown 内嵌图片最佳实践
+
+`WorkspaceFile.url` 返回的签名下载链接格式如下：
+
+```text
+/api/files/files/2026/12/08/0193a5e0-7c4b-7000-8000-112233445566.png?token=<24h-jwt>#file=0193a5e0-7c4b-7000-8000-112233445566
+```
+
+**切勿**将具有 24 小时有效期的 `?token=...` 查询参数直接持久化进数据库的 Markdown 列（如 `Issue.description`、`Comment.body`）。正确模式是在**写入时剥离签名、读取时按需动态重签**：
+
+1. **写入时（在 `em.transactional` 事务内）**：
+   - 若 `await this.fileService.isTemporaryFile(imageUrl)` 为 `true`，拒绝尚未通过 `createWorkspaceFile` 转正的 `tmp/` 临时链接。
+   - 调用 `this.fileService.parseFileUrl(imageUrl)` 提取规范化存储键（自动剥离域名、`/api/files/` 前缀、`?token=...` 与 `#file=...`）。
+   - 校验当前工作区内的 `WorkspaceFile`：将有效图片重写为不带令牌的规范化地址 `${this.fileService.getFileUrl(storageKey)}#file=${fileId}`（若图片已被他人并发删除，则优雅重写为返回 HTTP `404` 的 `this.fileService.missingFileUrl`，即 `/api/files/404`），并将提取出的全部 `fileIds` 传给 `await replaceFileReferences(em, owner, fileIds)`。
+2. **读取时（`@ResolveField` + `FileRedirectController`）**：
+   - 在 `@ResolveField(() => String, { nullable: true })` 中校验调用方拥有 `can("read", WorkspaceFile)` 权限后，将正文中匹配的 `/api/files/<key>#file=<id>` 动态替换为 `await this.workspaceFileService.signWorkspaceFileUrl(fileId)`。
+   - 当浏览器请求 `<img src="/api/files/files/...?token=..." />` 时，`FileRedirectController`（`GET /files/*key`，默认 `@Public()`）会附加 `Cache-Control: no-store` 与 `X-Content-Type-Options: nosniff` 响应头，使用 `APP_SECRET` / `APP_URL` 校验 24 小时 JWT，并返回 `302 Found` 重定向至剩余有效期一致的 S3 预签名 `GetObject` URL（对于 HTML、SVG 等非安全内联预览 MIME 类型会自动强制设置 `Content-Disposition: attachment` 以防 XSS）。
+
+```typescript title="src/app/comment/resolvers/comment.resolver.ts"
+import { AuthWorkspace, can, type Workspace } from "@nest-boot/auth";
+import {
+  FileService,
+  WorkspaceFile,
+  WorkspaceFileService,
+} from "@nest-boot/file";
+import { Parent, ResolveField, Resolver } from "@nest-boot/graphql";
+
+import { Comment } from "../entities/comment.entity.js";
+
+const FILE_FRAGMENT_URL_PATTERN =
+  /(\/api\/files\/[^\s)"#?]+)(?:\?[^\s)"#]*)?#file=([0-9a-f-]{36})/gi;
+
+@Resolver(() => Comment)
+export class CommentResolver {
+  constructor(
+    private readonly fileService: FileService,
+    private readonly workspaceFileService: WorkspaceFileService,
+  ) {}
+
+  @ResolveField(() => String, {
+    description:
+      "Markdown comment body with dynamically signed 24-hour workspace image URLs.",
+  })
+  async body(
+    @Parent() comment: Comment,
+    @AuthWorkspace() workspace: Workspace | null,
+  ): Promise<string> {
+    if (
+      workspace?.id !== comment.workspace.id ||
+      !can("read", Comment) ||
+      !can("read", WorkspaceFile)
+    ) {
+      return comment.body;
+    }
+
+    const matches = [...comment.body.matchAll(FILE_FRAGMENT_URL_PATTERN)];
+    if (matches.length === 0) {
+      return comment.body;
+    }
+
+    let signedBody = comment.body;
+    for (const [fullMatch, rawPath, fileId] of matches) {
+      if (!this.fileService.parseFileUrl(rawPath)) {
+        continue;
+      }
+      const signedUrl =
+        (await this.workspaceFileService.signWorkspaceFileUrl(fileId)) ??
+        this.fileService.missingFileUrl;
+      signedBody = signedBody.replace(fullMatch, signedUrl);
+    }
+    return signedBody;
+  }
+}
+```
+
+## 后台导入与垃圾回收 Worker
+
+在生产环境中请同时启动 [`@nest-boot/queue`](/docs/queue) 的 `file` 队列与 [`@nest-boot/schedule`](/docs/schedule) 的 `schedule` 队列消费者：
+
+```bash
+pnpm exec nb queue start --queue file --queue schedule
+```
+
+- **`file` 队列（`FileProcessor`）**：异步执行 `createWorkspaceFile` 与 `createUserFile` 提交的 S3 临时文件转正与外部 URL 流式拉取入库。
+- **`schedule` 队列（`FileRetentionScheduler`）**：
+  - 每分钟（`* * * * *`）：巡检并重新派发因瞬时故障滞留的 `PENDING` 导入任务。
+  - 每小时（`0 * * * *`）：从 S3 与 PostgreSQL 中物理删除状态为 `FileStatus.DELETING` 的文件、所属用户或工作区已被删除的孤儿文件（`user_id IS NULL AND workspace_id IS NULL`）以及超过 24 小时未完成入库的废弃记录。
