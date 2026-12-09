@@ -76,11 +76,11 @@ test("customizes issue statuses, assigns a dated issue, and filters by content a
     ).toContainText(category);
   }
 
+  await page.clock.setFixedTime(new Date("2027-03-14T16:30:00Z"));
   await page.goto(`${base}/issues`);
   await page.getByRole("button", { name: "New issue" }).click();
   await page.getByLabel("Title", { exact: true }).fill("Review release notes");
   const deadline = page.getByLabel("Due date", { exact: true });
-  await page.clock.setFixedTime(new Date("2027-03-14T16:30:00Z"));
   await page.getByRole("button", { name: "Set Due date to today" }).click();
   await expect(deadline).toHaveValue("2027-03-15");
   await deadline.fill("2027-03-14");
