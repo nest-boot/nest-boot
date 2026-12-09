@@ -68,65 +68,146 @@ export class Logger implements LoggerService {
 
   /**
    * Logs a message at the `trace` level.
-   * @param message - Log message
-   * @param optionalParams - Additional structured data or context override
+   * @param message - Static log message.
+   * @param context - Optional context label overriding the owning class name.
    */
+  verbose(message: string, context?: string): void;
+  /**
+   * Logs a message at the `trace` level with structured bindings or an `Error`.
+   * @param message - Static log message.
+   * @param bindings - Structured key-value bindings or `Error` instance to serialize.
+   * @param context - Optional context label overriding the owning class name.
+   */
+  verbose(
+    message: string,
+    bindings: Bindings | Error | undefined,
+    context?: string,
+  ): void;
   verbose(message: string, ...optionalParams: unknown[]): void {
     this.call("trace", message, ...optionalParams);
   }
 
   /**
    * Logs a message at the `debug` level.
-   * @param message - Log message
-   * @param optionalParams - Additional structured data or context override
+   * @param message - Static log message.
+   * @param context - Optional context label overriding the owning class name.
    */
+  debug(message: string, context?: string): void;
+  /**
+   * Logs a message at the `debug` level with structured bindings or an `Error`.
+   * @param message - Static log message.
+   * @param bindings - Structured key-value bindings or `Error` instance to serialize.
+   * @param context - Optional context label overriding the owning class name.
+   */
+  debug(
+    message: string,
+    bindings: Bindings | Error | undefined,
+    context?: string,
+  ): void;
   debug(message: string, ...optionalParams: unknown[]): void {
     this.call("debug", message, ...optionalParams);
   }
 
   /**
    * Logs a message at the `info` level.
-   * @param message - Log message
-   * @param optionalParams - Additional structured data or context override
+   * @param message - Static log message.
+   * @param context - Optional context label overriding the owning class name.
    */
+  log(message: string, context?: string): void;
+  /**
+   * Logs a message at the `info` level with structured bindings or an `Error`.
+   * @param message - Static log message.
+   * @param bindings - Structured key-value bindings or `Error` instance to serialize.
+   * @param context - Optional context label overriding the owning class name.
+   */
+  log(
+    message: string,
+    bindings: Bindings | Error | undefined,
+    context?: string,
+  ): void;
   log(message: string, ...optionalParams: unknown[]): void {
     this.call("info", message, ...optionalParams);
   }
 
   /**
    * Logs a message at the `warn` level.
-   * @param message - Log message
-   * @param optionalParams - Additional structured data or context override
+   * @param message - Static log message.
+   * @param context - Optional context label overriding the owning class name.
    */
+  warn(message: string, context?: string): void;
+  /**
+   * Logs a message at the `warn` level with structured bindings or an `Error`.
+   * @param message - Static log message.
+   * @param bindings - Structured key-value bindings or `Error` instance to serialize.
+   * @param context - Optional context label overriding the owning class name.
+   */
+  warn(
+    message: string,
+    bindings: Bindings | Error | undefined,
+    context?: string,
+  ): void;
   warn(message: string, ...optionalParams: unknown[]): void {
     this.call("warn", message, ...optionalParams);
   }
 
   /**
-   * Logs a message at the `error` level.
-   * @param message - Log message or Error to serialize
-   * @param optionalParams - Stack trace, structured data, or context override
+   * Logs a message or `Error` at the `error` level.
+   * @param message - Log message or `Error` to serialize.
+   * @param stackOrContext - Optional stack trace or context override.
+   * @param contextOrStack - Optional context override or trailing stack trace.
    */
+  error(
+    message: string | Error,
+    stackOrContext?: string,
+    contextOrStack?: string,
+  ): void;
+  /**
+   * Logs a message or `Error` at the `error` level with structured bindings or a cause `Error`.
+   * @param message - Log message or `Error` to serialize.
+   * @param bindingsOrError - Structured key-value bindings or `Error` instance to attach.
+   * @param stackOrContext - Optional stack trace or context override.
+   * @param contextOrStack - Optional context override or trailing stack trace.
+   */
+  error(
+    message: string | Error,
+    bindingsOrError: Bindings | Error | undefined,
+    stackOrContext?: string,
+    contextOrStack?: string,
+  ): void;
+  /**
+   * Logs a message or `Error` at the `error` level with an explicit stack trace and bindings or `Error`.
+   * @param message - Log message or `Error` to serialize.
+   * @param stack - Optional stack trace string.
+   * @param bindingsOrError - Structured key-value bindings or `Error` instance to attach.
+   * @param context - Optional context label overriding the owning class name.
+   */
+  error(
+    message: string | Error,
+    stack: string | undefined,
+    bindingsOrError: Bindings | Error | undefined,
+    context?: string,
+  ): void;
   error(message: string | Error, ...optionalParams: unknown[]): void {
+    const params = optionalParams.filter((param) => param !== undefined);
     let stack: string | undefined;
     let context = this.context;
-    const lastParam = optionalParams.at(-1);
+    const lastParam = params.at(-1);
 
     // A lone string remains a context override unless it looks like a stack.
     // Also accept Nest's stack-last form without treating it as the context.
     if (typeof lastParam === "string" && /\n\s+at\s/.test(lastParam)) {
-      stack = optionalParams.pop() as string;
+      stack = params.pop() as string;
     }
-    if (typeof optionalParams.at(-1) === "string") {
-      context = optionalParams.pop() as string;
+    if (typeof params.at(-1) === "string") {
+      context = params.pop() as string;
     }
-    if (stack === undefined && typeof optionalParams.at(-1) === "string") {
-      stack = optionalParams.pop() as string;
-    } else if (stack === undefined && typeof optionalParams[0] === "string") {
-      stack = optionalParams.shift() as string;
+    if (stack === undefined && typeof params.at(-1) === "string") {
+      stack = params.pop() as string;
+    } else if (stack === undefined && typeof params[0] === "string") {
+      stack = params.shift() as string;
     }
 
-    const data = optionalParams[0];
+    const data = params[0];
     const bindings: Bindings =
       data instanceof Error
         ? { err: data }
@@ -205,15 +286,19 @@ export class Logger implements LoggerService {
     }
 
     let context = this.context;
+    const params = optionalParams.filter((param) => param !== undefined);
 
-    if (optionalParams.length !== 0) {
-      const lastOptionalParam = optionalParams[optionalParams.length - 1];
+    if (params.length !== 0) {
+      const lastOptionalParam = params[params.length - 1];
       if (typeof lastOptionalParam === "string") {
         context = lastOptionalParam;
       }
 
-      if (typeof optionalParams[0] === "object") {
-        bindings = { ...bindings, ...optionalParams[0] };
+      const firstParam = params[0];
+      if (firstParam instanceof Error) {
+        bindings = { ...bindings, err: firstParam };
+      } else if (typeof firstParam === "object" && firstParam !== null) {
+        bindings = { ...bindings, ...firstParam };
       }
     }
 

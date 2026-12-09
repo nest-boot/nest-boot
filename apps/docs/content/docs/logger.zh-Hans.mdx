@@ -188,16 +188,18 @@ export class OrderService {
 
 ## `Logger` 方法参考
 
-| 方法                                  | Pino 级别 | 数值级别 | 签名与用途说明                                                                                                                           |
-| ------------------------------------- | --------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `log(message, ...optionalParams)`     | `info`    | `30`     | 记录关键业务节点与常规运行事件。支持传入可选结构化对象（如 `{ orderId }`）及末尾的 `context` 覆盖字符串。                                |
-| `error(message, ...optionalParams)`   | `error`   | `50`     | 记录需要人工关注或告警的意外故障。支持 `string` 或 `Error` 消息，以及可选结构化数据（`{ err, orderId }`）、堆栈字符串与 `context` 覆盖。 |
-| `warn(message, ...optionalParams)`    | `warn`    | `40`     | 记录可恢复异常、重试、限流触发或降级回退。                                                                                               |
-| `debug(message, ...optionalParams)`   | `debug`   | `20`     | 记录高吞吐调试状态（在 Pino 默认 `info` 阈值下不输出，需通过自定义 `stream` 下调级别后可见）。                                           |
-| `verbose(message, ...optionalParams)` | `trace`   | `10`     | 最细粒度的执行追踪，映射至 Pino 的 `trace` 级别。                                                                                        |
-| `assign(bindings)`                    | —         | —        | 将结构化 `Bindings` 合并到当前活跃的 `RequestContext`，对当前请求后续所有日志生效。                                                      |
-| `setContext(context)`                 | —         | —        | 手动设置当前日志实例的 `context` 名称（仅在 `INQUIRER` 无法推断宿主类名的自定义动态工厂中使用）。                                        |
-| `getContext()`                        | —         | —        | 返回当前日志实例绑定的 `context` 名称（`string \| undefined`）。                                                                         |
+`Logger` 提供严格的 TypeScript 重载签名，遵循 NestJS 消息在前、结构化绑定在后的约定（`logger.log("Order created", { orderId })`），在编译期直接拦截 Pino 风格的 `(bindings, message)` 参数顺序误写：
+
+| 方法                                             | Pino 级别 | 数值级别 | 签名与用途说明                                                                                                                                               |
+| ------------------------------------------------ | --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `log(message, bindingsOrContext?, context?)`     | `info`    | `30`     | 记录关键业务节点与常规运行事件。支持传入可选结构化 `Bindings` 对象（如 `{ orderId }`）或 `Error` 实例（自动序列化为 `{ err }`），以及末尾的 `context` 覆盖。 |
+| `error(message, ...bindingsStackOrContext)`      | `error`   | `50`     | 记录需要人工关注或告警的意外故障。支持 `string` 或 `Error` 消息，以及可选结构化 `Bindings` 或 `Error`（`{ err, orderId }`）、堆栈字符串与 `context` 覆盖。   |
+| `warn(message, bindingsOrContext?, context?)`    | `warn`    | `40`     | 记录可恢复异常、重试、限流触发或降级回退；第二参数传入 `Error` 实例时会自动序列化为 `{ err }`。                                                              |
+| `debug(message, bindingsOrContext?, context?)`   | `debug`   | `20`     | 记录高吞吐调试状态（在 Pino 默认 `info` 阈值下不输出，需通过自定义 `stream` 下调级别后可见）。                                                               |
+| `verbose(message, bindingsOrContext?, context?)` | `trace`   | `10`     | 最细粒度的执行追踪，映射至 Pino 的 `trace` 级别。                                                                                                            |
+| `assign(bindings)`                               | —         | —        | 将结构化 `Bindings` 合并到当前活跃的 `RequestContext`，对当前请求后续所有日志生效。                                                                          |
+| `setContext(context)`                            | —         | —        | 手动设置当前日志实例的 `context` 名称（仅在 `INQUIRER` 无法推断宿主类名的自定义动态工厂中使用）。                                                            |
+| `getContext()`                                   | —         | —        | 返回当前日志实例绑定的 `context` 名称（`string \| undefined`）。                                                                                             |
 
 ## 模块配置与运行默认值
 

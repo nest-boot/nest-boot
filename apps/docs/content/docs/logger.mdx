@@ -188,16 +188,18 @@ export class OrderService {
 
 ## `Logger` Methods Reference
 
-| Method                                | Pino Level | Numeric Level | Signature & Behavior                                                                                                                                                             |
-| ------------------------------------- | ---------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `log(message, ...optionalParams)`     | `info`     | `30`          | Standard business milestones and operational events. Pass an optional structured bindings object (`{ orderId }`) and/or a trailing context-override string.                      |
-| `error(message, ...optionalParams)`   | `error`    | `50`          | Unexpected failures requiring attention. Accepts a `string` or `Error` message, plus optional structured data (`{ err, orderId }`), stack trace string, and/or context override. |
-| `warn(message, ...optionalParams)`    | `warn`     | `40`          | Recoverable anomalies, retries, rate limits, or degraded fallbacks.                                                                                                              |
-| `debug(message, ...optionalParams)`   | `debug`    | `20`          | Detailed diagnostic state (suppressed at Pino's default `info` level unless a custom `stream` / destination lowers the threshold).                                               |
-| `verbose(message, ...optionalParams)` | `trace`    | `10`          | Finest-grained execution tracing mapped to Pino `trace`.                                                                                                                         |
-| `assign(bindings)`                    | —          | —             | Merges structured `Bindings` into the current `RequestContext` for all downstream logs in the active request.                                                                    |
-| `setContext(context)`                 | —          | —             | Overrides the logger instance's `context` label (only needed in custom dynamic factories where `INQUIRER` has no class).                                                         |
-| `getContext()`                        | —          | —             | Returns the current `context` string (`string \| undefined`).                                                                                                                    |
+`Logger` uses strict TypeScript call overloads matching NestJS's message-first convention (`logger.log("Order created", { orderId })`), rejecting Pino's reversed `(bindings, message)` argument order at compile time:
+
+| Method                                           | Pino Level | Numeric Level | Signature & Behavior                                                                                                                                                                           |
+| ------------------------------------------------ | ---------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `log(message, bindingsOrContext?, context?)`     | `info`     | `30`          | Standard business milestones and operational events. Pass an optional structured `Bindings` object (`{ orderId }`) or `Error` (serialized as `{ err }`), and/or a trailing `context` override. |
+| `error(message, ...bindingsStackOrContext)`      | `error`    | `50`          | Unexpected failures requiring attention. Accepts a `string` or `Error` message, plus optional structured `Bindings` or `Error` (`{ err, orderId }`), stack trace string, and/or `context`.     |
+| `warn(message, bindingsOrContext?, context?)`    | `warn`     | `40`          | Recoverable anomalies, retries, rate limits, or degraded fallbacks. Passing an `Error` as the second argument serializes it under `{ err }`.                                                   |
+| `debug(message, bindingsOrContext?, context?)`   | `debug`    | `20`          | Detailed diagnostic state (suppressed at Pino's default `info` level unless a custom `stream` / destination lowers the threshold).                                                             |
+| `verbose(message, bindingsOrContext?, context?)` | `trace`    | `10`          | Finest-grained execution tracing mapped to Pino `trace`.                                                                                                                                       |
+| `assign(bindings)`                               | —          | —             | Merges structured `Bindings` into the current `RequestContext` for all downstream logs in the active request.                                                                                  |
+| `setContext(context)`                            | —          | —             | Overrides the logger instance's `context` label (only needed in custom dynamic factories where `INQUIRER` has no class).                                                                       |
+| `getContext()`                                   | —          | —             | Returns the current `context` string (`string \| undefined`).                                                                                                                                  |
 
 ## Configuration & Runtime Defaults
 

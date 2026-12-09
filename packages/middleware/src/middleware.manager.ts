@@ -19,6 +19,12 @@ import { MiddlewareInstanceOrFunction } from "./types/index.js";
 @Injectable()
 export class MiddlewareManager {
   /**
+   * Whether NestJS has already flushed middleware registrations via `configure()`.
+   * @internal
+   */
+  private configured = false;
+
+  /**
    * Global routes excluded from all middleware processing.
    * @internal
    */
@@ -32,6 +38,19 @@ export class MiddlewareManager {
     MiddlewareInstanceOrFunction,
     MiddlewareConfig
   >();
+
+  /**
+   * Asserts that HTTP middlewares have not already been flushed to NestJS.
+   * @throws {Error} When middleware registration or mutation occurs after `configure()` has run.
+   * @internal
+   */
+  public assertNotConfigured(): void {
+    if (this.configured) {
+      throw new Error(
+        "Cannot register or modify middleware after NestJS has configured HTTP middleware; call MiddlewareManager methods in the module constructor instead of onModuleInit() or later lifecycle hooks.",
+      );
+    }
+  }
 
   /**
    * Returns middleware configs sorted by dependency order.
@@ -129,10 +148,12 @@ export class MiddlewareManager {
    * Creates a middleware configurator for the given middlewares.
    * @param middlewares - Middleware instances or functions to apply
    * @returns A {@link MiddlewareConfigurator} for specifying routes and options
+   * @throws {Error} When called after NestJS has already configured HTTP middleware.
    */
   apply(
     ...middlewares: MiddlewareInstanceOrFunction[]
   ): MiddlewareConfigurator {
+    this.assertNotConfigured();
     return new MiddlewareConfigurator(this, middlewares);
   }
 
@@ -140,8 +161,10 @@ export class MiddlewareManager {
    * Adds routes to the global exclusion list (applies to all middlewares).
    * @param routes - Route patterns or RouteInfo objects to exclude globally
    * @returns This manager for chaining
+   * @throws {Error} When called after NestJS has already configured HTTP middleware.
    */
   globalExclude(...routes: (string | RouteInfo)[]): this {
+    this.assertNotConfigured();
     this.globalExcludeRoutes.push(...routes);
     return this;
   }
@@ -151,7 +174,10 @@ export class MiddlewareManager {
    * @param consumer - The NestJS middleware consumer from the module's configure method
    */
   configure(consumer: MiddlewareConsumer) {
-    for (const config of this.middlewareConfigs) {
+    const configs = this.middlewareConfigs;
+    this.configured = true;
+
+    for (const config of configs) {
       const proxy = consumer.apply(config.middleware);
 
       const excludeRoutes = config.disabledGlobalExcludeRoutes

@@ -208,9 +208,21 @@ describe("Logger", () => {
         },
         { args: [error], bindings: { err: error, context: "ParentService" } },
         { args: [undefined, "Context"], bindings: { context: "Context" } },
+        {
+          args: [undefined, { orderId: "42" }, "Context"],
+          bindings: { orderId: "42", context: "Context" },
+        },
+        {
+          args: [{ orderId: "42" }, stack, undefined],
+          bindings: { orderId: "42", stack, context: "ParentService" },
+        },
       ];
+      const invokeError = logger.error.bind(logger) as (
+        message: string | Error,
+        ...optionalParams: unknown[]
+      ) => void;
       for (const { args, bindings } of cases) {
-        logger.error("boom", ...args);
+        invokeError("boom", ...args);
         expect(output).toHaveBeenLastCalledWith(
           { ...requestBindings, ...bindings },
           "boom",
@@ -288,6 +300,39 @@ describe("Logger", () => {
         context: "ParentService",
       },
       "debug message",
+    );
+  });
+
+  it("should serialize an Error second argument as { err } on non-error log levels", async () => {
+    const requestLogger = {
+      warn: vi.fn(),
+    };
+    vi.spyOn(RequestContext, "get").mockImplementation((token) => {
+      if (token === PINO_LOGGER) {
+        return requestLogger;
+      }
+      return undefined;
+    });
+    const logger = await createLogger();
+    const cause = new Error("upstream timeout");
+
+    logger.warn("Retrying upstream request", cause);
+
+    expect(requestLogger.warn).toHaveBeenCalledWith(
+      {
+        err: cause,
+        context: "ParentService",
+      },
+      "Retrying upstream request",
+    );
+
+    logger.warn("Retrying upstream request", undefined, "RetryWorker");
+
+    expect(requestLogger.warn).toHaveBeenLastCalledWith(
+      {
+        context: "RetryWorker",
+      },
+      "Retrying upstream request",
     );
   });
 });
