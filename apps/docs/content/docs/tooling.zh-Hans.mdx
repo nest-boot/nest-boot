@@ -1,6 +1,6 @@
 ---
 title: "工程规范与预设 (TSConfig & ESLint)"
-description: "配置 @nest-boot/tsconfig 与 @nest-boot/eslint flat config 预设及 15 条领域分层和类型同步规则。"
+description: "配置 @nest-boot/tsconfig 与 @nest-boot/eslint flat config 预设及 17 条领域分层和类型同步规则。"
 ---
 
 `@nest-boot/tsconfig` 与 `@nest-boot/eslint` 在编译期和 Lint 阶段统一守护原生 ESM 构建、[四层业务域架构](/docs/architecture)、Vitest 测试分层以及 TypeScript 类型到 MikroORM / GraphQL 装饰器的确定性同步。
@@ -65,7 +65,7 @@ export default defineConfig([...library]);
 
 ## `nest-boot/*` 规则速查表
 
-以下 15 条规则在 `nestBoot.configs.recommended`（以及 `app`、`library`、`eslint-plugin` 预设）中默认设为 `"error"`。其中 `nest-boot/graphql-require-description` 通过 `@nest-boot/eslint/recommended/typescript-tests` 在测试与 fixture 文件（`**/test/**` 与 `**/*.{spec,spec-d,test,test-d}.*`）中默认关闭。
+插件共导出 17 条 `nest-boot/*` 规则：其中 16 条在 `nestBoot.configs.recommended`（以及 `app`、`library`、`eslint-plugin` 预设）中默认设为 `"error"`，`nest-boot/logger-no-direct-nestjs-import` 在 `@nest-boot/eslint/app` 的非测试源码中默认启用（保持 `@nest-boot/eslint/library` 库包与 `@nest-boot/logger` 解耦）。`nest-boot/graphql-require-description` 通过 `@nest-boot/eslint/recommended/typescript-tests` 在测试与 fixture 文件（`**/test/**` 与 `**/*.{spec,spec-d,test,test-d}.*`）中默认关闭。
 
 | 规则 ID                                                  | 自动修复 | 类型感知 | 约束内容                                                                                                                                                                                                                                                    |
 | -------------------------------------------------------- | -------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -82,7 +82,9 @@ export default defineConfig([...library]);
 | `nest-boot/graphql-field-definite-assignment`            | `--fix`  | 否       | 要求 `@ObjectType`、`@InputType`、`@ArgsType` 中无初始值的非可选 `@Field` 属性添加 `!`                                                                                                                                                                      |
 | `nest-boot/graphql-no-direct-nestjs-import`              | 否       | 否       | 强制从 `@nest-boot/graphql` 公共入口而非 `@nestjs/graphql` 导入所有 GraphQL 符号                                                                                                                                                                            |
 | `nest-boot/graphql-require-description`                  | 否       | 否       | 强制非抽象 `@ObjectType`、`@InterfaceType`、`@InputType`、`@Field`、`@Query`、`@Mutation`、`@Subscription`、`@ResolveField`、具名 `@Args`、`registerEnumType`（含 `valuesMap`）、`createUnionType`、`@Scalar` 与 `GraphQLScalarType` 提供非空 `description` |
+| `nest-boot/logger-no-direct-nestjs-import`               | 否       | 否       | 强制业务应用源码从 `@nest-boot/logger` 而非 `@nestjs/common` 导入 `Logger`（在 `@nest-boot/eslint/app` 中默认启用）                                                                                                                                         |
 | `nest-boot/queue-processor-name`                         | 否       | 是       | 强制 `@Processor(SomeQueue)` 队列消费者命名为 `<Name>Processor`                                                                                                                                                                                             |
+| `nest-boot/queue-require-module-import`                  | 否       | 是       | 当 `@Module({ providers })` 注册了 `@Queue()` / `BaseQueue` 类时，强制在 `@Module({ imports })` 中导入 `QueueModule`                                                                                                                                        |
 | `nest-boot/test-layout`                                  | 否       | 否       | 统一强制 `*.spec.*` / `*.spec-d.*` 后缀、`test/{integration,e2e}/` 分层以及就近单测与实现文件共享文件名 stem                                                                                                                                                |
 
 ### 自定义依赖注入参数别名

@@ -17,3 +17,6 @@ export const mastraDirectories = {
   agent: "agents",
   tool: "tools",
 };
+
+export const mastraRoles = new Set(Object.keys(mastraDirectories));
+export const mastraFiles = `**/*.{${[...mastraRoles].join(",")}}.ts`;

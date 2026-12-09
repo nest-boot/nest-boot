@@ -36,7 +36,8 @@ export default createRule({
     fixable: "code",
     schema: [],
     messages: {
-      addDefiniteAssignment: "Add definite assignment assertion (!).",
+      addDefiniteAssignment:
+        "Add a definite assignment assertion (!) to uninitialized entity properties, or provide a default initializer with Opt<T>.",
     },
   },
   create(context) {
