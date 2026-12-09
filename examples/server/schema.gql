@@ -1130,6 +1130,22 @@ input CreateProjectInput {
   statusId: ID
 }
 
+"""The details for creating a new workspace project label."""
+input CreateProjectLabelInput {
+  """The label color as a 6-digit hexadecimal CSS color, such as `#EB5757`."""
+  color: String!
+
+  """
+  Optional description of the label’s purpose, up to 5,000 characters. Pass null to clear.
+  """
+  description: String
+
+  """
+  The label name, trimmed and between 1 and 120 characters, unique within the workspace.
+  """
+  name: String!
+}
+
 """
 The name, color, and immutable category for creating a new project status in the workspace (up to 50 statuses per workspace).
 """
@@ -2682,6 +2698,12 @@ type Mutation {
     input: CreateProjectInput!
   ): Project!
 
+  """Creates a new project label in the current workspace."""
+  createProjectLabel(
+    """The label details to create."""
+    input: CreateProjectLabelInput!
+  ): ProjectLabel!
+
   """
   Creates a new project status in the current workspace. Requires workspace update permission.
   """
@@ -2854,6 +2876,14 @@ type Mutation {
   """
   deleteProject(
     """The UUID of the project to delete."""
+    id: ID!
+  ): ID!
+
+  """
+  Permanently deletes a project label from the workspace, removing it from any assigned projects, and returns the deleted label UUID.
+  """
+  deleteProjectLabel(
+    """The UUID of the project label to delete."""
     id: ID!
   ): ID!
 
@@ -3074,6 +3104,14 @@ type Mutation {
     """The target issue UUID and replacement label UUIDs."""
     input: SetIssueLabelsInput!
   ): [IssueLabel!]!
+
+  """
+  Replaces the full set of labels assigned to an active project and returns the resulting labels.
+  """
+  setProjectLabels(
+    """The target project UUID and replacement label UUIDs."""
+    input: SetProjectLabelsInput!
+  ): [ProjectLabel!]!
 
   """Administratively replaces the credential password for a user account."""
   setUserPassword(
@@ -3303,6 +3341,17 @@ type Mutation {
     """The partial fields to update on the project."""
     input: UpdateProjectInput!
   ): Project!
+
+  """
+  Updates an existing project label by UUID. Omitted fields keep their current values.
+  """
+  updateProjectLabel(
+    """The UUID of the project label to update."""
+    id: ID!
+
+    """The partial fields to update on the project label."""
+    input: UpdateProjectLabelInput!
+  ): ProjectLabel!
 
   """
   Updates a project status’s name, color, description, or indefinite flag. Requires workspace update permission.
@@ -3549,6 +3598,40 @@ type Project implements HasCustomFields {
   ): IssueConnection!
 
   """
+  Labels assigned to this project, ordered by `name` ascending by default.
+  """
+  labels(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter project labels using MongoDB query syntax."""
+    filter: ProjectLabelFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned project labels."""
+    orderBy: ProjectLabelOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `name`
+    """
+    query: String
+  ): ProjectLabelConnection!
+
+  """
   When a workspace member last modified the resource, in UTC. Null if the resource has not been modified by a member since creation.
   """
   lastModifiedAt: DateTime
@@ -3605,9 +3688,99 @@ type ProjectEdge {
 
 """
 A filter for Project that accepts MongoDB query syntax.
-Supported fields: name, priority, status_id, status_type, created_at, updated_at, archived_at, trashed_at
+Supported fields: name, priority, status_id, status_type, label_id, created_at, updated_at, archived_at, trashed_at
 """
 scalar ProjectFilter
+
+"""
+A workspace label used to categorize and filter projects, such as Platform or Launch.
+"""
+type ProjectLabel {
+  """
+  The label’s color as a 6-digit hexadecimal CSS color, such as `#EB5757`.
+  """
+  color: String!
+
+  """When the resource was created, in UTC."""
+  createdAt: DateTime!
+
+  """
+  The workspace member who created the resource. Null if created by a system process or if the member is no longer visible in the workspace.
+  """
+  createdBy: WorkspaceMember
+
+  """
+  Optional description explaining when to apply the label. Null if none is set.
+  """
+  description: String
+
+  """
+  The resource's unique UUIDv7 identifier, stable across updates and renames.
+  """
+  id: ID!
+
+  """
+  When a workspace member last modified the resource, in UTC. Null if the resource has not been modified by a member since creation.
+  """
+  lastModifiedAt: DateTime
+
+  """
+  The workspace member who last modified the resource. Null if never modified by a member or if the member is no longer visible in the workspace.
+  """
+  lastModifiedBy: WorkspaceMember
+
+  """The label’s display name, unique within the workspace."""
+  name: String!
+
+  """When the resource record was last updated, in UTC."""
+  updatedAt: DateTime!
+}
+
+"""
+A paginated connection of workspace project labels and pagination metadata.
+"""
+type ProjectLabelConnection {
+  """A list of edges."""
+  edges: [ProjectLabelEdge!]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+}
+
+"""
+An auto-generated type which holds one ProjectLabel and a cursor during pagination.
+"""
+type ProjectLabelEdge {
+  """A cursor for use in pagination."""
+  cursor: String!
+
+  """The item at the end of ProjectLabelEdge."""
+  node: ProjectLabel!
+}
+
+"""
+A filter for ProjectLabel that accepts MongoDB query syntax.
+Supported fields: name
+"""
+scalar ProjectLabelFilter
+
+"""Ordering options for project label connections."""
+input ProjectLabelOrder {
+  """The ordering direction."""
+  direction: OrderDirection!
+
+  """The field to order project labels by."""
+  field: ProjectLabelOrderField!
+}
+
+"""Properties by which project label connections can be ordered."""
+enum ProjectLabelOrderField {
+  """Order project labels by unique identifier."""
+  ID
+
+  """Order project labels by `name`."""
+  NAME
+}
 
 """Ordering options for project connections."""
 input ProjectOrder {
@@ -4048,6 +4221,48 @@ type Query {
   ): Project
 
   """
+  Finds a project label in the current workspace by UUID, or returns null if it does not exist.
+  """
+  projectLabel(
+    """The UUID of the project label to fetch."""
+    id: ID!
+  ): ProjectLabel
+
+  """
+  Lists project labels in the current workspace, ordered by `name` ascending by default.
+  """
+  projectLabels(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter project labels using MongoDB query syntax."""
+    filter: ProjectLabelFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned project labels."""
+    orderBy: ProjectLabelOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `name`
+    """
+    query: String
+  ): ProjectLabelConnection!
+
+  """
   Lists projects in the current workspace, ordered by `name` ascending by default. Archived and trashed projects are excluded unless `includeArchived` or `includeTrashed` is true.
   """
   projects(
@@ -4086,7 +4301,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `priority`, `status_id`, `status_type`, `created_at`, `updated_at`, `archived_at`, `trashed_at`
+    `name`, `priority`, `status_id`, `status_type`, `label_id`, `created_at`, `updated_at`, `archived_at`, `trashed_at`
     """
     query: String
   ): ProjectConnection!
@@ -4111,7 +4326,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `priority`, `status_id`, `status_type`, `created_at`, `updated_at`, `archived_at`, `trashed_at`
+    `name`, `priority`, `status_id`, `status_type`, `label_id`, `created_at`, `updated_at`, `archived_at`, `trashed_at`
     """
     query: String
   ): Count!
@@ -4543,6 +4758,19 @@ input SetIssueLabelsInput {
   UUIDs of workspace labels to assign to the issue (up to 100; duplicates are ignored, and an empty list removes all labels).
   """
   labelIds: [String!]!
+}
+
+"""
+The complete set of workspace labels to assign to an active project, replacing any previously assigned labels.
+"""
+input SetProjectLabelsInput {
+  """
+  UUIDs of workspace labels to assign to the project (up to 100; duplicates are ignored, and an empty list removes all labels).
+  """
+  labelIds: [String!]!
+
+  """The UUID of the active project whose labels will be replaced."""
+  projectId: ID!
 }
 
 """
@@ -5215,6 +5443,24 @@ input UpdateProjectInput {
   UUID of an active project status in this workspace. On creation, omission uses the first active backlog status.
   """
   statusId: ID
+}
+
+"""
+The changes to apply to an existing workspace project label. Omit a field to keep its current value; pass null on `description` to clear it.
+"""
+input UpdateProjectLabelInput {
+  """The label color as a 6-digit hexadecimal CSS color, such as `#EB5757`."""
+  color: String
+
+  """
+  Optional description of the label’s purpose, up to 5,000 characters. Pass null to clear.
+  """
+  description: String
+
+  """
+  The label name, trimmed and between 1 and 120 characters, unique within the workspace.
+  """
+  name: String
 }
 
 """

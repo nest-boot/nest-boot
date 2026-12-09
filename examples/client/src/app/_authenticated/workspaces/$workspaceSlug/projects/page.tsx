@@ -19,6 +19,7 @@ import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-cont
 import { ConnectionNavigation } from "../components/connection-navigation";
 import { formValue } from "../components/workspace-form";
 import { ProjectForm } from "./components/project-form";
+import { ProjectLabelFilter } from "./components/project-label-filter";
 import { ProjectStatusLabel } from "./components/project-status-label";
 import { useProjectStatusOptions } from "./components/use-project-status-options";
 
@@ -134,6 +135,7 @@ function WorkspaceProjects() {
   const archiveOpen = view === "archive";
   const [search, setSearch] = useState("");
   const [statusId, setStatusId] = useState("all");
+  const [labelId, setLabelId] = useState<string | null>(null);
   const statuses = useProjectStatusOptions(view !== "active");
   const [actionPending, setActionPending] = useState(false);
   const [actionFailed, setActionFailed] = useState(false);
@@ -144,11 +146,14 @@ function WorkspaceProjects() {
     includeArchived: archiveOpen,
     query: search || null,
     filter:
-      trashOpen || archiveOpen || statusId !== "all"
+      trashOpen || archiveOpen || statusId !== "all" || labelId !== null
         ? {
             ...(trashOpen && { trashed_at: { $ne: null } }),
             ...(archiveOpen && { archived_at: { $ne: null } }),
             ...(statusId !== "all" && { status_id: { $eq: statusId } }),
+            ...(labelId !== null && {
+              label_id: { $eq: labelId === "none" ? null : labelId },
+            }),
           }
         : null,
   };
@@ -267,6 +272,15 @@ function WorkspaceProjects() {
         <Button variant="outline" type="submit">
           {t("search_action")}
         </Button>
+        {ability.can("read", "ProjectLabel") && (
+          <ProjectLabelFilter
+            value={labelId}
+            onChange={(id) => {
+              setLabelId(id);
+              setCursors([null]);
+            }}
+          />
+        )}
       </form>
       {count && (
         <p className="text-muted-foreground text-sm" aria-live="polite">

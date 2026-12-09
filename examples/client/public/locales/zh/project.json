@@ -62,5 +62,10 @@
     "archive": "归档状态",
     "archived": "已归档状态",
     "restore": "恢复状态"
+  },
+  "label_settings": {
+    "title": "项目标签",
+    "delete_description": "使用此标签的项目也会移除该标签。",
+    "filter": "按项目标签筛选"
   }
 }

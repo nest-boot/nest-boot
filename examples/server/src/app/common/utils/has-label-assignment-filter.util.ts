@@ -1,14 +1,14 @@
-import { extractQueryFieldValues } from '@/app/common/utils/extract-query-field-values.util.js';
+import { extractQueryFieldValues } from './extract-query-field-values.util.js';
 
 const LABEL_FIELDS = new Set(['label_id']);
 
 /**
- * Returns whether an issue filter object or search query expression targets `label_id` (`labelAssignments`).
+ * Returns whether a filter object or search query expression targets `label_id` (`labelAssignments`).
  * @param filter - Parsed connection filter object.
  * @param query - Optional `search-syntax` query string.
  * @returns `true` if a label condition is present.
  */
-export function hasIssueLabelFilter(
+export function hasLabelAssignmentFilter(
   filter: unknown,
   query?: string | null,
 ): boolean {

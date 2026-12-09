@@ -85,9 +85,14 @@ export type Scalars = {
   };
   /**
    * A filter for Project that accepts MongoDB query syntax.
-   * Supported fields: name, priority, status_id, status_type, created_at, updated_at, archived_at, trashed_at
+   * Supported fields: name, priority, status_id, status_type, label_id, created_at, updated_at, archived_at, trashed_at
    */
   ProjectFilter: { input: any; output: any };
+  /**
+   * A filter for ProjectLabel that accepts MongoDB query syntax.
+   * Supported fields: name
+   */
+  ProjectLabelFilter: { input: any; output: any };
   /** A filter for ProjectStatus that accepts MongoDB query syntax. */
   ProjectStatusFilter: { input: any; output: any };
   /**
@@ -843,6 +848,16 @@ export type CreateProjectInput = {
   priority?: InputMaybe<Scalars["Int"]["input"]>;
   /** UUID of an active project status in this workspace. On creation, omission uses the first active backlog status. */
   statusId?: InputMaybe<Scalars["ID"]["input"]>;
+};
+
+/** The details for creating a new workspace project label. */
+export type CreateProjectLabelInput = {
+  /** The label color as a 6-digit hexadecimal CSS color, such as `#EB5757`. */
+  color: Scalars["String"]["input"];
+  /** Optional description of the label’s purpose, up to 5,000 characters. Pass null to clear. */
+  description?: InputMaybe<Scalars["String"]["input"]>;
+  /** The label name, trimmed and between 1 and 120 characters, unique within the workspace. */
+  name: Scalars["String"]["input"];
 };
 
 /** The name, color, and immutable category for creating a new project status in the workspace (up to 50 statuses per workspace). */
@@ -1702,6 +1717,8 @@ export type Mutation = {
   createLabel: IssueLabel;
   /** Creates a new project in the current workspace. */
   createProject: Project;
+  /** Creates a new project label in the current workspace. */
+  createProjectLabel: ProjectLabel;
   /** Creates a new project status in the current workspace. Requires workspace update permission. */
   createProjectStatus: ProjectStatus;
   /** Creates a new non-interactive platform system account owned independently of individual users. */
@@ -1742,6 +1759,8 @@ export type Mutation = {
   deletePlatformWorkspace: Workspace;
   /** Moves a project to the trash for 30-day retention and returns its UUID. You can restore it with `unarchiveProject` during the retention window; once purged, associated issues remain intact with `project` cleared to null. */
   deleteProject: Scalars["ID"]["output"];
+  /** Permanently deletes a project label from the workspace, removing it from any assigned projects, and returns the deleted label UUID. */
+  deleteProjectLabel: Scalars["ID"]["output"];
   /** Permanently deletes a platform system account and invalidates all of its API keys. */
   deleteSystemAccount: SystemAccount;
   /** Permanently deletes a platform user account by UUID. */
@@ -1796,6 +1815,8 @@ export type Mutation = {
   setCurrentUserPassword: Scalars["Boolean"]["output"];
   /** Replaces the full set of labels assigned to an active issue and returns the resulting labels. */
   setIssueLabels: Array<IssueLabel>;
+  /** Replaces the full set of labels assigned to an active project and returns the resulting labels. */
+  setProjectLabels: Array<ProjectLabel>;
   /** Administratively replaces the credential password for a user account. */
   setUserPassword: Scalars["Boolean"]["output"];
   /** Replaces the explicit platform permission overrides stored on a user account. */
@@ -1846,6 +1867,8 @@ export type Mutation = {
   updatePlatformWorkspace: Workspace;
   /** Updates an active project by UUID and returns its updated state. Omitted fields keep their current values. */
   updateProject: Project;
+  /** Updates an existing project label by UUID. Omitted fields keep their current values. */
+  updateProjectLabel: ProjectLabel;
   /** Updates a project status’s name, color, description, or indefinite flag. Requires workspace update permission. */
   updateProjectStatus: ProjectStatus;
   /** Updates the name, enabled state, or platform permission ceiling of a system account. */
@@ -1937,6 +1960,10 @@ export type MutationCreateProjectArgs = {
   input: CreateProjectInput;
 };
 
+export type MutationCreateProjectLabelArgs = {
+  input: CreateProjectLabelInput;
+};
+
 export type MutationCreateProjectStatusArgs = {
   input: CreateProjectStatusInput;
 };
@@ -2015,6 +2042,10 @@ export type MutationDeletePlatformWorkspaceArgs = {
 };
 
 export type MutationDeleteProjectArgs = {
+  id: Scalars["ID"]["input"];
+};
+
+export type MutationDeleteProjectLabelArgs = {
   id: Scalars["ID"]["input"];
 };
 
@@ -2117,6 +2148,10 @@ export type MutationSetCurrentUserPasswordArgs = {
 
 export type MutationSetIssueLabelsArgs = {
   input: SetIssueLabelsInput;
+};
+
+export type MutationSetProjectLabelsArgs = {
+  input: SetProjectLabelsInput;
 };
 
 export type MutationSetUserPasswordArgs = {
@@ -2224,6 +2259,11 @@ export type MutationUpdateProjectArgs = {
   input: UpdateProjectInput;
 };
 
+export type MutationUpdateProjectLabelArgs = {
+  id: Scalars["ID"]["input"];
+  input: UpdateProjectLabelInput;
+};
+
 export type MutationUpdateProjectStatusArgs = {
   id: Scalars["ID"]["input"];
   input: UpdateProjectStatusInput;
@@ -2327,6 +2367,8 @@ export type Project = HasCustomFields & {
   id: Scalars["ID"]["output"];
   /** Issues associated with this project, with cursor pagination and optional filters. Archived and trashed issues are excluded unless requested. */
   issues: IssueConnection;
+  /** Labels assigned to this project, ordered by `name` ascending by default. */
+  labels: ProjectLabelConnection;
   /** When a workspace member last modified the resource, in UTC. Null if the resource has not been modified by a member since creation. */
   lastModifiedAt?: Maybe<Scalars["DateTime"]["output"]>;
   /** The workspace member who last modified the resource. Null if never modified by a member or if the member is no longer visible in the workspace. */
@@ -2368,6 +2410,17 @@ export type ProjectIssuesArgs = {
   query?: InputMaybe<Scalars["String"]["input"]>;
 };
 
+/** A group of issues in a workspace that work toward a shared outcome, supporting custom fields, archiving, and trash recovery. */
+export type ProjectLabelsArgs = {
+  after?: InputMaybe<Scalars["String"]["input"]>;
+  before?: InputMaybe<Scalars["String"]["input"]>;
+  filter?: InputMaybe<Scalars["ProjectLabelFilter"]["input"]>;
+  first?: InputMaybe<Scalars["Int"]["input"]>;
+  last?: InputMaybe<Scalars["Int"]["input"]>;
+  orderBy?: InputMaybe<ProjectLabelOrder>;
+  query?: InputMaybe<Scalars["String"]["input"]>;
+};
+
 /** A paginated connection of projects and pagination metadata. */
 export type ProjectConnection = {
   __typename?: "ProjectConnection";
@@ -2386,6 +2439,65 @@ export type ProjectEdge = {
   node: Project;
 };
 
+/** A workspace label used to categorize and filter projects, such as Platform or Launch. */
+export type ProjectLabel = {
+  __typename?: "ProjectLabel";
+  /** The label’s color as a 6-digit hexadecimal CSS color, such as `#EB5757`. */
+  color: Scalars["String"]["output"];
+  /** When the resource was created, in UTC. */
+  createdAt: Scalars["DateTime"]["output"];
+  /** The workspace member who created the resource. Null if created by a system process or if the member is no longer visible in the workspace. */
+  createdBy?: Maybe<WorkspaceMember>;
+  /** Optional description explaining when to apply the label. Null if none is set. */
+  description?: Maybe<Scalars["String"]["output"]>;
+  /** The resource's unique UUIDv7 identifier, stable across updates and renames. */
+  id: Scalars["ID"]["output"];
+  /** When a workspace member last modified the resource, in UTC. Null if the resource has not been modified by a member since creation. */
+  lastModifiedAt?: Maybe<Scalars["DateTime"]["output"]>;
+  /** The workspace member who last modified the resource. Null if never modified by a member or if the member is no longer visible in the workspace. */
+  lastModifiedBy?: Maybe<WorkspaceMember>;
+  /** The label’s display name, unique within the workspace. */
+  name: Scalars["String"]["output"];
+  /** When the resource record was last updated, in UTC. */
+  updatedAt: Scalars["DateTime"]["output"];
+};
+
+/** A paginated connection of workspace project labels and pagination metadata. */
+export type ProjectLabelConnection = {
+  __typename?: "ProjectLabelConnection";
+  /** A list of edges. */
+  edges: Array<ProjectLabelEdge>;
+  /** Information to aid in pagination. */
+  pageInfo: PageInfo;
+};
+
+/** An auto-generated type which holds one ProjectLabel and a cursor during pagination. */
+export type ProjectLabelEdge = {
+  __typename?: "ProjectLabelEdge";
+  /** A cursor for use in pagination. */
+  cursor: Scalars["String"]["output"];
+  /** The item at the end of ProjectLabelEdge. */
+  node: ProjectLabel;
+};
+
+/** Ordering options for project label connections. */
+export type ProjectLabelOrder = {
+  /** The ordering direction. */
+  direction: OrderDirection;
+  /** The field to order project labels by. */
+  field: ProjectLabelOrderField;
+};
+
+/** Properties by which project label connections can be ordered. */
+export const ProjectLabelOrderField = {
+  /** Order project labels by unique identifier. */
+  ID: "ID",
+  /** Order project labels by `name`. */
+  NAME: "NAME",
+} as const;
+
+export type ProjectLabelOrderField =
+  (typeof ProjectLabelOrderField)[keyof typeof ProjectLabelOrderField];
 /** Ordering options for project connections. */
 export type ProjectOrder = {
   /** The ordering direction. */
@@ -2529,6 +2641,10 @@ export type Query = {
   platformWorkspace?: Maybe<Workspace>;
   /** Finds a project in the current workspace by UUID, including archived or recoverable trashed projects. Returns null if not found or if its 30-day trash retention period has expired. */
   project?: Maybe<Project>;
+  /** Finds a project label in the current workspace by UUID, or returns null if it does not exist. */
+  projectLabel?: Maybe<ProjectLabel>;
+  /** Lists project labels in the current workspace, ordered by `name` ascending by default. */
+  projectLabels: ProjectLabelConnection;
   /** Lists projects in the current workspace, ordered by `name` ascending by default. Archived and trashed projects are excluded unless `includeArchived` or `includeTrashed` is true. */
   projects: ProjectConnection;
   /** Counts projects in the current workspace matching the supplied filter and lifecycle visibility flags. */
@@ -2673,6 +2789,20 @@ export type QueryPlatformWorkspaceArgs = {
 
 export type QueryProjectArgs = {
   id: Scalars["ID"]["input"];
+};
+
+export type QueryProjectLabelArgs = {
+  id: Scalars["ID"]["input"];
+};
+
+export type QueryProjectLabelsArgs = {
+  after?: InputMaybe<Scalars["String"]["input"]>;
+  before?: InputMaybe<Scalars["String"]["input"]>;
+  filter?: InputMaybe<Scalars["ProjectLabelFilter"]["input"]>;
+  first?: InputMaybe<Scalars["Int"]["input"]>;
+  last?: InputMaybe<Scalars["Int"]["input"]>;
+  orderBy?: InputMaybe<ProjectLabelOrder>;
+  query?: InputMaybe<Scalars["String"]["input"]>;
 };
 
 export type QueryProjectsArgs = {
@@ -2867,6 +2997,14 @@ export type SetIssueLabelsInput = {
   issueId: Scalars["ID"]["input"];
   /** UUIDs of workspace labels to assign to the issue (up to 100; duplicates are ignored, and an empty list removes all labels). */
   labelIds: Array<Scalars["String"]["input"]>;
+};
+
+/** The complete set of workspace labels to assign to an active project, replacing any previously assigned labels. */
+export type SetProjectLabelsInput = {
+  /** UUIDs of workspace labels to assign to the project (up to 100; duplicates are ignored, and an empty list removes all labels). */
+  labelIds: Array<Scalars["String"]["input"]>;
+  /** The UUID of the active project whose labels will be replaced. */
+  projectId: Scalars["ID"]["input"];
 };
 
 /** Replacement password for administratively resetting a user's credential password. */
@@ -3284,6 +3422,16 @@ export type UpdateProjectInput = {
   priority?: InputMaybe<Scalars["Int"]["input"]>;
   /** UUID of an active project status in this workspace. On creation, omission uses the first active backlog status. */
   statusId?: InputMaybe<Scalars["ID"]["input"]>;
+};
+
+/** The changes to apply to an existing workspace project label. Omit a field to keep its current value; pass null on `description` to clear it. */
+export type UpdateProjectLabelInput = {
+  /** The label color as a 6-digit hexadecimal CSS color, such as `#EB5757`. */
+  color?: InputMaybe<Scalars["String"]["input"]>;
+  /** Optional description of the label’s purpose, up to 5,000 characters. Pass null to clear. */
+  description?: InputMaybe<Scalars["String"]["input"]>;
+  /** The label name, trimmed and between 1 and 120 characters, unique within the workspace. */
+  name?: InputMaybe<Scalars["String"]["input"]>;
 };
 
 /** The changes to apply to an existing project status. Omitted fields keep their current values; the status’s `type` cannot be changed. */
@@ -6792,6 +6940,60 @@ export type CancelWorkspaceInvitationFromWorkspaceMembersRouteMutation = {
   };
 };
 
+export type WorkspaceProjectLabelsQueryVariables = Exact<{
+  after?: InputMaybe<Scalars["String"]["input"]>;
+}>;
+
+export type WorkspaceProjectLabelsQuery = {
+  __typename?: "Query";
+  labels: {
+    __typename?: "ProjectLabelConnection";
+    edges: Array<{
+      __typename?: "ProjectLabelEdge";
+      node: {
+        __typename?: "ProjectLabel";
+        id: string;
+        name: string;
+        color: string;
+        description?: string | null;
+      };
+    }>;
+    pageInfo: {
+      __typename?: "PageInfo";
+      hasNextPage: boolean;
+      endCursor?: string | null;
+    };
+  };
+};
+
+export type CreateWorkspaceProjectLabelMutationVariables = Exact<{
+  input: CreateProjectLabelInput;
+}>;
+
+export type CreateWorkspaceProjectLabelMutation = {
+  __typename?: "Mutation";
+  createProjectLabel: { __typename?: "ProjectLabel"; id: string };
+};
+
+export type UpdateWorkspaceProjectLabelMutationVariables = Exact<{
+  id: Scalars["ID"]["input"];
+  input: UpdateProjectLabelInput;
+}>;
+
+export type UpdateWorkspaceProjectLabelMutation = {
+  __typename?: "Mutation";
+  updateProjectLabel: { __typename?: "ProjectLabel"; id: string };
+};
+
+export type DeleteWorkspaceProjectLabelMutationVariables = Exact<{
+  id: Scalars["ID"]["input"];
+}>;
+
+export type DeleteWorkspaceProjectLabelMutation = {
+  __typename?: "Mutation";
+  deleteProjectLabel: string;
+};
+
 export type WorkspaceProjectStatusesForSettingsQueryVariables = Exact<{
   [key: string]: never;
 }>;
@@ -6926,6 +7128,69 @@ export type UpdateProjectMutationVariables = Exact<{
 export type UpdateProjectMutation = {
   __typename?: "Mutation";
   updateProject: { __typename?: "Project"; id: string };
+};
+
+export type AssignedProjectLabelsQueryVariables = Exact<{
+  projectId: Scalars["ID"]["input"];
+}>;
+
+export type AssignedProjectLabelsQuery = {
+  __typename?: "Query";
+  project?: {
+    __typename?: "Project";
+    id: string;
+    labels: {
+      __typename?: "ProjectLabelConnection";
+      edges: Array<{
+        __typename?: "ProjectLabelEdge";
+        node: {
+          __typename?: "ProjectLabel";
+          id: string;
+          name: string;
+          color: string;
+        };
+      }>;
+    };
+  } | null;
+};
+
+export type ProjectLabelChoicesQueryVariables = Exact<{
+  after?: InputMaybe<Scalars["String"]["input"]>;
+}>;
+
+export type ProjectLabelChoicesQuery = {
+  __typename?: "Query";
+  labels: {
+    __typename?: "ProjectLabelConnection";
+    edges: Array<{
+      __typename?: "ProjectLabelEdge";
+      node: {
+        __typename?: "ProjectLabel";
+        id: string;
+        name: string;
+        color: string;
+      };
+    }>;
+    pageInfo: {
+      __typename?: "PageInfo";
+      hasNextPage: boolean;
+      endCursor?: string | null;
+    };
+  };
+};
+
+export type AssignProjectLabelsMutationVariables = Exact<{
+  input: SetProjectLabelsInput;
+}>;
+
+export type AssignProjectLabelsMutation = {
+  __typename?: "Mutation";
+  setProjectLabels: Array<{
+    __typename?: "ProjectLabel";
+    id: string;
+    name: string;
+    color: string;
+  }>;
 };
 
 export type WorkspaceProjectStatusOptionsQueryVariables = Exact<{
@@ -18866,6 +19131,276 @@ export const CancelWorkspaceInvitationFromWorkspaceMembersRouteDocument = {
   CancelWorkspaceInvitationFromWorkspaceMembersRouteMutation,
   CancelWorkspaceInvitationFromWorkspaceMembersRouteMutationVariables
 >;
+export const WorkspaceProjectLabelsDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "query",
+      name: { kind: "Name", value: "WorkspaceProjectLabels" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "after" },
+          },
+          type: { kind: "NamedType", name: { kind: "Name", value: "String" } },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            alias: { kind: "Name", value: "labels" },
+            name: { kind: "Name", value: "projectLabels" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "first" },
+                value: { kind: "IntValue", value: "20" },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "after" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "after" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "edges" },
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "node" },
+                        selectionSet: {
+                          kind: "SelectionSet",
+                          selections: [
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "id" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "name" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "color" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "description" },
+                            },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "pageInfo" },
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "hasNextPage" },
+                      },
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "endCursor" },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  WorkspaceProjectLabelsQuery,
+  WorkspaceProjectLabelsQueryVariables
+>;
+export const CreateWorkspaceProjectLabelDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "CreateWorkspaceProjectLabel" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "input" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "NamedType",
+              name: { kind: "Name", value: "CreateProjectLabelInput" },
+            },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "createProjectLabel" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "input" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "input" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  CreateWorkspaceProjectLabelMutation,
+  CreateWorkspaceProjectLabelMutationVariables
+>;
+export const UpdateWorkspaceProjectLabelDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "UpdateWorkspaceProjectLabel" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: { kind: "Variable", name: { kind: "Name", value: "id" } },
+          type: {
+            kind: "NonNullType",
+            type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
+          },
+        },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "input" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "NamedType",
+              name: { kind: "Name", value: "UpdateProjectLabelInput" },
+            },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "updateProjectLabel" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "id" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "id" },
+                },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "input" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "input" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  UpdateWorkspaceProjectLabelMutation,
+  UpdateWorkspaceProjectLabelMutationVariables
+>;
+export const DeleteWorkspaceProjectLabelDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "DeleteWorkspaceProjectLabel" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: { kind: "Variable", name: { kind: "Name", value: "id" } },
+          type: {
+            kind: "NonNullType",
+            type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "deleteProjectLabel" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "id" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "id" },
+                },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  DeleteWorkspaceProjectLabelMutation,
+  DeleteWorkspaceProjectLabelMutationVariables
+>;
 export const WorkspaceProjectStatusesForSettingsDocument = {
   kind: "Document",
   definitions: [
@@ -19525,6 +20060,259 @@ export const UpdateProjectDocument = {
 } as unknown as DocumentNode<
   UpdateProjectMutation,
   UpdateProjectMutationVariables
+>;
+export const AssignedProjectLabelsDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "query",
+      name: { kind: "Name", value: "AssignedProjectLabels" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "projectId" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "project" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "id" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "projectId" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "labels" },
+                  arguments: [
+                    {
+                      kind: "Argument",
+                      name: { kind: "Name", value: "first" },
+                      value: { kind: "IntValue", value: "100" },
+                    },
+                  ],
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "edges" },
+                        selectionSet: {
+                          kind: "SelectionSet",
+                          selections: [
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "node" },
+                              selectionSet: {
+                                kind: "SelectionSet",
+                                selections: [
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "id" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "name" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "color" },
+                                  },
+                                ],
+                              },
+                            },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  AssignedProjectLabelsQuery,
+  AssignedProjectLabelsQueryVariables
+>;
+export const ProjectLabelChoicesDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "query",
+      name: { kind: "Name", value: "ProjectLabelChoices" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "after" },
+          },
+          type: { kind: "NamedType", name: { kind: "Name", value: "String" } },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            alias: { kind: "Name", value: "labels" },
+            name: { kind: "Name", value: "projectLabels" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "first" },
+                value: { kind: "IntValue", value: "20" },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "after" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "after" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "edges" },
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "node" },
+                        selectionSet: {
+                          kind: "SelectionSet",
+                          selections: [
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "id" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "name" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "color" },
+                            },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "pageInfo" },
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "hasNextPage" },
+                      },
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "endCursor" },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  ProjectLabelChoicesQuery,
+  ProjectLabelChoicesQueryVariables
+>;
+export const AssignProjectLabelsDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "AssignProjectLabels" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "input" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "NamedType",
+              name: { kind: "Name", value: "SetProjectLabelsInput" },
+            },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "setProjectLabels" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "input" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "input" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+                { kind: "Field", name: { kind: "Name", value: "name" } },
+                { kind: "Field", name: { kind: "Name", value: "color" } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  AssignProjectLabelsMutation,
+  AssignProjectLabelsMutationVariables
 >;
 export const WorkspaceProjectStatusOptionsDocument = {
   kind: "Document",

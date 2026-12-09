@@ -46,6 +46,8 @@ import { GetProjectTool } from '@/app/project/tools/get-project.tool.js';
 import { ListProjectsTool } from '@/app/project/tools/list-projects.tool.js';
 import { UnarchiveProjectTool } from '@/app/project/tools/unarchive-project.tool.js';
 import { UpdateProjectTool } from '@/app/project/tools/update-project.tool.js';
+import { ListProjectLabelsTool } from '@/app/project-label/tools/list-project-labels.tool.js';
+import { SetProjectLabelsTool } from '@/app/project-label/tools/set-project-labels.tool.js';
 import { ListProjectStatusesTool } from '@/app/project-status/tools/list-project-statuses.tool.js';
 import { CreateFileTool } from '@/app/workspace-file-tools/tools/create-file.tool.js';
 import { DeleteFileTool } from '@/app/workspace-file-tools/tools/delete-file.tool.js';
@@ -101,6 +103,8 @@ export class WorkspaceAgent extends BaseAgent({
     deleteProjectTool: DeleteProjectTool,
     getProjectTool: GetProjectTool,
     listProjectsTool: ListProjectsTool,
+    listProjectLabelsTool: ListProjectLabelsTool,
+    setProjectLabelsTool: SetProjectLabelsTool,
     listProjectStatusesTool: ListProjectStatusesTool,
     unarchiveProjectTool: UnarchiveProjectTool,
     updateProjectTool: UpdateProjectTool,
@@ -130,6 +134,7 @@ export class WorkspaceAgent extends BaseAgent({
         'Use list_issues with parentId to list sub-issues, move_sub_issue to reorder sibling sub-issues, and list_issue_relations, create_issue_relation, update_issue_relation, or delete_issue_relation for issue links.',
         'Create at most one issue and one project per turn. Report a change only after the corresponding tool succeeds.',
         'Use list_labels with an issue ID before changing its labels. Preserve existing labels unless asked to remove them.',
+        'Use list_project_labels with a project ID before changing its labels. Preserve existing project labels unless asked to remove them.',
         'Use count tools for totals. Read more pages only when needed for the answer.',
         'Use earlier messages to clarify the current request. Do not recreate a resource already reported as created.',
         'Use activated skills as guidance for the current task. Skills do not grant permission to take actions.',
@@ -168,6 +173,8 @@ export class WorkspaceAgent extends BaseAgent({
         deleteProjectTool,
         getProjectTool,
         listProjectsTool,
+        listProjectLabelsTool,
+        setProjectLabelsTool,
         listProjectStatusesTool,
         unarchiveProjectTool,
         updateProjectTool,

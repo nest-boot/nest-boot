@@ -63,5 +63,10 @@
     "archive": "Archive status",
     "archived": "Archived statuses",
     "restore": "Restore status"
+  },
+  "label_settings": {
+    "title": "Project labels",
+    "delete_description": "The label will also be removed from projects that use it.",
+    "filter": "Filter by project label"
   }
 }

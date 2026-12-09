@@ -1,7 +1,8 @@
 import { ConnectionBuilder } from '@nest-boot/graphql-connection';
 
+import { createLabelAssignmentFilter } from '@/app/common/utils/create-label-assignment-filter.util.js';
+
 import { Issue } from '../entities/issue.entity.js';
-import { createIssueLabelFilter } from '../utils/create-issue-label-filter.util.js';
 
 export const issueConnectionDefinition = new ConnectionBuilder(Issue)
   .addField({
@@ -103,7 +104,7 @@ export const issueConnectionDefinition = new ConnectionBuilder(Issue)
   })
   .addField({
     field: 'label_id',
-    replacement: createIssueLabelFilter,
+    replacement: createLabelAssignmentFilter,
     type: 'string',
     filterable: true,
   })

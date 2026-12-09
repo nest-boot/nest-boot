@@ -1,35 +1,24 @@
-import type { FilterQuery } from '@mikro-orm/core';
 import { GraphQLBadUserInputError } from '@nest-boot/graphql';
-import type { ReplacementFunctionFieldOptions } from '@nest-boot/graphql-connection';
 
-import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
-
-import type { Issue } from '../entities/issue.entity.js';
-
-type IssueLabelFilterBaseArgs = Parameters<
-  NonNullable<
-    ReplacementFunctionFieldOptions<
-      Issue,
-      'string',
-      never,
-      'label_id'
-    >['replacement']
-  >
->[0];
-
-type IssueLabelFilterArgs = Omit<IssueLabelFilterBaseArgs, 'value'> & {
-  value: IssueLabelFilterBaseArgs['value'] | (string | null)[];
-};
+import { uuidIdSchema } from '../schemas/uuid-id.schema.js';
 
 /**
- * Translates `IssueFilter.label_id` comparisons into MikroORM `$some`/`$none` filters over `labelAssignments`.
+ * Translates `label_id` comparisons into MikroORM `$some`/`$none` filters over `labelAssignments`.
  * @param args - Parsed comparison operator and operand value for `label_id`.
- * @returns A MikroORM filter condition for `Issue`.
+ * @param args.field - The public label filter field name.
+ * @param args.operator - The comparison operator from the connection.
+ * @param args.value - A UUID, null, or a list of those operands.
+ * @returns A MikroORM filter condition over label assignments.
  */
-export function createIssueLabelFilter(
-  args: IssueLabelFilterArgs,
-): FilterQuery<Issue> {
-  const { operator, value } = args;
+export function createLabelAssignmentFilter({
+  field,
+  operator,
+  value,
+}: {
+  field: string;
+  operator: string;
+  value: unknown;
+}) {
   const assertUuidValue = (candidate: unknown): string | null => {
     if (candidate === null) {
       return null;
@@ -109,6 +98,6 @@ export function createIssueLabelFilter(
   }
 
   throw new GraphQLBadUserInputError(
-    `Unsupported label_id operator: ${operator}`,
+    `Unsupported ${field} operator: ${operator}`,
   );
 }

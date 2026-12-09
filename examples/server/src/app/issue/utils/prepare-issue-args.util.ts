@@ -1,12 +1,12 @@
 import { authorize } from '@nest-boot/auth';
 
 import { assertValidFilterUuids } from '@/app/common/utils/assert-valid-filter-uuids.util.js';
+import { hasLabelAssignmentFilter } from '@/app/common/utils/has-label-assignment-filter.util.js';
 import { IssueLabel } from '@/app/issue-label/entities/issue-label.entity.js';
 
 import type { IssueCountArgs } from '../dtos/issue-count.args.js';
 import { assertValidIssueFilterValues } from './assert-valid-issue-filter-values.util.js';
 import { assertValidIssueQueryClauses } from './assert-valid-issue-query-clauses.util.js';
-import { hasIssueLabelFilter } from './has-issue-label-filter.util.js';
 import { normalizeIssueSearchQuery } from './normalize-issue-search-query.util.js';
 
 const ISSUE_RELATION_UUID_PATHS = [
@@ -34,7 +34,7 @@ const ISSUE_QUERY_UUID_FIELDS = [
  */
 export function prepareIssueArgs<T extends IssueCountArgs>(args: T): T {
   const query = normalizeIssueSearchQuery(args.query);
-  if (hasIssueLabelFilter(args.filter, query)) {
+  if (hasLabelAssignmentFilter(args.filter, query)) {
     authorize('read', IssueLabel);
   }
   assertValidFilterUuids(

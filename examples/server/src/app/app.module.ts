@@ -25,6 +25,7 @@ import { AuthDynamicModule } from '@/app/modules/auth.module.js';
 import { DatabaseDynamicModule } from '@/app/modules/database.module.js';
 import { GraphQLRateLimitDynamicModule } from '@/app/modules/graphql-rate-limit.module.js';
 import { ProjectModule } from '@/app/project/project.module.js';
+import { ProjectLabelModule } from '@/app/project-label/project-label.module.js';
 
 /** Root application composition module for the example server. */
 @Module({
@@ -49,6 +50,7 @@ import { ProjectModule } from '@/app/project/project.module.js';
     FileMarkdownModule,
     IssueStatusModule,
     ProjectModule,
+    ProjectLabelModule,
     IssueModule,
     IssueLabelModule,
     CommentModule,

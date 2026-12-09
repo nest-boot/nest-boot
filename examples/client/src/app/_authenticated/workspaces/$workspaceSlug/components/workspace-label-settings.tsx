@@ -1,0 +1,256 @@
+import { useMutation, useQuery } from "@apollo/client/react";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { alertDialog } from "@/components/thread-ui/alert-dialog";
+import { Button } from "@/components/thread-ui/button";
+import { Input } from "@/components/thread-ui/input";
+import { Page } from "@/components/thread-ui/page";
+import {
+  PageLayout,
+  PageLayoutSection,
+} from "@/components/thread-ui/page-layout";
+import { Textarea } from "@/components/thread-ui/textarea";
+import { FieldSet } from "@/components/ui/field";
+import { useAbility } from "@/contexts/ability-context";
+import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context";
+import { ConnectionNavigation } from "./connection-navigation";
+import { LabelChip } from "./label-chip";
+import { formValue, useFormRequest, workspaceRequest } from "./workspace-form";
+import type { TypedDocumentNode } from "@apollo/client";
+
+type LabelInput = { name: string; color: string; description?: string | null };
+type Label = LabelInput & { id: string };
+type LabelDocuments = {
+  list: TypedDocumentNode<
+    {
+      labels: {
+        edges: Array<{ node: Label }>;
+        pageInfo: { hasNextPage: boolean; endCursor?: string | null };
+      };
+    },
+    { after?: string | null }
+  >;
+  create: TypedDocumentNode<unknown, { input: LabelInput }>;
+  update: TypedDocumentNode<
+    unknown,
+    { id: string; input: Partial<LabelInput> }
+  >;
+  remove: TypedDocumentNode<unknown, { id: string }>;
+};
+
+export function WorkspaceLabelSettings({
+  subject,
+  title,
+  deleteDescription,
+  documents,
+}: {
+  subject: "IssueLabel" | "ProjectLabel";
+  title: string;
+  deleteDescription: string;
+  documents: LabelDocuments;
+}) {
+  const { t } = useTranslation("label");
+  const workspace = useSelectedWorkspaceContext();
+  const ability = useAbility();
+  return (
+    <Page title={title}>
+      <PageLayout>
+        <PageLayoutSection>
+          {ability.can("read", subject) ? (
+            <WorkspaceLabels
+              key={workspace.id}
+              subject={subject}
+              deleteDescription={deleteDescription}
+              documents={documents}
+            />
+          ) : (
+            <p>{t("read_denied")}</p>
+          )}
+        </PageLayoutSection>
+      </PageLayout>
+    </Page>
+  );
+}
+
+function WorkspaceLabels({
+  subject,
+  deleteDescription,
+  documents,
+}: {
+  subject: "IssueLabel" | "ProjectLabel";
+  deleteDescription: string;
+  documents: LabelDocuments;
+}) {
+  const { t } = useTranslation(["label", "common"]);
+  const workspace = useSelectedWorkspaceContext();
+  const ability = useAbility();
+  const [cursors, setCursors] = useState<Array<string | null>>([null]);
+  const [editing, setEditing] = useState<Label | null>();
+  const [failed, setFailed] = useState(false);
+  const context = workspaceRequest(workspace.slug);
+  const { data, loading, error, refetch } = useQuery(documents.list, {
+    variables: { after: cursors.at(-1) },
+    context,
+    fetchPolicy: "no-cache",
+  });
+  const [remove, { loading: removing }] = useMutation(documents.remove, {
+    context,
+  });
+
+  async function refresh() {
+    setCursors([null]);
+    await refetch({ after: null });
+  }
+
+  async function removeLabel(label: Label) {
+    const confirmed = await alertDialog({
+      title: t("delete_title", { name: label.name }),
+      description: deleteDescription,
+      confirmText: t("common:action.delete"),
+      cancelText: t("common:action.cancel"),
+      variant: "destructive",
+    });
+    if (!confirmed) return;
+    setFailed(false);
+    try {
+      await remove({ variables: { id: label.id } });
+      setEditing(undefined);
+      await refresh();
+    } catch {
+      setFailed(true);
+    }
+  }
+
+  return (
+    <div className="space-y-3">
+      {ability.can("create", subject) && (
+        <Button onClick={() => setEditing(null)}>{t("new_label")}</Button>
+      )}
+      {editing !== undefined && (
+        <LabelForm
+          key={editing?.id ?? "new"}
+          label={editing}
+          documents={documents}
+          cancel={() => setEditing(undefined)}
+          saved={async () => {
+            setEditing(undefined);
+            await refresh();
+          }}
+        />
+      )}
+      {loading && <p role="status">{t("loading")}</p>}
+      {error && <p role="alert">{t("load_failed")}</p>}
+      {failed && <p role="alert">{t("delete_failed")}</p>}
+      {data && (
+        <>
+          {data.labels.edges.length === 0 && <p>{t("empty")}</p>}
+          <ul className="divide-y rounded-md border empty:hidden">
+            {data.labels.edges.map(({ node }) => (
+              <li
+                className="flex flex-wrap items-center justify-between gap-3 p-3"
+                key={node.id}
+              >
+                <div className="space-y-1">
+                  <LabelChip label={node} />
+                  {node.description && (
+                    <p className="text-muted-foreground text-sm wrap-anywhere">
+                      {node.description}
+                    </p>
+                  )}
+                </div>
+                <div className="flex gap-1">
+                  {ability.can("update", subject) && (
+                    <Button variant="ghost" onClick={() => setEditing(node)}>
+                      {t("common:action.edit")}
+                    </Button>
+                  )}
+                  {ability.can("delete", subject) && (
+                    <Button
+                      variant="ghost"
+                      disabled={removing}
+                      onClick={() => void removeLabel(node)}
+                    >
+                      {t("common:action.delete")}
+                    </Button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+          <ConnectionNavigation
+            cursors={cursors}
+            setCursors={setCursors}
+            pageInfo={data.labels.pageInfo}
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
+function LabelForm({
+  label,
+  documents,
+  cancel,
+  saved,
+}: {
+  label: Label | null;
+  documents: LabelDocuments;
+  cancel: () => void;
+  saved: () => Promise<void>;
+}) {
+  const { t } = useTranslation(["label", "common"]);
+  const workspace = useSelectedWorkspaceContext();
+  const context = workspaceRequest(workspace.slug);
+  const [create] = useMutation(documents.create, { context });
+  const [update] = useMutation(documents.update, { context });
+  const { pending, failed, submit } = useFormRequest();
+  return (
+    <form
+      className="max-w-xl rounded-md border p-4"
+      onSubmit={(event) =>
+        void submit(event, async (data) => {
+          const input = {
+            name: formValue(data, "name"),
+            color: formValue(data, "color"),
+            description: formValue(data, "description") || null,
+          };
+          if (label) await update({ variables: { id: label.id, input } });
+          else await create({ variables: { input } });
+          await saved();
+        })
+      }
+    >
+      <FieldSet disabled={pending}>
+        <Input
+          name="name"
+          label={t("name")}
+          defaultValue={label?.name}
+          maxLength={120}
+          required
+        />
+        <Input
+          name="color"
+          label={t("color")}
+          className="w-24"
+          type="color"
+          defaultValue={label?.color ?? "#64748b"}
+        />
+        <Textarea
+          name="description"
+          label={t("description")}
+          defaultValue={label?.description ?? ""}
+          maxLength={5000}
+        />
+        {failed && <p role="alert">{t("save_failed")}</p>}
+        <div className="flex gap-2">
+          <Button type="submit">{t("common:action.save")}</Button>
+          <Button type="button" variant="outline" onClick={cancel}>
+            {t("common:action.cancel")}
+          </Button>
+        </div>
+      </FieldSet>
+    </form>
+  );
+}
